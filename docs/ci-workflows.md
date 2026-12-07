@@ -24,7 +24,8 @@ How they fit together:
 - **Setup that jobs share** is in the composite actions of `.github/actions/`.
 - **Runners**: a job that `docs/ci-runners.md` allows on the runners on freccia has a `runs-on` that is `freccia-linux` (or `freccia-small`, for the jobs that run seconds, or `agency-mutants`, for the shards of the mutants and the web mutants) when the repository variable `LINUX_RUNNER`
   says `freccia-linux` and the run is not a pull request from a fork, and its own GitHub-hosted label otherwise (the variable unset, empty or any other value, a fork's
-  pull request, or one whose head repository is not known). Every other job names its hosted runner and nothing else. `scripts/test/test_runner_variable.py` holds
+  pull request, or one whose head repository is not known). The heavy jobs (`lint` and `test` of `rust.yml`, `test` of `web.yml`, `held-owner-change` of `tla-model.yml`) read the variable
+  `HEAVY_LINUX_RUNNER` in the same expression, so that they are hosted unless it says `freccia-linux`. Every other job names its hosted runner and nothing else. `scripts/test/test_runner_variable.py` holds
   the expression and says what it gives for each kind of run.
 
 | Workflow | Triggers | What it does |

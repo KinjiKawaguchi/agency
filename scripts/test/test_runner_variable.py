@@ -1,6 +1,8 @@
-"""The jobs that may run on the runners on freccia (docs/ci-runners.md) take their runner from the repository variable LINUX_RUNNER, in one expression.
+"""The jobs that may run on the runners on freccia (docs/ci-runners.md) take their runner from a repository variable, in one expression: the small jobs and the mutants from
+LINUX_RUNNER, the heavy jobs of a pull request (the Rust and web tests, the model checks) from HEAVY_LINUX_RUNNER.
 
-The variable says `freccia-linux` to move them and anything else, or nothing, to leave them on the hosted runner each has. A pull request from a fork never moves: it
+The variable says `freccia-linux` to move them and anything else, or nothing, to leave them on the hosted runner each has. The heavy jobs are on the hosted runner unless
+HEAVY_LINUX_RUNNER says `freccia-linux`, whatever LINUX_RUNNER says: the lab's slots wait 2 to 3.5 minutes for a train's heavy jobs, a hosted runner 1 to 3 seconds. A pull request from a fork never moves: it
 runs code from outside, so it stays on a hosted runner whatever the variable says. Which jobs may carry the expression (their workflow's triggers, no container,
 services, sudo, docker or apt, and read-only permissions) is the check of scripts/test/test_self_hosted_routing.py; this test holds the expression itself, and that
 no other job names the variable.
@@ -18,7 +20,7 @@ from test_workflow_concurrency import evaluate
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 EXPRESSION = (
-    "${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
+    "${{ vars.%s == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
     " && '%s' || '%s' }}"
 )
 MOVED = 'freccia-linux'
@@ -30,6 +32,9 @@ SMALL = {
     ('repo.yml', 'conflict-markers'), ('repo.yml', 'doc-translations'), ('repo.yml', 'linux-packaging-scripts'), ('repo.yml', 'linux-release-scripts'), ('repo.yml', 'linux-scripts'),
     ('repo.yml', 'vectors-append-only'), ('repo.yml', 'words'), ('workflows.yml', 'workflow-lint'),
 }
+# The heavy jobs of a pull request and of a train: hosted unless HEAVY_LINUX_RUNNER moves them back to the big slots (a train waited 2.3 to 3.5 minutes at the 90th percentile for one).
+HEAVY_VARIABLE = 'HEAVY_LINUX_RUNNER'
+HEAVY = {('rust.yml', 'lint'), ('rust.yml', 'test'), ('web.yml', 'test'), ('tla-model.yml', 'held-owner-change')}
 # The advisory jobs that hold a runner for tens of minutes (the shards of the mutants, the web mutants): they move to slots of their own, so that a pull request's
 # six shards never hold the slots that the required checks of a train wait for.
 MUTANTS_LABEL = 'agency-mutants'
@@ -60,12 +65,13 @@ def jobs() -> list[tuple[str, str, object]]:
 
 
 def expression(job: tuple[str, str], hosted: str) -> str:
-    return EXPRESSION % (SMALL_LABEL if job in SMALL else MUTANTS_LABEL if job in MUTANTS else MOVED, hosted)
+    variable = HEAVY_VARIABLE if job in HEAVY else 'LINUX_RUNNER'
+    return EXPRESSION % (variable, SMALL_LABEL if job in SMALL else MUTANTS_LABEL if job in MUTANTS else MOVED, hosted)
 
 
-def where(label: str, moved: str = MOVED, **context: str) -> object:
+def where(label: str, moved: str = MOVED, variable: str = 'LINUX_RUNNER', **context: str) -> object:
     """What the job's runner is for a context: the variable (unset when absent), the event, and the repository of a pull request's head."""
-    return evaluate((EXPRESSION % (moved, label)).strip()[3:-2], {'github.repository': REPO, **context})
+    return evaluate((EXPRESSION % (variable, moved, label)).strip()[3:-2], {'github.repository': REPO, **context})
 
 
 class TheJobsThatCarryTheVariable(unittest.TestCase):
@@ -120,6 +126,46 @@ class TheSmallJobs(unittest.TestCase):
                 if value is not None:
                     context['vars.LINUX_RUNNER'] = value
                 self.assertEqual(where('ubuntu-latest', SMALL_LABEL, **context), 'ubuntu-latest')
+
+
+class TheHeavyJobs(unittest.TestCase):
+    """The Rust and web tests and the model checks are hosted by default and go back to the big slots only by their own variable."""
+
+    def test_they_are_the_jobs_that_name_the_heavy_variable_and_none_of_them_names_the_other_one(self):
+        named = {(workflow, job) for workflow, job, value in jobs() if HEAVY_VARIABLE in str(value)}
+        self.assertEqual(named, HEAVY)
+        self.assertLessEqual(HEAVY, set(CARRIERS))
+        self.assertFalse(HEAVY & (SMALL | MUTANTS))
+        for workflow, job, value in jobs():
+            if (workflow, job) in HEAVY:
+                with self.subTest(workflow=workflow, job=job):
+                    self.assertNotIn('vars.LINUX_RUNNER', str(value))
+
+    def test_with_no_variable_set_they_are_hosted_whatever_the_event(self):
+        for event in ('pull_request', 'push', 'merge_group'):
+            with self.subTest(event=event):
+                context = {'github.event_name': event, 'github.event.pull_request.head.repo.full_name': REPO}
+                self.assertEqual(where('ubuntu-latest', variable=HEAVY_VARIABLE, **context), 'ubuntu-latest')
+
+    def test_the_variable_of_the_other_jobs_does_not_move_them(self):
+        for event in ('pull_request', 'push', 'merge_group'):
+            with self.subTest(event=event):
+                context = {'vars.LINUX_RUNNER': 'freccia-linux', 'github.event_name': event, 'github.event.pull_request.head.repo.full_name': REPO}
+                self.assertEqual(where('ubuntu-latest', variable=HEAVY_VARIABLE, **context), 'ubuntu-latest')
+
+    def test_their_own_variable_moves_a_push_a_merge_group_and_a_pull_request_of_this_repository_back_to_the_big_slots(self):
+        for event in ('push', 'merge_group'):
+            with self.subTest(event=event):
+                self.assertEqual(where('ubuntu-latest', variable=HEAVY_VARIABLE, **{'vars.HEAVY_LINUX_RUNNER': 'freccia-linux', 'github.event_name': event}), 'freccia-linux')
+        context = {'vars.HEAVY_LINUX_RUNNER': 'freccia-linux', 'github.event_name': 'pull_request', 'github.event.pull_request.head.repo.full_name': REPO}
+        self.assertEqual(where('ubuntu-latest', variable=HEAVY_VARIABLE, **context), 'freccia-linux')
+
+    def test_a_pull_request_from_a_fork_stays_hosted_and_so_does_any_other_value(self):
+        fork = {'vars.HEAVY_LINUX_RUNNER': 'freccia-linux', 'github.event_name': 'pull_request', 'github.event.pull_request.head.repo.full_name': 'mallory/app'}
+        self.assertEqual(where('ubuntu-latest', variable=HEAVY_VARIABLE, **fork), 'ubuntu-latest')
+        for value in ('', 'ubuntu-latest', 'freccia', 'freccia-small'):
+            with self.subTest(value=value):
+                self.assertEqual(where('ubuntu-latest', variable=HEAVY_VARIABLE, **{'vars.HEAVY_LINUX_RUNNER': value, 'github.event_name': 'push'}), 'ubuntu-latest')
 
 
 class TheMutationJobs(unittest.TestCase):
