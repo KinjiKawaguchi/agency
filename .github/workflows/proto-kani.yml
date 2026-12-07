@@ -88,6 +88,6 @@ jobs:
           set -o pipefail
           python3 -I -B scripts/ci/kani_groups.py harness-args "$GROUP" > "$RUNNER_TEMP/harnesses"
           mapfile -t harnesses < "$RUNNER_TEMP/harnesses"
-          # One thread for each harness of the group, and no group has more than three: the four CPUs are not shared by more solvers than they have.
-          cargo kani -p agency-proto --lib -Z stubbing "${harnesses[@]}" --output-format terse -j 3 | tee "$RUNNER_TEMP/kani.log"
+          # One thread for each harness of the group, and no group has more than five: the four CPUs are not shared by more solvers than they have.
+          cargo kani -p agency-proto --lib -Z stubbing "${harnesses[@]}" --output-format terse -j 5 | tee "$RUNNER_TEMP/kani.log"
           python3 -I -B scripts/ci/kani_groups.py verified "$GROUP" < "$RUNNER_TEMP/kani.log"

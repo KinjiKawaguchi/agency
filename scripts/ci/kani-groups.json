@@ -1,9 +1,7 @@
 {
   "groups": {
     "chain": [
-      "proofs::succession::chain_cannot_skip_a_version_or_signature_link_signed_by_another",
-      "proofs::signatures::completion_requires_a_valid_signature",
-      "proofs::messages::message_completion_binds_body_kind_and_key"
+      "proofs::succession::chain_cannot_skip_a_version_or_signature_link_signed_by_another"
     ],
     "account": [
       "proofs::succession::chain_cannot_skip_a_version_or_signature_link_signed_by_the_account"
@@ -11,7 +9,9 @@
     "units": [
       "proofs::succession::unit_authority_is_never_root",
       "proofs::agent_unit::agent_unit_authority_is_never_root",
-      "proofs::agent_unit::a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm"
+      "proofs::agent_unit::a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm",
+      "proofs::signatures::completion_requires_a_valid_signature",
+      "proofs::messages::message_completion_binds_body_kind_and_key"
     ]
   }
 }
