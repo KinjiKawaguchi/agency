@@ -97,5 +97,32 @@ class ReadRetryTests(unittest.TestCase):
         sleep.assert_not_called()
 
 
+class TheBoundOnCalls(unittest.TestCase):
+    def test_every_attempt_of_a_read_is_spent_and_the_one_past_the_bound_is_refused_unasked(self):
+        runs = Runs(failure(502), failure(502), '{"id": 1}')
+        calls = github_api.Calls(2)
+        gh, (run_patch, sleep_patch) = gh_with(runs)
+        gh.calls = calls
+        with run_patch, sleep_patch:
+            with self.assertRaises(github_api.CallsExhausted):
+                gh.get('/repos/o/r/runs')
+        self.assertEqual((calls.made, len(runs.commands)), (2, 2))
+
+    def test_a_read_without_a_bound_is_not_counted(self):
+        runs = Runs('{"id": 1}')
+        gh, (run_patch, sleep_patch) = gh_with(runs)
+        with run_patch, sleep_patch:
+            self.assertEqual(gh.get('/repos/o/r/runs'), {'id': 1})
+
+    def test_a_write_is_not_spent_from_the_bound(self):
+        runs = Runs('')
+        calls = github_api.Calls(0)
+        gh, (run_patch, sleep_patch) = gh_with(runs)
+        gh.calls = calls
+        with run_patch, sleep_patch:
+            gh.write('POST', '/repos/o/r/issues/1/comments', {'body': 'x'})
+        self.assertEqual(calls.made, 0)
+
+
 if __name__ == '__main__':
     unittest.main()
