@@ -28,29 +28,28 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from github_api import Gh  # noqa: E402
+import pr_areas  # noqa: E402
 
 _SPEC = importlib.util.spec_from_file_location("pick_checks", HERE / "pick-checks.py")
 PICK = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = PICK
 _SPEC.loader.exec_module(PICK)
 
-# The jobs of pr.yml (`area-<job>`) of each area of the picker, in the order of the picker. Every run of pr.yml has the first six areas; the others
-# were added to it later, so a run made before has none of their jobs. A run of the desktop also had `area-desktop-installer` until the Windows
-# checks left pull requests; it is not read, so that a run before and one after both say whether the desktop was picked.
-AREA_JOBS = {
-    "repo": ("repo",), "rust": ("rust",), "apple": ("apple",), "web": ("web",), "e2e": ("e2e",), "workflows": ("workflows",),
-    "android": ("android-client", "android-inbox"), "android-protocol": ("android-protocol",),
-    "desktop": ("desktop-prototype",),
-    "desktop-words": ("desktop-words",),
-    "desktop-mutants": ("desktop-mutants",),
-    "mutation": ("mutation-rust", "mutation-web"),
-    "mutation-python": ("mutation-python",),
-    "proofs": ("proofs-tla",),
-    "kani": ("proofs-kani",),
-    "macos": ("macos",),
-    "apple-build": ("apple-build",),
-}
 PR_AREAS = ("repo", "rust", "apple", "web", "e2e", "workflows")  # the areas of the old ci.yml, and those every run of pr.yml has
+# A run of the desktop also had `area-desktop-installer` until the Windows checks left pull requests; it is not read, so that a run before and one
+# after both say whether the desktop was picked.
+NOT_READ = frozenset({"area-desktop-installer"})
+
+
+def area_jobs(areas: pr_areas.Areas) -> dict[str, tuple[str, ...]]:
+    """The jobs (`area-<job>`, without `area-`) of each area of pr.yml and pr-advisory.yml: the first six first, the others in the order of the picker,
+    and any the picker does not name at the end. Every run has the first six; the others were added later, so a run made before has none of their jobs."""
+    every = {**areas.judged, **areas.advisory}
+    order = [*PR_AREAS, *(area for area in PICK.AREAS if area not in PR_AREAS), *every]
+    return {area: tuple(job.removeprefix(pr_areas.JOB_PREFIX) for job in every[area] if job not in NOT_READ) for area in dict.fromkeys(order) if area in every}
+
+
+AREA_JOBS = area_jobs(pr_areas.read_areas())
 # The old workflows that a path filter starts, by the area the picker has for them.
 FILTERED_WORKFLOWS = {
     "android-client.yml": "android", "android-inbox.yml": "android", "android-protocol.yml": "android-protocol", "release-android.yml": "android",

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -105,7 +107,7 @@ class WhatIsStale(unittest.TestCase):
 
 
 class TheGradleCaches(unittest.TestCase):
-    KINDS = ('android-client-gradle-Linux-X64', 'android-inbox-gradle-Linux-X64', 'android-inbox-wrapper-Linux-X64', 'android-mock-gradle-Linux-X64', 'android-protocol-gradle-Linux-X64', 'gradle-wrapper-Linux-X64',
+    KINDS = ('android-inbox-gradle-Linux-X64', 'android-inbox-wrapper-Linux-X64', 'android-protocol-gradle-Linux-X64', 'gradle-wrapper-Linux-X64',
              'setup-java-Linux-x64-gradle', 'setup-java-Linux-x64-gradle-wrapper')
 
     def test_each_gradle_key_keeps_its_newest_entry_on_main(self) -> None:
@@ -127,6 +129,26 @@ class TheGradleCaches(unittest.TestCase):
                   cache(3, 'android-inbox-gradle-Linux-X64-' + HASH[:63], 3), cache(4, 'android-inbox-gradle-Linux-X64-' + HASH[:63], 4),
                   cache(5, f'android-inbox-gradle-Linux-X64-{HASH}-extra', 5), cache(6, f'android-inbox-gradle-Linux-X64-{HASH}-extra', 6)]
         self.assertEqual(pc.stale(caches), [])
+
+
+class TheRetiredCaches(unittest.TestCase):
+    def test_every_entry_of_a_cache_no_job_uses_any_more_goes_the_newest_too_on_every_ref(self) -> None:
+        caches = [cache(1, gradle('android-mock-gradle-Linux-X64', 1), 1), cache(2, gradle('android-mock-gradle-Linux-X64', 2), 2), cache(3, gradle('android-mock-gradle-Linux-X64', 3), 3, ref='refs/pull/9/merge'),
+                  cache(4, gradle('android-client-gradle-Linux-X64', 1), 4), cache(5, gradle('android-client-gradle-Linux-X64', 2), 5)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2, 3, 4, 5])
+
+    def test_the_entries_of_the_cache_that_replaced_it_and_a_key_that_only_looks_like_it_stay(self) -> None:
+        caches = [cache(1, gradle('android-inbox-gradle-Linux-X64', 1), 1), cache(2, f'android-mock-gradle-Linux-X64-{HASH[:63]}', 2), cache(3, f'android-mock-gradle-Linux-X64-{HASH}-extra', 3),
+                  cache(4, f'android-mocks-gradle-Linux-X64-{HASH}', 4)]
+        self.assertEqual(pc.stale(caches), [])
+
+    def test_an_entry_that_is_retired_and_a_kind_that_keeps_its_newest_are_listed_once_each(self) -> None:
+        caches = [cache(1, gradle('android-mock-gradle-Linux-X64', 1), 1), cache(2, gradle('android-inbox-gradle-Linux-X64', 1), 1), cache(3, gradle('android-inbox-gradle-Linux-X64', 2), 2)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2])
+
+    def test_a_retired_entry_is_not_counted_in_what_is_left(self) -> None:
+        caches = [cache(1, gradle('android-mock-gradle-Linux-X64', 1), 1, size=4096), cache(2, gradle('android-inbox-gradle-Linux-X64', 1), 1, size=1024)]
+        self.assertIn('1 caches left, 1.00 GB', run(FakeGh(caches))[1])
 
 
 def apple(n: int, week: int = 49) -> str:
@@ -197,7 +219,7 @@ class ThePeak(unittest.TestCase):
 
     def test_the_peak_is_what_is_left_plus_the_newest_rust_entry_of_each_cache_once_more(self) -> None:
         caches = [self.rust(1, 'a', 2 * self.GB), self.rust(2, 'b', 1 * self.GB), cache(3, 'robolectric-sdk-15-robolectric-1-2-i7', 1, size=1 * self.GB)]
-        self.assertIn('peak at a new toolchain: 7.00 GB, under the 10 GB', run(FakeGh(caches))[1])
+        self.assertIn('peak at a new toolchain, no prune between the saves: 7.00 GB, under the 10 GB', run(FakeGh(caches))[1])
 
     def test_only_the_rust_caches_are_counted_again(self) -> None:
         self.assertEqual(pc.rust_generation_bytes([cache(1, 'kani-build-Linux-X64-0.68.0-2026-W49', 1, size=500), cache(2, 'apple-package-Linux-X64-a', 1, size=500),
@@ -216,10 +238,25 @@ class ThePeak(unittest.TestCase):
         caches = [self.rust(1, 'a', 3 * self.GB), self.rust(2, 'b', 3 * self.GB)]
         status, output = run(FakeGh(caches))
         self.assertEqual(status, 0, 'the exit status is the budget\'s: 6 GB is under it')
-        self.assertIn('peak at a new toolchain: 12.00 GB, OVER the 10 GB by 2.00 GB', output)
+        self.assertIn('peak at a new toolchain, no prune between the saves: 12.00 GB, OVER the 10 GB by 2.00 GB', output)
 
     def test_exactly_ten_gb_is_not_over(self) -> None:
         self.assertIn('10.00 GB, under the 10 GB', run(FakeGh([self.rust(1, 'a', 5 * self.GB)]))[1])
+
+    def test_with_the_saves_apart_only_the_largest_rust_entry_exists_twice(self) -> None:
+        caches = [self.rust(1, 'a', 3 * self.GB), self.rust(2, 'b', 3 * self.GB), self.rust(3, 'c', 1 * self.GB)]
+        self.assertEqual(pc.largest_rust_generation_bytes(caches), 3 * self.GB * MB)
+        output = run(FakeGh(caches))[1]
+        self.assertIn('peak with the saves apart (the push run prunes every 20 s): 10.00 GB, under the 10 GB', output)
+        self.assertIn('peak at a new toolchain, no prune between the saves: 14.00 GB, OVER the 10 GB by 4.00 GB', output)
+
+    def test_with_the_saves_apart_it_says_over_by_how_much_too(self) -> None:
+        output = run(FakeGh([self.rust(1, 'a', 6 * self.GB)]))[1]
+        self.assertIn('peak with the saves apart (the push run prunes every 20 s): 12.00 GB, OVER the 10 GB by 2.00 GB', output)
+
+    def test_no_rust_cache_means_no_second_generation(self) -> None:
+        self.assertEqual(pc.largest_rust_generation_bytes([cache(1, 'kani-build-Linux-X64-0.68.0-2026-W49', 1)]), 0)
+        self.assertEqual(pc.largest_rust_generation_bytes([]), 0)
 
     def test_the_limit_is_the_10_gb_of_the_repository(self) -> None:
         self.assertEqual(pc.LIMIT_GB, 10)
@@ -239,14 +276,13 @@ class TheWorkflow(unittest.TestCase):
         self.assertEqual(triggers['push'], {'branches': ['main']})
         self.assertEqual(triggers['schedule'], [{'cron': '7,37 * * * *'}])
 
-    def test_the_run_of_a_push_waits_for_main_before_it_prunes_and_the_backstop_does_not_wait(self) -> None:
+    def test_the_run_of_a_push_prunes_while_main_goes_on_and_once_more_after_and_the_backstop_does_not_wait(self) -> None:
         steps = self.job[1]['steps']
         names = [step.get('name', '') for step in steps]
-        wait, prune = (next(i for i, name in enumerate(names) if name.startswith(start)) for start in ("Wait for main's run", 'Delete the older entries'))
-        self.assertLess(wait, prune)
-        self.assertEqual(steps[wait]['if'], "github.event_name == 'push'")
-        self.assertIn('--workflow main.yml --commit "$COMMIT"', steps[wait]['run'])
-        self.assertIn('gh run watch', steps[wait]['run'])
+        loop, prune = (next(i for i, name in enumerate(names) if name.startswith(start)) for start in ('Delete the replaced entries while main', 'Delete the older entries'))
+        self.assertLess(loop, prune)
+        self.assertEqual(steps[loop]['if'], "github.event_name == 'push'")
+        self.assertIn('--workflow main.yml --commit "$COMMIT"', steps[loop]['run'])
         self.assertNotIn('if', steps[prune])
 
     def test_the_wait_of_a_push_does_not_hold_the_backstop_and_fits_the_time_limit_of_the_job(self) -> None:
@@ -257,6 +293,70 @@ class TheWorkflow(unittest.TestCase):
         self.assertEqual(self.job[1]['if'], "github.ref == 'refs/heads/main'")
         self.assertEqual(self.job[1]['permissions'], {'actions': 'write', 'contents': 'read'})
         self.assertRegex(self.job[1]['runs-on'], r'^ubuntu-(latest|\d\d\.\d\d)$')
+
+
+class TheLoop(unittest.TestCase):
+    """The step of a push, run with a `gh`, a `python3` and a `sleep` that are stand-ins: what it asks, how often it prunes, and when it stops."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        parsed = yaml.safe_load((ROOT / '.github' / 'workflows' / 'prune-caches.yml').read_text())
+        cls.script = next(step['run'] for step in parsed['jobs']['prune']['steps'] if step.get('name', '').startswith('Delete the replaced entries'))
+
+    def run_step(self, statuses: list[str], run_id: str = '77', view_fails: bool = False) -> tuple[int, str, list[str]]:
+        with tempfile.TemporaryDirectory() as folder:
+            bin_dir = Path(folder)
+            log = bin_dir / 'log'
+            (bin_dir / 'statuses').write_text('\n'.join(statuses) + '\n')
+            (bin_dir / 'gh').write_text(
+                '#!/bin/bash\n'
+                f'echo "gh $*" >> "{log}"\n'
+                f'case "$*" in\n  "run list"*) echo "{run_id}" ;;\n'
+                f'  "run view"*) {"exit 1" if view_fails else f"head -n 1 {bin_dir}/statuses; sed -i 1d {bin_dir}/statuses"} ;;\nesac\n')
+            (bin_dir / 'python3').write_text(f'#!/bin/bash\necho "python3 $*" >> "{log}"\necho "deleting v0-rust-x-1 (refs/heads/main, 5 MB)"\necho "some table line"\n')
+            (bin_dir / 'sleep').write_text(f'#!/bin/bash\necho "sleep $*" >> "{log}"\n')
+            for name in ('gh', 'python3', 'sleep'):
+                (bin_dir / name).chmod(0o755)
+            env = {'PATH': f'{bin_dir}:{os.environ["PATH"]}', 'REPO': 'o/r', 'COMMIT': 'abc'}
+            done = subprocess.run(['bash', '-e', '-c', self.script], env=env, capture_output=True, text=True, timeout=30)
+            self.assertTrue(log.exists(), f'the step ran no stand-in: exit {done.returncode}, stderr: {done.stderr}')
+            return done.returncode, done.stdout, log.read_text().splitlines()
+
+    def test_it_prunes_once_for_each_look_at_a_run_that_goes_on_and_stops_when_it_has_ended(self) -> None:
+        status, output, log = self.run_step(['in_progress', 'queued', 'in_progress', 'completed'])
+        self.assertEqual(status, 0)
+        self.assertEqual(sum(line.startswith('python3 ') for line in log), 3)
+        self.assertEqual([line for line in log if line.startswith('sleep ')], ['sleep 20'] * 3)
+        self.assertEqual(sum(line.startswith('gh run view') for line in log), 4)
+
+    def test_it_asks_for_the_run_of_the_commit_and_for_nothing_else_of_it_but_its_status(self) -> None:
+        _, _, log = self.run_step(['completed'])
+        self.assertEqual(log[0], 'gh run list --repo o/r --workflow main.yml --commit abc --event push --json databaseId --jq .[0].databaseId // empty')
+        self.assertEqual(log[1], 'gh run view 77 --repo o/r --json status --jq .status')
+
+    def test_a_run_that_has_ended_at_once_is_not_pruned_by_the_loop_since_the_step_after_it_does(self) -> None:
+        _, _, log = self.run_step(['completed'])
+        self.assertFalse(any(line.startswith('python3') for line in log))
+
+    def test_only_the_lines_of_what_was_deleted_are_printed(self) -> None:
+        _, output, _ = self.run_step(['in_progress', 'completed'])
+        self.assertIn('deleting v0-rust-x-1', output)
+        self.assertNotIn('some table line', output)
+
+    def test_a_run_that_does_not_appear_is_not_waited_for_and_nothing_is_pruned_by_the_loop(self) -> None:
+        status, output, log = self.run_step(['in_progress'], run_id='')
+        self.assertEqual(status, 0)
+        self.assertIn('pruning without waiting', output)
+        self.assertFalse(any(line.startswith(('python3', 'gh run view')) for line in log))
+
+    def test_a_status_that_cannot_be_read_ends_the_loop_and_the_step_goes_on(self) -> None:
+        status, output, log = self.run_step([], view_fails=True)
+        self.assertEqual(status, 0)
+        self.assertIn('cannot be read: pruning now', output)
+        self.assertEqual(sum(line.startswith('gh run view') for line in log), 1)
+
+    def test_the_wait_is_twenty_seconds_so_that_the_calls_are_six_a_minute(self) -> None:
+        self.assertIn('sleep 20', self.script)
 
 
 class TheRun(unittest.TestCase):

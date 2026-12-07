@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -40,13 +41,6 @@ WORKFLOW_OF = {
     'area-proofs-kani': 'proto-kani.yml',
     'area-proofs-tla': 'tla-model.yml',
     'area-macos': 'macos.yml',
-}
-
-
-# The condition of a job that is not only "its area is picked". A pick made by a picker that had no area `kani` has no output for it, and the Kani proofs ran
-# with the TLA+ models then (the area `proofs`): the pull request that adds the area is judged by that picker. The follow-up pull request removes the second term.
-CONDITION_OF = {
-    'area-proofs-kani': "needs.changes.outputs.kani == 'true' || (needs.changes.outputs.kani == '' && needs.changes.outputs.proofs == 'true')",
 }
 
 
@@ -268,7 +262,7 @@ class PrYml(unittest.TestCase):
                 with self.subTest(area=area, job=job):
                     self.assertIn(job, self.jobs)
                     self.assertEqual(self.jobs[job]['needs'], 'changes')
-                    self.assertEqual(self.jobs[job]['if'], CONDITION_OF.get(job, f"needs.changes.outputs.{area} == 'true'"))
+                    self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
                     self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
                     self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
 
@@ -360,7 +354,7 @@ class PrYml(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('pick_checks', picker)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        for path in ('scripts/ci/pr_result.py', '.github/workflows/pr.yml'):
+        for path in ('scripts/ci/pr_result.py', 'scripts/ci/pr_areas.py', '.github/workflows/pr.yml'):
             flags, _ = module.pick([path])
             self.assertTrue(all(flags.values()), path)
 
@@ -576,6 +570,116 @@ class PrAdvisoryYml(unittest.TestCase):
     def test_it_listens_to_pull_requests_only_and_no_job_takes_a_secret_or_a_write(self) -> None:
         self.assertEqual(set(self.document[True]), {'pull_request'})
         self.assertEqual(self.document['permissions'], {'contents': 'read'})
+
+
+class FlakyGh(RESULT.Gh):
+    """GitHub's API as `gh api` answers it: each path has the answers in `plan` one after another (an error text for a failed call), and the last one repeats."""
+
+    plan: dict[str, list] = {}
+    calls: list[str] = []
+    filters: list[str] = []
+
+    def _run(self, command: list[str]) -> str:
+        path = next(part for part in command if part.startswith('repos/'))
+        self.calls.append(path)
+        self.filters.append(command[command.index('--jq') + 1] if '--jq' in command else '')
+        answers = next(value for key, value in self.plan.items() if key in path)
+        answer = answers.pop(0) if len(answers) > 1 else answers[0]
+        if isinstance(answer, str) and answer.startswith('HTTP'):
+            raise subprocess.CalledProcessError(1, command, output='', stderr=f'gh: Server Error ({answer})')
+        return answer if isinstance(answer, str) else json.dumps(answer) if not command[:3] == ['gh', 'api', '--paginate'] else '\n'.join(json.dumps(item) for item in answer)
+
+
+class TheReadsOfGitHub(unittest.TestCase):
+    """The reads that decide the required check go through github_api.Gh: a server error is asked again, and one that stays is an error, which the callers turn into a red result."""
+
+    def setUp(self) -> None:
+        self.original, self.sleep = RESULT.Gh, time.sleep
+        RESULT.Gh = FlakyGh
+        FlakyGh.calls = []
+        github_api = sys.modules['github_api']
+        self.pause = github_api.time.sleep
+        github_api.time.sleep = lambda seconds: None
+
+    def tearDown(self) -> None:
+        RESULT.Gh = self.original
+        sys.modules['github_api'].time.sleep = self.pause
+
+    READS = (
+        ('read_jobs', ('acme/app', '5'), '/jobs?', {'jobs': [{'name': 'a'}]}, [{'name': 'a'}]),
+        ('read_runs', ('acme/app', 'abc'), '/actions/runs?', {'workflow_runs': [{'id': 1}]}, [{'id': 1}]),
+        ('read_check_runs', ('acme/app', 'abc'), '/check-runs?', {'check_runs': [{'id': 2}]}, [{'id': 2}]),
+    )
+
+    def test_each_list_read_takes_the_items_of_the_list_that_its_endpoint_names(self) -> None:
+        for name, arguments, marker, body, _ in self.READS:
+            with self.subTest(name):
+                FlakyGh.filters = []
+                FlakyGh.plan = {marker: [body[next(iter(body))]]}
+                getattr(RESULT, name)(*arguments)
+                self.assertEqual(FlakyGh.filters, [f'.{next(iter(body))}[]'])
+
+    def test_each_list_read_is_asked_again_after_a_server_error_and_returns_what_the_next_answer_holds(self) -> None:
+        for name, arguments, marker, body, expected in self.READS:
+            with self.subTest(name):
+                FlakyGh.calls = []
+                FlakyGh.plan = {marker: ['HTTP 502', 'HTTP 503', body[next(iter(body))]]}
+                self.assertEqual(getattr(RESULT, name)(*arguments), expected)
+                self.assertEqual(len(FlakyGh.calls), 3)
+
+    def test_the_steps_of_a_job_are_asked_again_after_a_server_error(self) -> None:
+        FlakyGh.calls = []
+        FlakyGh.plan = {'/actions/jobs/': ['HTTP 500', {'steps': [{'name': 'verdict', 'conclusion': 'success'}]}]}
+        self.assertEqual(RESULT.read_steps('acme/app', {'id': 9}), [{'name': 'verdict', 'conclusion': 'success'}])
+        self.assertEqual(len(FlakyGh.calls), 2)
+
+    def test_a_server_error_that_stays_is_an_error_after_three_asks(self) -> None:
+        for name, arguments, marker, _, _ in self.READS:
+            with self.subTest(name):
+                FlakyGh.calls = []
+                FlakyGh.plan = {marker: ['HTTP 502']}
+                with self.assertRaises(subprocess.CalledProcessError):
+                    getattr(RESULT, name)(*arguments)
+                self.assertEqual(len(FlakyGh.calls), 3)
+
+    def test_an_error_that_is_not_a_server_error_is_not_asked_again(self) -> None:
+        FlakyGh.plan = {'/jobs?': ['HTTP 404']}
+        FlakyGh.calls = []
+        with self.assertRaises(subprocess.CalledProcessError):
+            RESULT.read_jobs('acme/app', '5')
+        self.assertEqual(len(FlakyGh.calls), 1)
+
+    def test_steps_that_are_not_a_list_of_objects_are_an_error(self) -> None:
+        for answer in ({'steps': None}, {'steps': ['x']}, {'other': 1}, []):
+            with self.subTest(answer=answer):
+                FlakyGh.plan = {'/actions/jobs/': [answer]}
+                with self.assertRaises(ValueError):
+                    RESULT.read_steps('acme/app', {'id': 9})
+
+    def test_a_mirror_that_cannot_read_after_the_asks_fails_closed(self) -> None:
+        FlakyGh.plan = {'/actions/runs?': ['HTTP 502'], '/check-runs?': ['HTTP 502']}
+        environment = {'REPO': 'acme/app', 'HEAD_SHA': 'abc', 'RUN_ID': '7', 'CHECK': 'pr-result', 'GITHUB_WORKFLOW': 'pr'}
+        with unittest.mock.patch.dict(os.environ, environment):
+            import contextlib
+            import io
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                status = RESULT.main(['pr_result.py', 'mirror'])
+        self.assertEqual(status, 1)
+        self.assertIn('cannot be read', buffer.getvalue())
+
+    def test_a_mirror_that_reads_after_one_server_error_goes_on(self) -> None:
+        FlakyGh.plan = {'/actions/runs?': ['HTTP 502', [{'id': 7, 'status': 'completed', 'name': 'pr'}]],
+                        '/check-runs?': [[{'id': 3, 'status': 'completed', 'conclusion': 'success', 'name': 'pr-result', 'completed_at': '2026-12-07T10:00:00Z', 'check_suite': {'id': 1}}]],
+                        '/actions/jobs/': [{'steps': [{'name': 'verdict', 'conclusion': 'success'}]}]}
+        environment = {'REPO': 'acme/app', 'HEAD_SHA': 'abc', 'RUN_ID': '7', 'CHECK': 'pr-changes', 'GITHUB_WORKFLOW': 'pr'}
+        with unittest.mock.patch.dict(os.environ, environment):
+            import contextlib
+            import io
+            with contextlib.redirect_stdout(io.StringIO()):
+                RESULT.main(['pr_result.py', 'mirror'])
+        self.assertTrue(any('/actions/runs?' in call for call in FlakyGh.calls))
+        self.assertEqual(sum('/actions/runs?' in call for call in FlakyGh.calls), 2, 'the read of the runs was asked again once')
 
 
 if __name__ == '__main__':

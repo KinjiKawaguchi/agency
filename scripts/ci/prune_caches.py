@@ -15,8 +15,8 @@ already (404) is not an error.
 It never deletes the newest entry of a kind to make room: that is the entry the next run restores. What is left is listed by kind, and the run fails when it is over the budget
 (8 GB of the 10 the repository has, so that a generation or two of the big ones fit before the next run of this): a pull request that adds a cache shows up as a red run that
 names the biggest kinds, and not as GitHub evicting an entry that no run has read yet. A new Rust toolchain (or a change of Cargo.lock for one of them) saves a new generation
-of every Rust cache beside the old one until this run deletes it, so it also prints the peak (what is left plus the newest entry of each Rust cache, once more) and says
-when that is over the 10 GB: GitHub evicts then, whatever it has read least recently (agency#3471). It tells and does not fail: the exit status is the budget's.
+of every Rust cache beside the old one until this run deletes it, so it also prints the peak (what is left plus the newest entry of each Rust cache, once more; and plus the largest one only, which is what
+the push run of prune-caches.yml leaves, since it deletes each replaced entry within 20 seconds of its replacement) and says when that is over the 10 GB: GitHub evicts then, whatever it has read least recently (agency#3471). It tells and does not fail: the exit status is the budget's.
 """
 from __future__ import annotations
 
@@ -36,11 +36,13 @@ BUDGET_GB = 8
 LIMIT_GB = 10
 RUST_KEY = re.compile(r'^(v0-rust-.+)-[0-9a-f]{8}-[0-9a-f]{8}$')
 GRADLE_KEY = re.compile(
-    r'^((?:android-(?:client|inbox|mock|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|gradle-wrapper-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))-[0-9a-f]{64}$'
+    r'^((?:android-(?:inbox|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|gradle-wrapper-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))-[0-9a-f]{64}$'
 )
 APPLE_KEY = re.compile(r'^(apple-package-[A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9a-f]{16}-[0-9a-f]{64}-\d{4}-W\d{2}$')
 ROBOLECTRIC_KEY = re.compile(r'^(robolectric-sdk)-\d+-robolectric-\d+-i\d+$')
 KANI_KEY = re.compile(r'^(kani-build-[A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9][0-9.]*-\d{4}-W\d{2}$')
+# Caches that no job saves or restores any more: every entry of them goes, the newest too (agency#3471: the WebView job and the Kotlin client job restore the entry of compose-inbox).
+RETIRED_KEYS = tuple(re.compile(rf'^android-{job}-gradle-[A-Za-z0-9]+-[A-Za-z0-9]+-[0-9a-f]{{64}}$') for job in ('mock', 'client'))
 NATIVE_KEY = re.compile(r'^(android-native-(?:host|android))-[0-9a-f]{24}$')
 # Each kind with the least it keeps: the native outputs are a megabyte a generation, and a pull request on an older main may still read the one before.
 KINDS = ((RUST_KEY, 1), (GRADLE_KEY, 1), (APPLE_KEY, 1), (ROBOLECTRIC_KEY, 1), (KANI_KEY, 1), (NATIVE_KEY, 2))
@@ -65,7 +67,7 @@ def stale(caches: list[dict], keep: int = KEEP) -> list[dict]:
             group = (found[0], cache.get('ref', ''))
             groups[group].append(cache)
             least[group] = found[1]
-    older = []
+    older = [cache for cache in caches if any(retired.match(cache.get('key', '')) for retired in RETIRED_KEYS)]
     for group, members in groups.items():
         newest_first = sorted(members, key=lambda one: (one['created_at'], one['id']), reverse=True)
         kept_keys = list(dict.fromkeys(one['key'] for one in newest_first))[:max(keep, least[group])]
@@ -103,23 +105,38 @@ def describe(cache: dict) -> str:
     return f"{cache['key']} ({cache['ref']}, {round(cache['size_in_bytes'] / 1048576)} MB, saved {cache['created_at']})"
 
 
-def rust_generation_bytes(left: list[dict]) -> int:
-    """The size of the newest entry of each Rust cache on each ref: what a new toolchain, which changes the key of every one of them, saves while the old ones still exist."""
+def newest_rust_entries(left: list[dict]) -> list[dict]:
+    """The newest entry of each Rust cache on each ref."""
     newest: dict[tuple[str, str], dict] = {}
     for cache in left:
         match = RUST_KEY.match(cache.get('key', ''))
         group = (match.group(1), cache.get('ref', '')) if match else None
         if group and (group not in newest or (cache['created_at'], cache['id']) > (newest[group]['created_at'], newest[group]['id'])):
             newest[group] = cache
-    return sum(cache['size_in_bytes'] for cache in newest.values())
+    return list(newest.values())
 
 
-def peak_line(left: list[dict]) -> str:
-    """What the repository holds at the moment every Rust cache has saved its next generation beside the one it replaces, against the 10 GB at which GitHub evicts the entry read least recently."""
+def rust_generation_bytes(left: list[dict]) -> int:
+    """What a new toolchain, which changes the key of every Rust cache, saves while the old ones still exist."""
+    return sum(cache['size_in_bytes'] for cache in newest_rust_entries(left))
+
+
+def largest_rust_generation_bytes(left: list[dict]) -> int:
+    """What one Rust cache saves beside the one it replaces: the most that exists twice when the push run deletes each replaced entry within seconds of its replacement."""
+    return max((cache['size_in_bytes'] for cache in newest_rust_entries(left)), default=0)
+
+
+def verdict_of(peak_gb: float) -> str:
+    return f'OVER the {LIMIT_GB} GB by {peak_gb - LIMIT_GB:.2f} GB: GitHub then evicts the entries read least recently, whatever they are' if peak_gb > LIMIT_GB else f'under the {LIMIT_GB} GB'
+
+
+def peak_lines(left: list[dict]) -> list[str]:
+    """What the repository holds against the 10 GB at which GitHub evicts the entry read least recently: if every Rust cache has saved its next generation beside the one it replaces (a new
+    toolchain, and no prune between the saves), and if only the largest has (the push run of prune-caches.yml deletes each replaced entry within 20 seconds of its replacement)."""
     now = sum(cache['size_in_bytes'] for cache in left)
-    peak = (now + rust_generation_bytes(left)) / 1073741824
-    verdict = f'OVER the {LIMIT_GB} GB by {peak - LIMIT_GB:.2f} GB: GitHub then evicts the entries read least recently, whatever they are' if peak > LIMIT_GB else f'under the {LIMIT_GB} GB'
-    return f'peak at a new toolchain: {peak:.2f} GB, {verdict}'
+    together, apart = ((now + extra) / 1073741824 for extra in (rust_generation_bytes(left), largest_rust_generation_bytes(left)))
+    return [f'peak at a new toolchain, no prune between the saves: {together:.2f} GB, {verdict_of(together)}',
+            f'peak with the saves apart (the push run prunes every 20 s): {apart:.2f} GB, {verdict_of(apart)}']
 
 
 def over_budget(left: list[dict], budget_gb: float) -> bool:
@@ -128,7 +145,7 @@ def over_budget(left: list[dict], budget_gb: float) -> bool:
     print('left, by kind (size, entries):')
     print('\n'.join(table(left)))
     print(f'{len(left)} caches left, {total / 1073741824:.2f} GB of a budget of {budget_gb:g} GB')
-    print(peak_line(left))
+    print('\n'.join(peak_lines(left)))
     if total <= budget_gb * 1073741824:
         return False
     print(f'over the budget by {total / 1073741824 - budget_gb:.2f} GB: the newest entry of a kind is never deleted, so a cache has to shrink (the biggest kinds are first in the table)')

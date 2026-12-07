@@ -7,6 +7,7 @@ silently make nothing advisory under that name, so every name must be a check so
 from __future__ import annotations
 
 import re
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +17,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 LIST = ROOT / '.github' / 'advisory-checks'
 WORKFLOWS = ROOT / '.github' / 'workflows'
+sys.path.insert(0, str(ROOT / 'scripts' / 'ci'))
+
+import pr_areas  # noqa: E402
 
 
 def names_of(text: str) -> list[str]:
@@ -87,7 +91,8 @@ def covers(listed: str, check: str) -> bool:
 class TheEntryIsJudged(unittest.TestCase):
     """pr-result is the one required check (agency#1837): what it stands for is judged, and only the mutants (the desktop's too) and the macOS tests report beside it."""
 
-    ADVISORY_JOBS = {'area-mutation-rust', 'area-mutation-python', 'area-desktop-mutants', 'area-macos'}
+    # The jobs of the areas of pr-advisory.yml: an area there reports beside pr-result, so the merge daemon must not wait for its checks either.
+    ADVISORY_JOBS = pr_areas.read_areas(WORKFLOWS).advisory_jobs
 
     def test_only_the_checks_of_the_mutation_and_macos_jobs_of_the_entry_are_advisory(self) -> None:
         produced = {name for name in check_names(WORKFLOWS) if name.startswith('area-') or name in ('changes', 'pr-result')}

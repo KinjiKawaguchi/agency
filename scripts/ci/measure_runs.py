@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -90,8 +91,18 @@ def runs_in(gh, repo: str, start: datetime, end: datetime) -> list[dict]:
     return found
 
 
+def jobs_of(gh, repo: str, run: dict) -> list[dict] | None:
+    """The jobs of a run, or nothing when GitHub cannot answer for it: it answers some runs with a server error each time, and one such run must not end the count."""
+    try:
+        return gh.get(f'/repos/{repo}/actions/runs/{run["id"]}/jobs?per_page=100&filter=latest&head_sha={run["head_sha"]}')['jobs']
+    except subprocess.CalledProcessError:
+        return None
+
+
 def measure_run(gh, repo: str, run: dict) -> Measured | None:
-    jobs = gh.get(f'/repos/{repo}/actions/runs/{run["id"]}/jobs?per_page=100&filter=latest&head_sha={run["head_sha"]}')['jobs']
+    jobs = jobs_of(gh, repo, run)
+    if jobs is None:
+        return None
     done = [job for job in jobs if job.get('completed_at') and job.get('started_at')]
     result = next((job for job in done if job['name'] == 'pr-result'), None)
     if result is None:
@@ -127,7 +138,7 @@ def waits_by_runner(measured: list[Measured]) -> list[tuple[str, int, float, flo
 
 
 def report(measured: list[Measured], repo: str, start: datetime, end: datetime, left_out: int) -> str:
-    lines = [f'### How long the checks take in {repo}', '', f'Window: {start.isoformat()} up to {end.isoformat()}. {left_out} runs had no finished `pr-result` and are left out.', '']
+    lines = [f'### How long the checks take in {repo}', '', f'Window: {start.isoformat()} up to {end.isoformat()}. {left_out} runs had no finished `pr-result`, or their jobs could not be read, and are left out.', '']
     for kind in KINDS:
         own = [one for one in measured if one.kind == kind]
         lines += [f'**{kind} runs** ({len(own)} measured)', '']
