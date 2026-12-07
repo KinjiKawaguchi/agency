@@ -13,6 +13,7 @@ import type { PanelState } from '../../../bindings/PanelState'
 import type { Part } from '../../../bindings/Part'
 import type { PluginAttachment } from '../../../bindings/PluginAttachment'
 import type { RuleKind } from '../../../bindings/RuleKind'
+import type { RuleLimit } from '../../../bindings/RuleLimit'
 import type { RuleState } from '../../../bindings/RuleState'
 import type { RuleUnit } from '../../../bindings/RuleUnit'
 import type { SettingValue } from '../../../bindings/SettingValue'
@@ -47,6 +48,10 @@ const panelShape = obj<Panel>({
   // The parts are drawn by the inbox's explanation, which keeps only what it can draw of each.
   parts: maybe(list(anything<Part>())),
   rules: list(ruleShape),
+  // What a save of the unit's own attachment sends back: only on the panel of the unit's own attachment, and `settings` not for a plugin with keys.
+  onBroken: maybe(list(word<OnBroken>())),
+  limits: maybe(list(obj<RuleLimit>({ rule: text, limit: text }))),
+  settings: maybe(dict(anything<SettingValue>())),
 })
 
 const checkedPanels = reading<UnitPlugins>(obj<UnitPlugins>({ org: text, unit: text, panels: list(panelShape) }), 'unit plugins')
