@@ -3,6 +3,7 @@ import sample from '../../../../testdata/plugins.sample.json' with { type: 'json
 import { createApiClient } from '../../api/client'
 import { unitPluginsCalls } from '../../api/calls/unitPlugins'
 import { createMockNode, MOCK_TOKEN } from '../node'
+import { optionsFromQuery, queryOfFeatures } from './index'
 
 const nodeWith = (options: Parameters<typeof createMockNode>[0]) => {
   const node = createMockNode(options)
@@ -50,5 +51,21 @@ describe('the mock node’s plugins of a unit', () => {
   it('does not serve the routes to a node without the capability', async () => {
     const { api } = nodeWith({})
     await expect(api.calls(unitPluginsCalls).unitPlugins('acme', 'app')).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('the address that switches the mock node’s plugins on', () => {
+  const off = { evaluation: false, activity: false, usage: false, participants: false, outcomes: false, webPush: false, webPushFailing: false }
+
+  it('gives the list with `plugins=1`, and the panels and attachments of the sample too with `pluginPanels=1`', () => {
+    expect(optionsFromQuery(new URLSearchParams('plugins=1'), off)).toMatchObject({ plugins: 'sample' })
+    expect(optionsFromQuery(new URLSearchParams('plugins=1'), off)).not.toHaveProperty('unitPanels')
+    expect(optionsFromQuery(new URLSearchParams('plugins=1&pluginPanels=1'), off)).toMatchObject({ plugins: 'sample', unitPanels: 'sample', orgAttachments: 'sample' })
+    expect(optionsFromQuery(new URLSearchParams('pluginPanels=1'), off)).not.toHaveProperty('unitPanels')
+  })
+
+  it('writes both back as the address that asked for them', () => {
+    expect(queryOfFeatures({ plugins: 'sample', unitPanels: 'sample', orgAttachments: 'sample' })).toEqual(expect.arrayContaining([['plugins', '1'], ['pluginPanels', '1']]))
+    expect(queryOfFeatures({ plugins: 'sample' })).not.toEqual(expect.arrayContaining([['pluginPanels', '1']]))
   })
 })
