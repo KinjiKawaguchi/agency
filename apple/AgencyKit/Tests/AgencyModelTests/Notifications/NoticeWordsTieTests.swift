@@ -32,6 +32,7 @@ struct NoticeWordsTieTests {
             ("addMember", ["Carol", "carol"], W.addMember(label: "Carol", member: "carol")),
             ("addDevice", ["Pixel", "bob"], W.addDevice(label: "Pixel", member: "bob")),
             ("removeDevice", ["d-1", "bob"], W.removeDevice(device: "d-1", member: "bob")),
+            ("renameDevice", ["d-1", "Work phone", "bob"], W.renameDevice(device: "d-1", label: "Work phone", member: "bob")),
         ])
     }
 

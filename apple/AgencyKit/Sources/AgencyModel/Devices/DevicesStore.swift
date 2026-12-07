@@ -70,12 +70,20 @@ public final class DevicesStore {
     public private(set) var removalFailures: [String: String] = [:]
     /// What was said of the last removal that took effect. The device has left the list by then, so it has no row to say it on.
     public private(set) var removedNotice: String?
+    /// The devices being renamed, by row id. One rename at a time for each.
+    public internal(set) var renaming: Set<String> = []
+    /// What was said of the last rename of each device, by row id, one line each: where it waits for the root key's node (with the command), where it failed, where this
+    /// app cannot sign, and which orgs still give the old name. It stays until the device is renamed again or leaves the list.
+    public internal(set) var renameNotes: [String: [String]] = [:]
+    public internal(set) var renameFailures: [String: String] = [:]
+    /// What was said of the last rename that took effect in some org or in all, until it is dismissed.
+    public internal(set) var renamedNotice: String?
     /// This device's own removal took effect (it is not held by the root's node): its key can never sign again, and the shell makes a new one.
     public private(set) var didRemoveThisDevice = false
 
     @ObservationIgnored private let source: any DevicesSource
     @ObservationIgnored private let adder: any DeviceApprover
-    @ObservationIgnored private let ownKey: String
+    @ObservationIgnored let ownKey: String
     /// Whether this device's key is kept in hardware, which a first device's approval needs (the node refuses any other).
     @ObservationIgnored private let isKeyInHardware: Bool
     /// Whether the node lists `firstDeviceApproval`, as of the last read that could say.
@@ -83,9 +91,12 @@ public final class DevicesStore {
     /// The key this app had before it was moved to a new one, while its handle is kept: the row that lists it is named.
     @ObservationIgnored private let earlierKey: String?
     @ObservationIgnored private let remover: (any DeviceRemover)?
+    @ObservationIgnored let renamer: (any DeviceRenamer)?
+    /// Whether the node lists `deviceRename`, as of the last read that could say.
+    @ObservationIgnored private(set) var nodeTakesRename = false
     @ObservationIgnored private let keptDecisions: @MainActor (_ deviceID: String) -> KeptDecisions
     /// The node's list as last read, which a removal is worked out from.
-    @ObservationIgnored private var list: DeviceList?
+    @ObservationIgnored private(set) var list: DeviceList?
     /// Which read is the newest, so that an older one that ends later does not put its answer over a newer.
     @ObservationIgnored private var generation = 0
 
@@ -100,18 +111,20 @@ public final class DevicesStore {
         self.ownKey = ownKey?.string ?? ""
         isKeyInHardware = false
         remover = nil
+        renamer = nil
         earlierKey = nil
         keptDecisions = { _ in .noneKept }
     }
 
     /// - Parameters:
     ///   - remover: removes a device of the person's; `nil` where this build has no way to (the removal is then not offered).
+    ///   - renamer: renames a device of the person's; `nil` where this build has no way to (the rename is then not offered). It is offered only toward a node that lists `deviceRename`.
     ///   - keptDecisions: what is known of the decisions signed by the device with this id that are kept on this phone, waiting to be sent
     ///     (this device, or an earlier key of it that was made again), or that cannot be read now. A device is not removed while any are,
     ///     since removing its key would make each of them fail for good.
     public init(
         source: any DevicesSource, adder: any DeviceApprover, ownKey: DevicePublicKey, isKeyInHardware: Bool = false, earlierKey: DevicePublicKey? = nil,
-        remover: (any DeviceRemover)? = nil, keptDecisions: @escaping @MainActor (_ deviceID: String) -> KeptDecisions = { _ in .noneKept }
+        remover: (any DeviceRemover)? = nil, renamer: (any DeviceRenamer)? = nil, keptDecisions: @escaping @MainActor (_ deviceID: String) -> KeptDecisions = { _ in .noneKept }
     ) {
         self.isKeyInHardware = isKeyInHardware
         self.keptDecisions = keptDecisions
@@ -120,6 +133,7 @@ public final class DevicesStore {
         self.ownKey = ownKey.string
         self.earlierKey = earlierKey?.string
         self.remover = remover
+        self.renamer = renamer
     }
 
     /// Reads the devices again. **Only the newest read counts**: the screen's poll, a pull to refresh and the reads after an add or a removal overlap, and an older one
@@ -132,7 +146,10 @@ public final class DevicesStore {
             let list = try await source.devices()
             guard mine == generation else { return }
             // What the node lists is asked once per screen: a node that cannot say now is asked again with the next read, and until it has said, nothing is offered.
-            if offersFirst == nil, let about = try? await source.about() { offersFirst = about.has(.firstDeviceApproval) }
+            if offersFirst == nil, let about = try? await source.about() {
+                offersFirst = about.has(.firstDeviceApproval)
+                nodeTakesRename = about.has(.deviceRename)
+            }
             guard mine == generation else { return }
             apply(list)
             let held = await readHeldAtNode()
@@ -161,6 +178,8 @@ public final class DevicesStore {
         let listed = Set(rows.map(\.id))
         removalNotes = removalNotes.filter { listed.contains($0.key) }
         removalFailures = removalFailures.filter { listed.contains($0.key) }
+        renameNotes = renameNotes.filter { listed.contains($0.key) }
+        renameFailures = renameFailures.filter { listed.contains($0.key) }
     }
 
     public func dismissRemovedNotice() { removedNotice = nil }

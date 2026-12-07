@@ -28,6 +28,7 @@ struct RootChangeSnapshotTests {
         let many = notice([
             change(#","kind":"addDevice","member":"bob","label":"iPhone 17 Pro, the one in the drawer""#),
             change(#","kind":"removeDevice","member":"bob","device":"\#(UIFixtures.unbrokenID)""#),
+            change(#","kind":"renameDevice","member":"bob","label":"Work phone, the one with the cracked screen","device":"d-71857d1d2d3d""#),
             change(#","what":"add member carol (Carol)","kind":"somethingNew""#, org: UIFixtures.unbrokenID),
         ])
         for scheme in [ColorScheme.light, .dark] {
