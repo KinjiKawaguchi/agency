@@ -78,7 +78,7 @@ export function summaryOf(days: readonly DayEvaluation[]): EvaluationSummary {
   for (const day of days) for (const type of TYPES) merged[type] += day.merged[type]
   const prLead = days.flatMap((day) => day.prLeadSeconds)
   const issueLead = days.flatMap((day) => day.issueLeadSeconds)
-  const cost = days.reduce((sum, day) => sum + day.costUsd, 0)
+  const cost = days.flatMap((day) => (day.costUsd === undefined ? [] : [day.costUsd])).reduce((sum, value) => sum + value, 0)
   const count = totalMerged(merged) + days.reduce((sum, day) => sum + day.reverts, 0)
   // The new features alone, as the node serves them since #550: a feature takes longer than the pull requests of the other types (the numbers are
   // invented, from the first samples of each day), and the part is left out when none merged.
@@ -111,13 +111,26 @@ export function summaryOf(days: readonly DayEvaluation[]): EvaluationSummary {
   }
 }
 
-export function teamEvaluation(team: string, days: number, now: Date): TeamEvaluation {
+/** The cost of a day the mock made: each has one, and only `withoutCosts` takes it away from a team's answer. */
+export function costOf(day: DayEvaluation): number {
+  if (day.costUsd === undefined) throw new Error('a day of the mock has its cost')
+  return day.costUsd
+}
+
+/** A team whose runtime reports no token usage has no cost: not in a day, and not in the summary (a cost that is not known is not 0). */
+function withoutCosts(numbers: TeamEvaluation): TeamEvaluation {
+  const { costPerMergedPrUsd: _cost, ...summary } = numbers.summary
+  return { ...numbers, summary, byDay: numbers.byDay.map(({ costUsd: _day, ...day }) => day) }
+}
+
+export function teamEvaluation(team: string, days: number, now: Date, isUsageKnown = true): TeamEvaluation {
   const dates = Array.from({ length: days }, (_, index) => new Date(now.getTime() - (days - 1 - index) * DAY_MS).toISOString().slice(0, 10))
   // A day with nothing in it is left out, as the node may do.
-  const byDay = dates.map((date) => dayFor(team, date)).filter((day) => totalMerged(day.merged) + day.reverts > 0 || day.mainRedSeconds > 0 || day.costUsd > 0)
+  const byDay = dates.map((date) => dayFor(team, date)).filter((day) => totalMerged(day.merged) + day.reverts > 0 || day.mainRedSeconds > 0 || costOf(day) > 0)
   // The node says when it read GitHub for a team's numbers; the mock does for the `app` team (twelve minutes ago) and leaves it out for the others, so that a screen draws both.
   const readAt = team === 'app' ? { readAt: new Date(now.getTime() - 12 * 60_000).toISOString() } : {}
-  return { team, from: dates[0] ?? '', until: dates.at(-1) ?? '', summary: summaryOf(byDay), byDay, ...readAt }
+  const numbers = { team, from: dates[0] ?? '', until: dates.at(-1) ?? '', summary: summaryOf(byDay), byDay, ...readAt }
+  return isUsageKnown ? numbers : withoutCosts(numbers)
 }
 
 /** What the team's owner reads besides the team's numbers: how each participant spent the period, and what it cost. */
@@ -139,7 +152,8 @@ function withParticipants(numbers: TeamEvaluation, days: number): TeamEvaluation
   return { ...numbers, participants: [person('backend', 8.5, 0.7, 1.3, 8.45 * Math.max(1, days / 14), backend), person('lead', 5, 2.4, 3.1, 4.1 * Math.max(1, days / 14), lead), person('reviewer', 2, 0.5, 6, 1.6 * Math.max(1, days / 14), 0)], unattributedMerged: Math.max(0, merged - backend - lead) }
 }
 
-export function evaluationReport(org: string, teams: readonly string[], days: number, now: Date, isOwner = false): Evaluation {
+/** `noUsageTeam`: the team whose runtime reports no token usage, which the answer gives no cost. */
+export function evaluationReport(org: string, teams: readonly string[], days: number, now: Date, isOwner = false, noUsageTeam?: string): Evaluation {
   const date = (daysAgo: number): string => new Date(now.getTime() - daysAgo * DAY_MS).toISOString().slice(0, 10)
-  return { org, days, generatedAt: now.toISOString(), from: date(days - 1), until: date(0), teams: teams.map((team) => (isOwner ? withParticipants(teamEvaluation(team, days, now), days) : teamEvaluation(team, days, now))), unavailable: [] }
+  return { org, days, generatedAt: now.toISOString(), from: date(days - 1), until: date(0), teams: teams.map((team) => (isOwner ? withParticipants(teamEvaluation(team, days, now, team !== noUsageTeam), days) : teamEvaluation(team, days, now, team !== noUsageTeam))), unavailable: [] }
 }

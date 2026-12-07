@@ -49,7 +49,7 @@ const day = (raw: unknown): DayEvaluation => {
     merged: counts(given.merged, 'merged'),
     reverts: amount(given.reverts, 'reverts'),
     mainRedSeconds: amount(given.mainRedSeconds, 'red time'),
-    costUsd: amount(given.costUsd, 'cost'),
+    ...present('costUsd', optionalAmount(given.costUsd, 'cost')),
     prLeadSeconds: asList(given.prLeadSeconds).map((value) => amount(value, 'lead time')),
     issueLeadSeconds: asList(given.issueLeadSeconds).map((value) => amount(value, 'lead time')),
   }

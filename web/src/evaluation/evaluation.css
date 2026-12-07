@@ -48,6 +48,17 @@
   font-size: 12.5px;
 }
 
+.ev-cost-unknown {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 160px;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+  text-align: center;
+}
+
 .ev-tile-value {
   font-size: 26px;
   font-weight: 700;

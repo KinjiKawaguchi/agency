@@ -165,7 +165,7 @@ fn evaluate_scenario() -> TeamEvaluation {
         days: 3,
         pull_requests: &pull_requests,
         runs: &runs,
-        cost_by_day: &cost_by_day,
+        cost_by_day: Some(&cost_by_day),
     };
     evaluate(team(), &input)
 }
@@ -277,7 +277,7 @@ fn a_team_with_nothing_has_a_quiet_report() {
         days: 14,
         pull_requests: &[],
         runs: &[],
-        cost_by_day: &[],
+        cost_by_day: Some(&[]),
     };
     let evaluation = evaluate(team(), &input);
     assert_eq!(
@@ -318,11 +318,11 @@ fn a_day_with_only_cost_is_listed_and_cost_without_merges_has_no_cost_per_pull_r
         days: 1,
         pull_requests: &[],
         runs: &[],
-        cost_by_day: &costs,
+        cost_by_day: Some(&costs),
     };
     let evaluation = evaluate(team(), &input);
     assert_eq!(evaluation.by_day.len(), 1);
-    assert_eq!(evaluation.by_day[0].cost_usd, 4.5);
+    assert_eq!(evaluation.by_day[0].cost_usd, Some(4.5));
     assert_eq!(evaluation.summary.cost_per_merged_pr_usd, None);
 }
 
@@ -367,7 +367,7 @@ fn an_issue_start_that_makes_no_sense_is_not_a_sample() {
         days: 1,
         pull_requests: &facts,
         runs: &[],
-        cost_by_day: &[],
+        cost_by_day: Some(&[]),
     };
     let day = &evaluate(team(), &input).by_day[0];
     assert_eq!(day.issue_lead_seconds, [10_800]);
@@ -383,7 +383,7 @@ fn the_same_facts_fall_on_other_days_in_another_time_zone() {
         days: 3,
         pull_requests: &pull_requests,
         runs: &runs,
-        cost_by_day: &cost_by_day,
+        cost_by_day: Some(&cost_by_day),
     };
     let evaluation = evaluate(team(), &input);
     assert_eq!(evaluation.from.as_str(), "2026-11-22");
@@ -437,7 +437,7 @@ fn each_day_has_its_own_numbers_the_empty_ones_a_zero_count_and_no_median() {
         days: 3,
         pull_requests: &found,
         runs: &runs,
-        cost_by_day: &costs,
+        cost_by_day: Some(&costs),
     };
     let days = day_numbers(&input);
     let dates: Vec<&str> = days.iter().map(|day| day.date.as_str()).collect();
@@ -470,3 +470,4 @@ fn each_day_has_its_own_numbers_the_empty_ones_a_zero_count_and_no_median() {
 
 mod new_features;
 mod repositories;
+mod usage_known;
