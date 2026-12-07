@@ -9,6 +9,8 @@ export interface ProgressOptions {
   progressFailsWith?: number
   /** A team the answer leaves out, naming it in `unavailable`, as the node does for a team that cannot answer. */
   progressUnavailableTeam?: string
+  /** The teams whose runtime reports no token usage: the overview adds up only the teams that do. */
+  progressNoUsageTeams?: readonly string[]
 }
 
 const PATH = /^\/api\/orgs\/([^/]+)\/progress$/
@@ -27,7 +29,7 @@ export const progressFeature: MockFeature<ProgressOptions, { progressUnavailable
       if (teams === undefined) return failure(404, 'No such organization.')
       const days = Number(url.searchParams.get('days') ?? 7)
       if (!Number.isInteger(days) || days < 1 || days > 90) return failure(400, 'days must be between 1 and 90.')
-      return json(progressReport(org, teams, days, context.now, options.progressUnavailableTeam))
+      return json(progressReport(org, teams, days, context.now, options.progressUnavailableTeam, options.progressNoUsageTeams))
     }
   },
   isOwnerRoute: (pathname) => PATH.test(pathname),

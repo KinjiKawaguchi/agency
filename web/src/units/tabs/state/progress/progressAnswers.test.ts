@@ -30,6 +30,12 @@ describe('the progress answer as the status tab reads it', () => {
     expect(read.byTeam.find((one) => one.team === 'docs')).not.toHaveProperty('costUsd')
   })
 
+  it('keeps an org cost the node leaves out left out, a known cost of 0 as 0, and refuses a negative one', () => {
+    expect(readOrgProgress(answer((raw) => void delete raw.costUsd))).not.toHaveProperty('costUsd')
+    expect(readOrgProgress(answer((raw) => void (raw.costUsd = 0)))).toHaveProperty('costUsd', 0)
+    expect(() => readOrgProgress(answer((raw) => void (raw.costUsd = -1)))).toThrow()
+  })
+
   it.each([
     ['a negative count', (raw: Record<string, unknown>) => { (raw.merged as Record<string, number>).feat = -1 }],
     ['a fraction as a count', (raw: Record<string, unknown>) => { raw.reverts = 0.5 }],

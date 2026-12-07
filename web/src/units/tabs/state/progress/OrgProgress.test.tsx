@@ -26,7 +26,40 @@ describe('the org progress on the status tab of the top unit', () => {
     expect(within(section).getByText('Reverts').parentElement).toHaveTextContent(String(progress.reverts))
     expect(within(section).getByText('Members who worked').parentElement).toHaveTextContent(`${progress.membersBusy} / ${progress.members.length}`)
     expect(within(section).getByText('Busy').parentElement).toHaveTextContent(`${Math.round((progress.ratios.utilization ?? 0) * 100)}%`)
-    expect(within(section).getByText('Cost').parentElement).toHaveTextContent(`$${Math.round(progress.costUsd)}`)
+    expect(within(section).getByText('Cost').parentElement).toHaveTextContent(`$${Math.round(progress.costUsd ?? Number.NaN)}`)
+  })
+
+  describe('the cost, when a team reports no token usage', () => {
+    const cost = (section: HTMLElement) => within(section).getByText('Cost').parentElement as HTMLElement
+
+    it('says the cost is not known, with no number, when no team reports usage', async () => {
+      open(TOP, { progressNoUsageTeams: ['app', 'site'] })
+      const section = await region()
+      await waitFor(() => expect(cost(section)).toHaveTextContent('Not known: no team reports token usage'))
+      expect(cost(section).querySelector('b')?.textContent).toBe('—')
+      expect(cost(section).textContent).not.toContain('$')
+    })
+
+    it('says how many teams the figure leaves out when some report usage and some do not', async () => {
+      open(TOP, { progressNoUsageTeams: ['site'] })
+      const section = await region()
+      await waitFor(() => expect(cost(section)).toHaveTextContent('1 of 2 teams reports no token usage; the figure leaves it out'))
+      expect(cost(section).querySelector('b')?.textContent).toMatch(/^\$\d+$/)
+    })
+
+    it('says nothing of it when every team reports usage', async () => {
+      open(TOP)
+      const section = await region()
+      await waitFor(() => expect(cost(section).querySelector('b')?.textContent).toMatch(/^\$\d+$/))
+      expect(cost(section).querySelectorAll('span')).toHaveLength(1)
+    })
+
+    it('says it in Japanese', async () => {
+      locale = 'ja'
+      open(TOP, { progressNoUsageTeams: ['site'] }, 'ja')
+      const section = await region()
+      await waitFor(() => expect(within(section).getByText('費用').parentElement).toHaveTextContent('2 チーム中 1 チームがトークンの使用量を報告していないため、その費用は含まれていません'))
+    })
   })
 
   it('draws a bar for each day of the period, and a row for each team with what it merged', async () => {
