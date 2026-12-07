@@ -102,6 +102,32 @@ fn development_origin(input: &str) -> Result<Url> {
     Url::parse(input).map_err(|_| Error::InvalidAddress)
 }
 
+#[cfg(feature = "capture-fixtures")]
+impl DevelopmentTransport {
+    /// Posts one signed decision to the team's envelopes, for the capture build only: the disposable node answers
+    /// it, and what it answers is the status and body, as for a read.
+    pub fn post_envelope(
+        &self,
+        org: &str,
+        team: &str,
+        body: Vec<u8>,
+        identity: &ClientIdentity,
+    ) -> Result<ReadResponse> {
+        path_id(org)?;
+        path_id(team)?;
+        let url = self
+            .origin
+            .join(&format!("/api/orgs/{org}/teams/{team}/envelopes"))
+            .map_err(|_| Error::InvalidPath)?;
+        let request = self
+            .client
+            .post(url)
+            .header("Content-Type", "application/json")
+            .body(body);
+        read(request, self.timeout, identity)
+    }
+}
+
 impl ReadTransport for DevelopmentTransport {
     fn get(&self, route: &ReadRoute, identity: &ClientIdentity) -> Result<ReadResponse> {
         let url = self
@@ -194,6 +220,34 @@ mod tests {
             .unwrap(),
             "/api/orgs/acme-1/teams/app/view"
         );
+    }
+
+    #[cfg(feature = "capture-fixtures")]
+    #[test]
+    fn a_decision_is_posted_to_the_teams_envelopes_with_the_identity_and_its_answer_comes_back() {
+        let node = server::Server::start(|_| server::response(403, b"{\"error\":\"refused\"}"));
+        let transport = DevelopmentTransport::new(&node.address).unwrap();
+        let identity = ClientIdentity::current("0.1.0", None).unwrap();
+        let answer = transport
+            .post_envelope("acme", "app", b"{\"envelope\":{}}".to_vec(), &identity)
+            .unwrap();
+        assert_eq!(answer.status, 403);
+        let requests = node.finish();
+        let [request] = requests.as_slice() else {
+            panic!("one request");
+        };
+        assert!(request.starts_with("POST /api/orgs/acme/teams/app/envelopes HTTP/1.1"));
+        let lower = request.to_ascii_lowercase();
+        assert!(lower.contains("content-type: application/json"));
+        assert!(lower.contains("x-agency-client:") && lower.contains("x-agency-client-api:"));
+        for bad in ["..", "a/b", "A"] {
+            assert_eq!(
+                transport
+                    .post_envelope(bad, "app", Vec::new(), &identity)
+                    .err(),
+                Some(Error::InvalidPath)
+            );
+        }
     }
 
     #[test]

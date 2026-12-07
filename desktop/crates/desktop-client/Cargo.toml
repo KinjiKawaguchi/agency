@@ -17,3 +17,7 @@ subtle = "2.6"
 
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
+
+[features]
+# A disposable node's capture build can post a decision to it; nothing that ships turns this on.
+capture-fixtures = []

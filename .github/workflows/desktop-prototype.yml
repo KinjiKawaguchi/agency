@@ -109,6 +109,13 @@ jobs:
       - name: Lint the workspace
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # The captures' build turns on a feature that no other build has; its code is tested and linted here so that it
+      # does not wear out between capture runs.
+      - name: Test and lint the capture feature
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
+        run: |
+          cargo test --locked -p agency-desktop -p desktop-client --features agency-desktop/capture-fixtures
+          cargo clippy --locked -p agency-desktop -p desktop-client --all-targets --features agency-desktop/capture-fixtures -- -D warnings
       - name: Check the packages of the libraries the app links
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
         run: python ci/check_depends.py "$CARGO_TARGET_DIR/debug/agency-desktop"

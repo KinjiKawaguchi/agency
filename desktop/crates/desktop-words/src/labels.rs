@@ -523,8 +523,8 @@ impl Words {
 
     pub const fn confirm_hint(self) -> &'static str {
         match self {
-            Self::English => "It is signed in this app, then sent to the team’s node. It cannot be taken back once signed. This is asked every time you decide, until you choose below not to be asked again.",
-            Self::Japanese => "このアプリで署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。",
+            Self::English => "It is signed in this app, then sent to the team’s node. It cannot be taken back once signed.",
+            Self::Japanese => "このアプリで署名してから、チームのノードへ送ります。署名のあとは取り消せません。",
         }
     }
 
