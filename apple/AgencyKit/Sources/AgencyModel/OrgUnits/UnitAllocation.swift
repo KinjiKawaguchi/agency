@@ -49,8 +49,9 @@ public struct UnitAllocation: Equatable, Sendable {
         return isExceeded ? .over(cap: cap, given: given) : .within(cap: cap, given: given, rest: cap - given)
     }
 
-    /// Whether the bar names the unit's budget at its end (`false` once more was given, and with no budget).
-    public var endsAtBudget: Bool { cap != nil && !isExceeded }
+    /// Whether one scale is drawn under the rows. With a budget the bar above the rows names the right end (the budget, or what the unit gave when that is more), and a scale under the
+    /// rows would say it again; with no budget there is no such bar, and the rows are drawn against what the unit gave, which the scale says once.
+    public var drawsScaleUnderRows: Bool { summary == .uncapped }
 
     /// The unit below's share of the unit's budget, in percent; `nil` with no budget of its own or none for the unit, and for a unit whose budget is 0, whose share has no meaning.
     public func share(of row: Row) -> Double? {

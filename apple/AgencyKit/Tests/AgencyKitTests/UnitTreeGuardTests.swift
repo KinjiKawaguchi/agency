@@ -63,6 +63,8 @@ struct UnitTreeGuardTests {
         ("UnitSubscriptionsView.swift", "if window.isStale { Text(Ja.Funding.stale(name))", "a reading from before the reset says nothing of the window now"),
         ("UnitBudgetTab.swift", "switch budgets.allocation(of: unit, in: tree, org: org) {", "the split among the units below is the model's, from the node's answer"),
         ("UnitAllocationView.swift", "if allocation.isExceeded, let cap = allocation.cap {", "more given than the unit has is told in a notice, in the node's word, and nothing is refused"),
+        ("UnitAllocationView.swift", "end: \"\", showsScale: false, spoken: \"\\(row.label): \\(money(cap))\")", "a row's bar has no scale of its own: the bar above the rows, or the one scale under them, names the end"),
+        ("UnitAllocationView.swift", "if allocation.drawsScaleUnderRows, !allocation.rows.isEmpty { GaugeScale(", "the one scale under the rows is drawn only where no bar above them names the end"),
         ("UnitBudgetTab.swift", "case .loading: UnitBudgetLoading()", "the amounts are bars while the first read is awaited"),
         ("UnitsPage.swift", "if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain, start: taskStart(for: unit.id, chart: chart)) }", "the tasks tab draws the unit's tasks from the owner's tickets, entered from a member's page where it was"),
         ("UnitTasksTab.swift", "case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer, isWhole: !read.isStale, start: start, store: tickets)", "what was read is drawn, even when the last read failed"),
