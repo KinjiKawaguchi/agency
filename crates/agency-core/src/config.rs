@@ -258,6 +258,11 @@ impl NodeConfig {
             .find(|one| &one.org == org && &one.team == team)
     }
 
+    /// Whether this node records a root for `org`.
+    pub fn is_trusted(&self, org: &Id) -> bool {
+        self.trusted.iter().any(|one| &one.org == org)
+    }
+
     pub fn trusted_fingerprint(&self, org: &Id) -> Option<&str> {
         self.trusted
             .iter()
@@ -311,6 +316,12 @@ impl NodeConfig {
         if let Some(one) = same {
             one.root_node = Some(root_node);
         }
+    }
+
+    /// Drops what this node trusts for `org`: the root's fingerprint and where the root's node is. Only for an org this
+    /// node holds no copy of and waits for no join of.
+    pub fn untrust(&mut self, org: &Id) {
+        self.trusted.retain(|one| &one.org != org);
     }
 
     pub fn root_node(&self, org: &Id) -> Option<&str> {
