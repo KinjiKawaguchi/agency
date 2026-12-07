@@ -35,6 +35,9 @@ pub enum Succession {
     /// Signed by the key of `unit`'s delegation and marked by the sequencer key: it changes only what is below
     /// that unit (`unit_keys`).
     Unit { unit: Id },
+    /// Signed by the key of an agent-held delegation of `unit` and marked by the sequencer key: it changes only
+    /// what is in that delegation's reach, and no arming change (`agent_unit_keys`).
+    AgentUnit { unit: Id },
 }
 
 /// Whether `next` is the next version of `now`: one version higher, linked to its fingerprint, signed
@@ -63,6 +66,16 @@ pub fn verify_root_successor(current: &SignedOrg, next: &SignedOrg) -> Result<()
     match verify_successor(current, next)? {
         Succession::Root => Ok(()),
         _ => Err("not signed by the current root key".into()),
+    }
+}
+
+/// The node of the new root that `next` hands the org's other nodes to: the one the start in `current` named, and only
+/// when `next` is a finish that `verify_successor` takes. A version, or a sender, that is anything else moves no one:
+/// where a node sends what it sends to the root is decided by what the recovery key signed.
+pub fn root_node_after(current: &SignedOrg, next: &SignedOrg) -> Option<String> {
+    match verify_successor(current, next) {
+        Ok(Succession::RecoveryFinish) => current.body.root.pending.as_ref()?.node.clone(),
+        _ => None,
     }
 }
 
@@ -113,6 +126,7 @@ fn succession(current: &SignedOrg, next: &SignedOrg) -> Result<Succession, Strin
                 pending: None,
                 sequencer: pending.sequencer.clone(),
                 delegations: vec![],
+                agent_delegations: vec![],
             };
             Succession::RecoveryFinish
         }

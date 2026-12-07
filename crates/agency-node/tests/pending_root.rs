@@ -20,7 +20,7 @@ fn held_ids(alice: &Running) -> Vec<String> {
 
 async fn held_device_for_bob(alice: &Running, bob: &Running, label: &str) -> AccountKey {
     let key = AccountKey::generate();
-    let added = add_device(&bob.node, label, &key.public(), None).await;
+    let added = add_device(&bob.node, label, &key.public(), None).await.unwrap();
     assert!(
         matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Pending
             && result.message.as_deref().is_some_and(|text| text.contains("agency root-sign"))),
@@ -38,7 +38,7 @@ async fn a_device_change_from_a_member_waits_without_a_prompt_and_one_press_sign
     let before = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .version;
@@ -52,7 +52,7 @@ async fn a_device_change_from_a_member_waits_without_a_prompt_and_one_press_sign
         alice
             .node
             .store()
-            .load_org(&id("acme"))
+            .load_org(&id("acme")).unwrap()
             .unwrap()
             .body
             .version,
@@ -78,7 +78,7 @@ async fn a_device_change_from_a_member_waits_without_a_prompt_and_one_press_sign
         "{prompts:?}"
     );
     assert_eq!(
-        waiting[0].named(&alice.node.store().load_org(&id("acme")).unwrap().body),
+        waiting[0].named(&alice.node.store().load_org(&id("acme")).unwrap().unwrap().body),
         format!(
             "add device Laptop for bob (pairing code {})",
             key.public().pairing_code()
@@ -86,7 +86,7 @@ async fn a_device_change_from_a_member_waits_without_a_prompt_and_one_press_sign
     );
 
     refresh(&bob.node).await.unwrap();
-    let copy = bob.node.store().load_org(&id("acme")).unwrap();
+    let copy = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(copy
         .body
         .device(&id("bob"), &key.public().device_id())
@@ -101,7 +101,7 @@ async fn changes_are_signed_at_most_three_to_a_prompt_and_every_joiner_takes_its
     let before = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .version;
@@ -135,7 +135,7 @@ async fn changes_are_signed_at_most_three_to_a_prompt_and_every_joiner_takes_its
     let after = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .version;
@@ -143,7 +143,7 @@ async fn changes_are_signed_at_most_three_to_a_prompt_and_every_joiner_takes_its
     for joiner in &joiners {
         let done = finish_joins(&joiner.node).await.unwrap();
         assert!(matches!(&done[..], [Joined::Member(_)]), "{done:?}");
-        let copy = joiner.node.store().load_org(&id("acme")).unwrap();
+        let copy = joiner.node.store().load_org(&id("acme")).unwrap().unwrap();
         assert_eq!(
             copy.body.version,
             before
@@ -223,7 +223,7 @@ async fn a_join_waits_for_the_owner_and_the_joiner_takes_the_version_with_its_ha
     assert!(matches!(joined, Joined::Waiting(_)), "{joined:?}");
     assert!(alice.root_keys.prompts().is_empty());
     // The joiner's account and label are its own words; the held join names its key, which carol's node can show.
-    let current = alice.node.store().load_org(&id("acme")).unwrap().body;
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
     let held = pending_root::waiting(&alice.node).unwrap();
     assert_eq!(
         held[0].named(&current),
@@ -233,7 +233,7 @@ async fn a_join_waits_for_the_owner_and_the_joiner_takes_the_version_with_its_ha
             carol.node.key().public().pairing_code()
         )
     );
-    assert!(carol.node.store().load_org(&id("acme")).is_none());
+    assert!(carol.node.store().load_org(&id("acme")).unwrap().is_none());
 
     let dave = node("dave", memory_runtime().0).await;
     assert!(
@@ -250,9 +250,9 @@ async fn a_join_waits_for_the_owner_and_the_joiner_takes_the_version_with_its_ha
         .unwrap();
     let done = finish_joins(&carol.node).await.unwrap();
     assert!(matches!(&done[..], [Joined::Member(_)]), "{done:?}");
-    let copy = carol.node.store().load_org(&id("acme")).unwrap();
+    let copy = carol.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(copy.body.member(&id("carol")).is_some());
-    assert!(carol.node.store().waiting_joins().is_empty());
+    assert!(carol.node.store().waiting_joins().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -265,7 +265,7 @@ async fn a_refused_join_frees_its_invite_and_the_joiner_forgets_it() {
     let id_of = held_ids(&alice).remove(0);
     pending_root::refuse(&alice.node, &id_of).unwrap();
     finish_joins(&carol.node).await.unwrap();
-    assert!(carol.node.store().waiting_joins().is_empty());
+    assert!(carol.node.store().waiting_joins().unwrap().is_empty());
     let dave = node("dave", memory_runtime().0).await;
     assert!(matches!(
         join(&dave.node, &link, |_| true).await.unwrap(),
@@ -297,7 +297,7 @@ async fn a_join_whose_version_is_out_before_a_stop_is_answered_with_the_version(
     let stopped = sign_held(&alice.node, &id("acme"), std::slice::from_ref(&handle)).await;
     std::fs::set_permissions(&outbox, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(stopped.is_err(), "the run ends before it settles");
-    let kept = alice.node.store().load_org(&id("acme")).unwrap();
+    let kept = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(
         kept.body.member(&id("carol")).is_some(),
         "the version is kept"
@@ -310,6 +310,32 @@ async fn a_join_whose_version_is_out_before_a_stop_is_answered_with_the_version(
             panic!("told pending, though the version is out")
         }
     }
+}
+
+/// The version that signed a held join is read for the joiner: one this node kept and cannot read is an error, not
+/// "not found", which would tell the joiner that its join was never held.
+#[tokio::test]
+async fn the_answer_to_a_signed_join_fails_while_its_version_cannot_be_read() {
+    let (alice, _) = alice().await;
+    alice.root_keys.ask_presence(true);
+    let carol = node("carol", memory_runtime().0).await;
+    let link = invites::invite(&alice.node, &id("acme"), None, Role::Member).unwrap();
+    join(&carol.node, &link, |_| true).await.unwrap();
+    let handle = held_ids(&alice).remove(0);
+    sign_held(&alice.node, &id("acme"), std::slice::from_ref(&handle))
+        .await
+        .unwrap();
+    let signed = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
+    assert!(pending_root::join_answer(&alice.node, &id("acme"), &handle).is_ok());
+    let path = alice
+        .data_dir()
+        .join("orgs/acme.history")
+        .join(format!("{signed:06}.json"));
+    std::fs::write(path, "{ not a version").unwrap();
+
+    let error = pending_root::join_answer(&alice.node, &id("acme"), &handle).unwrap_err();
+
+    assert!(error.message.contains("could not be read"), "{error:?}");
 }
 
 #[tokio::test]
@@ -339,14 +365,14 @@ async fn a_refused_prompt_signs_nothing_and_keeps_every_change_waiting() {
     let bob = joined_bob(&alice).await;
     alice.root_keys.ask_presence(true);
     held_device_for_bob(&alice, &bob, "Laptop").await;
-    let before = alice.node.store().load_org(&id("acme")).unwrap().digest();
+    let before = alice.node.store().load_org(&id("acme")).unwrap().unwrap().digest();
     alice.root_keys.refuse(true);
     let refused = sign_held(&alice.node, &id("acme"), &held_ids(&alice))
         .await
         .unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Forbidden);
     assert_eq!(
-        alice.node.store().load_org(&id("acme")).unwrap().digest(),
+        alice.node.store().load_org(&id("acme")).unwrap().unwrap().digest(),
         before
     );
     assert_eq!(pending_root::waiting(&alice.node).unwrap().len(), 1);
@@ -381,7 +407,7 @@ async fn one_account_holds_at_most_five_changes_in_an_org() {
         held_device_for_bob(&alice, &bob, label).await;
     }
     let key = AccountKey::generate();
-    let added = add_device(&bob.node, "Six", &key.public(), None).await;
+    let added = add_device(&bob.node, "Six", &key.public(), None).await.unwrap();
     assert!(
         matches!(&added[..], [(_, Added::Failed(error))] if error.message.contains("already wait")),
         "{added:?}"
@@ -540,7 +566,7 @@ async fn a_held_removal_names_the_key_it_removes_since_two_devices_can_share_a_l
     assert_eq!(result.outcome, DeviceChangeOutcome::Pending, "{result:?}");
 
     let waiting = pending_root::waiting(&alice.node).unwrap();
-    let current = alice.node.store().load_org(&id("acme")).unwrap().body;
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
     assert_eq!(
         waiting[0].named(&current),
         format!(
@@ -600,7 +626,7 @@ async fn a_hardware_key_that_a_file_vouches_for_is_held_even_where_the_root_key_
         1,
         "held for the root, though its key asks no presence"
     );
-    let current = alice.node.store().load_org(&id("acme")).unwrap().body;
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
     let named = pending_root::waiting(&alice.node).unwrap()[0].named(&current);
     assert_eq!(
         named,
@@ -613,7 +639,7 @@ async fn a_hardware_key_that_a_file_vouches_for_is_held_even_where_the_root_key_
     assert!(alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .device(&id("bob"), &phone.public().device_id())
@@ -738,7 +764,7 @@ async fn removing_a_hardware_key_with_a_file_key_waits_where_signing_asks_no_pre
         "{:?}",
         run.waiting
     );
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(
         doc.body
             .device(&id("bob"), &phone.public().device_id())

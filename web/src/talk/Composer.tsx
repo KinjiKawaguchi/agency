@@ -1,15 +1,17 @@
-import { Link } from '@tanstack/react-router'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { SignInExpiredError } from '../api/session'
+import { writeFailureText } from '../api/writeFailure'
 import { CannotSignError, useSigningState } from '../device/useDecide'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageText'
 import { useSignMessage } from '../device/useSignMessage'
-import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from '../desk/drafts'
+import { draftOf, withDraft, withoutDraft } from '../desk/drafts'
+import { DraftStorageNote, DraftStorageProvider, useStoredDrafts } from '../desk/draftStorage'
 import { useI18n } from '../i18n'
 import { IconButton } from '../icons/IconButton'
 import { isMessageIn, messageKey } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { useToast } from '../shared/Toasts'
+import { CannotSignNote } from './CannotSignNote'
 import { onWriteAgain } from './writeAgain'
 import { spokenInto } from './voice/spokenInto'
 import { useComposerVoice } from './voice/useComposerVoice'
@@ -48,11 +50,10 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const sign = useSignMessage()
   const signing = useSigningState(org)
   const key = draftKey(org, team, talkWith)
-  const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
+  const [drafts, setDrafts, draftStorage] = useStoredDrafts()
   const [isSigning, setIsSigning] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   const text = draftOf(drafts, key).text
-  useEffect(() => saveDrafts(drafts), [drafts])
   // What was spoken goes into the field where the cursor is, as plain text: the same draft the owner types into, checked as typed words are, and sent only by the owner.
   const textNow = useRef(text)
   textNow.current = text
@@ -157,12 +158,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
 
   return (
     <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
-      {signing === 'unsupported' ? <p className="muted talk-cannot">{words.cannotUnsupported}</p> : null}
-      {signing === 'not-added' ? (
-        <p className="muted talk-cannot">
-          {words.cannotAdd} <Link to="/devices">{t.desk.paper.cannotSign.add}</Link>
-        </p>
-      ) : null}
+      <CannotSignNote signing={signing} org={org} />
       {voice.interim === '' ? null : (
         <p className="talk-interim" aria-live="polite">
           {voice.interim}
@@ -195,6 +191,9 @@ export function Composer({ org, team, talkWith, label }: Props) {
         {problem === 'tooLong' ? <span className="talk-problem" role="alert">{words.tooLong(fmt.integer(MAX_MESSAGE_CHARACTERS))}</span> : null}
         {problem === 'hidden' ? <span className="talk-problem" role="alert">{words.hidden}</span> : null}
       </div>
+      <DraftStorageProvider value={draftStorage}>
+        <DraftStorageNote hasText={text !== ''} />
+      </DraftStorageProvider>
     </form>
   )
 }
@@ -202,5 +201,5 @@ export function Composer({ org, team, talkWith, label }: Props) {
 function failureOfSigning(t: ReturnType<typeof useI18n>['t'], failure: unknown): string {
   if (failure instanceof SignInExpiredError) return t.app.signInExpired.message
   if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.talk.composer.cannotUnsupported : t.talk.composer.cannotAdd
-  return t.talk.composer.notSent(failure instanceof Error ? failure.message : String(failure))
+  return writeFailureText(t, t.talk.composer.notSent, failure)
 }

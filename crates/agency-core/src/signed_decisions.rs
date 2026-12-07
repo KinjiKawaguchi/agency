@@ -14,6 +14,7 @@ use agency_proto::about::Capability;
 use agency_proto::client::RelayedFor;
 use agency_proto::device::envelope_signer;
 use agency_proto::org::{SignedOrg, TeamPlace};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Id, Kind, OrgDefinition, Payload, Signed};
 
 /// What a decision signed by one of this node's account's devices must be before the node keeps it: its
@@ -37,13 +38,15 @@ pub(crate) fn check_signed(
     if &envelope.org != org || &envelope.team != team {
         return Err(Error::bad_request(
             "the envelope's org and team differ from where it was sent",
-        ));
+        )
+        .with_code(RefusalCode::EnvelopeElsewhere));
     }
     envelope.validate().map_err(Error::bad_request)?;
     if !envelope.is_fresh(node.now()) {
-        return Err(Error::bad_request(
-            "the envelope expired, or its time is too far ahead",
-        ));
+        return Err(
+            Error::bad_request("the envelope expired, or its time is too far ahead")
+                .with_code(RefusalCode::EnvelopeExpired),
+        );
     }
     let doc = orgs::load(node, org).map_err(|_| Error::not_found("not found"))?;
     envelope_signer(&doc.body, signed).map_err(Error::unauthorized)?;
@@ -92,6 +95,7 @@ pub async fn decide_signed(
 ) -> Result<Decided> {
     let (doc, place) = check_signed(node, account, org, team, &signed)?;
     let envelope = &signed.body;
+    crate::strict_records::decision_log_is_readable(node)?;
     let is_local = node.runs_here(org, team);
     let record = DecisionRecord::of(&signed, note, is_local);
     if !is_local {
@@ -99,6 +103,7 @@ pub async fn decide_signed(
             // The replica is read as the node's own account's: for anyone else it says nothing of them.
             relayed_for: (account == &node.account())
                 .then(|| remote_relayed_for(node, &doc.body, org, team, envelope))
+                .transpose()?
                 .flatten(),
             ..record
         };
@@ -125,9 +130,19 @@ pub(crate) fn remote_relayed_for(
     org: &Id,
     team: &Id,
     envelope: &Envelope,
+) -> Result<Option<RelayedFor>> {
+    let Some(replica) = node.store().load_replica(org, team)? else {
+        return Ok(None);
+    };
+    Ok(relayed_for_in(&replica, definition, envelope))
+}
+
+fn relayed_for_in(
+    replica: &crate::views::Replica,
+    definition: &OrgDefinition,
+    envelope: &Envelope,
 ) -> Option<RelayedFor> {
-    let replica = node.store().load_replica(org, team)?;
-    let reader = Reader::of_replica(&replica);
+    let reader = Reader::of_replica(replica);
     let view = replica.view.as_ref()?;
     let request = view.requests.iter().find(|request| {
         request.answer_with.kind == envelope.kind

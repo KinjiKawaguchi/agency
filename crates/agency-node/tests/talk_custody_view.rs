@@ -39,7 +39,7 @@ async fn kept(alice: &Running) -> agency_core::views::Replica {
     alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap()
 }
 
@@ -81,4 +81,41 @@ async fn a_reader_who_is_not_the_owner_is_told_neither() {
     let answer: FederatedView = request.send().await.unwrap().json().await.unwrap();
     assert!(!answer.may_message);
     assert!(answer.takes_custody.is_empty());
+}
+
+/// The org's setting is what the team's node says it takes, whatever its own `talk` says (agency#2736): bob's node,
+/// which says nothing, tells alice's that browsers may write once the org lets them.
+#[tokio::test]
+async fn the_team_says_the_custodies_the_orgs_definition_sets() {
+    let (alice, bob) = web_on_bob(None).await;
+    // The move to units and the setting each need every node of the org read: bob's is read here, not left to timing.
+    agency_core::peer_about::read_origin(&alice.node, &id("acme"), &bob.url())
+        .await
+        .unwrap();
+    agency_core::units::org_shape(&alice.node, &id("acme")).unwrap();
+    alice.root_keys.ask_presence(true);
+    let change = agency_core::talk_custody_changes::TalkCustodyChange {
+        team: id("web"),
+        custody: vec![Custody::Hardware, Custody::Browser],
+    };
+    agency_core::talk_custody_changes::request(&alice.node, &id("acme"), change).unwrap();
+    let held: Vec<String> = agency_core::pending_root::waiting(&alice.node)
+        .unwrap()
+        .into_iter()
+        .map(|one| one.id)
+        .collect();
+    agency_core::pending_root::sign_held(&alice.node, &id("acme"), &held)
+        .await
+        .unwrap();
+    deliver_due(&alice.node).await.unwrap();
+    let doc = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
+    assert_eq!(
+        doc.body.talk_custody(&id("web")),
+        Some(vec![Custody::Hardware, Custody::Browser]),
+        "bob's node holds the version"
+    );
+    assert_eq!(
+        kept(&alice).await.takes_custody,
+        [Custody::Hardware, Custody::Browser]
+    );
 }

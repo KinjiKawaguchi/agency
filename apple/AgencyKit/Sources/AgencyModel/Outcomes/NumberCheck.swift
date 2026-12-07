@@ -72,7 +72,7 @@ public enum NumberCheck {
         guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
         let back = calendar.dateComponents([.year, .month, .day], from: date)
         guard back.year == year, back.month == month, back.day == day else { return nil }
-        return Int((date.timeIntervalSince1970 / 86_400).rounded(.down))
+        return WireNumber.rounded(date.timeIntervalSince1970 / 86_400, .down)
     }
 
     /// The first day the node still takes: the same month and day ten years before today (a February 29 becomes March 1, as in
@@ -83,6 +83,6 @@ public enum NumberCheck {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
         guard let date = calendar.date(from: DateComponents(year: parts[0] - 10, month: parts[1], day: parts[2])) else { return Int.max }
-        return Int((date.timeIntervalSince1970 / 86_400).rounded(.down))
+        return WireNumber.rounded(date.timeIntervalSince1970 / 86_400, .down)
     }
 }

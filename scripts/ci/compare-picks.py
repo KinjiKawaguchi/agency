@@ -6,8 +6,8 @@
 For each head of each pull request that pr.yml ran on it prints one row of a Markdown table:
 
   picked      the areas whose `area-<job>` jobs pr.yml ran (a skipped `area-<job>` is an area `changes` did not select). A run made before pr.yml
-              called the android, desktop, mutation and proofs workflows reports six areas, and only those six are compared for it
-  recomputed  the areas pick-checks.py selects today for the same change (all ten)
+              called the android, desktop, mutation, proofs and macos workflows reports six areas, and only those six are compared for it
+  recomputed  the areas pick-checks.py selects today for the same change (all of them)
   needed      the areas an old check says the change needed: a failing check of the old ci.yml jobs (`repo / ...`, `rust / ...`, ...), or a run
               of an old workflow that a path filter starts (android, desktop, mutation, proofs)
 
@@ -34,22 +34,29 @@ PICK = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = PICK
 _SPEC.loader.exec_module(PICK)
 
-# The jobs of pr.yml (`area-<job>`) of each area of the picker, in the order of the picker. Every run of pr.yml has the first six areas; the other
-# four were added to it later, so a run made before has none of their jobs.
+# The jobs of pr.yml (`area-<job>`) of each area of the picker, in the order of the picker. Every run of pr.yml has the first six areas; the others
+# were added to it later, so a run made before has none of their jobs. A run of the desktop also had `area-desktop-installer` until the Windows
+# checks left pull requests; it is not read, so that a run before and one after both say whether the desktop was picked.
 AREA_JOBS = {
     "repo": ("repo",), "rust": ("rust",), "apple": ("apple",), "web": ("web",), "e2e": ("e2e",), "workflows": ("workflows",),
-    "android": ("android-client", "android-inbox", "android-protocol"),
-    "desktop": ("desktop-prototype", "desktop-installer"),
+    "android": ("android-client", "android-inbox"), "android-protocol": ("android-protocol",),
+    "desktop": ("desktop-prototype",),
+    "desktop-words": ("desktop-words",),
+    "desktop-mutants": ("desktop-mutants",),
     "mutation": ("mutation-rust", "mutation-web"),
-    "proofs": ("proofs-kani", "proofs-tla"),
+    "mutation-python": ("mutation-python",),
+    "proofs": ("proofs-tla",),
+    "kani": ("proofs-kani",),
+    "macos": ("macos",),
+    "apple-build": ("apple-build",),
 }
 PR_AREAS = ("repo", "rust", "apple", "web", "e2e", "workflows")  # the areas of the old ci.yml, and those every run of pr.yml has
 # The old workflows that a path filter starts, by the area the picker has for them.
 FILTERED_WORKFLOWS = {
-    "android-client.yml": "android", "android-inbox.yml": "android", "android-protocol.yml": "android", "android-release.yml": "android",
-    "desktop-prototype.yml": "desktop", "desktop-release.yml": "desktop", "desktop-windows-installer.yml": "desktop",
+    "android-client.yml": "android", "android-inbox.yml": "android", "android-protocol.yml": "android-protocol", "release-android.yml": "android",
+    "desktop-prototype.yml": "desktop", "release-desktop.yml": "desktop", "desktop-windows-installer.yml": "desktop",
     "mutation-rust.yml": "mutation", "mutation-web.yml": "mutation",
-    "proto-kani.yml": "proofs", "tla-model.yml": "proofs",
+    "proto-kani.yml": "kani", "tla-model.yml": "proofs",
 }
 FAILED = {"failure", "timed_out", "startup_failure"}  # a cancelled run is a push that replaced the head, not a failed check
 PAGES = 5
@@ -101,7 +108,7 @@ def job_state(job: str, conclusions: dict) -> str:
 def reported_by_pr_yml(check_runs: list[dict]) -> dict[str, bool] | None:
     """For each area this run of pr.yml reports on, whether it picked it; None when `changes` did not pass or a job of an area is not there yet.
 
-    An area whose jobs are all missing is one the run predates, and is left out when it is one of the four added later. The areas skipped under a
+    An area whose jobs are all missing is one the run predates, and is left out when it is one of those added later. The areas skipped under a
     `changes` that failed or was cancelled are no pick: they say nothing of what the change needed."""
     conclusions = {run["name"]: run.get("conclusion") for run in check_runs}
     if conclusions.get("changes") != "success":

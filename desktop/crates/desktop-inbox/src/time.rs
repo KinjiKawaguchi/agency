@@ -37,6 +37,43 @@ pub fn utc_millis(text: &str) -> Option<i64> {
     Some(((days * 24 + hour) * 60 + minute) * 60_000 + second * 1_000 + millis)
 }
 
+/// The protocol's form of a moment (`2026-11-24T12:00:00Z`, whole seconds), for the `at` of a decision. A moment
+/// before 1970 or after the year 9999 is the nearest one the form can say.
+pub fn utc_text(millis: i64) -> String {
+    const LAST: i64 = 253_402_300_799_000;
+    let millis = millis.clamp(0, LAST);
+    let (days, second_of_day) = (
+        millis.div_euclid(86_400_000),
+        millis.rem_euclid(86_400_000) / 1_000,
+    );
+    let (year, month, day) = civil_from_days(days);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        second_of_day / 3_600,
+        second_of_day % 3_600 / 60,
+        second_of_day % 60
+    )
+}
+
+/// The date of a day counted from 1970-01-01 (Howard Hinnant's `civil_from_days`).
+fn civil_from_days(days: i64) -> (i64, i64, i64) {
+    let shifted = days + 719_468;
+    let era = shifted.div_euclid(146_097);
+    let day_of_era = shifted - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_from_march = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
+    let month = if month_from_march < 10 {
+        month_from_march + 3
+    } else {
+        month_from_march - 9
+    };
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    (year, month, day)
+}
+
 fn is_leap(year: i64) -> bool {
     year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 }
@@ -63,7 +100,7 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::utc_millis;
+    use super::{utc_millis, utc_text};
 
     #[test]
     fn a_node_time_is_its_milliseconds_since_the_epoch() {
@@ -83,6 +120,27 @@ mod tests {
         );
         assert_eq!(utc_millis("2024-02-29T23:59:59Z"), Some(1_709_251_199_000));
         assert_eq!(utc_millis("1969-12-31T23:59:59Z"), Some(-1_000));
+    }
+
+    #[test]
+    fn a_moment_is_said_in_the_protocols_form() {
+        assert_eq!(utc_text(0), "1970-01-01T00:00:00Z");
+        assert_eq!(utc_text(1_795_521_600_999), "2026-11-24T12:00:00Z");
+        assert_eq!(utc_text(1_709_251_199_000), "2024-02-29T23:59:59Z");
+        assert_eq!(utc_text(951_782_400_000), "2000-02-29T00:00:00Z");
+        assert_eq!(utc_text(-5), "1970-01-01T00:00:00Z");
+        assert_eq!(utc_text(i64::MAX), "9999-12-31T23:59:59Z");
+    }
+
+    /// What is said is read back as the same second, across leap days, century years and the end of each month.
+    #[test]
+    fn a_moment_said_is_read_back() {
+        let mut millis = 0_i64;
+        while millis < 4_102_444_800_000 {
+            let said = utc_text(millis);
+            assert_eq!(utc_millis(&said), Some(millis / 1_000 * 1_000), "{said}");
+            millis += 86_399_999 * 7 + 13_579;
+        }
     }
 
     #[test]

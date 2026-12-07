@@ -5,7 +5,8 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-internal data class NodeResponse(val status: Int, val body: String)
+/** `retryAfterSeconds`: the wait the node asked for in its `Retry-After` header, when it gave whole seconds (at most an hour of it). */
+internal data class NodeResponse(val status: Int, val body: String, val retryAfterSeconds: Long? = null)
 internal fun interface NodeTransport {
     fun exchange(path: String, headers: Map<String, String>, body: String?): NodeResponse
 }
@@ -27,7 +28,7 @@ internal class HttpNodeTransport(private val address: NodeAddress) : NodeTranspo
             // Keep the sign-in outcome, without following or reading the redirect's body.
             if (status in 300..399) return NodeResponse(status, "")
             val stream = if (status < 400) connection.inputStream else connection.errorStream
-            return NodeResponse(status, stream?.use(::readBounded) ?: "")
+            return NodeResponse(status, stream?.use(::readBounded) ?: "", retryAfter(connection.getHeaderField("Retry-After")))
         } catch (failure: NodeFailure) {
             throw failure
         } catch (_: Exception) {
@@ -57,3 +58,7 @@ internal class HttpNodeTransport(private val address: NodeAddress) : NodeTranspo
         return output.toString("UTF-8")
     }
 }
+
+/** The node sends delta-seconds. Ignore dates/invalid values and cap the retry hint at one hour. */
+private fun retryAfter(header: String?): Long? = header?.trim()
+    ?.takeIf { it.matches(Regex("[0-9]{1,19}")) }?.toLongOrNull()?.coerceAtMost(3600)

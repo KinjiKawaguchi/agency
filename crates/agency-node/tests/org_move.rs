@@ -15,7 +15,7 @@ fn acme() -> agency_proto::Id {
 }
 
 fn current(alice: &Running) -> SignedOrg {
-    alice.node.store().load_org(&acme()).unwrap()
+    alice.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 fn one(raw: &str, label: &str, kind: PersonKind, role: PersonRole) -> PersonStatus {
@@ -315,6 +315,7 @@ async fn an_agent_whose_label_is_a_members_seats_or_external_partys_is_left_out_
             label: "Outside Counsel".into(),
             ask_about: vec![],
             relays: vec![id("alice")],
+            added_by: None,
         });
         Ok(())
     })

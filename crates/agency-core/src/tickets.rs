@@ -159,7 +159,7 @@ async fn remote_tickets(
         return Err(reason);
     }
     let path = routes::tickets(org, &place.id);
-    let auth = sign_team_read(node, org, place, &path);
+    let auth = sign_team_read(node, org, place, &path).map_err(|error| error.message)?;
     let answer = node
         .peers()
         .get_tickets(&place.node, &path, &auth)
@@ -184,7 +184,7 @@ async fn remote_tickets(
 /// path (`routes::tickets`, which has no query). An answerer does not read them.
 pub async fn hosted_tickets(node: &Node, org: &Id, team: &Id, auth: &ReadAuth) -> Result<Tickets> {
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let reader = verify_team_read_once(
         node,
         doc.as_ref().map(|doc| &doc.body),

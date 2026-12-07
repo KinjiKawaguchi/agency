@@ -59,7 +59,7 @@ async fn an_answer_holds_at_most_a_mebibyte_of_versions_and_always_one() {
     join(&bob.node, &link, |definition| definition.label == "Acme")
         .await
         .unwrap();
-    let before = alice.node.store().load_org(&acme()).unwrap().body.version;
+    let before = alice.node.store().load_org(&acme()).unwrap().unwrap().body.version;
     let half = add_people(&alice, 0, 4000).unwrap();
     let large = add_people(&alice, 4000, 4500).unwrap();
 
@@ -80,7 +80,7 @@ async fn an_answer_holds_at_most_a_mebibyte_of_versions_and_always_one() {
 #[tokio::test]
 async fn the_root_signs_no_version_another_node_could_not_read() {
     let (alice, _) = alice().await;
-    let before = alice.node.store().load_org(&acme()).unwrap().body.version;
+    let before = alice.node.store().load_org(&acme()).unwrap().unwrap().body.version;
     let refused = add_people(&alice, 0, 13_000).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::BadRequest, "{refused:?}");
     assert!(
@@ -89,7 +89,7 @@ async fn the_root_signs_no_version_another_node_could_not_read() {
         refused.message
     );
     assert_eq!(
-        alice.node.store().load_org(&acme()).unwrap().body.version,
+        alice.node.store().load_org(&acme()).unwrap().unwrap().body.version,
         before,
         "nothing was signed"
     );
@@ -120,8 +120,46 @@ async fn a_version_of_a_mebibyte_is_pushed_to_a_member_and_taken() {
         .unwrap();
     assert!(response.status().is_success(), "{}", response.status());
     assert_eq!(
-        bob.node.store().load_org(&acme()).unwrap().body.version,
+        bob.node.store().load_org(&acme()).unwrap().unwrap().body.version,
         pushed,
         "bob follows by the push alone"
     );
+}
+
+/// The status the versions route answers bob, a member, after `after`.
+async fn status_after(alice: &Running, bob: &Running, after: u64) -> u16 {
+    let path = routes::versions(&acme(), after);
+    let auth = sign_read(bob.node.key(), &id("bob"), "GET", &path, alice.node.now());
+    let mut request = reqwest::Client::new().get(format!("{}{path}", alice.url()));
+    for (name, value) in read_headers(&auth) {
+        request = request.header(name, value);
+    }
+    request.send().await.unwrap().status().as_u16()
+}
+
+#[tokio::test]
+async fn a_version_this_node_kept_and_cannot_read_is_an_error_and_one_it_did_not_keep_is_not_found() {
+    let (alice, _) = alice().await;
+    let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
+    let bob = node("bob", memory_runtime().0).await;
+    join(&bob.node, &link, |definition| definition.label == "Acme")
+        .await
+        .unwrap();
+    let before = alice.node.store().load_org(&acme()).unwrap().unwrap().body.version;
+    add_people(&alice, 0, 2).unwrap();
+    let path = alice
+        .data_dir()
+        .join("orgs/acme.history")
+        .join(format!("{:06}.json", before + 1));
+    let kept = std::fs::read(&path).unwrap();
+    assert_eq!(status_after(&alice, &bob, before).await, 200);
+
+    // A signed read is taken once, so each asks at its own time.
+    alice.clock.advance(agency_proto::clock::Duration::seconds(1));
+    std::fs::write(&path, "{ not a version").unwrap();
+    assert_eq!(status_after(&alice, &bob, before).await, 500);
+    alice.clock.advance(agency_proto::clock::Duration::seconds(1));
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(status_after(&alice, &bob, before).await, 404);
+    std::fs::write(&path, kept).unwrap();
 }

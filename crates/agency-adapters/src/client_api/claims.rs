@@ -36,7 +36,7 @@ fn named(raw: &str) -> Result<(agency_proto::Id, agency_proto::Id), Error> {
 }
 
 fn waiting(node: &agency_core::Node) -> Result<ClaimList, Error> {
-    let claims = claims::pending(node)
+    let claims = claims::pending(node)?
         .into_iter()
         .map(|claim| {
             let redeemed_at = Timestamp::parse(&claim.redeemed_at)

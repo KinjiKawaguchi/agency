@@ -21,6 +21,19 @@ pub enum PeerError {
     Unreachable(String),
 }
 
+impl PeerError {
+    /// The reason code of this failure, set from what this node saw (a status, a read that failed), never from the words
+    /// of the other node. A `404` is what a node answers for a route it does not serve.
+    pub fn code(&self) -> agency_proto::reason::ReasonCode {
+        use agency_proto::reason::ReasonCode;
+        match self {
+            Self::Status { status: 404, .. } => ReasonCode::NotServed,
+            Self::Status { .. } => ReasonCode::Refused,
+            Self::Unreachable(_) => ReasonCode::CouldNotReach,
+        }
+    }
+}
+
 impl std::fmt::Display for PeerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -140,13 +153,14 @@ pub trait Peers: Send + Sync {
         path: &str,
         doc: &SignedOrg,
     ) -> Result<(), PeerError>;
-    /// Sends a version a unit's key signed to the root's node, which answers with it marked (agency#684).
+    /// Sends a version a unit's key signed to the root's node, which answers with it marked (agency#684), or, for a
+    /// version of an agent's key that only the owner may sign (agency#2024), with the handle it holds it under.
     async fn post_unit_version(
         &self,
         node: &str,
         path: &str,
         doc: &SignedOrg,
-    ) -> Result<SignedOrg, PeerError>;
+    ) -> Result<RootAnswer, PeerError>;
     /// Sends a member's message to an agent to the team's node.
     async fn post_message(
         &self,

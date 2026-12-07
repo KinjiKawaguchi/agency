@@ -35,11 +35,11 @@ private final class FakeUnits: OrgChartSource, @unchecked Sendable {
 
     func set(_ snapshot: TeamSnapshot, for key: String) { lock.withLock { snapshots[key] = snapshot } }
     func fail(_ key: String) { lock.withLock { failing.insert(key) } }
+    func recover(_ key: String) { lock.withLock { _ = failing.remove(key) } }
     func set(chart: OrgChartAnswer, for org: String) { lock.withLock { charts[org] = chart } }
     func chartFails(_ org: String, _ fails: Bool) { lock.withLock { if fails { failingCharts.insert(org) } else { failingCharts.remove(org) } } }
 
     func about() async throws -> About { About(capabilities: ["orgChart"]) }
-    func orgDefinition(org: String) async throws -> OrgDefinition { OrgFixtures.acme }
     func me() async throws -> Me { lock.withLock { me } }
 
     func orgChart(org: String) async throws -> OrgChartAnswer {
@@ -153,6 +153,45 @@ struct OrgChartStoreStatesTests {
         #expect(!store.isReadingStates(of: "acme") && !store.isReadingStates(of: "lab"))
     }
 
+    @Test("a team's read is still being read until it answers, then the view; a team that never answered says why, and one the account does not list has no read")
+    func teamRead() async throws {
+        let source = source()
+        let gate = Gate()
+        source.gate = gate
+        let store = OrgChartStore(source: source, retry: .never)
+        #expect(store.teamRead(org: "acme", team: "app") == .loading, "nothing is known of the account's teams yet")
+        let read = Task { await store.refresh() }
+        var waited = 0
+        while !store.isReadingStates(of: "acme") && waited < 300 {
+            try await Task.sleep(for: .milliseconds(10))
+            waited += 1
+        }
+        #expect(store.teamRead(org: "acme", team: "app") == .loading, "listed and not yet answered")
+        await gate.open()
+        await read.value
+        guard case .ready(let team)? = store.teamRead(org: "acme", team: "app") else { Issue.record("the team was read"); return }
+        #expect(team.view.team == "app")
+        #expect(store.teamRead(org: "acme", team: "gone") == nil, "the account lists no such team")
+        #expect(store.teamRead(org: "none", team: "app") == nil, "nor such an org")
+    }
+
+    @Test("a team that cannot be read and was never read is a failure with the client's own reason; a team that was read keeps its answer, and one that answers again is read")
+    func teamReadFailure() async {
+        let source = source()
+        source.fail("acme/site")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        let expected = TeamFailure(error: NodeError.http(status: 500, message: nil))
+        #expect(store.teamRead(org: "acme", team: "site") == .failed(expected))
+        #expect(!expected.reason.isEmpty)
+        source.fail("acme/app")
+        await store.refresh()
+        guard case .ready? = store.teamRead(org: "acme", team: "app") else { Issue.record("a team that was read keeps its last answer"); return }
+        source.recover("acme/site")
+        await store.refresh()
+        guard case .ready? = store.teamRead(org: "acme", team: "site") else { Issue.record("a team that answers again is read"); return }
+    }
+
     @Test("a team the account no longer has leaves no state behind")
     func dropped() async {
         let source = source()
@@ -181,7 +220,7 @@ struct OrgChartStoreStatesTests {
         source.set(chart: chart(org: "acme"), for: "acme")
         await store.refresh()
         #expect(store.hasUnits && store.chart(of: "acme")?.units.map(\.id) == ["app"])
-        // An org in units elsewhere in the account is enough, and the org chart page's own is not the one asked.
+        // An org in units elsewhere in the account is enough.
         source.set(chart: chart(org: "acme", inUnits: false), for: "acme")
         source.set(chart: chart(org: "lab"), for: "lab")
         let other = OrgChartStore(source: source, retry: .never)
@@ -189,76 +228,21 @@ struct OrgChartStoreStatesTests {
         #expect(other.hasUnits && other.chart(of: "acme") == nil && other.chart(of: "lab") != nil, "lab is in units though acme, the first org, is not")
     }
 
-    @Test("an org the org chart page has not asked for is read when it is asked for here, the tree stays on offer while it is read, and no selection moves")
-    func askedHere() async {
-        let source = source()
-        let acmeOnly = try! JSONDecoder().decode(Me.self, from: Data(#"""
-        {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[
-        {"id":"acme","label":"Acme","isRoot":true,"teams":[{"id":"app","label":"App","location":"local","viewer":"owner"}]}]}
-        """#.utf8))
-        let both = me
-        source.set(me: acmeOnly)
-        let store = OrgChartStore(source: source, retry: .never)
-        await store.refresh()
-        store.choose("acme")
-        await store.chartSettled()
-        source.set(me: both)
-        await store.refresh()
-        #expect(store.chart(of: "acme") != nil && store.chart(of: "lab") == nil, "the org chart page draws acme, so lab was never asked for")
-        store.askForChartIfNeeded(of: "lab")
-        #expect(store.hasUnits && store.org?.id == "acme", "the tree is on offer while lab is read, and the org chart page still draws acme")
-        await store.chartSettled()
-        #expect(store.chart(of: "lab")?.org == "lab" && store.org?.id == "acme")
-        store.askForChartIfNeeded(of: "none")
-        #expect(store.chartState(of: "none") == nil, "an org the account does not have is not asked for")
-        store.askForChartIfNeeded(of: "acme")
-        #expect(store.chartState(of: "acme") == .ready(chart(org: "acme")), "an org already read is not put back to loading")
-    }
-
-    @Test("the chart of an org the page of units asked for is read again at each refresh, and a read that failed is made good by the next one")
+    @Test("the chart of every org is read again at each refresh: a read that failed is made good by the next one, and a chart that changes is followed")
     func keptCurrent() async {
         let source = source()
-        let acmeOnly = try! JSONDecoder().decode(Me.self, from: Data(#"""
-        {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[
-        {"id":"acme","label":"Acme","isRoot":true,"teams":[{"id":"app","label":"App","location":"local","viewer":"owner"}]}]}
-        """#.utf8))
-        source.set(me: acmeOnly)
+        source.chartFails("lab", true)
         let store = OrgChartStore(source: source, retry: .never)
         await store.refresh()
-        store.choose("acme")
-        await store.chartSettled()
-        source.set(me: me)
-        await store.refresh()
-        // The first read of lab fails: it stays failed until a refresh reads it again.
-        source.chartFails("lab", true)
-        store.askForChartIfNeeded(of: "lab")
-        await store.chartSettled()
         guard case .failed? = store.chartState(of: "lab") else { Issue.record("not failed: \(String(describing: store.chartState(of: "lab")))"); return }
+        #expect(store.chart(of: "acme") != nil, "the other org's chart is read all the same")
         source.chartFails("lab", false)
         await store.refresh()
         #expect(store.chartState(of: "lab") == .ready(chart(org: "lab")), "a failed read is made good by the next refresh, which is what the page's try again runs")
-        // A chart that changes is followed, though the org chart page draws another org.
         let changed = try! JSONDecoder().decode(OrgChartAnswer.self, from: Data(#"{"org":"lab","label":"Lab","version":2,"head":null,"units":[{"id":"core","label":"Core","parent":null,"head":null,"holds":{"people":0,"agents":0}}],"members":[],"shape":2}"#.utf8))
         source.set(chart: changed, for: "lab")
         await store.refresh()
-        #expect(store.chart(of: "lab")?.units.map(\.id) == ["core"] && store.org?.id == "acme")
-    }
-
-    @Test("an org that was never asked for by the page is not read when it is not drawn")
-    func notAskedNotRead() async {
-        let source = source()
-        let acmeOnly = try! JSONDecoder().decode(Me.self, from: Data(#"""
-        {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[
-        {"id":"acme","label":"Acme","isRoot":true,"teams":[{"id":"app","label":"App","location":"local","viewer":"owner"}]}]}
-        """#.utf8))
-        source.set(me: acmeOnly)
-        let store = OrgChartStore(source: source, retry: .never)
-        await store.refresh()
-        store.choose("acme")
-        await store.chartSettled()
-        source.set(me: me)
-        await store.refresh()
-        #expect(store.chartState(of: "lab") == nil, "lab is neither drawn nor asked for")
+        #expect(store.chart(of: "lab")?.units.map(\.id) == ["core"])
     }
 
     @Test("a team that cannot be read does not bring the placeholder back at the next read")

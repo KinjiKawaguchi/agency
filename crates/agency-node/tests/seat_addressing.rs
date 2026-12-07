@@ -54,6 +54,7 @@ async fn world() -> (Running, Memory, Running, Running) {
         label: "Erin (outside counsel)".into(),
         ask_about: vec![],
         relays: vec![id("bob"), id("cara")],
+        added_by: None,
     };
     seats::add_external(&alice.node, &acme, counsel).unwrap();
     alice
@@ -237,7 +238,7 @@ async fn the_decision_log_keeps_whom_a_decision_answered_for_as_the_node_found_i
     let key = device(&alice).await;
     decide(&alice, &key, "r-2").await;
     decide(&alice, &key, "r-5").await;
-    let log = decision_log(&alice.node, None);
+    let log = decision_log(&alice.node, None).unwrap();
     let by_target = |target: &str| log.entries.iter().find(|one| one.target == target).unwrap();
     let relayed = by_target("r-2").relayed_for.as_ref().unwrap();
     assert_eq!(
@@ -275,7 +276,7 @@ async fn a_client_cannot_label_a_decision_as_answered_for_someone() {
     )
     .unwrap();
     deliver_due(&alice.node).await.unwrap();
-    let log = decision_log(&alice.node, None);
+    let log = decision_log(&alice.node, None).unwrap();
     assert_eq!(
         log.entries[0]
             .relayed_for
@@ -295,7 +296,7 @@ async fn a_people_entry_that_names_no_one_is_found_and_the_rest_are_not() {
             config.teams[0].people.insert("typo".into(), id("zed"));
         })
         .unwrap();
-    let unknown = agency_core::orgs::unknown_addressees(&alice.node);
+    let unknown = agency_core::orgs::unknown_addressees(&alice.node).unwrap();
     let named: Vec<(String, Id)> = unknown.into_iter().map(|one| (one.name, one.id)).collect();
     assert_eq!(
         named,
@@ -382,7 +383,7 @@ async fn the_decision_log_of_a_team_elsewhere_keeps_whom_the_decision_answered_f
     refresh(&bob.node).await.unwrap();
     assert_eq!(decide(&bob, &key, "r-1").await, Decided::Delivered);
     assert_eq!(decide(&bob, &key, "r-4").await, Decided::Delivered);
-    let log = decision_log(&bob.node, None);
+    let log = decision_log(&bob.node, None).unwrap();
     let by_target = |target: &str| log.entries.iter().find(|one| one.target == target).unwrap();
     let relayed = by_target("r-1").relayed_for.as_ref().unwrap();
     assert_eq!(
@@ -401,7 +402,7 @@ async fn a_member_on_another_node_who_took_a_seat_has_its_requests_as_her_own() 
     seats::merge_seat(&alice.node, &acme, &id("carol"), &id("cara")).unwrap();
     refresh(&bob.node).await.unwrap();
     refresh(&cara.node).await.unwrap();
-    let replica = cara.node.store().load_replica(&acme, &app).unwrap();
+    let replica = cara.node.store().load_replica(&acme, &app).unwrap().unwrap();
     let said: Vec<(&str, &str)> = replica
         .answers_for
         .iter()
@@ -431,7 +432,7 @@ async fn a_member_on_another_node_who_took_a_seat_has_its_requests_as_her_own() 
 async fn answers_for_as(bob: &Running, party: &str) {
     let (acme, app) = (id("acme"), id("app"));
     refresh(&bob.node).await.unwrap();
-    let mut replica = bob.node.store().load_replica(&acme, &app).unwrap();
+    let mut replica = bob.node.store().load_replica(&acme, &app).unwrap().unwrap();
     for one in &mut replica.answers_for {
         if one.name == "finance" {
             one.id = id(party);
@@ -454,7 +455,7 @@ async fn said_for_r1(bob: &Running) -> (Option<String>, Option<String>) {
     let on_desk = snapshot.relayed_for.get("r-1").cloned();
     let key = device(bob).await;
     assert_eq!(decide(bob, &key, "r-1").await, Decided::Delivered);
-    let log = decision_log(&bob.node, None);
+    let log = decision_log(&bob.node, None).unwrap();
     let logged = log.entries[0]
         .relayed_for
         .as_ref()
@@ -477,6 +478,7 @@ async fn a_party_the_reader_does_not_answer_for_in_the_definition_is_said_of_no_
         label: "Frank (auditor)".into(),
         ask_about: vec![],
         relays: vec![id("cara")],
+        added_by: None,
     };
     seats::add_external(&alice.node, &id("acme"), only_cara).unwrap();
     answers_for_as(&bob, "frank").await;
@@ -501,6 +503,6 @@ async fn a_decision_sent_before_the_node_has_read_the_team_is_logged_without_a_p
     let (_alice, _, bob, _) = world().await;
     let key = device(&bob).await;
     assert_eq!(decide(&bob, &key, "r-1").await, Decided::Delivered);
-    let log = decision_log(&bob.node, None);
+    let log = decision_log(&bob.node, None).unwrap();
     assert_eq!(log.entries[0].relayed_for, None, "no replica to say it by");
 }

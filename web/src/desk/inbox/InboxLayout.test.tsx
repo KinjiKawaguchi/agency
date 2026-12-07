@@ -186,6 +186,16 @@ describe('the inbox on a phone', () => {
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[key]).toBe(1))
   })
 
+  it('has a way back to the list from a link to a request that is not there, and does not open another', async () => {
+    stubMatchMedia(['(max-width: 719px)'])
+    renderApp({ path: '/desk?item=acme%3Aapp%3Ar-gone' })
+    expect(await screen.findByText('This request is not in the inbox. It was decided, or it no longer waits for your answer.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: PROPOSAL })).toBeNull()
+    await userEvent.setup().click(screen.getByRole('button', { name: /Inbox$/ }))
+    expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
+    expect(screen.queryByText(/is not in the inbox/)).toBeNull()
+  })
+
   it('is the list until a request is opened, which is a screen of its own with a way back, and goes back to the list once it is decided', async () => {
     stubMatchMedia(['(max-width: 719px)'])
     const user = userEvent.setup()
@@ -204,6 +214,20 @@ describe('the inbox on a phone', () => {
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await waitFor(() => expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'list'))
+  })
+
+  it('opens the first request of the list with either key on the list screen, where none is open', async () => {
+    stubMatchMedia(['(max-width: 719px)'])
+    const user = userEvent.setup()
+    for (const key of ['j', 'k']) {
+      const { unmount } = renderApp({ path: '/desk', enrolled: true })
+      await screen.findByRole('option', { name: new RegExp(PROPOSAL) })
+      expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'list')
+      await user.keyboard(key)
+      await waitFor(() => expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'detail'))
+      expect(screen.getByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
+      unmount()
+    }
   })
 
   it('opens a request by a step that the back gesture undoes, and its way back does not stack the list twice', async () => {
@@ -241,6 +265,17 @@ describe('moving through the inbox with the keys', () => {
     await user.keyboard('j')
     expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: PENDING })).not.toBeInTheDocument()
+  })
+
+  it('opens the first request of the list with either key when the open one is in a group that is folded', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk' })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    await user.keyboard('jj')
+    expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
+    await user.click(within(screen.getByRole('heading', { level: 2, name: /^Questions/ })).getByRole('button'))
+    await user.keyboard('j')
+    expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
   })
 
   it('goes through the decisions, then the questions, when nothing is folded, and stops at the ends', async () => {

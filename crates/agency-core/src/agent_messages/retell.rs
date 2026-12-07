@@ -7,9 +7,10 @@
 //! notice ends in 429 for a pair of sender team and addressee, the rest of that pair waits for the next pass.
 use super::send::{deliver, set_state, settle};
 use super::{Sent, SentRecord, SentState};
-use crate::agent_keys;
+use crate::agent_keys::{self, mapping_here};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
+use agency_proto::agent_message::MessageFromAgent;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::Id;
 use std::collections::BTreeSet;
@@ -60,7 +61,7 @@ pub async fn retell_due(node: &Node) -> Result<Retold> {
 async fn retell_org(node: &Node, org: &Id, retold: &mut Retold) -> Result<()> {
     let queued: Vec<SentRecord> = node
         .store()
-        .agent_messages_sent(org)
+        .agent_messages_sent(org)?
         .into_iter()
         .filter(|record| record.state == SentState::Queued)
         .collect();
@@ -76,6 +77,11 @@ async fn retell_org(node: &Node, org: &Id, retold: &mut Retold) -> Result<()> {
         if message.is_expired(node.now()) {
             set_state(node, &message, SentState::Expired, None).await?;
             retold.expired += 1;
+            continue;
+        }
+        if let Some(reason) = removed_end(node, &message)? {
+            set_state(node, &message, SentState::Refused, Some(reason.into())).await?;
+            retold.refused += 1;
             continue;
         }
         match key_holds(&record, &holding) {
@@ -103,7 +109,7 @@ async fn retell_org(node: &Node, org: &Id, retold: &mut Retold) -> Result<()> {
         retold.told += 1;
         let place = node
             .store()
-            .load_org(org)
+            .load_org(org)?
             .and_then(|doc| doc.body.team(&message.team));
         let answer = match place {
             Some(place) => deliver(node, &place.node, &message).await,
@@ -122,6 +128,26 @@ async fn retell_org(node: &Node, org: &Id, retold: &mut Retold) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Why a message from an agent the org no longer has is refused.
+pub const SENDER_REMOVED: &str = "the agent that wrote it is no longer in the org";
+/// Why a message to an agent the org no longer has is refused.
+pub const ADDRESSEE_REMOVED: &str = "the agent it is for is no longer in the org";
+
+/// Why `message` is not told again when the org has taken its sender or its addressee out (by the team's `people`, on a
+/// team this node runs): the sender's, first.
+fn removed_end(node: &Node, message: &MessageFromAgent) -> Result<Option<&'static str>> {
+    let removed = |team: &Id, name: &str| {
+        mapping_here(node, &message.org, team, name).map(|mapping| mapping.is_removed())
+    };
+    Ok(if removed(&message.from_team, &message.from)? {
+        Some(SENDER_REMOVED)
+    } else if removed(&message.team, &message.to)? {
+        Some(ADDRESSEE_REMOVED)
+    } else {
+        None
+    })
 }
 
 /// Why a message written with an agent key that no longer holds a grant is refused.
@@ -144,7 +170,7 @@ async fn mark_told(node: &Node, told: &SentRecord) -> Result<()> {
     let _guard = node.write_lock().lock().await;
     let records: Vec<SentRecord> = node
         .store()
-        .agent_messages_sent(&told.message.org)
+        .agent_messages_sent(&told.message.org)?
         .into_iter()
         .map(|record| {
             if record.message.id != told.message.id {

@@ -29,7 +29,7 @@ pub struct Delegation {
 }
 
 /// The unit and every unit below it, in `definition`.
-fn subtree(definition: &OrgDefinition, unit: &Id) -> HashSet<Id> {
+pub fn subtree(definition: &OrgDefinition, unit: &Id) -> HashSet<Id> {
     let mut found: HashSet<Id> = HashSet::from([unit.clone()]);
     loop {
         let more: Vec<Id> = definition
@@ -66,6 +66,13 @@ pub(crate) fn validate(definition: &OrgDefinition) -> Result<(), String> {
     }
     let mut units = HashSet::new();
     let mut keys = other_keys(definition);
+    keys.extend(
+        definition
+            .root
+            .agent_delegations
+            .iter()
+            .map(|one| one.public_key.clone()),
+    );
     for delegation in delegations {
         if !units.insert(&delegation.unit)
             || definition.units().all(|one| one.id != delegation.unit)
@@ -142,6 +149,7 @@ fn are_sequencer_keys_apart(definition: &OrgDefinition) -> Result<(), String> {
         .chain(people)
         .chain(definition.revoked.iter())
         .chain(root.delegations.iter().map(|one| &one.public_key))
+        .chain(root.agent_delegations.iter().map(|one| &one.public_key))
         .collect();
     if sequencers.iter().any(|key| others.contains(*key)) {
         return Err("a sequencer key is another key of the definition".into());
@@ -150,7 +158,7 @@ fn are_sequencer_keys_apart(definition: &OrgDefinition) -> Result<(), String> {
 }
 
 /// Every key of the definition but the delegations': a delegation's key is none of them.
-fn other_keys(definition: &OrgDefinition) -> HashSet<PublicKey> {
+pub(crate) fn other_keys(definition: &OrgDefinition) -> HashSet<PublicKey> {
     let root = &definition.root;
     let pending = root.pending.iter().flat_map(|one| {
         [&one.public_key, &one.recovery, &one.sequencer]
@@ -198,11 +206,23 @@ pub fn mark(doc: SignedOrg, sequencer: &AccountKey) -> SignedOrg {
 /// `current` names `next`'s signer and its key signed `next`; the sequencer key of `current` marked it; and it changes
 /// only what is below the unit, within the quotas.
 pub(crate) fn succession(current: &SignedOrg, next: &SignedOrg) -> Result<Succession, String> {
-    let unit = check_unmarked(current, next)?;
+    let is_agents = next
+        .unit
+        .as_ref()
+        .is_some_and(|unit| crate::agent_unit_keys::delegation_of(&current.body, unit).is_some());
+    let unit = if is_agents {
+        crate::agent_unit_keys::check_unmarked(current, next)?
+    } else {
+        check_unmarked(current, next)?
+    };
     if !is_marked(&current.body, next) {
         return Err("a version signed by a unit's key is marked by the org's sequencer key".into());
     }
-    Ok(Succession::Unit { unit })
+    Ok(if is_agents {
+        Succession::AgentUnit { unit }
+    } else {
+        Succession::Unit { unit }
+    })
 }
 
 /// Whether the sequencer key of `current` marked `next`.
@@ -233,6 +253,15 @@ pub fn check_unmarked(current: &SignedOrg, next: &SignedOrg) -> Result<Id, Strin
     // neither is to go because of the other.
     if next.signer != delegation.account || !next.verify_unit(&delegation.public_key) {
         return Err(format!("not signed by the key of unit {unit}"));
+    }
+    // The root (its key, the recovery key and a recovery that waits, the sequencer key, the delegations, this one's
+    // too) is the root key's alone. `residual` keeps it as well; this line refuses it first, by name, and is the one
+    // the Kani harness of `proofs/unit_root.rs` holds, since the residual's hash sets are past what the verifier
+    // finishes.
+    if next.body.root != now.root {
+        return Err(format!(
+            "a version signed by the key of unit {unit} changes nothing of the root"
+        ));
     }
     check_subtree_change(now, &next.body, &unit, delegation)?;
     Ok(unit)

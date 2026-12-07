@@ -4,7 +4,7 @@ import { metricsAnswer, type MetricsVariant } from './metrics'
 import type { KeptSample } from './telemetry'
 import type { ClaimState } from '../claim/provisional'
 import { createMockClaim, type MockClaimOptions } from './claim'
-import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, Message, MessageResult, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource } from '../api/clientApi.ts'
+import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, Message, MessageResult, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource, ReasonCode } from '../api/clientApi.ts'
 import type { HeldChange } from '../rootchange/changes'
 import { sampleTeamView, type AnswerWith, type TeamRequest, type TeamView } from '../api/teamview.ts'
 import explained from '../../../testdata/request-explanation.sample.json' with { type: 'json' }
@@ -67,6 +67,8 @@ type MockNodeOptions = FeatureOptions & {
   rootChanges?: readonly HeldChange[]
   /** Orgs (by id) whose recovery was started and waits, as `GET /api/me` says it. */
   recoveries?: Readonly<Record<string, StartedRecovery>>
+  /** What the node says of an org's recovery key (`OrgRef.recoveryKey`), by org id: the state, or `'absent'` for a node that does not say. An org not listed has a key made ten days ago. */
+  recoveryKeys?: Readonly<Record<string, { isSet: boolean; madeAt?: string } | 'absent'>>
   /** The moment the sample is shifted to, so times read as "an hour ago" whenever the node starts. */
   now?: Date
   /** Replaces the sample TeamView of the `app` team (already in the node's time frame). */
@@ -77,8 +79,10 @@ type MockNodeOptions = FeatureOptions & {
   moreOrgs?: boolean
   /** Makes the `site` team a stale copy that could not be refreshed for this reason. */
   siteError?: string
+  /** The reason code that goes with `siteError`, as a node that gives one sends it (docs/protocol.md, "Reason codes"). */
+  siteErrorCode?: ReasonCode
   /** Devices the account already has in its org, so a test can decide without going through adding one. */
-  devices?: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'>>
+  devices?: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'> & { in?: readonly string[] }>
   /** The orgs that list the account's devices, where it is more than the one org (each lists the same devices). */
   deviceOrgs?: readonly string[]
   /** False to leave out the node's own command for approving a device, as the node does for anyone but its owner. */
@@ -173,6 +177,10 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   let recoveries: Readonly<Record<string, StartedRecovery>> = options.recoveries ?? {}
   let rootChanges: readonly HeldChange[] = options.rootChanges ?? []
 
+  const recoveryKeyOf = (org: string): Pick<Me['orgs'][number], 'recoveryKey'> => {
+    const said = options.recoveryKeys?.[org] ?? { isSet: true, madeAt: new Date(now.getTime() - 10 * 24 * 60 * MINUTE).toISOString() }
+    return said === 'absent' ? {} : { recoveryKey: said }
+  }
   const ownerMe: Me = {
     account: { id: 'alice', label: 'Alice', fingerprint: 'a1b2c3d4e5f6' },
     orgs: [
@@ -180,10 +188,11 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
         id: app.org,
         label: ORG_DEFINITION.label,
         isRoot: true,
+        ...recoveryKeyOf(app.org),
         teams: [app, siteTeamView(app)].map((view) => ({ id: view.team, label: view.label, location: view.team === 'site' ? 'remote' : 'local', viewer: 'owner' })),
       },
       ...(options.moreOrgs === true
-        ? MORE_ORGS.map((org) => ({ id: org.id, label: org.label, isRoot: true, teams: org.teams.map((team) => ({ id: team.id, label: team.label, location: team.location, viewer: 'owner' })) }))
+        ? MORE_ORGS.map((org) => ({ id: org.id, label: org.label, isRoot: true, ...recoveryKeyOf(org.id), teams: org.teams.map((team) => ({ id: team.id, label: team.label, location: team.location, viewer: 'owner' })) }))
         : []),
     ],
     funding: fundingSources(now),
@@ -204,9 +213,9 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
 
   const sourceOf = (view: TeamView): SnapshotSource =>
     teamKey(view.org, view.team) === STALE_TEAM
-      ? { kind: 'replica', fetchedAt: view.generatedAt, triedAt: new Date(now.getTime() - 5 * MINUTE).toISOString(), error: 'The team’s node did not answer.' }
+      ? { kind: 'replica', fetchedAt: view.generatedAt, triedAt: new Date(now.getTime() - 5 * MINUTE).toISOString(), error: 'The team’s node did not answer.', errorCode: 'couldNotReach' }
       : view.team === 'site'
-      ? { kind: 'replica', fetchedAt: new Date(now.getTime() - 2 * 60_000).toISOString(), triedAt: new Date(now.getTime() - 30_000).toISOString(), ...(options.siteError === undefined ? {} : { error: options.siteError }) }
+      ? { kind: 'replica', fetchedAt: new Date(now.getTime() - 2 * 60_000).toISOString(), triedAt: new Date(now.getTime() - 30_000).toISOString(), ...(options.siteError === undefined ? {} : { error: options.siteError }), ...(options.siteErrorCode === undefined ? {} : { errorCode: options.siteErrorCode }) }
       : { kind: 'local' }
   // The node's rule for the one viewer here, the team's owner: a request with no addressee, or addressed to them.
   const relayedForOf = (view: TeamView): Record<string, string> => Object.fromEntries(view.requests.flatMap((request): Array<[string, string]> => { const who = options.relayedFor?.[request.id]; return who === undefined ? [] : [[request.id, who.label]] }))
@@ -218,12 +227,14 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   /** A write must carry the page's token and say it is JSON; answers the refusal, or the parsed body. */
   const readWrite = async (request: Request): Promise<Response | { body: unknown }> => {
     if (request.headers.get('x-agency-token') !== writeToken) return failure(403, 'missing or wrong write token')
-    if (request.method !== 'DELETE' && request.headers.get('content-type') !== 'application/json') return failure(415, 'Send the body as application/json.')
-    return { body: request.method === 'DELETE' ? null : await request.json().catch(() => null) }
+    // A write with no body (a DELETE, a switch) has nothing to say of its type.
+    const hasBody = request.method !== 'DELETE' && request.body !== null
+    if (hasBody && request.headers.get('content-type') !== 'application/json') return failure(415, 'Send the body as application/json.')
+    return { body: hasBody ? await request.json().catch(() => null) : null }
   }
 
   /** The node's own account, with the devices it holds: the signed routes check against them. */
-  const devices = createMockDevices(options.deviceOrgs ?? [ORG_DEFINITION.org], me.account.id, options.devices ?? [])
+  const devices = createMockDevices(options.deviceOrgs ?? [ORG_DEFINITION.org], me.account.id, options.devices ?? [], options.deviceRename === true)
 
   const decideSigned = async (request: Request, view: TeamView): Promise<Response> => {
     const write = await readWrite(request)

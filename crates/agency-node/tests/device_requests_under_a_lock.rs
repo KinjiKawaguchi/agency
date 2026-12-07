@@ -42,6 +42,7 @@ fn input(seed: u8) -> DeviceRequestInput {
 fn kept(running: &Running) -> Vec<String> {
     let mut labels: Vec<String> = DataDir::new(running.data_dir())
         .device_requests()
+        .unwrap()
         .into_iter()
         .map(|record| record.label)
         .collect();
@@ -158,4 +159,24 @@ async fn the_lock_file_is_made_for_its_owner_only() {
         .permissions()
         .mode();
     assert_eq!(mode & 0o077, 0, "{mode:o}");
+}
+
+/// A request file that cannot be read is never taken for no request: a new request fails and does not write over it,
+/// and the list of devices, which shows the waiting ones, fails instead of showing none.
+#[tokio::test]
+async fn a_request_file_that_cannot_be_read_is_not_written_over() {
+    let (alice, _) = alice().await;
+    let path = alice.data_dir().join("device-requests.json");
+    std::fs::write(&path, "{ not requests").unwrap();
+    let error = request_device(&alice.node, input(1)).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Internal);
+    assert!(
+        error.message.starts_with("device-requests.json of this node could not be read"),
+        "{}",
+        error.message
+    );
+    assert!(!error.message.contains("not requests"), "{}", error.message);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not requests", "not written over");
+    let listed = agency_core::devices::device_list(&alice.node).unwrap_err();
+    assert!(listed.message.contains("device-requests.json"), "{}", listed.message);
 }

@@ -1,0 +1,31 @@
+name: mutation-nightly-start
+
+# Starts mutation-nightly.yml once a day at 18:00 UTC (03:00 JST). The nightly run is on the lab runners, which run only what `push`, `merge_group`, `pull_request` or
+# `workflow_dispatch` starts (docs/ci-runners.md), so the clock is here, on a hosted runner, and the run is started the way a person would start it by hand.
+
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-nightly-start
+  cancel-in-progress: false
+
+jobs:
+  start:
+    # A run by hand from another branch would start the nightly run of that branch: the run is the default branch's.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the nightly run on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run mutation-nightly.yml --repo "${REPO}" --ref main

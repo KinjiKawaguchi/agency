@@ -26,16 +26,16 @@ echo '{"total_count":2,"workflow_runs":[
 echo '{"total_count":1288,"workflow_runs":[
  {"id":14,"head_branch":"feat/c","html_url":"https://example.test/runs/14"}]}' > "$work/runs-${middle}T12.json"
 echo '{"total_count":1,"workflow_runs":[
- {"id":13,"head_branch":"main","html_url":"https://example.test/runs/13"}]}' > "$work/runs-${today}T00.json"
+ {"id":13,"head_branch":"main","html_url":"https://example.test/runs/13"}]}' > "$work/main-runs-${today}T00.json"
 # The runs before the checks became reusable workflows name their jobs rust, web and e2e; the later ones `rust / test`, `web / test` and
-# `e2e / browser` (and `e2e / nodes`, which writes no flaky report).
+# `e2e / browser`, in parts since the suite is cut into four (`e2e / browser (2)`), (and `e2e / nodes`, which writes no flaky report).
 for id in 11 13 14; do
   cat > "$work/jobs-$id.json" <<JSON
 {"jobs":[{"id":${id}1,"name":"rust"},{"id":${id}2,"name":"web"},{"id":${id}3,"name":"e2e"},{"id":${id}4,"name":"words"}]}
 JSON
 done
 cat > "$work/jobs-12.json" <<JSON
-{"jobs":[{"id":121,"name":"rust / test"},{"id":122,"name":"web / test"},{"id":123,"name":"e2e / browser"},{"id":124,"name":"words"},{"id":125,"name":"e2e / nodes"}]}
+{"jobs":[{"id":121,"name":"rust / test"},{"id":122,"name":"web / test"},{"id":123,"name":"e2e / browser (2)"},{"id":124,"name":"words"},{"id":125,"name":"e2e / nodes"}]}
 JSON
 echo "[$(annotation 'e2e: never-read-nodes')]" > "$work/annotations-125.json"
 echo "[$(annotation 'rust: alpha::first'),{\"title\":\"something else\",\"message\":\"x\"}]" > "$work/annotations-111.json"
@@ -44,6 +44,14 @@ echo "[$(annotation 'web: src/a.test.tsx > suite > it')]" > "$work/annotations-1
 # The same test twice in one run (two attempts): it is counted twice, and its branch is listed once.
 echo "[$(annotation 'rust: alpha::first'),$(annotation 'rust: alpha::first')]" > "$work/annotations-121.json"
 echo "[$(annotation 'e2e: chromium > desk.spec.ts > opens')]" > "$work/annotations-123.json"
+# A pull request's run is of pr.yml, whose jobs are named for its own (area-rust / test).
+echo '{"total_count":1,"workflow_runs":[
+ {"id":15,"head_branch":"feat/d","html_url":"https://example.test/runs/15"}]}' > "$work/pr-runs-${middle}T00.json"
+echo '{"jobs":[{"id":151,"name":"area-rust / test"},{"id":152,"name":"area-web / test"},{"id":153,"name":"area-e2e / browser"},{"id":154,"name":"area-repo / words"}]}' > "$work/jobs-15.json"
+echo "[$(annotation 'rust: in-a-pull-request')]" > "$work/annotations-151.json"
+echo "[$(annotation 'web: src/b.test.tsx > in a pull request')]" > "$work/annotations-152.json"
+echo "[$(annotation 'e2e: chromium > talk.spec.ts > in a pull request')]" > "$work/annotations-153.json"
+echo "[$(annotation 'rust: never-read-words')]" > "$work/annotations-154.json"
 # A job that is not one of the three is not read, even when it has such an annotation.
 echo "[$(annotation 'rust: never-read')]" > "$work/annotations-114.json"
 
@@ -55,15 +63,18 @@ case "$output" in *'| `rust: alpha::first` | 3 | feat/a, fix/b | the node team |
 case "$output" in *'| `web: src/a.test.tsx > suite > it` | 1 | feat/a | the client team (web) |'*) ;; *) fail "the web test is not listed: $output" ;; esac
 case "$output" in *'| `e2e: chromium > desk.spec.ts > opens` | 1 | fix/b | the client team (web) |'*) ;; *) fail "the e2e test is not listed: $output" ;; esac
 case "$output" in *"never-read"*) fail "a job that is not rust, web, or e2e was read" ;; esac
+for flaky in 'rust: in-a-pull-request' 'web: src/b.test.tsx > in a pull request' 'e2e: chromium > talk.spec.ts > in a pull request'; do
+  case "$output" in *"| \`$flaky\` | 1 | feat/d |"*) ;; *) fail "a flaky test of a pull request's run of pr.yml is not listed ($flaky): $output" ;; esac
+done
 case "$output" in *'`x`'*) fail "an annotation that is not a flaky test was listed" ;; esac
-expect "the most frequent test comes first" "$(printf '%s\n' "$output" | grep -m1 '^| `' | cut -d'|' -f2)" ' `rust: alpha::first` '
+expect "the most frequent test comes first" "$(grep -m1 '^| `' <<<"$output" | cut -d'|' -f2)" ' `rust: alpha::first` '
 [ ! -e "$work/posted.md" ] || fail "a dry run posted a comment"
 for ago in 7 6 5 4 3 2 1 0; do
   day="$(date -u -d "$ago days ago" +%F)"
   case "$(cat "$work/runs-asked")" in *"created=${day}T00:00:00Z..${day}T05:59:59Z "*"per_page=100"*"--paginate"*) ;; *) fail "the runs of $day were not asked for, all pages: $(cat "$work/runs-asked")" ;; esac
 done
-expect "each six hours of a past day is asked for (and none after now)" "$(grep -c "created=${middle}T" "$work/runs-asked")" 4
-expect "no window that starts after now is asked for" "$(grep -c "created=${today}T" "$work/runs-asked")" "$((10#$(date -u +%H) / 6 + 1))"
+expect "each six hours of a past day is asked for, of main.yml, ci.yml and pr.yml (and none after now)" "$(grep -c "created=${middle}T" "$work/runs-asked")" 12
+expect "no window that starts after now is asked for" "$(grep -c "created=${today}T" "$work/runs-asked")" "$((3 * (10#$(date -u +%H) / 6 + 1)))"
 case "$output" in *"Not every run was read"*"${middle}T12:00:00Z..${middle}T17:59:59Z (1288 runs)"*) ;; *) fail "a period that held more runs than GitHub lists is not said: $output" ;; esac
 case "$output" in *"only-in-the-big-window"*) ;; *) fail "the runs of a window were not read" ;; esac
 

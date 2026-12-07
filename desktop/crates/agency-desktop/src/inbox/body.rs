@@ -1,6 +1,6 @@
 //! What the list area shows for each read state (`Inbox::list`).
 use super::{InboxView, titles::failure_lines};
-use desktop_components::{ReadMessage, skeleton_bar};
+use desktop_components::{Prose, ReadMessage, skeleton_bar};
 use desktop_inbox::{Failure, Group, List, Nothing};
 use desktop_words::Words;
 use gpui::{AnyElement, App, Div, div, prelude::*, px};
@@ -18,26 +18,21 @@ pub(super) fn group_label(words: Words, group: Group) -> &'static str {
     }
 }
 
-/// The list's shape while nothing is known: group names and bars, no number.
-fn loading(words: Words, cx: &App) -> Div {
+/// The list's shape while nothing is known: bars only, as the web's skeleton. A group's name comes with the answer,
+/// since a group drawn while reading and gone after it would be a claim taken back; no number is drawn either.
+fn loading(cx: &App) -> Div {
     div()
         .debug_selector(|| "inbox-loading".into())
         .p_4()
         .flex()
         .flex_col()
         .gap_5()
-        .child(
-            div()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .child(words.loading()),
-        )
-        .children(Group::ALL.map(|group| {
+        .children(Group::ALL.map(|_| {
             div()
                 .flex()
                 .flex_col()
                 .gap_3()
-                .child(group_label(words, group))
+                .child(bar(90., cx))
                 .children((0..2).map(|_| {
                     div()
                         .flex()
@@ -54,7 +49,7 @@ fn loading(words: Words, cx: &App) -> Div {
 impl InboxView {
     pub(super) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         match self.inbox.list() {
-            List::Loading => loading(self.words, cx).into_any_element(),
+            List::Loading => loading(cx).into_any_element(),
             List::Unreadable(failure) => div()
                 .debug_selector(|| "inbox-unreadable".into())
                 .child(self.failure(failure, "inbox-retry", cx))
@@ -63,6 +58,7 @@ impl InboxView {
                 rows,
                 failure,
                 rereading,
+                counted,
                 nothing,
                 ..
             } => div()
@@ -79,7 +75,7 @@ impl InboxView {
                             .child(self.failure(failure, "inbox-retry-kept", cx)),
                     )
                 })
-                .child(self.groups(&rows, cx))
+                .child(self.groups(&rows, counted, cx))
                 .when(rereading, |el| {
                     el.child(
                         div()
@@ -96,13 +92,13 @@ impl InboxView {
     /// A failed read in the app's words, with reading again by hand only.
     fn failure(&self, failure: Failure, id: &'static str, cx: &mut Context<Self>) -> ReadMessage {
         let (title, reason) = failure_lines(self.words, failure);
-        ReadMessage::new(title)
+        ReadMessage::new(Prose::new(title))
             .when_some(reason, |message, reason| {
                 message.description(
                     div()
                         .debug_selector(move || format!("inbox-reason-{failure:?}"))
                         .whitespace_normal()
-                        .child(reason),
+                        .child(Prose::new(reason)),
                 )
             })
             .action(
@@ -123,14 +119,14 @@ impl InboxView {
                 words.no_match_text(),
             ),
         };
-        let message = ReadMessage::new(title)
+        let message = ReadMessage::new(Prose::new(title))
             .leading(
                 div()
                     .text_2xl()
                     .text_color(cx.theme().muted_foreground)
                     .child("○"),
             )
-            .description(div().whitespace_normal().child(text))
+            .description(div().whitespace_normal().child(Prose::new(text)))
             .when(nothing == Nothing::NoMatch, |message| {
                 message.action(
                     Button::new("inbox-clear-conditions")

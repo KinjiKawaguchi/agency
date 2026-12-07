@@ -33,15 +33,16 @@ struct NodeSpeedSnapshotTests {
 
     @Test("the shared sample, a slow node with long names, and the skeleton before the first answer and for another period, a node that does not measure and one that failed")
     func drawn() {
-        let states: [(String, NodeSpeedAnswer?, Bool)] = [
-            ("node-speed-sample", .ready(NodeSpeed(sample())), true), ("node-speed-slow", .ready(NodeSpeed(slow())), true),
-            ("node-speed-sample-open", .ready(NodeSpeed(sample())), true), ("node-speed-slow-open", .ready(NodeSpeed(slow())), true),
-            ("node-speed-first-read", nil, false), ("node-speed-other-period", nil, true),
-            ("node-speed-unavailable", .unavailable, true), ("node-speed-could-not", .couldNotAnswer, true), ("node-speed-failed", .failed("HTTP 502"), true),
+        let states: [(String, NodeSpeedReading, Bool)] = [
+            ("node-speed-sample", .complete(.ready(NodeSpeed(sample()))), true), ("node-speed-slow", .complete(.ready(NodeSpeed(slow()))), true),
+            ("node-speed-sample-open", .complete(.ready(NodeSpeed(sample()))), true), ("node-speed-slow-open", .complete(.ready(NodeSpeed(slow()))), true),
+            ("node-speed-first-read", .loading, false), ("node-speed-other-period", .loading, true),
+            ("node-speed-unavailable", .complete(.unavailable), true), ("node-speed-could-not", .unreadable(failures: [ReadFailure(why: NodeSpeedStore.noReason)]), true),
+            ("node-speed-failed", .unreadable(failures: [ReadFailure(why: "HTTP 502")]), true),
         ]
-        for (name, answer, hasAnswered) in states {
+        for (name, reading, isAnyPeriodRead) in states {
             for scheme in [ColorScheme.light, .dark] {
-                let content = NodeSpeedContent(days: 7, answer: answer, hasAnswered: hasAnswered, showsRoutes: name.hasSuffix("open"))
+                let content = NodeSpeedContent(days: 7, reading: reading, isAnyPeriodRead: isAnyPeriodRead, showsRoutes: name.hasSuffix("open"))
                 let result = Snapshot.capture(name, content.padding(Theme.gutter), scheme: scheme)
                 #expect(!result.png.isEmpty)
                 #expect(result.size.width == Snapshot.phoneWidth, "\(name): \(result.size.width) points wide, the screen is \(Snapshot.phoneWidth)")

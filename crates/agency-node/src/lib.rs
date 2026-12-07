@@ -5,11 +5,14 @@ pub mod background;
 pub mod budget;
 pub mod build_info;
 pub mod conversation_reads;
+pub mod device_reset_flow;
 pub mod export;
 pub mod mcp;
 pub mod passphrase_prompt;
 pub mod plan_suggest;
 pub mod progress_table;
+pub mod said_once;
+pub mod store_files;
 use agency_adapters::access::{
     check_config, is_valid_config, CertSource, HttpCerts, Provider, SignInVerifier,
 };
@@ -27,6 +30,7 @@ use agency_adapters::metrics::calls::{TimedGh, TimedNotifier, TimedPeers, TimedR
 use agency_adapters::metrics::serve::record_request;
 use agency_adapters::metrics::Recorder;
 use agency_adapters::peers::HttpPeers;
+use agency_adapters::plugin_runner::CommandPlugins;
 use agency_adapters::refusal_log::RefusalLog;
 use agency_adapters::root_keys::FileRootKeys;
 use agency_adapters::runtime::CommandRuntime;
@@ -69,6 +73,8 @@ pub struct Overrides {
     pub root_keys: Option<Arc<dyn RootKeys>>,
     /// Where the orgs' sequencer keys are kept (default: the login keychain on macOS, files of their own elsewhere, apart from the root keys).
     pub sequencer_keys: Option<Arc<dyn agency_core::ports::SequencerKeys>>,
+    /// Where to connect for the nodes a test names (`PeerRoutes`; none outside the node's tests).
+    pub peer_routes: agency_adapters::peer_routes::PeerRoutes,
 }
 
 /// The store of org root keys the configuration names.
@@ -173,6 +179,8 @@ pub struct Opened {
     launch: Option<Launch>,
     logger: Logger,
     recorder: Recorder,
+    /// Runs the commands of `plugins` of `config.json`, one plugin at a time and a few at once.
+    plugins: Arc<CommandPlugins>,
 }
 
 /// A node signs people in from outside in one way, `access` or `oidc`, never both, and with a setting that is
@@ -221,16 +229,18 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         .federation
         .check(&config.url)
         .map_err(anyhow::Error::msg)?;
+    agency_core::config::check_plugins(&config.plugins).map_err(anyhow::Error::msg)?;
     let logger = Logger::open(data_dir.join("logs"), config.logging.clone(), clock.clone());
-    // A team's talk setting that is wrong turns messages off for that team only; the node starts and says why.
+    // A team's talk setting that is wrong turns messages off for that team only, while the org's definition sets none
+    // (`agency status` reads both); the node starts and says why.
     for problem in config
         .teams
         .iter()
-        .filter_map(agency_core::config::HostedTeam::talk_problem)
+        .filter_map(|team| team.talk_problem(None))
     {
         logger.warn(
             "talk",
-            &format!("the owner's messages to its agents are off: {problem}"),
+            &format!("the owner's messages to its agents are off unless the org's definition sets the team's talk: {problem}"),
         );
     }
     let recorder = Recorder::new(data_dir.join("metrics"), clock.clone());
@@ -246,7 +256,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
     let ports = Ports {
         store: Arc::new(data),
         peers: Arc::new(TimedPeers::new(
-            HttpPeers::new()?,
+            HttpPeers::new(config.federation.allow_local_origins)?.routed(overrides.peer_routes),
             recorder.clone(),
             agency_adapters::peers::TIMEOUT,
         )),
@@ -287,6 +297,10 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         node.set_build(build);
     }
     agency_core::connectors::check_units(&node).map_err(anyhow::Error::msg)?;
+    let plugins = Arc::new(CommandPlugins::new(
+        &data_dir,
+        logger.sink(LogLevel::Warn, "plugins"),
+    ));
     Ok(Opened {
         node,
         data_dir,
@@ -296,11 +310,15 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         launch,
         logger,
         recorder,
+        plugins,
     })
 }
 
 /// How long the delivery connectors wait before looking again at a day that is not settled.
 const CONNECTOR_RETRY: std::time::Duration = std::time::Duration::from_secs(600);
+/// How long after a pass of plugin reads the node looks again for one that is due. Every attachment is read at most
+/// every 300 seconds, so this is how late a due read may start.
+const PLUGIN_TICK: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// The built web client (`web/dist`), embedded at compile time. Empty when it was not built.
 #[derive(rust_embed::RustEmbed)]
@@ -320,6 +338,53 @@ impl Opened {
     /// The node's log.
     pub fn logger(&self) -> &Logger {
         &self.logger
+    }
+
+    /// Describes every plugin of `config.json` (see `agency_core::plugins::describe_all`). `Err` names the entry whose
+    /// settings its plugin does not take, and then the node does not start.
+    pub async fn describe_plugins(&self) -> anyhow::Result<()> {
+        agency_core::plugins::describe_all(&self.node, self.plugins.as_ref())
+            .await
+            .map_err(anyhow::Error::msg)
+    }
+
+    /// Reads every plugin attachment that is due (see `agency_core::plugins::read_due`), to its end, and answers how
+    /// many it read.
+    pub async fn read_plugins(&self) -> agency_core::error::Result<usize> {
+        let runner: Arc<dyn agency_core::ports::PluginRunner> = self.plugins.clone();
+        agency_core::plugins::read_due(&self.node, &runner).await
+    }
+
+    /// Starts a read of each plugin attachment that is due and not being read, each as a task of its own (see
+    /// `agency_core::plugins::start_due`), and answers how many it started. A read that cannot keep what it read is
+    /// said in the log.
+    pub fn start_due_plugin_reads(&self) -> agency_core::error::Result<usize> {
+        let runner: Arc<dyn agency_core::ports::PluginRunner> = self.plugins.clone();
+        let log = Arc::new(self.logger.sink(LogLevel::Warn, "plugins"));
+        spawn_due_plugin_reads(&self.node, &runner, &log)
+    }
+
+    /// Starts the reads that are due, `PLUGIN_TICK` apart, without waiting for those started before: a slow plugin
+    /// holds back only its own attachments. A pass that cannot read the switches and attachments is said in the log
+    /// once, until one can again.
+    pub fn start_plugin_reads(&self) {
+        let node = Arc::clone(&self.node);
+        let runner: Arc<dyn agency_core::ports::PluginRunner> = self.plugins.clone();
+        let log = Arc::new(self.logger.sink(LogLevel::Warn, "plugins"));
+        tokio::spawn(async move {
+            let mut said = false;
+            loop {
+                match spawn_due_plugin_reads(&node, &runner, &log) {
+                    Ok(_) => said = false,
+                    Err(error) if !said => {
+                        log(&format!("the plugins could not be read: {error}"));
+                        said = true;
+                    }
+                    Err(_) => {}
+                }
+                tokio::time::sleep(PLUGIN_TICK).await;
+            }
+        });
     }
 
     /// Writes a warning to the node's log for each file of its data directory that holds a weak public key, which the
@@ -461,6 +526,9 @@ impl Opened {
             client_notes: Default::default(),
             handoff: handoff::Codes::default(),
             claim_attempts: Default::default(),
+            diagnostics: Arc::new(agency_adapters::diagnostics::FileDiagnostics::new(
+                &self.data_dir,
+            )),
         };
         let refusals = RefusalLog::new(self.logger.sink(LogLevel::Warn, "refused"));
         let app = server::router_with_log(self.node.clone(), refusals)
@@ -512,4 +580,23 @@ async fn strict_transport(mut response: axum::response::Response) -> axum::respo
         axum::http::HeaderValue::from_static(STRICT_TRANSPORT_SECURITY),
     );
     response
+}
+
+/// `start_due` of the plugin reads, each read spawned as a task of its own; answers how many it started.
+fn spawn_due_plugin_reads(
+    node: &Arc<Node>,
+    runner: &Arc<dyn agency_core::ports::PluginRunner>,
+    log: &Arc<agency_adapters::Log>,
+) -> agency_core::error::Result<usize> {
+    let started = agency_core::plugins::start_due(node, runner)?;
+    let count = started.len();
+    for read in started {
+        let log = Arc::clone(log);
+        tokio::spawn(async move {
+            if let Err(error) = read.await {
+                log(&format!("a plugin read could not be kept: {error}"));
+            }
+        });
+    }
+    Ok(count)
 }

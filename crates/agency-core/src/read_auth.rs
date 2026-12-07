@@ -65,8 +65,9 @@ pub fn sign_read_for(
 
 /// The read of `path` that this node makes of the peer at `origin`, a node of `org`: made for that node when it
 /// lists `readAudience` (from the `about` this node kept of it), and not naming it otherwise. The read of the
-/// peer's `about` never names it: it is how the capability is learned.
-pub fn sign_for_peer(node: &Node, org: &Id, origin: &str, path: &str) -> ReadAuth {
+/// peer's `about` never names it: it is how the capability is learned. What this node kept of its peers that cannot be
+/// read is an error, never a read that names no node.
+pub fn sign_for_peer(node: &Node, org: &Id, origin: &str, path: &str) -> Result<ReadAuth> {
     sign_request_for_peer(node, org, origin, "GET", path)
 }
 
@@ -78,33 +79,33 @@ pub fn sign_request_for_peer(
     origin: &str,
     method: &str,
     path: &str,
-) -> ReadAuth {
+) -> Result<ReadAuth> {
     let key = node.key();
     let account = node.account();
     let now = node.now();
-    match audience_of_peer(node, org, origin, path) {
+    Ok(match audience_of_peer(node, org, origin, path)? {
         Some(audience) => sign_read_for(key, &account, method, path, now, &audience),
         None => sign_read(key, &account, method, path, now),
-    }
+    })
 }
 
 /// The read of `path` on the node that runs the team at `place`, made as every read of a team on another node is: for that node when it
 /// lists `readAudience`. Every such read goes through here, so none picks a signature that a node which has seen this account read it by
 /// name would refuse (`tests/reads_of_other_nodes.rs`).
-pub fn sign_team_read(node: &Node, org: &Id, place: &TeamPlace, path: &str) -> ReadAuth {
+pub fn sign_team_read(node: &Node, org: &Id, place: &TeamPlace, path: &str) -> Result<ReadAuth> {
     sign_for_peer(node, org, &place.node, path)
 }
 
-fn audience_of_peer(node: &Node, org: &Id, origin: &str, path: &str) -> Option<String> {
+fn audience_of_peer(node: &Node, org: &Id, origin: &str, path: &str) -> Result<Option<String>> {
     if path == routes::about(org) {
-        return None;
+        return Ok(None);
     }
-    let kept = node.store().peer_abouts(org);
-    let about = kept.get(origin)?.about.as_ref()?;
-    if !about.lists(Capability::ReadAudience) {
-        return None;
-    }
-    node_id(origin)
+    let kept = node.store().peer_abouts(org)?;
+    let is_listed = kept
+        .get(origin)
+        .and_then(|peer| peer.about.as_ref())
+        .is_some_and(|about| about.lists(Capability::ReadAudience));
+    Ok(if is_listed { node_id(origin) } else { None })
 }
 
 /// Why a node takes no read that names no node from an account.
@@ -321,15 +322,16 @@ fn unbound_policy(
 
 /// Forgets the accounts that are no longer members of any org this node has: the ratchet is kept only for the
 /// members of the orgs the node holds, so it stays as small as they are, and a member who leaves and comes back
-/// starts without it. Called whenever a definition is kept (`push_devices::keep_org`).
-pub(crate) fn drop_departed_readers(node: &Node) {
+/// starts without it. Called whenever a definition is kept (`push_devices::keep_org`); when the orgs cannot all be read nothing is forgotten.
+pub(crate) fn drop_departed_readers(node: &Node) -> crate::error::Result<()> {
     let members: std::collections::BTreeSet<Id> = node
         .store()
-        .orgs()
+        .read_orgs()?
         .iter()
         .flat_map(|doc| doc.body.people.iter().map(|one| one.account.clone()))
         .collect();
     node.change_bound_readers(|kept| kept.retain(|account| members.contains(account)));
+    Ok(())
 }
 
 /// What `agency status` says of how this node takes signed reads, one line each, and none when it takes them all

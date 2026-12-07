@@ -1,8 +1,13 @@
-"""Run small, explicit behavior mutations in CI and restore every source."""
+"""Run small, explicit behavior mutations of the app, its components and the model in CI and restore every source.
+
+The client's, the inbox's and the deciding model's mutants are client_mutants.py, inbox_mutants.py and decide_mutants.py, run beside
+this in their own jobs.
+"""
 import os
 import pathlib
 import subprocess
-import sys
+
+import mutant_legs
 
 assert os.environ.get("CI") == "true", "Prototype tests run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
@@ -27,9 +32,12 @@ def run_case(case, package="inbox-model"):
     path = root / "crates" / package / "src" / file
     original = path.read_text()
     assert original.count(deciding) == 1, (name, "deciding line changed")
+    if not mutant_legs.picked(name):
+        return
+    command = ["cargo", "test", "--locked", "-p", package, *mutant_legs.targets(package, test), test]
     try:
         path.write_text(original.replace(deciding, replacement))
-        result = subprocess.run(["cargo", "test", "--locked", "-p", package, test],
+        result = subprocess.run(command,
                                 cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         (output / f"mutant-{name}.txt").write_text(result.stdout)
         assert result.returncode != 0 and f"tests::{test} ... FAILED" in result.stdout, (name, result.stdout)
@@ -91,9 +99,37 @@ for name, file, deciding, replacement, test in [
      "a_held_change_opens_to_the_command_that_signs_it"),
     ("item-raw-time", "inbox/item.rs", "utc_millis(at).map(|time| self.words.ago((self.clock)() - time))",
      "Some(utc_millis(at).map_or_else(|| at.to_owned(), |time| self.words.ago((self.clock)() - time)))",
-     "a_time_not_in_the_protocols_form_is_not_drawn"),
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
+    ("item-time-word", "inbox/item.rs", ".unwrap_or_else(|| self.words.time_unknown().to_owned())", ".unwrap_or_default()",
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
+    ("item-raised-word", "inbox/item.rs", "None => self.words.time_unknown().to_owned(),", "None => author.to_owned(),",
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
     ("item-jump", "inbox/item.rs", "this.item_scroll.scroll_to_top_of_item(first_index);", "",
      "the_jump_scrolls_to_the_first_explanation"),
+    ("element-id-dash", "inbox/element_ids.rs", '.map(|part| format!("{}:{part}", part.len()))',
+     ".map(|part| part.to_string())", "keys_that_read_alike_when_joined_with_a_dash_have_their_own_ids"),
+    ("explanation-drawn", "inbox/item.rs", "Some(explanation) => el.child(self.explanation(explanation, author, cx)),",
+     "Some(_) => el,", "every_part_is_drawn_in_the_authors_order_in_place_of_the_context"),
+    ("explanation-context", "inbox/item.rs", "None => el.when(!request.context.is_empty(), |el| {",
+     "None => el.when(false, |el| {", "a_request_without_an_explanation_shows_its_context"),
+    ("explanation-pick", "inbox/explanation.rs", "let is_claim = Some(column) == *recommended;", "let is_claim = false;",
+     "every_part_is_drawn_in_the_authors_order_in_place_of_the_context"),
+    ("explanation-wide", "inbox/explanation.rs", "frame.w_full()", "frame.flex_grow().flex_basis(SMALL_PART)",
+     "small_parts_share_a_row_only_where_two_fit"),
+    ("explanation-small", "inbox/explanation.rs", "frame.flex_grow().flex_basis(SMALL_PART)", "frame.w_full()",
+     "small_parts_share_a_row_only_where_two_fit"),
+    ("explanation-fill", "inbox/explanation.rs", ".w(relative(bar.fill as f32))", ".w(relative(1.))",
+     "a_bar_is_filled_as_far_as_its_value_goes"),
+    ("link-opens", "inbox/linked_text.rs", "cx.open_url(target);", "let _ = target;",
+     "an_https_address_opens_and_another_scheme_is_no_link"),
+    ("link-drawn", "inbox/linked_text.rs", "if found.is_empty() {", "if true {",
+     "every_free_text_of_an_explanation_makes_its_addresses_links"),
+    ("link-summary", "inbox/explanation.rs", 'linked_text("inbox-exp-summary", summary, cx.theme().link)', "plain_text(summary)",
+     "every_free_text_of_an_explanation_makes_its_addresses_links"),
+    ("link-mock", "inbox/explanation.rs", "div().whitespace_normal().child(Prose::new(text.to_owned()))",
+     'linked_text("plain", text, gpui::black())', "nothing_in_a_mock_opens_anything"),
+    ("item-nothing-open", "inbox/item.rs", "None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) =>",
+     "None if true =>", "the_line_to_open_a_request_is_said_only_beside_rows_to_open"),
 ]:
     run_case((name, file, deciding, replacement, test), "agency-desktop")
 run_case(("inbox-reason", "inbox/titles.rs",
@@ -106,6 +142,8 @@ run_case(("inbox-root-words", "inbox/titles.rs",
           "known_complete_changes_use_the_apps_words_not_the_nodes"), "agency-desktop")
 run_case(("inbox-root-titles", "inbox/mod.rs", "|change| titles::root_title(words, change)",
           "|change| change.what.clone()", "held_changes_are_titled_in_the_apps_words"), "agency-desktop")
+run_case(("inbox-uncounted", "inbox/rows.rs", "let count = if counted {", "let count = if true {",
+          "a_team_that_could_not_be_read_leaves_the_teams_read_with_no_count"), "agency-desktop")
 run_case(("inbox-kept-failure", "inbox/body.rs", ".when_some(failure, |el, failure| {",
           ".when_some(None::<Failure>, |el, failure| {",
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
@@ -113,16 +151,82 @@ run_case(("inbox-reread-offer", "inbox/mod.rs", ".when(can_reread, |el| {", ".wh
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
 run_case(("inbox-open", "inbox/mod.rs", "self.inbox = self.inbox.open(key);", "let _ = key;",
           "opening_a_row_acknowledges_only_its_new_reply"), "agency-desktop")
+for name, deciding, replacement, test in [
+    ("keys-modifier", "if modifiers.modified() || self.is_typing(window, cx) {", "if self.is_typing(window, cx) {",
+     "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
+    ("keys-search", "self.search.read(cx).focus_handle(cx).is_focused(window)", "false",
+     "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
+    ("keys-title-focus", "if (self.title_focus.is_focused(window) && !title_drawn)", "if false",
+     "the_keys_still_move_after_the_open_request_leaves_the_list"),
+    ("keys-row-focus", "|| (self.row_focus.is_focused(window) && !row_drawn)", "|| false",
+     "below_the_wide_width_a_step_opens_the_request_in_the_lists_place"),
+    ("keys-listener", ".on_key_down(cx.listener(Self::step_key))", "",
+     "j_and_k_open_the_requests_in_the_lists_order_and_stop_at_the_ends"),
+    ("layout-page", "px(1760.) } else { px(1200.) }", "px(1760.) } else { px(1760.) }", "the_wide_layout_holds_up_to_the_widest_capture"),
+]:
+    run_case((name, "inbox/mod.rs", deciding, replacement, test), "agency-desktop")
+for name, file, deciding, replacement, test in [
+    ("decide-opened", "inbox/mod.rs", "self.decisions = self.decisions.opened(key, decidable);",
+     "self.decisions = self.decisions.clone();",
+     "opening_a_request_gives_it_a_box_that_a_read_keeps_with_what_was_written"),
+    ("decide-read", "inbox/mod.rs", "this.decisions = this.decisions.after_read(data);",
+     "this.decisions = this.decisions.clone();", "a_read_that_no_longer_lists_a_request_drops_its_box"),
+    ("decide-reason", "inbox/decide.rs", "Signing::Unavailable => self.cannot_sign(cx),",
+     "Signing::Unavailable => div(),",
+     "with_no_key_that_can_sign_the_request_says_why_instead_of_showing_a_box"),
+    ("decide-first-index", "inbox/item.rs", "+ usize::from(is_box_in_flow)", "",
+     "the_jump_scrolls_to_the_first_explanation"),
+    ("decide-pick", "inbox/decide.rs", "choice: Some(option.key),", "choice: None,", "the_options_are_drawn_and_a_click_or_a_number_key_picks_one"),
+    ("decide-typing", "inbox/mod.rs", "if modifiers.modified() || self.is_typing(window, cx) {", "if modifiers.modified() {", "a_number_typed_in_the_note_is_text_and_picks_nothing"),
+    ("decide-ready", "inbox/decide.rs", "detail.actions(deciding.draft()).is_primary_ready)", "true)", "ctrl_enter_sends_from_anywhere_in_the_open_request_when_the_primary_could_be_pressed"),
+    ("decide-ctrl-note", "inbox/decide.rs", '["Input", KEY_CONTEXT].map', "[KEY_CONTEXT, KEY_CONTEXT].map",
+     "ctrl_enter_sends_from_the_note_and_adds_no_line_to_it"),
+    ("decide-buttons", "inbox/decide.rs", "Signing::Ready(_) => self.buttons(detail, draft, is_held, cx),", "Signing::Ready(_) => div(),", "where_a_key_can_sign_the_buttons_say_what_they_do_and_a_decision_needs_an_option"),
+    ("decide-need-option", "inbox/decide.rs", "&& draft.choice.is_none(),", "&& false,", "where_a_key_can_sign_the_buttons_say_what_they_do_and_a_decision_needs_an_option"),
+    ("decide-over", "inbox/decide.rs", ".when(over > 0, |el| {", ".when(over > 1_000_000, |el| {", "words_past_the_limit_are_told_and_cannot_be_sent"),
+    ("decide-held-note", "inbox/decide.rs", ".when(is_held, |el| el.child(self.held_note(&key, cx)))", ".when(false, |el| el.child(self.held_note(&key, cx)))", "a_rewritten_explanation_holds_the_box_until_it_is_read"),
+    ("decide-read-explanation", "inbox/decide.rs", "this.decisions.step(&key, Deciding::read_explanation);", "this.decisions.clone();", "a_rewritten_explanation_holds_the_box_until_it_is_read"),
+    ("decide-note-draft", "inbox/decide.rs", "let text = self.note.read(cx).value().to_string();", "let text = String::new();", "the_words_written_are_the_draft_and_come_back_with_the_request"),
+    ("decide-note-shown", "inbox/mod.rs", ".map(|deciding| deciding.draft().text.clone())", ".map(|_| String::new())", "the_words_written_are_the_draft_and_come_back_with_the_request"),
+    ("notice-key-gone", "inbox/confirm.rs", "Notice::NoDocument(NoDocument::KeyInvalidated) => {", "Notice::NoDocument(NoDocument::KeyInvalidated) if false => {", "each_notice_has_its_own_words"),
+    ("notice-cancel", "inbox/confirm.rs", "Notice::NoDocument(NoDocument::Cancelled) => None,", "Notice::NoDocument(NoDocument::Cancelled) => Some(self.words.signing_failed().to_owned()),", "a_cancelled_check_says_nothing_and_a_failed_one_says_so"),
+    ("notice-refused", "inbox/confirm.rs", "SendFailure::Refused => self.words.sign_in_not_accepted(),", "SendFailure::Refused => self.words.could_not_answer(),", "each_notice_has_its_own_words"),
+    ("confirm-ask", "inbox/confirm.rs", "deciding.confirm().ask_presence()", "deciding.ask_presence()", "the_confirmed_decision_is_signed_and_sent_once_and_says_nothing_of_it"),
+    ("confirm-reread", "inbox/confirm.rs", "if is_taken {\n            self.refresh(cx);", "if false {\n            self.refresh(cx);", "the_confirmed_decision_is_signed_and_sent_once_and_says_nothing_of_it"),
+    ("confirm-cancel", "inbox/sheet.rs", "self.decisions = self.decisions.step(&key, Deciding::cancel);", "self.decisions = self.decisions.clone();", "a_cancel_says_nothing_asks_nothing_and_keeps_what_was_written"),
+    ("confirm-focus", "inbox/sheet.rs", "            window.focus(&self.focus);\n        }\n        self.sheet = settled;", "        }\n        self.sheet = settled;", "enter_confirms_and_a_press_outside_cancels"),
+    ("confirm-enter", "inbox/mod.rs", "if keystroke.key == \"enter\" && !modifiers.modified() {", "if false {", "enter_confirms_and_a_press_outside_cancels"),
+    ("confirm-open", "inbox/sheet.rs", "Some(Stage::Confirming(_)) => Some(Sheet::Confirm),", "Some(Stage::Confirming(_)) => None,", "the_decision_is_said_back_before_the_key_is_asked"),
+    ("confirm-failed-box", "inbox/decide.rs", ".children(self.notice_line(deciding, cx))", "", "a_decision_the_node_did_not_take_is_back_in_the_box_with_why"),
+    ("confirm-note-shown", "inbox/confirm.rs", ".when(!payload.text.is_empty(), |el| {", ".when(false, |el| {", "the_decision_is_said_back_before_the_key_is_asked"),
+    ("confirm-note-empty", "inbox/confirm.rs", ".when(!payload.text.is_empty(), |el| {", ".when(true, |el| {", "words_that_were_not_written_are_not_said_back"),
+    ("sheet-settle", "inbox/sheet.rs", "Some(Stage::Reviewing { .. }) if holds_decide => Some(Sheet::Decide),", "Some(_) if holds_decide => Some(Sheet::Decide),", "a_rewritten_explanation_closes_the_sheet"),
+    ("column-width", "inbox/item.rs", "pub(super) const COLUMNED: gpui::Pixels = px(1400.);", "pub(super) const COLUMNED: gpui::Pixels = px(1700.);", "from_1400_px_the_box_is_a_column_beside_the_posts_and_no_bar_is_drawn"),
+    ("column-below", "inbox/item.rs", "pub(super) const COLUMNED: gpui::Pixels = px(1400.);", "pub(super) const COLUMNED: gpui::Pixels = px(1200.);", "below_1400_px_the_box_is_among_the_posts"),
+    ("column-act-width", "inbox/item.rs", "pub(super) const ACT_COLUMN: gpui::Pixels = px(390.);", "pub(super) const ACT_COLUMN: gpui::Pixels = px(300.);", "from_1400_px_the_box_is_a_column_beside_the_posts_and_no_bar_is_drawn"),
+    ("column-bar", "inbox/item.rs", "        let bar = if is_columned {\n            None\n        } else {\n            self.decide_bar(detail, cx)\n        };", "        let bar = self.decide_bar(detail, cx);", "the_column_does_not_scroll_with_the_posts_so_the_bar_is_never_needed"),
+    ("column-sheet", "inbox/sheet.rs", "let holds_decide = self.sheet == Some(Sheet::Decide) && !is_columned;", "let holds_decide = self.sheet == Some(Sheet::Decide);", "a_sheet_open_when_the_window_grows_to_the_columns_width_closes"),
+    ("column-page", "inbox/mod.rs", "if is_columned { px(1760.) } else { px(1200.) }", "px(1200.)", "the_wide_layout_holds_up_to_the_widest_capture"),
+    ("bar-offset", "inbox/sheet.rs", "laid_out.origin + self.item_scroll.offset(),", "laid_out.origin,", "the_bar_is_drawn_only_while_the_box_is_out_of_view"),
+    ("bar-under-sheet", "inbox/sheet.rs", "|| self.sheet.is_some()\n", "|| false\n", "before_an_option_is_picked_the_bar_opens_the_box_and_the_sheet_holds_it"),
+    ("bar-needs-key", "inbox/sheet.rs", "matches!(self.signing, Signing::Ready(_)) && actions.is_primary_ready;", "actions.is_primary_ready;", "where_no_key_can_sign_the_bar_only_opens_the_box_which_says_why"),
+    ("sheet-j", "inbox/mod.rs", "\"j\" | \"k\" if self.sheet.is_some() => return,", "\"j\" | \"k\" if false => return,", "under_the_sheet_the_page_does_not_run"),
+]:
+    run_case((name, file, deciding, replacement, test), "agency-desktop")
 run_case(("account-flag", "launch.rs",
-          "account = Some(AccountKey::new(address, value).map_err(|_| USAGE)?);",
-          "account = AccountKey::new(address, value).ok();",
+          ".map(|id| AccountKey::new(address, &id).map_err(|_| USAGE))\n            .transpose()?;",
+          ".and_then(|id| AccountKey::new(address, &id).ok());",
           "a_development_account_is_a_valid_id_given_once_with_the_node"), "agency-desktop")
+run_case(("node-address", "launch.rs",
+          ".and_then(|address| NodeOrigin::new(address).ok())\n            .ok_or(USAGE)?;",
+          ".and_then(|address| NodeOrigin::new(address).ok())\n            .unwrap_or_else(|| NodeOrigin::new(\"https://localhost\").unwrap());",
+          "a_node_to_sign_in_to_takes_a_valid_address_and_the_shared_options_and_no_account"), "agency-desktop")
+run_case(("node-no-account", "launch.rs",
+          "} else if takes_account && flag == \"--development-account\"",
+          "} else if flag == \"--development-account\"",
+          "a_node_to_sign_in_to_takes_a_valid_address_and_the_shared_options_and_no_account"), "agency-desktop")
 run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Smoke),', '[_] => Ok(Self::Smoke),',
           "only_no_argument_or_smoke_starts_the_app"), "agency-desktop")
-subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)
-
-subprocess.run([sys.executable, str(root / "ci" / "inbox_mutants.py")], check=True)
-
 for name, file, deciding, replacement, test in [
     ("startup-identity", "startup.rs", 'ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?',
      'ClientIdentity::current("999999.0.0", None)?', "discovery_uses_the_binary_version_and_only_the_about_route"),
@@ -172,6 +276,16 @@ for name, deciding, replacement in [
     run_case((name, "read_message.rs", deciding, replacement,
               "placeholder_keeps_the_requested_width_and_value_height"), "desktop-components")
 
+for name, deciding, replacement, test in [
+    ("break-rule", "!NOT_AT_LINE_START.contains(after) && !NOT_AT_LINE_END.contains(before)", "true",
+     "a_closing_mark_does_not_start_a_line_and_brings_the_character_before_it_down"),
+    ("break-paragraph", ".filter(|&start| !text[..start].ends_with('\\n'))", ".filter(|_| true)",
+     "a_line_feed_the_text_has_makes_one_line_end_and_no_empty_line"),
+    ("break-run-over", "None if may_break_between(before, character) => {", "None => {",
+     "a_line_with_no_place_to_break_runs_over_by_the_mark_instead_of_starting_with_it"),
+]:
+    run_case((name, "prose.rs" if name == "break-paragraph" else "line_break.rs", deciding, replacement, test),
+             "desktop-components")
 for name, deciding, replacement in [
     ("filter-search", ".child(self.search)", ""),
     ("filter-trigger", ".child(self.trigger)", ""),

@@ -1,10 +1,10 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { useApi } from '../api/context'
 import type { Custody, DecisionAnswer, DecisionResult, Envelope, Signed } from '../api/clientApi'
 import { devicesQuery, meQuery } from '../api/queries'
 import { rememberSent } from '../notifications/sent'
+import { useRead } from '../reading/useRead'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from './envelope'
 import { custodyIn, deviceIdIn } from './enrollment'
 import { useDeviceKey, useSettledDeviceKey } from './useDeviceKey'
@@ -62,24 +62,37 @@ export function useDecide(): (answer: DecisionAnswer) => Promise<DecisionResult>
   return useCallback(async (answer) => api.decideSigned(answer.org, answer.team, await sign(answer)), [api, sign])
 }
 
-/** Whether this device can sign for `org`, as far as is known: `checking` while the key or the node's list is still coming. */
-export type SigningState = 'checking' | 'ready' | 'not-added' | 'unsupported'
+/**
+ * Whether this device can sign for `org`, as far as is known: `checking` while the key or the node's list is still coming, and `unknown` once the list could not be read,
+ * which says nothing of whether the key is added.
+ */
+export type SigningState = 'checking' | 'unknown' | 'ready' | 'not-added' | 'unsupported'
 
 export function useSigningState(org: string): SigningState {
   const api = useApi()
   const key = useDeviceKey()
-  const devices = useQuery(devicesQuery(api))
+  const devices = useRead(devicesQuery(api))
   if (key.status === 'unsupported' || key.status === 'failed') return 'unsupported'
-  if (key.status !== 'ready' || devices.data === undefined) return 'checking'
-  return deviceIdIn(devices.data, key.key.publicKey, org) === undefined ? 'not-added' : 'ready'
+  if (key.status !== 'ready' || devices.status === 'loading') return 'checking'
+  if (devices.status !== 'complete') return 'unknown'
+  return deviceIdIn(devices.value, key.key.publicKey, org) === undefined ? 'not-added' : 'ready'
 }
 
 
-/** Where this device's key is kept in `org`, as the org lists it; nothing while that is being read, and for a key the org does not hold. */
+/** Whether this browser has asked to be added and its request still waits for a device to approve it: what "not added" means for someone who has done what the screen would ask. */
+export function useHasAskedToBeAdded(): boolean {
+  const api = useApi()
+  const key = useDeviceKey()
+  const devices = useRead(devicesQuery(api))
+  if (key.status !== 'ready' || devices.status !== 'complete') return false
+  return devices.value.requests.some((request) => request.publicKey === key.key.publicKey)
+}
+
+/** Where this device's key is kept in `org`, as the org lists it; nothing while that is being read or could not be, and for a key the org does not hold. */
 export function useDeviceCustody(org: string): Custody | undefined {
   const api = useApi()
   const key = useDeviceKey()
-  const devices = useQuery(devicesQuery(api))
-  if (key.status !== 'ready' || devices.data === undefined) return undefined
-  return custodyIn(devices.data, key.key.publicKey, org)
+  const devices = useRead(devicesQuery(api))
+  if (key.status !== 'ready' || devices.status !== 'complete') return undefined
+  return custodyIn(devices.value, key.key.publicKey, org)
 }

@@ -69,19 +69,19 @@ fn a_second_version_of_one_number_is_refused_and_the_first_kept() {
     );
     let org = id("acme");
     assert_eq!(
-        one.load_org(&org),
+        one.load_org(&org).unwrap(),
         Some(ops.clone()),
         "the current version is the first"
     );
     assert_eq!(
-        one.load_org_version(&org, 2),
+        one.load_org_version(&org, 2).unwrap(),
         Some(ops.clone()),
         "and so is the history"
     );
 
     other.save_org(&ops).unwrap();
     assert_eq!(
-        one.load_org(&org),
+        one.load_org(&org).unwrap(),
         Some(ops),
         "the same version again is taken as it is"
     );
@@ -143,6 +143,7 @@ fn two_threads_of_one_process_never_both_keep_a_version_of_one_number() {
         let results: Vec<_> = writers.into_iter().map(|one| one.join().unwrap()).collect();
         let kept = data
             .load_org_version(&id("acme"), 2)
+            .unwrap()
             .expect("one version 2 is kept");
         let taken: Vec<&SignedOrg> = results
             .iter()
@@ -178,6 +179,31 @@ fn a_temp_file_left_by_a_write_that_stopped_is_replaced_and_the_version_kept_is_
     let left = agency_adapters::files::temp_path(&history);
     std::fs::write(&left, "half a version").unwrap();
     data.save_org(&ops).unwrap();
-    assert_eq!(data.load_org_version(&id("acme"), 2), Some(ops));
+    assert_eq!(data.load_org_version(&id("acme"), 2).unwrap(), Some(ops));
     assert!(!left.exists(), "nothing is left behind");
+}
+
+#[test]
+fn a_version_not_kept_is_none_and_one_that_cannot_be_read_is_an_error_naming_the_file_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = DataDir::new(dir.path().to_path_buf());
+    let v1 = first();
+    data.save_org(&v1).unwrap();
+    assert_eq!(data.load_org_version(&id("acme"), 1).unwrap(), Some(v1));
+    assert_eq!(data.load_org_version(&id("acme"), 2).unwrap(), None);
+    let path = dir
+        .path()
+        .join("orgs")
+        .join("acme.history")
+        .join(format!("{:06}.json", 1));
+    std::fs::write(&path, "{ not a version").unwrap();
+
+    let error = data.load_org_version(&id("acme"), 1).unwrap_err();
+
+    assert!(error.message.contains("could not be read"), "{error:?}");
+    assert!(!error.message.contains("not a version"), "{error:?}");
+    assert!(
+        !error.message.contains(dir.path().to_str().unwrap()),
+        "{error:?}"
+    );
 }

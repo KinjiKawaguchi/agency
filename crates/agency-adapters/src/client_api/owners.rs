@@ -73,6 +73,10 @@ mod tests {
         assert!(words(Method::POST, "/api/orgs/acme/outcomes/observations").is_some());
         assert!(words(Method::GET, "/api/metrics").is_some());
         assert!(words(Method::GET, "/api/orgs/acme/members").is_some());
+        assert_eq!(
+            words(Method::GET, "/api/orgs/acme/progress/projects"),
+            Some("only the node's owner may read the org's progress")
+        );
         for (method, path) in [
             (Method::GET, "/api/orgs/acme"),
             (Method::GET, "/api/orgs/acme/history/extra"),
@@ -113,9 +117,14 @@ mod tests {
         let numbers = "only the node's owner may read or enter the org's numbers";
         let talks = "only the node's owner talks to agents";
         let tools = "only the node's owner, and the agents on its machine, use an agent's tools";
+        let plugins = "only the node's owner reads and changes its plugins";
         assert_eq!(
             routes,
             [
+                (
+                    "DELETE /api/orgs/{org}/units/{unit}/plugins/{plugin}".to_owned(),
+                    plugins
+                ),
                 ("GET /api/conversations".to_owned(), talks),
                 (
                     "GET /api/funding".to_owned(),
@@ -147,8 +156,13 @@ mod tests {
                     numbers
                 ),
                 ("GET /api/orgs/{org}/outcomes/readings".to_owned(), numbers),
+                ("GET /api/orgs/{org}/plugins".to_owned(), plugins),
                 (
                     "GET /api/orgs/{org}/progress".to_owned(),
+                    "only the node's owner may read the org's progress"
+                ),
+                (
+                    "GET /api/orgs/{org}/progress/projects".to_owned(),
                     "only the node's owner may read the org's progress"
                 ),
                 (
@@ -175,7 +189,20 @@ mod tests {
                     "GET /api/orgs/{org}/tickets".to_owned(),
                     "only the node's owner may read the org's tickets"
                 ),
+                (
+                    "GET /api/orgs/{org}/units/{unit}/plugins".to_owned(),
+                    plugins
+                ),
+                ("GET /api/plugins".to_owned(), plugins),
                 ("POST /api/conversations/search".to_owned(), talks),
+                (
+                    "POST /api/devices/first".to_owned(),
+                    "only the node's owner approves a first device with the account key"
+                ),
+                (
+                    "POST /api/diagnostics".to_owned(),
+                    "only the node's owner may send diagnostics"
+                ),
                 (
                     "POST /api/orgs/{org}/outcomes/observations".to_owned(),
                     numbers
@@ -213,6 +240,10 @@ mod tests {
                     talks
                 ),
                 (
+                    "POST /api/orgs/{org}/teams/{team}/talk-custody".to_owned(),
+                    "only the node's owner says who may write to a team's agents"
+                ),
+                (
                     "POST /api/orgs/{org}/units/{unit}/budget".to_owned(),
                     "only the node's owner changes a unit's budget"
                 ),
@@ -227,6 +258,12 @@ mod tests {
                 (
                     "POST /api/orgs/{org}/units/{unit}/targets/clear".to_owned(),
                     "only the node's owner changes a unit's target"
+                ),
+                ("POST /api/plugins/{plugin}/off".to_owned(), plugins),
+                ("POST /api/plugins/{plugin}/on".to_owned(), plugins),
+                (
+                    "PUT /api/orgs/{org}/units/{unit}/plugins/{plugin}".to_owned(),
+                    plugins
                 ),
             ]
         );

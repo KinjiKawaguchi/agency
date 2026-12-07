@@ -3,6 +3,13 @@ use crate::Words;
 
 #[rustfmt::skip]
 impl Words {
+    pub fn write_failure(self, head: &str, tail: &str) -> String {
+        match self {
+            Self::English => format!("{head} {tail}"),
+            Self::Japanese => format!("{head}{tail}"),
+        }
+    }
+
     pub fn org_all(self, org: &str) -> String {
         match self {
             Self::English => format!("{org} (all)"),
@@ -31,13 +38,6 @@ impl Words {
         }
     }
 
-    pub fn summary(self, requests: &str, waiting: &str) -> String {
-        match self {
-            Self::English => format!("Requests for you: {requests}. Participants waiting for a reply: {waiting}."),
-            Self::Japanese => format!("あなた宛てのリクエストが {requests} 件あります。メンバー {waiting} 人が返信を待っています。"),
-        }
-    }
-
     pub fn root_add_member(self, label: &str, member: &str) -> String {
         match self {
             Self::English => format!("Add member {label} ({member})"),
@@ -59,6 +59,13 @@ impl Words {
         }
     }
 
+    pub fn root_rename_device(self, device: &str, label: &str, member: &str) -> String {
+        match self {
+            Self::English => format!("Rename device {device} of {member} to {label}"),
+            Self::Japanese => format!("{member} のブラウザやアプリ {device} の名前を「{label}」に変える"),
+        }
+    }
+
     pub fn from(self, name: &str, when: &str) -> String {
         match self {
             Self::English => format!("From {name} · {when}"),
@@ -77,6 +84,62 @@ impl Words {
         match self {
             Self::English => format!("Read the document (about {characters} characters)"),
             Self::Japanese => format!("文書を読む（約 {characters} 文字）"),
+        }
+    }
+
+    pub fn caution(self, author: &str) -> String {
+        match self {
+            Self::English => format!("{author}’s caution"),
+            Self::Japanese => format!("{author} の注意"),
+        }
+    }
+
+    pub fn mock(self, author: &str) -> String {
+        match self {
+            Self::English => format!("{author}’s mock"),
+            Self::Japanese => format!("{author} のモック"),
+        }
+    }
+
+    pub fn comment_label(self, from: &str) -> String {
+        match self {
+            Self::English => format!("Comment (optional). A question goes here too. Sent without a decision, it reaches {from} and waits for a reply. Written with a decision, it is a note."),
+            Self::Japanese => format!("コメント（任意）。質問も、ここに書きます。決めずに送ると、{from} に届き、返信を待ちます。決めるときに書くと、補足になります。"),
+        }
+    }
+
+    pub fn decide_with(self, option: &str) -> String {
+        match self {
+            Self::English => format!("Decide with “{option}”"),
+            Self::Japanese => format!("「{option}」で決める"),
+        }
+    }
+
+    pub fn reply_with(self, option: &str) -> String {
+        match self {
+            Self::English => format!("Reply with “{option}”"),
+            Self::Japanese => format!("「{option}」で返信する"),
+        }
+    }
+
+    pub fn over_limit(self, most: &str, over: &str) -> String {
+        match self {
+            Self::English => format!("A comment is at most {most} characters. It is over by {over}."),
+            Self::Japanese => format!("コメントは {most} 文字までです。{over} 文字超えています。"),
+        }
+    }
+
+    pub fn confirm_chose(self, choice: &str) -> String {
+        match self {
+            Self::English => format!("You chose “{choice}”."),
+            Self::Japanese => format!("「{choice}」を選びました。"),
+        }
+    }
+
+    pub fn confirm_note(self, text: &str) -> String {
+        match self {
+            Self::English => format!("Note: {text}"),
+            Self::Japanese => format!("補足: {text}"),
         }
     }
 

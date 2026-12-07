@@ -3,7 +3,7 @@
 //! "not found" to the caller is logged here with its real reason (see `agency_core::unseen`).
 mod agent_calls;
 
-use crate::peers::{ACCOUNT, AUDIENCE, DATE, SIGNATURE};
+use crate::peers::{ACCOUNT, AUDIENCE, DATE, INVITE_CODE, SIGNATURE};
 use crate::refusal_log::RefusalLog;
 use agency_core::about::read_about;
 use agency_core::activity::{hosted_activity, Asked};
@@ -13,7 +13,7 @@ use agency_core::effort::hosted_effort;
 use agency_core::evaluation::hosted_evaluation;
 use agency_core::funding_read::read_funding;
 use agency_core::invites::accept_join;
-use agency_core::orgs::{read_definition, read_versions, receive_posted};
+use agency_core::orgs::{definition_code, read_definition, read_versions, receive_posted};
 use agency_core::pending_root::join_answer;
 use agency_core::read_auth::ReadAuth;
 use agency_core::routes;
@@ -149,7 +149,13 @@ async fn get_definition(
         read_definition(
             &fed.node,
             &org,
-            query.get("code").map(String::as_str),
+            definition_code(
+                &fed.node,
+                headers
+                    .get(INVITE_CODE)
+                    .and_then(|value| value.to_str().ok()),
+                query.get("code").map(String::as_str),
+            ),
             &read_auth(&headers),
             uri.path(),
         )
@@ -227,7 +233,7 @@ async fn post_definition(
 }
 
 /// A version a unit's key signed, for the root's node to mark and send out (agency#684): answered with the marked
-/// version. The signature is checked before anything else and before the lock, so a version no delegation signed is
+/// version, or (`202`) with the handle of a version of an agent's key that the owner must sign. The signature is checked before anything else and before the lock, so a version no delegation signed is
 /// refused as an unknown org is.
 async fn post_unit_version(
     State(fed): Shared,
@@ -241,7 +247,7 @@ async fn post_unit_version(
         let doc: SignedOrg = parse_body(&bytes)?;
         agency_core::unit_versions::mark(&fed.node, &org, doc)
     })();
-    respond(&fed, &method, &uri, result)
+    respond_root(&fed, &method, &uri, result)
 }
 
 async fn post_join(

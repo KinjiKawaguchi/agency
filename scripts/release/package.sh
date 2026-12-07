@@ -1,5 +1,5 @@
 #!/bin/bash
-# Packs a release build: the binary, the script that runs it as a service, the install guides, and the
+# Packs a release build: the binary, the scripts that run it as a service, the install guides, and the
 # licenses.
 #
 #   scripts/release/package.sh <agency binary> <linux|macos> <x86_64|arm64> <output directory> [--release]
@@ -21,7 +21,7 @@ case "$os" in linux | macos) ;; *) usage ;; esac
 case "$arch" in x86_64 | arm64) ;; *) usage ;; esac
 [ -x "$binary" ] || { echo "$binary is not an executable file" >&2; exit 1; }
 
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | sed -n 1p)"
 name="agency-$version"
 if [ "$release" -eq 0 ]; then name="$name-$(git rev-parse --short=7 HEAD)"; fi
 name="$name-$os-$arch"
@@ -32,7 +32,7 @@ mkdir -p "$stage/$name" "$out"
 install -m 755 "$binary" "$stage/$name/agency"
 case "$os" in
   linux) service_scripts=(scripts/systemd-unit.sh) ;;
-  macos) service_scripts=(scripts/launchd-plist.sh scripts/deploy-macos.sh) ;;
+  macos) service_scripts=(scripts/launchd-plist.sh scripts/deploy-macos.sh scripts/sign-macos.sh) ;;
 esac
 for file in "${service_scripts[@]}"; do
   install -m 755 "$file" "$stage/$name/$(basename "$file")"

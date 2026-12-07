@@ -39,6 +39,13 @@ class InboxListTest {
         assertEquals("組織のメンバー Carol（carol）の追加", japanese[0].title)
         assertEquals("bob のブラウザやアプリ「iPhone」の追加", japanese[1].title)
         assertEquals("bob のブラウザやアプリ d-dbc298251c51 の取り外し", japanese[2].title)
+        val rename = snapshot.me.rootChanges.first().copy(kind = "renameDevice", member = "bob", device = "d-dbc298251c51",
+            label = "Kitchen tablet", what = "rename device d-dbc298251c51 of bob to Kitchen tablet")
+        val renamed = snapshot.copy(me = snapshot.me.copy(rootChanges = listOf(rename)))
+        assertEquals("bob のブラウザやアプリ d-dbc298251c51 の名前を「Kitchen tablet」に変える", renamed.entries(InboxWords.forLanguage("ja")).last().title)
+        assertEquals("Rename device d-dbc298251c51 of bob to Kitchen tablet", renamed.entries().last().title)
+        val unlabelled = snapshot.copy(me = snapshot.me.copy(rootChanges = listOf(rename.copy(label = null))))
+        assertEquals("rename device d-dbc298251c51 of bob to Kitchen tablet", unlabelled.entries().last().title)
         val unknown = snapshot.me.rootChanges.first().copy(kind = "future", what = "Future\u202E change")
         val changed = snapshot.copy(me = snapshot.me.copy(rootChanges = listOf(unknown)))
         assertEquals("Future? change", changed.entries().last().title)
@@ -124,5 +131,7 @@ class InboxListTest {
         assertEquals("1 post", words.count("card.posts", 1))
         assertEquals("3 posts", words.count("card.posts", 3))
         assertEquals("投稿 3 件", InboxWords.forLanguage("ja").count("card.posts", 3))
+        assertEquals("1 request matches.", words.text("applied.matching.one", "shown" to 1))
+        assertEquals("条件に合うリクエスト 1 件", InboxWords.forLanguage("ja").text("applied.matching.one", "shown" to 1))
     }
 }

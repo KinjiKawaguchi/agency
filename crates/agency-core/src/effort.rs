@@ -122,7 +122,7 @@ async fn remote_effort(
         return Err(reason);
     }
     let path = routes::effort(org, &place.id, days);
-    let auth = sign_team_read(node, org, place, &path);
+    let auth = sign_team_read(node, org, place, &path).map_err(|error| error.message)?;
     let answer = node
         .peers()
         .get_effort(&place.node, &path, &auth)
@@ -206,7 +206,7 @@ pub async fn hosted_effort(
     auth: &crate::read_auth::ReadAuth,
 ) -> Result<Effort> {
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let reader = verify_team_read_once(
         node,
         doc.as_ref().map(|doc| &doc.body),

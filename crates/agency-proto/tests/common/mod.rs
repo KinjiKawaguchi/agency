@@ -2,8 +2,8 @@
 #![allow(dead_code)]
 use agency_proto::canonical::canonical_of;
 use agency_proto::org::{
-    verify_root_successor, verify_successor, Allocation, Department, PendingRoot, Root, SignedOrg,
-    Succession, TeamPlace, TeamPlan,
+    root_node_after, verify_root_successor, verify_successor, Allocation, Department, PendingRoot,
+    Root, SignedOrg, Succession, TeamPlace, TeamPlan,
 };
 use agency_proto::outcome::{Aim, Currency, GoodWhen, Kpi, KpiKind, KpiUnit};
 use agency_proto::seat::{External, Seat};
@@ -14,8 +14,10 @@ use agency_proto::{
     OrgDefinition, Payload, Person, Signed, Timestamp,
 };
 
+pub mod agent_unit_key_vectors;
 pub mod device_vectors;
 pub mod org_vectors;
+pub mod plugin_vectors;
 pub mod read_vectors;
 pub mod unit_key_vectors;
 pub mod weak_key_vectors;

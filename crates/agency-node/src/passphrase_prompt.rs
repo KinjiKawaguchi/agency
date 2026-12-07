@@ -63,7 +63,8 @@ pub fn choose_for_rotation(
     passphrase: bool,
     no_passphrase: bool,
 ) -> Result<(), String> {
-    if keeps_files(node) && node.root_key_asks(org) && !passphrase && !no_passphrase {
+    let asks = node.root_key_asks(org).map_err(|error| error.message)?;
+    if keeps_files(node) && asks && !passphrase && !no_passphrase {
         return Err(silent_downgrade(org));
     }
     choose_for_new_key(node, passphrase)

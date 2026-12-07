@@ -53,7 +53,7 @@ async fn org_with_a_seat() -> (Running, Memory) {
 }
 
 fn current(alice: &Running) -> SignedOrg {
-    alice.node.store().load_org(&id("acme")).unwrap()
+    alice.node.store().load_org(&id("acme")).unwrap().unwrap()
 }
 
 fn code_of(link: &str) -> String {
@@ -203,7 +203,7 @@ async fn a_seat_that_is_gone_when_someone_joins_refuses_the_join_and_leaves_the_
     assert!(error.message.contains("carol"), "{}", error.message);
     assert_eq!(current(&alice).body.version, before, "nothing was signed");
     assert!(
-        open_invite(&alice.node, &id("acme"), &code_of(&link)).is_some(),
+        open_invite(&alice.node, &id("acme"), &code_of(&link)).unwrap().is_some(),
         "the invite is not used up"
     );
 }

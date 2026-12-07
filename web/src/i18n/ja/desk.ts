@@ -5,6 +5,8 @@ import { rootChanges } from './rootChanges'
 
 export const desk: Messages['desk'] = {
   rootChanges,
+  draftNotKept: '下書きをこのブラウザに残せていません。このタブを閉じると、書いた内容は消えます。',
+  draftUnreadable: 'このブラウザに残した下書きを読めませんでした。新しく書くと、置き換わります。',
   recovery: {
     label: '組織の鍵の復旧',
     started: (org) => `${org} の組織の鍵の復旧が始まりました。`,
@@ -33,7 +35,6 @@ export const desk: Messages['desk'] = {
     titleBoth: '送信中の決定とメッセージ',
     sending: '送信中…',
     retrying: (retry: string | null) => `まだ送れていません。${retry === null ? 'まもなく再送します。' : `次の再送は ${retry} です。`}`,
-    failed: (reason: string) => `送れませんでした: ${reason}`,
     sendAgain: '再送信',
     sendAgainFor: (title: string) => `再送信: ${title}`,
     discard: '破棄',
@@ -57,6 +58,7 @@ export const desk: Messages['desk'] = {
     chose: (choice) => `「${choice}」を選びました。`,
     answeredFor: (label) => `${label} の代理回答をしました。`,
     underMinute: '1 分以内',
+    // Read by the Android and Apple apps, whose desk words come from this catalog; the web screen says a refusal with the shared write-failure words instead.
     refusedDetail: (reason) => `チームのノードが受け付けませんでした: ${reason}`,
     // タスクの優先度を決める決定: 依頼への回答ではないので、記録には決めた内容を書く。
     priorityNames: { highest: '最優先', high: '高', medium: '中', low: '低', deferred: '後回し' },
@@ -71,12 +73,15 @@ export const desk: Messages['desk'] = {
     noteLabelOpen: '答え',
     needAnswer: '選択肢を選ぶか、答えを書いてください。',
     needDecision: '判断を書いてください。',
-    sendFailed: (reason) => `送れませんでした: ${reason}`,
+    sendFailed: '送れませんでした。',
+    refused: (reason) => `チームのノードが決定を受け付けませんでした: ${reason}`,
     cannotSign: {
       prompt: '決めたりコメントしたりするには、このブラウザを追加してください。書いた内容は残してあります。',
+      promptIn: (org) => `このブラウザは、${org} に追加されていないか、${org} から外されています。${org} に追加すると、決めたりコメントしたりできます。書いた内容は残してあります。`,
+      asked: (org) => `このブラウザの ${org} への追加は、承認を待っています。${org} に入っている、署名に使う別のブラウザかアプリで承認すると、決めたりコメントしたりできます。書いた内容は残してあります。`,
+      askedHow: '承認のしかた',
       add: 'このブラウザを追加',
       unsupported: 'このブラウザでは、決定に署名する鍵を作れません。最新の Chrome、Safari、Firefox で、HTTPS で開いてください。書いた内容は残してあります。',
     },
-    refused: (reason) => `チームのノードが決定を受け付けませんでした: ${reason}`,
   },
 }

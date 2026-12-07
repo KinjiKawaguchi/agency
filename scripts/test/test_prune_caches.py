@@ -1,0 +1,265 @@
+"""scripts/ci/prune_caches.py keeps the newest entry of each cache that saves a generation per change, deletes the rest and checks the budget (agency#2400)."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts' / 'ci'))
+
+import prune_caches as pc  # noqa: E402
+
+MB = 1048576
+
+
+def cache(number: int, key: str, day: int, ref: str = 'refs/heads/main', size: int = 300) -> dict:
+    return {'id': number, 'key': key, 'ref': ref, 'size_in_bytes': size * MB, 'created_at': f'2026-12-0{day}T10:00:00Z'}
+
+
+RUST = 'v0-rust-rust-Linux-x64-{}-bd31effc'
+HASH = '0123456789abcdef' * 4
+
+
+def gradle(prefix: str, n: int) -> str:
+    return f'{prefix}-{n:x}{HASH[1:]}'
+
+
+class FakeGh:
+    def __init__(self, caches: list[dict], gone: set[int] = frozenset()) -> None:
+        self.caches, self.gone, self.deleted = caches, gone, []
+
+    def pages(self, path: str, key: str | None = None) -> list:
+        assert path.endswith('/actions/caches?per_page=100') and key == 'actions_caches'
+        return self.caches
+
+    def write(self, method: str, path: str, fields: dict | None = None) -> None:
+        assert method == 'DELETE'
+        number = int(path.rsplit('/', 1)[1])
+        if number in self.gone:
+            raise subprocess.CalledProcessError(1, 'gh', stderr='gh: Not Found (HTTP 404)')
+        self.deleted.append(number)
+
+
+def run(gh: FakeGh, *arguments: str) -> tuple[int, str]:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        status = pc.main(['--repo', 'acme/app', *arguments], gh)
+    return status, out.getvalue()
+
+
+class WhatIsStale(unittest.TestCase):
+    def test_all_but_the_newest_of_a_kind_on_a_ref_are_stale(self) -> None:
+        caches = [cache(n, RUST.format(f'0000000{n}'), n) for n in range(1, 6)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2, 3, 4])
+
+    def test_the_order_of_the_list_decides_nothing_the_creation_time_does(self) -> None:
+        caches = [cache(5, RUST.format('00000005'), 5), cache(1, RUST.format('00000001'), 1), cache(4, RUST.format('00000004'), 4), cache(2, RUST.format('00000002'), 2)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2, 4])
+
+    def test_each_kind_keeps_its_own(self) -> None:
+        caches = [cache(n, RUST.format(f'0000000{n}'), n) for n in (1, 2)] + [cache(n, f'v0-rust-e2e-nodes-Linux-x64-0000000{n}-bd31effc', n) for n in (3, 4)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 3])
+
+    def test_each_ref_keeps_its_own(self) -> None:
+        caches = [cache(n, RUST.format(f'0000000{n}'), n) for n in (1, 2)] + [cache(n, RUST.format(f'0000000{n}'), n, ref='refs/pull/7/merge') for n in (3, 4)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 3])
+
+    def test_the_entries_of_the_newest_key_stay_together_whatever_job_saved_each(self) -> None:
+        # The Gradle wrapper is kept in two folders by different jobs: one key, two entries. Deleting the older entry took a job's cache away every half hour.
+        key = gradle('gradle-wrapper-Linux-X64', 5)
+        caches = [cache(1, key, 1), cache(2, key, 2), cache(3, gradle('gradle-wrapper-Linux-X64', 4), 1)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [3])
+
+    def test_the_entries_of_an_older_key_all_go(self) -> None:
+        caches = [cache(1, RUST.format('0c0b627b'), 1), cache(2, RUST.format('0c0b627b'), 2), cache(3, RUST.format('0c2fef6e'), 3)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2])
+        self.assertEqual([one['id'] for one in pc.stale(caches, keep=2)], [])
+
+    def test_a_cache_of_no_kind_that_is_pruned_is_never_stale(self) -> None:
+        caches = [cache(9, 'playwright-Linux-abc', 1), cache(10, 'v0-rust-rust-Linux-x64-nothash', 1), cache(11, 'v0-rust-rust-Linux-x64-0000000g-bd31effc', 1),
+                  cache(12, 'playwright-Linux-abd', 2), cache(13, 'robolectric-sdk-nothing', 1), cache(14, 'robolectric-sdk-nothing', 2)]
+        self.assertEqual(pc.stale(caches), [])
+
+    def test_a_cache_with_the_same_two_hashes_but_not_the_rust_prefix_is_never_stale(self) -> None:
+        caches = [cache(n, f'other-Linux-x64-0000000{n}-bd31effc', n) for n in range(1, 5)]
+        self.assertEqual(pc.stale(caches), [])
+
+    def test_a_kind_with_one_entry_loses_nothing(self) -> None:
+        self.assertEqual(pc.stale([cache(1, RUST.format('00000001'), 1)]), [])
+
+    def test_keep_says_how_many_stay(self) -> None:
+        caches = [cache(n, RUST.format(f'0000000{n}'), n) for n in range(1, 5)]
+        self.assertEqual([one['id'] for one in pc.stale(caches, keep=2)], [1, 2])
+        self.assertEqual([one['id'] for one in pc.stale(caches, keep=4)], [])
+
+    def test_the_windows_and_the_mac_keys_of_a_job_are_kinds_of_their_own(self) -> None:
+        caches = [cache(1, 'v0-rust-inbox-Windows_NT-x64-2bdf96a8-c31cfb7c', 1), cache(2, 'v0-rust-inbox-Linux-x64-efd5baa8-f132b1ae', 2), cache(3, 'v0-rust-macos-Darwin-arm64-5711143c-bd31effc', 3)]
+        self.assertEqual(pc.stale(caches), [])
+
+
+class TheGradleCaches(unittest.TestCase):
+    KINDS = ('android-client-gradle-Linux-X64', 'android-inbox-gradle-Linux-X64', 'android-inbox-wrapper-Linux-X64', 'android-mock-gradle-Linux-X64', 'android-protocol-gradle-Linux-X64', 'gradle-wrapper-Linux-X64',
+             'setup-java-Linux-x64-gradle', 'setup-java-Linux-x64-gradle-wrapper')
+
+    def test_each_gradle_key_keeps_its_newest_entry_on_main(self) -> None:
+        caches = [cache(10 * index + n, gradle(prefix, n), n) for index, prefix in enumerate(self.KINDS, 1) for n in (1, 2, 3)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], sorted(10 * index + n for index in range(1, len(self.KINDS) + 1) for n in (1, 2)))
+
+    def test_the_keys_of_one_job_are_kinds_of_their_own(self) -> None:
+        # The files of the three Android jobs hash alike, but each job's gradle and wrapper entries belong to it.
+        caches = [cache(n, gradle(prefix, 1), n) for n, prefix in enumerate(self.KINDS, 1)]
+        self.assertEqual(pc.stale(caches), [])
+
+    def test_a_pull_request_ref_keeps_its_own_newest(self) -> None:
+        caches = [cache(1, gradle('setup-java-Linux-x64-gradle', 1), 1, ref='refs/pull/9/merge'), cache(2, gradle('setup-java-Linux-x64-gradle', 2), 2, ref='refs/pull/9/merge'),
+                  cache(3, gradle('setup-java-Linux-x64-gradle', 3), 3)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1])
+
+    def test_a_key_that_only_looks_like_one_is_left_alone(self) -> None:
+        caches = [cache(1, f'android-other-gradle-Linux-X64-{HASH}', 1), cache(2, f'android-other-gradle-Linux-X64-{HASH[:-1]}0', 2),
+                  cache(3, 'android-inbox-gradle-Linux-X64-' + HASH[:63], 3), cache(4, 'android-inbox-gradle-Linux-X64-' + HASH[:63], 4),
+                  cache(5, f'android-inbox-gradle-Linux-X64-{HASH}-extra', 5), cache(6, f'android-inbox-gradle-Linux-X64-{HASH}-extra', 6)]
+        self.assertEqual(pc.stale(caches), [])
+
+
+def apple(n: int, week: int = 49) -> str:
+    return f'apple-package-Linux-X64-{n:016x}-{HASH}-2026-W{week}'
+
+
+class TheOtherKindsThatSaveAGenerationEach(unittest.TestCase):
+    def test_apple_robolectric_and_kani_keep_their_newest_entry_on_a_ref(self) -> None:
+        caches = [cache(n, apple(n), n) for n in (1, 2, 3)] + [cache(n, f'robolectric-sdk-15-robolectric-1395432{n}-i{n}', n) for n in (4, 5)] + [
+            cache(n, f'kani-build-Linux-X64-0.6{n}.0-2026-W49', n) for n in (6, 7)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2, 4, 6])
+
+    def test_the_native_outputs_keep_two_of_each_kind_because_they_are_a_megabyte(self) -> None:
+        caches = [cache(10 * index + n, f'android-native-{kind}-{n:024x}', n, size=1) for index, kind in enumerate(('host', 'android'), 1) for n in (1, 2, 3)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [11, 21])
+        self.assertEqual([one['id'] for one in pc.stale(caches, keep=3)], [], 'a keep above what the kind keeps at least is the keep')
+
+    def test_a_key_that_only_looks_like_one_is_left_alone(self) -> None:
+        caches = [cache(1, f'apple-package-Linux-X64-{HASH}', 1), cache(2, f'apple-package-Linux-X64-{HASH}', 2), cache(3, 'kani-build-Linux-X64-2026-W49', 3), cache(4, 'kani-build-Linux-X64-2026-W49', 4),
+                  cache(5, 'android-native-host-0123', 5), cache(6, 'android-native-host-0124', 6), cache(7, 'android-native-host-0125', 7)]
+        self.assertEqual(pc.stale(caches), [])
+
+
+class TheBudget(unittest.TestCase):
+    GB = 1024
+
+    def caches(self, *sizes_in_mb: int) -> list[dict]:
+        return [cache(n, RUST.format(f'{n:08x}').replace('rust-Linux', f'job{n}-Linux'), n, size=size) for n, size in enumerate(sizes_in_mb, 1)]
+
+    def test_what_is_left_is_listed_by_kind_with_the_biggest_first(self) -> None:
+        status, output = run(FakeGh(self.caches(300, 2000, 700)))
+        self.assertEqual(status, 0)
+        lines = output.splitlines()
+        self.assertEqual(lines[lines.index('left, by kind (size, entries):') + 1:][:3], [
+            '    2000 MB   1  v0-rust-job2-Linux-x64', '     700 MB   1  v0-rust-job3-Linux-x64', '     300 MB   1  v0-rust-job1-Linux-x64'])
+        self.assertIn('3 caches left, 2.93 GB of a budget of 8 GB', output)
+
+    def test_over_the_budget_is_red_and_names_what_to_shrink_and_nothing_newest_is_deleted(self) -> None:
+        gh = FakeGh(self.caches(4 * self.GB, 3 * self.GB, 2 * self.GB))
+        status, output = run(gh)
+        self.assertEqual((status, gh.deleted), (1, []))
+        self.assertIn('over the budget by 1.00 GB', output)
+        self.assertLess(output.index('4096 MB'), output.index('3072 MB'))
+
+    def test_the_stale_ones_are_not_counted_in_what_is_left(self) -> None:
+        old = [cache(n, RUST.format(f'0000000{n}'), n, size=4 * self.GB) for n in (1, 2)]
+        newest = cache(3, RUST.format('00000003'), 3, size=5 * self.GB)
+        status, output = run(FakeGh(old + [newest]))
+        self.assertEqual(status, 0)
+        self.assertIn('1 caches left, 5.00 GB of a budget of 8 GB', output)
+
+    def test_the_budget_can_be_said(self) -> None:
+        self.assertEqual(run(FakeGh(self.caches(2 * self.GB)), '--budget-gb', '1')[0], 1)
+        self.assertEqual(run(FakeGh(self.caches(2 * self.GB)), '--budget-gb', '2')[0], 0)
+
+    def test_the_budget_is_8_gb_of_the_10_the_repository_has(self) -> None:
+        self.assertEqual(pc.BUDGET_GB, 8)
+
+    def test_a_dry_run_tells_the_same_budget(self) -> None:
+        self.assertEqual(run(FakeGh(self.caches(9 * self.GB)), '--dry-run')[0], 1)
+
+
+class TheWorkflow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        parsed = yaml.safe_load((ROOT / '.github' / 'workflows' / 'prune-caches.yml').read_text())
+        cls.workflow = parsed
+        cls.job = (parsed.get(True) or parsed.get('on')), parsed['jobs']['prune']
+
+    def test_it_runs_after_each_push_to_main_every_half_hour_and_by_hand_and_no_workflow_run_starts_it(self) -> None:
+        # A trigger on the end of another workflow (`workflow_run`) is refused by zizmor (dangerous-triggers): the run of a push waits for main.yml's run itself.
+        triggers = self.job[0]
+        self.assertEqual(set(triggers), {'push', 'schedule', 'workflow_dispatch'})
+        self.assertEqual(triggers['push'], {'branches': ['main']})
+        self.assertEqual(triggers['schedule'], [{'cron': '7,37 * * * *'}])
+
+    def test_the_run_of_a_push_waits_for_main_before_it_prunes_and_the_backstop_does_not_wait(self) -> None:
+        steps = self.job[1]['steps']
+        names = [step.get('name', '') for step in steps]
+        wait, prune = (next(i for i, name in enumerate(names) if name.startswith(start)) for start in ("Wait for main's run", 'Delete the older entries'))
+        self.assertLess(wait, prune)
+        self.assertEqual(steps[wait]['if'], "github.event_name == 'push'")
+        self.assertIn('--workflow main.yml --commit "$COMMIT"', steps[wait]['run'])
+        self.assertIn('gh run watch', steps[wait]['run'])
+        self.assertNotIn('if', steps[prune])
+
+    def test_the_wait_of_a_push_does_not_hold_the_backstop_and_fits_the_time_limit_of_the_job(self) -> None:
+        self.assertEqual(self.workflow['concurrency']['group'], "prune-caches-${{ github.event_name == 'push' && github.sha || 'timed' }}")
+        self.assertGreaterEqual(self.job[1]['timeout-minutes'], 30)
+
+    def test_another_branch_cannot_run_it_and_it_may_delete_caches_and_read_the_repository_and_nothing_else(self) -> None:
+        self.assertEqual(self.job[1]['if'], "github.ref == 'refs/heads/main'")
+        self.assertEqual(self.job[1]['permissions'], {'actions': 'write', 'contents': 'read'})
+        self.assertRegex(self.job[1]['runs-on'], r'^ubuntu-(latest|\d\d\.\d\d)$')
+
+
+class TheRun(unittest.TestCase):
+    CACHES = [cache(n, RUST.format(f'0000000{n}'), n) for n in range(1, 5)] + [cache(9, 'playwright-Linux-abc', 1)]
+
+    def test_it_deletes_the_stale_caches_one_by_one_and_says_how_much_it_freed(self) -> None:
+        gh = FakeGh(list(self.CACHES))
+        status, output = run(gh)
+        self.assertEqual((status, gh.deleted), (0, [1, 2, 3]))
+        self.assertIn('3 of 5 caches processed, 0.88 GB', output)
+        self.assertIn('deleting v0-rust-rust-Linux-x64-00000001-bd31effc', output)
+
+    def test_a_dry_run_deletes_nothing_and_says_what_would_go(self) -> None:
+        gh = FakeGh(list(self.CACHES))
+        status, output = run(gh, '--dry-run')
+        self.assertEqual((status, gh.deleted), (0, []))
+        self.assertIn('would delete v0-rust-rust-Linux-x64-00000002-bd31effc', output)
+        self.assertIn('3 of 5 caches would go, 0.88 GB', output)
+
+    def test_a_cache_that_is_gone_already_is_no_error_and_frees_nothing(self) -> None:
+        gh = FakeGh(list(self.CACHES), gone={1})
+        status, output = run(gh)
+        self.assertEqual((status, gh.deleted), (0, [2, 3]))
+        self.assertIn('0.59 GB', output)
+
+    def test_another_error_of_a_delete_is_an_error(self) -> None:
+        class Broken(FakeGh):
+            def write(self, method: str, path: str, fields: dict | None = None) -> None:
+                raise subprocess.CalledProcessError(1, 'gh', stderr='gh: Forbidden (HTTP 403)')
+        with self.assertRaises(subprocess.CalledProcessError):
+            run(Broken(list(self.CACHES)))
+
+    def test_keeping_none_is_refused(self) -> None:
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            run(FakeGh(list(self.CACHES)), '--keep', '0')
+
+    def test_a_run_that_says_nothing_keeps_one(self) -> None:
+        self.assertEqual(pc.KEEP, 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

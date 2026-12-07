@@ -22,7 +22,7 @@ pub use answered::{ends_the_wait, has_reply, has_stopped_asking, held_answers, i
 pub(crate) use keep::{apply_here, refused_here, settled};
 pub use keep::{keep_message, Kept, MOST_WAITING_PER_TEAM};
 
-pub use client_reads::{conversation, conversation_list};
+pub use client_reads::{conversation, conversation_list, LIST_WAIT};
 pub use feed::{feed_of, member_feed, FeedAsked};
 pub use reads::{begin_reads, mark_read, ConversationReads, ReadMark};
 pub use replies::{agent_label, replies_for, tell_of_replies, ReplyRead};
@@ -131,7 +131,7 @@ pub fn store(
     team: &Id,
     records: Vec<ConversationRecord>,
 ) -> crate::error::Result<()> {
-    let marks = node.store().conversation_marks(org, team);
+    let marks = node.store().conversation_marks(org, team)?;
     let (records, next_seq) = numbered(records, marks.next_seq);
     let records = pruned(records, node.now());
     node.store().save_conversation(org, team, &records)?;

@@ -24,11 +24,12 @@ fn external(raw: &str) -> External {
         label: "Outside counsel".into(),
         ask_about: vec![],
         relays: vec![id("alice")],
+        added_by: None,
     }
 }
 
 fn version(running: &Running) -> u64 {
-    running.node.store().load_org(&acme()).unwrap().body.version
+    running.node.store().load_org(&acme()).unwrap().unwrap().body.version
 }
 
 #[tokio::test]
@@ -57,7 +58,7 @@ async fn a_join_named_as_a_runtime_reserves_is_not_held_for_a_root_that_asks_for
     let refused = join(&owner.node, &link, |_| true).await;
     assert!(refused.is_err(), "{refused:?}");
     assert!(
-        alice.node.store().pending_roots().is_empty(),
+        alice.node.store().pending_roots().unwrap().is_empty(),
         "nothing waits for the root"
     );
 }
@@ -80,12 +81,12 @@ async fn no_seat_or_external_party_newly_takes_a_reserved_name() {
 async fn an_org_that_already_has_a_reserved_name_still_signs_its_other_changes() {
     let (alice, _) = alice().await;
     // Stands in for an org that took the name before it was reserved: the version the node keeps has it.
-    let mut kept = alice.node.store().load_org(&acme()).unwrap();
+    let mut kept = alice.node.store().load_org(&acme()).unwrap().unwrap();
     kept.body.seats.push(seat("owner"));
     alice.replace_kept_version(&kept);
 
     seats::add_seat(&alice.node, &acme(), seat("finance")).unwrap();
-    let now = alice.node.store().load_org(&acme()).unwrap();
+    let now = alice.node.store().load_org(&acme()).unwrap().unwrap();
     let ids: Vec<&str> = now.body.seats.iter().map(|one| one.id.as_str()).collect();
     assert_eq!(ids, ["owner", "finance"]);
 }

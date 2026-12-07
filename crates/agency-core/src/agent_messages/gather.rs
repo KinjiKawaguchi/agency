@@ -78,7 +78,7 @@ pub async fn org_copies(node: &Node, org: &Id, limit: usize) -> Result<OrgCopies
     }
     let doc = node
         .store()
-        .load_org(org)
+        .load_org(org)?
         .ok_or_else(|| Error::not_found(format!("this node has no org {org}")))?;
     if !is_root(node, &doc) {
         return Err(Error::new(
@@ -165,10 +165,16 @@ async fn team_copies(
 ) -> (Id, std::result::Result<TeamCopies, String>) {
     let team = place.id.clone();
     if node.runs_here(org, &team) {
-        return (team.clone(), Ok(copies_of(node, org, &team)));
+        return (
+            team.clone(),
+            copies_of(node, org, &team).map_err(|error| error.to_string()),
+        );
     }
     let path = routes::agent_message_copies(org, &team);
-    let auth = sign_team_read(node, org, &place, &path);
+    let auth = match sign_team_read(node, org, &place, &path) {
+        Ok(auth) => auth,
+        Err(error) => return (team, Err(error.message)),
+    };
     let answer = node
         .peers()
         .get_agent_message_copies(&place.node, &path, &auth)

@@ -50,8 +50,24 @@ public struct About: Decodable, Equatable, Sendable {
         /// The node sends the push kind `teamNode` (a team's node that has not answered for 24 hours, and the same node answering again); an
         /// older node refuses it in `events` (400).
         case teamNodeNotices
+        /// The node sends the push kind `unit` (an agent's unit key signed a version of an org the owner is the root of); an older node refuses it in `events` (400).
+        case unitNotices
         /// A request may carry an `explanation` (what a reader who knows nothing of the team needs to decide, as parts the app draws); `context` says the same as text.
         case richRequests
+        /// The node adds an account's first device in an org for the approval of a hardware device it has in another org of the same node (`POST /api/devices/first`).
+        case firstDeviceApproval
+        /// The node serves the weekly budget of every unit and what each has given to the units below it (`GET /api/orgs/<org>/budget`).
+        case unitBudgets
+        /// The node takes a unit's budget set or taken away by the owner's app (`POST /api/orgs/<org>/units/<unit>/budget` and `.../budget/clear`).
+        case unitBudgetChanges
+        /// The node serves how the org is doing, with the funding of every node (`GET /api/orgs/<org>/progress`).
+        case orgProgress
+        /// The node keeps a read mark for each conversation and counts the new replies (`unread`; `POST .../conversations/<target>/read`).
+        case conversationUnread
+        /// The node searches the names, the teams and the kept messages of the conversations (`POST /api/conversations/search`).
+        case conversationSearch
+        /// The node serves how far each project moved in the last 24 hours, in five windows (`GET /api/orgs/<org>/progress/projects`), for the owner.
+        case projectProgress
     }
 }
 

@@ -25,7 +25,7 @@ async fn invite_join_replica_and_signed_decision() {
     assert!(alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .member(&id("bob"))
@@ -35,7 +35,7 @@ async fn invite_join_replica_and_signed_decision() {
     let replica: Replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app"))
+        .load_replica(&id("acme"), &id("app")).unwrap()
         .unwrap();
     assert_eq!(replica.error, None);
     assert_eq!(replica.view.unwrap().requests[0].id, "r-1");
@@ -55,7 +55,7 @@ async fn invite_join_replica_and_signed_decision() {
         .await
         .unwrap();
     assert!(matches!(outcome, Decided::Refused(_)), "{outcome:?}");
-    assert!(pending(&bob.node).is_empty());
+    assert!(pending(&bob.node).unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -67,12 +67,12 @@ async fn decisions_wait_while_the_team_node_sleeps_and_arrive_after() {
     alice.stop().await;
     let outcome = decide_as(&bob, &bob_key, "r-1", answer("b")).await.unwrap();
     assert!(matches!(outcome, Decided::Queued(_)), "{outcome:?}");
-    assert_eq!(pending(&bob.node).len(), 1);
+    assert_eq!(pending(&bob.node).unwrap().len(), 1);
     refresh(&bob.node).await.unwrap();
     let replica: Replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app"))
+        .load_replica(&id("acme"), &id("app")).unwrap()
         .unwrap_or_default();
     assert!(
         replica.error.is_some(),
@@ -84,9 +84,9 @@ async fn decisions_wait_while_the_team_node_sleeps_and_arrive_after() {
         deliver_due(&bob.node).await.unwrap().is_empty(),
         "no delivery before the retry is due"
     );
-    let parcel = pending(&bob.node).remove(0);
+    let parcel = pending(&bob.node).unwrap().remove(0);
     deliver(&bob.node, &parcel).await.unwrap();
-    assert!(pending(&bob.node).is_empty());
+    assert!(pending(&bob.node).unwrap().is_empty());
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
 
     // The same envelope is not applied twice (a copy delivered again by a retry)
@@ -120,13 +120,13 @@ async fn refuses_strangers_tampering_reused_invites_and_fake_nodes() {
     carol
         .node
         .store()
-        .save_org(&alice.node.store().load_org(&id("acme")).unwrap())
+        .save_org(&alice.node.store().load_org(&id("acme")).unwrap().unwrap())
         .unwrap();
     refresh(&carol.node).await.unwrap();
     assert!(carol
         .node
         .store()
-        .load_replica(&id("acme"), &id("app"))
+        .load_replica(&id("acme"), &id("app")).unwrap()
         .is_none());
     let mut request = http.get(format!("{}/fed/v1/teams/acme/app/view", alice.url()));
     let auth = sign_read(
@@ -184,7 +184,7 @@ async fn refuses_strangers_tampering_reused_invites_and_fake_nodes() {
     assert!(error.to_string().contains("fingerprint"), "{error}");
 
     // A next version signed by a key that is not the root is refused
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = OrgDefinition::successor_of(&current, alice.node.now_text());
     body.label = "Taken over".into();
     let forged: SignedOrg = Signed::sign(Kind::Org, body, id("alice"), bob.node.key()).unwrap();
@@ -196,7 +196,7 @@ async fn refuses_strangers_tampering_reused_invites_and_fake_nodes() {
         .unwrap();
     assert_eq!(response.status(), 404);
     assert_eq!(
-        alice.node.store().load_org(&id("acme")).unwrap().body.label,
+        alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.label,
         "Acme"
     );
 }

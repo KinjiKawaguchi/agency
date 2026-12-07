@@ -1,12 +1,12 @@
 //! The node's data directory. Writes go to a temporary file that then replaces the target, so readers never
 //! see a half-written file. The account key file and the directory are readable only by their owner.
 use crate::org_cache::OrgCache;
+use crate::strict_read::{read_lines_strict, read_one_strict};
 use agency_core::claims::ClaimRecord;
 use agency_core::clients_seen::ClientsSeen;
 use agency_core::config::NodeConfig;
 use agency_core::data_format::{is_unknown_setting, unknown_setting};
 use agency_core::decisions::DecisionRecord;
-use agency_core::devices::DeviceRequestRecord;
 use agency_core::guests::Guest;
 use agency_core::invites::InviteRecord;
 use agency_core::outbox::Parcel;
@@ -14,20 +14,18 @@ use agency_core::peer_about::PeerAbout;
 use agency_core::pending_root::{PendingRootChange, WaitingJoin};
 use agency_core::ports::{
     AboutStore, AppliedLog, BoundReaderStore, ClaimStore, ClientsSeenStore, ConfigStore,
-    DecisionLogStore, DeviceRequestStore, GuestStore, InviteStore, OrgStore, OutboxStore,
-    OutcomeStore, OwnOriginStore, PendingRootStore, PushStore, ReplicaStore, ShipLedger,
-    ShipRecord,
+    DecisionLogStore, GuestStore, InviteStore, OrgStore, OutboxStore, OutcomeStore, OwnOriginStore,
+    PendingRootStore, PushStore, ReplicaStore, ShipLedger, ShipRecord,
 };
 use agency_core::push_retries::Retry;
 use agency_core::views::Replica;
 use agency_core::web_push::WebSubscription;
 use agency_core::{Error, Result};
 use agency_proto::client::{GuestRef, PushToken};
-use agency_proto::digest::sha256_hex;
 use agency_proto::observation::Observation;
 use agency_proto::org::SignedOrg;
 use agency_proto::{AccountKey, EnvelopeId, Id};
-use serde::{de::DeserializeOwned, Serialize};
+use serde::Serialize;
 use sha2::Digest;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -39,10 +37,6 @@ pub(crate) fn io_error(path: &Path, error: impl std::fmt::Display) -> Error {
     Error::internal(format!("{}: {error}", path.display()))
 }
 
-pub fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
-    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
-}
-
 /// The name next to `path` that a write of `path` by this thread goes through: this process's id and this thread's.
 /// A write is made within one thread with no wait in it, so two writers at once (two processes, two threads) never
 /// share a name, and only a whole file is put in place.
@@ -52,29 +46,11 @@ pub fn temp_path(path: &Path) -> PathBuf {
     path.with_extension(format!("tmp-{}-{thread}", std::process::id()))
 }
 
+/// Writes `value` as the whole contents of `path`, synced, so that a power loss leaves the old file or the new one
+/// (`durable_write`).
 pub fn write_json<T: Serialize + ?Sized>(path: &Path, value: &T) -> Result<()> {
-    let dir = path
-        .parent()
-        .ok_or_else(|| io_error(path, "no parent directory"))?;
-    fs::create_dir_all(dir).map_err(|error| io_error(dir, error))?;
-    let tmp = temp_path(path);
     let text = serde_json::to_string_pretty(value).map_err(|error| io_error(path, error))? + "\n";
-    fs::write(&tmp, text).map_err(|error| io_error(&tmp, error))?;
-    fs::rename(&tmp, path).map_err(|error| io_error(path, error))
-}
-
-/// Reads every `.json` file in a directory, in name order, skipping files that do not parse.
-pub fn read_all<T: DeserializeOwned>(dir: &Path) -> Vec<T> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return vec![];
-    };
-    let mut paths: Vec<_> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
-        .collect();
-    paths.sort();
-    paths.iter().filter_map(|path| read_json(path)).collect()
+    crate::durable_write::write_synced(path, &text)
 }
 
 fn remove(path: &Path) -> Result<()> {
@@ -163,7 +139,7 @@ impl DataDir {
         Ok(key)
     }
 
-    fn dir(&self, name: &str) -> PathBuf {
+    pub(crate) fn dir(&self, name: &str) -> PathBuf {
         self.0.join(name)
     }
 
@@ -246,8 +222,18 @@ impl DataDir {
         self.0.join("applied.json")
     }
 
-    fn applied(&self) -> BTreeMap<String, String> {
-        read_json(&self.applied_path()).unwrap_or_default()
+    /// The ids applied within their window, with when: none when the node has applied none, and an error when the
+    /// file is there and cannot be read.
+    fn applied(&self) -> Result<BTreeMap<String, String>> {
+        Ok(read_one_strict(&self.applied_path())?.unwrap_or_default())
+    }
+
+    /// The units whose keys are suspended, by org: none when the file is not there, an error when it cannot be read.
+    fn suspended_unit_keys_of_all(&self) -> Result<std::collections::BTreeMap<Id, Vec<Id>>> {
+        Ok(
+            crate::strict_read::read_one_strict(&self.0.join("suspended-unit-keys.json"))?
+                .unwrap_or_default(),
+        )
     }
 
     fn prioritized_path(&self) -> PathBuf {
@@ -256,8 +242,8 @@ impl DataDir {
 
     /// The `at` of the last priority decision applied to each ticket, under `<org>/<team>/<target>` (none of
     /// the three holds a `/`).
-    fn prioritized(&self) -> BTreeMap<String, String> {
-        read_json(&self.prioritized_path()).unwrap_or_default()
+    fn prioritized(&self) -> Result<BTreeMap<String, String>> {
+        Ok(read_one_strict(&self.prioritized_path())?.unwrap_or_default())
     }
 }
 
@@ -297,16 +283,16 @@ impl ConfigStore for DataDir {
 }
 
 impl OrgStore for DataDir {
-    fn load_org(&self, org: &Id) -> Option<SignedOrg> {
-        self.load_org_shared(org).map(|doc| (*doc).clone())
+    fn load_org(&self, org: &Id) -> Result<Option<SignedOrg>> {
+        Ok(self.load_org_shared(org)?.map(|doc| (*doc).clone()))
     }
 
-    fn load_org_shared(&self, org: &Id) -> Option<Arc<SignedOrg>> {
+    fn load_org_shared(&self, org: &Id) -> Result<Option<Arc<SignedOrg>>> {
         self.1.load(org, &self.org_path(org))
     }
 
-    fn load_org_version(&self, org: &Id, version: u64) -> Option<SignedOrg> {
-        read_json(&self.org_version_path(org, version))
+    fn load_org_version(&self, org: &Id, version: u64) -> Result<Option<SignedOrg>> {
+        crate::strict_read::read_one_strict(&self.org_version_path(org, version))
     }
 
     fn save_org(&self, doc: &SignedOrg) -> Result<()> {
@@ -325,14 +311,14 @@ impl OrgStore for DataDir {
         crate::org_versions::lock(&self.dir("orgs"), org, wait)
     }
 
-    fn suspended_unit_keys(&self, org: &Id) -> Vec<Id> {
-        let all: std::collections::BTreeMap<Id, Vec<Id>> =
-            read_json(&self.0.join("suspended-unit-keys.json")).unwrap_or_default();
-        all.get(org).cloned().unwrap_or_default()
+    fn suspended_unit_keys(&self, org: &Id) -> Result<Vec<Id>> {
+        let all = self.suspended_unit_keys_of_all()?;
+        Ok(all.get(org).cloned().unwrap_or_default())
     }
 
-    fn unit_marks(&self, org: &Id) -> Vec<agency_core::ports::UnitMark> {
-        read_json(&self.dir("orgs").join(format!("{org}.unit-marks.json"))).unwrap_or_default()
+    fn unit_marks(&self, org: &Id) -> Result<Vec<agency_core::ports::UnitMark>> {
+        let path = self.dir("orgs").join(format!("{org}.unit-marks.json"));
+        Ok(crate::strict_read::read_one_strict(&path)?.unwrap_or_default())
     }
 
     fn add_unit_mark(
@@ -347,8 +333,11 @@ impl OrgStore for DataDir {
                 .zip(since)
                 .is_none_or(|(at, since)| at >= since)
         };
-        let mut marks: Vec<agency_core::ports::UnitMark> =
-            self.unit_marks(org).into_iter().filter(is_recent).collect();
+        let mut marks: Vec<agency_core::ports::UnitMark> = self
+            .unit_marks(org)?
+            .into_iter()
+            .filter(is_recent)
+            .collect();
         marks.push(mark.clone());
         write_json(
             &self.dir("orgs").join(format!("{org}.unit-marks.json")),
@@ -358,7 +347,7 @@ impl OrgStore for DataDir {
 
     fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()> {
         let path = self.0.join("suspended-unit-keys.json");
-        let mut all: std::collections::BTreeMap<Id, Vec<Id>> = read_json(&path).unwrap_or_default();
+        let mut all = self.suspended_unit_keys_of_all()?;
         let units = all.entry(org.clone()).or_default();
         units.retain(|one| one != unit);
         if is_suspended {
@@ -368,16 +357,18 @@ impl OrgStore for DataDir {
         write_json(&path, &all)
     }
 
-    fn orgs(&self) -> Vec<SignedOrg> {
-        read_all(&self.dir("orgs"))
+    fn read_orgs(&self) -> Result<Vec<SignedOrg>> {
+        // An org's file is `<org id>.json`; the folder holds other files too (`<org id>.unit-marks.json`, `<org id>.history/`,
+        // `<org id>.lock`), and those are not orgs.
+        crate::strict_read::read_all_strict(&self.dir("orgs"), |stem| Id::parse(stem).is_ok())
     }
 
     fn note_recovery_start(&self, org: &Id, version: u64, at: &str) -> Result<()> {
         write_json(&self.recovery_start_path(org, version), at)
     }
 
-    fn recovery_started(&self, org: &Id, version: u64) -> Option<String> {
-        read_json(&self.recovery_start_path(org, version))
+    fn recovery_started(&self, org: &Id, version: u64) -> Result<Option<String>> {
+        crate::strict_read::read_one_strict(&self.recovery_start_path(org, version))
     }
 }
 
@@ -386,8 +377,8 @@ impl PendingRootStore for DataDir {
         write_json(&self.pending_root_path(&change.id), change)
     }
 
-    fn pending_roots(&self) -> Vec<PendingRootChange> {
-        read_all(&self.dir("pending-root"))
+    fn pending_roots(&self) -> Result<Vec<PendingRootChange>> {
+        crate::strict_read::read_all_strict(&self.dir("pending-root"), |_| true)
     }
 
     fn remove_pending_root(&self, id: &str) -> Result<()> {
@@ -401,8 +392,8 @@ impl PendingRootStore for DataDir {
         )
     }
 
-    fn waiting_joins(&self) -> Vec<WaitingJoin> {
-        read_all(&self.dir("waiting-joins"))
+    fn waiting_joins(&self) -> Result<Vec<WaitingJoin>> {
+        crate::strict_read::read_all_strict(&self.dir("waiting-joins"), |_| true)
     }
 
     fn remove_waiting_join(&self, org: &Id) -> Result<()> {
@@ -411,42 +402,28 @@ impl PendingRootStore for DataDir {
 }
 
 impl InviteStore for DataDir {
-    fn load_invite(&self, digest: &str) -> Option<InviteRecord> {
-        read_json(&self.dir("invites").join(format!("{digest}.json")))
+    fn load_invite(&self, digest: &str) -> Result<Option<InviteRecord>> {
+        crate::strict_read::read_one_strict(&self.dir("invites").join(format!("{digest}.json")))
     }
 
     fn save_invite(&self, digest: &str, record: &InviteRecord) -> Result<()> {
         write_json(&self.dir("invites").join(format!("{digest}.json")), record)
     }
+
+    /// Every file of `invites/`, named by the digest it holds.
+    fn invites(&self) -> Result<Vec<(String, InviteRecord)>> {
+        crate::strict_read::read_named_strict(&self.dir("invites"), |_| true)
+    }
 }
 
 impl ClaimStore for DataDir {
-    fn load_claim(&self, digest: &str) -> Option<ClaimRecord> {
-        read_json(&self.dir("claims").join(format!("{digest}.json")))
+    fn load_claim(&self, digest: &str) -> Result<Option<ClaimRecord>> {
+        crate::strict_read::read_one_strict(&self.dir("claims").join(format!("{digest}.json")))
     }
 
     /// Every file of `claims/`, named by the digest it holds.
-    fn claims(&self) -> Vec<(String, ClaimRecord)> {
-        let Ok(entries) = fs::read_dir(self.dir("claims")) else {
-            return vec![];
-        };
-        entries
-            .flatten()
-            .filter_map(|entry| {
-                let path = entry.path();
-                let digest = path.file_stem()?.to_str()?.to_owned();
-                let is_json = path.extension().is_some_and(|ext| ext == "json");
-                is_json.then(|| read_json(&path).map(|record| (digest, record)))?
-            })
-            .collect()
-    }
-
-    fn claim_for_seat(&self, org: &Id, seat: &Id) -> Option<String> {
-        read_json(&self.dir("claims-by-seat").join(format!(
-            "{}-{}.json",
-            sha256_hex(org.as_str().as_bytes()),
-            sha256_hex(seat.as_str().as_bytes())
-        )))
+    fn claims(&self) -> Result<Vec<(String, ClaimRecord)>> {
+        crate::strict_read::read_named_strict(&self.dir("claims"), |_| true)
     }
 
     fn save_claim(&self, digest: &str, record: &ClaimRecord) -> Result<()> {
@@ -456,37 +433,15 @@ impl ClaimStore for DataDir {
     fn remove_claim(&self, digest: &str) -> Result<()> {
         remove(&self.dir("claims").join(format!("{digest}.json")))
     }
-
-    fn save_claim_for_seat(&self, org: &Id, seat: &Id, digest: &str) -> Result<()> {
-        write_json(
-            &self.dir("claims-by-seat").join(format!(
-                "{}-{}.json",
-                sha256_hex(org.as_str().as_bytes()),
-                sha256_hex(seat.as_str().as_bytes())
-            )),
-            &digest,
-        )
-    }
-
-    fn remove_claim_for_seat(&self, org: &Id, seat: &Id) -> Result<()> {
-        if let Some(digest) = self.claim_for_seat(org, seat) {
-            self.remove_claim(&digest)?;
-        }
-        remove(&self.dir("claims-by-seat").join(format!(
-            "{}-{}.json",
-            sha256_hex(org.as_str().as_bytes()),
-            sha256_hex(seat.as_str().as_bytes())
-        )))
-    }
 }
 
 impl AppliedLog for DataDir {
-    fn is_applied(&self, id: &EnvelopeId) -> bool {
-        self.applied().contains_key(id.as_str())
+    fn is_applied(&self, id: &EnvelopeId) -> Result<bool> {
+        Ok(self.applied()?.contains_key(id.as_str()))
     }
 
     fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()> {
-        let mut applied = self.applied();
+        let mut applied = self.applied()?;
         // What was applied longer ago than an envelope can be sent again is dropped as a new one is written, so
         // the file (read and written for each decision) holds the ids of the window and not of every decision.
         if let Some(now) = agency_proto::clock::parse(at) {
@@ -497,8 +452,16 @@ impl AppliedLog for DataDir {
         write_json(&self.applied_path(), &applied)
     }
 
-    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Option<String> {
-        self.prioritized().remove(&format!("{org}/{team}/{target}"))
+    fn forget_applied(&self, id: &EnvelopeId) -> Result<()> {
+        let mut applied = self.applied()?;
+        applied.remove(id.as_str());
+        write_json(&self.applied_path(), &applied)
+    }
+
+    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Result<Option<String>> {
+        Ok(self
+            .prioritized()?
+            .remove(&format!("{org}/{team}/{target}")))
     }
 
     fn record_prioritized(
@@ -509,7 +472,7 @@ impl AppliedLog for DataDir {
         at: &str,
         now: &str,
     ) -> Result<()> {
-        let mut prioritized = self.prioritized();
+        let mut prioritized = self.prioritized()?;
         // A record is kept only while an envelope older than it could still be accepted: after the replay
         // window any such envelope is refused as expired first, so the record decides nothing.
         if let Some(now) = agency_proto::clock::parse(now) {
@@ -529,8 +492,8 @@ impl OutboxStore for DataDir {
         )
     }
 
-    fn pending_parcels(&self) -> Vec<Parcel> {
-        read_all(&self.dir("outbox"))
+    fn pending_parcels(&self) -> Result<Vec<Parcel>> {
+        crate::strict_read::read_all_strict(&self.dir("outbox"), |_| true)
     }
 
     fn remove_parcel(&self, id: &str) -> Result<()> {
@@ -544,15 +507,19 @@ impl OutboxStore for DataDir {
         )
     }
 
-    fn refused_parcels(&self) -> Vec<Parcel> {
-        read_all(&self.dir("refused"))
+    fn refused_parcels(&self) -> Result<Vec<Parcel>> {
+        crate::strict_read::read_all_strict(&self.dir("refused"), |_| true)
+    }
+
+    fn prune_refused(&self, keep_days: u32, now: &str) -> Result<()> {
+        self.prune_refused_parcels(keep_days, now)
     }
 }
 
 impl GuestStore for DataDir {
     /// `guests/<sha256 of the email>.json`: an email is never a file name.
-    fn guest(&self, email: &str) -> Option<Guest> {
-        read_json(&self.guest_path(email))
+    fn guest(&self, email: &str) -> Result<Option<Guest>> {
+        crate::strict_read::read_one_strict(&self.guest_path(email))
     }
 
     fn put_guest(&self, guest: &Guest) -> Result<()> {
@@ -564,13 +531,13 @@ impl GuestStore for DataDir {
     }
 
     /// The records in `guests/`, one file each (the notified lists are in a directory of their own).
-    fn guests(&self) -> Vec<Guest> {
-        read_all(&self.dir("guests"))
+    fn guests(&self) -> Result<Vec<Guest>> {
+        crate::strict_read::read_all_strict(&self.dir("guests"), |_| true)
     }
 
     /// `guests/notified/<sha256 of org/member>.json`.
-    fn guest_notified(&self, guest: &GuestRef) -> Option<Vec<String>> {
-        read_json(&self.guest_notified_path(guest))
+    fn guest_notified(&self, guest: &GuestRef) -> Result<Option<Vec<String>>> {
+        crate::strict_read::read_one_strict(&self.guest_notified_path(guest))
     }
 
     fn save_guest_notified(&self, guest: &GuestRef, keys: &[String]) -> Result<()> {
@@ -584,8 +551,8 @@ impl GuestStore for DataDir {
 
 impl ClientsSeenStore for DataDir {
     /// `clients-seen.json`: no account and no device in it, so it is no more private than the rest.
-    fn clients_seen(&self) -> ClientsSeen {
-        read_json(&self.0.join("clients-seen.json")).unwrap_or_default()
+    fn clients_seen(&self) -> Result<ClientsSeen> {
+        Ok(read_one_strict(&self.0.join("clients-seen.json"))?.unwrap_or_default())
     }
 
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()> {
@@ -612,8 +579,11 @@ impl OwnOriginStore for DataDir {
 
 impl AboutStore for DataDir {
     /// `about/<org>.json`: one file for the org, since an origin is not a file name.
-    fn peer_abouts(&self, org: &Id) -> BTreeMap<String, PeerAbout> {
-        read_json(&self.dir("about").join(format!("{org}.json"))).unwrap_or_default()
+    fn peer_abouts(&self, org: &Id) -> Result<BTreeMap<String, PeerAbout>> {
+        // The file is named by its folder too: `<org>.json` alone could be any org's file of the node.
+        let kept = read_one_strict(&self.dir("about").join(format!("{org}.json")))
+            .map_err(|error| Error::internal(format!("about/{}", error.message)))?;
+        Ok(kept.unwrap_or_default())
     }
 
     fn save_peer_abouts(&self, org: &Id, abouts: &BTreeMap<String, PeerAbout>) -> Result<()> {
@@ -639,8 +609,8 @@ impl BoundReaderStore for DataDir {
 }
 
 impl ReplicaStore for DataDir {
-    fn load_replica(&self, org: &Id, team: &Id) -> Option<Replica> {
-        read_json(
+    fn load_replica(&self, org: &Id, team: &Id) -> Result<Option<Replica>> {
+        read_one_strict(
             &self
                 .dir("replicas")
                 .join(org.as_str())
@@ -675,24 +645,35 @@ impl ReplicaStore for DataDir {
 /// How many decisions the log keeps; older ones are dropped.
 const DECISION_LOG_SIZE: usize = 500;
 
+impl DataDir {
+    /// Every record of the decision log, oldest first: none when the node has not logged one, and an error when the
+    /// file is there and cannot be read.
+    fn decision_records(&self) -> Result<Vec<DecisionRecord>> {
+        Ok(read_one_strict(&self.0.join("decisions.json"))?.unwrap_or_default())
+    }
+}
+
 impl DecisionLogStore for DataDir {
     fn append_decision(&self, record: &DecisionRecord) -> Result<()> {
         let path = self.0.join("decisions.json");
-        let mut records: Vec<DecisionRecord> = read_json(&path).unwrap_or_default();
+        let mut records = self.decision_records()?;
         records.push(record.clone());
         let keep = records.len().saturating_sub(DECISION_LOG_SIZE);
         write_json(&path, &records[keep..])
     }
 
-    fn recent_decisions(&self, limit: usize) -> Vec<DecisionRecord> {
-        let records: Vec<DecisionRecord> =
-            read_json(&self.0.join("decisions.json")).unwrap_or_default();
-        records.into_iter().rev().take(limit).collect()
+    fn recent_decisions(&self, limit: usize) -> Result<Vec<DecisionRecord>> {
+        Ok(self
+            .decision_records()?
+            .into_iter()
+            .rev()
+            .take(limit)
+            .collect())
     }
 
     fn replace_decision(&self, record: &DecisionRecord) -> Result<()> {
         let path = self.0.join("decisions.json");
-        let mut records: Vec<DecisionRecord> = read_json(&path).unwrap_or_default();
+        let mut records = self.decision_records()?;
         let Some(kept) = records.iter_mut().find(|one| one.id == record.id) else {
             return Ok(());
         };
@@ -702,15 +683,10 @@ impl DecisionLogStore for DataDir {
 }
 
 impl OutcomeStore for DataDir {
-    /// The lines of `outcomes/<org>.jsonl`. A line that does not parse is skipped: it is never shown, since it
-    /// may hold a business number.
-    fn observations(&self, org: &Id) -> Vec<Observation> {
-        let Ok(text) = fs::read_to_string(self.outcome_path(org)) else {
-            return vec![];
-        };
-        text.lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect()
+    /// The lines of `outcomes/<org>.jsonl`. A line that does not parse is an error that names its number: what it holds
+    /// is never shown, since it may be a business number.
+    fn observations(&self, org: &Id) -> Result<Vec<Observation>> {
+        read_lines_strict(&self.outcome_path(org))
     }
 
     fn append_observation(&self, org: &Id, observation: &Observation) -> Result<()> {
@@ -721,14 +697,9 @@ impl OutcomeStore for DataDir {
 }
 
 impl ShipLedger for DataDir {
-    /// The lines of `outcomes/<org>.ships.jsonl`; a line that does not parse is skipped.
-    fn ships(&self, org: &Id) -> Vec<ShipRecord> {
-        let Ok(text) = fs::read_to_string(self.ships_path(org)) else {
-            return vec![];
-        };
-        text.lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect()
+    /// The lines of `outcomes/<org>.ships.jsonl`; a line that does not parse is an error that names its number.
+    fn ships(&self, org: &Id) -> Result<Vec<ShipRecord>> {
+        read_lines_strict(&self.ships_path(org))
     }
 
     fn append_ship(&self, org: &Id, record: &ShipRecord) -> Result<()> {
@@ -738,58 +709,41 @@ impl ShipLedger for DataDir {
     }
 }
 
-impl DeviceRequestStore for DataDir {
-    fn device_requests(&self) -> Vec<DeviceRequestRecord> {
-        read_json(&self.0.join("device-requests.json")).unwrap_or_default()
-    }
-
-    fn save_device_requests(&self, requests: &[DeviceRequestRecord]) -> Result<()> {
-        write_json(&self.0.join("device-requests.json"), requests)
-    }
-
-    fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>> {
-        // Not `device-requests.json` itself, which is replaced by a rename: a lock is of the file it was taken on.
-        let path = self.0.join("device-requests.lock");
-        fs::create_dir_all(&self.0).map_err(|error| io_error(&self.0, error))?;
-        crate::org_versions::lock_file(&path, "device-requests.json", wait)
-    }
-}
-
 impl PushStore for DataDir {
-    fn push_tokens(&self) -> Vec<PushToken> {
-        read_json(&self.0.join("push-tokens.json")).unwrap_or_default()
+    fn push_tokens(&self) -> Result<Vec<PushToken>> {
+        Ok(read_one_strict(&self.0.join("push-tokens.json"))?.unwrap_or_default())
     }
 
     fn save_push_tokens(&self, tokens: &[PushToken]) -> Result<()> {
         write_json(&self.0.join("push-tokens.json"), tokens)
     }
 
-    fn push_retries(&self) -> Vec<Retry> {
-        read_json(&self.0.join("push-retries.json")).unwrap_or_default()
+    fn push_retries(&self) -> Result<Vec<Retry>> {
+        Ok(read_one_strict(&self.0.join("push-retries.json"))?.unwrap_or_default())
     }
 
     fn save_push_retries(&self, retries: &[Retry]) -> Result<()> {
         write_json(&self.0.join("push-retries.json"), retries)
     }
 
-    fn web_subscriptions(&self) -> Vec<WebSubscription> {
-        read_json(&self.0.join("web-push-subscriptions.json")).unwrap_or_default()
+    fn web_subscriptions(&self) -> Result<Vec<WebSubscription>> {
+        Ok(read_one_strict(&self.0.join("web-push-subscriptions.json"))?.unwrap_or_default())
     }
 
     fn save_web_subscriptions(&self, subscriptions: &[WebSubscription]) -> Result<()> {
         write_json(&self.0.join("web-push-subscriptions.json"), subscriptions)
     }
 
-    fn notified(&self) -> Option<Vec<String>> {
-        read_json(&self.0.join("notified.json"))
+    fn notified(&self) -> Result<Option<Vec<String>>> {
+        read_one_strict(&self.0.join("notified.json"))
     }
 
     fn save_notified(&self, keys: &[String]) -> Result<()> {
         write_json(&self.0.join("notified.json"), keys)
     }
 
-    fn desk_refresh(&self) -> Option<agency_core::push::DeskRefresh> {
-        read_json(&self.0.join("desk-refresh.json"))
+    fn desk_refresh(&self) -> Result<Option<agency_core::push::DeskRefresh>> {
+        read_one_strict(&self.0.join("desk-refresh.json"))
     }
 
     fn save_desk_refresh(&self, state: &agency_core::push::DeskRefresh) -> Result<()> {

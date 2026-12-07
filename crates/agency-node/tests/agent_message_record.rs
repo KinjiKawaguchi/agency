@@ -48,7 +48,7 @@ async fn the_record_of_a_taken_message_has_its_sender_addressee_time_and_text_ha
     let Sent::Taken(message) = send(&bob.node, &id("acme"), review()).await.unwrap() else {
         panic!("taken")
     };
-    let sent = bob.node.store().agent_messages_sent(&id("acme"));
+    let sent = bob.node.store().agent_messages_sent(&id("acme")).unwrap();
     let at = sent[0].message.at.clone();
 
     let (is_ok, said) = record(&alice.data_dir(), "app", message.as_str()).await;

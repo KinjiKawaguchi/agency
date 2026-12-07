@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 // The priority row of a task's and a project's detail in its two shapes (a picker where the node takes priorities, and the sentence where it does not): the captures of it, in both
 // themes, for review. The board of one unit and its details are drawn at the width of the org screen's wide layout.
@@ -39,7 +39,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(picker).toBeVisible()
     await picker.focus()
     expect(await pageScrollsSideways(page)).toBe(false)
-    await page.screenshot({ path: `${DIRECTORY}/unit-tasks-priority-picker-${theme}.png`, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/unit-tasks-priority-picker-${theme}.png`, animations: 'disabled' })
   })
 
   test(`draws the priority row as an icon, a word and the sentence where the node does not take priorities, in ${theme}`, async ({ page, request }) => {
@@ -51,12 +51,12 @@ for (const theme of ['light', 'dark'] as const) {
     await list.getByRole('button', { name: /Ask for a passkey on the sign-in page/ }).click()
     await expect(list.getByText('（このボードは、ここからは変えられません）')).toBeVisible()
     expect(await pageScrollsSideways(page)).toBe(false)
-    await page.screenshot({ path: `${DIRECTORY}/unit-tasks-priority-cannot-task-${theme}.png`, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/unit-tasks-priority-cannot-task-${theme}.png`, animations: 'disabled' })
 
     await list.getByRole('button', { name: '‹ タスク' }).click()
     await list.getByRole('button', { name: /^プロジェクト \d+$/ }).click()
     await list.getByRole('button', { name: /Sign in with a passkey/ }).click()
     await expect(list.getByText('（このボードは、ここからは変えられません）')).toBeVisible()
-    await page.screenshot({ path: `${DIRECTORY}/unit-tasks-priority-cannot-project-${theme}.png`, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/unit-tasks-priority-cannot-project-${theme}.png`, animations: 'disabled' })
   })
 }

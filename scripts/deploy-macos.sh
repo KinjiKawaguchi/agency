@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deploys a node on macOS: builds it, swaps the installed binary in one step, restarts its launchd job,
+# Deploys a node on macOS: builds it, signs it, swaps the installed binary in one step, restarts its launchd job,
 # checks that the node answers, and puts the previous binary back if it does not.
 #
 #   scripts/deploy-macos.sh --agency <installed binary> --dir <data directory> --label <launchd label> [options]
@@ -14,6 +14,8 @@
 #   --skip-preflight    do not start the new binary on a throwaway data directory first
 #   --rollback          swap the installed binary and the previous one, then restart and check, instead of building
 #
+# The binary is signed with the team's code-signing certificate first (scripts/sign-macos.sh, which says what it needs and what
+# it does without one), so that the keychain's trust in it, for the root key, survives the update; the file that was built is not changed.
 # The previous binary stays next to the installed one as <installed binary>.previous. The data directory
 # and the launchd job's file are not touched; the job must already be loaded (docs/install.md).
 # Exit status: 0 deployed, 1 not deployed (the previous binary is back and answering), 2 not deployed and
@@ -53,7 +55,7 @@ fail() { echo "deploy: $*" >&2; exit 1; }
 [ -f "$dir/config.json" ] || fail "$dir has no config.json"
 agency="$(cd "$(dirname "$agency")" 2>/dev/null && pwd -P)/$(basename "$agency")" || fail "the directory of $agency does not exist"
 if [ -z "$url" ]; then
-  listen="$(sed -n 's/.*"listen"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$dir/config.json" | head -n 1)"
+  listen="$(sed -n 's/.*"listen"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$dir/config.json" | sed -n 1p)"
   [ -n "$listen" ] || fail "cannot read \"listen\" from $dir/config.json; give --url"
   url="http://$listen"
 fi
@@ -67,7 +69,7 @@ scratch=""
 trap 'rm -rf "$lock" "$scratch"' EXIT
 scratch="$(mktemp -d "$agency.deploy.XXXXXX")"
 
-job_pid() { launchctl print "$target" 2>/dev/null | sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\)$/\1/p' | head -n 1; }
+job_pid() { launchctl print "$target" 2>/dev/null | sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\)$/\1/p' | sed -n 1p; }
 answers() { curl -sf --max-time 3 -o /dev/null "$url/api/me"; }
 
 # Restarts the job and waits for the node to answer and to keep running. Returns 1 with the reason on
@@ -126,6 +128,10 @@ else
   fi
   [ -x "$binary" ] || fail "$binary is not an executable file"
   "$binary" --help >/dev/null || fail "$binary does not run on this machine"
+  cp "$binary" "$scratch/signed" && chmod 755 "$scratch/signed"
+  "$(dirname "$0")/sign-macos.sh" "$scratch/signed" || fail "the new binary could not be signed; the node is untouched"
+  "$scratch/signed" --help >/dev/null || fail "the signed binary does not run on this machine; the node is untouched"
+  binary="$scratch/signed"
   if [ "$preflight" -eq 1 ] && [ -x "$repo/scripts/release/smoke-test.sh" ]; then
     say "checking that the new binary serves, on a throwaway data directory"
     "$repo/scripts/release/smoke-test.sh" "$binary" >/dev/null || fail "the new binary does not start and serve; the node is untouched"

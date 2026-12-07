@@ -1,5 +1,6 @@
 //! The sender's team's node keeps what its agent wrote and tells the addressee's team's node of it. An addressee on
-//! this node is handed it at once; one on another node reads it back from here (`serve`).
+//! this node is handed it at once; one on another node reads it back from here (`serve`). One that looks as if it
+//! holds a secret (`secrets::looks_secret`) is held back before it is kept.
 use super::{copies, is_kept, is_within, take, SentRecord, SentState, SENT_PER_TEN_MINUTES};
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
@@ -51,7 +52,7 @@ pub async fn send_with_key(
     }
     let doc = node
         .store()
-        .load_org(org)
+        .load_org(org)?
         .ok_or_else(|| Error::not_found(format!("this node has no org {org}")))?;
     let place = doc
         .body
@@ -69,9 +70,27 @@ pub async fn send_with_key(
         at: node.now_text(),
     };
     message.validate().map_err(Error::bad_request)?;
+    if crate::secrets::looks_secret(&message.text) {
+        return Err(held(node, &message));
+    }
     keep(node, &message, agent_key).await?;
     let answer = deliver(node, &place.node, &message).await;
     settle(node, &message, answer).await
+}
+
+/// A message that looks as if it holds a secret goes nowhere and is kept nowhere: the agent is told to write it
+/// again without the secret, and the node's log says that one was held, never its text (agency#1947).
+fn held(node: &Node, message: &MessageFromAgent) -> Error {
+    node.journal().warn(
+        "agent-messages",
+        &format!(
+            "an agent message of {} of team {} to {} of team {} was held back: it looked as if it held a secret, and its text was not kept",
+            message.from, message.from_team, message.to, message.team
+        ),
+    );
+    Error::bad_request(
+        "your agent message looked as if it held a secret, so it was held back and not sent: write it again without the secret",
+    )
 }
 
 /// Hands it to the addressee's team: at once when that team runs here, by a notice to `origin` otherwise.
@@ -92,7 +111,7 @@ async fn keep(node: &Node, message: &MessageFromAgent, agent_key: Option<&str>) 
     let now = node.now();
     let kept: Vec<SentRecord> = node
         .store()
-        .agent_messages_sent(&message.org)
+        .agent_messages_sent(&message.org)?
         .into_iter()
         .filter(|record| is_kept(&record.message.at, now))
         .collect();
@@ -131,7 +150,7 @@ pub(super) async fn notify(
     message: &MessageFromAgent,
 ) -> Result<Accepted> {
     let path = routes::agent_notice(&message.org, &message.team, &message.from_team, &message.id);
-    let auth = sign_request_for_peer(node, &message.org, origin, "POST", &path);
+    let auth = sign_request_for_peer(node, &message.org, origin, "POST", &path)?;
     match node.peers().post_agent_notice(origin, &path, &auth).await {
         Ok(()) => Ok(Accepted::Applied),
         Err(PeerError::Status { status, .. }) => Err(refusal_of(status, message)),
@@ -202,7 +221,7 @@ pub(super) async fn set_state(
     let _guard = node.write_lock().lock().await;
     let records: Vec<SentRecord> = node
         .store()
-        .agent_messages_sent(&message.org)
+        .agent_messages_sent(&message.org)?
         .into_iter()
         .map(|record| {
             if record.message.id != message.id {

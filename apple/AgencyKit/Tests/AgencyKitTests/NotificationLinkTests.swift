@@ -51,6 +51,16 @@ struct NotificationLinkTests {
         #expect(NotificationLink(userInfo: payload(["type": "recovery", "org": "a b"])) == nil)
     }
 
+    @Test("an agent's change of a unit names the org, and a missing or odd one gives no link; the unit, the agent and the removal are not read")
+    func unit() {
+        let keys: [String: Any] = ["type": "unit", "org": "acme", "unit": "dev", "agent": "scout", "isRemoval": false]
+        #expect(NotificationLink(userInfo: payload(keys)) == .unit(org: "acme"))
+        #expect(NotificationLink(userInfo: payload(["type": "unit", "org": "acme", "isRemoval": true])) == .unit(org: "acme"))
+        #expect(NotificationLink(userInfo: payload(["type": "unit"])) == nil)
+        #expect(NotificationLink(userInfo: payload(["type": "unit", "org": "a b"])) == nil)
+        #expect(NotificationTap(userInfo: ["agency": keys])?.org == "acme")
+    }
+
     @Test("a team's node payload names the org, and a missing or odd one gives no link; the team and the count are not read")
     func teamNode() {
         let keys: [String: Any] = ["type": "teamNode", "org": "acme", "team": "app", "teams": 3, "state": "gone"]
@@ -115,6 +125,20 @@ struct NotificationTapTests {
             #expect(tap.node == nil)
             #expect(tap.link == .devices)
         }
+    }
+
+    @Test("a tap on a payload this app cannot place opens the inbox, with the node it names, and one it can place opens its link")
+    func opening() throws {
+        let node = String(repeating: "a1", count: 16)
+        let named = payload(["type": "mystery"]).merging(["agency": ["type": "mystery", "node": node]]) { $1 }
+        #expect(NotificationTap.opening(userInfo: named).link == .inbox)
+        #expect(NotificationTap.opening(userInfo: named).node == node)
+        #expect(NotificationTap.opening(userInfo: [:]).link == .inbox)
+        #expect(NotificationTap.opening(userInfo: [:]).node == nil)
+        #expect(NotificationTap.opening(userInfo: payload(["type": "device"])).link == .devices)
+        #expect(NotificationLink.inbox.org == nil)
+        // No payload names the inbox: it is only what a payload that names nothing leads to.
+        #expect(NotificationLink(userInfo: payload(["type": "inbox"])) == nil)
     }
 
     @Test("a payload with no link gives no tap, with or without a node")

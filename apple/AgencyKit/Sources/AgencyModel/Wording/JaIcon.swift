@@ -31,6 +31,8 @@ extension Ja {
             case .agent: "エージェント"
             case .clock: "待っている"
             case .plug: "プラグイン"
+            case .key: "エージェントの鍵"
+            case .keyRevoked: "エージェントの鍵（取り消し済み）"
             case .seal: "決める"
             case .comment: "コメントする"
             case .resend: "再送信"

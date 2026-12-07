@@ -52,7 +52,8 @@ it('uses the enlarged frame and a named 100% mark when the node says over-alloca
 it('names the child total when the parent has no budget, with no percentage', async () => {
   show(answer({ givenUsd: 60 }))
   expect(await screen.findByText('この単位の週次予算は、まだ決まっていません。棒の右端は、下の単位に配った合計です。')).toBeInTheDocument()
-  expect(screen.getAllByText('配った合計 $60').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('配った合計 $60')).toHaveLength(1)
+  expect(document.querySelector('.budget-allocation .budget-scale')).not.toBeNull()
   expect(screen.queryByText(/%/)).toBeNull()
 })
 it('keeps all-unset distinct from a genuine zero and avoids a fictional numeric scale', async () => {
@@ -102,7 +103,7 @@ it.each([403, 404])('hides an unreadable allocation and stops polling after %s',
 it('offers a working retry for a temporary allocation failure', async () => {
   let status = 503
   show(answer(), { status: () => status })
-  expect(await screen.findByRole('alert')).toHaveTextContent('fixture allocation failure')
+  expect(await screen.findByRole('alert')).toHaveTextContent('ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。')
   status = 200
   await userEvent.setup().click(screen.getByRole('button', { name: 'もう一度試す' }))
   expect(await screen.findByText('60%')).toBeInTheDocument()

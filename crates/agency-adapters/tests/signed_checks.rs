@@ -73,7 +73,9 @@ async fn join_requests_must_be_signed_by_the_key_they_add() {
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Unauthorized);
     assert!(
-        open_invite(&alice.node, &id("acme"), &code).is_some(),
+        open_invite(&alice.node, &id("acme"), &code)
+            .unwrap()
+            .is_some(),
         "the invite stays unused"
     );
 }
@@ -116,10 +118,10 @@ async fn a_first_copy_must_be_signed_by_the_trusted_root_key() {
         ErrorKind::NotFound,
         "the trusted root key, but signed by another key"
     );
-    assert!(carol.node.store().load_org(&id("acme")).is_none());
+    assert!(carol.node.store().load_org(&id("acme")).unwrap().is_none());
 
     receive(&carol.node, first_copy(&root, &root))
         .await
         .unwrap();
-    assert!(carol.node.store().load_org(&id("acme")).is_some());
+    assert!(carol.node.store().load_org(&id("acme")).unwrap().is_some());
 }

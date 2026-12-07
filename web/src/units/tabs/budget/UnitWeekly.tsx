@@ -21,19 +21,19 @@ export function UnitWeekly(props: TabProps) {
   const cap = row.capUsd === undefined ? undefined : money(row.capUsd)
   const difference = row.capUsd === undefined ? undefined : row.spentUsd - row.capUsd
   const excess = difference !== undefined && difference > 0 && money(difference) !== '$0' ? money(difference) : undefined
-  return <section className="budget-section"><div className="budget-heading"><h3>{t.unitBudget.weekly}</h3><BudgetActions {...props} budgets={data.data} /></div>
+  return <BudgetActions {...props} budgets={data.data}>{controls => <section className="budget-section"><div className="budget-heading"><h3>{t.unitBudget.weekly}</h3>{controls.heading}</div>
     <p className="muted">{t.unitBudget.since(fmt.shortDate(data.data.weekStart))}</p>
     {cap === undefined ? <p className="muted">{t.unitBudget.noBudget}</p> : null}
     {row.partial === true ? <p>{t.unitBudget.partial}</p> : null}
-    <p><span className="budget-number">{spent}</span>{cap === undefined ? null : <> <span className="muted">{t.unitBudget.cap(cap)}</span></>}</p>
+    <div className="budget-amount"><p><span className="budget-number">{spent}</span>{cap === undefined ? null : <> <span className="muted">{t.unitBudget.cap(cap)}</span></>}</p>{controls.remove}</div>
     {row.capUsd === undefined || cap === undefined ? null : <>
       <Gauge value={row.spentUsd} end={Math.max(row.capUsd, row.spentUsd)} label={t.unitBudget.spentAgainst(cap, spent)} startLabel="$0"
-        endLabel={row.spentUsd > row.capUsd ? t.unitBudget.spentTotal(spent) : t.unitBudget.capPercent(cap)}
+        endLabel={row.spentUsd > row.capUsd ? t.unitBudget.spentTotal(spent) : undefined}
         limit={{ at: row.capUsd, label: t.unitBudget.capPercent(cap), caution: row.state === 'over' }} />
       {row.partial === true ? null : row.state === 'over'
         ? (excess === undefined ? null : <p>{t.unitBudget.beyond(excess)}</p>)
         : <p>{t.unitBudget.remaining(money(Math.max(0, row.capUsd - row.spentUsd)))}</p>}
       {row.state === 'over' ? <div className="budget-notice"><strong>{t.unitBudget.overSpend}</strong><p>{t.unitBudget.overSpendDetail(cap, spent)}</p></div> : null}
     </>}
-  </section>
+  </section>}</BudgetActions>
 }

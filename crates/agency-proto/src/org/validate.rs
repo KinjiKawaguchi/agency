@@ -32,24 +32,48 @@ impl OrgDefinition {
         is_recovery_apart && new_root.is_none_or(|key| !accounts.contains(key))
     }
 
-    /// Device ids are unique per person; device keys are unique in the org, are not account or root
-    /// keys, and are not revoked.
+    /// The node a started recovery names is an origin and goes with the new root key it is the home of.
+    fn is_pending_node_well_formed(&self) -> bool {
+        self.root.pending.as_ref().is_none_or(|pending| {
+            pending
+                .node
+                .as_deref()
+                .is_none_or(|node| pending.public_key.is_some() && is_node_origin(node))
+        })
+    }
+
+    /// Device labels are well formed; device keys are not account or root keys, are not revoked, and are unique in
+    /// the org; device ids are unique per person. Each refusal names its cause, so that whoever approves a device
+    /// knows what to change: a revoked key, for one, means the device needs a new key.
     fn validate_devices(&self) -> Result<(), String> {
         let node_keys = self.node_keys();
         let devices: Vec<&Device> = self.people.iter().flat_map(|p| &p.devices).collect();
-        let is_usable = |device: &&Device| {
-            label_ok(&device.label)
-                && !node_keys.contains(&device.public_key)
-                && !self.revoked.contains(&device.public_key)
-        };
-        if !devices.iter().all(is_usable)
-            || !unique_keys(devices.iter().map(|d| &d.public_key))
-            || !self
-                .people
-                .iter()
-                .all(|p| unique(p.devices.iter().map(|d| &d.id)))
+        if !devices.iter().all(|device| label_ok(&device.label)) {
+            return Err("a device's label is empty, longer than 80 characters, or holds a control character".into());
+        }
+        if devices
+            .iter()
+            .any(|device| node_keys.contains(&device.public_key))
         {
-            return Err("a device has a malformed label, a repeated id or key, or a key that is an account, root, or revoked key".into());
+            return Err("a device's key is an account key or the root key".into());
+        }
+        if devices
+            .iter()
+            .any(|device| self.revoked.contains(&device.public_key))
+        {
+            return Err(
+                "a device's key was removed from the org and is revoked: the device needs a new key".into(),
+            );
+        }
+        if !unique_keys(devices.iter().map(|d| &d.public_key)) {
+            return Err("two devices have the same key".into());
+        }
+        if !self
+            .people
+            .iter()
+            .all(|p| unique(p.devices.iter().map(|d| &d.id)))
+        {
+            return Err("a person has two devices with the same id".into());
         }
         Ok(())
     }
@@ -78,6 +102,12 @@ impl OrgDefinition {
                     .into(),
             );
         }
+        if !self.is_pending_node_well_formed() {
+            return Err(
+                "the node a started recovery names is not an origin, or there is no new root key to go with it"
+                    .into(),
+            );
+        }
         if !are_node_keys_ed25519 {
             return Err("account and root keys must be Ed25519".into());
         }
@@ -100,6 +130,7 @@ impl OrgDefinition {
         crate::outcome::validate(self)?;
         crate::seat::validate(self)?;
         crate::unit_keys::validate(self)?;
+        crate::agent_unit_keys::validate(self)?;
         self.validate_devices()
     }
 

@@ -21,7 +21,7 @@ pub fn read_back(
     auth: &ReadAuth,
 ) -> Result<MessageFromAgent> {
     let path = routes::agent_message(org, from_team, id);
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let is_here = node.runs_here(org, from_team);
     verify_read_once(
         node,
@@ -39,7 +39,7 @@ pub fn read_back(
         .map(|grants| agent_keys::holding(&grants, now))
         .unwrap_or_default();
     node.store()
-        .agent_messages_sent(org)
+        .agent_messages_sent(org)?
         .into_iter()
         // Once the addressee's node took or refused it, no one needs it back.
         .filter(|record| record.state == SentState::Queued)

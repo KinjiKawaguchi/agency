@@ -1,0 +1,62 @@
+[
+  {
+    "invariant": "NoLiveLinkWithoutSeat",
+    "break": "a seat that leaves keeps its links (the signing ends none)",
+    "edits": [
+      [
+        "    seats' = seats.exclude(Set(s)),\n    claim' = claim.set(s, \"none\"),",
+        "    seats' = seats.exclude(Set(s)),\n    claim' = claim,"
+      ]
+    ]
+  },
+  {
+    "invariant": "NoLiveLinkWithoutSeat",
+    "break": "a seat that is hosted keeps every link it had, not only the confirmed one",
+    "edits": [
+      [
+        "    claim' = claim.set(s, if (claim.get(s) == \"redeemed\") \"confirmed\" else \"none\"),",
+        "    claim' = claim,"
+      ]
+    ]
+  },
+  {
+    "invariant": "NoLiveLinkWithoutSeat",
+    "break": "a link is made for a seat the definition does not have",
+    "edits": [
+      [
+        "    seats.contains(s),\n    claim.get(s) != \"confirmed\",",
+        "    claim.get(s) != \"confirmed\","
+      ]
+    ]
+  },
+  {
+    "invariant": "ConfirmedWasRedeemed",
+    "break": "hosting a seat confirms whatever link it has, redeemed or not",
+    "edits": [
+      [
+        "if (claim.get(s) == \"redeemed\") \"confirmed\"",
+        "if (claim.get(s) != \"none\") \"confirmed\""
+      ]
+    ]
+  },
+  {
+    "invariant": "ConfirmedOnlyForMembers",
+    "break": "the claim of a hosted seat is confirmed but no member is made",
+    "edits": [
+      [
+        "    members' = members.union(Set(s)),\n    claim' = claim.set(s, if",
+        "    members' = members,\n    claim' = claim.set(s, if"
+      ]
+    ]
+  },
+  {
+    "invariant": "SeatsAndMembersApart",
+    "break": "a seat that is hosted stays a seat of the definition",
+    "edits": [
+      [
+        "    seats' = seats.exclude(Set(s)),\n    members' = members.union(Set(s)),",
+        "    seats' = seats,\n    members' = members.union(Set(s)),"
+      ]
+    ]
+  }
+]

@@ -15,6 +15,29 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 #[tokio::test]
+async fn a_guest_is_not_given_the_repository_of_the_team_the_owner_is() {
+    let (alice, _) = with_guest().await;
+    alice
+        .node
+        .update_config(|config| {
+            config.teams[0] = config.teams[0]
+                .clone()
+                .with_delivery(vec!["acme/app".into()]);
+        })
+        .unwrap();
+    let (_, owner) = call(&alice, Method::GET, "/api/me", "alice@example.com", None).await;
+    assert_eq!(owner["orgs"][0]["teams"][0]["repository"], "acme/app");
+
+    let (status, guest) = call(&alice, Method::GET, "/api/me", CAROL, None).await;
+    assert_eq!(status, 200, "{guest}");
+    assert_eq!(guest["orgs"][0]["teams"][0]["id"], "app");
+    assert!(
+        guest["orgs"][0]["teams"][0].get("repository").is_none(),
+        "a repository's name is the owner's to give out: {guest}"
+    );
+}
+
+#[tokio::test]
 async fn a_guest_reads_its_own_member_org_and_requests_and_nothing_of_the_owners() {
     let (alice, _) = with_guest().await;
     let (status, me) = call(&alice, Method::GET, "/api/me", CAROL, None).await;
@@ -323,7 +346,7 @@ async fn a_record_on_a_node_that_is_not_the_roots_admits_no_one() {
         "carol is a guest while alice is root: {me}"
     );
     // The org as a node that is not its root holds it: bob's root, kept as read.
-    let mut doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     doc.body.root.account = id("bob");
     doc.body.root.public_key = AccountKey::from_seed([0x84; 32]).public();
     alice.replace_kept_version(&doc);

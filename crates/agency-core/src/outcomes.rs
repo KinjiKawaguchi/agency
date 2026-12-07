@@ -10,6 +10,7 @@ use agency_proto::observation::{
     valid_history_limit, KpiSeries, Observation, ObservationInput, Outcomes, Source,
     DEFAULT_HISTORY, MAX_OBSERVATIONS,
 };
+use agency_proto::refusal::RefusalCode;
 use agency_proto::usage::{valid_days, DEFAULT_USAGE_DAYS, MAX_USAGE_DAYS};
 use agency_proto::{Date, Id, Timestamp};
 use std::collections::BTreeMap;
@@ -57,7 +58,8 @@ fn check_date(node: &Node, date: &Date) -> Result<()> {
     if (day - today).whole_days() > DAYS_AHEAD || day < oldest {
         return Err(Error::bad_request(
             "a number is dated at most a day ahead and at most ten years back",
-        ));
+        )
+        .with_code(RefusalCode::NumberDateOutOfRange));
     }
     Ok(())
 }
@@ -111,7 +113,7 @@ async fn record_inner(
     let _guard = node.write_lock().lock().await;
     let own: Vec<Observation> = node
         .store()
-        .observations(org)
+        .observations(org)?
         .into_iter()
         .filter(|one| one.kpi == input.kpi)
         .collect();
@@ -122,7 +124,8 @@ async fn record_inner(
         return Err(Error::new(
             ErrorKind::Conflict,
             format!("a KPI keeps at most {MAX_OBSERVATIONS} observations"),
-        ));
+        )
+        .with_code(RefusalCode::ObservationsFull));
     }
     let entered_at =
         Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
@@ -150,7 +153,7 @@ pub fn outcomes(node: &Node, org: &Id, days: Option<u32>) -> Result<Outcomes> {
     let (doc, _) = membership(node, org)?;
     let period = Period::new(node.now(), node.utc_offset(), days);
     let (from, until) = (period.first(), period.last());
-    let counted = effective(node.store().observations(org));
+    let counted = effective(node.store().observations(org)?);
     let series = doc
         .body
         .kpis
@@ -197,7 +200,7 @@ pub fn history(node: &Node, org: &Id, kpi: &Id, limit: Option<u32>) -> Result<Ve
     }
     let mut own: Vec<Observation> = node
         .store()
-        .observations(org)
+        .observations(org)?
         .into_iter()
         .filter(|one| &one.kpi == kpi)
         .collect();

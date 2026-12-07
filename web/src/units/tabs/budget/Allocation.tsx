@@ -39,19 +39,19 @@ function AllocationView({ org, split }: { org: string; split: Split }) {
   const { t, fmt } = useI18n()
   const { budget, given, rows, end } = split
   const money = (amount: number) => `$${fmt.integer(amount)}`
-  const edge = budget.capUsd !== undefined && budget.exceeded !== true ? t.unitBudget.unitCap(money(budget.capUsd)) : t.unitBudget.givenTotal(money(given))
   return <section className="budget-section budget-allocation" aria-label={t.unitBudget.allocation}>
     <h3>{t.unitBudget.allocation}</h3>
     <AllocationSummary split={split} />
     {rows.map(row => <div className="budget-row allocation-row" key={row.unit.id}>
       <Link to="/org/{-$org}/{-$unit}" params={{ org, unit: row.unit.id }} search={{ tab: 'budget' }}>{row.unit.label}</Link>
       {row.budget.capUsd === undefined ? <><span className="gauge allocation-unset" aria-hidden="true" /><span>{t.unitBudget.notSet}</span></> : <>
-        <Gauge label={`${row.unit.label}: ${money(row.budget.capUsd)}`} value={row.budget.capUsd} end={end} startLabel="$0" endLabel={edge} />
+        <Gauge label={`${row.unit.label}: ${money(row.budget.capUsd)}`} value={row.budget.capUsd} end={end} startLabel="$0" />
         <span>{money(row.budget.capUsd)}</span>
       </>}
       <span className="allocation-share">{row.budget.capUsd === undefined || budget.capUsd === undefined ? null : budget.capUsd === 0 ? '—' : fmt.percent(row.budget.capUsd / budget.capUsd * 100)}</span>
     </div>)}
-    {budget.capUsd === undefined && budget.givenUsd === undefined ? null : <p className="budget-scale"><span>$0</span><span>{edge}</span></p>}
+    {/* With a budget the summary bar above names the right end; the scale is where nothing else does. */}
+    {budget.capUsd === undefined && budget.givenUsd !== undefined ? <p className="budget-scale"><span>$0</span><span>{t.unitBudget.givenTotal(money(given))}</span></p> : null}
     {budget.exceeded === true && budget.capUsd !== undefined ? <div className="budget-notice">
       <strong>{t.unitBudget.overAllocation}</strong><p>{t.unitBudget.overAllocationDetail(money(given), money(budget.capUsd))}</p>
     </div> : null}
@@ -65,6 +65,6 @@ function AllocationSummary({ split: { budget, given, end } }: { split: Split }) 
   const cap = money(budget.capUsd)
   const label = budget.exceeded === true ? t.unitBudget.allocationOver(cap, money(given)) : t.unitBudget.allocationWithin(cap, money(given), money(budget.capUsd - given))
   return <><p>{label}</p><Gauge label={label} value={given} end={end} startLabel="$0"
-    endLabel={budget.exceeded === true ? t.unitBudget.givenTotal(money(given)) : t.unitBudget.unitCap(cap)}
+    endLabel={budget.exceeded === true ? t.unitBudget.givenTotal(money(given)) : undefined}
     limit={{ at: budget.capUsd, label: t.unitBudget.unitCapPercent(cap), caution: budget.exceeded === true }} /></>
 }

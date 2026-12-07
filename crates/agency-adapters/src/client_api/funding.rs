@@ -1,7 +1,7 @@
 //! The owner's view of the funding of every node the account works on (docs/protocol.md, "Funding read by another
 //! node"): this node's sources and each other node's answer to this node's signed read, or why it shows nothing.
 //! Owner-only, a read too: it says which nodes the owner works on.
-use super::{json_response, refuse, ClientApi, Route, Shared};
+use super::{json_response, refuse, respond, ClientApi, Route, Shared};
 use agency_core::config::Tool;
 use agency_core::funding_forecast::{forecast_of_node, Ask};
 use agency_core::funding_overview::funding_overview;
@@ -78,12 +78,12 @@ async fn get_forecast(api: Shared, Query(query): Query<Vec<(String, String)>>) -
         Ok(ask) => ask,
         Err(reason) => return refuse(StatusCode::BAD_REQUEST, &reason),
     };
-    match forecast_of_node(&api.node, &ask) {
+    match forecast_of_node(&api.node, &ask).await {
         Ok(forecast) => json_response(StatusCode::OK, &forecast),
         Err(reason) => refuse(StatusCode::BAD_REQUEST, &reason),
     }
 }
 
 async fn get_funding(api: Shared) -> Response {
-    json_response(StatusCode::OK, &funding_overview(&api.node).await)
+    respond(funding_overview(&api.node).await)
 }

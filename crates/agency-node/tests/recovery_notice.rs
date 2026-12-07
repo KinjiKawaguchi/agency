@@ -34,13 +34,9 @@ async fn register_for_requests_only(running: &Running) {
 async fn started(alice: &Running) -> AccountKey {
     let words = AccountKey::from_seed([0x31; 32]);
     recovery::add(&alice.node, &id("acme"), words.public()).unwrap();
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = OrgDefinition::successor_of(&current, alice.node.now_text());
-    body.root.pending = Some(PendingRoot {
-        public_key: Some(AccountKey::from_seed([0x32; 32]).public()),
-        recovery: None,
-        sequencer: None,
-    });
+    body.root.pending = Some(PendingRoot::new().with_public_key(Some(AccountKey::from_seed([0x32; 32]).public())));
     let start = Signed::sign(Kind::Org, body, id("alice"), &words).unwrap();
     orgs::receive(&alice.node, start).await.unwrap();
     words
@@ -83,7 +79,7 @@ async fn the_owner_is_told_once_on_every_device_and_sees_it_until_it_is_cancelle
         started_at.is_some(),
         "the node noted when it took the start"
     );
-    let shown = me(&alice.node);
+    let shown = me(&alice.node).unwrap();
     let recovery = shown.orgs[0].recovery.clone().expect("the desk shows it");
     assert_eq!(&recovery.takes_effect_at, takes_effect_at);
     assert!(recovery.takes_effect_at.is_some());
@@ -93,7 +89,7 @@ async fn the_owner_is_told_once_on_every_device_and_sees_it_until_it_is_cancelle
     assert_eq!(recovery_notices(&alice).len(), 1, "told once");
 
     recovery::cancel(&alice.node, &id("acme")).unwrap();
-    assert_eq!(me(&alice.node).orgs[0].recovery, None);
+    assert_eq!(me(&alice.node).unwrap().orgs[0].recovery, None);
     let again = recovery::cancel(&alice.node, &id("acme")).unwrap_err();
     assert_eq!(again.kind, ErrorKind::Conflict, "nothing waits any more");
 }
@@ -174,7 +170,7 @@ async fn new_words_replace_the_old_ones_after_the_wait() {
     let root = alice
         .node
         .store()
-        .load_org(&org)
+        .load_org(&org).unwrap()
         .unwrap()
         .body
         .root
@@ -264,12 +260,12 @@ async fn a_root_moves_into_a_keychain_only_once_the_org_has_a_recovery_key() {
     let (alice, _) = alice().await;
     let org = id("acme");
     alice.root_keys.need_recovery(true);
-    let before = alice.node.store().load_org(&org).unwrap();
+    let before = alice.node.store().load_org(&org).unwrap().unwrap();
     let refused = orgs::rotate_root(&alice.node, &org).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict);
     assert!(refused.message.contains("root-recovery"), "{refused:?}");
     assert_eq!(
-        alice.node.store().load_org(&org).unwrap().digest(),
+        alice.node.store().load_org(&org).unwrap().unwrap().digest(),
         before.digest()
     );
 
@@ -295,7 +291,7 @@ async fn a_locked_keychain_keeps_the_node_the_root_but_finishes_no_recovery() {
         agency_proto::org::RECOVERY_WAIT_SECONDS,
     ));
     alice.root_keys.lock(true);
-    let current = alice.node.store().load_org(&org).unwrap();
+    let current = alice.node.store().load_org(&org).unwrap().unwrap();
     assert!(
         orgs::is_root(&alice.node, &current),
         "still the root while locked"

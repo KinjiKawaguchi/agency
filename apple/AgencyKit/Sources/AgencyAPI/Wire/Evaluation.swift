@@ -25,7 +25,7 @@ public struct Evaluation: Decodable, Equatable, Sendable {
 /// the board's team field. Counted like a summary: by type, the reverts apart.
 public struct WithoutTeamRepository: Decodable, Equatable, Sendable {
     /// `owner/name`, as the team that lists it writes it.
-    public let repo: String
+    @Shown public private(set) var repo: String
     public let merged: MergedCounts
     public let reverts: Int
 
@@ -41,7 +41,7 @@ public struct WithoutTeamRepository: Decodable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: Keys.self)
         repo = try container.decode(String.self, forKey: .repo)
         merged = try container.decode(MergedCounts.self, forKey: .merged)
-        reverts = Int(try container.amount(.reverts))
+        reverts = try container.countAmount(.reverts)
     }
 }
 
@@ -62,7 +62,7 @@ public struct OrgWithoutTeam: Decodable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
         merged = try container.decode(MergedCounts.self, forKey: .merged)
-        reverts = Int(try container.amount(.reverts))
+        reverts = try container.countAmount(.reverts)
         byRepository = try container.decode([WithoutTeamRepository].self, forKey: .byRepository)
     }
 }
@@ -121,7 +121,7 @@ public struct ParticipantEvaluation: Decodable, Equatable, Sendable {
         idleSeconds = try container.amount(.idleSeconds)
         costUsd = try container.amount(.costUsd)
         tokens = try container.decode(TokenCounts.self, forKey: .tokens)
-        merged = Int(try container.amount(.merged))
+        merged = try container.countAmount(.merged)
         costPerMergedPrUsd = try container.optionalAmount(.costPerMergedPrUsd)
     }
 }
@@ -140,7 +140,7 @@ public struct MergedCounts: Decodable, Equatable, Sendable {
     public let chore: Int
     public let other: Int
 
-    public var total: Int { Kind.allCases.reduce(0) { $0 + self[$1] } }
+    public var total: Int { WireNumber.sum(Kind.allCases.map { self[$0] }) }
 
     public subscript(kind: Kind) -> Int {
         switch kind {
@@ -206,7 +206,7 @@ public struct EvaluationSummary: Decodable, Equatable, Sendable {
         issueLeadP90Seconds = try container.optionalAmount(.issueLeadP90Seconds)
         mainRedSeconds = try container.amount(.mainRedSeconds)
         longestRedSeconds = try container.amount(.longestRedSeconds)
-        reverts = Int(try container.amount(.reverts))
+        reverts = try container.countAmount(.reverts)
         costPerMergedPrUsd = try container.optionalAmount(.costPerMergedPrUsd)
     }
 }
@@ -234,7 +234,7 @@ public struct DayEvaluation: Decodable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: Keys.self)
         date = try container.decode(String.self, forKey: .date)
         merged = try container.decodeIfPresent(MergedCounts.self, forKey: .merged) ?? MergedCounts()
-        reverts = Int(try container.amount(.reverts))
+        reverts = try container.countAmount(.reverts)
         mainRedSeconds = try container.amount(.mainRedSeconds)
         costUsd = try container.amount(.costUsd)
         prLeadSeconds = try container.amounts(.prLeadSeconds)
@@ -275,6 +275,14 @@ extension KeyedDecodingContainer {
         return value
     }
 
+    /// A non-negative number as a count: its whole part, and 0 when it is missing. A number past `WireNumber.maxCount` refuses the answer; `Int(_:)` of one past the range of `Int` would end the app.
+    func countAmount(_ key: Key) throws -> Int {
+        guard let whole = Int(exactly: try amount(key).rounded(.towardZero)), WireNumber.isCount(whole) else {
+            throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "not a number that fits a count")
+        }
+        return whole
+    }
+
     /// A list of non-negative numbers; a missing list is empty.
     func amounts(_ key: Key) throws -> [Double] {
         let values = try decodeIfPresent([Double].self, forKey: key) ?? []
@@ -290,7 +298,7 @@ extension KeyedDecodingContainer where Key == AnyKey {
     func count(_ name: String) throws -> Int {
         let key = AnyKey(stringValue: name)
         guard let value = try optionalAmount(key) else { return 0 }
-        guard let whole = Int(exactly: value) else {
+        guard let whole = Int(exactly: value), WireNumber.isCount(whole) else {
             throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "not a whole number")
         }
         return whole

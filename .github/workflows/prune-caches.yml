@@ -1,0 +1,68 @@
+name: prune-caches
+
+# Keeps the newest entry of each cache that saves a new one for each change of its key (rust-cache, cache-on-main, setup-java, and the caches of the Apple package, the Robolectric
+# runtime, Kani and the native outputs) and deletes the older ones (scripts/ci/prune_caches.py), and fails when what is left is over 8 GB. They save a new entry for each hash of the
+# lock files, the Gradle files or the week and never delete the old ones, and GitHub removes caches only past 10 GB, oldest read first: a Cargo.lock that changes twice a day fills
+# the limit with generations that nobody reads, and the cache that goes is whichever is oldest, not the one that is of no use. A pull request or a train builds on a merge with today's
+# main and restores the newest entry of its key's prefix; the second one serves only a run on an older main. A save is the post step of the job that makes it, which no step of the
+# same job comes after, and a run that starts after another workflow ends (`workflow_run`) is a trigger that zizmor refuses. So it runs on each push to main, as a workflow of its own
+# that waits for main.yml's run of the same commit to end before it prunes (main's checks are not touched: this run is not one of the commit's checks, and nothing waits for it);
+# the entries that the push replaced are gone when that run ends. Every half hour and by hand it runs as well, as a backstop for a push whose run did not start or did not end in time:
+# the schedule alone was left out for 7 hours once, and the native build lost its Rust cache to the eviction that followed.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # The run of a push waits for main's checks, up to their length: its group is its commit, so that a newer push does not replace one that waits, and the backstop is not held behind
+  # either. A cache that is gone is not an error (prune_caches.py), so two runs may meet.
+  group: prune-caches-${{ github.event_name == 'push' && github.sha || 'timed' }}
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    # A run by hand from another branch would read that branch's script: the script is the default branch's.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # The wait for main's run (the longest checks of main take about 10 minutes, and a run that is queued behind others more) and the prune itself.
+    timeout-minutes: 40
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The saves of main's run are the post steps of its jobs: they are in the cache when the run has ended, cancelled by a newer push or not. A run that does not appear in two
+      # minutes (or whose wait fails) is not waited for: the older entries go at once, and the backstop takes the rest.
+      - name: Wait for main's run of this commit to end
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          run_id=""
+          for _ in $(seq 1 24); do
+            run_id="$(gh run list --repo "$REPO" --workflow main.yml --commit "$COMMIT" --event push --json databaseId --jq '.[0].databaseId // empty')"
+            [ -n "$run_id" ] && break
+            sleep 5
+          done
+          if [ -z "$run_id" ]; then
+            echo "main.yml has no run of $COMMIT after two minutes: pruning without waiting."
+            exit 0
+          fi
+          echo "Waiting for main.yml run $run_id of $COMMIT to end."
+          gh run watch "$run_id" --repo "$REPO" --interval 30 > /dev/null || echo "The wait for run $run_id failed: pruning now."
+      - name: Delete the older entries of each cache and check what is left against the budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 -I -B scripts/ci/prune_caches.py --repo "$REPO"

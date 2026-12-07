@@ -1,5 +1,6 @@
 package agency.android.inbox
 
+import agency.android.client.reading.Reading
 import android.content.res.Configuration
 import agency.android.client.inbox.*
 import agency.android.client.node.*
@@ -22,27 +23,27 @@ internal fun sample(replica: Boolean = false): InboxSnapshot {
 }
 
 @Composable
-private fun Show(read: InboxRead, initial: InboxListState = InboxListState()) {
+private fun Show(read: InboxReading, initial: InboxListState = InboxListState()) {
     var ui by remember { mutableStateOf(initial) }
     InboxTheme { InboxScreen(read, ui, { ui = it }, {}, {}) }
 }
 
-@PreviewTest @PhonePreviews @Composable fun ReadyInbox() = Show(InboxRead.Ready(sample()))
-@PreviewTest @PhonePreviews @Composable fun LoadingInbox() = Show(InboxRead.Loading)
-@PreviewTest @PhonePreviews @Composable fun FailedInbox() = Show(InboxRead.Failed(NodeFailure(Failure.TRANSPORT)))
-@PreviewTest @PhonePreviews @Composable fun NoMatchingInbox() = Show(InboxRead.Ready(sample()), InboxListState(InboxConditions(query = "unmatched")))
+@PreviewTest @PhonePreviews @Composable fun ReadyInbox() = Show(inboxReading(sample()))
+@PreviewTest @PhonePreviews @Composable fun LoadingInbox() = Show(Reading.Loading)
+@PreviewTest @PhonePreviews @Composable fun FailedInbox() = Show(inboxFailure(NodeFailure(Failure.TRANSPORT)))
+@PreviewTest @PhonePreviews @Composable fun NoMatchingInbox() = Show(inboxReading(sample()), InboxListState(InboxConditions(query = "unmatched")))
 @PreviewTest @PhonePreviews @Composable fun EmptyInbox() {
     val snapshot = sample()
-    Show(InboxRead.Ready(snapshot.copy(me = snapshot.me.copy(rootChanges = emptyList()), teams = snapshot.teams.map {
+    Show(inboxReading(snapshot.copy(me = snapshot.me.copy(rootChanges = emptyList()), teams = snapshot.teams.map {
         it.copy(view = it.view.copy(requests = emptyList()), mine = emptyList(), waitingOnViewer = emptyList())
     })))
 }
 
 @PreviewTest @Preview(name = "wide-list", widthDp = 720, heightDp = 900, locale = "en")
-@Composable fun WideList() = Show(InboxRead.Ready(sample()))
+@Composable fun WideList() = Show(inboxReading(sample()))
 
 @PreviewTest @Preview(name = "folded", widthDp = 390, heightDp = 844, locale = "en")
-@Composable fun FoldedList() = Show(InboxRead.Ready(sample()), InboxListState(folded = setOf(InboxGroup.QUESTIONS)))
+@Composable fun FoldedList() = Show(inboxReading(sample()), InboxListState(folded = setOf(InboxGroup.QUESTIONS)))
 
 @PreviewTest @Preview(name = "post-hit", widthDp = 390, heightDp = 844, locale = "en")
 @Composable fun LongPostHit() {
@@ -50,15 +51,15 @@ private fun Show(read: InboxRead, initial: InboxListState = InboxListState()) {
     val team = snapshot.teams.single()
     val request = team.view.requests.first().copy(thread = List(40) { Post("lead", "A long explanation with searchable details. ".repeat(12), "2026-12-01T00:00:00Z") })
     val changed = team.copy(view = team.view.copy(requests = listOf(request)), mine = listOf(request.id))
-    Show(InboxRead.Ready(snapshot.copy(teams = listOf(changed))), InboxListState(InboxConditions(query = "searchable")))
+    Show(inboxReading(snapshot.copy(teams = listOf(changed))), InboxListState(InboxConditions(query = "searchable")))
 }
 
-@PreviewTest @PhonePreviews @Composable fun AppliedConditions() = Show(InboxRead.Ready(sample()),
+@PreviewTest @PhonePreviews @Composable fun AppliedConditions() = Show(inboxReading(sample()),
     InboxListState(InboxConditions(places = setOf("acme"), kind = InboxGroup.QUESTIONS)))
 
 @PreviewTest @PhonePreviews @Composable fun FailedReplicaRefresh() {
     val snapshot = sample(replica = true)
-    Show(InboxRead.Ready(snapshot.copy(teams = snapshot.teams.map {
+    Show(inboxReading(snapshot.copy(teams = snapshot.teams.map {
         it.copy(source = it.source.copy(error = "team node unavailable"))
     })))
 }

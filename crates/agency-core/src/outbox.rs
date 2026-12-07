@@ -85,7 +85,7 @@ pub fn enqueue(node: &Node, parcel: &Parcel) -> Result<()> {
     node.store().put_parcel(parcel)
 }
 
-pub fn pending(node: &Node) -> Vec<Parcel> {
+pub fn pending(node: &Node) -> Result<Vec<Parcel>> {
     node.store().pending_parcels()
 }
 
@@ -218,6 +218,16 @@ pub(crate) fn settle(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result<
     Ok(())
 }
 
+/// How many days a refused parcel is kept for people to read (the decision log and the desk show it as refused), counted
+/// from the day it was refused. After that the node deletes it: it holds the text of a decision.
+pub const REFUSED_KEEP_DAYS: u32 = 30;
+
+/// Deletes the refused parcels that have been kept `REFUSED_KEEP_DAYS` days.
+pub fn prune_refused_parcels(node: &Node) -> Result<()> {
+    node.store()
+        .prune_refused(REFUSED_KEEP_DAYS, &node.now_text())
+}
+
 /// Why an envelope that stayed in the outbox past its acceptance period is refused.
 pub const EXPIRED_REASON: &str = "expired before it was delivered";
 
@@ -260,7 +270,10 @@ fn staleness(
             signed.body.is_expired(node.now()).then_some(Stale::Expired)
         }
         ParcelBody::Org(doc) => {
-            let latest = node.store().load_org(&doc.body.org)?;
+            // A parcel is kept while the definition it is judged by cannot be read: it is dropped on what is known.
+            let Ok(Some(latest)) = node.store().load_org(&doc.body.org) else {
+                return None;
+            };
             let is_placed = latest
                 .body
                 .teams()
@@ -314,19 +327,52 @@ fn sweep(node: &Node, parcels: Vec<Parcel>) -> Result<Swept> {
 /// timeout, not the whole outbox.
 pub const NODES_AT_ONCE: usize = 8;
 
+/// The lanes (see `lane`) a delivery has in hand, so that two calls of `deliver_due` never deliver one lane at once.
+#[derive(Default)]
+pub(crate) struct LanesInFlight(std::sync::Mutex<std::collections::BTreeSet<String>>);
+
+/// A lane in a delivery's hand, until it is dropped.
+pub(crate) struct LaneHeld<'a> {
+    lanes: &'a LanesInFlight,
+    lane: String,
+}
+
+impl LanesInFlight {
+    fn held(&self) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// `lane`, unless another delivery has it. The guard is made only for a lane taken here: dropping one lets the lane
+    /// go, so one made for a lane another delivery has would free that lane while it is still delivered.
+    fn take(&self, lane: String) -> Option<LaneHeld<'_>> {
+        let is_free = self.held().insert(lane.clone());
+        is_free.then(|| LaneHeld { lanes: self, lane })
+    }
+}
+
+impl Drop for LaneHeld<'_> {
+    fn drop(&mut self) {
+        self.lanes.held().remove(&self.lane);
+    }
+}
+
 /// Delivers every parcel whose next attempt is due: to each receiving node (each team's runtime, for a team on this
 /// node) in the order the parcels were queued
 /// (so that versions of an org arrive in order), and to several nodes at once. Once a node is unreachable, its
 /// other parcels wait for their next attempt instead of each waiting for the same timeout now; and a version that
-/// is waiting for its next attempt holds back the later versions of its org for that node.
+/// is waiting for its next attempt holds back the later versions of its org for that node. A lane that another call
+/// is delivering is left to it, so calls may overlap: one that waits for a node or a runtime that does not answer
+/// holds back that lane only, and the next call delivers the others.
 pub async fn deliver_due(node: &Node) -> Result<Vec<Outcome>> {
     use futures_util::stream::{self, StreamExt};
-    let mut by_node: std::collections::BTreeMap<String, Vec<Parcel>> = Default::default();
-    for parcel in pending(node) {
-        by_node.entry(lane(node, &parcel)).or_default().push(parcel);
-    }
-    let delivered: Vec<Result<Vec<Outcome>>> = stream::iter(by_node.into_values())
-        .map(|parcels| deliver_in_order(node, parcels))
+    let lanes: std::collections::BTreeSet<String> = pending(node)?
+        .iter()
+        .map(|parcel| lane(node, parcel))
+        .collect();
+    let delivered: Vec<Result<Vec<Outcome>>> = stream::iter(lanes)
+        .map(|lane| deliver_lane(node, lane))
         .buffer_unordered(NODES_AT_ONCE)
         .collect()
         .await;
@@ -357,6 +403,19 @@ fn org_of(parcel: &Parcel) -> Option<&agency_proto::Id> {
         ParcelBody::Org(doc) => Some(&doc.body.org),
         _ => None,
     }
+}
+
+/// `deliver_in_order` for the parcels of `lane`, unless another delivery has the lane in hand. They are read once the
+/// lane is in hand, so a parcel another delivery settled meanwhile is not sent again.
+async fn deliver_lane(node: &Node, lane_of_parcels: String) -> Result<Vec<Outcome>> {
+    let Some(_held) = node.outbox_lanes().take(lane_of_parcels.clone()) else {
+        return Ok(vec![]);
+    };
+    let parcels = pending(node)?
+        .into_iter()
+        .filter(|parcel| lane(node, parcel) == lane_of_parcels)
+        .collect();
+    deliver_in_order(node, parcels).await
 }
 
 /// The parcels for one node, oldest first: each that is due is delivered, until one finds the node unreachable.
@@ -409,7 +468,25 @@ async fn deliver_in_order(node: &Node, parcels: Vec<Parcel>) -> Result<Vec<Outco
 
 #[cfg(test)]
 mod tests {
-    use super::is_retryable;
+    use super::{is_retryable, LanesInFlight};
+
+    #[test]
+    fn a_lane_is_in_one_deliverys_hand_until_it_lets_go() {
+        let lanes = LanesInFlight::default();
+        let first = lanes.take("app".into()).expect("a free lane");
+        assert!(
+            lanes.take("app".into()).is_none(),
+            "another delivery has it"
+        );
+        assert!(
+            lanes.take("app".into()).is_none(),
+            "a refused take leaves the lane with the delivery that has it"
+        );
+        let other = lanes.take("web".into()).expect("another lane is free");
+        drop(first);
+        assert!(lanes.take("app".into()).is_some(), "free once let go");
+        drop(other);
+    }
 
     #[test]
     fn only_timeouts_rate_limits_and_server_errors_are_retried() {

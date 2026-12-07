@@ -1,5 +1,6 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
 import agency.android.app.*
 import agency.android.app.admission.*
 import agency.android.app.enrollment.Enrollment
@@ -37,9 +38,24 @@ class AdmissionLifecycleTest {
         opening = { node.onInbox = null }
         model.refresh(); advanceUntilIdle()
         assertEquals(2, openings)
-        assertTrue(model.state.value.read is InboxRead.Ready)
+        assertTrue(model.state.value.read is Reading.Complete)
         assertEquals(entry.key, model.state.value.selected)
         assertTrue(forgotten.isEmpty())
+    }
+
+    @Test fun expiredSignInKeepsTheSessionAndNeverOffersDiscard() = runTest(dispatcher) {
+        model.connect(origin); advanceUntilIdle()
+        val entry = node.snapshot.entries().first()
+        model.open(entry)
+        node.onInbox = { throw NodeFailure(Failure.NOT_ADMITTED) }
+        opening = { throw NodeFailure(Failure.NOT_ADMITTED) }
+        model.refresh(); advanceUntilIdle()
+        assertEquals(2, openings)
+        assertEquals(origin, model.state.value.address)
+        assertEquals(entry.key, model.state.value.selected)
+        assertTrue(model.state.value.read is Reading.Unreadable)
+        assertTrue(forgotten.isEmpty())
+        assertNull(model.departure.state.value)
     }
 
     @Test fun unrelatedReadFailureDoesNotLaunchSignIn() = runTest(dispatcher) {
@@ -47,7 +63,7 @@ class AdmissionLifecycleTest {
         node.onInbox = { throw NodeFailure(Failure.TRANSPORT) }
         model.refresh(); advanceUntilIdle()
         assertEquals(1, openings)
-        assertTrue(model.state.value.read is InboxRead.Failed)
+        assertTrue(model.state.value.read is Reading.Unreadable)
         assertTrue(forgotten.isEmpty())
     }
 

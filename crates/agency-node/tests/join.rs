@@ -8,7 +8,7 @@ use agency_proto::Role;
 use common::{alice, id, memory_runtime, node, Running};
 
 fn snapshot(running: &Running) -> (String, Option<String>, Vec<String>) {
-    let doc = running.node.store().load_org(&id("acme")).unwrap();
+    let doc = running.node.store().load_org(&id("acme")).unwrap().unwrap();
     let config = running.node.config();
     let trusted = config
         .trusted
@@ -38,7 +38,7 @@ async fn a_link_to_another_org_with_the_same_id_changes_nothing() {
         before,
         "the definition and the trust stay"
     );
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(
         orgs::is_root(&alice.node, &doc),
         "alice's node is still the root"
@@ -49,7 +49,7 @@ async fn a_link_to_another_org_with_the_same_id_changes_nothing() {
 #[tokio::test]
 async fn a_node_that_only_trusts_an_id_joins_only_that_org() {
     let (alice, _) = alice().await;
-    let root = alice.node.store().load_org(&id("acme")).unwrap().body.root;
+    let root = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.root;
     let fingerprint = root.public_key.fingerprint();
 
     let host = node("carol", memory_runtime().0).await;
@@ -61,7 +61,7 @@ async fn a_node_that_only_trusts_an_id_joins_only_that_org() {
     let other = invite(&mallory.node, &id("acme"), None, Role::Member).unwrap();
     let refused = join(&host.node, &other, |_| true).await.unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict);
-    assert!(host.node.store().load_org(&id("acme")).is_none());
+    assert!(host.node.store().load_org(&id("acme")).unwrap().is_none());
     assert_eq!(
         host.node.config().trusted_fingerprint(&id("acme")),
         Some(fingerprint.as_str())

@@ -20,6 +20,8 @@ struct UnitTreeView: View {
     let onSelect: (String) -> Void
     let onToggleFold: (String) -> Void
     let onShowMore: (String) -> Void
+    /// Opens the page of a member.
+    let onOpenMember: (UnitMember) -> Void
     let onTalk: (TalkableAgent) -> Void
 
     /// The row at the top of the list as of the last measure: its unit, and whether the unit is on the row's own way.
@@ -93,7 +95,7 @@ struct UnitTreeView: View {
                 )
             }
         case .member(let member, let depth):
-            UnitMemberRow(member: member, depth: depth, isReadingStates: isReadingStates, onTalk: onTalk)
+            UnitMemberRow(member: member, depth: depth, isReadingStates: isReadingStates, onOpen: { onOpenMember(member) }, onTalk: onTalk)
         case .more(let parent, let depth, let rest):
             UnitMoreRow(depth: depth, rest: rest) { onShowMore(parent) }
         }

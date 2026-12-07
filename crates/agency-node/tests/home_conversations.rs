@@ -36,7 +36,7 @@ async fn answered(
 }
 
 fn kept(running: &Running) -> Vec<ConversationRecord> {
-    running.node.store().conversation(&id("acme"), &id("web"))
+    running.node.store().conversation(&id("acme"), &id("web")).unwrap()
 }
 
 #[tokio::test]
@@ -77,7 +77,7 @@ async fn the_reply_comes_home_beside_what_the_member_signed() {
         [kept.clone(), vec![theirs]].concat(),
     )
     .unwrap();
-    let replies = replies_for(&alice.node);
+    let replies = replies_for(&alice.node).unwrap();
     assert_eq!(
         replies,
         [ReplyRead {
@@ -177,7 +177,7 @@ async fn an_agents_label_is_the_definitions_for_a_team_here_and_one_elsewhere_ne
     memory.lock().unwrap().people = vec![lead.clone()];
     in_units(&alice, Some(&bob.url()));
     // Bob's node takes the same version, so that it names `lead` as the org's agent `web-lead`.
-    bob.replace_kept_version(&alice.node.store().load_org(&id("acme")).unwrap());
+    bob.replace_kept_version(&alice.node.store().load_org(&id("acme")).unwrap().unwrap());
     with_people(&bob, "web", &[("lead", "web-lead")]);
     agency_core::views::refresh(&alice.node).await.unwrap();
     assert_eq!(
@@ -201,7 +201,7 @@ async fn a_team_node_that_names_another_teams_agent_as_its_own_gets_no_label() {
     memory.lock().unwrap().people = vec![lead];
     in_units(&alice, Some(&bob.url()));
     // Bob's node holds a version that moves app's agent into web, and names it as web's participant `lead`.
-    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let moved: Vec<_> = theirs
         .body
         .agents()
@@ -222,7 +222,7 @@ async fn a_team_node_that_names_another_teams_agent_as_its_own_gets_no_label() {
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     assert_eq!(
         replica.agent_parties.len(),
@@ -347,6 +347,7 @@ async fn the_replies_are_listed_oldest_first_across_teams() {
     };
     store(&alice.node, &id("acme"), &id("app"), vec![app]).unwrap();
     let replies: Vec<(String, String, bool)> = replies_for(&alice.node)
+        .unwrap()
         .into_iter()
         .map(|reply| (reply.team.to_string(), reply.id, reply.is_held))
         .collect();
@@ -383,4 +384,39 @@ async fn a_read_that_keeps_a_reply_runs_the_push_pass_and_one_that_keeps_none_do
             .is_none(),
         "nothing new, no pass"
     );
+}
+
+fn break_file(running: &Running) -> (std::path::PathBuf, &'static str) {
+    let path = running.data_dir().join("conversations/acme/web.json");
+    let broken = "{ not a conversation";
+    std::fs::write(&path, broken).unwrap();
+    (path, broken)
+}
+
+#[tokio::test]
+async fn a_conversation_the_team_node_cannot_read_is_not_written_over_by_a_read_of_the_runtime() {
+    let (alice, bob, memory, phone) = remote().await;
+    answered(&alice, &bob, &memory, &phone).await;
+    let (path, broken) = break_file(&bob);
+
+    let refused = read_runtime(&bob.node, &id("acme"), &id("web"), 0)
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.kind, agency_core::ErrorKind::Unavailable);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+}
+
+#[tokio::test]
+async fn a_conversation_the_home_node_cannot_read_is_not_written_over_by_a_read_of_the_team_node() {
+    let (alice, bob, memory, phone) = remote().await;
+    answered(&alice, &bob, &memory, &phone).await;
+    let (path, broken) = break_file(&alice);
+
+    let refused = read_team_node(&alice.node, &id("acme"), &id("web"))
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.kind, agency_core::ErrorKind::Unavailable);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
 }

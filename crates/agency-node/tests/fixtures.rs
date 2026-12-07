@@ -1,5 +1,5 @@
-//! The Client API's answers as JSON files for clients' tests (`testdata/client/`). Two seeded nodes on
-//! fixed ports answer real requests; the files must equal what they answer, so a client that decodes
+//! The Client API's answers as JSON files for clients' tests (`testdata/client/`). Two seeded nodes answer real
+//! requests; the files must equal what they answer, so a client that decodes
 //! them decodes what the node sends. `AGENCY_WRITE_FIXTURES=1` writes the files instead of comparing.
 mod common;
 
@@ -8,13 +8,14 @@ use agency_core::config::FundingConfig;
 use agency_core::views::refresh;
 use agency_proto::client::FundingKind;
 use agency_proto::{
-    AccountKey, Device, DeviceChange, DeviceOp, Kind, Payload, PublicKey, Signed, Timestamp,
+    AccountKey, Device, DeviceChange, DeviceOp, EnvelopeId, Kind, Payload, PublicKey, Signed,
+    Timestamp,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use common::{
-    alice_on, body, decide_as, get, id, joined, memory_runtime, post, seeded_node, signed_answer,
-    Running, ENVELOPES, T0, TOKEN,
+    alice_on, body, decide_as, get, id, joined, memory_runtime, post, seeded_node_known_as,
+    seeded_node_reaching, sign_answer_as, Running, ENVELOPES, T0, TOKEN,
 };
 use reqwest::StatusCode;
 use serde_json::{json, Value};
@@ -25,9 +26,10 @@ const SAMPLE_USAGE: &str = include_str!("../../../testdata/tokenusage.sample.jso
 const SAMPLE_PARTICIPANTS: &str = include_str!("../../../testdata/participantmetrics.sample.json");
 const SAMPLE_ACTIVITY: &str = include_str!("../../../testdata/activity.sample.json");
 const SAMPLE_TICKETS: &str = include_str!("../../../testdata/tickets.sample.json");
-/// Fixed ports, so the node URLs inside the answers (and the signed documents that hold them) repeat.
-const ALICE_PORT: u16 = 7701;
-const BOB_PORT: u16 = 7702;
+/// The nodes' URLs, the same on every run, so the answers (and the signed documents and node ids that come from
+/// them) repeat. The nodes listen on ports the system hands out, so that runs at once do not take each other's.
+const ALICE_URL: &str = "http://127.0.0.1:7701";
+const BOB_URL: &str = "http://127.0.0.1:7702";
 /// A comment with characters a client's JSON must carry unchanged.
 /// The application server key and a browser's key from RFC 8291, appendix A.
 const SAMPLE_VAPID_KEY: &str =
@@ -110,6 +112,25 @@ async fn me_with_home_nodes(alice: &Running) -> Value {
     alice
         .node
         .update_config(|config| config.home_nodes = vec![])
+        .unwrap();
+    me
+}
+
+/// alice's `/api/me` as her node's owner reads it when her team delivers from one repository.
+async fn me_with_repository(alice: &Running) -> Value {
+    let before = alice.node.config().teams;
+    alice
+        .node
+        .update_config(|config| {
+            config.teams[0] = config.teams[0]
+                .clone()
+                .with_delivery(vec!["acme/app".into()]);
+        })
+        .unwrap();
+    let me = read(alice, "/api/me").await;
+    alice
+        .node
+        .update_config(|config| config.teams = before)
         .unwrap();
     me
 }
@@ -199,7 +220,10 @@ async fn alice_device_changes(alice: &Running, bob: &Running, laptop: &AccountKe
 /// reviewer), and token usage; bob's node is a member that reads it as the reviewer.
 async fn nodes() -> (Running, Running, Arc<Mutex<MemoryRuntimeState>>) {
     let (runtime, memory) = memory_runtime();
-    let alice = alice_on(seeded_node("alice", runtime, 1, ALICE_PORT).await, &memory);
+    let alice = alice_on(
+        seeded_node_known_as("alice", runtime, 1, ALICE_URL).await,
+        &memory,
+    );
     alice
         .node
         .update_config(|config| {
@@ -222,7 +246,7 @@ async fn nodes() -> (Running, Running, Arc<Mutex<MemoryRuntimeState>>) {
             .map(|(id, on)| serde_json::from_value(waiting_person(id, on)).unwrap())
             .into();
     }
-    let bob = seeded_node("bob", memory_runtime().0, 2, BOB_PORT).await;
+    let bob = seeded_node_reaching("bob", memory_runtime().0, 2, BOB_URL, &[&alice]).await;
     let bob = joined(&alice, bob).await;
     (alice, bob, memory)
 }
@@ -231,7 +255,7 @@ async fn nodes() -> (Running, Running, Arc<Mutex<MemoryRuntimeState>>) {
 /// Client API, a device request, and a push token.
 async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
     let key = AccountKey::from_seed([9; 32]);
-    let added = agency_core::devices::add_device(&alice.node, "Laptop", &key.public(), None).await;
+    let added = agency_core::devices::add_device(&alice.node, "Laptop", &key.public(), None).await.unwrap();
     assert_eq!(added.len(), 1, "{added:?}");
     decide_as(alice, &key, "r-1", common::answer("a"))
         .await
@@ -241,7 +265,13 @@ async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
         choice: None,
     };
     decide_as(alice, &key, "r-2", comment).await.unwrap();
-    let envelope = signed_answer(alice, &key, "r-2", "b");
+    let envelope = sign_answer_as(
+        alice,
+        &key,
+        "r-2",
+        common::answer("b"),
+        EnvelopeId::from_bytes([1; 16]),
+    );
     let envelope_id = envelope.body.id.as_str().to_owned();
     let input = json!({ "envelope": envelope });
     let kept = write_answered(alice, ENVELOPES, &input, StatusCode::ACCEPTED).await;
@@ -279,6 +309,7 @@ async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
         ("me-funding", me_with_funding(alice).await),
         ("me-hides-titles", me_hiding_titles(alice).await),
         ("me-home-nodes", me_with_home_nodes(alice).await),
+        ("me-repository", me_with_repository(alice).await),
         ("session", read(alice, "/api/session").await),
         ("org", read(alice, "/api/orgs/acme").await),
         (
@@ -341,6 +372,7 @@ async fn org_members_answer(alice: &Running) -> Value {
             label: "Erin (outside counsel)".into(),
             ask_about: vec!["contracts".into()],
             relays: vec![id("alice")],
+            added_by: None,
         });
         Ok(())
     })
@@ -457,10 +489,10 @@ async fn bob_answers(alice: &mut Running, bob: &Running) -> Answers {
     let replica = read(bob, "/api/orgs/acme/teams/app/view").await;
     let me = read(bob, "/api/me").await;
     let key = AccountKey::from_seed([11; 32]);
-    let added = agency_core::devices::add_device(&bob.node, "Laptop", &key.public(), None).await;
+    let added = agency_core::devices::add_device(&bob.node, "Laptop", &key.public(), None).await.unwrap();
     assert_eq!(added.len(), 1, "{added:?}");
     alice.stop().await;
-    let input = json!({ "envelope": signed_answer(bob, &key, "r-1", "b") });
+    let input = json!({ "envelope": sign_answer_as(bob, &key, "r-1", common::answer("b"), EnvelopeId::from_bytes([2; 16])) });
     let kept = write_answered(bob, ENVELOPES, &input, StatusCode::ACCEPTED).await;
     assert_eq!(kept, json!({ "outcome": "queued" }));
     agency_core::outbox::deliver_due(&bob.node).await.unwrap();
@@ -480,8 +512,8 @@ async fn bob_answers(alice: &mut Running, bob: &Running) -> Answers {
     ]
 }
 
-#[tokio::test]
-async fn the_client_fixtures_are_what_the_node_answers() {
+/// What the nodes answer, by fixture name.
+async fn answered() -> Answers {
     let (mut alice, bob, _memory) = nodes().await;
     let mut answers = alice_answers(&alice, &bob).await;
     answers.extend(bob_answers(&mut alice, &bob).await);
@@ -491,7 +523,7 @@ async fn the_client_fixtures_are_what_the_node_answers() {
     let team = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .teams()
@@ -526,6 +558,12 @@ async fn the_client_fixtures_are_what_the_node_answers() {
         "org-chart-in-units",
         read(&alice, "/api/orgs/acme/chart").await,
     ));
+    answers
+}
+
+#[tokio::test]
+async fn the_client_fixtures_are_what_the_node_answers() {
+    let answers = answered().await;
     let dir = fixture_dir();
     let is_writing = std::env::var("AGENCY_WRITE_FIXTURES").is_ok_and(|value| value == "1");
     if is_writing {
@@ -545,4 +583,15 @@ async fn the_client_fixtures_are_what_the_node_answers() {
         stale.is_empty(),
         "testdata/client is out of date for {stale:?}; run AGENCY_WRITE_FIXTURES=1 cargo test -p agency-node --test fixtures and commit the files"
     );
+}
+
+/// Each run's nodes listen on ports of their own, so runs at once (CI's, next to each other on one machine) both
+/// pass, and they answer the same.
+#[tokio::test]
+async fn two_runs_at_once_answer_the_same() {
+    let (one, two) = tokio::join!(answered(), answered());
+    assert_eq!(one.len(), two.len());
+    for ((name, first), (_, second)) in one.iter().zip(&two) {
+        assert_eq!(first, second, "{name}");
+    }
 }

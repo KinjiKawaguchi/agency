@@ -28,8 +28,9 @@ pub struct RootRecovery {
     same_words_as: Option<String>,
 }
 
-/// Starts a recovery of an org with its recovery words, naming a new root key made on this node; with
-/// `--finish`, finishes the recovery that waits, once this node has held it for 72 hours
+/// Starts a recovery of an org with its recovery words, naming a new root key made on this node, and this node as
+/// where the org's other nodes send to once it is finished; with `--finish`, finishes the recovery that waits, once this
+/// node has held it for 72 hours
 #[derive(Args)]
 pub struct RootRecover {
     #[arg(long)]
@@ -39,6 +40,10 @@ pub struct RootRecover {
     /// Keep the new root key under a passphrase, asked for twice now and at each signing (a key kept in a file).
     #[arg(long)]
     passphrase: bool,
+    /// Starts without naming this node, for an org with a node that does not list `recoveryNode`: the other nodes then
+    /// go on sending to the node they send to now.
+    #[arg(long, conflicts_with = "finish")]
+    without_node: bool,
 }
 
 /// Cancels a recovery of an org that waits, by signing the next version with the root key (on the root
@@ -204,7 +209,7 @@ pub async fn root_recovery(node: &Node, args: RootRecovery) -> Result<()> {
 }
 
 fn print_started(node: &Node, org: &Id, doc: &agency_proto::org::SignedOrg) -> Result<()> {
-    let at = orgs::recovery_takes_effect(node, doc)
+    let at = orgs::recovery_takes_effect(node, doc)?
         .map(agency_proto::clock::format)
         .context("the start was taken but its time was not noted")?;
     println!(
@@ -235,7 +240,12 @@ pub async fn root_recover(node: &Node, args: RootRecover) -> Result<()> {
         );
         return Ok(());
     }
-    let doc = recovery::start(node, &org, &words, Recovering::RootKey).await?;
+    let what = if args.without_node {
+        Recovering::RootKeyWithoutNode
+    } else {
+        Recovering::RootKey
+    };
+    let doc = recovery::start(node, &org, &words, what).await?;
     print_started(node, &org, &doc)
 }
 

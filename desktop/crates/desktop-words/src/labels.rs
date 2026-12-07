@@ -138,8 +138,8 @@ impl Words {
 
     pub const fn failed_refused(self) -> &'static str {
         match self {
-            Self::English => "The node did not give the requests.",
-            Self::Japanese => "ノードは、リクエストの一覧を渡しませんでした。",
+            Self::English => "The node did not give the answer.",
+            Self::Japanese => "ノードは、答えを渡しませんでした。",
         }
     }
 
@@ -192,6 +192,13 @@ impl Words {
         }
     }
 
+    pub const fn time_unknown(self) -> &'static str {
+        match self {
+            Self::English => "Time not known",
+            Self::Japanese => "時刻は分かりません",
+        }
+    }
+
     pub const fn only_this_team(self) -> &'static str {
         match self {
             Self::English => "Show only this team’s requests",
@@ -238,6 +245,293 @@ impl Words {
         match self {
             Self::English => "Fold the older posts",
             Self::Japanese => "古い投稿をたたむ",
+        }
+    }
+
+    pub const fn background(self) -> &'static str {
+        match self {
+            Self::English => "Background",
+            Self::Japanese => "この判断の背景",
+        }
+    }
+
+    pub const fn about(self) -> &'static str {
+        match self {
+            Self::English => "What it is about",
+            Self::Japanese => "何の話",
+        }
+    }
+
+    pub const fn why_now(self) -> &'static str {
+        match self {
+            Self::English => "Why now",
+            Self::Japanese => "なぜ今",
+        }
+    }
+
+    pub const fn if_nobody_decides(self) -> &'static str {
+        match self {
+            Self::English => "If nobody decides",
+            Self::Japanese => "決めないと",
+        }
+    }
+
+    pub const fn terms(self) -> &'static str {
+        match self {
+            Self::English => "Words",
+            Self::Japanese => "言葉",
+        }
+    }
+
+    pub const fn mock_not_drawn(self) -> &'static str {
+        match self {
+            Self::English => "The mock could not be drawn here. What it shows:",
+            Self::Japanese => "ここではモックを表示できませんでした。内容は次のとおりです。",
+        }
+    }
+
+    pub const fn source(self) -> &'static str {
+        match self {
+            Self::English => "Source",
+            Self::Japanese => "出典",
+        }
+    }
+
+    pub const fn recommended(self) -> &'static str {
+        match self {
+            Self::English => "The author’s pick",
+            Self::Japanese => "起案者のおすすめ",
+        }
+    }
+
+    pub const fn done(self) -> &'static str {
+        match self {
+            Self::English => "(done)",
+            Self::Japanese => "（済み）",
+        }
+    }
+
+    pub const fn to_do(self) -> &'static str {
+        match self {
+            Self::English => "(to do)",
+            Self::Japanese => "（これから）",
+        }
+    }
+
+    pub const fn sign_in_unreachable(self) -> &'static str {
+        match self {
+            Self::English => "The node cannot be reached. Try again in a moment.",
+            Self::Japanese => "ノードに接続できません。少し待って、もう一度試してください。",
+        }
+    }
+
+    pub const fn sign_in_busy(self) -> &'static str {
+        match self {
+            Self::English => "The node is limiting how fast it takes this. Wait a moment, then try again.",
+            Self::Japanese => "ノードが、受け付ける速さを抑えています。少し待って、もう一度試してください。",
+        }
+    }
+
+    pub const fn sign_in_not_accepted(self) -> &'static str {
+        match self {
+            Self::English => "The node did not accept it.",
+            Self::Japanese => "ノードが受け付けませんでした。",
+        }
+    }
+
+    pub const fn box_options(self) -> &'static str {
+        match self {
+            Self::English => "Options",
+            Self::Japanese => "選択肢",
+        }
+    }
+
+    pub const fn box_reply_label(self) -> &'static str {
+        match self {
+            Self::English => "Reply (you may write without choosing)",
+            Self::Japanese => "返信（選ばずに書いてもよい）",
+        }
+    }
+
+    pub const fn box_decide(self) -> &'static str {
+        match self {
+            Self::English => "Decide",
+            Self::Japanese => "決める",
+        }
+    }
+
+    pub const fn box_reply(self) -> &'static str {
+        match self {
+            Self::English => "Reply",
+            Self::Japanese => "返信する",
+        }
+    }
+
+    pub const fn box_comment(self) -> &'static str {
+        match self {
+            Self::English => "Send a comment",
+            Self::Japanese => "コメントを送る",
+        }
+    }
+
+    pub const fn box_need_option(self) -> &'static str {
+        match self {
+            Self::English => "To decide, choose an option.",
+            Self::Japanese => "決めるには、選択肢を選んでください。",
+        }
+    }
+
+    pub const fn bar_label(self) -> &'static str {
+        match self {
+            Self::English => "Decide or comment",
+            Self::Japanese => "決める・コメント",
+        }
+    }
+
+    pub const fn bar_decide_or_comment(self) -> &'static str {
+        match self {
+            Self::English => "Decide or comment",
+            Self::Japanese => "決める・コメントする",
+        }
+    }
+
+    pub const fn bar_comment(self) -> &'static str {
+        match self {
+            Self::English => "Comment",
+            Self::Japanese => "コメント",
+        }
+    }
+
+    pub const fn bar_sheet(self) -> &'static str {
+        match self {
+            Self::English => "Decide",
+            Self::Japanese => "決める",
+        }
+    }
+
+    pub const fn bar_close(self) -> &'static str {
+        match self {
+            Self::English => "Close",
+            Self::Japanese => "閉じる",
+        }
+    }
+
+    pub const fn confirm_label(self) -> &'static str {
+        match self {
+            Self::English => "Confirm sending",
+            Self::Japanese => "送信の確認",
+        }
+    }
+
+    pub const fn confirm_title(self) -> &'static str {
+        match self {
+            Self::English => "Send this?",
+            Self::Japanese => "この内容で送ります",
+        }
+    }
+
+    pub const fn confirm_comment_only(self) -> &'static str {
+        match self {
+            Self::English => "Only a comment is sent.",
+            Self::Japanese => "コメントだけを送ります。",
+        }
+    }
+
+    pub const fn confirm_skip(self) -> &'static str {
+        match self {
+            Self::English => "Do not ask again (you can turn it back on in the settings)",
+            Self::Japanese => "次回から、この確認を表示しない（設定でいつでも戻せます）",
+        }
+    }
+
+    pub const fn confirm_send(self) -> &'static str {
+        match self {
+            Self::English => "Sign and send",
+            Self::Japanese => "署名して送る",
+        }
+    }
+
+    pub const fn confirm_cancel(self) -> &'static str {
+        match self {
+            Self::English => "Cancel",
+            Self::Japanese => "やめる",
+        }
+    }
+
+    pub const fn explanation_changed(self) -> &'static str {
+        match self {
+            Self::English => "The explanation was rewritten. Read it again before you decide.",
+            Self::Japanese => "説明が書き換えられました。もう一度読んでから、決めてください。",
+        }
+    }
+
+    pub const fn explanation_read(self) -> &'static str {
+        match self {
+            Self::English => "I have read it",
+            Self::Japanese => "読みました",
+        }
+    }
+
+    pub const fn item_missing(self) -> &'static str {
+        match self {
+            Self::English => "This request is not in the inbox. It was decided, or it no longer waits for your answer.",
+            Self::Japanese => "このリクエストは、インボックスにありません。決定されたか、あなたの返事を待たなくなりました。",
+        }
+    }
+
+    pub const fn refused_lead(self) -> &'static str {
+        match self {
+            Self::English => "The node refused the decision.",
+            Self::Japanese => "ノードが決定を受け付けませんでした。",
+        }
+    }
+
+    pub const fn sending(self) -> &'static str {
+        match self {
+            Self::English => "Sending…",
+            Self::Japanese => "送信中…",
+        }
+    }
+
+    pub const fn note_label_open(self) -> &'static str {
+        match self {
+            Self::English => "Your answer",
+            Self::Japanese => "答え",
+        }
+    }
+
+    pub const fn option_recommended(self) -> &'static str {
+        match self {
+            Self::English => "The author’s recommendation",
+            Self::Japanese => "起案者のおすすめ",
+        }
+    }
+
+    pub const fn send_failed(self) -> &'static str {
+        match self {
+            Self::English => "Could not send.",
+            Self::Japanese => "送れませんでした。",
+        }
+    }
+
+    pub const fn could_not_answer(self) -> &'static str {
+        match self {
+            Self::English => "The node could not answer just now. Try again in a moment.",
+            Self::Japanese => "ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。",
+        }
+    }
+
+    pub const fn confirm_hint(self) -> &'static str {
+        match self {
+            Self::English => "It is signed in this app, then sent to the team’s node. It cannot be taken back once signed. This is asked every time you decide, until you choose below not to be asked again.",
+            Self::Japanese => "このアプリで署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。",
+        }
+    }
+
+    pub const fn box_keys(self) -> &'static str {
+        match self {
+            Self::English => "Choose an option with a number key, and send with Ctrl + Enter.",
+            Self::Japanese => "数字キーで選択肢を選び、Ctrl + Enter で送ります。",
         }
     }
 

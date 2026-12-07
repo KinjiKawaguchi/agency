@@ -5,6 +5,7 @@ use agency_proto::view::Request;
 use serde_json::{json, Value};
 
 const SAMPLE: &str = include_str!("../../../testdata/request-mock.sample.json");
+const AUDIO_SAMPLE: &str = include_str!("../../../testdata/request-mock-audio.sample.json");
 
 fn sample_value() -> Value {
     serde_json::from_str::<Value>(SAMPLE).unwrap()["explanation"].clone()
@@ -269,4 +270,60 @@ fn the_room_of_a_view_is_counted_in_canonical_bytes_and_a_page_that_fills_it_exa
     );
     let named: Vec<&str> = left_out.iter().map(|one| one.request.as_str()).collect();
     assert_eq!(named, ["r-quote-4"]);
+}
+
+#[test]
+fn the_limits_of_sound_in_a_page_are_the_protocols() {
+    assert_eq!(limits::MOCK_AUDIO_SOURCE, 40_000);
+    assert_eq!(limits::MOCK_AUDIO_TYPES, ["audio/mp4", "audio/ogg"]);
+}
+
+/// The `src` attributes of a page, in order. A plain scan is enough for the sample, whose markup is written by hand.
+fn sources(html: &str) -> Vec<&str> {
+    html.split(" src=\"")
+        .skip(1)
+        .map(|rest| rest.split('"').next().unwrap())
+        .collect()
+}
+
+#[test]
+fn the_audio_sample_is_read_strictly_and_its_sounds_keep_the_limits_a_client_takes_out_by() {
+    let request: Request = serde_json::from_str(AUDIO_SAMPLE).unwrap();
+    let explanation = request.explanation.unwrap();
+    assert_eq!(explanation.check_limits(), Ok(()));
+    let value = serde_json::from_str::<Value>(AUDIO_SAMPLE).unwrap()["explanation"].clone();
+    assert_eq!(
+        Explanation::from_value_strictly(&value),
+        Ok(explanation.clone())
+    );
+    let pages: Vec<&str> = explanation
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            Part::Mock { html, .. } => Some(html.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(pages.len(), 2, "several tones in one request");
+    let mut types = Vec::new();
+    for page in pages {
+        assert!(page.chars().count() <= limits::MOCK_HTML);
+        assert!(!page.to_lowercase().contains("autoplay"));
+        let players = page.matches("<audio").count();
+        assert!(players >= 1, "a page with a sound has a player");
+        assert_eq!(
+            page.matches("<audio controls").count(),
+            players,
+            "controls are required"
+        );
+        for source in sources(page) {
+            let (head, _) = source.split_once(',').expect("a data: URI has a comma");
+            let kind = head.strip_prefix("data:").expect("only data: sources");
+            let kind = kind.split(';').next().unwrap();
+            assert!(limits::MOCK_AUDIO_TYPES.contains(&kind), "{kind}");
+            assert!(source.chars().count() <= limits::MOCK_AUDIO_SOURCE);
+            types.push(kind.to_string());
+        }
+    }
+    assert_eq!(types, ["audio/mp4", "audio/ogg"]);
 }

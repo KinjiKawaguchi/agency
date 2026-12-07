@@ -13,6 +13,5 @@ struct TalkWordsTests {
     func states() {
         #expect(Ja.Talk.Message.queued("Lead") == "Leadに届くのを待っています")
         #expect(Ja.Talk.Message.queuedAway("Lead") == "Leadに届くのを待っています。起動する前に 1 時間たつと、期限切れになります。")
-        #expect(Ja.Talk.Message.expired == "届きませんでした(期限切れ)" && Ja.Talk.Message.refused("only the owner writes") == "届きませんでした: only the owner writes")
     }
 }

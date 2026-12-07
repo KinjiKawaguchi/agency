@@ -45,6 +45,8 @@ pub struct Node {
     is_unreadable_said: AtomicBool,
     /// Whether the owner has been told that the file of the origins this node has had cannot be read.
     is_own_origins_unreadable_said: AtomicBool,
+    /// The moves away of teams the log has said (org, team and the origin it moved to), once each (`team_moves`).
+    moved_away_said: Mutex<std::collections::HashSet<(Id, Id, String)>>,
     /// When each other node (by its origin as the node writes it) last answered this node, other than to a read of a
     /// team's view: a replica waiting for such a node is read at the next pass (`views`). Kept in memory only, and
     /// never written to a replica, so it cannot overwrite what a read saved.
@@ -70,6 +72,12 @@ pub struct Node {
     held_answers: crate::agent_tools::HeldAnswers,
     /// The calls agent keys made: the signatures taken and each key's last minute (see `agent_keys::admit`).
     agent_calls: crate::agent_keys::AgentCalls,
+    /// The outbox's lanes a delivery has in hand (see `outbox::deliver_due`); in memory only.
+    outbox_lanes: crate::outbox::LanesInFlight,
+    /// The last describe of each available plugin (see `plugins::describe_all`), in memory only.
+    plugin_descriptions: crate::plugins::Descriptions,
+    /// How the last read of each plugin attachment since the start ended (see `plugins::read_due`), in memory only.
+    plugin_readings: crate::plugins::Readings,
 }
 
 /// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
@@ -118,6 +126,7 @@ impl Node {
             bound_readers_lock: Mutex::default(),
             is_unreadable_said: AtomicBool::new(false),
             is_own_origins_unreadable_said: AtomicBool::new(false),
+            moved_away_said: Mutex::default(),
             answers: Mutex::default(),
             unit_requests: Mutex::default(),
             failed_catch_ups: Mutex::default(),
@@ -127,6 +136,9 @@ impl Node {
             left_out_said: crate::views::LeftOutSaid::default(),
             held_answers: crate::agent_tools::HeldAnswers::default(),
             agent_calls: crate::agent_keys::AgentCalls::new(started_at),
+            outbox_lanes: crate::outbox::LanesInFlight::default(),
+            plugin_descriptions: crate::plugins::Descriptions::default(),
+            plugin_readings: crate::plugins::Readings::default(),
         };
         node.remember_own_origin()?;
         crate::conversations::begin_reads(&node)?;
@@ -171,6 +183,15 @@ impl Node {
             }
         }
         origins
+    }
+
+    /// Whether this is the first time the move of `team` to `origin` is said; remembered in memory only, so a restart
+    /// says it once more.
+    pub(crate) fn is_first_said_moved(&self, org: &Id, team: &Id, origin: &str) -> bool {
+        self.moved_away_said
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert((org.clone(), team.clone(), origin.to_owned()))
     }
 
     /// Sets what is rung when a parcel is queued. Set once, by the process that delivers the outbox.
@@ -344,12 +365,24 @@ impl Node {
         &self.left_out_said
     }
 
+    pub(crate) fn plugin_descriptions(&self) -> &crate::plugins::Descriptions {
+        &self.plugin_descriptions
+    }
+
+    pub(crate) fn plugin_readings(&self) -> &crate::plugins::Readings {
+        &self.plugin_readings
+    }
+
     pub(crate) fn held_answers(&self) -> &crate::agent_tools::HeldAnswers {
         &self.held_answers
     }
 
     pub(crate) fn agent_calls(&self) -> &crate::agent_keys::AgentCalls {
         &self.agent_calls
+    }
+
+    pub(crate) fn outbox_lanes(&self) -> &crate::outbox::LanesInFlight {
+        &self.outbox_lanes
     }
 
     pub(crate) fn journal(&self) -> &dyn Journal {
@@ -362,10 +395,11 @@ impl Node {
 
     /// Whether signing with the org's current root key asks for something that only a person can give (a keychain's
     /// presence, a passphrase typed at the terminal). False for an org this node holds no root key of.
-    pub fn root_key_asks(&self, org: &Id) -> bool {
-        self.store()
-            .load_org(org)
-            .is_some_and(|doc| self.root_keys().asks_for(org, &doc.body.root.public_key))
+    pub fn root_key_asks(&self, org: &Id) -> Result<bool> {
+        Ok(self
+            .store()
+            .load_org(org)?
+            .is_some_and(|doc| self.root_keys().asks_for(org, &doc.body.root.public_key)))
     }
 
     pub(crate) fn root_keys(&self) -> &dyn RootKeys {
@@ -397,6 +431,14 @@ impl Node {
 
     pub fn now(&self) -> OffsetDateTime {
         self.ports.clock.now()
+    }
+
+    /// Done once `wait` has passed on the wall clock (`Clock::sleep`).
+    pub(crate) fn sleep(
+        &self,
+        wait: std::time::Duration,
+    ) -> futures_util::future::BoxFuture<'static, ()> {
+        self.ports.clock.sleep(wait)
     }
 
     /// The node's time zone, as the offset from UTC now.
@@ -457,12 +499,14 @@ impl Node {
     /// The team, if this node serves it: it is in the node's own hosted-team configuration, and in the
     /// org's definition when the node has one. The org's `TeamPlace.node` never decides, since it is only
     /// where other nodes reach the team and can lag behind a change of this node's URL. A team the org
-    /// removed stays in the configuration until its owner takes it out, and is not served meanwhile.
+    /// removed stays in the configuration until its owner takes it out, and is not served meanwhile. Nor is a team
+    /// whose org's definition the node keeps and cannot read: whether the org still lists it is not known.
     pub fn hosted(&self, org: &Id, team: &Id) -> Option<HostedTeam> {
         let hosted = self.config().hosted(org, team).cloned()?;
         let is_listed = self
             .store()
             .load_org_shared(org)
+            .ok()?
             .is_none_or(|doc| doc.body.team(team).is_some());
         is_listed.then_some(hosted)
     }

@@ -16,3 +16,13 @@ public struct AccessToken: Codable, Equatable, Sendable {
         self.expires = expires
     }
 }
+
+/// The token is a credential: whatever turns a token, or a value that holds one, into text (string interpolation, `String(reflecting:)`, `dump`, a log line)
+/// says it is redacted, and `dump` lists only the fields that are not secret.
+extension AccessToken: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String { "AccessToken(redacted)" }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror {
+        Mirror(self, children: ["host": host, "expires": expires], displayStyle: .struct)
+    }
+}

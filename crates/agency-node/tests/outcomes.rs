@@ -124,6 +124,15 @@ async fn a_number_must_be_for_a_kpi_of_the_org_and_well_formed() {
             "{what}"
         );
     }
+    for date in ["2026-11-26", "2016-11-20"] {
+        let (_, answer) = enter(&alice, number("revenue", date, 1.0)).await;
+        assert_eq!(answer["code"], "numberDateOutOfRange", "{date}");
+    }
+    let (_, malformed) = enter(&alice, number("revenue", "yesterday", 1.0)).await;
+    assert_eq!(
+        malformed["code"], "invalid",
+        "a reason the list has no word for"
+    );
     assert_eq!(
         enter(&alice, number("revenue", "2026-11-25", 1.0)).await.0,
         StatusCode::OK,
@@ -355,8 +364,9 @@ async fn a_kpi_keeps_at_most_5000_numbers() {
         .unwrap();
     let file = alice.data_dir().join("outcomes").join("acme.jsonl");
     std::fs::write(&file, lines.join("\n") + "\n").unwrap();
-    let (status, _) = enter(&alice, number("revenue", "2026-11-21", 1.0)).await;
+    let (status, full) = enter(&alice, number("revenue", "2026-11-21", 1.0)).await;
     assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(full["code"], "observationsFull");
     let (status, _) = enter(&alice, number("activation", "2026-11-21", 1.0)).await;
     assert_eq!(status, StatusCode::OK, "the limit is for each KPI");
 }
@@ -379,7 +389,7 @@ async fn the_numbers_are_in_a_private_file_and_nowhere_else_the_node_serves() {
         assert!(!answer.to_string().contains("1234567"), "{path}");
     }
     let definition =
-        serde_json::to_string(&alice.node.store().load_org(&id("acme")).unwrap()).unwrap();
+        serde_json::to_string(&alice.node.store().load_org(&id("acme")).unwrap().unwrap()).unwrap();
     assert!(
         !definition.contains("1234567"),
         "the signed definition holds no number"

@@ -1,4 +1,5 @@
 //! The open item, drawn: what opening, going back, folding and a later read show.
+use super::element_ids::row_ending;
 use super::tests::{Answer, Harness, fixture, inbox, start};
 use desktop_client::Error;
 use desktop_words::Words;
@@ -6,7 +7,7 @@ use gpui::{TestAppContext, px, size};
 use serde_json::{Value, json};
 
 /// The fixture team, its first request carrying these posts and fields; `r-2` stays as it is.
-fn team(posts: Vec<Value>, fields: Value) -> Answer {
+pub(super) fn team(posts: Vec<Value>, fields: Value) -> Answer {
     let mut body = fixture("team-snapshot-local.json");
     let request = &mut body["view"]["requests"][0];
     request["thread"] = json!(posts);
@@ -30,7 +31,7 @@ fn row(app: &mut Harness<'_>, id: &str) -> &'static str {
     let row = app
         .row_ids()
         .into_iter()
-        .find(|row| row.ends_with(&format!("-{id}")))
+        .find(|row| row.ends_with(&row_ending(id)))
         .unwrap_or_else(|| panic!("no row for {id}"));
     Box::leak(row.into_boxed_str())
 }
@@ -64,6 +65,42 @@ fn opening_a_row_shows_the_request_beside_the_list_and_focuses_its_title(cx: &mu
         "side by side there is nothing to go back to"
     );
     assert!(is_focused(&mut app, true));
+}
+
+/// The line that says to open a request points at rows: beside a list being read or an empty one, the item's place is
+/// blank.
+#[gpui::test]
+fn the_line_to_open_a_request_is_said_only_beside_rows_to_open(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, inbox(vec![]));
+    assert!(app.shows("inbox-loading"));
+    assert!(!app.shows("inbox-nothing-open"), "beside a list being read");
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-empty"));
+    assert!(!app.shows("inbox-nothing-open"), "beside an empty list");
+}
+
+#[gpui::test]
+fn beside_a_list_that_could_not_be_read_the_items_place_is_blank(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, Answer::Fail(Error::Transport));
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-unreadable"));
+    assert!(!app.shows("inbox-nothing-open"));
+}
+
+#[gpui::test]
+fn beside_rows_all_hidden_by_a_condition_the_items_place_is_blank(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, inbox(vec!["r-1"]));
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-nothing-open"), "beside a row to open");
+    app.view.update(&mut *app.visual, |view, cx| {
+        view.inbox = view
+            .inbox
+            .with_filters(view.inbox.filters().with_query("nothing like it"));
+        cx.notify();
+    });
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-no-match"));
+    assert!(!app.shows("inbox-nothing-open"));
 }
 
 #[gpui::test]
@@ -129,7 +166,12 @@ fn six_posts_or_fewer_have_no_fold_and_no_jump(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_jump_scrolls_to_the_first_explanation(cx: &mut TestAppContext) {
     let posts = (0..8).map(|index| post(index, None)).collect();
-    let mut app = start(cx, Words::English, team(posts, json!({})));
+    // An explanation taller than the window, so that the jump to its top is not stopped by the end of the item.
+    let long = (0..80)
+        .map(|line| format!("line {line} of the first explanation"))
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let mut app = start(cx, Words::English, team(posts, json!({"context": long})));
     app.visual.simulate_resize(size(px(1000.), px(400.)));
     app.visual.run_until_parked();
     let first = row(&mut app, "r-1");
@@ -144,6 +186,18 @@ fn the_jump_scrolls_to_the_first_explanation(cx: &mut TestAppContext) {
     assert!(
         offset(&mut app) < px(0.),
         "the item scrolled down to the first explanation"
+    );
+    // The first explanation's top is at the top of the item, not the post before it: a jump one item short would
+    // leave that post's height above it.
+    let top = app
+        .visual
+        .debug_bounds("inbox-first-post")
+        .expect("drawn")
+        .origin
+        .y;
+    assert!(
+        top.abs() < px(2.),
+        "the first explanation starts at {top:?}"
     );
 }
 
@@ -179,7 +233,9 @@ fn the_people_kept_waiting_are_said_and_a_relayed_request_is_not_listed(cx: &mut
     let mut app = start(cx, Words::English, answer);
     app.visual.run_until_parked();
     assert!(
-        !app.row_ids().iter().any(|row| row.ends_with("-relayed")),
+        !app.row_ids()
+            .iter()
+            .any(|row| row.ends_with(&row_ending("relayed"))),
         "a request relayed to the owner is not one the desktop says someone else answers"
     );
     let first = row(&mut app, "r-1");
@@ -252,8 +308,10 @@ fn a_failed_read_keeps_the_item_and_one_without_it_closes_it(cx: &mut TestAppCon
     assert!(app.shows("inbox-nothing-open"));
 }
 
+/// A time the node wrote that cannot be read is said with the web's word, never as written; the line that says who
+/// raised the request is the word alone, and the item around it is still drawn.
 #[gpui::test]
-fn a_time_not_in_the_protocols_form_is_not_drawn(cx: &mut TestAppContext) {
+fn a_time_not_in_the_protocols_form_is_said_with_the_webs_word(cx: &mut TestAppContext) {
     let written = "2026-01-02\u{202E}Z00:00:00T";
     let mut app = start(
         cx,
@@ -267,26 +325,25 @@ fn a_time_not_in_the_protocols_form_is_not_drawn(cx: &mut TestAppContext) {
     let first = row(&mut app, "r-1");
     app.click(first);
     assert!(app.shows("inbox-item-title"));
+    assert!(app.shows("inbox-first-post"));
     let view = app.view.clone();
     let (unreadable, readable) = app.visual.update(|_, cx| {
         let view = view.read(cx);
-        let unreadable: Vec<_> = [
-            "",
-            "x",
-            "9999999999999999",
-            "2026-13-45T25:00:00Z",
-            "2026-01-02T00:00:00\u{202E}Z",
-        ]
-        .into_iter()
-        .map(|at| (at, view.when(at)))
-        .collect();
-        (unreadable, view.when("2026-01-02T00:00:00Z"))
+        let unreadable: Vec<_> = ["", "x", "9999999999999999", "2026-13-45T25:00:00Z", written]
+            .into_iter()
+            .map(|at| (at, view.time(at), view.raised("bob", at)))
+            .collect();
+        let at = "2026-01-02T00:00:00Z";
+        (unreadable, (view.time(at), view.raised("bob", at)))
     });
-    for (at, drawn) in unreadable {
+    for (at, time, raised) in unreadable {
+        assert_eq!(time, "Time not known", "{at:?} drawn bare");
         assert_eq!(
-            drawn, None,
-            "{at:?}: what the node wrote is never drawn in a time's place"
+            raised, "Time not known",
+            "{at:?} in the line of who raised it"
         );
     }
-    assert!(readable.is_some());
+    let (time, raised) = readable;
+    assert_ne!(time, "Time not known");
+    assert!(raised.contains("bob") && raised.contains(&time), "{raised}");
 }

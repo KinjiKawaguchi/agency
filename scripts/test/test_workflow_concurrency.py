@@ -3,7 +3,9 @@
 Runner time is shared, so a pull request's older runs must not go on after its head moved. But a run for a commit of main (a push) or for a merge group
 is a verdict on that commit, and a later one must not cancel it, nor push it out of the queue: GitHub keeps one running and one waiting run
 per group, and a newer waiting run replaces the older one, so those runs get a group of their own (the commit). A run by hand is not cancelled,
-but two of them on one commit share that group, and the newer replaces the one that waits.
+but two of them on one commit share that group, and the newer replaces the one that waits. The exception is the run after a push to main of the
+workflows in TESTS_ONLY_THE_NEWEST_PUSH (`main.yml`, which calls the checks of main, and the ones that run only on main): a train puts several commits on main
+at once, and only the newest is tested.
 
 The test reads each workflow's `concurrency` and evaluates its group and `cancel-in-progress` for the events that workflow listens to. The
 workflows that a push or a merge group starts call others (`uses: ./.github/workflows/...`), and a called workflow's own `concurrency` counts for those
@@ -12,6 +14,7 @@ runs too, so the callees, and theirs, are held to the same rule as the workflow 
 
 from __future__ import annotations
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -23,22 +26,26 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 # Workflows whose runs on push are not verdicts on a commit: release-please acts on the newest main, and the one waiting run is the newest. It calls the
 # release workflows with a tag, whose groups are the tag's, so they are left out with it.
 ACTS_ON_THE_NEWEST_PUSH = {'release-please.yml'}
+# Workflows whose runs on push are about the newest commit of main only: a train puts several commits on main at once, and the checks of each would run side by
+# side. Their calls (the workflows they call) are still verdicts of their own, and a merge group or a run by hand is not cancelled.
+TESTS_ONLY_THE_NEWEST_PUSH = {'main.yml', 'apple-optimized.yml', 'desktop-windows.yml'}
 
 QUOTED = re.compile(r"('(?:[^']*)')")
 NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_.]*')
+FUNCTIONS = ('and', 'or', 'not', 'True', 'False', 'startsWith', 'fromJSON')
 
 
 def evaluate(expression: str, context: dict[str, str]) -> object:
-    """The `${{ }}` expressions of a concurrency block: names of the context, strings, `==`, `!=`, `&&`, `||`, as GitHub reads them (a missing name is '')."""
+    """The `${{ }}` expressions of a concurrency block: names of the context, strings, `==`, `!=`, `!`, `&&`, `||`, `startsWith`, `fromJSON`, as GitHub reads them (a missing name is '')."""
     pieces = QUOTED.split(expression)
     python = ''
     for index, piece in enumerate(pieces):
         if index % 2:
             python += piece
             continue
-        piece = piece.replace('&&', ' and ').replace('||', ' or ')
-        python += NAME.sub(lambda found: found.group() if found.group() in ('and', 'or', 'not', 'True', 'False') else f'ctx.get({found.group()!r}, "")', piece)
-    return eval(python, {'__builtins__': {}}, {'ctx': context})  # noqa: S307 - the workflows of this repository, in a test
+        piece = piece.replace('&&', ' and ').replace('||', ' or ').replace('!=', '\0').replace('!', ' not ').replace('\0', '!=')
+        python += NAME.sub(lambda found: found.group() if found.group() in FUNCTIONS else f'ctx.get({found.group()!r}, "")', piece)
+    return eval(python, {'__builtins__': {}}, {'ctx': context, 'startsWith': lambda text, prefix: str(text).startswith(str(prefix)), 'fromJSON': json.loads})  # noqa: S307 - the workflows of this repository, in a test
 
 
 def render(template: object, context: dict[str, str]) -> object:
@@ -60,15 +67,17 @@ def triggers(document: dict) -> set[str]:
     return {on} if isinstance(on, str) else set(on)
 
 
-def event(name: str, number: str = '', sha: str = 'a', inputs_tag: str = '') -> dict[str, str]:
-    """What a workflow sees when `name` starts it: a pull request has its number and a merge ref; the rest have the branch and a commit."""
-    context = {'github.event_name': name, 'github.workflow': 'w', 'github.sha': sha, 'inputs.tag': inputs_tag}
+def event(name: str, number: str = '', sha: str = 'a', inputs_tag: str = '', workflow: str = 'w', ref: str = 'refs/heads/main') -> dict[str, str]:
+    """What a workflow sees when `name` starts it: a pull request has its number and a merge ref; the rest have the branch (`ref`) and a commit.
+
+    `workflow` is the name of the workflow that was started: a called workflow sees its caller's, not its own."""
+    context = {'github.event_name': name, 'github.workflow': workflow, 'github.sha': sha, 'inputs.tag': inputs_tag}
     if name == 'pull_request':
         context.update({'github.event.pull_request.number': number, 'github.ref': f'refs/pull/{number}/merge'})
     elif name == 'merge_group':
         context['github.ref'] = f'refs/heads/gh-readonly-queue/main/pr-1-{sha}'
     else:
-        context['github.ref'] = 'refs/heads/main'
+        context['github.ref'] = ref
     return context
 
 
@@ -93,6 +102,47 @@ class OldRunsOfAPullRequestAreCancelled(unittest.TestCase):
                 self.assertNotEqual(first, other, 'two pull requests share a group: one cancels the other')
 
 
+class AnEditOrALabelWaitsForTheRunInsteadOfCancellingIt(unittest.TestCase):
+    """pr.yml and pr-changes.yml follow an edit that runs nothing (#2037): it must not cancel the run it repeats the result of."""
+
+    def cancels(self, name: str, action: str, **context: str) -> bool:
+        return group_and_cancel(load(name), {**event('pull_request', '7'), 'github.event.action': action, **context})[1]
+
+    def group(self, name: str, action: str, **context: str) -> object:
+        return group_and_cancel(load(name), {**event('pull_request', '7'), 'github.event.action': action, **context})[0]
+
+    def test_an_edit_of_the_body_and_a_label_no_check_reads_are_in_a_group_of_their_own_in_pr_changes_and_a_push_is_in_the_pull_requests(self) -> None:
+        """In the group of a push, such an event takes the place of the push's own run while that one waits, and the report of the push never runs (#3265)."""
+        push = self.group('pr-changes.yml', 'synchronize')
+        self.assertNotEqual(self.group('pr-changes.yml', 'edited'), push)
+        self.assertNotEqual(self.group('pr-changes.yml', 'labeled', **{'github.event.label.name': 'merge-ready'}), push)
+        self.assertEqual(self.group('pr-changes.yml', 'edited', **{'github.event.changes.title': 'x'}), push)
+        self.assertEqual(self.group('pr-changes.yml', 'labeled', **{'github.event.label.name': 'area:rust'}), push)
+        self.assertTrue(self.cancels('pr-changes.yml', 'synchronize'))
+        self.assertTrue(self.cancels('pr-changes.yml', 'edited'), 'a newer edit replaces an older one')
+
+    def test_an_edit_of_the_body_is_in_a_group_of_its_own_in_pr_yml_and_a_push_and_a_new_base_are_in_the_pull_requests(self) -> None:
+        """In the group of a push, an edit takes the place of the push's own run while that one waits, and its checks never run (agency#2222)."""
+        push = self.group('pr.yml', 'synchronize')
+        self.assertNotEqual(self.group('pr.yml', 'edited'), push)
+        self.assertEqual(self.group('pr.yml', 'edited', **{'github.event.changes.base': 'x'}), push)
+        self.assertTrue(self.cancels('pr.yml', 'edited'), 'a newer edit replaces an older one')
+        self.assertTrue(self.cancels('pr.yml', 'synchronize'))
+
+    def test_a_new_base_cancels_in_both_and_a_new_title_in_pr_changes_only(self) -> None:
+        for name in ('pr.yml', 'pr-changes.yml'):
+            with self.subTest(name):
+                self.assertTrue(self.cancels(name, 'edited', **{'github.event.changes.base': 'x'}))
+        self.assertTrue(self.cancels('pr-changes.yml', 'edited', **{'github.event.changes.title': 'x'}))
+
+    def test_a_label_of_an_area_is_in_the_group_of_the_push_and_another_label_is_not(self) -> None:
+        push = self.group('pr-changes.yml', 'synchronize')
+        for action in ('labeled', 'unlabeled'):
+            with self.subTest(action):
+                self.assertEqual(self.group('pr-changes.yml', action, **{'github.event.label.name': 'area:rust'}), push)
+                self.assertNotEqual(self.group('pr-changes.yml', action, **{'github.event.label.name': 'merge-ready'}), push)
+
+
 def callees(name: str, seen: frozenset[str] = frozenset()) -> list[str]:
     """The workflows that `name` calls, and those they call, each once."""
     found: list[str] = []
@@ -113,9 +163,12 @@ class OtherRunsAreNeverCancelled(unittest.TestCase):
         document = load(name)
         if name in ACTS_ON_THE_NEWEST_PUSH or 'concurrency' not in document:
             return
+        if started_by == name and name in TESTS_ONLY_THE_NEWEST_PUSH and event_name == 'push':
+            return  # NewestPushToMain
+        caller = load(started_by).get('name', started_by)
         with self.subTest(f'{name} (from {started_by}) on {event_name}'):
-            first, cancels = group_and_cancel(document, event(event_name, sha='a'))
-            second, _ = group_and_cancel(document, event(event_name, sha='b'))
+            first, cancels = group_and_cancel(document, event(event_name, sha='a', workflow=caller))
+            second, _ = group_and_cancel(document, event(event_name, sha='b', workflow=caller))
             self.assertFalse(cancels, 'a later run cancels the verdict on an earlier commit')
             self.assertNotEqual(first, second, 'two commits share a group: a waiting run is replaced by the newer one')
 
@@ -136,10 +189,101 @@ class OtherRunsAreNeverCancelled(unittest.TestCase):
                     self.assertIn('concurrency', document)
 
 
+class OnlyTheNewestCommitOfMainIsTested(unittest.TestCase):
+    """main.yml on a push to main: one group, and a newer push cancels the older run; a merge group and a run by hand keep a group of their own."""
+
+    def test_a_push_to_main_cancels_the_run_of_the_commit_before_it(self) -> None:
+        for name in ('main.yml',):
+            with self.subTest(name):
+                first, cancels = group_and_cancel(load(name), event('push', sha='a'))
+                second, _ = group_and_cancel(load(name), event('push', sha='b'))
+                self.assertTrue(cancels, 'a newer push to main leaves the older run going')
+                self.assertEqual(first, second, 'two commits of main are in two groups: the older run is not cancelled')
+
+    def test_the_group_of_main_is_not_the_group_of_a_pull_request_or_a_commit(self) -> None:
+        document = load('main.yml')
+        main, _ = group_and_cancel(document, event('push', sha='a'))
+        self.assertNotEqual(main, group_and_cancel(document, event('pull_request', '7', sha='a'))[0])
+        self.assertNotEqual(main, group_and_cancel(document, event('merge_group', sha='a'))[0])
+        self.assertNotEqual(main, group_and_cancel(document, event('workflow_dispatch', sha='a'))[0])
+
+    def test_a_merge_group_and_a_run_by_hand_are_not_cancelled_and_have_a_group_for_each_commit(self) -> None:
+        for event_name in ('merge_group', 'workflow_dispatch'):
+            with self.subTest(event_name):
+                first, cancels = group_and_cancel(load('main.yml'), event(event_name, sha='a'))
+                second, _ = group_and_cancel(load('main.yml'), event(event_name, sha='b'))
+                self.assertFalse(cancels)
+                self.assertNotEqual(first, second)
+
+    def test_what_main_yml_calls_still_never_cancels_a_verdict(self) -> None:
+        for callee in callees('main.yml'):
+            document = load(callee)
+            if 'concurrency' in document:
+                with self.subTest(callee):
+                    self.assertFalse(group_and_cancel(document, event('push', sha='a'))[1])
+
+
+class NewestPushToMain(unittest.TestCase):
+    """The workflows that run on a push to main and are not main.yml: the run of an older commit of a train is replaced by the one of the newest. Nothing else
+    changes: a night's run, a run by hand, a merge group and a call by another workflow (a release of the same commit) keep the commit's group and are never
+    cancelled by a push."""
+
+    ONLY_ON_MAIN = sorted(TESTS_ONLY_THE_NEWEST_PUSH - {'main.yml'})
+    BOTH = ONLY_ON_MAIN
+
+    def started_by_itself(self, name: str, sha: str = 'a', **more: str) -> tuple[object, bool]:
+        document = load(name)
+        return group_and_cancel(document, event('push', sha=sha, workflow=document['name'], **more))
+
+    def test_a_push_to_main_cancels_the_run_of_the_commit_before_it(self) -> None:
+        for name in self.ONLY_ON_MAIN:
+            with self.subTest(name):
+                first, cancels = self.started_by_itself(name, 'a')
+                second, _ = self.started_by_itself(name, 'b')
+                self.assertTrue(cancels, 'a newer push to main leaves the older run going')
+                self.assertEqual(first, second, 'two commits of main are in two groups: the older run is not cancelled')
+
+    def test_a_pull_request_a_merge_group_and_a_commit_are_other_groups_than_main(self) -> None:
+        for name in self.BOTH:
+            document = load(name)
+            main, _ = self.started_by_itself(name)
+            with self.subTest(name):
+                self.assertNotEqual(main, group_and_cancel(document, event('pull_request', '7', workflow='pr'))[0])
+                self.assertNotEqual(main, group_and_cancel(document, event('merge_group', workflow='pr'))[0])
+                self.assertNotEqual(main, group_and_cancel(document, event('workflow_dispatch', workflow=document['name']))[0])
+
+    def test_a_night_a_hand_a_merge_group_and_a_tag_keep_the_commits_group_and_are_not_cancelled(self) -> None:
+        for name in self.BOTH:
+            document = load(name)
+            started = triggers(document) & {'schedule', 'workflow_dispatch', 'merge_group'}
+            for event_name in sorted(started) + ['push on a tag']:
+                with self.subTest(f'{name} on {event_name}'):
+                    context = (lambda sha: event('push', sha=sha, workflow=document['name'], ref='refs/tags/v1.0.0')) if event_name == 'push on a tag' \
+                        else (lambda sha: event(event_name, sha=sha, workflow=document['name']))
+                    first, cancels = group_and_cancel(document, context('a'))
+                    second, _ = group_and_cancel(document, context('b'))
+                    self.assertFalse(cancels, 'a later run cancels the verdict on an earlier commit')
+                    self.assertNotEqual(first, second, 'two commits share a group: a waiting run is replaced by the newer one')
+
+    def test_a_call_by_another_workflow_is_the_verdict_it_was_made_for_even_on_a_push_to_main(self) -> None:
+        # The Windows checks and a release call desktop-prototype.yml on a push to main (or a tag), and a called workflow sees its caller's name.
+        for name in self.BOTH:
+            for caller in sorted({'desktop-windows', 'Release please', 'pr'} - {load(name)['name']}):
+                with self.subTest(f'{name} called by {caller}'):
+                    first, cancels = group_and_cancel(load(name), event('push', sha='a', workflow=caller))
+                    second, _ = group_and_cancel(load(name), event('push', sha='b', workflow=caller))
+                    self.assertFalse(cancels)
+                    self.assertNotEqual(first, second)
+
+    def test_a_workflow_with_a_night_that_is_not_started_by_one_has_the_name_the_group_reads(self) -> None:
+        for name in self.BOTH:
+            self.assertIn(f"github.workflow == '{load(name)['name']}'", load(name)['concurrency']['group'], 'a renamed workflow no longer finds its own push')
+
+
 class TheCallees(unittest.TestCase):
     def test_a_workflow_is_followed_to_the_ones_it_calls_and_they_to_theirs(self) -> None:
-        self.assertIn('rust.yml', callees('ci.yml'))
-        self.assertIn('web.yml', callees('ci.yml'))
+        self.assertIn('rust.yml', callees('main.yml'))
+        self.assertIn('web.yml', callees('main.yml'))
         self.assertEqual(callees('rust.yml'), [])
 
     def test_a_cancelling_group_in_a_called_workflow_is_found(self) -> None:

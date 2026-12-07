@@ -9,5 +9,6 @@ export const rootChanges: Messages['desk']['rootChanges'] = {
   addMember: (label, member) => `組織のメンバー ${label}（${member}）の追加`,
   addDevice: (label, member) => `${member} のブラウザやアプリ「${label}」の追加`,
   removeDevice: (device, member) => `${member} のブラウザやアプリ ${device} の取り外し`,
+  renameDevice: (device, label, member) => `${member} のブラウザやアプリ ${device} の名前を「${label}」に変える`,
   command: ['まとめて署名するには、組織の鍵のノードで ', ' を実行してください。'],
 }

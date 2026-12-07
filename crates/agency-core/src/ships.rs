@@ -13,14 +13,14 @@ use std::collections::BTreeMap;
 pub(crate) type Shipped = BTreeMap<(Id, String), Timestamp>;
 
 /// What the ledger holds for the org: the first record of each epic.
-pub(crate) fn remembered(node: &Node, org: &Id) -> Shipped {
+pub(crate) fn remembered(node: &Node, org: &Id) -> Result<Shipped> {
     let mut first = Shipped::new();
-    for record in node.store().ships(org) {
+    for record in node.store().ships(org)? {
         first
             .entry((record.team, record.epic))
             .or_insert(record.shipped_at);
     }
-    first
+    Ok(first)
 }
 
 /// The views, as this node has them, of the teams of `definition` whose plan has aims: read from the
@@ -29,7 +29,7 @@ pub(crate) fn remembered(node: &Node, org: &Id) -> Shipped {
 pub(crate) async fn aimed_views(
     node: &Node,
     definition: &OrgDefinition,
-) -> BTreeMap<Id, Option<TeamView>> {
+) -> Result<BTreeMap<Id, Option<TeamView>>> {
     let mut views = BTreeMap::new();
     let aimed = definition.teams().filter(|place| {
         place
@@ -42,12 +42,12 @@ pub(crate) async fn aimed_views(
             Some(hosted) => runtime_view(node, &hosted).await.ok(),
             None => node
                 .store()
-                .load_replica(&definition.org, &place.id)
+                .load_replica(&definition.org, &place.id)?
                 .and_then(|replica| replica.view),
         };
         views.insert(place.id.clone(), view);
     }
-    views
+    Ok(views)
 }
 
 /// The time an epic's last child was finished, when `view` lists the epic and says so.
@@ -66,7 +66,7 @@ pub(crate) fn remember(
     definition: &OrgDefinition,
     views: &BTreeMap<Id, Option<TeamView>>,
 ) -> Result<Shipped> {
-    let mut known = remembered(node, &definition.org);
+    let mut known = remembered(node, &definition.org)?;
     for place in definition.teams() {
         let (Some(plan), Some(Some(view))) = (&place.plan, views.get(&place.id)) else {
             continue;
@@ -95,11 +95,11 @@ pub async fn record_all(node: &Node) -> Result<()> {
     let account = node.account();
     for doc in node
         .store()
-        .orgs()
+        .read_orgs()?
         .into_iter()
         .filter(|doc| doc.body.member(&account).is_some())
     {
-        let views = aimed_views(node, &doc.body).await;
+        let views = aimed_views(node, &doc.body).await?;
         remember(node, &doc.body, &views)?;
     }
     Ok(())

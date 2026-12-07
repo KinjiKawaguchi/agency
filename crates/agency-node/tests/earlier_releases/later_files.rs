@@ -4,7 +4,7 @@
 //! fails. What a snapshot cannot hold (a retry, a runtime release that says its version) is written by hand as
 //! the release's types write it.
 use super::{
-    damaged, damaged_in, file_name, id, json_files, parse_file, rewrite, sorted_entries, stem,
+    damaged, file_name, id, json_files, parse_file, rewrite, sorted_entries, stem,
 };
 use agency_adapters::files::DataDir;
 use agency_core::ports::{AboutStore, AuditStore, OwnOriginStore, PushStore};
@@ -104,6 +104,13 @@ fn check_push_retries(store: &dyn PushStore, data: &Path) -> Result<(), String> 
         .ok_or("push-retries.json is not a list")?;
     let read: Vec<Value> = store
         .push_retries()
+        .map_err(|error| {
+            format!(
+                "push-retries.json holds {} retries and the node reads none: {}",
+                written.len(),
+                error.message
+            )
+        })?
         .iter()
         .map(|retry| serde_json::to_value(retry).unwrap())
         .collect();
@@ -127,7 +134,13 @@ fn check_runtime_releases(store: &DataDir, data: &Path) -> Result<(), String> {
     let written = written
         .as_object()
         .ok_or("runtime-releases.json is not a map")?;
-    let read = agency_adapters::runtime_releases::read(store);
+    let read = agency_adapters::runtime_releases::read(store).map_err(|error| {
+        format!(
+            "runtime-releases.json holds {} teams and the node reads none: {}",
+            written.len(),
+            error.message
+        )
+    })?;
     if read.len() != written.len() {
         return Err(format!(
             "runtime-releases.json holds {} teams and the node reads {}",
@@ -169,7 +182,13 @@ fn check_peer_abouts(store: &dyn AboutStore, data: &Path) -> Result<(), String> 
         let written = written
             .as_object()
             .ok_or_else(|| format!("about/{org}.json is not a map"))?;
-        let read = store.peer_abouts(&org);
+        let read = store.peer_abouts(&org).map_err(|error| {
+            format!(
+                "about/{org}.json holds {} nodes and the node reads none: {}",
+                written.len(),
+                error.message
+            )
+        })?;
         if read.len() != written.len() {
             return Err(format!(
                 "about/{org}.json holds {} nodes and the node reads {}",
@@ -262,7 +281,7 @@ const V0_4_0_RETRY: &str = r#"[{
 fn a_retry_v0_4_0_wrote_is_read() {
     let result = damaged("alice", |data| {
         std::fs::write(data.join("push-retries.json"), V0_4_0_RETRY).unwrap();
-        let retries = DataDir::new(data.to_owned()).push_retries();
+        let retries = DataDir::new(data.to_owned()).push_retries().unwrap();
         assert_eq!(retries.len(), 1);
         assert_eq!(retries[0].key, "acme/app/request-1");
         assert_eq!(
@@ -296,14 +315,16 @@ fn a_runtime_release_v0_4_0_wrote_with_its_version_is_read() {
     assert_eq!(result, Ok(1));
 }
 
-/// The day file of v0.7.0's record of applied decisions, in a copy of its snapshot.
+/// The one day file of the record of applied decisions that a snapshot holds, in a copy of it.
 fn audit_day(data: &Path) -> std::path::PathBuf {
-    data.join("audit/acme/app/2026-11-30.jsonl")
+    let days = sorted_entries(&data.join("audit/acme/app"));
+    assert_eq!(days.len(), 1, "a snapshot holds one day of the record");
+    days.into_iter().next().unwrap()
 }
 
 #[test]
 fn an_audit_line_the_node_cannot_read_fails() {
-    let error = damaged_in("v0.7.0", "alice", |data| {
+    let error = damaged("alice", |data| {
         let text = std::fs::read_to_string(audit_day(data)).unwrap();
         let mut line: Value = serde_json::from_str(text.trim()).unwrap();
         line["kind"] = Value::from(7);
@@ -318,7 +339,7 @@ fn an_audit_line_the_node_cannot_read_fails() {
 
 #[test]
 fn an_audit_line_the_node_reads_differently_fails() {
-    let error = damaged_in("v0.7.0", "alice", |data| {
+    let error = damaged("alice", |data| {
         let text = std::fs::read_to_string(audit_day(data)).unwrap();
         let mut line: Value = serde_json::from_str(text.trim()).unwrap();
         line["a member the node does not know"] = Value::from(1);
@@ -335,7 +356,7 @@ fn an_audit_line_the_node_reads_differently_fails() {
 
 #[test]
 fn an_earlier_day_of_the_record_is_read_with_the_newest() {
-    let decisions = damaged_in("v0.7.0", "alice", |data| {
+    let decisions = damaged("alice", |data| {
         let text = std::fs::read_to_string(audit_day(data)).unwrap();
         let mut line: Value = serde_json::from_str(text.trim()).unwrap();
         line["id"] = Value::from("9aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
@@ -352,7 +373,7 @@ fn an_earlier_day_of_the_record_is_read_with_the_newest() {
 
 #[test]
 fn a_file_in_the_record_that_is_not_a_day_fails() {
-    let error = damaged_in("v0.7.0", "alice", |data| {
+    let error = damaged("alice", |data| {
         std::fs::write(data.join("audit/acme/app/notes.txt"), "x").unwrap();
     })
     .unwrap_err();

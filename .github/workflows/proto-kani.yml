@@ -1,14 +1,10 @@
 name: proto-kani
 
+# A pull request runs the proofs only when it changes what they read (pick-checks.py, the area `kani`: the protocol crate, the workspace's dependencies, the groups,
+# this workflow and the actions it uses), and a merge train always does. Main runs them after every push (main.yml calls this workflow): a break across pull requests is found
+# once per merge, and the run saves the cache the proofs restore (the build of the crate's dependencies under Kani), which a pull request and a train only restore. A run by
+# hand (`gh workflow run proto-kani.yml --ref main`) renews that build, which GitHub drops after seven days without a read.
 on:
-  pull_request:
-    paths:
-      - 'crates/agency-proto/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - '.github/workflows/proto-kani.yml'
-      - 'docs/proto-proofs.md'
-      - '.github/actions/**'
   workflow_dispatch:
   workflow_call:
 
@@ -16,26 +12,80 @@ permissions:
   contents: read
 
 concurrency:
-  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request cancels its older run, and a newer push to main cancels main.yml's run, and this call with it: a train puts several commits on main at once,
+  # and the tree of the newest holds the others. A run on main saves the caches at its end. A merge group and a run by hand are verdicts on their commit: each has the
+  # commit's group and is never cancelled.
+  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # One job for each group of harnesses in scripts/ci/kani-groups.json (agency#2484). The harnesses of a group run in one `cargo kani` on parallel threads, one for each, and
+  # the groups run on runners of their own: all seven in one job on a 4-CPU runner took 2.8 to 4.7 minutes of proof, since their solvers and preparations shared the four
+  # CPUs and the longest harness took 212 s against 75 s of solving alone. A group of three harnesses on the four CPUs lasts as long as its longest (docs/proto-proofs.md). pr-result counts
+  # the called workflow as a whole, so a failed group fails it. The names of the groups here are pinned to that file by scripts/test/test_kani_groups.py, and
+  # each job checks that the file's groups name exactly the harnesses of the crate, so that a new harness cannot be left out.
   proto-kani:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    # Advisory in the ruleset and merge daemon. Failed proofs remain visible in the checks list.
-    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [completion, chains, recovery-node, recovery-node-refused]
+    # A hosted runner, not the slots on freccia: the job waited 64 to 90 s for a slot of `freccia-linux` in 2 of 3 runs while the Rust tests held them, and on a
+    # hosted runner it starts in 2 to 8 s and proves in the same time (job 138 and 142 s, the proof 99 to 107 s; on freccia 151 to 225 s with 94 to 167 s of proof).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KANI_VERSION: '0.68.0'
+      # The nightly toolchain `cargo kani setup` installs for that version. Under another name the cache holds the bundle and not the toolchain, and the set-up
+      # below installs the toolchain again.
+      KANI_TOOLCHAIN: nightly-2026-08-21-x86_64-unknown-linux-gnu
+      # Kani builds with its own incremental state, 300 MB that no other build reads: it is left out of the cache.
+      CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-rust
+      - name: Check that the groups name the crate's harnesses
+        run: python3 -I -B scripts/ci/kani_groups.py check
+      - id: rust
+        uses: ./.github/actions/setup-rust
         with:
           cache: 'false'
+      # The verifier is installed in every job, not cached: restoring its 378 MB entry took 17 to 51 s on thalys (24 s the median) against 30 to 34 s to install it, and
+      # none on freccia, where the install takes 15 to 27 s (docs/proto-proofs.md).
       - name: Install the pinned verifier
         run: |
-          cargo install --locked kani-verifier --version 0.68.0
-          cargo kani setup
-      - name: Prove the bounded acceptance gates
+          set -euo pipefail
+          # Read the whole answer first: `grep -q` stops at the first line, and the program's second line then ends it with SIGPIPE, which `pipefail` takes as "not installed".
+          installed="$(cargo kani --version 2>/dev/null || true)"
+          if ! grep -q "^Kani Rust Verifier ${KANI_VERSION} " <<< "$installed"; then
+            # --force: a restored or older program may already be there, and cargo refuses to install over one.
+            cargo install --locked --force kani-verifier --version "$KANI_VERSION"
+          fi
+          if [ ! -d "$HOME/.kani/kani-${KANI_VERSION}" ] || [ ! -d "$HOME/.rustup/toolchains/${KANI_TOOLCHAIN}" ]; then
+            cargo kani setup
+          fi
+      # The crate's dependencies compiled for Kani, from the newest run of main (it obeys the runner's switch, AGENCY_RUST_CACHE=off, docs/ci-runners.md): a job compiles the crate itself, which the checkout gives new modification times, and
+      # the dependencies of the lock file only when they changed. One entry for each week, so that the churn of Cargo.lock does not fill the repository's caches.
+      - name: Name the week of the build that is kept
+        id: week
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build of main
+        if: steps.rust.outputs.cache == 'true'
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: |
+            target/kani
+            !target/kani/**/incremental
+          key: kani-build-${{ runner.os }}-${{ runner.arch }}-${{ env.KANI_VERSION }}-${{ steps.week.outputs.week }}
+          restore-keys: |
+            kani-build-${{ runner.os }}-${{ runner.arch }}-${{ env.KANI_VERSION }}-
+      - name: Prove the bounded acceptance gates (${{ matrix.group }})
+        env:
+          GROUP: ${{ matrix.group }}
         run: |
-          cargo kani -p agency-proto --lib -Z stubbing --harness proofs:: --output-format terse
+          set -o pipefail
+          python3 -I -B scripts/ci/kani_groups.py harness-args "$GROUP" > "$RUNNER_TEMP/harnesses"
+          mapfile -t harnesses < "$RUNNER_TEMP/harnesses"
+          # One thread for each harness of the group, and no group has more than five: the four CPUs are not shared by more solvers than they have.
+          cargo kani -p agency-proto --lib -Z stubbing "${harnesses[@]}" --output-format terse -j 5 | tee "$RUNNER_TEMP/kani.log"
+          python3 -I -B scripts/ci/kani_groups.py verified "$GROUP" < "$RUNNER_TEMP/kani.log"

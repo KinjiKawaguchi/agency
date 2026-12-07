@@ -1,0 +1,81 @@
+import Foundation
+import Testing
+
+/// The settings are the rows of what the owner keeps on this device: the confirmation before a decision is sent, the devices, and which row is open. The rules are tested in `AgencyModel`; the lines that connect them to a screen are in SwiftUI and app files that no test here compiles. A line that is missing leaves a
+/// screen that does not do what its rules say, and nothing else fails, so the source is read here, as `TicketsScreenGuardTests` does.
+@Suite("The app wires the settings")
+struct SettingsWiringGuardTests {
+    private static func rootURL(from file: String = #filePath) -> URL {
+        var url = URL(fileURLWithPath: file)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        return url
+    }
+
+    private static func read(_ path: String) throws -> String {
+        TicketsScreenGuardTests.code(try String(contentsOf: rootURL().appendingPathComponent(path), encoding: .utf8))
+    }
+
+    /// Lines that have to be in the source, each with why.
+    static let required: [(file: String, code: String, why: String)] = [
+        ("AgencyKit/Sources/AgencyUI/Settings/SettingsPages.swift", "SettingsSwitch(isOn: Binding(get: { confirmation.isRequired }, set: { confirmation.set(isRequired: $0) }))", "the settings' row is the same value as the checkbox"),
+        ("Shared/Shell/ShellScreen.swift", "confirmation: session.desk.confirmation,", "the settings are given the desk's confirmation"),
+        ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "let layout = InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact) if layout.isSplit {", "the settings follow the width and the size class, as the inbox does, never the device"),
+        ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "SettingsRowView(row: row, value: values.text(of: row), isSelected: row == selected) { open(row) }", "a row says its value from the model and is marked when it is the open one"),
+        ("Shared/Native/SettingsEntry.swift", "open: $open) { row in detail(row) }", "the settings entry is the screen of rows, with no sheet to close"),
+        ("Shared/Native/SettingsEntry.swift", "SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading)", "the speed row says the median of the last day, from what the node answered for it"),
+        ("Shared/Native/SettingsEntry.swift", "SettingsGroups.offering(speed: nodeSpeed)", "the speed row is the owner's: left out when the node refuses it, and when there is none (the rule is the model's)"),
+        ("Shared/Native/SettingsEntry.swift", ".task { await readSpeed() }", "the node is asked for the speed once the settings open"),
+        ("Shared/Native/SettingsEntry.swift", "await nodeSpeed.refresh(days: 1)", "the last day is read for the row without choosing it: the evaluation's period stays the owner's"),
+        ("Shared/Native/SettingsEntry.swift", "deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }", "the count of devices is said only once the list is read"),
+        ("AgencyKit/Sources/AgencyUI/Settings/SettingsPages.swift", "Text(confirmation.isRequired ? Ja.Settings.confirmShown : Ja.Settings.confirmHidden)", "the confirmation's screen says what the switch does now"),
+        ("Shared/Shell/ShellScreen.swift", "open: Binding(get: { model.router.settings ?? SettingsOpen() }, set: { model.router.settings = $0 })", "the settings' open row is the router's, so that a banner or a tapped notification opens the devices row"),
+        ("Shared/Shell/ShellScreen.swift", "devicesRow: AnyView(DevicesRow(model: model, session: session))", "the devices are a row of the settings, with the app's state of this device's key"),
+        ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) }))", "the stack of one column is derived from the one open row, so a change of width carries it over"),
+        ("Shared/Native/SettingsEntry.swift", "case .devices: devicesRow", "the devices row is the devices' own screen, with its cards and the way to make this device's key again"),
+        ("Shared/Native/SettingsEntry.swift", "SettingsHead(.node) NodeSubscriptionsSection(store: subscriptions) HomeNodeSwitcherSections(", "the home node's page draws the subscriptions the node runs on, between its head and the other nodes (the web's order)"),
+        ("Shared/Native/SettingsEntry.swift", ".task { await subscriptions.refresh() }", "the node is asked for its subscriptions once the settings open"),
+        ("Shared/Shell/ShellScreen.swift", "subscriptions: session.nodeSubscriptions,", "the settings are given the session's store of the home node's subscriptions, which reads the home node"),
+        ("Shared/Native/NativeSession.swift", "nodeSubscriptions = NodeSubscriptionsStore(source: client)", "the subscriptions of the settings are read from the home node's own client"),
+        ("App/Native/HomeShell.swift", "Ja.Device.label(isPad: UIDevice.current.userInterfaceIdiom == .pad)", "an iPad is listed as an iPad"),
+    ]
+
+    /// Lines that must not come back, each with why.
+    static let forbidden: [(file: String, code: String, why: String)] = [
+        ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "@State private var path", "the open row is one value (`open`); a stack of its own would disagree with the list beside it after a change of width"),
+        ("Shared/Shell/ShellScreen.swift", "DevicesScreen(", "the devices are a row of the settings, not a tab"),
+    ]
+
+    static func found(in files: [String: String]) -> [String] {
+        forbidden.filter { (files[$0.file] ?? "").contains($0.code) }.map { "\($0.file): \($0.code) (\($0.why))" }
+    }
+
+    static func missing(in files: [String: String]) -> [String] {
+        required.filter { !(files[$0.file] ?? "").contains($0.code) }.map { "\($0.file): \($0.code) (\($0.why))" }
+    }
+
+    @Test("every line that connects the settings is in the app")
+    func wired() throws {
+        var files: [String: String] = [:]
+        for path in Set(Self.required.map(\.file)) { files[path] = try Self.read(path) }
+        #expect(Self.missing(in: files).isEmpty, Comment(rawValue: Self.missing(in: files).joined(separator: "\n")))
+    }
+
+    @Test("no line that the settings must not have comes back")
+    func forbiddenAbsent() throws {
+        var files: [String: String] = [:]
+        for path in Set(Self.forbidden.map(\.file)) { files[path] = try Self.read(path) }
+        #expect(Self.found(in: files).isEmpty, Comment(rawValue: Self.found(in: files).joined(separator: "\n")))
+    }
+
+    @Test("the scan sees a file that misses a line and a file that has a banned one, and not a line in a comment")
+    func scanSees() {
+        let complete = Dictionary(grouping: Self.required, by: \.file).mapValues { $0.map(\.code).joined(separator: " ") }
+        #expect(Self.missing(in: complete).isEmpty)
+        let first = Self.required[0]
+        #expect(Self.missing(in: [first.file: ""]).contains { $0.contains(first.code) }, "a file without the line misses it")
+        #expect(Self.missing(in: [first.file: TicketsScreenGuardTests.code("// " + first.code)]).contains { $0.contains(first.code) }, "a line in a comment is not the line")
+        let banned = Self.forbidden[0]
+        #expect(Self.found(in: [banned.file: TicketsScreenGuardTests.code(banned.code)]).count == 1)
+        #expect(Self.found(in: [banned.file: TicketsScreenGuardTests.code("// " + banned.code)]).isEmpty, "a comment is not the line")
+    }
+}

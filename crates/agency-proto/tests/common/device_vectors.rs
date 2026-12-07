@@ -169,6 +169,32 @@ pub fn device_change_p256() -> serde_json::Value {
     })
 }
 
+/// A rename of a device (an op `rename` with the device's id and its new label), signed by an Ed25519 device
+/// (seed `09`, the laptop) and by the P-256 device (scalar `0b`), as a browser and the iPhone app sign one.
+pub fn device_change_rename() -> serde_json::Value {
+    let at = Timestamp::parse(AT).unwrap();
+    let rename = |device: &str, label: &str| DeviceChange {
+        org: id("acme"),
+        account: id("alice"),
+        op: DeviceOp::Rename {
+            device: id(device),
+            label: label.into(),
+        },
+        at: at.clone(),
+    };
+    let laptop_key = AccountKey::from_seed([9u8; 32]);
+    let by_laptop = rename("laptop", "Work laptop");
+    let signed = Signed::sign(Kind::Device, by_laptop.clone(), id("laptop"), &laptop_key).unwrap();
+    serde_json::json!({
+        "ed25519": {
+            "canonical": canonical_of(&by_laptop).unwrap(),
+            "signer": "laptop",
+            "signature": signed.signature,
+        },
+        "p256": p256_signed_change(&rename("tablet", "Work tablet 日本語")),
+    })
+}
+
 /// A member's message signed by the P-256 device (scalar `0b`), as the iPhone app and a browser sign one: the
 /// canonical JSON, the signer's device id, its public key, and the signature over `agency/v1/message`.
 pub fn message_p256(message: &agency_proto::Message) -> serde_json::Value {
@@ -186,6 +212,7 @@ pub fn message_p256(message: &agency_proto::Message) -> serde_json::Value {
         signature: signature.clone(),
         unit: None,
         sequence: None,
+        note: None,
     };
     assert!(signed.verify(Kind::Message, &public));
     assert!(!signed.verify(Kind::Envelope, &public));

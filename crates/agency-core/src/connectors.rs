@@ -54,28 +54,38 @@ impl Settled {
 }
 
 /// Why a KPI cannot take `connector`'s metric, when the org's definition lists the KPI and its unit does not
-/// fit. A KPI the definition does not list (yet) is no problem: the number waits for it.
-fn unit_mismatch(node: &Node, index: usize, connector: &Connector) -> Option<String> {
-    let doc = node.store().load_org(&connector.org)?;
-    let kpi = doc.body.kpis.iter().find(|kpi| kpi.id == connector.kpi)?;
+/// fit. A KPI the definition does not list (yet) is no problem: the number waits for it. A definition that cannot be
+/// read is an error: whether the unit fits is not known.
+fn unit_mismatch(
+    node: &Node,
+    index: usize,
+    connector: &Connector,
+) -> crate::error::Result<Option<String>> {
+    let Some(doc) = node.store().load_org(&connector.org)? else {
+        return Ok(None);
+    };
+    let Some(kpi) = doc.body.kpis.iter().find(|kpi| kpi.id == connector.kpi) else {
+        return Ok(None);
+    };
     if connector.metric.fits(&kpi.unit) {
-        return None;
+        return Ok(None);
     }
-    Some(format!(
+    Ok(Some(format!(
         "outcomes.connectors[{index}].metric: {} is a number of {}, and the KPI {} of {} is not",
         connector.metric.name(),
         connector.metric.unit_words(),
         connector.kpi,
         connector.org
-    ))
+    )))
 }
 
 /// The first connector whose metric does not fit its KPI's unit, as a message for the owner naming the
-/// setting. The node refuses to start with it.
+/// setting. The node refuses to start with it. A definition that cannot be read does not stop the start: each pass
+/// says it (`write_finished_days`).
 pub fn check_units(node: &Node) -> Result<(), String> {
     let config = node.config();
     for (index, connector) in config.outcomes.connectors.iter().enumerate() {
-        if let Some(message) = unit_mismatch(node, index, connector) {
+        if let Ok(Some(message)) = unit_mismatch(node, index, connector) {
             return Err(message);
         }
     }
@@ -138,10 +148,14 @@ fn value_of(metric: Metric, day: &DayNumbers) -> Option<f64> {
 }
 
 /// The finished days of the window that the KPI has no number for, oldest first.
-fn empty_days(node: &Node, connector: &Connector, today: &Date) -> Vec<Date> {
+fn empty_days(
+    node: &Node,
+    connector: &Connector,
+    today: &Date,
+) -> Result<Vec<Date>, crate::error::Error> {
     let have: BTreeSet<String> = node
         .store()
-        .observations(&connector.org)
+        .observations(&connector.org)?
         .into_iter()
         .filter(|one| one.kpi == connector.kpi)
         .map(|one| one.date.as_str().to_owned())
@@ -160,7 +174,7 @@ fn empty_days(node: &Node, connector: &Connector, today: &Date) -> Vec<Date> {
         }
         day = Some(current + agency_proto::clock::Duration::days(1));
     }
-    days
+    Ok(days)
 }
 
 /// Enters, for each connector, the numbers of the finished days that have none.
@@ -170,18 +184,44 @@ pub async fn write_finished_days(node: &Node) -> Pass {
     let today = Period::new(node.now(), node.utc_offset(), 1).last();
     let mut reads: BTreeMap<(Id, Id), Result<Read, String>> = BTreeMap::new();
     for (index, connector) in config.outcomes.connectors.iter().enumerate() {
-        if let Some(message) = unit_mismatch(node, index, connector) {
-            pass.refused.push(message);
-            continue;
+        match unit_mismatch(node, index, connector) {
+            Ok(None) => {}
+            Ok(Some(message)) => {
+                pass.refused.push(message);
+                continue;
+            }
+            Err(error) => {
+                pass.failures.push(format!(
+                    "outcomes.connectors[{index}]: no numbers entered this time: {}",
+                    error.message
+                ));
+                continue;
+            }
         }
-        let missing = empty_days(node, connector, &today);
+        let missing = match empty_days(node, connector, &today) {
+            Ok(missing) => missing,
+            Err(error) => {
+                let at = format!("outcomes.connectors[{index}]");
+                pass.failures
+                    .push(format!("{at}: no numbers entered this time: {error}"));
+                continue;
+            }
+        };
         let Some(hosted) = node.hosted(&connector.org, &connector.team) else {
             continue;
         };
-        let is_listed = node
-            .store()
-            .load_org(&connector.org)
-            .is_some_and(|doc| doc.body.kpis.iter().any(|kpi| kpi.id == connector.kpi));
+        let is_listed = match node.store().load_org(&connector.org) {
+            Ok(doc) => {
+                doc.is_some_and(|doc| doc.body.kpis.iter().any(|kpi| kpi.id == connector.kpi))
+            }
+            Err(error) => {
+                pass.failures.push(format!(
+                    "outcomes.connectors[{index}]: no numbers entered this time: {}",
+                    error.message
+                ));
+                continue;
+            }
+        };
         if missing.is_empty() || !is_listed {
             continue;
         }

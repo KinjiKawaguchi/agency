@@ -81,7 +81,7 @@ pub fn org_members(node: &Node, org: &Id) -> Result<OrgMembers> {
             "an answerer does not read the org's members",
         ));
     }
-    let guests = node.store().guests();
+    let guests = node.store().guests()?;
     let held = pending_root::waiting(node)?
         .iter()
         .filter(|change| &change.org == org)

@@ -50,15 +50,20 @@ done
 
 rows="$(mktemp)" runs="$(mktemp)" cut=""
 trap 'rm -f "$rows" "$runs"' EXIT
+# A pull request's checks run in pr.yml, and the run after each push to main in main.yml (and, for the week the window reaches back over, in ci.yml, the name it
+# was run under).
 for window in $windows; do
-  gh api "repos/$repo/actions/workflows/ci.yml/runs" --method GET -f "created=$window" -f per_page=100 --paginate \
-    | jq -r --arg window "$window" '.total_count as $total | .workflow_runs[] | [.id, .head_branch, .html_url, $total, $window] | @tsv' >> "$runs"
+  for workflow in pr.yml main.yml ci.yml; do
+    gh api "repos/$repo/actions/workflows/$workflow/runs" --method GET -f "created=$window" -f per_page=100 --paginate \
+      | jq -r --arg window "$window" '.total_count as $total | .workflow_runs[] | [.id, .head_branch, .html_url, $total, $window] | @tsv' >> "$runs"
+  done
 done
 while IFS=$'\t' read -r id branch url total window; do
   [ -n "$id" ] || continue
   [ "$total" -le 1000 ] || case "$cut" in *"$window"*) ;; *) cut="$cut $window ($total runs)" ;; esac
-  # The jobs that write a flaky report: named for the job of ci.yml alone before the checks became reusable workflows, `<job of ci.yml> / <job>` since.
-  jobs="$(gh api "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name | IN("rust", "web", "e2e", "rust / test", "web / test", "e2e / browser")) | .id')"
+  # The jobs that write a flaky report: named for the job of the push's workflow alone before the checks became reusable workflows, `<job of main.yml> / <job>` since,
+  # and `<job of pr.yml> / <job>` in a pull request's run. A job in parts (`e2e / browser (2)`) is one of its parts.
+  jobs="$(gh api "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name | test("^(rust|web|e2e)$|^(area-)?(rust / test|web / test|e2e / browser)( \\([^)]*\\))?$")) | .id')"
   for job in $jobs; do
     gh api "repos/$repo/check-runs/$job/annotations" --paginate \
       | jq -r --arg branch "$branch" --arg url "$url" '.[] | select(.title == "Flaky test") | [.message, $branch, $url] | @tsv' >> "$rows"
@@ -78,7 +83,7 @@ trap 'rm -f "$rows" "$runs" "$body"' EXIT
     echo "| Test | Times | In | Handed to |"
     echo "|---|---|---|---|"
     cut -f1 "$rows" | sort | uniq -c | sort -rn | while read -r times test; do
-      where="$(awk -F'\t' -v t="$test" '$1 == t { print $2 }' "$rows" | sort -u | head -n 3 | paste -sd',' - | sed 's/,/, /g')"
+      where="$(awk -F'\t' -v t="$test" '$1 == t { print $2 }' "$rows" | sort -u | sed -n 1,3p | paste -sd',' - | sed 's/,/, /g')"
       echo "| \`$test\` | $times | $where | $(owner_of "$test") |"
     done
     echo

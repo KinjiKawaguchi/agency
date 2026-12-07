@@ -13,7 +13,7 @@ use ts_rs::TS;
 
 /// What a client needs before it writes: the write token, and the node's clock, which an envelope's `at`
 /// must agree with.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Session {
@@ -22,6 +22,8 @@ pub struct Session {
     /// The node's time when it answered.
     pub now: Timestamp,
 }
+
+crate::debug_redacting!(Session { now } redacts [write_token]);
 
 /// The node's account and everything it can reach.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -229,6 +231,12 @@ pub struct TeamRef {
     /// The viewer's name in the team runtime. Absent when the team does not address the viewer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viewer: Option<String>,
+    /// The team's repository on github.com, written `owner/name`, so that a client links a bare `#123` in the team's
+    /// text to its issue or pull request. Given only for a team on this node that has exactly one repository and no
+    /// other GitHub host; absent for one with none or several, for a GitHub Enterprise Server, for a team on
+    /// another node (this node does not know where it delivers from), and in a guest's `Me`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -295,6 +303,11 @@ pub enum SnapshotSource {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         error: Option<String>,
+        /// Why that read failed, as a code (docs/protocol.md, "Reason codes"): a client says it in its viewer's
+        /// language and draws no `error` when it has one. Left out with no `error`, and by a node that gives none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        error_code: Option<crate::reason::ReasonCode>,
     },
 }
 
@@ -347,7 +360,7 @@ pub enum FundingKind {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[ts(export, optional_fields)]
 pub struct UsageWindow {
     pub name: UsageWindowName,
     /// The window's length: 5 for `fiveHour`, 168 for `sevenDay`.
@@ -355,6 +368,40 @@ pub struct UsageWindow {
     /// Percent of the window used, rounded to an integer.
     pub utilization: u32,
     pub resets_at: Timestamp,
+    /// Where the window is going, as the node's own client answer gives it (`Me.funding`); left out of what a node
+    /// tells another node, and when the window's reset has passed (the reading is out of date).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forecast: Option<WindowForecast>,
+}
+
+/// What a window's use so far says of its reset (docs/protocol.md, "Where a window is going").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct WindowForecast {
+    /// Percent of the window used at its reset if the pace so far holds, rounded to an integer; it can pass 100.
+    pub projected_at_reset: u32,
+    /// When the window is full at that pace, when that is before its reset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub full_at: Option<Timestamp>,
+    /// Whether the projection is from a pace: at least 2% of the window has passed and some of it is used. Without a
+    /// pace the window is taken to end where it stands. Left out by a node that does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub has_pace: Option<bool>,
+    pub status: WindowStatus,
+}
+
+/// Whether the use of a window will leave some of it unused, will use it, or will pass it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum WindowStatus {
+    /// The window will end with a good part of it unused.
+    Unused,
+    /// The window will be used about as it is meant to be.
+    OnPace,
+    /// The window will be full before it resets.
+    WillRunOut,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -603,6 +650,9 @@ pub enum PushEvent {
     /// A team's node has not answered this node for 24 hours, or answers again after a notice of that. The notice
     /// names the org and the team by id, how many teams wait on the node, and never what the node said.
     TeamNode,
+    /// An agent's key signed a version of the org that the root's node took (`GET /api/orgs/<org>/history?by=agent`
+    /// lists them): the owner is told, in words the node wrote from the difference and never in the agent's.
+    Unit,
 }
 
 /// What a token gets when it names no kinds (what a token got before kinds existed).
@@ -611,7 +661,7 @@ pub fn default_push_events() -> Vec<PushEvent> {
 }
 
 /// An APNs device token to register for the owner's notifications.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export, optional_fields)]
 pub struct PushTokenInput {
@@ -630,8 +680,10 @@ pub struct PushTokenInput {
     pub device: Option<Id>,
 }
 
+crate::debug_redacting!(PushTokenInput { environment, label, events, device } redacts [token]);
+
 /// A registered device token. In a list, `token` holds only its last 8 characters.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PushToken {
@@ -666,6 +718,8 @@ pub struct PushToken {
     pub guest: Option<GuestRef>,
 }
 
+crate::debug_redacting!(PushToken { id, environment, label, registered_at, events, last_succeeded_at, last_failure, device, guest } redacts [token]);
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -685,7 +739,7 @@ pub struct VapidKey {
 }
 
 /// A browser's Web Push subscription to register for the owner's notifications.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export, optional_fields)]
 pub struct PushSubscriptionInput {
@@ -705,6 +759,8 @@ pub struct PushSubscriptionInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device: Option<Id>,
 }
+
+crate::debug_redacting!(PushSubscriptionInput { label, events, device } redacts [endpoint, p256dh, auth]);
 
 /// A registered Web Push subscription. The keys are never given back, and `endpoint` is shortened to its
 /// host and the last 8 characters of its path.

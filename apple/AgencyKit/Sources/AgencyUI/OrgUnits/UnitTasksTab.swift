@@ -13,6 +13,8 @@ struct UnitTasksTab: View {
     let unit: String
     let tickets: TicketsStore
     let onSignInAgain: () -> Void
+    /// Where the tab was entered from, when it was entered from the page of a member.
+    var start: TaskStart?
 
     /// Whether the org's tasks were read: they scroll on their own (the board's columns do), and what stands in their place scrolls here.
     private var isAnswered: Bool { tickets.orgs.first(where: { $0.id == org })?.answer != nil }
@@ -30,7 +32,10 @@ struct UnitTasksTab: View {
             if isAnswered { board } else { UnitTabScroll { board } }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .polling { await tickets.refresh() }
+        .polling {
+            await tickets.refresh()
+            await tickets.progress?.refresh(org: org)
+        }
     }
 
     /// What the last read says first: that the sign-in ended in it, or, for an org read before and not again, that the tasks below are the earlier ones and when they were read.
@@ -51,11 +56,11 @@ struct UnitTasksTab: View {
     private var board: some View {
         if let read = tickets.orgs.first(where: { $0.id == org }) {
             switch (read.answer, read.failure) {
-            case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer)
+            case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer, isWhole: !read.isStale, start: start, store: tickets)
             case (nil, let why?): FailedRegion(what: Ja.UnitTasks.what, why: why) { Task { await tickets.refresh() } }
             case (nil, nil): UnitTasksSkeleton()
             }
-        } else if case .failed(let why) = tickets.loading {
+        } else if let why = tickets.failureReason {
             FailedRegion(what: Ja.UnitTasks.what, why: why) { Task { await tickets.refresh() } }
         } else {
             UnitTasksSkeleton()
@@ -107,6 +112,17 @@ struct UnitTasksSkeleton: View {
     }
 }
 
+/// Where a unit's タスク tab is entered from outside it, from the page of a member: the task whose detail opens first (its way back is named for the member and leaves to their page), or the
+/// narrowing the tab starts with.
+struct TaskStart {
+    var task: UnitTask?
+    var filters: TaskFilters = .none
+    /// What the way back is named for.
+    var backName: String
+    /// Leaves to where the tab was entered from.
+    var onLeave: () -> Void
+}
+
 /// The tasks and the projects of a unit: the tickets of every team that runs in it or under it, merged, as a list by state or as the projects with how far each is. A team that did not
 /// answer is named, never counted as having none. What is cut from the answer is worked out when the view is made, and not again for a switch or a narrowing; the parent makes the view again when its own body runs, so a new read, or anything else that runs the parent, works it out again.
 struct UnitTasksView: View {
@@ -121,27 +137,89 @@ struct UnitTasksView: View {
     @State private var filters: TaskFilters
     @State private var layout: Layout
     @State private var showDone: Bool
+    /// Whether the answer is whole for every team that answered: false while the last read failed and the tasks are the earlier ones.
+    private let isWhole: Bool
+    /// Where the priority of a task is decided from its detail; `nil` where the app has none, and the detail only shows it.
+    private let store: TicketsStore?
+    /// The org the answer is of: the node reads and decides by it.
+    private let org: String
+    /// The task whose detail is open, as it was last read; the one that was opened last, kept after the way back (marked in the list and the board); and the row the way back gives the screen reader's focus.
+    @State private var opened: UnitTask?
+    @State private var selected: String?
+    @State private var focusRequest: String?
+    /// Where the open detail was entered from, until its way back has been taken.
+    @State private var start: TaskStart?
 
     /// - Parameters:
     ///   - shown: the list the switch starts at.
     ///   - filters: the narrowings the tab starts with.
     ///   - layout: how the tasks are drawn when they are the ones shown.
     ///   - showDone: whether the board has the column of the finished tasks.
+    ///   - isWhole: whether the answer is whole: a task that a whole answer no longer has closes its detail.
+    ///   - opened: the task whose detail is open to start with.
     init(
         chart: OrgChartAnswer, tree: UnitTree, unit: String, answer: OrgTicketsAnswer, shown: Shown = .tasks, filters: TaskFilters = .none,
-        layout: Layout = .list, showDone: Bool = false
+        layout: Layout = .list, showDone: Bool = false, isWhole: Bool = true, opened: UnitTask? = nil, start: TaskStart? = nil, store: TicketsStore? = nil
     ) {
         self.chart = chart
+        self.isWhole = isWhole
+        self.store = store
+        self.org = answer.org
         let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))
         self.scoped = scoped
         items = UnitTaskItems.items(of: scoped.teams)
         _shown = State(initialValue: shown)
-        _filters = State(initialValue: filters)
+        _filters = State(initialValue: start?.filters ?? filters)
         _layout = State(initialValue: layout)
         _showDone = State(initialValue: showDone)
+        _opened = State(initialValue: start?.task ?? opened)
+        _selected = State(initialValue: (start?.task ?? opened)?.key)
+        // Only a task opened from a page has a way back to it; a narrowing alone starts the tab where it is.
+        _start = State(initialValue: start?.task == nil ? nil : start)
     }
 
     var body: some View {
+        Group {
+            switch opened.map(resolution) {
+            case .shown(let task)?:
+                UnitTabScroll {
+                    UnitTaskDetailView(task: task, teamName: label(of: task.team), unanswered: scoped.unavailable.first { $0.team == task.team }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: close, backName: start?.backName ?? Ja.UnitTasks.Detail.back)
+                        .onChange(of: task) { _, now in opened = now }
+                }
+            case .closed?:
+                listing.onAppear(perform: close)
+            case nil:
+                listing
+            }
+        }
+        .environment(\.taskOpening, TaskOpening(selected: selected, focusRequest: focusRequest, open: open))
+    }
+
+    /// Whether the detail that is open is still there: a task that the whole answer for its team no longer has is gone, and one whose team did not answer stays as it was last read.
+    private func resolution(of task: UnitTask) -> UnitTaskDetail.Resolution {
+        let answered = !scoped.unavailable.contains { $0.team == task.team }
+        return UnitTaskDetail.resolve(key: task.key, in: items.tasks, lastRead: task, isWhole: isWhole && answered)
+    }
+
+    private func open(_ task: UnitTask) {
+        focusRequest = nil
+        selected = task.key
+        opened = task
+    }
+
+    /// The way back: to the list or the board it was opened from, with the screen reader on the row it came from.
+    private func close() {
+        focusRequest = selected
+        opened = nil
+        // A detail entered from a member's page goes back to it, once.
+        if let from = start {
+            start = nil
+            from.onLeave()
+        }
+    }
+
+    @ViewBuilder
+    private var listing: some View {
         // The team a task comes from is named only where tasks come from more than one team: in a unit of one team it would say the same on every row.
         let teamName: ((String) -> String)? = scoped.teams.count > 1 ? { label(of: $0) } : nil
         if scoped.hasTeam && !(items.tasks.isEmpty && items.projects.isEmpty) {
@@ -218,7 +296,7 @@ struct UnitTasksView: View {
                 ForEach(UnitTaskList.groups(of: tasks)) { TaskGroupView(group: $0, teamName: teamName) }
             }
         } else {
-            ProjectListView(projects: projects, teamName: teamName)
+            ProjectProgressSection(projects: projects, teamName: teamName, progress: store?.progress, org: org, teams: scoped.teams.map(\.team))
         }
     }
 
@@ -233,7 +311,7 @@ struct UnitTasksView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(Ja.UnitTasks.teamsMissing).font(.subheadline).wrapping()
             ForEach(teams, id: \.team) { one in
-                Text("・" + Ja.UnitTasks.missing(label(of: one.team), one.reason ?? Ja.UnitTasks.notNamed)).font(.subheadline).wrapping()
+                Text("・" + (one.reason == nil ? Ja.UnitTasks.notNamed(label(of: one.team)) : Ja.UnitTasks.missing(label(of: one.team)))).font(.subheadline).wrapping()
             }
         }
         .foregroundStyle(Theme.warning)

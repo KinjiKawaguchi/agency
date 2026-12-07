@@ -35,8 +35,17 @@ pub fn support(kept: Option<&PeerAbout>, capability: Capability, now: OffsetDate
 }
 
 /// What this node has kept of `origin`, a node of `org`, says about `capability`.
-pub fn support_of_peer(node: &Node, org: &Id, origin: &str, capability: Capability) -> Support {
-    support(peers_of(node, org).get(origin), capability, node.now())
+pub fn support_of_peer(
+    node: &Node,
+    org: &Id,
+    origin: &str,
+    capability: Capability,
+) -> crate::error::Result<Support> {
+    Ok(support(
+        peers_of(node, org)?.get(origin),
+        capability,
+        node.now(),
+    ))
 }
 
 /// Why a feature is not read from a team's node that lacks it. `what` names the feature in the words of
@@ -60,7 +69,12 @@ pub fn refusal_for_lacking(
     capability: Capability,
     what: &str,
 ) -> Option<String> {
-    let Support::Lacking { release } = support_of_peer(node, org, origin, capability) else {
+    // What this node kept of the node that cannot be read is a reason not to call it, naming the file.
+    let support = match support_of_peer(node, org, origin, capability) {
+        Ok(support) => support,
+        Err(error) => return Some(error.message),
+    };
+    let Support::Lacking { release } = support else {
         return None;
     };
     let _ = note_not_found(node, org, origin);

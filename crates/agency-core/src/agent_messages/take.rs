@@ -26,7 +26,7 @@ pub async fn accept_notice(
     auth: &ReadAuth,
 ) -> Result<Accepted> {
     let path = routes::agent_notice(org, team, from_team, id);
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let definition = doc.as_ref().map(|doc| &doc.body);
     verify_read_once(
         node,
@@ -37,6 +37,7 @@ pub async fn accept_notice(
         &path,
     )?;
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
+    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     if from_team == team {
         return Err(Error::bad_request(
             "an agent of the same team is written to through its harness",
@@ -45,7 +46,7 @@ pub async fn accept_notice(
     let place = definition
         .team(from_team)
         .ok_or_else(|| Error::bad_request(format!("{org} has no team {from_team}")))?;
-    if node.store().is_message_taken(id) {
+    if crate::strict_records::is_message_taken(node, id)? {
         return copy_of(node, org, team, id);
     }
     let message = read_from(node, org, &place, id).await?;
@@ -70,7 +71,7 @@ async fn read_from(
 ) -> Result<MessageFromAgent> {
     let from_team = &place.id;
     let path = routes::agent_message(org, from_team, id);
-    let auth = sign_team_read(node, org, place, &path);
+    let auth = sign_team_read(node, org, place, &path)?;
     match node
         .peers()
         .get_agent_message(&place.node, &path, &auth)
@@ -95,6 +96,12 @@ pub(super) async fn take(node: &Node, message: MessageFromAgent) -> Result<Accep
     if !message.is_fresh(node.now()) {
         return Err(Error::bad_request(
             "the agent message expired, or its time is too far ahead",
+        ));
+    }
+    // A sender's node from before agency#1947 does not hold one back: this node does not hand it on.
+    if crate::secrets::looks_secret(&message.text) {
+        return Err(Error::bad_request(
+            "the agent message looked as if it held a secret, so it is not handed to the agent",
         ));
     }
     let hosted = node
@@ -126,7 +133,7 @@ pub(super) async fn take(node: &Node, message: MessageFromAgent) -> Result<Accep
 fn copy_of(node: &Node, org: &Id, team: &Id, id: &EnvelopeId) -> Result<Accepted> {
     let is_being_handed = node
         .store()
-        .agent_messages_taken(org, team)
+        .agent_messages_taken(org, team)?
         .iter()
         .any(|record| &record.id == id && !record.is_handed && !record.is_refused);
     if is_being_handed {
@@ -143,7 +150,7 @@ async fn mark_handed(node: &Node, message: &MessageFromAgent) -> Result<()> {
     let _guard = node.write_lock().lock().await;
     let records: Vec<TakenRecord> = node
         .store()
-        .agent_messages_taken(&message.org, &message.team)
+        .agent_messages_taken(&message.org, &message.team)?
         .into_iter()
         .map(|record| TakenRecord {
             is_handed: record.is_handed || record.id == message.id,
@@ -160,7 +167,7 @@ async fn mark_handed(node: &Node, message: &MessageFromAgent) -> Result<()> {
 /// finds the record that says the message is still being handed, never a taken id with no record (`duplicate`).
 async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<Option<Result<Accepted>>> {
     let _guard = node.write_lock().lock().await;
-    if node.store().is_message_taken(&message.id) {
+    if crate::strict_records::is_message_taken(node, &message.id)? {
         return Ok(Some(copy_of(
             node,
             &message.org,
@@ -173,7 +180,7 @@ async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<Option<Resul
     // never added to, so the id has one record and counts once in the rate.
     let kept: Vec<TakenRecord> = node
         .store()
-        .agent_messages_taken(&message.org, &message.team)
+        .agent_messages_taken(&message.org, &message.team)?
         .into_iter()
         .filter(|record| is_kept(&record.taken_at, now))
         .filter(|record| record.id != message.id)
@@ -237,7 +244,7 @@ async fn settle_refusal(
     let _guard = node.write_lock().lock().await;
     let kept = node
         .store()
-        .agent_messages_taken(&message.org, &message.team);
+        .agent_messages_taken(&message.org, &message.team)?;
     let records: Vec<TakenRecord> = if is_final {
         kept.into_iter()
             .map(|record| TakenRecord {

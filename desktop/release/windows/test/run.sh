@@ -2,8 +2,8 @@
 # Tests the Windows packaging scripts (desktop/release/windows) on a fixture repository, with stand-ins for Inno Setup's
 # compiler, the installer it makes, the app and PowerShell (desktop/release/windows/test/fakes). Each rule of a script has a
 # case that must fail when the line that holds it is removed. What the stand-ins cannot say (that the real compiler
-# accepts agency-desktop.iss, that the real installer installs and starts the app) is exercised by the windows-installer
-# job of ci.yml, on a Windows runner.
+# accepts agency-desktop.iss, that the real installer installs and starts the app) is exercised by the `installer`
+# job of desktop-windows-installer.yml, on a Windows runner.
 # shellcheck disable=SC2016  # the text of stand-in scripts
 set -euo pipefail
 cd "$(dirname "$0")/../../../.."
@@ -175,7 +175,7 @@ has "the product name is on the installer" 'VersionInfoProductName=Agency'
 has "the product version is on the installer" 'VersionInfoProductVersion={#NumericVersion}'
 has "the product text version is the version" 'VersionInfoProductTextVersion={#AppVersion}'
 has "the exe is replaced by an upgrade" 'Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "agency-desktop.exe"; Flags: ignoreversion'
-if grep -v '^;' "$iss" | grep -qiE 'UninstallDelete|localappdata|appdata|desktopicon|PrivilegesRequiredOverridesAllowed'; then
+if grep -qiE 'UninstallDelete|localappdata|appdata|desktopicon|PrivilegesRequiredOverridesAllowed' <<<"$(grep -v '^;' "$iss")"; then
   fail "agency-desktop.iss removes or installs what is a person's (UninstallDelete, an app data directory), offers an install for everyone, or puts an icon on the desktop"
 fi
 
@@ -307,6 +307,20 @@ verify FAKE_SUBJECT=$'O=SignPath Foundation\n' FAKE_ISSUER=$'\nO=Test Authority\
 expect "blank lines in the names are left out" "$status" 0
 verify FAKE_SUBJECT=$'\nO=SignPath Foundation\n\nC=US' -- "$app" "${sp[@]}"
 expect "a blank line inside the subject is left out" "$status" 0
+# A grep that stops at its first answer (fakes/early-grep, as `grep` first on PATH) decides as one that reads everything: each check
+# of the names reads a text that is whole before grep starts. The names here are longer than a pipe holds, with the line that decides
+# near the top, so a text still being written when grep stops would not be whole.
+early="$work/early-reader"
+mkdir -p "$early"
+ln -sf "$fakes/early-grep" "$early/grep"
+long="$(for n in $(seq 1 120); do printf 'OU=%0900d\n' "$n"; done)"
+verify PATH="$early:$fakes:$PATH" FAKE_SUBJECT=$'O=SignPath Foundation\nCN=a\\b' FAKE_ISSUER="$long"$'\nO=Test Authority' -- "$app" "${sp[@]}"
+expect "a backslash in the name is refused by a grep that stops at its first answer" "$status" 1
+mentions "it says why" "not a plain attribute" "$output"
+verify PATH="$early:$fakes:$PATH" FAKE_SUBJECT="O=SignPath Foundation"$'\n'"$long" -- "$app" "${sp[@]}"
+expect "the signer is found by a grep that stops at its first answer" "$status" 0
+verify PATH="$early:$fakes:$PATH" FAKE_ISSUER="O=Test Authority"$'\n'"$long" -- "$app" "${sp[@]}" --issuer "Test Authority"
+expect "the issuer is found by a grep that stops at its first answer" "$status" 0
 # The issuer.
 verify -- "$app" "${sp[@]}" --issuer "Test Authority"
 expect "a certificate from the issuer passes" "$status" 0

@@ -261,7 +261,9 @@ async fn an_agent_message_written_with_a_key_says_so_in_the_copy_for_the_root() 
     assert_eq!(status, StatusCode::OK, "{sent}");
     assert_eq!(sent["state"], "taken");
 
-    let copies = copies_of(&bob.node, &id("acme"), &id("web")).copies;
+    let copies = copies_of(&bob.node, &id("acme"), &id("web"))
+        .unwrap()
+        .copies;
     let copy = copies
         .iter()
         .find(|copy| copy.message.id.as_str() == sent["id"].as_str().unwrap())
@@ -270,7 +272,7 @@ async fn an_agent_message_written_with_a_key_says_so_in_the_copy_for_the_root() 
     let record = bob
         .node
         .store()
-        .agent_messages_sent(&id("acme"))
+        .agent_messages_sent(&id("acme")).unwrap()
         .into_iter()
         .find(|record| record.message.id == copy.message.id)
         .unwrap();
@@ -298,7 +300,7 @@ fn queued_on(bob: &Running, seed: u8, n: u8) -> MessageFromAgent {
         tries: 0,
         agent_key: Some(key(seed).public().fingerprint()),
     };
-    let kept = bob.node.store().agent_messages_sent(&id("acme"));
+    let kept = bob.node.store().agent_messages_sent(&id("acme")).unwrap();
     bob.node
         .store()
         .save_agent_messages_sent(&id("acme"), &[kept, vec![record]].concat())
@@ -310,7 +312,7 @@ fn state_of(bob: &Running, message: &MessageFromAgent) -> (SentState, Option<Str
     let record = bob
         .node
         .store()
-        .agent_messages_sent(&id("acme"))
+        .agent_messages_sent(&id("acme")).unwrap()
         .into_iter()
         .find(|record| record.message.id == message.id)
         .unwrap();
@@ -326,7 +328,7 @@ async fn a_message_queued_with_a_key_is_never_told_or_given_back_once_the_key_is
     let held = queued_on(&bob, 2, 22);
     let read = |message: &MessageFromAgent| {
         let path = routes::agent_message(&id("acme"), &id("web"), &message.id);
-        let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path);
+        let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path).unwrap();
         read_back(&bob.node, &id("acme"), &id("web"), &message.id, &auth)
     };
     assert_eq!(
@@ -368,7 +370,7 @@ async fn while_the_grants_cannot_be_read_a_message_queued_with_a_key_waits() {
     std::fs::write(bob.data_dir().join("agent-keys.json"), "not json").unwrap();
     bob.clock.advance(Duration::milliseconds(1));
     let path = routes::agent_message(&id("acme"), &id("web"), &waiting.id);
-    let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path);
+    let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path).unwrap();
     assert!(read_back(&bob.node, &id("acme"), &id("web"), &waiting.id, &auth).is_err());
 
     let retold = retell_due(&bob.node).await.unwrap();

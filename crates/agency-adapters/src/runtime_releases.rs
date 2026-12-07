@@ -1,9 +1,10 @@
 //! Which harness release each hosted team's runtime says it is (`version` of `describe`, docs/protocol.md). The
-//! node reads `describe` once per team and process; what it read is kept in `runtime-releases.json` of the data
-//! directory, so that `agency status`, a separate process, can print it. A team with no entry has not been
-//! read since the file was made; an entry without a `version` is a runtime that did not say. An entry of a team
-//! the node no longer hosts is dropped the next time a team is noted.
-use crate::files::{read_json, write_json, DataDir};
+//! node reads `describe` when it first calls a team's runtime and again as `runtime::described` says; what it read
+//! last is kept in `runtime-releases.json` of the data directory, so that `agency status`, a separate process, can
+//! print it. A team with no entry has not been read since the file was made; an entry without a `version` is a
+//! runtime that did not say. An entry of a team the node no longer hosts is dropped the next time a team is noted.
+use crate::files::{write_json, DataDir};
+use crate::strict_read::read_one_strict;
 use agency_core::ports::Clock;
 use agency_proto::clock;
 use agency_proto::runtime::Describe;
@@ -30,9 +31,10 @@ fn key(org: &Id, team: &Id) -> String {
     format!("{org}/{team}")
 }
 
-/// What the file holds, by `<org>/<team>`. A file that is not there or cannot be read is nothing.
-pub fn read(data: &DataDir) -> BTreeMap<String, Reported> {
-    read_json(&data.root().join(FILE)).unwrap_or_default()
+/// What the file holds, by `<org>/<team>`: nothing when it is not there, and an error naming it when it is there and
+/// cannot be read, so that `agency status` says so instead of "not read yet" for every team.
+pub fn read(data: &DataDir) -> agency_core::Result<BTreeMap<String, Reported>> {
+    Ok(read_one_strict(&data.root().join(FILE))?.unwrap_or_default())
 }
 
 /// What `status` says of a team's runtime, from what `read` returned.
@@ -83,14 +85,18 @@ impl ReleaseLog {
     }
 
     /// Notes what `description` says about the team's runtime. A file that cannot be written is left
-    /// alone: the release is not needed to serve the team.
+    /// alone: the release is not needed to serve the team. A file that cannot be read is replaced by this entry: it
+    /// holds only what the runtimes said, and each says it again when it is read.
     pub fn note(&self, org: &Id, team: &Id, description: &Describe) {
         let entry = Reported {
             version: description.release().map(str::to_owned),
             read_at: clock::format(self.clock.now()),
         };
         let _one_at_a_time = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut kept: BTreeMap<String, Reported> = read_json(&self.path).unwrap_or_default();
+        let mut kept: BTreeMap<String, Reported> = match read_one_strict(&self.path) {
+            Ok(kept) => kept.unwrap_or_default(),
+            Err(_) => BTreeMap::new(),
+        };
         kept.retain(|name, _| self.hosted.contains(name));
         kept.insert(key(org, team), entry);
         let _ = write_json(&self.path, &kept);

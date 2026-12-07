@@ -30,7 +30,8 @@ Who is trusted for what, what each can and cannot do, what a node never does, an
 - Trust a position in the network. The federation routes are checked by signatures, the Client API by a valid sign-in or a local request, and a request that fails before it is authenticated gets the same `404`, so that it cannot tell a stranger what the node holds.
 - Follow a redirect in an answer to its own requests, since a redirect would carry its signed requests elsewhere.
 - Apply a decision twice, or one that is older than 7 days.
-- Write a token, a key or a request body in its log, or send anything of its own to anyone (it has no telemetry; the timings a client reports go to its own node only).
+- Put a secret in a URL it sends. An invite code travels in a header, and the words of a request to another node that did not go through carry no URL, since they reach a log, a command's message, and the last error of a parcel that a guest reads.
+- Write a token, a key or a request body in its log, or send anything of its own to anyone (it has no telemetry; the timings and the crash reports a client sends go to its own node only).
 
 ## Attacks that were considered
 
@@ -66,4 +67,4 @@ These are known, and some are decisions of the design. A report that finds more 
 - **A passphrase on a root key file** keeps out a process that cannot type it. It does not keep out one that can read the terminal the passphrase is typed at, and a weak passphrase is only as strong as the work of one scrypt guess (128 MiB and a third of a second each). The file is sealed under the org and the key it was made for, and nothing keeps or logs the passphrase. Without it a root key file is readable by any process of the node's user, which `docs/install.md` says.
 - **The CLI's device key is a file** (`cli-device.key`) in the data directory, listed under the owner in each org where the CLI was added. A process of the node's user can decide as the owner there, with no device of a client involved.
 - **Floods** are for the network and the provider in front of the node to absorb. The federation routes answer early and say nothing, but a node is not built to withstand them.
-- **macOS builds are not signed or notarized**, and their checksums are not in the signed list of a release, since they are made on a Mac after the release is tagged.
+- **macOS builds are not signed with an Apple certificate or notarized.** The build is made by the release workflow on a hosted runner and is in the signed list of a release (`SHA256SUMS`), like the Linux builds.

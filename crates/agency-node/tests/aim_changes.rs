@@ -15,6 +15,7 @@ use agency_proto::about::{About, Capability};
 use agency_proto::clock;
 use agency_proto::org::{Allocation, TeamPlace, TeamPlan};
 use agency_proto::outcome::{Aim, GoodWhen, Kpi, KpiKind, KpiUnit};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::RootAnswer;
 use common::access::{access_token, PUBLIC_HOST};
 use common::guests::{with_guest, CAROL};
@@ -58,7 +59,7 @@ async fn alice_with_a_plan() -> Running {
 }
 
 fn body(alice: &Running) -> agency_proto::OrgDefinition {
-    alice.node.store().load_org(&id("acme")).unwrap().body
+    alice.node.store().load_org(&id("acme")).unwrap().unwrap().body
 }
 
 fn aims_of(alice: &Running) -> Vec<(String, String)> {
@@ -252,6 +253,16 @@ async fn a_request_the_plan_cannot_take_is_refused_at_once_with_its_reason() {
         replaces: None,
     };
     assert_eq!(refused(unknown_team).kind, ErrorKind::NotFound);
+    let clears_in_unknown_team = AimChange::Clear {
+        team: id("nonesuch"),
+        epic: "app#10".into(),
+        kpi: id("activation"),
+    };
+    assert_eq!(
+        refused(clears_in_unknown_team).kind,
+        ErrorKind::NotFound,
+        "a team that is not there is not an aim that is not there"
+    );
     assert_eq!(
         refused(clear("app#10", "activation")).kind,
         ErrorKind::Conflict,
@@ -263,22 +274,22 @@ async fn a_request_the_plan_cannot_take_is_refused_at_once_with_its_reason() {
         kpi: id("retention"),
         replaces: Some(id("activation")),
     };
-    assert_eq!(
-        refused(moves_nothing).kind,
-        ErrorKind::Conflict,
-        "no aim to replace"
-    );
+    let no_aim = refused(moves_nothing);
+    assert_eq!(no_aim.kind, ErrorKind::Conflict, "no aim to replace");
+    assert_eq!(no_aim.code, Some(RefusalCode::AimMissing));
     let unlisted = AimChange::Set {
         team: id("app"),
         epic: "app#10".into(),
         kpi: id("retention"),
         replaces: Some(id("nonesuch")),
     };
+    let unlisted = refused(unlisted);
     assert_eq!(
-        refused(unlisted).kind,
+        unlisted.kind,
         ErrorKind::Conflict,
         "a KPI to replace the org lists not"
     );
+    assert_eq!(unlisted.code, Some(RefusalCode::KpiUnlisted));
 
     kpis::aim(
         &alice.node,
@@ -317,6 +328,7 @@ async fn a_team_with_no_plan_cannot_have_aims() {
     plan_team(&alice.node, &id("acme"), &id("app"), None).unwrap();
     let refused = aims::request(&alice.node, &id("acme"), set("app#10", "activation")).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict);
+    assert_eq!(refused.code, Some(RefusalCode::PlanMissing));
     assert!(
         refused.message.contains("has no plan"),
         "{}",
@@ -467,7 +479,7 @@ async fn aim_changes_have_a_limit_of_their_own_and_leave_the_other_held_changes_
     // A change of another kind is held first: it takes nothing from the places for aims.
     let first = agency_proto::AccountKey::from_seed([0x3f; 32]);
     agency_core::devices::add_device_kept(&alice.node, "Phone first", &first.public(), None, None)
-        .await;
+        .await.unwrap();
     assert_eq!(held_ids(&alice).len(), 1);
     for n in 0..MOST_HELD_AIMS_PER_ORG {
         pending(
@@ -505,7 +517,7 @@ async fn aim_changes_have_a_limit_of_their_own_and_leave_the_other_held_changes_
             None,
             None,
         )
-        .await;
+        .await.unwrap();
         assert_eq!(
             held_ids(&alice).len(),
             MOST_HELD_AIMS_PER_ORG + usize::from(n) + 2,
@@ -781,5 +793,6 @@ async fn the_route_refuses_what_the_request_refuses_with_the_status_the_protocol
     plan_team(&alice.node, &id("acme"), &id("app"), None).unwrap();
     let (status, answer) = post(SET, json!({ "epic": "app#10", "kpi": "activation" })).await;
     assert_eq!(status, 409);
+    assert_eq!(answer["code"], "planMissing", "{answer}");
     assert!(answer.to_string().contains("has no plan"), "{answer}");
 }

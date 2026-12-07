@@ -73,7 +73,7 @@ fn node_of(account: &str) -> Fixture {
     let root_keys = Arc::new(agency_adapters::memory::MemoryRootKeys::default());
     let ports = Ports {
         store: Arc::new(data),
-        peers: Arc::new(HttpPeers::new().unwrap()),
+        peers: Arc::new(HttpPeers::new(true).unwrap()),
         runtime: Arc::new(MemoryRuntime::default()),
         clock: Arc::new(ManualClock::at(T0)),
         random: Arc::new(CountingRandom::default()),
@@ -95,7 +95,7 @@ fn node_of(account: &str) -> Fixture {
 
 /// Signs the next version of acme with its root key and keeps it, without the lock of its versions.
 fn keep_next_version(fixture: &Fixture, edit: impl FnOnce(&mut OrgDefinition)) {
-    let current = fixture.node.store().load_org(&id("acme")).unwrap();
+    let current = fixture.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = OrgDefinition::successor_of(&current, T0.into());
     edit(&mut body);
     let text = Kind::Org.message(&agency_proto::canonical::canonical_of(&body).unwrap());
@@ -210,7 +210,7 @@ async fn a_definition_no_accepted_key_signed_is_refused_without_the_lock() {
     );
 
     let next = |signer: &AccountKey| {
-        let current = carol.node.store().load_org(&id("acme")).unwrap();
+        let current = carol.node.store().load_org(&id("acme")).unwrap().unwrap();
         let mut body = OrgDefinition::successor_of(&current, T0.into());
         body.label = "Acme again".into();
         Signed::sign(Kind::Org, body, id("alice"), signer).unwrap()
@@ -339,7 +339,7 @@ async fn a_join_whose_invite_was_used_while_it_waited_for_the_lock_is_refused() 
         async move { accept_join(&queued.node, &id("acme"), request).await },
         |fixture| {
             let digest = code_digest(&code);
-            let record = fixture.node.store().load_invite(&digest).unwrap();
+            let record = fixture.node.store().load_invite(&digest).unwrap().unwrap();
             let used = InviteRecord {
                 used_by: Some(id("carol")),
                 ..record
@@ -353,7 +353,7 @@ async fn a_join_whose_invite_was_used_while_it_waited_for_the_lock_is_refused() 
         ErrorKind::Forbidden,
         "the invite was open when the join arrived and used when it got its turn"
     );
-    let org = alice.node.store().load_org(&id("acme")).unwrap();
+    let org = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(org.body.member(&id("bob")).is_none(), "bob did not get in");
 }
 
@@ -380,7 +380,7 @@ async fn a_device_change_whose_key_was_removed_while_it_waited_for_the_lock_is_r
         ErrorKind::NotFound,
         "the key signed for a device the org had when the change arrived and no longer has"
     );
-    let org = alice.node.store().load_org(&id("acme")).unwrap();
+    let org = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(org.body.people[0].devices.is_empty(), "no device was added");
 }
 
@@ -395,7 +395,7 @@ async fn a_definition_checked_against_a_root_that_changed_while_it_waited_is_ref
     receive(&carol.node, definition(&root, &root))
         .await
         .unwrap();
-    let current = carol.node.store().load_org(&id("acme")).unwrap();
+    let current = carol.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = OrgDefinition::successor_of(&current, T0.into());
     body.label = "Acme again".into();
     let next = Signed::sign(Kind::Org, body, id("alice"), &root).unwrap();
@@ -420,6 +420,6 @@ async fn a_definition_checked_against_a_root_that_changed_while_it_waited_is_ref
         ErrorKind::NotFound,
         "signed by the root the copy had when it arrived, and not the one it has when it gets its turn"
     );
-    let kept = carol.node.store().load_org(&id("acme")).unwrap();
+    let kept = carol.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(kept.body.label, "Acme", "the version was not taken");
 }

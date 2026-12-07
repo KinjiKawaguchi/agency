@@ -3,6 +3,7 @@
 //! recovery clears them. Each test breaks one rule of `unit_keys` and expects the version refused.
 mod common;
 
+use agency_proto::agent_unit_keys::AgentDelegation;
 use agency_proto::keys::AccountKey;
 use agency_proto::org::{verify_successor, OrgDefinition, PendingRoot, SignedOrg, Succession};
 use agency_proto::org_units::{Agent, OrgUnit};
@@ -40,12 +41,14 @@ fn a_version_unmarked_or_marked_by_another_key_is_refused() {
     let signed = unit_signed(&base(), add_web);
     let unmarked = SignedOrg {
         sequence: None,
+        note: None,
         ..signed.clone()
     };
     assert!(refused(&unmarked).contains("marked"));
     let by_another = mark(
         SignedOrg {
             sequence: None,
+            note: None,
             ..signed
         },
         &AccountKey::from_seed([0x41; 32]),
@@ -161,18 +164,83 @@ fn a_change_outside_the_units_subtree_is_refused() {
             }),
         ),
         (
-            "a team removed",
-            Box::new(|body| body.units_mut().retain(|one| one.id != id("ios"))),
+            "who may write to a team's agents",
+            Box::new(|body| {
+                let ios = body
+                    .units_mut()
+                    .iter_mut()
+                    .find(|one| one.id == id("ios"))
+                    .unwrap();
+                *ios = ios.clone().with_talk_custody(Some(vec![
+                    agency_proto::Custody::Hardware,
+                    agency_proto::Custody::Browser,
+                ]));
+            }),
         ),
         (
-            "the delegation's quota",
-            Box::new(|body| body.root.delegations[0].units = 50),
+            "a team removed",
+            Box::new(|body| body.units_mut().retain(|one| one.id != id("ios"))),
         ),
     ];
     for (what, change) in changes {
         let next = unit_signed(&base(), |body| change(body));
         assert!(
             refused(&next).contains("changes only what is below"),
+            "{what}: {}",
+            refused(&next)
+        );
+    }
+}
+
+/// The root is the root key's alone: each of its fields changed by a unit's key is refused by the line that names the
+/// root (`check_unmarked`), before what is below the unit is compared. The Kani harness `proofs/unit_root.rs` holds the
+/// same line over every combination of these changes in its bounds.
+#[test]
+fn a_units_key_changes_nothing_of_the_root() {
+    let other = || AccountKey::from_seed([0x48; 32]).public();
+    let changes: [(&str, Edit); 8] = [
+        (
+            "the root's account",
+            Box::new(|body| body.root.account = id("owner")),
+        ),
+        (
+            "the root key",
+            Box::new(move |body| body.root.public_key = other()),
+        ),
+        (
+            "the recovery key",
+            Box::new(move |body| body.root.recovery = Some(other())),
+        ),
+        (
+            "a recovery that waits",
+            Box::new(move |body| {
+                body.root.pending = Some(PendingRoot::new().with_public_key(Some(other())))
+            }),
+        ),
+        (
+            "the sequencer key",
+            Box::new(|body| body.root.sequencer = None),
+        ),
+        (
+            "the delegation's quota",
+            Box::new(|body| body.root.delegations[0].units = 50),
+        ),
+        (
+            "a delegation taken away",
+            Box::new(|body| body.root.delegations = vec![]),
+        ),
+        (
+            "an agent's delegation",
+            Box::new(move |body| {
+                body.root.agent_delegations =
+                    vec![AgentDelegation::new(id("ios"), id("helper"), other())]
+            }),
+        ),
+    ];
+    for (what, change) in changes {
+        let next = unit_signed(&base(), |body| change(body));
+        assert!(
+            refused(&next).contains("changes nothing of the root"),
             "{what}: {}",
             refused(&next)
         );
@@ -270,11 +338,8 @@ fn a_unit_below_is_headed_from_within_the_subtree_and_the_quotas_hold() {
 #[test]
 fn no_unit_signed_version_is_taken_while_a_recovery_waits() {
     let mut body = OrgDefinition::successor_of(&base(), AT.into());
-    body.root.pending = Some(PendingRoot {
-        public_key: Some(AccountKey::from_seed([0x43; 32]).public()),
-        recovery: None,
-        sequencer: None,
-    });
+    body.root.pending =
+        Some(PendingRoot::new().with_public_key(Some(AccountKey::from_seed([0x43; 32]).public())));
     let start = Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap();
     assert_eq!(
         verify_successor(&base(), &start),
@@ -289,11 +354,7 @@ fn no_unit_signed_version_is_taken_while_a_recovery_waits() {
 fn a_finished_recovery_clears_the_delegations_and_moves_the_sequencer_key() {
     let new_sequencer = AccountKey::from_seed([0x44; 32]).public();
     let mut body = OrgDefinition::successor_of(&base(), AT.into());
-    body.root.pending = Some(PendingRoot {
-        public_key: None,
-        recovery: None,
-        sequencer: Some(new_sequencer.clone()),
-    });
+    body.root.pending = Some(PendingRoot::new().with_sequencer(Some(new_sequencer.clone())));
     let start = Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap();
     let finish = |edit: &dyn Fn(&mut OrgDefinition)| {
         let mut body = OrgDefinition::successor_of(&start, AT.into());
@@ -318,11 +379,7 @@ fn a_finished_recovery_clears_the_delegations_and_moves_the_sequencer_key() {
 fn a_recovery_that_names_no_sequencer_key_leaves_the_org_with_none() {
     let new_root = AccountKey::from_seed([0x47; 32]).public();
     let mut body = OrgDefinition::successor_of(&base(), AT.into());
-    body.root.pending = Some(PendingRoot {
-        public_key: Some(new_root.clone()),
-        recovery: None,
-        sequencer: None,
-    });
+    body.root.pending = Some(PendingRoot::new().with_public_key(Some(new_root.clone())));
     let start = Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap();
     let finish = |sequencer: Option<agency_proto::keys::PublicKey>| {
         let mut body = OrgDefinition::successor_of(&start, AT.into());

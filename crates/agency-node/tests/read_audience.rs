@@ -193,7 +193,7 @@ async fn a_node_that_restarts_still_takes_no_unbound_read_from_that_account() {
     );
     alice.clock.advance(Duration::seconds(1));
     let auth = sign_read(bob.node.key(), &id("bob"), "GET", &path, alice.node.now());
-    let doc = reopened.node.store().load_org(&id("acme"));
+    let doc = reopened.node.store().load_org(&id("acme")).unwrap();
     let refused = agency_core::read_auth::verify_read_once(
         &reopened.node,
         doc.as_ref().map(|doc| &doc.body),
@@ -267,17 +267,17 @@ async fn a_node_names_a_peer_only_once_it_has_read_that_the_peer_lists_readaudie
     let acme = id("acme");
     let origin = alice.url();
     let path = view_path();
-    let before = sign_for_peer(&bob.node, &acme, &origin, &path);
+    let before = sign_for_peer(&bob.node, &acme, &origin, &path).unwrap();
     assert_eq!(before.audience, None, "alice's about is not read yet");
 
     refresh(&bob.node).await.unwrap();
-    let after = sign_for_peer(&bob.node, &acme, &origin, &path);
+    let after = sign_for_peer(&bob.node, &acme, &origin, &path).unwrap();
     assert_eq!(
         after.audience,
         Some(alices_id(&alice)),
         "alice lists readAudience"
     );
-    let about = sign_for_peer(&bob.node, &acme, &origin, &about_path());
+    let about = sign_for_peer(&bob.node, &acme, &origin, &about_path()).unwrap();
     assert_eq!(about.audience, None, "the read of about names no node");
 }
 
@@ -341,7 +341,7 @@ async fn a_peer_whose_kept_about_lacks_readaudience_is_read_the_older_way() {
         },
     );
     bob.node.store().save_peer_abouts(&acme, &kept).unwrap();
-    let auth = sign_for_peer(&bob.node, &acme, &alice.url(), &view_path());
+    let auth = sign_for_peer(&bob.node, &acme, &alice.url(), &view_path()).unwrap();
     assert_eq!(auth.audience, None, "an older node is read the older way");
 }
 

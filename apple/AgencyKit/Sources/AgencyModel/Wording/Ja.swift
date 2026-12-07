@@ -30,11 +30,16 @@ public enum Ja {
         public static func unreadableTeam(_ team: String, reason: String) -> String { "\(team) を読み込めませんでした: \(reason)" }
         public static func loadFailed(_ reason: String) -> String { "ノードに接続できません: \(reason)" }
 
+        /// The reason sits inside the sentence, so it is one line: a line break of the node's is `?`, as in every label (`NodeLabel.shown`).
         public static func staleCopy(when: String, reason: String) -> String {
-            "このチームは \(when) に読んだ写しを表示しています。チームのノードに接続できません: \(reason)"
+            "このチームは \(when) に読んだ写しを表示しています。チームのノードに接続できません: \(NodeLabel.shown(reason))"
         }
 
-        public static func neverRead(reason: String) -> String { "このチームのノードはまだ読めていません: \(reason)" }
+        public static func neverRead(reason: String) -> String { "このチームのノードはまだ読めていません: \(NodeLabel.shown(reason))" }
+
+        /// The one line over the inbox (`InboxNotice`), the web's words.
+        public static func noticeCopy(when: String) -> String { "\(when) に読んだ写し" }
+        public static let noticeUnread = "まだ読めていません"
     }
 
     public enum Paper {
@@ -48,6 +53,7 @@ public enum Ja {
 
         /// What Face ID says it is for: the action, then the request's title.
         public static func faceIDReason(_ decision: PreparedDecision) -> String {
+            if decision.isNewTicket { return Ja.NewTask.faceIDReason(NodeLabel.shown(decision.title)) }
             let action = decision.isComment ? "コメントを送る" : decision.kind.map(verb) ?? Ja.Tickets.setPriority
             return "\(action): \(NodeLabel.shown(decision.title))"
         }
@@ -91,13 +97,6 @@ public enum Ja {
         public static func chose(_ choice: String) -> String { "「\(choice)」を選びました。" }
         public static let commented = "コメントしました。"
 
-        public static func queuedDetail(attempts: Int, retry: String?) -> String {
-            let tried = attempts == 0 ? "まだ届いていません。" : "\(attempts) 回試しました。"
-            let next = retry.map { "次の再送は \($0) です。" } ?? "まもなく再送します。"
-            return tried + next
-        }
-
-        public static func lastError(_ reason: String) -> String { "直近のエラー: \(reason)" }
         public static func refusedDetail(_ reason: String) -> String { "チームのノードが受け付けませんでした: \(reason)" }
         public static func unavailable(_ reason: String) -> String { "最近の決定を読み込めませんでした: \(reason)" }
     }
@@ -112,7 +111,15 @@ public enum Ago {
         let size = abs(delta)
         let isPast = delta <= 0
         if size < 60 { return justNow }
-        let (count, unit) = size < 3600 ? (Int((size / 60).rounded()), "分") : size < 2 * 86_400 ? (Int((size / 3600).rounded()), "時間") : (Int((size / 86_400).rounded()), "日")
+        let (count, unit) = size < 3600 ? (WireNumber.rounded(size / 60), "分") : size < 2 * 86_400 ? (WireNumber.rounded(size / 3600), "時間") : (WireNumber.rounded(size / 86_400), "日")
         return "\(count) \(unit)\(isPast ? "前" : "後")"
+    }
+
+    /// The time in the fewest words, for a row that has no room for a sentence: `20 分`, `3 時間`, `2 日`, and 「たった今」 under a minute, whether it was before `now` or after.
+    public static func short(from date: Date, now: Date) -> String {
+        let size = abs(date.timeIntervalSince(now))
+        if size < 60 { return justNow }
+        let (count, unit) = size < 3600 ? (WireNumber.rounded(size / 60), "分") : size < 2 * 86_400 ? (WireNumber.rounded(size / 3600), "時間") : (WireNumber.rounded(size / 86_400), "日")
+        return "\(count) \(unit)"
     }
 }

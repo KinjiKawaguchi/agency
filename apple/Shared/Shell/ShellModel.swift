@@ -36,7 +36,9 @@ final class ShellModel {
     /// What the desk says is wrong with the versions, this device's key or the sign-in, if anything.
     var notice: String? {
         guard let session else { return nil }
-        let key = session.keyUnusable.map { _ in Ja.Key.Unusable.cannotDecide } ?? session.keyProblem.map { _ in Ja.Key.noKey(.platform) }
+        let key = session.keyUnusable.map { _ in Ja.Key.Unusable.cannotDecide }
+            ?? session.keyGone.map { _ in Ja.Key.Gone.cannotDecide }
+            ?? session.keyProblem.map { _ in Ja.Key.noKey(.platform) }
         return DeskNotice.first(
             compatibility: session.compatibility, isGuest: session.desk.standing.isGuest,
             then: [key, session.signInProblem]
@@ -57,20 +59,37 @@ final class ShellModel {
             let key = await SecureEnclaveVault.loader.load(host: homeNode.host)
             isLoadingKey = false
             guard session == nil else { return }
-            session = NativeSession(homeNode: homeNode, tokens: tokens, signIn: flow, deviceLabel: deviceLabel, key: key, standing: standing)
+            let made = NativeSession(homeNode: homeNode, tokens: tokens, signIn: flow, deviceLabel: deviceLabel, key: key, standing: standing)
+            session = made
+            takeDiagnostics(for: made)
             takeLink()
         }
+    }
+
+    /// What MetricKit says of this app's failures goes to this home node's reporter, which replaces the one of a node that was open before.
+    private func takeDiagnostics(for session: NativeSession) {
+        DiagnosticIntake.shared.attach(session.diagnostics)
+        #if canImport(MetricKit)
+        MetricKitSubscriber.start(into: .shared)
+        #endif
+    }
+
+    /// What waits of the failures of this app is sent to the home node, when the node says the viewer is its owner.
+    func sendDiagnostics() {
+        guard let diagnostics = session?.diagnostics else { return }
+        Task { await diagnostics.send() }
     }
 
     /// The key is being read for a session that is not made yet: a second start waits for it.
     @ObservationIgnored private var isLoadingKey = false
 
     /// The desk was read, or could not be.
-    func deskLoaded(_ loading: DeskStore.Loading) {
+    func deskLoaded(_ end: DeskStore.ReadEnd) {
         guard let session else { return }
-        switch loading {
+        switch end {
         case .loaded:
             push.noteSignedIn()
+            sendDiagnostics()
             checkNodeVersion()
             registerPush()
             publishWidgets()
@@ -83,8 +102,6 @@ final class ShellModel {
                 triedSignIn = true
                 Task { await session.signInAgain() }
             }
-        default:
-            break
         }
     }
 
@@ -220,6 +237,33 @@ final class ShellModel {
         if replaceKey() { hasRenewedKeyAfterRemoval = false }
     }
 
+    /// What the last move of the key said, and whether one is under way.
+    private(set) var keyMoveNotice: String?
+    private(set) var isMovingKey = false
+
+    /// Moves this device's key, made to take Face ID alone, to a new one that takes Face ID or the passcode (`KeyMover`). The session is started again with the
+    /// new key only when it is the one in use; while the node has not taken the new key's addition, the earlier key goes on, and the person is told.
+    func moveKey() async {
+        guard let mover = session?.keyMover, !isMovingKey else { return }
+        isMovingKey = true
+        defer { isMovingKey = false }
+        do {
+            let outcome = try await mover.move()
+            keyMoveNotice = Ja.Key.Move.said(outcome)
+            guard outcome != .additionNotTaken else { return }
+            restartSessionWithTheKeyInUse()
+        } catch {
+            keyMoveNotice = KeyMover.said(error)
+        }
+    }
+
+    /// Reads the key that is in use again, as the new session does: the one that was just moved to.
+    private func restartSessionWithTheKeyInUse() {
+        let standing = session?.desk.standing ?? .loading
+        session = nil
+        start(standing: standing)
+    }
+
     /// Why the Keychain would not delete the key when the person chose to make it again: said in an alert, since the key is still there.
     var keyResetFailure: String?
 
@@ -228,6 +272,8 @@ final class ShellModel {
     private func replaceKey() -> Bool {
         do {
             try SecureEnclaveSigner.deleteKey(host: homeNode.host)
+            // The person chose a new key: the note of the key that was here is forgotten, so that the session makes one.
+            KeyNoteDefaults().forget(host: homeNode.host)
         } catch {
             SecureEnclaveVault.logger.error("The device key could not be deleted: \("\(error)", privacy: .public)")
             keyResetFailure = "\(error)"

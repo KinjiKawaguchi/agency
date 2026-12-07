@@ -17,9 +17,17 @@ pub async fn status(node: &Node, data: &DataDir) {
         node.key().public().fingerprint()
     );
     println!("This node: {} (listening on {})", config.url, config.listen);
-    for line in agency_core::views::waiting_lines(node) {
-        println!("{line}");
+    // Read once for the lines below: a failure is said, never a shorter list.
+    let orgs = node.store().read_orgs();
+    match orgs
+        .as_ref()
+        .map_err(Clone::clone)
+        .and_then(|_| agency_core::views::waiting_lines(node))
+    {
+        Err(error) => println!("The orgs could not be read: {error}"),
+        Ok(lines) => lines.iter().for_each(|line| println!("{line}")),
     }
+    let orgs = orgs.unwrap_or_default();
     for line in agency_core::read_auth::status_lines(node) {
         println!("{line}");
     }
@@ -29,15 +37,16 @@ pub async fn status(node: &Node, data: &DataDir) {
     for line in agency_adapters::weak_keys::lines(data.root()) {
         println!("{line}");
     }
-    let waiting = agency_core::claims::pending(node).len();
+    // A claim link that cannot be read is said by `store_files::unreadable_lines`, not counted here.
+    let waiting = agency_core::claims::pending(node).map_or(0, |claims| claims.len());
     if waiting > 0 {
         println!("Claims waiting for you: {waiting} (agency claims)");
     }
     if !config.local_clients {
         println!("Local clients: refused (localClients is false); reach this node through federation or Access");
     }
-    for doc in node.store().orgs() {
-        let role = if orgs::is_root(node, &doc) {
+    for doc in &orgs {
+        let role = if orgs::is_root(node, doc) {
             "root key"
         } else if doc.body.member(&config.account.id).is_some() {
             "member"
@@ -72,7 +81,7 @@ pub async fn status(node: &Node, data: &DataDir) {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
-        if let Some(problem) = agency_core::unit_versions::sequencer_problem(node, &doc) {
+        if let Some(problem) = agency_core::unit_versions::sequencer_problem(node, doc) {
             println!("  Versions a unit's key signs are not marked: {problem}.");
         }
         let held = agency_core::pending_root::waiting(node)
@@ -87,9 +96,11 @@ pub async fn status(node: &Node, data: &DataDir) {
             );
         }
         if let Some(pending) = &doc.body.root.pending {
-            let at = orgs::recovery_takes_effect(node, &doc)
-                .map(agency_proto::clock::format)
-                .unwrap_or_else(|| "a time this node has no record of".to_owned());
+            let at = match orgs::recovery_takes_effect(node, doc) {
+                Ok(Some(at)) => agency_proto::clock::format(at),
+                Ok(None) => "a time this node has no record of".to_owned(),
+                Err(error) => format!("a time this node could not read ({error})"),
+            };
             let what = if pending.public_key.is_some() {
                 "a new root key"
             } else {
@@ -116,7 +127,7 @@ pub async fn status(node: &Node, data: &DataDir) {
     for line in seen_cli::seen_lines(node) {
         println!("{line}");
     }
-    for doc in node.store().orgs() {
+    for doc in &orgs {
         let devices = doc
             .body
             .member(&config.account.id)
@@ -139,22 +150,45 @@ pub async fn status(node: &Node, data: &DataDir) {
             team.team,
             team.owner,
             team.runtime.command.join(" "),
-            agency_adapters::runtime_releases::say(&releases, &team.org, &team.team)
+            match &releases {
+                Ok(releases) =>
+                    agency_adapters::runtime_releases::say(releases, &team.org, &team.team),
+                Err(error) => format!("runtime release not known: {}", error.message),
+            }
         );
-        if let Some(problem) = team.talk_problem() {
+        let doc = match node.store().load_org(&team.org) {
+            Ok(doc) => doc,
+            Err(error) => {
+                println!(
+                    "  {}",
+                    unjudged("whether the owner's messages to its agents are on", &error)
+                );
+                continue;
+            }
+        };
+        let definition = doc.as_ref().map(|doc| &doc.body);
+        if let Some(problem) = team.talk_problem(definition) {
             println!("  The owner's messages to its agents are off: {problem}");
+        }
+        if let Some(unread) = team.talk_overridden(definition) {
+            println!("  {unread}; take it out of config.json");
         }
     }
     warn_misplaced(node, |line| println!("{line}"));
     warn_unknown_addressees(node, |line| println!("{line}"));
-    for parcel in pending(node) {
-        println!(
-            "Outbox: {} -> {} ({} attempts, {})",
-            parcel.id,
-            parcel.to,
-            parcel.attempts,
-            parcel.last_error.unwrap_or_default()
-        );
+    if let Ok(parcels) = pending(node) {
+        for parcel in parcels {
+            println!(
+                "Outbox: {} -> {} ({} attempts, {})",
+                parcel.id,
+                parcel.to,
+                parcel.attempts,
+                parcel.last_error.unwrap_or_default()
+            );
+        }
+    }
+    for line in agency_node::store_files::unreadable_lines(node) {
+        println!("{line}");
     }
 }
 
@@ -177,7 +211,11 @@ async fn lead_lines(node: &Node, body: &agency_proto::OrgDefinition) -> Vec<Stri
 
 /// Says which teams run here while their org places them elsewhere, and how to fix it.
 pub fn warn_misplaced(node: &Node, write: impl Fn(String)) {
-    for misplaced in orgs::misplaced_teams(node) {
+    let misplaced = match orgs::misplaced_teams(node) {
+        Ok(misplaced) => misplaced,
+        Err(error) => return write(unjudged("where the teams run here", &error)),
+    };
+    for misplaced in misplaced {
         let Some(place) = misplaced.place else {
             write(format!(
                 "team {}/{} is in this node's config.json, but org {} does not list it, so it is not served; if the org removed it, remove it from config.json",
@@ -185,6 +223,27 @@ pub fn warn_misplaced(node: &Node, write: impl Fn(String)) {
             ));
             continue;
         };
+        let moved = match node.team_moved_to(&misplaced.org, &misplaced.team) {
+            Ok(moved) => moved,
+            Err(error) => {
+                write(format!(
+                    "team {}/{}: whether it moved away could not be told, the history of org {} could not be read: {error}; move that file out of the data directory, or put a good copy back",
+                    misplaced.org, misplaced.team, misplaced.org
+                ));
+                continue;
+            }
+        };
+        if let Some(moved_to) = moved {
+            write(format!(
+                "team {}/{} moved to {moved_to}: this node takes no decision, message or agent-message notice for it any more (it answers 409 teamMovedAway); if the move was a mistake, run on the root key's node: agency team-move --org {} --team {} --node {}; otherwise remove the team from config.json",
+                misplaced.org,
+                misplaced.team,
+                misplaced.org,
+                misplaced.team,
+                node.url()
+            ));
+            continue;
+        }
         write(format!(
             "team {}/{} runs on this node ({}), but the org places it at {place}; other nodes look for it there. On the root key's node, run: agency team-move --org {} --team {} --node {}",
             misplaced.org,
@@ -200,18 +259,28 @@ pub fn warn_misplaced(node: &Node, write: impl Fn(String)) {
 /// Says which entries of a team's `people` name no member, seat, or external party of its org, so that a
 /// request addressed to one is not left for no one. It is a warning: a typo here must not stop a node.
 pub fn warn_unknown_addressees(node: &Node, write: impl Fn(String)) {
-    for unknown in orgs::unknown_addressees(node) {
+    let (unknown, owned, silent) = match (
+        orgs::unknown_addressees(node),
+        orgs::teams_owned_by_node_accounts(node),
+        orgs::addressees_that_sign_nothing(node),
+    ) {
+        (Ok(unknown), Ok(owned), Ok(silent)) => (unknown, owned, silent),
+        (Err(error), ..) | (_, Err(error), _) | (.., Err(error)) => {
+            return write(unjudged("whom the teams' people entries name", &error));
+        }
+    };
+    for unknown in unknown {
         write(format!(
             "team {}/{}: the people entry \"{}\" names {}, who is not a member, seat, or external party of org {}, so a request addressed to {} is answered by no one",
             unknown.org, unknown.team, unknown.name, unknown.id, unknown.org, unknown.name
         ));
     }
-    for (org, team, owner) in orgs::teams_owned_by_node_accounts(node) {
+    for (org, team, owner) in owned {
         write(format!(
             "team {org}/{team}: its owner {owner} is an account of org {org} that only hosts teams, which signs no decision, so the requests that go to the owner are answered by no one"
         ));
     }
-    for silent in orgs::addressees_that_sign_nothing(node) {
+    for silent in silent {
         write(format!(
             "team {}/{}: the people entry \"{}\" names {}, an agent or an account of org {} that only hosts teams, which signs no decision, so a request addressed to {} goes to the team's owner",
             silent.org, silent.team, silent.name, silent.id, silent.org, silent.name
@@ -233,4 +302,9 @@ pub async fn sync(node: &Node) -> Result<()> {
         outcomes.len()
     );
     Ok(())
+}
+
+/// The warning that `what` could not be judged, since an org's definition could not be read.
+fn unjudged(what: &str, error: &agency_core::Error) -> String {
+    format!("{what} could not be told: {error}; move that file out of the data directory, or put a good copy back")
 }

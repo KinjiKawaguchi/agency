@@ -1,4 +1,4 @@
-use super::{InboxView, Read, rows::row_id};
+use super::{InboxView, Read, element_ids::row_id};
 use desktop_client::{
     ClientIdentity, Error, ReadClient, ReadResponse, ReadRoute, ReadTransport, Result,
 };
@@ -30,7 +30,12 @@ pub(super) enum Answer {
     },
     /// The fixture viewer, and this body as the one team's view.
     Team(Value),
+    /// The same, from a node that lists `richRequests`, so that a request's explanation is kept.
+    RichTeam(Value),
     Fail(Error),
+    /// The fixture viewer in a second team, `web`, whose read fails with this error; `app` answers with its two
+    /// requests the viewer's.
+    TeamFails(Error),
 }
 
 pub(super) fn inbox(mine: Vec<&'static str>) -> Answer {
@@ -47,8 +52,11 @@ impl ReadTransport for Node {
     fn get(&self, route: &ReadRoute, _: &ClientIdentity) -> Result<ReadResponse> {
         let (mine, roots, reply) = match &self.0 {
             Answer::Inbox { mine, roots, reply } => (mine.clone(), *roots, *reply),
-            Answer::Team(body) => {
+            Answer::Team(body) | Answer::RichTeam(body) => {
                 let body = match route {
+                    ReadRoute::About if matches!(self.0, Answer::RichTeam(_)) => {
+                        json!({"capabilities": ["richRequests"]})
+                    }
                     ReadRoute::About => {
                         return Ok(ReadResponse {
                             status: 404,
@@ -64,6 +72,10 @@ impl ReadTransport for Node {
                 });
             }
             Answer::Fail(error) => return Err(*error),
+            Answer::TeamFails(error) => match route {
+                ReadRoute::TeamView { team, .. } if team == "web" => return Err(*error),
+                _ => (vec!["r-1", "r-2"], false, false),
+            },
         };
         let body = match route {
             ReadRoute::About => {
@@ -74,6 +86,12 @@ impl ReadTransport for Node {
             }
             ReadRoute::Me => {
                 let mut me = fixture("me.json");
+                if matches!(&self.0, Answer::TeamFails(_)) {
+                    me["orgs"][0]["teams"]
+                        .as_array_mut()
+                        .unwrap()
+                        .push(json!({"id": "web", "label": "Web"}));
+                }
                 if roots {
                     me["rootChanges"] = fixture("me-root-changes.json")["rootChanges"].clone();
                 }
@@ -118,11 +136,21 @@ impl Harness<'_> {
     /// way. The copy has its own search input: an input notifies its state on every paint, so one drawn in two
     /// windows would have each redraw the other without end.
     pub(super) fn shows(&mut self, selector: &'static str) -> bool {
+        self.bounds(selector).is_some()
+    }
+
+    /// Where the view's state as it is now, drawn once in a window of its own as `shows` draws it, puts the
+    /// selector, or nothing when it is not drawn.
+    pub(super) fn bounds(&mut self, selector: &'static str) -> Option<Bounds<gpui::Pixels>> {
         let account = self.account.clone();
-        let (inbox, filters_open, opened, clock, read, words) =
+        let (inbox, decisions, signing, sheet, scroll, filters_open, opened, clock, read, words) =
             self.view.read_with(&*self.visual, |view, _| {
                 (
                     view.inbox.clone(),
+                    view.decisions.clone(),
+                    view.signing.clone(),
+                    view.sheet,
+                    view.item_scroll.clone(),
                     view.filters_open,
                     view.opened,
                     view.clock,
@@ -143,6 +171,10 @@ impl Harness<'_> {
                     |window, cx| {
                         let copy = cx.new(|cx| InboxView {
                             inbox,
+                            decisions,
+                            signing,
+                            sheet,
+                            item_scroll: scroll,
                             filters_open,
                             opened,
                             clock,
@@ -154,16 +186,17 @@ impl Harness<'_> {
             })
             .unwrap();
         let mut fresh = VisualTestContext::from_window(*window, &app);
-        let shown = fresh.debug_bounds(selector).is_some();
+        let bounds = fresh.debug_bounds(selector);
         fresh.update(|window, _| window.remove_window());
-        shown
+        bounds
     }
     pub(super) fn click(&mut self, selector: &'static str) {
         assert!(
             self.shows(selector),
             "{selector} is on screen to be clicked"
         );
-        let bounds = self.visual.debug_bounds(selector).expect(selector);
+        // Where it is drawn now: the window's own record keeps where a selector was drawn once.
+        let bounds = self.bounds(selector).expect(selector);
         self.visual
             .simulate_click(bounds.center(), Modifiers::default());
         self.visual.run_until_parked();
@@ -185,7 +218,10 @@ impl Harness<'_> {
 }
 
 pub(super) fn start(cx: &mut TestAppContext, words: Words, first: Answer) -> Harness<'_> {
-    cx.update(gpui_component::init);
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        super::bind_keys(cx);
+    });
     let answer = Arc::new(Mutex::new(first));
     let calls = Arc::new(AtomicUsize::new(0));
     let read: Read = {
@@ -220,13 +256,8 @@ pub(super) fn start(cx: &mut TestAppContext, words: Words, first: Answer) -> Har
 fn a_first_read_shows_the_list_shape_and_then_the_rows(cx: &mut TestAppContext) {
     let mut app = start(cx, Words::English, inbox(vec!["r-1", "r-2"]));
     assert!(app.shows("inbox-loading"));
-    assert!(
-        !app.shows("inbox-summary"),
-        "no number before a complete read"
-    );
     app.visual.run_until_parked();
     assert!(!app.shows("inbox-loading"));
-    assert!(app.shows("inbox-summary"));
     assert!(app.shows("group-Question-expanded-2"));
     let rows = app.row_ids();
     assert_eq!(rows.len(), 2);
@@ -246,7 +277,6 @@ fn a_failed_first_read_says_why_and_reads_again_only_when_asked(cx: &mut TestApp
     app.visual.run_until_parked();
     assert!(app.shows("inbox-unreadable"));
     assert!(app.shows("inbox-reason-Unreachable"));
-    assert!(!app.shows("inbox-summary"));
     assert!(!app.shows("inbox-empty"), "a failure is not an empty inbox");
     app.visual.run_until_parked();
     assert_eq!(app.calls(), 1, "no read is repeated by itself");
@@ -299,19 +329,11 @@ fn a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails(cx: &mut TestAppC
         "nothing to offer while a read is under way"
     );
     assert!(app.shows("inbox-rereading"));
-    assert!(
-        app.shows("inbox-summary"),
-        "a read under way keeps the numbers"
-    );
     assert!(app.shows("group-Question-expanded-2"));
     app.visual.run_until_parked();
     assert!(!app.shows("inbox-rereading"));
     assert!(app.shows("inbox-kept-failed"));
     assert!(app.shows("inbox-reason-Other"));
-    assert!(
-        !app.shows("inbox-summary"),
-        "no number while a failure is told"
-    );
     assert!(
         !app.shows("inbox-reread"),
         "the failure offers its own way to read again"
@@ -321,8 +343,29 @@ fn a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails(cx: &mut TestAppC
     app.answer(inbox(vec!["r-1"]));
     app.click("inbox-retry-kept");
     assert!(!app.shows("inbox-kept-failed"));
-    assert!(app.shows("inbox-summary"));
     assert!(app.shows("group-Question-expanded-1"));
+}
+
+#[gpui::test]
+fn a_team_that_could_not_be_read_leaves_the_teams_read_with_no_count(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, Answer::TeamFails(Error::Rejected(503)));
+    app.visual.run_until_parked();
+    assert_eq!(app.row_ids().len(), 2, "the team read is shown");
+    assert!(app.shows("inbox-kept-failed"));
+    assert!(app.shows("inbox-reason-Other"));
+    assert!(
+        app.shows("group-Question-expanded-uncounted"),
+        "no count while a team failed"
+    );
+    assert!(!app.shows("group-Question-expanded-2"));
+    assert!(
+        !app.shows("inbox-reread"),
+        "the failure offers its own way to read again"
+    );
+    app.answer(inbox(vec!["r-1", "r-2"]));
+    app.click("inbox-retry-kept");
+    assert!(!app.shows("inbox-kept-failed"));
+    assert!(app.shows("group-Question-expanded-2"));
 }
 
 #[gpui::test]

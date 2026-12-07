@@ -12,7 +12,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 fn kept(bob: &Running, alice: &Running) -> PeerAbout {
-    let all = bob.node.store().peer_abouts(&id("acme"));
+    let all = bob.node.store().peer_abouts(&id("acme")).unwrap();
     all.get(&alice.url())
         .cloned()
         .expect("an entry for alice's node")
@@ -33,10 +33,10 @@ async fn a_node_reads_what_each_peer_speaks_and_keeps_it() {
     assert_eq!(entry.about, Some(agency_core::about::this_node()));
     assert_eq!(entry.read_at, Some(bob.node.now_text()));
     assert_eq!((entry.error, entry.should_read_again), (None, false));
-    let all = bob.node.store().peer_abouts(&id("acme"));
+    let all = bob.node.store().peer_abouts(&id("acme")).unwrap();
     assert_eq!(all.len(), 1, "only the org's other nodes, not this one");
     refresh(&alice.node).await.unwrap();
-    let own = alice.node.store().peer_abouts(&id("acme"));
+    let own = alice.node.store().peer_abouts(&id("acme")).unwrap();
     assert!(
         own.is_empty(),
         "alice runs the only team: no other node to read"
@@ -130,7 +130,7 @@ async fn a_404_is_noted_only_for_a_peer_that_was_read() {
     let bob = joined_bob(&alice).await;
     note_not_found(&bob.node, &id("acme"), &alice.url()).unwrap();
     assert!(
-        bob.node.store().peer_abouts(&id("acme")).is_empty(),
+        bob.node.store().peer_abouts(&id("acme")).unwrap().is_empty(),
         "nothing to mark yet"
     );
     refresh(&bob.node).await.unwrap();
@@ -151,7 +151,7 @@ async fn a_team_that_runs_here_is_not_another_node_even_if_the_definition_names_
     .unwrap();
     refresh(&alice.node).await.unwrap();
     assert!(
-        alice.node.store().peer_abouts(&id("acme")).is_empty(),
+        alice.node.store().peer_abouts(&id("acme")).unwrap().is_empty(),
         "a team that runs here is read from the runtime, not from a peer"
     );
 }
@@ -167,14 +167,13 @@ async fn a_node_that_is_no_longer_one_of_the_orgs_is_forgotten() {
         .save_peer_abouts(&id("acme"), &stale)
         .unwrap();
     refresh(&bob.node).await.unwrap();
-    let all = bob.node.store().peer_abouts(&id("acme"));
+    let all = bob.node.store().peer_abouts(&id("acme")).unwrap();
     assert!(!all.contains_key(&gone));
     assert!(all.contains_key(&alice.url()));
 }
 
 /// A peer that answers every request with `body` as JSON.
-async fn serve_always(port: u16, body: String) {
-    let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+async fn serve_always(listener: TcpListener, body: String) {
     tokio::spawn(async move {
         loop {
             let Ok((mut socket, _)) = listener.accept().await else {
@@ -205,7 +204,7 @@ async fn an_answer_beyond_the_limits_is_not_kept() {
     let mut lie = About::of_release("0.3.0");
     lie.capabilities = (0..1000).map(|n| format!("name{n}")).collect();
     alice.stop().await;
-    serve_always(alice.port, serde_json::to_string(&lie).unwrap()).await;
+    serve_always(alice.stand_in(), serde_json::to_string(&lie).unwrap()).await;
     pass(&alice, &bob, Duration::hours(25));
     refresh(&bob.node).await.unwrap();
     let after = kept(&bob, &alice);

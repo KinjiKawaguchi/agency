@@ -161,7 +161,7 @@ async fn federation_usage_reads_are_signed_by_a_member_for_their_range() {
     assert_eq!(unsigned.status(), 404, "refused like an unknown team");
 
     let carol = node_with("carol", memory_runtime().0, None).await;
-    let copy = alice.node.store().load_org(&id("acme")).unwrap();
+    let copy = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     carol.node.store().save_org(&copy).unwrap();
     assert_eq!(
         federated(&alice, &carol, &id("carol"), &path(7), &path(7)).await,
@@ -194,7 +194,7 @@ async fn refuses_a_report_from_a_team_node_of_another_team_or_range() {
     let bob = joined_bob(&alice).await;
     let place = TeamPlace::new(id("ext"), "ext", lying_node().await);
     orgs::add_team(&alice.node, &id("acme"), place).unwrap();
-    let latest = alice.node.store().load_org(&id("acme")).unwrap();
+    let latest = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     bob.node.store().save_org(&latest).unwrap();
 
     let response = Client::new()

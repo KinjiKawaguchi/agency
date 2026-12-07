@@ -6,11 +6,12 @@ use agency_core::departments::plan_team;
 use agency_core::kpis::{self, Change};
 use agency_core::ErrorKind;
 use agency_proto::org::{Allocation, TeamPlan};
-use agency_proto::outcome::{Currency, GoodWhen, Kpi, KpiKind, KpiUnit};
+use agency_proto::outcome::{Currency, GoodWhen, Kpi, KpiKind, KpiUnit, MAX_AIMS};
+use agency_proto::refusal::RefusalCode;
 use common::{alice, id, joined_bob, Running};
 
 fn body(running: &Running) -> agency_proto::OrgDefinition {
-    running.node.store().load_org(&id("acme")).unwrap().body
+    running.node.store().load_org(&id("acme")).unwrap().unwrap().body
 }
 
 fn revenue() -> Kpi {
@@ -47,6 +48,7 @@ async fn the_root_states_a_kpi_in_one_version() {
 
     let twice = kpis::add(&alice.node, &id("acme"), revenue()).unwrap_err();
     assert_eq!(twice.kind, ErrorKind::Conflict);
+    assert_eq!(twice.code, Some(RefusalCode::KpiExists));
     assert_eq!(
         body(&alice).version,
         before + 1,
@@ -77,6 +79,7 @@ async fn a_kpis_label_unit_and_direction_change_and_nothing_else() {
     };
     let error = kpis::change(&alice.node, &id("acme"), &id("revenue"), same).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict);
+    assert_eq!(error.code, Some(RefusalCode::KpiUnchanged));
     let missing = kpis::change(&alice.node, &id("acme"), &id("none"), Change::default());
     assert_eq!(missing.unwrap_err().kind, ErrorKind::NotFound);
 }
@@ -95,6 +98,7 @@ async fn an_aim_needs_a_plan_and_a_kpi_and_is_not_repeated() {
     kpis::add(&alice.node, &org, revenue()).unwrap();
     let no_plan = aim("app#1", &kpi).unwrap_err();
     assert_eq!(no_plan.kind, ErrorKind::Conflict);
+    assert_eq!(no_plan.code, Some(RefusalCode::PlanMissing));
     assert!(
         no_plan.message.contains("team-plan"),
         "names the fix: {}",
@@ -103,11 +107,9 @@ async fn an_aim_needs_a_plan_and_a_kpi_and_is_not_repeated() {
 
     plan_team(&alice.node, &org, &team, Some(plan())).unwrap();
     aim("app#1", &kpi).unwrap();
-    assert_eq!(
-        aim("app#1", &kpi).unwrap_err().kind,
-        ErrorKind::Conflict,
-        "repeated"
-    );
+    let repeated = aim("app#1", &kpi).unwrap_err();
+    assert_eq!(repeated.kind, ErrorKind::Conflict, "repeated");
+    assert_eq!(repeated.code, Some(RefusalCode::AimExists));
     aim("app#2", &kpi).unwrap();
     let aims = body(&alice).team(&team).unwrap().plan.clone().unwrap().aims;
     assert_eq!(aims.len(), 2);
@@ -115,6 +117,21 @@ async fn an_aim_needs_a_plan_and_a_kpi_and_is_not_repeated() {
     kpis::unaim(&alice.node, &org, &team, "app#1", &kpi).unwrap();
     let gone = kpis::unaim(&alice.node, &org, &team, "app#1", &kpi).unwrap_err();
     assert_eq!(gone.kind, ErrorKind::NotFound);
+}
+
+#[tokio::test]
+async fn a_team_aims_at_no_more_than_the_most_aims() {
+    let (alice, _) = alice().await;
+    let (org, team, kpi) = (id("acme"), id("app"), id("revenue"));
+    kpis::add(&alice.node, &org, revenue()).unwrap();
+    plan_team(&alice.node, &org, &team, Some(plan())).unwrap();
+    for number in 1..=MAX_AIMS {
+        kpis::aim(&alice.node, &org, &team, format!("app#{number}"), &kpi).unwrap();
+    }
+    let epic = format!("app#{}", MAX_AIMS + 1);
+    let full = kpis::aim(&alice.node, &org, &team, epic, &kpi).unwrap_err();
+    assert_eq!(full.kind, ErrorKind::Conflict);
+    assert_eq!(full.code, Some(RefusalCode::AimsFull));
 }
 
 #[tokio::test]
@@ -128,6 +145,7 @@ async fn a_kpi_a_plan_aims_at_is_not_removed() {
 
     let refused = kpis::remove(&alice.node, &org, &kpi).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict);
+    assert_eq!(refused.code, Some(RefusalCode::KpiStillAimed));
     assert!(
         refused.message.contains("team app") && refused.message.contains("plan-unaim"),
         "names the team and the fix: {}",

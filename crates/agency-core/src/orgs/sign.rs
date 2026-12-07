@@ -20,7 +20,7 @@ pub(super) fn sign_as(node: &Node, body: OrgDefinition, key: &PublicKey) -> Resu
     if key == &node.key().public() {
         return sign_by(node, body, &|text: &[u8]| Ok(node.key().sign(text)));
     }
-    let before = node.store().load_org(&body.org);
+    let before = node.store().load_org(&body.org)?;
     let purpose = crate::change_words::describe(before.as_ref().map(|doc| &doc.body), &body);
     let org = body.org.clone();
     sign_by(node, body, &|text: &[u8]| {
@@ -87,7 +87,7 @@ pub(super) fn ask_about_texts(body: &OrgDefinition) -> Vec<(String, &str)> {
 /// how a line reads (`label_ok_to_write`, `is_hidden_char`). What the version before already had stays, so an
 /// old org can still be changed.
 pub(crate) fn refuse_new_hidden_labels(node: &Node, body: &OrgDefinition) -> Result<()> {
-    let before = node.store().load_org(&body.org);
+    let before = node.store().load_org(&body.org)?;
     let kept_labels: std::collections::HashSet<String> = before
         .as_ref()
         .map(|doc| {
@@ -140,7 +140,7 @@ pub(super) fn identities(body: &OrgDefinition) -> Vec<(&'static str, &Id)> {
 /// (`RESERVED_NAMES`), which the current version does not already have: a runtime would read a decision by
 /// it as one by that name. One that is already there is kept, so that an org that has one still signs.
 pub(crate) fn refuse_new_reserved_ids(node: &Node, body: &OrgDefinition) -> Result<()> {
-    let before = node.store().load_org(&body.org);
+    let before = node.store().load_org(&body.org)?;
     let kept: Vec<&Id> = before
         .as_ref()
         .map(|doc| {
@@ -171,7 +171,19 @@ pub(crate) fn sign_by(node: &Node, body: OrgDefinition, sign: &RootSigner) -> Re
     refuse_too_large(&body)?;
     refuse_new_hidden_labels(node, &body)?;
     refuse_new_reserved_ids(node, &body)?;
+    super::refuse_new_local_origins(
+        node,
+        node.store()
+            .load_org(&body.org)?
+            .as_ref()
+            .map(|doc| &doc.body),
+        &body,
+        false,
+    )?;
     let org = body.org.clone();
+    // Before anything is signed: the links of every seat this version takes out or brings back end (`seat_links`).
+    let previous = node.store().load_org(&org)?;
+    crate::seat_links::end_for_changed_seats(node, previous.as_ref().map(|doc| &doc.body), &body)?;
     let signed = Signed::sign_with(Kind::Org, body, node.account(), sign)
         .map_err(|error| Error::internal(error.to_string()))?;
     signed.map_err(|why| {

@@ -37,7 +37,7 @@ fn device_of(running: &Running, key: &AccountKey) -> Device {
 }
 
 fn version(running: &Running) -> u64 {
-    running.node.store().load_org(&acme()).unwrap().body.version
+    running.node.store().load_org(&acme()).unwrap().unwrap().body.version
 }
 
 /// Alice's org with team `app` on her node, addressing the seat `carol` as `finance`, with request r-2 for it
@@ -97,7 +97,7 @@ async fn a_seat_becomes_a_hosted_member_with_its_id_one_device_and_no_account_ke
 
     seats::host_seat(&alice.node, &acme(), &id("carol"), device.clone(), CAROL).unwrap();
 
-    let doc = alice.node.store().load_org(&acme()).unwrap();
+    let doc = alice.node.store().load_org(&acme()).unwrap().unwrap();
     assert_eq!(doc.body.version, before + 1, "one version");
     assert!(
         doc.body.seats.iter().all(|one| one.id != id("carol")),
@@ -122,7 +122,7 @@ async fn a_seat_becomes_a_hosted_member_with_its_id_one_device_and_no_account_ke
         carol.formerly.is_empty(),
         "its id is its own, not a former one"
     );
-    let guest = guests::admit(&alice.node, "Carol@Example.com").expect("the sign-in is kept");
+    let guest = guests::admit(&alice.node, "Carol@Example.com").unwrap().expect("the sign-in is kept");
     assert_eq!((guest.org, guest.member), (acme(), id("carol")));
 }
 
@@ -186,9 +186,9 @@ async fn a_seat_that_is_not_there_is_refused_and_nothing_is_kept() {
     .unwrap_err();
     assert_eq!(error.kind, ErrorKind::NotFound, "{error:?}");
     assert_eq!(version(&alice), before);
-    assert!(guests::admit(&alice.node, CAROL).is_none());
+    assert!(guests::admit(&alice.node, CAROL).unwrap().is_none());
     assert!(
-        alice.node.store().guest(CAROL).is_none(),
+        alice.node.store().guest(CAROL).unwrap().is_none(),
         "no record either"
     );
 }
@@ -207,7 +207,7 @@ async fn a_node_that_does_not_hold_the_root_key_refuses() {
     )
     .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Forbidden, "{error:?}");
-    assert!(bob.node.store().guest(CAROL).is_none());
+    assert!(bob.node.store().guest(CAROL).unwrap().is_none());
 }
 
 #[tokio::test]
@@ -239,7 +239,7 @@ async fn a_device_that_is_not_the_keys_own_or_whose_key_the_org_has_is_refused_a
     );
     assert_eq!(version(&alice), before);
     assert!(
-        alice.node.store().guest(CAROL).is_none(),
+        alice.node.store().guest(CAROL).unwrap().is_none(),
         "the sign-in is kept only when the root signed"
     );
 }
@@ -326,12 +326,12 @@ async fn the_owners_own_address_and_another_members_address_are_refused() {
         "carol's address: {error:?}"
     );
     assert_eq!(version(&alice), before);
-    let doc = alice.node.store().load_org(&acme()).unwrap();
+    let doc = alice.node.store().load_org(&acme()).unwrap().unwrap();
     assert!(
         doc.body.seats.iter().any(|one| one.id == id("dan")),
         "dan is still a seat"
     );
-    let guest = guests::admit(&alice.node, CAROL).unwrap();
+    let guest = guests::admit(&alice.node, CAROL).unwrap().unwrap();
     assert_eq!(guest.member, id("carol"), "carol's record is as it was");
 }
 
@@ -374,7 +374,7 @@ async fn an_org_with_a_node_that_does_not_list_hostedmembers_waits() {
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
     assert!(error.message.contains("hostedMembers"), "{error:?}");
     assert_eq!(version(&alice), before);
-    assert!(alice.node.store().guest(CAROL).is_none());
+    assert!(alice.node.store().guest(CAROL).unwrap().is_none());
 }
 
 /// A directory where the guest record is written through a temporary file makes the write fail.
@@ -408,7 +408,7 @@ async fn a_sign_in_that_cannot_be_kept_leaves_the_seat_a_seat_and_publishes_noth
     .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Internal, "{error:?}");
     assert_eq!(version(&alice), before, "no version was kept");
-    let doc = alice.node.store().load_org(&acme()).unwrap();
+    let doc = alice.node.store().load_org(&acme()).unwrap().unwrap();
     assert!(doc.body.seats.iter().any(|one| one.id == id("carol")));
     assert!(doc.body.member(&id("carol")).is_none());
 }

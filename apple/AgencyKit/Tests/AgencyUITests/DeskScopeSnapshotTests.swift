@@ -25,7 +25,6 @@ struct DeskScopeSnapshotTests {
         #expect(Ja.Desk.onlyTeam("App") == "App だけを表示しています。")
         #expect(Ja.Desk.noSuchTeam("nobody") == "チーム「nobody」はありません。すべてのチームを表示しています。")
         #expect(Ja.Desk.showAllTeams == "すべてのチームを表示")
-        #expect(Ja.Evaluation.noSuchOrg("nowhere", shown: "Acme") == "組織「nowhere」はありません。Acme を表示しています。")
     }
 }
 #endif

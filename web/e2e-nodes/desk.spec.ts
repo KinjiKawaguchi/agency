@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { askWithoutStatingCustody, startNode, type TestNode } from './harness'
+import { askToBeAdded, askWithoutStatingCustody, startNode, type TestNode } from './harness'
 
 // The smallest run against a real node: a request that the team's runtime lists is answered from the browser, and the runtime is told. It proves the
 // parts that every longer run stands on: the node and the web client it embeds, a browser that is added as a device (the person's `y` at the node's
@@ -37,9 +37,7 @@ test.afterAll(async () => {
 test('a request of the runtime is answered from the browser through the node, and the runtime is told', async ({ page }) => {
   await askWithoutStatingCustody(page)
   await page.goto(`${node.url}/devices`)
-  await page.getByRole('button', { name: 'Add this device' }).click()
-  await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
-  const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
+  const code = await askToBeAdded(page)
   expect(await node.approveDevice()).toContain(code)
   await page.reload()
   await expect(page.getByText(/This device is added\./)).toBeVisible()

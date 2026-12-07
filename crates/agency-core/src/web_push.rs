@@ -25,7 +25,7 @@ const PUSH_SERVICES: [&str; 4] = [
 ];
 
 /// A registered subscription as the node keeps it: with the endpoint and the keys it sends with.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebSubscription {
     pub id: String,
@@ -49,6 +49,8 @@ pub struct WebSubscription {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guest: Option<agency_proto::client::GuestRef>,
 }
+
+agency_proto::debug_redacting!(WebSubscription { id, label, registered_at, events, key_id, last_succeeded_at, last_failure, device, guest } redacts [endpoint, p256dh, auth]);
 
 /// A DNS host name: at least two labels of letters, digits, and hyphens, the last starting with a letter. That
 /// leaves out every form a parser may read as an IPv4 address (`127.0.0.1`, `0x7f.1`, `2130706433`, `0177.0.0.1`).
@@ -200,11 +202,9 @@ pub fn register_subscription_as(
     let registered_at =
         Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
     let id = subscription_id(&endpoint);
-    let known = node
-        .store()
-        .web_subscriptions()
-        .into_iter()
-        .find(|one| one.id == id);
+    // Read once: what was known of this browser, and the list the entry goes into.
+    let kept = node.store().web_subscriptions()?;
+    let known = kept.iter().find(|one| one.id == id).cloned();
     if known.as_ref().is_some_and(|one| one.guest != guest) {
         return Err(Error::new(
             crate::error::ErrorKind::Conflict,
@@ -226,12 +226,7 @@ pub fn register_subscription_as(
         device,
         guest,
     };
-    let mut all: Vec<WebSubscription> = node
-        .store()
-        .web_subscriptions()
-        .into_iter()
-        .filter(|one| one.id != entry.id)
-        .collect();
+    let mut all: Vec<WebSubscription> = kept.into_iter().filter(|one| one.id != entry.id).collect();
     all.push(entry.clone());
     let start = all.len().saturating_sub(MAX_SUBSCRIPTIONS);
     node.store().save_web_subscriptions(&all[start..])?;
@@ -248,7 +243,7 @@ pub fn remove_subscription_as(node: &Node, caller: &crate::guests::Caller, id: &
     let guest = caller.guest_of();
     let is_own = node
         .store()
-        .web_subscriptions()
+        .web_subscriptions()?
         .iter()
         .any(|one| one.id == id && one.guest == guest);
     if !is_own {
@@ -264,7 +259,7 @@ pub(crate) fn remove_subscriptions(node: &Node, gone: &[String]) -> Result<()> {
     }
     let kept: Vec<WebSubscription> = node
         .store()
-        .web_subscriptions()
+        .web_subscriptions()?
         .into_iter()
         .filter(|one| !gone.contains(&one.id))
         .collect();
@@ -285,7 +280,7 @@ pub fn subscriptions_of(
     Ok(PushSubscriptionList {
         subscriptions: node
             .store()
-            .web_subscriptions()
+            .web_subscriptions()?
             .into_iter()
             .filter(|one| one.guest == guest)
             .map(view)
@@ -324,7 +319,7 @@ pub(crate) fn record_sends(node: &Node, results: &[(&str, Sent<'_>)]) -> Result<
     }
     let at =
         Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
-    let mut all = node.store().web_subscriptions();
+    let mut all = node.store().web_subscriptions()?;
     let mut changed = false;
     for (id, result) in results {
         let Some(one) = all.iter_mut().find(|one| one.id == *id) else {
@@ -349,21 +344,49 @@ pub(crate) fn wanting(
     node: &Node,
     notice: &Notice,
     whose: Option<&agency_proto::client::GuestRef>,
-) -> Vec<WebSubscription> {
+) -> Result<Vec<WebSubscription>> {
     let Some(key) = vapid_key(node) else {
-        return vec![];
+        return Ok(vec![]);
     };
-    node.store()
-        .web_subscriptions()
-        .into_iter()
-        .filter(|one| one.key_id == key.key_id && notice.is_wanted_by(&one.events))
-        .filter(|one| one.guest.as_ref() == whose)
-        .collect()
+    let mut devices = crate::push_devices::CurrentDevices::new(node);
+    let mut wanting = vec![];
+    for one in node.store().web_subscriptions()? {
+        let is_wanted = one.key_id == key.key_id
+            && notice.is_wanted_by(&one.events)
+            && one.guest.as_ref() == whose;
+        // A subscription of a device the orgs no longer list gets nothing, whether or not it was dropped yet.
+        if is_wanted && devices.holds(whose, one.device.as_ref())? {
+            wanting.push(one);
+        }
+    }
+    Ok(wanting)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_subscription_as_the_node_keeps_it_does_not_print_its_endpoint_or_keys() {
+        let (endpoint, p256dh, auth) = (
+            "https://push.example/S3cretPath-4f9a",
+            "P256dhKey-0001",
+            "AuthSecret-0002",
+        );
+        let kept: WebSubscription = serde_json::from_value(serde_json::json!({
+            "id": "abc", "endpoint": endpoint, "p256dh": p256dh, "auth": auth, "label": "Firefox",
+            "registeredAt": "2026-12-01T12:00:00Z", "events": [], "keyId": "k-1"
+        }))
+        .expect("the subscription reads");
+        let shown = format!("{kept:?}");
+        for secret in [endpoint, "S3cretPath-4f9a", p256dh, auth] {
+            assert!(!shown.contains(secret), "{secret} is in {shown}");
+        }
+        assert!(
+            shown.contains("<redacted>") && shown.contains("Firefox"),
+            "{shown}"
+        );
+    }
 
     #[test]
     fn a_host_name_is_not_an_address_or_a_form_of_one() {

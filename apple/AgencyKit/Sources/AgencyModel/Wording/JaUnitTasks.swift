@@ -98,8 +98,32 @@ extension Ja {
             public static let remove = "条件を外す"
         }
 
+        /// A task's detail: the properties and the text, the web's words (`detail.*`). What happened to the task lately comes with its own slice.
+        public enum Detail {
+            public static let back = "タスク"
+            public static func backTo(_ where: String) -> String { "‹ \(`where`)" }
+            public static let textOnBoard = "本文は、ボード（GitHub の issue）にあります。"
+            public static let properties = "性質"
+            public static let state = "状態"
+            public static let priority = "優先度"
+            public static let assignee = "担当"
+            public static let project = "プロジェクト"
+            public static let none = "なし"
+            public static let team = "チーム"
+            public static let points = "ポイント"
+            public static let pullRequests = "プルリクエスト"
+            public static func openPullRequests(_ count: String) -> String { "\(count) 件が開いています" }
+            public static let noPullRequests = "なし"
+            public static let cannotChange = "（このボードは、ここからは変えられません）"
+            /// The entry that clears the task's own priority, and the one for a task in a project, which then takes the project's.
+            public static let clear = "外す"
+            public static let clearToProject = "外す（プロジェクトに従う）"
+            public static let notHandedOut = "配られません"
+            public static func effectiveFromProject(_ name: String) -> String { "いま効いているのは、プロジェクトの「\(name)」" }
+        }
+
         public static let teamsMissing = "次のチームのタスクはここにありません:"
-        public static func missing(_ team: String, _ reason: String) -> String { "\(team): \(reason)" }
-        public static let notNamed = "ノードの答えに、このチームがありませんでした"
+        public static func missing(_ team: String) -> String { "\(team) を読めませんでした" }
+        public static func notNamed(_ team: String) -> String { "\(team) は、ノードの答えにありませんでした" }
     }
 }

@@ -16,7 +16,7 @@ fn version(running: &Running) -> u64 {
     running
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .version
@@ -48,11 +48,11 @@ async fn a_member_that_missed_versions_takes_them_in_order() {
         version(&alice),
         "more than one answer's worth of versions"
     );
-    let theirs = alice.node.store().load_org(&id("acme")).unwrap();
-    let ours = bob.node.store().load_org(&id("acme")).unwrap();
+    let theirs = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
+    let ours = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(ours.digest(), theirs.digest());
     for older in 1..version(&bob) {
-        let kept = bob.node.store().load_org_version(&id("acme"), older);
+        let kept = bob.node.store().load_org_version(&id("acme"), older).unwrap();
         if older >= 3 {
             assert!(kept.is_some(), "version {older} is in bob's history");
         }
@@ -65,7 +65,7 @@ async fn a_device_added_after_missed_versions_is_kept() {
     let bob = joined_bob(&alice).await;
     write_versions(&alice, 3);
     let laptop = AccountKey::generate();
-    let added = add_device(&bob.node, "Laptop", &laptop.public(), None).await;
+    let added = add_device(&bob.node, "Laptop", &laptop.public(), None).await.unwrap();
     assert!(matches!(&added[..], [(_, Added::Done(_))]), "{added:?}");
     assert_eq!(version(&bob), version(&alice));
 }
@@ -128,7 +128,7 @@ async fn a_version_not_signed_by_the_root_stops_the_catch_up() {
     use agency_proto::{Kind, OrgDefinition, Signed};
     let (alice, _) = alice().await;
     let bob = joined_bob(&alice).await;
-    let current = bob.node.store().load_org(&id("acme")).unwrap();
+    let current = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mallory = AccountKey::generate();
     let mut body = OrgDefinition::successor_of(&current, bob.node.now_text());
     body.label = "Taken over".into();
@@ -150,7 +150,7 @@ async fn a_version_not_signed_by_the_root_stops_the_catch_up() {
     .await
     .expect("the catch-up ends");
     assert!(caught.is_err(), "{caught:?}");
-    let kept = bob.node.store().load_org(&id("acme")).unwrap();
+    let kept = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(kept.digest(), current.digest(), "nothing was taken");
 }
 
@@ -170,7 +170,7 @@ async fn answering(answer: String) -> String {
 async fn an_answer_that_moves_nothing_on_ends_the_catch_up() {
     let (alice, _) = alice().await;
     let bob = joined_bob(&alice).await;
-    let current = bob.node.store().load_org(&id("acme")).unwrap();
+    let current = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     let stale = answering(serde_json::json!({ "versions": [current.clone()] }).to_string()).await;
     let target = current.body.version + 5;
     let caught = tokio::time::timeout(

@@ -3,11 +3,13 @@
 # the JSON of GitHub's API (as `gh api --paginate` prints it), and notes a comment that is posted.
 args="$*"
 case "$args" in
-  "api repos/acme/app/actions/workflows/ci.yml/runs"*)
+  "api repos/acme/app/actions/workflows/ci.yml/runs"*|"api repos/acme/app/actions/workflows/main.yml/runs"*|"api repos/acme/app/actions/workflows/pr.yml/runs"*)
     echo "$args" >> "${FAKE_STATE:?}/runs-asked"
-    # The answer for a period is the file named by the hour its window starts at (2026-11-23T00), or no runs.
+    # The answer for a period is the file named by the hour its window starts at (2026-11-23T00), or no runs: runs-<hour>.json for ci.yml,
+    # main-runs-<hour>.json for main.yml, pr-runs-<hour>.json for pr.yml.
     window="${args#*created=}"; window="${window%% *}"
-    cat "$FAKE_STATE/runs-${window:0:13}.json" 2>/dev/null || echo '{"total_count":0,"workflow_runs":[]}' ;;
+    prefix=runs; case "$args" in *"/workflows/pr.yml/"*) prefix=pr-runs ;; *"/workflows/main.yml/"*) prefix=main-runs ;; esac
+    cat "$FAKE_STATE/$prefix-${window:0:13}.json" 2>/dev/null || echo '{"total_count":0,"workflow_runs":[]}' ;;
   "api repos/acme/app/actions/runs/"*"/jobs"*)
     id="${args#api repos/acme/app/actions/runs/}"; id="${id%%/*}"
     cat "$FAKE_STATE/jobs-$id.json" ;;

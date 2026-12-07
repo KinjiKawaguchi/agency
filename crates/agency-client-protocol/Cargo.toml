@@ -32,4 +32,12 @@ codegen-units = 1
 # UniFFI reads metadata symbols before the Android artifacts are stripped.
 strip = "debuginfo"
 
+# The library for the build machine, which JVM tests load and the Kotlin is generated from: it is not shipped, and the Kotlin is the same
+# with or without whole-program optimization. A profile of its own keeps it out of the release one, and in this manifest, which the CI
+# build cache's key reads: a change here is a new cache, not an old one restored whole and never saved again.
+[profile.host]
+inherits = "release"
+lto = false
+codegen-units = 16
+
 [workspace]

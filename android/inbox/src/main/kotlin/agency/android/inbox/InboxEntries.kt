@@ -46,6 +46,8 @@ private fun describeChange(change: RootChange, words: InboxWords): String {
             arrayOf("label" to shownLabel(label), "member" to shownLabel(member))
         change.kind == "removeDevice" && member != null && device != null ->
             arrayOf("device" to shownLabel(device), "member" to shownLabel(member))
+        change.kind == "renameDevice" && member != null && device != null && label != null ->
+            arrayOf("device" to shownLabel(device), "label" to shownLabel(label), "member" to shownLabel(member))
         else -> return shownLabel(change.what)
     }
     return words.text("root.${change.kind}", *values)

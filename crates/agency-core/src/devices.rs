@@ -17,12 +17,19 @@ use agency_proto::clock::OffsetDateTime;
 use agency_proto::clock::{self, Duration};
 use agency_proto::device::{check_device_change, custody_needs_presence, device_change_key};
 use agency_proto::org::{verify_root_successor, SignedOrg};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::{
     AccountKey, Device, DeviceChange, DeviceOp, Id, Kind, OrgDefinition, PublicKey, Signed,
     Timestamp,
 };
 use serde::{Deserialize, Serialize};
+
+pub mod change_log;
+mod first_device;
+pub use first_device::{
+    approval_digest, approve_first_device, FirstDeviceCheck, Refused as FirstDeviceRefused,
+};
 
 /// How long a device request waits to be added.
 pub const REQUEST_SECONDS: i64 = 60 * 60;
@@ -47,22 +54,26 @@ pub struct DeviceRequestRecord {
     pub via: Option<RequestVia>,
 }
 
-/// The orgs this node's account belongs to.
-fn my_orgs(node: &Node) -> Vec<SignedOrg> {
+/// The orgs this node's account belongs to, or the error when the node's orgs cannot all be read: an answer made from the
+/// orgs of the account must never be made from a shorter list.
+fn my_orgs(node: &Node) -> Result<Vec<SignedOrg>> {
     let account = node.account();
-    let orgs = node.store().orgs().into_iter();
-    orgs.filter(|doc| doc.body.member(&account).is_some())
-        .collect()
+    Ok(node
+        .store()
+        .read_orgs()?
+        .into_iter()
+        .filter(|doc| doc.body.member(&account).is_some())
+        .collect())
 }
 
 /// The ids of the devices the account has now: those of its entry in any org it belongs to.
-pub(crate) fn current_device_ids(node: &Node) -> Vec<Id> {
+pub(crate) fn current_device_ids(node: &Node) -> Result<Vec<Id>> {
     let account = node.account();
-    my_orgs(node)
+    Ok(my_orgs(node)?
         .iter()
         .flat_map(|doc| my_devices(&doc.body, &account))
         .map(|device| device.id.clone())
-        .collect()
+        .collect())
 }
 
 pub(crate) fn my_devices<'a>(definition: &'a OrgDefinition, account: &Id) -> &'a [Device] {
@@ -82,25 +93,45 @@ fn is_added_everywhere(orgs: &[SignedOrg], account: &Id, key: &PublicKey) -> boo
 
 /// Whether a request has not expired and its device is not yet added: in every org of the node's account
 /// for the owner's, and in its org for a guest's hosted member.
-fn is_waiting(node: &Node, record: &DeviceRequestRecord) -> bool {
+fn is_waiting(node: &Node, record: &DeviceRequestRecord) -> Result<bool> {
     let is_recent = clock::parse(&record.requested_at)
         .is_some_and(|at| node.now() - at <= Duration::seconds(REQUEST_SECONDS));
+    if !is_recent {
+        return Ok(false);
+    }
     let is_added = match &record.guest {
-        None => is_added_everywhere(&my_orgs(node), &node.account(), &record.public_key),
+        None => is_added_everywhere(&my_orgs(node)?, &node.account(), &record.public_key),
         Some(guest) => node
             .store()
-            .load_org(&guest.org)
+            .load_org(&guest.org)?
             .is_some_and(|doc| is_added_everywhere(&[doc], &guest.member, &record.public_key)),
     };
-    is_recent && !is_added
+    Ok(!is_added)
 }
 
 /// The waiting requests of one scope: the owner's (`None`), or one guest's.
-fn open_requests(node: &Node, scope: &Option<GuestRef>) -> Vec<DeviceRequestRecord> {
-    let records = node.store().device_requests().into_iter();
-    records
-        .filter(|record| &record.guest == scope && is_waiting(node, record))
-        .collect()
+fn open_requests(node: &Node, scope: &Option<GuestRef>) -> Result<Vec<DeviceRequestRecord>> {
+    waiting_among(
+        node,
+        node.store()
+            .device_requests()?
+            .into_iter()
+            .filter(|record| &record.guest == scope),
+    )
+}
+
+/// Of `records`, the ones still waiting to be added.
+fn waiting_among(
+    node: &Node,
+    records: impl Iterator<Item = DeviceRequestRecord>,
+) -> Result<Vec<DeviceRequestRecord>> {
+    let mut waiting = vec![];
+    for record in records {
+        if is_waiting(node, &record)? {
+            waiting.push(record);
+        }
+    }
+    Ok(waiting)
 }
 
 fn to_request(record: DeviceRequestRecord) -> Result<DeviceRequest> {
@@ -135,6 +166,41 @@ fn is_label(label: &str) -> bool {
     agency_proto::org::label_ok_to_write(label)
 }
 
+/// What a writer of the device requests answers while another holds their lock.
+fn requests_busy() -> Error {
+    Error::new(
+        ErrorKind::Unavailable,
+        "the device requests are being changed by a command on this node; try again in a moment",
+    )
+}
+
+/// The orgs a device request is for: every org of the node's account for the owner, and the hosted member's own org
+/// for a guest.
+fn orgs_asked(node: &Node, caller: &crate::guests::Caller) -> Result<Vec<SignedOrg>> {
+    match caller {
+        crate::guests::Caller::Owner => my_orgs(node),
+        crate::guests::Caller::Guest(guest) => {
+            Ok(node.store().load_org(&guest.org)?.into_iter().collect())
+        }
+    }
+}
+
+/// The refusal of a device that asks to be added with a key the orgs `revoked_in` have revoked. A removal is per org,
+/// and a removed device's key never comes back there (`validate_devices` refuses the approval), so the request is
+/// refused before anyone is shown a pairing code for it, and the device is told which orgs removed it and to make a
+/// new key.
+fn revoked_key_refused(revoked_in: &[Id]) -> Error {
+    let orgs: Vec<&str> = revoked_in.iter().map(Id::as_str).collect();
+    Error::new(
+        ErrorKind::Conflict,
+        format!(
+            "this device's key was removed from {}, so it cannot be added again: make a new key on the device and ask with that",
+            orgs.join(", ")
+        ),
+    )
+    .with_code(RefusalCode::DeviceKeyRevoked)
+}
+
 /// Records a device that asks to be added, and answers with its pairing code.
 pub fn request_device(node: &Node, input: DeviceRequestInput) -> Result<DeviceRequest> {
     // The node's own terminal asks directly on its machine.
@@ -164,15 +230,20 @@ pub fn request_device_as(
     if input.public_key == node.key().public() {
         return Err(Error::bad_request("the account key cannot be a device key"));
     }
+    let revoked_in: Vec<Id> = orgs_asked(node, caller)?
+        .into_iter()
+        .filter(|doc| doc.body.revoked.contains(&input.public_key))
+        .map(|doc| doc.body.org)
+        .collect();
+    if !revoked_in.is_empty() {
+        return Err(revoked_key_refused(&revoked_in));
+    }
     // From reading the requests to writing them back: a command of the CLI waits for another one, and the node that
     // serves never stalls on a holder that is alive.
     let Some(_requests) = node.store().lock_device_requests(!node.is_serving())? else {
-        return Err(Error::new(
-            ErrorKind::Unavailable,
-            "the device requests are being changed by a command on this node; try again in a moment",
-        ));
+        return Err(requests_busy());
     };
-    let own = open_requests(node, &scope);
+    let own = open_requests(node, &scope)?;
     let first = own.iter().find(|one| one.public_key == input.public_key);
     let record = DeviceRequestRecord {
         label,
@@ -184,34 +255,37 @@ pub fn request_device_as(
         }),
         via: first.map_or(via, |first| first.via.clone()),
     };
-    let elsewhere = node
-        .store()
-        .device_requests()
-        .into_iter()
-        .filter(|one| one.guest != scope && is_waiting(node, one));
+    let elsewhere = waiting_among(
+        node,
+        node.store()
+            .device_requests()?
+            .into_iter()
+            .filter(|one| one.guest != scope),
+    )?;
     let own = own
         .into_iter()
         .filter(|one| one.public_key != record.public_key);
     let mut mine: Vec<DeviceRequestRecord> = own.collect();
     mine.push(record.clone());
     let start = mine.len().saturating_sub(MAX_REQUESTS);
-    let kept: Vec<DeviceRequestRecord> = elsewhere.chain(mine.drain(start..)).collect();
+    let kept: Vec<DeviceRequestRecord> = elsewhere.into_iter().chain(mine.drain(start..)).collect();
     node.store().save_device_requests(&kept)?;
     to_request(record)
 }
 
 /// The account's devices in each of its orgs, and the devices waiting to be added. `node` is left for the
-/// Client API to add, because it depends on who asks and on the running program.
+/// Client API to add, because it depends on who asks and on the running program. It covers every org of the node or
+/// fails: the orgs that cannot be read are an error, never a list that leaves one out.
 pub fn device_list(node: &Node) -> Result<DeviceList> {
     let account = node.account();
-    let orgs = my_orgs(node)
+    let orgs = my_orgs(node)?
         .into_iter()
         .map(|doc| OrgDevices {
             devices: my_devices(&doc.body, &account).to_vec(),
             org: doc.body.org,
         })
         .collect();
-    let requests = open_requests(node, &None)
+    let requests = open_requests(node, &None)?
         .into_iter()
         .map(to_request)
         .collect::<Result<_>>()?;
@@ -225,7 +299,7 @@ pub fn device_list(node: &Node) -> Result<DeviceList> {
 /// The org's current definition, when `signed` is a device change that one of its keys signed; else the refusal that tells
 /// a caller nothing (see `unseen`).
 fn signed_device_change(node: &Node, org: &Id, signed: &Signed<DeviceChange>) -> Result<SignedOrg> {
-    let current = node.store().load_org(org);
+    let current = node.store().load_org(org)?;
     let key = current
         .as_ref()
         .and_then(|current| device_change_key(&current.body, signed));
@@ -250,12 +324,32 @@ fn signed_device_change(node: &Node, org: &Id, signed: &Signed<DeviceChange>) ->
     }
 }
 
-/// On the root key's node: checks a device change and writes it into the next version.
+/// The words of a change held because the org's root key asks for the owner's presence for every change.
+const ROOT_ASKS: &str = "the org's root key asks for the owner's presence";
+
+/// On the root key's node: checks a device change and writes it into the next version. A refused or held change is
+/// written to the node's journal (`change_log`).
 pub async fn accept_device_change(
     node: &Node,
     org: &Id,
     signed: Signed<DeviceChange>,
 ) -> Result<RootAnswer> {
+    let named = change_log::named(&signed);
+    let (answer, held) = decide_device_change(node, org, signed)
+        .await
+        .inspect_err(|error| change_log::note_refused(node, &named, error))?;
+    if let Some(why) = held {
+        change_log::note_held(node, &named, why);
+    }
+    Ok(answer)
+}
+
+/// `accept_device_change`'s answer, with why the change is held when it is.
+async fn decide_device_change(
+    node: &Node,
+    org: &Id,
+    signed: Signed<DeviceChange>,
+) -> Result<(RootAnswer, Option<&'static str>)> {
     // Anyone can send a device change, so the signature is checked before the write lock, which only a
     // change a key of the org signed waits for. The org is read again under the lock.
     signed_device_change(node, org, &signed)?;
@@ -271,13 +365,18 @@ pub async fn accept_device_change(
     let body = changed_body(node, &current, &signed, node.now())?;
     // A change the root key would sign without presence is still held when it adds or removes a key kept better than
     // the one that signed it (key custody, docs/protocol.md "Devices"): only the root's presence may approve that.
-    if must_hold(node, &current) || custody_needs_presence(&current.body, &signed).is_some() {
+    let held = if must_hold(node, &current) {
+        Some(ROOT_ASKS)
+    } else {
+        custody_needs_presence(&current.body, &signed)
+    };
+    if let Some(why) = held {
         let change = Box::new(signed);
-        return hold(node, org, RootChange::Device { change });
+        return Ok((hold(node, org, RootChange::Device { change })?, Some(why)));
     }
     let doc = sign(node, body)?;
     publish(node, &doc)?;
-    Ok(RootAnswer::Signed(Box::new(doc)))
+    Ok((RootAnswer::Signed(Box::new(doc)), None))
 }
 
 /// The next version with the device change applied, checked as it was when it was `received`.
@@ -371,7 +470,7 @@ fn check_not_raised(
     let DeviceOp::Add { device } = &signed.body.op else {
         return Ok(());
     };
-    let asked = open_requests(node, &caller.guest_of())
+    let asked = open_requests(node, &caller.guest_of())?
         .into_iter()
         .find(|record| record.public_key == device.public_key);
     let Some(asked) = asked else {
@@ -402,20 +501,9 @@ pub async fn submit_device_change_as(
     caller: &crate::guests::Caller,
     signed: Signed<DeviceChange>,
 ) -> Result<DeviceChangeResult> {
-    if signed.body.account != caller.account(node) || !caller.is_in(&signed.body.org) {
-        return Err(Error::new(
-            ErrorKind::Forbidden,
-            "this node relays only its own account's device changes",
-        ));
-    }
     let org = signed.body.org.clone();
-    let current = node
-        .store()
-        .load_org(&org)
-        .filter(|doc| doc.body.member(&caller.account(node)).is_some())
-        .ok_or_else(|| Error::not_found("not found"))?;
-    check_device_change(&current.body, &signed, node.now()).map_err(Error::bad_request)?;
-    check_not_raised(node, caller, &signed)?;
+    let current = checked_here(node, caller, &signed)
+        .inspect_err(|error| change_log::note_refused(node, &change_log::named(&signed), error))?;
     if is_root(node, &current) {
         return Ok(match accept_device_change(node, &org, signed).await? {
             RootAnswer::Signed(_) => DeviceChangeResult {
@@ -439,6 +527,29 @@ pub async fn submit_device_change_as(
             )
         })?;
     relay(node, root_node, signed).await
+}
+
+/// The org's current definition, once this node checked a device change its client sent: the caller's own account,
+/// in an org it is a member of, and a change `check_device_change` and `check_not_raised` take.
+fn checked_here(
+    node: &Node,
+    caller: &crate::guests::Caller,
+    signed: &Signed<DeviceChange>,
+) -> Result<SignedOrg> {
+    if signed.body.account != caller.account(node) || !caller.is_in(&signed.body.org) {
+        return Err(Error::new(
+            ErrorKind::Forbidden,
+            "this node relays only its own account's device changes",
+        ));
+    }
+    let current = node
+        .store()
+        .load_org(&signed.body.org)?
+        .filter(|doc| doc.body.member(&caller.account(node)).is_some())
+        .ok_or_else(|| Error::not_found("not found"))?;
+    check_device_change(&current.body, signed, node.now()).map_err(Error::bad_request)?;
+    check_not_raised(node, caller, signed)?;
+    Ok(current)
 }
 
 /// A device's key and its id, as the node's terminal holds them for the CLI device.
@@ -476,14 +587,15 @@ fn add_signer<'a>(
 }
 
 /// Adds a device from the node's terminal (`agency device-add`), in every org the account belongs to.
-/// The account key signs only a first device; after that, the CLI device signs, if it was added. No
-/// Client API route signs with the account key or the CLI device.
+/// The account key signs only a first device; after that, the CLI device signs, if it was added. The one
+/// Client API route that has the account key sign is a first device approved from a hardware device of the
+/// account in an org whose root key is on this node (`approve_first_device`); none signs with the CLI device.
 pub async fn add_device(
     node: &Node,
     label: &str,
     public_key: &PublicKey,
     cli: Option<&DeviceSigner<'_>>,
-) -> Vec<(Id, Added)> {
+) -> Result<Vec<(Id, Added)>> {
     add_device_kept(node, label, public_key, None, cli).await
 }
 
@@ -495,9 +607,9 @@ pub async fn add_device_kept(
     public_key: &PublicKey,
     custody: Option<agency_proto::Custody>,
     cli: Option<&DeviceSigner<'_>>,
-) -> Vec<(Id, Added)> {
+) -> Result<Vec<(Id, Added)>> {
     let mut results = vec![];
-    for doc in my_orgs(node) {
+    for doc in my_orgs(node)? {
         let org = doc.body.org.clone();
         let Some((signer, key)) = add_signer(node, &doc.body, cli) else {
             results.push((org, Added::NeedsDevice));
@@ -512,7 +624,7 @@ pub async fn add_device_kept(
         };
         results.push((org, outcome));
     }
-    results
+    Ok(results)
 }
 
 /// Adds a device that asked to be added (`request`), as it asked: its label, its key and the custody it stated, which
@@ -521,7 +633,7 @@ pub async fn add_requested_device(
     node: &Node,
     request: &DeviceRequest,
     cli: Option<&DeviceSigner<'_>>,
-) -> Vec<(Id, Added)> {
+) -> Result<Vec<(Id, Added)>> {
     add_device_kept(
         node,
         &request.label,
@@ -567,7 +679,7 @@ fn add_change(
 
 /// Open requests, for the terminal to list.
 pub fn pending_requests(node: &Node) -> Result<Vec<DeviceRequest>> {
-    open_requests(node, &None)
+    open_requests(node, &None)?
         .into_iter()
         .map(to_request)
         .collect()
@@ -575,7 +687,7 @@ pub fn pending_requests(node: &Node) -> Result<Vec<DeviceRequest>> {
 
 /// The devices of a guest's hosted member that wait to be added: its own requests, never the owner's.
 pub fn guest_requests(node: &Node, guest: &GuestRef) -> Result<Vec<DeviceRequest>> {
-    open_requests(node, &Some(guest.clone()))
+    open_requests(node, &Some(guest.clone()))?
         .into_iter()
         .map(to_request)
         .collect()

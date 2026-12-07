@@ -6,6 +6,7 @@ use agency_adapters::memory::MemoryRuntimeState;
 use agency_core::decisions::{accept_envelope, Accepted};
 use agency_core::ErrorKind;
 use agency_proto::prioritize::PriorityChoice;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Kind, Payload, Signed};
 use common::{alice, device, id, joined_bob, Running};
 use std::sync::{Arc, Mutex};
@@ -123,6 +124,7 @@ async fn a_decision_older_than_the_last_applied_to_the_ticket_is_refused() {
     let older = prioritize(&alice, &key, 7, "app#12", "low", T_EARLY);
     let refused = accept(&alice, older).await.unwrap_err();
     assert_eq!(refused.kind, ErrorKind::BadRequest);
+    assert_eq!(refused.code, Some(RefusalCode::NewerDecisionApplied));
     assert!(refused.message.contains("newer decision"));
     let same_time = prioritize(&alice, &key, 8, "app#12", "low", T_LATE);
     assert_eq!(
@@ -143,6 +145,27 @@ async fn a_decision_older_than_the_last_applied_to_the_ticket_is_refused() {
             ("app#99".into(), PriorityChoice::Low, "alice".into())
         ]
     );
+}
+
+#[tokio::test]
+async fn a_record_of_priorities_that_cannot_be_read_applies_nothing_and_is_not_written_over() {
+    let (alice, memory) = alice().await;
+    let key = device(&alice).await;
+    let newer = prioritize(&alice, &key, 6, "app#12", "high", T_LATE);
+    assert_eq!(accept(&alice, newer).await.unwrap(), Accepted::Applied);
+    let path = alice.data_dir().join("prioritized.json");
+    let good = std::fs::read_to_string(&path).unwrap();
+    let broken = "{ not a record of tickets";
+    std::fs::write(&path, broken).unwrap();
+
+    let older = prioritize(&alice, &key, 7, "app#12", "low", T_EARLY);
+    let refused = accept(&alice, older.clone()).await.unwrap_err();
+
+    assert_eq!(refused.kind, ErrorKind::Unavailable, "not applied as if it were the latest");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    assert_eq!(asked(&memory).len(), 1, "the runtime was not asked again");
+    std::fs::write(&path, good).unwrap();
+    assert_eq!(accept(&alice, older).await.unwrap_err().kind, ErrorKind::BadRequest);
 }
 
 #[tokio::test]
@@ -210,4 +233,34 @@ async fn a_signer_that_is_no_device_of_a_member_is_told_nothing_of_priorities() 
         "refused like an unknown team, before anything is said of the kind or the owner"
     );
     assert!(asked(&memory).is_empty());
+}
+
+#[tokio::test]
+async fn a_priority_is_not_handed_over_while_its_id_cannot_be_recorded() {
+    let (alice, memory) = alice().await;
+    let key = device(&alice).await;
+    let signed = prioritize(&alice, &key, 20, "app#14", "high", T_EARLY);
+    let blocked = agency_adapters::files::temp_path(&alice.data_dir().join("applied.json"));
+    std::fs::create_dir(&blocked).unwrap();
+
+    let refused = accept(&alice, signed).await.unwrap_err();
+
+    assert_eq!(refused.kind, ErrorKind::Unavailable);
+    assert!(asked(&memory).is_empty(), "the runtime was not handed it");
+}
+
+#[tokio::test]
+async fn a_priority_the_runtime_refused_is_taken_when_the_same_envelope_comes_again() {
+    let (alice, memory) = alice().await;
+    let key = device(&alice).await;
+    let signed = prioritize(&alice, &key, 21, "app#15", "high", T_EARLY);
+    memory.lock().unwrap().unprioritizable = true;
+    assert_eq!(
+        accept(&alice, signed.clone()).await.unwrap_err().kind,
+        ErrorKind::NotFound
+    );
+    memory.lock().unwrap().unprioritizable = false;
+
+    assert_eq!(accept(&alice, signed).await.unwrap(), Accepted::Applied);
+    assert_eq!(asked(&memory).len(), 1);
 }

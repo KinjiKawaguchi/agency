@@ -4,6 +4,7 @@
 //! told of) goes with them. A member can also be turned back into a seat in the same version, so that the requests
 //! addressed to them stay addressed to someone.
 use crate::error::{Error, ErrorKind, Result};
+use crate::guests::Guest;
 use crate::node::Node;
 use crate::orgs::{amend, load};
 use agency_proto::client::GuestRef;
@@ -125,6 +126,13 @@ fn remove(
         Some(answered_by) => seats_for(node, &current.body, person, answered_by)?,
         None => Replacement::default(),
     };
+    // Read before the version is signed: a node that cannot read its guests or its push registrations removes nothing,
+    // instead of a member whose sign-in records or registrations stay behind.
+    let kept = Hosted {
+        guests: node.store().guests()?,
+        tokens: node.store().push_tokens()?,
+        browsers: node.store().web_subscriptions()?,
+    };
     let doc = amend(node, org, |body| {
         let keys: Vec<_> = body
             .people
@@ -148,10 +156,7 @@ fn remove(
         body.seats.extend(replacement.seats.iter().cloned());
         Ok(())
     })?;
-    forget_hosted(node, org, member)?;
-    for seat in &replacement.seats {
-        node.store().remove_claim_for_seat(org, &seat.id)?;
-    }
+    forget_hosted(node, org, member, kept)?;
     Ok((doc, replacement))
 }
 
@@ -166,14 +171,14 @@ struct Replacement {
 /// before the one that took it (and so removed it).
 /// The seat comes with the unit it was in, read in the shape of the version that had it, which may be written with
 /// departments when the org is now written in units.
-fn seat_as_it_was(node: &Node, org: &OrgDefinition, id: &Id) -> Option<(Seat, Option<Id>)> {
-    (1..=org.version)
-        .rev()
-        .filter_map(|version| node.store().load_org_version(&org.org, version))
-        .find_map(|doc| {
-            let seat = doc.body.seats.iter().find(|seat| &seat.id == id)?;
-            Some((seat.clone(), doc.body.seat_unit(seat)))
-        })
+fn seat_as_it_was(node: &Node, org: &OrgDefinition, id: &Id) -> Result<Option<(Seat, Option<Id>)>> {
+    for doc in crate::kept_versions::kept_among(node, &org.org, (1..=org.version).rev()) {
+        let doc = doc?;
+        if let Some(seat) = doc.body.seats.iter().find(|seat| &seat.id == id) {
+            return Ok(Some((seat.clone(), doc.body.seat_unit(seat))));
+        }
+    }
+    Ok(None)
 }
 
 /// The seats that stand in `person`'s place: one of their id, with their label, department and what to ask about,
@@ -205,7 +210,7 @@ fn seats_for(
         from_the_member: vec![],
     };
     for id in &person.formerly {
-        match seat_as_it_was(node, org, id) {
+        match seat_as_it_was(node, org, id)? {
             Some((was, unit)) => {
                 // A unit the org no longer has cannot be named by a seat.
                 let unit = unit.filter(|one| org.may_hold(one));
@@ -221,11 +226,18 @@ fn seats_for(
     Ok(replacement)
 }
 
+/// What this node kept that may be a hosted member's: the guests' sign-in records and the push registrations.
+struct Hosted {
+    guests: Vec<Guest>,
+    tokens: Vec<agency_proto::client::PushToken>,
+    browsers: Vec<crate::web_push::WebSubscription>,
+}
+
 /// Drops the sign-in records, the list of requests told of and the push registrations this node kept for `member` of
-/// `org` as a guest. The records admit no one once the member is gone (`guests::admit`); dropping them keeps nothing
-/// of the person that is of no use.
-fn forget_hosted(node: &Node, org: &Id, member: &Id) -> Result<()> {
-    for guest in node.store().guests() {
+/// `org` as a guest, from what was read of them before the removal (`kept`). The records admit no one once the member
+/// is gone (`guests::admit`); dropping them keeps nothing of the person that is of no use.
+fn forget_hosted(node: &Node, org: &Id, member: &Id, kept: Hosted) -> Result<()> {
+    for guest in &kept.guests {
         if &guest.org == org && &guest.member == member {
             node.store().remove_guest(&guest.email)?;
         }
@@ -235,17 +247,15 @@ fn forget_hosted(node: &Node, org: &Id, member: &Id) -> Result<()> {
         org: org.clone(),
     };
     node.store().remove_guest_notified(&whose)?;
-    let tokens: Vec<String> = node
-        .store()
-        .push_tokens()
+    let tokens: Vec<String> = kept
+        .tokens
         .into_iter()
         .filter(|one| one.guest.as_ref() == Some(&whose))
         .map(|one| one.token)
         .collect();
     crate::push::remove_tokens(node, &tokens)?;
-    let browsers: Vec<String> = node
-        .store()
-        .web_subscriptions()
+    let browsers: Vec<String> = kept
+        .browsers
         .into_iter()
         .filter(|one| one.guest.as_ref() == Some(&whose))
         .map(|one| one.id)

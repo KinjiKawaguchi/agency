@@ -1,0 +1,155 @@
+//! `plugins` of the vectors: the requests the node writes to a plugin's command, what it makes of answers, and the
+//! states of rules ("Plugins" in docs/protocol.md).
+use super::id;
+use agency_proto::canonical::canonical_of;
+use agency_proto::plugin::{
+    evaluate, read_answer, BadAnswer, DescribeRequest, ReadAnswer, ReadRequest, RuleKind, RuleSpec,
+    RuleUnit, SettingValue,
+};
+use agency_proto::target::TargetValue;
+use agency_proto::Timestamp;
+use serde_json::{json, Value};
+
+/// The value of the key the vectors' plugin is given.
+const KEY: &str = "ghp_0123456789abcdef";
+
+fn result(raw: &str) -> Value {
+    match read_answer(raw.as_bytes(), &[KEY]) {
+        Ok(answer) => json!({ "read": answer }),
+        Err(bad) => json!({ "bad": word(&bad) }),
+    }
+}
+
+fn word(bad: &BadAnswer) -> &'static str {
+    match bad {
+        BadAnswer::TooLarge => "tooLarge",
+        BadAnswer::NotJson => "notJson",
+        BadAnswer::Malformed(_) => "malformed",
+        BadAnswer::Mock => "mock",
+        BadAnswer::OverLimit(_) => "overLimit",
+        BadAnswer::KeyInAnswer => "keyInAnswer",
+    }
+}
+
+const ANSWERS: [(&str, &str); 9] = [
+    (
+        "parts, a part of a type the node does not know, hidden characters, and measures",
+        r#"{"parts":[{"type":"text","title":"Ap\u202ep","text":"one\ntwo"},{"type":"gauge","value":3},{"type":"delta","rows":[{"label":"High","from":"2","to":"1","effect":"better"}]}],"measures":[{"id":"high","value":"1"},{"id":"coverage","value":"87.5"}],"later":true}"#,
+    ),
+    (
+        "a mock part",
+        r#"{"parts":[{"type":"mock","title":"t","html":"<p>","fallback":"f"}],"measures":[]}"#,
+    ),
+    (
+        "a key, escaped",
+        r#"{"parts":[{"type":"source","text":"\u0067hp_0123456789abcdef"}],"measures":[]}"#,
+    ),
+    (
+        "a key in a member name",
+        r#"{"parts":[],"measures":[],"ghp_0123456789abcdef":1}"#,
+    ),
+    (
+        "a measure as a JSON number",
+        r#"{"parts":[],"measures":[{"id":"high","value":1}]}"#,
+    ),
+    (
+        "a title over its limit",
+        r#"{"parts":[{"type":"text","title":"0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789x","text":"a"}],"measures":[]}"#,
+    ),
+    (
+        "a part with no type",
+        r#"{"parts":[{"text":"a"}],"measures":[]}"#,
+    ),
+    (
+        "paragraphs: a text and a caution keep their line breaks, a title and a source are one line",
+        r#"{"parts":[{"type":"text","title":"t\nu","text":"a\r\nb\tc"},{"type":"caution","text":"x\ny"},{"type":"source","text":"s\nt"}],"measures":[]}"#,
+    ),
+    (
+        "a key as a member name in a part left out",
+        r#"{"parts":[{"type":"gauge","ghp_0123456789abcdef":1}],"measures":[]}"#,
+    ),
+];
+
+fn rule(kind: RuleKind) -> RuleSpec {
+    RuleSpec {
+        id: id("r"),
+        label: "R".into(),
+        kind,
+        measure: id("m"),
+        unit: RuleUnit::Percent,
+        default: None,
+    }
+}
+
+fn rule_states() -> Vec<Value> {
+    let cases: [(RuleKind, Option<&str>, Option<&str>); 7] = [
+        (RuleKind::AtMost, Some("0"), Some("0")),
+        (RuleKind::AtMost, Some("0.09"), Some("0.1")),
+        (RuleKind::AtLeast, Some("99.9"), Some("99.89")),
+        (RuleKind::AtLeast, Some("-0.5"), Some("-0.25")),
+        (
+            RuleKind::AtMost,
+            Some("900000000000000"),
+            Some("900000000000000.000001"),
+        ),
+        (RuleKind::AtMost, None, Some("1")),
+        (RuleKind::AtLeast, Some("1"), None),
+    ];
+    cases
+        .into_iter()
+        .map(|(kind, limit, measure)| {
+            let limit = limit.map(|raw| TargetValue::parse(raw).unwrap());
+            let read = measure.map(|raw| ReadAnswer {
+                parts: vec![],
+                measures: vec![agency_proto::plugin::Measure {
+                    id: id("m"),
+                    value: TargetValue::parse(raw).unwrap(),
+                }],
+            });
+            let state = evaluate(&rule(kind), limit.as_ref(), read.as_ref());
+            json!({ "kind": kind, "limit": limit, "measure": measure, "state": state })
+        })
+        .collect()
+}
+
+pub fn plugin_vectors() -> Value {
+    let settings = [
+        (
+            "repos".to_owned(),
+            SettingValue::Lines(vec!["acme/app".into()]),
+        ),
+        ("tries".to_owned(), SettingValue::Integer(3)),
+    ];
+    let read = ReadRequest::new(
+        id("acme"),
+        id("app"),
+        settings.into_iter().collect(),
+        Timestamp::parse(super::AT).unwrap(),
+    );
+    json!({
+        "describeRequest": canonical_of(&DescribeRequest::new()).unwrap(),
+        "readRequest": canonical_of(&read).unwrap(),
+        "key": KEY,
+        "answers": ANSWERS.iter().map(|(what, raw)| json!({ "what": what, "answer": raw, "result": result(raw) })).collect::<Vec<_>>(),
+        "rules": rule_states(),
+    })
+}
+
+/// `pluginKeptKey` of the vectors: a key that a text holds only once it is made printable (a tab becomes the key's
+/// `?`). The tripwire looks at what would be kept as well as at what was read, so the answer is bad.
+pub fn plugin_kept_key() -> Value {
+    const KEPT_KEY: &str = "abcd?efgh";
+    let raw = r#"{"parts":[{"type":"source","text":"see abcd\tefgh"}],"measures":[]}"#;
+    let result = match read_answer(raw.as_bytes(), &[KEPT_KEY]) {
+        Ok(answer) => json!({ "read": answer }),
+        Err(bad) => json!({ "bad": word(&bad) }),
+    };
+    json!({ "key": KEPT_KEY, "answer": raw, "result": result })
+}
+
+/// `pluginMalformedKnownPart` of the vectors: a part of a type the node knows that does not parse (a table whose
+/// columns are not a list). Unlike a part of a type it does not know, it is not left out: the whole answer is bad.
+pub fn plugin_malformed_known_part() -> Value {
+    let raw = r#"{"parts":[{"type":"table","title":"t","columns":"a","rows":[]}],"measures":[]}"#;
+    json!({ "answer": raw, "result": result(raw) })
+}

@@ -19,7 +19,7 @@ fn acme() -> Id {
 }
 
 fn current(running: &Running) -> SignedOrg {
-    running.node.store().load_org(&acme()).unwrap()
+    running.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 fn department(raw: &str) -> Department {
@@ -55,6 +55,7 @@ fn erin() -> External {
         label: "Erin (outside counsel)".into(),
         ask_about: vec!["legal checks".into()],
         relays: vec![id("alice")],
+        added_by: None,
     }
 }
 

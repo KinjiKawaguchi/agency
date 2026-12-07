@@ -16,11 +16,13 @@ internal fun expectFailure(reason: Failure, action: () -> Unit) {
 internal fun fixtureClient(
     me: String = fixture("me"),
     snapshot: String = fixture("team-snapshot-local"),
+    decisions: String = fixture("decision-log"),
 ): NodeClient = NodeClient(NodeTransport { path, _, _ ->
     NodeResponse(200, when (path) {
         "/api/about" -> about
         "/api/me" -> me
         "/api/orgs/acme/teams/app/view" -> snapshot
+        "/api/decisions?limit=20" -> decisions
         else -> error("Unexpected fixture path")
     })
 }, release)

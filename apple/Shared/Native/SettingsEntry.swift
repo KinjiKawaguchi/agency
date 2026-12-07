@@ -14,6 +14,8 @@ struct SettingsEntry: View {
     let widgets: WidgetPreferencesStore
     let devices: DevicesStore?
     let nodeSpeed: NodeSpeedStore?
+    /// The subscriptions the home node runs on, which the home node's page draws.
+    let subscriptions: NodeSubscriptionsStore
     /// What the owner chose about voice input, which the composer's microphone reads.
     let voice: VoiceSettingsStore
     let nodeSendsPushKinds: Bool?
@@ -34,6 +36,7 @@ struct SettingsEntry: View {
         }
         // The speed row says the median of the last day, as the web's does: the node is asked once the settings open.
         .task { await readSpeed() }
+        .task { await subscriptions.refresh() }
         .alert(Ja.HomeNodes.stopFailedTitle, isPresented: $cannotStopPush) {
             Button(Ja.HomeNodes.leaveAnyway, role: .destructive, action: onChangeHomeNode)
             Button(Ja.HomeNodes.cancel, role: .cancel) {}
@@ -50,7 +53,7 @@ struct SettingsEntry: View {
     private var values: SettingsValues {
         SettingsValues(
             deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
-            isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.answers[1]), voice: voice.summary
+            isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading), voice: voice.summary
         )
     }
 
@@ -60,90 +63,20 @@ struct SettingsEntry: View {
     private func detail(_ row: SettingsRow) -> some View {
         switch row {
         case .devices: devicesRow
-        case .confirm: confirmScreen
+        case .confirm: ConfirmationSettingsPage(confirmation: confirmation)
         case .node: nodeScreen
-        case .speed: speedScreen
-        case .notice: noticeScreen
-        case .voice: voiceScreen
-        }
-    }
-
-    /// Voice input on or off, the language, and where the audio is turned into words, with the agreement to send it to Apple's servers where the language goes there. The microphone in
-    /// the composer opens this row when voice is off or has no agreement yet: nothing about voice is chosen under the field.
-    private var voiceScreen: some View {
-        Form {
-            Section { SettingsHead(.voice) }
-            if voice.summary == .unavailable {
-                Section { Text(Ja.Settings.Voice.unavailable).foregroundStyle(.secondary) }
-            } else {
-                Section { Toggle(Ja.Settings.Voice.use, isOn: Binding(get: { voice.isOn }, set: { voice.setOn($0) })) }
-                if voice.isOn { voiceChoices }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var voiceChoices: some View {
-        Section {
-            VoiceLanguageTabs(voice: voice)
-        }
-        switch voice.place {
-        case .onDevice:
-            Section { Text(Ja.Settings.Voice.onDevice).foregroundStyle(.secondary) }
-        case .viaServers(let isAgreed):
-            Section {
-                Text(Ja.Settings.Voice.note)
-                if isAgreed {
-                    Text(Ja.Settings.Voice.agreed).foregroundStyle(.secondary)
-                } else {
-                    Button(Ja.Settings.Voice.agree) { voice.agree() }
-                }
-            }
-        case .unavailable(let why):
-            Section { Text(why == .languageNotSupported ? Ja.Talk.Voice.languageNotSupported : Ja.Talk.Voice.notAvailableNow).foregroundStyle(.secondary) }
-        }
-    }
-
-    /// The same value as the confirmation's own "次回から、この確認を表示しない".
-    private var confirmScreen: some View {
-        Form {
-            Section { SettingsHead(.confirm) }
-            Section(footer: Text(Ja.Settings.confirmHint)) {
-                Toggle(isOn: Binding(get: { confirmation.isRequired }, set: { confirmation.set(isRequired: $0) })) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Ja.Settings.confirmSwitch)
-                        Text(confirmation.isRequired ? Ja.Settings.confirmShown : Ja.Settings.confirmHidden).font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-            }
+        case .speed: SpeedSettingsPage(store: nodeSpeed)
+        case .notice: NoticeSettingsPage(notifications: notifications, widgets: widgets, nodeSendsPushKinds: nodeSendsPushKinds, pushKinds: pushKinds)
+        case .voice: VoiceSettingsPage(voice: voice)
         }
     }
 
     private var nodeScreen: some View {
-        Form {
-            Section { SettingsHead(.node) }
+        SettingsPage {
+            SettingsHead(.node)
+            NodeSubscriptionsSection(store: subscriptions)
             HomeNodeSwitcherSections(homeNode: homeNode, nodes: nodes, onSwitch: onSwitchHomeNode, onStopPush: onStopPush)
-            Section {
-                Button(Ja.Desk.changeNode, role: .destructive, action: leave).disabled(isStoppingPush)
-            }
-        }
-    }
-
-    private var speedScreen: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                SettingsHead(.speed)
-                if let nodeSpeed { NodeSpeedSection(store: nodeSpeed) }
-            }
-            .padding(16)
-        }
-    }
-
-    private var noticeScreen: some View {
-        Form {
-            Section { SettingsHead(.notice) }
-            NotificationSettingsSections(store: notifications, nodeSendsKinds: nodeSendsPushKinds, pushKinds: pushKinds)
-            widgetSection
+            SettingsBlock { SettingsDestructiveLine(Ja.Desk.changeNode, action: leave).disabled(isStoppingPush) }
         }
     }
 
@@ -155,24 +88,6 @@ struct SettingsEntry: View {
             let isStopped = await onStopPush(homeNode)
             isStoppingPush = false
             if isStopped { onChangeHomeNode() } else { cannotStopPush = true }
-        }
-    }
-
-    /// Whether the owner is asked to confirm before a decision is signed and sent: the same value as the confirmation's own "次回から、この確認を表示しない".
-    private var confirmationSection: some View {
-        Section {
-            Picker(Ja.InboxItem.confirmRow, selection: Binding(get: { confirmation.isRequired }, set: { confirmation.set(isRequired: $0) })) {
-                Text(Ja.InboxItem.confirmShown).tag(true)
-                Text(Ja.InboxItem.confirmHidden).tag(false)
-            }
-        }
-    }
-
-    /// Whether the widgets show titles. A node that keeps titles off devices keeps them off the widgets, and the row says so.
-    private var widgetSection: some View {
-        Section(footer: Text(widgets.nodeHidesTitles == true ? WidgetWording.nodeHidesTitles : WidgetWording.showTitlesFooter)) {
-            Toggle(WidgetWording.showTitles, isOn: Binding(get: { widgets.isSwitchOn }, set: { widgets.setShowsTitles($0) }))
-                .disabled(widgets.nodeHidesTitles == true)
         }
     }
 }

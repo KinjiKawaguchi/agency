@@ -85,7 +85,7 @@ async fn an_export_of_an_org_with_versions_decisions_and_numbers_verifies() {
     let (alice, _) = alice_with_records().await;
     let (_dir, to) = exported(&alice);
     let verified = verify_path(&to).unwrap();
-    let last = alice.node.store().load_org(&id("acme")).unwrap();
+    let last = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(verified.manifest.first_version, 1);
     assert_eq!(verified.manifest.last_version, last.body.version);
     assert!(last.body.version >= 3, "an org with several versions");
@@ -201,12 +201,9 @@ async fn a_manifest_that_names_another_root_key_fails() {
 #[tokio::test]
 async fn no_file_holds_a_key() {
     // A seeded node, whose root key is the one a mutant can name again: it is alice's org's root, the key that
-    // matters most. The port is outside what the system hands out, and no other test in this file uses it.
+    // matters most.
     let (runtime, memory) = common::memory_runtime();
-    let alice = common::alice_on(
-        common::seeded_node("alice", runtime, 7, 7741).await,
-        &memory,
-    );
+    let alice = common::alice_on(common::seeded_node("alice", runtime, 7).await, &memory);
     let (alice, device_key, _bob) = filled(alice).await;
     let (_dir, to) = exported(&alice);
     let account_key = std::fs::read_to_string(alice.data_dir().join("account.key")).unwrap();
@@ -226,6 +223,19 @@ async fn no_file_holds_a_key() {
             );
         }
     }
+}
+
+#[tokio::test]
+async fn an_export_of_a_decision_log_that_cannot_be_read_fails_and_writes_nothing() {
+    let (alice, _) = alice_with_records().await;
+    std::fs::write(alice.data_dir().join("decisions.json"), "{ not a log").unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let to = dir.path().join("export");
+
+    let error = export_to(&alice.node, &id("acme"), &to).unwrap_err().to_string();
+
+    assert!(error.contains("decisions.json"), "{error}");
+    assert!(!to.exists(), "no export without its decisions");
 }
 
 #[tokio::test]
@@ -306,6 +316,23 @@ async fn a_history_with_a_version_missing_is_not_exported() {
 }
 
 #[tokio::test]
+async fn a_history_with_a_version_that_cannot_be_read_is_not_exported_even_when_it_is_the_first() {
+    for version in [1, 2] {
+        let (alice, _) = alice_with_records().await;
+        let path = alice
+            .data_dir()
+            .join(format!("orgs/acme.history/{version:06}.json"));
+        std::fs::write(&path, "{ not a version").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+
+        let error = export_to(&alice.node, &id("acme"), &dir.path().join("out")).unwrap_err();
+
+        assert!(error.to_string().contains("could not be read"), "{version}: {error}");
+        assert!(!dir.path().join("out").exists(), "{version}");
+    }
+}
+
+#[tokio::test]
 async fn a_size_in_the_manifest_that_is_not_the_files_fails() {
     let (alice, _) = alice_with_records().await;
     let (_dir, to) = exported(&alice);
@@ -321,7 +348,7 @@ async fn a_current_definition_that_is_not_the_last_version_kept_is_not_exported(
     let last = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .version;
@@ -358,7 +385,7 @@ async fn a_rotation_is_named_and_the_chain_still_verifies() {
     let first_root = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .root

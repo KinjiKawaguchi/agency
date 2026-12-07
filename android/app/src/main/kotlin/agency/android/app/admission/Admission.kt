@@ -19,4 +19,9 @@ internal interface HomeNode {
     fun requestDevice(label: String, identity: PairingIdentity): DeviceRequest
 }
 
+/** Optional conversation reader supplied by an admitted node adapter. */
+internal interface ConversationHomeNode {
+    fun conversations(): agency.android.client.talk.Conversations
+}
+
 internal class AdmissionUnavailable : Exception("Android sign-in is not available for this node.")

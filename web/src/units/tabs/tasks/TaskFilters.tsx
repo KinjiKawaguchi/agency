@@ -1,6 +1,9 @@
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useI18n } from '../../../i18n'
-import { priorityWord } from './icons'
-import { hasFilters, PRIORITY_FILTERS, type Filters, type PriorityFilter } from './taskModel'
+import { Icon } from '../../../icons/Icon'
+import { IconButton } from '../../../icons/IconButton'
+import { priorityWord } from './priorityWord'
+import { filterCount, NO_FILTERS, PRIORITY_CHOICES, type Filters, type PriorityFilter } from './taskModel'
 import '../../../i18n/areas/unitTasks'
 
 interface FilterProps {
@@ -12,45 +15,83 @@ interface FilterProps {
   view: 'tasks' | 'projects'
 }
 
-/** The filters of the tab: a priority, an assignee and a project, each a labelled choice that starts at "All". */
+interface Choice {
+  value: string
+  label: string
+}
+
+/** A row of toggle chips, one for each choice: pressing the chosen one again takes the filter off, so that "all" is never a chip. */
+function ChoiceRow({ name, choices, chosen, onChoose }: { name: string; choices: readonly Choice[]; chosen: string; onChoose: (value: string) => void }) {
+  return (
+    <div className="ut-fgroup" role="group" aria-label={name}>
+      <span className="ut-flabel">{name}</span>
+      <div className="ut-fchips">
+        {choices.map((choice) => (
+          <button type="button" key={choice.value} className="ut-fchip" aria-pressed={chosen === choice.value} onClick={() => onChoose(chosen === choice.value ? 'all' : choice.value)}>
+            {choice.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The filters of the tab, in the inbox's form: one icon button that opens the choices (a row of chips for the priority, the assignee and the project, one choice for each), and the
+ * choices made as chips under it, each of which takes itself away. The button says how many of the three narrow the list.
+ */
 export function TaskFilters({ filters, onChange, assignees, projects, view }: FilterProps) {
   const { t } = useI18n()
   const words = t.unitTasks.filters
+  const [isOpen, setIsOpen] = useState(false)
+  const bar = useRef<HTMLDivElement>(null)
+  const panel = useId()
+  const count = filterCount(filters)
+  const priorityName = (one: PriorityFilter): string => t.unitTasks.priorities[priorityWord(one === 'none' || one === 'all' ? undefined : one)]
+  const titleOf = (key: string): string => projects.find((one) => one.key === key)?.title ?? key
+  const chips = [
+    ...(filters.priority === 'all' ? [] : [{ id: 'priority', label: t.unitTasks.priorityOf(priorityName(filters.priority)), drop: () => onChange({ ...filters, priority: 'all' }) }]),
+    ...(filters.assignee === 'all' ? [] : [{ id: 'assignee', label: filters.assignee === 'none' ? words.unassigned : words.assigneeOf(filters.assignee), drop: () => onChange({ ...filters, assignee: 'all' }) }]),
+    ...(filters.project === 'all' ? [] : [{ id: 'project', label: filters.project === 'none' ? words.noProject : words.projectOf(titleOf(filters.project)), drop: () => onChange({ ...filters, project: 'all' }) }]),
+  ]
+  const close = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || !isOpen) return
+    event.stopPropagation()
+    setIsOpen(false)
+    bar.current?.querySelector('button')?.focus()
+  }
   return (
-    <div className="ut-filters" role="group" aria-label={words.label}>
-      <label>
-        <span>{words.priority}</span>
-        <select value={filters.priority} onChange={(event) => onChange({ ...filters, priority: event.target.value as PriorityFilter })}>
-          {PRIORITY_FILTERS.map((one) => (
-            <option key={one} value={one}>{one === 'all' ? words.all : t.unitTasks.priorities[priorityWord(one === 'none' ? undefined : one)]}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        <span>{words.assignee}</span>
-        <select value={filters.assignee} onChange={(event) => onChange({ ...filters, assignee: event.target.value })}>
-          <option value="all">{words.all}</option>
-          <option value="none">{words.unassigned}</option>
-          {assignees.map((name) => (
-            <option key={name} value={name}>{name}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        <span>{words.project}</span>
-        <select value={filters.project} onChange={(event) => onChange({ ...filters, project: event.target.value })}>
-          <option value="all">{words.all}</option>
-          {view === 'projects' ? null : <option value="none">{words.noProject}</option>}
-          {projects.map((project) => (
-            <option key={project.key} value={project.key}>{project.title}</option>
-          ))}
-        </select>
-      </label>
-      {hasFilters(filters) ? (
-        <button type="button" className="btn small" onClick={() => onChange({ priority: 'all', assignee: 'all', project: 'all' })}>
-          {words.remove}
-        </button>
+    <div className="ut-filters" onKeyDown={close}>
+      <div className="ut-fbar" ref={bar}>
+        <IconButton icon="filter" label={count === 0 ? undefined : words.withCount(t.icons.words.filter, count)} aria-expanded={isOpen} aria-controls={panel} className={count > 0 ? 'is-on' : undefined} onClick={() => setIsOpen((open) => !open)} />
+      </div>
+      {isOpen ? (
+        <div className="ut-fpanel" id={panel}>
+          <ChoiceRow name={words.priority} choices={PRIORITY_CHOICES.map((one) => ({ value: one, label: priorityName(one) }))} chosen={filters.priority} onChoose={(value) => onChange({ ...filters, priority: value as PriorityFilter })} />
+          <ChoiceRow name={words.assignee} choices={[{ value: 'none', label: words.unassigned }, ...assignees.map((name) => ({ value: name, label: name }))]} chosen={filters.assignee} onChoose={(value) => onChange({ ...filters, assignee: value })} />
+          <ChoiceRow
+            name={words.project}
+            choices={[...(view === 'projects' ? [] : [{ value: 'none', label: words.noProject }]), ...projects.map((project) => ({ value: project.key, label: project.title }))]}
+            chosen={filters.project}
+            onChoose={(value) => onChange({ ...filters, project: value })}
+          />
+        </div>
       ) : null}
+      {chips.length === 0 ? null : (
+        <div className="ut-fapplied" role="group" aria-label={words.applied}>
+          {chips.map((chip) => (
+            <button key={chip.id} type="button" className="ut-achip" aria-label={words.drop(chip.label)} onClick={chip.drop}>
+              <span>{chip.label}</span>
+              <Icon name="close" />
+            </button>
+          ))}
+          {chips.length > 1 ? (
+            <button type="button" className="btn quiet" onClick={() => onChange(NO_FILTERS)}>
+              {words.clearAll}
+            </button>
+          ) : null}
+        </div>
+      )}
     </div>
   )
 }

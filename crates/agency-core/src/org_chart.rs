@@ -22,7 +22,7 @@ pub async fn org_chart(node: &Node, org: &Id) -> Result<OrgChart> {
     let (doc, person) = membership(node, org)?;
     let body = &doc.body;
     let units = in_order(body.units().collect());
-    let views = read_views(node, org, &units).await;
+    let views = read_views(node, org, &units).await?;
     let members = members_of(body, &units);
     let chart = OrgChart {
         org: org.clone(),
@@ -96,15 +96,15 @@ struct Seen {
     lead: Option<ChartRuntimeLead>,
 }
 
-async fn read_views(node: &Node, org: &Id, units: &[Unit]) -> HashMap<Id, Seen> {
+async fn read_views(node: &Node, org: &Id, units: &[Unit]) -> Result<HashMap<Id, Seen>> {
     let reads = units
         .iter()
         .filter_map(|unit| unit.team.as_ref())
         .map(|place| async {
-            (
+            Ok((
                 place.id.clone(),
-                seen(node, org, &place.id, &place.node).await,
-            )
+                seen(node, org, &place.id, &place.node).await?,
+            ))
         });
     futures_util::future::join_all(reads)
         .await
@@ -112,8 +112,8 @@ async fn read_views(node: &Node, org: &Id, units: &[Unit]) -> HashMap<Id, Seen> 
         .collect()
 }
 
-async fn seen(node: &Node, org: &Id, team: &Id, _origin: &str) -> Seen {
-    match node.hosted(org, team) {
+async fn seen(node: &Node, org: &Id, team: &Id, _origin: &str) -> Result<Seen> {
+    Ok(match node.hosted(org, team) {
         Some(hosted) => match runtime_view(node, &hosted).await {
             Ok(view) => Seen {
                 waiting: Some(view.requests.len() as u32),
@@ -129,12 +129,12 @@ async fn seen(node: &Node, org: &Id, team: &Id, _origin: &str) -> Seen {
         None => Seen {
             waiting: node
                 .store()
-                .load_replica(org, team)
+                .load_replica(org, team)?
                 .and_then(|replica| replica.view)
                 .map(|view| view.requests.len() as u32),
             lead: None,
         },
-    }
+    })
 }
 
 /// The lead the team's runtime names, as the runtime calls them and as the org does when the team's `people` map
@@ -250,6 +250,7 @@ fn units_of(
             head: unit.head.clone(),
             team: unit.team.as_ref().map(|place| ChartTeam {
                 node: place.node.clone(),
+                talk_custody: body.talk_custody(&unit.id).unwrap_or_default(),
             }),
             holds: ChartHolds {
                 people: holds[at].0,

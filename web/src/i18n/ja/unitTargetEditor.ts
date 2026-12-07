@@ -1,0 +1,23 @@
+import type { Messages } from '../en'
+export const unitTargetEditor: Messages['unitTargetEditor'] = {
+  setTarget: '目標を決める',
+  editTarget: '編集',
+  sheetTitle: unit => `${unit}の目標`,
+  kpiInput: 'KPI',
+  valueInput: '値',
+  dayInput: '期限',
+  valueForm: '数字で、小数点と、その後ろ 6 桁までで書いてください。',
+  valueTrailingZero: '41.50 ではなく 41.5 と書いてください。',
+  dayInvalid: '日付を選んでください',
+  requestChange: '変更を送る',
+  cancelChange: 'やめる',
+  removeTarget: '目標を外す',
+  seconds: '秒',
+  waitingSetting: (kpi, value, date) => `${kpi} の目標を ${value}（${date}まで）にする変更が、組織の鍵の署名を待っています。`,
+  waitingRemoving: kpi => `${kpi} の目標を外す変更が、組織の鍵の署名を待っています。`,
+  waitingUnknown: '目標の変更が、組織の鍵の署名を待っています。',
+  stays: value => `署名されるまで、今の ${value} のままです。`,
+  staysUnset: '署名されるまで、今は目標がありません。',
+  inInbox: 'インボックスの「署名が必要」に出ています。',
+  notChanged: '目標は変更されませんでした。',
+}

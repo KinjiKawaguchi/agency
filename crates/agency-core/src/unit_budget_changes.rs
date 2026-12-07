@@ -7,6 +7,7 @@ use crate::node::Node;
 use crate::owner_changes::{self, quoted, OwnerChange};
 use crate::units::put_budget;
 use agency_proto::org::MAX_WEEKLY_BUDGET_USD;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::{Id, OrgDefinition};
 
@@ -52,11 +53,17 @@ pub(crate) fn apply(body: &mut OrgDefinition, unit: &Id, budget: Option<u32>) ->
     if changed {
         return Ok(());
     }
-    let why = match budget {
-        Some(usd) => format!("unit {unit} already has a weekly budget of {usd} USD"),
-        None => format!("unit {unit} has no weekly budget"),
+    let (why, code) = match budget {
+        Some(usd) => (
+            format!("unit {unit} already has a weekly budget of {usd} USD"),
+            RefusalCode::BudgetAlreadySet,
+        ),
+        None => (
+            format!("unit {unit} has no weekly budget"),
+            RefusalCode::BudgetNotSet,
+        ),
     };
-    Err(Error::new(ErrorKind::Conflict, why))
+    Err(Error::new(ErrorKind::Conflict, why).with_code(code))
 }
 
 /// Checks the owner's request, then holds it for `agency root-sign` or, when the root key signs without asking, signs the
@@ -69,7 +76,8 @@ pub fn request(node: &Node, org: &Id, change: UnitBudgetChange) -> Result<UnitBu
     {
         return Err(Error::bad_request(format!(
             "a weekly budget is at most {MAX_WEEKLY_BUDGET_USD} USD"
-        )));
+        ))
+        .with_code(RefusalCode::BudgetAboveLimit));
     }
     let unit = change.unit.clone();
     let mut after = None;

@@ -1,7 +1,7 @@
 import sample from '../../../testdata/conversation.client.sample.json' with { type: 'json' }
 import { screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../api/client'
-import { refreshQueries, renderApp } from '../test/render'
+import { currentQueryClient, refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { OUTBOX_STORAGE_KEY } from '../outbox/storage'
 
@@ -35,7 +35,7 @@ describe('a conversation with an agent', () => {
     const expected = sample.entries.map((entry) => {
       if (entry.kind === 'held') return 'This reply was held, because it looked as if it held a secret. Its words are not shown.'
       if (entry.kind === 'reply') return 'The sign-in page is in review (app#12).'
-      return { delivered: 'You', queued: 'Waiting for Lead', expired: 'Not delivered: it expired', refused: 'Not delivered: this device cannot write to agents' }[entry.state as 'delivered']
+      return { delivered: 'You', queued: 'Waiting for Lead', expired: 'Not delivered. It expired before the agent took it.', refused: 'Not delivered. The team’s node did not take it.' }[entry.state as 'delivered']
     })
     items.forEach((item, index) => expect(item).toHaveTextContent(expected[index] ?? ''))
     const textOf = (index: number) => sample.entries[index]?.text
@@ -86,6 +86,38 @@ describe('a conversation with an agent', () => {
     const down = answering(() => json({ error: 'The node is unavailable.' }, 503))
     renderApp({ path: PATH, node: down.node, client: down.client, enrolled: true })
     expect(await screen.findByRole('alert')).not.toHaveTextContent('no conversation with this agent')
+  })
+
+  it('does not say it could not read just now when every read worked', async () => {
+    const { node, client } = answering(() => json(sample))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    expect(await screen.findByText('Where are we on the sign-in page?')).toBeInTheDocument()
+    await refreshQueries(['conversations'])
+    expect(screen.queryByText(/could not be read just now/)).not.toBeInTheDocument()
+  })
+
+  describe('how soon it reads the conversation again', () => {
+    /** The interval the page asks the read of this conversation to repeat at, worked out from what was read. */
+    const pollOf = (): number | false | undefined => {
+      const query = currentQueryClient().getQueryCache().findAll().find((one) => JSON.stringify(one.queryKey).includes('lead') && one.observers.length > 0)
+      // The page's own reader decides its pace from what it read; the notices' reader of an awaited conversation observes the same query at a fixed pace.
+      const interval = query?.observers.map((one) => one.options.refetchInterval).find((one) => typeof one === 'function')
+      return typeof interval === 'function' ? interval(query as never) : interval
+    }
+
+    it('is soon while a reply is awaited', async () => {
+      const { node, client } = answering(() => json({ ...sample, isAwaitingReply: true }))
+      renderApp({ path: PATH, node, client, enrolled: true })
+      await detail()
+      expect(pollOf()).toBe(3_000)
+    })
+
+    it('is less often when none is', async () => {
+      const { node, client } = answering(() => json({ ...sample, isAwaitingReply: false }))
+      renderApp({ path: PATH, node, client, enrolled: true })
+      await detail()
+      expect(pollOf()).toBe(15_000)
+    })
   })
 
   it('keeps what it read when a later read fails, and says so', async () => {
@@ -243,11 +275,20 @@ describe('a conversation with an agent', () => {
     }
     const lineOf = (text: string) => screen.getByText(text).closest('li')
 
-    it('says that a refusal had no reason when the node gave none, and says what it does not know of a state it has no word for', async () => {
-      await shown([message(A, 1, 'Refused, no reason', 'refused'), message(B, 1, 'From a later release', 'sleeping')])
-      expect(lineOf('Refused, no reason')).toHaveTextContent('Not delivered: it was refused')
+    it('says that the team’s node did not take a refused message, with or without a reason that is none of its own words, and what it does not know of a state it has no word for', async () => {
+      await shown([message(A, 1, 'Refused, no reason', 'refused'), message(B, 1, 'From a later release', 'sleeping'), message('c0b1c2d3e4f5061728394a5b6c7d8e9f', 1, 'Refused, with reason', 'refused', { reason: 'only the owner writes' })])
+      expect(lineOf('Refused, no reason')).toHaveTextContent('Not delivered. The team’s node did not take it.')
+      expect(lineOf('Refused, with reason')).toHaveTextContent('Not delivered. The team’s node did not take it.')
+      expect(document.body).not.toHaveTextContent('only the owner writes')
       expect(lineOf('From a later release')).toHaveTextContent('Where it is is not known')
       expect(lineOf('From a later release')?.querySelector('.talk-status')).toHaveTextContent('Where it is is not known')
+    })
+
+    it('says it in Japanese, and never in the node’s words', async () => {
+      const { node, client } = answering(() => json({ ...sample, entries: [message(A, 1, 'Was refused', 'refused', { reason: 'only the owner writes' })] }))
+      renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
+      expect(await screen.findByText(/チームのノードが受け付けませんでした。/)).toHaveTextContent('届きませんでした。チームのノードが受け付けませんでした。')
+      expect(document.body).not.toHaveTextContent('only the owner writes')
     })
 
     it('marks a refused and an expired message in the way the page’s styles pick them out, and no other', async () => {
@@ -286,8 +327,18 @@ describe('a conversation with an agent', () => {
   describe('a message the node has not taken yet', () => {
     const id = 'a0b1c2d3e4f5061728394a5b6c7d8e9f'
     const signed = { body: { id, org: 'acme', team: 'app', to: 'lead', text: 'Not taken yet', account: 'alice', at: '2026-11-29T12:00:00Z' }, signer: 'x', signature: 'sig' }
-    const kept = { kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: 'Not taken yet', draft: { text: 'Not taken yet', choice: null }, signed, talkWith: 'lead', agentLabel: 'Lead', createdAt: '2026-11-29T12:00:00Z', attempts: 1, phase: 'failed', reason: 'refused' }
+    const kept = { kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: 'Not taken yet', draft: { text: 'Not taken yet', choice: null }, signed, talkWith: 'lead', agentLabel: 'Lead', createdAt: '2026-11-29T12:00:00Z', attempts: 1, phase: 'failed', reason: 'refused', status: 409 }
     afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
+
+    it('says only that the node did not accept it when a refusal kept no reason', async () => {
+      const { reason: _reason, ...withoutReason } = kept
+      window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([withoutReason]))
+      const { node, client } = answering(() => json({ ...sample, entries: [] }))
+      renderApp({ path: PATH, node, client, enrolled: true })
+      const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
+      const row = thread.getByText('Not taken yet').closest('li') as HTMLElement
+      expect(row.querySelector('.talk-status')?.textContent).toBe('Not sent. The node did not accept it.')
+    })
 
     it('is shown, with why it was not sent, in a conversation that has nothing else, which is not then said to be empty', async () => {
       window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([kept]))
@@ -295,7 +346,7 @@ describe('a conversation with an agent', () => {
       renderApp({ path: PATH, node, client, enrolled: true })
       // The sending tray at the foot of the page says the same of it: this is what the conversation itself shows.
       const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
-      expect(thread.getByText('Not taken yet').closest('li')).toHaveTextContent('Not sent: refused')
+      expect(thread.getByText('Not taken yet').closest('li')).toHaveTextContent('Not sent. The node did not accept it: “refused”')
       expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
     })
   })

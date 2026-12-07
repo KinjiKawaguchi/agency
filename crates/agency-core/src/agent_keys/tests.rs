@@ -41,6 +41,7 @@ fn new(seed: u8) -> NewGrant {
         participant: "dev".into(),
         public_key: key(seed),
         days: DEFAULT_DAYS,
+        callers: Vec::new(),
     }
 }
 
@@ -122,6 +123,37 @@ fn a_grant_is_refused_for_another_team_a_reserved_name_a_bad_span_or_a_key_grant
 }
 
 #[test]
+fn a_grant_keeps_the_addresses_it_takes_calls_from_as_written_back_and_refuses_one_that_does_not_parse(
+) {
+    let (_, grant) = add(
+        &config(),
+        &[],
+        NewGrant {
+            callers: vec![
+                "203.0.113.9/24".into(),
+                "203.0.113.0/24".into(),
+                "2001:db8::1".into(),
+            ],
+            ..new(1)
+        },
+        now(),
+    )
+    .unwrap();
+    assert_eq!(grant.callers, ["203.0.113.0/24", "2001:db8::1"]);
+    let (_, anywhere) = add(&config(), &[], new(2), now()).unwrap();
+    assert!(anywhere.callers.is_empty(), "no --from: from anywhere");
+    for callers in [
+        vec!["work.example".to_owned()],
+        (1..=MAX_CALLERS + 1)
+            .map(|n| format!("198.51.100.{n}"))
+            .collect(),
+    ] {
+        let refused = add(&config(), &[], NewGrant { callers, ..new(1) }, now()).unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::BadRequest);
+    }
+}
+
+#[test]
 fn a_p256_key_is_refused() {
     // The curve's generator, a valid point.
     let p256 = PublicKey::try_from(
@@ -182,9 +214,16 @@ fn a_grant_is_named_by_a_unique_prefix_of_its_fingerprint() {
 }
 
 #[test]
-fn a_revoked_grant_says_so_until_it_would_have_expired_and_is_pruned_then() {
+fn a_revoked_grant_stays_past_its_expiry_without_its_last_address_and_its_key_is_never_granted_again(
+) {
     let (one, _) = add(&config(), &[], new(1), now()).unwrap();
     let (grants, _) = add(&config(), &one, new(2), now()).unwrap();
+    let used = AgentKeyGrant {
+        last_used_at: Some("2026-12-03T10:30:00Z".into()),
+        last_caller: Some("203.0.113.7".into()),
+        ..grants[0].clone()
+    };
+    let grants = vec![used, grants[1].clone()];
     let later = now() + Duration::hours(1);
     let (grants, revoked) = revoke(&grants, &key(1).fingerprint(), later).unwrap();
     assert_eq!(revoked.revoked_at.as_deref(), Some("2026-12-03T11:00:00Z"));
@@ -199,10 +238,52 @@ fn a_revoked_grant_says_so_until_it_would_have_expired_and_is_pruned_then() {
     assert_eq!(again, grants);
 
     let expiry = now() + Duration::days(i64::from(DEFAULT_DAYS));
-    assert_eq!(kept(&grants, expiry - Duration::seconds(1)).len(), 2);
-    assert!(kept(&grants, expiry).is_empty(), "pruned once expired");
+    assert_eq!(kept(&grants, expiry - Duration::seconds(1)), grants);
+    let past = kept(&grants, expiry);
+    assert_eq!(
+        past.len(),
+        1,
+        "the expired grant that was never revoked is pruned"
+    );
+    assert_eq!(
+        past[0].fingerprint(),
+        key(1).fingerprint(),
+        "the revoked one stays"
+    );
+    assert_eq!(past[0].revoked_at, revoked.revoked_at);
+    assert_eq!(
+        (
+            past[0].last_used_at.as_deref(),
+            past[0].last_caller.as_deref()
+        ),
+        (None, None),
+        "past its expiry a revoked grant keeps no address"
+    );
+
+    let refused = add(&config(), &grants, new(1), expiry + Duration::days(400)).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Conflict);
+    assert!(
+        refused.message.contains("never granted again"),
+        "{}",
+        refused.message
+    );
     let (after, _) = add(&config(), &grants, new(3), expiry).unwrap();
-    assert_eq!(after.len(), 1, "a change of the grants prunes them");
+    assert_eq!(
+        after.len(),
+        2,
+        "a change of the grants prunes the expired one"
+    );
+}
+
+#[test]
+fn a_key_whose_grant_expired_without_a_revoke_may_be_granted_again() {
+    let (grants, _) = add(&config(), &[], new(1), now()).unwrap();
+    let expiry = now() + Duration::days(i64::from(DEFAULT_DAYS));
+    let refused = add(&config(), &grants, new(1), expiry - Duration::seconds(1)).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Conflict, "still held");
+    let (grants, again) = add(&config(), &grants, new(1), expiry).unwrap();
+    assert_eq!(grants, vec![again.clone()]);
+    assert_eq!(again.state(expiry), GrantState::Active);
 }
 
 #[test]

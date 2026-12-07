@@ -11,7 +11,12 @@ use agency_proto::{AccountKey, Id, Kind, OrgDefinition, PublicKey, Signed};
 /// What a recovery start moves: the root key to a new one made on this node, or the recovery key to `PublicKey`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Recovering {
+    /// The root key moves to a new one made here, and the start names this node as where the org's other nodes send to
+    /// once it is finished; refused while a node of the org does not list `recoveryNode`.
     RootKey,
+    /// `RootKey`, with no node named: the org's other nodes go on sending to the node they send to now. For an org with a
+    /// node that cannot read the field.
+    RootKeyWithoutNode,
     RecoveryKey(PublicKey),
 }
 
@@ -72,6 +77,22 @@ async fn take_and_send(node: &Node, doc: &SignedOrg) -> Result<()> {
     orgs::publish(node, doc)
 }
 
+/// Refuses a start that names this node while a node of the org does not list `recoveryNode`: that node would refuse the
+/// start, and a recovery key cannot cancel a start the root key is not there to cancel.
+fn check_nodes_read_the_node(node: &Node, current: &SignedOrg) -> Result<()> {
+    let mut named = OrgDefinition::successor_of(current, node.now_text());
+    named.root.pending = Some(PendingRoot::new().with_node(node.config().url.clone()));
+    crate::capabilities::check_before_signing(node, &current.body, &named).map_err(|error| {
+        Error::new(
+            error.kind,
+            format!(
+                "{}. To start without naming this node, so that the other nodes go on sending to the node they send to now, use `--without-node`",
+                error.message
+            ),
+        )
+    })
+}
+
 /// Starts a recovery of `org` with the recovery key from its words. Nothing moves until it is finished.
 pub async fn start(
     node: &Node,
@@ -86,8 +107,11 @@ pub async fn start(
             format!("a recovery of org {org} was started already; finish it"),
         ));
     }
+    if matches!(what, Recovering::RootKey) {
+        check_nodes_read_the_node(node, &current)?;
+    }
     let new_root = match &what {
-        Recovering::RootKey => Some(
+        Recovering::RootKey | Recovering::RootKeyWithoutNode => Some(
             node.root_keys()
                 .create(org)
                 .map_err(|why| Error::internal(format!("cannot make a root key: {why}")))?,
@@ -95,14 +119,14 @@ pub async fn start(
         Recovering::RecoveryKey(_) => None,
     };
     let mut body = OrgDefinition::successor_of(&current, node.now_text());
-    body.root.pending = Some(PendingRoot {
-        public_key: new_root.clone(),
-        recovery: match what {
-            Recovering::RecoveryKey(key) => Some(key),
-            Recovering::RootKey => None,
-        },
-        sequencer: None,
-    });
+    let pending = match what {
+        Recovering::RecoveryKey(key) => PendingRoot::new().with_recovery(key),
+        Recovering::RootKey => PendingRoot::new()
+            .with_public_key(new_root.clone())
+            .with_node(node.config().url.clone()),
+        Recovering::RootKeyWithoutNode => PendingRoot::new().with_public_key(new_root.clone()),
+    };
+    body.root.pending = Some(pending);
     let taken = match sign_with_recovery(&current, body, words_key) {
         Ok(doc) => take_and_send(node, &doc).await.map(|()| doc),
         Err(error) => Err(error),
@@ -143,6 +167,7 @@ pub async fn finish(node: &Node, org: &Id, words_key: &AccountKey) -> Result<Sig
         pending: None,
         sequencer: None,
         delegations: vec![],
+        agent_delegations: vec![],
     };
     let doc = sign_with_recovery(&current, body, words_key)?;
     take_and_send(node, &doc).await?;

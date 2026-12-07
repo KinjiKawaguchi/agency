@@ -3,6 +3,7 @@
 // every web function is evaluated here and becomes a Rust method with typed arguments.
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
+import { registerHooks } from 'node:module'
 import { pathToFileURL } from 'node:url'
 
 const labels = {
@@ -13,22 +14,50 @@ const labels = {
   empty_title: 'empty.title', empty_text: 'empty.text',
   no_match_title: 'noMatch.title', no_match_text: 'noMatch.text', no_match_clear: 'noMatch.clear',
   failed_title: 'failed.title', retry: 'failed.retry', failed_unreachable: 'failed.unreachable',
-  failed_refused: 'failed.refused', failed_other: 'failed.other', back: 'detail.back', nothing_open: 'detail.nothingOpen',
+  failed_refused: 'app.refused', failed_other: 'failed.other', back: 'detail.back', nothing_open: 'detail.nothingOpen',
   theme_light: 'settings.themeLight', theme_dark: 'settings.themeDark',
-  root_unknown_change: 'rootChanges.unknownChange', just_now: 'time.justNow',
+  root_unknown_change: 'rootChanges.unknownChange', just_now: 'time.justNow', time_unknown: 'time.unknown',
   only_this_team: 'detail.onlyThisTeam', sign_here: 'detail.signHere', copy: 'detail.copy', copied: 'detail.copied',
   you: 'thread.you', jump_to_first: 'thread.jumpToFirst', fold_older: 'thread.foldOlder',
+  background: 'explanation.background', about: 'explanation.about', why_now: 'explanation.whyNow',
+  if_nobody_decides: 'explanation.ifNobodyDecides', terms: 'explanation.terms',
+  mock_not_drawn: 'explanation.mockNotDrawn', source: 'explanation.source', recommended: 'explanation.recommended',
+  done: 'explanation.done', to_do: 'explanation.todo',
+  // The sign-in screen says these as the web does (its own sentences go in `signin.rs`).
+  sign_in_unreachable: 'app.unreachable', sign_in_busy: 'app.writeBusy', sign_in_not_accepted: 'app.writeNotAccepted',
+  // The decide box, its bottom bar and its confirmation, as the web says them.
+  box_options: 'box.options', box_reply_label: 'box.replyLabel', box_decide: 'box.decide', box_reply: 'box.reply',
+  box_comment: 'box.comment', box_need_option: 'box.needOption',
+  bar_label: 'bar.label', bar_decide_or_comment: 'bar.decideOrComment', bar_comment: 'bar.comment',
+  bar_sheet: 'bar.sheet', bar_close: 'bar.close',
+  confirm_label: 'confirm.label', confirm_title: 'confirm.title', confirm_comment_only: 'confirm.commentOnly',
+  confirm_skip: 'confirm.skip', confirm_send: 'confirm.send', confirm_cancel: 'confirm.cancel',
+  explanation_changed: 'explanation.changed', explanation_read: 'explanation.changedRead',
+  item_missing: 'detail.missing', refused_lead: 'decided.refusedLead',   sending: 'desk.tray.sending', note_label_open: 'desk.paper.noteLabelOpen', option_recommended: 'box.recommended',
+  // What is said of a decision the node did not take: the web's head, then what happened.
+  send_failed: 'desk.paper.sendFailed', could_not_answer: 'app.couldNotAnswer',
+}
+// The web's sentence with one word of it changed for the desktop app (the app is not a browser, and it has no
+// Command key): the web's own sentence is the source, and a change that finds its word not exactly once fails.
+const changed = {
+  confirm_hint: ['confirm.hint', [['this browser', 'this app'], ['このブラウザ', 'このアプリ']]],
+  box_keys: ['box.keys', [['⌘', 'Ctrl'], ['⌘', 'Ctrl']]],
 }
 const templates = {
+  write_failure: ['app.writeFailure', ['head', '&str'], ['tail', '&str']],
   org_all: ['filters.orgAll', ['org', '&str']], query: ['applied.query', ['words', '&str']],
   drop_condition: ['applied.drop', ['what', '&str']],
   results: ['applied.results', ['shown', 'usize'], ['all', 'usize']],
-  summary: ['summary', ['requests', '&str'], ['waiting', '&str']],
   root_add_member: ['rootChanges.addMember', ['label', '&str'], ['member', '&str']],
   root_add_device: ['rootChanges.addDevice', ['label', '&str'], ['member', '&str']],
   root_remove_device: ['rootChanges.removeDevice', ['device', '&str'], ['member', '&str']],
+  root_rename_device: ['rootChanges.renameDevice', ['device', '&str'], ['label', '&str'], ['member', '&str']],
   from: ['detail.from', ['name', '&str'], ['when', '&str']], chose: ['thread.chose', ['choice', '&str']],
   read_document: ['thread.readDocument', ['characters', '&str']],
+  caution: ['explanation.caution', ['author', '&str']], mock: ['explanation.mock', ['author', '&str']],
+  comment_label: ['box.commentLabel', ['from', '&str']], decide_with: ['box.decideWith', ['option', '&str']],
+  reply_with: ['box.replyWith', ['option', '&str']], over_limit: ['box.overLimit', ['most', '&str'], ['over', '&str']],
+  confirm_chose: ['confirm.chose', ['choice', '&str']], confirm_note: ['confirm.note', ['text', '&str']],
 }
 const counts = { posts: 'card.posts', new_replies: 'card.newReplies', blocked: 'detail.blocked', show_older: 'thread.showOlder' }
 // How long ago, in the browser's words: the web says these with Intl.RelativeTimeFormat
@@ -108,6 +137,13 @@ export const generate = inboxes => {
   assert.equal(inboxes.length, variants.length)
   const statics = Object.entries(labels).map(([name, key]) =>
     method(name, '', "&'static str", inboxes.map(inbox => rustLiteral(found(inbox, key)))))
+  const swaps = Object.entries(changed).map(([name, [key, swaps]]) =>
+    method(name, '', "&'static str", inboxes.map((inbox, index) => {
+      const [from, to] = swaps[index]
+      const text = found(inbox, key)
+      assert.equal(text.split(from).length, 2, `the web's ${key} does not hold ${from} exactly once`)
+      return rustLiteral(text.replace(from, to))
+    })))
   const formats = Object.entries(templates).map(([name, [key, ...parameters]]) =>
     method(name, parameters.map(([arg, type]) => `, ${arg}: ${type}`).join(''), 'String',
       inboxes.map(inbox => rustFormat(found(inbox, key), parameters))))
@@ -115,17 +151,29 @@ export const generate = inboxes => {
     method(name, ', count: usize', 'String', inboxes.map(inbox => countArm(found(inbox, key)))))
   const times = Object.entries(relatives).map(([name, unit]) =>
     method(name, ', count: usize', 'String', locales.map(locale => relativeArm(locale, unit))))
-  return { 'labels.rs': wrap(statics), 'templates.rs': wrap([...formats, ...plurals]), 'relative.rs': wrap(times) }
+  return { 'labels.rs': wrap([...statics, ...swaps]), 'templates.rs': wrap([...formats, ...plurals]), 'relative.rs': wrap(times) }
 }
 
 /** The names of the files whose content differs from what the web wording generates. */
 export const stale = (expected, actual) => Object.keys(expected).filter(file => actual[file] !== expected[file])
 
+// The web's files import each other without the extension, which a bundler resolves and Node does not: the
+// extension is added where the name alone finds nothing, so that the web's own words are read from the web's own files.
+registerHooks({
+  resolve: (specifier, context, next) => {
+    try { return next(specifier, context) } catch (error) {
+      if (error.code === 'ERR_MODULE_NOT_FOUND' && specifier.startsWith('.')) return next(`${specifier}.ts`, context)
+      throw error
+    }
+  },
+})
+
 export const readWeb = webRoot => Promise.all(locales.map(async locale => {
   const { inbox } = await import(new URL(`src/i18n/${locale}/inbox.ts`, webRoot))
-  const { settings, time } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
+  const { app, settings, time } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
   const { rootChanges } = await import(new URL(`src/i18n/${locale}/rootChanges.ts`, webRoot))
-  return { ...inbox, settings, time, rootChanges }
+  const { desk } = await import(new URL(`src/i18n/${locale}/desk.ts`, webRoot))
+  return { ...inbox, app, settings, time, rootChanges, desk }
 }))
 
 const webRoot = new URL('../../web/', import.meta.url)

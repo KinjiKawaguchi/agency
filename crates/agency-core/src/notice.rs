@@ -63,6 +63,19 @@ pub enum NoticeKind {
         teams: u32,
         is_back: bool,
     },
+    /// An agent's unit key signed a version of the org that the root's node took (docs/protocol.md, "An agent-held
+    /// delegation"): the org, the unit and the agent by id, the agent's label as the org's definition gives it, and the
+    /// first changes in words the node wrote from the difference. The label and the words are absent when the node
+    /// hides titles; the words are never the agent's own. `is_removal` marks the notice of a version that removes
+    /// something, which is told apart from the others of the same hour.
+    Unit {
+        org: Id,
+        unit: Id,
+        agent: Id,
+        label: Option<String>,
+        what: Option<String>,
+        is_removal: bool,
+    },
 }
 
 /// One notification, and the badge: how many requests are the owner's to decide across all their teams
@@ -146,6 +159,21 @@ impl Notice {
                 teams: *teams,
                 is_back: *is_back,
             },
+            NoticeKind::Unit {
+                org,
+                unit,
+                agent,
+                label,
+                what,
+                is_removal,
+            } => NoticeKind::Unit {
+                org: org.clone(),
+                unit: unit.clone(),
+                agent: agent.clone(),
+                label: shown(label),
+                what: shown(what),
+                is_removal: *is_removal,
+            },
             recovery @ NoticeKind::Recovery { .. } => recovery.clone(),
         };
         Notice {
@@ -163,6 +191,7 @@ impl Notice {
             NoticeKind::RootChange { .. } => PushEvent::Root,
             NoticeKind::Reply { .. } => PushEvent::Reply,
             NoticeKind::TeamNode { .. } => PushEvent::TeamNode,
+            NoticeKind::Unit { .. } => PushEvent::Unit,
         }
     }
 
@@ -194,6 +223,7 @@ impl Notice {
                 ..
             } => format!("reply/{org}/{team}/{talk_with}"),
             NoticeKind::TeamNode { org, .. } => format!("team-node/{org}"),
+            NoticeKind::Unit { org, unit, .. } => format!("unit/{org}/{unit}"),
         }
     }
 
@@ -216,6 +246,15 @@ impl Notice {
                 agency_proto::digest::sha256_hex(format!("team-node/{org}/{team}").as_bytes())[..32]
                     .to_owned()
             }
+            NoticeKind::Unit {
+                org,
+                unit,
+                is_removal,
+                ..
+            } => agency_proto::digest::sha256_hex(
+                format!("unit/{org}/{unit}/{is_removal}").as_bytes(),
+            )[..32]
+                .to_owned(),
         }
     }
 }
@@ -240,6 +279,35 @@ pub fn root_change_text(org: &Id, what: Option<&str>) -> (String, String) {
     let body = match what {
         Some(what) => format!("{what}. Run agency root-sign on the root key's node to sign it."),
         None => "Run agency root-sign on the root key's node to sign it.".to_owned(),
+    };
+    (title, body)
+}
+
+/// The words of an agent's version notice, written by the node as a recovery's are, so that an app or a browser worker
+/// that does not know the kind still shows it: who changed which unit, and what, or where to read it when the node
+/// hides titles. The agent is named by its label, else by its id.
+pub fn unit_text(
+    org: &Id,
+    unit: &Id,
+    agent: &Id,
+    label: Option<&str>,
+    what: Option<&str>,
+    is_removal: bool,
+) -> (String, String) {
+    let name = label.map_or_else(|| agent.to_string(), str::to_owned);
+    let verb = if is_removal {
+        "removed something below"
+    } else {
+        "changed"
+    };
+    let title = format!("{name} {verb} {unit} of {org}");
+    let body = match what {
+        Some(what) => format!(
+            "{what}. See `agency audit` for all of it, and `agency unit-take-back` to undo it."
+        ),
+        None => {
+            "See `agency audit` for what it was, and `agency unit-take-back` to undo it.".to_owned()
+        }
     };
     (title, body)
 }
@@ -316,6 +384,132 @@ mod tests {
             shortened(&"y".repeat(REQUEST_TITLE_CHARS)),
             "y".repeat(REQUEST_TITLE_CHARS),
             "one that fits is whole"
+        );
+    }
+
+    #[test]
+    fn an_agents_version_notice_is_printable_whatever_the_label_and_the_words_hold() {
+        let kind = NoticeKind::Unit {
+            org: Id::parse("acme").unwrap(),
+            unit: Id::parse("dev").unwrap(),
+            agent: Id::parse("scout").unwrap(),
+            label: Some("Sc\u{202e}out\nTwo".into()),
+            what: Some("add agent x\u{200b}y\r\nremove agent z".into()),
+            is_removal: true,
+        };
+        let shown = Notice { kind, badge: 0 }.printable();
+        let NoticeKind::Unit { label, what, .. } = shown.kind else {
+            unreachable!()
+        };
+        let all = format!("{} {}", label.unwrap(), what.unwrap());
+        assert!(
+            all.chars()
+                .all(|one| !one.is_control() && !agency_proto::org::is_hidden_char(one)),
+            "{all:?}"
+        );
+        assert!(!all.contains('\n') && !all.contains('\u{202e}'), "{all:?}");
+    }
+
+    #[test]
+    fn an_agents_version_notice_is_a_kind_of_its_own_grouped_by_unit_and_replaced_by_one_of_its_kind(
+    ) {
+        let unit = |name: &str, is_removal: bool| Notice {
+            kind: NoticeKind::Unit {
+                org: Id::parse("acme").unwrap(),
+                unit: Id::parse(name).unwrap(),
+                agent: Id::parse("scout").unwrap(),
+                label: None,
+                what: None,
+                is_removal,
+            },
+            badge: 0,
+        };
+        let change = unit("dev", false);
+        assert_eq!(change.event(), PushEvent::Unit);
+        assert!(change.is_wanted_by(&[PushEvent::Unit]));
+        assert!(
+            !change.is_wanted_by(&[PushEvent::Request, PushEvent::Root]),
+            "only a token that names the kind"
+        );
+        assert_eq!(change.thread(), "unit/acme/dev");
+        assert_ne!(
+            change.thread(),
+            unit("qa", false).thread(),
+            "one thread for each unit"
+        );
+        assert_eq!(change.collapse_id().len(), 32);
+        assert_eq!(change.collapse_id(), unit("dev", false).collapse_id());
+        assert_ne!(
+            change.collapse_id(),
+            unit("dev", true).collapse_id(),
+            "a removal does not replace a change"
+        );
+        assert_ne!(
+            change.collapse_id(),
+            unit("qa", false).collapse_id(),
+            "nor another unit's"
+        );
+    }
+
+    proptest::proptest! {
+        /// For every label and every words, whatever characters they hold: what a notice of an agent's version says is
+        /// printable, so that a lock screen never shows a line that hides or reorders text.
+        #[test]
+        fn what_an_agents_version_notice_says_is_printable_for_any_text(
+            label in ".{0,60}",
+            words in ".{0,200}",
+            is_removal in proptest::bool::ANY,
+        ) {
+            let kind = NoticeKind::Unit {
+                org: Id::parse("acme").unwrap(),
+                unit: Id::parse("dev").unwrap(),
+                agent: Id::parse("scout").unwrap(),
+                label: Some(label),
+                what: Some(words),
+                is_removal,
+            };
+            let NoticeKind::Unit { label, what, .. } = (Notice { kind, badge: 0 }).printable().kind else {
+                unreachable!()
+            };
+            for text in [label.unwrap(), what.unwrap()] {
+                proptest::prop_assert!(
+                    text.chars().all(|one| !one.is_control() && !agency_proto::org::is_hidden_char(one)),
+                    "{text:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_agents_version_notice_names_who_changed_which_unit_and_whether_it_removed_something() {
+        let (org, unit, agent) = (
+            Id::parse("acme").unwrap(),
+            Id::parse("dev").unwrap(),
+            Id::parse("scout").unwrap(),
+        );
+        let (title, body) = unit_text(
+            &org,
+            &unit,
+            &agent,
+            Some("Scout"),
+            Some("add agent w1"),
+            false,
+        );
+        assert_eq!(title, "Scout changed dev of acme");
+        assert!(body.starts_with("add agent w1. "), "{body}");
+        let (title, _) = unit_text(&org, &unit, &agent, None, None, true);
+        assert_eq!(
+            title, "scout removed something below dev of acme",
+            "the id when there is no label"
+        );
+        let (_, body) = unit_text(&org, &unit, &agent, None, None, false);
+        assert!(
+            body.contains("agency audit") && body.contains("agency unit-take-back"),
+            "{body}"
+        );
+        assert!(
+            !body.starts_with('.'),
+            "no words, no stray full stop: {body}"
         );
     }
 

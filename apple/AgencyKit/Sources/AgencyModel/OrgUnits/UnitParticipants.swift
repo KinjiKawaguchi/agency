@@ -1,0 +1,141 @@
+import AgencyAPI
+import Foundation
+
+/// A team of a unit's page: the unit that a harness runs, which is a team of its org with the unit's id and name (`web/src/units/subtree.ts`).
+public struct UnitTeam: Equatable, Sendable {
+    public let org: String
+    public let team: String
+    /// The unit's name for the team.
+    public let label: String
+
+    public init(org: String, team: String, label: String) {
+        self.org = org
+        self.team = team
+        self.label = label
+    }
+
+    /// `org/team`, the key a team is known by across orgs.
+    public var key: String { "\(org)/\(team)" }
+}
+
+/// What is known of one team's view: it is still being read, it could not be read and nothing was read before, or it was read (a copy included).
+public enum TeamRead: Equatable, Sendable {
+    case loading
+    case failed(TeamFailure)
+    case ready(Team)
+}
+
+/// A participant of a team of the unit, with what the viewer needs to know of them at a glance.
+public struct ParticipantRow: Equatable, Sendable, Identifiable {
+    public let place: UnitTeam
+    public let person: PersonStatus
+    public let presence: Presence
+    public var id: String { "\(place.key)/\(person.id)" }
+}
+
+/// A work item that cannot move, with the team it is in and why it is blocked and since when.
+public struct BlockedRow: Equatable, Sendable, Identifiable {
+    public let place: UnitTeam
+    public let item: WorkItem
+    public let blocked: Blocked
+    public var id: String { "\(place.key)/\(item.rawRef)" }
+}
+
+/// What one team of the unit says of itself: that it has not answered yet, that it could not be read, or its counts.
+public enum TeamLine: Equatable, Sendable {
+    case loading(UnitTeam)
+    case failed(UnitTeam, TeamFailure)
+    case ready(UnitTeam, source: TeamSnapshot.Source, working: Int, total: Int, waitingOnYou: Int)
+
+    public var place: UnitTeam {
+        switch self {
+        case .loading(let place), .failed(let place, _), .ready(let place, _, _, _, _): place
+        }
+    }
+}
+
+/// The people and agents of a unit's teams (the unit's and those of the units under it) by what they are doing, what each team says of itself, and the work that cannot move,
+/// from the team views the viewer reads (`web/src/units/tabs/state/participants.ts`). A team that has not answered or that failed contributes nothing and is said as that: none of
+/// it is counted as nobody. The viewer is not listed among the participants (the team addresses them by a name of its own).
+public struct UnitParticipants: Equatable, Sendable {
+    public struct Lane: Equatable, Sendable {
+        public let presence: Presence
+        public let rows: [ParticipantRow]
+    }
+
+    public let teams: [TeamLine]
+    /// The lanes that have someone in them.
+    public let lanes: [Lane]
+    public let blocked: [BlockedRow]
+    /// Every team of the unit has answered: a total of what is listed is then a total of the unit.
+    public let isComplete: Bool
+
+    /// The lanes in the order they are drawn: the ones who wait on the viewer first.
+    public static let laneOrder: [Presence] = [.needsYou, .working, .waiting, .idle, .away]
+
+    /// How many blocked rows are shown before the rest fold away.
+    public static let blockedShown = 8
+
+    /// How many blocked rows are behind the fold.
+    public static func hiddenBlocked(total: Int) -> Int { max(0, total - blockedShown) }
+
+    /// - Parameters:
+    ///   - teams: the unit's teams, as `UnitSubtree.teamsUnder` lists them.
+    ///   - read: what is known of a team's view; `nil` for a team the viewer has no read of, which is none of theirs and has no line.
+    public static func make(teams places: [UnitTeam], read: (UnitTeam) -> TeamRead?) -> UnitParticipants {
+        let asked = places.compactMap { place in read(place).map { (place: place, read: $0) } }
+        let parts = asked.map { part(of: $0.place, $0.read) }
+        let rows = parts.flatMap(\.rows)
+        return UnitParticipants(
+            teams: parts.map(\.line),
+            lanes: laneOrder.map { presence in Lane(presence: presence, rows: rows.filter { $0.presence == presence }) }.filter { !$0.rows.isEmpty },
+            blocked: parts.flatMap(\.blocked),
+            isComplete: asked.allSatisfy { if case .ready = $0.read { true } else { false } }
+        )
+    }
+
+    private static func part(of place: UnitTeam, _ read: TeamRead) -> (line: TeamLine, rows: [ParticipantRow], blocked: [BlockedRow]) {
+        switch read {
+        case .loading: return (.loading(place), [], [])
+        case .failed(let failure): return (.failed(place, failure), [], [])
+        case .ready(let team):
+            let others = team.view.people.filter { $0.id != team.viewer }
+            let rows = others.map { ParticipantRow(place: place, person: $0, presence: Presence(of: $0, waitingOnViewer: team.waitingOnViewer)) }
+            let line = TeamLine.ready(
+                place, source: team.source, working: others.filter { $0.state == .working }.count, total: others.count,
+                waitingOnYou: rows.filter { $0.presence == .needsYou }.count
+            )
+            return (line, rows, blockedRows(of: team, in: place))
+        }
+    }
+
+    /// Work that cannot move, other than what is already being worked on or finished.
+    private static func blockedRows(of team: Team, in place: UnitTeam) -> [BlockedRow] {
+        team.view.work.compactMap { item in
+            guard let blocked = item.blocked, item.status != .inProgress, item.status != .done else { return nil }
+            return BlockedRow(place: place, item: item, blocked: blocked)
+        }
+    }
+}
+
+extension TeamSnapshot.Source {
+    /// What a team's tab says of a copy that could not be renewed: when it was read, or that it never was. Nothing for the team's own view, for a copy that was renewed, and for a
+    /// source a newer node names.
+    public func staleNotice(now: Date) -> String? {
+        guard case .replica(let fetchedAt, _, let error?) = self else { return nil }
+        guard let fetchedAt else { return Ja.Desk.neverRead(reason: error) }
+        return Ja.Desk.staleCopy(when: Ago.text(from: fetchedAt.date, now: now), reason: error)
+    }
+}
+
+extension PersonStatus.State {
+    /// The mark that tells what a participant is doing, as the tree marks an agent; none for a state this app does not know, which is never drawn as idle.
+    public var mark: StateMarkName? {
+        switch self {
+        case .working: .working
+        case .idle: .idle
+        case .away: .away
+        case .unknown: nil
+        }
+    }
+}

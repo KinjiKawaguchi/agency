@@ -1,0 +1,176 @@
+# Organization tree
+
+## Organization tree reads
+
+`NodeClient.organizations()` checks discovery and the admitted account, then returns
+an `OrganizationClient` scoped to that session. Call it and its blocking `chart(org)`
+reads on the I/O dispatcher; recreate it when admission changes. It lists every
+organization from `/api/me` and reads only the selected organization's home-node
+`/api/orgs/<org>/chart`. Team node addresses are metadata, never fetch destinations.
+Guests and unlisted organizations send no chart request. `orgChart` is required.
+
+Only shape 2 is drawable. `ChartRead` distinguishes a ready chart (including a real
+empty tree), unsupported shape/capability, denied access, and a failed read. A 403
+or 404 stops further reads of that organization for this reader's session; another
+organization remains readable. Other failures can be retried explicitly and carry
+only a fixed failure kind, never the node's response text. Admission failures from
+initial discovery/account reads follow the existing `NodeFailure` boundary.
+
+The reader preserves parent-first unit and member order, optional counts and roles,
+and the node's references; it does not infer membership, permissions or totals.
+Missing optional values stay absent. Malformed tree fields or unresolved references
+reject the entire chart. Counts must be exact nonnegative signed 64-bit integers;
+version and shape must be positive. Display labels use the shared printable-label
+boundary. Unknown fields are ignored. Goals, KPI data, unit tabs, screen loading
+states and navigation belong to their own slices.
+
+## Organization tree pane
+
+`OrganizationTreeRoute` reads through the session-scoped organization reader and
+supplies `OrganizationTreeScreen`. Its injected `load: () -> Organizations` keeps
+app admission out of the presentation module. It resets on a new session identity;
+disposal or an account change cancels its scope. A discovery exception, including one bad org id
+in `/api/me`, is a failed screen, never an empty list of organizations. Charts load
+independently under their organization names; retry reads only a failed branch.
+Denied branches are hidden and are not retried. The host owns navigation and must
+replace the route's session identity when admission changes.
+
+The app's optional `OrganizationHomeNode` interface supplies an admitted reader.
+Its `organizationSession` changes on successful delegate installation or restore,
+even when the credential lease and home handle stay the same. `HostOrganizations`
+collects this key and recreates the tree route so a cached source or denial cannot
+outlive the sign-in that read it. The host state offers this source only for a
+non-guest connection and drops it on disconnect. The shell must use this host
+route, not key a raw tree route by the stable home handle or credential lease.
+`AdmittedHomeNode` verifies the account and excludes guests before exposing it.
+It retains one reader per delegate, preserving per-org denial caching until that
+delegate changes. Metadata and chart calls check the credential lease and delegate
+before dispatch and after completion. Old responses cannot expire replacement
+admission. A sign-in-required answer expires only its own delegate; ordinary
+transport failures remain retryable. The lifecycle model and its limits are in
+[`spec/android-organization-reads`](../spec/android-organization-reads/README.md).
+The shell remains responsible for disposing the route on disconnect; this adapter
+does not add a navigation entry or launch sign-in itself.
+
+Every organization is a root in one tree, without a selector. Unit order, folding,
+20-child pages, the nearest three ancestors and the deep-tree horizontal shift
+follow the web tree. Folding and page limits stay in this pane's composition and
+are keyed by organization and unit. No presentation state is written to disk.
+Phone rows use the pane's width; from 720 dp the tree occupies 360 dp, ready for the
+unit page beside it. Selection passes the actual org and unit to the host.
+
+This slice contains unit rows only. Member rows, their states and talk actions,
+unit pages/tabs, and the shell are subsequent slices; no empty tab is drawn. The
+tree walks unit parents, never member `reportsTo`. Any later member view that
+walks `reportsTo` must stop at an already seen member. The tree's structural tests
+cover 100 levels, 300 children, and 100 generated trees of up to 100 units.
+The shared-word check includes the organization catalog.
+
+
+## Project progress reads
+
+`ProjectProgressReads` reads how far each project of one org moved in the last 24 hours
+(`GET /api/orgs/<org>/progress/projects`, docs/protocol.md "Progress by project"), from the
+admitted home node only, for the owner. A guest, a node that does not list `projectProgress`
+and an org the account does not have are `Denied` without a request. A 403 or 404 is `Denied`
+too and is not asked again for that org in this session; another org is still read. Other
+failures carry only a fixed failure kind, never the node's text, and may be read again.
+
+The answer is checked whole before any of it is drawn, as the web checks it: rising windows
+of at most a week, one count for each window from 0 to 5,000 and at least one item for each
+listed project, each project once, wire timestamps, team ids and a printable epic reference,
+which is kept as the node wrote it so that it joins with the tickets. Anything else fails the
+read. A project the answer does not list moved in no window. `unavailable` and `cut` keep the
+team ids; the node's reasons are not kept, since no screen says them.
+
+## Funding reads
+
+`FundingReads` reads the owner's funding for the Budget tab from the admitted home node only
+(docs/protocol.md "The owner's view: `GET /api/funding`" and "Progress"): the funding overview
+and the home node's thresholds of `GET /api/orgs/<org>/progress?days=7` (capability
+`orgProgress`). The route is the owner's alone (the node answers anyone else 403), so its refusal
+is also the answer to whether there is funding to show, and no other route is asked for that. A
+guest is not asked, nor is an org the account does not have; a 403 or 404 is `Denied` and the org
+is not asked again in this session. Other failures carry only a fixed failure kind and may be read
+again. The read goes through the admission boundary (`AdmittedFunding`,
+spec/android-organization-reads).
+
+Each answer is checked whole before any of it is drawn, as the web's `readBudgetFunding` checks
+it: every node is listed once by origin and exactly one is the home node; a node is `read` with
+its sources, `notShown`, `notOffered` with the release it names, or `unreachable` with a reason
+(not kept: no screen says it); each source is listed once, of kind `subscription` or `apiKey`,
+with at most one window of each name and that name's length; a use is a whole percent up to 1000,
+a forecast the node's own status, and a time a wire timestamp; a threshold is a whole percent from
+1 to 100, once for each source. Labels, ids and the sources another node reports the same account
+as are kept as the node gave them; a screen makes them printable. Anything else fails the read.
+
+## Budget reads
+
+`BudgetReads` reads this week's spend against the weekly budgets from the admitted home node
+only (docs/protocol.md "Budget" and "Units' budgets"): one team's (`team`, `GET
+/api/orgs/<org>/teams/<team>/budget`, capability `budget`) and every unit's (`units`, `GET
+/api/orgs/<org>/budget`, capability `unitBudgets`). Both are org readers' reads, not the owner's
+alone. A guest, a node without the route's capability and an org the account does not have are
+`Denied` without a request. A 403 or 404 is `Denied` and that route is not asked again for that
+org (and team) in this session; the other route, org and team are still read. Other failures
+carry only a fixed failure kind and may be read again. Both go through the admission boundary
+(`AdmittedBudgets`, spec/android-organization-reads).
+
+Each answer is checked whole before any of it is drawn, as the web checks it. The node works out
+the week, the states, the sums and the exceeded split, and the reader keeps them as given: a
+spend is a finite number of at least 0, a budget a whole number up to 2^53 - 1, a week a real
+`YYYY-MM-DD` date, a state one of `ok`, `warning`, `over`, and `partial` and `exceeded` only
+ever `true`. A missing budget stays missing, never $0. A unit row has a state exactly when it has
+a budget, `exceeded` exactly when the node gave more than the budget, and the org's row names no
+unit and gives nothing. Each unit is listed once, under the asked org. Anything else fails the
+read.
+
+## Budget tab
+
+A unit page's 予算 tab draws the budget reads as the web's does, in four parts.
+
+- **This week's spend.** Where the node reads units' budgets, the unit's own row: the spend since
+  the week's first day, the weekly budget on a bar with its 100% mark, and what is left, or by how
+  much it is over, with the over notice when the node says `over`. A partial spend says so and has
+  no exact remainder. Without units' budgets, the spend of the unit's teams added up: only
+  answers for one week are added, and a team whose spend was not read or is partial is named
+  instead of being counted as $0. When the teams answered for different weeks there is no total:
+  the teams named are those whose week differs from the week most teams answered for, or every
+  team that answered when no week has more teams than another.
+- **Allocation.** For a unit with units below it: each one's weekly budget within the unit's own,
+  as a share of it, or not set. Budget given beyond the unit's budget is said, and nothing is
+  stopped.
+- **Breakdown.** What each unit below spent, and the unit's own team when it spent anything, as a
+  share of the whole. There is no breakdown when the teams answered for different weeks.
+- **Subscriptions.** For the nodes the unit's teams run on, in the order the node gives them (its
+  own first, as "This node"): each node's state, and the weekly window of each of its
+  subscriptions. On the home node's cards, the line to watch the node set, when the pace so far
+  reaches it, and the time left to the reset. Another node's cards show usage and the reset only.
+  A node that was not reached says so with a way to read again, never with an empty card; a node
+  that does not share its usage, or whose release cannot share it, says that instead. Two cards of
+  one account say each other's name. A reading taken before its window was reset shows no pace.
+  A unit known to have spent nothing this week has no subscriptions part, as on the web.
+
+Each part has its own loading place (no number in it), its own failure with a way to read again,
+and its own quiet refusal: a refused part is left out and the others stay. The tab is there
+unless the node refuses every part it would show (the teams' spend, the units' budgets or a
+unit with nothing below it, and the owner's funding). The reads start when the unit page opens, so that the tab can
+appear, and are read again every 30 seconds while the tab is the open one and the app is
+started. A refusal or a sign-in failure ends that read.
+
+## Project progress bars
+
+The Projects view of a unit's Tasks tab draws the read as the web's bars: one bar per project
+of its progress items over the windows, the oldest on the left, each as long as its share of
+the longest bar, with the time of its last move, its waiting pull requests and an amber ring
+once nothing moved for 3 hours. Touching a part of a bar picks that window and a ring picks
+the stalled projects; the line above the bars says what the pick holds, and nothing is hidden.
+
+The read goes through the same admission boundary as the other organization reads
+(`AdmittedProjectProgress`, spec/android-organization-reads). It starts when the Projects view
+is drawn, while the app is started, and is read again every 30 seconds. A refusal or a sign-in
+failure ends the reads and the view shows the project rows as they are without progress. Until
+the first answer the project names wait above a bar's place; a failed first read says so and
+offers to read again, and is not read again until asked. A later failure keeps the bars the node
+gave. A project of a team the node could not read says so instead of a bar, and the cut note
+appears only when a cut team is one of the unit's.

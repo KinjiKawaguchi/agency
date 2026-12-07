@@ -1,0 +1,848 @@
+{
+  "durationUnits": {
+    "en": {
+      "minute": "m",
+      "hour": "h",
+      "day": "d"
+    },
+    "ja": {
+      "minute": "分",
+      "hour": "時間",
+      "day": "日"
+    }
+  },
+  "cases": [
+    {
+      "name": "yen 0",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 0,
+      "locale": "en",
+      "text": "¥0"
+    },
+    {
+      "name": "yen 1",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 1,
+      "locale": "en",
+      "text": "+¥1"
+    },
+    {
+      "name": "yen -1",
+      "unit": "money",
+      "currency": "JPY",
+      "change": -1,
+      "locale": "en",
+      "text": "−¥1"
+    },
+    {
+      "name": "yen 1500",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 1500,
+      "locale": "en",
+      "text": "+¥1,500"
+    },
+    {
+      "name": "yen -450",
+      "unit": "money",
+      "currency": "JPY",
+      "change": -450,
+      "locale": "en",
+      "text": "−¥450"
+    },
+    {
+      "name": "yen 1234567.891",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 1234567.891,
+      "locale": "en",
+      "text": "+¥1,234,568"
+    },
+    {
+      "name": "yen 0.004",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 0.004,
+      "locale": "en",
+      "text": "¥0"
+    },
+    {
+      "name": "yen -0.004",
+      "unit": "money",
+      "currency": "JPY",
+      "change": -0.004,
+      "locale": "en",
+      "text": "¥0"
+    },
+    {
+      "name": "yen 0.5",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 0.5,
+      "locale": "en",
+      "text": "+¥1"
+    },
+    {
+      "name": "yen 1000000000000000",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 1000000000000000,
+      "locale": "en",
+      "text": "+¥1,000,000,000,000,000"
+    },
+    {
+      "name": "yen 0",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 0,
+      "locale": "ja",
+      "text": "￥0"
+    },
+    {
+      "name": "yen 1",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 1,
+      "locale": "ja",
+      "text": "+￥1"
+    },
+    {
+      "name": "yen -1",
+      "unit": "money",
+      "currency": "JPY",
+      "change": -1,
+      "locale": "ja",
+      "text": "−￥1"
+    },
+    {
+      "name": "yen 1500",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 1500,
+      "locale": "ja",
+      "text": "+￥1,500"
+    },
+    {
+      "name": "yen -450",
+      "unit": "money",
+      "currency": "JPY",
+      "change": -450,
+      "locale": "ja",
+      "text": "−￥450"
+    },
+    {
+      "name": "yen 1234567.891",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 1234567.891,
+      "locale": "ja",
+      "text": "+￥1,234,568"
+    },
+    {
+      "name": "yen 0.004",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 0.004,
+      "locale": "ja",
+      "text": "￥0"
+    },
+    {
+      "name": "yen -0.004",
+      "unit": "money",
+      "currency": "JPY",
+      "change": -0.004,
+      "locale": "ja",
+      "text": "￥0"
+    },
+    {
+      "name": "yen 0.5",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 0.5,
+      "locale": "ja",
+      "text": "+￥1"
+    },
+    {
+      "name": "yen 1000000000000000",
+      "unit": "money",
+      "currency": "JPY",
+      "change": 1000000000000000,
+      "locale": "ja",
+      "text": "+￥1,000,000,000,000,000"
+    },
+    {
+      "name": "dollar 0",
+      "unit": "money",
+      "currency": "USD",
+      "change": 0,
+      "locale": "en",
+      "text": "$0.00"
+    },
+    {
+      "name": "dollar 12.5",
+      "unit": "money",
+      "currency": "USD",
+      "change": 12.5,
+      "locale": "en",
+      "text": "+$12.50"
+    },
+    {
+      "name": "dollar -3.2",
+      "unit": "money",
+      "currency": "USD",
+      "change": -3.2,
+      "locale": "en",
+      "text": "−$3.20"
+    },
+    {
+      "name": "dollar 0.004",
+      "unit": "money",
+      "currency": "USD",
+      "change": 0.004,
+      "locale": "en",
+      "text": "$0.00"
+    },
+    {
+      "name": "dollar -0.004",
+      "unit": "money",
+      "currency": "USD",
+      "change": -0.004,
+      "locale": "en",
+      "text": "$0.00"
+    },
+    {
+      "name": "dollar 0.006",
+      "unit": "money",
+      "currency": "USD",
+      "change": 0.006,
+      "locale": "en",
+      "text": "+$0.01"
+    },
+    {
+      "name": "dollar 1000000000",
+      "unit": "money",
+      "currency": "USD",
+      "change": 1000000000,
+      "locale": "en",
+      "text": "+$1,000,000,000.00"
+    },
+    {
+      "name": "dollar 0",
+      "unit": "money",
+      "currency": "USD",
+      "change": 0,
+      "locale": "ja",
+      "text": "$0.00"
+    },
+    {
+      "name": "dollar 12.5",
+      "unit": "money",
+      "currency": "USD",
+      "change": 12.5,
+      "locale": "ja",
+      "text": "+$12.50"
+    },
+    {
+      "name": "dollar -3.2",
+      "unit": "money",
+      "currency": "USD",
+      "change": -3.2,
+      "locale": "ja",
+      "text": "−$3.20"
+    },
+    {
+      "name": "dollar 0.004",
+      "unit": "money",
+      "currency": "USD",
+      "change": 0.004,
+      "locale": "ja",
+      "text": "$0.00"
+    },
+    {
+      "name": "dollar -0.004",
+      "unit": "money",
+      "currency": "USD",
+      "change": -0.004,
+      "locale": "ja",
+      "text": "$0.00"
+    },
+    {
+      "name": "dollar 0.006",
+      "unit": "money",
+      "currency": "USD",
+      "change": 0.006,
+      "locale": "ja",
+      "text": "+$0.01"
+    },
+    {
+      "name": "dollar 1000000000",
+      "unit": "money",
+      "currency": "USD",
+      "change": 1000000000,
+      "locale": "ja",
+      "text": "+$1,000,000,000.00"
+    },
+    {
+      "name": "points 0",
+      "unit": "percent",
+      "change": 0,
+      "locale": "en",
+      "text": "0 points"
+    },
+    {
+      "name": "points 4",
+      "unit": "percent",
+      "change": 4,
+      "locale": "en",
+      "text": "+4 points"
+    },
+    {
+      "name": "points -2",
+      "unit": "percent",
+      "change": -2,
+      "locale": "en",
+      "text": "−2 points"
+    },
+    {
+      "name": "points 4.5",
+      "unit": "percent",
+      "change": 4.5,
+      "locale": "en",
+      "text": "+4.5 points"
+    },
+    {
+      "name": "points 0.001",
+      "unit": "percent",
+      "change": 0.001,
+      "locale": "en",
+      "text": "0 points"
+    },
+    {
+      "name": "points -0.001",
+      "unit": "percent",
+      "change": -0.001,
+      "locale": "en",
+      "text": "0 points"
+    },
+    {
+      "name": "points 0.004",
+      "unit": "percent",
+      "change": 0.004,
+      "locale": "en",
+      "text": "0 points"
+    },
+    {
+      "name": "points 0.005",
+      "unit": "percent",
+      "change": 0.005,
+      "locale": "en",
+      "text": "+0.01 points"
+    },
+    {
+      "name": "points -12.345",
+      "unit": "percent",
+      "change": -12.345,
+      "locale": "en",
+      "text": "−12.35 points"
+    },
+    {
+      "name": "points 120",
+      "unit": "percent",
+      "change": 120,
+      "locale": "en",
+      "text": "+120 points"
+    },
+    {
+      "name": "points 1234.5",
+      "unit": "percent",
+      "change": 1234.5,
+      "locale": "en",
+      "text": "+1,234.5 points"
+    },
+    {
+      "name": "points 0",
+      "unit": "percent",
+      "change": 0,
+      "locale": "ja",
+      "text": "0ポイント"
+    },
+    {
+      "name": "points 4",
+      "unit": "percent",
+      "change": 4,
+      "locale": "ja",
+      "text": "+4ポイント"
+    },
+    {
+      "name": "points -2",
+      "unit": "percent",
+      "change": -2,
+      "locale": "ja",
+      "text": "−2ポイント"
+    },
+    {
+      "name": "points 4.5",
+      "unit": "percent",
+      "change": 4.5,
+      "locale": "ja",
+      "text": "+4.5ポイント"
+    },
+    {
+      "name": "points 0.001",
+      "unit": "percent",
+      "change": 0.001,
+      "locale": "ja",
+      "text": "0ポイント"
+    },
+    {
+      "name": "points -0.001",
+      "unit": "percent",
+      "change": -0.001,
+      "locale": "ja",
+      "text": "0ポイント"
+    },
+    {
+      "name": "points 0.004",
+      "unit": "percent",
+      "change": 0.004,
+      "locale": "ja",
+      "text": "0ポイント"
+    },
+    {
+      "name": "points 0.005",
+      "unit": "percent",
+      "change": 0.005,
+      "locale": "ja",
+      "text": "+0.01ポイント"
+    },
+    {
+      "name": "points -12.345",
+      "unit": "percent",
+      "change": -12.345,
+      "locale": "ja",
+      "text": "−12.35ポイント"
+    },
+    {
+      "name": "points 120",
+      "unit": "percent",
+      "change": 120,
+      "locale": "ja",
+      "text": "+120ポイント"
+    },
+    {
+      "name": "points 1234.5",
+      "unit": "percent",
+      "change": 1234.5,
+      "locale": "ja",
+      "text": "+1,234.5ポイント"
+    },
+    {
+      "name": "ratio 0",
+      "unit": "ratio",
+      "change": 0,
+      "locale": "en",
+      "text": "0×"
+    },
+    {
+      "name": "ratio 1.5",
+      "unit": "ratio",
+      "change": 1.5,
+      "locale": "en",
+      "text": "+1.5×"
+    },
+    {
+      "name": "ratio -0.5",
+      "unit": "ratio",
+      "change": -0.5,
+      "locale": "en",
+      "text": "−0.5×"
+    },
+    {
+      "name": "ratio 0.001",
+      "unit": "ratio",
+      "change": 0.001,
+      "locale": "en",
+      "text": "0×"
+    },
+    {
+      "name": "ratio -0.004",
+      "unit": "ratio",
+      "change": -0.004,
+      "locale": "en",
+      "text": "0×"
+    },
+    {
+      "name": "ratio 1200",
+      "unit": "ratio",
+      "change": 1200,
+      "locale": "en",
+      "text": "+1,200×"
+    },
+    {
+      "name": "ratio 0",
+      "unit": "ratio",
+      "change": 0,
+      "locale": "ja",
+      "text": "0×"
+    },
+    {
+      "name": "ratio 1.5",
+      "unit": "ratio",
+      "change": 1.5,
+      "locale": "ja",
+      "text": "+1.5×"
+    },
+    {
+      "name": "ratio -0.5",
+      "unit": "ratio",
+      "change": -0.5,
+      "locale": "ja",
+      "text": "−0.5×"
+    },
+    {
+      "name": "ratio 0.001",
+      "unit": "ratio",
+      "change": 0.001,
+      "locale": "ja",
+      "text": "0×"
+    },
+    {
+      "name": "ratio -0.004",
+      "unit": "ratio",
+      "change": -0.004,
+      "locale": "ja",
+      "text": "0×"
+    },
+    {
+      "name": "ratio 1200",
+      "unit": "ratio",
+      "change": 1200,
+      "locale": "ja",
+      "text": "+1,200×"
+    },
+    {
+      "name": "count 0",
+      "unit": "count",
+      "change": 0,
+      "locale": "en",
+      "text": "0"
+    },
+    {
+      "name": "count 3",
+      "unit": "count",
+      "change": 3,
+      "locale": "en",
+      "text": "+3"
+    },
+    {
+      "name": "count -7",
+      "unit": "count",
+      "change": -7,
+      "locale": "en",
+      "text": "−7"
+    },
+    {
+      "name": "count 1200",
+      "unit": "count",
+      "change": 1200,
+      "locale": "en",
+      "text": "+1,200"
+    },
+    {
+      "name": "count 0.5",
+      "unit": "count",
+      "change": 0.5,
+      "locale": "en",
+      "text": "+0.5"
+    },
+    {
+      "name": "count -0.004",
+      "unit": "count",
+      "change": -0.004,
+      "locale": "en",
+      "text": "0"
+    },
+    {
+      "name": "count 1234567.891",
+      "unit": "count",
+      "change": 1234567.891,
+      "locale": "en",
+      "text": "+1,234,567.89"
+    },
+    {
+      "name": "count 0",
+      "unit": "count",
+      "change": 0,
+      "locale": "ja",
+      "text": "0"
+    },
+    {
+      "name": "count 3",
+      "unit": "count",
+      "change": 3,
+      "locale": "ja",
+      "text": "+3"
+    },
+    {
+      "name": "count -7",
+      "unit": "count",
+      "change": -7,
+      "locale": "ja",
+      "text": "−7"
+    },
+    {
+      "name": "count 1200",
+      "unit": "count",
+      "change": 1200,
+      "locale": "ja",
+      "text": "+1,200"
+    },
+    {
+      "name": "count 0.5",
+      "unit": "count",
+      "change": 0.5,
+      "locale": "ja",
+      "text": "+0.5"
+    },
+    {
+      "name": "count -0.004",
+      "unit": "count",
+      "change": -0.004,
+      "locale": "ja",
+      "text": "0"
+    },
+    {
+      "name": "count 1234567.891",
+      "unit": "count",
+      "change": 1234567.891,
+      "locale": "ja",
+      "text": "+1,234,567.89"
+    },
+    {
+      "name": "plain 0",
+      "unit": "unknown",
+      "change": 0,
+      "locale": "en",
+      "text": "0"
+    },
+    {
+      "name": "plain 3",
+      "unit": "unknown",
+      "change": 3,
+      "locale": "en",
+      "text": "+3"
+    },
+    {
+      "name": "plain -7",
+      "unit": "unknown",
+      "change": -7,
+      "locale": "en",
+      "text": "−7"
+    },
+    {
+      "name": "plain 0.5",
+      "unit": "unknown",
+      "change": 0.5,
+      "locale": "en",
+      "text": "+0.5"
+    },
+    {
+      "name": "plain -0.001",
+      "unit": "unknown",
+      "change": -0.001,
+      "locale": "en",
+      "text": "0"
+    },
+    {
+      "name": "plain 0",
+      "unit": "unknown",
+      "change": 0,
+      "locale": "ja",
+      "text": "0"
+    },
+    {
+      "name": "plain 3",
+      "unit": "unknown",
+      "change": 3,
+      "locale": "ja",
+      "text": "+3"
+    },
+    {
+      "name": "plain -7",
+      "unit": "unknown",
+      "change": -7,
+      "locale": "ja",
+      "text": "−7"
+    },
+    {
+      "name": "plain 0.5",
+      "unit": "unknown",
+      "change": 0.5,
+      "locale": "ja",
+      "text": "+0.5"
+    },
+    {
+      "name": "plain -0.001",
+      "unit": "unknown",
+      "change": -0.001,
+      "locale": "ja",
+      "text": "0"
+    },
+    {
+      "name": "seconds 0",
+      "unit": "seconds",
+      "change": 0,
+      "locale": "en",
+      "text": "0m"
+    },
+    {
+      "name": "seconds 1",
+      "unit": "seconds",
+      "change": 1,
+      "locale": "en",
+      "text": "0m"
+    },
+    {
+      "name": "seconds 45",
+      "unit": "seconds",
+      "change": 45,
+      "locale": "en",
+      "text": "+1m"
+    },
+    {
+      "name": "seconds -45",
+      "unit": "seconds",
+      "change": -45,
+      "locale": "en",
+      "text": "−1m"
+    },
+    {
+      "name": "seconds 90",
+      "unit": "seconds",
+      "change": 90,
+      "locale": "en",
+      "text": "+2m"
+    },
+    {
+      "name": "seconds -90",
+      "unit": "seconds",
+      "change": -90,
+      "locale": "en",
+      "text": "−2m"
+    },
+    {
+      "name": "seconds 3600",
+      "unit": "seconds",
+      "change": 3600,
+      "locale": "en",
+      "text": "+1h"
+    },
+    {
+      "name": "seconds -3660",
+      "unit": "seconds",
+      "change": -3660,
+      "locale": "en",
+      "text": "−1h"
+    },
+    {
+      "name": "seconds 86400",
+      "unit": "seconds",
+      "change": 86400,
+      "locale": "en",
+      "text": "+24h"
+    },
+    {
+      "name": "seconds -172800",
+      "unit": "seconds",
+      "change": -172800,
+      "locale": "en",
+      "text": "−2d"
+    },
+    {
+      "name": "seconds 0.2",
+      "unit": "seconds",
+      "change": 0.2,
+      "locale": "en",
+      "text": "0m"
+    },
+    {
+      "name": "seconds 0",
+      "unit": "seconds",
+      "change": 0,
+      "locale": "ja",
+      "text": "0分"
+    },
+    {
+      "name": "seconds 1",
+      "unit": "seconds",
+      "change": 1,
+      "locale": "ja",
+      "text": "0分"
+    },
+    {
+      "name": "seconds 45",
+      "unit": "seconds",
+      "change": 45,
+      "locale": "ja",
+      "text": "+1分"
+    },
+    {
+      "name": "seconds -45",
+      "unit": "seconds",
+      "change": -45,
+      "locale": "ja",
+      "text": "−1分"
+    },
+    {
+      "name": "seconds 90",
+      "unit": "seconds",
+      "change": 90,
+      "locale": "ja",
+      "text": "+2分"
+    },
+    {
+      "name": "seconds -90",
+      "unit": "seconds",
+      "change": -90,
+      "locale": "ja",
+      "text": "−2分"
+    },
+    {
+      "name": "seconds 3600",
+      "unit": "seconds",
+      "change": 3600,
+      "locale": "ja",
+      "text": "+1時間"
+    },
+    {
+      "name": "seconds -3660",
+      "unit": "seconds",
+      "change": -3660,
+      "locale": "ja",
+      "text": "−1時間"
+    },
+    {
+      "name": "seconds 86400",
+      "unit": "seconds",
+      "change": 86400,
+      "locale": "ja",
+      "text": "+24時間"
+    },
+    {
+      "name": "seconds -172800",
+      "unit": "seconds",
+      "change": -172800,
+      "locale": "ja",
+      "text": "−2日"
+    },
+    {
+      "name": "seconds 0.2",
+      "unit": "seconds",
+      "change": 0.2,
+      "locale": "ja",
+      "text": "0分"
+    }
+  ]
+}

@@ -149,6 +149,43 @@ public actor NodeClient {
         try await get("/api/metrics?days=\(days)" + (hourBuckets ? "&hourBuckets=1" : ""))
     }
 
+    /// How this week's spend stands against the weekly budget of every unit of an org, and what each unit has given to the units below it, as the node works it out. A node that does
+    /// not list `unitBudgets` answers 404; an answerer of the org is told 403.
+    public func unitBudgets(org: String) async throws -> UnitBudgets {
+        try await get("/api/orgs/\(Self.segment(org))/budget")
+    }
+
+    /// How far each project of an org moved in the last 24 hours, in the windows the node counted. Owner only (403 for anyone else); a node that does not list `projectProgress` answers 404.
+    public func projectsProgress(org: String) async throws -> ProjectsProgress {
+        try await get("/api/orgs/\(Self.segment(org))/progress/projects")
+    }
+
+    /// Asks the org's root key to set the weekly budget of a unit, in whole US dollars. Owner only, on the node that holds the root key: 403 for anyone else, 404 for an org or a unit
+    /// the definition does not name, 400 for a budget above the most, 409 with the reason for a state the change cannot take. A node without `unitBudgetChanges` answers 404.
+    public func setUnitBudget(org: String, unit: String, weeklyBudgetUsd: Int) async throws -> UnitBudgetChangeAnswer {
+        let body = Data(try CanonicalJSON.encode(.object([.init("weeklyBudgetUsd", .integer(weeklyBudgetUsd))])).utf8)
+        let answer: UnitBudgetChangeAnswer = try await write("POST", "/api/orgs/\(Self.segment(org))/units/\(Self.segment(unit))/budget", body: body)
+        return try answer.checked(org: org, unit: unit)
+    }
+
+    /// Asks the org's root key to take the weekly budget of a unit away. Refused as `setUnitBudget` is.
+    public func clearUnitBudget(org: String, unit: String) async throws -> UnitBudgetChangeAnswer {
+        let body = Data(try CanonicalJSON.encode(.object([])).utf8)
+        let answer: UnitBudgetChangeAnswer = try await write("POST", "/api/orgs/\(Self.segment(org))/units/\(Self.segment(unit))/budget/clear", body: body)
+        return try answer.checked(org: org, unit: unit)
+    }
+
+    /// The funding of every node the account works on, the home node first. Owner only: 403 for anyone else; a node without it answers 404.
+    public func fundingOverview() async throws -> FundingOverview {
+        try await get("/api/funding")
+    }
+
+    /// The funding of every node and the thresholds of the home node's sources, from the org's progress answer (the rest of it is not read). Owner only, as `fundingOverview`; a node that
+    /// does not list `orgProgress` answers 404.
+    public func orgFunding(org: String) async throws -> OrgFunding {
+        try await get("/api/orgs/\(Self.segment(org))/progress?days=7")
+    }
+
     /// Where this week's spend of a team stands against its plan's weekly budget, as the node works it out. A node without the capability
     /// `budget` answers 404; an answerer of the org is told 403.
     public func budget(org: String, team: String) async throws -> BudgetStatus {
@@ -159,6 +196,13 @@ public actor NodeClient {
     /// is told 403, and a node without the route 404 (405 for one that has the path and not the method).
     public func reportTelemetry(_ report: TelemetryReport) async throws -> TelemetryAnswer {
         try await write("POST", "/api/telemetry", body: try report.body)
+    }
+
+    /// Hands the node what MetricKit gave this app of its crashes and hangs (`POST /api/diagnostics`, "Diagnostics" in `docs/protocol.md`). Owner only: anyone
+    /// else is told 403, and a node without the route 404 (405 for one that has the path and not the method). A report the node cannot read is 400, one over
+    /// 64 KiB is 413, and one that would pass a cap of the node is 429 with `Retry-After`.
+    public func reportDiagnostics(_ report: DiagnosticReport) async throws -> DiagnosticAnswer {
+        try await write("POST", "/api/diagnostics", body: try report.body)
     }
 
     /// Where each team of an org spent its tokens over the last `days` days (1 to 90), by work type.
@@ -193,10 +237,32 @@ public actor NodeClient {
         try await get("/api/orgs/\(Self.segment(org))/tickets")
     }
 
+    /// What moved in a team after `since`, oldest first, at most `limit` events (1 to 500; the node's own 200 when left out). A team whose runtime does not report activity answers 404, a
+    /// team's answerer 403, and an answer the node could not check, or a team's node it could not reach, 503. `truncated` in the answer says `limit` cut the list.
+    public func activity(org: String, team: String, since: Date, limit: Int? = nil) async throws -> Activity {
+        let query = "since=\(Timestamp.string(from: since))" + (limit.map { "&limit=\($0)" } ?? "")
+        return try await get("/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/activity?\(query)")
+    }
+
     /// The agents the account may talk to, and the teams whose agents the node could not read. The team's owner's alone (403 for anyone else);
     /// a node without the capability `agentMessages` answers 404.
     public func conversations() async throws -> ConversationList {
         try await get("/api/conversations")
+    }
+
+    /// The conversations that hold the words (capability `conversationSearch`): the list, with only the agents that match, each with its `hit`. The words go in the body and
+    /// nowhere else: a URL is logged by the proxy and the access service on the way. 1 to 100 characters; 403 for anyone but the owner, 404 for a node that has no search.
+    public func searchConversations(_ words: String) async throws -> ConversationList {
+        let body = Data(try CanonicalJSON.encode(.object([.init("q", .string(words))])).utf8)
+        return try await write("POST", "/api/conversations/search", body: body)
+    }
+
+    /// Moves the account's read mark of a conversation to the entry (capability `conversationUnread`) and answers the replies left after it. 403 for anyone but the owner, 404 for
+    /// an entry the conversation does not hold. A target a path could resolve is never made into a request.
+    public func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked {
+        guard MessageBody.isTalkWith(talkWith) else { throw NodeError.http(status: 404, message: Self.noSuchConversationMessage) }
+        let body = Data(try CanonicalJSON.encode(.object([.init("through", .string(entry))])).utf8)
+        return try await write("POST", "/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/conversations/\(Self.segment(talkWith))/read", body: body)
     }
 
     /// One conversation with an agent, `talkWith` being the target the list gave. 403 for anyone but the team's owner, 404 for an agent the team does not
@@ -253,6 +319,13 @@ public actor NodeClient {
     public func submitDeviceChange(_ change: SignedDeviceChange) async throws -> DeviceChangeResult {
         let body = Data(try CanonicalJSON.encode(change.json).utf8)
         return try await write("POST", "/api/devices/changes", body: body)
+    }
+
+    /// Sends the approval of an account's first device in an org, signed by a hardware device the person has in another org of this node, which signs the add with
+    /// the account key (`docs/protocol.md`, "A first device, from another org's device"). The change's time must come from `nodeNow()`.
+    public func submitFirstDeviceChange(_ change: SignedDeviceChange) async throws -> DeviceChangeResult {
+        let body = Data(try CanonicalJSON.encode(change.json).utf8)
+        return try await write("POST", "/api/devices/first", body: body)
     }
 
     /// Fetches the write token and the node's time (the clock offset is kept for `nodeNow()`).

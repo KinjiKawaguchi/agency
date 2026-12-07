@@ -17,6 +17,7 @@ use agency_core::guests::Guest;
 use agency_core::{Error, Node};
 use agency_proto::client_version::Platform;
 use agency_proto::clock::OffsetDateTime;
+use agency_proto::refusal::Refusal;
 use agency_proto::Id;
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, State};
@@ -26,7 +27,6 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Serialize;
-use serde_json::json;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -42,6 +42,7 @@ mod claimants;
 mod claims;
 mod conversations;
 mod devices;
+mod diagnostics;
 mod funding;
 mod guests;
 mod history;
@@ -51,9 +52,11 @@ mod orgs;
 mod outcomes;
 mod owners;
 mod pages;
+mod plugins;
 mod progress;
 mod push;
 mod route;
+mod talk_custody_changes;
 mod targets;
 mod telemetry;
 mod tickets;
@@ -98,6 +101,8 @@ pub struct ClientApi {
     pub handoff: handoff::Codes,
     /// The tries of each client address to redeem a claim link's code.
     pub claim_attempts: Mutex<crate::attempts::Attempts>,
+    /// Where the diagnostics the apps send are kept.
+    pub diagnostics: Arc<dyn agency_core::ports::DiagnosticStore>,
 }
 
 pub(crate) type Shared = State<Arc<ClientApi>>;
@@ -116,8 +121,19 @@ pub(crate) enum Admitted {
     Claimant(String),
 }
 
+/// A refusal with `status` and the node's sentence. A 400 or a 409 carries the protocol's generic code for it
+/// (`Refusal`); use `refuse_error` for one that has a reason of its own.
 pub(crate) fn refuse(status: StatusCode, message: &str) -> Response {
-    json_response(status, &json!({ "error": message }))
+    json_response(status, &Refusal::of(status.as_u16(), message, None))
+}
+
+/// The refusal a use case's error is: its status by kind, its sentence, and its code.
+pub(crate) fn refuse_error(error: &Error) -> Response {
+    let status = status_of(error.kind);
+    json_response(
+        status,
+        &Refusal::of(status.as_u16(), &error.message, error.code),
+    )
 }
 
 fn json_response<T: Serialize>(status: StatusCode, body: &T) -> Response {
@@ -131,7 +147,7 @@ fn json_response<T: Serialize>(status: StatusCode, body: &T) -> Response {
 fn respond<T: Serialize>(result: Result<T, Error>) -> Response {
     match result {
         Ok(body) => json_response(StatusCode::OK, &body),
-        Err(error) => refuse(status_of(error.kind), &error.message),
+        Err(error) => refuse_error(&error),
     }
 }
 
@@ -158,7 +174,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 22] = [
+const PARTS: [&[Route]; 25] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -172,6 +188,7 @@ const PARTS: [&[Route]; 22] = [
     chart::ROUTES,
     metrics::ROUTES,
     telemetry::ROUTES,
+    diagnostics::ROUTES,
     claims::ROUTES,
     tickets::ROUTES,
     conversations::ROUTES,
@@ -179,8 +196,10 @@ const PARTS: [&[Route]; 22] = [
     progress::ROUTES,
     agent_tools::ROUTES,
     aims::ROUTES,
+    plugins::ROUTES,
     targets::ROUTES,
     unit_budget_changes::ROUTES,
+    talk_custody_changes::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -245,6 +264,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(chart::routes())
         .merge(metrics::routes())
         .merge(telemetry::routes())
+        .merge(diagnostics::routes())
         .merge(claims::routes())
         .merge(tickets::routes())
         .merge(conversations::routes())
@@ -252,8 +272,10 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(progress::routes())
         .merge(agent_tools::routes())
         .merge(aims::routes())
+        .merge(plugins::routes())
         .merge(targets::routes())
         .merge(unit_budget_changes::routes())
+        .merge(talk_custody_changes::routes())
         .merge(test_routes())
         // After routing, for every route above: a local agent's write reaches only a route that declares it.
         .route_layer(middleware::from_fn(admission::confirm_local_agent))

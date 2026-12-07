@@ -27,13 +27,16 @@ public struct TeamTickets: Decodable, Equatable, Sendable {
     public let generatedAt: String
     public let epics: [TicketEpic]
     public let withoutEpic: [Ticket]
+    /// Where a ticket in no epic is made (`createTicket`'s `target`); given only where the team's runtime makes tickets and its node takes the kind. Never made up.
+    public let createWith: String?
 
-    public init(org: String, team: String, generatedAt: String, epics: [TicketEpic], withoutEpic: [Ticket]) {
+    public init(org: String, team: String, generatedAt: String, epics: [TicketEpic], withoutEpic: [Ticket], createWith: String? = nil) {
         self.org = org
         self.team = team
         self.generatedAt = generatedAt
         self.epics = epics
         self.withoutEpic = withoutEpic
+        self.createWith = createWith
     }
 }
 
@@ -60,8 +63,8 @@ public enum TicketStatus: String, OpenWireEnum {
 
 /// One ticket as the board has it.
 public struct Ticket: Decodable, Equatable, Sendable, Identifiable {
-    /// The ticket's item reference: an opaque string the team's harness chooses. Nothing parses it.
-    public let ref: String
+    /// The ticket's item reference: an opaque string the team's harness chooses. Nothing parses it. A screen draws it as it is here; `rawRef` tells tickets apart.
+    @ShownWithRaw public private(set) var ref: String
     @Shown public private(set) var title: String
     public let status: TicketStatus
     /// The board's Team option, as text.
@@ -77,7 +80,9 @@ public struct Ticket: Decodable, Equatable, Sendable, Identifiable {
     public let prioritizeWith: String?
     public let pullRequests: [OpenPullRequest]
 
-    public var id: String { ref }
+    /// The reference as the runtime wrote it, to tell tickets apart: never drawn.
+    public var rawRef: String { $ref }
+    public var id: String { rawRef }
 
     public init(
         ref: String, title: String, status: TicketStatus, team: String? = nil, assignee: String? = nil, points: Int? = nil,
@@ -100,25 +105,30 @@ public struct Ticket: Decodable, Equatable, Sendable, Identifiable {
 public struct TicketEpic: Decodable, Equatable, Sendable, Identifiable {
     public let ticket: Ticket
     public let children: [Ticket]
+    /// Where a ticket under this epic is made; given only where the team's runtime makes tickets under an epic.
+    public let createWith: String?
 
-    public var id: String { ticket.ref }
+    public var id: String { ticket.rawRef }
 
-    public init(ticket: Ticket, children: [Ticket]) {
+    public init(ticket: Ticket, children: [Ticket], createWith: String? = nil) {
         self.ticket = ticket
         self.children = children
+        self.createWith = createWith
     }
 
-    private enum Keys: String, CodingKey { case children }
+    private enum Keys: String, CodingKey { case children, createWith }
 
     public init(from decoder: any Decoder) throws {
         ticket = try Ticket(from: decoder)
-        children = try decoder.container(keyedBy: Keys.self).decode([Ticket].self, forKey: .children)
+        let container = try decoder.container(keyedBy: Keys.self)
+        children = try container.decode([Ticket].self, forKey: .children)
+        createWith = try container.decodeIfPresent(String.self, forKey: .createWith)
     }
 }
 
 /// An open pull request of a ticket, named as GitHub names it.
 public struct OpenPullRequest: Decodable, Equatable, Sendable {
-    public let repo: String
+    @Shown public private(set) var repo: String
     public let number: Int
     @Shown public private(set) var title: String
 

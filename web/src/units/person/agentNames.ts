@@ -1,5 +1,7 @@
 import type { OrgStates } from '../../api/queries'
-import { readAgents } from '../useAgentStates'
+import type { Team } from '../../api/teams'
+import { readAgents, type AgentReading } from '../useAgentStates'
+import { readPersons } from '../usePersonStates'
 
 /**
  * What the teams of an org say of how they name one agent: still being read (a team of the org has not answered, so the agent may be named there), or known, with the names
@@ -7,16 +9,29 @@ import { readAgents } from '../useAgentStates'
  */
 export type AgentNames = { status: 'loading' } | { status: 'known'; names: ReadonlyMap<string, string>; unread: readonly string[] }
 
-/** Only the teams of this org count. An org the viewer has no teams in names nobody; an agent no read team names has no names, which is not the same as no team naming it while one is unread. */
-export function namesOfAgent(states: OrgStates | undefined, agent: string): AgentNames {
+type Reader = (teams: readonly Team[], org: string) => ReadonlyMap<string, AgentReading>
+
+/** Only the teams of this org count. An org the viewer has no teams in names nobody; a member no read team names has no names, which is not the same as no team naming them while one is unread. */
+function namesOf(states: OrgStates | undefined, member: string, read: Reader): AgentNames {
   if (states === undefined) return { status: 'known', names: new Map(), unread: [] }
   const { teams } = states
   if (teams.some(({ state }) => state.status === 'loading')) return { status: 'loading' }
-  const read = teams.flatMap(({ state }) => (state.status === 'ready' ? [state.team] : []))
-  const reading = readAgents(read, states.org.id).get(agent)
+  const readTeams = teams.flatMap(({ state }) => (state.status === 'ready' ? [state.team] : []))
+  const reading = read(readTeams, states.org.id).get(member)
   return {
     status: 'known',
     names: reading === undefined ? new Map() : reading.teamNames,
     unread: teams.flatMap(({ ref, state }) => (state.status === 'failed' ? [ref.label] : [])),
   }
+}
+
+export const namesOfAgent = (states: OrgStates | undefined, agent: string): AgentNames => namesOf(states, agent, readAgents)
+
+/** How the teams name a person: the participants the node says are them (`personParties`), and the viewer's own name for the viewer. */
+export const namesOfPerson = (states: OrgStates | undefined, person: string, viewer: string | undefined): AgentNames =>
+  namesOf(states, person, (teams, org) => readPersons(teams, org, viewer))
+
+/** Whether the team whose view says what a member is doing could not be read: what the page says then is that, not that the team does not report a state. */
+export function isMemberTeamFailed(states: OrgStates | undefined, team: string | undefined): boolean {
+  return team !== undefined && states?.teams.some(({ ref, state }) => ref.id === team && state.status === 'failed') === true
 }

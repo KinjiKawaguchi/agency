@@ -1,0 +1,40 @@
+/**
+ * The screens that show what each call reads: for each call of `SURFACES` (by name), the addresses of the app that ask for its path. `screens.test.tsx` checks that each address does ask for it,
+ * so that a screen that stops reading a path is noticed here, and that a call with no address is named in `NOT_SHOWN`.
+ */
+export const SCREENS: Readonly<Record<string, readonly string[]>> = {
+  me: ['/desk'],
+  about: ['/desk'],
+  teamSnapshot: ['/desk', '/overview'],
+  decisions: ['/desk'],
+  devices: ['/settings?item=browsers'],
+  conversations: ['/talk'],
+  conversation: ['/talk/acme/app/lead'],
+  orgTickets: ['/tickets'],
+  orgChart: ['/org/acme/app'],
+  orgDefinition: ['/evaluation'],
+  budget: ['/org/acme/app?tab=budget'],
+  usage: ['/costs'],
+  activity: ['/live'],
+  evaluation: ['/evaluation'],
+  effort: ['/evaluation'],
+  metrics: ['/settings?item=latency'],
+  orgMembers: ['/settings?item=members'],
+  orgHistory: ['/settings?item=history'],
+  outcomes: ['/outcomes'],
+  readings: ['/org/acme/app?tab=goal'],
+  pushSubscriptions: ['/settings?item=notices'],
+  pushTokens: ['/settings?item=notices'],
+  plugins: ['/settings?item=plugins'],
+  claimState: ['/claim/continue'],
+}
+
+/** The calls whose answer no address of the node's own screens draws in the test's setting, each with why. */
+export const NOT_SHOWN: Readonly<Record<string, string>> = {
+  numberHistory: 'opened by a click on a KPI of the results page, which an address does not say, and the mock node does not serve it',
+  unitBudgets: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `unitBudgets.test.ts` and the budget page tests drive it with a client of their own',
+  funding: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `fundingAnswers.test.ts` and the budget page tests drive it with a client of their own',
+  progress: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `fundingAnswers.test.ts` and the budget page tests drive it with a client of their own',
+  projectsProgress: 'drawn once the Projects button of the Tasks tab is pressed, which an address does not say: `ProjectsProgress.test.tsx` and `projectsProgressAnswers.test.ts` drive it',
+  vapidKey: 'read only by Web Push when the browser offers it, which jsdom does not: `webPush.test.ts` and the notices tests drive it with a stand-in browser',
+}

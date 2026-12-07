@@ -77,6 +77,7 @@ class HostInteractionTest {
         compose.onNodeWithText("Root change").performClick()
         compose.onNodeWithText("agency root-sign").assertExists()
         compose.onNodeWithText("Back to inbox").performClick()
+        compose.onNodeWithTag("inbox-list-scroll").performScrollToNode(hasText("Make a key?"))
         compose.onNodeWithText("Make a key?").assertExists()
         model.disconnect()
     }

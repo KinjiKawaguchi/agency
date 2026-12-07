@@ -48,7 +48,7 @@ async fn notes_the_release_a_runtime_says_and_that_one_that_does_not_say_has_non
         .await
         .unwrap();
 
-    let kept = read(&DataDir::new(data.path().to_owned()));
+    let kept = read(&DataDir::new(data.path().to_owned())).unwrap();
     let app = &kept["acme/app"];
     assert_eq!(app.version.as_deref(), Some("0.7.2"));
     assert_eq!(app.read_at, "2026-11-28T01:00:00Z");
@@ -74,7 +74,7 @@ async fn a_release_beyond_the_limits_is_not_kept_and_the_runtime_is_still_served
 
     assert!(runtimes.view(&fake.team("app")).await.is_ok());
 
-    let kept = read(&DataDir::new(data.path().to_owned()));
+    let kept = read(&DataDir::new(data.path().to_owned())).unwrap();
     assert_eq!(kept["acme/app"].version, None);
 }
 
@@ -97,7 +97,7 @@ async fn describe_is_read_once_so_the_file_is_written_once_per_team_and_keeps_th
         .await
         .unwrap();
 
-    let kept = read(&DataDir::new(data.path().to_owned()));
+    let kept = read(&DataDir::new(data.path().to_owned())).unwrap();
     assert_eq!(kept["acme/app"].version.as_deref(), Some("0.7.2"));
     assert_eq!(kept["acme/web"].version.as_deref(), Some("0.8.0"));
 }
@@ -115,7 +115,7 @@ async fn a_runtime_that_does_not_speak_agency_runtime_1_is_noted_and_refused() {
 
     assert!(runtimes.view(&fake.team("app")).await.is_err());
 
-    let kept = read(&DataDir::new(data.path().to_owned()));
+    let kept = read(&DataDir::new(data.path().to_owned())).unwrap();
     assert_eq!(kept["acme/app"].version.as_deref(), Some("9.0.0"));
 }
 
@@ -134,7 +134,7 @@ async fn two_processes_add_to_the_file_and_do_not_write_back_an_old_copy() {
         .await
         .unwrap();
 
-    let kept = read(&DataDir::new(data.path().to_owned()));
+    let kept = read(&DataDir::new(data.path().to_owned())).unwrap();
     assert_eq!(
         kept["acme/app"].version.as_deref(),
         Some("0.7.2"),
@@ -151,14 +151,40 @@ async fn the_entry_of_a_team_the_node_no_longer_hosts_is_dropped() {
         .decide(&fake.team("old"), decision("x"))
         .await
         .unwrap();
-    assert!(read(&DataDir::new(data.path().to_owned())).contains_key("acme/old"));
+    assert!(read(&DataDir::new(data.path().to_owned()))
+        .unwrap()
+        .contains_key("acme/old"));
 
     reporting_for(&data, &["app"])
         .view(&fake.team("app"))
         .await
         .unwrap();
 
-    let kept = read(&DataDir::new(data.path().to_owned()));
+    let kept = read(&DataDir::new(data.path().to_owned())).unwrap();
     assert!(kept.contains_key("acme/app"));
     assert!(!kept.contains_key("acme/old"), "{kept:?}");
+}
+
+/// A file that cannot be read is an error to its reader, never "not read yet" for every team, and the next note
+/// replaces it: it holds only what the runtimes said, and each says it again when it is read.
+#[tokio::test]
+async fn a_file_that_cannot_be_read_is_an_error_and_the_next_note_replaces_it() {
+    let data = TempDir::new().unwrap();
+    let path = data.path().join("runtime-releases.json");
+    std::fs::write(&path, "{ not releases").unwrap();
+    let error = read(&DataDir::new(data.path().to_owned())).unwrap_err();
+    assert!(
+        error
+            .message
+            .starts_with("runtime-releases.json of this node could not be read"),
+        "{}",
+        error.message
+    );
+    assert!(!error.message.contains("not releases"), "{}", error.message);
+
+    let said = Fake::new();
+    said.answer("describe", &describe_with(r#","version":"0.7.2""#), 0);
+    reporting(&data).view(&said.team("app")).await.unwrap();
+    let kept = read(&DataDir::new(data.path().to_owned())).unwrap();
+    assert_eq!(kept["acme/app"].version.as_deref(), Some("0.7.2"));
 }

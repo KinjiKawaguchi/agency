@@ -6,6 +6,7 @@
 //! A node is told of once for each org that has teams on it, however many teams wait on it. An outage is open from
 //! the key `node/gone/<org>/<node>/<since>` (`since` is when the first read of the outage failed) until the key
 //! `node/back/<org>/<node>/<since>` follows it.
+use crate::error::Result;
 use crate::node::Node;
 use crate::notice::{Notice, NoticeKind};
 use crate::push::Candidate;
@@ -37,10 +38,10 @@ struct Group {
     teams: Vec<TeamOnNode>,
 }
 
-fn groups(node: &Node) -> Vec<Group> {
+fn groups(node: &Node) -> Result<Vec<Group>> {
     let account = node.account();
     let mut found = vec![];
-    for doc in node.store().orgs() {
+    for doc in node.store().read_orgs()? {
         let definition: &OrgDefinition = &doc.body;
         if definition.member(&account).is_none() || !reads_teams(definition, &account) {
             continue;
@@ -52,7 +53,7 @@ fn groups(node: &Node) -> Vec<Group> {
         {
             let replica = node
                 .store()
-                .load_replica(&definition.org, &place.id)
+                .load_replica(&definition.org, &place.id)?
                 .unwrap_or_default();
             by_node
                 .entry(place.node.clone())
@@ -72,7 +73,7 @@ fn groups(node: &Node) -> Vec<Group> {
             });
         }
     }
-    found
+    Ok(found)
 }
 
 fn notice(group: &Group, teams: &[&TeamOnNode], is_hidden: bool, is_back: bool) -> Option<Notice> {
@@ -98,10 +99,10 @@ pub(crate) fn team_node_candidates(
     node: &Node,
     is_hidden: bool,
     notified: &[String],
-) -> Vec<Candidate> {
+) -> Result<Vec<Candidate>> {
     let now = node.now();
     let mut candidates = vec![];
-    for group in groups(node) {
+    for group in groups(node)? {
         let prefix = format!("{GONE}{}/{}/", group.org, group.node);
         let own = |key: &&String| key.starts_with(&prefix);
         let latest_key = notified.iter().rev().find(own);
@@ -151,5 +152,5 @@ pub(crate) fn team_node_candidates(
             });
         }
     }
-    candidates
+    Ok(candidates)
 }

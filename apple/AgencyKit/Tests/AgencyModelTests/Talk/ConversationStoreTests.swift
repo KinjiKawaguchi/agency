@@ -21,21 +21,23 @@ struct ConversationStoreTests {
         node.conversationAnswer = .success(sample)
     }
 
-    private func store(signed: Bool = true, key: (any DeviceSigner)? = nil, drafts: (any TalkDraftStorage)? = nil, talkWith: String = "lead", idSeed: UInt8 = 0) -> ConversationStore {
+    private func store(
+        signed: Bool = true, key: (any DeviceSigner)? = nil, drafts: (any TalkDraftStorage)? = nil, talkWith: String = "lead", idSeed: UInt8 = 0, ownDevice: Ja.Talk.Refusal.Device = .iPhone
+    ) -> ConversationStore {
         let outbox = MessageOutbox(storage: storage, submitter: node, now: { [clock] in clock.now })
         return ConversationStore(
             org: "acme", team: "app", talkWith: talkWith, agentLabel: "Lead", source: node, outbox: outbox,
             signer: signed ? DeviceMessageSigner(poster: node, signer: key ?? signer, randomBytes: { (0..<16).map { UInt8($0) &+ idSeed } }, clock: { [clock] in clock.now }) : nil,
-            drafts: drafts ?? self.drafts, retry: .never, now: { [clock] in clock.now }
+            drafts: drafts ?? self.drafts, retry: .never, ownDevice: ownDevice, now: { [clock] in clock.now }
         )
     }
 
     @Test("it reads the whole conversation and is not read until then")
     func reads() async {
         let store = store()
-        #expect(store.answer == nil && store.loading == .idle && store.thread.isEmpty)
+        #expect(store.answer == nil && store.read == .loading && store.thread.isEmpty)
         await store.refresh()
-        #expect(store.loading == .loaded && store.thread.count == 6 && store.label == "Lead" && !store.isStale)
+        #expect(store.read.whole != nil && store.thread.count == 6 && store.label == "Lead" && !store.isStale)
     }
 
     @Test("a conversation the node has not read yet is being read, which is not empty")
@@ -51,12 +53,12 @@ struct ConversationStoreTests {
         node.conversationAnswer = .failure(NodeError.http(status: 503, message: "busy"))
         let store = store()
         await store.refresh()
-        #expect(store.loading == .failed("busy") && store.thread.isEmpty)
+        #expect(store.unreadableReason == "busy" && store.thread.isEmpty)
         node.conversationAnswer = .success(sample)
         await store.refresh()
         node.conversationAnswer = .failure(NodeError.http(status: 503, message: "down"))
         await store.refresh()
-        #expect(store.isStale && store.loading == .loaded && store.thread.count == 6)
+        #expect(store.isStale && store.unreadableReason == nil && store.thread.count == 6)
         node.conversationAnswer = .success(sample)
         await store.refresh()
         #expect(!store.isStale)
@@ -86,7 +88,11 @@ struct ConversationStoreTests {
         await store.refresh()
         let lines = store.thread.compactMap { store.stateLine(of: $0) }
         // A delivered message says nothing: it shows as written.
-        #expect(lines == [Ja.Talk.Message.refused("this device cannot write to agents"), Ja.Talk.Message.expired, Ja.Talk.Message.queued("Lead")])
+        #expect(lines == [Ja.Talk.Message.queued("Lead")], "a message the node refused or let expire has a refusal line, not a state line")
+        let refusals = store.thread.compactMap { store.refusalLine(of: $0) }
+        // The sample's refusal is a near miss of the node's sentence for a key, so it is the team node's own: the node repeats whole sentences only.
+        #expect(refusals.map(\.sentence) == ["チームのノードが受け付けませんでした。", "エージェントが受け取る前に、期限が切れました。"])
+        #expect(refusals.map(\.refusal) == [.node, .expired] && refusals.map(\.messageID) == ["00112233445566778899aabbccddeeff", "ffeeddccbbaa99887766554433221100"])
         // Only a message that did not get through for good is a problem: one that waits is not, nor a delivered one or a reply.
         #expect(store.thread.map(\.hasProblem).prefix(4) == [true, false, true, false] && store.thread.filter(\.hasProblem).count == 2)
         // The delivered message of the sample is answered by a reply, so it says nothing of no reply however old it is.
@@ -210,6 +216,33 @@ struct ConversationStoreTests {
         #expect(signer.reasons == [Ja.Talk.faceIDReason(agent: "Lead")])
     }
 
+    @Test("a cancelled confirmation says nothing and keeps the words; a locked Face ID says what to do; another failure says it in the app's words")
+    func signingFails() async {
+        for (failure, said) in [
+            (SigningFailure.cancelled, String?.none),
+            (.biometryLocked(.faceID, .iPad), Ja.Failure.biometryLocked(biometry: "Face ID", device: "iPad")),
+            (.other, Ja.Failure.couldNotSign),
+        ] {
+            let store = store(key: FailingMessageSigner(inner: signer, failure: failure))
+            await store.refresh()
+            store.draft = "Please look at #12"
+            await store.send()
+            #expect(store.sendFailure == said, "\(failure)")
+            #expect(store.draft == "Please look at #12" && !store.isSigning && store.canSend && node.submitted.isEmpty, "the words stay and the send is back (\(failure))")
+        }
+    }
+
+    @Test("a message that could not be signed because the sign-in ended keeps the words, keeps nothing to send, and does not promise a send")
+    func signInEndedBeforeSigning() async {
+        let store = store()
+        await store.refresh()
+        store.draft = "Please look at #12"
+        node.readFailure = NodeError.sessionExpired
+        await store.send()
+        #expect(store.sendFailure == Ja.Talk.Composer.signInEnded && store.needsSignIn)
+        #expect(store.draft == "Please look at #12" && node.submitted.isEmpty && storage.entries.isEmpty && store.keptMessages.isEmpty, "the words stay and nothing is kept")
+    }
+
     @Test("a message the node did not take stays after the conversation with where it stands, and is sent again as signed")
     func keptMessage() async throws {
         node.submitAnswers = [.failure(NodeError.http(status: 503, message: "busy"))]
@@ -241,6 +274,79 @@ struct ConversationStoreTests {
         #expect(store.keptMessages.isEmpty && store.thread.count == 1)
     }
 
+    private func refusedConversation(reason: String?) -> ConversationAnswer {
+        let said = reason.map { #","reason":"\#($0)""# } ?? ""
+        return conversationAnswer(
+            #"{"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","readAt":"2026-11-29T12:00:00Z","isAwaitingReply":false,"entries":[{"kind":"message","id":"00112233445566778899aabbccddeeff","at":"2026-11-29T08:00:00Z","text":"Who is on call?","state":"refused"\#(said)},{"kind":"message","id":"a0b1c2d3e4f5061728394a5b6c7d8e9f","at":"2026-11-29T12:00:00Z","text":"Delivered","state":"delivered"},{"kind":"message","id":"0123456789abcdef0123456789abcdef","at":"2026-11-29T12:05:00Z","text":"Waiting","state":"queued"}]}"#
+        )
+    }
+
+    @Test("a refused message says its cause in one sentence of the glossary's, whatever the node repeated, and a message that is not refused has none", arguments: [
+        ("this team takes no messages now", MessageRefusal.takesNone, "このチームは、いま、メッセージを受け付けていません。"),
+        ("only the owner of this team writes to its agents", .ownerOnly, "このチームのエージェントに書けるのは、既定の回答者だけです。"),
+        ("no agent of this team takes messages at that target", .noAgent, "このエージェントは、いま、メッセージを受け付けていません。"),
+        ("the team's runtime refused the message", .runtime(nil), "チームのランタイムが受け付けませんでした。"),
+        ("the team's runtime refused the message: signature", .runtime(.signature), "チームのランタイムが受け付けませんでした（署名が合いません）。"),
+        ("the team's runtime refused the message: custody", .custody, "この Mac の鍵は、このチームが受け付ける場所にありません。"),
+        ("the team's node refused the message", .node, "チームのノードが受け付けませんでした。"),
+        ("something the node never says", .node, "チームのノードが受け付けませんでした。"),
+    ])
+    func refusalSentences(said: String, kind: MessageRefusal, sentence: String) async throws {
+        node.conversationAnswer = .success(refusedConversation(reason: said))
+        let store = store(ownDevice: .mac)
+        await store.refresh()
+        let line = try #require(store.refusalLine(of: store.thread[0]))
+        #expect(line.refusal == kind && line.sentence == sentence)
+        #expect(store.stateLine(of: store.thread[0]) == nil)
+        #expect(store.refusalLine(of: store.thread[1]) == nil && store.refusalLine(of: store.thread[2]) == nil)
+        #expect(!line.sentence.contains(said) || said.isEmpty, "the node's own sentence is never drawn")
+    }
+
+    @Test("a refused message the node gave no word for is the team node's own")
+    func refusedWithoutAWord() async throws {
+        node.conversationAnswer = .success(refusedConversation(reason: nil))
+        let store = store()
+        await store.refresh()
+        #expect(try #require(store.refusalLine(of: store.thread[0])).refusal == .node)
+    }
+
+    @Test("write again puts the words of a message the node refused or let expire in front of what has been written since, and keeps the message the node holds")
+    func writeAgain() async throws {
+        let store = store()
+        await store.refresh()
+        let refused = "00112233445566778899aabbccddeeff"
+        let expired = "ffeeddccbbaa99887766554433221100"
+        #expect(store.writeAgain(refused) && store.draft == "Who is on call?")
+        store.draft = "next"
+        #expect(store.writeAgain(expired) && store.draft == "Stop the release.\n\nnext")
+        #expect(store.thread.count == 6 && store.refusalLine(of: store.thread[0]) != nil, "the message the node holds stays as the record")
+        #expect(store.keptMessages.isEmpty, "nothing is kept to be sent")
+    }
+
+    @Test("write again waits while a message is being signed: the composer is the one that is signed, and words put in front of it would be sent with it")
+    func writeAgainWaitsForSigning() async throws {
+        let gate = GatedMessageSigner(inner: signer)
+        let store = store(key: gate)
+        await store.refresh()
+        store.draft = "next"
+        let sending = Task { await store.send() }
+        await waitUntil { gate.arrived > 0 }
+        #expect(store.isSigning && !store.writeAgain("00112233445566778899aabbccddeeff") && store.draft == "next")
+        gate.release()
+        await sending.value
+        #expect(store.writeAgain("00112233445566778899aabbccddeeff") && store.draft == "Who is on call?", "and once it is kept the words come back")
+    }
+
+    @Test("write again does nothing for a message that is not refused or expired, for one that is not there, and while a message is being signed")
+    func writeAgainRefuses() async throws {
+        let store = store()
+        await store.refresh()
+        store.draft = "mine"
+        #expect(!store.writeAgain("a0b1c2d3e4f5061728394a5b6c7d8e9f") && !store.writeAgain("0123456789abcdef0123456789abcdef") && !store.writeAgain("nothing"))
+        #expect(!store.writeAgain("c-0002"), "a reply is not written again")
+        #expect(store.draft == "mine")
+    }
+
     @Test("a message the node refused for good comes back to the composer when it is discarded, in front of what has been written since")
     func discard() async throws {
         node.submitAnswers = [.failure(NodeError.http(status: 409, message: "only the owner writes"))]
@@ -250,6 +356,9 @@ struct ConversationStoreTests {
         await store.send()
         let pending = try #require(store.keptMessages.first)
         #expect(pending.isFinallyRefused && store.stateLine(of: ThreadEntry(content: .kept(pending))) == Ja.Talk.Kept.failed("only the owner writes"))
+        var stopped = pending
+        stopped.stopUnreachable()
+        #expect(store.stateLine(of: ThreadEntry(content: .kept(stopped))) == Ja.Talk.Kept.unreachable, "a message the node never took in its hour says the node was not reached")
         #expect(ThreadEntry(content: .kept(pending)).hasProblem, "a message refused for good is a problem")
         store.draft = "second"
         #expect(store.discard(pending.id))

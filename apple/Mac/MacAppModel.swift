@@ -86,7 +86,7 @@ final class MacAppModel: HomeNodeSwitching {
     /// Reads the desk every 30 seconds for as long as the app runs, with or without a window, so that the menu-bar
     /// item and the Dock badge follow it. (The news is polled by the window: a banner nobody can see is not news.)
     private func keepReading(_ shell: ShellModel) {
-        reading = Task { [weak shell, push] in
+        reading = Task { [weak shell] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 guard !Task.isCancelled, let desk = shell?.session?.desk else { continue }

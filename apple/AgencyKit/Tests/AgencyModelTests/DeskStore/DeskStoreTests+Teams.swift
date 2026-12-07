@@ -37,7 +37,7 @@ extension DeskStoreTests {
         }
         let store = makeStore()
         await store.refresh()
-        #expect(store.loading == .loaded)
+        #expect(store.readEnd == .loaded)
         #expect(store.items.count == 2)
         #expect(store.teamFailures == ["acme/web": "no replica yet"])
     }
@@ -93,7 +93,7 @@ extension DeskStoreTests {
         #expect(tries.count == 3)
         #expect(store.items.count == 2)
         #expect(store.teamFailures.isEmpty)
-        #expect(store.loading == .loaded)
+        #expect(store.readEnd == .loaded)
     }
 
     @Test("a team that keeps failing is reported after the waits are used up, and keeps its last answer")
@@ -124,10 +124,7 @@ extension DeskStoreTests {
         let shownAtTheWait = Counter()
         // The wait before web is asked again: it looks at the desk, giving app time to answer first.
         let policy = RetryPolicy(delays: [1], wait: { _ in
-            for _ in 0..<1000 {
-                if await MainActor.run(body: { holder.store?.teams.count ?? 0 }) == 1 { break }
-                try await Task.sleep(for: .milliseconds(1))
-            }
+            await waitUntil { holder.store?.teams.count == 1 }
             shownAtTheWait.set(await MainActor.run { holder.store?.teams.count ?? -1 })
         })
         let store = DeskStore(source: source, signer: sender, outbox: DecisionOutbox(storage: kept, submitter: submitter), storage: storage, retry: policy)
