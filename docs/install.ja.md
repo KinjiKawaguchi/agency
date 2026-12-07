@@ -116,6 +116,7 @@ macOS のビルドは、署名も公証もしていません。ブラウザで�
 
 [ノードが保存するもの](data.md)（英語）に、ノードが書くすべてのファイル、その中身、保存期間、消し方、鍵、マシンの外に出るものをまとめています。
 ノードが保存するものはすべてデータディレクトリの中に残ります。
+ここまでがノードの境界です。チームを動かすハーネスはその外にあります。ハーネスは、チームのボードを `gh` で読み書きします（宛先は `host` 設定に書いたホスト名で、指定がなければ github.com です）。ハーネスが起動するエージェント（Claude Code のセッション）は、チームの作業の内容を含むプロンプトを、モデルの提供元に送ります。ノードはその通信を運ばず、見ることもできません。会社の規則が、モデルの提供元や GitHub に作業を見せることを許さない場合は、チームを始める前に決めてください。
 
 ### ノード、組織、チームを作る
 
@@ -123,6 +124,11 @@ macOS のビルドは、署名も公証もしていません。ブラウザで�
 agency init --account alice --label "Alice" \
   --url http://127.0.0.1:4400 --listen 127.0.0.1:4400 \
   --scrum "$(command -v scrum)"
+```
+
+チームはこのノードの上で、ノード自身のループバックアドレスに置かれます。ノードは、設定で許していない限り、ループバックアドレスにチームを置く版を書きません。`team-add` の前に許可してください。データディレクトリの `config.json` に `"federation": { "allowLocalOrigins": true }` を足します（まだノードは動いていないので、再起動は要りません）。許可がないと、`team-add` は `team app is placed at http://127.0.0.1:4400, which is not an address on the public internet` と言い、何も書きません。ローカル専用のノードには、版を受け取る相手も接続する相手もほかのノードにいないので、この設定が何かを開くことはありません。
+
+```sh
 agency org-create --org acme --label "Acme"
 agency team-add --org acme --team app --label "App" --state-dir ~/teams/app
 agency status
@@ -134,6 +140,8 @@ agency status
 - `org-create` は、新しい組織のための組織の鍵を作り、このノードをそのルートのノードにします。`--node` を付けない `team-add` は、このノードのアカウントを既定の回答者として、チームをこのノードで動かします。
 
 `agency status` に、アカウント、`Org acme (Acme), version 2, root key`、`Team on this node: acme/app (owner alice) runs <scrum> runtime` が表示されれば成功です。`agency audit --org acme` は、組織のすべての版を古い順に、誰が署名し、何を変えたかとともに一覧します。
+
+チームのランタイムはハーネスです。チームが答える前に、チームのボードに合わせてハーネスを設定してください。`team-add` と同じ `--state-dir` で `scrum init` を実行し（ハーネスの README の「Setting up a machine」を参照）、ボードが GitHub Enterprise にあるときは `--host <ホスト名>` を付けます。さらに、ノードを動かすアカウントで、その GitHub Enterprise に `gh` でサインインします（`gh auth login --hostname <ホスト名>`）。それまでは、チームのビューは `503` と `scrum-harness is not configured` を返します。設定したあとも、`gh` がボードを読むまでは `the board has not been read yet; a refresh was started` を返します。
 
 データディレクトリには、ノードのアカウント鍵である `account.key` ができています。
 この鍵はノードの読み取り、参加のリクエスト、組織での、署名に使う最初のブラウザの追加に署名するので、このファイルを読める人は、あなたが読めるものを読めます。
