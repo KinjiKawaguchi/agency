@@ -27,6 +27,7 @@ import { useRichRequests } from './inbox/explanation/useRichRequests'
 import { InboxItem } from './inbox/InboxItem'
 import { SignDetail } from './inbox/SignDetail'
 import { NO_CONDITIONS, type Conditions } from './inbox/conditions'
+import { useOrgChoice } from '../shared/orgChoice'
 import { signEntryOf } from './inbox/entries'
 import { rootChangesOf } from '../rootchange/changes'
 import { InboxItemSkeleton } from './inbox/InboxSkeleton'
@@ -83,7 +84,17 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const signingNow = useRef(new Set<string>())
   const isConfirmBefore = useConfirmBefore()
   const [confirming, setConfirming] = useState<{ key: string; asComment: boolean } | null>(null)
-  const [conditions, setConditions] = useState<Conditions>(NO_CONDITIONS)
+  // The orgs are chosen for every screen and kept (`useOrgChoice`); the teams, the people, the words and the order are this page's, until it is left.
+  const orgChoice = useOrgChoice(me)
+  const [held, setHeld] = useState<Conditions>(NO_CONDITIONS)
+  const conditions = useMemo<Conditions>(() => ({ ...held, places: [...orgChoice.chosen, ...held.places] }), [held, orgChoice.chosen])
+  const setConditions = useCallback(
+    (next: Conditions) => {
+      setHeld({ ...next, places: next.places.filter((place) => place.includes('/')) })
+      orgChoice.choose(next.places.filter((place) => !place.includes('/')))
+    },
+    [orgChoice],
+  )
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
   useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
 
