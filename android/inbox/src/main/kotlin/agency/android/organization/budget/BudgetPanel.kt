@@ -17,27 +17,33 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import java.time.Instant
 
 /** The words, the formats and the retry every part of the tab shares. */
 internal data class BudgetUi(val words: OrganizationWords, val format: BudgetFormat, val onRetry: () -> Unit)
 
 /** Only a node that says no hides the tab: a part that is still read or failed keeps it, so that it can say what is the matter. */
 internal fun budgetTabShown(chart: OrganizationChart, unit: String, readings: BudgetReadings): Boolean =
-    !spendRefused(readings.spend) || (chart.units.any { it.parent == unit } && !unitsRefused(readings.units))
+    !spendRefused(readings.spend) || (chart.units.any { it.parent == unit } && !unitsRefused(readings.units)) || !fundingRefused(readings.funding)
 
 private fun spendRefused(reading: SpendReading) = (reading as? Reading.Complete)?.value == TeamSpend.Refused
 private fun unitsRefused(reading: UnitsReading) = (reading as? Reading.Complete)?.value == BudgetRead.Denied
+private fun fundingRefused(reading: FundingReading) = (reading as? Reading.Complete)?.value == BudgetRead.Denied
 
 /** Each part has its own loading, failure and quiet refusal; a refused part is left out and the others stay. */
 @Composable
-internal fun UnitBudgetPanel(chart: OrganizationChart, unit: String, readings: BudgetReadings, onRetry: () -> Unit) {
+internal fun UnitBudgetPanel(chart: OrganizationChart, unit: String, readings: BudgetReadings, now: Instant = Instant.now(), onRetry: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val ui = BudgetUi(OrganizationWords.forLanguage(locale.language), remember(locale) { BudgetFormat(locale) }, onRetry)
     val teams = remember(chart, unit) { teamsUnder(chart, unit) }
     Column(Modifier.testTag("budget-panel"), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         if (!spendRefused(readings.spend)) WeeklySection(unit, teams, readings, ui)
         if (chart.units.any { it.parent == unit } && !unitsRefused(readings.units)) AllocationSection(chart, unit, readings.units, ui)
-        teamReadingsOf(readings.spend, teams)?.let { BreakdownSection(chart, unit, it, ui) }
+        val spent = teamReadingsOf(readings.spend, teams)
+        spent?.let { BreakdownSection(chart, unit, it, ui) }
+        // A unit that is known to have spent nothing this week has no subscriptions to weigh it against, as on the web.
+        val spentNothing = spent?.let { spendOf(it).amount } == 0.0
+        if (!fundingRefused(readings.funding) && !spentNothing) SubscriptionsSection(teams, readings.funding, now, ui)
     }
 }
 
@@ -49,7 +55,8 @@ internal fun BudgetSection(title: String, tag: String, content: @Composable Colu
     }
 
 @Composable
-internal fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+internal fun Muted(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
 /** A line that asks to be read: a rule in the warning colour at its left, as the web's `budget-notice`. */
 @Composable

@@ -30,8 +30,8 @@ class UnitBudgetRouteTest {
     }
 
     // Reads on the test's own dispatcher, so that a read the clock starts has happened when the count is checked.
-    private fun show(unit: String, source: BudgetReads) = compose.setContent {
-        InboxTheme { UnitPageRoute(budgetChart(), unit, states, true, EmptyCoroutineContext, budgets = source, onBack = {}) }
+    private fun show(unit: String, source: BudgetReads, funding: FundingReads? = null) = compose.setContent {
+        InboxTheme { UnitPageRoute(budgetChart(), unit, states, true, EmptyCoroutineContext, budgets = source, funding = funding, onBack = {}) }
     }
     private fun tick(millis: Long) { compose.mainClock.advanceTimeBy(millis); compose.waitForIdle() }
     // A click is drawn before the clock moves, so that the reads it starts or stops are the ones the clock then runs.
@@ -73,6 +73,26 @@ class UnitBudgetRouteTest {
         repeat(3) { tick(31_000) }
         assertEquals(if (teamEnds) 4 to 4 else 8 to 2, teamCalls.get() to unitCalls.get())
         compose.onNodeWithText("Budget").assertExists()
+    }
+
+    @Test fun theFundingIsAskedAgainOnlyWhileTheTabIsOpenAndEndsAtItsRefusal() {
+        val fundingCalls = AtomicInteger()
+        val funding = FundingReads { if (fundingCalls.getAndIncrement() >= 1) BudgetRead.Denied else BudgetRead.Ready(sampleFunding()) }
+        show("dev", reads({ BudgetRead.Ready(teamBudget(3.0)) }, { BudgetRead.Ready(sampleBudgets()) }), funding)
+        compose.waitUntil(5000) { fundingCalls.get() == 1 && unitCalls.get() == 1 }
+        tick(65_000)
+        assertEquals(1, fundingCalls.get())
+        compose.onNodeWithText("Budget").click()
+        repeat(3) { tick(31_000) }
+        assertEquals(2 to 4, fundingCalls.get() to unitCalls.get())
+        compose.onNodeWithTag("budget-subscriptions").assertDoesNotExist()
+    }
+
+    @Test fun theFundingAloneKeepsTheTab() {
+        show("app", reads({ BudgetRead.Denied }, { BudgetRead.Denied }), FundingReads { BudgetRead.Ready(sampleFunding()) })
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Budget").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Budget").click()
+        compose.onNodeWithTag("budget-subscriptions").assertExists()
     }
 
     @Test fun aTabThatGoesAwayStopsItsReads() {
