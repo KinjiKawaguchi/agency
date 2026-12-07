@@ -75,8 +75,9 @@ def test_names(listing: str) -> list[str]:
 def tests_by_target(package: str) -> dict[tuple[str, ...], list[str]]:
     """Every test of the package by its target, as its test binaries list them (the build is the one the mutants start from)."""
     if package not in _listed:
-        built = subprocess.run(["cargo", "test", "--locked", "-p", package, "--lib", "--bins", "--tests", "--no-run",
-                                "--message-format=json"], cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        # `--tests` builds every target that has tests (the library, the binaries, the integration tests), whichever the package has.
+        built = subprocess.run(["cargo", "test", "--locked", "-p", package, "--tests", "--no-run", "--message-format=json"],
+                               cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         assert built.returncode == 0, (package, "its tests are built", built.stderr)
         listed = {}
         for target, binary in test_binaries(built.stdout).items():
