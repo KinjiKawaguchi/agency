@@ -27,7 +27,7 @@ RESTORE_ONLY = {('android-inbox.yml', 'actions/cache/restore@')}
 
 # Workflows that still repeat it. They run on a tag or a release, so a pull request cannot show that the action works there.
 STILL_INLINE = {
-    'release-android.yml', 'release-desktop.yml', 'desktop-windows-installer.yml', 'release-please.yml', 'release-snapshot.yml',
+    'release-desktop.yml', 'desktop-windows-installer.yml', 'release-please.yml', 'release-snapshot.yml',
     'release.yml', 'release-sbom.yml', 'weekly-flaky.yml',
 }
 
