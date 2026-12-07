@@ -7,9 +7,12 @@
 //! - the runtime takes the decision at most once, and a copy that comes after it did is a duplicate the runtime is not asked;
 //! - a copy that finds the id let go reaches the runtime again, so that a decision the runtime did not take is never lost;
 //! - a record that cannot be written refuses the copy before the runtime is handed anything;
-//! - the file of applied ids holds the id exactly while the model says it is recorded.
+//! - the file of applied ids holds the id exactly while the model says it is recorded;
+//! - a runtime that takes the decision and answers an error (a stall that lands late: the node cannot tell, and lets the
+//!   id go) is not handed a copy again: the node's check that the request still waits refuses it, and the runtime has
+//!   taken the decision once.
 //!
-//! Not covered: a runtime that takes a decision and then answers an error (the node cannot tell, and lets the id go).
+//! Assumed: a runtime's view no longer lists a request it took (it moves the turn), by the time a copy arrives.
 mod common;
 
 use agency_adapters::memory::MemoryRuntimeState;
@@ -23,13 +26,15 @@ use agency_proto::{AccountKey, Envelope, EnvelopeId, Kind, Payload, Signed};
 use async_trait::async_trait;
 use common::{alice_on, device, id, memory_runtime, node, Running};
 use proptest::prelude::*;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// What the runtime does with the next decision it is handed.
 #[derive(Clone, Copy, Debug)]
 enum Outcome {
     Takes,
+    /// Takes the decision and then answers that it did not answer in time: a stall that lands late.
+    LandsLate,
     Refuses(u16),
     IsDown,
     /// Never answers: the node is stopped before it does.
@@ -39,13 +44,21 @@ enum Outcome {
 struct Scripted {
     inner: Arc<dyn TeamRuntime>,
     decides: AtomicUsize,
+    /// How many times the runtime took the decision.
+    takes: AtomicUsize,
+    /// Whether it took it: its view no longer lists the request.
+    has_taken: AtomicBool,
     next: Mutex<Outcome>,
 }
 
 #[async_trait]
 impl TeamRuntime for Scripted {
     async fn view(&self, team: &HostedTeam) -> Result<agency_proto::TeamView, RuntimeError> {
-        self.inner.view(team).await
+        let mut view = self.inner.view(team).await?;
+        if self.has_taken.load(Ordering::SeqCst) {
+            view.requests.retain(|request| request.id != "r-1");
+        }
+        Ok(view)
     }
 
     async fn talk_setup(
@@ -63,7 +76,17 @@ impl TeamRuntime for Scripted {
         self.decides.fetch_add(1, Ordering::SeqCst);
         let outcome = *self.next.lock().unwrap();
         match outcome {
-            Outcome::Takes => self.inner.decide(team, decision).await,
+            Outcome::Takes | Outcome::LandsLate => {
+                self.takes.fetch_add(1, Ordering::SeqCst);
+                self.has_taken.store(true, Ordering::SeqCst);
+                if matches!(outcome, Outcome::LandsLate) {
+                    return Err(RuntimeError {
+                        status: 503,
+                        message: "the team runtime did not answer within 20 seconds".into(),
+                    });
+                }
+                self.inner.decide(team, decision).await
+            }
             Outcome::Refuses(status) => Err(RuntimeError { status, message: "no".into() }),
             Outcome::IsDown => Err(RuntimeError { status: 503, message: "down".into() }),
             Outcome::Hangs => std::future::pending().await,
@@ -99,6 +122,7 @@ struct Copy {
 fn copies() -> impl Strategy<Value = Vec<Copy>> {
     let outcome = prop_oneof![
         Just(Outcome::Takes),
+        Just(Outcome::LandsLate),
         Just(Outcome::Refuses(400)),
         Just(Outcome::Refuses(404)),
         Just(Outcome::IsDown),
@@ -138,10 +162,12 @@ fn is_recorded(alice: &Running, signed: &Signed<Envelope>) -> bool {
     held.contains(&serde_json::to_value(signed.body.id.clone()).unwrap().as_str().unwrap().to_owned())
 }
 
-/// The model of the id: recorded or not, and how many times the runtime took the decision.
+/// The model of the id: recorded or not, how many times the runtime took the decision, and whether it did (so that no
+/// request waits for it any more).
 #[derive(Default)]
 struct Model {
     is_recorded: bool,
+    has_taken: bool,
     taken: usize,
     asked: usize,
 }
@@ -151,6 +177,8 @@ async fn run(steps: Vec<Copy>) -> Result<(), TestCaseError> {
     let runtime = Arc::new(Scripted {
         inner,
         decides: AtomicUsize::new(0),
+        takes: AtomicUsize::new(0),
+        has_taken: AtomicBool::new(false),
         next: Mutex::new(Outcome::Takes),
     });
     let (alice, key) = node_with(&memory, runtime.clone()).await;
@@ -172,7 +200,8 @@ async fn run(steps: Vec<Copy>) -> Result<(), TestCaseError> {
         let at = format!("step {index} {step:?}");
         check_step(&mut model, step, &answer, &at)?;
         prop_assert_eq!(runtime.decides.load(Ordering::SeqCst), model.asked, "{}: asked", at);
-        prop_assert_eq!(memory.lock().unwrap().applied.len(), model.taken, "{}: taken", at);
+        prop_assert_eq!(runtime.takes.load(Ordering::SeqCst), model.taken, "{}: taken", at);
+        prop_assert!(model.taken <= 1, "{}: the runtime took it more than once", at);
         prop_assert_eq!(is_recorded(&alice, &signed), model.is_recorded, "{}: recorded", at);
     }
     Ok(())
@@ -190,6 +219,12 @@ fn check_step(
         prop_assert!(matches!(answer, Ok(Ok(Accepted::Duplicate))), "{}: a duplicate: {:?}", at, answer);
         return Ok(());
     }
+    if model.has_taken {
+        // The runtime took it, and the id was let go when it answered an error: no request waits for it any more.
+        let refused = matches!(answer, Ok(Err(error)) if error.kind == ErrorKind::Forbidden);
+        prop_assert!(refused, "{}: refused by the waiting check: {:?}", at, answer);
+        return Ok(());
+    }
     if step.is_record_blocked {
         let refused = matches!(answer, Ok(Err(error)) if error.kind == ErrorKind::Unavailable);
         prop_assert!(refused, "{}: refused before the runtime: {:?}", at, answer);
@@ -200,6 +235,13 @@ fn check_step(
         Outcome::Takes => {
             prop_assert!(matches!(answer, Ok(Ok(Accepted::Applied))), "{}: {:?}", at, answer);
             model.is_recorded = true;
+            model.has_taken = true;
+            model.taken += 1;
+        }
+        Outcome::LandsLate => {
+            let is_unavailable = matches!(answer, Ok(Err(error)) if error.kind == ErrorKind::Unavailable);
+            prop_assert!(is_unavailable, "{}: {:?}", at, answer);
+            model.has_taken = true;
             model.taken += 1;
         }
         Outcome::Refuses(status) => {
