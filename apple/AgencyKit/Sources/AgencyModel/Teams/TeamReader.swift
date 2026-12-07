@@ -27,6 +27,11 @@ public struct TeamFailure: Equatable, Sendable {
     /// The Access session is over: the sign-in has to run again before anything can be read.
     public let signInEnded: Bool
 
+    init(reason: String, signInEnded: Bool) {
+        self.reason = reason
+        self.signInEnded = signInEnded
+    }
+
     @MainActor
     public init(error: Error) {
         reason = DeskStore.reason(error)
