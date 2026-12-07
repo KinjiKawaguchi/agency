@@ -4,7 +4,7 @@ import { talkCalls } from './talk'
 import type { Transport } from './transport'
 
 /** A transport that sends nothing: what a module does with it when it is made is all that is looked at here. */
-const transport: Transport = { get: () => Promise.reject(new Error('not sent')), post: () => Promise.reject(new Error('not sent')), remove: () => Promise.reject(new Error('not sent')) }
+const transport: Transport = { get: () => Promise.reject(new Error('not sent')), post: () => Promise.reject(new Error('not sent')), put: () => Promise.reject(new Error('not sent')), remove: () => Promise.reject(new Error('not sent')) }
 
 describe('the calls of the features', () => {
   it('put together as every module made them: no two features give a call the same name, so none replaces another', () => {
@@ -25,6 +25,7 @@ describe('the calls of the features', () => {
     const recording: Transport = {
       get: <T,>(target: { route: string }) => (sent.push(target.route), Promise.resolve({ publicKey: 'k', keyId: 'i' } as T)),
       post: <T,>(target: { route: string }) => (sent.push(target.route), Promise.resolve({} as T)),
+      put: <T,>(target: { route: string }) => (sent.push(target.route), Promise.resolve({} as T)),
       remove: (target) => (sent.push(target.route), Promise.resolve(undefined)),
     }
     const calls = featureCalls(recording)
@@ -39,6 +40,7 @@ describe('the calls of the features', () => {
     const recording: Transport = {
       get: () => Promise.reject(new Error('not sent')),
       post: <T,>(target: { route: string; path: string }, body?: unknown) => (sent.push({ route: target.route, path: target.path, body }), Promise.resolve(({ agents: [], unavailable: [], unread: 2 }) as T)),
+      put: () => Promise.reject(new Error('not sent')),
       remove: () => Promise.reject(new Error('not sent')),
     }
     const talk = talkCalls(recording)
