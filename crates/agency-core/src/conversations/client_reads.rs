@@ -136,7 +136,7 @@ pub(super) async fn listed(node: &Node, needle: Option<&Needle>) -> Result<Conve
                 team: place.id.clone(),
             }),
             TeamRead::Read(team) => {
-                let records = node.store().conversation(org, &place.id);
+                let records = node.store().conversation(org, &place.id)?;
                 agents.extend(agents_of(org, place, me, &team, &records, &notes));
             }
         }
@@ -309,12 +309,12 @@ pub async fn conversation(
     let agent = people
         .iter()
         .find(|person| person.talk_target() == Some(talk_with));
-    let records = node.store().conversation(org, team);
+    let records = node.store().conversation(org, team)?;
     let theirs = of_conversation(&records, &me, talk_with);
     if agent.is_none() && theirs.is_empty() {
         return Err(unknown());
     }
-    let read_at = node.store().conversation_marks(org, team).read_at;
+    let read_at = node.store().conversation_marks(org, team)?.read_at;
     Ok(Conversation {
         org: org.clone(),
         team: team.clone(),

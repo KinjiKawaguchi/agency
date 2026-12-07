@@ -1,15 +1,16 @@
 //! Where a team's node keeps the messages to agents it took and its teams' conversations (`docs/data.md`): the ids of
 //! the messages taken, for a message's replay window only, one file of each team's conversations, and the agent messages
 //! sent and taken. All are read by the node's account only, and no log line holds a message's or a reply's text.
-use crate::files::{read_json, write_json, DataDir};
+use crate::files::{write_json, DataDir};
 use crate::strict_read::read_one_strict;
 use agency_core::agent_messages::{CopiedMessage, DroppedCopies, SentRecord, TakenRecord};
 use agency_core::conversations::{ConversationMarks, ConversationReads, ConversationRecord};
 use agency_core::error::Result;
 use agency_core::ports::ConversationStore;
 use agency_proto::{EnvelopeId, Id};
+use serde::de::DeserializeOwned;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The ids of the messages this node took, with when.
 const MESSAGES_TAKEN: &str = "messages-taken.json";
@@ -20,6 +21,12 @@ const CONVERSATIONS: &str = "conversations";
 /// The agent messages of an org: `agent-messages/<org>/sent.json`, and `agent-messages/<org>/<team>.taken.json` for
 /// each team this node runs.
 const AGENT_MESSAGES: &str = "agent-messages";
+
+/// What the file at `path` holds, the default when the node keeps none, and an error that names the file when it is there
+/// and cannot be read or parsed: never the default for a file that could not be read.
+fn kept_or_empty<T: DeserializeOwned + Default>(path: &Path) -> Result<T> {
+    Ok(read_one_strict(path)?.unwrap_or_default())
+}
 
 impl DataDir {
     fn taken_path(&self) -> PathBuf {
@@ -103,12 +110,8 @@ impl ConversationStore for DataDir {
         write_json(&self.taken_path(), &taken)
     }
 
-    fn conversation(&self, org: &Id, team: &Id) -> Vec<ConversationRecord> {
-        read_json(&self.conversation_path(org, team)).unwrap_or_default()
-    }
-
-    fn conversation_to_keep(&self, org: &Id, team: &Id) -> Result<Vec<ConversationRecord>> {
-        Ok(read_one_strict(&self.conversation_path(org, team))?.unwrap_or_default())
+    fn conversation(&self, org: &Id, team: &Id) -> Result<Vec<ConversationRecord>> {
+        kept_or_empty(&self.conversation_path(org, team))
     }
 
     fn save_conversation(&self, org: &Id, team: &Id, records: &[ConversationRecord]) -> Result<()> {
@@ -123,8 +126,8 @@ impl ConversationStore for DataDir {
         write_json(&self.root().join(CONVERSATION_READS), reads)
     }
 
-    fn conversation_marks(&self, org: &Id, team: &Id) -> ConversationMarks {
-        read_json(&self.marks_path(org, team)).unwrap_or_default()
+    fn conversation_marks(&self, org: &Id, team: &Id) -> Result<ConversationMarks> {
+        kept_or_empty(&self.marks_path(org, team))
     }
 
     fn save_conversation_marks(
@@ -136,16 +139,16 @@ impl ConversationStore for DataDir {
         write_json(&self.marks_path(org, team), marks)
     }
 
-    fn agent_messages_sent(&self, org: &Id) -> Vec<SentRecord> {
-        read_json(&self.agent_messages_path(org, "sent.json")).unwrap_or_default()
+    fn agent_messages_sent(&self, org: &Id) -> Result<Vec<SentRecord>> {
+        kept_or_empty(&self.agent_messages_path(org, "sent.json"))
     }
 
     fn save_agent_messages_sent(&self, org: &Id, records: &[SentRecord]) -> Result<()> {
         write_json(&self.agent_messages_path(org, "sent.json"), records)
     }
 
-    fn agent_messages_taken(&self, org: &Id, team: &Id) -> Vec<TakenRecord> {
-        read_json(&self.taken_records_path(org, team)).unwrap_or_default()
+    fn agent_messages_taken(&self, org: &Id, team: &Id) -> Result<Vec<TakenRecord>> {
+        kept_or_empty(&self.taken_records_path(org, team))
     }
 
     fn save_agent_messages_taken(
@@ -157,16 +160,16 @@ impl ConversationStore for DataDir {
         write_json(&self.taken_records_path(org, team), records)
     }
 
-    fn agent_message_copies(&self, org: &Id) -> Vec<CopiedMessage> {
-        read_json(&self.agent_messages_path(org, "copies.json")).unwrap_or_default()
+    fn agent_message_copies(&self, org: &Id) -> Result<Vec<CopiedMessage>> {
+        kept_or_empty(&self.agent_messages_path(org, "copies.json"))
     }
 
     fn save_agent_message_copies(&self, org: &Id, copies: &[CopiedMessage]) -> Result<()> {
         write_json(&self.agent_messages_path(org, "copies.json"), copies)
     }
 
-    fn agent_message_copies_dropped(&self, org: &Id) -> Vec<DroppedCopies> {
-        read_json(&self.agent_messages_path(org, "copies-dropped.json")).unwrap_or_default()
+    fn agent_message_copies_dropped(&self, org: &Id) -> Result<Vec<DroppedCopies>> {
+        kept_or_empty(&self.agent_messages_path(org, "copies-dropped.json"))
     }
 
     fn save_agent_message_copies_dropped(&self, org: &Id, tally: &[DroppedCopies]) -> Result<()> {

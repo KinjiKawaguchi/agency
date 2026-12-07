@@ -295,7 +295,7 @@ pub async fn read_runtime(
     let mut read = RuntimeRead::default();
     let mut wait = wait_seconds;
     for _ in 0..MOST_PAGES {
-        let after = node.store().conversation_marks(org, team).runtime_cursor;
+        let after = node.store().conversation_marks(org, team)?.runtime_cursor;
         let feed = node
             .runtime()
             .conversation(&hosted, after, MAX_FEED_LIMIT, wait)
@@ -315,7 +315,7 @@ pub async fn read_runtime(
         let merged = merge_runtime(kept, &feed.entries, node.now());
         read = read.and(&merged);
         store(node, org, team, merged.records)?;
-        let marks = node.store().conversation_marks(org, team);
+        let marks = node.store().conversation_marks(org, team)?;
         let marks = super::ConversationMarks {
             runtime_cursor: Some(feed.cursor),
             read_at: Some(node.now_text()),

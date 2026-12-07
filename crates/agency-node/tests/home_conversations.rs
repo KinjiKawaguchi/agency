@@ -36,7 +36,7 @@ async fn answered(
 }
 
 fn kept(running: &Running) -> Vec<ConversationRecord> {
-    running.node.store().conversation(&id("acme"), &id("web"))
+    running.node.store().conversation(&id("acme"), &id("web")).unwrap()
 }
 
 #[tokio::test]

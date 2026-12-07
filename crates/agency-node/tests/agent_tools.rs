@@ -941,3 +941,19 @@ async fn an_agent_closes_none_of_anothers_requests_and_none_that_still_waits() {
         "only the request that waits reached the runtime"
     );
 }
+
+#[tokio::test]
+async fn an_inbox_and_a_reply_stop_at_a_conversation_that_cannot_be_read() {
+    let (alice, _memory) = team().await;
+    let path = alice.data_dir().join("conversations/acme/app.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, "{ not json").unwrap();
+
+    let (status, said) = read(&alice, &format!("{TOOLS}/backend/requests")).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{said}");
+    let reply = json!({ "inReplyTo": EnvelopeId::from_bytes([1; 16]).as_str(), "text": "Yes." });
+    let (status, said) = send(&alice, "backend", "talk-reply", reply).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "no such message would be a lie: {said}");
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "{ not json");
+}
+

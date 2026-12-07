@@ -86,7 +86,7 @@ async fn only_an_agent_the_teams_runtime_offers_writes() {
     }
     assert!(app.lock().unwrap().agent_messages.is_empty());
     assert!(
-        bob.node.store().agent_messages_sent(&id("acme")).is_empty(),
+        bob.node.store().agent_messages_sent(&id("acme")).unwrap().is_empty(),
         "nothing kept"
     );
 }
@@ -117,7 +117,7 @@ async fn no_agent_writes_as_or_to_a_name_the_runtime_keeps() {
     assert!(is_error && said.starts_with("Refused (400)"), "{said}");
     assert!(app.lock().unwrap().agent_messages.is_empty());
     assert!(
-        bob.node.store().agent_messages_sent(&id("acme")).is_empty(),
+        bob.node.store().agent_messages_sent(&id("acme")).unwrap().is_empty(),
         "nothing kept"
     );
 }
@@ -186,7 +186,7 @@ async fn a_message_not_taken_within_its_hour_expires_and_is_not_told_again() {
     }
     let retold = retell_due(&bob.node).await.unwrap();
     assert_eq!((retold.expired, retold.taken), (1, 0));
-    let kept = bob.node.store().agent_messages_sent(&id("acme"));
+    let kept = bob.node.store().agent_messages_sent(&id("acme")).unwrap();
     assert_eq!(kept[0].state, SentState::Expired);
     assert!(app.lock().unwrap().agent_messages.is_empty());
     assert_eq!(retell_due(&bob.node).await.unwrap(), Default::default());
@@ -318,7 +318,7 @@ async fn a_pass_tells_a_pair_whose_addressee_is_full_once() {
         (2, 1, 1, 2),
         "one notice for web to author, whose other two wait, and one for web to editor: {pass:?}"
     );
-    let kept = bob.node.store().agent_messages_sent(&id("acme"));
+    let kept = bob.node.store().agent_messages_sent(&id("acme")).unwrap();
     let to_author = kept.iter().filter(|record| record.message.to == "author");
     assert!(to_author
         .into_iter()

@@ -61,7 +61,7 @@ pub async fn retell_due(node: &Node) -> Result<Retold> {
 async fn retell_org(node: &Node, org: &Id, retold: &mut Retold) -> Result<()> {
     let queued: Vec<SentRecord> = node
         .store()
-        .agent_messages_sent(org)
+        .agent_messages_sent(org)?
         .into_iter()
         .filter(|record| record.state == SentState::Queued)
         .collect();
@@ -168,7 +168,7 @@ async fn mark_told(node: &Node, told: &SentRecord) -> Result<()> {
     let _guard = node.write_lock().lock().await;
     let records: Vec<SentRecord> = node
         .store()
-        .agent_messages_sent(&told.message.org)
+        .agent_messages_sent(&told.message.org)?
         .into_iter()
         .map(|record| {
             if record.message.id != told.message.id {

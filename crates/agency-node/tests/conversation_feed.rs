@@ -50,6 +50,12 @@ async fn read(
 
 /// Alice's home node's read of her own entries of `web` on bob's node, a second after the last.
 async fn own_feed(alice: &Running, bob: &Running, query: &str) -> ConversationFeed {
+    let (status, text) = own_feed_raw(alice, bob, query).await;
+    assert_eq!(status, StatusCode::OK, "{text}");
+    serde_json::from_str(&text).unwrap()
+}
+
+async fn own_feed_raw(alice: &Running, bob: &Running, query: &str) -> (StatusCode, String) {
     let path = format!("/fed/v1/teams/acme/web/conversations?{query}");
     // A second apart, so that no read is a copy of another (a copy is refused).
     alice
@@ -61,9 +67,7 @@ async fn own_feed(alice: &Running, bob: &Running, query: &str) -> ConversationFe
         request = request.header(name, value);
     }
     let response = request.send().await.unwrap();
-    let (status, text) = (response.status(), response.text().await.unwrap());
-    assert_eq!(status, StatusCode::OK, "{text}");
-    serde_json::from_str(&text).unwrap()
+    (response.status(), response.text().await.unwrap())
 }
 
 #[tokio::test]
@@ -74,7 +78,7 @@ async fn the_team_node_keeps_a_reply_to_its_owners_message_and_drops_one_to_no_m
         .await
         .unwrap();
     assert_eq!((read.kept, read.dropped), (2, 1));
-    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
     assert!(
         matches!(&kept[0].entry, RecordEntry::Message { id, state: MessageState::Delivered, .. } if id == &message)
     );
@@ -190,7 +194,7 @@ async fn a_member_who_owns_no_team_here_reads_an_empty_feed_and_a_read_for_anoth
     );
 
     // Entries of bob's kept here (he owned the team before): still none, since he owns no team here now.
-    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
     let his: Vec<_> = kept
         .iter()
         .map(|one| agency_core::conversations::ConversationRecord {
@@ -222,3 +226,18 @@ async fn a_member_who_owns_no_team_here_reads_an_empty_feed_and_a_read_for_anoth
         StatusCode::NOT_FOUND
     );
 }
+
+
+#[tokio::test]
+async fn a_feed_of_a_conversation_that_cannot_be_read_is_not_an_empty_feed() {
+    let (alice, bob, _memory, _phone) = remote().await;
+    let path = bob.data_dir().join("conversations/acme/web.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, "{ not json").unwrap();
+
+    let (status, text) = own_feed_raw(&alice, &bob, "limit=500").await;
+
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{text}");
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "{ not json");
+}
+

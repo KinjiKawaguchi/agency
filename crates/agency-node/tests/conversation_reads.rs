@@ -157,7 +157,7 @@ async fn replies_after_a_mark_whose_entry_was_since_pruned_are_still_counted() {
     let (alice, _, _) = ready().await;
     keep(&alice, vec![reply("r-1"), reply("r-2")]);
     assert_eq!(mark(&alice, "r-2").await.1, json!({ "unread": 0 }));
-    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
     let without_the_marked: Vec<ConversationRecord> = kept
         .into_iter()
         .filter(|one| !matches!(&one.entry, RecordEntry::Reply { id, .. } if id == "r-2"))
@@ -245,7 +245,7 @@ async fn a_message_whose_state_changes_is_numbered_anew_and_a_mark_through_it_le
         reason: None,
     };
     keep(&alice, vec![queued, reply("r-2")]);
-    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
     let expired = with_state(
         kept,
         &EnvelopeId::from_bytes([9; 16]),
@@ -253,7 +253,7 @@ async fn a_message_whose_state_changes_is_numbered_anew_and_a_mark_through_it_le
         None,
     );
     store(&alice.node, &id("acme"), &id("app"), expired).unwrap();
-    let records = alice.node.store().conversation(&id("acme"), &id("app"));
+    let records = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
     let seq_of = |wanted: &str| {
         records
             .iter()

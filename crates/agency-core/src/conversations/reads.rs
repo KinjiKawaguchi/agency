@@ -112,7 +112,7 @@ pub fn mark_read(node: &Node, org: &Id, team: &Id, talk_with: &str, through: &st
         .member(&node.account())
         .map(|person| person.id.clone())
         .ok_or_else(unknown)?;
-    let records = node.store().conversation(org, team);
+    let records = node.store().conversation(org, team)?;
     let theirs = of_conversation(&records, &me, talk_with);
     let position = theirs
         .iter()

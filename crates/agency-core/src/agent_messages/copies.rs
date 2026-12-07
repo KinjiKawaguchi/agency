@@ -59,7 +59,7 @@ pub(super) fn keep_copy(
     taken_at: Option<String>,
     via: Option<String>,
 ) -> Result<()> {
-    let kept = node.store().agent_message_copies(&message.org);
+    let kept = node.store().agent_message_copies(&message.org)?;
     let is_held = kept.iter().any(|copy| copy.message.id == message.id);
     let copies: Vec<CopiedMessage> = if is_held {
         kept.into_iter()
@@ -81,7 +81,7 @@ pub(super) fn keep_copy(
     };
     let Pruned { kept, dropped } = pruned(copies, node.now());
     if !dropped.is_empty() {
-        let tally = node.store().agent_message_copies_dropped(&message.org);
+        let tally = node.store().agent_message_copies_dropped(&message.org)?;
         node.store().save_agent_message_copies_dropped(
             &message.org,
             &tallied(tally, &dropped, node.now()),
@@ -112,14 +112,14 @@ pub fn read_copies(node: &Node, org: &Id, team: &Id, auth: &ReadAuth) -> Result<
             reader.id
         )));
     }
-    Ok(copies_of(node, org, team))
+    copies_of(node, org, team)
 }
 
 /// What the agents of `team` wrote and took, the newest 200, oldest first, and how many the cap dropped early.
-pub fn copies_of(node: &Node, org: &Id, team: &Id) -> TeamCopies {
+pub fn copies_of(node: &Node, org: &Id, team: &Id) -> Result<TeamCopies> {
     let of_team: Vec<CopiedMessage> = node
         .store()
-        .agent_message_copies(org)
+        .agent_message_copies(org)?
         .into_iter()
         .filter(|copy| {
             &copy.message.from_team == team
@@ -127,9 +127,9 @@ pub fn copies_of(node: &Node, org: &Id, team: &Id) -> TeamCopies {
         })
         .collect();
     let past_cap = of_team.len().saturating_sub(COPIES_PER_READ);
-    let tally = node.store().agent_message_copies_dropped(org);
-    TeamCopies {
+    let tally = node.store().agent_message_copies_dropped(org)?;
+    Ok(TeamCopies {
         copies: of_team.into_iter().skip(past_cap).collect(),
         dropped_early: dropped_early(&tally, team, node.now()),
-    }
+    })
 }

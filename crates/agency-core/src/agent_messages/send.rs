@@ -111,7 +111,7 @@ async fn keep(node: &Node, message: &MessageFromAgent, agent_key: Option<&str>) 
     let now = node.now();
     let kept: Vec<SentRecord> = node
         .store()
-        .agent_messages_sent(&message.org)
+        .agent_messages_sent(&message.org)?
         .into_iter()
         .filter(|record| is_kept(&record.message.at, now))
         .collect();
@@ -221,7 +221,7 @@ pub(super) async fn set_state(
     let _guard = node.write_lock().lock().await;
     let records: Vec<SentRecord> = node
         .store()
-        .agent_messages_sent(&message.org)
+        .agent_messages_sent(&message.org)?
         .into_iter()
         .map(|record| {
             if record.message.id != message.id {
