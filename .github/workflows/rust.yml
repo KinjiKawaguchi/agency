@@ -76,6 +76,7 @@ jobs:
         uses: ./.github/actions/flaky-summary
         with:
           name: rust
+          part: ${{ matrix.part }}
       # nextest does not run the doc tests.
       - name: Run the doc tests
         if: matrix.part == 1
