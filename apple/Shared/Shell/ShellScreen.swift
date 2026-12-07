@@ -58,7 +58,7 @@ struct ShellScreen: View {
         ) { agent in
             ConversationStore(
                 org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,
-                drafts: drafts
+                drafts: drafts, ownDevice: .current
             )
         }
     }

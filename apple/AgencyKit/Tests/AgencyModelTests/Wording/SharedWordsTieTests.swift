@@ -220,7 +220,6 @@ struct SharedWordsTieTests {
         ("talk", Ja.Talk.held),
         ("talk", Ja.Talk.noReplyYet),
         ("talk", Ja.Talk.readFailed),
-        ("talk", Ja.Talk.Message.expired),
         ("talk", Ja.Talk.Message.unknown),
         ("desk", Ja.Talk.Kept.sending),
         ("desk", Ja.Talk.Kept.heading),
