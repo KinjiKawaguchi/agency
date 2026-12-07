@@ -81,6 +81,7 @@ jobs:
         uses: ./.github/actions/flaky-summary
         with:
           name: e2e
+          part: ${{ matrix.shard }}
       - if: steps.web.outputs.present == 'true'
         name: Check that the tests left the tree as it was
         run: |

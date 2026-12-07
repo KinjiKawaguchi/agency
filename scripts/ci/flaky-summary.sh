@@ -4,7 +4,9 @@
 #
 #   scripts/ci/flaky-summary.sh <report file>...
 #
-# A report file that is not there means the runner did not run, or nothing needed a retry.
+# A report file that is not there means the runner did not run, or nothing needed a retry. With FLAKY_UPLOAD set, the lines are also written to that
+# file when there are any, and `found=true` (else `false`) to GITHUB_OUTPUT: the flaky-summary action keeps the file as the job's artifact, which the
+# weekly list (scripts/ci/flaky-weekly.sh) reads.
 set -euo pipefail
 
 lines="$(for report in "$@"; do [ -f "$report" ] && cat "$report"; done | sed '/^$/d' | sort -u || true)"
@@ -22,6 +24,13 @@ summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
     printf '%s\n' "$lines" | sed 's/^/- `/; s/$/`/'
   fi
 } >> "$summary"
+if [ -n "${FLAKY_UPLOAD:-}" ]; then
+  if [ -n "$lines" ]; then
+    mkdir -p "$(dirname "$FLAKY_UPLOAD")"
+    printf '%s\n' "$lines" > "$FLAKY_UPLOAD"
+  fi
+  echo "found=$([ -n "$lines" ] && echo true || echo false)" >> "${GITHUB_OUTPUT:-/dev/null}"
+fi
 if [ -n "$lines" ]; then
   # A warning on the run for each, so that it shows beside the pull request's checks.
   printf '%s\n' "$lines" | while IFS= read -r line; do

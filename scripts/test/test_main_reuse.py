@@ -141,7 +141,7 @@ class TheStatesOfAnArea(unittest.TestCase):
 class Gh:
     """The API as the script reads it: commits, the runs of pr.yml, and the jobs of a run."""
 
-    def __init__(self, trees: dict[str, str], runs: list[dict], jobs: dict[int, list[dict]], broken: str = '', caches: tuple[str, ...] = ('kani-build-Linux-X64-0.68.0-2026-W50', 'apple-package-Linux-X64-a-b-2026-W50', 'playwright-debs-Linux-X64-engines-2026-W50')) -> None:
+    def __init__(self, trees: dict[str, str], runs: list[dict], jobs: dict[int, list[dict]], broken: str = '', caches: tuple[str, ...] = ('kani-build-Linux-X64-0.68.0-2026-W50', 'apple-package-Linux-X64-a-b-2026-W50', 'playwright-debs-Linux-X64-engines-2026-W50', 'playwright-debs-Linux-X64-shell-2026-W50')) -> None:
         self.trees, self.runs, self.jobs, self.broken, self.asked, self.caches = trees, runs, jobs, broken, [], caches
 
     def get(self, path: str):
@@ -206,22 +206,31 @@ class TheRun(unittest.TestCase):
 
     def test_an_area_with_a_cache_for_each_week_runs_while_the_week_has_no_entry(self) -> None:
         # NOW is in ISO week 50 of 2026.
-        kani, apple, debs = 'kani-build-Linux-X64-0.68.0-2026-W', 'apple-package-Linux-X64-a-b-2026-W', 'playwright-debs-Linux-X64-engines-2026-W'
-        for caches, left_in in (((), {'proofs-kani', 'apple', 'e2e'}), ((kani + '49', apple + '50', debs + '50'), {'proofs-kani'}),
-                                ((kani + '50', apple + '49', debs + '50'), {'apple'}), ((kani + '50', apple + '50', debs + '49'), {'e2e'}),
-                                ((kani + '50', apple + '50', debs + '50'), set())):
+        kani, apple, engines, shell = 'kani-build-Linux-X64-0.68.0-2026-W', 'apple-package-Linux-X64-a-b-2026-W', 'playwright-debs-Linux-X64-engines-2026-W', 'playwright-debs-Linux-X64-shell-2026-W'
+        for caches, left_in in (((), {'proofs-kani', 'apple', 'e2e'}), ((kani + '49', apple + '50', engines + '50', shell + '50'), {'proofs-kani'}),
+                                ((kani + '50', apple + '49', engines + '50', shell + '50'), {'apple'}), ((kani + '50', apple + '50', engines + '49', shell + '50'), {'e2e'}),
+                                ((kani + '50', apple + '50', engines + '50'), {'e2e'}), ((kani + '50', apple + '50', shell + '50'), {'e2e'}),
+                                ((kani + '50', apple + '50', engines + '50', shell + '50'), set())):
             with self.subTest(caches=caches):
                 gh = Gh(self.TREES, [train(1, 'h1')], {1: ALL_PASSED}, caches=caches)
                 decision = mr.run(gh, PUSH, NOW)
                 self.assertEqual(set(mr.SKIPPABLE) - set(decision.skip), left_in)
                 self.assertEqual(len(decision.notes), len(left_in))
 
+    def test_the_prefixes_of_the_e2e_area_are_the_two_sets_its_jobs_save_on_a_hosted_runner(self) -> None:
+        # A prefix no key starts with would leave the area run on every push; one that matches the other set would leave a set unsaved (agency#2400).
+        text = (ROOT / '.github' / 'workflows' / 'e2e.yml').read_text().replace('${{ runner.os }}', 'Linux').replace('${{ runner.arch }}', 'X64')
+        keys = {line.split('key:')[1].split()[0] for line in text.splitlines() if 'key: playwright-debs-' in line}
+        self.assertEqual(len(keys), 2)
+        for prefix in mr.WEEKLY_CACHES['e2e']:
+            self.assertEqual(sum(key.startswith(prefix) for key in keys), 1, prefix)
+
     def test_the_week_of_the_year_end_is_the_one_the_cache_steps_name(self) -> None:
         # `date -u +%G-W%V`: 2026-12-31 is in week 53 of 2026, 2027-01-01 too; 2024-12-30 is in week 1 of 2025.
         for moment, week in ((datetime(2026, 12, 31, 23, 0, tzinfo=timezone.utc), '2026-W53'), (datetime(2027, 1, 1, 0, 30, tzinfo=timezone.utc), '2026-W53'),
                              (datetime(2024, 12, 30, 1, 0, tzinfo=timezone.utc), '2025-W01')):
             with self.subTest(week=week):
-                gh = Gh(self.TREES, [train(1, 'h1')], {1: ALL_PASSED}, caches=(f'kani-build-Linux-X64-0.68.0-{week}', f'apple-package-Linux-X64-a-b-{week}', f'playwright-debs-Linux-X64-shell-{week}'))
+                gh = Gh(self.TREES, [train(1, 'h1')], {1: ALL_PASSED}, caches=(f'kani-build-Linux-X64-0.68.0-{week}', f'apple-package-Linux-X64-a-b-{week}', f'playwright-debs-Linux-X64-engines-{week}', f'playwright-debs-Linux-X64-shell-{week}'))
                 self.assertEqual(mr.run(gh, PUSH, moment).skip, mr.SKIPPABLE)
 
     def test_at_most_the_newest_thirty_runs_are_read(self) -> None:
