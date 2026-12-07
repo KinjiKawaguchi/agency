@@ -50,7 +50,7 @@ class TheSuiteInParts(unittest.TestCase):
         self.assertEqual(runs.count('npm run e2e:browsers'), 1)
         action = next(candidate for candidate in engines['steps'] if candidate.get('uses') == './.github/actions/playwright')
         self.assertEqual(action['with']['browsers'], 'chromium firefox webkit')
-        self.assertEqual(action['with']['cache'], 'false', 'the repository\'s caches are nearly full: the three browsers are not cached')
+        self.assertFalse(any(str(candidate.get('uses', '')).endswith('/cache-on-main') for candidate in engines['steps']), 'the repository\'s caches are nearly full: the three browsers are not cached')
         for candidate in JOB['steps']:
             with self.subTest(step=candidate.get('name')):
                 self.assertNotIn('e2e:browsers', candidate.get('run', ''))
@@ -67,6 +67,24 @@ class TheSuiteInParts(unittest.TestCase):
         text = (ROOT / 'web' / 'README.md').read_text()
         self.assertIn('`web-screenshots-1` to `web-screenshots-%d`' % len(SHARDS), text)
         self.assertIsNone(re.search(r'`web-screenshots` artifact', text))
+
+
+class ThePlaywrightCache(unittest.TestCase):
+    KEY = "playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}"
+
+    def test_a_job_that_installs_the_browser_restores_and_saves_them_through_a_step_of_its_own_before_the_install(self) -> None:
+        for name in ('browser', 'nodes'):
+            with self.subTest(job=name):
+                steps = DOCUMENT['jobs'][name]['steps']
+                install = next(index for index, step in enumerate(steps) if step.get('uses') == './.github/actions/playwright')
+                cache = steps[install - 1]
+                self.assertEqual(cache['uses'], './.github/actions/cache-on-main', 'the save of a cache a composite action calls is skipped (agency#3454)')
+                self.assertEqual(cache['with'], {'path': '~/.cache/ms-playwright', 'key': self.KEY})
+
+    def test_the_install_action_has_no_cache_of_its_own(self) -> None:
+        action = yaml.safe_load((ROOT / '.github' / 'actions' / 'playwright' / 'action.yml').read_text())
+        self.assertNotIn('cache', action['inputs'])
+        self.assertFalse([step for step in action['runs']['steps'] if 'cache' in str(step.get('uses', ''))])
 
 
 class TheScreenshots(unittest.TestCase):
