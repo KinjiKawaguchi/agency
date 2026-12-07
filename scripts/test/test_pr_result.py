@@ -42,13 +42,6 @@ WORKFLOW_OF = {
 }
 
 
-# The condition of a job that is not only "its area is picked". A pick made by a picker that had no area `kani` has no output for it, and the Kani proofs ran
-# with the TLA+ models then (the area `proofs`): the pull request that adds the area is judged by that picker. The follow-up pull request removes the second term.
-CONDITION_OF = {
-    'area-proofs-kani': "needs.changes.outputs.kani == 'true' || (needs.changes.outputs.kani == '' && needs.changes.outputs.proofs == 'true')",
-}
-
-
 # What a job of pr-advisory.yml gives the workflow it calls: the Rust mutants run no shards for a pull request (agency#3083).
 INPUTS_OF = {'area-mutation-rust': {'with': {'shards': False}}}
 
@@ -237,7 +230,7 @@ class PrYml(unittest.TestCase):
                 with self.subTest(area=area, job=job):
                     self.assertIn(job, self.jobs)
                     self.assertEqual(self.jobs[job]['needs'], 'changes')
-                    self.assertEqual(self.jobs[job]['if'], CONDITION_OF.get(job, f"needs.changes.outputs.{area} == 'true'"))
+                    self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
                     self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
                     self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
 
@@ -329,7 +322,7 @@ class PrYml(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('pick_checks', picker)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        for path in ('scripts/ci/pr_result.py', '.github/workflows/pr.yml'):
+        for path in ('scripts/ci/pr_result.py', 'scripts/ci/pr_areas.py', '.github/workflows/pr.yml'):
             flags, _ = module.pick([path])
             self.assertTrue(all(flags.values()), path)
 
