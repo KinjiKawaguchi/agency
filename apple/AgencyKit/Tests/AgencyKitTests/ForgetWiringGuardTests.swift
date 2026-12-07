@@ -55,5 +55,6 @@ struct ForgetWiringGuardTests {
         #expect(code.contains("told = nodes.kept(forgetting: entry.url) cannotStopPush = entry"), "so does the alert")
         #expect(code.contains("guard !nodes.forget(entry.url, confirmed: told) else { return } Task { @MainActor in ask(entry) }"), "a changed count asks again")
         #expect(code.components(separatedBy: "nodes.forget(").count - 1 == 1, "the one forget is the checked one")
+        #expect(code.contains("if entry.source == .added { forgetButton(entry).buttonStyle(.plain)"), "a node the owner added has its forget in sight on its line, not behind a swipe that only a list has")
     }
 }
