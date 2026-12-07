@@ -32,6 +32,16 @@ describe('a unit’s budget data', () => {
     expect(mixed).toEqual({ differentWeeks: [units[0], units[1]], unread: [units[2]] })
     expect(() => spendOf(units.map(unit => ({ unit, answer: teamBudget(Number.MAX_VALUE) })))).toThrow('unit spend')
   })
+  it('names only the teams that answered for another week than most teams did, and every team when no week has more', () => {
+    const units = teamsOf(chart, 'design')
+    const answers = (weeks: readonly string[]) => units.map((unit, i) => ({ unit, answer: teamBudget(10, false, weeks[i]!) }))
+    expect(spendOf(answers(['2026-11-30', '2026-11-30', '2026-12-07']))).toEqual({ differentWeeks: [units[2]], unread: [] })
+    expect(spendOf(answers(['2026-12-07', '2026-11-30', '2026-11-30']))).toEqual({ differentWeeks: [units[0]], unread: [] })
+    expect(spendOf(answers(['2026-11-23', '2026-11-30', '2026-12-07']))).toEqual({ differentWeeks: units, unread: [] })
+    const oneBehind = [{ unit: units[0]!, answer: teamBudget(10, false, '2026-11-30') }, { unit: units[1]!, answer: teamBudget(10, false, '2026-12-07') }, { unit: units[2]!, answer: teamBudget(10, false, '2026-12-07') }]
+    expect(spendOf(oneBehind).differentWeeks).toEqual([units[0]])
+    expect(spendOf(answers(['2026-11-30', '2026-11-30', '2026-11-30'])).amount).toBe(30)
+  })
   it('names a same subscription by this node’s label of the other node and that node’s source label, else the ids given', () => {
     const [home, lab] = sameFunding.funding.nodes
     const sources = (node: typeof home) => node?.state === 'read' ? node.sources : []
