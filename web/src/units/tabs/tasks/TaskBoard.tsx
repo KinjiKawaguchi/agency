@@ -18,6 +18,7 @@ interface BoardProps {
  * stuck to the top, at most `BOARD_MOST` items in a column and the rest counted. Flat: a line between the columns and between the items, never a box. On a phone the
  * columns keep their width and the board scrolls sideways.
  */
+// The board of a team's tasks, beside the activity whose criteria are held (agency#1747).
 export function TaskBoard({ tasks, showDone, teamName, selected, onOpen }: BoardProps) {
   const { t } = useI18n()
   const columns = columnsOf(tasks, showDone)
