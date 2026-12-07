@@ -27,7 +27,7 @@ RESTORE_ONLY = {('android-inbox.yml', 'actions/cache/restore@')}
 
 # Workflows that still repeat it. They run on a tag or a release, so a pull request cannot show that the action works there.
 STILL_INLINE = {
-    'release-android.yml', 'release-desktop.yml', 'desktop-windows-installer.yml', 'release.yml',
+    'release.yml',
 }
 
 
@@ -69,6 +69,21 @@ def path_filters(text: str) -> list[list[str]]:
             index += 1
         filters.append(items)
     return filters
+
+
+def glob_matches(pattern: str, path: str) -> bool:
+    """A path against a pattern of a workflow's `paths:` filter: `*` is any characters but `/`, `**` any characters, and `**/` any directories or none."""
+    regex, index = '', 0
+    while index < len(pattern):
+        if pattern.startswith('**/', index):
+            regex, index = regex + '(?:.*/)?', index + 3
+        elif pattern.startswith('**', index):
+            regex, index = regex + '.*', index + 2
+        elif pattern[index] == '*':
+            regex, index = regex + '[^/]*', index + 1
+        else:
+            regex, index = regex + re.escape(pattern[index]), index + 1
+    return re.fullmatch(regex, path) is not None
 
 
 class ActionsTest(unittest.TestCase):
@@ -142,6 +157,29 @@ class ActionsTest(unittest.TestCase):
             text = (WORKFLOWS / name).read_text()
             with self.subTest(name):
                 self.assertTrue(any(marker in text for marker in SHARED), 'it no longer repeats anything: take it off STILL_INLINE')
+
+    def test_a_change_of_a_gradle_file_of_the_android_release_build_runs_the_release_workflow(self):
+        # The release build has no cache, so it is the only job that resolves every artifact: a dependency changed in a module (android/app/build.gradle.kts)
+        # that does not run it can pass each check of the pull request and break the release (agency#3164).
+        android = ROOT / 'android'
+        projects = re.findall(r'":(\w[\w-]*)"', re.search(r'include\((.*?)\)', (android / 'settings.gradle.kts').read_text(), re.S).group(1))
+        self.assertIn('app', projects)
+        files = ['settings.gradle.kts', 'build.gradle.kts', 'gradle.properties', 'gradlew', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties']
+        files += [f'{name}/build.gradle.kts' for name in projects]
+        (paths,) = path_filters((WORKFLOWS / 'release-android.yml').read_text())
+        patterns = [item.strip('\'" ') for item in paths]
+        for name in files:
+            with self.subTest(name):
+                self.assertTrue((android / name).is_file(), 'the list of files of this test is out of date')
+                self.assertTrue(any(glob_matches(pattern, f'android/{name}') for pattern in patterns), f'a change of android/{name} does not run release-android.yml')
+
+    def test_a_pattern_of_a_paths_filter_means_what_it_does_on_github(self):
+        self.assertTrue(glob_matches('android/**/*.gradle.kts', 'android/app/build.gradle.kts'))
+        self.assertTrue(glob_matches('android/**/*.gradle.kts', 'android/build.gradle.kts'))
+        self.assertTrue(glob_matches('android/*.gradle.kts', 'android/build.gradle.kts'))
+        self.assertFalse(glob_matches('android/*.gradle.kts', 'android/app/build.gradle.kts'))
+        self.assertTrue(glob_matches('android/gradle/**', 'android/gradle/wrapper/gradle-wrapper.properties'))
+        self.assertFalse(glob_matches('android/gradlew*', 'android/other/gradlew'))
 
     def test_the_mutation_shards_restore_the_cache_that_the_rust_checks_save(self):
         keys = {name: re.findall(r'shared-key: (\S+)', (WORKFLOWS / name).read_text()) for name in ('rust.yml', 'mutation-rust.yml')}

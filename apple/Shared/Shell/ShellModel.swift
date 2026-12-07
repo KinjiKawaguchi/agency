@@ -59,9 +59,25 @@ final class ShellModel {
             let key = await SecureEnclaveVault.loader.load(host: homeNode.host)
             isLoadingKey = false
             guard session == nil else { return }
-            session = NativeSession(homeNode: homeNode, tokens: tokens, signIn: flow, deviceLabel: deviceLabel, key: key, standing: standing)
+            let made = NativeSession(homeNode: homeNode, tokens: tokens, signIn: flow, deviceLabel: deviceLabel, key: key, standing: standing)
+            session = made
+            takeDiagnostics(for: made)
             takeLink()
         }
+    }
+
+    /// What MetricKit says of this app's failures goes to this home node's reporter, which replaces the one of a node that was open before.
+    private func takeDiagnostics(for session: NativeSession) {
+        DiagnosticIntake.shared.attach(session.diagnostics)
+        #if canImport(MetricKit)
+        MetricKitSubscriber.start(into: .shared)
+        #endif
+    }
+
+    /// What waits of the failures of this app is sent to the home node, when the node says the viewer is its owner.
+    func sendDiagnostics() {
+        guard let diagnostics = session?.diagnostics else { return }
+        Task { await diagnostics.send() }
     }
 
     /// The key is being read for a session that is not made yet: a second start waits for it.
@@ -73,6 +89,7 @@ final class ShellModel {
         switch end {
         case .loaded:
             push.noteSignedIn()
+            sendDiagnostics()
             checkNodeVersion()
             registerPush()
             publishWidgets()
