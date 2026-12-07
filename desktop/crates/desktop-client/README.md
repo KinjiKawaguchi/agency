@@ -1,6 +1,6 @@
 # Desktop Client API reads
 
-This unpublished crate prepares the production inbox's read boundary. It has no GPUI dependency, device key, signing code or write route; of the sign-in, it holds the values and the loopback listener (below). The disposable inbox executable does not use it yet; app wiring and translated update notices are the next part of the first inbox slice.
+This unpublished crate prepares the production inbox's read boundary. It has no GPUI dependency, device key, signing code or write route; of the sign-in, it holds the whole flow up to a kept token (below), with the browser and the secret store behind ports. The app does not call it yet: the operating system's secret store and the screens are the next parts of #2139.
 
 `ReadClient::inbox` reads `/api/about`, checks the Client API range and the matching Windows or Linux `oldestApp` floor, and then reads `/api/me` and each listed team's view. An understood incompatibility returns `UpdateApp` or `UpdateNode` before any inbox read. A request keeps its `explanation` only when `/api/about` lists `richRequests`, as the web draws it only then; from any other node, or one without `/api/about`, the request is its `context`. The app maps these outcomes to the update notice from the glossary, before showing the inbox. Diagnostic error text is not a translation catalog.
 
@@ -14,7 +14,19 @@ This unpublished crate prepares the production inbox's read boundary. It has no 
 
 ## Sign-in
 
-The desktop signs in as the protocol's "App sign-in" says for `via=loopback` (RFC 8252). `SignInStart` makes a 256-bit state and a 256-bit verifier, written as 43 base64url characters and never shown by `Debug`. Its handoff URL carries exactly `state`, `challenge` (the unpadded base64url SHA-256 of the verifier), `via=loopback` and `port`, in that order; the verifier is never in it. `Loopback` binds `127.0.0.1` only, on a port the system picks. It takes one `GET /callback?code=…&state=…` whose state is this sign-in's (compared in constant time), answers it with the page the app gives, and returns the code. Another path, method, state or code shape is answered 404 and the wait goes on. With no callback within the given wait it ends, and the listener is closed either way. No error carries a state, verifier, code or port. Redeeming the code, keeping the token and the screens are the next parts of #2139.
+The desktop signs in as the protocol's "App sign-in" says for `via=loopback` (RFC 8252). `SignInStart` makes a 256-bit state and a 256-bit verifier, written as 43 base64url characters and never shown by `Debug`. Its handoff URL carries exactly `state`, `challenge` (the unpadded base64url SHA-256 of the verifier), `via=loopback` and `port`, in that order; the verifier is never in it. `Loopback` binds `127.0.0.1` only, on a port the system picks. It takes one `GET /callback?code=…&state=…` whose state is this sign-in's (compared in constant time), answers it with the page the app gives, and returns the code. Another path, method, state or code shape is answered 404 and the wait goes on. With no callback within the given wait it ends, and the listener is closed either way. No error carries a state, verifier, code or port.
+
+`sign_in` is the one flow that joins the parts, and it runs them in this order:
+
+1. The store is asked (`TokenStore::check`) before anything else. Without one there is no sign-in (`NoSecretStore`): no request to the node, no browser, and never a file in the store's place.
+2. The listener is bound and the node is asked once for the handoff, with no redirect followed. A 400 that names `access.allowLoopbackSignIn` is a node that does not sign the desktop app in (`NotSetUp`), told before the browser opens; any other answer, or none, is left to the browser, because behind Access the app cannot read the node's page.
+3. `waiting` is told the port, and the `Browser` port opens the handoff. The person compares the port with the node's page.
+4. The callback's code is redeemed with `POST /app/redeem`: exactly `code` and `verifier`, no token and no identity header, no redirect followed, an answer bounded to 32 KiB. A 400 (unknown, used, expired code or another verifier: the node does not say which) is `Refused`, a 404 `NotSetUp`, a 429 `TooManyTries`, a redirect `Redirected`, and anything else `BadAnswer`.
+5. The token is read once, on `/api/me`, for the account it belongs to, and kept under that node and account (`TokenKey`). A store that cannot keep it ends the sign-in with nothing kept.
+
+`StoredTransport` reads with a kept token for one key. A key whose node is not the origin it is opened for gets no token, and the store is not even asked. When `/api/me` answers for an account other than the key's, the token is discarded and the answer is not handed on (`Error::WrongAccount`), whether or not the store could forget it. No token kept is signed out, and a store that fails is its own error.
+
+The token leaves the app only in `cf-access-token` and the verifier only in the redeem's body: `tests/sign_in_secrets.rs` checks that over generated tokens, in the URL the browser opens, every request line, the other requests and everything the flow shows. The operating system's store is an adapter of the app, not of this crate.
 
 ## Inbox boundary
 

@@ -99,10 +99,31 @@ fn read_request(stream: &mut TcpStream) -> Option<String> {
         }
         request.push_str(&line);
         if line == "\r\n" {
-            return Some(request);
+            return with_body(reader, request);
         }
     }
     None
+}
+
+/// The request with its body, when the head says how long it is: a test of a post reads what was sent.
+fn with_body(mut reader: BufReader<&mut TcpStream>, mut request: String) -> Option<String> {
+    let length = request
+        .lines()
+        .find_map(|line| {
+            line.to_ascii_lowercase()
+                .strip_prefix("content-length:")?
+                .trim()
+                .parse()
+                .ok()
+        })
+        .unwrap_or(0usize);
+    if length > 16 * 1024 {
+        return None;
+    }
+    let mut body = vec![0u8; length];
+    std::io::Read::read_exact(&mut reader, &mut body).ok()?;
+    request.push_str(&String::from_utf8(body).ok()?);
+    Some(request)
 }
 
 pub fn response(status: u16, body: &[u8]) -> Vec<u8> {
