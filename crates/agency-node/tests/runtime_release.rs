@@ -5,6 +5,7 @@ mod common;
 
 use agency_adapters::files::DataDir;
 use agency_core::config::{Account, HostedTeam, NodeConfig, RuntimeCommand};
+use agency_core::federation_config::FederationConfig;
 use agency_core::orgs;
 use agency_core::ports::ConfigStore;
 use agency_core::usage::team_usage;
@@ -57,7 +58,8 @@ async fn status_says_the_release_each_runtime_reported_and_which_did_not() {
         id: id("alice"),
         label: "Alice".into(),
     };
-    let mut config = NodeConfig::new("http://127.0.0.1:1", "127.0.0.1:1", account, "scrum");
+    let mut config = NodeConfig::new("http://127.0.0.1:1", "127.0.0.1:1", account, "scrum")
+        .with_federation(FederationConfig::default().with_local_origins());
     let teams = [
         team_answering("said", &describe(r#","version":"0.7.2""#)),
         team_answering("silent", &describe("")),

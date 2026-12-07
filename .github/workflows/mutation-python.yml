@@ -19,7 +19,7 @@ jobs:
   mutation-python:
     # The daemon's train drafts run the required checks and nothing else.
     if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     # Each mutant costs the tests that name its file (seconds); the run stops taking mutants after 25 minutes and the summary says how many it left.
     timeout-minutes: 30
     env:

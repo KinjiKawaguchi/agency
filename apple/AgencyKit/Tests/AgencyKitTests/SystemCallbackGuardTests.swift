@@ -28,6 +28,7 @@ struct SystemCallbackGuardTests {
         Rule(kind: "observer", pattern: #"\baddObserver\(forName"#, needs: nil),
         Rule(kind: "assumed isolation", pattern: #"\bassumeIsolated\b"#, needs: nil),
         Rule(kind: "main queue", pattern: #"\bDispatchQueue\.main\b"#, needs: nil),
+        Rule(kind: "metrics subscriber", pattern: #"\bfunc didReceive\(_ payloads: \[MX(?:Metric|Diagnostic)Payload\]\)"#, needs: ["SystemCallback."]),
         Rule(kind: "nonisolated", pattern: #"\bnonisolated\b(?!\s*\(unsafe\))"#, needs: ["SystemCallback.", "NotificationTapDelivery.deliver("]),
     ]
 
@@ -118,6 +119,9 @@ struct SystemCallbackGuardTests {
         #expect(kinds("nonisolated func userNotificationCenter(_ c: C, didReceive r: R, withCompletionHandler h: @escaping @Sendable () -> Void) { handler() }") == ["nonisolated"])
         #expect(kinds("nonisolated func userNotificationCenter(_ c: C, didReceive r: R, withCompletionHandler h: @escaping () -> Void) { NotificationTapDelivery.deliver(tap, open: o, finish: h) }").isEmpty)
         #expect(kinds("nonisolated(unsafe) var cache = 1").isEmpty, "an unchecked variable is not a callback")
+        #expect(kinds("func didReceive(_ payloads: [MXDiagnosticPayload]) { intake.take(payloads) }") == ["metrics subscriber"])
+        #expect(kinds("func didReceive(_ payloads: [MXMetricPayload]) { act() }") == ["metrics subscriber"])
+        #expect(kinds("func didReceive(_ payloads: [MXDiagnosticPayload]) { SystemCallback.hop { intake.take(payloads) } }").isEmpty)
     }
 
     @Test("a comment or the text of a string is not a registration, and SystemCallback itself may make them")

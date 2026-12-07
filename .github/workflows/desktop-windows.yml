@@ -47,7 +47,7 @@ jobs:
   report:
     needs: [app, installer]
     if: failure() && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       issues: write

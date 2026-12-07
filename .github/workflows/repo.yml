@@ -72,13 +72,15 @@ jobs:
       - name: Test the Python scripts
         run: python3 -I -B -m unittest discover -s scripts/test
       - name: Check the scripts
-        run: shellcheck -x scripts/ci/*.sh scripts/test/ci-scripts.sh scripts/test/ci-fakes/* scripts/systemd-unit.sh scripts/deploy-macos.sh scripts/test/systemd-unit.sh scripts/test/debian-package.sh scripts/test/glibc-floor.sh scripts/test/deploy-macos.sh scripts/test/package.sh scripts/test/deploy-fakes/* scripts/release/*.sh scripts/check-vectors-append-only.sh scripts/test/vectors-append-only.sh
+        run: shellcheck -x scripts/ci/*.sh scripts/test/ci-scripts.sh scripts/test/ci-fakes/* scripts/systemd-unit.sh scripts/deploy-macos.sh scripts/test/systemd-unit.sh scripts/test/debian-package.sh scripts/test/glibc-floor.sh scripts/test/install-playwright.sh scripts/test/deploy-macos.sh scripts/test/package.sh scripts/test/deploy-fakes/* scripts/release/*.sh scripts/check-vectors-append-only.sh scripts/test/vectors-append-only.sh
       - name: Test the systemd unit script
         run: scripts/test/systemd-unit.sh
       - name: Test the Debian package script
         run: scripts/test/debian-package.sh
       - name: Test the check of the glibc floor
         run: scripts/test/glibc-floor.sh
+      - name: Test the install of the Playwright browsers and its tries
+        run: scripts/test/install-playwright.sh
       - name: Check the release workflow makes the SBOMs and the signed checksums
         run: scripts/ci/check-release-workflow.sh
       - name: Test the scripts that show the tests that passed only on a retry

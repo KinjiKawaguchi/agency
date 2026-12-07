@@ -91,6 +91,8 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
         };
     }
     let succession = verify_successor(&current, &doc).map_err(Error::bad_request)?;
+    let is_agent = matches!(succession, Succession::AgentUnit { .. });
+    super::refuse_new_local_origins(node, Some(&current.body), &doc.body, is_agent)?;
     match succession {
         // A unit-signed version is taken as a root one is: its key, its mark and its subtree are checked already.
         Succession::Root | Succession::Unit { .. } | Succession::AgentUnit { .. } => {}
@@ -112,15 +114,18 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
 
 /// When a recovery started by `start` takes effect on this node: `RECOVERY_WAIT_SECONDS` after this
 /// node took the start, by its own clock.
-pub fn recovery_takes_effect(node: &Node, start: &SignedOrg) -> Option<OffsetDateTime> {
+/// None when this node noted no start; an error when the note is there and cannot be read.
+pub fn recovery_takes_effect(node: &Node, start: &SignedOrg) -> Result<Option<OffsetDateTime>> {
     let org = &start.body.org;
-    let took = node.store().recovery_started(org, start.body.version)?;
-    Some(clock::parse(&took)? + Duration::seconds(RECOVERY_WAIT_SECONDS))
+    let Some(took) = node.store().recovery_started(org, start.body.version)? else {
+        return Ok(None);
+    };
+    Ok(clock::parse(&took).map(|at| at + Duration::seconds(RECOVERY_WAIT_SECONDS)))
 }
 
 pub(super) fn refuse_an_early_finish(node: &Node, start: &SignedOrg) -> Result<()> {
     let org = &start.body.org;
-    match recovery_takes_effect(node, start) {
+    match recovery_takes_effect(node, start)? {
         Some(at) if at <= node.now() => Ok(()),
         Some(at) => Err(Error::new(
             ErrorKind::Conflict,
@@ -199,6 +204,7 @@ pub(super) fn receive_first(node: &Node, doc: SignedOrg) -> Result<()> {
         verify_genesis(&doc).map_err(Error::bad_request)?;
     }
     doc.body.validate().map_err(Error::bad_request)?;
+    super::refuse_new_local_origins(node, None, &doc.body, false)?;
     keep_org(node, &doc)
 }
 

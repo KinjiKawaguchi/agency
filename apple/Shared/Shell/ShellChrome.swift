@@ -41,6 +41,8 @@ private struct ShellChrome: ViewModifier {
                 if phase == .background {
                     model.keepSending()
                     model.reportCalls()
+                } else if phase == .active {
+                    model.sendDiagnostics()
                 }
             }
             .task(id: model.session?.news.banners) { await model.dismissBannersSoon() }

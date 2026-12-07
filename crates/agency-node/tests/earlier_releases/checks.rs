@@ -59,9 +59,13 @@ fn check_org_chain(store: &dyn OrgStore, data: &Path, org: &Id) -> Result<Signed
     let mut chain: Vec<SignedOrg> = Vec::new();
     for path in json_files(&history) {
         if let Some(version) = recovery_start_of(&path) {
-            store.recovery_started(org, version).ok_or_else(|| {
-                format!("the recovery start of {org} version {version} does not read")
-            })?;
+            store
+                .recovery_started(org, version)
+                .ok()
+                .flatten()
+                .ok_or_else(|| {
+                    format!("the recovery start of {org} version {version} does not read")
+                })?;
             continue;
         }
         let version =

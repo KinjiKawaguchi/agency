@@ -211,7 +211,7 @@ async fn a_change_outside_the_subtree_is_refused_and_nothing_is_kept() {
         0,
         "a version that is refused is never marked"
     );
-    assert!(alice.node.store().unit_marks(&acme()).is_empty());
+    assert!(alice.node.store().unit_marks(&acme()).unwrap().is_empty());
 }
 
 #[tokio::test]

@@ -79,3 +79,9 @@ fn the_report_itself_must_be_the_shape() {
         assert!(serde_json::from_value::<DiagnosticIntake>(report).is_err());
     }
 }
+
+#[test]
+fn the_store_holds_at_most_the_8_mib_the_protocol_states() {
+    // Written out, so that a change of the arithmetic that makes the constant is a change of this number.
+    assert_eq!(agency_proto::diagnostics::MOST_STORE_BYTES, 8_388_608);
+}

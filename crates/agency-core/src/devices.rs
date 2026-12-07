@@ -17,6 +17,7 @@ use agency_proto::clock::OffsetDateTime;
 use agency_proto::clock::{self, Duration};
 use agency_proto::device::{check_device_change, custody_needs_presence, device_change_key};
 use agency_proto::org::{verify_root_successor, SignedOrg};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::{
     AccountKey, Device, DeviceChange, DeviceOp, Id, Kind, OrgDefinition, PublicKey, Signed,
@@ -24,6 +25,7 @@ use agency_proto::{
 };
 use serde::{Deserialize, Serialize};
 
+pub mod change_log;
 mod first_device;
 pub use first_device::{
     approval_digest, approve_first_device, FirstDeviceCheck, Refused as FirstDeviceRefused,
@@ -172,6 +174,33 @@ fn requests_busy() -> Error {
     )
 }
 
+/// The orgs a device request is for: every org of the node's account for the owner, and the hosted member's own org
+/// for a guest.
+fn orgs_asked(node: &Node, caller: &crate::guests::Caller) -> Result<Vec<SignedOrg>> {
+    match caller {
+        crate::guests::Caller::Owner => my_orgs(node),
+        crate::guests::Caller::Guest(guest) => {
+            Ok(node.store().load_org(&guest.org).into_iter().collect())
+        }
+    }
+}
+
+/// The refusal of a device that asks to be added with a key the orgs `revoked_in` have revoked. A removal is per org,
+/// and a removed device's key never comes back there (`validate_devices` refuses the approval), so the request is
+/// refused before anyone is shown a pairing code for it, and the device is told which orgs removed it and to make a
+/// new key.
+fn revoked_key_refused(revoked_in: &[Id]) -> Error {
+    let orgs: Vec<&str> = revoked_in.iter().map(Id::as_str).collect();
+    Error::new(
+        ErrorKind::Conflict,
+        format!(
+            "this device's key was removed from {}, so it cannot be added again: make a new key on the device and ask with that",
+            orgs.join(", ")
+        ),
+    )
+    .with_code(RefusalCode::DeviceKeyRevoked)
+}
+
 /// Records a device that asks to be added, and answers with its pairing code.
 pub fn request_device(node: &Node, input: DeviceRequestInput) -> Result<DeviceRequest> {
     // The node's own terminal asks directly on its machine.
@@ -200,6 +229,14 @@ pub fn request_device_as(
     }
     if input.public_key == node.key().public() {
         return Err(Error::bad_request("the account key cannot be a device key"));
+    }
+    let revoked_in: Vec<Id> = orgs_asked(node, caller)?
+        .into_iter()
+        .filter(|doc| doc.body.revoked.contains(&input.public_key))
+        .map(|doc| doc.body.org)
+        .collect();
+    if !revoked_in.is_empty() {
+        return Err(revoked_key_refused(&revoked_in));
     }
     // From reading the requests to writing them back: a command of the CLI waits for another one, and the node that
     // serves never stalls on a holder that is alive.
@@ -287,12 +324,32 @@ fn signed_device_change(node: &Node, org: &Id, signed: &Signed<DeviceChange>) ->
     }
 }
 
-/// On the root key's node: checks a device change and writes it into the next version.
+/// The words of a change held because the org's root key asks for the owner's presence for every change.
+const ROOT_ASKS: &str = "the org's root key asks for the owner's presence";
+
+/// On the root key's node: checks a device change and writes it into the next version. A refused or held change is
+/// written to the node's journal (`change_log`).
 pub async fn accept_device_change(
     node: &Node,
     org: &Id,
     signed: Signed<DeviceChange>,
 ) -> Result<RootAnswer> {
+    let named = change_log::named(&signed);
+    let (answer, held) = decide_device_change(node, org, signed)
+        .await
+        .inspect_err(|error| change_log::note_refused(node, &named, error))?;
+    if let Some(why) = held {
+        change_log::note_held(node, &named, why);
+    }
+    Ok(answer)
+}
+
+/// `accept_device_change`'s answer, with why the change is held when it is.
+async fn decide_device_change(
+    node: &Node,
+    org: &Id,
+    signed: Signed<DeviceChange>,
+) -> Result<(RootAnswer, Option<&'static str>)> {
     // Anyone can send a device change, so the signature is checked before the write lock, which only a
     // change a key of the org signed waits for. The org is read again under the lock.
     signed_device_change(node, org, &signed)?;
@@ -308,13 +365,18 @@ pub async fn accept_device_change(
     let body = changed_body(node, &current, &signed, node.now())?;
     // A change the root key would sign without presence is still held when it adds or removes a key kept better than
     // the one that signed it (key custody, docs/protocol.md "Devices"): only the root's presence may approve that.
-    if must_hold(node, &current) || custody_needs_presence(&current.body, &signed).is_some() {
+    let held = if must_hold(node, &current) {
+        Some(ROOT_ASKS)
+    } else {
+        custody_needs_presence(&current.body, &signed)
+    };
+    if let Some(why) = held {
         let change = Box::new(signed);
-        return hold(node, org, RootChange::Device { change });
+        return Ok((hold(node, org, RootChange::Device { change })?, Some(why)));
     }
     let doc = sign(node, body)?;
     publish(node, &doc)?;
-    Ok(RootAnswer::Signed(Box::new(doc)))
+    Ok((RootAnswer::Signed(Box::new(doc)), None))
 }
 
 /// The next version with the device change applied, checked as it was when it was `received`.
@@ -439,20 +501,9 @@ pub async fn submit_device_change_as(
     caller: &crate::guests::Caller,
     signed: Signed<DeviceChange>,
 ) -> Result<DeviceChangeResult> {
-    if signed.body.account != caller.account(node) || !caller.is_in(&signed.body.org) {
-        return Err(Error::new(
-            ErrorKind::Forbidden,
-            "this node relays only its own account's device changes",
-        ));
-    }
     let org = signed.body.org.clone();
-    let current = node
-        .store()
-        .load_org(&org)
-        .filter(|doc| doc.body.member(&caller.account(node)).is_some())
-        .ok_or_else(|| Error::not_found("not found"))?;
-    check_device_change(&current.body, &signed, node.now()).map_err(Error::bad_request)?;
-    check_not_raised(node, caller, &signed)?;
+    let current = checked_here(node, caller, &signed)
+        .inspect_err(|error| change_log::note_refused(node, &change_log::named(&signed), error))?;
     if is_root(node, &current) {
         return Ok(match accept_device_change(node, &org, signed).await? {
             RootAnswer::Signed(_) => DeviceChangeResult {
@@ -476,6 +527,29 @@ pub async fn submit_device_change_as(
             )
         })?;
     relay(node, root_node, signed).await
+}
+
+/// The org's current definition, once this node checked a device change its client sent: the caller's own account,
+/// in an org it is a member of, and a change `check_device_change` and `check_not_raised` take.
+fn checked_here(
+    node: &Node,
+    caller: &crate::guests::Caller,
+    signed: &Signed<DeviceChange>,
+) -> Result<SignedOrg> {
+    if signed.body.account != caller.account(node) || !caller.is_in(&signed.body.org) {
+        return Err(Error::new(
+            ErrorKind::Forbidden,
+            "this node relays only its own account's device changes",
+        ));
+    }
+    let current = node
+        .store()
+        .load_org(&signed.body.org)
+        .filter(|doc| doc.body.member(&caller.account(node)).is_some())
+        .ok_or_else(|| Error::not_found("not found"))?;
+    check_device_change(&current.body, signed, node.now()).map_err(Error::bad_request)?;
+    check_not_raised(node, caller, signed)?;
+    Ok(current)
 }
 
 /// A device's key and its id, as the node's terminal holds them for the CLI device.

@@ -91,6 +91,10 @@
     {
       "code": "targetMissing",
       "status": 409
+    },
+    {
+      "code": "deviceKeyRevoked",
+      "status": 409
     }
   ]
 }

@@ -58,7 +58,7 @@ class WhatEachWorkflowRuns(unittest.TestCase):
 
     def test_the_deciding_line_mutants_are_a_linux_job_of_their_own_that_the_merge_train_skips(self) -> None:
         job = MUTANTS['jobs']['mutants']
-        self.assertEqual(job['runs-on'], 'ubuntu-24.04')
+        self.assertEqual(job['runs-on'], 'ubuntu-latest')
         self.assertEqual(job['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
         self.assertEqual(job['strategy']['matrix']['script'], ['mutants', 'client_mutants', 'inbox_mutants', 'decide_mutants'])
         self.assertIn('workflow_call', triggers(MUTANTS))
@@ -66,8 +66,8 @@ class WhatEachWorkflowRuns(unittest.TestCase):
     def test_the_run_of_main_builds_the_packages_the_mutants_test_in_a_job_and_a_cache_of_its_own(self) -> None:
         job = PROTOTYPE['jobs']['warm-mutants']
         self.assertIn("github.ref == 'refs/heads/main'", job['if'], 'a pull request does not save a cache, so it would only spend the time')
-        self.assertIn("(inputs.os || 'ubuntu-24.04') == 'ubuntu-24.04'", job['if'], 'the mutants run on Linux')
-        self.assertEqual(job['runs-on'], 'ubuntu-24.04')
+        self.assertIn("(inputs.os || 'ubuntu-latest') == 'ubuntu-latest'", job['if'], 'the mutants run on Linux')
+        self.assertEqual(job['runs-on'], 'ubuntu-latest')
         self.assertEqual([candidate['run'] for candidate in job['steps'] if 'warm_mutants' in candidate.get('run', '')], ['python ci/warm_mutants.py'])
         setup = next(candidate for candidate in job['steps'] if candidate.get('uses') == './.github/actions/setup-rust')['with']
         self.assertEqual(setup['shared-key'], 'desktop-mutants')
