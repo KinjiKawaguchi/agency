@@ -32,9 +32,9 @@ struct JaRemainingTests {
     func pace() {
         let at = now
         #expect(Ja.Funding.pace(.over(threshold: 80))?.text == "80% を超えています")
-        #expect(Ja.Funding.pace(.reachesThreshold(percent: 80, at: at))?.text.hasSuffix(" に 80%") == true)
+        #expect(Ja.Funding.pace(.reachesThreshold(percent: 80, at: at))?.text.hasSuffix(" に 80% の見込み") == true)
         #expect(Ja.Funding.pace(.reachesThreshold(percent: 80, at: at))?.hint == Ja.Funding.reachesThresholdTitle)
-        #expect(Ja.Funding.pace(.reachesLimit(at: at))?.text.hasSuffix(" に 100%") == true)
+        #expect(Ja.Funding.pace(.reachesLimit(at: at))?.text.hasSuffix(" に 100% の見込み") == true)
         #expect(Ja.Funding.pace(.reachesLimit(at: at))?.hint == Ja.Funding.limitTitle)
         #expect(Ja.Funding.pace(.expected(percent: 80))?.text == "リセットまで約 80%" && Ja.Funding.pace(.expected(percent: 80))?.hint == Ja.Funding.expectedTitle)
         #expect(Ja.Funding.pace(.noPace)?.text == Ja.Funding.noPace && Ja.Funding.pace(.noPace)?.hint == Ja.Funding.noPaceTitle)
