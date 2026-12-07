@@ -29,6 +29,8 @@ struct PluginsWireTests {
         let unit = try JSONDecoder().decode(UnitPlugins.self, from: sample("unit"))
         #expect(unit.panels.map(\.state) == [.ok, .unreadable])
         #expect(unit.panels[0].parts.count == 1)
+        #expect(unit.panels[0].onBroken == ["mark"] && unit.panels[0].limits == [] && unit.panels[0].settings == ["url": .text("https://status.example.com")])
+        #expect(unit.panels[1].onBroken == nil && unit.panels[1].limits == nil && unit.panels[1].settings == nil, "a panel with no attachment of its own gives none back")
         #expect(unit.panels[1].reason == .settingsChanged)
         #expect(unit.panels[1].parts.isEmpty)
     }
