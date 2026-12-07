@@ -419,6 +419,8 @@ describe('evaluation: where effort goes', () => {
       expect(costTile(0)).toEqual({ value: '—', note: 'Not known: the team reports no token usage' })
       expect(costTile(1).value).toMatch(/^\$\d/)
       expect(costTile(1).note).toBe('API-priced estimate')
+      // The team that reports usage never says it is not known, not even on a day whose window has no pull request.
+      expect(within(document.querySelectorAll<HTMLElement>('.ev-team')[1] as HTMLElement).queryByText('Not known: the team reports no token usage')).toBeNull()
     })
 
     it('says in the day table that the cost of a day is not known, and draws no cost line', async () => {

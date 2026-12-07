@@ -1,5 +1,5 @@
 import type { DayEvaluation } from '../api/evaluationApi'
-import { allMerged, countMax, daysEnding, emptyCounts, fillDays, isCostKnown, median, niceMax, rollingCostPerPullRequest, rollingMedian, totalMerged } from './series'
+import { allMerged, countMax, daysEnding, emptyCounts, fillDays, hasMergesWithoutCost, isCostKnown, median, niceMax, rollingCostPerPullRequest, rollingMedian, totalMerged } from './series'
 
 const day = (date: string, overrides: Partial<DayEvaluation> = {}): DayEvaluation => ({ date, merged: emptyCounts(), reverts: 0, mainRedSeconds: 0, costUsd: 0, prLeadSeconds: [], issueLeadSeconds: [], ...overrides })
 
@@ -33,6 +33,14 @@ describe('a team whose usage is not known', () => {
     expect(known.map((row) => row.costUsd)).toEqual([0, 4, 0])
     const unknown = fillDays([withoutCost('2026-11-23', { reverts: 1 })], 3, '2026-11-24')
     expect(unknown.map((row) => 'costUsd' in row)).toEqual([false, false, false])
+  })
+
+  it('has pull requests merged without a cost only where something merged on a day that has none', () => {
+    const merged = { ...emptyCounts(), fix: 1 }
+    expect(hasMergesWithoutCost([withoutCost('a', { merged }), day('b')])).toBe(true)
+    expect(hasMergesWithoutCost([withoutCost('a', { reverts: 1 })])).toBe(true)
+    expect(hasMergesWithoutCost([withoutCost('a'), withoutCost('b')])).toBe(false)
+    expect(hasMergesWithoutCost([day('a', { costUsd: 0, merged })])).toBe(false)
   })
 
   it('has no cost per pull request in a window with a day that has no cost, though pull requests merged', () => {

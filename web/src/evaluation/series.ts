@@ -36,6 +36,9 @@ export function daysEnding(last: string, days: number): string[] {
 /** Whether the team's token usage is known: the node gives every day a cost, or none when its runtime reports no usage. */
 export const isCostKnown = (byDay: readonly DayEvaluation[]): boolean => byDay.some((day) => day.costUsd !== undefined)
 
+/** Whether the days hold pull requests merged on a day with no cost: the usage is not known, so a cost per pull request cannot be said (with nothing merged, there is nothing to say a cost of). */
+export const hasMergesWithoutCost = (rows: readonly DayEvaluation[]): boolean => rows.some((row) => allMerged(row) > 0 && row.costUsd === undefined)
+
 /** The days of the period, oldest first and none missing: the node may leave out a day with nothing in it (a day of known usage with no spend, 0; of unknown usage, no cost). */
 export function fillDays(byDay: readonly DayEvaluation[], days: number, last: string): DayEvaluation[] {
   const known = new Map(byDay.map((day) => [day.date, day]))
