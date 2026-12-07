@@ -710,3 +710,28 @@ fn what_an_agent_wrote_is_read_strictly_and_a_difference_is_named_by_its_place()
         "a name is made printable: {hidden}"
     );
 }
+
+#[test]
+fn a_requests_explanation_has_no_tone_and_a_word_that_is_not_one_fails_the_read() {
+    let text = with_part(json!({ "type": "text", "text": "x", "tone": "warn" }));
+    assert!(refused(&text).contains("no tone"));
+    let table = with_part(json!({
+        "type": "table", "columns": ["", "A"], "rows": [["x", "1"]],
+        "tones": [{ "row": 0, "column": 1, "tone": "good" }]
+    }));
+    assert!(refused(&table).contains("no tone"));
+    let none = with_part(
+        json!({ "type": "table", "columns": ["", "A"], "rows": [["x", "1"]], "tones": [] }),
+    );
+    assert_eq!(
+        none.check_limits(),
+        Ok(()),
+        "an empty list of tones is none"
+    );
+    let mut value = serde_json::to_value(sample_explanation()).unwrap();
+    value["parts"] = json!([{ "type": "text", "text": "x", "tone": "red" }]);
+    assert!(
+        explanation_of(value).is_err(),
+        "a word that is not good or warn does not parse"
+    );
+}

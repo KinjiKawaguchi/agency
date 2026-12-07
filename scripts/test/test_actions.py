@@ -25,6 +25,9 @@ SHARED = {
 # A step that only restores, on purpose: compose-inbox must not be able to save the native outputs (test_compose_inbox_native.py), which cache-on-main would do on main.
 RESTORE_ONLY = {('android-inbox.yml', 'actions/cache/restore@')}
 
+# The browsers' cache is a step of the job that wants it, since the save of a cache that a composite action calls is skipped (agency#3454): its path names the directory.
+CACHES_THEIR_FILES = {('e2e.yml', 'ms-playwright')}
+
 # Workflows that still repeat it. They run on a tag or a release, so a pull request cannot show that the action works there.
 STILL_INLINE: set[str] = set()
 
@@ -135,10 +138,17 @@ class ActionsTest(unittest.TestCase):
                 continue
             text = path.read_text()
             for marker, action in SHARED.items():
-                if (path.name, marker) in RESTORE_ONLY:
+                if (path.name, marker) in RESTORE_ONLY | CACHES_THEIR_FILES:
                     continue
                 with self.subTest(f'{path.name}: {marker}'):
                     self.assertNotIn(marker, text, f'use .github/actions/{action}')
+
+    def test_no_action_calls_the_action_that_saves_a_cache_only_on_main(self):
+        # The save of a cache action that another composite action calls is skipped with no failure ("Input required and not supplied: path"; agency#3454): the
+        # call is a step of a job.
+        for action in action_files():
+            with self.subTest(action=action.parent.name):
+                self.assertNotRegex(action.read_text(), r'uses:\s*\./\.github/actions/cache-on-main', 'a job calls cache-on-main, not an action')
 
     def test_a_workflow_that_filters_by_path_runs_when_an_action_it_uses_changes(self):
         for path in sorted(WORKFLOWS.glob('*.yml')):

@@ -51,7 +51,9 @@ const panelShape = obj<Panel>({
 
 const checkedPanels = reading<UnitPlugins>(obj<UnitPlugins>({ org: text, unit: text, panels: list(panelShape) }), 'unit plugins')
 
-const printableRule = (rule: PanelRule): PanelRule => ({ ...rule, label: printable(rule.label) })
+const printableBeyond = (beyond: Beyond): Beyond => ({ ...beyond, items: beyond.items.map(printable) })
+
+const printableRule = (rule: PanelRule): PanelRule => ({ ...rule, label: printable(rule.label), ...(rule.beyond === undefined ? {} : { beyond: printableBeyond(rule.beyond) }) })
 
 /** A unit's panels, nearest first as the node gives them. */
 export function readUnitPlugins(raw: unknown): UnitPlugins {
