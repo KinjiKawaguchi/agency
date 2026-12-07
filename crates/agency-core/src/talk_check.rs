@@ -53,7 +53,7 @@ use crate::error::{Error, Result};
 use crate::node::Node;
 use crate::orgs::{is_root, load};
 use crate::peer_about::{peer_origins, peers_of};
-use agency_proto::org::{Custody, OrgDefinition, SignedOrg};
+use agency_proto::org::{Custody, Device, OrgDefinition, SignedOrg};
 use agency_proto::runtime::RuntimeError;
 use agency_proto::{Id, PublicKey};
 
@@ -207,7 +207,9 @@ pub fn root_key(node: &Node, doc: &SignedOrg) -> Vec<Check> {
     vec![in_keychain, apart]
 }
 
-/// The team's owner has a device whose key the hardware keeps, with its pairing code to compare on the phone.
+/// The team's owner has a device whose key the hardware keeps, with its pairing code to compare on the phone. Every
+/// device of the owner is listed with where its key is kept: one that says nothing counts as a file key, and the words
+/// say so and how to bring it up to date.
 pub fn owner_device(definition: &OrgDefinition, owner: &Id) -> Check {
     let what = "the owner's hardware device";
     let devices = definition
@@ -219,21 +221,50 @@ pub fn owner_device(definition: &OrgDefinition, owner: &Id) -> Check {
         .filter(|device| device.custody == Some(Custody::Hardware))
         .map(|device| format!("{} ({})", device.label, device.public_key.pairing_code()))
         .collect();
+    let listed = listed_devices(&devices);
     if hardware.is_empty() {
+        let unstated: Vec<&str> = devices
+            .iter()
+            .filter(|device| device.custody.is_none())
+            .map(|device| device.label.as_str())
+            .collect();
+        let again = if unstated.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "; {} states no custody, so it counts as a file key: add it again from the app, which states it",
+                unstated.join(", ")
+            )
+        };
         return Check::new(
             what,
             Outcome::Failed,
-            format!("{owner} has no device whose key the hardware keeps: add the phone again from the app, and compare the pairing code in the root's prompt with the phone's"),
+            format!("{owner} has no device whose key the hardware keeps ({listed}): add the phone again from the app, and compare the pairing code in the root's prompt with the phone's{again}"),
         );
     }
     Check::new(
         what,
         Outcome::Passed,
         format!(
-            "{}: compare the pairing code on the phone",
+            "{}: compare the pairing code on the phone (devices: {listed})",
             hardware.join(", ")
         ),
     )
+}
+
+/// Each device with where its key is kept, in the words of the definition (`hardware`, `browser`, `file`), or that it
+/// says none.
+fn listed_devices(devices: &[Device]) -> String {
+    if devices.is_empty() {
+        return "no devices".to_owned();
+    }
+    let one = |device: &Device| match device.custody {
+        Some(Custody::Hardware) => format!("{}: hardware", device.label),
+        Some(Custody::Browser) => format!("{}: browser", device.label),
+        Some(Custody::File) => format!("{}: file", device.label),
+        None => format!("{}: not stated, counts as a file key", device.label),
+    };
+    devices.iter().map(one).collect::<Vec<_>>().join(", ")
 }
 
 /// What this node finds of the harness itself, not as the runtime says it (a runtime that answers for another could

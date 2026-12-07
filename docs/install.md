@@ -1032,7 +1032,7 @@ An agent key lets one agent use its own tools without being you: on a machine th
   - a reply holding a made-up token-shaped string, shown as held;
   - a message from a browser, shown as not delivered with the custody reason;
   - a message to an agent that is away, shown as expired after an hour.
-- **The root key:** in the keychain, asking for your presence, and not this node's account key. This is checked on the root's node. And **your phone**, added as a `hardware` device, with its pairing code to compare on the phone.
+- **The root key:** in the keychain, asking for your presence, and not this node's account key. This is checked on the root's node. And **your phone**, added as a `hardware` device, with its pairing code to compare on the phone. The check lists each device you have with where its key is kept; a device added before devices said so states none and counts as a file key, and the check names it and says to add it again from the app, which states it.
 - **The harness, as this node finds it itself:**
   - the paths come from the team's `SCRUM_STATE_DIR` (or `~/.claude/scrum`) and `SCRUM_RUNTIME_SOCKET`; a team that names no socket has the one the harness chose, in a private directory it makes and may move, so the runtime's own answer is the place (its `socket` and `socketDir`, which must be absolute, the socket in that directory), and the owner and mode of both are checked like every other path (the directory 0700, the socket 0600, this user's); a team that names a socket keeps the node's expectation, and a runtime that says another fails;
   - `runtime.talk` is read from its `config.json`;
