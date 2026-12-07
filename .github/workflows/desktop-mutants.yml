@@ -25,9 +25,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { script: mutants, shard: 1/3 }
-          - { script: mutants, shard: 2/3 }
-          - { script: mutants, shard: 3/3 }
+          - { script: mutants, shard: 1/4 }
+          - { script: mutants, shard: 2/4 }
+          - { script: mutants, shard: 3/4 }
+          - { script: mutants, shard: 4/4 }
           - { script: client_mutants, shard: 1/4 }
           - { script: client_mutants, shard: 2/4 }
           - { script: client_mutants, shard: 3/4 }
