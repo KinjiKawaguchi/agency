@@ -78,7 +78,7 @@ pub async fn org_copies(node: &Node, org: &Id, limit: usize) -> Result<OrgCopies
     }
     let doc = node
         .store()
-        .load_org(org)
+        .load_org(org)?
         .ok_or_else(|| Error::not_found(format!("this node has no org {org}")))?;
     if !is_root(node, &doc) {
         return Err(Error::new(

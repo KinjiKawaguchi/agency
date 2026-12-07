@@ -24,7 +24,7 @@ fn keys() -> Keys {
 }
 
 fn current(running: &Running) -> SignedOrg {
-    running.node.store().load_org(&id("acme")).unwrap()
+    running.node.store().load_org(&id("acme")).unwrap().unwrap()
 }
 
 fn sign(body: OrgDefinition, key: &AccountKey) -> SignedOrg {

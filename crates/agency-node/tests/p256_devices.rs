@@ -156,7 +156,7 @@ async fn a_held_device_change_signed_with_the_high_s_is_dropped_at_the_roots_sig
         alice
             .node
             .store()
-            .load_org(&id("acme"))
+            .load_org(&id("acme")).unwrap()
             .unwrap()
             .body
             .member(&id("alice"))

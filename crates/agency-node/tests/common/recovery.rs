@@ -9,7 +9,7 @@ use agency_proto::{AccountKey, Kind, OrgDefinition, Signed};
 pub async fn started(alice: &Running) -> (AccountKey, SignedOrg) {
     let words = AccountKey::from_seed([0x31; 32]);
     recovery::add(&alice.node, &id("acme"), words.public()).unwrap();
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = OrgDefinition::successor_of(&current, alice.node.now_text());
     body.root.pending = Some(PendingRoot {
         public_key: Some(AccountKey::from_seed([0x32; 32]).public()),

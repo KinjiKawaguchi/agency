@@ -574,7 +574,7 @@ async fn orgs_the_account_does_not_belong_to_are_not_found() {
     let (alice, _) = alice().await;
     let (carol_runtime, _) = memory_runtime();
     let carol = node_with("carol", carol_runtime, None).await;
-    let copy = alice.node.store().load_org(&id("acme")).unwrap();
+    let copy = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     carol.node.store().save_org(&copy).unwrap();
     let (_, me) = body(get(&carol, "/api/me").send().await.unwrap()).await;
     assert_eq!(me["orgs"], json!([]));

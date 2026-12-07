@@ -133,7 +133,7 @@ fn staffed_elsewhere(alice: &Running, bob: &Running, places: &[(&str, &str)]) {
         places,
         "product",
     );
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     bob.replace_kept_version(&doc);
 }
 
@@ -175,7 +175,7 @@ async fn a_team_node_that_names_a_person_of_another_team_as_its_own_is_not_belie
     memory.lock().unwrap().people = vec![agent("lead"), agent("dev")];
     // This node puts bob in app; bob's node holds a version that moves bob into web and names him there.
     staffed_elsewhere(&alice, &bob, &[("alice", "product"), ("bob", "app")]);
-    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = serde_json::to_value(&theirs.body).unwrap();
     for person in body["people"].as_array_mut().unwrap() {
         if person["id"] == "bob" {
@@ -327,7 +327,7 @@ async fn a_team_names_at_most_two_hundred_people_the_first_by_name_so_its_answer
         .map(|n| json!({ "id": format!("p-{n:03}"), "label": "P", "unit": "app" }))
         .collect();
     staffed(&alice, &[("alice", "product")]);
-    let mut doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = serde_json::to_value(&doc.body).unwrap();
     for person in &people {
         let mut more = alice_like(&body);
@@ -345,7 +345,7 @@ async fn a_team_names_at_most_two_hundred_people_the_first_by_name_so_its_answer
         .map(|(name, who)| (name.as_str(), who.as_str()))
         .collect();
     with_people(&alice, "app", &pairs);
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let hosted = alice.node.hosted(&id("acme"), &id("app")).unwrap();
     let parties = agency_core::views::person_parties(&doc.body, &hosted);
     assert_eq!(parties.len(), 200);

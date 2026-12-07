@@ -89,7 +89,7 @@ pub async fn hosted_usage(
     auth: &ReadAuth,
 ) -> Result<TokenUsage> {
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let reader = verify_read_once(
         node,
         doc.as_ref().map(|doc| &doc.body),

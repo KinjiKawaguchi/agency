@@ -53,7 +53,7 @@ async fn alice_in_units() -> Running {
 }
 
 fn body(alice: &Running) -> agency_proto::OrgDefinition {
-    alice.node.store().load_org(&id("acme")).unwrap().body
+    alice.node.store().load_org(&id("acme")).unwrap().unwrap().body
 }
 
 /// The targets of `unit` as (kpi, value, by).

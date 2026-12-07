@@ -270,7 +270,10 @@ fn staleness(
             signed.body.is_expired(node.now()).then_some(Stale::Expired)
         }
         ParcelBody::Org(doc) => {
-            let latest = node.store().load_org(&doc.body.org)?;
+            // A parcel is kept while the definition it is judged by cannot be read: it is dropped on what is known.
+            let Ok(Some(latest)) = node.store().load_org(&doc.body.org) else {
+                return None;
+            };
             let is_placed = latest
                 .body
                 .teams()

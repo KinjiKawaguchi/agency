@@ -88,7 +88,7 @@ async fn a_redeem_keeps_the_key_spends_the_code_and_says_where_it_stands() {
     let seats_left = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .seats

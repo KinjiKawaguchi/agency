@@ -91,10 +91,11 @@ fn readable(node: &Node, state: &PluginState) -> Vec<Due> {
         .attachments
         .iter()
         .filter(|one| state.on.contains(&one.plugin))
+        // An attachment of an org whose definition cannot be read is not read: its unit is not known to be there.
         .filter(|one| {
-            node.store()
-                .load_org_shared(&one.org)
-                .is_some_and(|current| names_unit(&current.body, &one.unit))
+            node.store().load_org_shared(&one.org).is_ok_and(|current| {
+                current.is_some_and(|current| names_unit(&current.body, &one.unit))
+            })
         })
         .filter_map(|one| {
             let plugin = config.plugin(&one.plugin)?.clone();

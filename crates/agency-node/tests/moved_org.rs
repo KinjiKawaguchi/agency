@@ -24,7 +24,7 @@ fn ops() -> Option<Id> {
 }
 
 fn current(alice: &Running) -> SignedOrg {
-    alice.node.store().load_org(&acme()).unwrap()
+    alice.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 /// Alice's org with the department `ops`, moved to units by the version the root signs: its lift.

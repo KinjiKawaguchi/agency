@@ -196,7 +196,7 @@ async fn a_range_that_is_not_allowed_and_an_org_that_is_not_the_accounts_are_ref
         "a bad range never reaches GitHub"
     );
     let carol = node_with("carol", memory_runtime().0, None).await;
-    let copy = alice.node.store().load_org(&id("acme")).unwrap();
+    let copy = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     carol.node.store().save_org(&copy).unwrap();
     assert_eq!(
         client_evaluation(&carol, "").await.0,

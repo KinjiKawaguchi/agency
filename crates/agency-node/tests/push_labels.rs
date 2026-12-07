@@ -130,7 +130,7 @@ async fn a_reply_of_an_agent_elsewhere_is_named_by_the_definitions_label_never_i
     memory.lock().unwrap().people = vec![lead];
     in_units(&alice, Some(&bob.url()));
     // Bob's node takes the same version, so that it names `lead` as the org's agent `web-lead`.
-    bob.replace_kept_version(&alice.node.store().load_org(&id("acme")).unwrap());
+    bob.replace_kept_version(&alice.node.store().load_org(&id("acme")).unwrap().unwrap());
     with_people(&bob, "web", &[("lead", "web-lead")]);
     refresh(&alice.node).await.unwrap();
     register(&alice, json!(["reply"])).await;

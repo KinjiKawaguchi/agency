@@ -235,7 +235,7 @@ async fn a_node_account_reads_back_an_agent_message_to_take_it() {
 #[tokio::test]
 async fn a_node_that_is_an_account_only_hosting_teams_does_not_read_the_teams_on_other_nodes() {
     let (alice, bob, carol) = org_with_a_node_account().await;
-    let current = alice.node.store().load_org(&acme()).unwrap();
+    let current = alice.node.store().load_org(&acme()).unwrap().unwrap();
     for one in [&bob, &carol] {
         // Each took the versions up to its own join, and now takes the rest, in order.
         agency_core::orgs::catch_up(&one.node, &alice.url(), &acme(), current.body.version)
@@ -362,7 +362,7 @@ async fn the_budget_a_node_account_enforces_counts_what_a_team_on_another_node_s
         200,
     );
     plan_team(&alice.node, &acme(), &id("app"), Some(plan)).unwrap();
-    let current = alice.node.store().load_org(&acme()).unwrap();
+    let current = alice.node.store().load_org(&acme()).unwrap().unwrap();
     agency_core::orgs::catch_up(&bob.node, &alice.url(), &acme(), current.body.version)
         .await
         .unwrap();

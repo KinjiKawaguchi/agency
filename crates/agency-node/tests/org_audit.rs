@@ -35,7 +35,7 @@ async fn every_version_is_listed_with_its_signer_and_every_change() {
     .unwrap();
 
     let history = org_history(&alice.node, &id("acme"), None).unwrap();
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(
         history.len() as u64,
         current.body.version,
@@ -146,7 +146,7 @@ async fn a_rotation_is_signed_by_the_old_root_and_the_next_version_by_the_new_on
     let old = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .root

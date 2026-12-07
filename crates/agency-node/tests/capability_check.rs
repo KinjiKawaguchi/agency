@@ -36,7 +36,7 @@ fn version(alice: &Running) -> u64 {
     alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .version

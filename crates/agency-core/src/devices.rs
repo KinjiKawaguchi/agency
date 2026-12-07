@@ -103,7 +103,7 @@ fn is_waiting(node: &Node, record: &DeviceRequestRecord) -> Result<bool> {
         None => is_added_everywhere(&my_orgs(node)?, &node.account(), &record.public_key),
         Some(guest) => node
             .store()
-            .load_org(&guest.org)
+            .load_org(&guest.org)?
             .is_some_and(|doc| is_added_everywhere(&[doc], &guest.member, &record.public_key)),
     };
     Ok(!is_added)
@@ -180,7 +180,7 @@ fn orgs_asked(node: &Node, caller: &crate::guests::Caller) -> Result<Vec<SignedO
     match caller {
         crate::guests::Caller::Owner => my_orgs(node),
         crate::guests::Caller::Guest(guest) => {
-            Ok(node.store().load_org(&guest.org).into_iter().collect())
+            Ok(node.store().load_org(&guest.org)?.into_iter().collect())
         }
     }
 }
@@ -299,7 +299,7 @@ pub fn device_list(node: &Node) -> Result<DeviceList> {
 /// The org's current definition, when `signed` is a device change that one of its keys signed; else the refusal that tells
 /// a caller nothing (see `unseen`).
 fn signed_device_change(node: &Node, org: &Id, signed: &Signed<DeviceChange>) -> Result<SignedOrg> {
-    let current = node.store().load_org(org);
+    let current = node.store().load_org(org)?;
     let key = current
         .as_ref()
         .and_then(|current| device_change_key(&current.body, signed));
@@ -544,7 +544,7 @@ fn checked_here(
     }
     let current = node
         .store()
-        .load_org(&signed.body.org)
+        .load_org(&signed.body.org)?
         .filter(|doc| doc.body.member(&caller.account(node)).is_some())
         .ok_or_else(|| Error::not_found("not found"))?;
     check_device_change(&current.body, signed, node.now()).map_err(Error::bad_request)?;

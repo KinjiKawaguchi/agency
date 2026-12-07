@@ -260,7 +260,7 @@ async fn the_home_nodes_own_source_and_a_peers_source_of_one_account_are_the_sam
     bob.node
         .update_config(|config| config.federation.funding_readers.push(reader))
         .unwrap();
-    let definition = alice.node.store().load_org(&id("acme")).unwrap().body;
+    let definition = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
     refresh(&alice.node, &definition).await.unwrap();
 
     let answer = overview(&alice).await;

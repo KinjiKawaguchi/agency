@@ -25,7 +25,7 @@ async fn invite_join_replica_and_signed_decision() {
     assert!(alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .member(&id("bob"))
@@ -120,7 +120,7 @@ async fn refuses_strangers_tampering_reused_invites_and_fake_nodes() {
     carol
         .node
         .store()
-        .save_org(&alice.node.store().load_org(&id("acme")).unwrap())
+        .save_org(&alice.node.store().load_org(&id("acme")).unwrap().unwrap())
         .unwrap();
     refresh(&carol.node).await.unwrap();
     assert!(carol
@@ -184,7 +184,7 @@ async fn refuses_strangers_tampering_reused_invites_and_fake_nodes() {
     assert!(error.to_string().contains("fingerprint"), "{error}");
 
     // A next version signed by a key that is not the root is refused
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = OrgDefinition::successor_of(&current, alice.node.now_text());
     body.label = "Taken over".into();
     let forged: SignedOrg = Signed::sign(Kind::Org, body, id("alice"), bob.node.key()).unwrap();
@@ -196,7 +196,7 @@ async fn refuses_strangers_tampering_reused_invites_and_fake_nodes() {
         .unwrap();
     assert_eq!(response.status(), 404);
     assert_eq!(
-        alice.node.store().load_org(&id("acme")).unwrap().body.label,
+        alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.label,
         "Acme"
     );
 }

@@ -272,7 +272,7 @@ pub(crate) async fn accept_envelope_for(
         .with_code(RefusalCode::EnvelopeElsewhere));
     }
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let definition = doc.as_ref().map(|doc| &doc.body);
     let found = definition.and_then(|definition| envelope_key(definition, &signed));
     let is_valid = unseen::check(&signed, Kind::Envelope, found.map(|(_, key)| key));

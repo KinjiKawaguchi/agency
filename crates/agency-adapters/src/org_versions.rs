@@ -1,7 +1,7 @@
 //! Each org's versions are kept once (agency#794): a version file is put in place only when its number is free, and
 //! the writers of a version hold a lock of the org's versions across processes. The store's `save_org` and
 //! `lock_versions` are these.
-use crate::files::{io_error, read_json, temp_path};
+use crate::files::{io_error, temp_path};
 use agency_core::{Error, ErrorKind, Result};
 use agency_proto::org::SignedOrg;
 use agency_proto::Id;
@@ -165,7 +165,7 @@ pub(crate) fn refuse_older(next: &Path, doc: &SignedOrg) -> Result<()> {
 
 /// Whether the version kept at `path` is `doc`; another one there is refused, and the writer is told to run again.
 fn is_kept(path: &Path, doc: &SignedOrg) -> Result<()> {
-    let kept: Option<SignedOrg> = read_json(path);
+    let kept: Option<SignedOrg> = crate::strict_read::read_one_strict(path)?;
     if kept.is_some_and(|kept| kept.digest() == doc.digest()) {
         return Ok(());
     }

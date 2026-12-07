@@ -44,7 +44,7 @@ fn units(alice: &Running, app_label: &str) -> Value {
 }
 
 fn body(alice: &Running) -> agency_proto::OrgDefinition {
-    alice.node.store().load_org(&id("acme")).unwrap().body
+    alice.node.store().load_org(&id("acme")).unwrap().unwrap().body
 }
 
 fn budget_of(alice: &Running, unit: &str) -> Option<u32> {

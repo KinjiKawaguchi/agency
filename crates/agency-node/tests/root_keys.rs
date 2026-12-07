@@ -10,7 +10,7 @@ use agency_proto::{Kind, OrgDefinition, Person, Signed};
 use common::{alice, id, joined_bob, memory_runtime, node, Running};
 
 fn current(running: &Running) -> SignedOrg {
-    running.node.store().load_org(&id("acme")).unwrap()
+    running.node.store().load_org(&id("acme")).unwrap().unwrap()
 }
 
 fn department(raw: &str) -> Department {
@@ -66,7 +66,7 @@ async fn an_org_rooted_in_the_account_key_moves_to_a_key_of_its_own() {
     let running = node("alice", memory_runtime().0).await;
     org_with_the_account_key_as_root(&running);
     let legacy = id("legacy");
-    let before = running.node.store().load_org(&legacy).unwrap();
+    let before = running.node.store().load_org(&legacy).unwrap().unwrap();
     assert!(
         orgs::is_root(&running.node, &before),
         "the account key is its root"

@@ -32,7 +32,7 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
     })
     .unwrap();
     assert_eq!(
-        misplaced_teams(&alice.node),
+        misplaced_teams(&alice.node).unwrap(),
         vec![Misplaced {
             org: id("acme"),
             team: id("app"),
@@ -129,7 +129,7 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
 #[tokio::test]
 async fn team_move_changes_only_that_teams_place_on_the_roots_node() {
     let (alice, _) = alice().await;
-    let before = alice.node.store().load_org(&id("acme")).unwrap();
+    let before = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let moved = move_team(&alice.node, &id("acme"), &id("app"), ELSEWHERE.into()).unwrap();
     assert_eq!(moved.body.version, before.body.version + 1);
     let mut expected: Vec<_> = before.body.teams().collect();
@@ -156,5 +156,5 @@ async fn team_move_changes_only_that_teams_place_on_the_roots_node() {
     assert_eq!(error.kind, ErrorKind::Forbidden, "only the root's node");
 
     move_team(&alice.node, &id("acme"), &id("app"), alice.url()).unwrap();
-    assert_eq!(misplaced_teams(&alice.node), vec![]);
+    assert_eq!(misplaced_teams(&alice.node).unwrap(), vec![]);
 }
