@@ -36,6 +36,22 @@ extension PriorityChoice {
     }
 }
 
+/// What the priority row of a task says besides its value (`web/src/units/tabs/tasks/PriorityRow.tsx`).
+public enum TaskPriorityRow {
+    /// The entry of the menu that clears the task's own priority, with its words: offered only for a task that has a value of its own. A task in a project then takes the project's, and
+    /// says so; one in no project has none.
+    public static func clearEntry(of task: UnitTask) -> String? {
+        guard TicketsOrder.source(of: task.ticket) == .own else { return nil }
+        return task.project == nil ? Ja.UnitTasks.Detail.clear : Ja.UnitTasks.Detail.clearToProject
+    }
+
+    /// Whether the row says that the work is not handed out: its effective priority is deferred, or there is none. A priority this app does not know says nothing.
+    public static func isNotHandedOut(_ ticket: Ticket) -> Bool {
+        guard let effective = ticket.effectivePriority else { return true }
+        return effective == .deferred
+    }
+}
+
 extension TicketsStore {
     /// Whether the priority of `task` can be decided from its detail. A store that cannot keep a decision is not asked to offer one.
     public func priorityAvailability(of task: UnitTask) -> PriorityAvailability {
@@ -66,7 +82,7 @@ extension TicketsStore {
     public func keptPriorityLine(of task: UnitTask, in org: String, now: Date) -> String? {
         guard let target = task.ticket.prioritizeWith, let entry = keptDecision(org: org, team: task.team, target: target) else { return nil }
         if entry.isFinallyRefused { return Ja.Tickets.notSent }
-        if !isSending(entry), let next = entry.nextAttemptAt, next > now { return Ja.Outbox.retrying(nextInSeconds: Int(next.timeIntervalSince(now).rounded(.up))) }
+        if !isSending(entry), let next = entry.nextAttemptAt, next > now { return Ja.Outbox.retrying(nextInSeconds: WireNumber.rounded(next.timeIntervalSince(now), .up)) }
         return Ja.Outbox.sending
     }
 }

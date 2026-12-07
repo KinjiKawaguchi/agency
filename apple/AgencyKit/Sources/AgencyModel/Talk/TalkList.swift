@@ -47,14 +47,21 @@ public enum TalkList {
 
     /// The agents the filter leaves, in their order: a name or a team's name holds every word typed (any case, width and spacing of the words), and the team is one of those
     /// chosen that the list still has. A chosen team that no agent of the list is in any more (its node could not be read this time) narrows nothing.
-    public static func filtered(_ agents: [TalkableAgent], by filter: TalkListFilter) -> [TalkableAgent] {
+    public static func filtered(_ agents: [TalkableAgent], by filter: TalkListFilter, choicesFrom: [TalkableAgent]? = nil) -> [TalkableAgent] {
         let words = fold(filter.query).split(whereSeparator: \.isWhitespace).map(String.init)
-        let teams = Set(teamChoices(agents).map(\.key)).intersection(filter.teams)
+        let teams = Set(teamChoices(choicesFrom ?? agents).map(\.key)).intersection(filter.teams)
         return agents.filter { agent in
             if !teams.isEmpty, !teams.contains(teamKey(of: agent)) { return false }
             let haystack = fold("\(agent.label) \(agent.teamLabel)")
             return words.allSatisfy { haystack.contains($0) }
         }
+    }
+
+    /// The agents the list shows: with the node's search (`named` is its rows, see `TalkSearch.rows(listed:)`) the words are the node's to match and only the chosen teams narrow
+    /// them, the choices being the teams of the whole list; without it the names and teams are matched on this side.
+    public static func shown(_ listed: [TalkableAgent], named: [TalkableAgent]?, by filter: TalkListFilter) -> [TalkableAgent] {
+        guard let named else { return filtered(listed, by: filter) }
+        return filtered(named, by: TalkListFilter(teams: filter.teams), choicesFrom: listed)
     }
 
     /// How many agents, and how many of them wait for a reply: numbers the node gave about the agents it listed.
@@ -68,7 +75,7 @@ public enum TalkList {
         guard unavailable.isEmpty, !agents.isEmpty else { return nil }
         let counts = agents.compactMap(\.unread)
         guard counts.count == agents.count else { return nil }
-        return counts.reduce(0, +)
+        return WireNumber.sum(counts)
     }
 
     private static func fold(_ text: String) -> String { text.precomposedStringWithCompatibilityMapping.lowercased() }
@@ -85,6 +92,10 @@ public struct TalkRowWords: Equatable, Sendable {
     public let last: String
     /// The ring of the face.
     public let presence: Presence?
+    /// How many replies the node counts as new; `nil` for none and for a node that gave no number, never a count of the app's.
+    public let unread: Int?
+    /// The words of the newest entry that holds what was searched for, as the node gave them.
+    public let hit: String?
 
     public init(of agent: TalkableAgent, now: Date) {
         name = agent.label
@@ -92,11 +103,24 @@ public struct TalkRowWords: Equatable, Sendable {
         state = Ja.Talk.state(agent.state?.rawValue)
         isAwaitingReply = agent.isAwaitingReply
         presence = Presence(agentState: agent.state)
-        last = agent.last.map { Ja.Talk.last($0.kind, when: Ago.text(from: $0.at.date, now: now)) } ?? Ja.Talk.noConversation
+        // The entry shown is the hit when the search found one, else the last.
+        let entry = agent.hit.map { (kind: $0.kind, at: $0.at) } ?? agent.last.map { (kind: $0.kind, at: $0.at) }
+        last = entry.map { Ja.Talk.last($0.kind, when: Ago.text(from: $0.at.date, now: now)) } ?? Ja.Talk.noConversation
+        unread = agent.unread.flatMap { $0 > 0 ? $0 : nil }
+        hit = agent.hit?.text
     }
+
+    /// The count in a row: a number above this is drawn as its most and a plus; the name keeps the exact one.
+    public static let mostShownUnread = 99
 
     /// What a screen reader says of the row: all of it, so that the ring and the dimming of a face are not the only way to know a state.
     public var spoken: String {
-        ([name, team] + [state].compactMap { $0 } + (isAwaitingReply ? [Ja.Talk.awaitingReply] : []) + [last]).joined(separator: "、")
+        var parts: [String] = [name, team]
+        if let state { parts.append(state) }
+        if let unread { parts.append(Ja.Inbox.newReplies(unread)) }
+        if isAwaitingReply { parts.append(Ja.Talk.awaitingReply) }
+        if let hit { parts.append(hit) }
+        parts.append(last)
+        return parts.joined(separator: "、")
     }
 }

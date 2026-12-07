@@ -2,7 +2,6 @@
 use super::{ConfigStore, UnitMark};
 use crate::clients_seen::ClientsSeen;
 use crate::decisions::DecisionRecord;
-use crate::deprecated_handoffs::DeprecatedHandoffs;
 use crate::devices::DeviceRequestRecord;
 use crate::error::Result;
 use crate::invites::InviteRecord;
@@ -22,10 +21,12 @@ use std::collections::{BTreeMap, BTreeSet};
 /// another org's owner (`pending_root`).
 pub trait PendingRootStore {
     fn put_pending_root(&self, change: &crate::pending_root::PendingRootChange) -> Result<()>;
-    fn pending_roots(&self) -> Vec<crate::pending_root::PendingRootChange>;
+    /// Every root change held, or an error when the folder or a file in it cannot be read: nothing is left out silently.
+    fn pending_roots(&self) -> Result<Vec<crate::pending_root::PendingRootChange>>;
     fn remove_pending_root(&self, id: &str) -> Result<()>;
     fn put_waiting_join(&self, join: &crate::pending_root::WaitingJoin) -> Result<()>;
-    fn waiting_joins(&self) -> Vec<crate::pending_root::WaitingJoin>;
+    /// Every join that waits, or an error when the folder or a file in it cannot be read.
+    fn waiting_joins(&self) -> Result<Vec<crate::pending_root::WaitingJoin>>;
     fn remove_waiting_join(&self, org: &Id) -> Result<()>;
 }
 
@@ -50,42 +51,48 @@ pub trait OrgStore {
     fn lock_versions(&self, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>>;
     /// The units of `org` whose keys this node, the org's root, marks no version of for now (`agency unit-key
     /// suspend`): this node's own choice, kept apart from the definition, until the root removes the delegation.
-    fn suspended_unit_keys(&self, org: &Id) -> Vec<Id>;
+    /// An error when the file cannot be read: the choice is never taken for none.
+    fn suspended_unit_keys(&self, org: &Id) -> Result<Vec<Id>>;
     /// The marks this node, the org's root, made of versions a unit's key signed, in the last day or so: what the rates
-    /// of the mark path count. Empty when there is none, or when the index cannot be read.
-    fn unit_marks(&self, org: &Id) -> Vec<UnitMark>;
+    /// of the mark path count. Empty when there is none; an error when the index is there and cannot be read.
+    fn unit_marks(&self, org: &Id) -> Result<Vec<UnitMark>>;
     /// Adds `mark` to the index of `org`'s marks, and drops the ones made before `since`.
     fn add_unit_mark(&self, org: &Id, mark: &UnitMark, since: &str) -> Result<()>;
     /// Suspends the key of `unit` of `org` here, or lets it be marked again.
     fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()>;
-    fn orgs(&self) -> Vec<SignedOrg>;
-    /// One version of an org's definition, from the history this node kept.
-    fn load_org_version(&self, org: &Id, version: u64) -> Option<SignedOrg>;
+    /// Every org of the node, or an error when the orgs cannot all be read: nothing is left out silently. A node with
+    /// no orgs yet has none.
+    fn read_orgs(&self) -> Result<Vec<SignedOrg>>;
+    /// One version of an org's definition, from the history this node kept: `None` when this node kept none, an error
+    /// when it kept one and cannot read it.
+    fn load_org_version(&self, org: &Id, version: u64) -> Result<Option<SignedOrg>>;
     /// Notes when this node took a version that starts a recovery, by its own clock.
     fn note_recovery_start(&self, org: &Id, version: u64, at: &str) -> Result<()>;
     /// When this node took the version `version` of `org` that starts a recovery, if it did.
-    fn recovery_started(&self, org: &Id, version: u64) -> Option<String>;
+    fn recovery_started(&self, org: &Id, version: u64) -> Result<Option<String>>;
 }
 
 /// Invites, keyed by the SHA-256 of their code. The code itself is never stored.
 pub trait InviteStore {
-    fn load_invite(&self, digest: &str) -> Option<InviteRecord>;
+    /// The invite kept under `digest`: none when there is no such file, an error naming the file when there is one and
+    /// it cannot be read.
+    fn load_invite(&self, digest: &str) -> Result<Option<InviteRecord>>;
     fn save_invite(&self, digest: &str, record: &InviteRecord) -> Result<()>;
+    /// Every invite, with the digest it is kept under, or an error when the folder or a file in it cannot be read.
+    fn invites(&self) -> Result<Vec<(String, InviteRecord)>>;
 }
 
-/// Seat claim links, keyed by the SHA-256 of their secret code. The seat index lets a newer link replace
-/// the older open link without keeping the code itself.
+/// Seat claim links, keyed by the SHA-256 of their secret code. A seat's links are found by reading all of them: a
+/// newer link replaces the older ones of the seat, and no index of links by seat is kept.
 pub trait ClaimStore {
-    /// The claim link kept under `digest` (the SHA-256 of its code).
-    fn load_claim(&self, digest: &str) -> Option<crate::claims::ClaimRecord>;
-    /// Every claim link, with the digest it is kept under.
-    fn claims(&self) -> Vec<(String, crate::claims::ClaimRecord)>;
-    fn claim_for_seat(&self, org: &Id, seat: &Id) -> Option<String>;
+    /// The claim link kept under `digest` (the SHA-256 of its code): none when there is not one, an error when the
+    /// file is there and cannot be read.
+    fn load_claim(&self, digest: &str) -> Result<Option<crate::claims::ClaimRecord>>;
+    /// Every claim link, with the digest it is kept under, or an error when the folder or a file in it cannot be read:
+    /// a link that cannot be read is never left out of the answer.
+    fn claims(&self) -> Result<Vec<(String, crate::claims::ClaimRecord)>>;
     fn save_claim(&self, digest: &str, record: &crate::claims::ClaimRecord) -> Result<()>;
     fn remove_claim(&self, digest: &str) -> Result<()>;
-    fn save_claim_for_seat(&self, org: &Id, seat: &Id, digest: &str) -> Result<()>;
-    /// Drops the open claim link of `seat` and the index entry that names it. Nothing to drop is not an error.
-    fn remove_claim_for_seat(&self, org: &Id, seat: &Id) -> Result<()>;
 }
 
 /// The messages to agents a team's node took, its teams' conversations (`conversations`), and the agent messages it
@@ -93,20 +100,29 @@ pub trait ClaimStore {
 pub trait ConversationStore {
     /// Whether a message with this id was taken. An id is kept for a message's replay window only
     /// (`message::REPLAY_WINDOW_SECONDS`): a copy after it is refused as expired before this is asked.
-    fn is_message_taken(&self, id: &EnvelopeId) -> bool;
+    /// Whether the id was taken. A record that is there and cannot be read is an error, never "not taken".
+    fn is_message_taken(&self, id: &EnvelopeId) -> Result<bool>;
     fn record_message_taken(&self, id: &EnvelopeId, at: &str) -> Result<()>;
     /// Lets an id go again: a message reserved for the runtime that it could not take now is tried anew.
     fn forget_message_taken(&self, id: &EnvelopeId) -> Result<()>;
     /// A team's conversations, oldest first.
     fn conversation(&self, org: &Id, team: &Id) -> Vec<crate::conversations::ConversationRecord>;
+    /// The same, for a read that is followed by a write of what was read with something added: a file that is there and
+    /// cannot be read is an error, so that it is not written over.
+    fn conversation_to_keep(
+        &self,
+        org: &Id,
+        team: &Id,
+    ) -> Result<Vec<crate::conversations::ConversationRecord>>;
     fn save_conversation(
         &self,
         org: &Id,
         team: &Id,
         records: &[crate::conversations::ConversationRecord],
     ) -> Result<()>;
-    /// The account's read marks, and when the node began keeping them; `None` before it has (`begin_reads`).
-    fn conversation_reads(&self) -> Option<crate::conversations::ConversationReads>;
+    /// The account's read marks, and when the node began keeping them; `None` before it has (`begin_reads`). A file that
+    /// is there and cannot be read or parsed is an error that names it, never `None`, so that nothing writes over it.
+    fn conversation_reads(&self) -> Result<Option<crate::conversations::ConversationReads>>;
     fn save_conversation_reads(
         &self,
         reads: &crate::conversations::ConversationReads,
@@ -152,10 +168,17 @@ pub trait ConversationStore {
 
 /// The envelopes already applied, for replay protection.
 pub trait AppliedLog {
-    fn is_applied(&self, id: &EnvelopeId) -> bool;
+    /// Whether the envelope was applied. A record that is there and cannot be read is an error, never "not applied", and
+    /// is not written over by the records that follow.
+    fn is_applied(&self, id: &EnvelopeId) -> Result<bool>;
     fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// Lets the id go: a copy of the envelope is taken as a first one again. For a decision whose effect failed in a way
+    /// its sender should retry.
+    fn forget_applied(&self, id: &EnvelopeId) -> Result<()>;
     /// The `at` of the last `prioritize` applied to `target` of a team, if its record is still kept.
-    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Option<String>;
+    /// A record that is there and cannot be read is an error, never "none", and is not written over by
+    /// `record_prioritized`.
+    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Result<Option<String>>;
     /// Records that a `prioritize` made at `at` was applied to `target` of a team, at `now`. The records of
     /// decisions made so long before `now` that an envelope of that age is refused as expired are dropped.
     fn record_prioritized(
@@ -170,12 +193,17 @@ pub trait AppliedLog {
 
 pub trait OutboxStore {
     fn put_parcel(&self, parcel: &Parcel) -> Result<()>;
-    fn pending_parcels(&self) -> Vec<Parcel>;
+    /// Every parcel in the outbox, or an error when the folder or a file in it cannot be read.
+    fn pending_parcels(&self) -> Result<Vec<Parcel>>;
     fn remove_parcel(&self, id: &str) -> Result<()>;
     /// Moves a parcel the receiver refused out of the outbox, keeping it for people to read.
     fn refuse_parcel(&self, parcel: &Parcel) -> Result<()>;
-    /// Parcels the receiver refused.
-    fn refused_parcels(&self) -> Vec<Parcel>;
+    /// Parcels the receiver refused, or an error when the folder or a file in it cannot be read.
+    fn refused_parcels(&self) -> Result<Vec<Parcel>>;
+    /// Deletes the refused parcels that were refused more than `keep_days` days before `now`, and nothing else: not the
+    /// outbox, not a file in the refused folder that is not a parcel. Every one is tried; the first that could not be
+    /// deleted is the error.
+    fn prune_refused(&self, keep_days: u32, now: &str) -> Result<()>;
 }
 
 /// The lasting record of the decisions this node applied to the teams it runs (`applied_decisions`): appended
@@ -203,10 +231,13 @@ pub trait AuditStore {
 
 /// The decisions this node's account made, oldest first in storage.
 pub trait DecisionLogStore {
+    /// Adds the record. A log that is there and cannot be read is an error and is left as it is: it is never written
+    /// over with a log of the one record.
     fn append_decision(&self, record: &DecisionRecord) -> Result<()>;
-    /// At most `limit` records, newest first.
-    fn recent_decisions(&self, limit: usize) -> Vec<DecisionRecord>;
-    /// Replaces the record with the same id, if the log still has it.
+    /// At most `limit` records, newest first. A log that is there and cannot be read is an error, not an empty one.
+    fn recent_decisions(&self, limit: usize) -> Result<Vec<DecisionRecord>>;
+    /// Replaces the record with the same id, if the log still has it. A log that cannot be read is an error and is left
+    /// as it is.
     fn replace_decision(&self, record: &DecisionRecord) -> Result<()>;
 }
 
@@ -226,6 +257,14 @@ pub trait DeviceRequestStore {
     /// go (a command of the CLI); without, it tries for a couple of seconds and answers `None` while another still
     /// holds it (the node that serves, which never stalls on a holder that is alive).
     fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
+    /// The first-device approvals this node took (`devices::first_device`), by the digest of each one's signed body,
+    /// with when it was taken; written under the same lock. No file is none taken; one that cannot be read or parsed is
+    /// an error, so that no approval passes for one not taken.
+    fn taken_approvals(&self) -> Result<std::collections::BTreeMap<String, String>>;
+    fn save_taken_approvals(
+        &self,
+        taken: &std::collections::BTreeMap<String, String>,
+    ) -> Result<()>;
 }
 
 /// The agent keys this node's owner granted (`agent_keys`). A file that is not there is no grants; one that is there
@@ -311,13 +350,16 @@ pub trait BoundReaderStore {
 
 /// The guests of this node, by sign-in email (`guests`), kept in its data directory.
 pub trait GuestStore {
-    fn guest(&self, email: &str) -> Option<crate::guests::Guest>;
+    /// The guest record of `email`: none when there is not one, an error when the file is there and cannot be read.
+    fn guest(&self, email: &str) -> Result<Option<crate::guests::Guest>>;
     fn put_guest(&self, guest: &crate::guests::Guest) -> Result<()>;
     fn remove_guest(&self, email: &str) -> Result<()>;
-    /// Every guest record this node keeps.
-    fn guests(&self) -> Vec<crate::guests::Guest>;
-    /// The keys of the requests a guest was told of, like `notified` for the owner; `None` before its first pass.
-    fn guest_notified(&self, guest: &agency_proto::client::GuestRef) -> Option<Vec<String>>;
+    /// Every guest record this node keeps, or an error when the folder or a file in it cannot be read.
+    fn guests(&self) -> Result<Vec<crate::guests::Guest>>;
+    /// The keys of the requests a guest was told of, like `notified` for the owner; `None` before its first pass, and an
+    /// error when its file is there and cannot be read.
+    fn guest_notified(&self, guest: &agency_proto::client::GuestRef)
+        -> Result<Option<Vec<String>>>;
     fn save_guest_notified(
         &self,
         guest: &agency_proto::client::GuestRef,
@@ -331,12 +373,6 @@ pub trait GuestStore {
 pub trait ClientsSeenStore {
     fn clients_seen(&self) -> ClientsSeen;
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()>;
-}
-
-/// How often the deprecated form of the app handoff was used (`deprecated_handoffs`), kept in the data directory.
-pub trait DeprecatedHandoffStore {
-    fn deprecated_handoffs(&self) -> Option<DeprecatedHandoffs>;
-    fn save_deprecated_handoffs(&self, counted: &DeprecatedHandoffs) -> Result<()>;
 }
 
 pub trait ReplicaStore {
@@ -361,6 +397,20 @@ pub trait PluginStore {
     /// read, which must never be written over.
     fn plugin_state(&self) -> Result<crate::plugins::PluginState>;
     fn save_plugin_state(&self, state: &crate::plugins::PluginState) -> Result<()>;
+    /// The last good answer of an attachment, none when none is kept, and an error when one is kept that cannot be
+    /// read.
+    fn plugin_answer(
+        &self,
+        attachment: &crate::plugins::AttachmentOf,
+    ) -> Result<Option<crate::plugins::KeptAnswer>>;
+    /// Keeps it in place of the one before, which a reader sees whole until the new one is.
+    fn save_plugin_answer(
+        &self,
+        attachment: &crate::plugins::AttachmentOf,
+        kept: &crate::plugins::KeptAnswer,
+    ) -> Result<()>;
+    /// Takes it away; none kept is no error.
+    fn remove_plugin_answer(&self, attachment: &crate::plugins::AttachmentOf) -> Result<()>;
 }
 
 pub trait Store:
@@ -382,7 +432,6 @@ pub trait Store:
     + AboutStore
     + BoundReaderStore
     + ClientsSeenStore
-    + DeprecatedHandoffStore
     + OwnOriginStore
     + GuestStore
     + AuditStore
@@ -411,7 +460,6 @@ impl<
             + AboutStore
             + BoundReaderStore
             + ClientsSeenStore
-            + DeprecatedHandoffStore
             + OwnOriginStore
             + GuestStore
             + AuditStore

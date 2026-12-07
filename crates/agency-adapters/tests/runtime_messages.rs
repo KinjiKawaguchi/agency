@@ -201,3 +201,150 @@ async fn a_feed_is_checked_against_the_limit_the_call_was_made_with() {
         .unwrap();
     assert_eq!(feed.entries.len(), 500);
 }
+
+/// Describes again for a call that wants an op the kept description lacks once it is a second old, and for any call
+/// once it is five seconds old.
+fn describing_again_soon() -> CommandRuntime {
+    CommandRuntime::default().describing_again(agency_adapters::runtime::DescribeAgain {
+        kept_for: std::time::Duration::from_secs(5),
+        lacking_after: std::time::Duration::from_millis(1000),
+    })
+}
+
+#[tokio::test]
+async fn a_runtime_that_starts_taking_messages_is_described_again_and_given_the_message() {
+    let fake = Fake::new();
+    let runtime = describing_again_soon();
+    let team = fake.team("app");
+    assert_eq!(
+        runtime.message(&team, handed()).await.unwrap_err().status,
+        404
+    );
+    // The operator turns the messages on while the node runs.
+    fake.answer("describe", BOTH, 0);
+    fake.answer("message", r#"{"result":{}}"#, 0);
+    assert_eq!(
+        runtime.message(&team, handed()).await.unwrap_err().status,
+        404,
+        "within a second of the last describe, what is kept is used"
+    );
+    assert_eq!(fake.started("describe"), 1);
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    runtime.message(&team, handed()).await.unwrap();
+    assert_eq!(fake.started("describe"), 2);
+    assert_eq!(fake.started("message"), 1, "the message is handed over");
+}
+
+#[tokio::test]
+async fn a_runtime_that_takes_no_messages_is_described_at_most_once_a_second_however_often_it_is_asked(
+) {
+    let fake = Fake::new();
+    let runtime = describing_again_soon();
+    let team = fake.team("app");
+    // Kept from here on: calls that come before any description is kept each describe, as they always have.
+    assert_eq!(
+        runtime
+            .conversation(&team, None, 100, 0)
+            .await
+            .unwrap_err()
+            .status,
+        404
+    );
+    let started = std::time::Instant::now();
+    while started.elapsed() < std::time::Duration::from_millis(2500) {
+        let calls = (0..4).map(|_| runtime.conversation(&team, None, 100, 0));
+        for answer in futures_util::future::join_all(calls).await {
+            assert_eq!(answer.unwrap_err().status, 404);
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let describes = fake.started("describe");
+    assert!(
+        (2..=4).contains(&describes),
+        "{describes} describes, the first and at most one a second for 2.5 seconds"
+    );
+    assert_eq!(fake.started("conversation"), 0, "never run");
+}
+
+#[tokio::test]
+async fn a_kept_description_is_asked_again_once_it_is_kept_for_old_even_when_nothing_lacks() {
+    let fake = taking_messages();
+    let runtime =
+        CommandRuntime::default().describing_again(agency_adapters::runtime::DescribeAgain {
+            kept_for: std::time::Duration::from_millis(1000),
+            lacking_after: std::time::Duration::from_secs(60),
+        });
+    let team = fake.team("app");
+    runtime.message(&team, handed()).await.unwrap();
+    // The operator turns the messages off: once what is kept is old, the node no longer hands them over.
+    fake.answer(
+        "describe",
+        r#"{"result":{"runtimes":["agency-runtime/1"],"ops":["describe","view","decide"],"label":"App"}}"#,
+        0,
+    );
+    runtime.message(&team, handed()).await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    assert_eq!(
+        runtime.message(&team, handed()).await.unwrap_err().status,
+        404
+    );
+    assert_eq!(fake.started("describe"), 2);
+    assert_eq!(fake.started("message"), 2);
+}
+
+#[tokio::test]
+async fn a_describe_asked_again_that_fails_leaves_the_kept_description_in_use() {
+    let fake = taking_messages();
+    let runtime =
+        CommandRuntime::default().describing_again(agency_adapters::runtime::DescribeAgain {
+            kept_for: std::time::Duration::from_millis(1000),
+            lacking_after: std::time::Duration::from_millis(1000),
+        });
+    let team = fake.team("app");
+    runtime.message(&team, handed()).await.unwrap();
+    fake.answer("describe", "not json", 1);
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    runtime.message(&team, handed()).await.unwrap();
+    runtime.message(&team, handed()).await.unwrap();
+    assert_eq!(
+        fake.started("describe"),
+        2,
+        "asked again once, not on each call"
+    );
+    assert_eq!(fake.started("message"), 3);
+}
+
+#[tokio::test]
+async fn a_runtime_described_again_that_no_longer_speaks_the_version_is_not_run_again_from_what_was_kept(
+) {
+    let fake = taking_messages();
+    let runtime =
+        CommandRuntime::default().describing_again(agency_adapters::runtime::DescribeAgain {
+            kept_for: std::time::Duration::from_millis(1000),
+            lacking_after: std::time::Duration::from_secs(60),
+        });
+    let team = fake.team("app");
+    runtime.message(&team, handed()).await.unwrap();
+    fake.answer(
+        "describe",
+        r#"{"result":{"runtimes":["agency-runtime/2"],"ops":["describe","view","decide","message","conversation"],"label":"App"}}"#,
+        0,
+    );
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    for _ in 0..2 {
+        assert_eq!(
+            runtime.message(&team, handed()).await.unwrap_err().status,
+            503
+        );
+    }
+    assert_eq!(
+        fake.started("message"),
+        1,
+        "run only while it spoke agency-runtime/1"
+    );
+    assert_eq!(
+        fake.started("describe"),
+        3,
+        "nothing kept, so each call asks"
+    );
+}

@@ -28,7 +28,6 @@ public final class ShellRouter {
 
     /// The entries of the tab bar, the rail and the sidebar.
     public var availableTabs: [AppTab] { AppTab.tabs(for: standing) }
-    public var organizationPage: OrganizationPage = .units
     /// The team the desk is asked to show only, until the person clears it or goes to another screen. The desk says whether the account has it.
     public var deskScope: TeamScope?
     /// The unit of an org's tree a link names, until the page of units has taken it. The page says whether the account has it.
@@ -83,9 +82,20 @@ public final class ShellRouter {
             tab = .desk
             return
         }
-        organizationPage = .units
         tab = .organization
         unitToOpen = UnitRoute(org: org, unit: unit)
+    }
+
+    /// The desk on every team (the link of the owner's own page to the requests that wait for their answer).
+    public func openInbox() {
+        tab = .desk
+        deskScope = nil
+    }
+
+    /// The desk, on one request (the link of a member's page that waits for the owner's answer): its key is `<org>:<team>:<request>`.
+    public func openRequest(_ key: String) {
+        tab = .desk
+        openItemID = key
     }
 
     /// Shows every team on the desk again.

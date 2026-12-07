@@ -181,6 +181,37 @@ async fn reads_a_replica_and_decides_on_a_remote_team() {
     );
 }
 
+/// A team whose node answers that it runs no such team is an answer, not a node that could not answer: its view answers
+/// 404 and not 503, which a client takes as "try again in a moment" (agency#2725). A replica not read yet stays 503.
+#[tokio::test]
+async fn a_team_its_node_runs_no_more_answers_404_and_one_not_read_yet_503() {
+    let (alice, _memory) = alice().await;
+    let bob = joined_bob(&alice).await;
+    let view = || get(&bob, "/api/orgs/acme/teams/app/view");
+    let (status, _) = body(view().send().await.unwrap()).await;
+    assert_eq!(status, 503, "no replica before the first read");
+
+    alice
+        .node
+        .update_config(|config| config.teams.clear())
+        .unwrap();
+    refresh(&bob.node).await.unwrap();
+    let replica = bob
+        .node
+        .store()
+        .load_replica(&id("acme"), &id("app"))
+        .unwrap();
+    assert!(replica.is_not_found, "{replica:?}");
+    let (status, answer) = body(view().send().await.unwrap()).await;
+    assert_eq!(status, 404, "{answer}");
+    assert!(
+        answer["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("is not running on the node the org names")),
+        "{answer}"
+    );
+}
+
 #[tokio::test]
 async fn writes_need_the_token_and_a_json_body() {
     let (alice, memory) = alice().await;
@@ -363,7 +394,7 @@ async fn reports_funding_usage_from_the_usage_file() {
     let expected = json!([
         { "id": "max", "label": "Max", "kind": "subscription", "windows": [
             { "name": "fiveHour", "lengthHours": 5, "utilization": 42, "resetsAt": "2026-11-24T15:00:00Z",
-              "forecast": { "projectedAtReset": 105, "fullAt": "2026-11-24T14:45:42Z", "status": "willRunOut" } },
+              "forecast": { "projectedAtReset": 105, "fullAt": "2026-11-24T14:45:42Z", "hasPace": true, "status": "willRunOut" } },
             { "name": "sevenDay", "lengthHours": 168, "utilization": 30, "resetsAt": "2026-11-24T11:00:00Z" }
         ], "readAt": "2026-11-24T11:57:00Z" },
         { "id": "api", "label": "API", "kind": "apiKey", "windows": [] }

@@ -4,8 +4,7 @@ import type { ParticipantEvaluation } from '../api/evaluationApi'
 import { sampleTeamView, type TeamView } from '../api/teamview'
 import { ParticipantsSection } from '../evaluation/ParticipantsSection'
 import { I18nProvider } from '../i18n'
-import { Feed } from '../live/Feed'
-import { GUEST_TEAM, guestsOf, keyOf } from '../live/graph'
+import { FlowFeed } from '../units/tabs/state/FlowFeed'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { withRequestFor } from '../test/views'
@@ -59,25 +58,16 @@ describe('a message of the thread of a request', () => {
 
 const message = (from: string, to: string): ActivityEvent => ({ id: 'm-1', at: '2026-11-24T10:00:00Z', kind: 'message', from, to, summary: '' }) as ActivityEvent
 
-describe('who a message of the live feed is between', () => {
+describe('who a message of the Status tab’s feed is between', () => {
   it('is marks, where the names are the runtime’s', () => {
     render(
       <I18nProvider initial="en">
-        <Feed events={[{ org: 'acme', team: 'app', event: message(RAW, `to${RLO}o`) }]} fresh={[]} teamLabels={new Map([['acme/app', 'App']])} isReading={false} hasUnread={false} />
+        <FlowFeed events={[{ org: 'acme', team: 'app', event: message(RAW, `to${RLO}o`) }]} teamLabels={new Map([['acme/app', 'App']])} isReading={false} unread={[]} />
       </I18nProvider>,
     )
     expect(document.body.textContent).toContain('gh?ost')
     expect(document.body.textContent).toContain('to?o')
     expect(document.body.textContent).not.toContain(RLO)
-  })
-})
-
-describe('a guest of the picture of the live view', () => {
-  it('is named by a mark, and is still found by the name it has', () => {
-    const resolve = (org: string, _team: string, name: string) => keyOf({ org, team: GUEST_TEAM, id: name })
-    const guests = guestsOf([{ org: 'acme', team: 'app', event: message(RAW, 'bob') }], resolve, { now: Date.parse('2026-11-24T10:01:00Z') })
-    const found = guests.shown.find((one) => one.id === RAW)
-    expect(found?.label).toBe(SHOWN)
   })
 })
 

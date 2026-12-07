@@ -1,0 +1,10 @@
+# expect: "srever" is not the ID of a preceding background step
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - id: server
+        run: echo start
+        background: true
+      - wait: srever

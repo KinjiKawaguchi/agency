@@ -11,6 +11,11 @@ import type { BudgetFunding } from './fundingAnswers'
 import { POLL_MS } from '../../../api/queries'
 import BudgetTab from './BudgetTab'
 
+// The fixture's funding windows reset at fixed times (src/test/unitBudget.ts): the clock stands inside the week they belong to, so that what a window says (how far it is,
+// whether it runs out before it resets) is the same whatever day the test runs. A test that needs another time sets its own.
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-02T12:00:00Z') }))
+afterEach(() => vi.useRealTimers())
+
 function show(options: { allocation?: UnitBudgets; allocationStatus?: number; partial?: boolean; zero?: boolean; fundingStatus?: number; accessStatus?: number; fundingOutcome?: () => number | undefined; budgetStatus?: number; deniedChild?: boolean; differentWeek?: boolean; locale?: 'en' | 'ja'; capabilities?: string[]; funding?: BudgetFunding | (() => BudgetFunding); wait?: Promise<void>; fail?: () => boolean } = {}) {
   const calls: string[] = []
   const api = createApiClient(async request => {
@@ -50,10 +55,10 @@ describe('the budget tab', () => {
     expect(screen.getByText(/11月30日 から/)).toBeInTheDocument()
     expect(screen.getByText('使った金額の内訳')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '調査' })).toHaveAttribute('href', '/org/acme/research?tab=budget')
-    const home = (await screen.findByRole('heading', { name: '制作チームの契約' })).closest('article')!
-    const remote = screen.getByRole('heading', { name: '調査チームの契約' }).closest('article')!
+    const home = (await screen.findByRole('heading', { name: '制作チームの契約' })).closest('.sub-card') as HTMLElement
+    const remote = screen.getByRole('heading', { name: '調査チームの契約' }).closest('.sub-card') as HTMLElement
     expect(within(home).getByRole('meter', { name: '枠の 86% を使用、しきい値は 80%' })).toBeInTheDocument()
-    expect(within(home).getByText('しきい値を超えています')).toBeInTheDocument()
+    expect(within(home).getByText('80% を超えています')).toBeInTheDocument()
     expect(within(remote).getByRole('meter', { name: '枠の 91% を使用' })).toBeInTheDocument()
     expect(within(remote).queryByText(/しきい値/)).toBeNull()
     expect(calls.filter(path => path.endsWith('/budget'))).toHaveLength(3)
@@ -91,26 +96,48 @@ describe('the budget tab', () => {
       funding: { nodes: budgetFunding.funding.nodes.map(node => node.isHome ? node : { node: node.node, isHome: false, state: 'unreachable' as const, reason: 'private node diagnostic' }) },
     }
     const { calls } = show({ locale: 'en', funding: homeAndLab })
-    expect(await screen.findByText('This node’s subscriptions could not be read.')).toBeInTheDocument()
+    expect(await screen.findByText('Could not be read.')).toBeInTheDocument()
+    expect(screen.getByText('Not readable')).toBeInTheDocument()
     expect(screen.getByText('制作チームの契約')).toBeInTheDocument()
     expect(screen.queryByText('調査チームの契約')).toBeNull()
     expect(document.body).not.toHaveTextContent('private node diagnostic')
     const reads = (): number => calls.filter(path => path.endsWith('/progress')).length
     const before = reads()
     isReachable = true
-    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await user.click(screen.getByRole('button', { name: 'Read again' }))
     expect(await screen.findByText('調査チームの契約')).toBeInTheDocument()
     expect(reads()).toBeGreaterThan(before)
-    expect(screen.queryByText('This node’s subscriptions could not be read.')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(screen.queryByText('Could not be read.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Read again' })).toBeNull()
   })
-  it.each(['notShown', 'notOffered'] as const)('draws a node that is %s with no retry: asking again would say the same', async state => {
+  it.each([['notShown', 'Not shared', 'This node is set not to show its usage.'], ['notOffered', 'Not supported', '0.9.0 cannot share its subscriptions.']] as const)('draws a node that is %s with its reason and no retry: asking again would say the same', async (state, tag, reason) => {
     show({ locale: 'en', funding: () => ({
       ...budgetFunding,
       funding: { nodes: budgetFunding.funding.nodes.map(node => node.isHome ? node : state === 'notShown' ? { node: node.node, isHome: false, state } : { node: node.node, isHome: false, state, release: '0.9.0' }) },
     }) })
     expect(await screen.findByText('制作チームの契約')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(screen.getByText(tag)).toBeInTheDocument()
+    expect(screen.getByText(reason)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Read again' })).toBeNull()
+  })
+  it('groups the sources by node: the home node first, with its tag, and another node with what is read of it', async () => {
+    show({ locale: 'en' })
+    expect(await screen.findByText('This node')).toBeInTheDocument()
+    expect(screen.getByText('Home')).toBeInTheDocument()
+    expect(screen.getByText('調査ノード')).toBeInTheDocument()
+    expect(screen.getByText('Readable (usage and reset only)')).toBeInTheDocument()
+  })
+  it('draws the line to watch and the time left to the reset for the home node only, and the weekly window alone', async () => {
+    // The fixture's windows reset on fixed days: the clock stands before both, so that the resets are still to come however late the test runs.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T12:00:00Z') })
+    show({ locale: 'en' })
+    const home = (await screen.findByRole('heading', { name: '制作チームの契約' })).closest('.sub-card') as HTMLElement
+    const remote = screen.getByRole('heading', { name: '調査チームの契約' }).closest('.sub-card') as HTMLElement
+    expect(within(home).getByText(/Resets .* \(.* left\)/)).toBeInTheDocument()
+    expect(within(remote).getByText(/^Resets /)).toBeInTheDocument()
+    expect(within(remote).queryByText(/left\)/)).toBeNull()
+    expect(home.querySelectorAll('.gauge, [role="meter"]')).toHaveLength(1)
+    expect(within(home).queryByText(/5 hours|five/i)).toBeNull()
   })
   it('offers a real retry after every budget read fails', async () => {
     let fail = true
@@ -242,12 +269,12 @@ const allocations: UnitBudgets = {
     { unit: 'product', capUsd: 150, spentUsd: 30, state: 'ok' }, { unit: 'research', spentUsd: 60 }],
 }
 it.each([
-  ['ja', '制作チームの契約', '調査チームの契約', '「調査チームの契約」（調査ノード）と同じ契約だと伝えています。', '「制作チームの契約」（このノード）と同じ契約だと伝えています。', '「max」（https://far.example.test）と同じ契約だと伝えています。'],
-  ['en', '制作チームの契約', '調査チームの契約', 'Reports the same subscription as “調査チームの契約” on 調査ノード.', 'Reports the same subscription as “制作チームの契約” on このノード.', 'Reports the same subscription as “max” on https://far.example.test.'],
+  ['ja', '制作チームの契約', '調査チームの契約', '調査ノード の 調査チームの契約 と同じ', 'このノード の 制作チームの契約 と同じ', 'https://far.example.test の max と同じ'],
+  ['en', '制作チームの契約', '調査チームの契約', 'Same as 調査チームの契約 on 調査ノード', 'Same as 制作チームの契約 on このノード', 'Same as max on https://far.example.test'],
 ] as const)('says on both cards that two subscriptions report the same one, as the node says (%s)', async (locale, home, remote, homeSays, remoteSays, unread) => {
   show({ funding: sameFunding, locale })
-  const homeCard = (await screen.findByRole('heading', { name: home })).closest('article')!
-  const remoteCard = screen.getByRole('heading', { name: remote }).closest('article')!
+  const homeCard = (await screen.findByRole('heading', { name: home })).closest('.sub-card') as HTMLElement
+  const remoteCard = screen.getByRole('heading', { name: remote }).closest('.sub-card') as HTMLElement
   expect(within(homeCard).getByText(homeSays)).toBeInTheDocument()
   expect(within(homeCard).getByText(unread)).toBeInTheDocument()
   expect(within(remoteCard).getByText(remoteSays)).toBeInTheDocument()
@@ -257,12 +284,12 @@ it.each([
 it('says nothing of the same subscription when the node names none', async () => {
   show()
   await screen.findByRole('heading', { name: '制作チームの契約' })
-  expect(screen.queryByText(/同じ契約/)).toBeNull()
+  expect(screen.queryByText(/と同じ$/)).toBeNull()
 })
 it('orders weekly spend, allocation, breakdown and subscriptions with separate access', async () => {
   show({ allocation: allocations, capabilities: ['budget', 'unitBudgets', 'orgProgress'] })
   await screen.findByRole('heading', { name: '制作チームの契約' })
-  expect(screen.getAllByRole('heading', { level: 3 }).map(one => one.textContent)).toEqual(['週次予算と使った金額', '予算の配分', '使った金額の内訳', '契約'])
+  expect(screen.getAllByRole('heading', { level: 3 }).map(one => one.textContent)).toEqual(['週次予算と使った金額', '予算の配分', '使った金額の内訳', '契約', '制作チームの契約', '調査チームの契約'])
   expect(screen.getByText('予算 $200')).toBeInTheDocument()
   expect(screen.queryByText('この単位の週次予算は、まだ決まっていません。')).toBeNull()
   expect(screen.queryByRole('button', { name: /予算を決める|編集/ })).toBeNull()

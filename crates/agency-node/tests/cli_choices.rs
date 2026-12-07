@@ -56,7 +56,11 @@ fn init(dir: &Path, account: &str, extra: &[&str]) -> Output {
     let mut args = vec!["init", "--account", account, "--label", account];
     args.extend(["--url", "http://127.0.0.1:1", "--listen", "127.0.0.1:1"]);
     args.extend(extra);
-    agency(dir, &args, None)
+    let made = agency(dir, &args, None);
+    if made.status.success() {
+        common::allow_local_origins(dir);
+    }
+    made
 }
 
 fn config_of(dir: &Path) -> NodeConfig {
@@ -244,6 +248,38 @@ fn device_add_takes_no_answer_from_a_pipe() {
         text(&output.stdout)
     );
     assert_eq!(requested(), 1, "the request still waits: nothing was added");
+}
+
+#[test]
+fn device_reset_takes_no_answer_from_a_pipe_and_signs_when_told_yes() {
+    let root = TempDir::new().unwrap();
+    let dir = root.path().join("alice");
+    assert!(init(&dir, "alice", &[]).status.success());
+    let org = agency(&dir, &["org-create", "--org", "acme", "--label", "Acme"], None);
+    assert!(org.status.success(), "{}", text(&org.stderr));
+    let cli = agency(&dir, &["device-add", "--cli"], None);
+    assert!(cli.status.success(), "{}", text(&cli.stderr));
+    let reset = ["device-reset", "--org", "acme", "--member", "alice"];
+
+    let piped = agency(&dir, &reset, Some("y\n"));
+    assert!(
+        text(&piped.stdout).contains("taken only when it is typed at a terminal"),
+        "it says why: {}",
+        text(&piped.stdout)
+    );
+    assert!(text(&piped.stdout).contains("Nothing was removed."), "{}", text(&piped.stdout));
+    assert!(text(&piped.stdout).contains("CLI"), "it lists the device: {}", text(&piped.stdout));
+
+    let told = agency(&dir, &[&reset[..], &["--yes"]].concat(), None);
+    assert!(told.status.success(), "{}", text(&told.stderr));
+    assert!(text(&told.stdout).contains("Removed the devices of alice"), "{}", text(&told.stdout));
+    let again = agency(&dir, &[&reset[..], &["--yes"]].concat(), None);
+    assert!(!again.status.success(), "there is nothing left to remove");
+    assert!(
+        text(&again.stderr).contains("first device with their account key"),
+        "{}",
+        text(&again.stderr)
+    );
 }
 
 #[test]

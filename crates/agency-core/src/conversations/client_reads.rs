@@ -53,7 +53,7 @@ async fn team_read(
         if &hosted.owner != me {
             return TeamRead::NotOwned;
         }
-        let takes = hosted.talk_custody().unwrap_or_default();
+        let takes = hosted.talk_custody(Some(definition)).unwrap_or_default();
         let view = match wait {
             Some(wait) => views::runtime_view_within(node, &hosted, wait).await,
             None => views::runtime_view(node, &hosted).await,
@@ -103,12 +103,12 @@ struct Notes<'a> {
 /// search names the same `orgAgent` as the list does.
 pub(super) async fn listed(node: &Node, needle: Option<&Needle>) -> Result<ConversationList> {
     let account = node.account();
-    let all_reads = node.store().conversation_reads();
+    let all_reads = node.store().conversation_reads()?;
     let notes = Notes {
         reads: all_reads.as_ref(),
         needle,
     };
-    let docs = node.store().orgs();
+    let docs = node.store().read_orgs()?;
     let places: Vec<(&OrgDefinition, Id, TeamPlace)> = docs
         .iter()
         .filter_map(|doc| {

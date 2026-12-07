@@ -75,10 +75,12 @@ class TheOptimizedBuildRunsAfterAPushToMain(unittest.TestCase):
         self.assertEqual(load('apple-optimized.yml')['permissions'], {'contents': 'read'})
         self.assertIn('--label area:apple', report['steps'][0]['run'])
 
-    def test_a_verdict_on_a_commit_of_main_is_never_cancelled_by_a_newer_one(self) -> None:
+    def test_a_push_to_main_is_cancelled_by_a_newer_one_and_nothing_else_is(self) -> None:
+        # scripts/test/test_workflow_concurrency.py evaluates the group for each event: this pins that the group is not the commit's after a push to main.
         block = load('apple-optimized.yml')['concurrency']
-        self.assertIs(block['cancel-in-progress'], False)
+        self.assertIn("'main'", block['group'])
         self.assertIn('github.sha', block['group'])
+        self.assertIn("github.ref == 'refs/heads/main'", block['cancel-in-progress'])
 
 
 if __name__ == '__main__':

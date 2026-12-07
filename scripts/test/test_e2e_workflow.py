@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCUMENT = yaml.safe_load((ROOT / '.github' / 'workflows' / 'e2e.yml').read_text())
 JOB = DOCUMENT['jobs']['browser']
 SHARDS = JOB['strategy']['matrix']['shard']
+PROCESSES = 2
 
 
 def step(name: str) -> dict:
@@ -24,12 +25,24 @@ class TheSuiteInParts(unittest.TestCase):
         self.assertGreater(len(SHARDS), 1)
         self.assertIs(JOB['strategy']['fail-fast'], False)
 
-    def test_each_part_runs_its_number_of_as_many_parts_as_there_are(self) -> None:
+    def test_each_leg_runs_its_number_of_as_many_legs_as_there_are_in_processes_of_its_own(self) -> None:
         run = step('Run the end-to-end tests')
-        self.assertEqual(run['env']['SHARD'], '${{ matrix.shard }}/%d' % len(SHARDS))
-        self.assertIn('python3 -I -B ../scripts/ci/e2e-shards.py "$SHARD"', run['run'])
-        self.assertTrue(run['run'].rstrip().endswith('npm run e2e -- "${filters[@]}"'))
+        self.assertEqual(run['env']['LEG'], '${{ matrix.shard }}')
+        self.assertEqual(run['run'].strip(), '../scripts/ci/run-e2e-leg.sh "$LEG" %d %d' % (len(SHARDS), PROCESSES))
         self.assertNotIn('${{', run['run'], 'an expression in a command is a script injection: pass it with env')
+
+    def test_a_process_keeps_its_port_results_and_report_apart_and_the_failed_ones_are_kept_for_every_process(self) -> None:
+        script = (ROOT / 'scripts' / 'ci' / 'run-e2e-leg.sh').read_text()
+        self.assertIn('AGENCY_E2E_PORT="$((base_port + process - 1))"', script)
+        self.assertIn('E2E_REPORT_DIR="e2e-report-$process"', script)
+        self.assertIn('--output "e2e-results-$process"', script)
+        self.assertEqual(script.count('npm run build'), 1, 'the client is built once for the processes of a leg')
+        upload = next(candidate for candidate in JOB['steps'] if candidate.get('with', {}).get('name') == 'web-e2e-report-${{ matrix.shard }}')
+        self.assertEqual(upload['with']['path'].split(), ['web/e2e-report-*', 'web/e2e-results-*'])
+
+    def test_a_preview_server_with_a_port_of_its_own_may_run_beside_another_which_vites_lock_would_refuse(self) -> None:
+        config = (ROOT / 'web' / 'playwright.config.ts').read_text()
+        self.assertIn("--strictPort${ownPort === undefined ? '' : ' --bypass-lock'}", config)
 
     def test_the_browser_tests_of_the_other_engines_run_once_in_a_job_of_their_own_that_installs_the_three_browsers(self) -> None:
         engines = DOCUMENT['jobs']['engines']

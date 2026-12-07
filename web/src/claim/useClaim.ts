@@ -2,15 +2,26 @@ import { useEffect, useRef, useState } from 'react'
 import { useApi } from '../api/context'
 import { ApiError, type ApiClient } from '../api/client'
 import { SignInExpiredError } from '../api/session'
+import { writeFailureKind } from '../api/writeFailure'
 import { useSettledDeviceKey, type DeviceKeyState } from '../device/useDeviceKey'
 import { useI18n } from '../i18n'
 import { forgetClaimCode, takeClaimCode } from './claimCode'
 import type { ClaimFailure, ClaimState } from './provisional'
+import { claimCalls } from '../api/calls/claim'
 
 /** How often the page asks whether the owner has confirmed, while it waits (and the tab is in front). */
 export const CLAIM_POLL_MS = 3000
 
-export type ClaimProblem = ClaimFailure | 'mismatch' | 'signed-out' | 'unreachable' | 'failed'
+export type ClaimProblem = ClaimFailure | 'mismatch' | 'signed-out' | 'unreachable' | 'failed' | 'key-failed'
+
+/**
+ * Why the seat was not taken, with what its sentence needs: for a refusal none of the known ones (`failed`), the node's error, which the page says in the app's words by its
+ * status; for a key this browser could not make (`key-failed`), the browser's reason; for a refusal for another address, the place the node names to sign out.
+ */
+export type ClaimFailed =
+  | { step: 'failed'; problem: Exclude<ClaimProblem, 'failed' | 'key-failed'>; signOut?: string }
+  | { step: 'failed'; problem: 'failed'; error: unknown }
+  | { step: 'failed'; problem: 'key-failed'; reason: string }
 
 export type ClaimView =
   | { step: 'loading' }
@@ -18,17 +29,19 @@ export type ClaimView =
   | { step: 'unsupported' }
   | { step: 'waiting'; claim: ClaimState }
   | { step: 'in'; claim: ClaimState }
-  /** `signOut`: the place a refusal for another address names to sign out, as the node wrote it. */
-  | { step: 'failed'; problem: ClaimProblem; message: string; signOut?: string }
+  | ClaimFailed
 
 const STATUS: Record<number, ClaimFailure> = { 404: 'unknown', 410: 'expired', 403: 'other-email', 409: 'taken' }
 
 /** What an error from the node means for the claim. A call that got no answer at all is the node being out of reach. */
-function problemOf(error: unknown): { problem: ClaimProblem; message: string; signOut?: string } {
-  const message = error instanceof Error ? error.message : String(error)
-  if (error instanceof SignInExpiredError) return { problem: 'signed-out', message }
-  if (error instanceof ApiError) return { problem: STATUS[error.status] ?? 'failed', message, ...(error.status === 403 && error.signOut !== undefined ? { signOut: error.signOut } : {}) }
-  return { problem: 'unreachable', message }
+function failureOf(error: unknown): ClaimFailed {
+  if (error instanceof SignInExpiredError) return { step: 'failed', problem: 'signed-out' }
+  if (!(error instanceof ApiError)) return { step: 'failed', problem: 'unreachable' }
+  const known = STATUS[error.status]
+  if (known === undefined) return { step: 'failed', problem: 'failed', error }
+  // The place to sign out is read only for a refusal for another address (403), so an error that names none and one that names undefined are the same.
+  // Stryker disable next-line all: absent and undefined are read alike ('signOut' in failure ? failure.signOut : undefined)
+  return { step: 'failed', problem: known, ...(error.signOut === undefined ? {} : { signOut: error.signOut }) }
 }
 
 /**
@@ -37,12 +50,21 @@ function problemOf(error: unknown): { problem: ClaimProblem; message: string; si
  * the one this browser made, and a code the owner compares would bind nothing. Then there is a refusal and no code.
  */
 function stepOf(claim: ClaimState, ownCode: string): ClaimView {
-  if (claim.pairingCode !== ownCode) return { step: 'failed', problem: 'mismatch', message: '' }
+  if (claim.pairingCode !== ownCode) return { step: 'failed', problem: 'mismatch' }
   return { step: claim.state === 'in' ? 'in' : 'waiting', claim: { ...claim, pairingCode: ownCode } }
 }
 
-/** A code that can be tried again after the person has put it right (another address) or the node is back; the others are spent. */
-const isRetryable = (problem: ClaimProblem): boolean => problem === 'other-email' || problem === 'signed-out' || problem === 'unreachable'
+/**
+ * A code that can be tried again after the person has put it right (another address), signed in again, or once the node takes it (out of reach, limiting how fast it
+ * takes claims, or not answering in time): the sentence of those says to try again. The others are spent.
+ */
+export function canTryAgain(failure: ClaimFailed): boolean {
+  if (failure.problem === 'failed') {
+    const kind = writeFailureKind(failure.error instanceof ApiError ? failure.error.status : undefined)
+    return kind === 'busy' || kind === 'couldNotAnswer'
+  }
+  return failure.problem === 'other-email' || failure.problem === 'signed-out' || failure.problem === 'unreachable'
+}
 
 /** What the claim needs of the page, read when it runs. */
 interface Needs {
@@ -52,14 +74,14 @@ interface Needs {
 /** One try: takes the code, makes the key, claims the seat; or, with no code, asks where an earlier claim stands. Never rejects. */
 async function claim({ current }: Needs): Promise<ClaimView> {
   const failed = (error: unknown): ClaimView => {
-    const { problem, message, signOut } = problemOf(error)
-    if (!isRetryable(problem)) forgetClaimCode()
-    return { step: 'failed', problem, message, ...(signOut === undefined ? {} : { signOut }) }
+    const failure = failureOf(error)
+    if (!canTryAgain(failure)) forgetClaimCode()
+    return failure
   }
   const code = takeClaimCode()
   if (code === undefined) {
     // No link in the address: a claim that was made already (a reload, a return) is asked about, and nothing else is.
-    const answered = await current.api.claimState().then(
+    const answered = await current.api.calls(claimCalls).claimState().then(
       (claimed) => claimed,
       (error: unknown) => (error instanceof ApiError && error.status === 404 ? undefined : failed(error)),
     )
@@ -67,11 +89,11 @@ async function claim({ current }: Needs): Promise<ClaimView> {
     if ('step' in answered) return answered
     // Where it stands is about the key this browser holds (the one it made when it claimed), so that is the one the code is worked out from.
     const held = await current.settledKey()
-    return held.status === 'ready' ? stepOf(answered, held.key.pairingCode) : { step: 'failed', problem: 'mismatch', message: '' }
+    return held.status === 'ready' ? stepOf(answered, held.key.pairingCode) : { step: 'failed', problem: 'mismatch' }
   }
   const key = await current.settledKey()
-  if (key.status !== 'ready') return key.status === 'failed' ? { step: 'failed', problem: 'failed', message: key.reason } : { step: 'unsupported' }
-  return current.api.redeemClaim({ code, publicKey: key.key.publicKey, label: current.label }).then((claimed) => {
+  if (key.status !== 'ready') return key.status === 'failed' ? { step: 'failed', problem: 'key-failed', reason: key.reason } : { step: 'unsupported' }
+  return current.api.calls(claimCalls).redeemClaim({ code, publicKey: key.key.publicKey, label: current.label }).then((claimed) => {
     forgetClaimCode()
     return stepOf(claimed, key.key.pairingCode)
   }, failed)
@@ -112,7 +134,7 @@ export function useClaim(): { view: ClaimView; retry: () => void } {
     if (!isWaiting) return undefined
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return
-      void api.claimState().then(
+      void api.calls(claimCalls).claimState().then(
         (claimed) => setView(stepOf(claimed, ownCode)),
         () => undefined,
       )

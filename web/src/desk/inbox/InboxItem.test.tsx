@@ -180,7 +180,7 @@ describe('the open request', () => {
 
   it('has the team’s tag narrow the inbox to the team, and take it off again', async () => {
     const user = userEvent.setup()
-    renderApp({ path: '/desk?item=lab%3Anotebook%3A', moreOrgs: true })
+    renderApp({ path: '/desk', moreOrgs: true })
     const tag = await screen.findByRole('button', { name: /Acme \/ App/ })
     expect(tag).toHaveAttribute('aria-pressed', 'false')
     await user.click(tag)

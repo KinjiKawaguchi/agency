@@ -1,5 +1,4 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { sampleTeamView, type TeamView } from '../api/teamview'
 import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -7,12 +6,6 @@ import { createTestNode } from '../test/testDevice'
 /** A list the node gives, with no team it could not read. */
 const listOf = (agents: readonly object[]) => ({ agents, unavailable: [] })
 const agent = (fields: { org?: string; team: string; talkWith: string; label: string; orgAgent?: string }) => ({ org: 'acme', teamLabel: fields.team, isAwaitingReply: false, ...fields })
-
-/** The app team's view, with a `talkWith` on the participants named. */
-const viewWith = (talkWith: Readonly<Record<string, string>>): TeamView => ({
-  ...sampleTeamView,
-  people: sampleTeamView.people.map((person) => (talkWith[person.id] === undefined ? person : { ...person, talkWith: talkWith[person.id] })),
-})
 
 beforeEach(() => window.localStorage.clear())
 
@@ -48,30 +41,10 @@ describe('"Talk to" on the org screen', () => {
     expect(screen.queryByText('Talk to')).not.toBeInTheDocument()
     expect(asked).not.toContain('/api/conversations')
   })
-})
-
-describe('"Talk to" on the people page', () => {
-  const peopleNode = (view: TeamView, list: object) => createTestNode({ view, conversations: true, conversationAnswers: { list } })
-  const card = async (label: string): Promise<HTMLElement> => (await screen.findByText(label, { selector: '.mate-name' })).closest('article') as HTMLElement
-
-  it('is on a participant whose team gives it a talkWith the node lists, and opens its conversation', async () => {
-    renderApp({ path: '/people', node: peopleNode(viewWith({ backend: 'swe-1' }), listOf([agent({ team: 'app', talkWith: 'swe-1', label: 'Backend' })])), enrolled: true })
-    const link = await within(await card('Backend')).findByRole('link', { name: 'Talk to Backend' })
-    expect(link).toHaveAttribute('href', '/talk/acme/app/swe-1')
-  })
-
-  it('is on none the node does not list, none whose view gives no talkWith, and none of a same talkWith in another team', async () => {
-    const list = listOf([agent({ team: 'app', talkWith: 'swe-1', label: 'Backend' }), agent({ team: 'app', talkWith: 'docs-1', label: 'Docs' }), agent({ team: 'site', talkWith: 'fe', label: 'Frontend' })])
-    renderApp({ path: '/people', node: peopleNode(viewWith({ backend: 'swe-1', frontend: 'fe' }), list), enrolled: true })
-    await within(await card('Backend')).findByRole('link', { name: 'Talk to Backend' })
-    expect(within(await card('Docs')).queryByText('Talk to')).not.toBeInTheDocument()
-    expect(within(await card('Frontend')).queryByText('Talk to')).not.toBeInTheDocument()
-    expect(within(await card('Lead')).queryByText('Talk to')).not.toBeInTheDocument()
-  })
 
   it('says it in Japanese, by the glossary’s word', async () => {
-    renderApp({ path: '/people', node: peopleNode(viewWith({ backend: 'swe-1' }), listOf([agent({ team: 'app', talkWith: 'swe-1', label: 'Backend' })])), enrolled: true, locale: 'ja' })
-    const link = await within(await card('Backend')).findByRole('link', { name: 'Backendに話しかける' })
+    renderApp({ path: '/org', node: chartNode(listOf([agent({ team: 'app', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead' })])), enrolled: true, locale: 'ja' })
+    const link = await within(await card('App lead')).findByRole('link', { name: 'App leadに話しかける' })
     await waitFor(() => expect(link).toHaveTextContent('話しかける'))
   })
 })

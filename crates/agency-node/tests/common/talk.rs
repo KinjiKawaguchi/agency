@@ -148,6 +148,7 @@ pub fn entry(alice: &Running, kind: ConversationEntryKind, name: &str) -> Conver
         message: None,
         in_reply_to: vec![],
         text: None,
+        refused_because: None,
     }
 }
 
@@ -155,6 +156,15 @@ pub fn delivered(alice: &Running, message: &EnvelopeId) -> ConversationEntry {
     ConversationEntry {
         message: Some(message.clone()),
         ..entry(alice, ConversationEntryKind::Delivered, "e-1")
+    }
+}
+
+/// The runtime's refusal of a message it took, with its reason word.
+pub fn refused(alice: &Running, message: &EnvelopeId, because: &str) -> ConversationEntry {
+    ConversationEntry {
+        message: Some(message.clone()),
+        refused_because: Some(because.into()),
+        ..entry(alice, ConversationEntryKind::Refused, "r-1")
     }
 }
 

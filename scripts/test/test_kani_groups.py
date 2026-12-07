@@ -81,7 +81,7 @@ class TheCrateAndTheGroupsTest(unittest.TestCase):
         job = yaml.safe_load(WORKFLOW.read_text())['jobs']['proto-kani']
         proof = next(step for step in job['steps'] if step.get('env', {}).get('GROUP') == '${{ matrix.group }}')['run']
         self.assertRegex(proof, r'--output-format terse -j \d+ \|')
-        self.assertGreaterEqual(int(re.search(r'-j (\d+)', proof).group(1)), len(GROUPS.groups_of()['all']))
+        self.assertGreaterEqual(int(re.search(r'-j (\d+)', proof).group(1)), max(len(members) for members in GROUPS.groups_of().values()))
 
     def test_the_arguments_of_a_group_are_a_harness_flag_before_each_name(self) -> None:
         for group, members in GROUPS.groups_of().items():
@@ -110,16 +110,17 @@ def position(start: str) -> int:
 class TheCachesTest(unittest.TestCase):
     """The build of the crate's dependencies under Kani is restored in every run and saved by a run of main; the verifier is installed in every job (agency#2484)."""
 
-    def test_main_runs_the_proofs_when_what_decides_the_caches_changes_and_a_pull_request_does_not_run_them_by_itself(self) -> None:
+    def test_main_runs_the_proofs_after_every_push_and_a_pull_request_does_not_run_them_by_itself(self) -> None:
         triggers = workflow()[True]
         self.assertEqual(set(triggers), {'push', 'workflow_dispatch', 'workflow_call'})
-        self.assertEqual(triggers['push']['branches'], ['main'])
-        self.assertEqual(sorted(triggers['push']['paths']), ['.github/actions/**', '.github/workflows/proto-kani.yml', 'scripts/ci/kani-groups.json', 'scripts/ci/kani_groups.py'])
+        self.assertEqual(triggers['push'], {'branches': ['main']}, 'no filter of paths: whatever a push changes, the proofs of main run')
 
-    def test_a_pull_request_cancels_its_older_run_and_a_run_on_main_is_not_cancelled(self) -> None:
+    def test_a_pull_request_and_a_push_to_main_cancel_the_older_run_and_no_other_run_is_cancelled(self) -> None:
+        # The groups are evaluated for each event by test_workflow_concurrency.py.
+        main = "github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani'"
         concurrency = workflow()['concurrency']
-        self.assertEqual(concurrency['cancel-in-progress'], "${{ github.event_name == 'pull_request' }}")
-        self.assertEqual(concurrency['group'], 'proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}')
+        self.assertEqual(concurrency['cancel-in-progress'], "${{ github.event_name == 'pull_request' || (" + main + ") }}")
+        self.assertEqual(concurrency['group'], "proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || (" + main + ") && 'main' || github.sha }}")
 
     def test_the_build_goes_through_the_action_that_only_main_saves(self) -> None:
         self.assertEqual(step_named('Restore the build of main')['uses'], './.github/actions/cache-on-main')

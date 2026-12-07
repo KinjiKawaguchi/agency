@@ -7,17 +7,18 @@ import { DEVICES_KEY, TEAM_KEY } from '../api/queries'
 import { currentQueryClient, refreshQueries, renderApp } from '../test/render'
 import { createTestNode, decideAsTestDevice } from '../test/testDevice'
 import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const askFrom = async (node: ReturnType<typeof createMockNode>, label: string) => {
   const key = await deviceKeyOf(await generateKeyPair())
-  await createApiClient((request) => node.handle(request)).requestDevice({ label, publicKey: key.publicKey })
+  await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label, publicKey: key.publicKey })
 }
 
 describe('what is new, said in the page', () => {
   it('tells the viewer a device asks to be added, once, and marks the avatar with how many wait', async () => {
     const node = createTestNode()
-    renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(screen.queryByText(/asks to be added/)).not.toBeInTheDocument()
     await askFrom(node, 'Phone')
@@ -41,8 +42,8 @@ describe('what is new, said in the page', () => {
   it('does not mark the settings entry when this device is not added, since it can approve nothing', async () => {
     const node = createMockNode()
     await askFrom(node, 'Phone')
-    renderApp({ path: '/overview', node, enrolled: false })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: false })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
     expect(document.querySelector('.approvals')).toBeNull()
@@ -60,8 +61,8 @@ describe('what is new, said in the page', () => {
 
   it('does not tell a viewer whose device is not added that a device asks, since it can approve nothing', async () => {
     const node = createMockNode()
-    renderApp({ path: '/overview', node, enrolled: false })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: false })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await new Promise((resolve) => setTimeout(resolve, 200))
     await askFrom(node, 'Phone')
     window.dispatchEvent(new Event('visibilitychange'))
@@ -71,8 +72,8 @@ describe('what is new, said in the page', () => {
 
   it('tells the viewer a decision made on another device went through', async () => {
     const node = createTestNode()
-    renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await new Promise((resolve) => setTimeout(resolve, 200))
     const api = createApiClient((request) => node.handle(request))
     await decideAsTestDevice(api, { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: 'Add a second frontend agent', choice: 'approve', text: '' })
@@ -111,8 +112,8 @@ describe('what is new, said by the operating system while the page is hidden', (
 
   it('shows a notification in the words of the page’s notice, and leads to what it says when it is clicked', async () => {
     const node = createTestNode()
-    const { history } = renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    const { history } = renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await settle()
     expect(fake.shown).toHaveLength(0)
     await askFrom(node, 'Phone')
@@ -129,8 +130,8 @@ describe('what is new, said by the operating system while the page is hidden', (
 
   it('leads a decision to the desk', async () => {
     const node = createTestNode()
-    const { history } = renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    const { history } = renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await settle()
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: 'Add a second frontend agent', choice: 'approve', text: '' })
     await refreshQueries()
@@ -143,8 +144,8 @@ describe('what is new, said by the operating system while the page is hidden', (
 
   it('says no title to the operating system when the node hides titles, though the page’s own notice keeps it', async () => {
     const node = createTestNode({ hidesTitles: true })
-    renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await settle()
     await askFrom(node, 'Phone')
     await refreshQueries()
@@ -155,8 +156,8 @@ describe('what is new, said by the operating system while the page is hidden', (
 
   it('says no title for a decision either, when the node hides titles', async () => {
     const node = createTestNode({ hidesTitles: true })
-    renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await settle()
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: 'Add a second frontend agent', choice: 'approve', text: '' })
     await refreshQueries()
@@ -167,8 +168,8 @@ describe('what is new, said by the operating system while the page is hidden', (
 
   it('says the title when the node says it does not hide titles', async () => {
     const node = createTestNode({ hidesTitles: false })
-    renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await settle()
     await askFrom(node, 'Phone')
     await refreshQueries()
@@ -183,7 +184,7 @@ describe('what is new, said by the operating system while the page is hidden', (
       if (request.method === 'GET' && new URL(request.url, 'http://mock.local').pathname === '/api/me') await new Promise<never>(() => undefined)
       return node.handle(request)
     })
-    renderApp({ path: '/overview', node, client, enrolled: true })
+    renderApp({ path: '/org', node, client, enrolled: true })
     await settle()
     await askFrom(node, 'Phone')
     // Only the device list: the account's read never ends, and waiting for it would wait for ever.
@@ -195,8 +196,8 @@ describe('what is new, said by the operating system while the page is hidden', (
   it('shows none while the page is in front, though the page’s own notice appears', async () => {
     setPageVisibility('visible')
     const node = createTestNode()
-    renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await settle()
     await askFrom(node, 'Phone')
     await refreshQueries()
@@ -207,8 +208,8 @@ describe('what is new, said by the operating system while the page is hidden', (
   it('shows none unless the viewer turned it on', async () => {
     window.localStorage.removeItem('agency.osNotices')
     const node = createTestNode()
-    renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await settle()
     await askFrom(node, 'Phone')
     await refreshQueries()
@@ -223,8 +224,8 @@ describe('what is new, said by the operating system while the page is hidden', (
       if (request.method === 'GET' && new URL(request.url, 'http://mock.local').pathname === '/api/devices') reads += 1
       return node.handle(request)
     })
-    renderApp({ path: '/overview', node, enrolled: true, client: counted, devicesPollMs: 50 })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: true, client: counted, devicesPollMs: 50 })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await settle()
     const before = reads
     // Twenty polls would come in this time.
@@ -249,8 +250,8 @@ describe('what is new, said by the operating system while the page is hidden', (
       .map((query) => query.observers.some((observer) => observer.options.refetchIntervalInBackground === true))
 
   it('asks for each team to be read in the background too, when it is on, and not when it is off', async () => {
-    renderApp({ path: '/overview', enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await settle()
     expect(teamsReadInBackground().length).toBeGreaterThan(0)
     expect(teamsReadInBackground().every(Boolean)).toBe(true)
@@ -258,8 +259,8 @@ describe('what is new, said by the operating system while the page is hidden', (
 
   it('does not ask for it when it is off', async () => {
     window.localStorage.removeItem('agency.osNotices')
-    renderApp({ path: '/overview', enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await settle()
     expect(teamsReadInBackground().length).toBeGreaterThan(0)
     expect(teamsReadInBackground().some(Boolean)).toBe(false)
@@ -267,8 +268,8 @@ describe('what is new, said by the operating system while the page is hidden', (
 
   it('shows none once the browser no longer allows them', async () => {
     const node = createTestNode()
-    renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await settle()
     fake.setPermission('denied')
     await askFrom(node, 'Phone')

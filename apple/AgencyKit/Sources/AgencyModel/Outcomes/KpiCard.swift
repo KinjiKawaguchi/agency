@@ -66,6 +66,8 @@ public struct KpiCard: Equatable, Identifiable, Sendable {
     public let figure: Figure
     /// From the baseline (`before`) to the latest number; none without both.
     public let movement: Movement?
+    /// The number before the period, which `movement` starts from; none when the node gave none.
+    public let baseline: Point?
     /// The numbers of the period, oldest first, each on its own day: a day without a number has no point, never a 0.
     public let points: [Point]
     public let unit: Kpi.Unit
@@ -82,6 +84,7 @@ public struct KpiCard: Equatable, Identifiable, Sendable {
         // The node sends them oldest first, but the card does not rely on it: the latest is the one of the latest day.
         let ordered = series.points.sorted { $0.date < $1.date }
         points = ordered.map { Point(day: $0.date, value: $0.value) }
+        baseline = series.before.map { Point(day: $0.date, value: $0.value) }
         if let latest = ordered.last {
             figure = .latest(text: OutcomeFormat.value(latest.value, unit: kpi.unit), day: OutcomeFormat.day(latest.date, relativeTo: until))
             movement = series.before.map { Movement(from: $0.value, to: latest.value, unit: kpi.unit, goodWhen: kpi.goodWhen) }

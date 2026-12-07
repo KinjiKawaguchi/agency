@@ -54,7 +54,7 @@ while IFS=$'\t' read -r name now zone; do
     grep -E '^ *Tests ' "$log" || true
     continue
   fi
-  failed="$(grep -E '^ *(×|FAIL) ' "$log" | sed -E 's/^ *//; s/ [0-9]+ms$//' | sort -u | head -20 || true)"
+  failed="$(grep -E '^ *(×|FAIL) ' "$log" | sed -E 's/^ *//; s/ [0-9]+ms$//' | sort -u | sed -n 1,20p || true)"
   [ -n "$failed" ] || failed="the run did not finish: $(tail -n 3 "$log" | tr '\n' ' ')"
   {
     # The backticks are Markdown, meant as they are.

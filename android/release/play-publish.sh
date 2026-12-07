@@ -53,7 +53,7 @@ call() {
   local step="$1"
   shift
   if ! curl -sS --fail-with-body -H "@$work/headers" -o "$work/body.json" "$@" 2> "$work/curl.err"; then
-    fail "$step: $(jq -r '.error.message // empty' "$work/body.json" 2> /dev/null | head -n 1)$(head -c 300 "$work/curl.err")"
+    fail "$step: $(jq -r '.error.message // empty' "$work/body.json" 2> /dev/null | sed -n 1p)$(head -c 300 "$work/curl.err")"
   fi
 }
 

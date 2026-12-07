@@ -7,7 +7,7 @@ import SwiftUI
 /// that is shown. Each tab is an empty frame until the slice that fills it, so the page never shows a value the node has not given. Which tabs there are is decided once, by
 /// the tabs' own access (`UnitTabRow`): a tab that is not for the viewer is not offered and not mentioned, a row that waits for an answer is not drawn (one bar holds its
 /// height) and comes whole, after six seconds at the latest, and a tab asked for that is not there opens the first one that is.
-struct UnitPageView<Frame: View>: View {
+struct UnitPageView<Frame: View, Actions: View>: View {
     /// The unit whose page it is; `nil` for one the chart does not have.
     let unit: ChartUnit?
     /// Who heads the unit, as the chart names them.
@@ -16,6 +16,8 @@ struct UnitPageView<Frame: View>: View {
     let access: (UnitTab) -> TabAccess
     /// The tab asked for (the one last open): it may be one the viewer does not have, and then the first they have is shown.
     @Binding var requested: UnitTab?
+    /// What the head holds beside the unit's name: its own actions, in a group that is named for the unit.
+    @ViewBuilder let actions: (ChartUnit) -> Actions
     @ViewBuilder let frame: (UnitTab) -> Frame
     @State private var hasWaitedOut = false
 
@@ -44,9 +46,15 @@ struct UnitPageView<Frame: View>: View {
     }
 
     private func header(_ unit: ChartUnit) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ExpandableTitle(text: unit.label, font: .title3.weight(.semibold))
-            if let head { Text(Ja.OrgUnits.Page.head(head.label)).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+        HStack(alignment: .top, spacing: Theme.spacing) {
+            VStack(alignment: .leading, spacing: 2) {
+                ExpandableTitle(text: unit.label, font: .title3.weight(.semibold))
+                if let head { Text(Ja.OrgUnits.Page.head(head.label)).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 4) { actions(unit) }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Ja.NewTask.actionsLabel(unit.label))
         }
         .padding(.horizontal, Theme.gutter)
     }

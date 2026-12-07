@@ -13,6 +13,8 @@ jobs:
   # Formatting and clippy read the code and run nothing, beside the tests and not after them. Clippy builds in check mode, which the tests' build
   # does not share, so its cache has a key of its own.
   lint:
+    # The longest run takes about 2 minutes; a job that has run for 15 has stalled, and ends, instead of holding its runner for the default 6 hours.
+    timeout-minutes: 15
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     env:
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -30,6 +32,9 @@ jobs:
   # The tests in parts, each building only the test binaries it runs (scripts/ci/rust_test_parts.py says which): the build is most of their time.
   # A test of scripts/test checks that the parts here are 1 to the script's PARTS and that every test target is in exactly one part.
   test:
+    # The longest part takes about 4 minutes with its build, and a build with no cache several more. A test that hangs is ended by nextest (.config/nextest.toml);
+    # this ends what nextest does not see: a build, a step, nextest itself.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

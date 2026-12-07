@@ -14,11 +14,23 @@ public struct PendingDecision: Codable, Equatable, Identifiable, Sendable, KeptI
         public let isFinal: Bool
         /// The HTTP status the node refused it with, when it did: the words of some decisions are chosen by it.
         public let status: Int?
+        /// It stopped because its signature is older than the protocol allows (`EnvelopeAge`): it was not sent, and no node gave a reason.
+        public let isExpired: Bool
 
-        public init(reason: String, isFinal: Bool, status: Int? = nil) {
+        public init(reason: String, isFinal: Bool, status: Int? = nil, isExpired: Bool = false) {
             self.reason = reason
             self.isFinal = isFinal
             self.status = status
+            self.isExpired = isExpired
+        }
+
+        /// A file written before a decision could stop for its age has no such key.
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            reason = try container.decode(String.self, forKey: .reason)
+            isFinal = try container.decode(Bool.self, forKey: .isFinal)
+            status = try container.decodeIfPresent(Int.self, forKey: .status)
+            isExpired = try container.decodeIfPresent(Bool.self, forKey: .isExpired) ?? false
         }
     }
 
@@ -82,6 +94,17 @@ public struct PendingDecision: Codable, Equatable, Identifiable, Sendable, KeptI
 
     /// Whether it waits for the owner to act on a refusal.
     public var isFinallyRefused: Bool { failure?.isFinal == true }
+
+    /// Whether it stopped for its age.
+    public var isExpired: Bool { failure?.isExpired == true }
+
+    public func isPastMaxAge(at now: Date) -> Bool { EnvelopeAge.isPast(madeAt: at, now: now) }
+
+    /// Stopped for its age: nothing to wait for, no reason, and the tries made so far stay as they were.
+    public mutating func stopForAge() {
+        failure = Failure(reason: "", isFinal: true, isExpired: true)
+        nextAttemptAt = nil
+    }
 
     /// Whether it is due for a send at `now`.
     public func isDue(at now: Date) -> Bool {

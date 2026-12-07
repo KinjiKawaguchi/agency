@@ -1,7 +1,6 @@
 import Foundation
 
 /// The entries of the app, in the order the tab bar (iPhone) and the sidebar or rail (iPad, Mac) list them: the inbox, the talk with agents, the organization and the settings.
-/// The team overview and the results are pages of the organization until the unit page carries them (`OrganizationPage`).
 public enum AppTab: CaseIterable, Hashable, Sendable {
     case desk, talk, organization, settings
 

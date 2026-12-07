@@ -12,6 +12,10 @@ import { readPushSubscriptions, readPushTokens, readVapidKey } from './pushAnswe
 import { readTeamSnapshot } from './teamSnapshotAnswers'
 import { readTokenUsage } from './usageAnswers'
 import { ApiError, createApiClient } from './client'
+import { budgetCalls } from './calls/budget'
+import { claimCalls } from './calls/claim'
+import { destinationCalls } from './calls/destinations'
+import { usageCalls } from './calls/usage'
 import { MalformedAnswer } from './malformedAnswer'
 
 const fixture = (file: string): Record<string, any> => JSON.parse(readFileSync(resolve(process.cwd(), '..', 'testdata', file), 'utf8')) as Record<string, any>
@@ -320,14 +324,14 @@ describe('a call that is answered with what is not its answer', () => {
     ['teamSnapshot', (api: ReturnType<typeof createApiClient>) => api.teamSnapshot('acme', 'app')],
     ['decisions', (api: ReturnType<typeof createApiClient>) => api.decisions(10)],
     ['devices', (api: ReturnType<typeof createApiClient>) => api.devices()],
-    ['usage', (api: ReturnType<typeof createApiClient>) => api.usage('acme', 'app', 7)],
+    ['usage', (api: ReturnType<typeof createApiClient>) => api.calls(usageCalls).usage('acme', 'app', 7)],
     ['vapidKey', (api: ReturnType<typeof createApiClient>) => api.vapidKey()],
-    ['pushSubscriptions', (api: ReturnType<typeof createApiClient>) => api.pushSubscriptions()],
-    ['pushTokens', (api: ReturnType<typeof createApiClient>) => api.pushTokens()],
-    ['budget', (api: ReturnType<typeof createApiClient>) => api.budget('acme', 'app')],
+    ['pushSubscriptions', (api: ReturnType<typeof createApiClient>) => api.calls(destinationCalls).pushSubscriptions()],
+    ['pushTokens', (api: ReturnType<typeof createApiClient>) => api.calls(destinationCalls).pushTokens()],
+    ['budget', (api: ReturnType<typeof createApiClient>) => api.calls(budgetCalls).budget('acme', 'app')],
     ['orgDefinition', (api: ReturnType<typeof createApiClient>) => api.orgDefinition('acme')],
-    ['claimState', (api: ReturnType<typeof createApiClient>) => api.claimState()],
-    ['redeemClaim', (api: ReturnType<typeof createApiClient>) => api.redeemClaim({ code: 'c', publicKey: 'k', label: 'l' })],
+    ['claimState', (api: ReturnType<typeof createApiClient>) => api.calls(claimCalls).claimState()],
+    ['redeemClaim', (api: ReturnType<typeof createApiClient>) => api.calls(claimCalls).redeemClaim({ code: 'c', publicKey: 'k', label: 'l' })],
   ])('%s fails as the node not answering, a 503, and not with an error of the reader', async (_name, call) => {
     for (const body of ['{}', '[]', 'null', '"text"', '7']) {
       const failure = await call(answering(body)).then(
@@ -346,8 +350,8 @@ describe('a call that is answered with what is not its answer', () => {
       asked.push(`${request.method} ${new URL(request.url, 'http://mock.local').pathname}`)
       return Promise.resolve(new Response(JSON.stringify(state), { status: 200, headers: { 'content-type': 'application/json' } }))
     })
-    expect(await api.redeemClaim({ code: 'c', publicKey: 'k', label: 'l' })).toEqual(state)
-    expect(await api.claimState()).toEqual(state)
+    expect(await api.calls(claimCalls).redeemClaim({ code: 'c', publicKey: 'k', label: 'l' })).toEqual(state)
+    expect(await api.calls(claimCalls).claimState()).toEqual(state)
     expect(asked).toEqual(['POST /api/claim', 'GET /api/claim'])
   })
 

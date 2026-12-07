@@ -40,6 +40,12 @@ extension Ja {
         /// The head of the list: the search and the choice of teams, what is counted, and the chips that take them off.
         public enum Head {
             public static let searchHint = "名前とチーム"
+            /// With the node's search the messages are searched as well.
+            public static let searchHintNode = "名前、チーム、メッセージ"
+            public static let searching = "検索しています…"
+            public static func searchFailed(_ reason: String) -> String { "検索できませんでした: \(reason)" }
+            public static let searchBefore = "下は検索前の一覧です。"
+            public static let searchAgain = "もう一度読み込む"
             public static let teams = "チーム"
             public static func agents(_ shown: Int) -> String { "\(JaFormat.integer(shown)) 体" }
             public static func waiting(_ shown: Int) -> String { "返信を待っている会話 \(JaFormat.integer(shown)) 件" }
@@ -75,6 +81,8 @@ extension Ja {
         /// Who an entry of the owner's says it is from, and an agent's reply.
         public static let youWrote = "あなた"
         public static func replyFrom(_ label: String) -> String { label }
+        /// The note on a reply the agent wrote after a held one: the web's `talk.writtenAgain`.
+        public static let writtenAgain = "止めた返信のあとで、書き直した返信です"
         public static let held = "この返信は止めました。秘密のような文字列が入っていたためです。中身は出しません。"
         public static let noReplyYet = "返信はまだありません"
         public static let readFailed = "会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。"
@@ -84,9 +92,6 @@ extension Ja {
             public static func queued(_ agent: String) -> String { "\(agent)に届くのを待っています" }
             /// A message waiting for an agent that is not running: it expires after an hour if the agent does not start.
             public static func queuedAway(_ agent: String) -> String { "\(agent)に届くのを待っています。起動する前に 1 時間たつと、期限切れになります。" }
-            public static let expired = "届きませんでした(期限切れ)"
-            /// The node refused the message: the node's own words are not drawn after the sentence.
-            public static let refused = "届きませんでした。ノードが受け付けませんでした。"
             public static let unknown = "今どこにあるか分かりません"
         }
 
@@ -95,6 +100,7 @@ extension Ja {
             public static let sending = Ja.Outbox.sending
             public static func retrying(nextInSeconds seconds: Int) -> String { Ja.Outbox.retrying(nextInSeconds: seconds) }
             public static func failed(_ reason: String) -> String { "送れませんでした: \(reason)" }
+            public static let unreachable = "送れませんでした。ホームノードに届きません。"
             public static let heading = "送信中のメッセージ"
             public static let discardExplain = "破棄すると、メッセージは会話に戻り、書き直せます。"
             public static let notKept = "このアプリにメッセージを残せなかったため、送っていません。もう一度お試しください。"
@@ -110,7 +116,8 @@ extension Ja {
             public static let send = "送る"
             public static let tooLong = "メッセージは 4,000 文字までです。"
             public static let hidden = "このメッセージには送れない文字があります。制御文字、または文字の表示を隠したり並べ替えたりする文字です。"
-            public static let signInEnded = "サインインが切れています。サインインし直すと、続きを送ります。"
+            /// A message that could not be signed because the sign-in ended: nothing was signed, kept or sent, and the words are still in the box.
+            public static let signInEnded = "サインインが切れています。何も送っていません。サインインし直して、もう一度送ってください。書いた内容は、そのまま残っています。"
         }
     }
 }

@@ -2,7 +2,7 @@ name: desktop-mutants
 
 # The desktop client's deciding-line mutants: each script changes a line that decides a behavior and requires the test named for it to fail
 # (desktop/ci/mutants.py for the app, its components and the model; client_mutants.py, inbox_mutants.py and decide_mutants.py for the client, the inbox and the deciding model, which
-# build no GPUI). Advisory: pr.yml (area-desktop-mutants) calls it when the desktop's code or these scripts change, pr-result does not wait for
+# build no GPUI). Advisory: pr-advisory.yml (area-desktop-mutants) calls it when the desktop's code or these scripts change, pr-result does not wait for
 # it, and the merge train's drafts (`train/...`) skip it. Linux only: one job for each script, beside each other.
 on:
   workflow_call:
@@ -18,7 +18,7 @@ env:
 jobs:
   mutants:
     if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -32,15 +32,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
-      # The build of the dependencies from the cache that desktop-prototype.yml saves on main.
+      # The build of each package the mutants test, from the cache that the `warm-mutants` job of desktop-prototype.yml saves on main.
       - uses: ./.github/actions/setup-rust
         with:
           save-cache: never
           workspaces: desktop -> ../../desktop-target
-          shared-key: desktop-prototype
+          shared-key: desktop-mutants
       - name: Install Linux build and display dependencies
         if: matrix.script == 'mutants'
         run: |

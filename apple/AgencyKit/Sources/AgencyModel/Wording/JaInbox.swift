@@ -4,15 +4,6 @@ extension Ja {
     /// The inbox: what waits for the owner, in the words of the owner's table.
     public enum Inbox {
         public static let title = "インボックス"
-        /// The sentence that sums the inbox up, in the parts around its two numbers, so that a loading screen can leave the numbers as bars
-        /// and keep the words.
-        public static let summaryBeforeRequests = "あなた宛てのリクエストが "
-        public static let summaryBetween = " 件あります。メンバー "
-        public static let summaryAfterWaiting = " 人が返信を待っています。"
-        public static func summary(requests: Int, waiting: Int) -> String {
-            summaryBeforeRequests + "\(requests)" + summaryBetween + "\(waiting)" + summaryAfterWaiting
-        }
-
         public static let filterAll = "すべて"
         public static let kindsLabel = "種類"
 

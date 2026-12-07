@@ -22,7 +22,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
   orgMembers: ['/settings?item=members'],
   orgHistory: ['/settings?item=history'],
   outcomes: ['/outcomes'],
-  readings: ['/outcomes'],
+  readings: ['/org/acme/app?tab=goal'],
   pushSubscriptions: ['/settings?item=notices'],
   pushTokens: ['/settings?item=notices'],
   plugins: ['/settings?item=plugins'],
@@ -35,5 +35,6 @@ export const NOT_SHOWN: Readonly<Record<string, string>> = {
   unitBudgets: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `unitBudgets.test.ts` and the budget page tests drive it with a client of their own',
   funding: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `fundingAnswers.test.ts` and the budget page tests drive it with a client of their own',
   progress: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `fundingAnswers.test.ts` and the budget page tests drive it with a client of their own',
+  projectsProgress: 'drawn once the Projects button of the Tasks tab is pressed, which an address does not say: `ProjectsProgress.test.tsx` and `projectsProgressAnswers.test.ts` drive it',
   vapidKey: 'read only by Web Push when the browser offers it, which jsdom does not: `webPush.test.ts` and the notices tests drive it with a stand-in browser',
 }

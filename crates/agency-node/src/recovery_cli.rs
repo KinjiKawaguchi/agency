@@ -204,7 +204,7 @@ pub async fn root_recovery(node: &Node, args: RootRecovery) -> Result<()> {
 }
 
 fn print_started(node: &Node, org: &Id, doc: &agency_proto::org::SignedOrg) -> Result<()> {
-    let at = orgs::recovery_takes_effect(node, doc)
+    let at = orgs::recovery_takes_effect(node, doc)?
         .map(agency_proto::clock::format)
         .context("the start was taken but its time was not noted")?;
     println!(

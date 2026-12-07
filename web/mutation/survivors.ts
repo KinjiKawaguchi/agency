@@ -91,13 +91,15 @@ function testsNote(selection: RunSelection): string {
   return `${chosen}${none}`.trim()
 }
 
-export type Judgement = 'judged' | 'nothing-to-mutate' | 'none-run'
+export type Judgement = 'judged' | 'nothing-to-mutate' | 'all-ignored' | 'none-run'
 
 /** Whether the run judged any mutant: a report with none is no result, and must not read as one (“every mutant was caught” of no mutant at all). */
 export function judgement(report: Report): Judgement {
   const tally = counts(report)
   if (total(tally) === 0) return 'nothing-to-mutate'
-  return [...DECIDED].some((status) => (tally[status] ?? 0) > 0) ? 'judged' : 'none-run'
+  if ([...DECIDED].some((status) => (tally[status] ?? 0) > 0)) return 'judged'
+  const isOnlyLeftOut = Object.keys(tally).every((status) => status === 'Ignored' || status === 'CompileError') && (tally.Ignored ?? 0) > 0
+  return isOnlyLeftOut ? 'all-ignored' : 'none-run'
 }
 
 /** What Stryker prints when its first run of all the tests, before any mutant, takes longer than `dryRunTimeoutMinutes` (web/stryker.config.json) allows. */
@@ -117,7 +119,7 @@ export function exitCodeOf(report: Report, isBlocking: boolean): number {
   return isBlocking && survivorsOf(report).length > 0 ? 1 : 0
 }
 
-const HEADING = "### Mutation testing of the web client's changed lines (report only)"
+const HEADING = "### Mutation testing of the web client's changed lines"
 
 /** The summary of a run that judged no mutant: it says so, and why, and never that anything was caught. */
 function unjudgedSummary(report: Report, selection: RunSelection): string {
@@ -126,7 +128,9 @@ function unjudgedSummary(report: Report, selection: RunSelection): string {
   const why =
     made === 0
       ? `the ${selection.lines} changed lines hold nothing Stryker puts wrong (a comment, an import, a type), so there was nothing for a test to catch.`
-      : `Stryker made ${made} mutants and none of them could be put to a test (${Object.entries(tally).map(([status, count]) => `${count} ${status}`).join(', ')}): the run is at fault, not the lines.`
+      : judgement(report) === 'all-ignored'
+        ? `every mutant of the ${selection.lines} changed lines was left out: each one runs only while its file loads (a constant, a function defined at the top of a file; \`ignoreStatic\` in \`web/stryker.config.json\`) or sits under a \`// Stryker disable\` comment, so no test was asked about them.`
+        : `Stryker made ${made} mutants and none of them could be put to a test (${Object.entries(tally).map(([status, count]) => `${count} ${status}`).join(', ')}): the run is at fault, not the lines.`
   const more = selection.leftOut > 0 ? `\n\n**${selection.leftOut} more changed lines were not mutated:** a run looks at the first ${selection.lines}.` : ''
   return `${HEADING}\n\n**No mutant was judged:** ${why}${more}\n`
 }
@@ -152,5 +156,5 @@ export function summary(report: Report, selection: RunSelection): string {
 export function untestedSummary(files: readonly string[], selection: { lines: number; leftOut: number }): string {
   const names = files.map((file) => `- \`${file}\``).join('\n')
   const more = selection.leftOut > 0 ? `\n\n**${selection.leftOut} more changed lines were not looked at:** a run looks at the first ${selection.lines}.` : ''
-  return `### Mutation testing of the web client's changed lines (report only)\n\nNo test runs any of the ${selection.lines} changed lines: no test file imports ${files.length === 1 ? 'the file' : 'these files'}, so no mutant of them can be caught.${more}\n\n${names}\n`
+  return `### Mutation testing of the web client's changed lines\n\nNo test runs any of the ${selection.lines} changed lines: no test file imports ${files.length === 1 ? 'the file' : 'these files'}, so no mutant of them can be caught.${more}\n\n${names}\n`
 }

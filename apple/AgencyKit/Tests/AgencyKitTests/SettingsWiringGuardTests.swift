@@ -23,7 +23,7 @@ struct SettingsWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "let layout = InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact) if layout.isSplit {", "the settings follow the width and the size class, as the inbox does, never the device"),
         ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "SettingsRowView(row: row, value: values.text(of: row), isSelected: row == selected) { open(row) }", "a row says its value from the model and is marked when it is the open one"),
         ("Shared/Native/SettingsEntry.swift", "open: $open) { row in detail(row) }", "the settings entry is the screen of rows, with no sheet to close"),
-        ("Shared/Native/SettingsEntry.swift", "SettingsSpeed(nodeSpeed?.answers[1])", "the speed row says the median of the last day, from what the node answered for it"),
+        ("Shared/Native/SettingsEntry.swift", "SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading)", "the speed row says the median of the last day, from what the node answered for it"),
         ("Shared/Native/SettingsEntry.swift", "SettingsGroups.offering(speed: nodeSpeed)", "the speed row is the owner's: left out when the node refuses it, and when there is none (the rule is the model's)"),
         ("Shared/Native/SettingsEntry.swift", ".task { await readSpeed() }", "the node is asked for the speed once the settings open"),
         ("Shared/Native/SettingsEntry.swift", "await nodeSpeed.refresh(days: 1)", "the last day is read for the row without choosing it: the evaluation's period stays the owner's"),
@@ -33,6 +33,10 @@ struct SettingsWiringGuardTests {
         ("Shared/Shell/ShellScreen.swift", "devicesRow: AnyView(DevicesRow(model: model, session: session))", "the devices are a row of the settings, with the app's state of this device's key"),
         ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) }))", "the stack of one column is derived from the one open row, so a change of width carries it over"),
         ("Shared/Native/SettingsEntry.swift", "case .devices: devicesRow", "the devices row is the devices' own screen, with its cards and the way to make this device's key again"),
+        ("Shared/Native/SettingsEntry.swift", "Section { SettingsHead(.node) } Section { NodeSubscriptionsSection(store: subscriptions).listRowBackground(Color.clear) } HomeNodeSwitcherSections(", "the home node's page draws the subscriptions the node runs on, between its head and the other nodes (the web's order)"),
+        ("Shared/Native/SettingsEntry.swift", ".task { await subscriptions.refresh() }", "the node is asked for its subscriptions once the settings open"),
+        ("Shared/Shell/ShellScreen.swift", "subscriptions: session.nodeSubscriptions,", "the settings are given the session's store of the home node's subscriptions, which reads the home node"),
+        ("Shared/Native/NativeSession.swift", "nodeSubscriptions = NodeSubscriptionsStore(source: client)", "the subscriptions of the settings are read from the home node's own client"),
         ("App/Native/HomeShell.swift", "Ja.Device.label(isPad: UIDevice.current.userInterfaceIdiom == .pad)", "an iPad is listed as an iPad"),
     ]
 

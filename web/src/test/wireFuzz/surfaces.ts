@@ -2,7 +2,22 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { ApiClient } from '../../api/client'
 import { checked } from '../../api/calls/transport'
+import { activityCalls } from '../../api/calls/activity'
+import { budgetCalls } from '../../api/calls/budget'
+import { chartCalls } from '../../api/calls/chart'
+import { claimCalls } from '../../api/calls/claim'
+import { destinationCalls } from '../../api/calls/destinations'
+import { evaluationCalls } from '../../api/calls/evaluation'
+import { historyCalls } from '../../api/calls/history'
+import { membersCalls } from '../../api/calls/members'
+import { metricsCalls } from '../../api/calls/metrics'
+import { outcomesCalls } from '../../api/calls/outcomes'
+import { pluginsCalls } from '../../api/calls/plugins'
+import { ticketsCalls } from '../../api/calls/tickets'
+import { usageCalls } from '../../api/calls/usage'
 import { at } from '../../api/routes'
+import { projectsProgressAt } from '../../mock/features/projectProgress'
+import { readProjectsProgress } from '../../units/tabs/tasks/progress/projectsProgressAnswers'
 import { fundingFor } from '../../units/tabs/budget/funding'
 import { readFunding } from '../../units/tabs/budget/fundingAnswers'
 import { readUnitBudgets } from '../../units/tabs/budget/unitBudgetAnswers'
@@ -43,8 +58,8 @@ export const SURFACES: readonly Surface[] = [
   { name: 'orgDefinition', path: `/api/orgs/${ORG}`, fixtures: [read('client/org.json'), read('client/org-in-units.json')], run: (api) => api.orgDefinition(ORG) },
   { name: 'decisions', path: '/api/decisions', fixtures: [read('client/decision-log.json'), read('client/decision-log-member.json')], run: (api) => api.decisions(50) },
   { name: 'devices', path: '/api/devices', fixtures: [read('client/device-list.json'), read('client/device-list-p256.json')], run: (api) => api.devices() },
-  { name: 'orgChart', path: `/api/orgs/${ORG}/chart`, fixtures: [read('client/org-chart.json'), read('client/org-chart-in-units.json'), read('orgchart.sample.json')], run: (api) => api.orgChart(ORG) },
-  { name: 'budget', path: `/api/orgs/${ORG}/teams/${TEAM}/budget`, fixtures: [read('budget.sample.json')], run: (api) => api.budget(ORG, TEAM) },
+  { name: 'orgChart', path: `/api/orgs/${ORG}/chart`, fixtures: [read('client/org-chart.json'), read('client/org-chart-in-units.json'), read('orgchart.sample.json')], run: (api) => api.calls(chartCalls).orgChart(ORG) },
+  { name: 'budget', path: `/api/orgs/${ORG}/teams/${TEAM}/budget`, fixtures: [read('budget.sample.json')], run: (api) => api.calls(budgetCalls).budget(ORG, TEAM) },
   { name: 'conversations', path: '/api/conversations', fixtures: [read('conversation-list.sample.json')], run: (api) => api.conversations() },
   {
     name: 'conversation',
@@ -52,13 +67,13 @@ export const SURFACES: readonly Surface[] = [
     fixtures: [read('conversation.client.sample.json')],
     run: (api) => api.conversation(ORG, TEAM, 'lead'),
   },
-  { name: 'usage', path: `/api/orgs/${ORG}/teams/${TEAM}/usage`, fixtures: [read('client/usage.json'), read('tokenusage.sample.json')], run: (api) => api.usage(ORG, TEAM, 7) },
-  { name: 'claimState', path: '/api/claim', fixtures: [{ state: 'waiting', seat: 'Frontend', org: 'acme', pairingCode: '123456' }, { state: 'in', seat: 'Frontend', org: 'acme', pairingCode: '123456' }], run: (api) => api.claimState() },
+  { name: 'usage', path: `/api/orgs/${ORG}/teams/${TEAM}/usage`, fixtures: [read('client/usage.json'), read('tokenusage.sample.json')], run: (api) => api.calls(usageCalls).usage(ORG, TEAM, 7) },
+  { name: 'claimState', path: '/api/claim', fixtures: [{ state: 'waiting', seat: 'Frontend', org: 'acme', pairingCode: '123456' }, { state: 'in', seat: 'Frontend', org: 'acme', pairingCode: '123456' }], run: (api) => api.calls(claimCalls).claimState() },
   {
     name: 'numberHistory',
     path: `/api/orgs/${ORG}/outcomes/observations`,
     fixtures: [[{ kpi: 'revenue', date: '2026-11-24', value: 12.5, source: { kind: 'manual' }, enteredAt: '2026-11-24T10:00:00Z', enteredBy: 'alice', note: 'a note' }, { kpi: 'revenue', date: '2026-11-23', value: 10, source: { kind: 'import' }, enteredAt: '2026-11-23T10:00:00Z', enteredBy: 'bob' }]],
-    run: (api) => api.numberHistory(ORG, 'revenue', 20),
+    run: (api) => api.calls(outcomesCalls).numberHistory(ORG, 'revenue', 20),
   },
   {
     name: 'unitBudgets',
@@ -67,20 +82,26 @@ export const SURFACES: readonly Surface[] = [
     run: (api) => api.calls(({ get }) => get<unknown>(at('GET /api/orgs/{org}/budget', { org: ORG }))).then(checked((value: unknown) => readUnitBudgets(value, ORG))),
   },
   { name: 'funding', path: '/api/funding', fixtures: [(read('progress.sample.json') as unknown as { funding: Node }).funding], run: (api) => api.calls(({ get }) => get<unknown>(at('GET /api/funding'))).then(checked(readFunding)) },
+  {
+    name: 'projectsProgress',
+    path: `/api/orgs/${ORG}/progress/projects`,
+    fixtures: [projectsProgressAt(ORG, new Date('2026-12-07T12:00:00Z')) as Node],
+    run: (api) => api.calls(({ get }) => get<unknown>(at('GET /api/orgs/{org}/progress/projects', { org: ORG }))).then(checked(readProjectsProgress)),
+  },
   { name: 'progress', path: `/api/orgs/${ORG}/progress`, fixtures: [read('progress.sample.json')], run: (api) => fundingFor(api, ORG) },
-  { name: 'plugins', path: '/api/plugins', fixtures: [(read('plugins.sample.json') as unknown as { list: Node }).list], run: (api) => api.plugins() },
+  { name: 'plugins', path: '/api/plugins', fixtures: [(read('plugins.sample.json') as unknown as { list: Node }).list], run: (api) => api.calls(pluginsCalls).plugins() },
   { name: 'vapidKey', path: '/api/push/vapid', fixtures: [read('client/push-vapid.json')], run: (api) => api.vapidKey() },
-  { name: 'pushSubscriptions', path: '/api/push/subscriptions', fixtures: [read('client/push-subscription-list.json')], run: (api) => api.pushSubscriptions() },
-  { name: 'pushTokens', path: '/api/push/tokens', fixtures: [read('client/push-token-list.json')], run: (api) => api.pushTokens() },
-  { name: 'activity', path: `/api/orgs/${ORG}/teams/${TEAM}/activity`, fixtures: [read('client/activity.json'), read('activity.sample.json')], run: (api) => api.activity(ORG, TEAM, '2026-11-23T00:00:00Z') },
-  { name: 'evaluation', path: `/api/orgs/${ORG}/evaluation`, fixtures: [read('client/evaluation.json'), read('evaluation.sample.json')], run: (api) => api.evaluation(ORG, 30) },
-  { name: 'effort', path: `/api/orgs/${ORG}/effort`, fixtures: [read('effort.sample.json')], run: (api) => api.effort(ORG, 30) },
-  { name: 'orgHistory', path: `/api/orgs/${ORG}/history`, fixtures: [read('history.sample.json')], run: (api) => api.orgHistory(ORG, {}) },
-  { name: 'orgMembers', path: `/api/orgs/${ORG}/members`, fixtures: [read('client/org-members.json'), read('client/org-members-in-units.json')], run: (api) => api.orgMembers(ORG) },
-  { name: 'outcomes', path: `/api/orgs/${ORG}/outcomes`, fixtures: [read('outcomes.sample.json')], run: (api) => api.outcomes(ORG, 30) },
-  { name: 'readings', path: `/api/orgs/${ORG}/outcomes/readings`, fixtures: [read('readings.sample.json')], run: (api) => api.readings(ORG) },
-  { name: 'orgTickets', path: `/api/orgs/${ORG}/tickets`, fixtures: [read('client/tickets.json')], run: (api) => api.orgTickets(ORG) },
-  { name: 'metrics', path: '/api/metrics', fixtures: [read('metrics.sample.json')], run: (api) => api.metrics(7) },
+  { name: 'pushSubscriptions', path: '/api/push/subscriptions', fixtures: [read('client/push-subscription-list.json')], run: (api) => api.calls(destinationCalls).pushSubscriptions() },
+  { name: 'pushTokens', path: '/api/push/tokens', fixtures: [read('client/push-token-list.json')], run: (api) => api.calls(destinationCalls).pushTokens() },
+  { name: 'activity', path: `/api/orgs/${ORG}/teams/${TEAM}/activity`, fixtures: [read('client/activity.json'), read('activity.sample.json')], run: (api) => api.calls(activityCalls).activity(ORG, TEAM, '2026-11-23T00:00:00Z') },
+  { name: 'evaluation', path: `/api/orgs/${ORG}/evaluation`, fixtures: [read('client/evaluation.json'), read('evaluation.sample.json')], run: (api) => api.calls(evaluationCalls).evaluation(ORG, 30) },
+  { name: 'effort', path: `/api/orgs/${ORG}/effort`, fixtures: [read('effort.sample.json')], run: (api) => api.calls(evaluationCalls).effort(ORG, 30) },
+  { name: 'orgHistory', path: `/api/orgs/${ORG}/history`, fixtures: [read('history.sample.json')], run: (api) => api.calls(historyCalls).orgHistory(ORG, {}) },
+  { name: 'orgMembers', path: `/api/orgs/${ORG}/members`, fixtures: [read('client/org-members.json'), read('client/org-members-in-units.json')], run: (api) => api.calls(membersCalls).orgMembers(ORG) },
+  { name: 'outcomes', path: `/api/orgs/${ORG}/outcomes`, fixtures: [read('outcomes.sample.json')], run: (api) => api.calls(outcomesCalls).outcomes(ORG, 30) },
+  { name: 'readings', path: `/api/orgs/${ORG}/outcomes/readings`, fixtures: [read('readings.sample.json')], run: (api) => api.calls(outcomesCalls).readings(ORG) },
+  { name: 'orgTickets', path: `/api/orgs/${ORG}/tickets`, fixtures: [read('client/tickets.json')], run: (api) => api.calls(ticketsCalls).orgTickets(ORG) },
+  { name: 'metrics', path: '/api/metrics', fixtures: [read('metrics.sample.json')], run: (api) => api.calls(metricsCalls).metrics(7) },
 ]
 
 /** The GET routes of the client that have no surface, each with why: a call whose answer is no wire read of its own. */

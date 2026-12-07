@@ -1,3 +1,4 @@
+import AgencyKit
 import AgencyModel
 import AVFoundation
 import Foundation
@@ -59,21 +60,16 @@ final class PlatformSpeech: SpeechPlatform {
 
     /// Calls `action` when the app is not the one the owner is using: another app, the background, a window closed, a screen asleep or locked, another account.
     static func leaveWhenAway(_ action: @escaping @Sendable () -> Void) {
-        let center = NotificationCenter.default
         #if os(iOS)
-        for name in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
-            center.addObserver(forName: name, object: nil, queue: nil) { _ in action() }
-        }
+        SystemCallback.observe([UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification]) { _ in action() }
         #else
-        for name in [NSApplication.didResignActiveNotification, NSWindow.willCloseNotification] {
-            center.addObserver(forName: name, object: nil, queue: nil) { _ in action() }
-        }
-        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
-            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: nil) { _ in action() }
-        }
+        SystemCallback.observe([NSApplication.didResignActiveNotification, NSWindow.willCloseNotification]) { _ in action() }
+        SystemCallback.observe(
+            [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification], in: NSWorkspace.shared.notificationCenter
+        ) { _ in action() }
         // Locking the screen with the display still on (Control-Command-Q, a hot corner) fires none of the four above: the system posts this one, a name that is not
         // documented, so a Mac that stops posting it is the thing to look for.
-        DistributedNotificationCenter.default().addObserver(forName: screenLocked, object: nil, queue: nil) { _ in action() }
+        SystemCallback.observe([screenLocked], in: DistributedNotificationCenter.default()) { _ in action() }
         #endif
     }
 
@@ -91,7 +87,7 @@ private final class PlatformRun: SpeechPlatformRun, @unchecked Sendable {
     private let engine = AVAudioEngine()
     private let lock = NSLock()
     private var isStopped = false
-    private var interruption: NSObjectProtocol?
+    private var interruption: [NSObjectProtocol] = []
     var task: SFSpeechRecognitionTask? {
         get { lock.withLock { _task } }
         set { lock.withLock { _task = newValue } }
@@ -129,7 +125,7 @@ private final class PlatformRun: SpeechPlatformRun, @unchecked Sendable {
         engine.inputNode.removeTap(onBus: 0)
         request.endAudio()
         Self.deactivateAudioSession()
-        if let token = lock.withLock({ () -> NSObjectProtocol? in defer { interruption = nil }; return interruption }) { NotificationCenter.default.removeObserver(token) }
+        for token in lock.withLock({ () -> [NSObjectProtocol] in defer { interruption = [] }; return interruption }) { NotificationCenter.default.removeObserver(token) }
     }
 
     func cancel() { task?.cancel() }
@@ -171,11 +167,11 @@ private final class PlatformRun: SpeechPlatformRun, @unchecked Sendable {
     /// A call, another app taking the audio or the system does: the run says so, and ends.
     private func observeInterruptions() {
         #if os(iOS)
-        let token = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] note in
+        let tokens = SystemCallback.observe([AVAudioSession.interruptionNotification]) { [weak self] note in
             guard note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue else { return }
             self?.report(.failed(.interrupted))
         }
-        lock.withLock { interruption = token }
+        lock.withLock { interruption = tokens }
         #endif
     }
 }

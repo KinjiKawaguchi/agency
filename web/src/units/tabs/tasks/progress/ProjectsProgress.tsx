@@ -1,0 +1,87 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import { useApi } from '../../../../api/context'
+import { aboutQuery } from '../../../../api/queries'
+import { useI18n } from '../../../../i18n'
+import { IconButton } from '../../../../icons/IconButton'
+import { readAgain } from '../../../../reading/readAgain'
+import { useRead } from '../../../../reading/useRead'
+import { Loading, Skeleton } from '../../../../shared/Skeleton'
+import { ProjectList } from '../ProjectList'
+import { projectRows, shortTitle, type Project } from '../taskModel'
+import { ProgressBars } from './ProgressBars'
+import { progressRows } from './progressModel'
+import { projectsProgressQuery } from './projectsProgressQuery'
+import './progress.css'
+import '../../../../i18n/areas/projectProgress'
+
+interface Props {
+  org: string
+  projects: readonly Project[]
+  /** The teams of the unit: the progress of the org's other teams is not this tab's. */
+  teams: readonly string[]
+  teamName: ((team: string) => string) | undefined
+  selected: string | undefined
+  onSelect: (key: string) => void
+}
+
+/**
+ * The projects of the unit as bars of how far each moved (#2029), where the node counts progress (the capability `projectProgress`, for the owner). A node
+ * that does not, or a viewer it is not for, gets the project list as it is without them: no empty strip stands where the bars would be.
+ */
+export function ProjectsWithProgress(props: Props) {
+  const api = useApi()
+  const about = useRead(aboutQuery(api))
+  // Until the node has said what it serves, and on a node that does not count progress, the list stays as it is without the bars.
+  if (about.status !== 'complete' || !about.value.capabilities.includes('projectProgress')) return <ProjectList projects={props.projects} teamName={props.teamName} selected={props.selected} onSelect={props.onSelect} />
+  return <ProgressRead {...props} />
+}
+
+function ProgressRead({ org, projects, teams, teamName, selected, onSelect }: Props) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  const query = projectsProgressQuery(api, org)
+  const read = useRead(query)
+  const shown = useMemo(
+    () => (read.status === 'complete' && read.value.status === 'available' ? { answer: read.value.data, rows: progressRows(projects, read.value.data) } : undefined),
+    [read, projects],
+  )
+  if (read.status === 'loading') return <ProgressSkeleton projects={projects} />
+  if (read.status === 'unreadable') return <ProgressFailed onRetry={() => void readAgain(queryClient, query.queryKey)} />
+  if (shown === undefined) return <ProjectList projects={projects} teamName={teamName} selected={selected} onSelect={onSelect} />
+  const { answer, rows } = shown
+  // Stryker disable next-line ArrayDeclaration: a team not of the unit is dropped, so another default list of such teams says the same
+  const cut = (answer.cut ?? []).filter((team) => teams.includes(team)) // stand-in-ok(optional): the node leaves `cut` out when no team was cut
+  return <ProgressBars rows={rows} answer={answer} cut={cut} selected={selected} onSelect={onSelect} />
+}
+
+/** The rows while the node is asked: the names, which the tickets already gave, and bars where the counts will be. */
+function ProgressSkeleton({ projects }: { projects: readonly Project[] }) {
+  const { t } = useI18n()
+  return (
+    <Loading>
+      <ul className="pp-rows" aria-label={t.projectProgress.label}>
+        {projectRows(projects).map((project) => (
+          <li key={project.key} className="pp-row">
+            <span className="pp-name">
+              <span className="pp-ring-space" />
+              <strong>{shortTitle(project.epic.title)}</strong>
+              <span className="muted">{project.epic.ref}</span>
+            </span>
+            <Skeleton />
+          </li>
+        ))}
+      </ul>
+    </Loading>
+  )
+}
+
+function ProgressFailed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useI18n()
+  return (
+    <div className="pp-failed" role="alert">
+      <p>{t.projectProgress.failed}</p>
+      <IconButton icon="refresh" label={t.projectProgress.reload} className="pp-reload" onClick={onRetry} />
+    </div>
+  )
+}

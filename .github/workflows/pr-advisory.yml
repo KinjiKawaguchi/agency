@@ -1,0 +1,74 @@
+name: pr-advisory
+
+# The checks that report beside pr-result and are not judged by it (agency#2400): the mutants of the Rust crates, of the web client and of the Python scripts, the desktop's deciding-line
+# mutants and the Rust tests on macOS. They take the longest, or wait for a macOS or an agency-mutants runner, and pr.yml ended only when they did: a run of
+# pr.yml that was still waiting for a mutation job held the concurrency group of the pull request, so that the run of the next push, or of an edit of the
+# title, stayed pending for the half hour the mutants take and its pr-result was "expected" all that time. These have a run and a group of their own, so that pr.yml
+# ends at pr-result. A push to the pull request cancels this run (the mutants of an older commit judge nothing); an edit of the title or body does not (it
+# runs none of them and has a group of its own), and a change of the base picks again.
+#
+# The picker is pr.yml's, the default branch's own (scripts/ci/pick-checks.py); scripts/test/test_pr_result.py holds the two pick steps to be the same text.
+# .github/advisory-checks lists these checks. A run by hand is not one for a pull request: the mutation checks judge the lines a pull request changes.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-advisory-${{ github.event.pull_request.number }}${{ github.event.action == 'edited' && !github.event.changes.base && '-edit' || '' }}
+  cancel-in-progress: true
+
+jobs:
+  # Which of the advisory areas the change needs, by the same picker as pr.yml's `changes`. A title or body edit picks nothing and runs none of them.
+  pick-advisory:
+    if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}
+      mutation: ${{ steps.pick.outputs.mutation }}
+      mutation-python: ${{ steps.pick.outputs.mutation-python }}
+      macos: ${{ steps.pick.outputs.macos }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pick the areas the change needs
+        id: pick
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -o pipefail
+          git show "HEAD^1:scripts/ci/pick-checks.py" > "$RUNNER_TEMP/pick-checks.py"
+          python3 -I -B "$RUNNER_TEMP/pick-checks.py" --repo . "$BASE_SHA" "$HEAD_SHA" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  # The desktop's deciding-line mutants (desktop-mutants.yml): picked by a change to the desktop's code or to the mutant scripts.
+  area-desktop-mutants:
+    needs: pick-advisory
+    if: needs.pick-advisory.outputs.desktop-mutants == 'true'
+    uses: ./.github/workflows/desktop-mutants.yml
+
+  # The mutants a pull request runs are the ones that take minutes: the plan (how many mutants its Rust lines make), the protocol crate that has a workspace of its own, and the
+  # Python scripts. The shards of the Rust crates and the web client's mutants are not run for a pull request any more (agency#3083): three runners cannot serve them in the time of a pull request. The workflows skip a train branch themselves, and a red one is read by whoever reads the checks.
+  area-mutation-rust:
+    needs: pick-advisory
+    if: needs.pick-advisory.outputs.mutation == 'true'
+    uses: ./.github/workflows/mutation-rust.yml
+    with:
+      shards: false
+
+  # The mutants of the Python lines the pull request changes in scripts/ci (mutation-python.yml).
+  area-mutation-python:
+    needs: pick-advisory
+    if: needs.pick-advisory.outputs.mutation-python == 'true'
+    uses: ./.github/workflows/mutation-python.yml
+
+  # The Rust tests on macOS, for the code that only macOS compiles (macos.yml).
+  area-macos:
+    needs: pick-advisory
+    if: needs.pick-advisory.outputs.macos == 'true'
+    uses: ./.github/workflows/macos.yml

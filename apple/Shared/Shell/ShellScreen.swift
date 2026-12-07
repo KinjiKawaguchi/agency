@@ -20,8 +20,9 @@ struct ShellScreen: View {
             TalkScreen(talk: talkKit, openConversation: Bindable(model.router).openConversation, onSignInAgain: signInAgain)
         case .organization:
             OrganizationScreen(
-                orgChart: session.orgChart, tickets: session.tickets, outcomes: session.outcomes, costs: session.costs, talk: talkKit, page: Bindable(model.router).organizationPage,
-                unitToOpen: Bindable(model.router).unitToOpen, onOpenConversation: { model.router.showConversation($0) }, onSignInAgain: signInAgain
+                orgChart: session.orgChart, unitPage: session.unitPage, talk: talkKit,
+                unitToOpen: Bindable(model.router).unitToOpen, onOpenConversation: { model.router.showConversation($0) },
+                onOpenRequest: { model.router.openRequest($0) }, onOpenInbox: { model.router.openInbox() }, onSignInAgain: signInAgain
             )
         case .settings:
             SettingsEntry(
@@ -31,7 +32,8 @@ struct ShellScreen: View {
                 confirmation: session.desk.confirmation,
                 widgets: session.widgets.preferences,
                 devices: session.devices,
-                nodeSpeed: session.evaluation.nodeSpeed,
+                nodeSpeed: session.nodeSpeed,
+                subscriptions: session.nodeSubscriptions,
                 voice: session.voice,
                 nodeSendsPushKinds: session.nodeSendsPushKinds,
                 pushKinds: session.offeredPushKinds,
@@ -53,11 +55,11 @@ struct ShellScreen: View {
         if session.orgChart.hasUnits { seeInOrg = { router.openUnit(org: $0.org, unit: $0.unit) } }
         return TalkKit(
             store: session.talk, outbox: outbox, deviceCustody: signer?.custody, voice: VoiceKit(input: PlatformSpeechInput.shared, settings: session.voice, openSettings: { [router = model.router] in router.openSettings(row: .voice) }),
-            seeInOrg: seeInOrg
+            seeInOrg: seeInOrg, devices: session.devices, openDevices: { [router = model.router] in router.openSettings(row: .devices) }
         ) { agent in
             ConversationStore(
                 org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,
-                drafts: drafts
+                drafts: drafts, ownDevice: .current
             )
         }
     }

@@ -4,12 +4,14 @@
 //! subtree, never used unattended.
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::orgs::{load, receive};
+use crate::orgs::{is_root, load, receive};
 use crate::ports::PeerError;
 use crate::read_auth::sign_for_peer;
 use crate::reorganize::{self, Reorganization};
 use crate::routes;
+use crate::unit_versions::mark;
 use agency_proto::org::{OrgDefinition, SignedOrg};
+use agency_proto::root_change::{PendingRootAnswer, RootAnswer};
 use agency_proto::unit_keys::Delegation;
 use agency_proto::{Id, PublicKey, Signed};
 
@@ -31,31 +33,75 @@ pub fn keys_need_presence(node: &Node) -> bool {
     node.root_keys().needs_presence()
 }
 
+/// What the root's node did with a version a unit's key signed.
+#[derive(Debug)]
+pub enum Sent {
+    /// It marked the version, and this node keeps it.
+    Marked(Box<SignedOrg>),
+    /// It holds the version for its owner to sign (a version of an agent's key that adds a person, a device or a
+    /// delegation, or goes past a limit), under this handle.
+    Held(PendingRootAnswer),
+}
+
 /// Applies `change` below `unit` of `org` as one version signed by the unit's key, has the root's node mark it, and
 /// keeps the marked version. When the root's node is further on, this node takes the versions in between and signs
 /// the change again on the newest, once.
 pub async fn apply(node: &Node, org: &Id, unit: &Id, change: &Reorganization) -> Result<SignedOrg> {
+    let sent = send(node, org, |current| signed(node, current, unit, change)).await?;
+    match sent {
+        Sent::Marked(doc) => Ok(*doc),
+        Sent::Held(_) => Err(Error::internal(
+            "the root's node held a version of a person's key",
+        )),
+    }
+}
+
+/// Sends the version `sign` makes of the newest version this node holds to the root's node, and keeps what it marks.
+/// When the root's node is further on, the versions in between are taken and `sign` is asked again, once.
+pub(crate) async fn send(
+    node: &Node,
+    org: &Id,
+    sign: impl Fn(&SignedOrg) -> Result<SignedOrg>,
+) -> Result<Sent> {
+    if is_root(node, &load(node, org)?) {
+        return send_here(node, org, sign);
+    }
     let root_node = root_node(node, org)?;
     let mut is_first = true;
     loop {
-        let current = load(node, org)?;
-        let doc = signed(node, &current, unit, change)?;
+        let doc = sign(&load(node, org)?)?;
         let path = routes::unit_versions(org);
         match node
             .peers()
             .post_unit_version(&root_node, &path, &doc)
             .await
         {
-            Ok(marked) => {
-                receive(node, marked.clone()).await?;
-                return Ok(marked);
+            Ok(RootAnswer::Signed(marked)) => {
+                receive(node, (*marked).clone()).await?;
+                return Ok(Sent::Marked(marked));
             }
+            Ok(RootAnswer::Pending(held)) => return Ok(Sent::Held(held)),
             Err(PeerError::Status { status: 409, .. }) if is_first => {
                 is_first = false;
                 take_newer(node, &root_node, org).await?;
             }
             Err(error) => return Err(refused(&root_node, error)),
         }
+    }
+}
+
+/// `send` on the node that holds the org's root key: no route, no peer. It makes the checks and the mark the root's route
+/// makes (`unit_versions::mark`, the one function behind that route), so a version is judged the same wherever its holder
+/// runs, and the mark is kept here as `mark` publishes it. A version that is no longer the next one (a command of the
+/// root's own got in between) is refused as the route refuses it (409): the holder runs the command again.
+fn send_here(
+    node: &Node,
+    org: &Id,
+    sign: impl Fn(&SignedOrg) -> Result<SignedOrg>,
+) -> Result<Sent> {
+    match mark(node, org, sign(&load(node, org)?)?)? {
+        RootAnswer::Signed(marked) => Ok(Sent::Marked(marked)),
+        RootAnswer::Pending(held) => Ok(Sent::Held(held)),
     }
 }
 

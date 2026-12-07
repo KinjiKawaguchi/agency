@@ -250,6 +250,7 @@ fn units_of(
             head: unit.head.clone(),
             team: unit.team.as_ref().map(|place| ChartTeam {
                 node: place.node.clone(),
+                talk_custody: body.talk_custody(&unit.id).unwrap_or_default(),
             }),
             holds: ChartHolds {
                 people: holds[at].0,

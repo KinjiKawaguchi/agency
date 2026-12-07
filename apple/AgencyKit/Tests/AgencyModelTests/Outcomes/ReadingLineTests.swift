@@ -10,31 +10,59 @@ struct ReadingLineTests {
 
     private func line(_ index: Int) -> ReadingLine {
         let reading = readings[index]
-        return ReadingLine(reading: reading, team: "App", kpi: kpis.first { $0.id == reading.kpi })
+        return ReadingLine(reading: reading, kpi: kpis.first { $0.id == reading.kpi })
     }
 
     @Test("a ready reading gives the two numbers and the change, the movement, the line that it is not a cause, and what cannot be told apart")
     func ready() throws {
         let line = line(0)
-        #expect(line.epic == "Persistent sessions" && line.team == "App" && line.kpi == "Activation")
+        #expect(line.epic == "Persistent sessions" && line.teamID == readings[0].team && line.kpi == "Activation")
         #expect(line.headline == "完了の前 40%（2026年10月15日）→ 完了のあと 44%（2026年11月10日）")
         let movement = try #require(line.movement)
         #expect(movement.direction == .rose && movement.tone == .better)
         #expect(movement.text == "上がった +4ポイント（+10%）良い方")
         #expect(line.note == "完了のあとで数値が動きました。この仕事が動かしたとは言えません。")
-        #expect(line.overlap == "同じ期間に完了した次の仕事とは区別できません: app#12")
+        #expect(line.overlap(titleOf: { $0 }) == "同じ期間に完了した次の仕事とは区別できません: app#12")
+        #expect(line.overlap(titleOf: { _ in "Search" }) == "同じ期間に完了した次の仕事とは区別できません: Search", "the works are named by the titles the caller gives")
+    }
+
+    @Test("the movement says the direction, the change, the node's share as a whole percent with its sign, and better or worse; a share written as 0% has no sign, and none given says none")
+    func movementText() throws {
+        func text(_ before: Double, _ after: Double, ratio: Double?) throws -> String? {
+            let ratioField = ratio.map { #","changeRatio":\#($0)"# } ?? ""
+            let json = #"""
+            {"team":"app","epic":"e","kpi":"activation","shippedOn":"2026-11-10","state":"ready","before":{"kpi":"activation","date":"2026-11-01","value":\#(before),"source":{"kind":"manual"},"enteredAt":"2026-11-02T00:00:00Z","enteredBy":"owner"},"after":{"kpi":"activation","date":"2026-11-20","value":\#(after),"source":{"kind":"manual"},"enteredAt":"2026-11-21T00:00:00Z","enteredBy":"owner"},"change":\#(after - before)\#(ratioField),"overlapping":[]}
+            """#
+            return ReadingLine(reading: try JSONDecoder().decode(AimReading.self, from: Data(json.utf8)), kpi: kpis.first { $0.id == "activation" }).movementText
+        }
+        #expect(try text(40, 45, ratio: 0.125) == "上がった +5ポイント (+13%)良い方")
+        #expect(try text(45, 40, ratio: -0.111) == "下がった \u{2212}5ポイント (\u{2212}11%)悪い方")
+        #expect(try text(40, 45, ratio: 0.0000001) == "上がった +5ポイント (0%)良い方")
+        #expect(try text(40, 45, ratio: nil) == "上がった +5ポイント良い方")
+        #expect(try text(40, 40, ratio: 0) == "変わらず 0ポイント (0%)", "the web writes the zero change and the share of an unchanged reading too")
+        #expect(try text(40, 40, ratio: nil) == "変わらず 0ポイント")
+    }
+
+    @Test("the line under the epic names the aim, and the day the work shipped when the answer has one")
+    func aim() throws {
+        let line = line(0)
+        let shipped = try #require(readings[0].shippedOn)
+        #expect(line.aim == "狙い: Activation · \(OutcomeFormat.day(shipped)) 完了")
+        let undated = try JSONDecoder().decode(AimReading.self, from: Data(#"{"team":"app","epic":"app#1","kpi":"x","state":"notShipped"}"#.utf8))
+        #expect(ReadingLine(reading: undated, kpi: nil).aim == "狙い: x", "no day: nothing in its place")
+        #expect(ReadingLine(reading: undated, kpi: nil).epicRef == "app#1")
     }
 
     @Test("with the day the node made the readings, the days of that year are the short date")
     func shortDays() {
-        let line = ReadingLine(reading: readings[0], team: "App", kpi: kpis[1], today: "2026-11-24")
+        let line = ReadingLine(reading: readings[0], kpi: kpis[1], today: "2026-11-24")
         #expect(line.headline == "完了の前 40%（10月15日）→ 完了のあと 44%（11月10日）")
     }
 
     @Test("a ready reading without an overlap says none, and an epic the view no longer lists is named by its reference")
     func readyAlone() {
         let reading = readings[0]
-        #expect(ReadingLine(reading: readings[1], team: "App", kpi: kpis[1]).epic == "app#12")
+        #expect(ReadingLine(reading: readings[1], kpi: kpis[1]).epic == "app#12")
         #expect(readings[0].overlapping == ["app#12"] && reading.state == .ready)
     }
 
@@ -42,13 +70,13 @@ struct ReadingLineTests {
     func missing() {
         let sentences = (2..<readings.count).map { line($0) }
         for line in sentences {
-            #expect(line.movement == nil && line.note == nil && line.overlap == nil, Comment(rawValue: line.headline))
+            #expect(line.movement == nil && line.note == nil && line.overlapping.isEmpty, Comment(rawValue: line.headline))
             #expect(!line.headline.contains(where: \.isNumber) || line.headline.contains("日") || line.headline.contains("/"), Comment(rawValue: line.headline))
         }
         #expect(sentences[0].headline == "まだ完了していないため、比べる対象がありません。")
         #expect(sentences[1].headline == "完了した日が分からないため、比べられません。")
-        #expect(sentences[2].headline.hasPrefix("完了の前の 90 日に数値がありません。") && sentences[2].headline.hasSuffix("以前の日付の数値があれば読めます。"))
-        #expect(sentences[3].headline == "完了のあとの 90 日に数値がなく、比べられません。あとから数値が入っても読めません。")
+        #expect(sentences[2].headline.hasPrefix("完了の前の 90 日に数値がありません。") && sentences[2].headline.hasSuffix("以前の日付の数値を入れてください。"))
+        #expect(sentences[3].headline == "完了のあとの 90 日に数値がなく、比べられません。これから入れても読めません。")
         #expect(sentences[4].headline.hasPrefix("まだ早すぎます。変化が出るまで 14 日かかります。") && sentences[4].headline.hasSuffix("から読めます。"))
         #expect(sentences[5].headline.hasPrefix("完了の前後の数値が足りません: "))
     }
@@ -61,27 +89,20 @@ struct ReadingLineTests {
         #expect(AimReading.windowDays == 90 && AimReading.settleDays == 14)
     }
 
-    @Test("a reading tells nothing to do: this app cannot enter numbers")
-    func tellsNothingToDo() {
-        for index in 2..<readings.count {
-            #expect(!line(index).headline.contains("入れてください"), Comment(rawValue: line(index).headline))
-        }
-    }
-
     @Test("the days a reading names are read in Japanese")
     func days() throws {
         let tooEarly = try #require(readings.first { $0.state == .tooEarly })
         let expected = OutcomeFormat.day(try #require(tooEarly.readableFrom))
-        #expect(ReadingLine(reading: tooEarly, team: "App", kpi: nil).headline.contains(expected))
+        #expect(ReadingLine(reading: tooEarly, kpi: nil).headline.contains(expected))
         #expect(expected.contains("年"))
     }
 
     @Test("a state a newer node has, or a ready reading without its numbers, claims nothing")
     func unreadable() throws {
         let unknown = try JSONDecoder().decode(AimReading.self, from: Data(#"{"team":"app","epic":"app#1","kpi":"x","state":"someday"}"#.utf8))
-        #expect(ReadingLine(reading: unknown, team: "App", kpi: nil).headline == Ja.Outcomes.unreadable)
+        #expect(ReadingLine(reading: unknown, kpi: nil).headline == Ja.Outcomes.unreadable)
         let bare = try JSONDecoder().decode(AimReading.self, from: Data(#"{"team":"app","epic":"app#1","kpi":"x","state":"ready"}"#.utf8))
-        let line = ReadingLine(reading: bare, team: "App", kpi: nil)
+        let line = ReadingLine(reading: bare, kpi: nil)
         #expect(line.headline == Ja.Outcomes.unreadable && line.movement == nil && line.note == nil)
     }
 
@@ -90,7 +111,7 @@ struct ReadingLineTests {
     func noCause() {
         let said = (0..<readings.count).flatMap { index -> [String] in
             let line = line(index)
-            return [line.headline, line.note, line.overlap].compactMap { $0 }
+            return [line.headline, line.note, line.overlap(titleOf: { $0 })].compactMap { $0 }
         } + [
             Ja.Outcomes.note, Ja.Outcomes.movement("上がった", change: "+1", ratio: "+10%", tone: Ja.Outcomes.better), Ja.Outcomes.noNumber,
             Ja.Outcomes.unreadable, Ja.Outcomes.rose, Ja.Outcomes.fell, Ja.Outcomes.unchanged, Ja.Outcomes.better, Ja.Outcomes.worse,

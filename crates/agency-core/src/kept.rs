@@ -86,6 +86,7 @@ fn already_kept(node: &Node, record: &DecisionRecord, envelope: &Envelope) -> Re
     let logged = node
         .store()
         .recent_decisions(usize::MAX)
+        .map_err(|_| could_not_keep())?
         .into_iter()
         .find(|one| one.id == envelope.id);
     if logged
@@ -97,6 +98,7 @@ fn already_kept(node: &Node, record: &DecisionRecord, envelope: &Envelope) -> Re
     if let Some(parcel) = node
         .store()
         .pending_parcels()
+        .map_err(|_| could_not_keep())?
         .into_iter()
         .find(|parcel| parcel.id == id)
     {
@@ -113,6 +115,7 @@ fn already_kept(node: &Node, record: &DecisionRecord, envelope: &Envelope) -> Re
     if let Some(parcel) = node
         .store()
         .refused_parcels()
+        .map_err(|_| could_not_keep())?
         .into_iter()
         .find(|parcel| parcel.id == id)
     {
@@ -153,11 +156,12 @@ fn note_relayed_for(node: &Node, id: &EnvelopeId, relayed_for: Option<RelayedFor
         return;
     };
     let _intake = node.intake();
-    let logged = node
-        .store()
-        .recent_decisions(usize::MAX)
-        .into_iter()
-        .find(|one| &one.id == id);
+    // The decision was applied already. A log that cannot be read is left as it is, and the note is lost, as it is
+    // when the record cannot be replaced.
+    let Ok(records) = node.store().recent_decisions(usize::MAX) else {
+        return;
+    };
+    let logged = records.into_iter().find(|one| &one.id == id);
     if let Some(record) = logged {
         let _ = node.store().replace_decision(&DecisionRecord {
             relayed_for: Some(relayed_for),

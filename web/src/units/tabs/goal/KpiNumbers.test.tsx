@@ -4,6 +4,9 @@ import { createApiClient } from '../../../api/client'
 import type { Outcomes } from '../../../api/outcomesApi'
 import { currentQueryClient, renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
+import { warmUnitPages } from '../../../test/warmPages'
+
+beforeAll(() => warmUnitPages())
 
 const NOW = new Date('2026-11-24T12:00:00Z')
 
@@ -81,7 +84,7 @@ describe('entering a number', () => {
   it.each([
     [409, 'This measure already has 5,000 numbers, the most the node keeps.'],
     [403, 'Only the owner can enter numbers.'],
-    [400, 'The node refused it: not a day'],
+    [400, 'The node did not accept it: “not a day”'],
   ])('says the node’s refusal %s in the old page’s words', async (status, says) => {
     const user = userEvent.setup()
     open({ answer: () => Response.json({ error: 'not a day' }, { status }) })
@@ -164,11 +167,13 @@ describe('entering a number', () => {
     expect(outcomes.length).toBeGreaterThan(0)
     const readAt = outcomes.map((query) => query.state.dataUpdatedAt)
     const chartAt = client.getQueryState(['org-chart', 'acme'])?.dataUpdatedAt
+    // The tab reads the readings itself, so they are read again at once and are not left marked: that they were read again is the test.
+    const readingsAt = client.getQueryState(['readings', 'acme'])?.dataUpdatedAt
     await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
     await user.type(kpi.getByLabelText('Number'), '45')
     await user.click(kpi.getByRole('button', { name: 'Save' }))
     await screen.findByText(/^Saved 45%/)
-    expect(client.getQueryState(['readings', 'acme'])?.isInvalidated).toBe(true)
+    await waitFor(() => expect(client.getQueryState(['readings', 'acme'])?.dataUpdatedAt).not.toBe(readingsAt))
     expect(client.getQueryState(['number-history', 'acme', 'activation'])?.isInvalidated).toBe(true)
     expect(client.getQueryState(['number-history', 'acme', 'revenue'])?.isInvalidated).toBe(false)
     await waitFor(() => expect(outcomes.map((query) => query.state.dataUpdatedAt)).not.toEqual(readAt))

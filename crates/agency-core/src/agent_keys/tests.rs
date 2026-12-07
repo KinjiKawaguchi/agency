@@ -41,6 +41,7 @@ fn new(seed: u8) -> NewGrant {
         participant: "dev".into(),
         public_key: key(seed),
         days: DEFAULT_DAYS,
+        callers: Vec::new(),
     }
 }
 
@@ -119,6 +120,37 @@ fn a_grant_is_refused_for_another_team_a_reserved_name_a_bad_span_or_a_key_grant
     );
     let (two, _) = add(&config(), &grants, new(2), now()).unwrap();
     assert_eq!(two.len(), 2, "one participant may hold more than one key");
+}
+
+#[test]
+fn a_grant_keeps_the_addresses_it_takes_calls_from_as_written_back_and_refuses_one_that_does_not_parse(
+) {
+    let (_, grant) = add(
+        &config(),
+        &[],
+        NewGrant {
+            callers: vec![
+                "203.0.113.9/24".into(),
+                "203.0.113.0/24".into(),
+                "2001:db8::1".into(),
+            ],
+            ..new(1)
+        },
+        now(),
+    )
+    .unwrap();
+    assert_eq!(grant.callers, ["203.0.113.0/24", "2001:db8::1"]);
+    let (_, anywhere) = add(&config(), &[], new(2), now()).unwrap();
+    assert!(anywhere.callers.is_empty(), "no --from: from anywhere");
+    for callers in [
+        vec!["work.example".to_owned()],
+        (1..=MAX_CALLERS + 1)
+            .map(|n| format!("198.51.100.{n}"))
+            .collect(),
+    ] {
+        let refused = add(&config(), &[], NewGrant { callers, ..new(1) }, now()).unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::BadRequest);
+    }
 }
 
 #[test]

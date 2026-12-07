@@ -14,6 +14,8 @@ struct SettingsEntry: View {
     let widgets: WidgetPreferencesStore
     let devices: DevicesStore?
     let nodeSpeed: NodeSpeedStore?
+    /// The subscriptions the home node runs on, which the home node's page draws.
+    let subscriptions: NodeSubscriptionsStore
     /// What the owner chose about voice input, which the composer's microphone reads.
     let voice: VoiceSettingsStore
     let nodeSendsPushKinds: Bool?
@@ -34,6 +36,7 @@ struct SettingsEntry: View {
         }
         // The speed row says the median of the last day, as the web's does: the node is asked once the settings open.
         .task { await readSpeed() }
+        .task { await subscriptions.refresh() }
         .alert(Ja.HomeNodes.stopFailedTitle, isPresented: $cannotStopPush) {
             Button(Ja.HomeNodes.leaveAnyway, role: .destructive, action: onChangeHomeNode)
             Button(Ja.HomeNodes.cancel, role: .cancel) {}
@@ -50,7 +53,7 @@ struct SettingsEntry: View {
     private var values: SettingsValues {
         SettingsValues(
             deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
-            isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.answers[1]), voice: voice.summary
+            isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading), voice: voice.summary
         )
     }
 
@@ -122,6 +125,8 @@ struct SettingsEntry: View {
     private var nodeScreen: some View {
         Form {
             Section { SettingsHead(.node) }
+            // The cards draw their own frames: the row of the form lends them its width and nothing else.
+            Section { NodeSubscriptionsSection(store: subscriptions).listRowBackground(Color.clear) }
             HomeNodeSwitcherSections(homeNode: homeNode, nodes: nodes, onSwitch: onSwitchHomeNode, onStopPush: onStopPush)
             Section {
                 Button(Ja.Desk.changeNode, role: .destructive, action: leave).disabled(isStoppingPush)

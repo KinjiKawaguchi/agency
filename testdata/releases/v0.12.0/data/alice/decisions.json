@@ -1,0 +1,17 @@
+[
+  {
+    "id": "06fb6bb7d66da62b8043007cf2de7fe9",
+    "org": "acme",
+    "team": "app",
+    "kind": "answer",
+    "target": "r-1",
+    "payload": {
+      "text": "",
+      "choice": "yes"
+    },
+    "at": "2026-12-07T06:57:38Z",
+    "isLocal": true,
+    "by": "alice",
+    "signer": "d-062e0b930885"
+  }
+]

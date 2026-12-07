@@ -16,6 +16,8 @@ WORKFLOW = ROOT / '.github' / 'workflows' / 'mutation-rust.yml'
 ADVISORY = ROOT / '.github' / 'advisory-checks'
 # A pull request runs this workflow through pr.yml only, so its checks are named after pr.yml's job that calls it.
 CALLER = 'area-mutation-rust / '
+# A run by hand has no pull request and so no `github.base_ref`: it is judged against the default branch.
+BASE_OF_A_RUN = '${{ github.base_ref || github.event.repository.default_branch }}'
 
 
 def covers(listed: str, check: str) -> bool:
@@ -40,7 +42,13 @@ class MutationRustWorkflow(unittest.TestCase):
         step = next(step for step in plan['steps'] if step.get('id') == 'shards')
         self.assertIn('scripts/ci/mutants-shards.sh "origin/${BASE_REF}"', step['run'])
         self.assertIn('tee -a "$GITHUB_OUTPUT"', step['run'])
-        self.assertEqual(step['env']['BASE_REF'], '${{ github.base_ref }}')
+        self.assertEqual(step['env']['BASE_REF'], BASE_OF_A_RUN)
+
+    def test_every_job_is_judged_against_a_base_a_run_by_hand_has(self) -> None:
+        text = WORKFLOW.read_text()
+        self.assertEqual(text.count('github.base_ref'), text.count(BASE_OF_A_RUN), 'a bare github.base_ref is empty in a run by hand')
+        bases = [step['env']['BASE_REF'] for job in self.jobs.values() for step in job['steps'] if 'BASE_REF' in step.get('env', {})]
+        self.assertEqual(bases, [BASE_OF_A_RUN] * 4)
 
     def run_plan_step(self, script: str) -> tuple[int, str]:
         """Runs the plan step as a runner does (`bash -e {0}`, no pipefail of its own) with `script` in place of mutants-shards.sh."""
@@ -67,18 +75,25 @@ class MutationRustWorkflow(unittest.TestCase):
 
     def test_the_share_and_the_most_shards_are_set_in_one_place(self) -> None:
         env = next(step for step in self.jobs['plan']['steps'] if step.get('id') == 'shards')['env']
-        self.assertEqual((env['MUTANTS_PER_SHARD'], env['MUTANTS_MAX_SHARDS']), (5, 12))
+        self.assertEqual((env['MUTANTS_PER_SHARD'], env['MUTANTS_MAX_SHARDS']), (5, 6))
         shard_env = next(step for step in self.jobs['mutation-rust']['steps'] if 'mutants-in-diff.sh' in step.get('run', ''))['env']
         self.assertEqual(shard_env['MUTANTS_SHARD'], '${{ matrix.shard }}')
         self.assertEqual(shard_env['MUTANTS_MINUTES'], 38)
 
     def test_the_plan_and_the_shards_are_set_up_alike_and_both_leave_out_the_trains(self) -> None:
-        for name in ('plan', 'mutation-rust'):
-            with self.subTest(job=name):
-                self.assertEqual(self.jobs[name]['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
+        self.assertEqual(self.jobs['plan']['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
+        self.assertEqual(self.jobs['mutation-rust']['if'], "${{ inputs.shards && !startsWith(github.head_ref, 'train/') }}")
         plan_steps = [step.get('uses', '').split('@')[0] for step in self.jobs['plan']['steps']]
         shard_steps = [step.get('uses', '').split('@')[0] for step in self.jobs['mutation-rust']['steps']]
         self.assertEqual([step for step in shard_steps if step], [step for step in plan_steps if step], 'the plan counts mutants as the shards will take them')
+
+    def test_a_pull_request_runs_no_shards_and_the_shards_stay_for_another_caller(self) -> None:
+        # Three runners cannot serve the shards of every pull request in the time of one (agency#3083): pr-advisory.yml gives `shards: false`.
+        call = yaml.safe_load((ROOT / '.github' / 'workflows' / 'pr-advisory.yml').read_text())['jobs']['area-mutation-rust']
+        self.assertEqual(call['with'], {'shards': False})
+        declared = yaml.safe_load((ROOT / '.github' / 'workflows' / 'mutation-rust.yml').read_text())[True]['workflow_call']['inputs']['shards']
+        self.assertEqual((declared['type'], declared['default']), ('boolean', True))
+        self.assertNotIn('inputs.shards', self.jobs['client-protocol'].get('if', ''), 'the protocol crate is judged for a pull request')
 
     def test_the_plans_check_is_advisory_by_the_name_the_file_lists(self) -> None:
         listed = [line.strip() for line in ADVISORY.read_text().splitlines() if line.strip() and not line.strip().startswith('#')]
@@ -129,7 +144,7 @@ class ClientProtocolJob(unittest.TestCase):
         index = self.steps.index(look)
         for step in self.steps[index + 1:]:
             with self.subTest(step=step.get('name') or step.get('uses')):
-                self.assertEqual(step['if'], "${{ steps.touched.outputs.any == 'true' }}")
+                self.assertEqual(step['if'], "${{ steps.wanted.outputs.go == 'true' && (steps.touched.outputs.any == 'true') }}")
 
     def test_the_look_says_so_in_the_summary_when_there_is_nothing_to_judge(self) -> None:
         look = next(step for step in self.steps if step.get('id') == 'touched')

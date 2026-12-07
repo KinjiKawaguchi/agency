@@ -599,7 +599,7 @@ async fn target_changes_share_the_limit_of_aim_changes() {
         refused.message
     );
     let key = agency_proto::AccountKey::from_seed([0x41; 32]);
-    agency_core::devices::add_device_kept(&alice.node, "Phone", &key.public(), None, None).await;
+    agency_core::devices::add_device_kept(&alice.node, "Phone", &key.public(), None, None).await.unwrap();
     assert_eq!(
         held_ids(&alice).len(),
         MOST_HELD_AIMS_PER_ORG + 1,

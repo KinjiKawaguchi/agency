@@ -95,7 +95,7 @@ class TenAreasTest(unittest.TestCase):
         self.assertEqual(COMPARE.picked_by_pr_yml(runs), ['web'])
 
     def test_an_area_with_only_some_of_its_jobs_there_is_not_finished(self):
-        runs = [each for each in pr_yml_of_ten({'android'}) if each['name'] not in ('area-android-protocol', 'area-android-protocol / test')]
+        runs = [each for each in pr_yml_of_ten({'android'}) if each['name'] not in ('area-android-inbox', 'area-android-inbox / test')]
         self.assertIsNone(COMPARE.picked_by_pr_yml(runs))
 
     def test_a_missing_job_of_the_first_six_is_not_finished_even_when_the_others_are_there(self):
@@ -135,8 +135,8 @@ class NeededAreasTest(unittest.TestCase):
         self.assertEqual(COMPARE.needed_areas([run('mutation-rust / plan', 'failure')], []), {})
 
     def test_an_old_workflow_that_a_path_filter_started_needs_its_area(self):
-        needed = COMPARE.needed_areas([], ['android-client.yml', 'desktop-release.yml', 'mutation-web.yml', 'tla-model.yml', 'ci.yml'])
-        self.assertEqual(needed, {'android': ['android-client.yml'], 'desktop': ['desktop-release.yml'], 'mutation': ['mutation-web.yml'],
+        needed = COMPARE.needed_areas([], ['android-client.yml', 'release-desktop.yml', 'mutation-web.yml', 'tla-model.yml', 'ci.yml'])
+        self.assertEqual(needed, {'android': ['android-client.yml'], 'desktop': ['release-desktop.yml'], 'mutation': ['mutation-web.yml'],
                                   'proofs': ['tla-model.yml']})
 
     def test_every_workflow_is_one_the_picker_has_an_area_for(self):
@@ -180,7 +180,7 @@ class VerdictTest(unittest.TestCase):
 
 class TableTest(unittest.TestCase):
     def test_a_row_is_written_with_the_areas_in_the_picker_order(self):
-        row = COMPARE.Row(1921, '1c1e9fac0000', ['repo', 'apple'], ['repo', 'desktop', 'apple'], {'mutation': ['mutation-rust.yml'], 'desktop': ['desktop-release.yml']})
+        row = COMPARE.Row(1921, '1c1e9fac0000', ['repo', 'apple'], ['repo', 'desktop', 'apple'], {'mutation': ['mutation-rust.yml'], 'desktop': ['release-desktop.yml']})
         lines = COMPARE.table([row]).splitlines()
         self.assertEqual(lines[0], '| PR | head | picked by pr.yml | picks today | needed | verdict |')
         self.assertEqual(lines[2], '| #1921 | `1c1e9fac` | repo, apple | apple, desktop, repo | desktop, mutation | WRONG SKIP mutation (mutation-rust.yml) |')

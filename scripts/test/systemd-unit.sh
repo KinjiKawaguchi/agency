@@ -37,6 +37,7 @@ check "the PATH is the PATH of the shell, with % doubled and spaces kept" \
   'Environment="PATH=/usr/bin:/bin:/opt/my tools/bin:/opt/100%%/bin:/opt/$HOME/bin"' "$unit"
 check "the log goes to the data directory" "StandardOutput=append:${real_data//%/%%}/logs/serve.log" "$unit"
 check "it restarts" "Restart=always" "$unit"
+check "the node and what it starts have at most 4096 tasks" "TasksMax=4096" "$unit"
 check "it starts with the user manager" "WantedBy=default.target" "$unit"
 [ -d "$real_data/logs" ] || { echo "FAIL: the logs directory was not made" >&2; failures=$((failures + 1)); }
 

@@ -39,7 +39,7 @@ struct WordingTests {
 
     @Test("the tab names are the web client's navigation labels")
     func tabs() {
-        #expect([Ja.Tabs.desk, Ja.Tabs.costs] == ["インボックス", "費用"])
+        #expect(Ja.Tabs.desk == "インボックス")
     }
 
     @Test("the pairing card says how the device gets approved, by labels or by the node's command")
@@ -50,12 +50,6 @@ struct WordingTests {
             == "ノードを動かしているマシンで、「agency device-add --dir /srv/agency」を実行し、表示されたコードを確かめて承認してください。")
         #expect(Ja.Pairing.compare.contains("1 文字でも違えば承認しないでください"))
         #expect(Ja.Pairing.autoUpdate.contains("自動"))
-    }
-
-    @Test("a queued decision says how often it was tried and when it goes next")
-    func queued() {
-        #expect(Ja.Recent.queuedDetail(attempts: 0, retry: nil) == "まだ届いていません。まもなく再送します。")
-        #expect(Ja.Recent.queuedDetail(attempts: 2, retry: "3 分後") == "2 回試しました。次の再送は 3 分後 です。")
     }
 
     @Test("the words never explain a keyboard", arguments: [

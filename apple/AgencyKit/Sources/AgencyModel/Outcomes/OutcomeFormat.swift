@@ -49,16 +49,15 @@ public enum OutcomeFormat {
         }
     }
 
-    /// A change between two numbers of the unit, with its sign (`+4ポイント` for a percent, `+¥150,000` for money).
+    /// A change between two numbers of the unit, with its sign, as the web's `formatKpiChange` writes it (`testdata/kpi-change-texts.json`): `+4ポイント` for a percent, `+￥150,000` for money,
+    /// `−3` with the minus sign of the web (U+2212). A change that is written as nothing in the unit (a fraction of a yen, a thousandth of a point) has no sign, because a sign would say
+    /// a direction the number does not have.
     public static func change(_ change: Double, unit: Kpi.Unit) -> String {
-        guard change != 0 else { return value(0, unit: unit) }
-        switch unit {
-        case .money(let currency): return money(change, currency: currency, signed: true)
-        case .percent: return plain(change, fractionDigits: 2, signed: true) + Ja.Outcomes.points
-        case .count, .unknown: return plain(change, fractionDigits: 2, signed: true)
-        case .ratio: return plain(change, fractionDigits: 2, signed: true) + "×"
-        case .seconds: return (change < 0 ? "-" : "+") + DurationFormat.text(abs(change))
+        let shown = switch unit {
+        case .percent: plain(abs(change), fractionDigits: 2) + Ja.Outcomes.points
+        case .money, .count, .ratio, .seconds, .unknown: value(abs(change), unit: unit)
         }
+        return (isNothing(shown) ? "" : change > 0 ? "+" : "\u{2212}") + shown
     }
 
     /// A day `YYYY-MM-DD` as it is read in Japanese: `11月20日` in the year of `reference` (the web's short date), and with its
@@ -74,6 +73,9 @@ public enum OutcomeFormat {
     static func isNothing(_ text: String) -> Bool {
         !text.contains { $0.isASCII && $0.isNumber && $0 != "0" }
     }
+
+    /// A share written as a whole percent, as the web's `fmt.percent` does: 12.5 is "13%".
+    public static func wholePercent(_ value: Double) -> String { plain(value, fractionDigits: 0) + "%" }
 
     /// A change as a share of where it began, with its sign (`+10%`); none when it began at 0.
     public static func changeRatio(from: Double, to: Double) -> String? {

@@ -13,6 +13,7 @@ pub const TOKEN_HEADER: &str = "cf-access-token";
 pub const MAX_TOKEN_BYTES: usize = 16 * 1024;
 
 /// The sign-in the home node handed over. It is never shown, and leaves the app only in `cf-access-token`.
+#[derive(Clone)]
 pub struct Token(HeaderValue);
 
 impl Token {
@@ -27,6 +28,13 @@ impl Token {
         // Kept out of the HTTP stack's own logs and debug output.
         value.set_sensitive(true);
         Ok(Self(value))
+    }
+}
+
+impl Token {
+    /// The token's text, for a store that keeps it between runs. It is a secret: it goes nowhere else.
+    pub fn expose(&self) -> &str {
+        self.0.to_str().unwrap_or_default()
     }
 }
 

@@ -29,7 +29,7 @@ pub struct Delegation {
 }
 
 /// The unit and every unit below it, in `definition`.
-pub(crate) fn subtree(definition: &OrgDefinition, unit: &Id) -> HashSet<Id> {
+pub fn subtree(definition: &OrgDefinition, unit: &Id) -> HashSet<Id> {
     let mut found: HashSet<Id> = HashSet::from([unit.clone()]);
     loop {
         let more: Vec<Id> = definition
@@ -253,6 +253,15 @@ pub fn check_unmarked(current: &SignedOrg, next: &SignedOrg) -> Result<Id, Strin
     // neither is to go because of the other.
     if next.signer != delegation.account || !next.verify_unit(&delegation.public_key) {
         return Err(format!("not signed by the key of unit {unit}"));
+    }
+    // The root (its key, the recovery key and a recovery that waits, the sequencer key, the delegations, this one's
+    // too) is the root key's alone. `residual` keeps it as well; this line refuses it first, by name, and is the one
+    // the Kani harness of `proofs/unit_root.rs` holds, since the residual's hash sets are past what the verifier
+    // finishes.
+    if next.body.root != now.root {
+        return Err(format!(
+            "a version signed by the key of unit {unit} changes nothing of the root"
+        ));
     }
     check_subtree_change(now, &next.body, &unit, delegation)?;
     Ok(unit)

@@ -46,12 +46,12 @@ afterEach(() => {
   cleanup()
 })
 
-/** Waits until nothing shows it is busy and no new path was asked for during a short while, at most three seconds. */
-async function settle(paths: ReadonlySet<string>): Promise<void> {
+/** Waits until nothing shows it is busy and no new path was asked for during a short while, at most three seconds; with `wanted`, not before that path was asked for. */
+async function settle(paths: ReadonlySet<string>, wanted?: string): Promise<void> {
   const until = Date.now() + 3000
   let quietSince = Date.now()
   let seen = paths.size
-  while (Date.now() < until && Date.now() - quietSince < 200) {
+  while (Date.now() < until && (Date.now() - quietSince < 200 || (wanted !== undefined && !paths.has(wanted)))) {
     await new Promise((resolve) => setTimeout(resolve, 25))
     if (paths.size !== seen || document.querySelector('[aria-busy="true"]') !== null) {
       seen = paths.size
@@ -61,7 +61,7 @@ async function settle(paths: ReadonlySet<string>): Promise<void> {
 }
 
 /** The app at the address, against a node that answers the surface's path with the bytes. */
-async function render(surface: Surface, address: string, body: Body, status: number): Promise<{ container: HTMLElement; paths: Set<string> }> {
+async function render(surface: Surface, address: string, body: Body, status: number, isAsked = false): Promise<{ container: HTMLElement; paths: Set<string> }> {
   const node = createTestNode(FULL_NODE)
   const paths = new Set<string>()
   const client = createApiClient(async (request) => {
@@ -71,7 +71,7 @@ async function render(surface: Surface, address: string, body: Body, status: num
     return new Response(status === 204 || status === 205 || status === 304 ? null : (body as BodyInit), { status, headers: { 'content-type': 'application/json' } })
   })
   const { container } = renderApp({ path: address, node, client, ...(isFirstPage(address) ? { enrolled: false, keyStore: memoryKeyStore() } : { enrolled: true }) })
-  await settle(paths)
+  await settle(paths, isAsked ? surface.path : undefined)
   return { container, paths }
 }
 
@@ -110,7 +110,7 @@ function inputsOf(surface: Surface): Input[] {
 describe('every screen that shows a call is asked for its path', () => {
   it.each(SURFACES.filter((surface) => SCREENS[surface.name] !== undefined).map((surface) => [surface.name, surface] as const))('%s', async (_name, surface) => {
     for (const address of SCREENS[surface.name] ?? []) {
-      const { paths } = await render(surface, address, write(surface.fixtures[0] ?? null), 200)
+      const { paths } = await render(surface, address, write(surface.fixtures[0] ?? null), 200, true)
       expect(paths, `${address} does not ask for ${surface.path}`).toContain(surface.path)
       cleanup()
     }

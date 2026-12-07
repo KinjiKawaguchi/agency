@@ -22,6 +22,7 @@ import kotlinx.serialization.Serializable
     val last: LastEntry? = null,
     val unread: Long? = null,
     val hit: SearchHit? = null,
+    val takesCustody: List<String>? = null,
 ) {
     val key: ConversationKey get() = ConversationKey(org, team, talkWith)
 }

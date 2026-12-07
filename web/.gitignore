@@ -1,7 +1,9 @@
 node_modules
 dist/
 e2e-results/
+e2e-results-*/
 e2e-report/
+e2e-report-*/
 e2e-nodes-results/
 e2e-screenshots/
 e2e-browsers-results/

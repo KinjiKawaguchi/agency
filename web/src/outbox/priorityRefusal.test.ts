@@ -9,6 +9,14 @@ describe('which refusal of a priority the page has words for', () => {
     expect(refusalOf(status, reason)).toBe(refusal)
   })
 
+  it('goes by the code when the node gives one, and by its words only when it gives none', () => {
+    expect(refusalOf(400, 'a priority made before the last one', 'newerDecisionApplied')).toBe('newer')
+    expect(refusalOf(400, 'a newer decision for this item was already applied', 'invalid')).toBeUndefined()
+    expect(refusalOf(409, 'x', 'newerDecisionApplied')).toBeUndefined()
+    expect(refusalOf(403, 'x', 'newerDecisionApplied')).toBe('owner')
+    expect(refusalOf(404, 'x', 'invalid')).toBe('harness')
+  })
+
   it.each([
     [400, 'the team’s node runs release 0.2.0, which does not have a ticket’s priority being set; it needs an update'],
     [400, 'malformed priority'],

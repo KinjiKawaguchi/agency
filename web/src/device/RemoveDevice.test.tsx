@@ -86,6 +86,18 @@ describe('removing one of the account’s devices', () => {
     expect(within(panel).getByText(/This is the device you are using\. After it is removed, this browser can no longer sign with this key, and the key cannot be added again\. The browser then makes a new key, which has to be added as a new device\./)).toBeInTheDocument()
   })
 
+  it('says the device is removed and only the new key failed, in the browser’s words, when the browser cannot keep a new key', async () => {
+    const user = userEvent.setup()
+    const node = withLaptop()
+    const failing = { load: testKeyStore().load, save: () => Promise.reject(new Error('The key store is full.')) }
+    renderApp({ path: '/devices', node, enrolled: true, keyStore: failing })
+    await user.click(await screen.findByRole('button', { name: 'Remove Browser' }))
+    await confirmRemoval(user)
+    expect(await screen.findByText('The device is removed, but this browser could not make a new key: The key store is full.')).toBeInTheDocument()
+    expect(screen.queryByText(/Could not remove the device/)).not.toBeInTheDocument()
+    expect(await listedBy(node)).toEqual([['acme', ['Work laptop']]])
+  })
+
   it('makes a new key when this browser removes itself, and offers to add that one, never the revoked key', async () => {
     const user = userEvent.setup()
     const node = withLaptop()
@@ -143,7 +155,7 @@ describe('removing one of the account’s devices', () => {
     renderApp({ path: '/devices', node, client: refusing, enrolled: true })
     await user.click(await screen.findByRole('button', { name: 'Remove Work laptop' }))
     await confirmRemoval(user)
-    expect(await screen.findByText('Could not remove the device: The root refused it.')).toBeInTheDocument()
+    expect(await screen.findByText('Could not remove the device. The node did not accept it: “The root refused it.”')).toBeInTheDocument()
     expect(await listedBy(node)).toEqual([['acme', ['Browser', 'Work laptop']]])
   })
 
@@ -166,7 +178,7 @@ describe('removing one of the account’s devices', () => {
     const panel = await screen.findByRole('group', { name: 'Remove Browser?' })
     isReduced = true
     await confirmRemoval(user, within(panel))
-    expect(await screen.findByText(/Could not remove the device: Browser is your only device in acme/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Could not remove the device\. Browser is your only device in acme/)).toBeInTheDocument()
     expect(changes).toBe(0)
     expect(await listedBy(node)).toEqual([['acme', ['Browser', 'Work laptop']]])
   })

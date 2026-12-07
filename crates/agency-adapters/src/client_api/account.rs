@@ -65,7 +65,10 @@ async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) ->
     if let Admitted::Guest(guest) = &admitted {
         return respond(agency_core::guest_reads::me(&api.node, guest));
     }
-    let mut answer = me(&api.node);
+    let mut answer = match me(&api.node) {
+        Ok(answer) => answer,
+        Err(error) => return respond::<agency_proto::client::Me>(Err(error)),
+    };
     if is_owner_request(&api, &admitted) {
         let listed = home_nodes(&api.node.config()).0;
         answer.home_nodes = (!listed.is_empty()).then_some(listed);
@@ -90,8 +93,11 @@ async fn get_decisions(
         Some(Ok(limit)) => Some(limit),
         Some(Err(_)) => return refuse(StatusCode::BAD_REQUEST, "limit must be a number"),
     };
-    let log = agency_core::client::decision_log_of(&api.node, &caller_of(&admitted), limit);
-    json_response(StatusCode::OK, &log)
+    respond(agency_core::client::decision_log_of(
+        &api.node,
+        &caller_of(&admitted),
+        limit,
+    ))
 }
 
 /// One decision of the account with where it is now, which a client that sent it reads until it is applied,

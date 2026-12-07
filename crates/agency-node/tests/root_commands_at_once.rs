@@ -97,8 +97,8 @@ fn root_commands_at_once_each_keep_their_change_in_a_version_of_its_own() {
         "one version for each command"
     );
     for version in 2..=current.body.version {
-        let doc = store.load_org_version(&org, version).unwrap();
-        let before = store.load_org_version(&org, version - 1).unwrap();
+        let doc = store.load_org_version(&org, version).unwrap().unwrap();
+        let before = store.load_org_version(&org, version - 1).unwrap().unwrap();
         assert_eq!(
             doc.body.prev.as_deref(),
             Some(before.digest().as_str()),

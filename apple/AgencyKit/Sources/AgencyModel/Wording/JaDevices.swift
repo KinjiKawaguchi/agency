@@ -7,6 +7,8 @@ extension Ja {
     public enum Devices {
         public static let title = "署名に使うブラウザとアプリ"
         public static let intro = "決定に署名するブラウザ、アプリ、コマンドラインは、それぞれ自分の鍵を持ちます。鍵はブラウザやアプリの中に残り、外へ取り出せません。決定にはこの鍵で署名します。"
+        /// Said where this device's key takes the passcode: whoever knows the passcode can sign on the device, so a lost one is removed at once.
+        public static let ifLost = "この iPhone や iPad のパスコードを知っている人は、このアプリで決定にも、ブラウザやアプリの追加と取り外しにも署名できます。なくしたときは、すぐに外して、そのあとに追加されたブラウザやアプリがないか、一覧で確かめてください。"
         public static let thisDevice = "このアプリ"
         /// The heading of the card that says whether APNs takes this phone's notices.
         public static let pushTitle = "プッシュ通知"
@@ -15,6 +17,9 @@ extension Ja {
         public static let added = "このアプリは追加済みです。決定には、このアプリの鍵で署名します。"
         public static let yourDevices = "あなたのブラウザとアプリ"
         public static let thisOne = "このアプリ"
+        /// The row of the key this app had before it was moved to a new one, while the node still lists it.
+        public static let earlierKey = "このアプリの前の鍵"
+        public static let earlierKeyExplain = "鍵を移す前にこのアプリが使っていた鍵です。もう使いません。この行から外してください。"
         public static let requests = "追加を待っているブラウザやアプリ"
         public static let noRequests = "追加を待っているブラウザやアプリはありません。"
         public static let compare = "このコードを新しいブラウザやアプリのコードと見比べてください。1 文字でも違えば、追加しないでください。"
@@ -57,7 +62,50 @@ extension Ja {
             }
         }
 
+        public static let planChanged = "承認できる組織が、画面に出したあとで変わりました。何も署名していません。表示を読み直したので、確かめてから、もう一度承認してください。"
         public static let unknownCustody = "追加を求めたブラウザやアプリが知らせた鍵の保管場所を、このアプリは知りません。アプリを更新してから、もう一度承認してください。"
+
+        /// What the home node answers when it refuses the approval of an account's first device in an org (`POST /api/devices/first`).
+        public enum FirstDevice {
+            public static func refused(status: Int, org: String) -> String {
+                switch status {
+                case 403: "\(org) の最初のブラウザやアプリは、このアプリからは追加できません。同じノードの別の組織に、Face ID などで守られた鍵で追加されているアプリが必要です。"
+                case 404: "\(org) は、このアカウントの組織ではありません。"
+                case 409: "\(org) には、すでにこのアカウントのブラウザかアプリが追加されています。そのどれかで承認してください。"
+                default: "\(org) への追加が、ノードに受け取られませんでした。追加を求め直してから、もう一度承認してください。"
+                }
+            }
+        }
+
+        /// What approving a request does, said before the tap, in the web's words (`devicesPage.plan` in `ja/devices.ts`, agency#2733).
+        public enum Plan {
+            public static func adds(_ orgs: [String]) -> String { "承認すると、\(list(orgs)) に追加されます。" }
+            public static func waits(_ orgs: [String]) -> String {
+                "\(list(orgs)) では、まだ追加されません。\(list(orgs)) に追加済みのブラウザかアプリで、そこでも承認してください。"
+            }
+            /// The orgs where the account has no device yet, which this app adds the key to through the home node.
+            public static func firsts(_ orgs: [String]) -> String {
+                "\(list(orgs)) には、まだブラウザもアプリも追加されていません。承認すると、このアプリの鍵で、最初のブラウザやアプリとして追加されます。"
+            }
+            /// This app is in none of the orgs that lack the key, so it adds nothing.
+            public static func nothingHere(_ orgs: [String]) -> String {
+                "このアプリは \(list(orgs)) に追加されていないので、ここでは承認できません。\(list(orgs)) に追加済みのブラウザかアプリで承認してください。"
+            }
+            static func list(_ orgs: [String]) -> String { orgs.joined(separator: "、") }
+        }
+
+        /// This app's own key in some of the account's orgs and not in the others (agency#2733), in the web's words (`devicesPage.lacking`).
+        public enum Lacking {
+            public static let title = "まだ追加されていない組織"
+            public static func lead(_ orgs: [String]) -> String {
+                "このアプリは、\(Plan.list(orgs)) にはまだ追加されていません。そこで決めたり、メッセージを送ったりするには、そこにも追加してください。"
+            }
+            public static func waiting(_ orgs: [String]) -> String {
+                "\(Plan.list(orgs)) への追加を待っています。承認されると、この画面は自動で切り替わります。"
+            }
+            public static func ask(_ orgs: [String]) -> String { "\(Plan.list(orgs)) にも追加を求める" }
+            public static let asking = "追加を求めています…"
+        }
 
         public static func addedAs(_ id: String) -> String { "このアプリの ID は \(id) です。" }
         public static func addedOn(_ when: String) -> String { "\(when)に追加" }
@@ -97,14 +145,19 @@ extension Ja {
             public static func last(_ label: String, orgs: String) -> String {
                 "\(label)は、\(orgs)でのただ 1 つのブラウザかアプリです。外すと、そこでは誰も署名できなくなるため、ここでは外せません。先に別のブラウザかアプリを追加してください。このノードを動かしているマシンで agency device-add を実行しても、追加できます。"
             }
-            public static func failed(_ reason: String) -> String { "ブラウザやアプリを外せませんでした: \(reason)" }
+            /// What was being done; what happened follows it with no colon of its own (`failed(because:)`).
+            public static let failed = "ブラウザやアプリを外せませんでした。"
+            public static func failed(because tail: String) -> String { failed + tail }
             /// The removal is one the app does not make (it checks first, so this is for a list that changed meanwhile).
             public static let cannotHere = "このアプリは、ここでは外せません。一覧を読み直してください。"
             /// Said when the root's node holds the removal for its owner to sign: the same sentence as for an approval, with its own verb.
             public static func pendingRoot(command: String) -> String {
                 "ここでは外すことをリクエストしました。組織の鍵のノードが署名すると有効になります。そのノードで \(command) を実行してください。"
             }
-            public static func faceIDReason(_ label: String) -> String { "ブラウザやアプリを外す: \(label)" }
+            /// What the system's sheet says: one confirmation signs the removal in every org that lists the device, so it says how many when there are several.
+            public static func faceIDReason(_ label: String, orgs: Int) -> String {
+                orgs > 1 ? "ブラウザやアプリを外す: \(label)（\(orgs) つの組織で、まとめて署名します）" : "ブラウザやアプリを外す: \(label)"
+            }
         }
 
         /// An outcome the app does not know, with no message of the node's: never a success, so it says what is known and where the result is.

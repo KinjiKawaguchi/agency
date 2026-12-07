@@ -33,7 +33,7 @@ fn the_file_the_clients_read_is_the_list() {
 
 #[test]
 fn a_code_goes_by_the_name_the_wire_gives_it() {
-    for code in RefusalCode::ALL {
+    for &code in RefusalCode::ALL {
         assert_eq!(serde_json::to_value(code).unwrap(), json!(code.as_str()));
         assert_eq!(RefusalCode::parse(code.as_str()), Some(code));
     }
@@ -66,7 +66,7 @@ fn a_code_of_400_is_for_a_malformed_input_and_a_code_of_409_for_a_state() {
     for status in [200, 401, 403, 404, 410, 429, 500, 503] {
         assert_eq!(RefusalCode::for_status(status), None, "{status}");
     }
-    for code in RefusalCode::ALL {
+    for &code in RefusalCode::ALL {
         assert!([400, 409].contains(&code.status()), "{code:?}");
     }
 }

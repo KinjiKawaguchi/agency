@@ -60,7 +60,7 @@ struct RouterStandingTests {
         #expect(router.tab == .settings && router.settings == SettingsOpen(row: .devices), "the devices are a row of the settings, which everyone has")
         let member = ShellRouter(standing: .member)
         member.open(NewsBanner(kind: .request, text: "x", count: 1, destination: .unit(UnitRoute(org: "acme", unit: "app"))))
-        #expect(member.tab == .organization && member.organizationPage == .units && member.unitToOpen == UnitRoute(org: "acme", unit: "app"))
+        #expect(member.tab == .organization && member.unitToOpen == UnitRoute(org: "acme", unit: "app"))
     }
 
     @Test("the screens come back when the node says the viewer is not a guest, and the open screen is not changed by it")

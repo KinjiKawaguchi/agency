@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 NDK = "28.2.13676358"
@@ -46,11 +47,11 @@ RELEASE = ["cargo", "build", "--locked", "--manifest-path", MANIFEST, "--release
 def build_host(output: Path, env: dict[str, str]) -> dict:
     """The library for this machine, which JVM tests load through JNA, and the Kotlin generated from it: what compiling needs."""
     target = Path(env["CARGO_TARGET_DIR"])
-    manifest, cargo = MANIFEST, RELEASE
-    # The library for this machine is not shipped either: the Kotlin generated from it is the same with or without whole-program optimization,
-    # and the JVM tests that load it call the same code. The Android libraries keep the release profile as it is.
-    unshipped = dict(env, CARGO_PROFILE_RELEASE_LTO="false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS="16")
-    host_time = run(cargo + ["--lib", "--features", "bindgen"], unshipped, output / "logs/rust-host.log")
+    manifest = MANIFEST
+    # The manifest's `host` profile: the release one without whole-program optimization, for a library that is not shipped. The Android
+    # libraries keep the release profile as it is.
+    cargo = ["cargo", "build", "--locked", "--manifest-path", MANIFEST, "--profile", "host"]
+    host_time = run(cargo + ["--lib", "--features", "bindgen"], env, output / "logs/rust-host.log")
     # The generator is a tool of the build and is not shipped: what it writes is read from the library's metadata, so the
     # release profile's whole-program optimization (a minute of linking) buys nothing for it, and the development profile
     # reuses what `cargo test --all-features` built.
@@ -58,7 +59,7 @@ def build_host(output: Path, env: dict[str, str]) -> dict:
                           "--bin", "uniffi-bindgen"], env, output / "logs/rust-generator.log")
     host = output / "host-libs"
     host.mkdir(exist_ok=True)
-    shutil.copy2(target / "release" / LIBRARY, host / LIBRARY)
+    shutil.copy2(target / "host" / LIBRARY, host / LIBRARY)
     run([str(target / "debug/uniffi-bindgen"), "generate", "--no-format", "--library",
          str(host / LIBRARY), "--language", "kotlin", "--out-dir", str(output / "generated")],
         env, output / "logs/bindgen.log")
@@ -89,7 +90,11 @@ def build_android_libraries(output: Path, env: dict[str, str]) -> dict:
 
 
 def build_native(output: Path, env: dict[str, str]) -> dict:
-    return {**build_host(output, env), **build_android_libraries(output, env)}
+    """The library for this machine (and the Kotlin made from it) and the Android libraries read nothing of each other's: each writes its own logs and builds in its
+    own profile directory of the target directory, so they build side by side. A failure of either is raised once both have ended."""
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        host, android = pool.submit(build_host, output, env), pool.submit(build_android_libraries, output, env)
+        return {**host.result(), **android.result()}
 
 
 PARTS = {"all": ("native", build_native), "host": ("host", build_host), "android": ("android-libraries", build_android_libraries)}

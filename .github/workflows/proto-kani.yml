@@ -1,17 +1,12 @@
 name: proto-kani
 
-# A run of main saves the cache the proofs restore (the build of the crate's dependencies under Kani); a pull request and a train only restore it. ci.yml does
-# not run the proofs, so main runs them here: after a push that changes this workflow, the actions it uses or the groups, whose keys and contents decide what is
-# cached, and by hand (`gh workflow run proto-kani.yml --ref main`) to renew the build, which GitHub drops after seven days without a read. A push that only
-# changes the crate needs no run of main: the crate is built again in every job whatever the cache holds.
+# A pull request runs the proofs only when it changes what they read (pick-checks.py, the area `kani`: the protocol crate, the workspace's dependencies, the groups,
+# this workflow and the actions it uses), and a merge train always does. Main runs them after every push, since `ci.yml` does not: a break across pull requests is found
+# once per merge, and the run saves the cache the proofs restore (the build of the crate's dependencies under Kani), which a pull request and a train only restore. A run by
+# hand (`gh workflow run proto-kani.yml --ref main`) renews that build, which GitHub drops after seven days without a read.
 on:
   push:
     branches: [main]
-    paths:
-      - .github/workflows/proto-kani.yml
-      - .github/actions/**
-      - scripts/ci/kani-groups.json
-      - scripts/ci/kani_groups.py
   workflow_dispatch:
   workflow_call:
 
@@ -19,21 +14,26 @@ permissions:
   contents: read
 
 concurrency:
-  # A run on main is a verdict on its commit and saves the caches: a later push does not cancel it.
-  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A new push to a pull request cancels its older run, and so does a newer push to main: a train puts several commits on main at once, and the tree of the newest
+  # holds the others. A run on main saves the caches at its end, and the newer run, which has the same key, saves them in its place. A merge group, a run by hand
+  # and a call by another workflow are verdicts on their commit: each has the commit's group and is never cancelled.
+  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani') && 'main' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani') }}
 
 jobs:
-  # One job for each group of harnesses in scripts/ci/kani-groups.json (agency#2484). There is one group: every harness runs in the same `cargo kani` on parallel threads,
-  # so that the set-up, the install and the compile of the crate are paid once and the job lasts as long as its longest harness (docs/proto-proofs.md). pr-result counts
+  # One job for each group of harnesses in scripts/ci/kani-groups.json (agency#2484). The harnesses of a group run in one `cargo kani` on parallel threads, one for each, and
+  # the groups run on runners of their own: all seven in one job on a 4-CPU runner took 2.8 to 4.7 minutes of proof, since their solvers and preparations shared the four
+  # CPUs and the longest harness took 212 s against 75 s of solving alone. A group of three harnesses on the four CPUs lasts as long as its longest (docs/proto-proofs.md). pr-result counts
   # the called workflow as a whole, so a failed group fails it. The names of the groups here are pinned to that file by scripts/test/test_kani_groups.py, and
   # each job checks that the file's groups name exactly the harnesses of the crate, so that a new harness cannot be left out.
   proto-kani:
     strategy:
       fail-fast: false
       matrix:
-        group: [all]
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-24.04' }}
+        group: [completion, chains]
+    # A hosted runner, not the slots on freccia: the job waited 64 to 90 s for a slot of `freccia-linux` in 2 of 3 runs while the Rust tests held them, and on a
+    # hosted runner it starts in 2 to 8 s and proves in the same time (job 138 and 142 s, the proof 99 to 107 s; on freccia 151 to 225 s with 94 to 167 s of proof).
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       KANI_VERSION: '0.68.0'
@@ -88,6 +88,6 @@ jobs:
           set -o pipefail
           python3 -I -B scripts/ci/kani_groups.py harness-args "$GROUP" > "$RUNNER_TEMP/harnesses"
           mapfile -t harnesses < "$RUNNER_TEMP/harnesses"
-          # One thread for each harness: the same time on a 4-CPU slot as four threads (6 runs each, 82 to 104 s of proof), and 10 % faster on a slot without a quota.
-          cargo kani -p agency-proto --lib -Z stubbing "${harnesses[@]}" --output-format terse -j 6 | tee "$RUNNER_TEMP/kani.log"
+          # One thread for each harness of the group, and no group has more than five: the four CPUs are not shared by more solvers than they have.
+          cargo kani -p agency-proto --lib -Z stubbing "${harnesses[@]}" --output-format terse -j 5 | tee "$RUNNER_TEMP/kani.log"
           python3 -I -B scripts/ci/kani_groups.py verified "$GROUP" < "$RUNNER_TEMP/kani.log"

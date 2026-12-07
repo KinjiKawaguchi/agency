@@ -116,7 +116,7 @@ async fn the_terminal_adds_the_first_device_and_only_devices_decide() {
     assert_eq!(listed["requests"][0]["label"], "Phone");
     assert_eq!(listed["orgs"][0]["devices"], json!([]));
 
-    let added = add_device(&alice.node, "Phone", &phone.public(), None).await;
+    let added = add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
     assert!(matches!(
         &added[..],
         [(org, Added::Done(result))] if org == &id("acme") && result.outcome == DeviceChangeOutcome::Applied
@@ -135,7 +135,7 @@ async fn the_terminal_adds_the_first_device_and_only_devices_decide() {
         &AccountKey::generate().public(),
         None,
     )
-    .await;
+    .await.unwrap();
     assert!(
         matches!(&again[..], [(_, Added::NeedsDevice)]),
         "the account key adds only the first device"
@@ -226,7 +226,7 @@ async fn the_cli_device_decides_only_once_added() {
         decide().await.unwrap_err().kind,
         agency_core::ErrorKind::Unauthorized
     );
-    add_device(&alice.node, "CLI", &cli.public(), None).await;
+    add_device(&alice.node, "CLI", &cli.public(), None).await.unwrap();
     decide().await.unwrap();
     assert_eq!(memory.lock().unwrap().applied[0].payload.text, "Go");
 
@@ -237,7 +237,7 @@ async fn the_cli_device_decides_only_once_added() {
         id: &stranger_id,
         key: &stranger,
     };
-    let refused = add_device(&alice.node, "Phone", &phone.public(), Some(&not_added)).await;
+    let refused = add_device(&alice.node, "Phone", &phone.public(), Some(&not_added)).await.unwrap();
     assert!(
         matches!(&refused[..], [(_, Added::NeedsDevice)]),
         "only a CLI device that was added signs later adds"
@@ -246,7 +246,7 @@ async fn the_cli_device_decides_only_once_added() {
         id: &cli_id,
         key: &cli,
     };
-    let added = add_device(&alice.node, "Phone", &phone.public(), Some(&signer)).await;
+    let added = add_device(&alice.node, "Phone", &phone.public(), Some(&signer)).await.unwrap();
     assert!(matches!(&added[..], [(_, Added::Done(_))]), "{added:?}");
     let doc = alice.node.store().load_org(&org).unwrap();
     assert!(doc
@@ -262,7 +262,7 @@ async fn a_members_devices_are_added_and_removed_through_the_roots_node() {
     common::for_bob(&alice, &memory, "r-1");
     let (laptop, phone) = (AccountKey::generate(), AccountKey::generate());
 
-    let added = add_device(&bob.node, "Laptop", &laptop.public(), None).await;
+    let added = add_device(&bob.node, "Laptop", &laptop.public(), None).await.unwrap();
     assert!(matches!(
         &added[..],
         [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Delivered
@@ -348,7 +348,7 @@ async fn a_change_waits_in_the_outbox_while_the_roots_node_sleeps() {
     let bob = joined_bob(&alice).await;
     let laptop = AccountKey::generate();
     alice.stop().await;
-    let added = add_device(&bob.node, "Laptop", &laptop.public(), None).await;
+    let added = add_device(&bob.node, "Laptop", &laptop.public(), None).await.unwrap();
     assert!(matches!(
         &added[..],
         [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Queued
@@ -480,7 +480,7 @@ async fn a_version_from_the_roots_node_is_kept_only_if_the_root_signed_it() {
             )
         })
         .unwrap();
-    let added = add_device(&bob.node, "Laptop", &AccountKey::generate().public(), None).await;
+    let added = add_device(&bob.node, "Laptop", &AccountKey::generate().public(), None).await.unwrap();
     assert!(matches!(&added[..], [(_, Added::Failed(_))]), "{added:?}");
     let after = bob.node.store().load_org(&id("acme")).unwrap();
     assert_eq!(after.body.version, before.body.version);
@@ -532,7 +532,7 @@ async fn the_account_key_adding_a_hardware_key_is_held_for_the_root_and_a_file_k
         Some(agency_proto::Custody::Hardware),
         None,
     )
-    .await;
+    .await.unwrap();
     assert!(
         matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Pending),
         "the first phone is held for the root, though alice's root key asks no presence: {added:?}"
@@ -548,7 +548,7 @@ async fn the_account_key_adding_a_hardware_key_is_held_for_the_root_and_a_file_k
         Some(agency_proto::Custody::File),
         None,
     )
-    .await;
+    .await.unwrap();
     assert!(
         matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Applied),
         "{added:?}"
@@ -576,7 +576,7 @@ async fn with_a_hardware_phone() -> (Running, AccountKey) {
         Some(agency_proto::Custody::Hardware),
         None,
     )
-    .await;
+    .await.unwrap();
     let held: Vec<String> = agency_core::pending_root::waiting(&alice.node)
         .unwrap()
         .into_iter()
@@ -668,7 +668,7 @@ async fn a_requested_device_is_added_with_the_custody_it_asked_with() {
     let request = agency_core::devices::pending_requests(&alice.node)
         .unwrap()
         .remove(0);
-    let added = agency_core::devices::add_requested_device(&alice.node, &request, None).await;
+    let added = agency_core::devices::add_requested_device(&alice.node, &request, None).await.unwrap();
     assert!(
         matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Applied),
         "{added:?}"
@@ -728,4 +728,52 @@ fn the_node_terminals_own_request_says_it_came_from_the_nodes_machine() {
     };
     let request = agency_core::devices::request_device(&opened.node, input).unwrap();
     assert_eq!(request.via, Some(agency_proto::client::RequestVia::Local));
+}
+
+/// What the device list answers: the status and the body.
+async fn device_list_answer(running: &Running) -> (StatusCode, Value) {
+    body(get(running, "/api/devices").send().await.unwrap()).await
+}
+
+#[tokio::test]
+async fn the_device_list_fails_when_an_org_cannot_be_read_and_never_leaves_it_out() {
+    let (alice, _) = alice().await;
+    let (status, list) = device_list_answer(&alice).await;
+    assert_eq!((status, list["orgs"].as_array().map(Vec::len)), (StatusCode::OK, Some(1)), "{list}");
+    let file = alice.data_dir().join("orgs").join("acme.json");
+    std::fs::write(&file, "{ not an org").unwrap();
+    let (status, answer) = device_list_answer(&alice).await;
+    assert!(status.is_server_error(), "{status} {answer}");
+    let words = answer["error"].as_str().unwrap_or_default();
+    assert!(words.contains("could not be read") && words.contains("acme.json"), "{answer}");
+    assert!(!words.contains("not an org"), "what the file holds is not in the error: {answer}");
+    assert!(!words.contains(alice.data_dir().to_str().unwrap()), "nor is the path: {answer}");
+    assert!(answer.get("orgs").is_none(), "no list at all: {answer}");
+}
+
+#[tokio::test]
+async fn the_device_list_fails_when_the_orgs_folder_cannot_be_read_and_is_not_an_empty_list() {
+    let (alice, _) = alice().await;
+    let orgs = alice.data_dir().join("orgs");
+    std::fs::remove_dir_all(&orgs).unwrap();
+    // A node with no orgs folder has no orgs.
+    let (status, list) = device_list_answer(&alice).await;
+    assert_eq!((status, list["orgs"].as_array().map(Vec::len)), (StatusCode::OK, Some(0)), "{list}");
+    // A folder that cannot be read is another thing: a file is where the folder was.
+    std::fs::write(&orgs, "").unwrap();
+    let (status, answer) = device_list_answer(&alice).await;
+    assert!(status.is_server_error(), "{status} {answer}");
+    assert!(answer["error"].as_str().unwrap_or_default().contains("could not be read"), "{answer}");
+    assert!(answer.get("orgs").is_none(), "no list at all: {answer}");
+}
+
+#[tokio::test]
+async fn the_files_the_orgs_folder_holds_beside_the_orgs_are_not_orgs_to_the_device_list() {
+    let (alice, _) = alice().await;
+    let orgs = alice.data_dir().join("orgs");
+    // The root's node keeps an index of the versions it marked beside the org, and a lock for the versions.
+    std::fs::write(orgs.join("acme.unit-marks.json"), "[]").unwrap();
+    std::fs::write(orgs.join("acme.lock"), "").unwrap();
+    let (status, list) = device_list_answer(&alice).await;
+    assert_eq!((status, list["orgs"].as_array().map(Vec::len)), (StatusCode::OK, Some(1)), "{list}");
 }

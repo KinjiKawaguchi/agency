@@ -64,6 +64,10 @@ impl LeftOutSaid {
 
 /// The TeamView of a team this node hosts, read from its runtime, with each request's `via` from this node's record.
 pub(crate) async fn runtime_view(node: &Node, hosted: &HostedTeam) -> Result<TeamView> {
+    // The runtime is handed the definition with its view, so that its harness holds it before any message has passed.
+    if let Some(definition) = node.store().load_org_shared(&hosted.org) {
+        node.runtime().offer_definition(definition);
+    }
     let view = node
         .runtime()
         .view(hosted)
@@ -129,7 +133,7 @@ pub async fn hosted_view(
     let may_message = hosted.owner == reader.id;
     // A wrong `talk` setting takes none: messages to the team's agents are off, and the owner is told so.
     let takes_custody = match may_message {
-        true => hosted.talk_custody().unwrap_or_default(),
+        true => hosted.talk_custody(definition).unwrap_or_default(),
         false => vec![],
     };
     let agent_parties = definition.map_or_else(Vec::new, |definition| {

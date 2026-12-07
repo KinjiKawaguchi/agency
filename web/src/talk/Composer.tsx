@@ -1,6 +1,6 @@
-import { Link } from '@tanstack/react-router'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { SignInExpiredError } from '../api/session'
+import { writeFailureText } from '../api/writeFailure'
 import { CannotSignError, useSigningState } from '../device/useDecide'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageText'
 import { useSignMessage } from '../device/useSignMessage'
@@ -11,6 +11,7 @@ import { IconButton } from '../icons/IconButton'
 import { isMessageIn, messageKey } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { useToast } from '../shared/Toasts'
+import { CannotSignNote } from './CannotSignNote'
 import { onWriteAgain } from './writeAgain'
 import { spokenInto } from './voice/spokenInto'
 import { useComposerVoice } from './voice/useComposerVoice'
@@ -157,12 +158,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
 
   return (
     <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
-      {signing === 'unsupported' ? <p className="muted talk-cannot">{words.cannotUnsupported}</p> : null}
-      {signing === 'not-added' ? (
-        <p className="muted talk-cannot">
-          {words.cannotAdd} <Link to="/devices">{t.desk.paper.cannotSign.add}</Link>
-        </p>
-      ) : null}
+      <CannotSignNote signing={signing} org={org} />
       {voice.interim === '' ? null : (
         <p className="talk-interim" aria-live="polite">
           {voice.interim}
@@ -205,5 +201,5 @@ export function Composer({ org, team, talkWith, label }: Props) {
 function failureOfSigning(t: ReturnType<typeof useI18n>['t'], failure: unknown): string {
   if (failure instanceof SignInExpiredError) return t.app.signInExpired.message
   if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.talk.composer.cannotUnsupported : t.talk.composer.cannotAdd
-  return t.talk.composer.notSent(failure instanceof Error ? failure.message : String(failure))
+  return writeFailureText(t, t.talk.composer.notSent, failure)
 }

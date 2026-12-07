@@ -20,11 +20,19 @@ private final class Source: TicketsSource, @unchecked Sendable {
     }
 }
 
-/// A signing that stays open until `release()`, and no longer: the test waits on this event and not on a length of time.
+/// Set when a task has returned, so that a test waits on that event.
+private final class Returned: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isSet = false
+    var isMarked: Bool { lock.withLock { isSet } }
+    func mark() { lock.withLock { isSet = true } }
+}
+
+/// A signing that stays open until `release()`, and no longer: the test waits on this event and not on a length of time. Every signing that is open when it is released ends.
 private final class SigningHold: @unchecked Sendable {
     private let lock = NSLock()
     private var isReleased = false
-    private var waiting: CheckedContinuation<Void, Never>?
+    private var waiting: [CheckedContinuation<Void, Never>] = []
 
     func wait() async {
         await withCheckedContinuation { continuation in
@@ -33,7 +41,7 @@ private final class SigningHold: @unchecked Sendable {
                 lock.unlock()
                 continuation.resume()
             } else {
-                waiting = continuation
+                waiting.append(continuation)
                 lock.unlock()
             }
         }
@@ -42,10 +50,10 @@ private final class SigningHold: @unchecked Sendable {
     func release() {
         lock.lock()
         isReleased = true
-        let continuation = waiting
-        waiting = nil
+        let continuations = waiting
+        waiting = []
         lock.unlock()
-        continuation?.resume()
+        continuations.forEach { $0.resume() }
     }
 }
 
@@ -64,7 +72,7 @@ private final class Signer: DeskSigner, @unchecked Sendable {
         if let fails { throw fails }
         lock.withLock { seen.append(decision) }
         let id = String(format: "%032x", lock.withLock { seen.count })
-        let envelope = decision.envelope(id: id, account: "alice", at: "2026-11-24T12:00:00Z")
+        let envelope = decision.envelope(id: id, account: "alice", at: Timestamp.string(from: Date()))
         try envelope.validate()
         return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
     }
@@ -97,11 +105,19 @@ struct SetPriorityTests {
         TicketsStore(source: source, signer: signer ?? self.signer, outbox: outbox, retry: .never)
     }
 
-    /// The first ticket of the screen that has a target to set a priority by, and one that has none.
+    /// Every ticket the first org's answer has, with the team that answered for it: epics, their children, and the tickets in no epic.
+    private func tickets(_ store: TicketsStore) throws -> [(team: String, ticket: Ticket)] {
+        let org = try #require(store.orgs.first)
+        let answer = try #require(org.answer)
+        return answer.teams.flatMap { team in
+            (team.epics.flatMap { [$0.ticket] + $0.children } + team.withoutEpic).map { (team: team.team, ticket: $0) }
+        }
+    }
+
+    /// The first ticket that has a target to set a priority by, and one that has none.
     private func lines(_ store: TicketsStore) throws -> (settable: TicketLine, unsettable: TicketLine) {
         let org = try #require(store.orgs.first)
-        let content = TicketsScreenContent(org)
-        let all = content.epicSections.flatMap(\.lines).flatMap { [$0.ticket] + $0.children } + content.looseSections.flatMap(\.lines)
+        let all = try tickets(store).map { TicketLine(org: org.id, team: $0.team, ticket: $0.ticket) }
         return (try #require(all.first { $0.prioritizeWith != nil }), try #require(all.first { $0.prioritizeWith == nil }))
     }
 
@@ -110,7 +126,8 @@ struct SetPriorityTests {
         let store = store(outbox())
         await store.refresh()
         let (settable, unsettable) = try lines(store)
-        #expect(settable.org == "acme" && settable.team == "app" && settable.prioritizeWith == settable.ref)
+        let ref = try #require(tickets(store).first { $0.ticket.prioritizeWith != nil }).ticket.ref
+        #expect(settable.org == "acme" && settable.team == "app" && settable.prioritizeWith == ref)
         #expect(unsettable.prioritizeWith == nil)
     }
 
@@ -215,8 +232,16 @@ struct SetPriorityTests {
         let first = Task { await store.setPriority(.high, of: ticket) }
         await waitUntil { store.settingPriority.contains(ticket.id) }
         #expect(store.settingPriority.contains(ticket.id))
-        await store.setPriority(.low, of: ticket)
+        // The second pick is a task of its own that the test waits for as an event: without the guard it would sign, queue behind the held signing and never return,
+        // and the wait then fails after its limit (with the signing released after it) instead of the test hanging.
+        let secondReturned = Returned()
+        let second = Task {
+            await store.setPriority(.low, of: ticket)
+            secondReturned.mark()
+        }
+        await waitUntil { secondReturned.isMarked }
         hold.release()
+        await second.value
         await first.value
         #expect(signer.decisions.count == 1 && signer.decisions.first?.choice == "high")
         #expect(outbox.entries.count == 1 && store.settingPriority.isEmpty)
@@ -316,7 +341,7 @@ struct SetPriorityTests {
 
         signer.fails = NodeError.sessionExpired
         await store.setPriority(.high, of: ticket)
-        #expect(store.needsSignIn && store.priorityFailure == Ja.Outbox.signInEnded)
+        #expect(store.needsSignIn && store.priorityFailure == Ja.Outbox.signInEndedUnsent)
     }
 }
 
@@ -325,7 +350,7 @@ struct PriorityWordsTests {
     @Test("the picks are the envelope's six words")
     func choices() {
         #expect(PriorityChoice.allCases.map(\.rawValue) == DecisionEnvelope.priorityChoices)
-        #expect(PriorityChoice.allCases.map(Ja.Tickets.menuEntry) == ["最優先", "高", "中", "低", "後回し", "外す（プロジェクトに従う）"])
+        #expect(PriorityChoice.allCases.map(Ja.Tickets.choiceLabel) == ["最優先", "高", "中", "低", "後回し", "優先度なし"])
     }
 
     @Test("a refusal of a priority is told in words of the app when it has them: 404, 403 and a newer decision")
@@ -409,10 +434,8 @@ struct PriorityWordsTests {
             for (name, value) in arguments { body = body.replacingOccurrences(of: "${\(name)}", with: value) }
             return body
         }
-        #expect(word("clear", in: tickets) == Ja.Tickets.clearPriority)
         #expect(word("placeholder", in: tickets) == Ja.Tickets.setPriority + "…")
         #expect(word("none", in: tickets) == Ja.Tickets.choiceLabel(.clear))
-        #expect(template("label", in: tickets, ["title": "T"]) == Ja.Tickets.pickFor("T"))
         #expect(word("notSent", in: tickets) == Ja.Tickets.notSent)
         let names: [(String, PriorityChoice)] = [("highest", .highest), ("high", .high), ("medium", .medium), ("low", .low), ("deferred", .deferred)]
         for (key, choice) in names { #expect(word(key, in: desk) == Ja.Tickets.choiceLabel(choice), "\(key)") }

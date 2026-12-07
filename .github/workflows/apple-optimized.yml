@@ -20,9 +20,11 @@ permissions:
   contents: read
 
 concurrency:
-  # A verdict on a commit of main: never cancelled by a newer one.
-  group: apple-optimized-${{ github.sha }}
-  cancel-in-progress: false
+  # After a push to main only the newest commit is tested: a train puts several commits on main at once, and a newer push cancels the run of the one before it,
+  # which the tree of the newer one holds. A night's run, a run by hand and a call by another workflow are verdicts on their commit: each has the commit's group
+  # and a push does not cancel it.
+  group: apple-optimized-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'apple-optimized' && 'main' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'apple-optimized' }}
 
 jobs:
   optimized:
@@ -41,7 +43,7 @@ jobs:
   report:
     needs: optimized
     if: failure() && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       issues: write

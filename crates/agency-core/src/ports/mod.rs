@@ -8,6 +8,7 @@ mod diagnostics;
 mod keys;
 mod notices;
 mod peers;
+mod plugin_runner;
 mod runtime;
 mod sources;
 mod store;
@@ -16,6 +17,7 @@ pub use diagnostics::{Appended, DiagnosticStore, NotAppended};
 pub use keys::{RootKeys, RootSigner, SequencerKeys, UnitMark};
 pub use notices::{Journal, Notifier};
 pub use peers::{DefinitionAccess, PeerError, Peers, ViewRead};
+pub use plugin_runner::{PluginFailure, PluginRunner};
 pub use runtime::{not_offered, TeamRuntime};
 pub use sources::{
     Behind, DeliveryError, DeliverySource, FundingSource, OpenRequest, ReleaseCut, RepoFacts,
@@ -23,10 +25,9 @@ pub use sources::{
 };
 pub use store::{
     AboutStore, AgentKeyStore, AppliedLog, AuditStore, BoundReaderStore, ClaimStore,
-    ClientsSeenStore, ConversationStore, DecisionLogStore, DeprecatedHandoffStore,
-    DeviceRequestStore, GuestStore, InviteStore, OrgStore, OutboxBell, OutboxStore, OutcomeStore,
-    OwnOriginStore, PendingRootStore, PluginStore, PushStore, ReplicaStore, ShipLedger, ShipRecord,
-    Store,
+    ClientsSeenStore, ConversationStore, DecisionLogStore, DeviceRequestStore, GuestStore,
+    InviteStore, OrgStore, OutboxBell, OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore,
+    PluginStore, PushStore, ReplicaStore, ShipLedger, ShipRecord, Store,
 };
 
 pub trait Clock: Send + Sync {
