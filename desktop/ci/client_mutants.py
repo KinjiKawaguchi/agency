@@ -183,6 +183,12 @@ cases = [
     ("cred-secret", "signin/credentials.rs", "token.expose().as_bytes()", "key.account().as_bytes()", "a_token_is_kept_and_read_back_and_forgotten"),
     ("cred-save-user", "signin/credentials.rs", ".write(&name_of(key), key.account(),", ".write(&name_of(key), \"\",", "a_token_is_kept_and_read_back_and_forgotten"),
     ("cred-discard", "signin/credentials.rs", ".delete(&name_of(key))", ".delete(\"agency-desktop-nothing\")", "a_token_is_kept_and_read_back_and_forgotten"),
+    ("ptr-undo", "signin/credentials.rs", "let _ = credentials.delete(&name_of(key));\n            return Err(StoreError::Failed);", "return Err(StoreError::Failed);", "a_token_whose_pointer_could_not_be_kept_is_taken_back"),
+    ("ptr-fail", "signin/credentials.rs", "if pointer.is_err() {", "if false {", "a_token_whose_pointer_could_not_be_kept_is_taken_back"),
+    ("ptr-guard", "signin/credentials.rs", "if kept.is_some_and(|(_, account)| account == key.account().as_bytes()) {", "if kept.is_some() {", "forgetting_a_token_forgets_the_pointer_only_when_it_points_at_that_account"),
+    ("ptr-forget", "signin/credentials.rs", "if kept.is_some_and(|(_, account)| account == key.account().as_bytes()) {", "if false {", "forgetting_a_token_forgets_the_pointer_only_when_it_points_at_that_account"),
+    ("ptr-valid", "signin/credentials.rs", "TokenKey::new(origin, &account).map_err(|_| StoreError::Failed)?;", "", "a_pointer_that_is_not_an_account_is_not_handed_out_and_a_sandbox_has_none"),
+    ("ptr-node", "signin/credentials.rs", "format!(\"agency-desktop-account:{origin}\")", "\"agency-desktop-account:\".to_owned()", "the_account_last_kept_for_a_node_is_found_by_the_node_alone"),
 ]
 
 
