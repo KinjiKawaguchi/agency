@@ -93,10 +93,11 @@ fn create_invite(
     .to_link())
 }
 
-/// The invite, if it is for this org, unused, not withdrawn, and not expired.
-pub fn open_invite(node: &Node, org: &Id, code: &str) -> Option<InviteRecord> {
+/// The invite, if it is for this org, unused, not withdrawn, and not expired; an error when its file is there and
+/// cannot be read.
+pub fn open_invite(node: &Node, org: &Id, code: &str) -> Result<Option<InviteRecord>> {
     let record = node.store().load_invite(&code_digest(code))?;
-    is_open(node, org, &record).then_some(record)
+    Ok(record.filter(|record| is_open(node, org, record)))
 }
 
 pub(crate) fn is_open(node: &Node, org: &Id, record: &InviteRecord) -> bool {
@@ -145,10 +146,10 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
     if let Some(doc) = already_joined(node, org, request)? {
         return Ok(RootAnswer::Signed(Box::new(doc)));
     }
-    open_invite(node, org, &request.code).ok_or_else(no_invite)?;
+    open_invite(node, org, &request.code)?.ok_or_else(no_invite)?;
     let _versions = crate::orgs::hold_versions(node, org)?;
     let _guard = node.write_lock().lock().await;
-    let record = open_invite(node, org, &request.code).ok_or_else(no_invite)?;
+    let record = open_invite(node, org, &request.code)?.ok_or_else(no_invite)?;
     let current = load(node, org)?;
     if current
         .body
@@ -195,7 +196,7 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
 /// account with that key: the answer it did not wait for. The request is signed by the key it names, so only the
 /// joiner can ask for it.
 fn already_joined(node: &Node, org: &Id, request: &JoinRequest) -> Result<Option<SignedOrg>> {
-    let Some(record) = node.store().load_invite(&code_digest(&request.code)) else {
+    let Some(record) = node.store().load_invite(&code_digest(&request.code))? else {
         return Ok(None);
     };
     if &record.org != org || record.used_by.as_ref() != Some(&request.account) {
@@ -279,10 +280,11 @@ pub(crate) fn take_seat(body: &mut OrgDefinition, id: &Id) -> Result<Seat> {
     Ok(body.seats.remove(at))
 }
 
-/// The invite a held join used, for signing it later: its record, still marked used by that joiner.
-pub(crate) fn held_invite(node: &Node, request: &JoinRequest) -> Option<InviteRecord> {
+/// The invite a held join used, for signing it later: its record, still marked used by that joiner; an error when its
+/// file is there and cannot be read.
+pub(crate) fn held_invite(node: &Node, request: &JoinRequest) -> Result<Option<InviteRecord>> {
     let record = node.store().load_invite(&code_digest(&request.code))?;
-    (record.used_by.as_ref() == Some(&request.account)).then_some(record)
+    Ok(record.filter(|record| record.used_by.as_ref() == Some(&request.account)))
 }
 
 /// A held join that was refused or expired gives its invite back, unless it expired too.
@@ -290,7 +292,7 @@ pub(crate) fn release_held_invite(node: &Node, held: &PendingRootChange) -> Resu
     let RootChange::Join { request } = &held.change else {
         return Ok(());
     };
-    let Some(record) = held_invite(node, &request.body) else {
+    let Some(record) = held_invite(node, &request.body)? else {
         return Ok(());
     };
     node.store().save_invite(

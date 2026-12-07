@@ -65,7 +65,7 @@ pub fn invite(node: &Node, args: Invite) -> Result<()> {
 }
 
 pub fn list(node: &Node, args: Invites) -> Result<()> {
-    let open = invites::open_invites(node, &id(&args.org)?);
+    let open = invites::open_invites(node, &id(&args.org)?)?;
     if open.is_empty() {
         println!("No open invites.");
     }

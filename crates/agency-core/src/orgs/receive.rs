@@ -42,7 +42,10 @@ pub fn read_definition(
     path: &str,
 ) -> Result<SignedOrg> {
     let doc = node.store().load_org(org);
-    let has_invite = code.is_some_and(|code| open_invite(node, org, code).is_some());
+    let has_invite = match code {
+        Some(code) => open_invite(node, org, code)?.is_some(),
+        None => false,
+    };
     if !has_invite {
         let definition = doc.as_ref().map(|doc| &doc.body);
         verify_read_once(node, definition, doc.is_some(), auth, "GET", path)?;

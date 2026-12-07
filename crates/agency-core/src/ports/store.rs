@@ -74,10 +74,12 @@ pub trait OrgStore {
 
 /// Invites, keyed by the SHA-256 of their code. The code itself is never stored.
 pub trait InviteStore {
-    fn load_invite(&self, digest: &str) -> Option<InviteRecord>;
+    /// The invite kept under `digest`: none when there is no such file, an error naming the file when there is one and
+    /// it cannot be read.
+    fn load_invite(&self, digest: &str) -> Result<Option<InviteRecord>>;
     fn save_invite(&self, digest: &str, record: &InviteRecord) -> Result<()>;
-    /// Every invite, with the digest it is kept under.
-    fn invites(&self) -> Vec<(String, InviteRecord)>;
+    /// Every invite, with the digest it is kept under, or an error when the folder or a file in it cannot be read.
+    fn invites(&self) -> Result<Vec<(String, InviteRecord)>>;
 }
 
 /// Seat claim links, keyed by the SHA-256 of their secret code. A seat's links are found by reading all of them: a
@@ -354,8 +356,10 @@ pub trait GuestStore {
     fn remove_guest(&self, email: &str) -> Result<()>;
     /// Every guest record this node keeps, or an error when the folder or a file in it cannot be read.
     fn guests(&self) -> Result<Vec<crate::guests::Guest>>;
-    /// The keys of the requests a guest was told of, like `notified` for the owner; `None` before its first pass.
-    fn guest_notified(&self, guest: &agency_proto::client::GuestRef) -> Option<Vec<String>>;
+    /// The keys of the requests a guest was told of, like `notified` for the owner; `None` before its first pass, and an
+    /// error when its file is there and cannot be read.
+    fn guest_notified(&self, guest: &agency_proto::client::GuestRef)
+        -> Result<Option<Vec<String>>>;
     fn save_guest_notified(
         &self,
         guest: &agency_proto::client::GuestRef,

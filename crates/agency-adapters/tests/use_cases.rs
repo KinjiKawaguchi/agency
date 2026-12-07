@@ -73,9 +73,13 @@ async fn invites_open_for_seven_days() {
     alice
         .clock
         .advance(Duration::days(7) - Duration::seconds(1));
-    assert!(open_invite(&alice.node, &id("acme"), &code).is_some());
+    assert!(open_invite(&alice.node, &id("acme"), &code)
+        .unwrap()
+        .is_some());
     alice.clock.advance(Duration::seconds(1));
-    assert!(open_invite(&alice.node, &id("acme"), &code).is_none());
+    assert!(open_invite(&alice.node, &id("acme"), &code)
+        .unwrap()
+        .is_none());
 }
 
 #[tokio::test]
