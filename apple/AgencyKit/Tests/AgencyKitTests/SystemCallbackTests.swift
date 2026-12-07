@@ -42,7 +42,8 @@ struct SystemCallbackTests {
         }
 
         /// Waits until `count` things were seen, and gives up only after `limit`. The main queue is served by a thread that other tests running at the same time can
-        /// hold for seconds, so the wait ends when the thing comes: a run that passes costs no more than a short one.
+        /// hold for seconds, so the wait ends when the thing comes: a run that passes costs no more than a short one. The tests drain the main actor first, so that this is the
+        /// net under them and a time is not what they rely on.
         func wait(forCount count: Int, limit: Duration = .seconds(30)) async {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 let once = Once(continuation)
@@ -57,17 +58,32 @@ struct SystemCallbackTests {
         }
     }
 
-    /// The thread the main actor runs on, which is the process's main thread where the system's main queue is served by it.
-    private static func mainActorThread() async -> ObjectIdentifier { await MainActor.run { ObjectIdentifier(Thread.current) } }
+    /// A thread by the id the operating system gives it. The id of a thread is compared, not a `Foundation.Thread` object, which is a wrapper that another run of the same thread
+    /// need not hand out again.
+    private struct ThreadId: @unchecked Sendable {
+        let id = pthread_self()
+        func isCurrent() -> Bool { pthread_equal(id, pthread_self()) != 0 }
+    }
 
-    private static func place(of thread: ObjectIdentifier, mainIs main: ObjectIdentifier) -> String { thread == main ? "main" : "other" }
+    /// The thread the main actor runs on, asked of the main actor itself.
+    private static func mainActorThread() async -> ThreadId { await MainActor.run { ThreadId() } }
+
+    /// Where the code that calls this runs: "main" on the process's main thread or on the thread the main actor ran a job on, "other" anywhere else.
+    private static func place(mainActorThread: ThreadId) -> String {
+        Thread.isMainThread || mainActorThread.isCurrent() ? "main" : "other"
+    }
+
+    /// Lets the main actor run what is queued on it: a job asked for after the work was queued runs after it, because the main actor takes them in turn. This is the way to
+    /// know the work was run, in place of a wait for a time.
+    private static func drainMainActor() async { await MainActor.run {} }
 
     @Test("a handler without a thing runs its work on the main thread, whichever thread called it")
     func toMainRunsOnMain() async {
         let seen = Seen()
         let main = await Self.mainActorThread()
-        let handler = SystemCallback.toMain { seen.add(Self.place(of: ObjectIdentifier(Thread.current), mainIs: main)) }
+        let handler = SystemCallback.toMain { seen.add(Self.place(mainActorThread: main)) }
         await fromAnotherThread { handler() }
+        await Self.drainMainActor()
         await seen.wait(forCount: 1)
         #expect(seen.all == ["main"])
     }
@@ -77,8 +93,9 @@ struct SystemCallbackTests {
         final class Thing { let name = "task" }
         let seen = Seen()
         let main = await Self.mainActorThread()
-        let handler: @Sendable (Thing) -> Void = SystemCallback.toMain { (thing: Thing) in seen.add("\(thing.name) \(Self.place(of: ObjectIdentifier(Thread.current), mainIs: main))") }
+        let handler: @Sendable (Thing) -> Void = SystemCallback.toMain { (thing: Thing) in seen.add("\(thing.name) \(Self.place(mainActorThread: main))") }
         await fromAnotherThread { handler(Thing()) }
+        await Self.drainMainActor()
         await seen.wait(forCount: 1)
         #expect(seen.all == ["task main"])
     }
@@ -106,16 +123,17 @@ struct SystemCallbackTests {
         let name = Notification.Name("system-callback-test")
         let seen = Seen()
         let main = await Self.mainActorThread()
-        let tokens = SystemCallback.observe([name], in: center) { _ in seen.add(Self.place(of: ObjectIdentifier(Thread.current), mainIs: main)) }
+        let tokens = SystemCallback.observe([name], in: center) { _ in seen.add(Self.place(mainActorThread: main)) }
         #expect(tokens.count == 1)
         await fromAnotherThread { center.post(name: name, object: nil) }
         await fromAnotherThread { center.post(name: name, object: nil) }
+        await Self.drainMainActor()
         await seen.wait(forCount: 2)
         #expect(seen.all == ["main", "main"])
         for token in tokens { center.removeObserver(token) }
         await fromAnotherThread { center.post(name: name, object: nil) }
-        try? await Task.sleep(for: .milliseconds(100))
-        #expect(seen.all.count == 2)
+        await Self.drainMainActor()
+        #expect(seen.all.count == 2, "a removed observer is not told: the post was handed to the main actor, which has drained")
     }
 
     @Test("an observer of several names is told of each of them")
