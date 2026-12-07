@@ -141,7 +141,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'kani', 'desktop', 'android', 'android-protocol'), 'Cargo settings, which Cargo merges into the desktop workspace, the Android build and the build of the Kani proofs'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
     (('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs', 'crates/agency-core/src/claims.rs'), ('rust', 'mutation', 'proofs'), 'the code the TLA+ models of the held owner change and of a seat\'s claim stand for'),
-    (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web'), 'the refusals the web page names word for word: a web test reads the file'),
+    (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web', 'apple'),
+     'the refusals the web page and the Apple apps name word for word: a web test and an Apple test read the file'),
     (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 

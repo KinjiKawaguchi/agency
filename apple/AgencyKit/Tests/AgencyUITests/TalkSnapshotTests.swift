@@ -212,7 +212,7 @@ struct TalkSnapshotTests {
         let wide = ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })
         expectFits(Snapshot.capture("talk-conversation", wide, width: 720), "the conversation at the width of an iPad or a Mac window", screenWidth: 720)
         let lines = store.thread.compactMap { store.stateLine(of: $0) }
-        #expect(lines.contains(Ja.Talk.Message.queuedAway("Lead")) && lines.contains(Ja.Talk.Message.refused))
+        #expect(lines.contains(Ja.Talk.Message.queuedAway("Lead")) && store.thread.contains { store.refusalLine(of: $0) != nil })
         #expect(lines.contains(Ja.Talk.Kept.sending) && lines.contains(Ja.Talk.Kept.failed("the key is not accepted")))
     }
 

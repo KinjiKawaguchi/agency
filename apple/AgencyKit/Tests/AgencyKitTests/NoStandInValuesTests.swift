@@ -21,8 +21,6 @@ struct NoStandInValuesTests {
 
     /// What is allowed, and why. Anything new fails until it is read and named here.
     private static let allowedDefaults: [Use: String] = [
-        Use(file: "AgencyKit/Sources/AgencyUI/Costs/StackedColumns.swift", line: "private var maximum: Double { max(columns.map(\\.total).max() ?? 0, 0.01) }"):
-            "the scale of a chart that has no columns",
         Use(file: "AgencyKit/Sources/AgencyUI/Charts/ChartPlots.swift", line: "private var dayCount: Int { lines.first?.count ?? 0 }"):
             "the width of a plot with no lines",
         Use(file: "Shared/Native/NativeSession.swift", line: "let ownKey = signer?.publicKey.string ?? \"\""):
@@ -52,8 +50,6 @@ struct NoStandInValuesTests {
     private static let allowedClaims: [Use: String] = [
         Use(file: "AgencyKit/Sources/AgencyModel/UnitBudgets/UnitBudgetChangeStore.swift", line: "private(set) var readCount = 0"):
             "a count of the reads of the desk the app made, which says whether a read is newer than a change just sent; no value of the node",
-        Use(file: "AgencyKit/Sources/AgencyModel/Costs/CostsStore.swift", line: "public private(set) var days = 14"):
-            "the period the owner picks, not a value of the node",
         Use(file: "AgencyKit/Sources/AgencyModel/Metrics/NodeSpeedStore.swift", line: "public private(set) var days = 1"):
             "the period the owner picks, not a value of the node",
     ]
