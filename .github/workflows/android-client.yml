@@ -50,6 +50,7 @@ jobs:
         run: |
           python3 android/tools/test_gradle_retry.py
           python3 android/tools/test_gradle_fetch.py
+          python3 android/tools/test_sdkmanager_retry.py
       - name: Build and test the Kotlin Client API
         run: python3 android/tools/gradle_retry.py android/gradlew -p android :client:build --console=plain
       - name: Keep test reports
