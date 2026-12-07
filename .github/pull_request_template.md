@@ -1,3 +1,7 @@
+Owner: <agent name>
+
+<!-- The agent that owns this change: the merge daemon tells it when the pull request leaves the queue. The name is one of .github/agents.txt; a new agent's name is added there in the pull request that first uses it. -->
+
 ## Why
 
 <!-- The motivation, short. -->
