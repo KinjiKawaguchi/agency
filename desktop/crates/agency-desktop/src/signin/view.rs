@@ -5,6 +5,7 @@ use desktop_client::{
     NodeOrigin,
     signin::{Cancel, TokenKey, TokenStore},
 };
+use desktop_components::Prose;
 use desktop_inbox::{Control, SignInScreen};
 use desktop_words::Words;
 use futures::{StreamExt, channel::mpsc};
@@ -132,7 +133,7 @@ impl Render for SignInView {
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .child(screen.message(self.words))
+                    .child(Prose::new(screen.message(self.words)))
                     .child(
                         Button::new("signin-control")
                             .debug_selector(|| "signin-control".into())
