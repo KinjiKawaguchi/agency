@@ -312,7 +312,7 @@ pub(crate) async fn accept_envelope_for(
                 .with_code(RefusalCode::EnvelopeExpired),
         );
     }
-    if is_from_before_the_team_came(node, doc.as_ref(), envelope) {
+    if is_from_before_the_team_came(node, doc.as_ref(), envelope)? {
         return Err(
             Error::bad_request("the envelope was made before the team came to this node")
                 .with_code(RefusalCode::EnvelopeBeforeTeamHere),
@@ -361,9 +361,23 @@ pub(crate) async fn accept_envelope_for(
 
 /// Whether `envelope` was made before its team was placed on the node it runs on now: it was made for the node the
 /// team ran on before, which received it, and which this node cannot know applied it.
-fn is_from_before_the_team_came(node: &Node, doc: Option<&SignedOrg>, envelope: &Envelope) -> bool {
-    let placed =
-        doc.and_then(|doc| crate::team_moves::placed_at(node, doc, &envelope.team, node.now()));
+/// A version of the org's history that this node kept and cannot read decides nothing: the envelope is sent again.
+fn is_from_before_the_team_came(
+    node: &Node,
+    doc: Option<&SignedOrg>,
+    envelope: &Envelope,
+) -> Result<bool> {
+    let placed = match doc {
+        Some(doc) => {
+            crate::team_moves::placed_at(node, doc, &envelope.team, node.now()).map_err(|_| {
+                Error::new(
+                    ErrorKind::Unavailable,
+                    "this node could not read the history of the org just now; send it again",
+                )
+            })?
+        }
+        None => None,
+    };
     let made = agency_proto::clock::parse(&envelope.at);
-    matches!((made, placed), (Some(made), Some(placed)) if made < placed)
+    Ok(matches!((made, placed), (Some(made), Some(placed)) if made < placed))
 }

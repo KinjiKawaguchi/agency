@@ -25,7 +25,7 @@ fn current(running: &Running) -> SignedOrg {
 /// (`put_org_in_units`), signed with alice's account key: bob's node is given it as it is, and takes the others.
 async fn take_from(alice: &Running, bob: &Running) {
     let mut version = current(bob).body.version;
-    while let Some(doc) = alice.node.store().load_org_version(&acme(), version + 1) {
+    while let Some(doc) = alice.node.store().load_org_version(&acme(), version + 1).unwrap() {
         if doc.body.is_in_units() && !current(bob).body.is_in_units() {
             bob.replace_kept_version(&doc);
         } else {

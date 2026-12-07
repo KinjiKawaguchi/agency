@@ -44,6 +44,7 @@ pub mod guest_reads;
 pub mod guests;
 pub mod invites;
 pub mod kept;
+mod kept_versions;
 pub mod kpis;
 pub mod label_look;
 pub mod logging_config;

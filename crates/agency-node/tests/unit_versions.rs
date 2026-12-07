@@ -109,7 +109,7 @@ async fn copy_to(alice: &Running, bob: &Running) {
         && alice
             .node
             .store()
-            .load_org_version(&acme(), version)
+            .load_org_version(&acme(), version).unwrap()
             .unwrap()
             .body
             .is_in_units()
@@ -120,10 +120,10 @@ async fn copy_to(alice: &Running, bob: &Running) {
     let in_units = alice
         .node
         .store()
-        .load_org_version(&acme(), version)
+        .load_org_version(&acme(), version).unwrap()
         .unwrap();
     bob.replace_kept_version(&in_units);
-    while let Some(doc) = alice.node.store().load_org_version(&acme(), version + 1) {
+    while let Some(doc) = alice.node.store().load_org_version(&acme(), version + 1).unwrap() {
         orgs::receive(&bob.node, doc).await.unwrap();
         version += 1;
     }
@@ -283,6 +283,32 @@ async fn a_joiner_checks_the_root_key_on_the_last_version_it_signed() {
 
     let carol = common::joined(&alice, node("carol", common::memory_runtime().0).await).await;
     assert_eq!(current(&carol).body.version, current(&alice).body.version);
+}
+
+/// The version the joiner checks the root key on is the last one the root key signed: one this node kept and cannot read
+/// is an error, and is not taken for the end of the history, which would answer the unit-signed newest version.
+#[tokio::test]
+async fn an_invites_read_fails_while_the_last_root_version_cannot_be_read() {
+    let (alice, _bob) = delegated().await;
+    let by_root = current(&alice);
+    send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
+    let link =
+        invites::invite(&alice.node, &acme(), None, agency_proto::org::Role::Member).unwrap();
+    let code = agency_proto::invite::Invite::parse(&link).unwrap().code;
+    let path = alice
+        .data_dir()
+        .join("orgs/acme.history")
+        .join(format!("{:06}.json", by_root.body.version));
+    std::fs::write(&path, "{ not a version").unwrap();
+
+    let error = orgs::read_definition(&alice.node, &acme(), Some(&code), &Default::default(), "/")
+        .unwrap_err();
+
+    assert!(error.message.contains("could not be read"), "{error:?}");
+    std::fs::remove_file(&path).unwrap();
+    let read =
+        orgs::read_definition(&alice.node, &acme(), Some(&code), &Default::default(), "/").unwrap();
+    assert_eq!(read, current(&alice), "a version not kept ends the walk, as before");
 }
 
 #[tokio::test]
