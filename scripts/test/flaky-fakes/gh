@@ -1,45 +1,32 @@
 #!/bin/bash
-# A stand-in for gh, for scripts/test/flaky-weekly.sh: answers the three reads the script makes with
-# the JSON of GitHub's API (as `gh api --paginate` prints it), and notes a comment that is posted.
+# A stand-in for gh, for scripts/test/flaky-weekly.sh: answers the reads the script makes with the JSON of GitHub's API (as `gh api --paginate`
+# prints it) and the zip of an artifact, and notes a comment that is posted.
+# A file artifacts-<name>.json is the list of that name (none when there is no file); zip-<id>.zip is the artifact's zip. server-errors-<what> holds how
+# many reads answer HTTP 502 before one is answered (<what> is list-<name> or zip-<id>), and no-access-zip-<id> makes the zip answer 404.
 args="$*"
-# A file server-errors-<run id> holds how many reads of that run's jobs answer HTTP 502 before one is answered, server-errors-job-<job id> the same for a
-# job's annotations; no-access-<run id> makes a run's jobs answer 404.
+state="${FAKE_STATE:?}"
+server_error() { # server_error <what>: answers 502 while its count lasts
+  local left
+  left="$(cat "$state/server-errors-$1" 2>/dev/null || echo 0)"
+  [ "$left" -gt 0 ] || return 0
+  echo $((left - 1)) > "$state/server-errors-$1"
+  echo 'partial answer'
+  echo 'gh: Server Error (HTTP 502)' >&2
+  exit 1
+}
 case "$args" in
-  "api repos/acme/app/actions/runs/"*"/jobs"*)
-    run="${args#api repos/acme/app/actions/runs/}"; run="${run%%/*}"
-    echo "$run" >> "${FAKE_STATE:?}/jobs-asked"
-    if [ -f "$FAKE_STATE/no-access-$run" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
-    left="$(cat "$FAKE_STATE/server-errors-$run" 2>/dev/null || echo 0)"
-    if [ "$left" -gt 0 ]; then
-      echo $((left - 1)) > "$FAKE_STATE/server-errors-$run"
-      echo '{"jobs":[{"id":999,"name":"rust"}]}'
-      echo 'gh: Server Error (HTTP 502)' >&2
-      exit 1
-    fi ;;
-  "api repos/acme/app/check-runs/"*"/annotations"*)
-    job="${args#api repos/acme/app/check-runs/}"; job="${job%%/*}"
-    left="$(cat "${FAKE_STATE:?}/server-errors-job-$job" 2>/dev/null || echo 0)"
-    if [ "$left" -gt 0 ]; then
-      echo $((left - 1)) > "$FAKE_STATE/server-errors-job-$job"
-      echo 'gh: Server Error (HTTP 502)' >&2
-      exit 1
-    fi ;;
-esac
-case "$args" in
-  "api repos/acme/app/actions/workflows/ci.yml/runs"*|"api repos/acme/app/actions/workflows/main.yml/runs"*|"api repos/acme/app/actions/workflows/pr.yml/runs"*)
-    echo "$args" >> "${FAKE_STATE:?}/runs-asked"
-    # The answer for a period is the file named by the hour its window starts at (2026-11-23T00), or no runs: runs-<hour>.json for ci.yml,
-    # main-runs-<hour>.json for main.yml, pr-runs-<hour>.json for pr.yml.
-    window="${args#*created=}"; window="${window%% *}"
-    prefix=runs; case "$args" in *"/workflows/pr.yml/"*) prefix=pr-runs ;; *"/workflows/main.yml/"*) prefix=main-runs ;; esac
-    cat "$FAKE_STATE/$prefix-${window:0:13}.json" 2>/dev/null || echo '{"total_count":0,"workflow_runs":[]}' ;;
-  "api repos/acme/app/actions/runs/"*"/jobs"*)
-    id="${args#api repos/acme/app/actions/runs/}"; id="${id%%/*}"
-    cat "$FAKE_STATE/jobs-$id.json" ;;
-  "api repos/acme/app/check-runs/"*"/annotations"*)
-    job="${args#api repos/acme/app/check-runs/}"; job="${job%%/*}"
-    cat "$FAKE_STATE/annotations-$job.json" 2>/dev/null || echo '[]' ;;
+  "api repos/acme/app/actions/artifacts --method GET -f name="*" -f per_page=100 --paginate")
+    name="${args#*name=}"; name="${name%% *}"
+    echo "$name" >> "$state/lists-asked"
+    server_error "list-$name"
+    cat "$state/artifacts-$name.json" 2>/dev/null || echo '{"total_count":0,"artifacts":[]}' ;;
+  "api repos/acme/app/actions/artifacts/"*"/zip")
+    id="${args#api repos/acme/app/actions/artifacts/}"; id="${id%%/*}"
+    echo "$id" >> "$state/zips-asked"
+    if [ -f "$state/no-access-zip-$id" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
+    server_error "zip-$id"
+    cat "$state/zip-$id.zip" ;;
   "issue comment 265 --repo acme/app --body-file "*)
-    cp "${args##* }" "$FAKE_STATE/posted.md" ;;
+    cp "${args##* }" "$state/posted.md" ;;
   *) echo "gh stand-in: unexpected $args" >&2; exit 64 ;;
 esac

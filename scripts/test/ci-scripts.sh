@@ -66,6 +66,15 @@ expect "and each is a warning on the run" "$(printf '%s\n' "$output" | grep -c '
 summarize "$work/missing"
 case "$(cat "$work/summary")" in *"None: no test needed a retry."*) ;; *) fail "an empty run says nothing: $(cat "$work/summary")" ;; esac
 expect "and gives no warning" "$(printf '%s' "$output" | grep -c '::warning')" 0
+# With FLAKY_UPLOAD, the lines go to that file for the job's artifact, and the step says whether there were any.
+rm -f "$work/out"
+output="$(GITHUB_STEP_SUMMARY="$work/summary" GITHUB_OUTPUT="$work/out" FLAKY_UPLOAD="$work/upload/flaky.txt" "$summary_script" "$work/one" "$work/two" 2>&1)"
+expect "the file to keep holds each flaky test once" "$(cat "$work/upload/flaky.txt")" "$(printf 'e2e: spec > title\nrust: alpha::first\nweb: src/a.test.ts > suite > it')"
+expect "the step says there were some" "$(cat "$work/out")" "found=true"
+rm -rf "$work/out" "$work/upload"
+output="$(GITHUB_STEP_SUMMARY="$work/summary" GITHUB_OUTPUT="$work/out" FLAKY_UPLOAD="$work/upload/flaky.txt" "$summary_script" "$work/missing" 2>&1)"
+[ ! -e "$work/upload/flaky.txt" ] || fail "a job with no flaky test keeps a file"
+expect "the step says there were none" "$(cat "$work/out")" "found=false"
 
 # The mutation run: report only, whatever it finds, unless it is asked to block. The base it reads the change against is set here (GITHUB_BASE_REF=main),
 # not taken from the environment of whoever runs the tests: on a pull request that goes to another branch the runner exports that branch, and the
