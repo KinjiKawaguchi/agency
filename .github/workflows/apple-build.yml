@@ -115,7 +115,8 @@ jobs:
           for runtime, devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=True):
               if "iOS-27" in runtime:
                   for device in devices:
-                      if device["name"].startswith("iPhone"):
+                      # The dual-screen model has two displays, which a picture cannot choose between.
+                      if device["name"].startswith("iPhone") and "Duo" not in device["name"]:
                           print(device["udid"]); raise SystemExit
           ')
           [ -n "$udid" ] || { echo "no iPhone simulator of iOS 27 on this image" >&2; exit 1; }
