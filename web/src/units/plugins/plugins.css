@@ -48,6 +48,5 @@
 .plugin-detach-failed { flex-basis: 100%; margin: 4px 0 0; font-size: 12px; color: var(--hold); }
 .plugin-add { padding-left: 0; margin-top: 8px; }
 
-/* The names that break a rule, with how many in all, under its figures: the names wrap, the count stays whole. */
-.plugin-rule-beyond { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-top: 2px; font-size: 12px; color: var(--ink-2); }
-.plugin-rule-beyond > :first-child { overflow-wrap: anywhere; }
+/* The names that break a rule, under its figures: they wrap. How many there are in all is the row's right end, as the state word is for a rule with no names. */
+.plugin-rule-beyond { margin-top: 2px; font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }

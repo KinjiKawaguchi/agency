@@ -26,16 +26,18 @@ function beyondOf(one: RuleToKeep): Beyond | undefined {
   return one.standing === 'broken' && beyond !== undefined && beyond.items.length > 0 ? beyond : undefined
 }
 
-/** "Not kept: a, b" with how many there are in all, at the right of the names: the names are the first the plugin gave, never all of them. */
+/** "Not kept: a, b" under the rule: the names are the first the plugin gave, never all of them; how many there are in all stands at the right end of the row. */
 function BeyondLine({ beyond }: { beyond: Beyond }) {
   const { t } = useI18n()
   const words = t.unitPlugins.rules.beyond
-  return (
-    <span className="plugin-rule-beyond">
-      <span>{`${words.label} ${beyond.items.join(words.separator)}`}</span>
-      <span className="plugin-figure">{words.count(beyond.count)}</span>
-    </span>
-  )
+  return <span className="plugin-rule-beyond">{`${words.label} ${beyond.items.join(words.separator)}`}</span>
+}
+
+/** The right end of a rule's row: how many break it, when the node named some, and otherwise the state word. */
+function RuleEnd({ one }: { one: RuleToKeep }) {
+  const { t } = useI18n()
+  const beyond = beyondOf(one)
+  return <span className="plugin-rule-state">{beyond === undefined ? t.unitPlugins.rules.states[one.standing] : <span className="plugin-figure">{t.unitPlugins.rules.beyond.count(beyond.count)}</span>}</span>
 }
 
 /** The rules of a unit's plugins as rules to keep, each with where it stands and the figures the node gave, apart from the targets of its KPIs. */
@@ -63,7 +65,7 @@ export function RulesToKeep({ rules, units, hasTargets }: Props) {
               </span>
               {beyondOf(one) === undefined ? null : <BeyondLine beyond={beyondOf(one) as Beyond} />}
             </span>
-            <span className="plugin-rule-state">{text.states[one.standing]}</span>
+            <RuleEnd one={one} />
           </li>
         ))}
       </ul>
