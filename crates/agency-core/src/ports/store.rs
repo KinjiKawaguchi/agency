@@ -437,6 +437,11 @@ pub trait PluginStore {
     ) -> Result<()>;
     /// Takes it away; none kept is no error.
     fn remove_plugin_answer(&self, attachment: &crate::plugins::AttachmentOf) -> Result<()>;
+    /// The record of broken rules: empty when none was ever kept, and an error when one is kept that cannot be read or
+    /// holds a time the node cannot compare. It fails closed: an error is never read as an empty record, which would
+    /// act again on every open breaking.
+    fn rule_breakings(&self) -> Result<crate::plugins::breakings::RuleBreakings>;
+    fn save_rule_breakings(&self, record: &crate::plugins::breakings::RuleBreakings) -> Result<()>;
 }
 
 pub trait Store:

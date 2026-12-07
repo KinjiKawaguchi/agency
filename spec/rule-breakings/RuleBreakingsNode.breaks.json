@@ -1,0 +1,12 @@
+[
+  {
+    "invariant": "NodeBound",
+    "break": "the node's bound counts the requests that wait and not those claimed",
+    "edits": [
+      [
+        "{o \\in Rules : Pending(o)}) < PerNode",
+        "{o \\in Rules : filed[o] = \"waiting\"}) < PerNode"
+      ]
+    ]
+  }
+]
