@@ -15,14 +15,15 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: 'e2e-report' }], ['./e2e/flakyReporter.ts'], ['./e2e/noticeReporter.ts'], ['./e2e/fileTimesReporter.ts']] : 'list',
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: process.env.E2E_REPORT_DIR ?? 'e2e-report' }], ['./e2e/flakyReporter.ts'], ['./e2e/noticeReporter.ts'], ['./e2e/fileTimesReporter.ts']] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: 'retain-on-failure',
     ...(executablePath === undefined ? {} : { launchOptions: { executablePath } }),
   },
   webServer: {
-    command: `npx vite preview --host 127.0.0.1 --port ${port} --strictPort`,
+    // A run that has a port of its own may have other runs beside it (the processes of a CI leg), which vite's lock on one preview server per project would refuse.
+    command: `npx vite preview --host 127.0.0.1 --port ${port} --strictPort${ownPort === undefined ? '' : ' --bypass-lock'}`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI && ownPort === undefined,
   },
