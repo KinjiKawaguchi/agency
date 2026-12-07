@@ -19,27 +19,32 @@ struct HomeNodeSwitcherSections: View {
     @State private var told: KeptForForget = .none
 
     var body: some View {
-        Section(Ja.HomeNodes.current) {
-            Label { Text(homeNode.host).textSelection(.enabled).lineLimit(2).truncationMode(.middle) } icon: { Image(systemName: "checkmark.circle.fill") }
+        SettingsBlock(heading: Ja.HomeNodes.current) {
+            SettingsLine {
+                Label { Text(homeNode.host).textSelection(.enabled).lineLimit(2).truncationMode(.middle) } icon: { Image(systemName: "checkmark.circle.fill") }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
-        Section {
+        SettingsBlock(heading: Ja.HomeNodes.others, footer: Ja.HomeNodes.switchHint) {
             if nodes.others.isEmpty {
-                Text(Ja.HomeNodes.none).foregroundStyle(.secondary)
+                SettingsLine { Text(Ja.HomeNodes.none).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
             }
             ForEach(nodes.others, id: \.url.url) { entry in
-                Button { onSwitch(entry.url) } label: { row(entry) }
-                    .disabled(isStoppingPush)
-                    .swipeActions { if entry.source == .added { forgetButton(entry) } }
-                    .contextMenu { if entry.source == .added { forgetButton(entry) } }
+                SettingsLine {
+                    HStack(spacing: 10) {
+                        Button { onSwitch(entry.url) } label: { row(entry) }
+                            .buttonStyle(.plain)
+                            .disabled(isStoppingPush)
+                            .contextMenu { if entry.source == .added { forgetButton(entry) } }
+                        // A hidden swipe belongs to a list; here the way to forget a node the owner added is in sight.
+                        if entry.source == .added { forgetButton(entry).buttonStyle(.plain).foregroundStyle(Color.red).disabled(isStoppingPush) }
+                    }
+                }
             }
-            Button(Ja.HomeNodes.add) { isAdding = true }
+            SettingsLine { Button(Ja.HomeNodes.add) { isAdding = true }.buttonStyle(.plain).foregroundStyle(Color.accentColor).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
             if isStoppingPush {
-                HStack { ProgressView(); Text(Ja.HomeNodes.working).foregroundStyle(.secondary) }
+                SettingsLine { HStack { ProgressView(); Text(Ja.HomeNodes.working).foregroundStyle(.secondary) } }
             }
-        } header: {
-            Text(Ja.HomeNodes.others)
-        } footer: {
-            Text(Ja.HomeNodes.switchHint)
         }
         .sheet(isPresented: $isAdding) {
             AddHomeNodeSheet { node, label in nodes.add(node, label: label) }
@@ -99,55 +104,5 @@ struct HomeNodeSwitcherSections: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-    }
-}
-
-/// Asks for the address of a home node (and a name for it) to put on the list.
-struct AddHomeNodeSheet: View {
-    let onAdd: (HomeNodeURL, String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var address = ""
-    @State private var label = ""
-    @State private var problem: String?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField(Ja.HomeNodes.addressField, text: $address)
-                        #if os(iOS)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                        .autocorrectionDisabled()
-                    TextField(Ja.HomeNodes.labelField, text: $label)
-                } footer: {
-                    if let problem { Text(problem).foregroundStyle(.red) }
-                }
-            }
-            .navigationTitle(Ja.HomeNodes.add)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(Ja.Desk.close) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(Ja.HomeNodes.addConfirm, action: add).disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-        }
-        .presentationDetents([.medium])
-        .roundSheet()
-    }
-
-    private func add() {
-        do {
-            onAdd(try HomeNodeURL(validating: address), label)
-            dismiss()
-        } catch let error as HomeNodeURLError {
-            problem = Ja.Setup.problem(error)
-        } catch {
-            problem = Ja.Setup.problem(.invalid)
-        }
     }
 }
