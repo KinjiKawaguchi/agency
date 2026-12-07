@@ -234,3 +234,33 @@ async fn a_signer_that_is_no_device_of_a_member_is_told_nothing_of_priorities() 
     );
     assert!(asked(&memory).is_empty());
 }
+
+#[tokio::test]
+async fn a_priority_is_not_handed_over_while_its_id_cannot_be_recorded() {
+    let (alice, memory) = alice().await;
+    let key = device(&alice).await;
+    let signed = prioritize(&alice, &key, 20, "app#14", "high", T_EARLY);
+    let blocked = agency_adapters::files::temp_path(&alice.data_dir().join("applied.json"));
+    std::fs::create_dir(&blocked).unwrap();
+
+    let refused = accept(&alice, signed).await.unwrap_err();
+
+    assert_eq!(refused.kind, ErrorKind::Unavailable);
+    assert!(asked(&memory).is_empty(), "the runtime was not handed it");
+}
+
+#[tokio::test]
+async fn a_priority_the_runtime_refused_is_taken_when_the_same_envelope_comes_again() {
+    let (alice, memory) = alice().await;
+    let key = device(&alice).await;
+    let signed = prioritize(&alice, &key, 21, "app#15", "high", T_EARLY);
+    memory.lock().unwrap().unprioritizable = true;
+    assert_eq!(
+        accept(&alice, signed.clone()).await.unwrap_err().kind,
+        ErrorKind::NotFound
+    );
+    memory.lock().unwrap().unprioritizable = false;
+
+    assert_eq!(accept(&alice, signed).await.unwrap(), Accepted::Applied);
+    assert_eq!(asked(&memory).len(), 1);
+}

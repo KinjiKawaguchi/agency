@@ -169,6 +169,9 @@ pub trait AppliedLog {
     /// is not written over by the records that follow.
     fn is_applied(&self, id: &EnvelopeId) -> Result<bool>;
     fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// Lets the id go: a copy of the envelope is taken as a first one again. For a decision whose effect failed in a way
+    /// its sender should retry.
+    fn forget_applied(&self, id: &EnvelopeId) -> Result<()>;
     /// The `at` of the last `prioritize` applied to `target` of a team, if its record is still kept.
     /// A record that is there and cannot be read is an error, never "none", and is not written over by
     /// `record_prioritized`.
@@ -194,6 +197,10 @@ pub trait OutboxStore {
     fn refuse_parcel(&self, parcel: &Parcel) -> Result<()>;
     /// Parcels the receiver refused, or an error when the folder or a file in it cannot be read.
     fn refused_parcels(&self) -> Result<Vec<Parcel>>;
+    /// Deletes the refused parcels that were refused more than `keep_days` days before `now`, and nothing else: not the
+    /// outbox, not a file in the refused folder that is not a parcel. Every one is tried; the first that could not be
+    /// deleted is the error.
+    fn prune_refused(&self, keep_days: u32, now: &str) -> Result<()>;
 }
 
 /// The lasting record of the decisions this node applied to the teams it runs (`applied_decisions`): appended
@@ -247,6 +254,14 @@ pub trait DeviceRequestStore {
     /// go (a command of the CLI); without, it tries for a couple of seconds and answers `None` while another still
     /// holds it (the node that serves, which never stalls on a holder that is alive).
     fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
+    /// The first-device approvals this node took (`devices::first_device`), by the digest of each one's signed body,
+    /// with when it was taken; written under the same lock. No file is none taken; one that cannot be read or parsed is
+    /// an error, so that no approval passes for one not taken.
+    fn taken_approvals(&self) -> Result<std::collections::BTreeMap<String, String>>;
+    fn save_taken_approvals(
+        &self,
+        taken: &std::collections::BTreeMap<String, String>,
+    ) -> Result<()>;
 }
 
 /// The agent keys this node's owner granted (`agent_keys`). A file that is not there is no grants; one that is there

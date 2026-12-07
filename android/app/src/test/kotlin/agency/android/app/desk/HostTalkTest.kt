@@ -33,7 +33,7 @@ class HostTalkTest {
             val host = HostTalk(this, StandardTestDispatcher(testScheduler))
             var pending: Continuation<Conversations>? = null
             host.open { suspendCoroutine { pending = it } }; runCurrent()
-            assertTrue(host.state.value.reading)
+            assertEquals(agency.android.client.reading.Reading.Loading, host.state.value.session)
             host.hide(); pending!!.resume(client); runCurrent()
             assertFalse(host.state.value.visible); assertNull(host.state.value.client)
             host.open { client }; advanceUntilIdle()
@@ -43,6 +43,25 @@ class HostTalkTest {
             host.hide(); assertTrue(host.state.value.denied)
             host.reset(); host.open { client }; advanceUntilIdle()
             assertSame(client, host.state.value.client)
+        }
+    }
+
+    @Test fun `no conversations stand in while they are being opened or after the read failed`() = runTest {
+        TalkTestNode().use { node ->
+            val host = HostTalk(this, StandardTestDispatcher(testScheduler))
+            var pending: Continuation<Conversations>? = null
+            host.open { suspendCoroutine { pending = it } }; runCurrent()
+            assertEquals(agency.android.client.reading.Reading.Loading, host.state.value.session)
+            assertNull("no list while it is being opened", host.state.value.client)
+            assertNull(host.state.value.problem)
+            pending!!.resumeWithException(IllegalStateException("private diagnostic")); runCurrent()
+            assertTrue(host.state.value.session is agency.android.client.reading.Reading.Unreadable)
+            assertNull("no list after a failed read", host.state.value.client)
+            assertEquals(HostProblem.CONNECTION, host.state.value.problem)
+            assertFalse("no exception text is kept", host.state.value.toString().contains("private diagnostic"))
+            val client = node.client()
+            host.open { client }; advanceUntilIdle()
+            assertSame(client, host.state.value.client); assertNull(host.state.value.problem)
         }
     }
 

@@ -394,7 +394,7 @@ async fn reports_funding_usage_from_the_usage_file() {
     let expected = json!([
         { "id": "max", "label": "Max", "kind": "subscription", "windows": [
             { "name": "fiveHour", "lengthHours": 5, "utilization": 42, "resetsAt": "2026-11-24T15:00:00Z",
-              "forecast": { "projectedAtReset": 105, "fullAt": "2026-11-24T14:45:42Z", "status": "willRunOut" } },
+              "forecast": { "projectedAtReset": 105, "fullAt": "2026-11-24T14:45:42Z", "hasPace": true, "status": "willRunOut" } },
             { "name": "sevenDay", "lengthHours": 168, "utilization": 30, "resetsAt": "2026-11-24T11:00:00Z" }
         ], "readAt": "2026-11-24T11:57:00Z" },
         { "id": "api", "label": "API", "kind": "apiKey", "windows": [] }

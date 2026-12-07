@@ -56,6 +56,8 @@ public struct About: Decodable, Equatable, Sendable {
         case firstDeviceApproval
         /// The node serves the weekly budget of every unit and what each has given to the units below it (`GET /api/orgs/<org>/budget`).
         case unitBudgets
+        /// The node takes a unit's budget set or taken away by the owner's app (`POST /api/orgs/<org>/units/<unit>/budget` and `.../budget/clear`).
+        case unitBudgetChanges
         /// The node serves how the org is doing, with the funding of every node (`GET /api/orgs/<org>/progress`).
         case orgProgress
         /// The node keeps a read mark for each conversation and counts the new replies (`unread`; `POST .../conversations/<target>/read`).

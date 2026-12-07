@@ -34,7 +34,7 @@ class DisconnectTalkCaptureTest {
 
     private fun exercise(name: String, ja: Boolean) {
         var snapshot by mutableStateOf(DisconnectSnapshot(setOf("decision"), setOf("message"), setOf("draft")))
-        compose.setContent { InboxTheme { DisconnectDialog(DisconnectPrompt.Confirm(snapshot), {}, {}) } }
+        compose.setContent { InboxTheme { DisconnectDialog(disconnectReading(snapshot), {}, {}) } }
         compose.onNodeWithText((if (ja) DisconnectTalkWords.ja else DisconnectTalkWords.en)[7]).assertIsDisplayed()
         capture("$name-known-top")
         compose.onNodeWithText(DisconnectTalkWords.drafts(ja)).performScrollTo().assertIsDisplayed()
