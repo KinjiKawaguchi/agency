@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Browser, type Page } from '@playwright/test'
+import { loadNotice, NOTICE_ATTACHMENT } from '../src/perf/loadNotice'
 import { resetNode } from './helpers'
 
 // How long the built client takes to draw the first request on the desk against the mock node, in one fixed setup so that a number
@@ -135,6 +136,14 @@ test('draws the first request of the desk within the budget, cold and warm', asy
   const percentOfReference = { cold: (100 * numbers.cold.firstDeskMs) / reference.cold, warm: (100 * numbers.warm.firstDeskMs) / reference.warm }
   const line = `load (processor ${SLOWDOWN}x slower, median of ${RUNS}): cold first paint ${numbers.cold.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.cold.firstDeskMs.toFixed(0)} ms; warm first paint ${numbers.warm.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.warm.firstDeskMs.toFixed(0)} ms (first desk, min/median/max of ${RUNS}: cold ${spread(coldLoads.map((one) => one.firstDeskMs))}; warm ${spread(warmLoads.map((one) => one.firstDeskMs))}; first paint: cold ${spread(coldLoads.map((one) => one.firstContentfulPaintMs))}; warm ${spread(warmLoads.map((one) => one.firstContentfulPaintMs))}; reference work, min/median/max: cold ${spread(coldLoads.map((one) => one.referenceMs))}; warm ${spread(warmLoads.map((one) => one.referenceMs))}; first desk as a percent of the reference work: cold ${percentOfReference.cold.toFixed(0)}, warm ${percentOfReference.warm.toFixed(0)})`
   console.log(line)
+  // The run's log shows a passing test's own output nowhere, so the reading goes to the reporter as an attachment, which prints it as an annotation of the check run (e2e/noticeReporter.ts).
+  await test.info().attach(NOTICE_ATTACHMENT, {
+    body: loadNotice({
+      cold: { firstPaintMs: numbers.cold.firstContentfulPaintMs, firstDeskMs: numbers.cold.firstDeskMs, referenceMs: reference.cold },
+      warm: { firstPaintMs: numbers.warm.firstContentfulPaintMs, firstDeskMs: numbers.warm.firstDeskMs, referenceMs: reference.warm },
+    }),
+    contentType: 'text/plain',
+  })
   if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n**Web client load**: ${line}\n`)
   const limit = (name: string): number => Number(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'budget', `${name}.json`), 'utf8')))
   expect(percentOfReference.cold, `cold: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskColdPercentOfReference'))
