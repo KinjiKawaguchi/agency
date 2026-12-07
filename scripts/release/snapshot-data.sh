@@ -82,6 +82,9 @@ alice init --account alice --label Alice --url "http://127.0.0.1:$port_alice" \
   --listen "127.0.0.1:$port_alice" --scrum "$fixture/runtime.sh" >/dev/null
 bob init --account bob --label Bob --url "http://127.0.0.1:$port_bob" \
   --listen "127.0.0.1:$port_bob" --scrum "$fixture/runtime.sh" >/dev/null
+# The nodes run on the loopback address and place their team there: a release that refuses that without a setting is told
+# to allow it.
+"$repository/scripts/release/allow-local-origins.sh" "$work/source" "$work/alice" "$work/bob"
 alice org-create --org acme --label Acme >/dev/null
 alice team-add --org acme --team app --label App --state-dir "$fixture/state" >/dev/null
 alice device-add --cli >/dev/null

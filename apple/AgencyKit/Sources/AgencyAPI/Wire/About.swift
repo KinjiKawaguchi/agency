@@ -64,6 +64,8 @@ public struct About: Decodable, Equatable, Sendable {
         case conversationUnread
         /// The node searches the names, the teams and the kept messages of the conversations (`POST /api/conversations/search`).
         case conversationSearch
+        /// The node serves how far each project moved in the last 24 hours, in five windows (`GET /api/orgs/<org>/progress/projects`), for the owner.
+        case projectProgress
     }
 }
 

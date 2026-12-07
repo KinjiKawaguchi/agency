@@ -98,6 +98,7 @@
   "team": "Team {label}",
   "earlier": "Show the {count} earlier entries",
   "toFirst": "Go to the first entry",
+  "talkToNamed": "Talk to {label}",
   "readFailed": "This page could not be loaded.",
   "retry": "Read again",
   "open": "Open the conversation with {label}",

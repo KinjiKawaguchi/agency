@@ -1,11 +1,8 @@
-import { Link } from '@tanstack/react-router'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { SignInExpiredError } from '../api/session'
 import { writeFailureText } from '../api/writeFailure'
 import { CannotSignError, useSigningState } from '../device/useDecide'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageText'
-import { MISSING_ORGS_ID } from '../device/missingOrgs'
-import { useOrgLabel } from '../device/orgLabel'
 import { useSignMessage } from '../device/useSignMessage'
 import { draftOf, withDraft, withoutDraft } from '../desk/drafts'
 import { DraftStorageNote, DraftStorageProvider, useStoredDrafts } from '../desk/draftStorage'
@@ -14,6 +11,7 @@ import { IconButton } from '../icons/IconButton'
 import { isMessageIn, messageKey } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { useToast } from '../shared/Toasts'
+import { CannotSignNote } from './CannotSignNote'
 import { onWriteAgain } from './writeAgain'
 import { spokenInto } from './voice/spokenInto'
 import { useComposerVoice } from './voice/useComposerVoice'
@@ -51,7 +49,6 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const toast = useToast()
   const sign = useSignMessage()
   const signing = useSigningState(org)
-  const labelOf = useOrgLabel()
   const key = draftKey(org, team, talkWith)
   const [drafts, setDrafts, draftStorage] = useStoredDrafts()
   const [isSigning, setIsSigning] = useState(false)
@@ -161,12 +158,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
 
   return (
     <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
-      {signing === 'unsupported' ? <p className="muted talk-cannot">{words.cannotUnsupported}</p> : null}
-      {signing === 'not-added' ? (
-        <p className="muted talk-cannot">
-          {words.cannotAddIn(labelOf(org))} <Link to="/settings" search={{ item: 'browsers' }} hash={MISSING_ORGS_ID}>{t.desk.paper.cannotSign.add}</Link>
-        </p>
-      ) : null}
+      <CannotSignNote signing={signing} org={org} />
       {voice.interim === '' ? null : (
         <p className="talk-interim" aria-live="polite">
           {voice.interim}

@@ -65,6 +65,20 @@ class HostTalkTest {
         }
     }
 
+    @Test fun `talk opened on a conversation selects it only once the conversations are open`() = runTest {
+        TalkTestNode().use { node ->
+            val host = HostTalk(this, StandardTestDispatcher(testScheduler))
+            val key = ConversationKey("acme", "app", "alice")
+            var pending: Continuation<Conversations>? = null
+            host.open(key) { suspendCoroutine { pending = it } }; runCurrent()
+            assertNull("nothing is selected while the conversations are opened", host.state.value.selected)
+            pending!!.resume(node.client()); runCurrent()
+            assertEquals(key, host.state.value.selected)
+            host.open(key) { error("unreachable") }; advanceUntilIdle()
+            assertNull("a failed open selects nothing", host.state.value.selected)
+        }
+    }
+
     @Test fun `guest clients are hidden and account changes call the host boundary`() = runTest {
         TalkTestNode().use { node ->
             var changed = 0
@@ -89,10 +103,12 @@ class HostTalkTest {
                 fake.snapshot = fake.snapshot.copy(me = fake.snapshot.me.copy(isGuest = true))
                 model.connect("http://127.0.0.1:4700"); advanceUntilIdle()
                 assertFalse(model.state.value.canTalk); model.openTalk(); advanceUntilIdle(); assertEquals(0, calls)
+                assertNull("a guest gets no talk links", model.organizationTalk())
                 model.disconnect(); advanceUntilIdle()
                 fake.snapshot = fake.snapshot.copy(me = fake.snapshot.me.copy(isGuest = false))
                 model.connect("http://127.0.0.1:4700"); advanceUntilIdle()
                 assertTrue(model.state.value.canTalk); model.openTalk(); advanceUntilIdle(); assertEquals(1, calls)
+                assertNotNull("an owner who can talk gets the talk links", model.organizationTalk())
                 assertNotNull(model.talk.state.value.client)
                 fake.snapshot = fake.snapshot.copy(me = fake.snapshot.me.copy(account = fake.snapshot.me.account.copy(id = "bob")))
                 model.talk.hide(); model.openTalk(); advanceUntilIdle()
