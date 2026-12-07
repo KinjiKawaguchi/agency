@@ -129,13 +129,14 @@ class WhatAPushToMainRunsFor(unittest.TestCase):
                 if not crate.is_relative_to(ROOT / 'desktop'):
                     outside[crate.relative_to(ROOT).as_posix()] = '.workspace = true' in (crate / 'Cargo.toml').read_text()
         self.assertIn('crates/agency-proto', outside, 'the manifests are read')
-        for name in ('desktop-prototype.yml', 'desktop-windows.yml'):
-            paths = triggers_of(load(name))['push']['paths']
-            for crate, inherits in outside.items():
-                with self.subTest(workflow=name, crate=crate):
-                    self.assertIn(f'{crate}/**', paths)
-                    if inherits:
-                        self.assertIn('Cargo.toml', paths, 'it takes versions from the root workspace')
+        # desktop-prototype.yml has no filter: main.yml calls it after every push.
+        paths = triggers_of(load('desktop-windows.yml'))['push']['paths']
+        for crate, inherits in outside.items():
+            with self.subTest(crate=crate):
+                self.assertIn(f'{crate}/**', paths)
+                if inherits:
+                    self.assertIn('Cargo.toml', paths, 'it takes versions from the root workspace')
+        self.assertNotIn('push', triggers_of(PROTOTYPE), 'a push of its own is a second run of the commit')
 
 
 class TheBuildCacheOfTheDesktopWorkspace(unittest.TestCase):

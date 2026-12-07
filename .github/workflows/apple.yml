@@ -1,7 +1,7 @@
 name: apple
 
 # The iPhone app's package and release scripts, tested on Linux.
-# Called by ci.yml (a check of it reports as `<job of ci.yml> / <job here>`), and run by hand from the Actions tab.
+# Called by main.yml (a check of it reports as `<job of main.yml> / <job here>`), and run by hand from the Actions tab.
 on:
   workflow_call:
   workflow_dispatch:

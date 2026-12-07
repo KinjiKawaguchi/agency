@@ -80,9 +80,10 @@ class TheWindow(unittest.TestCase):
     def test_every_part_is_asked_for_each_workflow(self) -> None:
         gh = FakeGh()
         mc.runs_in(gh, REPO, datetime(2026, 12, 3, 0, 0, tzinfo=timezone.utc), datetime(2026, 12, 5, 0, 0, tzinfo=timezone.utc))
-        self.assertEqual(len(gh.asked), 4)
+        self.assertEqual(len(gh.asked), 6)
+        self.assertEqual(sorted({path.split('/workflows/')[1].split('/')[0] for path in gh.asked}), ['ci.yml', 'main.yml', 'pr.yml'])
         self.assertIn('created=2026-12-03T00:00:00Z..2026-12-04T00:00:00Z', gh.asked[0])
-        self.assertIn('created=2026-12-04T00:00:00Z..2026-12-05T00:00:00Z', gh.asked[2])
+        self.assertIn('created=2026-12-04T00:00:00Z..2026-12-05T00:00:00Z', gh.asked[3])
 
 
 class FakeGh:
@@ -93,8 +94,10 @@ class FakeGh:
         self.asked.append(path)
         if '/workflows/pr.yml/runs' in path:
             return {'workflow_runs': [run(1, 'pull_request', 'feat/x', '2026-12-05T09:00:00Z'), run(2, 'pull_request', 'train/t', '2026-12-05T09:30:00Z')]}
-        if '/workflows/ci.yml/runs' in path:
+        if '/workflows/main.yml/runs' in path:
             return {'workflow_runs': [run(3, 'push', 'main', '2026-12-05T10:00:00Z')]}
+        if '/workflows/ci.yml/runs' in path:
+            return {'workflow_runs': []}
         run_id = int(path.split('/runs/')[1].split('/')[0])
         return {'jobs': JOBS[run_id]}
 

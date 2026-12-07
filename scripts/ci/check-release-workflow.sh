@@ -19,7 +19,7 @@ sbom_workflow="$root/.github/workflows/release-sbom.yml"
 android_workflow="$root/.github/workflows/release-android.yml"
 play_workflow="$root/.github/workflows/android-play-internal.yml"
 resolve_workflow="$root/.github/workflows/release-resolve-ref.yml"
-ci_workflow="$root/.github/workflows/ci.yml"
+ci_workflow="$root/.github/workflows/main.yml"
 desktop_workflow="$root/.github/workflows/release-desktop.yml"
 snapshot_workflow="$root/.github/workflows/release-snapshot.yml"
 snapshot_script="$root/scripts/release/open-snapshot-pr.sh"
@@ -333,7 +333,7 @@ lacks "the 'checks' job of release-please.yml dispatches a workflow (gh workflow
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'checks' job of release-please.yml does not look for the run of the pull_request event of a workflow file for the branch's newest commit (event=pull_request&head_sha=\$sha): it could approve the run of another event or of an older commit." "$checks_job" 'actions/workflows/$3/runs?branch=$1&event=pull_request&head_sha=$2'
 require "the 'checks' job of release-please.yml does not approve the held run of pr.yml (for workflow in pr.yml): pr-result, the required check, would stay held." "$checks_job" 'for workflow in pr.yml; do'
-lacks "the 'checks' job of release-please.yml waits for a run of ci.yml, which runs on no pull request: the job would fail at each release." "$checks_job" "ci.yml"
+lacks "the 'checks' job of release-please.yml waits for a run of main.yml, which runs on no pull request: the job would fail at each release." "$checks_job" "main.yml"
 require "the 'checks' job of release-please.yml does not keep to the runs of this repository (head_repository.full_name == env.GH_REPO): it could approve the run of a fork's pull request." "$checks_job" '.head_repository.full_name == env.GH_REPO'
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'checks' job of release-please.yml does not check in the answer that the run is of the pull_request event (.event == \"pull_request\"): the query's event is only a parameter, which GitHub ignores when it is not one it knows." "$checks_job" '.event == "pull_request"'

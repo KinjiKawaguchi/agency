@@ -1,7 +1,7 @@
 name: repo
 
 # What the repository holds besides the code of one client: the text checks, the append-only test vectors, and the tests of the scripts.
-# Called by ci.yml (a check of it reports as `<job of ci.yml> / <job here>`), and run by hand from the Actions tab.
+# Called by main.yml (a check of it reports as `<job of main.yml> / <job here>`), and run by hand from the Actions tab.
 on:
   workflow_call:
   workflow_dispatch:
@@ -156,7 +156,7 @@ jobs:
           scripts/release/fetch-cosign.sh "$RUNNER_TEMP/cosign"
           export PATH="$RUNNER_TEMP/cosign:$PATH"
           scripts/test/release-signature.sh
-      - name: Test the script that opens the pull request that keeps a release's data, and the job that runs ci.yml on it, against stand-ins for gh and a remote
+      - name: Test the script that opens the pull request that keeps a release's data, and the job that approves the run of pr.yml on it, against stand-ins for gh and a remote
         run: |
           shellcheck -x scripts/test/open-snapshot-pr.sh scripts/test/snapshot-pr-fakes/* scripts/test/snapshot-checks-job.sh
           scripts/test/open-snapshot-pr.sh

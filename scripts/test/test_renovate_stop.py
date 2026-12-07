@@ -41,6 +41,7 @@ class FakeGh:
     def __init__(self, current: list[dict], previous: list[dict] | None, main_conclusions: list[str] = ('success',), labels: list[str] = ('dependencies',), log: str = GRADLE_LOG) -> None:
         self.jobs = {CURRENT_RUN: current, PREVIOUS_RUN: previous}
         self.main = [{'conclusion': conclusion, 'created_at': f'2026-12-05T0{index}:00:00Z'} for index, conclusion in enumerate(main_conclusions)]
+        self.old_main: list[dict] = []
         self.labels = list(labels)
         self.log = log
         self.written: list[tuple[str, str, dict]] = []
@@ -52,8 +53,10 @@ class FakeGh:
         return runs
 
     def get(self, path: str):
-        if '/actions/workflows/ci.yml/runs' in path:
+        if '/actions/workflows/main.yml/runs' in path:
             return {'workflow_runs': self.main}
+        if '/actions/workflows/ci.yml/runs' in path:
+            return {'workflow_runs': self.old_main}
         if '/actions/runs?' in path:
             return {'workflow_runs': self.runs_of_the_branch()}
         if '/issues/' in path:
@@ -113,6 +116,15 @@ class TheDecision(unittest.TestCase):
             self.assertEqual(gh.written, [], conclusions)
         gh = FakeGh(RED_BUILD, RED_BUILD, main_conclusions=['failure', 'success'])
         self.assertTrue(decide(gh).startswith('labeled'), 'the newest run of main says it, not an older one')
+
+    def test_the_newest_run_of_main_is_read_under_either_name_of_its_workflow(self) -> None:
+        gh = FakeGh(RED_BUILD, RED_BUILD, main_conclusions=['success'])
+        gh.old_main = [{'conclusion': 'failure', 'created_at': '2026-12-05T05:00:00Z'}]
+        decide(gh)
+        self.assertEqual(gh.written, [], 'the red run of the old name is the newest')
+        gh = FakeGh(RED_BUILD, RED_BUILD, main_conclusions=['success'])
+        gh.old_main = [{'conclusion': 'failure', 'created_at': '2026-12-04T05:00:00Z'}]
+        self.assertTrue(decide(gh).startswith('labeled'), 'an older red run of the old name does not say it')
 
     def test_a_branch_that_has_the_label_is_not_labeled_or_commented_again(self) -> None:
         gh = FakeGh(RED_BUILD, RED_BUILD, labels=['dependencies', 'stop-updating'])

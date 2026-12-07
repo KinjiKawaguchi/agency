@@ -1,7 +1,7 @@
 name: rust
 
 # Rust: formatting and clippy, the tests of the workspace in parts (a failing test is run once more), and the generated TypeScript bindings.
-# Called by ci.yml (a check of it reports as `<job of ci.yml> / <job here>`), and run by hand from the Actions tab.
+# Called by main.yml (a check of it reports as `<job of main.yml> / <job here>`), and run by hand from the Actions tab.
 on:
   workflow_call:
   workflow_dispatch:
@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The key stays `rust`, the name this job had in ci.yml: the cache main saved under it is still the one restored, and the mutation shards
+      # The key is `rust`, the one the cache main saved is under, and the mutation shards
       # (mutation-rust.yml) restore the same key. Part 1 saves it: it builds the unit tests of every crate, so every crate's dependencies.
       - uses: ./.github/actions/setup-rust
         with:

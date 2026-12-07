@@ -22,6 +22,12 @@ SPEC.loader.exec_module(PICK)
 
 CLIENTS = {'web', 'apple', 'android'}
 ALL = set(PICK.AREAS)
+# The files the native protocol outputs are built from (the key of android/tools/native_key.py reads them): a change of one runs the native protocol check.
+NATIVE_PROTOCOL_PATHS = (
+    '.github/workflows/android-protocol.yml', 'android/protocol-probe/**', 'android/protocol/consumer-rules.pro', 'android/tools/native_protocol.py',
+    'android/tools/native_key.py', 'android/tools/gradle_retry.py', 'crates/agency-proto/**', 'crates/agency-client-protocol/**', 'Cargo.toml', 'Cargo.lock',
+    '.cargo/config.toml', 'testdata/vectors.json', '.github/actions/**',
+)
 
 # One path for each rule, by the reason the rule gives, and the areas it selects before the areas imply each other. Every rule has one, and a
 # path is read by the first rule that matches it, so a rule that a rule above it shadows fails here.
@@ -340,7 +346,7 @@ class RulesTest(unittest.TestCase):
         self.assertNotIn('e2e', selected('apple/App/Main.swift', 'android/app/a.kt', 'desktop/a.rs', 'docs/a.md'))
 
     def test_the_entry_and_the_check_workflows_the_shared_steps_and_the_picker_select_everything(self):
-        names = ['pr', 'main', 'ci', 'rust', 'web', 'apple', 'e2e', 'repo', 'workflows']
+        names = ['pr', 'main', 'rust', 'web', 'apple', 'e2e', 'repo', 'workflows']
         for path in [f'.github/workflows/{name}.yml' for name in names] + ['.github/actions/rust/action.yml', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py']:
             with self.subTest(path):
                 self.assertEqual(selected(path), ALL)
@@ -410,12 +416,8 @@ class RulesTest(unittest.TestCase):
                 with self.subTest(workflow=workflow):
                     self.assertEqual(selected(f'.github/workflows/{workflow}.yml') - {PICK.IMPLIES.get(area)}, {area, 'workflows', 'repo'})
 
-    def test_the_native_protocol_check_is_picked_by_the_files_it_starts_on_main_for_and_by_no_other_android_change(self):
-        # The workflow starts on main for these paths: a pull request is held to the same list, so that main never runs a check the pull request skipped.
-        import yaml
-        workflow = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-protocol.yml').read_text())
-        paths = (workflow.get(True) or workflow.get('on'))['push']['paths']
-        for path in paths:
+    def test_the_native_protocol_check_is_picked_by_the_files_that_build_its_outputs_and_by_no_other_android_change(self):
+        for path in NATIVE_PROTOCOL_PATHS:
             with self.subTest(path):
                 sample = path.replace('**', 'x/y.z') if '**' in path else path
                 self.assertIn('android-protocol', selected(sample))
