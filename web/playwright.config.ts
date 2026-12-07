@@ -22,7 +22,8 @@ export default defineConfig({
     ...(executablePath === undefined ? {} : { launchOptions: { executablePath } }),
   },
   webServer: {
-    command: `npx vite preview --host 127.0.0.1 --port ${port} --strictPort`,
+    // A run that has a port of its own may have other runs beside it (the processes of a CI leg), which vite's lock on one preview server per project would refuse.
+    command: `npx vite preview --host 127.0.0.1 --port ${port} --strictPort${ownPort === undefined ? '' : ' --bypass-lock'}`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI && ownPort === undefined,
   },

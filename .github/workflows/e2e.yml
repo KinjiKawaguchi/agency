@@ -56,7 +56,6 @@ jobs:
         env:
           FLAKY_REPORT: ${{ runner.temp }}/flaky-e2e.txt
           LEG: ${{ matrix.shard }}
-          DEBUG: pw:webserver
           E2E_SCREENSHOTS: ${{ inputs.screenshots && '1' || '0' }}
         run: ../scripts/ci/run-e2e-leg.sh "$LEG" 4 2
       - if: always() && steps.web.outputs.present == 'true'

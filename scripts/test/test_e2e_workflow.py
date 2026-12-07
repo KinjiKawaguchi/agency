@@ -40,6 +40,10 @@ class TheSuiteInParts(unittest.TestCase):
         upload = next(candidate for candidate in JOB['steps'] if candidate.get('with', {}).get('name') == 'web-e2e-report-${{ matrix.shard }}')
         self.assertEqual(upload['with']['path'].split(), ['web/e2e-report-*', 'web/e2e-results-*'])
 
+    def test_a_preview_server_with_a_port_of_its_own_may_run_beside_another_which_vites_lock_would_refuse(self) -> None:
+        config = (ROOT / 'web' / 'playwright.config.ts').read_text()
+        self.assertIn("--strictPort${ownPort === undefined ? '' : ' --bypass-lock'}", config)
+
     def test_the_browser_tests_of_the_other_engines_run_once_in_a_job_of_their_own_that_installs_the_three_browsers(self) -> None:
         engines = DOCUMENT['jobs']['engines']
         runs = ' '.join(candidate.get('run', '') for candidate in engines['steps'])
