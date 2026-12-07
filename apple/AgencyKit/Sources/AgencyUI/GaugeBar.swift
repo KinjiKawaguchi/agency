@@ -21,12 +21,13 @@ struct GaugeBar: View {
     /// The words of the track's start and its end.
     var start = "0"
     let end: String
+    /// Whether the words of the start and the end stand under the track. A row of a split leaves them out where the bar above the rows names the end, so that the end is said once.
+    var showsScale = true
     /// What VoiceOver reads for the whole bar.
     let spoken: String
 
     private static let trackHeight: CGFloat = 12
     private static let namesHeight: CGFloat = 16
-    private static let scaleHeight: CGFloat = 16
     private static let gap: CGFloat = 3
     private static let markOverhang: CGFloat = 6
 
@@ -35,14 +36,14 @@ struct GaugeBar: View {
     /// A mark may have no name here when the words beside the bar say what it is; room is kept above the track only for names.
     private var hasNames: Bool { marks.contains { !$0.name.isEmpty } }
 
-    private var totalHeight: CGFloat { (hasNames ? Self.namesHeight + Self.gap : 0) + Self.trackHeight + Self.gap + Self.scaleHeight }
+    private var totalHeight: CGFloat { (hasNames ? Self.namesHeight + Self.gap : 0) + Self.trackHeight + (showsScale ? Self.gap + GaugeScale.height : 0) }
 
     var body: some View {
         GeometryReader { proxy in
             VStack(alignment: .leading, spacing: Self.gap) {
                 if hasNames { names(width: proxy.size.width).frame(height: Self.namesHeight) }
                 track(width: proxy.size.width).frame(height: Self.trackHeight)
-                scale.frame(height: Self.scaleHeight)
+                if showsScale { GaugeScale(start: start, end: end) }
             }
         }
         .frame(height: totalHeight)
@@ -92,7 +93,15 @@ struct GaugeBar: View {
         }
     }
 
-    private var scale: some View {
+}
+
+/// The words of a bar's start and its end, the end heavier: under a bar, or once under several bars of one scale.
+struct GaugeScale: View {
+    static let height: CGFloat = 16
+    var start = "0"
+    let end: String
+
+    var body: some View {
         HStack(spacing: 8) {
             Text(start)
             Spacer(minLength: 0)
@@ -101,6 +110,7 @@ struct GaugeBar: View {
         .font(.caption)
         .foregroundStyle(.secondary)
         .monospacedDigit()
+        .frame(height: Self.height)
     }
 }
 #endif
