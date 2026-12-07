@@ -150,7 +150,11 @@ pub async fn status(node: &Node, data: &DataDir) {
             team.team,
             team.owner,
             team.runtime.command.join(" "),
-            agency_adapters::runtime_releases::say(&releases, &team.org, &team.team)
+            match &releases {
+                Ok(releases) =>
+                    agency_adapters::runtime_releases::say(releases, &team.org, &team.team),
+                Err(error) => format!("runtime release not known: {}", error.message),
+            }
         );
         let doc = match node.store().load_org(&team.org) {
             Ok(doc) => doc,

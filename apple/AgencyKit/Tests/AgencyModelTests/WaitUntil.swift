@@ -1,34 +1,81 @@
 import Foundation
 import Testing
 
-/// Waits until `condition` holds, for up to `limit` of real time, and fails (instead of hanging for ever) when it does not.
+/// How many times `waitUntil` asks before it gives up. A question is a turn of the wait (a yield, then a millisecond's sleep), so on a quiet machine this is half a minute (a sleep of a
+/// millisecond takes about two) and far above what any state a test waits for needs (a few turns), and on a loaded one the same number of questions takes as much longer as the
+/// machine is slower.
+let waitUntilQuestions = 15_000
+
+/// How long one wait may take at the most, on the wall clock. It is not the limit of a wait: it is for a condition that does not answer (a question that is never returned from), which
+/// no count of questions can end, and it is far above what a loaded machine makes of a wait that goes on.
+let waitUntilBackstop = Duration.seconds(300)
+
+/// Waits until `condition` holds, for up to `questions` asks, and fails (instead of hanging for ever) when it does not.
 ///
-/// A test waits for another task to get somewhere (a request held at a gate, a store that publishes after a hop to another executor). Counting `Task.yield()`
-/// turns is not a time: a yield on the main actor returns at once when there is nothing else to run there, so a task that needs a thread of the pool to get
-/// its turn on a loaded machine may not have had it by the time the count is up, and it is up in a few milliseconds or in seconds as the machine is
-/// loaded. So the first turns are yields (a task on the same actor gets its turn at once), and then the wait sleeps a millisecond at a time, up to the limit.
+/// A test waits for another task to get somewhere (a request held at a gate, a store that publishes after a hop to another executor). The limit is a number of questions and not a
+/// time: a machine that gives the test process no time for half a minute (other builds are running on it) has made no question late, and a deadline on the wall clock would have
+/// passed over a state that is about to come. Counting `Task.yield()` turns alone is not a time either: a yield on the main actor returns at once when there is nothing else to run
+/// there, so a task that needs a thread of the pool to get its turn may not have had it by the time the count is up. So the first turns are yields (a task on the same actor gets
+/// its turn at once), and then the wait sleeps a millisecond at a time. A question that is not answered within `backstop` of wall time fails the wait, at the line of the test.
 @MainActor
-func waitUntil(within limit: Duration = .seconds(30), sourceLocation: SourceLocation = #_sourceLocation, _ condition: @MainActor () -> Bool) async {
-    await poll(within: limit, sourceLocation: sourceLocation) { condition() }
+func waitUntil(
+    asking questions: Int = waitUntilQuestions, backstop: Duration = waitUntilBackstop, sourceLocation: SourceLocation = #_sourceLocation, _ condition: @MainActor @escaping () -> Bool
+) async {
+    await poll(asking: questions, backstop: backstop, sourceLocation: sourceLocation) { condition() }
 }
 
 /// The same for a condition that has to be asked with `await` (a property of an actor): the same limit, the same turns and the same failure.
 @MainActor
-func waitUntil(within limit: Duration = .seconds(30), sourceLocation: SourceLocation = #_sourceLocation, _ condition: @MainActor () async -> Bool) async {
-    await poll(within: limit, sourceLocation: sourceLocation, condition)
+func waitUntil(
+    asking questions: Int = waitUntilQuestions, backstop: Duration = waitUntilBackstop, sourceLocation: SourceLocation = #_sourceLocation, _ condition: @MainActor @escaping () async -> Bool
+) async {
+    await poll(asking: questions, backstop: backstop, sourceLocation: sourceLocation, condition)
+}
+
+/// What the wait ended with: the questions it asked and whether the condition held at the last of them, or that a question was never answered.
+private enum Outcome: Sendable {
+    case asked(Int, holds: Bool)
+    case stalled
+}
+
+/// Lets the first of two tasks say how the wait ended, and the other not.
+private final class FirstToSay: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isSaid = false
+    func take() -> Bool { lock.withLock { defer { isSaid = true }; return !isSaid } }
 }
 
 @MainActor
-private func poll(within limit: Duration, sourceLocation: SourceLocation, _ condition: @MainActor () async -> Bool) async {
-    let clock = ContinuousClock()
-    let deadline = clock.now.advanced(by: limit)
-    var turns = 0
-    while await !condition(), clock.now < deadline {
-        turns += 1
-        if turns < 100 { await Task.yield() } else { try? await Task.sleep(for: .milliseconds(1)) }
+private func ask(upTo questions: Int, _ condition: @MainActor () async -> Bool) async -> Outcome {
+    var asked = 0
+    while asked < questions, !Task.isCancelled, await !condition() {
+        asked += 1
+        if asked < 100 { await Task.yield() } else { try? await Task.sleep(for: .milliseconds(1)) }
     }
-    let holds = await condition()
-    #expect(holds, "waited \(limit) for a condition that never held", sourceLocation: sourceLocation)
+    return .asked(asked, holds: await condition())
+}
+
+@MainActor
+private func poll(asking questions: Int, backstop: Duration, sourceLocation: SourceLocation, _ condition: @MainActor @escaping () async -> Bool) async {
+    let outcome = await withCheckedContinuation { (continuation: CheckedContinuation<Outcome, Never>) in
+        let first = FirstToSay()
+        let asking = Task { @MainActor in
+            let outcome = await ask(upTo: questions, condition)
+            if first.take() { continuation.resume(returning: outcome) }
+        }
+        Task.detached {
+            try? await Task.sleep(for: backstop)
+            if first.take() {
+                asking.cancel()
+                continuation.resume(returning: .stalled)
+            }
+        }
+    }
+    switch outcome {
+    case .asked(_, holds: true): break
+    case .asked(let asked, holds: false): Issue.record("asked \(asked) times for a condition that never held", sourceLocation: sourceLocation)
+    case .stalled: Issue.record("a question of the wait was not answered within \(backstop)", sourceLocation: sourceLocation)
+    }
 }
 
 @MainActor
@@ -73,24 +120,53 @@ struct WaitUntilTests {
         #expect(await counter.value == 1)
     }
 
-    @Test("an awaited condition that holds is returned from, and one that never holds fails after the limit")
+    @Test("an awaited condition that holds is returned from, and one that never holds fails after the questions of its limit, however long they take")
     func awaitedConditionLimits() async {
         let counter = Counter()
         await waitUntil { await counter.value == 0 }
-        let clock = ContinuousClock()
-        let took = await clock.measure {
-            await withKnownIssue { await waitUntil(within: .milliseconds(150)) { await counter.value > 0 } }
+        let questions = Counter()
+        await withKnownIssue {
+            await waitUntil(asking: 150) {
+                await questions.add()
+                return await counter.value > 0
+            }
         }
-        // The upper bound is for a helper that hangs: how long a wait of 150 milliseconds takes is the machine's (10 seconds were seen on a loaded Mac).
-        #expect(took >= .milliseconds(150) && took < .seconds(60), "it waited the limit, and no longer")
+        #expect(await questions.value == 151, "the 150 questions of the limit, and one at the end")
     }
 
-    @Test("a condition that never holds fails after the limit, and does not hang")
+    @Test("a condition that never holds fails after the questions of its limit, and does not hang")
     func fails() async {
+        var asked = 0
+        await withKnownIssue {
+            await waitUntil(asking: 150) {
+                asked += 1
+                return false
+            }
+        }
+        #expect(asked == 151, "the 150 questions of the limit, and one at the end")
+    }
+
+    @Test("a limit of no question asks once, and a condition that holds then is not a failure")
+    func noQuestions() async {
+        var asked = 0
+        await waitUntil(asking: 0) {
+            asked += 1
+            return true
+        }
+        #expect(asked == 1)
+    }
+
+    @Test("a question that is never answered fails the wait at its backstop, and does not hang")
+    func stalls() async {
         let clock = ContinuousClock()
         let took = await clock.measure {
-            await withKnownIssue { await waitUntil(within: .milliseconds(150)) { false } }
+            await withKnownIssue {
+                await waitUntil(backstop: .milliseconds(200)) {
+                    try? await Task.sleep(for: .seconds(3600))
+                    return false
+                }
+            }
         }
-        #expect(took >= .milliseconds(150) && took < .seconds(60), "it waited the limit, and no longer")
+        #expect(took >= .milliseconds(200), "it waited for its backstop")
     }
 }

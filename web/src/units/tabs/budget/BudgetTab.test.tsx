@@ -169,8 +169,8 @@ describe('the budget tab', () => {
     } finally { vi.useRealTimers() }
   })
   it.each([
-    ['ja', 'デザイン、プロダクトの設計と改善、海外の調査は、ほかと別の週の金額を返したため、合計には足していません。'],
-    ['en', 'デザイン, プロダクトの設計と改善 and 海外の調査 answered for a different week, so their amounts are not added to the total.'],
+    ['ja', '海外の調査は、ほかと別の週の金額を返したため、合計には足していません。'],
+    ['en', '海外の調査 answered for a different week, so their amounts are not added to the total.'],
   ] as const)('names a different week without claiming that its answer was not read (%s)', async (locale, notice) => {
     show({ differentWeek: true, locale })
     expect(await screen.findByText(notice)).toBeInTheDocument()
