@@ -176,6 +176,14 @@ pub fn reply(alice: &Running, name: &str, answers: &EnvelopeId) -> ConversationE
     }
 }
 
+/// A reply of the agent that was held back, the `n`th for `answers`: no text, since the node never keeps it.
+pub fn held(alice: &Running, n: usize, answers: &EnvelopeId) -> ConversationEntry {
+    ConversationEntry {
+        in_reply_to: vec![answers.clone()],
+        ..entry(alice, ConversationEntryKind::Held, &format!("h-{n}"))
+    }
+}
+
 /// The org in units: `app` on alice's node and, when given, `web` on `web_node`; `app-lead` an agent in app and
 /// `web-lead` one in web.
 pub fn in_units(alice: &Running, web_node: Option<&str>) {
