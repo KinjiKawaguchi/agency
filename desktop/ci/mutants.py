@@ -7,6 +7,8 @@ import os
 import pathlib
 import subprocess
 
+import mutant_legs
+
 assert os.environ.get("CI") == "true", "Prototype tests run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
 output = root / "artifacts"
@@ -30,9 +32,12 @@ def run_case(case, package="inbox-model"):
     path = root / "crates" / package / "src" / file
     original = path.read_text()
     assert original.count(deciding) == 1, (name, "deciding line changed")
+    if not mutant_legs.picked(name):
+        return
+    command = ["cargo", "test", "--locked", "-p", package, *mutant_legs.targets(package, test), test]
     try:
         path.write_text(original.replace(deciding, replacement))
-        result = subprocess.run(["cargo", "test", "--locked", "-p", package, test],
+        result = subprocess.run(command,
                                 cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         (output / f"mutant-{name}.txt").write_text(result.stdout)
         assert result.returncode != 0 and f"tests::{test} ... FAILED" in result.stdout, (name, result.stdout)
