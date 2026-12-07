@@ -192,7 +192,8 @@ impl RuleBreakings {
     }
 
     /// Settles a claimed action with how its call came out. A breaking that ended meanwhile goes once its claim is
-    /// settled, and a request filed for it is to be closed.
+    /// settled, and a request filed for it is to be closed. A request filed for a claim the record no longer holds (its
+    /// action no longer named, or the record lost) is still the node's: it is kept, to be closed, never dropped.
     pub fn settled(
         self,
         rule: &RuleOf,
@@ -200,36 +201,32 @@ impl RuleBreakings {
         outcome: Outcome,
         now: OffsetDateTime,
     ) -> Self {
-        let Some(breaking) = self.breaking(rule).cloned() else {
-            return self;
+        let claim = self.breaking(rule).and_then(|one| match one.step(action) {
+            Some(Step::Claimed { at, write_id, .. }) => {
+                Some((one.is_ended, at.clone(), write_id.clone()))
+            }
+            Some(Step::Waiting | Step::Done) | None => None,
+        });
+        let Some((is_ended, at, write_id)) = claim else {
+            return match outcome {
+                Outcome::Filed(id) => self.with_request(rule, id, true, now),
+                Outcome::Told | Outcome::Retry | Outcome::Ended => self,
+            };
         };
-        let Some(Step::Claimed { at, write_id, .. }) = breaking.step(action).cloned() else {
-            return self;
+        let (record, step) = match outcome {
+            Outcome::Retry => {
+                let retry_at = Some(stamp(now + RETRY_AFTER));
+                let step = Step::Claimed {
+                    at,
+                    write_id,
+                    retry_at,
+                };
+                (self, step)
+            }
+            Outcome::Filed(id) => (self.with_request(rule, id, is_ended, now), Step::Done),
+            Outcome::Told | Outcome::Ended => (self, Step::Done),
         };
-        let requests = match &outcome {
-            Outcome::Filed(id) => self
-                .requests
-                .into_iter()
-                .chain([FiledRequest {
-                    rule: rule.clone(),
-                    id: id.clone(),
-                    filed_at: stamp(now),
-                    to_close: breaking.is_ended,
-                    close_failures: 0,
-                }])
-                .collect(),
-            Outcome::Told | Outcome::Retry | Outcome::Ended => self.requests,
-        };
-        let record = Self { requests, ..self };
-        let step = match outcome {
-            Outcome::Retry => Step::Claimed {
-                at,
-                write_id,
-                retry_at: Some(stamp(now + RETRY_AFTER)),
-            },
-            Outcome::Told | Outcome::Filed(_) | Outcome::Ended => Step::Done,
-        };
-        match (breaking.is_ended, &step) {
+        match (is_ended, &step) {
             (true, Step::Done) => Self {
                 open: record
                     .open
@@ -239,6 +236,24 @@ impl RuleBreakings {
                 ..record
             },
             _ => record.with_step(rule, action, step),
+        }
+    }
+
+    /// With the node's request `id`, filed for `rule`; a request already kept is kept once.
+    fn with_request(self, rule: &RuleOf, id: String, to_close: bool, now: OffsetDateTime) -> Self {
+        if self.requests.iter().any(|one| one.id == id) {
+            return self;
+        }
+        let filed = FiledRequest {
+            rule: rule.clone(),
+            id,
+            filed_at: stamp(now),
+            to_close,
+            close_failures: 0,
+        };
+        Self {
+            requests: self.requests.into_iter().chain([filed]).collect(),
+            ..self
         }
     }
 

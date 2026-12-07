@@ -83,6 +83,32 @@ fn a_request_filed_after_its_breaking_ended_is_still_the_nodes_and_to_close() {
 }
 
 #[test]
+fn a_request_filed_for_a_claim_the_record_no_longer_holds_is_kept_to_be_closed() {
+    let app = rule("app", "outdated");
+    // The record was lost while the runtime was asked: no breaking.
+    let record =
+        RuleBreakings::default().settled(&app, Action::Request, Outcome::Filed("r1".into()), at(1));
+    assert_eq!(record.requests.len(), 1);
+    assert!(record.requests[0].to_close);
+    // The attachment stopped naming `request` while it was asked; the breaking stays open for `notify`.
+    let record = RuleBreakings::default()
+        .observed(&app, RuleState::Broken, &BOTH, at(0))
+        .claimed(&app, Action::Request, Some("w1".into()), at(0))
+        .followed(|_| Some(vec![Action::Notify]))
+        .settled(&app, Action::Request, Outcome::Filed("r2".into()), at(1));
+    assert!(record.breaking(&app).is_some());
+    let kept: Vec<(&str, bool)> = record
+        .requests
+        .iter()
+        .map(|one| (one.id.as_str(), one.to_close))
+        .collect();
+    assert_eq!(kept, vec![("r2", true)]);
+    // The same answer settled twice is one request.
+    let again = record.settled(&app, Action::Request, Outcome::Filed("r2".into()), at(2));
+    assert_eq!(again.requests.len(), 1);
+}
+
+#[test]
 fn an_action_waits_24_hours_after_it_was_last_taken_for_the_rule_even_across_a_detach() {
     let app = rule("app", "outdated");
     let record = RuleBreakings::default()
