@@ -15,20 +15,20 @@ const write = (method: string, path: string, body?: unknown, token: string = MOC
 describe('the mock node’s plugins of a unit', () => {
   it('answers the panels and the attachments it is given, for a unit of an org of the account', async () => {
     const { api } = nodeWith({ plugins: 'sample', unitPanels: 'sample', orgAttachments: 'sample' })
-    expect(await api.calls(unitPluginsCalls).unitPlugins('acme', 'app')).toEqual(sample.unit)
+    expect(await api.calls(unitPluginsCalls).unitPlugins('acme', 'app', 'en')).toEqual(sample.unit)
     expect(await api.calls(unitPluginsCalls).orgPlugins('acme')).toEqual(sample.org)
   })
 
   it('has no panel and no attachment unless it is given them, and none for an org the account is not in', async () => {
     const { api } = nodeWith({ plugins: 'sample', unitPanels: 'sample', orgAttachments: 'sample' })
-    expect((await nodeWith({ plugins: 'sample' }).api.calls(unitPluginsCalls).unitPlugins('acme', 'app')).panels).toEqual([])
-    await expect(api.calls(unitPluginsCalls).unitPlugins('other', 'app')).rejects.toMatchObject({ status: 404 })
+    expect((await nodeWith({ plugins: 'sample' }).api.calls(unitPluginsCalls).unitPlugins('acme', 'app', 'en')).panels).toEqual([])
+    await expect(api.calls(unitPluginsCalls).unitPlugins('other', 'app', 'en')).rejects.toMatchObject({ status: 404 })
     await expect(api.calls(unitPluginsCalls).orgPlugins('other')).rejects.toMatchObject({ status: 404 })
   })
 
   it('fails a read with the status it is told to', async () => {
     const { api } = nodeWith({ plugins: 'sample', unitPluginsFailWith: 500 })
-    await expect(api.calls(unitPluginsCalls).unitPlugins('acme', 'app')).rejects.toMatchObject({ status: 500 })
+    await expect(api.calls(unitPluginsCalls).unitPlugins('acme', 'app', 'en')).rejects.toMatchObject({ status: 500 })
     await expect(api.calls(unitPluginsCalls).orgPlugins('acme')).rejects.toMatchObject({ status: 500 })
   })
 
@@ -50,7 +50,7 @@ describe('the mock node’s plugins of a unit', () => {
 
   it('does not serve the routes to a node without the capability', async () => {
     const { api } = nodeWith({})
-    await expect(api.calls(unitPluginsCalls).unitPlugins('acme', 'app')).rejects.toMatchObject({ status: 404 })
+    await expect(api.calls(unitPluginsCalls).unitPlugins('acme', 'app', 'en')).rejects.toMatchObject({ status: 404 })
   })
 })
 
