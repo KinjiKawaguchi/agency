@@ -128,6 +128,7 @@ fn vectors_match_testdata() {
             ("labelFold", label_fold_vectors()),
             ("plugins", plugin_vectors()),
             ("pluginKeptKey", plugin_kept_key()),
+            ("deviceChangeRename", device_change_rename()),
             ("pluginMalformedKnownPart", plugin_malformed_known_part()),
             (
                 "orgWithTeamTalk",

@@ -71,9 +71,16 @@ class WhatIsStale(unittest.TestCase):
         caches = [cache(n, RUST.format(f'0000000{n}'), n) for n in (1, 2)] + [cache(n, RUST.format(f'0000000{n}'), n, ref='refs/pull/7/merge') for n in (3, 4)]
         self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 3])
 
-    def test_two_entries_of_one_key_count_as_two(self) -> None:
+    def test_the_entries_of_the_newest_key_stay_together_whatever_job_saved_each(self) -> None:
+        # The Gradle wrapper is kept in two folders by different jobs: one key, two entries. Deleting the older entry took a job's cache away every half hour.
+        key = gradle('gradle-wrapper-Linux-X64', 5)
+        caches = [cache(1, key, 1), cache(2, key, 2), cache(3, gradle('gradle-wrapper-Linux-X64', 4), 1)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [3])
+
+    def test_the_entries_of_an_older_key_all_go(self) -> None:
         caches = [cache(1, RUST.format('0c0b627b'), 1), cache(2, RUST.format('0c0b627b'), 2), cache(3, RUST.format('0c2fef6e'), 3)]
         self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2])
+        self.assertEqual([one['id'] for one in pc.stale(caches, keep=2)], [])
 
     def test_a_cache_of_no_kind_that_is_pruned_is_never_stale(self) -> None:
         caches = [cache(9, 'playwright-Linux-abc', 1), cache(10, 'v0-rust-rust-Linux-x64-nothash', 1), cache(11, 'v0-rust-rust-Linux-x64-0000000g-bd31effc', 1),
@@ -186,13 +193,29 @@ class TheWorkflow(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         parsed = yaml.safe_load((ROOT / '.github' / 'workflows' / 'prune-caches.yml').read_text())
+        cls.workflow = parsed
         cls.job = (parsed.get(True) or parsed.get('on')), parsed['jobs']['prune']
 
-    def test_it_runs_every_half_hour_and_by_hand_and_no_workflow_run_starts_it(self) -> None:
-        # A trigger on the end of another workflow (`workflow_run`) is refused by zizmor (dangerous-triggers): the entry a push to main replaces is deleted by the next run.
+    def test_it_runs_after_each_push_to_main_every_half_hour_and_by_hand_and_no_workflow_run_starts_it(self) -> None:
+        # A trigger on the end of another workflow (`workflow_run`) is refused by zizmor (dangerous-triggers): the run of a push waits for main.yml's run itself.
         triggers = self.job[0]
-        self.assertEqual(set(triggers), {'schedule', 'workflow_dispatch'})
+        self.assertEqual(set(triggers), {'push', 'schedule', 'workflow_dispatch'})
+        self.assertEqual(triggers['push'], {'branches': ['main']})
         self.assertEqual(triggers['schedule'], [{'cron': '7,37 * * * *'}])
+
+    def test_the_run_of_a_push_waits_for_main_before_it_prunes_and_the_backstop_does_not_wait(self) -> None:
+        steps = self.job[1]['steps']
+        names = [step.get('name', '') for step in steps]
+        wait, prune = (next(i for i, name in enumerate(names) if name.startswith(start)) for start in ("Wait for main's run", 'Delete the older entries'))
+        self.assertLess(wait, prune)
+        self.assertEqual(steps[wait]['if'], "github.event_name == 'push'")
+        self.assertIn('--workflow main.yml --commit "$COMMIT"', steps[wait]['run'])
+        self.assertIn('gh run watch', steps[wait]['run'])
+        self.assertNotIn('if', steps[prune])
+
+    def test_the_wait_of_a_push_does_not_hold_the_backstop_and_fits_the_time_limit_of_the_job(self) -> None:
+        self.assertEqual(self.workflow['concurrency']['group'], "prune-caches-${{ github.event_name == 'push' && github.sha || 'timed' }}")
+        self.assertGreaterEqual(self.job[1]['timeout-minutes'], 30)
 
     def test_another_branch_cannot_run_it_and_it_may_delete_caches_and_read_the_repository_and_nothing_else(self) -> None:
         self.assertEqual(self.job[1]['if'], "github.ref == 'refs/heads/main'")
