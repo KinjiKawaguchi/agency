@@ -12,3 +12,19 @@
 .plugin-rule-state { flex: none; text-align: right; white-space: nowrap; font-size: 13px; color: var(--ink-2); }
 .plugin-rule.is-broken .plugin-rule-state { color: var(--hold); font-weight: 650; }
 .plugin-rule.is-kept .plugin-rule-state { color: var(--ok); }
+
+/* A plugin's panel on the 状態 tab: a hairline under its head, no box. The body is the plugin's parts, drawn as an explanation's are. */
+.plugin-panels { margin-bottom: 24px; }
+.plugin-panel { padding: 16px 0 12px; border-bottom: 1px solid var(--border); min-width: 0; }
+.plugin-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.plugin-top h3 { margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.plugin-meta { flex: 1 1 260px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.plugin-rules-line { margin: 8px 0 6px; font-size: 12px; overflow-wrap: anywhere; }
+.plugin-unread { margin: 8px 0 0; font-size: 13px; }
+.plugin-panel .inbox-explanation { margin-top: 8px; }
+.plugin-panel .skeleton.box { height: 120px; }
+/* A word of a cell is not broken inside; the table scrolls inside its own frame when it is wider than the screen. */
+.plugin-panel .inbox-exp-table th,
+.plugin-panel .inbox-exp-table td { overflow-wrap: normal; word-break: normal; }
+.plugin-panel .inbox-exp-table th:first-child,
+.plugin-panel .inbox-exp-table td:first-child { white-space: nowrap; }
