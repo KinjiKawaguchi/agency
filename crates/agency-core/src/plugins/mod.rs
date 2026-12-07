@@ -92,6 +92,26 @@ pub fn list(node: &Node, is_key_set: KeyLookup) -> Result<PluginList> {
     Ok(PluginList { plugins })
 }
 
+/// The name of a plugin and the line on what it reads: a command's are its entry's, and a plugin built into the node
+/// has them from the node (its entry has none).
+pub(crate) fn words_of(node: &Node, plugin: &PluginConfig) -> (String, String) {
+    let built_in = plugin
+        .is_built_in()
+        .then(|| node.built_ins().find(&plugin.id).cloned())
+        .flatten();
+    let label = plugin
+        .label
+        .clone()
+        .or_else(|| built_in.as_ref().map(|one| one.label().to_owned()))
+        .unwrap_or_else(|| plugin.id.to_string());
+    let reads = plugin
+        .reads
+        .clone()
+        .or_else(|| built_in.as_ref().map(|one| one.reads().to_owned()))
+        .unwrap_or_default();
+    (label, reads)
+}
+
 /// What the owner's client is told of one plugin: no command, no environment name and no value of a key; its version,
 /// settings and rules are its last describe's.
 fn entry(
@@ -109,22 +129,11 @@ fn entry(
         })
         .collect();
     let described = node.plugin_descriptions().of(plugin);
-    let built_in = plugin
-        .is_built_in()
-        .then(|| node.built_ins().find(&plugin.id).cloned())
-        .flatten();
+    let (label, reads) = words_of(node, plugin);
     PluginEntry {
         id: plugin.id.clone(),
-        label: plugin
-            .label
-            .clone()
-            .or_else(|| built_in.as_ref().map(|one| one.label().to_owned()))
-            .unwrap_or_else(|| plugin.id.to_string()),
-        reads: plugin
-            .reads
-            .clone()
-            .or_else(|| built_in.as_ref().map(|one| one.reads().to_owned()))
-            .unwrap_or_default(),
+        label,
+        reads,
         provider: if plugin.is_built_in() {
             Provider::Node
         } else {

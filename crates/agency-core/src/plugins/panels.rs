@@ -128,13 +128,11 @@ fn panel(node: &Node, attachment: &PluginAttachment, plugin: &PluginConfig) -> P
         .of(plugin)
         .map(|described| described.rules)
         .unwrap_or_default();
+    let (label, reads) = super::words_of(node, plugin);
     Panel {
         plugin: attachment.plugin.clone(),
-        label: plugin
-            .label
-            .clone()
-            .unwrap_or_else(|| plugin.id.to_string()),
-        reads: plugin.reads.clone().unwrap_or_default(),
+        label,
+        reads,
         unit: attachment.unit.clone(),
         every_seconds: attachment.every_seconds,
         state,

@@ -4,6 +4,7 @@
 pub mod access;
 pub mod agent_keys;
 pub mod agent_unit;
+pub mod built_in_fake;
 pub mod evaluation;
 pub mod guests;
 pub mod handoff;
@@ -212,13 +213,24 @@ pub async fn node_with(
     runtime: Arc<dyn TeamRuntime>,
     certs: Option<Arc<dyn CertSource>>,
 ) -> Running {
-    node_from(account, runtime, certs, None, false, true).await
+    node_from(account, runtime, certs, None, false, true, None).await
+}
+
+/// A node with `built_ins` built into it, whose plugins' keys come from `environment`.
+pub async fn node_with_built_ins(
+    account: &str,
+    runtime: Arc<dyn TeamRuntime>,
+    built_ins: Vec<Arc<dyn agency_core::ports::BuiltInPlugin>>,
+    environment: agency_adapters::plugin_runner::SharedEnvironment,
+) -> Running {
+    let plugins = Some((built_ins, environment));
+    node_from(account, runtime, None, None, false, true, plugins).await
 }
 
 /// A node whose configuration does not allow local origins (`federation.allowLocalOrigins`), as a node on the public
 /// internet is: it neither takes a team at a loopback address nor connects to one.
 pub async fn node_on_the_public_internet(account: &str, runtime: Arc<dyn TeamRuntime>) -> Running {
-    node_from(account, runtime, None, None, false, false).await
+    node_from(account, runtime, None, None, false, false, None).await
 }
 
 /// A node that reads GitHub through the cache the real node has (what was read is served while it is read
@@ -227,8 +239,14 @@ pub async fn node_reading_through_the_cache(
     account: &str,
     runtime: Arc<dyn TeamRuntime>,
 ) -> Running {
-    node_from(account, runtime, None, None, true, true).await
+    node_from(account, runtime, None, None, true, true, None).await
 }
+
+/// Plugins built into a test's node and where their keys come from.
+type BuiltInPlugins = (
+    Vec<Arc<dyn agency_core::ports::BuiltInPlugin>>,
+    agency_adapters::plugin_runner::SharedEnvironment,
+);
 
 /// What makes a node the same on every run: its account key comes from `seed` and its random values count up, so
 /// keys, signatures and ids repeat. A node `known_as` a URL keeps that URL, and so the documents that hold it, the
@@ -247,7 +265,7 @@ pub async fn seeded_node(account: &str, runtime: Arc<dyn TeamRuntime>, seed: u8)
         known_as: None,
         reaching: Vec::new(),
     };
-    node_from(account, runtime, None, Some(seeded), false, true).await
+    node_from(account, runtime, None, Some(seeded), false, true, None).await
 }
 
 /// A node that is the same on every run (`Seeded`), known as `url` whatever port it listens on.
@@ -262,7 +280,7 @@ pub async fn seeded_node_known_as(
         known_as: Some(url.into()),
         reaching: Vec::new(),
     };
-    node_from(account, runtime, None, Some(seeded), false, true).await
+    node_from(account, runtime, None, Some(seeded), false, true, None).await
 }
 
 /// A node that is the same on every run (`Seeded`), known as `url`, which reaches each of `others` where it listens.
@@ -278,7 +296,7 @@ pub async fn seeded_node_reaching(
         known_as: Some(url.into()),
         reaching: others.iter().map(|other| other.reached_at()).collect(),
     };
-    node_from(account, runtime, None, Some(seeded), false, true).await
+    node_from(account, runtime, None, Some(seeded), false, true, None).await
 }
 
 async fn node_from(
@@ -288,6 +306,7 @@ async fn node_from(
     seeded: Option<Seeded>,
     through_the_cache: bool,
     allows_local_origins: bool,
+    built_in_plugins: Option<BuiltInPlugins>,
 ) -> Running {
     let dir = TempDir::new().unwrap();
     let held = port::HeldPort::take();
@@ -349,6 +368,10 @@ async fn node_from(
         root_keys: Some(root_keys.clone()),
         sequencer_keys: Some(sequencer_keys.clone()),
         peer_routes: agency_adapters::peer_routes::PeerRoutes::new(peers_reached_at),
+        built_ins: built_in_plugins
+            .as_ref()
+            .map(|(built_ins, _)| built_ins.clone()),
+        plugin_environment: built_in_plugins.map(|(_, environment)| environment),
         ..Default::default()
     };
     let opened = agency_node::open(data, overrides).unwrap();

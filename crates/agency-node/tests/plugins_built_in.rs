@@ -2,47 +2,22 @@
 //! only on an entry that names one it has, with the keys it uses and none of the words a command has, and refuses a
 //! command whose id is the node's; `GET /api/plugins` lists it as the node's own with the node's own words; and its
 //! `describe` is the one it gives.
+mod common;
+
 use agency_adapters::files::DataDir;
 use agency_adapters::memory::{MemoryDelivery, MemoryRootKeys, MemoryRuntime};
 use agency_core::config::{Account, NodeConfig, PluginConfig, PluginKeyConfig};
-use agency_core::ports::{BuiltInKey, BuiltInPlugin, ConfigStore, PluginFailure};
+use agency_core::ports::ConfigStore;
 use agency_node::Overrides;
-use agency_proto::plugin::{Description, Provider, ReadRequest};
+use agency_proto::plugin::Provider;
 use agency_proto::Id;
-use async_trait::async_trait;
+use common::built_in_fake::Fake;
 use std::sync::Arc;
 
 const KEY_ENV: &str = "AGENCY_BUILT_IN_TEST_TOKEN";
 
 fn id(raw: &str) -> Id {
     Id::parse(raw).unwrap()
-}
-
-struct Fake;
-
-#[async_trait]
-impl BuiltInPlugin for Fake {
-    fn id(&self) -> Id {
-        id("agency-fake")
-    }
-    fn label(&self) -> &str {
-        "The node's fake"
-    }
-    fn reads(&self) -> &str {
-        "Nothing, in the node's own words"
-    }
-    fn key_count(&self) -> usize {
-        1
-    }
-    fn describe(&self) -> Description {
-        serde_json::from_value(serde_json::json!({
-            "plugins": ["agency-plugin/1"], "version": "7.0.0", "settings": [], "rules": []
-        }))
-        .unwrap()
-    }
-    async fn read(&self, _: &ReadRequest, _: &[BuiltInKey]) -> Result<Vec<u8>, PluginFailure> {
-        Ok(br#"{"parts":[],"measures":[]}"#.to_vec())
-    }
 }
 
 /// Opens a node whose `config.json` has `plugins`, with the fake built in.
