@@ -106,6 +106,30 @@ class TwoJobs(unittest.TestCase):
         previews = next(step for step in jobs()['compose-previews']['steps'] if step.get('name') == 'Compare the Compose previews')
         self.assertEqual(steps[fetch]['run'], previews['run'], 'the same Gradle call as the previews job: what it fetches is what that job reads')
 
+    def test_the_webview_job_restores_the_shared_entry_and_never_saves_one_and_compose_inbox_fetches_what_it_builds(self) -> None:
+        # One entry of the Gradle dependencies for the three jobs of this workflow, saved by compose-inbox alone: the separate entry of the WebView job was 407 MB of the same files
+        # in the repository's 10 GB (agency#3471).
+        shared = self.cache_step('compose-inbox')['with']
+        step = next(step for step in jobs()['mock-webview']['steps'] if step.get('name') == 'Cache WebView test dependencies')
+        self.assertEqual(step['with'], {**shared, 'save': 'false', 'restore-keys': shared['restore-keys']})
+        self.assertNotIn('mock-gradle', WORKFLOW.read_text())
+        steps = jobs()['compose-inbox']['steps']
+        names = [step.get('name') for step in steps]
+        fetch = steps[names.index('Fetch what the WebView tests need, for the cache that main saves')]
+        build = next(step for step in jobs()['mock-webview']['steps'] if ':inbox:assembleDebugAndroidTest' in step.get('run', ''))
+        self.assertIn(' '.join(fetch['run'].split()), ' '.join(build['run'].split()).replace(' \\ ', ' '), 'the same Gradle call as the WebView job builds its tests with')
+        self.assertEqual(fetch['if'], "github.event_name != 'pull_request'")
+        self.assertIs(fetch['continue-on-error'], True)
+        self.assertLess(names.index('Fetch what the previews need, for the cache that main saves'), names.index('Fetch what the WebView tests need, for the cache that main saves'))
+
+    def test_the_client_job_restores_the_shared_entry_and_never_saves_one(self) -> None:
+        # The Kotlin client job reads the entry of compose-inbox as the WebView job does: a build of the client with it restored downloads nothing (agency#3471).
+        shared = self.cache_step('compose-inbox')['with']
+        client = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-client.yml').read_text())['jobs']['kotlin-client']['steps']
+        step = next(step for step in client if step.get('name') == 'Cache the Gradle dependencies')
+        self.assertEqual(step['with'], {**shared, 'save': 'false', 'path': '~/.gradle/caches'})
+        self.assertNotIn('client-gradle', (ROOT / '.github' / 'workflows' / 'android-client.yml').read_text())
+
     def test_the_test_job_sets_up_no_node(self) -> None:
         # Node is there for the words check alone, which runs in compose-previews.
         self.assertFalse([step for step in jobs()['compose-inbox']['steps'] if 'setup-web' in step.get('uses', '')])
