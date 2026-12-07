@@ -153,17 +153,28 @@ pub fn approval_digest(approval: &Signed<DeviceChange>) -> Option<String> {
 /// Approves the account's first device in `approval.body.org` from one of its hardware devices in an org whose root
 /// key is on this node: checks it and records it as taken (`take`), then signs the add with the account key and has
 /// the org's root write it, as `agency device-add` does.
+///
+/// A refused approval is written to the node's journal (`change_log`); the add it makes is written by
+/// `submit_device_change` when it is refused or held.
 pub async fn approve_first_device(
     node: &Node,
     approval: Signed<DeviceChange>,
 ) -> Result<DeviceChangeResult> {
+    let signed = first_device_add(node, &approval).inspect_err(|error| {
+        super::change_log::note_refused(node, &super::change_log::named(&approval), error)
+    })?;
+    submit_device_change(node, signed).await
+}
+
+/// The add `approval` asks for, signed with the account key, once the approval is checked and taken.
+fn first_device_add(node: &Node, approval: &Signed<DeviceChange>) -> Result<Signed<DeviceChange>> {
     let requests = open_requests(node, &None)?;
-    let device = take(node, &approval, &requests)?;
+    let device = take(node, approval, &requests)?;
     let label = requests
         .iter()
         .find(|record| record.public_key == device.public_key)
         .map_or_else(|| device.label.clone(), |record| record.label.clone());
-    let signed = add_change(
+    add_change(
         node,
         &approval.body.org,
         &label,
@@ -171,8 +182,7 @@ pub async fn approve_first_device(
         device.custody,
         node.account(),
         node.key(),
-    )?;
-    submit_device_change(node, signed).await
+    )
 }
 
 /// The device to add, once `FirstDeviceCheck` passed the approval and it is recorded as taken. The check and the record

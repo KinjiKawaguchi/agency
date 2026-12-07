@@ -1,5 +1,6 @@
 import type { Messages } from '../i18n/en'
 import { printable } from '../shared/printable'
+import { knownRefusalCode } from '../shared/refusalCode'
 import { ApiError, RETRIED_STATUSES } from './errors'
 import { SignInExpiredError } from './session'
 
@@ -42,14 +43,17 @@ export function quotableReason(reason: string | undefined): string {
 }
 
 /**
- * What a failed write says of what happened, in our words, from the status of the node's answer (nothing when it gave none) and the reason it gave. The reason is shown only
- * for a 400 and a 409, where it is the content; a refusal that came with none says that it was not accepted.
+ * What a failed write says of what happened, in our words, from the status of the node's answer (nothing when it gave none), the reason it gave, and its code. Of a 400 and a 409
+ * the reason is the content: a code this client has words for is said in them and the node's sentence is left out; any other refusal (`invalid`, `conflict`, a code a newer node
+ * gave, none from an older node) quotes the sentence, and one that came with none says that it was not accepted.
  */
-export function writeTail(t: Messages, status: number | undefined, reason: string | undefined): string {
+export function writeTail(t: Messages, status: number | undefined, reason: string | undefined, code?: string): string {
   switch (writeFailureKind(status)) {
     case 'unreachable':
       return t.app.unreachable
     case 'refused': {
+      const known = knownRefusalCode(code)
+      if (known !== undefined) return t.app.writeRefusal[known]
       const shown = quotableReason(reason)
       return shown === '' ? t.app.writeNotAccepted : t.app.writeRefused(shown)
     }
@@ -71,7 +75,7 @@ export function writeTail(t: Messages, status: number | undefined, reason: strin
 /** What a failed write says, with no head of the screen's own: for a place that has only this line to say. An expired sign-in is said by the banner's words. */
 export function writeFailureTail(t: Messages, error: unknown): string {
   if (error instanceof SignInExpiredError) return t.app.signInExpired.message
-  return writeTail(t, error instanceof ApiError ? error.status : undefined, error instanceof Error ? error.message : undefined)
+  return writeTail(t, error instanceof ApiError ? error.status : undefined, error instanceof Error ? error.message : undefined, error instanceof ApiError ? error.code : undefined)
 }
 
 /** The whole line of a failed write: the screen's own sentence of what was being done, then what happened. An expired sign-in is said by the banner's words alone. */

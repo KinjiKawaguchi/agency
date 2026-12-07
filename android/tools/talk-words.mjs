@@ -119,6 +119,8 @@ for (const language of ['en', 'ja']) {
     'composer.loading': app.loading,
     ...Object.fromEntries(['conversationWith', 'awayTitle', 'waitingFor', 'team'].map(key => [key, talk[key]('{label}')])),
     earlier: talk.earlier('{count}'), toFirst: talk.toFirst,
+    // The icon beside an agent of the organization screens that opens its conversation, named for that agent.
+    talkToNamed: talk.talkToNamed('{label}'),
     readFailed: app.pageLoad.failed, retry: inbox.failed.retry,
     open: talk.open('{label}'), missing: talk.missing('{org}', '{team}'),
     'last.message': talk.last('message', '{when}'), 'last.reply': talk.last('reply', '{when}'),
