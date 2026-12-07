@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 NDK = "28.2.13676358"
@@ -89,7 +90,11 @@ def build_android_libraries(output: Path, env: dict[str, str]) -> dict:
 
 
 def build_native(output: Path, env: dict[str, str]) -> dict:
-    return {**build_host(output, env), **build_android_libraries(output, env)}
+    """The library for this machine (and the Kotlin made from it) and the Android libraries read nothing of each other's: each writes its own logs and builds in its
+    own profile directory of the target directory, so they build side by side. A failure of either is raised once both have ended."""
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        host, android = pool.submit(build_host, output, env), pool.submit(build_android_libraries, output, env)
+        return {**host.result(), **android.result()}
 
 
 PARTS = {"all": ("native", build_native), "host": ("host", build_host), "android": ("android-libraries", build_android_libraries)}
