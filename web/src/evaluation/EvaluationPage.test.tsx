@@ -404,4 +404,41 @@ describe('evaluation: where effort goes', () => {
     await user.keyboard('{Home}')
     expect(days[0]).toHaveFocus()
   })
+
+  describe('a team whose runtime reports no token usage', () => {
+    const noUsage = () => createMockNode({ evaluation: true, evaluationNoUsageTeam: 'app' })
+    const costTile = (team: number): { value: string | null | undefined; note: string | null | undefined } => {
+      const found = Array.from(document.querySelectorAll('.ev-team')[team]?.querySelectorAll('.ev-tile') ?? []).find((one) => one.querySelector('.ev-tile-label')?.textContent?.startsWith('Cost'))
+      return { value: found?.querySelector('.ev-tile-value')?.textContent, note: found?.querySelector('.ev-tile-note')?.textContent }
+    }
+
+    it('says the cost is not known, not 0 and not “none in this period”, while the team that reports usage still has its number', async () => {
+      renderApp({ path: '/evaluation', node: noUsage() })
+      await section('App team')
+      await screen.findByRole('heading', { level: 2, name: 'Site team' })
+      expect(costTile(0)).toEqual({ value: '—', note: 'Not known: the team reports no token usage' })
+      expect(costTile(1).value).toMatch(/^\$\d/)
+      expect(costTile(1).note).toBe('API-priced estimate')
+    })
+
+    it('says in the day table that the cost of a day is not known, and draws no cost line', async () => {
+      const user = userEvent.setup()
+      renderApp({ path: '/evaluation', node: noUsage() })
+      const app = await section('App team')
+      await user.click(app.getAllByText('Show the numbers')[0] as HTMLElement)
+      const cells = Array.from(document.querySelectorAll('.ev-team')[0]?.querySelectorAll('tbody tr td:last-child') ?? [])
+      expect(cells.length).toBeGreaterThan(0)
+      expect(cells.every((cell) => cell.textContent === '—' && cell.querySelector('[title="Not known"]') !== null)).toBe(true)
+      // Under the tile, and for each of the 14 days in the place of the cost line's value.
+      expect(app.getAllByText('Not known: the team reports no token usage')).toHaveLength(1 + 14)
+    })
+
+    it('says it in Japanese', async () => {
+      renderApp({ path: '/evaluation', node: noUsage(), locale: 'ja' })
+      await screen.findByRole('heading', { level: 2, name: 'Appチーム' })
+      const found = Array.from(document.querySelectorAll('.ev-team')[0]?.querySelectorAll('.ev-tile') ?? []).find((one) => one.querySelector('.ev-tile-label')?.textContent === 'マージ 1 件あたりの費用')
+      expect(found?.querySelector('.ev-tile-value')?.textContent).toBe('—')
+      expect(found?.querySelector('.ev-tile-note')?.textContent).toBe('不明: このチームはトークンの使用量を報告していません')
+    })
+  })
 })

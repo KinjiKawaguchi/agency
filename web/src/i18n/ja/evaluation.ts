@@ -60,6 +60,7 @@ export const evaluation: Messages['evaluation'] = {
     revertsNote: (merged) => `マージ ${merged} 件のうち`,
     cost: 'マージ 1 件あたりの費用',
     costNote: 'API 価格での概算',
+    costUnknown: '不明: このチームはトークンの使用量を報告していません',
   },
   charts: {
     merged: '1 日にマージしたプルリクエスト',
@@ -72,6 +73,7 @@ export const evaluation: Messages['evaluation'] = {
     reverts: '1 日あたりのリバート',
     cost: 'マージ 1 件あたりの費用',
     costHint: '直近 7 日、API 価格',
+    costUnknown: '不明: このチームはトークンの使用量を報告していません',
     dayMerged: (date, count) => `${date}: ${count} 件マージ`,
     noSamples: 'データなし',
   },
@@ -83,6 +85,7 @@ export const evaluation: Messages['evaluation'] = {
     red: 'main の CI の失敗',
     reverts: 'リバート',
     cost: 'API 価格',
+    costUnknown: '不明',
   },
   source: (path) => `エージェントが引用する同じ数字: GET ${path}`,
   effort: {

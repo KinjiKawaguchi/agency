@@ -3,7 +3,7 @@ import { useI18n } from '../i18n'
 import { Columns } from './Columns'
 import { DayTable } from './DayTable'
 import { durationAxis, formatDuration } from './duration'
-import { countMax, fillDays, niceMax, PULL_REQUEST_TYPES, rollingCostPerPullRequest, rollingMedian, allMerged, REVERT_COLOR, TYPE_COLORS } from './series'
+import { countMax, fillDays, isCostKnown, niceMax, PULL_REQUEST_TYPES, rollingCostPerPullRequest, rollingMedian, allMerged, REVERT_COLOR, TYPE_COLORS } from './series'
 import { ParticipantsSection } from './ParticipantsSection'
 import { SummaryTiles } from './SummaryTiles'
 import { HOUR_SECONDS } from './time'
@@ -39,6 +39,8 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
   const revertsMax = countMax(Math.max(0, ...rows.map((row) => row.reverts)))
   const costPerPr = rollingCostPerPullRequest(rows, TREND_DAYS)
   const costMax = niceMax(Math.max(0, ...costPerPr.map((value) => value ?? 0 /* stand-in-ok(scale): an axis maximum from the values that exist */)))
+  // With something merged and no cost to draw, the usage is not known; with nothing merged there is nothing to say a cost of.
+  const costNoData = rows.some((row) => allMerged(row) > 0) && !isCostKnown(numbers.byDay) ? text.charts.costUnknown : text.charts.noSamples
   const money = (value: number): string => (value === 0 ? '$0' : fmt.money(value))
 
   return (
@@ -99,7 +101,7 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
           <p className="card-head">
             <b>{text.charts.cost}</b> <span className="muted">{text.charts.costHint}</span>
           </p>
-          <TrendChart dates={dates} max={costMax} format={money} label={text.charts.cost} noData={text.charts.noSamples} lines={[{ key: 'cost', label: text.charts.cost, color: 'var(--series-1)', values: costPerPr }]} />
+          <TrendChart dates={dates} max={costMax} format={money} label={text.charts.cost} noData={costNoData} lines={[{ key: 'cost', label: text.charts.cost, color: 'var(--series-1)', values: costPerPr }]} />
         </div>
       </div>
 

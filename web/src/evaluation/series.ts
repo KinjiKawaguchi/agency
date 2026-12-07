@@ -33,10 +33,14 @@ export function daysEnding(last: string, days: number): string[] {
   return Array.from({ length: days }, (_, index) => new Date(end - (days - 1 - index) * DAY_MS).toISOString().slice(0, 10))
 }
 
-/** The days of the period, oldest first and none missing: the node may leave out a day with nothing in it. */
+/** Whether the team's token usage is known: the node gives every day a cost, or none when its runtime reports no usage. */
+export const isCostKnown = (byDay: readonly DayEvaluation[]): boolean => byDay.some((day) => day.costUsd !== undefined)
+
+/** The days of the period, oldest first and none missing: the node may leave out a day with nothing in it (a day of known usage with no spend, 0; of unknown usage, no cost). */
 export function fillDays(byDay: readonly DayEvaluation[], days: number, last: string): DayEvaluation[] {
   const known = new Map(byDay.map((day) => [day.date, day]))
-  return daysEnding(last, days).map((date) => known.get(date) ?? { date, merged: emptyCounts(), reverts: 0, mainRedSeconds: 0, costUsd: 0, prLeadSeconds: [], issueLeadSeconds: [] })
+  const cost = isCostKnown(byDay) ? { costUsd: 0 } : {}
+  return daysEnding(last, days).map((date) => known.get(date) ?? { date, merged: emptyCounts(), reverts: 0, mainRedSeconds: 0, ...cost, prLeadSeconds: [], issueLeadSeconds: [] })
 }
 
 export function median(values: readonly number[]): number | null {
@@ -56,11 +60,17 @@ export function rollingMedian(rows: readonly DayEvaluation[], pick: (row: DayEva
   return trailing(rows, window).map((span) => median(span.flatMap(pick)))
 }
 
-/** Cost per merged pull request over the trailing window; `null` while nothing was merged in it. */
+/** Cost per merged pull request over the trailing window; `null` while nothing was merged in it, and while a day of it has no cost (the usage is not known). */
 export function rollingCostPerPullRequest(rows: readonly DayEvaluation[], window: number): (number | null)[] {
   return trailing(rows, window).map((span) => {
     const merged = span.reduce((sum, row) => sum + allMerged(row), 0)
-    return merged === 0 ? null : span.reduce((sum, row) => sum + row.costUsd, 0) / merged
+    if (merged === 0) return null
+    let cost = 0
+    for (const row of span) {
+      if (row.costUsd === undefined) return null
+      cost += row.costUsd
+    }
+    return cost / merged
   })
 }
 

@@ -72,12 +72,15 @@ pub fn progress_of(
 ) -> OrgProgress {
     let mut merged = MergedCounts::default();
     let mut reverts = 0;
-    let mut cost = 0.0;
+    // The cost and its ratios add up the teams whose token usage is known: a team whose runtime reports none has no
+    // cost, and its pull requests are not shared a cost they do not have.
+    let (mut cost, mut costed) = (0.0, MergedCounts::default());
+    let mut costed_reverts = 0;
     let mut days: BTreeMap<String, DayProgress> = BTreeMap::new();
     let mut by_team = vec![];
     let mut members = vec![];
     for team in &evaluation.teams {
-        let mut team_cost = 0.0;
+        let team_cost: Option<f64> = team.by_day.iter().map(|day| day.cost_usd).sum();
         for day in &team.by_day {
             let one = days
                 .entry(day.date.as_str().to_owned())
@@ -89,17 +92,20 @@ pub fn progress_of(
                 });
             one.merged.add(&day.merged);
             one.reverts += day.reverts;
-            one.cost_usd += day.cost_usd;
-            team_cost += day.cost_usd;
+            one.cost_usd += day.cost_usd.unwrap_or_default();
         }
         merged.add(&team.summary.merged);
         reverts += team.summary.reverts;
-        cost += team_cost;
+        if let Some(known) = team_cost {
+            cost += known;
+            costed.add(&team.summary.merged);
+            costed_reverts += team.summary.reverts;
+        }
         by_team.push(TeamProgress {
             team: team.team.clone(),
             merged: team.summary.merged,
             reverts: team.summary.reverts,
-            cost_usd: Some(cents(team_cost)),
+            cost_usd: team_cost.map(cents),
             read_at: team.read_at.clone(),
             plan: None,
             cost_by_type: None,
@@ -119,10 +125,10 @@ pub fn progress_of(
     }
     let busy: u64 = members.iter().map(|one| one.busy_seconds).sum();
     let idle: u64 = members.iter().map(|one| one.idle_seconds).sum();
-    let prs = f64::from(merged.total() + reverts);
+    let prs = f64::from(costed.total() + costed_reverts);
     let ratios = Ratios {
         utilization: quotient(busy as f64, (busy + idle) as f64).map(thousandths),
-        cost_per_merged_feat_usd: quotient(cost, f64::from(merged.feat)).map(cents),
+        cost_per_merged_feat_usd: quotient(cost, f64::from(costed.feat)).map(cents),
         cost_per_merged_pr_usd: quotient(cost, prs).map(cents),
     };
     OrgProgress {
@@ -309,6 +315,55 @@ mod tests {
         );
         // 4 feat + 1 fix + 1 revert = 6 pull requests.
         assert_eq!(ratios.cost_per_merged_pr_usd, Some(2.55));
+    }
+
+    #[test]
+    fn a_team_with_no_usage_known_has_no_cost_and_its_pull_requests_are_not_shared_one() {
+        let uncosted = |days: Vec<serde_json::Value>| {
+            days.into_iter()
+                .map(|mut day| {
+                    day.as_object_mut().unwrap().remove("costUsd");
+                    day
+                })
+                .collect::<Vec<_>>()
+        };
+        let app = team(
+            "app",
+            3,
+            1,
+            1,
+            uncosted(vec![
+                day("2026-11-23", 2, 1, 0, 0.0),
+                day("2026-11-24", 1, 0, 1, 0.0),
+            ]),
+            vec![],
+        );
+        let web = team(
+            "web",
+            1,
+            0,
+            0,
+            vec![day("2026-11-24", 1, 0, 0, 2.0)],
+            vec![],
+        );
+        let progress = progress_of(&evaluation(vec![app, web]), nobody(), vec![]);
+        let cost_of = |name: &str| {
+            progress
+                .by_team
+                .iter()
+                .find(|one| one.team.as_str() == name)
+                .unwrap()
+                .cost_usd
+        };
+        assert_eq!(cost_of("app"), None, "not known is not 0");
+        assert_eq!(cost_of("web"), Some(2.0));
+        assert_eq!(
+            progress.cost_usd, 2.0,
+            "the cost of the teams that know theirs"
+        );
+        // The one pull request of the team with a cost, not the six of the other.
+        assert_eq!(progress.ratios.cost_per_merged_pr_usd, Some(2.0));
+        assert_eq!(progress.ratios.cost_per_merged_feat_usd, Some(2.0));
     }
 
     #[test]
