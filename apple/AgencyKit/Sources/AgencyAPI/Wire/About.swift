@@ -68,6 +68,8 @@ public struct About: Decodable, Equatable, Sendable {
         case conversationSearch
         /// The node serves how far each project moved in the last 24 hours, in five windows (`GET /api/orgs/<org>/progress/projects`), for the owner.
         case projectProgress
+        /// The node takes a device change `"op": "rename"`, which gives one of the person's devices a new label (`docs/protocol.md`, "Devices").
+        case deviceRename
     }
 }
 

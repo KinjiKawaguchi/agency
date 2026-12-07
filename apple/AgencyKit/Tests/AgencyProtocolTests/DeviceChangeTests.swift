@@ -88,6 +88,8 @@ struct DeviceChangeTests {
                     publicKey: try #require(device["publicKey"]?.text), addedAt: try #require(device["addedAt"]?.text)
                 )), at: at
             )
+        case "rename":
+            return DeviceChange(org: org, account: account, operation: .rename(device: try #require(body["device"]?.text), label: try #require(body["label"]?.text)), at: at)
         default:
             return DeviceChange(org: org, account: account, operation: .remove(try #require(body["device"]?.text)), at: at)
         }
@@ -145,6 +147,37 @@ struct DeviceChangeTests {
         let text = try signedText(kind: .device, body: built.json)
         #expect(text == Data(vector.signedText.utf8))
         #expect(try DevicePublicKey(string: vectors.deviceChangeSignerKey).verifies(vector.signature, over: text))
+    }
+
+    @Test("a rename names the device by its id and carries the new label, and encodes to the node's vector for the P-256 and the Ed25519 device")
+    func renameVectors() throws {
+        let p256 = vectors.deviceChangeRenameP256
+        let built = try change(from: p256.body)
+        try built.validate()
+        guard case .rename(let device, let label) = built.operation else { Issue.record("should be a rename"); return }
+        #expect(device == "tablet" && label == "Work tablet 日本語")
+        #expect(try CanonicalJSON.encode(built.json) == p256.canonical)
+        let text = try signedText(kind: .device, body: built.json)
+        #expect(text == Data(p256.signedText.utf8))
+        #expect(try DevicePublicKey(string: vectors.deviceChangeSignerKey).verifies(p256.signature, over: text))
+        let ed25519 = vectors.deviceChangeRenameEd25519
+        let laptop = DeviceChange(org: "acme", account: "alice", operation: .rename(device: "laptop", label: "Work laptop"), at: at)
+        #expect(try CanonicalJSON.encode(laptop.json) == ed25519.canonical)
+        #expect(Vectors.verifies(vectors.devicePublicKey, signature: ed25519.signature, kind: "device", canonical: ed25519.canonical))
+    }
+
+    @Test("a rename's label has the rule of an add: 1 to 80 characters, none of them space at an end, and the device's id has the node's shape")
+    func renameRules() throws {
+        func rename(_ label: String, device: String = "d-a652124afda7") -> DeviceChange {
+            DeviceChange(org: "acme", account: "alice", operation: .rename(device: device, label: label), at: at)
+        }
+        try rename("Work phone").validate()
+        try rename(String(repeating: "端", count: 80)).validate()
+        #expect(throws: DeviceChangeError.malformedLabel) { try rename("").validate() }
+        #expect(throws: DeviceChangeError.malformedLabel) { try rename(" Work phone").validate() }
+        #expect(throws: DeviceChangeError.malformedLabel) { try rename("Work phone\n").validate() }
+        #expect(throws: DeviceChangeError.malformedLabel) { try rename(String(repeating: "a", count: 81)).validate() }
+        #expect(throws: DeviceChangeError.malformedID(field: "device")) { try rename("Work phone", device: "D-1").validate() }
     }
 
     @Test("a signature over one change does not verify for the other, for the envelope kind, or for a changed time")
