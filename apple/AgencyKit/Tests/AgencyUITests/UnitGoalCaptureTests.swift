@@ -13,9 +13,11 @@ import Testing
 @Suite("The goal tab, rendered", .serialized)
 struct UnitGoalCaptureTests {
     private final class Source: OutcomesSource, @unchecked Sendable {
+        enum Readings { case sample, none, down }
         let isOwner: Bool
         let isDown: Bool
-        init(isOwner: Bool = true, isDown: Bool = false) { (self.isOwner, self.isDown) = (isOwner, isDown) }
+        let readings: Readings
+        init(isOwner: Bool = true, isDown: Bool = false, readings: Readings = .sample) { (self.isOwner, self.isDown, self.readings) = (isOwner, isDown, readings) }
 
         func me() async throws -> Me {
             if isDown { throw NodeError.http(status: 503, message: nil) }
@@ -35,7 +37,21 @@ struct UnitGoalCaptureTests {
             let json = #"{"org":"acme","days":90,"from":"2026-09-01","until":"2026-11-29","generatedAt":"2026-11-29T12:00:00Z","series":[\#(revenue),\#(activation)]}"#
             return try JSONDecoder().decode(Outcomes.self, from: Data(json.utf8))
         }
-        func readings(org: String) async throws -> Readings { throw NodeError.http(status: 404, message: nil) }
+        func readings(org: String) async throws -> AgencyAPI.Readings {
+            func number(_ day: String, _ value: Double) -> String {
+                #"{"kpi":"activation","date":"\#(day)","value":\#(value),"source":{"kind":"manual"},"enteredAt":"2026-11-24T12:00:00Z","enteredBy":"owner"}"#
+            }
+            let ready = #"{"team":"app","epic":"login","epicTitle":"Login with a passkey","kpi":"activation","shippedOn":"2026-10-10","state":"ready","before":\#(number("2026-10-05", 31.5)),"after":\#(number("2026-10-28", 36)),"change":4.5,"changeRatio":0.143,"overlapping":["search"]}"#
+            let overlapping = #"{"team":"app","epic":"search","epicTitle":"Search the inbox","kpi":"activation","shippedOn":"2026-10-20","state":"ready","before":\#(number("2026-10-05", 31.5)),"after":\#(number("2026-11-05", 33)),"change":1.5,"overlapping":["login"]}"#
+            let noBaseline = #"{"team":"app","epic":"faq","kpi":"activation","shippedOn":"2026-08-01","state":"noBaseline","overlapping":[]}"#
+            let tooEarly = #"{"team":"app","epic":"invites","epicTitle":"Invite a teammate","kpi":"activation","shippedOn":"2026-11-25","state":"tooEarly","readableFrom":"2026-12-09","overlapping":[]}"#
+            let json = #"{"org":"acme","generatedAt":"2026-11-29T12:00:00Z","readings":[\#([ready, overlapping, noBaseline, tooEarly].joined(separator: ","))]}"#
+            switch readings {
+            case .down: throw NodeError.http(status: 503, message: "the node is down")
+            case .none: return try JSONDecoder().decode(AgencyAPI.Readings.self, from: Data(#"{"org":"acme","generatedAt":"2026-11-29T12:00:00Z","readings":[]}"#.utf8))
+            case .sample: return try JSONDecoder().decode(AgencyAPI.Readings.self, from: Data(json.utf8))
+            }
+        }
         func evaluation(org: String, days: Int) async throws -> Evaluation { throw NodeError.http(status: 404, message: nil) }
         func enterNumber(org: String, input: ObservationInput) async throws -> KpiObservation { throw NodeError.http(status: 404, message: nil) }
         func numberHistory(org: String, kpi: String, limit: Int) async throws -> [KpiObservation] { [] }
@@ -43,14 +59,15 @@ struct UnitGoalCaptureTests {
 
     /// `dev` has a target for revenue and for activation; `app`, under it, one for activation only; `ops` has none.
     private static let chart: OrgChartAnswer = {
-        func unit(_ id: String, _ label: String, parent: String?, targets: String?) -> String {
+        func unit(_ id: String, _ label: String, parent: String?, targets: String?, isTeam: Bool = false) -> String {
             let parent = parent.map { #","parent":"\#($0)""# } ?? ""
-            return #"{"id":"\#(id)","label":"\#(label)","holds":{"people":0,"agents":0}\#(parent)\#(targets.map { #","targets":\#($0)"# } ?? "")}"#
+            let team = isTeam ? #","team":{"node":"https://node.example"}"# : ""
+            return #"{"id":"\#(id)","label":"\#(label)","holds":{"people":0,"agents":0}\#(parent)\#(team)\#(targets.map { #","targets":\#($0)"# } ?? "")}"#
         }
         let units = [
             unit("top", "Top", parent: nil, targets: nil),
             unit("dev", "Dev", parent: "top", targets: #"[{"kpi":"revenue","value":"3000000","by":"2027-06-30"},{"kpi":"activation","value":"50","by":"2027-03-31"}]"#),
-            unit("app", "App", parent: "dev", targets: #"[{"kpi":"activation","value":"41.5","by":"2027-03-31"}]"#),
+            unit("app", "App", parent: "dev", targets: #"[{"kpi":"activation","value":"41.5","by":"2027-03-31"}]"#, isTeam: true),
             unit("ops", "Ops", parent: "top", targets: nil),
         ]
         let kpis = #"[{"id":"revenue","label":"Monthly revenue","kind":"business","unit":"money","currency":"JPY","goodWhen":"higher"},{"id":"activation","label":"Activation","kind":"product","unit":"percent","goodWhen":"higher"}]"#
@@ -94,6 +111,22 @@ struct UnitGoalCaptureTests {
         let background = at(rep.pixelsWide - 10, rep.pixelsHigh - 10)
         for column in x { for row in y where zip(at(column, row), background).map({ abs($0 - $1) }).reduce(0, +) > 0.05 { return true } }
         return false
+    }
+
+    @Test("the readings of the aims under the goals: with the teams' rows, with no aim, unread, and not drawn for a viewer")
+    func readings() async {
+        let kinds: [(String, Source, String)] = [
+            ("goal-readings", Source(), "dev"), ("goal-readings-none", Source(readings: .none), "dev"), ("goal-readings-unread", Source(readings: .down), "dev"),
+            ("goal-readings-viewer", Source(isOwner: false), "dev"),
+        ]
+        for scheme in schemes {
+            for (name, source, unit) in kinds {
+                let store = await store(source)
+                let tab = UnitGoalTab(chart: Self.chart, unit: unit, course: store.goalCourse(of: "acme"), store: store, org: "acme")
+                let rep = capture("units-\(name)", tab, scheme: scheme, width: 390, height: 1500)
+                #expect(isDrawn(rep, x: 16...374, y: 16...300), "\(name) (\(scheme))")
+            }
+        }
     }
 
     @Test("the tab in each of its states: with the owner's numbers, for a viewer without them, loading, unread, and a unit with no goal")

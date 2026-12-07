@@ -318,9 +318,8 @@ public final class OutcomesStore {
         do {
             let answer = try await retry.run { try await source.readings(org: id) }
             let kpiOf = Dictionary(kpis.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let teamLabel = Dictionary(org.teams.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
             let today = String(answer.generatedAt.text.prefix(10))
-            return .lines(answer.readings.map { ReadingLine(reading: $0, team: teamLabel[$0.team] ?? $0.team, kpi: kpiOf[$0.kpi], today: today) })
+            return .lines(answer.readings.map { ReadingLine(reading: $0, kpi: kpiOf[$0.kpi], today: today) })
         } catch NodeError.http(404, _), NodeError.http(403, _) {
             return .unavailable
         } catch {

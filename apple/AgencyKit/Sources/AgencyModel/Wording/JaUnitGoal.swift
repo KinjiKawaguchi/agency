@@ -13,5 +13,7 @@ extension Ja {
         public static let aboutAbove = "上の単位の目標は、参考として出します。下の単位が受け継ぐものではありません。"
         public static let wholeOrg = "組織全体"
         public static let numbersUnread = "KPI の数字を読み込めませんでした。"
+        public static let readingsUnread = "読み取りを読み込めませんでした。"
+        public static let readingsNone = "この単位のどのチームにも、まだ狙いがないため、読み取る対象がありません。"
     }
 }
