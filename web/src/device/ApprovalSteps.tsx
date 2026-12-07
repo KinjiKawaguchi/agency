@@ -39,21 +39,24 @@ export function ApprovalSteps({ list, publicKey }: { list: DeviceList; publicKey
 /**
  * The ways to approve a first device in `orgs`, where the account has none: from a phone that can (kept in hardware, in an
  * org whose root key this node holds, toward a node that lists `firstDeviceApproval`), and on the node's machine. Until the
- * node has said both what it offers and which root keys it holds, the region is loading: it never names the machine as the
- * only way before it knows.
+ * node has said which root keys it holds, and, when the account has such a phone, what it offers, the region is loading: it
+ * never names the machine as the only way before it knows.
  */
 function FirstDeviceWays({ list, orgs, where, labelOf }: { list: DeviceList; orgs: readonly string[]; where: string; labelOf: (org: string) => string }) {
   const { t } = useI18n()
   const api = useApi()
-  const about = useRead(aboutQuery(api))
   const me = useRead(meQuery(api))
-  if (about.status === 'loading' || me.status === 'loading') return <Loading><Skeleton kind="line" /></Loading>
+  const account = completeOf(me)
+  const candidates = account === undefined ? undefined : firstApproversOf(list, account.orgs.filter((org) => org.isRoot).map((org) => org.id))
+  // The node is asked what it offers only for a phone that could approve: a guest (whose orgs' root keys are elsewhere) never asks it.
+  const asksAbout = candidates !== undefined && candidates.length > 0
+  const about = useRead({ ...aboutQuery(api), enabled: asksAbout })
+  if (me.status === 'loading' || (asksAbout && about.status === 'loading')) return <Loading><Skeleton kind="line" /></Loading>
   const text = t.devicesPage.approval
   const command = nodeCommandOf(list)
   const offersFirst = completeOf(about)?.capabilities.includes('firstDeviceApproval') === true
-  const account = completeOf(me)
   // A phone is named only from both answers; after a failed read the terminal is the one way given.
-  const phones = offersFirst && account !== undefined ? firstApproversOf(list, account.orgs.filter((org) => org.isRoot).map((org) => org.id)) : undefined
+  const phones = asksAbout && offersFirst ? candidates : undefined
   const fromPhone = phones === undefined || phones.length === 0 ? undefined : text.fromPhone(phones.join(', '), orgs.map(labelOf).join(', '))
   const hasPhone = fromPhone !== undefined
   return (

@@ -82,6 +82,34 @@ describe('the ways to approve a first device', () => {
   })
 })
 
+describe('what the steps ask of the node', () => {
+  /** The paths `handle` was asked for, and the handler that records them. */
+  const recording = (handle: (request: Request) => Promise<Response>) => {
+    const paths: string[] = []
+    return { paths, handle: (request: Request) => { paths.push(new URL(request.url).pathname); return handle(request) } }
+  }
+
+  it('never ask what the node offers when no phone could approve: a browser key, or an org whose root key is elsewhere, as a guest’s are', async () => {
+    for (const { name, of, handle } of [
+      { name: 'a browser key', of: firstIn(browser), handle: offering },
+      { name: 'root elsewhere', of: firstIn(phone), handle: editing({ capabilities: withFirst, isRoot: false }) },
+    ]) {
+      const asked = recording(handle)
+      const { unmount } = steps(of, asked.handle)
+      expect(await screen.findByText(/^In Lab: You have no device yet/), name).toBeInTheDocument()
+      expect(asked.paths, name).not.toContain('/api/about')
+      unmount()
+    }
+  })
+
+  it('ask what the node offers when a phone could approve', async () => {
+    const asked = recording(offering)
+    steps(firstIn(phone), asked.handle)
+    expect(await screen.findByText(/whose key is kept in hardware/)).toBeInTheDocument()
+    expect(asked.paths).toContain('/api/about')
+  })
+})
+
 describe('the steps to approve a device, in each org', () => {
   it('name an org by the label the node gives it', async () => {
     steps(list('acme', 'lab'), (request) => node.handle(request))
