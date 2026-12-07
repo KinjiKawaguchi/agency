@@ -242,14 +242,7 @@ fn host_as_the_signing_does(alice: &Running, seat: &str, email: &str, key: &Acco
         Timestamp::parse(&alice.node.now_text()).unwrap(),
     )
     .with_custody(Custody::Browser);
-    // A signing run hosts the seat and leaves its claim as it was until it marks it. `host_seat` is the owner's own
-    // command and ends the links of the seat, so the claims are put back as the run leaves them.
-    let kept = alice.node.store().claims();
     seats::host_seat(&alice.node, &id("acme"), &id(seat), device, email).unwrap();
-    for (digest, record) in kept {
-        alice.node.store().save_claim(&digest, &record).unwrap();
-        alice.node.store().save_claim_for_seat(&record.org, &record.seat, &digest).unwrap();
-    }
 }
 
 fn state_of_carols_claim(alice: &Running) -> claims::ClaimState {
@@ -262,6 +255,15 @@ fn state_of_carols_claim(alice: &Running) -> claims::ClaimState {
         .expect("carol's claim")
         .1
         .state
+}
+
+fn has_carols_claim(alice: &Running) -> bool {
+    alice
+        .node
+        .store()
+        .claims()
+        .into_iter()
+        .any(|(_, record)| record.email == CAROL)
 }
 
 #[tokio::test]
@@ -311,12 +313,8 @@ async fn confirm_refuses_an_ended_claim_when_the_member_has_another_key() {
 
     assert_eq!(refused.kind, ErrorKind::NotFound);
     assert!(
-        matches!(
-            state_of_carols_claim(&alice),
-            claims::ClaimState::Redeemed(_)
-        ),
-        "{:?}",
-        state_of_carols_claim(&alice)
+        !has_carols_claim(&alice),
+        "a seat hosted with another key ends the links made for it"
     );
 }
 
@@ -400,12 +398,8 @@ async fn the_node_leaves_a_claim_alone_when_the_member_has_another_key() {
 
     assert!(marked.is_empty(), "{marked:?}");
     assert!(
-        matches!(
-            state_of_carols_claim(&alice),
-            claims::ClaimState::Redeemed(_)
-        ),
-        "{:?}",
-        state_of_carols_claim(&alice)
+        !has_carols_claim(&alice),
+        "a seat hosted with another key ends the links made for it"
     );
 }
 

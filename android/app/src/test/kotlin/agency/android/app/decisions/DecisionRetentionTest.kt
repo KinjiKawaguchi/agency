@@ -52,7 +52,7 @@ class DecisionRetentionTest {
     @Test fun deliberateChangeRequiresConsentAndCancelKeepsTheFileAndConnection() = runTest(dispatcher) {
         model.connect(fixture.scope.origin); advanceUntilIdle()
         model.departure.request(); advanceUntilIdle()
-        assertEquals(1, (model.departure.state.value as DisconnectPrompt.Confirm).snapshot.count)
+        assertEquals(1, model.departure.state.value!!.snapshot!!.count)
         assertTrue(file.exists()); assertEquals(fixture.scope.origin, model.state.value.address)
         model.departure.cancel(); advanceUntilIdle()
         assertTrue(file.exists()); assertEquals(fixture.scope.origin, model.state.value.address)
@@ -75,7 +75,7 @@ class DecisionRetentionTest {
         file.writeText("invalid")
         model.connect(fixture.scope.origin); advanceUntilIdle()
         model.departure.request(); advanceUntilIdle()
-        assertNull((model.departure.state.value as DisconnectPrompt.Confirm).snapshot.count)
+        assertNull(model.departure.state.value!!.snapshot!!.count)
         assertTrue(file.exists())
         model.departure.confirm(); advanceUntilIdle()
         assertFalse(file.exists()); assertNull(model.state.value.address)

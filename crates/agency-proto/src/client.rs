@@ -13,7 +13,7 @@ use ts_rs::TS;
 
 /// What a client needs before it writes: the write token, and the node's clock, which an envelope's `at`
 /// must agree with.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Session {
@@ -22,6 +22,8 @@ pub struct Session {
     /// The node's time when it answered.
     pub now: Timestamp,
 }
+
+crate::debug_redacting!(Session { now } redacts [write_token]);
 
 /// The node's account and everything it can reach.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -382,6 +384,10 @@ pub struct WindowForecast {
     /// When the window is full at that pace, when that is before its reset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub full_at: Option<Timestamp>,
+    /// Whether the projection is from a pace: at least 2% of the window has passed and some of it is used. Without a
+    /// pace the window is taken to end where it stands. Left out by a node that does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub has_pace: Option<bool>,
     pub status: WindowStatus,
 }
 
@@ -655,7 +661,7 @@ pub fn default_push_events() -> Vec<PushEvent> {
 }
 
 /// An APNs device token to register for the owner's notifications.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export, optional_fields)]
 pub struct PushTokenInput {
@@ -674,8 +680,10 @@ pub struct PushTokenInput {
     pub device: Option<Id>,
 }
 
+crate::debug_redacting!(PushTokenInput { environment, label, events, device } redacts [token]);
+
 /// A registered device token. In a list, `token` holds only its last 8 characters.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PushToken {
@@ -710,6 +718,8 @@ pub struct PushToken {
     pub guest: Option<GuestRef>,
 }
 
+crate::debug_redacting!(PushToken { id, environment, label, registered_at, events, last_succeeded_at, last_failure, device, guest } redacts [token]);
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -729,7 +739,7 @@ pub struct VapidKey {
 }
 
 /// A browser's Web Push subscription to register for the owner's notifications.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export, optional_fields)]
 pub struct PushSubscriptionInput {
@@ -749,6 +759,8 @@ pub struct PushSubscriptionInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device: Option<Id>,
 }
+
+crate::debug_redacting!(PushSubscriptionInput { label, events, device } redacts [endpoint, p256dh, auth]);
 
 /// A registered Web Push subscription. The keys are never given back, and `endpoint` is shortened to its
 /// host and the last 8 characters of its path.

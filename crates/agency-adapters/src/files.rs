@@ -7,7 +7,6 @@ use agency_core::clients_seen::ClientsSeen;
 use agency_core::config::NodeConfig;
 use agency_core::data_format::{is_unknown_setting, unknown_setting};
 use agency_core::decisions::DecisionRecord;
-use agency_core::devices::DeviceRequestRecord;
 use agency_core::guests::Guest;
 use agency_core::invites::InviteRecord;
 use agency_core::outbox::Parcel;
@@ -15,9 +14,8 @@ use agency_core::peer_about::PeerAbout;
 use agency_core::pending_root::{PendingRootChange, WaitingJoin};
 use agency_core::ports::{
     AboutStore, AppliedLog, BoundReaderStore, ClaimStore, ClientsSeenStore, ConfigStore,
-    DecisionLogStore, DeviceRequestStore, GuestStore, InviteStore, OrgStore, OutboxStore,
-    OutcomeStore, OwnOriginStore, PendingRootStore, PushStore, ReplicaStore, ShipLedger,
-    ShipRecord,
+    DecisionLogStore, GuestStore, InviteStore, OrgStore, OutboxStore, OutcomeStore, OwnOriginStore,
+    PendingRootStore, PushStore, ReplicaStore, ShipLedger, ShipRecord,
 };
 use agency_core::push_retries::Retry;
 use agency_core::views::Replica;
@@ -160,7 +158,7 @@ impl DataDir {
         Ok(key)
     }
 
-    fn dir(&self, name: &str) -> PathBuf {
+    pub(crate) fn dir(&self, name: &str) -> PathBuf {
         self.0.join(name)
     }
 
@@ -514,6 +512,12 @@ impl AppliedLog for DataDir {
         write_json(&self.applied_path(), &applied)
     }
 
+    fn forget_applied(&self, id: &EnvelopeId) -> Result<()> {
+        let mut applied = self.applied()?;
+        applied.remove(id.as_str());
+        write_json(&self.applied_path(), &applied)
+    }
+
     fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Result<Option<String>> {
         Ok(self
             .prioritized()?
@@ -565,6 +569,10 @@ impl OutboxStore for DataDir {
 
     fn refused_parcels(&self) -> Result<Vec<Parcel>> {
         crate::strict_read::read_all_strict(&self.dir("refused"), |_| true)
+    }
+
+    fn prune_refused(&self, keep_days: u32, now: &str) -> Result<()> {
+        self.prune_refused_parcels(keep_days, now)
     }
 }
 
@@ -765,23 +773,6 @@ impl ShipLedger for DataDir {
         let path = self.ships_path(org);
         let line = serde_json::to_string(record).map_err(|error| io_error(&path, error))?;
         self.append_private_line(&path, &line)
-    }
-}
-
-impl DeviceRequestStore for DataDir {
-    fn device_requests(&self) -> Vec<DeviceRequestRecord> {
-        read_json(&self.0.join("device-requests.json")).unwrap_or_default()
-    }
-
-    fn save_device_requests(&self, requests: &[DeviceRequestRecord]) -> Result<()> {
-        write_json(&self.0.join("device-requests.json"), requests)
-    }
-
-    fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>> {
-        // Not `device-requests.json` itself, which is replaced by a rename: a lock is of the file it was taken on.
-        let path = self.0.join("device-requests.lock");
-        fs::create_dir_all(&self.0).map_err(|error| io_error(&self.0, error))?;
-        crate::org_versions::lock_file(&path, "device-requests.json", wait)
     }
 }
 

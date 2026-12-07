@@ -42,6 +42,9 @@ impl Default for Schedule {
 /// How often the decision record is pruned, after the pass at the start.
 const AUDIT_PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
 
+/// How often the refused parcels that have been kept long enough are deleted, after the pass at the start.
+const REFUSED_PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
+
 /// Starts the schedules; each runs until the process ends. The outbox also runs as soon as a parcel is queued:
 /// the node rings its bell (`OutboxWake`), so a decision a client sent goes out at once, and `schedule.outbox` is only
 /// how long it waits at most to look for parcels whose retry is due. Each pass of the outbox is a task of its own and
@@ -53,6 +56,12 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     every(schedule.replicas, node.clone(), logger.clone(), replicas);
     every(schedule.push, node.clone(), logger.clone(), push);
     every(AUDIT_PRUNE_EVERY, node.clone(), logger.clone(), prune_audit);
+    every(
+        REFUSED_PRUNE_EVERY,
+        node.clone(),
+        logger.clone(),
+        prune_refused,
+    );
     every(
         schedule.agent_messages,
         node.clone(),
@@ -163,6 +172,17 @@ async fn retell(node: Arc<Node>, logger: Logger) {
         logger.warn(
             "agent-messages",
             &format!("telling queued agent messages again failed: {error}"),
+        );
+    }
+}
+
+/// Deletes the refused parcels that were refused more than `REFUSED_KEEP_DAYS` days ago. It runs when the node starts and
+/// once a day, so the text of a decision that was refused does not stay on the disk for ever.
+pub async fn prune_refused(node: Arc<Node>, logger: Logger) {
+    if let Err(error) = agency_core::outbox::prune_refused_parcels(&node) {
+        logger.warn(
+            "outbox",
+            &format!("deleting the old refused parcels failed: {error}"),
         );
     }
 }

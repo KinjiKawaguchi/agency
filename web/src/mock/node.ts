@@ -4,7 +4,7 @@ import { metricsAnswer, type MetricsVariant } from './metrics'
 import type { KeptSample } from './telemetry'
 import type { ClaimState } from '../claim/provisional'
 import { createMockClaim, type MockClaimOptions } from './claim'
-import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, Message, MessageResult, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource } from '../api/clientApi.ts'
+import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, Message, MessageResult, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource, ReasonCode } from '../api/clientApi.ts'
 import type { HeldChange } from '../rootchange/changes'
 import { sampleTeamView, type AnswerWith, type TeamRequest, type TeamView } from '../api/teamview.ts'
 import explained from '../../../testdata/request-explanation.sample.json' with { type: 'json' }
@@ -79,6 +79,8 @@ type MockNodeOptions = FeatureOptions & {
   moreOrgs?: boolean
   /** Makes the `site` team a stale copy that could not be refreshed for this reason. */
   siteError?: string
+  /** The reason code that goes with `siteError`, as a node that gives one sends it (docs/protocol.md, "Reason codes"). */
+  siteErrorCode?: ReasonCode
   /** Devices the account already has in its org, so a test can decide without going through adding one. */
   devices?: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'> & { in?: readonly string[] }>
   /** The orgs that list the account's devices, where it is more than the one org (each lists the same devices). */
@@ -211,9 +213,9 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
 
   const sourceOf = (view: TeamView): SnapshotSource =>
     teamKey(view.org, view.team) === STALE_TEAM
-      ? { kind: 'replica', fetchedAt: view.generatedAt, triedAt: new Date(now.getTime() - 5 * MINUTE).toISOString(), error: 'The team’s node did not answer.' }
+      ? { kind: 'replica', fetchedAt: view.generatedAt, triedAt: new Date(now.getTime() - 5 * MINUTE).toISOString(), error: 'The team’s node did not answer.', errorCode: 'couldNotReach' }
       : view.team === 'site'
-      ? { kind: 'replica', fetchedAt: new Date(now.getTime() - 2 * 60_000).toISOString(), triedAt: new Date(now.getTime() - 30_000).toISOString(), ...(options.siteError === undefined ? {} : { error: options.siteError }) }
+      ? { kind: 'replica', fetchedAt: new Date(now.getTime() - 2 * 60_000).toISOString(), triedAt: new Date(now.getTime() - 30_000).toISOString(), ...(options.siteError === undefined ? {} : { error: options.siteError }), ...(options.siteErrorCode === undefined ? {} : { errorCode: options.siteErrorCode }) }
       : { kind: 'local' }
   // The node's rule for the one viewer here, the team's owner: a request with no addressee, or addressed to them.
   const relayedForOf = (view: TeamView): Record<string, string> => Object.fromEntries(view.requests.flatMap((request): Array<[string, string]> => { const who = options.relayedFor?.[request.id]; return who === undefined ? [] : [[request.id, who.label]] }))

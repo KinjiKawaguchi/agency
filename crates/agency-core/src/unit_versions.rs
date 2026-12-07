@@ -72,6 +72,8 @@ pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<RootAnswer> {
             },
         );
     }
+    // A unit's key can take a seat out of its unit: the links of the seats it changes end before the mark is made.
+    crate::seat_links::end_for_changed_seats(node, Some(&current.body), &doc.body)?;
     let marked = mark_with_sequencer(node, org, &current, doc)?;
     verify_successor(&current, &marked).map_err(Error::bad_request)?;
     // Indexed before it is kept and sent, under the lock: a crash between the two counts a mark that was not published

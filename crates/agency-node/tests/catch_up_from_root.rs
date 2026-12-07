@@ -246,3 +246,89 @@ async fn a_node_with_a_team_node_to_read_from_does_not_wait_for_the_roots_node()
         "read from the node that runs a team of the org, with the root's node down"
     );
 }
+
+/// Drops what alice's node still has queued for `member`, as if it had never been told.
+fn leave_untold(alice: &Running, member: &Running) {
+    for parcel in agency_core::outbox::pending(&alice.node).unwrap() {
+        if parcel.to == member.url() {
+            alice.node.store().remove_parcel(&parcel.id).unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_team_node_that_serves_an_old_definition_is_no_end_of_what_a_member_node_learns() {
+    let (alice, _) = alice().await;
+    beta(&alice);
+    let stale = joined_beta(&alice, "n0").await;
+    let current = joined_beta(&alice, "n1").await;
+    let carol = joined_beta(&alice, "n2").await;
+    // The stale node's team comes first in the definition's order: it is the one a node with no team asks first.
+    let places = vec![host(&stale, "app"), host(&current, "web")];
+    orgs::amend(&alice.node, &id("beta"), |body| {
+        body.teams_mut().extend(places);
+        Ok(())
+    })
+    .unwrap();
+    deliver_due(&alice.node).await.unwrap();
+    let placed = version(&alice);
+    assert_eq!(version(&stale), placed);
+    // The member node that runs no team takes the version that places the teams, so that it knows where they are.
+    refresh(&carol.node).await.unwrap();
+    assert_eq!(version(&carol), placed);
+
+    for label in ["Beta 2", "Beta 3", "Beta 4"] {
+        orgs::amend(&alice.node, &id("beta"), |body| {
+            body.label = label.into();
+            Ok(())
+        })
+        .unwrap();
+    }
+    leave_untold(&alice, &stale);
+    deliver_due(&alice.node).await.unwrap();
+    assert_eq!(version(&stale), placed, "the stale node was told nothing");
+    assert_eq!(version(&current), version(&alice));
+    // Signed reads made in one second are refused as copies, and a clock moved alone makes reads come from the future.
+    for running in [&alice, &stale, &current, &carol] {
+        running.clock.advance(agency_proto::clock::Duration::seconds(5));
+    }
+
+    refresh(&carol.node).await.unwrap();
+    assert_eq!(
+        version(&carol),
+        version(&alice),
+        "the root's node is asked when the team node has nothing newer"
+    );
+}
+
+#[tokio::test]
+async fn a_team_node_that_does_not_answer_is_no_end_of_what_a_member_node_learns() {
+    let (alice, _) = alice().await;
+    beta(&alice);
+    let mut away = joined_beta(&alice, "n0").await;
+    let carol = joined_beta(&alice, "n1").await;
+    let place = host(&away, "app");
+    orgs::amend(&alice.node, &id("beta"), |body| {
+        body.teams_mut().push(place);
+        Ok(())
+    })
+    .unwrap();
+    refresh(&carol.node).await.unwrap();
+    assert_eq!(version(&carol), version(&alice), "it knows where the team is");
+    orgs::amend(&alice.node, &id("beta"), |body| {
+        body.label = "Beta 2".into();
+        Ok(())
+    })
+    .unwrap();
+    away.stop().await;
+    for running in [&alice, &carol] {
+        running.clock.advance(agency_proto::clock::Duration::seconds(5));
+    }
+
+    refresh(&carol.node).await.unwrap();
+    assert_eq!(
+        version(&carol),
+        version(&alice),
+        "the root's node is asked when the team node fails"
+    );
+}
