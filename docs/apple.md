@@ -70,7 +70,7 @@ Every call to the node's Client API carries `x-agency-client: ios/0.3.1 (2026112
 
 ## The evaluation
 
-The evaluation page is no longer in the app: the web client dropped it (agency#2168), and the organization entry no longer has it (agency#2196). What is left of `AgencyModel/Evaluation` and the evaluation types of `AgencyAPI` is read by one screen, the node's own response times in the settings (below); the rest has no screen and goes with the unit page's budget tab and the "development numbers" plugin (agency#2198, #1535).
+The evaluation page is no longer in the app: the web client dropped it (agency#2168), and the organization entry no longer has it (agency#2196). Its model, reports and words are gone too (agency#3041). What is left is the evaluation types of `AgencyAPI`, which no screen reads yet (they go with the unit page's budget tab and the "development numbers" plugin, agency#2198, #1535), and the node's own response times in the settings (below).
 
 ## The organization entry
 
@@ -180,7 +180,7 @@ The settings end with 「このノードの応答時間」, for the owner only, 
 
 ## The weekly budget (agency#541)
 
-The node says where a team's week stands against its plan's weekly budget, and the app draws it **as the node says it** (no screen draws it since the evaluation page went, agency#2196; the unit's budget tab, agency#1510, will) (`GET /api/orgs/<org>/teams/<team>/budget`, capability `budget`; `docs/protocol.md`, "Budget"; the web's twin is its `BudgetMeter`). The app works out no week and no threshold of its own: the node's Monday-based week (`weekStart`), the cap, the spend and the state (`ok`, `warning` from 80%, `over`) are drawn as they come, and the fill's width is spent over the cap for the eye only. `EvaluationStore` reads `/api/about` (once for the store: what a node can do does not change while the app is open) when the effort says which teams there are, and asks the route for each team only when the node lists `budget` (`BudgetRead`: loading, the report, a plain note, nothing, or the failure with its reason); what was said of a team stays on screen when a later read fails. The reads go on in a task of their own after the screen is loaded, each team saying it is loading meanwhile, so a team whose runtime is slow to answer does not hold the screen; and since the budget is the node's current week, only a read of the whole screen and a choice of org ask for it, not a change of period (each team's read is a call to its runtime or node).
+The node says where a team's week stands against its plan's weekly budget, and the app draws it **as the node says it** (the unit's budget tab draws it, agency#1510) (`GET /api/orgs/<org>/teams/<team>/budget`, capability `budget`; `docs/protocol.md`, "Budget"; the web's twin is its `BudgetMeter`). The app works out no week and no threshold of its own: the node's Monday-based week (`weekStart`), the cap, the spend and the state (`ok`, `warning` from 80%, `over`) are drawn as they come, and the fill's width is spent over the cap for the eye only.
 
 - **A team whose usage could not be read** (`partial` on the team) is said as not known, with no bar and no state, and never as $0: its `spentUsd` is 0 and says nothing.
 - **The org's budget** is said when the node says it is `warning` or `over` (an org that is over makes its teams over, whatever they spent), and when part of it was not read: `partial` on the org makes its spend a lower bound ("at least"), and a lower bound of nothing says only that some usage could not be read, with no amount.
