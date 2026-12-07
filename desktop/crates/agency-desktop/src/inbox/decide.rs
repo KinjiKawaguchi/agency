@@ -1,6 +1,7 @@
 //! Where the open request is decided: the box that takes a decision, or the reason there is none. Placed under the
 //! request's head and above its posts, as the web's `DecideBox` (`web/src/desk/inbox/InboxItem.tsx`).
 use super::InboxView;
+use desktop_components::Prose;
 use desktop_inbox::RequestDetail;
 use gpui::{Div, div, prelude::*};
 use gpui_component::ActiveTheme;
@@ -30,6 +31,6 @@ impl InboxView {
             .bg(cx.theme().muted)
             .text_color(cx.theme().muted_foreground)
             .whitespace_normal()
-            .child(self.words.signing_unavailable())
+            .child(Prose::new(self.words.signing_unavailable()))
     }
 }
