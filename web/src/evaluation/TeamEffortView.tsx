@@ -7,6 +7,7 @@ import { Columns } from './Columns'
 import { EFFORT_COLORS, EFFORT_TYPES, pointsFromPlan, sharesOf, shownShare, totalCost } from './effort'
 import { daysEnding, niceMax } from './series'
 import '../i18n/areas/evaluation'
+import { ChartLegend } from '../shared/ChartLegend'
 
 /** What is known of the team's plan: the org definition it is in is still being read (`loading`), could not be read, or states it (or does not). */
 export type PlanState = { kind: 'stated'; plan: TeamPlan } | { kind: 'none' } | { kind: 'loading' } | { kind: 'unreadable' }
@@ -50,14 +51,14 @@ export function TeamEffortView({ org, label, effort, plan, days }: Props) {
         <p className="card-head">
           <b>{text.byDay}</b> <span className="muted">{text.byDayHint}</span>
         </p>
-        <ul className="legend">
+        <ChartLegend>
           {EFFORT_TYPES.map((type) => (
             <li key={type}>
               <i style={{ background: EFFORT_COLORS[type] }} />
               {text.types[type]}
             </li>
           ))}
-        </ul>
+        </ChartLegend>
         <Columns label={text.byDay} max={max} format={money} hasTotal describe={(date, total) => `${date}: ${money(total)}`} columns={columns} />
       </div>
       <details className="ev-details">

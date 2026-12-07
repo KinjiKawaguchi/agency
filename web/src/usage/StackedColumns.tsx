@@ -1,6 +1,7 @@
 import { useI18n } from '../i18n'
 import type { Column, Series } from './usage'
 import '../i18n/areas/costs'
+import { ChartLegend } from '../shared/ChartLegend'
 
 interface StackedColumnsProps {
   columns: readonly Column[]
@@ -50,13 +51,13 @@ export function StackedColumns({ columns, series }: StackedColumnsProps) {
 export function Legend({ series }: { series: readonly Series[] }) {
   if (series.length < 2) return null
   return (
-    <ul className="legend">
+    <ChartLegend>
       {series.map((one) => (
         <li key={one.person ?? 'other'}>
           <i style={{ background: one.color }} />
           {one.label}
         </li>
       ))}
-    </ul>
+    </ChartLegend>
   )
 }
