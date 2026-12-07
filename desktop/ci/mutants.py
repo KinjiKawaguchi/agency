@@ -185,6 +185,7 @@ for name, file, deciding, replacement, test in [
     ("decide-need-option", "inbox/decide.rs", "&& draft.choice.is_none(),", "&& false,", "where_a_key_can_sign_the_buttons_say_what_they_do_and_a_decision_needs_an_option"),
     ("decide-over", "inbox/decide.rs", ".when(over > 0, |el| {", ".when(over > 1_000_000, |el| {", "words_past_the_limit_are_told_and_cannot_be_sent"),
     ("decide-held-note", "inbox/decide.rs", ".when(is_held, |el| el.child(self.held_note(&key, cx)))", ".when(false, |el| el.child(self.held_note(&key, cx)))", "a_rewritten_explanation_holds_the_box_until_it_is_read"),
+    ("decide-held-wrap", "inbox/decide.rs", "                    .min_w_0()\n                    .max_w_full()\n", "", "the_held_note_wraps_inside_the_box_where_it_is_narrow"),
     ("decide-read-explanation", "inbox/decide.rs", "this.decisions.step(&key, Deciding::read_explanation);", "this.decisions.clone();", "a_rewritten_explanation_holds_the_box_until_it_is_read"),
     ("decide-note-draft", "inbox/decide.rs", "let text = self.note.read(cx).value().to_string();", "let text = String::new();", "the_words_written_are_the_draft_and_come_back_with_the_request"),
     ("decide-note-shown", "inbox/mod.rs", ".map(|deciding| deciding.draft().text.clone())", ".map(|_| String::new())", "the_words_written_are_the_draft_and_come_back_with_the_request"),

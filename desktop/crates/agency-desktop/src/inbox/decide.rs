@@ -272,7 +272,14 @@ impl InboxView {
             .flex_wrap()
             .items_center()
             .gap_2()
-            .child(Prose::new(self.words.explanation_changed()))
+            .child(
+                // Shrinks to the row, so that the sentence wraps inside it instead of running past the column.
+                div()
+                    .debug_selector(|| "decide-held-text".into())
+                    .min_w_0()
+                    .max_w_full()
+                    .child(Prose::new(self.words.explanation_changed())),
+            )
             .child(
                 Button::new("decide-held-read")
                     .debug_selector(|| "decide-held-read".into())

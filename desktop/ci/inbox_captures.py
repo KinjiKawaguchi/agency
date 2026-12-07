@@ -291,23 +291,29 @@ def capture(address, state, locale, theme, width, before_save=lambda _: None, ex
     return True
 
 
-# Where the heading's "Settings" button starts, from the left edge of the list, as the app's own tests measure it:
-# the button is the last in the heading, so its width is the language's, and its place moves 20 px at 1400 px.
-SETTINGS_LEFT_AT_390 = {"en": 280, "ja": 331}
+# Where the heading's two buttons are in the real window, as the captures show them: their centres, in pixels from the
+# window's top left, by language and by the width's band (below 720 px the list is the page, from 1400 px it is 20 px wider
+# than between). The title of the Japanese heading is wider, so from 720 px its buttons wrap to a row of their own.
+BUTTONS = {
+    ("en", 390): {"reread": (237, 35), "settings": (331, 35)},
+    ("en", 1000): {"reread": (186, 35), "settings": (280, 35)},
+    ("en", 1560): {"reread": (206, 35), "settings": (300, 35)},
+    ("ja", 390): {"reread": (250, 36), "settings": (347, 36)},
+    ("ja", 1000): {"reread": (85, 76), "settings": (181, 76)},
+    ("ja", 1560): {"reread": (85, 76), "settings": (181, 76)},
+}
 
 
-def settings_left(locale, width):
-    """The left edge of the "Settings" button: from 720 px the list is 51 px narrower than at 390 px, and from 1400 px
-    it is 20 px wider than that."""
-    if width < 720:
-        return SETTINGS_LEFT_AT_390[locale]
-    return SETTINGS_LEFT_AT_390[locale] - 51 + (20 if width >= 1400 else 0)
+def press_button(window, locale, width, button):
+    """Press the heading's "Read again" or "Settings"."""
+    band = 390 if width < 720 else 1000 if width < 1400 else 1560
+    x, y = BUTTONS[(locale, band)][button]
+    command("xdotool", "mousemove", "--window", window, str(x), str(y), "click", "1")
+    time.sleep(3)
 
 
 def press_read_again(window, locale, width):
-    """Press the heading's "Read again", which ends where "Settings" begins: a point 15 px before it is on it."""
-    command("xdotool", "mousemove", "--window", window, str(settings_left(locale, width) - 15), "35", "click", "1")
-    time.sleep(3)
+    press_button(window, locale, width, "reread")
 
 
 def read_again_after_failing(locale):
@@ -319,10 +325,9 @@ def read_again_after_failing(locale):
 
 
 def open_settings(locale, width):
-    """Press the heading's "Settings", 20 px inside its left edge: the sheet of the setting opens over the list."""
+    """Press the heading's "Settings": the sheet of the setting opens over the list."""
     def run(window):
-        command("xdotool", "mousemove", "--window", window, str(settings_left(locale, width) + 20), "35", "click", "1")
-        time.sleep(2)
+        press_button(window, locale, width, "settings")
     return run
 
 
