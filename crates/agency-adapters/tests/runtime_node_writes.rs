@@ -210,3 +210,24 @@ async fn a_kept_description_that_lacks_ask_or_close_is_described_again() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_command_that_does_not_start_at_the_write_is_not_run_though_its_description_is_kept() {
+    let fake = listing(true);
+    let runtime = quick();
+    runtime.described(&fake.team("app")).await.unwrap();
+    let missing = RuntimeCommand::of(vec!["/nonexistent/agency-runtime".to_owned()]);
+    let team = HostedTeam::new(id("acme"), id("app"), id("alice"), missing);
+    let result = runtime
+        .node_ask(&team, "rules", request(), Some(key()))
+        .await;
+    assert!(
+        matches!(result, Err(NodeWriteError::NotRun(_))),
+        "{result:?}"
+    );
+    assert_eq!(
+        fake.read("calls"),
+        "describe\n",
+        "described once, by the command that works"
+    );
+}
