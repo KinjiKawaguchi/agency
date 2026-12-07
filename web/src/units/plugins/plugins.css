@@ -12,3 +12,38 @@
 .plugin-rule-state { flex: none; text-align: right; white-space: nowrap; font-size: 13px; color: var(--ink-2); }
 .plugin-rule.is-broken .plugin-rule-state { color: var(--hold); font-weight: 650; }
 .plugin-rule.is-kept .plugin-rule-state { color: var(--ok); }
+
+/* A plugin's panel on the 状態 tab: a hairline under its head, no box. The body is the plugin's parts, drawn as an explanation's are. */
+.plugin-panels { margin-bottom: 24px; }
+.plugin-panel { padding: 16px 0 12px; border-bottom: 1px solid var(--border); min-width: 0; }
+.plugin-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.plugin-top h3 { margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.plugin-meta { flex: 1 1 260px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.plugin-rules-line { margin: 8px 0 6px; font-size: 12px; overflow-wrap: anywhere; }
+.plugin-unread { margin: 8px 0 0; font-size: 13px; }
+.plugin-panel .inbox-explanation { margin-top: 8px; }
+.plugin-panel .skeleton.box { height: 120px; }
+/* A word of a cell is not broken inside, and a name (the first cell) takes its own width; the other columns take the rest. */
+.plugin-panel .inbox-exp-table th,
+.plugin-panel .inbox-exp-table td { overflow-wrap: normal; word-break: normal; }
+.plugin-panel .inbox-exp-table th:first-child,
+.plugin-panel .inbox-exp-table td:first-child { width: 1%; white-space: nowrap; }
+
+/* On a narrow screen each row is a block: its first cell is the title, the others read "header: value", and the row of headers is not drawn. */
+@media (max-width: 620px) {
+  .plugin-panel .inbox-exp-table,
+  .plugin-panel .inbox-exp-table tbody,
+  .plugin-panel .inbox-exp-table tr,
+  .plugin-panel .inbox-exp-table th,
+  .plugin-panel .inbox-exp-table td { display: block; width: auto; }
+  .plugin-panel .inbox-exp-table thead { display: none; }
+  .plugin-panel .inbox-exp-table tr { padding: 8px 0; border-top: 1px solid var(--border); }
+  .plugin-panel .inbox-exp-table th,
+  .plugin-panel .inbox-exp-table td { padding: 1px 0; border-top: none; }
+  .plugin-panel .inbox-exp-table tbody th { color: var(--ink); font-weight: 650; white-space: normal; overflow-wrap: anywhere; }
+  .plugin-panel .inbox-exp-table td { font-size: 13px; overflow-wrap: anywhere; }
+  .plugin-panel .inbox-exp-table td::before { content: attr(data-label) ": "; color: var(--ink-3); }
+}
+.plugin-acts { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.plugin-detach-failed { flex-basis: 100%; margin: 4px 0 0; font-size: 12px; color: var(--hold); }
+.plugin-add { padding-left: 0; margin-top: 8px; }

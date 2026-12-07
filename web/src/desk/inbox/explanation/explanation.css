@@ -270,3 +270,9 @@
     height: 340px;
   }
 }
+
+/* A tone the node gave a text or a cell: warn is amber and bold, so that it is not told by colour alone; good is green. Nothing for a part without one. */
+.inbox-post-text.is-warn,
+.inbox-exp-table .is-warn { color: var(--hold); font-weight: 650; }
+.inbox-post-text.is-good,
+.inbox-exp-table .is-good { color: var(--ok); }

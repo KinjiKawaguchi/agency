@@ -1,0 +1,128 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import sample from '../../../../../testdata/plugins.sample.json' with { type: 'json' }
+import { createApiClient } from '../../../api/client'
+import { renderApp } from '../../../test/render'
+import { createTestNode } from '../../../test/testDevice'
+
+const [own] = sample.unit.panels
+const open = (unit: string, options: Parameters<typeof createTestNode>[0] = {}, locale: 'en' | 'ja' = 'en') => {
+  const node = createTestNode({ chart: 'sample', now: new Date('2026-11-24T12:00:00Z'), plugins: 'sample', unitPanels: 'sample', ...options })
+  return renderApp({ path: `/org/acme/${unit}?tab=state`, locale, node, client: createApiClient((request) => node.handle(request)), enrolled: true })
+}
+const panel = async (name: string, index = 0) => within((await screen.findAllByRole('region', { name }, { timeout: 5000 }))[index] as HTMLElement)
+const withState = (changes: Record<string, unknown>) => [{ ...own, ...changes }]
+
+describe('a unit’s plugin panels on its 状態 tab', () => {
+  it('draw a plugin attached to the unit: its name, what it reads and how often, and the parts of its answer', async () => {
+    open('app', { unitPanels: [own] })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByRole('heading', { name: 'Uptime' })).toBeInTheDocument()
+    expect(uptime.getByText('Plugin · Whether an address answers, and how fast · every hour')).toBeInTheDocument()
+    expect(uptime.getByText('Answered 200 in 2.4 s')).toBeInTheDocument()
+    expect(uptime.getByText('Rules to keep: Answers within.')).toBeInTheDocument()
+  })
+
+  it('say where a plugin of an upper unit is attached, and that its answer cannot be read when the node has none', async () => {
+    open('app')
+    const reference = await panel('Uptime', 1)
+    expect(reference.getByText(/Attached to Product/)).toBeInTheDocument()
+    expect(reference.getByText('Cannot be read')).toBeInTheDocument()
+  })
+
+  it('bar the body alone while the first read has not ended, and draw no figure of its own', async () => {
+    open('app', { unitPanels: withState({ state: 'waiting', readAt: undefined, parts: undefined }) })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByRole('heading', { name: 'Uptime' })).toBeInTheDocument()
+    expect(uptime.queryByText('Cannot be read')).not.toBeInTheDocument()
+    expect(uptime.queryByText('Answered 200 in 2.4 s')).not.toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('.plugin-panel [aria-busy="true"]')).not.toBeNull())
+  })
+
+  it('do not draw the last good answer as the current one', async () => {
+    open('app', { unitPanels: withState({ state: 'stale' }) })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByText('Cannot be read')).toBeInTheDocument()
+    expect(uptime.queryByText('Answered 200 in 2.4 s')).not.toBeInTheDocument()
+  })
+
+  it.each(['timedOut', 'failed', 'badAnswer', 'keyMissing', 'settingsChanged'])('say a panel whose read ended as %s cannot be read, with no part of it', async (reason) => {
+    open('app', { unitPanels: withState({ state: 'unreadable', reason, readAt: undefined, parts: undefined }) })
+    expect((await panel('Uptime')).getByText('Cannot be read')).toBeInTheDocument()
+  })
+
+  it('draw a state it does not know as one that cannot be read, never as current', async () => {
+    open('app', { unitPanels: withState({ state: 'paused' }) })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByText('Cannot be read')).toBeInTheDocument()
+    expect(uptime.queryByText('Answered 200 in 2.4 s')).not.toBeInTheDocument()
+  })
+
+  it('draw an address in a plugin’s text as text, never as a link, and no mock', async () => {
+    const parts = [
+      { type: 'text', title: 'Status page', text: 'See https://status.example.com for more' },
+      { type: 'mock', title: 'A page', html: '<p>hello</p>', fallback: 'A fallback' },
+    ]
+    open('app', { unitPanels: withState({ parts }) })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByText('See https://status.example.com for more')).toBeInTheDocument()
+    expect(uptime.queryByRole('link')).not.toBeInTheDocument()
+    expect(uptime.queryByText('A page')).not.toBeInTheDocument()
+  })
+
+  it('give each cell of a table the header it answers to, so that a narrow screen can read "header: value"', async () => {
+    const parts = [{ type: 'table', columns: ['Repository', 'Alerts', 'Updates'], rows: [['acme-py', 'off', '5 open']] }]
+    open('app', { unitPanels: withState({ parts }) })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByText('off')).toHaveAttribute('data-label', 'Alerts')
+    expect(uptime.getByText('5 open')).toHaveAttribute('data-label', 'Updates')
+  })
+
+  it('draw the tone the node gave a text and a cell, and none where it gave none', async () => {
+    const parts = [
+      { type: 'text', text: '3 break a rule.', tone: 'warn' },
+      { type: 'text', text: 'All is read.' },
+      { type: 'table', columns: ['Repository', 'Alerts'], rows: [['acme-py', 'off'], ['acme-js', 'none']], tones: [{ row: 0, column: 1, tone: 'warn' }, { row: 1, column: 1, tone: 'good' }] },
+    ]
+    open('app', { unitPanels: withState({ parts }) })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByText('3 break a rule.')).toHaveClass('is-warn')
+    expect(uptime.getByText('All is read.')).not.toHaveClass('is-warn', 'is-good')
+    expect(uptime.getByText('off')).toHaveClass('is-warn')
+    expect(uptime.getByText('none')).toHaveClass('is-good')
+    expect(uptime.getByText('acme-py').closest('th')).not.toHaveClass('is-warn')
+  })
+
+  it('offer 外す on a plugin attached to the unit and not on one of a unit above, and the add where a plugin can be attached', async () => {
+    const attachable = { id: 'plain', label: 'Plain', reads: 'Reads plain', provider: 'node', isOn: true, keys: [], settings: [], rules: [], attachedTo: [] }
+    open('app', { plugins: [attachable], unitPanels: sample.unit.panels })
+    const [own, reference] = await Promise.all([panel('Uptime', 0), panel('Uptime', 1)])
+    expect(own.getByRole('button', { name: 'Detach' })).toBeInTheDocument()
+    expect(reference.queryByRole('button', { name: 'Detach' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Add a plugin' })).toBeInTheDocument()
+  })
+
+  it('offer no add where no plugin can be attached', async () => {
+    open('app', { unitPanels: [own] })
+    await panel('Uptime')
+    expect(screen.queryByRole('button', { name: 'Add a plugin' })).not.toBeInTheDocument()
+  })
+
+  it('say it in Japanese', async () => {
+    open('app', { unitPanels: [own] }, 'ja')
+    const uptime = await panel('Uptime')
+    expect(uptime.getByText('プラグイン · Whether an address answers, and how fast · 1 時間ごと')).toBeInTheDocument()
+    expect(uptime.getByText('守る決まり: Answers within。')).toBeInTheDocument()
+  })
+
+  it('are not drawn by a node that does not list the capability', async () => {
+    open('app', { plugins: undefined })
+    expect(await screen.findByRole('heading', { name: 'Happening now' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Uptime' })).not.toBeInTheDocument()
+  })
+
+  it('are not drawn for a unit that has none', async () => {
+    open('app', { unitPanels: [] })
+    expect(await screen.findByRole('heading', { name: 'Happening now' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Uptime' })).not.toBeInTheDocument()
+  })
+})

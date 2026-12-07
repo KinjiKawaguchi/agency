@@ -11,6 +11,9 @@ export const unitPluginsKeyOf = (org: string) => ['unitPlugins', org] as const
 export const unitPluginsQuery = (api: ApiClient, org: string, unit: string) =>
   queryOptions({ queryKey: [...unitPluginsKeyOf(org), 'panels', unit], queryFn: () => api.calls(unitPluginsCalls).unitPlugins(org, unit), refetchInterval: POLL_MS })
 
+/** The node's plugins with their rules and settings, for the sheets that attach one. */
+export const pluginSpecsQuery = (api: ApiClient) => queryOptions({ queryKey: ['pluginSpecs'], queryFn: () => api.calls(unitPluginsCalls).pluginSpecs() })
+
 /** The org's attachments with the node's `marked` for each unit. */
 export const orgPluginsQuery = (api: ApiClient, org: string) =>
   queryOptions({ queryKey: [...unitPluginsKeyOf(org), 'marks'], queryFn: () => api.calls(unitPluginsCalls).orgPlugins(org), refetchInterval: POLL_MS })

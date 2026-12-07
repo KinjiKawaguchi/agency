@@ -37,10 +37,15 @@ export interface BarModel {
   fill: number
 }
 
+/** How the node says a text or a cell stands: a word it checked, never a colour or the plugin's own text. A word this client does not know is no tone. */
+export type Tone = 'good' | 'warn'
+
+const toneOf = (value: unknown): Tone | undefined => (value === 'good' || value === 'warn' ? value : undefined)
+
 export type PartModel =
-  | { kind: 'text'; title: string | undefined; text: string }
+  | { kind: 'text'; title: string | undefined; text: string; tone: Tone | undefined }
   | { kind: 'delta'; title: string | undefined; rows: DeltaRowModel[] }
-  | { kind: 'table'; title: string | undefined; columns: string[]; rows: string[][]; recommended: number | undefined }
+  | { kind: 'table'; title: string | undefined; columns: string[]; rows: string[][]; recommended: number | undefined; tones: Array<Array<Tone | undefined>> }
   | { kind: 'bars'; title: string | undefined; unit: string | undefined; items: BarModel[] }
   | { kind: 'checklist'; title: string | undefined; items: Array<{ text: string; isDone: boolean }> }
   | { kind: 'mock'; title: string | undefined; html: string; fallback: string }
@@ -82,11 +87,16 @@ function barsOf(part: Dict): PartModel | undefined {
 
 function tableOf(part: Dict): PartModel | undefined {
   const columns = Array.isArray(part['columns']) ? part['columns'].map(cellOf) : []
-  const rows = (Array.isArray(part['rows']) ? part['rows'] : []).filter((row): row is unknown[] => Array.isArray(row) && row.length === columns.length).map((row) => row.map(cellOf))
+  const given = Array.isArray(part['rows']) ? part['rows'] : []
+  const kept = given.flatMap((row, at) => (Array.isArray(row) && row.length === columns.length ? [{ row: row.map(cellOf), at }] : []))
+  const rows = kept.map((one) => one.row)
   if (columns.length === 0 || rows.length === 0) return undefined
+  // The tones name a row by its place among the rows given, which is kept when a row that cannot be drawn is left out.
+  const named = Array.isArray(part['tones']) ? part['tones'].filter(isRecord) : []
+  const tones = kept.map((one) => columns.map((_, column) => toneOf(named.find((tone) => tone['row'] === one.at && tone['column'] === column)?.['tone'])))
   const marked = part['recommended']
   const recommended = typeof marked === 'number' && Number.isInteger(marked) && marked >= 1 && marked < columns.length ? marked : undefined
-  return { kind: 'table', title: lineOf(part['title']), columns, rows, recommended }
+  return { kind: 'table', title: lineOf(part['title']), columns, rows, recommended, tones }
 }
 
 function deltaOf(part: Dict): PartModel | undefined {
@@ -120,7 +130,7 @@ function mockOf(part: Dict): PartModel | undefined {
   if (fallback === undefined) return undefined
   const title = lineOf(part['title'])
   const html = part['html']
-  if (typeof html !== 'string' || html.trim() === '' || html.length > MOCK_HTML_LIMIT) return { kind: 'text', title, text: fallback }
+  if (typeof html !== 'string' || html.trim() === '' || html.length > MOCK_HTML_LIMIT) return { kind: 'text', title, text: fallback, tone: undefined }
   return { kind: 'mock', title, html, fallback }
 }
 
@@ -129,7 +139,7 @@ function partOf(part: Dict): PartModel | undefined {
   const type = part['type']
   if (type === 'text') {
     const text = textOf(part['text'])
-    return text === undefined ? undefined : { kind: 'text', title: lineOf(part['title']), text }
+    return text === undefined ? undefined : { kind: 'text', title: lineOf(part['title']), text, tone: toneOf(part['tone']) }
   }
   if (type === 'caution' || type === 'source') {
     const text = textOf(part['text'])

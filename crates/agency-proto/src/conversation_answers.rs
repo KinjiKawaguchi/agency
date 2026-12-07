@@ -180,6 +180,13 @@ pub struct Conversation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_at: Option<Timestamp>,
     pub is_awaiting_reply: bool,
+    /// The node stopped asking the agent for a reply to the account's latest message: held replies named it up to the
+    /// most the node takes (`limits::HELD_ANSWERS`), and no reply that was not held named it. Then
+    /// `isAwaitingReply` is false, and the message will not be answered. Left out when false. A client says it from this
+    /// field and never counts held replies itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, type = "boolean")]
+    pub has_stopped_asking: bool,
     pub entries: Vec<ConversationItem>,
 }
 
