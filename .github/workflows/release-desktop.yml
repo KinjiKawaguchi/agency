@@ -24,6 +24,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/release-desktop.yml
+      - .github/actions/**
       - desktop/release/**
       - desktop/packaging/**
       - scripts/release/checksums.sh
@@ -103,9 +104,9 @@ jobs:
           name="agency-desktop-$version"
           [ -n "$TAG" ] || name="$name-${GITHUB_SHA::7}"
           echo "name=$name" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
+          cache: 'false'
       - name: Install the build dependencies
         run: |
           sudo apt-get update
@@ -196,10 +197,10 @@ jobs:
           ref: ${{ needs.resolve.outputs.sha }}
           fetch-tags: true
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
           targets: x86_64-pc-windows-msvc
+          cache: 'false'
       - name: Build the release binary
         working-directory: desktop
         env:
