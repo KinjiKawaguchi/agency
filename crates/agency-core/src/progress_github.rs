@@ -118,21 +118,24 @@ async fn read_site(
 }
 
 /// The node's own release and the releases the other nodes of `org` said they run, as this node kept them.
-fn releases_of_nodes(node: &Node, org: &Id) -> Vec<(String, String, Option<String>)> {
+fn releases_of_nodes(
+    node: &Node,
+    org: &Id,
+) -> crate::error::Result<Vec<(String, String, Option<String>)>> {
     let config = node.config();
     let own = (
         node.url(),
         label_of(&config, &node.url()),
         Some(crate::about::NODE_VERSION.to_owned()),
     );
-    let others = peers_of(node, org)
+    let others = peers_of(node, org)?
         .into_iter()
         .filter(|(origin, _)| *origin != node.url())
         .map(|(origin, kept)| {
             let release = kept.about.map(|about| about.node);
             (origin.clone(), label_of(&config, &origin), release)
         });
-    std::iter::once(own).chain(others).collect()
+    Ok(std::iter::once(own).chain(others).collect())
 }
 
 /// How far each node's release is behind the default branch of `site`, one comparison for each release.
@@ -141,8 +144,8 @@ async fn node_lags(
     org: &Id,
     delivery: &dyn DeliverySource,
     site: &DeliverySite,
-) -> Vec<NodeRelease> {
-    let nodes = releases_of_nodes(node, org);
+) -> std::result::Result<Vec<NodeRelease>, String> {
+    let nodes = releases_of_nodes(node, org).map_err(|error| error.message)?;
     // One comparison for each release, all together.
     let releases: std::collections::BTreeSet<String> = nodes
         .iter()
@@ -161,7 +164,7 @@ async fn node_lags(
             .await
             .into_iter()
             .collect();
-    nodes
+    Ok(nodes
         .into_iter()
         .map(|(origin, label, release)| {
             let mut lag = NodeRelease {
@@ -182,7 +185,7 @@ async fn node_lags(
             }
             lag
         })
-        .collect()
+        .collect())
 }
 
 /// How long what GitHub said is given again: reading is slow and spends the rate limit of the login that the
@@ -251,8 +254,14 @@ async fn read_github(node: &Node, org: &Id, period: &Period) -> Option<GithubPro
     let release_site = config.progress.release_site(&config);
     let lags = async {
         match &release_site {
-            Some(site) => node_lags(node, org, delivery, site).await,
-            None => vec![],
+            // What this node kept of the other nodes cannot be read: the comparison is not made, and says why.
+            Some(site) => node_lags(node, org, delivery, site)
+                .await
+                .map_err(|reason| RepoUnavailable {
+                    repo: repo_of(site),
+                    reason,
+                }),
+            None => Ok(vec![]),
         }
     };
     let (answers, nodes) =
@@ -295,6 +304,9 @@ async fn read_github(node: &Node, org: &Id, period: &Period) -> Option<GithubPro
         .releases
         .sort_by(|a, b| a.published_at.as_str().cmp(b.published_at.as_str()));
     progress.oldest_owner_request = oldest;
-    progress.nodes = nodes;
+    match nodes {
+        Ok(nodes) => progress.nodes = nodes,
+        Err(unavailable) => progress.unavailable.push(unavailable),
+    }
     Some(progress)
 }

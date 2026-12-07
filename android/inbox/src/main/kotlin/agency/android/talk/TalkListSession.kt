@@ -56,14 +56,15 @@ class TalkListSession internal constructor(
     private val read: suspend (String) -> ConversationList,
     private val debounceMillis: Long = 300,
 ) : AutoCloseable {
-    constructor(client: Conversations, scope: CoroutineScope) : this(
+    /** `reads` is where the blocking reads run. */
+    constructor(client: Conversations, scope: CoroutineScope, reads: kotlin.coroutines.CoroutineContext = Dispatchers.IO) : this(
         TalkListState(access = when {
             client.isGuest -> TalkAccess.HIDDEN
             !client.available -> TalkAccess.UNAVAILABLE
             else -> TalkAccess.AVAILABLE
         }, canSearch = client.canSearch, canReadMarks = client.canMarkRead),
         scope,
-        { query -> withContext(Dispatchers.IO) { if (query.isEmpty()) client.list() else client.search(query) } },
+        { query -> withContext(reads) { if (query.isEmpty()) client.list() else client.search(query) } },
     )
 
     private val mutable = MutableStateFlow(initial)

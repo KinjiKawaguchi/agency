@@ -203,6 +203,7 @@ cases = [
     ("start-load-error", "start.rs", "Err(error) => Start::Screen(error.into()),", "Err(_) => Start::Screen(SignInScreen::Expired),", "a_store_that_cannot_be_used_or_read_is_told_as_such_at_each_call"),
     ("read-no-token", "start.rs", "Ok(None) => Err(Error::Redirect),", "Ok(None) => Err(Error::Transport),", "a_read_without_a_token_is_the_nodes_redirect_and_one_the_store_cannot_give_is_no_unreachable_node"),
     ("read-store", "start.rs", "Err(_) => Err(Error::InvalidIdentity),", "Err(_) => Err(Error::Transport),", "a_read_without_a_token_is_the_nodes_redirect_and_one_the_store_cannot_give_is_no_unreachable_node"),
+    ("start-check", "start.rs", "if let Err(error) = store.check() {", "if let Err(error) = Ok::<(), desktop_client::signin::StoreError>(()) {", "a_store_that_cannot_be_used_is_told_before_anything_is_asked_of_it"),
 ]
 
 

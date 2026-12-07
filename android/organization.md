@@ -83,6 +83,27 @@ which is kept as the node wrote it so that it joins with the tickets. Anything e
 read. A project the answer does not list moved in no window. `unavailable` and `cut` keep the
 team ids; the node's reasons are not kept, since no screen says them.
 
+## Budget reads
+
+`BudgetReads` reads this week's spend against the weekly budgets from the admitted home node
+only (docs/protocol.md "Budget" and "Units' budgets"): one team's (`team`, `GET
+/api/orgs/<org>/teams/<team>/budget`, capability `budget`) and every unit's (`units`, `GET
+/api/orgs/<org>/budget`, capability `unitBudgets`). Both are org readers' reads, not the owner's
+alone. A guest, a node without the route's capability and an org the account does not have are
+`Denied` without a request. A 403 or 404 is `Denied` and that route is not asked again for that
+org (and team) in this session; the other route, org and team are still read. Other failures
+carry only a fixed failure kind and may be read again. Both go through the admission boundary
+(`AdmittedBudgets`, spec/android-organization-reads).
+
+Each answer is checked whole before any of it is drawn, as the web checks it. The node works out
+the week, the states, the sums and the exceeded split, and the reader keeps them as given: a
+spend is a finite number of at least 0, a budget a whole number up to 2^53 - 1, a week a real
+`YYYY-MM-DD` date, a state one of `ok`, `warning`, `over`, and `partial` and `exceeded` only
+ever `true`. A missing budget stays missing, never $0. A unit row has a state exactly when it has
+a budget, `exceeded` exactly when the node gave more than the budget, and the org's row names no
+unit and gives nothing. Each unit is listed once, under the asked org. Anything else fails the
+read.
+
 ## Project progress bars
 
 The Projects view of a unit's Tasks tab draws the read as the web's bars: one bar per project

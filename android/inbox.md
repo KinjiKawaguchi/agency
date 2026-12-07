@@ -106,7 +106,11 @@ What the team's node refused after the home node took a decision comes from the 
 Sign-in rows explain the wait, once at the head of a group of them; the group's other rows show their tag. Refusals show the node's reader-facing
 reason, passed through `DecisionReason.fromNode` (500 code points, display-safe,
 with the status retained); do not pass response bodies or diagnostic exceptions.
-Unknown reasons remain the node's words, as on the web. The host must supply
+Unknown reasons remain the node's words, as on the web, on one line: source notices, refusals and retryable
+reasons are drawn as single-line labels, and the kept reason and retry eligibility do not change. Inbox times use the
+reader's locale; a time that is not the node's UTC form (`2026-12-01T12:00:00Z`) draws the web's `time.unknown` words,
+never the raw value, and sorts after readable times in each order. Replica fetch times use the same formatter.
+The host must supply
 the suspend `onDiscard(command)` when it retains envelopes: before returning, remove that
 command's retained envelope and cancel any host-level retries, including retries
 waiting for sign-in. Serialize this with the host's sender so discarded commands

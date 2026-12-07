@@ -28,7 +28,7 @@ async fn an_admitted_request_notes_the_platform_the_version_the_build_and_when()
         call(&alice, Some("ios/0.3.0 (202611260418)")).await,
         StatusCode::OK
     );
-    let all = seen(&alice.node);
+    let all = seen(&alice.node).unwrap();
     let one = &all["ios"]["0.3.0"];
     assert_eq!(one.last_seen, alice.node.now_text());
     assert_eq!(one.last_build, Some(202_611_260_418));
@@ -48,7 +48,7 @@ async fn the_desktop_app_is_noted_under_its_own_platform() {
     for header in ["windows/0.1.0 (12)", "linux/0.1.0"] {
         assert_eq!(call(&alice, Some(header)).await, StatusCode::OK, "{header}");
     }
-    let all = seen(&alice.node);
+    let all = seen(&alice.node).unwrap();
     assert_eq!(all["windows"]["0.1.0"].last_build, Some(12));
     assert_eq!(all["linux"]["0.1.0"].last_build, None);
     assert_eq!(all.len(), 2, "one entry for each platform: {all:?}");
@@ -66,7 +66,7 @@ async fn a_header_that_is_missing_or_does_not_read_is_served_as_before_and_notes
     ] {
         assert_eq!(call(&alice, header).await, StatusCode::OK, "{header:?}");
     }
-    assert!(seen(&alice.node).is_empty());
+    assert!(seen(&alice.node).unwrap().is_empty());
     assert!(!file(&alice).exists());
 }
 
@@ -94,7 +94,7 @@ async fn a_request_that_is_not_admitted_notes_nothing() {
         .unwrap();
     assert!(!wrong_host.status().is_success());
     assert!(
-        seen(&running.node).is_empty(),
+        seen(&running.node).unwrap().is_empty(),
         "nothing was noted for a request that was refused"
     );
 
@@ -104,7 +104,7 @@ async fn a_request_that_is_not_admitted_notes_nothing() {
         StatusCode::OK
     );
     assert!(
-        seen(&running.node)["ios"].contains_key("9.9.9"),
+        seen(&running.node).unwrap()["ios"].contains_key("9.9.9"),
         "and it is noted once admitted"
     );
 }
@@ -113,31 +113,31 @@ async fn a_request_that_is_not_admitted_notes_nothing() {
 async fn a_version_is_noted_again_only_an_hour_later() {
     let (alice, _) = alice().await;
     call(&alice, Some("ios/0.3.0 (1)")).await;
-    let first = seen(&alice.node)["ios"]["0.3.0"].clone();
+    let first = seen(&alice.node).unwrap()["ios"]["0.3.0"].clone();
 
     alice.clock.advance(Duration::minutes(59));
     call(&alice, Some("ios/0.3.0 (2)")).await;
     assert_eq!(
-        seen(&alice.node)["ios"]["0.3.0"],
+        seen(&alice.node).unwrap()["ios"]["0.3.0"],
         first,
         "inside the hour nothing is written"
     );
 
     alice.clock.advance(Duration::minutes(2));
     call(&alice, Some("ios/0.3.0 (3)")).await;
-    let later = seen(&alice.node)["ios"]["0.3.0"].clone();
+    let later = seen(&alice.node).unwrap()["ios"]["0.3.0"].clone();
     assert_eq!(later.last_seen, alice.node.now_text());
     assert_eq!(later.last_build, Some(3));
 
     call(&alice, Some("macos/0.3.0")).await;
     assert!(
-        seen(&alice.node).contains_key("macos"),
+        seen(&alice.node).unwrap().contains_key("macos"),
         "another platform is noted at once"
     );
     alice.clock.advance(Duration::hours(2));
     call(&alice, Some("ios/0.3.0")).await;
     assert_eq!(
-        seen(&alice.node)["ios"]["0.3.0"].last_build,
+        seen(&alice.node).unwrap()["ios"]["0.3.0"].last_build,
         Some(3),
         "a call with no build keeps the last one"
     );
@@ -150,7 +150,7 @@ async fn only_the_versions_seen_most_recently_are_kept_for_a_platform() {
         call(&alice, Some(&format!("ios/1.0.{patch}"))).await;
         alice.clock.advance(Duration::hours(2));
     }
-    let versions = &seen(&alice.node)["ios"];
+    let versions = &seen(&alice.node).unwrap()["ios"];
     assert_eq!(versions.len(), MAX_VERSIONS_PER_PLATFORM);
     assert!(!versions.contains_key("1.0.0"), "the oldest went first");
     assert!(versions.contains_key(&format!("1.0.{}", MAX_VERSIONS_PER_PLATFORM + 7)));

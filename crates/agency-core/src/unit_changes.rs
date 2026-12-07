@@ -180,7 +180,7 @@ async fn take_newer(node: &Node, root_node: &str, org: &Id) -> Result<()> {
     loop {
         let current = load(node, org)?.body.version;
         let path = routes::versions(org, current);
-        let auth = sign_for_peer(node, org, root_node, &path);
+        let auth = sign_for_peer(node, org, root_node, &path)?;
         let fetched = node
             .peers()
             .get_versions(root_node, &path, &auth)

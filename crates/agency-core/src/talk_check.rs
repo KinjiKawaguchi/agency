@@ -627,7 +627,17 @@ fn versions(node: &Node, definition: &OrgDefinition) -> Vec<Check> {
         &mine.node,
         lists(&mine.capabilities),
     )];
-    let kept = peers_of(node, &definition.org);
+    let kept = match peers_of(node, &definition.org) {
+        Ok(kept) => kept,
+        Err(error) => {
+            checks.push(Check::new(
+                "the org's other nodes",
+                Outcome::Failed,
+                error.message,
+            ));
+            return checks;
+        }
+    };
     for origin in peer_origins(node, definition) {
         let what = format!("node {origin}");
         match kept.get(&origin).and_then(|peer| peer.about.as_ref()) {

@@ -150,7 +150,7 @@ pub(super) async fn notify(
     message: &MessageFromAgent,
 ) -> Result<Accepted> {
     let path = routes::agent_notice(&message.org, &message.team, &message.from_team, &message.id);
-    let auth = sign_request_for_peer(node, &message.org, origin, "POST", &path);
+    let auth = sign_request_for_peer(node, &message.org, origin, "POST", &path)?;
     match node.peers().post_agent_notice(origin, &path, &auth).await {
         Ok(()) => Ok(Accepted::Applied),
         Err(PeerError::Status { status, .. }) => Err(refusal_of(status, message)),

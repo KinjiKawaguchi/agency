@@ -35,7 +35,7 @@ async fn read(reader: &Running, host: &Running, team: &str) -> (StatusCode, Valu
         running.clock.advance(Duration::milliseconds(1));
     }
     let path = routes::agent_message_copies(&id("acme"), &id(team));
-    let auth = sign_request_for_peer(&reader.node, &id("acme"), &host.url(), "GET", &path);
+    let auth = sign_request_for_peer(&reader.node, &id("acme"), &host.url(), "GET", &path).unwrap();
     let mut request = reqwest::Client::new().get(format!("{}{path}", host.url()));
     for (name, value) in agency_adapters::peers::read_headers(&auth) {
         request = request.header(name, value);
