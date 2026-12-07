@@ -431,8 +431,8 @@ describe('evaluation: where effort goes', () => {
       const cells = Array.from(document.querySelectorAll('.ev-team')[0]?.querySelectorAll('tbody tr td:last-child') ?? [])
       expect(cells.length).toBeGreaterThan(0)
       expect(cells.every((cell) => cell.textContent === '—' && cell.querySelector('[title="Not known"]') !== null)).toBe(true)
-      // Under the tile, and for each of the 14 days in the place of the cost line's value.
-      expect(app.getAllByText('Not known: the team reports no token usage')).toHaveLength(1 + 14)
+      // Under the tile, and in the place of the cost chart.
+      expect(app.getAllByText('Not known: the team reports no token usage')).toHaveLength(2)
     })
 
     it('says it in Japanese', async () => {

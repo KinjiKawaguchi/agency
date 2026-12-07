@@ -21,11 +21,20 @@ const costCells = (container: HTMLElement): string[] => {
 const draw = (byDay: DayEvaluation[]) => render(<I18nProvider initial="en"><TeamEvaluation label="App" numbers={numbers(byDay)} days={3} /></I18nProvider>)
 
 describe('the cost line of a team', () => {
-  it('says "not known" on each day of a team with merges and no usage', () => {
+  it('says "not known" in place of the chart for a team with merges and no usage: no axis of dollars that reads as a cost of 0', () => {
     const { container } = draw([withoutCost('2026-11-25', 2)])
-    const cells = costCells(container)
-    expect(cells.length).toBe(3)
-    expect(cells.every((cell) => cell.includes('Not known: the team reports no token usage'))).toBe(true)
+    const card = Array.from(container.querySelectorAll('.card')).find((one) => one.querySelector('.card-head')?.textContent?.includes('Cost per merged pull request'))
+    expect(card?.textContent).toContain('Not known: the team reports no token usage')
+    expect(card?.querySelector('.ev-chart')).toBeNull()
+    expect(card?.textContent).not.toContain('$')
+    expect(costCells(container)).toEqual([])
+  })
+
+  it('says it in Japanese', () => {
+    const { container } = render(<I18nProvider initial="ja"><TeamEvaluation label="App" numbers={numbers([withoutCost('2026-11-25', 2)])} days={3} /></I18nProvider>)
+    const card = Array.from(container.querySelectorAll('.card')).find((one) => one.querySelector('.card-head')?.textContent?.includes('マージ 1 件あたりの費用'))
+    expect(card?.textContent).toContain('不明: このチームはトークンの使用量を報告していません')
+    expect(card?.querySelector('.ev-chart')).toBeNull()
   })
 
   it('says "No data" for a team with usage whose days merged nothing: its cost is known, there is only no pull request to share it over', () => {

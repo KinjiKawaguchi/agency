@@ -39,7 +39,8 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
   const revertsMax = countMax(Math.max(0, ...rows.map((row) => row.reverts)))
   const costPerPr = rollingCostPerPullRequest(rows, TREND_DAYS)
   const costMax = niceMax(Math.max(0, ...costPerPr.map((value) => value ?? 0 /* stand-in-ok(scale): an axis maximum from the values that exist */)))
-  const costNoData = hasMergesWithoutCost(rows) ? text.charts.costUnknown : text.charts.noSamples
+  // With pull requests merged and no cost, the usage is not known: the words stand where the chart would be, which would read as a cost of 0.
+  const isCostUnknown = hasMergesWithoutCost(rows)
   const money = (value: number): string => (value === 0 ? '$0' : fmt.money(value))
 
   return (
@@ -100,7 +101,11 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
           <p className="card-head">
             <b>{text.charts.cost}</b> <span className="muted">{text.charts.costHint}</span>
           </p>
-          <TrendChart dates={dates} max={costMax} format={money} label={text.charts.cost} noData={costNoData} lines={[{ key: 'cost', label: text.charts.cost, color: 'var(--series-1)', values: costPerPr }]} />
+          {isCostUnknown ? (
+            <p className="ev-cost-unknown">{text.charts.costUnknown}</p>
+          ) : (
+            <TrendChart dates={dates} max={costMax} format={money} label={text.charts.cost} noData={text.charts.noSamples} lines={[{ key: 'cost', label: text.charts.cost, color: 'var(--series-1)', values: costPerPr }]} />
+          )}
         </div>
       </div>
 
