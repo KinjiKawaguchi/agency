@@ -115,9 +115,15 @@ class AnEditOrALabelWaitsForTheRunInsteadOfCancellingIt(unittest.TestCase):
     def group(self, name: str, action: str, **context: str) -> object:
         return group_and_cancel(load(name), {**event('pull_request', '7'), 'github.event.action': action, **context})[0]
 
-    def test_a_push_cancels_and_an_edit_of_the_body_does_not_in_pr_changes(self) -> None:
+    def test_an_edit_of_the_body_and_a_label_no_check_reads_are_in_a_group_of_their_own_in_pr_changes_and_a_push_is_in_the_pull_requests(self) -> None:
+        """In the group of a push, such an event takes the place of the push's own run while that one waits, and the report of the push never runs (#3265)."""
+        push = self.group('pr-changes.yml', 'synchronize')
+        self.assertNotEqual(self.group('pr-changes.yml', 'edited'), push)
+        self.assertNotEqual(self.group('pr-changes.yml', 'labeled', **{'github.event.label.name': 'merge-ready'}), push)
+        self.assertEqual(self.group('pr-changes.yml', 'edited', **{'github.event.changes.title': 'x'}), push)
+        self.assertEqual(self.group('pr-changes.yml', 'labeled', **{'github.event.label.name': 'area:rust'}), push)
         self.assertTrue(self.cancels('pr-changes.yml', 'synchronize'))
-        self.assertFalse(self.cancels('pr-changes.yml', 'edited'))
+        self.assertTrue(self.cancels('pr-changes.yml', 'edited'), 'a newer edit replaces an older one')
 
     def test_an_edit_of_the_body_is_in_a_group_of_its_own_in_pr_yml_and_a_push_and_a_new_base_are_in_the_pull_requests(self) -> None:
         """In the group of a push, an edit takes the place of the push's own run while that one waits, and its checks never run (agency#2222)."""
@@ -133,11 +139,12 @@ class AnEditOrALabelWaitsForTheRunInsteadOfCancellingIt(unittest.TestCase):
                 self.assertTrue(self.cancels(name, 'edited', **{'github.event.changes.base': 'x'}))
         self.assertTrue(self.cancels('pr-changes.yml', 'edited', **{'github.event.changes.title': 'x'}))
 
-    def test_a_label_of_an_area_cancels_and_another_does_not(self) -> None:
+    def test_a_label_of_an_area_is_in_the_group_of_the_push_and_another_label_is_not(self) -> None:
+        push = self.group('pr-changes.yml', 'synchronize')
         for action in ('labeled', 'unlabeled'):
             with self.subTest(action):
-                self.assertTrue(self.cancels('pr-changes.yml', action, **{'github.event.label.name': 'area:rust'}))
-                self.assertFalse(self.cancels('pr-changes.yml', action, **{'github.event.label.name': 'merge-ready'}))
+                self.assertEqual(self.group('pr-changes.yml', action, **{'github.event.label.name': 'area:rust'}), push)
+                self.assertNotEqual(self.group('pr-changes.yml', action, **{'github.event.label.name': 'merge-ready'}), push)
 
 
 def callees(name: str, seen: frozenset[str] = frozenset()) -> list[str]:
