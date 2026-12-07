@@ -90,13 +90,28 @@ fn a_request_filed_for_a_claim_the_record_no_longer_holds_is_kept_to_be_closed()
         RuleBreakings::default().settled(&app, Action::Request, Outcome::Filed("r1".into()), at(1));
     assert_eq!(record.requests.len(), 1);
     assert!(record.requests[0].to_close);
-    // The attachment stopped naming `request` while it was asked; the breaking stays open for `notify`.
+    // The attachment stopped naming `request` while it was asked: the breaking stays open for `notify`, and the claim
+    // stays until it is settled, so the request it filed is the node's; the next follow has it closed.
+    let unnamed = |_: &RuleOf| Some(vec![Action::Notify]);
     let record = RuleBreakings::default()
         .observed(&app, RuleState::Broken, &BOTH, at(0))
         .claimed(&app, Action::Request, Some("w1".into()), at(0))
-        .followed(|_| Some(vec![Action::Notify]))
-        .settled(&app, Action::Request, Outcome::Filed("r2".into()), at(1));
+        .followed(unnamed);
+    assert!(matches!(
+        record.breaking(&app).and_then(|one| one.step(Action::Request)),
+        Some(Step::Claimed { write_id: Some(key), .. }) if key == "w1"
+    ));
+    let record = record
+        .settled(&app, Action::Request, Outcome::Filed("r2".into()), at(1))
+        .followed(unnamed);
     assert!(record.breaking(&app).is_some());
+    assert_eq!(
+        record
+            .breaking(&app)
+            .and_then(|one| one.step(Action::Request)),
+        None,
+        "settled, and not named: nothing more in this breaking"
+    );
     let kept: Vec<(&str, bool)> = record
         .requests
         .iter()
@@ -260,6 +275,38 @@ fn an_attachment_that_names_fewer_actions_ends_those_and_one_that_names_none_end
     assert_eq!(breaking.step(Action::Notify), None);
     assert_eq!(breaking.step(Action::Request), Some(&Step::Waiting));
     assert!(record.breaking(&web).is_none());
+}
+
+/// A request that only waited is dropped when its action is no longer named, and naming it again starts nothing in
+/// this breaking; a breaking left with no named action that has a step ends, keeping its claimed request to be settled.
+#[test]
+fn an_unnamed_request_that_waited_is_gone_for_the_breaking_and_one_with_no_named_step_ends() {
+    let app = rule("app", "outdated");
+    let notify_only = |_: &RuleOf| Some(vec![Action::Notify]);
+    let record = RuleBreakings::default()
+        .observed(&app, RuleState::Broken, &BOTH, at(0))
+        .followed(notify_only)
+        .followed(|_| Some(BOTH.to_vec()));
+    let breaking = record.breaking(&app).expect("open for notify");
+    assert_eq!(
+        breaking.step(Action::Request),
+        None,
+        "named again, nothing starts"
+    );
+    let claimed = RuleBreakings::default()
+        .observed(&app, RuleState::Broken, &BOTH, at(0))
+        .claimed(&app, Action::Request, Some("w1".into()), at(0))
+        .followed(notify_only);
+    let ended = claimed.followed(|_| Some(vec![]));
+    let breaking = ended.breaking(&app).expect("kept for its claim");
+    assert!(
+        breaking.is_ended,
+        "no named action with a step: {breaking:?}"
+    );
+    assert!(matches!(
+        breaking.step(Action::Request),
+        Some(Step::Claimed { .. })
+    ));
 }
 
 #[test]
