@@ -7,7 +7,7 @@ use gpui::{TestAppContext, px, size};
 use serde_json::{Value, json};
 
 /// The fixture team, its first request carrying these posts and fields; `r-2` stays as it is.
-fn team(posts: Vec<Value>, fields: Value) -> Answer {
+pub(super) fn team(posts: Vec<Value>, fields: Value) -> Answer {
     let mut body = fixture("team-snapshot-local.json");
     let request = &mut body["view"]["requests"][0];
     request["thread"] = json!(posts);
@@ -166,7 +166,12 @@ fn six_posts_or_fewer_have_no_fold_and_no_jump(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_jump_scrolls_to_the_first_explanation(cx: &mut TestAppContext) {
     let posts = (0..8).map(|index| post(index, None)).collect();
-    let mut app = start(cx, Words::English, team(posts, json!({})));
+    // An explanation taller than the window, so that the jump to its top is not stopped by the end of the item.
+    let long = (0..80)
+        .map(|line| format!("line {line} of the first explanation"))
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let mut app = start(cx, Words::English, team(posts, json!({"context": long})));
     app.visual.simulate_resize(size(px(1000.), px(400.)));
     app.visual.run_until_parked();
     let first = row(&mut app, "r-1");
@@ -181,6 +186,18 @@ fn the_jump_scrolls_to_the_first_explanation(cx: &mut TestAppContext) {
     assert!(
         offset(&mut app) < px(0.),
         "the item scrolled down to the first explanation"
+    );
+    // The first explanation's top is at the top of the item, not the post before it: a jump one item short would
+    // leave that post's height above it.
+    let top = app
+        .visual
+        .debug_bounds("inbox-first-post")
+        .expect("drawn")
+        .origin
+        .y;
+    assert!(
+        top.abs() < px(2.),
+        "the first explanation starts at {top:?}"
     );
 }
 
