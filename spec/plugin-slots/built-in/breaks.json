@@ -1,0 +1,46 @@
+[
+  {
+    "invariant": "OneCallPerPlugin",
+    "break": "a call does not wait for its plugin's place",
+    "edits": [
+      [
+        "    /\\ pc[c] = \"waitPlace\"\n    /\\ place[PluginOf(c)] = None\n",
+        "    /\\ pc[c] = \"waitPlace\"\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "PlaceHeldWhileAlive",
+    "break": "the place comes back when the deadline runs out, before the aborted task has ended",
+    "edits": [
+      [
+        "    /\\ pc' = [pc EXCEPT ![c] = \"aborting\"]\n    /\\ UNCHANGED <<place, task>>\n",
+        "    /\\ pc' = [pc EXCEPT ![c] = \"aborting\"]\n    /\\ place' = [place EXCEPT ![PluginOf(c)] = None]\n    /\\ UNCHANGED task\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "ReturnedImpliesEnded",
+    "break": "a cancelled call answers without waiting for its task to end",
+    "edits": [
+      [
+        "    /\\ pc[c] \\in {\"ended\", \"aborting\"}\n    /\\ task[c] = \"gone\"\n",
+        "    /\\ pc[c] \\in {\"ended\", \"aborting\"}\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "NeverStuck",
+    "break": "a call's task ends only on its own and the deadline does not run",
+    "edits": [
+      [
+        "Deadline(c) ==\n    /\\ pc[c] = \"running\"\n",
+        "Deadline(c) ==\n    /\\ pc[c] = \"running\"\n    /\\ FALSE\n"
+      ],
+      [
+        "Finish(c) ==\n    /\\ pc[c] = \"running\"\n",
+        "Finish(c) ==\n    /\\ pc[c] = \"running\"\n    /\\ c /= <<Twice, 2>>\n"
+      ]
+    ]
+  }
+]
