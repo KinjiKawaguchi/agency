@@ -67,8 +67,8 @@ ADVISORY_AREA_JOBS = {
 JUDGED_JOBS = frozenset(job for jobs in AREA_JOBS.values() for job in jobs)
 ADVISORY_JOBS = frozenset(job for jobs in ADVISORY_AREA_JOBS.values() for job in jobs)
 PASSED = 'success'
-# A run by hand (workflow_dispatch) is for the branch of a release snapshot, which GitHub starts no checks for (release-snapshot.yml dispatches it
-# there). On any other branch it checks the branch's own tip, not the merge with the default branch, and would put a `pr-result` on the pull
+# A run by hand (workflow_dispatch) is accepted for the branch of a release snapshot. It is not the pull request's own run, so the ruleset does not count
+# its pr-result (release-snapshot.yml approves the pull request's held pull_request run instead). On any other branch it checks the branch's own tip, not the merge with the default branch, and would put a `pr-result` on the pull
 # request's head that never tested that merge.
 DISPATCH_REF = re.compile(r'refs/heads/test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+')
 LEFT_OUT = 'skipped'

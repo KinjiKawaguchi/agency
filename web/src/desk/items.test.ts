@@ -127,10 +127,12 @@ describe('situationOf', () => {
 describe('selection', () => {
   const items = openItems(views)
 
-  it('keeps a selection that is still on the desk and otherwise opens the first item', () => {
+  it('keeps a selection that is still on the desk, opens the first item when none is named, and opens none for a name that is not there', () => {
     expect(resolveSelection(items, items[2]?.key)).toBe(items[2]?.key)
-    expect(resolveSelection(items, 'gone')).toBe(items[0]?.key)
+    expect(resolveSelection(items, undefined)).toBe(items[0]?.key)
+    expect(resolveSelection(items, 'gone')).toBeUndefined()
     expect(resolveSelection([], 'gone')).toBeUndefined()
+    expect(resolveSelection([], undefined)).toBeUndefined()
   })
 
   it('steps and stops at both ends', () => {

@@ -30,6 +30,7 @@ import { NO_CONDITIONS, type Conditions } from './inbox/conditions'
 import { signEntryOf } from './inbox/entries'
 import { rootChangesOf } from '../rootchange/changes'
 import { InboxItemSkeleton } from './inbox/InboxSkeleton'
+import { MissingRequest } from './inbox/MissingRequest'
 import { InboxList, InboxUnread } from './inbox/InboxList'
 import { asGiven, printable } from '../shared/printable'
 import { useDeskKeys } from './useDeskKeys'
@@ -184,6 +185,10 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   })
 
   const confirmingItem = confirming === null ? undefined : items.find((item) => item.key === confirming.key)
+  // A request that is named and is not on the desk is not replaced by another: it is waited for while a team is still being read, and then it is said that it is not there.
+  const isNamedAndAbsent = requested !== undefined && selectedSign === undefined && !isListScreen && current === undefined
+  const isWaiting = isLoading && (items.length === 0 || isNamedAndAbsent)
+  const openPlace = isWaiting ? <InboxItemSkeleton /> : isNamedAndAbsent ? <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} /> : null
   if (me === undefined) return <InboxUnread error={error ?? failing} onRetry={retry} />
 
   return (
@@ -204,7 +209,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />
         ) : current === undefined ? (
-          isLoading && items.length === 0 ? <InboxItemSkeleton /> : null
+          openPlace
         ) : (
           <InboxItem
             key={current.key}

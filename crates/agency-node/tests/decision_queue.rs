@@ -31,6 +31,9 @@ struct Scripted {
     hangs: Mutex<bool>,
     /// A team whose every decision fails as unavailable.
     down: Mutex<Option<agency_proto::Id>>,
+    /// The file of applied ids to read at the moment a decision is handed over, and what it held each time.
+    watch: Mutex<Option<std::path::PathBuf>>,
+    seen: Mutex<Vec<String>>,
 }
 
 fn failure(status: u16, message: &str) -> RuntimeError {
@@ -59,6 +62,10 @@ impl TeamRuntime for Scripted {
         decision: RuntimeDecision,
     ) -> Result<(), RuntimeError> {
         self.decides.fetch_add(1, Ordering::SeqCst);
+        if let Some(path) = self.watch.lock().unwrap().clone() {
+            let held = std::fs::read_to_string(path).unwrap_or_default();
+            self.seen.lock().unwrap().push(held);
+        }
         if *self.hangs.lock().unwrap() {
             std::future::pending::<()>().await;
         }
@@ -113,6 +120,8 @@ async fn with_runtime() -> (
         always: Mutex::new(None),
         hangs: Mutex::new(false),
         down: Mutex::new(None),
+        watch: Mutex::new(None),
+        seen: Mutex::new(vec![]),
     });
     let alice = alice_on(node("alice", runtime.clone()).await, &memory);
     let key = device(&alice).await;
@@ -674,4 +683,133 @@ async fn a_second_answer_to_an_answered_request_is_refused_and_asked_once() {
 #[tokio::test]
 async fn a_second_judgement_of_a_judged_item_is_refused_and_asked_once() {
     second_decision_is_refused(agency_proto::EnvelopeKind::Judge, "app#7").await;
+}
+
+/// The id of an envelope as `accept_copy` takes it.
+fn id_of(input: &Value) -> String {
+    input["envelope"]["body"]["id"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn the_id_is_recorded_before_the_runtime_is_handed_the_decision() {
+    let (alice, runtime, _, key) = with_runtime().await;
+    *runtime.watch.lock().unwrap() = Some(alice.data_dir().join("applied.json"));
+    let input = answer_with_id(&alice, &key, 0x61, "r-1", "go");
+
+    let accepted = accept_copy(&alice, &input).await.unwrap();
+
+    assert!(matches!(accepted, agency_core::decisions::Accepted::Applied));
+    let seen = runtime.seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1);
+    assert!(seen[0].contains(&id_of(&input)), "the runtime was handed it first: {seen:?}");
+}
+
+#[tokio::test]
+async fn a_decision_the_runtime_cannot_take_now_lets_its_id_go_and_a_copy_is_taken() {
+    let (alice, runtime, _, key) = with_runtime().await;
+    let input = answer_with_id(&alice, &key, 0x62, "r-1", "go");
+    runtime.next.lock().unwrap().push_back(failure(503, "down"));
+
+    let first = accept_copy(&alice, &input).await.unwrap_err();
+    let again = accept_copy(&alice, &input).await.unwrap();
+
+    assert_eq!(first.kind, ErrorKind::Unavailable);
+    assert!(matches!(again, agency_core::decisions::Accepted::Applied));
+    assert_eq!(runtime.decides(), 2);
+    let third = accept_copy(&alice, &input).await.unwrap();
+    assert!(matches!(third, agency_core::decisions::Accepted::Duplicate));
+}
+
+#[tokio::test]
+async fn a_decision_the_runtime_refused_lets_its_id_go_as_well() {
+    let (alice, runtime, _, key) = with_runtime().await;
+    let input = answer_with_id(&alice, &key, 0x63, "r-1", "go");
+    runtime.next.lock().unwrap().push_back(failure(400, "no"));
+
+    let first = accept_copy(&alice, &input).await.unwrap_err();
+    let again = accept_copy(&alice, &input).await.unwrap();
+
+    assert_eq!(first.kind, ErrorKind::BadRequest);
+    assert!(matches!(again, agency_core::decisions::Accepted::Applied));
+    assert_eq!(runtime.decides(), 2);
+}
+
+#[tokio::test]
+async fn a_record_that_cannot_be_written_is_refused_before_the_runtime_is_handed_the_decision() {
+    let (alice, runtime, _, key) = with_runtime().await;
+    let input = answer_with_id(&alice, &key, 0x64, "r-1", "go");
+    let blocked = agency_adapters::files::temp_path(&alice.data_dir().join("applied.json"));
+    std::fs::create_dir(&blocked).unwrap();
+
+    let refused = accept_copy(&alice, &input).await.unwrap_err();
+
+    assert_eq!(refused.kind, ErrorKind::Unavailable);
+    assert_eq!(runtime.decides(), 0, "nothing was handed over");
+}
+
+/// A request that lists the options `yes` and `no`.
+fn request_with_options(memory: &Arc<Mutex<MemoryRuntimeState>>) {
+    let request = json!({
+        "id": "o-1", "kind": "question", "title": "Which", "context": "", "from": "lead",
+        "createdAt": "2026-01-01T00:00:00Z", "blocks": [],
+        "options": [
+            { "key": "yes", "text": "Yes", "isRecommended": true },
+            { "key": "no", "text": "No", "isRecommended": false }
+        ],
+        "answerWith": { "kind": "answer", "target": "o-1" }
+    });
+    memory.lock().unwrap().asked.push(serde_json::from_value(request).unwrap());
+}
+
+/// An answer to `o-1` that picks `choice`, with a fixed envelope id, signed by `key`.
+fn choice_with_id(alice: &Running, key: &AccountKey, id_byte: u8, choice: &str) -> Value {
+    let input = answer_with_id(alice, key, id_byte, "o-1", "");
+    let mut envelope: Envelope = serde_json::from_value(input["envelope"]["body"].clone()).unwrap();
+    envelope.payload.choice = Some(choice.into());
+    let signed = Signed::sign(Kind::Envelope, envelope, key.public().device_id(), key).unwrap();
+    json!({ "envelope": signed })
+}
+
+#[tokio::test]
+async fn a_choice_the_request_does_not_offer_is_refused_and_the_runtime_is_not_handed_it() {
+    let (alice, runtime, memory, key) = with_runtime().await;
+    request_with_options(&memory);
+
+    let refused = accept_copy(&alice, &choice_with_id(&alice, &key, 0x65, "maybe"))
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.kind, ErrorKind::BadRequest);
+    assert_eq!(runtime.decides(), 0);
+    let offered = accept_copy(&alice, &choice_with_id(&alice, &key, 0x66, "no"))
+        .await
+        .unwrap();
+    assert!(matches!(offered, agency_core::decisions::Accepted::Applied));
+    assert_eq!(runtime.decides(), 1);
+}
+
+#[tokio::test]
+async fn a_text_alone_answers_a_request_that_lists_options() {
+    let (alice, runtime, memory, key) = with_runtime().await;
+    request_with_options(&memory);
+    let input = answer_with_id(&alice, &key, 0x67, "o-1", "a comment");
+
+    let accepted = accept_copy(&alice, &input).await.unwrap();
+
+    assert!(matches!(accepted, agency_core::decisions::Accepted::Applied));
+    assert_eq!(runtime.decides(), 1);
+}
+
+#[tokio::test]
+async fn a_choice_on_a_request_that_lists_no_options_is_left_to_the_runtime() {
+    let (alice, runtime, _, key) = with_runtime().await;
+    let input = decision_with_id(&alice, &key, agency_proto::EnvelopeKind::Answer, 0x68, "r-1");
+    let mut envelope: Envelope = serde_json::from_value(input["envelope"]["body"].clone()).unwrap();
+    envelope.payload.choice = Some("anything".into());
+    let signed = Signed::sign(Kind::Envelope, envelope, key.public().device_id(), &key).unwrap();
+
+    let accepted = accept_copy(&alice, &json!({ "envelope": signed })).await.unwrap();
+
+    assert!(matches!(accepted, agency_core::decisions::Accepted::Applied));
+    assert_eq!(runtime.decides(), 1);
 }

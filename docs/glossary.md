@@ -135,6 +135,28 @@ A member writes to one agent of a team from a client, and the agent's reply come
   - `badAnswer`: "The team's node gave an answer that could not be used." (「チームのノードが返した答えは、使えませんでした。」)
   - `notAsked`: "This node has not asked the team's node yet." (「このノードは、まだチームのノードに問い合わせていません。」)
   - `unknown`, a code this client does not know: the node's own text beside it, drawn as for a reason with no code (plain text, cut at 200 characters); with no text, "The reason is not known." (「理由は分かりません。」)
+- **Refusal code** (拒否の符号 *(proposed)*). The identifier that a node puts next to the sentence of a 400 or a 409 it answers a write with (`Refusal.code`, "Refusals" in the protocol), from a closed list of 23 (`RefusalCode`, `testdata/refusal-codes.json`): why the node did not take this write, as against a **reason code**, which says why one node could not read another. A client says a code it knows in its own words and quotes no sentence of the node then. It quotes the node's sentence, cut at 200 characters, for `invalid` and `conflict` (a 400 or a 409 with no reason of its own: the sentence is the only reason there is), for a code it does not know (a newer node's), and for an answer with no code (an older node's). The sentence of a code stands alone, after the screen's own line ("Could not send."), and names the thing by the glossary's words (a *task*, never a ticket; a decision, never an envelope):
+  - `envelopeElsewhere`: "The decision was made for another org or team than the one it was sent to." (「この決定は、送信先とは別の組織またはチームに向けたものでした。」)
+  - `envelopeExpired`: "The decision is out of its time: it is too old, or too far ahead." (「この決定は、有効な時間の外にあります（古すぎるか、先すぎます）。」)
+  - `envelopeBeforeTeamHere`: "The decision was made before the team came to this node." (「この決定は、チームがこのノードに来る前のものです。」)
+  - `newerDecisionApplied`: "A priority set later for this task was already applied." (「このタスクには、より新しい優先度がすでに適用されています。」)
+  - `numberDateOutOfRange`: "The date of the number is more than a day ahead or more than ten years back." (「数値の日付が、今日から1日を超えて先か、10年を超えて前です。」)
+  - `budgetAboveLimit`: "The weekly budget is above the most the node takes." (「週次予算が、ノードの受け付ける上限を超えています。」)
+  - `observationsFull`: "The KPI already keeps as many numbers as it may." (「この KPI は、すでに保持できる数の実績値を持っています。」)
+  - `budgetAlreadySet`: "The unit already has that weekly budget." (「このユニットの週次予算は、すでにその額です。」)
+  - `budgetNotSet`: "The unit has no weekly budget to remove." (「このユニットには、取り除く週次予算がありません。」)
+  - `kpiExists`: "The org already has a KPI with that id." (「その ID の KPI は、すでに組織にあります。」)
+  - `kpiUnchanged`: "The KPI is already as this change makes it." (「この KPI は、すでにこの変更のとおりです。」)
+  - `kpiStillAimed`: "A team still has an aim at the KPI." (「まだこの KPI に狙いを向けているチームがあります。」)
+  - `kpiStillTargeted`: "A unit still has the KPI as a target." (「まだこの KPI を目標にしているユニットがあります。」)
+  - `kpiUnlisted`: "The org does not list that KPI." (「その KPI は、組織の一覧にありません。」)
+  - `planMissing`: "The team has no plan, so it has no aims." (「このチームには方針がないので、狙いもありません。」)
+  - `aimMissing`: "The team has no such aim." (「このチームには、その狙いはありません。」)
+  - `aimExists`: "The team already has that aim." (「このチームには、その狙いがすでにあります。」)
+  - `aimsFull`: "The team already has as many aims as it may." (「このチームは、すでに持てる数の狙いを持っています。」)
+  - `targetExists`: "The unit already has that target." (「このユニットには、その目標がすでにあります。」)
+  - `targetsFull`: "The org already has as many targets as it may." (「この組織は、すでに持てる数の目標を持っています。」)
+  - `targetMissing`: "The unit has no such target." (「このユニットには、その目標はありません。」)
 - **Outbox**. A node's queue of envelopes, device changes, and org versions that are not delivered yet; it retries with backoff. A client's decision is put in it before the node answers, also for a team on the node itself, and a background task applies or sends it: the node says `queued` and never waits for a runtime or a peer. No UI name of its own; the decision log shows a decision it holds as `queued` (保存済み・未配達). It is not the client's list of kept decisions (see **Kept decision**).
 - **Federation** (連合). Nodes reading and writing each other's data through the `/fed/v1` routes, authenticated by signatures.
 - **Export** (書き出し). A directory of an org's records that `agency export` writes out of a node: the signed versions of the org, the node's decision log for it, and, on the owner's node, the owner's numbers, with a manifest of each file's SHA-256. It holds no key. It is read back with `agency export --verify`, which needs no node (see "Exporting an org's records" in the protocol).
