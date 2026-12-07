@@ -49,12 +49,16 @@ pub struct SigningMark {
 impl PendingRootChange {
     /// The version that carried it: `signed_version`, or the version its mark names when the store holds that version
     /// with the same digest. `None` while it waits, a mark whose version was never published included.
-    pub fn signed_in(&self, node: &Node) -> Option<u64> {
-        self.signed_version.or_else(|| {
-            let mark = self.signing.as_ref()?;
-            let kept = node.store().load_org_version(&self.org, mark.version)?;
-            (kept.digest() == mark.digest).then_some(mark.version)
-        })
+    /// An error when the version the mark names is kept and cannot be read.
+    pub fn signed_in(&self, node: &Node) -> Result<Option<u64>> {
+        if self.signed_version.is_some() {
+            return Ok(self.signed_version);
+        }
+        let Some(mark) = self.signing.as_ref() else {
+            return Ok(None);
+        };
+        let kept = node.store().load_org_version(&self.org, mark.version)?;
+        Ok(kept.and_then(|kept| (kept.digest() == mark.digest).then_some(mark.version)))
     }
 }
 
@@ -370,7 +374,7 @@ pub fn waiting(node: &Node) -> Result<Vec<PendingRootChange>> {
         if one.is_expired(node) {
             crate::invites::release_held_invite(node, &one)?;
             node.store().remove_pending_root(&one.id)?;
-        } else if one.signed_in(node).is_none() {
+        } else if one.signed_in(node)?.is_none() {
             kept.push(one);
         }
     }
@@ -379,12 +383,14 @@ pub fn waiting(node: &Node) -> Result<Vec<PendingRootChange>> {
 
 /// Drops a held change unsigned; a join's invite can be used again.
 pub fn refuse(node: &Node, id: &str) -> Result<()> {
-    let held = node
-        .store()
-        .pending_roots()?
-        .into_iter()
-        .find(|one| one.id == id && one.signed_in(node).is_none())
-        .ok_or_else(|| Error::not_found(format!("no held change {id}")))?;
+    let mut waiting = None;
+    for one in node.store().pending_roots()? {
+        if one.id == id && one.signed_in(node)?.is_none() {
+            waiting = Some(one);
+            break;
+        }
+    }
+    let held = waiting.ok_or_else(|| Error::not_found(format!("no held change {id}")))?;
     crate::invites::release_held_invite(node, &held)?;
     node.store().remove_pending_root(id)
 }
@@ -403,14 +409,14 @@ pub fn join_answer(node: &Node, org: &Id, id: &str) -> Result<RootAnswer> {
             "no held join of {org} with that handle"
         )));
     };
-    match held.signed_in(node) {
+    match held.signed_in(node)? {
         None => Ok(RootAnswer::Pending(PendingRootAnswer {
             pending: held.id,
             message: waiting_message(),
         })),
         Some(version) => node
             .store()
-            .load_org_version(org, version)
+            .load_org_version(org, version)?
             .map(|doc| RootAnswer::Signed(Box::new(doc)))
             .ok_or_else(|| Error::new(ErrorKind::NotFound, "not found")),
     }

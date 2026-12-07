@@ -63,8 +63,9 @@ pub trait OrgStore {
     /// Every org of the node, or an error when the orgs cannot all be read: nothing is left out silently. A node with
     /// no orgs yet has none.
     fn read_orgs(&self) -> Result<Vec<SignedOrg>>;
-    /// One version of an org's definition, from the history this node kept.
-    fn load_org_version(&self, org: &Id, version: u64) -> Option<SignedOrg>;
+    /// One version of an org's definition, from the history this node kept: `None` when this node kept none, an error
+    /// when it kept one and cannot read it.
+    fn load_org_version(&self, org: &Id, version: u64) -> Result<Option<SignedOrg>>;
     /// Notes when this node took a version that starts a recovery, by its own clock.
     fn note_recovery_start(&self, org: &Id, version: u64, at: &str) -> Result<()>;
     /// When this node took the version `version` of `org` that starts a recovery, if it did.

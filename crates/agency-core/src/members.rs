@@ -167,14 +167,14 @@ struct Replacement {
 /// before the one that took it (and so removed it).
 /// The seat comes with the unit it was in, read in the shape of the version that had it, which may be written with
 /// departments when the org is now written in units.
-fn seat_as_it_was(node: &Node, org: &OrgDefinition, id: &Id) -> Option<(Seat, Option<Id>)> {
-    (1..=org.version)
-        .rev()
-        .filter_map(|version| node.store().load_org_version(&org.org, version))
-        .find_map(|doc| {
-            let seat = doc.body.seats.iter().find(|seat| &seat.id == id)?;
-            Some((seat.clone(), doc.body.seat_unit(seat)))
-        })
+fn seat_as_it_was(node: &Node, org: &OrgDefinition, id: &Id) -> Result<Option<(Seat, Option<Id>)>> {
+    for doc in crate::kept_versions::kept_among(node, &org.org, (1..=org.version).rev()) {
+        let doc = doc?;
+        if let Some(seat) = doc.body.seats.iter().find(|seat| &seat.id == id) {
+            return Ok(Some((seat.clone(), doc.body.seat_unit(seat))));
+        }
+    }
+    Ok(None)
 }
 
 /// The seats that stand in `person`'s place: one of their id, with their label, department and what to ask about,
@@ -206,7 +206,7 @@ fn seats_for(
         from_the_member: vec![],
     };
     for id in &person.formerly {
-        match seat_as_it_was(node, org, id) {
+        match seat_as_it_was(node, org, id)? {
             Some((was, unit)) => {
                 // A unit the org no longer has cannot be named by a seat.
                 let unit = unit.filter(|one| org.may_hold(one));

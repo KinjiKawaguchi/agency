@@ -72,6 +72,7 @@ fn check_org_chain(store: &dyn OrgStore, data: &Path, org: &Id) -> Result<Signed
             version_of(&path).ok_or_else(|| format!("{}: not a version number", path.display()))?;
         let doc = store
             .load_org_version(org, version)
+            .map_err(|error| error.to_string())?
             .ok_or_else(|| format!("version {version} of {org} does not read"))?;
         if doc.body.version != version {
             return Err(format!(

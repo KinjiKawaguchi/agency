@@ -1,6 +1,7 @@
 //! How a node reads versions a unit's key signed (agency#684): what `receive` checks of one before its locks, and
 //! which version an invite's read answers.
 use crate::node::Node;
+use crate::Result;
 use agency_proto::agent_unit_keys::delegation_of;
 use agency_proto::org::SignedOrg;
 use agency_proto::Id;
@@ -40,18 +41,18 @@ fn is_by_agents_key(current: &SignedOrg, doc: &SignedOrg, unit: &Id) -> bool {
 /// For an invite: the newest version the root key signed, which the joiner checks against the link's fingerprint
 /// before it says anything. A version a unit's key signed proves nothing about the root key, and the joiner takes
 /// the versions after it once it is a member (agency#684).
-pub(crate) fn last_by_root(node: &Node, latest: SignedOrg) -> SignedOrg {
+pub(crate) fn last_by_root(node: &Node, latest: SignedOrg) -> Result<SignedOrg> {
     let org = latest.body.org.clone();
     let mut version = latest.body.version;
     let mut doc = latest.clone();
     while doc.unit.is_some() && version > 1 {
         version -= 1;
-        match node.store().load_org_version(&org, version) {
+        match node.store().load_org_version(&org, version)? {
             Some(before) => doc = before,
-            None => return latest,
+            None => return Ok(latest),
         }
     }
-    doc
+    Ok(doc)
 }
 
 #[cfg(test)]

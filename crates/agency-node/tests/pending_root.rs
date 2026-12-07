@@ -312,6 +312,32 @@ async fn a_join_whose_version_is_out_before_a_stop_is_answered_with_the_version(
     }
 }
 
+/// The version that signed a held join is read for the joiner: one this node kept and cannot read is an error, not
+/// "not found", which would tell the joiner that its join was never held.
+#[tokio::test]
+async fn the_answer_to_a_signed_join_fails_while_its_version_cannot_be_read() {
+    let (alice, _) = alice().await;
+    alice.root_keys.ask_presence(true);
+    let carol = node("carol", memory_runtime().0).await;
+    let link = invites::invite(&alice.node, &id("acme"), None, Role::Member).unwrap();
+    join(&carol.node, &link, |_| true).await.unwrap();
+    let handle = held_ids(&alice).remove(0);
+    sign_held(&alice.node, &id("acme"), std::slice::from_ref(&handle))
+        .await
+        .unwrap();
+    let signed = alice.node.store().load_org(&id("acme")).unwrap().body.version;
+    assert!(pending_root::join_answer(&alice.node, &id("acme"), &handle).is_ok());
+    let path = alice
+        .data_dir()
+        .join("orgs/acme.history")
+        .join(format!("{signed:06}.json"));
+    std::fs::write(path, "{ not a version").unwrap();
+
+    let error = pending_root::join_answer(&alice.node, &id("acme"), &handle).unwrap_err();
+
+    assert!(error.message.contains("could not be read"), "{error:?}");
+}
+
 #[tokio::test]
 async fn a_held_change_expires_after_seven_days_and_its_handle_answers_nothing() {
     let (alice, _) = alice().await;
