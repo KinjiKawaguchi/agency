@@ -8,7 +8,7 @@ import { completeOf } from '../../../reading/reading'
 import { useRead } from '../../../reading/useRead'
 import { teamsOfUnit, treeOf } from '../../unitModel'
 import { tasksOfUnit } from '../../unitTasks'
-import { creatableOf } from './taskModel'
+import { creatableOf, nodeOfTeam } from './taskModel'
 import { useCanCreateTicket } from './useCanCreateTicket'
 import '../../../i18n/areas/unitTasks'
 
@@ -25,7 +25,7 @@ export default function NewTaskHeadAction({ org, chart, unit }: TabProps) {
   const canCreate = useCanCreateTicket()
   const [isAsking, setIsAsking] = useState(false)
   const answer = completeOf(useRead(ticketsQuery(api, org)))
-  const creatable = useMemo(() => (answer === undefined ? [] : creatableOf(tasksOfUnit(answer, teamsOfUnit(treeOf(chart), unit)).teams)), [answer, chart, unit])
+  const creatable = useMemo(() => (answer === undefined ? [] : creatableOf(tasksOfUnit(answer, teamsOfUnit(treeOf(chart), unit)).teams, nodeOfTeam(chart))), [answer, chart, unit])
   if (answer === undefined || !canCreate || creatable.length === 0) return null
   const label = (team: string): string => chart.units.find((one) => one.id === team)?.label ?? team
   return (

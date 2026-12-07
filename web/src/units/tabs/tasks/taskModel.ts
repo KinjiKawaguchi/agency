@@ -1,5 +1,6 @@
 // What the タスク tab of a unit shows and how it is cut: the tasks and the projects of the unit's teams (`../../unitTasks.ts`), as the nodes' answers
 // have them. The node gave each ticket its state and its effective priority, and nothing here works out either; the tab only groups, filters and pages.
+import type { OrgChart } from '../../../api/clientApi'
 import type { ShownEpic, ShownPriority, ShownStatus, ShownTicket, TeamTickets } from '../../../api/ticketsAnswers'
 import { progressOf } from './order'
 
@@ -9,40 +10,101 @@ export const STATE_ORDER: readonly ShownStatus[] = ['inProgress', 'release', 'ne
 /** How many rows of a group show at once, and how many each "more" adds. */
 export const PAGE = 50
 
-/** A task: a ticket that is no project, with the team that answered for it and the project it belongs to, if any. */
+/** A task: a ticket that is no project, with the teams that answered for it and the project it belongs to, if any. */
 export interface Task {
-  /** Unique in the tab: the team and the reference. */
+  /** Unique in the tab: the first team that lists it and the reference (`keyOf`). */
   key: string
+  /** The first team of the unit that lists it: the one whose answer the row draws. */
   team: string
+  /** Every team of the unit that lists it, in the unit's order: more than one when teams read one board. */
+  teams: readonly string[]
   ticket: ShownTicket
   project?: { key: string; title: string }
   /** A ticket the owner asked for that the node has not taken yet: drawn as it was asked for, with a reference that is not the board's, and not opened. */
   isProvisional?: boolean
 }
 
-/** A project: an epic, with its team. */
+/** A project: an epic, with the first team that lists it and what each team that lists it answered for it. */
 export interface Project {
   key: string
   team: string
+  teams: readonly string[]
+  /** The epic as the first team answered it. */
   epic: ShownEpic
+  /** The epic as each team that lists it answered it, in the unit's order: their places for a new ticket (`createWith`) are their own. */
+  listings: ReadonlyArray<{ team: string; epic: ShownEpic }>
 }
 
 export const keyOf = (team: string, ref: string): string => `${team}/${ref}`
 
-/** The tasks of the teams (the children of each project, then the tickets in no project) and the projects, each in the order the nodes gave. */
-export function itemsOf(teams: readonly TeamTickets[]): { tasks: readonly Task[]; projects: readonly Project[] } {
-  const tasks: Task[] = []
-  const projects: Project[] = []
+/** The node a team of the unit runs on (`ChartTeam.node`), or none when the chart does not say. */
+export type NodeOf = (team: string) => string | undefined
+
+/** Teams whose node is not known: no two of their references are taken as one item. */
+export const NO_NODES: NodeOf = () => undefined
+
+/** The node of each team of a chart, as its definition says (`units[].team.node`). */
+export const nodeOfTeam =
+  (chart: OrgChart): NodeOf =>
+  (team) =>
+    chart.units.find((one) => one.id === team)?.team?.node
+
+/**
+ * What makes two references one board item. A reference is the runtime's own string (`app#12`, a repository without its owner), so the same string from
+ * teams on two nodes can name two items; teams on one node read that node's boards, where a string names one item. So two references are one item when
+ * the strings are equal and their teams run on the same node, and a team whose node is not known shares its items with no other team.
+ */
+const itemOf = (team: string, ref: string, nodeOf: NodeOf): string => {
+  const node = nodeOf(team)
+  return node === undefined ? `team\u0000${team}\u0000${ref}` : `node\u0000${node}\u0000${ref}`
+}
+
+const refsOf = (team: TeamTickets): readonly string[] => [...team.epics.flatMap((epic) => [epic.ref, ...epic.children.map((child) => child.ref)]), ...team.withoutEpic.map((ticket) => ticket.ref)]
+
+/** The key of each team's reference: that of the first team, in the given order, that lists the same item, so that every team's copy of an item has one key. */
+export function keysOf(teams: readonly TeamTickets[], nodeOf: NodeOf): (team: string, ref: string) => string {
+  const first = new Map<string, string>()
+  for (const team of teams) {
+    for (const ref of refsOf(team)) {
+      const item = itemOf(team.team, ref, nodeOf)
+      if (!first.has(item)) first.set(item, keyOf(team.team, ref))
+    }
+  }
+  return (team, ref) => first.get(itemOf(team, ref, nodeOf)) ?? keyOf(team, ref)
+}
+
+const withTeam = (teams: readonly string[], team: string): readonly string[] => (teams.includes(team) ? teams : [...teams, team])
+
+/**
+ * The tasks of the teams (the children of each project, then the tickets in no project) and the projects, each once and in the order the nodes first gave
+ * it: an item that several teams list (`keysOf`) is one row that names them all and draws the first team's answer.
+ */
+export function itemsOf(teams: readonly TeamTickets[], nodeOf: NodeOf = NO_NODES): { tasks: readonly Task[]; projects: readonly Project[] } {
+  const keyFor = keysOf(teams, nodeOf)
+  const tasks = new Map<string, Task>()
+  const projects = new Map<string, Project>()
+  const addTask = (team: string, ticket: ShownTicket, project?: Task['project']): void => {
+    const key = keyFor(team, ticket.ref)
+    const known = tasks.get(key)
+    tasks.set(key, known === undefined ? { key, team, teams: [team], ticket, ...(project === undefined ? {} : { project }) } : { ...known, teams: withTeam(known.teams, team) })
+  }
   for (const team of teams) {
     for (const epic of team.epics) {
-      const project = { key: keyOf(team.team, epic.ref), title: shortTitle(epic.title) }
-      projects.push({ key: project.key, team: team.team, epic })
-      for (const child of epic.children) tasks.push({ key: keyOf(team.team, child.ref), team: team.team, ticket: child, project })
+      const key = keyFor(team.team, epic.ref)
+      const known = projects.get(key)
+      const listing = { team: team.team, epic }
+      projects.set(key, known === undefined ? { key, team: team.team, teams: [team.team], epic, listings: [listing] } : { ...known, teams: withTeam(known.teams, team.team), listings: [...known.listings, listing] })
+      const project = { key, title: shortTitle((known?.epic ?? epic).title) }
+      for (const child of epic.children) addTask(team.team, child, project)
     }
-    for (const ticket of team.withoutEpic) tasks.push({ key: keyOf(team.team, ticket.ref), team: team.team, ticket })
+    for (const ticket of team.withoutEpic) addTask(team.team, ticket)
   }
-  return { tasks, projects }
+  return { tasks: [...tasks.values()], projects: [...projects.values()] }
 }
+
+/** The key of the task that `key` names: an address names a task by `keyOf` of the team it asks for, which may be any team that lists it; `key` itself when no task is it. */
+export const taskKeyOf = (tasks: readonly Task[], key: string): string =>
+  tasks.find((task) => task.key === key || task.teams.some((team) => keyOf(team, task.ticket.ref) === key))?.key ?? key
 
 /** A title without the words a board puts in front of one: "Epic: " and a conventional commit's "feat(x): ". */
 export const shortTitle = (title: string): string => title.replace(/^Epic:\s*/i, '').replace(/^[a-z]+(\([^)]*\))?!?:\s+/, '')
@@ -184,13 +246,14 @@ export interface Creatable {
  * The teams of the unit a ticket can be made for, and where: a team that gave `createWith` (a ticket in no project) and each of its projects that did. A team that gave none is
  * not offered, and a place is never made up. No team gives none of them for a node that does not take new tickets.
  */
-export function creatableOf(teams: readonly TeamTickets[]): readonly Creatable[] {
+export function creatableOf(teams: readonly TeamTickets[], nodeOf: NodeOf = NO_NODES): readonly Creatable[] {
+  const keyFor = keysOf(teams, nodeOf)
   return teams
     .map((team): Creatable => ({
       team: team.team,
       places: [
         ...(team.createWith === undefined ? [] : [{ place: team.createWith }]),
-        ...team.epics.flatMap((epic) => (epic.createWith === undefined ? [] : [{ place: epic.createWith, project: { key: keyOf(team.team, epic.ref), title: shortTitle(epic.title) } }])),
+        ...team.epics.flatMap((epic) => (epic.createWith === undefined ? [] : [{ place: epic.createWith, project: { key: keyFor(team.team, epic.ref), title: shortTitle(epic.title) } }])),
       ],
     }))
     .filter((creatable) => creatable.places.length > 0)
