@@ -122,6 +122,8 @@ public final class UnitPluginsStore {
             let answer = try await source.unitPlugins(org: org, unit: unit)
             needsSignIn = false
             units[key] = UnitEntry(answer: answer)
+            // What can be attached is asked once the panels are known to be the reader's to see, and again when the sheet opens or a plugin is attached or detached.
+            if case .list = catalog {} else { await loadCatalog() }
         } catch NodeError.http(let status, _) where status == 403 || status == 404 {
             units[key] = UnitEntry(isRefused: true)
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
@@ -180,31 +182,38 @@ public final class UnitPluginsStore {
         }
     }
 
-    /// Attaches a plugin to a unit with what the node takes by default, and reads the unit's panels and the org's marks again. Answers why it could not, or `nil`.
+    /// The plugins the sheet that adds one lists, once the node has said what it can run: none before that.
+    public var attachable: [PluginEntry] {
+        guard case .list(let plugins) = catalog else { return [] }
+        return PanelRules.attachable(plugins)
+    }
+
+    /// Attaches a plugin to a unit with the plugin's own defaults, and reads the unit's panels and the org's marks again. Answers what went wrong, or `nil`.
     public func attach(org: String, unit: String, plugin: String) async -> String? {
-        await change(org: org, unit: unit) {
+        await change(org: org, unit: unit, head: Ja.Plugins.addFailed) {
             _ = try await self.source.attachPlugin(org: org, unit: unit, plugin: plugin, input: PluginAttachInput())
         }
     }
 
-    /// Detaches a plugin from the unit it is attached to. Answers why it could not, or `nil`.
+    /// Detaches a plugin from the unit it is attached to. Answers what went wrong, or `nil`.
     public func detach(org: String, unit: String, plugin: String) async -> String? {
-        await change(org: org, unit: unit) {
+        await change(org: org, unit: unit, head: Ja.Plugins.detachFailed) {
             try await self.source.detachPlugin(org: org, unit: unit, plugin: plugin)
         }
     }
 
-    private func change(org: String, unit: String, _ write: () async throws -> Void) async -> String? {
+    private func change(org: String, unit: String, head: String, _ write: () async throws -> Void) async -> String? {
         do {
             try await write()
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
             needsSignIn = true
             return Ja.Desk.signInEnded
         } catch {
-            return DeskStore.reason(error)
+            return Ja.Plugins.failed(head, because: WriteFailure.tail(of: error))
         }
         await refresh(org: org, unit: unit)
         await refresh(org: org)
+        await loadCatalog()
         return nil
     }
 }

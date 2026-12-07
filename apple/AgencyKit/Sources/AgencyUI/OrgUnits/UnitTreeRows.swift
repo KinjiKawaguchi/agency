@@ -138,6 +138,7 @@ struct RuleMark: View {
         Text("!").font(.caption.weight(.bold)).foregroundStyle(.white)
             .frame(width: 18, height: 18)
             .background(Theme.warning, in: RoundedRectangle(cornerRadius: Theme.rowCorner))
+            .help(Ja.Plugins.markTitle)
             .accessibilityElement()
             .accessibilityLabel(Ja.Plugins.markLabel)
     }

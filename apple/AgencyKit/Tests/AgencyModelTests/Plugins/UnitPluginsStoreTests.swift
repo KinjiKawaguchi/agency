@@ -119,6 +119,21 @@ struct UnitPluginsStoreTests {
         #expect(store.body(of: "dev", in: "acme") != .signInEnded)
     }
 
+    @Test("what can be attached is asked once the panels are read, and again after a change")
+    func catalogFollowsPanels() async {
+        let source = FakePlugins()
+        source.unitOutcome = .success(Self.unit())
+        source.orgOutcome = .success(Self.org(marked: []))
+        source.listOutcome = .success(try! JSONDecoder().decode(PluginList.self, from: Data(#"{"plugins":[{"id":"a","label":"A","reads":"r","isOn":true,"settings":[],"attachedTo":[]}]}"#.utf8)))
+        let store = UnitPluginsStore(source: source)
+        #expect(store.attachable.isEmpty)
+        await store.refresh(org: "acme", unit: "dev")
+        #expect(store.attachable.map(\.id) == ["a"])
+        source.listOutcome = .success(try! JSONDecoder().decode(PluginList.self, from: Data(#"{"plugins":[]}"#.utf8)))
+        #expect(await store.attach(org: "acme", unit: "dev", plugin: "a") == nil)
+        #expect(store.attachable.isEmpty)
+    }
+
     @Test("a panel is the unit's own and the same unit id of another org is another unit")
     func perOrg() async {
         let source = FakePlugins()
@@ -145,8 +160,8 @@ struct UnitPluginsStoreTests {
         let source = FakePlugins()
         source.writeOutcome = .failure(NodeError.http(status: 400, message: "a setting does not fit"))
         let store = UnitPluginsStore(source: source)
-        #expect(await store.attach(org: "acme", unit: "dev", plugin: "p") == "a setting does not fit")
-        #expect(await store.detach(org: "acme", unit: "dev", plugin: "p") == "a setting does not fit")
+        #expect(await store.attach(org: "acme", unit: "dev", plugin: "p") == "プラグインを足せませんでした。" + WriteFailure.tail(status: 400, reason: "a setting does not fit"))
+        #expect(await store.detach(org: "acme", unit: "dev", plugin: "p") == "プラグインを外せませんでした。" + WriteFailure.tail(status: 400, reason: "a setting does not fit"))
         #expect(source.attached.isEmpty && source.detached.isEmpty && source.unitReads == 0)
         source.writeOutcome = .failure(NodeError.sessionExpired)
         #expect(await store.detach(org: "acme", unit: "dev", plugin: "p") == Ja.Desk.signInEnded)
@@ -160,9 +175,10 @@ struct UnitPluginsStoreTests {
         #expect(store.catalog == .loading)
         await store.loadCatalog()
         #expect(store.catalog == .failed(DeskStore.reason(NodeError.http(status: 500, message: nil))))
-        source.listOutcome = .success(try! JSONDecoder().decode(PluginList.self, from: Data(#"{"plugins":[{"id":"a","label":"A","reads":"r","isOn":true,"attachedTo":[]}]}"#.utf8)))
+        source.listOutcome = .success(try! JSONDecoder().decode(PluginList.self, from: Data(#"{"plugins":[{"id":"a","label":"A","reads":"r","isOn":true,"settings":[],"attachedTo":[]},{"id":"b","label":"B","reads":"r","isOn":true,"settings":[{"name":"x","label":"X","kind":"text"}],"attachedTo":[]}]}"#.utf8)))
         await store.loadCatalog()
         guard case .list(let plugins) = store.catalog else { Issue.record("no list"); return }
-        #expect(plugins.map(\.id) == ["a"])
+        #expect(plugins.map(\.id) == ["a", "b"])
+        #expect(store.attachable.map(\.id) == ["a"])
     }
 }

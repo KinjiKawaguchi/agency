@@ -17,9 +17,9 @@ struct UnitStateTab: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacing) {
+                if let plugins { UnitPluginPanels(store: plugins.store, org: plugins.org, unit: plugins.unit, label: plugins.label) }
                 Text(Ja.UnitState.title).font(.headline)
                 UnitParticipantsView(participants: participants, talk: talk, onOpenTeamDesk: onOpenTeamDesk, onTryAgain: onTryAgain)
-                if let plugins { UnitPluginPanels(store: plugins.store, org: plugins.org, unit: plugins.unit, label: plugins.label) }
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, Theme.spacing)

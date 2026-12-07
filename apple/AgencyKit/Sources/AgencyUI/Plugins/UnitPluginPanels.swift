@@ -3,9 +3,10 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The plugins of a unit on its 状態 tab: a panel for each plugin the node says is on and attached to the unit or to a unit above it, and the way to add one. They are the owner's
-/// alone: for a node that serves none, a reader who is not the owner and an org the node does not have, nothing is drawn and nothing is mentioned. What a plugin read is business data
-/// that is held in memory only, and a plain cover goes over it whenever the iPhone app is not in front.
+/// The plugins of a unit on its 状態 tab (the web's `PluginPanels`): a panel for each plugin the node says is on and attached to the unit or to a unit above it, and 「＋ プラグインを足す」
+/// where the node lists a plugin that can be attached. They are the owner's alone: for a node that serves none, a reader who is not the owner and an org the node does not have,
+/// nothing is drawn and nothing is mentioned, and nothing is drawn while they are asked for. What a plugin read is business data that is held in memory only, and a plain cover goes
+/// over it whenever the iPhone app is not in front.
 struct UnitPluginPanels: View {
     let store: UnitPluginsStore
     let org: String
@@ -16,34 +17,40 @@ struct UnitPluginPanels: View {
 
     var body: some View {
         switch store.body(of: unit, in: org) {
-        case .hidden:
+        case .hidden, .loading:
             EmptyView()
-        case .loading:
-            SkeletonLines(lines: 3).card().accessibilityHidden(true)
-        case .failed(let reason):
-            FailedRegion(what: Ja.Plugins.name, why: reason) { Task { await store.refresh(org: org, unit: unit) } }
+        case .failed:
+            Text(Ja.Plugins.unread).font(.subheadline).foregroundStyle(.secondary).wrapping()
         case .signInEnded:
             Text(Ja.Desk.signInEnded).font(.subheadline).foregroundStyle(.secondary).wrapping()
         case .panels(let panels):
-            VStack(alignment: .leading, spacing: Theme.spacing) {
-                ForEach(panels, id: \.plugin) { panel in
-                    PluginPanelView(panel: panel, isReference: PanelRules.isReference(panel, in: unit), attachedTo: label(panel.unit)) {
-                        await store.detach(org: org, unit: unit, plugin: panel.plugin)
+            let canAdd = !store.attachable.isEmpty
+            if !panels.isEmpty || canAdd {
+                VStack(alignment: .leading, spacing: Theme.spacing) {
+                    ForEach(panels, id: \.plugin) { panel in
+                        PluginPanelView(panel: panel, isReference: PanelRules.isReference(panel, in: unit), attachedTo: label(panel.unit)) {
+                            await store.detach(org: org, unit: unit, plugin: panel.plugin)
+                        }
+                    }
+                    if canAdd {
+                        Button(Ja.Plugins.add) {
+                            isAdding = true
+                            Task { await store.loadCatalog() }
+                        }.buttonStyle(.plain).font(.subheadline).foregroundStyle(Color.accentColor).frame(minHeight: 44)
                     }
                 }
-                Button(Ja.Plugins.add) { isAdding = true }.buttonStyle(.plain).font(.subheadline).foregroundStyle(Color.accentColor).frame(minHeight: 44)
-            }
-            .coveredWhenInactive()
-            .sheet(isPresented: $isAdding) {
-                AddPluginSheet(store: store, org: org, unit: unit, unitLabel: label(unit), attached: Set(panels.map(\.plugin)))
+                .coveredWhenInactive()
+                .sheet(isPresented: $isAdding) {
+                    AddPluginSheet(store: store, org: org, unit: unit, unitLabel: label(unit), plugins: store.attachable)
+                }
             }
         }
     }
 }
 
-/// One plugin's panel: its name, what it reads and how often (and where it is attached, when that is a unit above), a way to take it off the unit it is attached to, and what it
-/// says: the parts of its answer drawn as an explanation's are, in the plugin's own name, or in their place a sentence of the app's for a read that has not ended, an answer that is
-/// old (drawn dimmed, with its time) and a read that did not work, with its reason.
+/// One plugin's panel (the web's `PluginPanel`): its name, what it reads and how often (and where it is attached, when that is a unit above), a way to take it off the unit it is
+/// attached to, the rules it keeps on one line, and its body: the parts of its answer drawn as an explanation's are, in the plugin's own name, bars while the first read has not
+/// ended, and that it cannot be read for every other state.
 struct PluginPanelView: View {
     let panel: Panel
     /// Attached to a unit above the one shown: nothing here changes or removes it.
@@ -55,14 +62,13 @@ struct PluginPanelView: View {
     @State private var failure: String?
 
     var body: some View {
-        let standing = PanelRules.standing(of: panel)
         VStack(alignment: .leading, spacing: 8) {
             head
             if let failure { Text(failure).font(.subheadline).wrapping().notice(Theme.danger) }
-            body(standing)
+            if !panel.rules.isEmpty { Text(Ja.Plugins.rulesLine(panel.rules.map(\.label))).font(.footnote).foregroundStyle(.secondary).wrapping() }
+            content
         }
         .card()
-        .opacity(isStale(standing) ? 0.6 : 1)
     }
 
     private var head: some View {
@@ -72,21 +78,17 @@ struct PluginPanelView: View {
                 .font(.footnote).foregroundStyle(.secondary).wrapping()
             if !isReference {
                 Button(Ja.Plugins.detach) { detach() }.buttonStyle(.bordered).font(.subheadline).disabled(isDetaching)
-                    .accessibilityLabel(Ja.Plugins.detachLabel(panel.label))
             }
         }
     }
 
     @ViewBuilder
-    private func body(_ standing: PanelRules.PanelStanding) -> some View {
-        let notice = PanelRules.notice(for: standing)
-        if !notice.isEmpty { NoticeLines(lines: notice) }
-        if case .waiting = standing { SkeletonLines(lines: 3).accessibilityHidden(true) }
-        ForEach(Array(PanelRules.partsShown(of: panel).enumerated()), id: \.offset) { _, part in PartBlock(part: part, author: panel.label, stacksTables: true) }
-    }
-
-    private func isStale(_ standing: PanelRules.PanelStanding) -> Bool {
-        if case .stale = standing { true } else { false }
+    private var content: some View {
+        switch PanelRules.body(of: panel) {
+        case .waiting: SkeletonLines(lines: 3).accessibilityHidden(true)
+        case .unread: Text(Ja.Plugins.unread).font(.subheadline).foregroundStyle(.secondary).wrapping()
+        case .parts(let parts): ForEach(Array(parts.enumerated()), id: \.offset) { _, part in PartBlock(part: part, author: panel.label, stacksTables: true) }
+        }
     }
 
     private func detach() {
@@ -99,26 +101,14 @@ struct PluginPanelView: View {
     }
 }
 
-/// The first line of a notice and, smaller under it, the rest.
-private struct NoticeLines: View {
-    let lines: [String]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if let first = lines.first { Text(first).font(.subheadline).wrapping() }
-            ForEach(Array(lines.dropFirst().enumerated()), id: \.offset) { _, line in Text(line).font(.footnote).foregroundStyle(.secondary).wrapping() }
-        }
-    }
-}
-
-/// The sheet that adds a plugin to a unit: the plugins the node can run and has on, those already attached to the unit or above it marked and not to be chosen, and 足す. Settings
-/// of the plugin that attaches take what the node takes by default; the sheet of settings is another slice.
+/// The sheet that adds a plugin to a unit (the web's `AddPluginSheet`): the plugins that can be attached, one chosen (one that is attached already cannot be), and 足す. The
+/// attachment takes the plugin's own defaults.
 struct AddPluginSheet: View {
     let store: UnitPluginsStore
     let org: String
     let unit: String
     let unitLabel: String
-    let attached: Set<String>
+    let plugins: [PluginEntry]
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: String?
     @State private var failure: String?
@@ -129,18 +119,13 @@ struct AddPluginSheet: View {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 Text(Ja.Plugins.addTitle).font(.title3.weight(.semibold)).wrapping()
                 Text(Ja.Plugins.addIn(unitLabel)).font(.subheadline).foregroundStyle(.secondary).wrapping()
-                switch store.catalog {
-                case .loading: SkeletonLines(lines: 3).accessibilityHidden(true)
-                case .failed(let reason): Text(Ja.Loading.couldNotLoad(Ja.Plugins.name, why: reason)).font(.subheadline).foregroundStyle(Theme.danger).wrapping()
-                case .list(let plugins): list(plugins.filter(\.isOn))
-                }
+                list
                 if let failure { Text(failure).font(.subheadline).wrapping().notice(Theme.danger) }
                 buttons
             }
             .padding(Theme.gutter)
         }
         .coveredWhenInactive()
-        .task { await store.loadCatalog() }
         .presentationDetents([.medium, .large])
         .roundSheet()
     }
@@ -154,35 +139,31 @@ struct AddPluginSheet: View {
             Button { dismiss() } label: { Text(Ja.Plugins.cancel).font(.headline).frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
+                .disabled(isSaving)
         }
     }
 
-    @ViewBuilder
-    private func list(_ plugins: [PluginEntry]) -> some View {
-        if plugins.isEmpty {
-            Text(Ja.Plugins.noneInstalled).font(.subheadline).foregroundStyle(.secondary).wrapping()
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(plugins, id: \.id) { plugin in
-                    let isAttached = attached.contains(plugin.id)
-                    Button { chosen = plugin.id } label: {
-                        HStack(alignment: .top, spacing: 8) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(plugin.label).font(.body.weight(.semibold)).wrapping()
-                                Text(isAttached ? Ja.Plugins.alreadyAttached : plugin.reads).font(.footnote).foregroundStyle(.secondary).wrapping()
-                            }
-                            Spacer(minLength: 0)
-                            if chosen == plugin.id { Image(systemName: "checkmark").foregroundStyle(Color.accentColor).accessibilityHidden(true) }
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(plugins, id: \.id) { plugin in
+                let isTaken = plugin.isAttached(to: unit, in: org)
+                Button { chosen = plugin.id } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(isTaken ? Ja.Plugins.taken(plugin.label) : plugin.label).font(.body.weight(.semibold)).wrapping()
+                            Text(plugin.reads).font(.footnote).foregroundStyle(.secondary).wrapping()
                         }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                        Spacer(minLength: 0)
+                        if chosen == plugin.id { Image(systemName: "checkmark").foregroundStyle(Color.accentColor).accessibilityHidden(true) }
                     }
-                    .buttonStyle(.plain)
-                    .disabled(isAttached)
-                    .opacity(isAttached ? 0.5 : 1)
-                    .card(selected: chosen == plugin.id)
-                    .accessibilityAddTraits(chosen == plugin.id ? .isSelected : [])
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .disabled(isTaken || isSaving)
+                .opacity(isTaken ? 0.5 : 1)
+                .card(selected: chosen == plugin.id)
+                .accessibilityAddTraits(chosen == plugin.id ? .isSelected : [])
             }
         }
     }

@@ -16,10 +16,10 @@ private final class CatalogSource: UnitPluginsSource, @unchecked Sendable {
     func plugins() async throws -> PluginList {
         try JSONDecoder().decode(PluginList.self, from: Data(#"""
         {"plugins":[
-          {"id":"maintenance","label":"保守の状態","reads":"GitHub（Dependabot の警告と、依存の更新のプルリクエスト）","isOn":true,"attachedTo":[]},
-          {"id":"deadline","label":"締め切りまで","reads":"このノードに書いた日付","isOn":true,"attachedTo":[]},
-          {"id":"uptime","label":"動いているか","reads":"決めた URL に、5 分ごとにつなぐ","isOn":true,"attachedTo":[]},
-          {"id":"stopped","label":"止めてあるもの","reads":"読みません","isOn":false,"attachedTo":[]}]}
+          {"id":"maintenance","label":"保守の状態","reads":"GitHub（Dependabot の警告と、依存の更新のプルリクエスト）","isOn":true,"settings":[],"attachedTo":[{"org":"acme","unit":"oss"}]},
+          {"id":"deadline","label":"締め切りまで","reads":"このノードに書いた日付","isOn":true,"settings":[{"name":"date","label":"日付","kind":"text","default":"2027-03-31"}],"attachedTo":[]},
+          {"id":"uptime","label":"動いているか","reads":"決めた URL に、5 分ごとにつなぐ","isOn":true,"settings":[{"name":"url","label":"URL","kind":"url"}],"attachedTo":[]},
+          {"id":"stopped","label":"止めてあるもの","reads":"読みません","isOn":false,"settings":[],"attachedTo":[]}]}
         """#.utf8))
     }
 }
@@ -49,17 +49,16 @@ struct PluginCaptureTests {
         #expect(result.size.width == width, "\(name) is \(result.size.width) points wide, the screen is \(width)")
     }
 
-    @Test("a panel under its head in every state the node gives, and one that is attached to a unit above")
+    private let kept = #"[{"rule":"a","label":"重大・高の脆弱性の警告を 0 件にする","kind":"atMost","unit":"count","state":"broken","measure":"16","limit":"0"},{"rule":"b","label":"依存の更新のプルリクエストを 7 日以上ためない","kind":"atMost","unit":"seconds","state":"broken","measure":"17107200","limit":"604800"}]"#
+
+    @Test("a panel under its head in the states the node gives, and one that is attached to a unit above")
     func panels() {
         #expect(panel().parts.count == 2, "the summary and the table are both read")
         let cases: [(String, Panel, Bool)] = [
-            ("plugin-panel-ok", panel(), false), ("plugin-panel-reference", panel(), true), ("plugin-panel-waiting", panel(state: "waiting", readAt: nil, parts: false), false),
-            ("plugin-panel-stale", panel(state: "stale"), false),
-            ("plugin-panel-timed-out", panel(state: "unreadable", reason: "timedOut", readAt: nil, parts: false), false),
-            ("plugin-panel-failed", panel(state: "unreadable", reason: "failed", readAt: nil, parts: false), false),
-            ("plugin-panel-bad-answer", panel(state: "unreadable", reason: "badAnswer", readAt: nil, parts: false), false),
-            ("plugin-panel-key-missing", panel(state: "unreadable", reason: "keyMissing", readAt: nil, parts: false), false),
-            ("plugin-panel-settings-changed", panel(state: "unreadable", reason: "settingsChanged", readAt: nil, parts: false), false),
+            ("plugin-panel-ok", panel(rules: kept), false), ("plugin-panel-reference", panel(rules: kept), true),
+            ("plugin-panel-waiting", panel(state: "waiting", readAt: nil, parts: false, rules: kept), false),
+            ("plugin-panel-stale", panel(state: "stale", rules: kept), false),
+            ("plugin-panel-unreadable", panel(state: "unreadable", reason: "keyMissing", readAt: nil, parts: false, rules: kept), false),
         ]
         for (name, one, isReference) in cases {
             for scheme in [ColorScheme.light, .dark] {
@@ -110,7 +109,7 @@ struct PluginCaptureTests {
         await store.loadCatalog()
         for scheme in [ColorScheme.light, .dark] {
             for width in widths {
-                let sheet = AddPluginSheet(store: store, org: "acme", unit: "oss", unitLabel: "OSS", attached: ["maintenance"]).roundControls()
+                let sheet = AddPluginSheet(store: store, org: "acme", unit: "oss", unitLabel: "OSS", plugins: store.attachable).roundControls()
                 let drawn = hosted("plugin-add-sheet", sheet, scheme: scheme, width: width)
                 #expect(drawn.pixelsWide > 0 && drawn.pixelsHigh > 0, "the sheet was not drawn")
             }

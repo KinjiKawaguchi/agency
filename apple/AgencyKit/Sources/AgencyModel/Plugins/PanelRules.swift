@@ -39,12 +39,31 @@ public enum PanelRules {
         }
     }
 
-    /// The parts a panel draws: those of an answer it has (current or stale), and none for one that is waiting or cannot be read, whatever else the node sent.
+    /// The parts a panel draws: those of a current answer, and none for one that is waiting, old or cannot be read, whatever else the node sent: a last good answer is not drawn as if
+    /// it were current. A panel has no `mock` among them (the node never gives one, and it is left out where it is read).
     public static func partsShown(of panel: Panel) -> [Explanation.Part] {
-        switch panel.state {
-        case .ok, .stale: panel.parts
-        case .waiting, .unreadable, .unknown: []
+        panel.state == .ok ? panel.parts : []
+    }
+
+    /// What a panel's body says: the bars of a read that has not ended, the parts of a current answer, or that it cannot be read for every other state.
+    public enum PanelBody: Equatable, Sendable {
+        case waiting
+        case parts([Explanation.Part])
+        case unread
+    }
+
+    public static func body(of panel: Panel) -> PanelBody {
+        switch standing(of: panel) {
+        case .waiting: .waiting
+        case .ok: .parts(partsShown(of: panel))
+        case .stale, .unreadable: .unread
         }
+    }
+
+    /// The plugins the sheet that adds one lists: those that are on and that can be attached without the owner typing a setting, which is every plugin whose settings all have a
+    /// default (a plugin with none has none to type). A plugin that needs a setting typed is not listed, since the sheet has no field for it.
+    public static func attachable(_ plugins: [PluginEntry]) -> [PluginEntry] {
+        plugins.filter { $0.isOn && $0.settings.allSatisfy(\.hasDefault) }
     }
 
     /// Whether the panel is attached to a unit above the one shown: the unit shows it as a reference, with no way to change or remove it.
@@ -96,21 +115,6 @@ public enum PanelRules {
         Set(org.attachments.filter { $0.marked == true }.map(\.unit))
     }
 
-    /// What a panel says in the place of its answer: the sentence and what is said smaller under it. A current answer says nothing, and the parts are drawn.
-    public static func notice(for standing: PanelStanding, in timeZone: TimeZone = .current) -> [String] {
-        switch standing {
-        case .waiting: [Ja.Plugins.waiting]
-        case .ok: []
-        case .stale(let readAt): Ja.Plugins.stale(at: readAt.map { JaFormat.slashDateTime($0, in: timeZone) })
-        case .unreadable(.timedOut): Ja.Plugins.timedOut
-        case .unreadable(.failed): Ja.Plugins.failed
-        case .unreadable(.badAnswer): Ja.Plugins.badAnswer
-        case .unreadable(.keyMissing): Ja.Plugins.keyMissing
-        case .unreadable(.settingsChanged): Ja.Plugins.settingsChanged
-        case .unreadable(nil): Ja.Plugins.cannotRead
-        }
-    }
-
     /// The word a rule's state is said by.
     public static func word(for standing: RuleStanding) -> String {
         switch standing {
@@ -121,35 +125,51 @@ public enum PanelRules {
         }
     }
 
-    /// A figure the node gave with its unit, for a rule's line: a count in 件, a percentage with %, a ratio as it is, and a time in the largest of days, hours, minutes and seconds
-    /// that is at least one (one decimal at most). A figure that is not a number is drawn as it came: the app never makes one up.
-    public static func figure(_ text: String, unit: String) -> String {
+    /// A figure the node gave in its rule's unit: a count in 件, a percentage with %, a ratio as it is, and a time of seconds in seconds under a minute and then in the unit that reads
+    /// best (minutes under an hour, hours under two days, days above). A figure that is not a number is left as the node wrote it.
+    public static func figureText(unit: String, value: String) -> String {
         switch unit {
-        case "count": return "\(text) 件"
-        case "percent": return "\(text)%"
-        case "seconds": return duration(text)
-        default: return text
+        case "seconds":
+            guard let seconds = number(value) else { return value }
+            return seconds < 60 ? Ja.Plugins.seconds(tidy(seconds)) : duration(seconds)
+        case "count": return Ja.Plugins.count(value)
+        case "percent": return Ja.Plugins.percent(value)
+        default: return value
         }
     }
 
-    private static func duration(_ text: String) -> String {
-        guard let seconds = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) else { return text }
-        let steps: [(Decimal, String)] = [(86_400, "日"), (3_600, "時間"), (60, "分")]
-        let (size, word) = steps.first { seconds >= $0.0 } ?? (1, "秒")
-        var scaled = seconds / size
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &scaled, 1, .plain)
-        return "\(NSDecimalNumber(decimal: rounded).stringValue) \(word)"
+    /// The figures a rule shows under its name: what the node read where it gave one, and the limit where there is one; a rule with no limit says so, and one that was not read has no
+    /// figure made up for it.
+    public static func figures(of rule: PanelRule) -> [String] {
+        let now = rule.measure.map { [Ja.Plugins.now(figureText(unit: rule.unit, value: $0))] } ?? []
+        if let limit = rule.limit { return now + [Ja.Plugins.limit(figureText(unit: rule.unit, value: limit))] }
+        return standing(of: rule) == .off ? now + [Ja.Plugins.noLimitGiven] : now
     }
 
-    /// The line of figures under a rule: what the node read and the limit, only where it gave them. A rule with no limit says so; one that was not read gives no figure.
-    public static func figures(of rule: PanelRule) -> String? {
-        switch standing(of: rule) {
-        case .off: return Ja.Plugins.noLimitGiven
-        case .unknown: return nil
-        case .kept, .broken:
-            guard let measure = rule.measure, let limit = rule.limit else { return nil }
-            return Ja.Plugins.figures(now: figure(measure, unit: rule.unit), limit: figure(limit, unit: rule.unit))
-        }
+    /// A span in the unit that reads best: minutes under an hour, hours under two days, days above.
+    private static func duration(_ seconds: Double) -> String {
+        if seconds < 3_600 { return "\(rounded(seconds / 60))\(Ja.Plugins.minute)" }
+        if seconds < 2 * 86_400 { return "\(tidy(seconds / 3_600))\(Ja.Plugins.hour)" }
+        return "\(tidy(seconds / 86_400))\(Ja.Plugins.day)"
+    }
+
+    /// One decimal under ten, none above, and no trailing ".0": 0.5, 1.2, 12.
+    private static func tidy(_ value: Double) -> String {
+        value >= 10 ? rounded(value) : rounded(value, decimals: 1)
+    }
+
+    /// Rounded half up, as the web's `Math.round` does, and written without a trailing ".0".
+    private static func rounded(_ value: Double, decimals: Int = 0) -> String {
+        let scale = pow(10, Double(decimals))
+        let result = (value * scale + 0.5).rounded(.down) / scale
+        return result == result.rounded() ? String(format: "%.0f", result) : String(result)
+    }
+
+    /// What a number reads as in the web's `Number(text)`: a finite number, the empty text as 0.
+    private static func number(_ text: String) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return 0 }
+        guard let value = Double(trimmed), value.isFinite else { return nil }
+        return value
     }
 }

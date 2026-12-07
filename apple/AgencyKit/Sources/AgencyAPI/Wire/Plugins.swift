@@ -120,17 +120,48 @@ public struct PluginKey: Decodable, Equatable, Sendable {
 public struct UnitRef: Decodable, Equatable, Sendable {
     public let org: String
     public let unit: String
+
+    public init(org: String, unit: String) {
+        self.org = org
+        self.unit = unit
+    }
 }
 
-/// An available plugin, as the screens draw it: its id, its name, what it reads, whether it is on, its keys by name and whether each is set, and the units it is attached to.
-/// `keys` is `nil` when the node could not tell, which means the keys cannot be read, never that the plugin has none.
+/// A setting a plugin takes, as the sheet that attaches it needs it: its name and whether the plugin has a default for it. A setting this app cannot read leaves the plugin out of the list.
+public struct SettingSpec: Decodable, Equatable, Sendable {
+    public let name: String
+    @Shown public private(set) var label: String
+    /// `text`, `integer`, `lines`, `url` or `choice`; a word this release does not know is kept as it came.
+    public let kind: String
+    /// Whether the plugin gives a value for it when the owner gives none.
+    public let hasDefault: Bool
+
+    private enum Keys: String, CodingKey { case name, label, kind, `default` }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: Keys.self)
+        name = try container.decode(String.self, forKey: .name)
+        _label = try container.decode(Shown.self, forKey: .label)
+        kind = try container.decode(String.self, forKey: .kind)
+        hasDefault = try container.contains(.default) && !container.decodeNil(forKey: .default)
+    }
+}
+
+/// An available plugin, as the screens draw it: its id, its name, what it reads, whether it is on, its keys by name and whether each is set, the settings it takes, and the units it is
+/// attached to. `keys` is `nil` when the node could not tell, which means the keys cannot be read, never that the plugin has none.
 public struct PluginEntry: Decodable, Equatable, Sendable {
     public let id: String
     @Shown public private(set) var label: String
     @Shown public private(set) var reads: String
     public let isOn: Bool
     public let keys: [PluginKey]?
+    public let settings: [SettingSpec]
     public let attachedTo: [UnitRef]
+
+    /// Whether the plugin is attached to this unit already (a unit above does not count: it can be attached here as well).
+    public func isAttached(to unit: String, in org: String) -> Bool {
+        attachedTo.contains(UnitRef(org: org, unit: unit))
+    }
 }
 
 /// `GET /api/plugins`: the node's own plugins, then those of `config.json` in its order. **A plugin this app cannot read (a member missing, a value of another type) is left out and the

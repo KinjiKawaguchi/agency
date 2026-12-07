@@ -14,16 +14,18 @@ struct PluginsScreenGuardTests {
 
     private static let required: [(file: String, code: String, why: String)] = [
         ("UnitPluginPanels.swift", ".coveredWhenInactive() .sheet(isPresented: $isAdding)", "the panels, which hold what a plugin read, are covered whenever the iPhone app is not in front"),
-        ("UnitPluginPanels.swift", "case .hidden: EmptyView()", "a node that serves no plugins, or a reader who is not the owner, sees nothing and nothing is mentioned"),
-        ("UnitPluginPanels.swift", "case .loading: SkeletonLines(lines: 3).card().accessibilityHidden(true)", "while the panels are read only bars stand, never a name or a figure"),
+        ("UnitPluginPanels.swift", "case .hidden, .loading: EmptyView()", "a node that serves no plugins, or a reader who is not the owner, sees nothing, and nothing is drawn while the panels are asked"),
         ("UnitPluginPanels.swift", "if !isReference {", "a plugin attached to a unit above cannot be taken off from the unit below"),
-        ("UnitPluginPanels.swift", "ForEach(Array(PanelRules.partsShown(of: panel).enumerated()), id: \\.offset)", "the parts drawn are the model's: only those of a current or stale answer"),
-        ("UnitPluginPanels.swift", ".opacity(isStale(standing) ? 0.6 : 1)", "an answer that is old is drawn dimmed, never as current"),
-        ("UnitPluginPanels.swift", ".disabled(isAttached)", "a plugin already attached to the unit or above it is not to be chosen"),
-        ("UnitPluginPanels.swift", "case .list(let plugins): list(plugins.filter(\\.isOn))", "only plugins the node has on are offered"),
+        ("UnitPluginPanels.swift", "case .parts(let parts): ForEach(Array(parts.enumerated()), id: \\.offset)", "the parts drawn are the model's: only those of a current answer"),
+        ("UnitPluginPanels.swift", "if !panel.rules.isEmpty { Text(Ja.Plugins.rulesLine(panel.rules.map(\\.label)))", "the rules a panel keeps are one line under its head, drawn from their names"),
+        ("UnitPluginPanels.swift", "case .waiting: SkeletonLines(lines: 3).accessibilityHidden(true)", "while the first read has not ended only bars stand, never a figure"),
+        ("UnitPluginPanels.swift", "case .unread: Text(Ja.Plugins.unread)", "a panel that has no current answer says that it cannot be read, and draws no figure"),
+        ("UnitPluginPanels.swift", "let canAdd = !store.attachable.isEmpty", "the way to add a plugin is offered only where the node lists one that can be attached"),
+        ("UnitPluginPanels.swift", ".disabled(isTaken || isSaving)", "a plugin already attached to the unit is not to be chosen"),
+        ("PluginRulesSection.swift", "if !hasTargets { Text(Ja.Plugins.rulesScope)", "a unit with no KPI target says that its rules are what it keeps to"),
         ("PluginRulesSection.swift", ".coveredWhenInactive()", "the rules, which hold what a plugin read, are covered whenever the iPhone app is not in front"),
         ("PluginRulesSection.swift", "if rule.standing == .broken { Theme.warning.frame(width: Theme.ruleWidth)", "only a rule the node says is broken has the amber rule"),
-        ("PluginRulesSection.swift", "if let figures = PanelRules.figures(of: rule.rule)", "a figure is drawn only where the node gave it"),
+        ("PluginRulesSection.swift", "+ PanelRules.figures(of: rule.rule)).joined(separator: \" · \")", "the figures under a rule are the node's, and only where it gave them"),
     ]
 
     @Test("every line that keeps a plugin read covered and drawn from the node's word is there")
