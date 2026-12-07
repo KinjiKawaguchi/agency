@@ -50,7 +50,10 @@ def kind_of(cache: dict) -> tuple[str, int] | None:
 
 
 def stale(caches: list[dict], keep: int = KEEP) -> list[dict]:
-    """The caches to delete: on each ref, all but the `keep` newest of each kind (more for a kind that keeps more at least)."""
+    """The caches to delete: on each ref, all but the `keep` newest keys of each kind (more for a kind that keeps more at least).
+
+    A generation is a key: two entries of one key (the same key saved for another path or compression, as the Gradle wrapper is by the jobs that keep it in different folders) are
+    one generation and stay or go together, so that a job's entry is not deleted for that of another job that shares the key."""
     groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
     least: dict[tuple[str, str], int] = {}
     for cache in caches:
@@ -62,7 +65,8 @@ def stale(caches: list[dict], keep: int = KEEP) -> list[dict]:
     older = []
     for group, members in groups.items():
         newest_first = sorted(members, key=lambda one: (one['created_at'], one['id']), reverse=True)
-        older.extend(newest_first[max(keep, least[group]):])
+        kept_keys = list(dict.fromkeys(one['key'] for one in newest_first))[:max(keep, least[group])]
+        older.extend(one for one in newest_first if one['key'] not in kept_keys)
     return sorted(older, key=lambda one: one['id'])
 
 

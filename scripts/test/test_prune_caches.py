@@ -71,9 +71,16 @@ class WhatIsStale(unittest.TestCase):
         caches = [cache(n, RUST.format(f'0000000{n}'), n) for n in (1, 2)] + [cache(n, RUST.format(f'0000000{n}'), n, ref='refs/pull/7/merge') for n in (3, 4)]
         self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 3])
 
-    def test_two_entries_of_one_key_count_as_two(self) -> None:
+    def test_the_entries_of_the_newest_key_stay_together_whatever_job_saved_each(self) -> None:
+        # The Gradle wrapper is kept in two folders by different jobs: one key, two entries. Deleting the older entry took a job's cache away every half hour.
+        key = gradle('gradle-wrapper-Linux-X64', 5)
+        caches = [cache(1, key, 1), cache(2, key, 2), cache(3, gradle('gradle-wrapper-Linux-X64', 4), 1)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [3])
+
+    def test_the_entries_of_an_older_key_all_go(self) -> None:
         caches = [cache(1, RUST.format('0c0b627b'), 1), cache(2, RUST.format('0c0b627b'), 2), cache(3, RUST.format('0c2fef6e'), 3)]
         self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2])
+        self.assertEqual([one['id'] for one in pc.stale(caches, keep=2)], [])
 
     def test_a_cache_of_no_kind_that_is_pruned_is_never_stale(self) -> None:
         caches = [cache(9, 'playwright-Linux-abc', 1), cache(10, 'v0-rust-rust-Linux-x64-nothash', 1), cache(11, 'v0-rust-rust-Linux-x64-0000000g-bd31effc', 1),
