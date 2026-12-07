@@ -153,8 +153,8 @@ under it; at 10 both need under 2 GB and under a minute.
 
 The proofs run as the job `area-proofs-kani / proto-kani (all)` of `pr.yml` when a change picks the `kani` area (what the
 proofs read: the protocol crate, the workspace's `Cargo.toml` and `Cargo.lock`, `.cargo/config.toml`, their groups, their workflow and the
-actions it uses) or when the pull request is a merge train (`train/...`), and `pr-result` counts it: a proof that fails stops the pull request (agency#2013). All the harnesses run in one `cargo kani` on seven parallel
-threads (`-j 7`): the set-up, the install of the verifier and the compile of the crate are paid once, and the job
+actions it uses) or when the pull request is a merge train (`train/...`), and `pr-result` counts it: a proof that fails stops the pull request (agency#2013). All the harnesses run in one `cargo kani` on ten parallel
+threads (`-j 10`, one for each harness; `scripts/test/test_kani_groups.py` holds it at least the size of the group): the set-up, the install of the verifier and the compile of the crate are paid once, and the job
 lasts as long as its longest harness. `scripts/ci/kani-groups.json` names the harnesses of the group (the file can hold more groups,
 each a job of the matrix of `proto-kani.yml`, `scripts/test/test_kani_groups.py`). Every job first runs
 `scripts/ci/kani_groups.py check`, which fails unless the groups name exactly the harnesses the crate writes, each once, so a new
