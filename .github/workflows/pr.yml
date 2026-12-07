@@ -250,9 +250,10 @@ jobs:
       # since, and every check can pass, since that tree was green when it was main (agency#3592). This lists each file the pull request puts back to a
       # content that file had on main before the version on the pull request's base, with the merged pull requests that changed it since
       # (scripts/ci/check_put_back.py). It reads the git history only: the script deepens the run's checkout without any blob. A title that starts with
-      # `revert` puts files back on purpose and passes. Whatever the verdict was, with the default branch's script as above, and again after an edit,
-      # since a title edit can make it a revert: the title is read from the API as it is now, and only when something is listed. The guard lets the pull
-      # request that adds the script pass: the default branch has no copy of it yet.
+      # `revert` puts files back on purpose and passes, and so do the files that a body line `Puts back on purpose: <file>, <file> (why)` names, each of
+      # them and no other. Whatever the verdict was, with the default branch's script as above, and again after an edit, since an edit can make the
+      # pull request a revert or add that line: the title and the body are read from the API as they are now, and only when something is listed. The
+      # guard lets the pull request that adds the script pass: the default branch has no copy of it yet.
       - name: No file is put back to an older content of the default branch
         if: ${{ always() && github.event_name == 'pull_request' && steps.base.outcome == 'success' && hashFiles('scripts/ci/check_put_back.py') != '' }}
         env:

@@ -16,7 +16,12 @@ base of the pull request is their merge base, and main's history is the first-pa
 - A file that the pull request deletes is never listed: every file was absent before it was made, so a deletion would match any file, and a
   deletion is the normal way to remove one. A stale tree is seen by the files it changes back, which a deletion of work comes with.
 - A pull request whose title starts with `revert` (GitHub's button writes `Revert "..."`) puts files back on purpose: the list is printed and
-  the check passes. The title is read from the API as it is now (`PR_REPO`, `PR_NUMBER`, `GH_TOKEN`), only when the list is not empty.
+  the check passes.
+- A body line `Puts back on purpose: <file>, <file> (why)` lets through the files it names, and only those: a file that is put back and not
+  named still fails, and a line that names another file does not cover this one. The list still says every file. The reason in the
+  parentheses is required.
+
+The title and the body are read from the API as they are now (`PR_REPO`, `PR_NUMBER`, `GH_TOKEN`), only when the list is not empty.
 
 `pr-result` (pr.yml) runs it on every pull request with the default branch's copy of this file. A file name is anyone's text: it is printed
 quoted, so that no line this writes can begin a workflow command.
@@ -149,10 +154,22 @@ def is_revert(title: str) -> bool:
     return re.match(r'revert\b', title.strip(), re.IGNORECASE) is not None
 
 
-def read_title(environ: dict[str, str]) -> str | None:
-    """The title of the pull request as the API has it now (a rerun replays the event of an earlier run, whose title is an older one)."""
+PUTS_BACK_LINE = re.compile(r'^Puts back on purpose:[ \t]*(?P<files>.+?)[ \t]+\((?P<why>[^\n]*\S[^\n]*)\)[ \t]*$', re.MULTILINE)
+
+
+def named_files(body: str) -> set[str]:
+    """The files that lines `Puts back on purpose: <file>, <file> (why)` of the body name (a name may be in backticks or quotes)."""
+    names = set()
+    for line in PUTS_BACK_LINE.finditer(body.replace('\r', '')):
+        names.update(name.strip().strip('`"\'') for name in line.group('files').split(','))
+    return names - {''}
+
+
+def read_pull_request(environ: dict[str, str]) -> tuple[str, str] | None:
+    """The title and the body of the pull request as the API has them now (a rerun replays the event of an earlier run, whose text is an older one)."""
     try:
-        return str(Gh().get(f"repos/{environ['PR_REPO']}/pulls/{environ['PR_NUMBER']}")['title'])
+        pull_request = Gh().get(f"repos/{environ['PR_REPO']}/pulls/{environ['PR_NUMBER']}")
+        return str(pull_request['title']), str(pull_request.get('body') or '')
     except (KeyError, subprocess.CalledProcessError, ValueError, TypeError):
         return None
 
@@ -180,18 +197,24 @@ def found_in(repo: str, merge: str) -> list[PutBack]:
     return put_back(changes, history)
 
 
-def verdict(found: list[PutBack], title: Callable[[], str | None]) -> tuple[bool, str]:
+def verdict(found: list[PutBack], pull_request: Callable[[], tuple[str, str] | None]) -> tuple[bool, str]:
     """Whether the pull request may go on, and what to say."""
     if not found:
         return True, 'No file is put back to an older content of main.'
     text = report(found)
-    pull_request_title = title()
-    if pull_request_title is None:
-        return False, text + '\nThe title of the pull request could not be read from the API, so it could not be seen whether it reverts.'
-    if is_revert(pull_request_title):
+    read = pull_request()
+    if read is None:
+        return False, text + '\nThe title and the body of the pull request could not be read from the API, so it could not be seen whether it puts files back on purpose.'
+    title, body = read
+    if is_revert(title):
         return True, text + '\nThe title starts with "revert": the files are put back on purpose.'
+    named = named_files(body)
+    unnamed = [each.path for each in found if each.path not in named]
+    if not unnamed:
+        return True, text + '\nThe body names each of these files in a "Puts back on purpose:" line: they are put back on purpose.'
     return False, text + ('\nThis is what a pull request made on a stale checkout does: main\'s newer work is removed. Merge the default branch in or rebase,'
-                          ' and make the change again on it. A title that starts with "revert" is for putting files back on purpose.')
+                          ' and make the change again on it. To put files back on purpose, start the title with "revert", or name each file in a body line'
+                          ' "Puts back on purpose: <file>, <file> (why)". Not named: ' + ', '.join(json.dumps(path) for path in unnamed) + '.')
 
 
 def main(argv: list[str], environ: dict[str, str] | None = None, repo: str = '.') -> int:
@@ -200,7 +223,7 @@ def main(argv: list[str], environ: dict[str, str] | None = None, repo: str = '.'
         return 2
     environ = dict(os.environ) if environ is None else environ
     deepen(repo, argv[0])
-    ok, text = verdict(found_in(repo, argv[0]), lambda: read_title(environ))
+    ok, text = verdict(found_in(repo, argv[0]), lambda: read_pull_request(environ))
     print(text)
     return 0 if ok else 1
 

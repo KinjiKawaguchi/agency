@@ -75,9 +75,10 @@ class Fixture(unittest.TestCase):
     def found(self, merge: str) -> list[PUT_BACK.PutBack]:
         return PUT_BACK.found_in(self.repo.path, merge)
 
-    def run_main(self, merge: str, title: str | None) -> tuple[int, str]:
+    def run_main(self, merge: str, title: str | None, body: str = '') -> tuple[int, str]:
+        """The run for a pull request with this title and body (None: the API could not be read)."""
         out = io.StringIO()
-        with mock.patch.object(PUT_BACK, 'read_title', return_value=title), contextlib.redirect_stdout(out):
+        with mock.patch.object(PUT_BACK, 'read_pull_request', return_value=None if title is None else (title, body)), contextlib.redirect_stdout(out):
             return PUT_BACK.main([merge], {}, self.repo.path), out.getvalue()
 
 
@@ -265,11 +266,54 @@ class TheVerdict(Fixture):
         self.assertEqual(code, 1)
         self.assertIn('could not be read', text)
 
+    def two_files_put_back(self) -> str:
+        self.repo.commit('feat: one (#112)', {'one.txt': '1\n', 'two.txt': '1\n'})
+        base = self.repo.commit('feat: two (#113)', {'one.txt': '2\n', 'two.txt': '2\n'})
+        return self.repo.merge_commit(self.repo.pull_request(base, {'one.txt': '1\n', 'two.txt': '1\n'}))
+
+    def test_a_body_line_that_names_the_file_lets_it_through_and_the_list_still_says_it(self):
+        code, text = self.run_main(self.stale_pull_request(), 'feat: something', 'Why\n\nPuts back on purpose: limit.txt (the old limit was right)\n')
+        self.assertEqual(code, 0)
+        self.assertIn('"limit.txt": this pull request puts back', text)
+        self.assertIn('names each of these files', text)
+
+    def test_a_pull_request_with_no_such_line_fails_whatever_else_its_body_says(self):
+        code, text = self.run_main(self.stale_pull_request(), 'feat: something', 'It puts back on purpose limit.txt (why)\nPuts back on purpose limit.txt\n')
+        self.assertEqual(code, 1)
+
+    def test_a_line_that_names_another_file_does_not_cover_this_one(self):
+        code, text = self.run_main(self.stale_pull_request(), 'feat: something', 'Puts back on purpose: other.txt (why)')
+        self.assertEqual(code, 1)
+        self.assertIn('Not named: "limit.txt".', text)
+
+    def test_a_file_put_back_and_not_named_fails_while_the_named_one_is_let_through(self):
+        merge = self.two_files_put_back()
+        code, text = self.run_main(merge, 'feat: something', 'Puts back on purpose: one.txt (why)')
+        self.assertEqual(code, 1)
+        self.assertIn('"one.txt": this pull request puts back', text)
+        self.assertIn('"two.txt": this pull request puts back', text)
+        self.assertIn('Not named: "two.txt".', text)
+        self.assertEqual(self.run_main(merge, 'feat: something', 'Puts back on purpose: one.txt, `two.txt` (why)')[0], 0)
+
+    def test_the_lines_of_a_body_add_up(self):
+        merge = self.two_files_put_back()
+        body = 'Puts back on purpose: one.txt (why)\r\nPuts back on purpose: two.txt (and why)\r\n'
+        self.assertEqual(self.run_main(merge, 'feat: something', body)[0], 0)
+
+    def test_a_line_with_no_reason_lets_nothing_through(self):
+        merge = self.stale_pull_request()
+        for body in ('Puts back on purpose: limit.txt', 'Puts back on purpose: limit.txt ()', 'Puts back on purpose: limit.txt ( )', 'Puts back on purpose: (why)'):
+            with self.subTest(body=body):
+                self.assertEqual(self.run_main(merge, 'feat: something', body)[0], 1)
+
+    def test_a_revert_title_still_passes_with_no_line_in_the_body(self):
+        self.assertEqual(self.run_main(self.two_files_put_back(), 'revert: feat: one', '')[0], 0)
+
     def test_a_pull_request_that_puts_nothing_back_passes_and_never_reads_the_title(self):
         base = self.repo.commit('feat: start (#120)', {'a.txt': 'a\n'})
         merge = self.repo.merge_commit(self.repo.pull_request(base, {'a.txt': 'b\n'}))
         out = io.StringIO()
-        with mock.patch.object(PUT_BACK, 'read_title', side_effect=AssertionError('the title was read')), contextlib.redirect_stdout(out):
+        with mock.patch.object(PUT_BACK, 'read_pull_request', side_effect=AssertionError('the title was read')), contextlib.redirect_stdout(out):
             self.assertEqual(PUT_BACK.main([merge], {}, self.repo.path), 0)
         self.assertIn('No file is put back', out.getvalue())
 
@@ -279,27 +323,58 @@ class TheVerdict(Fixture):
         self.assertIn('check_put_back.py <merge-commit>', err.getvalue())
 
 
-class TheTitleOfTheApi(unittest.TestCase):
-    def test_reads_the_title_of_the_pull_request_from_the_api_as_it_is_now(self):
+class TheNamedFiles(unittest.TestCase):
+    def test_reads_each_file_of_each_line_and_not_the_reason(self):
+        body = 'Intro\nPuts back on purpose: a.txt, `b/c.txt`, "d e.txt" (because (it) was wrong)\nPuts back on purpose: f.txt (why)\n'
+        self.assertEqual(PUT_BACK.named_files(body), {'a.txt', 'b/c.txt', 'd e.txt', 'f.txt'})
+
+    def test_a_line_that_does_not_start_the_line_names_nothing(self):
+        self.assertEqual(PUT_BACK.named_files('- Puts back on purpose: a.txt (why)\nnot Puts back on purpose: b.txt (why)'), set())
+
+    def test_a_name_with_parentheses_in_its_path_is_kept(self):
+        self.assertEqual(PUT_BACK.named_files('Puts back on purpose: web/(app)/page.tsx (why)'), {'web/(app)/page.tsx'})
+
+    def test_an_empty_name_between_commas_is_no_name(self):
+        self.assertEqual(PUT_BACK.named_files('Puts back on purpose: a.txt,, ,b.txt (why)'), {'a.txt', 'b.txt'})
+        self.assertEqual(PUT_BACK.named_files('Puts back on purpose: \'\', `` (why)'), set())
+
+    def test_a_name_and_its_reason_are_on_one_line(self):
+        self.assertEqual(PUT_BACK.named_files('Puts back on purpose: a.txt\n(why)'), set())
+        self.assertEqual(PUT_BACK.named_files('Puts back on purpose:\na.txt (why)'), set())
+
+    def test_the_reason_has_to_be_there(self):
+        self.assertEqual(PUT_BACK.named_files('Puts back on purpose: a.txt'), set())
+
+
+class TheTextOfTheApi(unittest.TestCase):
+    def test_reads_the_title_and_the_body_of_the_pull_request_from_the_api_as_they_are_now(self):
         asked = []
 
         class Api:
             def get(self, path):
                 asked.append(path)
-                return {'title': 'revert: x'}
+                return {'title': 'revert: x', 'body': 'text'}
 
         with mock.patch.object(PUT_BACK, 'Gh', Api):
-            self.assertEqual(PUT_BACK.read_title({'PR_REPO': 'acme/app', 'PR_NUMBER': '7'}), 'revert: x')
+            self.assertEqual(PUT_BACK.read_pull_request({'PR_REPO': 'acme/app', 'PR_NUMBER': '7'}), ('revert: x', 'text'))
         self.assertEqual(asked, ['repos/acme/app/pulls/7'])
 
-    def test_a_title_that_cannot_be_read_is_none_never_the_event_s(self):
+    def test_a_pull_request_with_no_body_has_an_empty_one(self):
+        class Api:
+            def get(self, path):
+                return {'title': 'feat: x', 'body': None}
+
+        with mock.patch.object(PUT_BACK, 'Gh', Api):
+            self.assertEqual(PUT_BACK.read_pull_request({'PR_REPO': 'acme/app', 'PR_NUMBER': '7'}), ('feat: x', ''))
+
+    def test_a_text_that_cannot_be_read_is_none_never_the_event_s(self):
         class Broken:
             def get(self, path):
                 raise subprocess.CalledProcessError(1, 'gh')
 
         with mock.patch.object(PUT_BACK, 'Gh', Broken):
-            self.assertIsNone(PUT_BACK.read_title({'PR_REPO': 'acme/app', 'PR_NUMBER': '7'}))
-        self.assertIsNone(PUT_BACK.read_title({}))
+            self.assertIsNone(PUT_BACK.read_pull_request({'PR_REPO': 'acme/app', 'PR_NUMBER': '7'}))
+        self.assertIsNone(PUT_BACK.read_pull_request({}))
 
 
 class TheRunsCheckout(Fixture):
