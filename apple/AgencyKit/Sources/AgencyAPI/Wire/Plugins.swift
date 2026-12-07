@@ -127,6 +127,12 @@ public struct UnitRef: Decodable, Equatable, Sendable {
     }
 }
 
+/// The language the node is asked to word a built-in plugin's parts in (`lang` of the unit's panel read). Only the two the node knows; any other word it takes as English.
+public enum PanelLanguage: String, Sendable {
+    case english = "en"
+    case japanese = "ja"
+}
+
 /// A setting a plugin takes, as the sheet that attaches it needs it: its name and whether the plugin has a default for it. A setting this app cannot read leaves the plugin out of the list.
 public struct SettingSpec: Decodable, Equatable, Sendable {
     public let name: String

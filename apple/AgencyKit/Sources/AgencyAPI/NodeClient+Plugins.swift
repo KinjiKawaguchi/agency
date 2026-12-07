@@ -15,10 +15,16 @@ extension NodeClient {
         return answer
     }
 
-    /// The panels of a unit: one for each plugin that is on and attached to it or to a unit above it, nearest first. The owner's alone; 404 for an org not written in units or a unit its
-    /// definition does not name.
+    /// The panels of a unit in the language of this app's screens, which is Japanese: see `unitPlugins(org:unit:language:)`.
     public func unitPlugins(org: String, unit: String) async throws -> UnitPlugins {
-        let answer: UnitPlugins = try await get("/api/orgs/\(Self.segment(org))/units/\(Self.segment(unit))/plugins")
+        try await unitPlugins(org: org, unit: unit, language: .japanese)
+    }
+
+    /// The panels of a unit: one for each plugin that is on and attached to it or to a unit above it, nearest first. The owner's alone; 404 for an org not written in units or a unit its
+    /// definition does not name. `lang` says the language of the viewer, so that the parts of a plugin built into the node come in it; a node that does not know it answers English, and
+    /// no other plugin read takes it (the list of the org's attachments carries no parts).
+    public func unitPlugins(org: String, unit: String, language: PanelLanguage) async throws -> UnitPlugins {
+        let answer: UnitPlugins = try await get("/api/orgs/\(Self.segment(org))/units/\(Self.segment(unit))/plugins?lang=\(language.rawValue)")
         guard answer.org == org, answer.unit == unit else { throw NodeError.unreadable("the plugins of another unit") }
         return answer
     }
