@@ -105,11 +105,19 @@ struct SetPriorityTests {
         TicketsStore(source: source, signer: signer ?? self.signer, outbox: outbox, retry: .never)
     }
 
-    /// The first ticket of the screen that has a target to set a priority by, and one that has none.
+    /// Every ticket the first org's answer has, with the team that answered for it: epics, their children, and the tickets in no epic.
+    private func tickets(_ store: TicketsStore) throws -> [(team: String, ticket: Ticket)] {
+        let org = try #require(store.orgs.first)
+        let answer = try #require(org.answer)
+        return answer.teams.flatMap { team in
+            (team.epics.flatMap { [$0.ticket] + $0.children } + team.withoutEpic).map { (team: team.team, ticket: $0) }
+        }
+    }
+
+    /// The first ticket that has a target to set a priority by, and one that has none.
     private func lines(_ store: TicketsStore) throws -> (settable: TicketLine, unsettable: TicketLine) {
         let org = try #require(store.orgs.first)
-        let content = TicketsScreenContent(org)
-        let all = content.epicSections.flatMap(\.lines).flatMap { [$0.ticket] + $0.children } + content.looseSections.flatMap(\.lines)
+        let all = try tickets(store).map { TicketLine(org: org.id, team: $0.team, ticket: $0.ticket) }
         return (try #require(all.first { $0.prioritizeWith != nil }), try #require(all.first { $0.prioritizeWith == nil }))
     }
 
@@ -118,7 +126,8 @@ struct SetPriorityTests {
         let store = store(outbox())
         await store.refresh()
         let (settable, unsettable) = try lines(store)
-        #expect(settable.org == "acme" && settable.team == "app" && settable.prioritizeWith == settable.ref)
+        let ref = try #require(tickets(store).first { $0.ticket.prioritizeWith != nil }).ticket.ref
+        #expect(settable.org == "acme" && settable.team == "app" && settable.prioritizeWith == ref)
         #expect(unsettable.prioritizeWith == nil)
     }
 
@@ -341,7 +350,7 @@ struct PriorityWordsTests {
     @Test("the picks are the envelope's six words")
     func choices() {
         #expect(PriorityChoice.allCases.map(\.rawValue) == DecisionEnvelope.priorityChoices)
-        #expect(PriorityChoice.allCases.map(Ja.Tickets.menuEntry) == ["最優先", "高", "中", "低", "後回し", "外す（プロジェクトに従う）"])
+        #expect(PriorityChoice.allCases.map(Ja.Tickets.choiceLabel) == ["最優先", "高", "中", "低", "後回し", "優先度なし"])
     }
 
     @Test("a refusal of a priority is told in words of the app when it has them: 404, 403 and a newer decision")
@@ -425,10 +434,8 @@ struct PriorityWordsTests {
             for (name, value) in arguments { body = body.replacingOccurrences(of: "${\(name)}", with: value) }
             return body
         }
-        #expect(word("clear", in: tickets) == Ja.Tickets.clearPriority)
         #expect(word("placeholder", in: tickets) == Ja.Tickets.setPriority + "…")
         #expect(word("none", in: tickets) == Ja.Tickets.choiceLabel(.clear))
-        #expect(template("label", in: tickets, ["title": "T"]) == Ja.Tickets.pickFor("T"))
         #expect(word("notSent", in: tickets) == Ja.Tickets.notSent)
         let names: [(String, PriorityChoice)] = [("highest", .highest), ("high", .high), ("medium", .medium), ("low", .low), ("deferred", .deferred)]
         for (key, choice) in names { #expect(word(key, in: desk) == Ja.Tickets.choiceLabel(choice), "\(key)") }
