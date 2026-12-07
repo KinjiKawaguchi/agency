@@ -1,6 +1,9 @@
 //! The production inbox list. The view holds the app-owned state, the words and the retained search input;
 //! the read runs on the background executor and is applied to the current state, never to a captured one.
 mod body;
+mod confirm;
+#[cfg(test)]
+mod confirm_tests;
 mod decide;
 pub(crate) use decide::bind_keys;
 #[cfg(test)]
@@ -24,8 +27,8 @@ mod sheet_tests;
 mod tests;
 mod titles;
 
+use confirm::Signing;
 use decide::KEY_CONTEXT;
-use decide::Signing;
 use desktop_client::{
     ClientIdentity, DevelopmentTransport, ReadClient, Result, inbox::InboxSnapshot,
 };
@@ -191,6 +194,14 @@ impl InboxView {
         if keystroke.key == "escape" && self.sheet.is_some() {
             self.close_sheet(window, cx);
             cx.stop_propagation();
+            return;
+        }
+        if self.sheet == Some(Sheet::Confirm) {
+            // The confirmation's Enter is its send, as the web puts the focus on that button.
+            if keystroke.key == "enter" && !modifiers.modified() {
+                self.confirm_send(cx);
+                cx.stop_propagation();
+            }
             return;
         }
         if modifiers.modified() || self.is_typing(window, cx) {
@@ -378,7 +389,7 @@ impl Render for InboxView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let is_wide = window.viewport_size().width >= item::WIDE;
         let shows_item = !is_wide && self.opened.is_shown && self.inbox.selected().is_some();
-        self.settle_sheet();
+        self.settle_sheet(window);
         self.keep_focus(is_wide, shows_item, window);
         let page = div()
             .id("inbox")

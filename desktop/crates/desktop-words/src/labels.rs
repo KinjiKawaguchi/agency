@@ -507,6 +507,20 @@ impl Words {
         }
     }
 
+    pub const fn send_failed(self) -> &'static str {
+        match self {
+            Self::English => "Could not send.",
+            Self::Japanese => "送れませんでした。",
+        }
+    }
+
+    pub const fn could_not_answer(self) -> &'static str {
+        match self {
+            Self::English => "The node could not answer just now. Try again in a moment.",
+            Self::Japanese => "ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。",
+        }
+    }
+
     pub const fn confirm_hint(self) -> &'static str {
         match self {
             Self::English => "It is signed in this app, then sent to the team’s node. It cannot be taken back once signed. This is asked every time you decide, until you choose below not to be asked again.",
