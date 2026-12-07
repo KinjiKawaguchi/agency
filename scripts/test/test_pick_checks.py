@@ -89,11 +89,11 @@ EXAMPLES = {
     "words that the Android inbox, the desktop's word check and the word check read": ('web/src/i18n/en/inbox.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo'}),
     "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read": ('web/src/i18n/ja/rootChanges.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'}),
     "words that the Android words tools, the desktop's word check and the word check read": ('web/src/i18n/en/rootChanges.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo'}),
-    "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read (the talk words)": ('web/src/i18n/ja/talk.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'}),
-    "words that the Android words tools, the desktop's word check and the word check read (the talk words)": ('web/src/i18n/en/talk.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo'}),
+    "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read (the desk words)": ('web/src/i18n/ja/desk.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'}),
+    "words that the Android words tools, the desktop's word check and the word check read (the desk words)": ('web/src/i18n/en/desk.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo'}),
     "words and their formats that the desktop's word check and the word check read": ('web/src/i18n/format.ts', {'web', 'mutation', 'desktop-words', 'repo'}),
-    'Japanese words that the Android words tools, the iPhone tests and the word check read': ('web/src/i18n/ja/desk.ts', {'web', 'mutation', 'android', 'repo', 'apple'}),
-    'words that the Android words tools and the word check read': ('web/src/i18n/en/desk.ts', {'web', 'mutation', 'android', 'repo'}),
+    'Japanese words that the Android words tools, the iPhone tests and the word check read': ('web/src/i18n/ja/talk.ts', {'web', 'mutation', 'android', 'repo', 'apple'}),
+    'words that the Android words tools and the word check read': ('web/src/i18n/en/talk.ts', {'web', 'mutation', 'android', 'repo'}),
     'the icon names, which the Android words tools read through the words of the icons': ('web/src/icons/names.ts', {'web', 'mutation', 'android'}),
     'Japanese words that the iPhone tests and the word check read': ('web/src/i18n/ja/budget.ts', {'web', 'mutation', 'repo', 'apple'}),
     'words that the word check reads': ('web/src/i18n/en/budget.ts', {'web', 'mutation', 'repo'}),
@@ -333,7 +333,7 @@ class RulesTest(unittest.TestCase):
                 self.assertNotIn('desktop', selected(path))
         self.assertIn('desktop-words', selected('desktop/tools/inbox-words.mjs'))
         self.assertIn('desktop-words', selected('desktop/crates/desktop-words/src/labels.rs'), 'a change to the desktop checks its words too')
-        self.assertNotIn('desktop-words', selected('web/src/i18n/en/budget.ts', 'web/src/i18n/en/desk.ts'))
+        self.assertNotIn('desktop-words', selected('web/src/i18n/en/budget.ts', 'web/src/i18n/en/talk.ts'))
 
     def test_the_web_words_named_for_the_desktop_are_the_ones_its_generator_reads(self):
         root = Path(__file__).resolve().parents[2]
