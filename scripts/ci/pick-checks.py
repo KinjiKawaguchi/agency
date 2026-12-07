@@ -113,7 +113,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # The entry and the check workflows, the shared steps and this script decide what runs: a change to any of them runs everything.
     (('.github/workflows/pr.yml', '.github/workflows/main.yml',
       '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml',
-      '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py'),
+      '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py',
+      'scripts/ci/pr_areas.py'),
      AREAS, 'it decides what runs'),
     (('.github/workflows/android-client.yml', '.github/workflows/android-inbox.yml'), ('android', 'workflows', 'repo'),
      'an Android check workflow: it runs, and is linted'),

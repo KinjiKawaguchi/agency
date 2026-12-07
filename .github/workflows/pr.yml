@@ -154,10 +154,9 @@ jobs:
 
   # The proofs of a change that picks them are counted by pr-result (agency#2013). The Kani proofs are picked by what they read (the protocol crate, the
   # workspace's dependencies, their groups and workflow) and by every merge train; the TLA+ models by the models and the code they stand for.
-  # The second condition is for a pick made before the picker had the area `kani`: it has none, and the Kani proofs ran with the TLA+ models; the follow-up pull request removes it.
   area-proofs-kani:
     needs: changes
-    if: needs.changes.outputs.kani == 'true' || (needs.changes.outputs.kani == '' && needs.changes.outputs.proofs == 'true')
+    if: needs.changes.outputs.kani == 'true'
     uses: ./.github/workflows/proto-kani.yml
 
   area-proofs-tla:

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-import re
+import sys
 import unittest
 from pathlib import Path
 
 import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
+sys.path.insert(0, str(WORKFLOWS.parent.parent / 'scripts' / 'ci'))
+
+import pr_areas  # noqa: E402
 
 
 def load(name: str) -> dict:
@@ -84,9 +87,9 @@ class PrAdvisoryMacos(unittest.TestCase):
         # A macOS runner can wait long: the area reports in a run of its own (pr-advisory.yml), which pr.yml does not hold open.
         self.assertNotIn('area-macos', load('pr.yml')['jobs'])
         self.assertNotIn('area-macos', load('pr.yml')['jobs']['pr-result']['needs'])
-        text = (WORKFLOWS.parent.parent / 'scripts' / 'ci' / 'pr_result.py').read_text()
-        self.assertRegex(text, r"ADVISORY_AREA_JOBS = \{[^}]*'macos': \('area-macos',\)")
-        self.assertNotRegex(re.search(r'AREA_JOBS = \{.*?\n\}', text, re.S).group(0), 'macos')
+        areas = pr_areas.read_areas(WORKFLOWS)
+        self.assertEqual(areas.advisory['macos'], ('area-macos',))
+        self.assertNotIn('macos', areas.judged)
 
 
 if __name__ == '__main__':
