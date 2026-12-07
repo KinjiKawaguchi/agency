@@ -11,10 +11,16 @@ struct MessageRow: View {
     /// The agent the conversation is with: it wrote every reply.
     let agent: String
     let line: String?
+    /// What the node refused the message for, when it did or let it expire: its sentence and its one next step.
+    var refusal: RefusalLine?
     /// A message is being signed: what a kept one offers waits, so that nothing is sent or put in the composer meanwhile.
     var isBusy = false
     var onSendAgain: ((String) -> Void)?
     var onDiscard: ((String) -> Void)?
+    /// Puts the words of a message the node refused or let expire back into the composer.
+    var onWriteAgain: ((String) -> Void)?
+    /// Goes to the agents there are to talk to; `nil` where the list is already beside the conversation.
+    var onSeeAgents: (() -> Void)?
 
     var body: some View {
         switch entry.content {
@@ -35,7 +41,7 @@ struct MessageRow: View {
     private func owner(text: String, time: Date, kept: PendingMessage?) -> some View {
         entryLayout(who: Ja.Talk.youWrote, time: time, face: Face(label: Ja.Talk.youWrote, kind: .human, size: .small), isOwners: true, isKept: kept != nil) {
             AuthoredText(text: text).font(.body).multilineTextAlignment(.leading).wrapping()
-            if let line { status(line) }
+            if let refusal { refused(refusal) } else if let line { status(line) }
             if let kept { keptButtons(kept) }
         }
     }
@@ -102,6 +108,30 @@ struct MessageRow: View {
         } else {
             Text(words).font(.subheadline).foregroundStyle(.secondary).wrapping()
         }
+    }
+
+    /// What the node refused or let expire a message for: the bold lead and one plain sentence in the warning colour with its rule, and the one next step beside it. The node's
+    /// own sentence is never drawn, and a refusal the node made stays in the thread as it is: there is nothing to discard.
+    private func refused(_ refusal: RefusalLine) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(Self.refusalWords(refusal)).font(.subheadline).foregroundStyle(Theme.warning).wrapping().padding(.leading, 10)
+                .overlay(alignment: .leading) { Theme.warning.frame(width: Theme.ruleWidth) }
+            switch refusal.refusal.nextStep {
+            case .writeAgain?:
+                Button(Ja.Talk.Refusal.writeAgain) { onWriteAgain?(refusal.messageID) }.buttonStyle(.bordered).font(.subheadline).disabled(isBusy)
+            case .seeAgents? where onSeeAgents != nil:
+                IconButton(name: .agent, word: Ja.Talk.Refusal.seeAgents) { onSeeAgents?() }
+            case .howToFix?, .seeAgents?, nil:
+                EmptyView()
+            }
+        }
+    }
+
+    /// The lead in bold and the sentence of the cause after it, as one text that wraps.
+    private static func refusalWords(_ refusal: RefusalLine) -> AttributedString {
+        var lead = AttributedString(Ja.Talk.Refusal.lead)
+        lead.inlinePresentationIntent = .stronglyEmphasized
+        return lead + AttributedString(refusal.sentence)
     }
 
     /// A reply held back is drawn by the app, never by the agent's words: a rule and a lock that a reply's text cannot make, whatever it says.

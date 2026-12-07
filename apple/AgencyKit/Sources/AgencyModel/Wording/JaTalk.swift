@@ -92,9 +92,6 @@ extension Ja {
             public static func queued(_ agent: String) -> String { "\(agent)に届くのを待っています" }
             /// A message waiting for an agent that is not running: it expires after an hour if the agent does not start.
             public static func queuedAway(_ agent: String) -> String { "\(agent)に届くのを待っています。起動する前に 1 時間たつと、期限切れになります。" }
-            public static let expired = "届きませんでした(期限切れ)"
-            /// The node refused the message: the node's own words are not drawn after the sentence.
-            public static let refused = "届きませんでした。ノードが受け付けませんでした。"
             public static let unknown = "今どこにあるか分かりません"
         }
 
