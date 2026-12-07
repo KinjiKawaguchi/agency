@@ -7,16 +7,23 @@ inputs:
   app:
     description: "`ios` for the iPhone app (scheme Agency, the simulator) or `mac` for the Mac app (scheme AgencyMac)."
     required: true
+  xcode:
+    description: "The series of Xcode to build with, `26` or `27`: the newest Xcode of that series on the image is used."
+    required: false
+    default: '26'
 
 runs:
   using: composite
   steps:
-    # The image holds several Xcodes: the newest of the 26 series is used, and the log names it.
-    - name: Choose the newest Xcode 26
+    # The image holds several Xcodes: the newest of the series asked for is used, and the log names it.
+    - name: Choose the newest Xcode of the series
       shell: bash
+      env:
+        SERIES: ${{ inputs.xcode }}
       run: |
-        xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
-        [ -n "$xcode" ] || { echo "no Xcode 26 on this image" >&2; exit 1; }
+        case "$SERIES" in 26|27) ;; *) echo "unknown Xcode series: $SERIES" >&2; exit 1 ;; esac
+        xcode=$(ls -d "/Applications/Xcode_${SERIES}"*.app 2>/dev/null | sort -V | tail -n 1)
+        [ -n "$xcode" ] || { echo "no Xcode $SERIES on this image" >&2; exit 1; }
         sudo xcode-select -s "$xcode"
         xcodebuild -version
     # The project file is not in the repository: it is made from apple/project.yml.
@@ -45,6 +52,13 @@ runs:
         if xcodebuild -project Agency.xcodeproj -scheme "$scheme" -destination "$destination" -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build > "$log" 2>&1; then
           tail -n 3 "$log"
+          # What the compiler warns of is read from the run's summary, once for each message: a newer SDK adds deprecations that no other check shows.
+          {
+            echo "### Warnings of the $APP build ($(xcodebuild -version | head -n 1))"
+            echo '```'
+            grep -E ' warning: ' "$log" | sed "s#$GITHUB_WORKSPACE/##" | sort -u | head -n 200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
         else
           token=$(uuidgen)
           echo "::stop-commands::$token"

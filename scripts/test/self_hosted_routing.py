@@ -1,6 +1,6 @@
 """The rules a job must meet to run on the self-hosted runners (docs/ci-runners.md, #2201), judged over all the workflows of the repository.
 
-A job is judged unless its `runs-on` is plainly a GitHub-hosted label: a literal `ubuntu-*`, `windows-*` or `macos-*` label, or a matrix whose values are all such
+A job is judged unless its `runs-on` is plainly a GitHub-hosted label: a literal `ubuntu-*`, `windows-*`, `macos-*` or `xcode-*` label (the image of an Xcode), or a matrix whose values are all such
 literals. An expression, an input, a variable, any other label and a runner group count as self-hosted. A judged job is allowed only when:
 - its workflow runs only on push, merge_group, pull_request or workflow_dispatch; a reusable workflow (workflow_call) qualifies only when every workflow that calls it does;
 - it is not one of the release and publish jobs, which stay hosted;
@@ -20,7 +20,7 @@ import subprocess
 import yaml
 
 ALLOWED_TRIGGERS = frozenset({'push', 'merge_group', 'pull_request', 'workflow_dispatch'})
-HOSTED_LABEL = re.compile(r'(ubuntu|windows|macos)-[a-z0-9._-]+')
+HOSTED_LABEL = re.compile(r'(ubuntu|windows|macos|xcode)-[a-z0-9._-]+')
 MATRIX_REFERENCE = re.compile(r'\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}')
 REMOTE_CALL = re.compile(r'([^/@]+/[^/@]+)/\.github/workflows/([^/@]+)@.+')
 FORBIDDEN_STEP_WORDS = ('docker', 'sudo', 'apt-get', 'apt ')
