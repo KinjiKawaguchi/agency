@@ -1,7 +1,7 @@
 import type { EvaluationSummary } from '../api/evaluationApi'
 import { useI18n } from '../i18n'
-import { formatDuration } from './duration'
-import { allMerged } from './series'
+import { formatDuration } from '../trends/duration'
+import { allMerged } from '../trends/series'
 import '../i18n/areas/evaluation'
 import '../i18n/areas/durationUnits'
 

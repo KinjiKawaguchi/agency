@@ -1,0 +1,196 @@
+/* The chart of a series over days and its tip: the trend of a KPI and the columns of a team. */
+/* ── Charts ── */
+.ev-chart {
+  display: flex;
+  gap: 10px;
+}
+
+.ev-axis {
+  position: relative;
+  flex: none;
+  min-width: 40px;
+  height: 160px;
+  margin-top: 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-axis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+}
+
+.ev-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ev-plot {
+  position: relative;
+  height: 160px;
+  margin-top: 8px;
+}
+
+.ev-grid {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--border);
+}
+
+.ev-grid:last-of-type {
+  background: var(--border-strong);
+}
+
+.ev-dates {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.ev-cols,
+.ev-cells {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 3px;
+}
+
+.ev-col,
+.ev-cell {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  height: 100%;
+}
+
+.ev-col:hover,
+.ev-col:focus-visible,
+.ev-cell:hover,
+.ev-cell:focus-visible {
+  background: var(--accent-soft);
+}
+
+/* A column is at most 24px wide, however many days share the plot. */
+.ev-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: 100%;
+  max-width: 24px;
+  min-height: 1px;
+  margin: 0 auto;
+}
+
+.ev-slice {
+  min-height: 2px;
+}
+
+.ev-slice:last-child {
+  border-radius: 4px 4px 0 0;
+}
+
+.ev-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ev-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.ev-end {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--panel);
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+}
+
+.ev-cell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--border-strong);
+  opacity: 0;
+}
+
+.ev-cell:hover::before,
+.ev-cell:focus-visible::before {
+  opacity: 1;
+}
+
+.ev-tip {
+  position: absolute;
+  bottom: calc(100% - 12px);
+  left: 50%;
+  z-index: 10;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: 260px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  font-size: 12.5px;
+  pointer-events: none;
+}
+
+.ev-col:hover .ev-tip,
+.ev-col:focus-visible .ev-tip,
+.ev-cell:hover .ev-tip,
+.ev-cell:focus-visible .ev-tip {
+  display: flex;
+}
+
+.ev-tip-row {
+  display: flex;
+  align-items: center;
+  color: var(--ink-2);
+}
+
+.ev-tip-row i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+.ev-tip-row b {
+  margin-left: auto;
+  white-space: nowrap;
+  padding-left: 14px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-tip-row.total {
+  justify-content: flex-end;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+  font-weight: 700;
+}

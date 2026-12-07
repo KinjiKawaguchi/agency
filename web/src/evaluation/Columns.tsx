@@ -1,8 +1,9 @@
 import { useI18n } from '../i18n'
-import { ChartFrame } from './ChartFrame'
-import { positionOf } from './series'
-import { Tip } from './Tip'
-import { useDays } from './useDays'
+import '../trends/trends.css'
+import { ChartFrame } from '../trends/ChartFrame'
+import { positionOf } from '../trends/series'
+import { Tip } from '../trends/Tip'
+import { useDays } from '../trends/useDays'
 
 export interface Segment {
   key: string

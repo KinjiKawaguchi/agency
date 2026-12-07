@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n'
+import './trends.css'
 import { ChartFrame } from './ChartFrame'
 import { positionOf } from './series'
 import { Tip } from './Tip'
