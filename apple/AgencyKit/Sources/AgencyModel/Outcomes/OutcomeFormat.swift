@@ -75,6 +75,9 @@ public enum OutcomeFormat {
         !text.contains { $0.isASCII && $0.isNumber && $0 != "0" }
     }
 
+    /// A share written as a whole percent, as the web's `fmt.percent` does: 12.5 is "13%".
+    public static func wholePercent(_ value: Double) -> String { plain(value, fractionDigits: 0) + "%" }
+
     /// A change as a share of where it began, with its sign (`+10%`); none when it began at 0.
     public static func changeRatio(from: Double, to: Double) -> String? {
         guard from != 0 else { return nil }
