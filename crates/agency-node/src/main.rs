@@ -284,7 +284,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::GuestRemove(args) => member_cli::guest_remove(&node, args)?,
         Command::Guests(args) => member_cli::guests(&node, args)?,
         Command::SeatMerge(args) => seat_cli::seat_merge(&node, args)?,
-        Command::Claims => claim_cli::list(&node),
+        Command::Claims => claim_cli::list(&node)?,
         Command::ClaimConfirm(args) => claim_cli::confirm(&node, args).await?,
         Command::ClaimReject(args) => claim_cli::reject(&node, args).await?,
         Command::SeatInvite(args) => claim_cli::seat_invite(&node, args)?,

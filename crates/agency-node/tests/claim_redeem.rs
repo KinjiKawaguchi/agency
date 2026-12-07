@@ -52,7 +52,7 @@ fn record_of(alice: &Running, code: &str) -> claims::ClaimRecord {
     alice
         .node
         .store()
-        .load_claim(&digest)
+        .load_claim(&digest).unwrap()
         .expect("the link's record")
 }
 
@@ -200,8 +200,8 @@ async fn a_link_ends_with_its_seat_and_does_not_reach_a_seat_added_later_under_t
     alice.node.store().save_claim(&digest, &record).unwrap();
 
     seats::remove_seat(&alice.node, &id("acme"), &id("carol")).unwrap();
-    assert!(alice.node.store().load_claim(&digest).is_none(), "the link the index did not name");
-    assert!(alice.node.store().claims().is_empty(), "no link of the removed seat is left");
+    assert!(alice.node.store().load_claim(&digest).unwrap().is_none(), "the link the index did not name");
+    assert!(alice.node.store().claims().unwrap().is_empty(), "no link of the removed seat is left");
 
     seats::add_seat(&alice.node, &id("acme"), seat("carol", "Carol (again)")).unwrap();
     for earlier in [&code, &other_code] {
@@ -227,7 +227,7 @@ async fn removing_a_seat_leaves_the_links_of_the_other_seats() {
     seats::remove_seat(&alice.node, &id("acme"), &id("carol")).unwrap();
     assert_eq!(record_of(&alice, &dan_code).state, ClaimState::Open);
     assert_eq!(record_of(&alice, &beta_code).state, ClaimState::Open);
-    assert!(alice.node.store().load_claim(&agency_proto::invite::code_digest(&code)).is_none());
+    assert!(alice.node.store().load_claim(&agency_proto::invite::code_digest(&code)).unwrap().is_none());
 }
 
 #[tokio::test]
@@ -292,29 +292,29 @@ async fn a_claim_asked_about_by_an_address_that_redeemed_nothing_is_not_found() 
 async fn an_address_is_a_claimant_while_its_link_can_be_used_or_waits_for_the_owner() {
     let (alice, code) = with_a_link().await;
     assert!(
-        claims::is_claimant(&alice.node, "Carol@Example.com"),
+        claims::is_claimant(&alice.node, "Carol@Example.com").unwrap(),
         "an open link, any case"
     );
     assert!(
-        !claims::is_claimant(&alice.node, "mallory@example.com"),
+        !claims::is_claimant(&alice.node, "mallory@example.com").unwrap(),
         "another address"
     );
 
     redeem(&alice, &code, CAROL, &key(0x71)).await.unwrap();
     assert!(
-        claims::is_claimant(&alice.node, CAROL),
+        claims::is_claimant(&alice.node, CAROL).unwrap(),
         "redeemed, waiting for the owner"
     );
 
     let digest = agency_proto::invite::code_digest(&code);
-    let mut record = alice.node.store().load_claim(&digest).unwrap();
+    let mut record = alice.node.store().load_claim(&digest).unwrap().unwrap();
     let ClaimState::Redeemed(kept) = record.state.clone() else {
         panic!("{record:?}")
     };
     record.state = ClaimState::Confirmed(kept);
     alice.node.store().save_claim(&digest, &record).unwrap();
     assert!(
-        !claims::is_claimant(&alice.node, CAROL),
+        !claims::is_claimant(&alice.node, CAROL).unwrap(),
         "confirmed: the person is a guest, not a claimant"
     );
 }
@@ -322,10 +322,10 @@ async fn an_address_is_a_claimant_while_its_link_can_be_used_or_waits_for_the_ow
 #[tokio::test]
 async fn an_address_whose_link_expired_is_no_claimant() {
     let (alice, _) = with_a_link().await;
-    assert!(claims::is_claimant(&alice.node, CAROL));
+    assert!(claims::is_claimant(&alice.node, CAROL).unwrap());
     alice.clock.advance(Duration::days(8));
     assert!(
-        !claims::is_claimant(&alice.node, CAROL),
+        !claims::is_claimant(&alice.node, CAROL).unwrap(),
         "an expired link admits no one"
     );
 }

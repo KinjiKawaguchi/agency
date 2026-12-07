@@ -37,7 +37,8 @@ pub async fn status(node: &Node, data: &DataDir) {
     for line in agency_adapters::weak_keys::lines(data.root()) {
         println!("{line}");
     }
-    let waiting = agency_core::claims::pending(node).len();
+    // A claim link that cannot be read is said by `store_files::unreadable_lines`, not counted here.
+    let waiting = agency_core::claims::pending(node).map_or(0, |claims| claims.len());
     if waiting > 0 {
         println!("Claims waiting for you: {waiting} (agency claims)");
     }

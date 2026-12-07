@@ -34,7 +34,7 @@ fn link_for(alice: &Running, seat: &str, email: &str) -> String {
 }
 
 fn links(alice: &Running) -> Vec<Id> {
-    let mut seats: Vec<Id> = alice.node.store().claims().into_iter().map(|(_, one)| one.seat).collect();
+    let mut seats: Vec<Id> = alice.node.store().claims().unwrap().into_iter().map(|(_, one)| one.seat).collect();
     seats.sort();
     seats
 }
@@ -43,7 +43,7 @@ fn links(alice: &Running) -> Vec<Id> {
 /// another seat of the org.
 fn stray_link(alice: &Running, code: &str, seat: &str) {
     let digest = code_digest(code);
-    let record = alice.node.store().load_claim(&digest).unwrap();
+    let record = alice.node.store().load_claim(&digest).unwrap().unwrap();
     let strayed = ClaimRecord { seat: id(seat), ..record };
     alice.node.store().save_claim(&digest, &strayed).unwrap();
 }
@@ -68,7 +68,7 @@ async fn a_join_with_a_seat_invite_ends_the_links_of_the_seat_it_takes_and_a_ret
     assert!(matches!(joined, Joined::Member(_)), "{joined:?}");
     assert!(!carols_seat_is_in_the_org(&alice), "the join took the seat");
     assert_eq!(links(&alice), vec![id("dan")], "carol's link ended with the seat; dan's stays");
-    assert!(alice.node.store().load_claim(&code_digest(&earlier)).is_none());
+    assert!(alice.node.store().load_claim(&code_digest(&earlier)).unwrap().is_none());
 
     // A link of the seat made while it is held, as an older node could, is ended when the seat comes back.
     stray_link(&alice, &dan, "carol");
@@ -111,13 +111,13 @@ async fn hosting_a_seat_directly_or_merging_it_into_a_member_ends_its_links() {
     );
     seats::host_seat(&alice.node, &acme(), &id("carol"), device, "carol@example.com").unwrap();
     assert!(links(&alice).iter().all(|seat| seat != &id("carol")), "{:?}", links(&alice));
-    assert!(alice.node.store().load_claim(&code_digest(&carol)).is_none());
+    assert!(alice.node.store().load_claim(&code_digest(&carol)).unwrap().is_none());
 
     let dan = link_for(&alice, "dan", "dan@example.com");
     let _bob = common::joined_bob(&alice).await;
     seats::merge_seat(&alice.node, &acme(), &id("dan"), &id("bob")).unwrap();
     assert!(links(&alice).is_empty(), "{:?}", links(&alice));
-    assert!(alice.node.store().load_claim(&code_digest(&dan)).is_none());
+    assert!(alice.node.store().load_claim(&code_digest(&dan)).unwrap().is_none());
 }
 
 /// A link that cannot be ended stops the removal before anything is signed: the seat is still in the org, the link is
@@ -132,7 +132,7 @@ async fn a_link_that_cannot_be_ended_leaves_the_seat_in_the_org_and_a_retry_remo
     std::fs::set_permissions(&claims_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
     assert!(failed.is_err(), "the link could not be ended");
     assert!(carols_seat_is_in_the_org(&alice), "no version without the seat was signed");
-    assert!(alice.node.store().load_claim(&code_digest(&code)).is_some());
+    assert!(alice.node.store().load_claim(&code_digest(&code)).unwrap().is_some());
 
     seats::remove_seat(&alice.node, &acme(), &id("carol")).unwrap();
     assert!(!carols_seat_is_in_the_org(&alice));
