@@ -75,6 +75,7 @@ fn rule(kind: RuleKind, default: Option<i128>) -> RuleSpec {
 fn read(measure: Option<i128>) -> ReadAnswer {
     ReadAnswer {
         parts: vec![],
+        translations: None,
         measures: measure
             .map(|one| Measure::new(id("m"), value(one)))
             .into_iter()
@@ -146,6 +147,7 @@ fn with_items(items: &[i128]) -> ReadAnswer {
         .collect();
     ReadAnswer {
         parts: vec![],
+        translations: None,
         measures: vec![Measure::new(id("m"), value(0)).with_items(items)],
     }
 }
@@ -192,7 +194,7 @@ proptest! {
 
     #[test]
     fn a_rule_over_no_measure_or_no_read_names_no_item(limit in millionths(), kind in kind()) {
-        let other = ReadAnswer { parts: vec![], measures: vec![] };
+        let other = ReadAnswer { parts: vec![], translations: None, measures: vec![] };
         prop_assert_eq!(beyond(&rule(kind, None), Some(&value(limit)), Some(&other)), None);
         prop_assert_eq!(beyond(&rule(kind, None), Some(&value(limit)), None), None);
     }

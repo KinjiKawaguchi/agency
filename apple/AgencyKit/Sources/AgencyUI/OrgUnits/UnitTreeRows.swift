@@ -75,6 +75,8 @@ struct UnitNodeRow: View {
     let hasChildren: Bool
     let isOpen: Bool
     let isSelected: Bool
+    /// The node says a plugin of the unit keeps a rule it breaks: a small "!" beside the name, to see and not to press.
+    var isMarked = false
     let onSelect: () -> Void
     let onToggleFold: () -> Void
 
@@ -84,6 +86,7 @@ struct UnitNodeRow: View {
             Button(action: onSelect) {
                 HStack(spacing: 8) {
                     Text(unit.label).font(.body.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                    if isMarked { RuleMark() }
                     if depth >= UnitLayout.saysLevelFrom {
                         Text(Ja.OrgUnits.level(depth + 1)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -126,6 +129,18 @@ struct UnitMoreRow: View {
         }
         .buttonStyle(.plain)
         .padding(.leading, CGFloat(depth) * UnitTreeView.indent + Theme.rowInset + UnitTreeView.foldWidth)
+    }
+}
+
+/// The mark beside a unit whose plugin breaks a rule it keeps: a small amber square with "!". It opens nothing; the words are for those who cannot see it.
+struct RuleMark: View {
+    var body: some View {
+        Text("!").font(.caption.weight(.bold)).foregroundStyle(.white)
+            .frame(width: 18, height: 18)
+            .background(Theme.warning, in: RoundedRectangle(cornerRadius: Theme.rowCorner))
+            .help(Ja.Plugins.markTitle)
+            .accessibilityElement()
+            .accessibilityLabel(Ja.Plugins.markLabel)
     }
 }
 #endif

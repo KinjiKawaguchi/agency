@@ -41,11 +41,12 @@ GRADLE_KEY = re.compile(
 APPLE_KEY = re.compile(r'^(apple-package-[A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9a-f]{16}-[0-9a-f]{64}-\d{4}-W\d{2}$')
 ROBOLECTRIC_KEY = re.compile(r'^(robolectric-sdk)-\d+-robolectric-\d+-i\d+$')
 KANI_KEY = re.compile(r'^(kani-build-[A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9][0-9.]*-\d{4}-W\d{2}$')
+PLAYWRIGHT_DEBS_KEY = re.compile(r'^(playwright-debs-[A-Za-z0-9]+-[A-Za-z0-9]+-(?:engines|shell))-\d{4}-W\d{2}$')
 # Caches that no job saves or restores any more: every entry of them goes, the newest too (agency#3471: the WebView job and the Kotlin client job restore the entry of compose-inbox).
 RETIRED_KEYS = tuple(re.compile(rf'^android-{job}-gradle-[A-Za-z0-9]+-[A-Za-z0-9]+-[0-9a-f]{{64}}$') for job in ('mock', 'client'))
 NATIVE_KEY = re.compile(r'^(android-native-(?:host|android))-[0-9a-f]{24}$')
 # Each kind with the least it keeps: the native outputs are a megabyte a generation, and a pull request on an older main may still read the one before.
-KINDS = ((RUST_KEY, 1), (GRADLE_KEY, 1), (APPLE_KEY, 1), (ROBOLECTRIC_KEY, 1), (KANI_KEY, 1), (NATIVE_KEY, 2))
+KINDS = ((RUST_KEY, 1), (GRADLE_KEY, 1), (APPLE_KEY, 1), (ROBOLECTRIC_KEY, 1), (KANI_KEY, 1), (PLAYWRIGHT_DEBS_KEY, 1), (NATIVE_KEY, 2))
 
 
 def kind_of(cache: dict) -> tuple[str, int] | None:

@@ -4,13 +4,14 @@
 //! `agency_core::plugins`.
 use super::{json_body, parse_id, respond, ClientApi, Route, Shared};
 use agency_core::plugins;
-use agency_proto::plugin::{PluginAttachInput, MIN_KEY_CHARS};
+use agency_proto::plugin::{Language, PluginAttachInput, MIN_KEY_CHARS};
 use axum::body::Bytes;
-use axum::extract::Path;
+use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::Router;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 const LIST: &str = "/api/plugins";
@@ -105,9 +106,14 @@ async fn get_org_plugins(api: Shared, Path(org): Path<String>) -> Response {
     }
 }
 
-async fn get_unit_plugins(api: Shared, Path((org, unit)): Path<(String, String)>) -> Response {
+async fn get_unit_plugins(
+    api: Shared,
+    Path((org, unit)): Path<(String, String)>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    let language = Language::from_query(query.get("lang").map(String::as_str));
     match (|| Ok((parse_id(&org)?, parse_id(&unit)?)))() {
-        Ok((org, unit)) => respond(plugins::unit_plugins(&api.node, &org, &unit)),
+        Ok((org, unit)) => respond(plugins::unit_plugins(&api.node, &org, &unit, language)),
         Err(error) => respond::<()>(Err(error)),
     }
 }

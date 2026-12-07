@@ -77,11 +77,24 @@ struct PluginsWireTests {
 
     @Test("a plugin of the list that does not read is left out and the others stay; a list that is not a list fails")
     func lenientList() throws {
-        let one = #"{"id":"a","label":"A","reads":"r","isOn":true,"attachedTo":[]}"#
-        let broken = #"{"id":"b","label":"B","reads":"r","attachedTo":[]}"#
-        #expect(try decode(PluginList.self, #"{"plugins":[\#(one),\#(broken),\#(one)]}"#).plugins.count == 2)
+        let one = #"{"id":"a","label":"A","reads":"r","isOn":true,"settings":[],"attachedTo":[]}"#
+        let broken = #"{"id":"b","label":"B","reads":"r","settings":[],"attachedTo":[]}"#
+        let unreadSetting = #"{"id":"c","label":"C","reads":"r","isOn":true,"settings":[{"name":"x"}],"attachedTo":[]}"#
+        let noSettings = #"{"id":"d","label":"D","reads":"r","isOn":true,"attachedTo":[]}"#
+        #expect(try decode(PluginList.self, #"{"plugins":[\#(one),\#(broken),\#(unreadSetting),\#(noSettings),\#(one)]}"#).plugins.count == 2)
         #expect(throws: (any Error).self) { try decode(PluginList.self, #"{"plugins":{}}"#) }
         #expect(throws: (any Error).self) { try decode(PluginList.self, #"{}"#) }
+    }
+
+    @Test("a setting says whether the plugin has a default for it, and a plugin says whether it is attached to a unit")
+    func settingsAndAttachment() throws {
+        let entry = try decode(PluginEntry.self, #"""
+        {"id":"p","label":"P","reads":"r","isOn":true,"attachedTo":[{"org":"acme","unit":"dev"}],
+         "settings":[{"name":"a","label":"A","kind":"text","default":"x"},{"name":"b","label":"B","kind":"lines"},{"name":"c","label":"C","kind":"integer","default":null},{"name":"d","label":"D","kind":"integer","default":0}]}
+        """#)
+        #expect(entry.settings.map(\.hasDefault) == [true, false, false, true])
+        #expect(entry.isAttached(to: "dev", in: "acme"))
+        #expect(!entry.isAttached(to: "ops", in: "acme") && !entry.isAttached(to: "dev", in: "other"))
     }
 
     @Test("an attachment of an org marks nothing when `marked` is left out")

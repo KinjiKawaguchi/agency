@@ -1,9 +1,9 @@
 //! A plugin's answers as the node reads them ("Plugins" in docs/protocol.md): the explanation's parts without `mock`,
 //! the limits, printable texts, the key tripwire, a `describe`, and a setting's value against its spec.
-use agency_proto::explanation::Part;
+use agency_proto::explanation::{limits, Part};
 use agency_proto::plugin::{
-    check_setting, read_answer, read_describe, BadAnswer, SettingKind, SettingSpec, SettingValue,
-    MAX_ANSWER_BYTES,
+    check_setting, read_answer, read_command_answer, read_describe, BadAnswer, Language,
+    SettingKind, SettingSpec, SettingValue, MAX_ANSWER_BYTES,
 };
 use agency_proto::Id;
 use serde_json::{json, Value};
@@ -215,6 +215,26 @@ fn the_tripwire_looks_before_any_text_is_made_printable() {
         read_answer(answer.to_string().as_bytes(), &[tabbed]),
         Err(BadAnswer::KeyInAnswer)
     );
+}
+
+#[test]
+fn a_key_that_the_japanese_rendering_holds_only_once_printable_is_a_key_in_the_answer() {
+    let key = "abcd?efgh";
+    let answer = json!({
+        "parts": [{ "type": "source", "text": "see" }],
+        "translations": { "ja": [{ "type": "source", "text": "see abcd\tefgh" }] },
+        "measures": [],
+    });
+    assert_eq!(
+        read_answer(answer.to_string().as_bytes(), &[key]),
+        Err(BadAnswer::KeyInAnswer)
+    );
+    let without = json!({
+        "parts": [{ "type": "source", "text": "see" }],
+        "translations": { "ja": [{ "type": "source", "text": "see" }] },
+        "measures": [],
+    });
+    assert!(read_answer(without.to_string().as_bytes(), &[key]).is_ok());
 }
 
 #[test]
@@ -619,4 +639,106 @@ fn an_items_name_is_made_printable_and_a_name_that_is_the_key_makes_the_answer_b
         read(with_items(vec![item(KEY)])),
         Err(BadAnswer::KeyInAnswer)
     ));
+}
+
+fn with_translations(translations: Value) -> Value {
+    json!({
+        "parts": [{ "type": "text", "text": "2 repositories" }],
+        "translations": translations,
+        "measures": [{ "id": "high", "value": "1" }]
+    })
+}
+
+fn japanese() -> Value {
+    json!({ "ja": [{ "type": "text", "text": "2 リポジトリ" }] })
+}
+
+#[test]
+fn a_rendering_in_japanese_is_read_with_the_measures_given_once() {
+    let answer = read(with_translations(japanese())).unwrap();
+    assert_eq!(answer.measures.len(), 1);
+    let text = |language| match answer.parts_for(language) {
+        [Part::Text { text, .. }] => text.clone(),
+        other => panic!("one text part: {other:?}"),
+    };
+    assert_eq!(text(Language::English), "2 repositories");
+    assert_eq!(text(Language::Japanese), "2 リポジトリ");
+    // An answer with no rendering gives its English parts to a reader of Japanese.
+    let plain = read(good()).unwrap();
+    assert_eq!(plain.parts_for(Language::Japanese), &plain.parts[..]);
+}
+
+#[test]
+fn the_language_of_a_reader_is_japanese_for_ja_and_english_for_any_other_word_or_none() {
+    assert_eq!(Language::from_query(Some("ja")), Language::Japanese);
+    for other in [Some("en"), Some("fr"), Some("JA"), Some(""), None] {
+        assert_eq!(Language::from_query(other), Language::English, "{other:?}");
+    }
+}
+
+#[test]
+fn a_rendering_that_fails_any_check_makes_the_whole_answer_bad() {
+    let ja = |parts: Value| with_translations(json!({ "ja": parts }));
+    let text = |text: &str| json!([{ "type": "text", "text": text }]);
+    // Only `ja` is a language of this version.
+    for other in [
+        json!({ "ja": [], "fr": [] }),
+        json!({ "fr": [{ "type": "text", "text": "x" }] }),
+    ] {
+        assert!(matches!(
+            read(with_translations(other)),
+            Err(BadAnswer::Malformed(_))
+        ));
+    }
+    // Not an object, no parts of `ja`, parts that are not a list, a part of the shape of none.
+    for malformed in [
+        json!("ja"),
+        json!({}),
+        json!({ "ja": "x" }),
+        json!({ "ja": [{ "type": "text" }] }),
+    ] {
+        assert!(matches!(
+            read(with_translations(malformed)),
+            Err(BadAnswer::Malformed(_))
+        ));
+    }
+    // The limits and `mock` bind each rendering on its own.
+    let too_many: Vec<Value> = (0..=limits::PARTS)
+        .map(|_| json!({ "type": "text", "text": "x" }))
+        .collect();
+    assert!(matches!(
+        read(ja(json!(too_many))),
+        Err(BadAnswer::OverLimit(_))
+    ));
+    assert!(matches!(
+        read(ja(text(&"x".repeat(limits::WHOLE + 1)))),
+        Err(BadAnswer::OverLimit(_))
+    ));
+    assert_eq!(
+        read(ja(json!([{ "type": "mock", "html": "<p>x</p>" }]))),
+        Err(BadAnswer::Mock)
+    );
+    // The value of a key is in no rendering.
+    assert_eq!(
+        read(ja(text(&format!("token {KEY}")))),
+        Err(BadAnswer::KeyInAnswer)
+    );
+    // A rendering is made printable as the parts are.
+    let printable = read(ja(text("a\u{202e}b"))).unwrap();
+    let [Part::Text { text, .. }] = printable.parts_for(Language::Japanese) else {
+        panic!("one text part");
+    };
+    assert!(!text.contains('\u{202e}'), "{text:?}");
+}
+
+#[test]
+fn only_a_plugin_built_into_the_node_gives_translations() {
+    let bytes = with_translations(japanese()).to_string();
+    assert_eq!(
+        read_command_answer(bytes.as_bytes(), &[KEY]),
+        Err(BadAnswer::Malformed(
+            "only a plugin built into the node gives translations".into()
+        ))
+    );
+    assert!(read_command_answer(good().to_string().as_bytes(), &[KEY]).is_ok());
 }

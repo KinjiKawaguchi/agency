@@ -13,7 +13,7 @@ import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
 import { ProjectsWithProgress } from './progress/ProjectsProgress'
 import { useAskedTasks } from './useAskedTasks'
-import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectsMatching, shortTitle, tasksMatching, type Filters, type Task } from './taskModel'
+import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, nodeOfTeam, openCount, projectsMatching, shortTitle, taskKeyOf, tasksMatching, type Filters, type Task } from './taskModel'
 import '../../../theme/flat.css'
 import './tasks.css'
 import '../../../i18n/areas/unitTasks'
@@ -39,7 +39,7 @@ interface ViewProps {
  * answer instead of counting it as none.
  */
 export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }: ViewProps) {
-  const { t, fmt } = useI18n()
+  const { t, fmt, locale } = useI18n()
   const [view, setView] = useState<'tasks' | 'projects'>('tasks')
   // The priority and the project are the screen's own; the assignee is the address's where it is given, so that a link can open the tab narrowed to one person.
   const [chosen, setChosen] = useState<Filters>(NO_FILTERS)
@@ -50,29 +50,36 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
   }
   const [layout, setLayout] = useState<'list' | 'board'>('list')
   const [showDone, setShowDone] = useState(false)
-  const [selected, setSelected] = useState<string | undefined>(opening?.task)
-  // What is open over the list or the board, the way back kept: a task opened from a project goes back to the project.
-  const [trail, setTrail] = useState<readonly Opened[]>(opening === undefined ? [] : [{ kind: 'task', key: opening.task }])
   const scoped = useMemo(() => {
     const unitTasks = tasksOfUnit(answer, teamsOfUnit(treeOf(chart), unit))
-    return { unitTasks, ...itemsOf(answerOfUnit(answer, unitTasks).teams) }
+    return { unitTasks, ...itemsOf(answerOfUnit(answer, unitTasks).teams, nodeOfTeam(chart)) }
   }, [answer, chart, unit])
   const { unitTasks, tasks, projects } = scoped
+  // An address names a task by the team it asks for, which may be any team that lists it: the row is the one the tab draws for it.
+  const openingKey = opening === undefined ? undefined : taskKeyOf(tasks, opening.task)
+  const [selected, setSelected] = useState<string | undefined>(openingKey)
+  // What is open over the list or the board, the way back kept: a task opened from a project goes back to the project.
+  const [trail, setTrail] = useState<readonly Opened[]>(openingKey === undefined ? [] : [{ kind: 'task', key: openingKey }])
   const label = (team: string): string => chart.units.find((one) => one.id === team)?.label ?? team
+  // The detail names every team that lists an item; a row names the last of them in the unit's order, the one nearest the item (a team under the
+  // unit reads a part of the board that the unit's own team may read whole), so that the tag leaves the title its room.
+  const names = (teams: readonly string[]): string => new Intl.ListFormat(locale === 'en' ? 'en-GB' : 'ja').format(teams.map(label))
+  const nearest = (teams: readonly string[]): string => teams.slice(-1).map(label).join('')
   // The team a task comes from is named only where tasks come from more than one team: in a unit of one team it would say the same on every row.
-  const teamName = unitTasks.teams.length > 1 ? label : undefined
+  const teamName = unitTasks.teams.length > 1 ? nearest : undefined
   // The tasks the owner asked for that the tickets answer does not hold yet: drawn in the backlog with a reference of their own, until the answer has the real one.
   const asked = useAskedTasks(answer.org)
   const provisional = useMemo(
     () =>
       asked.flatMap((one): Task[] => {
         if (!unitTasks.teams.some((team) => team.team === one.team)) return []
-        const project = projects.find((found) => found.team === one.team && found.epic.createWith === one.place)
+        const project = projects.find((found) => found.listings.some(({ team, epic }) => team === one.team && epic.createWith === one.place))
         const priority = NEW_TICKET_PRIORITIES.find((choice) => choice === one.choice)
         return [
           {
             key: `new:${one.id}`,
             team: one.team,
+            teams: [one.team],
             isProvisional: true,
             ticket: { ref: t.unitTasks.newTask.provisionalRef(one.id.slice(0, 6)), title: one.title, status: 'backlog', pullRequests: [], ...(priority === undefined ? {} : { effectivePriority: priority }) },
             ...(project === undefined ? {} : { project: { key: project.key, title: shortTitle(project.epic.title) } }),
@@ -95,7 +102,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
     setTrail((was) => (from === 'detail' ? [...was, item] : [item]))
   }
   // The first detail of a trail that was asked for by another page goes back to that page, and not to the list.
-  const isAsked = opening !== undefined && trail.length === 1 && trail[0]?.key === opening.task
+  const isAsked = opening !== undefined && trail.length === 1 && trail[0]?.key === openingKey
   const back = (): void => (isAsked ? opening.back.go() : setTrail((was) => was.slice(0, -1)))
   const isEmpty = tasks.length === 0 && projects.length === 0
   const shown = view === 'tasks' ? shownTasks.length : shownProjects.length
@@ -196,7 +203,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
           org={answer.org}
           task={taskOpened}
           project={taskOpened.project === undefined ? undefined : projects.find((one) => one.key === taskOpened.project?.key)}
-          teamName={label(taskOpened.team)}
+          teamName={names(taskOpened.teams)}
           backTo={backTo}
           onOpenProject={(key) => open({ kind: 'project', key }, 'detail')}
           onClose={back}
@@ -209,7 +216,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
           unit={unit}
           project={projectOpened}
           tasks={tasks}
-          teamName={label(projectOpened.team)}
+          teamName={names(projectOpened.teams)}
           teamNameOf={teamName}
           selected={selected}
           backTo={backTo}

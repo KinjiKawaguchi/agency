@@ -65,6 +65,7 @@ struct UnitsPage: View {
     private var tickets: TicketsStore { unitPage.tickets }
     private var outcomes: OutcomesStore? { unitPage.outcomes }
     private var budgets: UnitBudgetKit? { unitPage.budgets }
+    private var plugins: UnitPluginsStore? { unitPage.plugins }
 
     /// What the tasks tab of a team opens on when it is entered from a member's page.
     private struct HeldStart: Equatable {
@@ -150,7 +151,7 @@ struct UnitsPage: View {
             Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count)).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
             split(
                 UnitTreeView(
-                    tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org),
+                    tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org), isMarked: { plugins?.isMarked($0, in: org) == true },
                     onSelect: { choose($0) },
                     onToggleFold: { toggle($0, in: org) },
                     onShowMore: { more($0, in: org) },
@@ -175,6 +176,13 @@ struct UnitsPage: View {
         }
         // Whether the 予算 tab is offered is known only after the node has answered for this org.
         .task(id: org) { await budgets?.budgets.refresh(org: org) }
+        // The units the tree marks with "!" are the node's word, read again while the tree is shown.
+        .task(id: org) {
+            while !Task.isCancelled {
+                await plugins?.refresh(org: org)
+                try? await Task.sleep(for: .seconds(Ja.Loading.pollSeconds))
+            }
+        }
         // Another org's tree is not this one's: the chosen unit is only chosen where it is.
         .onChange(of: org) { _, now in
             opened = nil
@@ -230,7 +238,8 @@ struct UnitsPage: View {
             if let unit {
                 let teams = UnitSubtree.teamsUnder(unit.id, org: org, in: tree)
                 UnitStateTab(
-                    participants: UnitParticipants.make(teams: teams) { store.teamRead(org: $0.org, team: $0.team) }, talk: talk, onOpenTeamDesk: onOpenTeamDesk,
+                    participants: UnitParticipants.make(teams: teams) { store.teamRead(org: $0.org, team: $0.team) }, plugins: pluginsScope(org: org, unit: unit.id, tree: tree),
+                    talk: talk, onOpenTeamDesk: onOpenTeamDesk,
                     onTryAgain: { Task { await store.refresh() } }
                 )
             }
@@ -246,8 +255,13 @@ struct UnitsPage: View {
                 )
             }
         case .goal:
-            if let unit { UnitGoalTab(chart: chart, unit: unit.id, course: outcomes?.goalCourse(of: org) ?? .none, store: outcomes, org: org) }
+            if let unit { UnitGoalTab(chart: chart, unit: unit.id, course: outcomes?.goalCourse(of: org) ?? .none, store: outcomes, org: org, plugins: pluginsScope(org: org, unit: unit.id, tree: tree)) }
         }
+    }
+
+    /// The plugins of a unit, with the names of the org's units for where one is attached.
+    private func pluginsScope(org: String, unit: String, tree: UnitTree) -> PluginsScope? {
+        plugins.map { store in PluginsScope(store: store, org: org, unit: unit, label: { tree.units[$0]?.label ?? $0 }) }
     }
 
     /// A unit of the tree was chosen: nothing opened from a member's page stays open beside it.

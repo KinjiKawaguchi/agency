@@ -31,6 +31,8 @@ mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_EMULATOR_HOME" "$output/logs"
 emulator_pid=
 adb() { "$sdk/platform-tools/adb" -P 4701 "$@"; }
 device() { timeout 30 "$sdk/platform-tools/adb" -P 4701 -s 127.0.0.1:4721 "$@"; }
+# An install copies the APK and has the package manager check it, which on an emulator that has just booted takes longer than the other calls.
+install_on_device() { timeout 120 "$sdk/platform-tools/adb" -P 4701 -s 127.0.0.1:4721 install -r "$1"; }
 # shellcheck disable=SC2317
 wait_for_device() {
   for _ in {1..15}; do

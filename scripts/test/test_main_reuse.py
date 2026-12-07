@@ -141,7 +141,7 @@ class TheStatesOfAnArea(unittest.TestCase):
 class Gh:
     """The API as the script reads it: commits, the runs of pr.yml, and the jobs of a run."""
 
-    def __init__(self, trees: dict[str, str], runs: list[dict], jobs: dict[int, list[dict]], broken: str = '', caches: tuple[str, ...] = ('kani-build-Linux-X64-0.68.0-2026-W50', 'apple-package-Linux-X64-a-b-2026-W50')) -> None:
+    def __init__(self, trees: dict[str, str], runs: list[dict], jobs: dict[int, list[dict]], broken: str = '', caches: tuple[str, ...] = ('kani-build-Linux-X64-0.68.0-2026-W50', 'apple-package-Linux-X64-a-b-2026-W50', 'playwright-debs-Linux-X64-engines-2026-W50')) -> None:
         self.trees, self.runs, self.jobs, self.broken, self.asked, self.caches = trees, runs, jobs, broken, [], caches
 
     def get(self, path: str):
@@ -206,9 +206,10 @@ class TheRun(unittest.TestCase):
 
     def test_an_area_with_a_cache_for_each_week_runs_while_the_week_has_no_entry(self) -> None:
         # NOW is in ISO week 50 of 2026.
-        for caches, left_in in (((), {'proofs-kani', 'apple'}), (('kani-build-Linux-X64-0.68.0-2026-W49', 'apple-package-Linux-X64-a-b-2026-W50'), {'proofs-kani'}),
-                                (('kani-build-Linux-X64-0.68.0-2026-W50', 'apple-package-Linux-X64-a-b-2026-W49'), {'apple'}),
-                                (('kani-build-Linux-X64-0.68.0-2026-W50', 'apple-package-Linux-X64-a-b-2026-W50'), set())):
+        kani, apple, debs = 'kani-build-Linux-X64-0.68.0-2026-W', 'apple-package-Linux-X64-a-b-2026-W', 'playwright-debs-Linux-X64-engines-2026-W'
+        for caches, left_in in (((), {'proofs-kani', 'apple', 'e2e'}), ((kani + '49', apple + '50', debs + '50'), {'proofs-kani'}),
+                                ((kani + '50', apple + '49', debs + '50'), {'apple'}), ((kani + '50', apple + '50', debs + '49'), {'e2e'}),
+                                ((kani + '50', apple + '50', debs + '50'), set())):
             with self.subTest(caches=caches):
                 gh = Gh(self.TREES, [train(1, 'h1')], {1: ALL_PASSED}, caches=caches)
                 decision = mr.run(gh, PUSH, NOW)
@@ -220,7 +221,7 @@ class TheRun(unittest.TestCase):
         for moment, week in ((datetime(2026, 12, 31, 23, 0, tzinfo=timezone.utc), '2026-W53'), (datetime(2027, 1, 1, 0, 30, tzinfo=timezone.utc), '2026-W53'),
                              (datetime(2024, 12, 30, 1, 0, tzinfo=timezone.utc), '2025-W01')):
             with self.subTest(week=week):
-                gh = Gh(self.TREES, [train(1, 'h1')], {1: ALL_PASSED}, caches=(f'kani-build-Linux-X64-0.68.0-{week}', f'apple-package-Linux-X64-a-b-{week}'))
+                gh = Gh(self.TREES, [train(1, 'h1')], {1: ALL_PASSED}, caches=(f'kani-build-Linux-X64-0.68.0-{week}', f'apple-package-Linux-X64-a-b-{week}', f'playwright-debs-Linux-X64-shell-{week}'))
                 self.assertEqual(mr.run(gh, PUSH, moment).skip, mr.SKIPPABLE)
 
     def test_at_most_the_newest_thirty_runs_are_read(self) -> None:

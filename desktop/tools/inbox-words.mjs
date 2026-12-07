@@ -38,19 +38,14 @@ const labels = {
   send_failed: 'desk.paper.sendFailed', could_not_answer: 'app.couldNotAnswer',
   // The setting that turns the confirmation back on, and the button that opens it.
   settings_button: 'nav.settings', settings_title: 'desk.inbox.settings.title', settings_label: 'desk.inbox.settings.label',
-  settings_on_note: 'desk.inbox.settings.onNote',
+  settings_on_note: 'desk.inbox.settings.onNote', settings_off_note: 'desk.inbox.settings.offNote',
 }
 // The web's sentence with a part of it changed for the desktop app (the app is not a browser, and it has no Command
 // key): the web's own sentence is the source, and a change that finds its part not exactly once fails.
 const changed = {
   confirm_hint: ['confirm.hint', [[['this browser', 'this app']], [['このブラウザ', 'このアプリ']]]],
   box_keys: ['box.keys', [[['⌘', 'Ctrl']], [['⌘', 'Ctrl']]]],
-  // A decision whose explanation was rewritten and read is confirmed whatever the setting says, so the note of the off
-  // setting says it; and the Japanese hint quotes the check box's own words, as the confirmation reads them.
-  settings_off_note: ['desk.inbox.settings.offNote', [
-    [['at once.', 'at once, except after you have read a changed explanation: then the confirmation is asked anyway.']],
-    [['送ります。', '送ります。ただし、書き直された説明を読んだあとは、この設定にかかわらず確認が出ます。']],
-  ]],
+  // The Japanese hint quotes the check box's own words, as the confirmation reads them.
   settings_hint: ['desk.inbox.settings.hint', [
     [],
     [['「次回から表示しない」', '「次回から、この確認を表示しない（設定でいつでも戻せます）」']],

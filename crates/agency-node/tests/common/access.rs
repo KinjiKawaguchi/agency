@@ -97,13 +97,38 @@ async fn behind_access_configured(
     Running,
     Arc<std::sync::Mutex<agency_adapters::memory::MemoryRuntimeState>>,
 ) {
+    behind_access_configured_with(edit, certs, None).await
+}
+
+/// `behind_access`, with plugins built into the node.
+#[allow(dead_code)]
+pub async fn behind_access_with_built_ins(built_in_plugins: super::BuiltInPlugins) -> Running {
+    let edit = |access: AccessConfig| access.with_app_id(None);
+    behind_access_configured_with(edit, Arc::new(TestCerts), Some(built_in_plugins))
+        .await
+        .0
+}
+
+async fn behind_access_configured_with(
+    edit: impl FnOnce(AccessConfig) -> AccessConfig,
+    certs: Arc<dyn CertSource>,
+    built_in_plugins: Option<super::BuiltInPlugins>,
+) -> (
+    Running,
+    Arc<std::sync::Mutex<agency_adapters::memory::MemoryRuntimeState>>,
+) {
     let (runtime, memory) = memory_runtime();
     memory
         .lock()
         .unwrap()
         .requests
         .push(("r-1".into(), "Ship it?".into()));
-    let mut running = node_with("alice", runtime, Some(certs)).await;
+    let mut running = match built_in_plugins {
+        Some(plugins) => {
+            super::node_with_certs_and_built_ins("alice", runtime, Some(certs), plugins).await
+        }
+        None => node_with("alice", runtime, Some(certs)).await,
+    };
     agency_core::orgs::create(&running.node, id("acme"), "Acme".into()).unwrap();
     let access = edit(AccessConfig::new(
         PUBLIC_HOST,
