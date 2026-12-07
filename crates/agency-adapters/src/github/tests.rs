@@ -346,7 +346,7 @@ async fn real_github() {
         days: 7,
         pull_requests: &facts.pull_requests,
         runs: &facts.runs,
-        cost_by_day: &[],
+        cost_by_day: Some(&[]),
     };
     let team = agency_core::delivery::evaluate(agency_proto::Id::parse("app").unwrap(), &input);
     println!("{} to {}", team.from.as_str(), team.until.as_str());

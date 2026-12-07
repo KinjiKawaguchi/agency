@@ -60,6 +60,7 @@ export const evaluation = {
     revertsNote: (merged: number) => `Among ${merged} merged`,
     cost: 'Cost per merged pull request',
     costNote: 'API-priced estimate',
+    costUnknown: 'Not known: the team reports no token usage',
   },
   charts: {
     merged: 'Merged pull requests per day',
@@ -72,6 +73,7 @@ export const evaluation = {
     reverts: 'Reverts per day',
     cost: 'Cost per merged pull request',
     costHint: 'Last 7 days, API-priced',
+    costUnknown: 'Not known: the team reports no token usage',
     dayMerged: (date: string, count: number) => `${date}: ${count} merged`,
     noSamples: 'No data',
   },
@@ -83,6 +85,7 @@ export const evaluation = {
     red: 'Main red',
     reverts: 'Reverts',
     cost: 'API-priced',
+    costUnknown: 'Not known',
   },
   source: (path: string) => `The same numbers, for an agent to cite: GET ${path}`,
   effort: {

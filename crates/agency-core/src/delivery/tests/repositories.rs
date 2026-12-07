@@ -73,7 +73,7 @@ fn evaluate_three_days(pull_requests: &[MergedPullRequest], runs: &[MainRun]) ->
         days: 3,
         pull_requests,
         runs,
-        cost_by_day: &costs,
+        cost_by_day: Some(&costs),
     };
     evaluate(team(), &input)
 }
