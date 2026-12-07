@@ -5,6 +5,7 @@
 //! delegation", is the specification.
 mod change;
 mod labels;
+mod placement;
 mod restore;
 mod seats;
 mod validate;
@@ -17,6 +18,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub use change::{check_agent_change, Arming, Verdict};
+#[cfg(kani)]
+pub(crate) use placement::is_outside_the_org;
 pub use restore::taken_back;
 pub(crate) use validate::validate;
 

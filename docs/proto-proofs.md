@@ -12,7 +12,8 @@ checks #1740 names, not a proof of the whole protocol:
 | Check | Harness |
 | --- | --- |
 | A version signed by a unit's key changes no field of the root | `a_units_key_changes_no_field_of_the_root`, and `unit_authority_is_never_root` for the authority it gets |
-| A version that does not follow the current one is refused | `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` |
+| A version that does not follow the current one is refused | `a_node_is_in_the_org_exactly_when_its_origin_is_the_origin_of_a_team_of_prev` | The org's nodes are the origins `a` and `b`; the node of a team is `a`, `b`, `c` (an origin no team of `prev` has) or `x` (no origin) | `agent_unit_keys::is_outside_the_org`, the decision `check_agent_change` makes for each team it places (a version of an agent's key that puts a team on a node outside the org is arming, agency#3525), is true exactly for `c` and `x`: a node is the org's only when its origin is the origin of a team of `prev`, and a node with no origin never is. All four are reached (`kani::cover!`). |
+| `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` |
 | A signature by another key than the one the check needs is refused | the two chain harnesses (the current root key, never the candidate's), `message_completion_binds_body_kind_and_key` and `completion_requires_a_valid_signature` |
 | The node a member sends to after a recovery is taken only from a finish the recovery key signed, and is the one its start named | the seven `the_root_node_…` harnesses (`root_node_after`) |
 | An envelope past its expiry is refused | `an_envelope_is_taken_exactly_within_its_life` and `an_envelope_is_expired_exactly_after_its_life` |
@@ -51,6 +52,8 @@ delegations in its body. Unit delegation validation is abstracted as described
 below. These bounds do not cover every possible org.
 
 ## Assumptions and what is not proved
+
+- **The placing of teams (agency#3525).** The harness proves the decision for one node against a list of origins, with `home_node_origin` replaced by a function that reads a letter as an origin: how an origin is normalized (the host in lower case, the default port left out, nothing looser) is `home_node_origin`'s own, and its tests and the property test `which_versions_arm_is_decided_by_prev_s_team_origins_alone` (`tests/agent_unit_team_origins.rs`) cover it. Which teams are looked at (the ones new or moved, never one left on its node, and the org's nodes taken from `prev` alone) is not in the proof: the same property test draws the origins of `prev` and of the version, spellings and near misses among them, and compares the verdict with the rule, and each line of it is checked by a mutant. The walk over the teams runs on lists, which the verifier does not finish with strings and ids.
 
 Kani's stubs replace expensive dependencies, not the acceptance gates:
 

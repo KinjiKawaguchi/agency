@@ -162,6 +162,16 @@ pub fn remove_helper(body: &mut OrgDefinition) {
         .with_retired_agents(retired);
 }
 
+/// `night`, a unit in the reach, given a team on `node`.
+fn place_night(body: &mut agency_proto::org::OrgDefinition, node: &str) {
+    let night = body
+        .units_mut()
+        .iter_mut()
+        .find(|one| one.id == id("night"));
+    let night = night.expect("the fixture has the unit night");
+    *night = night.clone().with_team(node);
+}
+
 /// The vectors: the delegated version, the version `scout`'s key signed (an agent added, with a note), the version after
 /// it that removes the agent, a version that sets a team's node in the reach, and a version that adds a member (arming:
 /// the owner's version only, so refused here).
@@ -184,12 +194,30 @@ pub fn agent_unit_keys_vectors(root: &AccountKey, org: &SignedOrg) -> serde_json
             .iter_mut()
             .find(|one| one.id == id("night"));
         let night = night.expect("the fixture has the unit night");
-        *night = night.clone().with_team("https://night.example");
+        *night = night.clone().with_team("https://host.example");
     });
     assert_eq!(
         verify_successor(&delegated, &node_set),
         Ok(Succession::AgentUnit { unit: id("ops") }),
-        "a team's node in the reach is the key's to set"
+        "a team's node in the reach is the key's to set, on a node that runs a team of the org"
+    );
+    let node_outside = agent_signed(&delegated, None, |body| {
+        place_night(body, "https://night.example")
+    });
+    assert!(
+        verify_successor(&delegated, &node_outside)
+            .unwrap_err()
+            .contains("never does this"),
+        "a node that runs no team of the org is the owner's to place"
+    );
+    let node_near = agent_signed(&delegated, None, |body| {
+        place_night(body, "https://host.example:8443")
+    });
+    assert!(
+        verify_successor(&delegated, &node_near)
+            .unwrap_err()
+            .contains("never does this"),
+        "another port is another node"
     );
     let armed = agent_signed(&delegated, None, |body| {
         let key = AccountKey::from_seed([0x43; 32]).public();
@@ -208,6 +236,8 @@ pub fn agent_unit_keys_vectors(root: &AccountKey, org: &SignedOrg) -> serde_json
         "agentRemoved": as_vector(&removed),
         "agentNodeSet": as_vector(&node_set),
         "armingRefused": as_vector(&armed),
+        "agentNodeOutsideRefused": as_vector(&node_outside),
+        "agentNodeOtherPortRefused": as_vector(&node_near),
     })
 }
 
