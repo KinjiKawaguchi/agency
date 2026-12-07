@@ -156,7 +156,7 @@ require "the 'attach' job of release.yml does not sign SHA256SUMS (cosign sign-b
 require "the 'attach' job of release.yml does not name the signature bundle SHA256SUMS.sigstore.json, which the release's documentation checks." "$attach" "--bundle dist/SHA256SUMS.sigstore.json"
 require "the 'attach' job of release.yml has no id-token: write, which keyless signing needs." "$attach" "id-token: write"
 # shellcheck disable=SC2016  # $TAG is the text of the workflow
-require "the 'attach' job of release.yml does not upload dist/*, so the SBOMs and the signature would stay out of the release." "$attach" 'gh release upload "$TAG" dist/*'
+require "the 'attach' job of release.yml does not attach dist through scripts/release/attach.sh, which reads the release again before each file and uploads by its id." "$attach" 'scripts/release/attach.sh "$TAG" dist'
 require "the 'builds' job of release-please.yml does not give id-token: write to the release workflow it calls; the call would be refused at the first release." "$builds" "id-token: write"
 
 require_no_kept_token "android build" "$android_build"
@@ -263,6 +263,12 @@ forbid "release.yml writes the tag into a ref of a script (refs/tags/\${{ ... }}
 # A release's files are attached once, by a run from main: a run with a tag goes on only from main, whose release.yml is the identity that
 # docs/releasing.md checks the signature against, and only while the release has no file. A run by hand takes the tag, so that the files
 # of a release whose build failed can be built again from main.
+# A called workflow's github.workflow is its caller's name: a group that has it puts release-please's call and a run by hand for one tag in two
+# groups that run at once, and both could attach to one release.
+# shellcheck disable=SC2016  # the text of the workflow
+require "release.yml does not group its runs by the tag alone (concurrency group: release-files-\${{ inputs.tag || github.ref }}): a run by hand and release-please's call for one tag could attach at once." "$(cat "$release")" 'group: release-files-${{ inputs.tag || github.ref }}'
+# shellcheck disable=SC2016  # the text of the workflow
+forbid "the concurrency group of release.yml names github.workflow, which is the caller's name in a called workflow: two runs for one tag would not wait for each other." "$release" 'group: release-${{ github.workflow }}'
 unattached="$(job_block "$release" unattached)"
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'unattached' job of release.yml does not refuse a run with a tag that is not from main: its signature would carry an identity that the release's check refuses." "$unattached" '[ "$REF" = refs/heads/main ]'
