@@ -55,14 +55,6 @@ fn generated_at(node: &Node) -> Timestamp {
     Timestamp::parse(&node.now_text()).expect("the node's time is RFC 3339")
 }
 
-/// The cost of each day's tokens, if the team's runtime reports usage. Without it the costs are zero:
-/// delivery numbers do not wait for them.
-async fn daily_costs(node: &Node, hosted: &HostedTeam, days: u32) -> Vec<(Date, f64)> {
-    known_daily_costs(node, hosted, days)
-        .await
-        .unwrap_or_default()
-}
-
 /// The cost of each day's tokens when the team's runtime reports usage, and nothing when it does not: a
 /// cost that is zero because it is unknown is not a cost of zero.
 pub(crate) async fn known_daily_costs(
@@ -128,7 +120,7 @@ pub async fn evaluate_hosted(
     };
     let without_team = without_team(hosted.delivery.as_ref(), &facts.pull_requests, &period);
     let pull_requests = of_team(hosted.delivery.as_ref(), facts.pull_requests);
-    let costs = daily_costs(node, hosted, days).await;
+    let costs = known_daily_costs(node, hosted, days).await;
     let offset_minutes = i32::from(node.utc_offset().whole_minutes());
     let participants = match reader == &hosted.owner {
         true => participants_of(node, hosted, days, offset_minutes).await,
@@ -140,7 +132,7 @@ pub async fn evaluate_hosted(
         days,
         pull_requests: &pull_requests,
         runs: &facts.runs,
-        cost_by_day: &costs,
+        cost_by_day: costs.as_deref(),
     };
     let mut team = evaluate(hosted.team.clone(), &input);
     team.without_team = without_team;
@@ -335,7 +327,7 @@ mod tests {
                 days: 1,
                 pull_requests: &[],
                 runs: &[],
-                cost_by_day: &[],
+                cost_by_day: None,
             },
         );
         let _ = day;

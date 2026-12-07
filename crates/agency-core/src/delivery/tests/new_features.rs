@@ -59,7 +59,7 @@ fn lead_time_evaluation(pull_requests: &[MergedPullRequest]) -> TeamEvaluation {
         days: 7,
         pull_requests,
         runs: &[],
-        cost_by_day: &[],
+        cost_by_day: Some(&[]),
     };
     evaluate(team(), &input)
 }

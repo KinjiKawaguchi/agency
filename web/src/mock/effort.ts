@@ -1,7 +1,7 @@
 // Made-up effort numbers for the mock node: what each team spent, by work type. A team's daily total is the
 // cost the evaluation route reports for the same day, so the two screens agree. Every name is fictional.
 import type { DayEffort, Effort, EffortType, TeamEffort, TeamPlan } from '../api/evaluationApi.ts'
-import { teamEvaluation } from './evaluation.ts'
+import { costOf, teamEvaluation } from './evaluation.ts'
 
 const EFFORT_TYPES = ['newFeature', 'improvement', 'maintenance', 'debt', 'incident', 'unclassified'] as const
 
@@ -37,7 +37,7 @@ function dayEffort(team: string, date: string, costUsd: number): DayEffort {
 
 export function teamEffort(team: string, days: number, now: Date): TeamEffort {
   const evaluated = teamEvaluation(team, days, now)
-  const byDay = evaluated.byDay.map((day) => dayEffort(team, day.date, day.costUsd))
+  const byDay = evaluated.byDay.map((day) => dayEffort(team, day.date, costOf(day)))
   const byType = Object.fromEntries(
     EFFORT_TYPES.map((type) => {
       const costUsd = cents(byDay.reduce((sum, day) => sum + day.costUsd[type], 0))
