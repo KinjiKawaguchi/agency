@@ -114,7 +114,7 @@ fn open_requests(node: &Node, scope: &Option<GuestRef>) -> Result<Vec<DeviceRequ
     waiting_among(
         node,
         node.store()
-            .device_requests()
+            .device_requests()?
             .into_iter()
             .filter(|record| &record.guest == scope),
     )
@@ -258,7 +258,7 @@ pub fn request_device_as(
     let elsewhere = waiting_among(
         node,
         node.store()
-            .device_requests()
+            .device_requests()?
             .into_iter()
             .filter(|one| one.guest != scope),
     )?;

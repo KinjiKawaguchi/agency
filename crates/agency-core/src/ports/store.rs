@@ -265,7 +265,9 @@ pub trait OutboxBell: Send + Sync {
 
 /// Devices waiting to be added, newest last.
 pub trait DeviceRequestStore {
-    fn device_requests(&self) -> Vec<DeviceRequestRecord>;
+    /// The devices waiting to be added: none when the file is not there, and an error naming it when it is there and
+    /// cannot be read, so that a request kept is never taken for none and written over.
+    fn device_requests(&self) -> Result<Vec<DeviceRequestRecord>>;
     fn save_device_requests(&self, requests: &[DeviceRequestRecord]) -> Result<()>;
     /// Held, for this process and every other one on this data directory, until the guard is dropped: a writer of the
     /// requests takes it before it reads them and keeps it until it has written them back, so that two requests made
