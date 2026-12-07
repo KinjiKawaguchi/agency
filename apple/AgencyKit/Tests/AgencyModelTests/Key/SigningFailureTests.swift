@@ -26,6 +26,14 @@ struct SigningFailureTests {
         #expect(!pairs.contains { $0.2.contains("端末") }, "the glossary does not use 端末")
     }
 
+    @Test("a change of devices is tried again, a message sent again: the same lock ends in the words of what the person does")
+    func retryWords() {
+        let locked = SigningFailure.biometryLocked(.faceID, .iPhone)
+        #expect(locked.words(retry: .tryAgain) == "Face ID が使えなくなっています。iPhone のパスコードを入力して使えるようにしてから、もう一度試してください。")
+        #expect(locked.words(retry: .send) == locked.words && locked.words?.hasSuffix("もう一度送ってください。") == true, "a message is the default")
+        #expect(SigningFailure.cancelled.words(retry: .tryAgain) == nil && SigningFailure.other.words(retry: .tryAgain) == Ja.Failure.couldNotSign)
+    }
+
     @Test("the three cancels, and a dismissed prompt, are no failure and say nothing")
     func cancels() {
         // userCancel, systemCancel, appCancel of LAError, and errSecUserCanceled.
