@@ -22,7 +22,8 @@ pub struct Input<'a> {
     pub pull_requests: &'a [MergedPullRequest],
     pub runs: &'a [MainRun],
     /// The cost of each day's tokens as the team's token usage reports it; days without use may be left out.
-    pub cost_by_day: &'a [(Date, f64)],
+    /// `None` when the team's runtime reports no usage: the cost is then not known, which is not a cost of 0.
+    pub cost_by_day: Option<&'a [(Date, f64)]>,
 }
 
 /// One calendar day, as it is added up.
@@ -118,14 +119,18 @@ fn add_red(days: &mut BTreeMap<String, Day>, period: &Period, input: &Input) -> 
 
 fn add_costs(days: &mut BTreeMap<String, Day>, period: &Period, input: &Input) {
     let (first, last) = (period.first(), period.last());
-    for (date, cost) in input.cost_by_day {
+    for (date, cost) in input.cost_by_day.unwrap_or_default() {
         if date.as_str() >= first.as_str() && date.as_str() <= last.as_str() {
             days.entry(date.as_str().to_owned()).or_default().cost_usd += cost;
         }
     }
 }
 
-fn summarize(days: &BTreeMap<String, Day>, longest_red_seconds: u64) -> EvaluationSummary {
+fn summarize(
+    days: &BTreeMap<String, Day>,
+    longest_red_seconds: u64,
+    is_cost_known: bool,
+) -> EvaluationSummary {
     let mut merged = MergedCounts::default();
     let (mut reverts, mut red, mut cost) = (0, 0, 0.0);
     let (mut pr_leads, mut issue_leads) = (vec![], vec![]);
@@ -164,7 +169,7 @@ fn summarize(days: &BTreeMap<String, Day>, longest_red_seconds: u64) -> Evaluati
         main_red_seconds: red,
         longest_red_seconds,
         reverts,
-        cost_per_merged_pr_usd: (pull_requests > 0)
+        cost_per_merged_pr_usd: (is_cost_known && pull_requests > 0)
             .then(|| round_to_cents(cost / f64::from(pull_requests))),
         new_feature: (features.0 > 0).then(|| NewFeatureSummary {
             merged: features.0,
@@ -234,14 +239,13 @@ fn by_repository(input: &Input, period: &Period) -> Vec<RepositoryEvaluation> {
             let own = Input {
                 pull_requests: &pull_requests,
                 runs: &runs,
-                cost_by_day: &[],
+                cost_by_day: None,
                 ..*input
             };
             let mut days = BTreeMap::new();
             add_pull_requests(&mut days, period, &own);
             let longest = add_red(&mut days, period, &own);
-            let mut summary = summarize(&days, longest);
-            summary.cost_per_merged_pr_usd = None;
+            let summary = summarize(&days, longest, false);
             RepositoryEvaluation {
                 repo: repo.clone(),
                 summary,
@@ -264,13 +268,14 @@ pub(super) fn tally(input: &Input) -> (Period, BTreeMap<String, Day>, u64) {
 /// The summary of the team's delivery over the last `input.days` calendar days, without the rest of the report.
 pub(super) fn summary_of(input: &Input) -> EvaluationSummary {
     let (_, days, longest) = tally(input);
-    summarize(&days, longest)
+    summarize(&days, longest, input.cost_by_day.is_some())
 }
 
 /// The team's delivery numbers over the last `input.days` calendar days.
 pub fn evaluate(team: Id, input: &Input) -> TeamEvaluation {
     let (period, days, longest) = tally(input);
-    let summary = summarize(&days, longest);
+    let is_cost_known = input.cost_by_day.is_some();
+    let summary = summarize(&days, longest, is_cost_known);
     let by_repository = by_repository(input, &period);
     let by_day = days
         .into_iter()
@@ -280,7 +285,7 @@ pub fn evaluate(team: Id, input: &Input) -> TeamEvaluation {
             merged: day.merged,
             reverts: day.reverts,
             main_red_seconds: day.red_seconds,
-            cost_usd: round_to_cents(day.cost_usd),
+            cost_usd: is_cost_known.then(|| round_to_cents(day.cost_usd)),
             pr_lead_seconds: day.pr_leads,
             issue_lead_seconds: day.issue_leads,
         })

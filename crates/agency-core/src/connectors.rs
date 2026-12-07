@@ -120,7 +120,7 @@ async fn read(node: &Node, hosted: &HostedTeam, days: u32) -> Result<Read, Strin
         days,
         pull_requests: &pull_requests,
         runs: &facts.runs,
-        cost_by_day: costs.as_deref().unwrap_or_default(),
+        cost_by_day: costs.as_deref(),
     };
     // The numbers may be served from a read made some time ago (they are, while a newer one is made): the time of
     // the read is the node's time less their age, and a day written from them is one that ended before it.

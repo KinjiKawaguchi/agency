@@ -149,3 +149,23 @@ describe('the reason a team could not report, which its node wrote', () => {
     expect(readEvaluation({ ...header, teams: [], unavailable }).unavailable).toEqual([{ team: 'site', reason: CUT }])
   })
 })
+
+describe('readEvaluation: a cost that is not known', () => {
+  const merged = { feat: 1, fix: 0, refactor: 0, docs: 0, test: 0, chore: 0, other: 0 }
+  const row = { date: '2026-11-26', merged, reverts: 0, mainRedSeconds: 0, prLeadSeconds: [60], issueLeadSeconds: [] }
+
+  it('keeps a day and a summary the node gives no cost left without one, and a known cost of 0 as 0', () => {
+    const unknown = readEvaluation({ ...header, teams: [{ team: 'app', ...period, summary: { merged, reverts: 0, mainRedSeconds: 0, longestRedSeconds: 0 }, byDay: [row] }] }).teams[0]
+    expect(unknown?.byDay[0]).not.toHaveProperty('costUsd')
+    expect(unknown?.summary).not.toHaveProperty('costPerMergedPrUsd')
+    const zero = readEvaluation({ ...header, teams: [{ team: 'app', ...period, summary: { merged, reverts: 0, mainRedSeconds: 0, longestRedSeconds: 0, costPerMergedPrUsd: 0 }, byDay: [{ ...row, costUsd: 0 }] }] }).teams[0]
+    expect(zero?.byDay[0]?.costUsd).toBe(0)
+    expect(zero?.summary.costPerMergedPrUsd).toBe(0)
+  })
+
+  it('refuses a day cost that is not a number or is negative', () => {
+    for (const costUsd of ['1', -1]) {
+      expect(() => readEvaluation({ ...header, teams: [{ team: 'app', ...period, summary: { merged, reverts: 0, mainRedSeconds: 0, longestRedSeconds: 0 }, byDay: [{ ...row, costUsd }] }] })).toThrow(/bad/)
+    }
+  })
+})

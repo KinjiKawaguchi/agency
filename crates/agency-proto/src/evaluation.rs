@@ -79,8 +79,11 @@ pub struct DayEvaluation {
     /// Seconds main's CI was red that day; a span across midnight is split between the days.
     #[ts(type = "number")]
     pub main_red_seconds: u64,
-    /// Estimated cost of that day's tokens.
-    pub cost_usd: f64,
+    /// Estimated cost of that day's tokens. Left out when the team's runtime reports no token usage: the cost
+    /// is then not known, which is not a cost of 0 (a day of known usage with no cost says 0).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cost_usd: Option<f64>,
     /// Pull request opened to merged, one for each pull request merged that day.
     #[ts(type = "Array<number>")]
     pub pr_lead_seconds: Vec<u64>,
@@ -142,7 +145,8 @@ pub struct EvaluationSummary {
     pub longest_red_seconds: u64,
     pub reverts: u32,
     /// The period's cost divided by the pull requests merged in it (`merged` and `reverts`); the token
-    /// usage is per day, so there is no per-pull-request attribution. Left out when nothing merged.
+    /// usage is per day, so there is no per-pull-request attribution. Left out when nothing merged, and when
+    /// the team's runtime reports no token usage (a cost that is not known is not 0).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_per_merged_pr_usd: Option<f64>,
     /// The lead times of the new features alone; left out when none merged.
@@ -502,6 +506,25 @@ pub fn is_repository_part(part: &str) -> bool {
 /// Checks a team's repositories: named `owner/name`, in order and once, with no cost, and adding up to the
 /// team's summary: the same pull requests by type and the same reverts, and a red time of the team that is
 /// at least the longest of theirs and at most their sum (the branches can be red at the same time).
+/// A team's token usage is known or it is not: every day has its `costUsd` or none does, and a cost per merged pull
+/// request is only there when every day has one (a cost that is not known is not 0).
+fn check_costs_known(team: &TeamEvaluation) -> Result<(), String> {
+    let with_cost = team
+        .by_day
+        .iter()
+        .filter(|day| day.cost_usd.is_some())
+        .count();
+    if with_cost != 0 && with_cost != team.by_day.len() {
+        return Err("reported a cost for some days of a team and not for the others".into());
+    }
+    if team.summary.cost_per_merged_pr_usd.is_some() && with_cost != team.by_day.len() {
+        return Err(
+            "reported a cost per merged pull request for a team whose days have no cost".into(),
+        );
+    }
+    Ok(())
+}
+
 fn check_by_repository(team: &TeamEvaluation) -> Result<(), String> {
     let found = &team.by_repository;
     if found.is_empty() {
@@ -631,9 +654,10 @@ impl Evaluation {
         check_answer(org, days, &answer)?;
         for team in &self.teams {
             let dates: Vec<&Date> = team.by_day.iter().map(|day| &day.date).collect();
-            let mut costs: Vec<f64> = team.by_day.iter().map(|day| day.cost_usd).collect();
+            let mut costs: Vec<f64> = team.by_day.iter().filter_map(|day| day.cost_usd).collect();
             costs.extend(team.summary.cost_per_merged_pr_usd);
             check_days(&dates, &team.from, &team.until, &costs, days)?;
+            check_costs_known(team)?;
             check_new_feature(&team.summary)?;
             check_participants(team, days)?;
             check_by_repository(team)?;

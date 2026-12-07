@@ -53,17 +53,14 @@ fn numbers_with_usage(
     cost_by_day: &[(Date, f64)],
     is_usage_known: bool,
 ) -> DevelopmentNumbers {
-    development_numbers(
-        &Input {
-            now: now(),
-            offset: UtcOffset::UTC,
-            days,
-            pull_requests,
-            runs: &[],
-            cost_by_day,
-        },
-        is_usage_known,
-    )
+    development_numbers(&Input {
+        now: now(),
+        offset: UtcOffset::UTC,
+        days,
+        pull_requests,
+        runs: &[],
+        cost_by_day: is_usage_known.then_some(cost_by_day),
+    })
 }
 
 #[test]
