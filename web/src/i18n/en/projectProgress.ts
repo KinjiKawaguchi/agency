@@ -24,7 +24,7 @@ export const projectProgress = {
   failed: 'The progress could not be read.',
   reload: 'Read the progress again',
   teamUnread: 'Its team’s progress could not be read.',
-  cut: 'A team did more than one read of the node holds: its oldest hours count less than happened.',
+  cut: 'A team had more progress than the node returns in one read, so the oldest hours show less than happened.',
   open: (title: string) => `Open ${title}`,
 }
 

@@ -50,7 +50,7 @@
   "progress.failed": "The progress could not be read.",
   "progress.reload": "Read the progress again",
   "progress.teamUnread": "Its team’s progress could not be read.",
-  "progress.cut": "A team did more than one read of the node holds: its oldest hours count less than happened.",
+  "progress.cut": "A team had more progress than the node returns in one read, so the oldest hours show less than happened.",
   "progress.clear": "Clear selection",
   "progress.projects.one": "1 project",
   "progress.projects.many": "{count} projects",

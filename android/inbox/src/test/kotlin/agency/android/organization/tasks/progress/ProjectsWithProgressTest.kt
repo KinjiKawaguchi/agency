@@ -135,7 +135,7 @@ class ProjectsWithProgressTest {
 
     private companion object {
         const val NOW = "2026-11-24T12:00:00Z"
-        const val CUT = "A team did more than one read of the node holds: its oldest hours count less than happened."
+        const val CUT = "A team had more progress than the node returns in one read, so the oldest hours show less than happened."
         fun project(team: String, ref: String, title: String, pulls: List<Long> = emptyList()) = ListedProject(team,
             TaskProject(TaskItem(ref, title, "inProgress", null, null, pulls.map { TaskPull("acme/app", it, "change $it") }), emptyList()))
         fun projects() = listOf(project("app", "app#1", "Readable screens", listOf(7, 8)), project("app", "app#2", "Search results"),

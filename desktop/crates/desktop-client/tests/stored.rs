@@ -76,6 +76,12 @@ proptest! {
 fn a_token_that_cannot_be_forgotten_is_still_not_handed_on() {
     struct Stuck(MemoryStore);
     impl TokenStore for Stuck {
+        fn account_of(
+            &self,
+            origin: &desktop_client::NodeOrigin,
+        ) -> Result<Option<String>, StoreError> {
+            self.0.account_of(origin)
+        }
         fn check(&self) -> Result<(), StoreError> {
             Ok(())
         }

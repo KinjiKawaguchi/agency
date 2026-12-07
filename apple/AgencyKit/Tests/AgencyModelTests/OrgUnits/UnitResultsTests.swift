@@ -74,7 +74,7 @@ struct UnitResultsTests {
           arguments: [("higher", Movement.Tone.worse, Ja.Outcomes.worse), ("lower", .better, Ja.Outcomes.better)])
     func fall(goodWhen: String, tone: Movement.Tone, word: String) throws {
         let move = try #require(try row(goodWhen: goodWhen, before: 9, points: [("2026-11-20", 7)]).move)
-        #expect(move.sentence == Ja.Outcomes.movementFrom(Ja.Outcomes.fell, change: "-2", base: "9", day: "10月31日"))
+        #expect(move.sentence == Ja.Outcomes.movementFrom(Ja.Outcomes.fell, change: "\u{2212}2", base: "9", day: "10月31日"))
         #expect(move.tone == tone && move.toneWord == word)
     }
 

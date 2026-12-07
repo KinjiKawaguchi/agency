@@ -430,3 +430,47 @@ async fn an_owners_notice_tried_again_never_goes_to_a_guest_that_registered_the_
         "the owner's r-4 is not carol's: {sent:?}"
     );
 }
+
+/// What a guest was told is read whole (agency#2905): while its file is there and cannot be read, the guest's pass
+/// fails and says so, tells the guest nothing, and does not take it for a first pass that writes over the file.
+#[tokio::test]
+async fn a_guests_pass_fails_and_keeps_its_file_while_what_it_was_told_cannot_be_read() {
+    let (alice, _, memory) = with_guest_and_runtime().await;
+    call(
+        &alice,
+        Method::POST,
+        "/api/push/tokens",
+        CAROL,
+        Some(token(CAROLS_TOKEN)),
+    )
+    .await;
+    notify_waiting(&alice.node).await.unwrap();
+    let name = agency_proto::digest::sha256_hex(b"acme/carol");
+    let path = alice
+        .data_dir()
+        .join("guests")
+        .join("notified")
+        .join(format!("{name}.json"));
+    assert!(path.exists(), "the first pass recorded what waits");
+    std::fs::write(&path, "{ not a list").unwrap();
+    {
+        let mut state = memory.lock().unwrap();
+        state
+            .requests
+            .push(("r-3".into(), "Pay the invoice?".into()));
+        state.to.insert("r-3".into(), "finance".into());
+    }
+
+    let failed = notify_waiting(&alice.node).await.unwrap_err();
+    assert!(
+        failed.message.contains("could not be read") && !failed.message.contains("not a list"),
+        "{failed:?}"
+    );
+    let sent = alice.notifier.0.lock().unwrap().sent.clone();
+    assert!(
+        sent.iter()
+            .all(|(token, _)| *token != CAROLS_TOKEN.to_ascii_lowercase()),
+        "carol was told nothing: {sent:?}"
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not a list");
+}

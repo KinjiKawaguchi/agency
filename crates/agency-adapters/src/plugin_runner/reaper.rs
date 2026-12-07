@@ -1,12 +1,15 @@
 //! On Linux, every process a command starts ends with its call, also one that left the call's process group or session.
 //! The node's child is a reaper (`PR_SET_CHILD_SUBREAPER`): it starts the command in a process group of its own, and
 //! every process the command starts that loses its parent is handed to the reaper rather than to init. When the
-//! command exits, or when the node asks the reaper to stop it (TERM: passed on to the command's group, with a grace),
-//! the reaper kills its children one generation after another until it has none, and exits 0 only if the command
-//! exited 0.
+//! command exits, when the node asks the reaper to stop it (TERM: passed on to the command's group, with a grace), or
+//! when the node is gone (the reaper has another parent), the reaper kills its children one generation after another
+//! until it has none, and exits 0 only if the command exited 0.
 //!
 //! The reaper runs between fork and exec of the node's process, so it makes only system calls and allocates nothing.
-//! It closes every descriptor it holds, so that the command's output ends when the command's processes have ended.
+//! It closes every descriptor but the standard three before it starts the command, among them its copy of the one
+//! through which the node's spawn learns that the exec was made, so that the spawn returns whatever the command then
+//! does and the call's deadline runs on its thread. It closes the standard three once the command has started, so that
+//! the command's output ends when the command's processes have ended.
 //! Where the reaper cannot be made (no subreaper, no list of a process's children), the command is not run.
 use std::io;
 use std::time::Duration;
@@ -29,13 +32,15 @@ pub(super) fn reaped(command: &mut Command) {
     let bound = super::descriptors::descriptor_bound();
     let is_own_namespace = std::fs::read_to_string("/proc/self/status")
         .is_ok_and(|status| is_own_pid_namespace(&status, std::process::id()));
+    // The node's number, which the reaper's parent has for as long as the node is there.
+    let node = libc::pid_t::try_from(std::process::id()).unwrap_or(libc::pid_t::MAX);
     // SAFETY: `become_reaper` makes only system calls and allocates nothing; the reaper never returns.
     unsafe {
         command.pre_exec(move || {
             if !is_own_namespace {
                 return Err(io::Error::from_raw_os_error(libc::EPERM));
             }
-            become_reaper(bound)
+            become_reaper(bound, node)
         })
     };
 }
@@ -53,8 +58,9 @@ fn is_own_pid_namespace(status: &str, pid: u32) -> bool {
     numbers.next() == Some(own.as_str()) && numbers.next().is_none()
 }
 
-/// In the node's child: returns in the command's process, which then execs, and never in the reaper.
-fn become_reaper(bound: Option<libc::c_int>) -> io::Result<()> {
+/// In the node's child: returns in the command's process, which then execs, and never in the reaper. `node` is the
+/// number of the node's process.
+fn become_reaper(bound: Option<libc::c_int>, node: libc::pid_t) -> io::Result<()> {
     // The reaper must close every descriptor it holds, or the node would wait on it for the command's output and for
     // the start of the call; without `close_range` it closes them one at a time up to `bound`.
     let can_close_all = closed_from(libc::c_uint::MAX) || bound.is_some();
@@ -69,7 +75,15 @@ fn become_reaper(bound: Option<libc::c_int>) -> io::Result<()> {
     if unsafe { libc::prctl(libc::PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) } != 0 {
         return Err(io::Error::last_os_error());
     }
+    // A reaper that its command stopped runs again when the node ends: the kernel sends it CONT then, whatever process
+    // it is handed to. Sent early (the node's thread that started it ended first), CONT changes nothing: the reaper
+    // ends what it holds only once its parent is no longer the node.
+    // SAFETY: `prctl` on this process.
+    if unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGCONT, 0, 0, 0) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
     let (signals, before) = blocked()?;
+    closed_above_standard(bound);
     // SAFETY: the process has one thread; the child only makes system calls before it execs.
     let command = unsafe { libc::fork() };
     if command < 0 {
@@ -78,15 +92,24 @@ fn become_reaper(bound: Option<libc::c_int>) -> io::Result<()> {
     if command == 0 {
         return as_the_command(&before);
     }
-    if !closed_from(0) {
-        for descriptor in 0..bound.unwrap_or(0) {
+    for descriptor in 0..3 {
+        // SAFETY: closes this process's standard descriptors, which only the command uses.
+        unsafe { libc::close(descriptor) };
+    }
+    let code = reap(command, &signals, node);
+    // SAFETY: ends the reaper without running anything of the node's process.
+    unsafe { libc::_exit(code) }
+}
+
+/// Closes every descriptor above the standard three: with `close_range`, or one at a time up to `bound`. The command
+/// gets the standard three only (`descriptors`), so it loses none it would have had.
+fn closed_above_standard(bound: Option<libc::c_int>) {
+    if !closed_from(3) {
+        for descriptor in 3..bound.unwrap_or(0) {
             // SAFETY: closes this process's descriptors only; the reaper writes and reads none of them.
             unsafe { libc::close(descriptor) };
         }
     }
-    let code = reap(command, &signals);
-    // SAFETY: ends the reaper without running anything of the node's process.
-    unsafe { libc::_exit(code) }
 }
 
 /// Closes every descriptor from `first` up with `close_range`; false where there is none (Linux before 5.9) or it is
@@ -141,13 +164,15 @@ fn as_the_command(before: &libc::sigset_t) -> io::Result<()> {
     Ok(())
 }
 
-/// Waits for the command to exit or for TERM, then ends everything left; the reaper's exit code.
-fn reap(command: libc::pid_t, signals: &libc::sigset_t) -> libc::c_int {
+/// Waits for the command to exit, for TERM, or for the node (`node`) to be gone, then ends everything left; the
+/// reaper's exit code. The node is looked for once a second, so the reaper ends what is left within a second and its
+/// grace of the node's end.
+fn reap(command: libc::pid_t, signals: &libc::sigset_t, node: libc::pid_t) -> libc::c_int {
     let status = loop {
         if let Some(status) = reaped_now(command) {
             break Some(status);
         }
-        if waited(signals, 1_000) == Some(libc::SIGTERM) {
+        if waited(signals, 1_000) == Some(libc::SIGTERM) || is_gone(node) {
             break termed(command, signals);
         }
     };
@@ -156,6 +181,13 @@ fn reap(command: libc::pid_t, signals: &libc::sigset_t) -> libc::c_int {
         Some(status) if libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0 => 0,
         _ => 1,
     }
+}
+
+/// Whether the node is gone: a process whose parent ends is handed to another (a subreaper above it, or init), so the
+/// reaper's parent is the node exactly as long as the node is there.
+fn is_gone(node: libc::pid_t) -> bool {
+    // SAFETY: reads this process's parent.
+    unsafe { libc::getppid() != node }
 }
 
 /// Reaps every child that has ended; the command's status if it was one of them.

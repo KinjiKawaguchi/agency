@@ -87,6 +87,12 @@ fn the_store_is_asked_first_and_without_one_nothing_else_happens() {
 fn a_store_that_cannot_keep_the_token_ends_the_sign_in_with_nothing_kept() {
     struct FullStore(MemoryStore);
     impl TokenStore for FullStore {
+        fn account_of(
+            &self,
+            origin: &desktop_client::NodeOrigin,
+        ) -> Result<Option<String>, StoreError> {
+            self.0.account_of(origin)
+        }
         fn check(&self) -> Result<(), StoreError> {
             Ok(())
         }

@@ -3,7 +3,7 @@
 //! is refused, and runs on any system. A sandboxed Linux process, where the platform's library would fall back to
 //! a file of its own, has no store: a token is never in a file.
 use super::{StoreError, TokenKey, TokenStore};
-use crate::Token;
+use crate::{NodeOrigin, Token};
 use std::path::Path;
 
 /// The name the check asks for. No token is ever kept under it.
@@ -53,6 +53,16 @@ fn name_of(key: &TokenKey) -> String {
     format!("agency-desktop-token:{}#{}", key.origin(), key.account())
 }
 
+/// The name the account last kept for a node is written under, so a start knows which entry to ask for. It holds
+/// an account's identifier, which is not a secret, and is kept with the token's entries so that it is forgotten
+/// with them.
+fn pointer_name(origin: &str) -> String {
+    format!("agency-desktop-account:{origin}")
+}
+
+/// The user name stored with a pointer.
+const POINTER_USER: &str = "agency-desktop";
+
 impl<C: Credentials> TokenStore for CredentialStore<C> {
     /// Asks the platform for a name nothing is kept under. A store that is not there, or is locked and not
     /// opened, answers with an error; nothing is written.
@@ -79,16 +89,52 @@ impl<C: Credentials> TokenStore for CredentialStore<C> {
         Token::new(&text).map(Some).map_err(|_| StoreError::Failed)
     }
 
+    /// Keeps the token, then the pointer to its account. A token whose pointer could not be kept is taken back:
+    /// nothing would find it.
     fn save(&self, key: &TokenKey, token: &Token) -> Result<(), StoreError> {
-        self.usable()?
+        let credentials = self.usable()?;
+        credentials
             .write(&name_of(key), key.account(), token.expose().as_bytes())
-            .map_err(|_| StoreError::Failed)
+            .map_err(|_| StoreError::Failed)?;
+        let pointer = credentials.write(
+            &pointer_name(key.origin()),
+            POINTER_USER,
+            key.account().as_bytes(),
+        );
+        if pointer.is_err() {
+            let _ = credentials.delete(&name_of(key));
+            return Err(StoreError::Failed);
+        }
+        Ok(())
     }
 
+    /// Forgets the token, and the pointer when it points at this account.
     fn discard(&self, key: &TokenKey) -> Result<(), StoreError> {
-        self.usable()?
+        let credentials = self.usable()?;
+        credentials
             .delete(&name_of(key))
-            .map_err(|_| StoreError::Failed)
+            .map_err(|_| StoreError::Failed)?;
+        let pointer = pointer_name(key.origin());
+        let kept = credentials.read(&pointer).map_err(|_| StoreError::Failed)?;
+        if kept.is_some_and(|(_, account)| account == key.account().as_bytes()) {
+            credentials
+                .delete(&pointer)
+                .map_err(|_| StoreError::Failed)?;
+        }
+        Ok(())
+    }
+
+    fn account_of(&self, origin: &NodeOrigin) -> Result<Option<String>, StoreError> {
+        let kept = self
+            .usable()?
+            .read(&pointer_name(&origin.text()))
+            .map_err(|_| StoreError::Failed)?;
+        let Some((_, bytes)) = kept else {
+            return Ok(None);
+        };
+        let account = String::from_utf8(bytes).map_err(|_| StoreError::Failed)?;
+        TokenKey::new(origin, &account).map_err(|_| StoreError::Failed)?;
+        Ok(Some(account))
     }
 }
 

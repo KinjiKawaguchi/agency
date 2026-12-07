@@ -339,7 +339,7 @@ async fn a_join_whose_invite_was_used_while_it_waited_for_the_lock_is_refused() 
         async move { accept_join(&queued.node, &id("acme"), request).await },
         |fixture| {
             let digest = code_digest(&code);
-            let record = fixture.node.store().load_invite(&digest).unwrap();
+            let record = fixture.node.store().load_invite(&digest).unwrap().unwrap();
             let used = InviteRecord {
                 used_by: Some(id("carol")),
                 ..record

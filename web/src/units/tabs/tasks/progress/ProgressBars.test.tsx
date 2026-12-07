@@ -58,13 +58,13 @@ describe('the progress bars', () => {
     expect(within(rowOf('Project app#1')).getByText('20m ago')).not.toHaveClass('pp-late')
     expect(within(rowOf('Project app#2')).getByText('13h ago')).toHaveClass('pp-since', 'pp-late')
     expect(screen.queryByRole('button', { name: 'Clear selection' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/its oldest hours count less than happened/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/the oldest hours show less than happened/)).not.toBeInTheDocument()
     expect(screen.getByText('3 projects')).toBeInTheDocument()
   })
 
   it('say a cut team above the rows', () => {
     show(['app'])
-    expect(screen.getByText(/its oldest hours count less than happened/)).toBeInTheDocument()
+    expect(screen.getByText(/the oldest hours show less than happened/)).toBeInTheDocument()
   })
 
   it('pick the stalled projects by the ring: the count is of those, and the others fade', async () => {
