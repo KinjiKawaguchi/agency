@@ -185,4 +185,23 @@ struct RuleFiguresTests {
         ]
         #expect(PanelRules.attachable(listed).map(\.id) == ["none", "defaults"])
     }
+
+    @Test("what breaks a rule is drawn only for a rule the node says is broken, and only when it named some; the line says when the node counts more than the names")
+    func beyondOfARule() throws {
+        func one(_ state: String, _ beyond: String?) throws -> PanelRules.RuleToKeep {
+            let member = beyond.map { #","beyond":\#($0)"# } ?? ""
+            let rule = try JSONDecoder().decode(PanelRule.self, from: Data(#"{"rule":"r","label":"R","kind":"atMost","unit":"count","state":"\#(state)","measure":"4","limit":"1"\#(member)}"#.utf8))
+            return PanelRules.RuleToKeep(plugin: "p", pluginLabel: "P", attachedTo: "u", isReference: false, rule: rule, standing: PanelRules.standing(of: rule))
+        }
+        let names = #"{"count":2,"items":["a","b"]}"#
+        #expect(try PanelRules.beyond(of: one("broken", names)) == Beyond(count: 2, items: ["a", "b"]))
+        #expect(try PanelRules.beyond(of: one("ok", names)) == nil, "a rule that is kept names nothing, whatever else the node sent")
+        #expect(try PanelRules.beyond(of: one("unknown", names)) == nil)
+        #expect(try PanelRules.beyond(of: one("broken", #"{"count":3,"items":[]}"#)) == nil, "no names: only the state's word")
+        #expect(try PanelRules.beyond(of: one("broken", nil)) == nil)
+        #expect(PanelRules.beyondLine(Beyond(count: 2, items: ["a", "b"])) == "守れていない: a、b")
+        #expect(PanelRules.beyondLine(Beyond(count: 14, items: ["a", "b"])) == "守れていない: a、b、ほか 12 つ")
+        #expect(PanelRules.beyondLine(Beyond(count: 1, items: ["a", "b"])) == "守れていない: a、b", "a count below the names does not make a negative")
+        #expect(Ja.Plugins.beyondCount(12) == "12 つ")
+    }
 }

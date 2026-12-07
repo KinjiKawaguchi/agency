@@ -2,6 +2,7 @@
 //! "An agent-held delegation"). The one function that decides it, `check_agent_change`, is pure: two definitions and
 //! a delegation in, a verdict or the reason it is refused out.
 use super::labels::is_label_ok;
+use super::placement::check_team_nodes;
 use super::seats::check_seats;
 use super::{AgentDelegation, MAX_ADDED_AGENTS, MAX_ADDED_EXTERNALS, MAX_ADDED_UNITS};
 use crate::ids::Id;
@@ -19,6 +20,8 @@ pub enum Arming {
     DeviceAdded(Id),
     /// A delegation created or changed below the unit.
     DelegationSet(Id),
+    /// A team placed on a node that runs no team of the version this one follows: the team's unit and the node as written.
+    TeamPlaced(Id, String),
 }
 
 impl fmt::Display for Arming {
@@ -27,6 +30,12 @@ impl fmt::Display for Arming {
             Self::PersonAdded(id) => write!(f, "adds the member {id}"),
             Self::DeviceAdded(id) => write!(f, "adds a device to {id}"),
             Self::DelegationSet(id) => write!(f, "sets the delegation of unit {id}"),
+            Self::TeamPlaced(id, node) => {
+                write!(
+                    f,
+                    "places the team of unit {id} on {node}, a node that runs no team of the org"
+                )
+            }
         }
     }
 }
@@ -236,6 +245,7 @@ pub fn check_agent_change(
         &mut verdict,
     )?;
     check_delegations(before, after, &below, &mut verdict);
+    check_team_nodes(before, after, &mut verdict);
     check_budget(before, after, d)?;
     Ok(verdict)
 }

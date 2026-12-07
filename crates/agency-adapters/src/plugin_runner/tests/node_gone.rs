@@ -48,6 +48,11 @@ impl Process {
             .is_some_and(|(state, start)| start == self.start && state != 'Z' && state != 'X')
     }
 
+    /// Whether it is the same process, stopped by a signal.
+    fn is_stopped(self) -> bool {
+        stat_of(self.pid).is_some_and(|(state, start)| start == self.start && state == 'T')
+    }
+
     fn killed(self) {
         if self.is_running() {
             // SAFETY: signals the process this one was, checked just above.
@@ -96,6 +101,13 @@ fn left_after_the_node(stops_its_reaper: bool) -> Vec<&'static str> {
     let Some(processes) = started(&place.path().join("started"), &mut first) else {
         panic!("the node did not start its command within {STARTS_WITHIN:?}");
     };
+    // The case is a reaper its command stopped while the node was there: the node ends only once the reaper is stopped,
+    // however late the command gets to it after writing what it started.
+    if stops_its_reaper && !stopped_soon(processes[2]) {
+        processes.iter().for_each(|process| process.killed());
+        ended_first(&mut first);
+        panic!("the command did not stop its reaper within {STARTS_WITHIN:?}");
+    }
     processes[3].killed();
     let ended = Instant::now();
     let running = || -> Vec<&'static str> {
@@ -135,6 +147,18 @@ fn started(file: &Path, first: &mut Child) -> Option<Vec<Process>> {
         .collect();
     assert_eq!(processes.len(), STARTED.len(), "the node wrote {text:?}");
     Some(processes)
+}
+
+/// Whether `reaper` is stopped within `STARTS_WITHIN`.
+fn stopped_soon(reaper: Process) -> bool {
+    let waited = Instant::now();
+    while !reaper.is_stopped() {
+        if waited.elapsed() > STARTS_WITHIN {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    true
 }
 
 fn ended_first(first: &mut Child) {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::agent_unit_keys::{AgentDelegation, Arming, Verdict};
+use crate::agent_unit_keys::{is_outside_the_org, AgentDelegation, Arming, Verdict};
 use crate::org::{verify_root_successor, verify_successor, Succession};
 use crate::signed::Sequence;
 
@@ -97,4 +97,39 @@ fn a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm() {
     kani::cover!(arms);
     kani::cover!(!arms && result.is_ok());
     assert_eq!(result.is_err(), arms);
+}
+
+// The origin of a node written as one letter: `a`, `b` and `c` are origins of their own, and anything else (`x`) is no origin.
+// Normalizing an origin is `home_node_origin`'s, checked by its tests and vectors; here the rule reads only whether a node's
+// origin is the origin of a team of the version before.
+fn origin_of_letter(node: &str) -> Option<String> {
+    match node {
+        "a" | "b" | "c" => Some(node.to_owned()),
+        _ => None,
+    }
+}
+
+fn letter(choice: u8) -> &'static str {
+    match choice {
+        0 => "a",
+        1 => "b",
+        2 => "c",
+        _ => "x",
+    }
+}
+
+#[kani::proof]
+#[kani::unwind(5)]
+#[kani::stub(crate::client::home_node_origin, origin_of_letter)]
+fn a_node_is_in_the_org_exactly_when_its_origin_is_the_origin_of_a_team_of_prev() {
+    // The org's nodes are `a` and `b` (the origins of the teams of `prev`); the node is any of `a`, `b`, `c` (an origin no
+    // team of `prev` has) and `x` (no origin).
+    let node: u8 = kani::any();
+    kani::assume(node < 4);
+    let org = vec!["a".to_owned(), "b".to_owned()];
+    let is_outside = is_outside_the_org(letter(node), &org);
+    kani::cover!(is_outside && node == 2);
+    kani::cover!(is_outside && node == 3);
+    kani::cover!(!is_outside && node == 1);
+    assert_eq!(is_outside, node >= 2);
 }
