@@ -92,6 +92,31 @@ rm -f "$work"/annotations-*.json "$work/posted.md"
 run acme/app 265
 case "$(cat "$work/posted.md")" in *"None this week"*) ;; *) fail "a quiet week is not said to be quiet: $(cat "$work/posted.md")" ;; esac
 
+# GitHub answers a server error now and then: the read is made again, and what a failed read printed is not used.
+export GH_RETRY_PAUSE=0
+rm -f "$work/jobs-asked" "$work/posted.md"
+echo "[$(annotation 'rust: after-a-server-error')]" > "$work/annotations-121.json"
+echo 2 > "$work/server-errors-12"
+run acme/app 265 --dry-run
+expect "a read that ended in a server error twice is made a third time" "$status" 0
+expect "the run's jobs are read three times" "$(grep -c '^12$' "$work/jobs-asked")" 3
+case "$output" in *'| `rust: after-a-server-error` | 1 | fix/b |'*) ;; *) fail "the run whose read failed first is not in the list: $output" ;; esac
+case "$output" in *"Server Error"*) fail "a server error that a later read made good is printed: $output" ;; esac
+rm -f "$work/jobs-asked"
+echo 3 > "$work/server-errors-12"
+run acme/app 265
+expect "a read that ends in a server error three times ends the script" "$status" 1
+expect "no read is made a fourth time" "$(grep -c '^12$' "$work/jobs-asked")" 3
+case "$output" in *"HTTP 502"*) ;; *) fail "gh's words are not said: $output" ;; esac
+[ ! -e "$work/posted.md" ] || fail "a week that was not read whole was posted"
+rm -f "$work/jobs-asked" "$work/server-errors-12"
+touch "$work/no-access-12"
+run acme/app 265 --dry-run
+expect "a failure that is not a server error ends the script" "$status" 1
+expect "and is not read again" "$(grep -c '^12$' "$work/jobs-asked")" 1
+case "$output" in *"HTTP 404"*) ;; *) fail "gh's words are not said: $output" ;; esac
+rm -f "$work/no-access-12"
+
 run acme/app
 expect "a missing issue number is a usage error" "$status" 2
 run acme/app 265 --days x
