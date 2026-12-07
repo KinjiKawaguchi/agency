@@ -199,7 +199,7 @@ async fn a_team_its_node_runs_no_more_answers_404_and_one_not_read_yet_503() {
     let replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app"))
+        .load_replica(&id("acme"), &id("app")).unwrap()
         .unwrap();
     assert!(replica.is_not_found, "{replica:?}");
     let (status, answer) = body(view().send().await.unwrap()).await;

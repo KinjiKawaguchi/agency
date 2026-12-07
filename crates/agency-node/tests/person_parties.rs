@@ -149,7 +149,7 @@ async fn a_team_node_elsewhere_names_its_people_and_only_those_this_node_puts_in
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     let named: Vec<&str> = replica
         .person_parties
@@ -189,7 +189,7 @@ async fn a_team_node_that_names_a_person_of_another_team_as_its_own_is_not_belie
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     assert!(
         replica
@@ -310,7 +310,7 @@ async fn a_view_answer_naming_more_than_two_hundred_person_parties_is_not_kept()
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     assert!(
         replica.view.is_none() && replica.error.is_some(),

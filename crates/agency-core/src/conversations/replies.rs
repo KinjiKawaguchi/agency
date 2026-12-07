@@ -77,7 +77,8 @@ pub async fn agent_label(node: &Node, org: &Id, team: &Id, talk_with: &str) -> O
             views::agent_parties(&definition, &hosted),
         ),
         None => {
-            let replica = node.store().load_replica(org, team)?;
+            // A label only words a notice: a replica that cannot be read leaves the notice without one.
+            let replica = node.store().load_replica(org, team).ok()??;
             let parties = views::known_parties(&definition, team, &replica.agent_parties);
             (replica.view?.people, parties)
         }
