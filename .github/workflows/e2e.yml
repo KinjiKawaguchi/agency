@@ -28,6 +28,7 @@ jobs:
   # a quarter of the test time plus one set-up. A test file that is not in web/e2e/timings.json takes the mean time and still runs once.
   browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -90,6 +91,7 @@ jobs:
   # browsers would push out ones that runs use.
   engines:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,6 +124,7 @@ jobs:
   # and its reply across two nodes) are checked here, where the mock node cannot stand for what they cross.
   nodes:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

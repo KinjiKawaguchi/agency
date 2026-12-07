@@ -20,6 +20,7 @@ jobs:
     # A run by hand uses the workflow of the ref it was started from; only main's is the release flow.
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     # The action tags and makes the release (contents) and opens and updates the release pull requests (pull-requests).
     permissions:
       contents: write
@@ -47,6 +48,7 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.prs != ''
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     # The one write is the push of the lock file's commit to the release branch.
     permissions:
       contents: write
