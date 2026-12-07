@@ -53,6 +53,7 @@ public enum Ja {
 
         /// What Face ID says it is for: the action, then the request's title.
         public static func faceIDReason(_ decision: PreparedDecision) -> String {
+            if decision.isNewTicket { return Ja.NewTask.faceIDReason(NodeLabel.shown(decision.title)) }
             let action = decision.isComment ? "コメントを送る" : decision.kind.map(verb) ?? Ja.Tickets.setPriority
             return "\(action): \(NodeLabel.shown(decision.title))"
         }
