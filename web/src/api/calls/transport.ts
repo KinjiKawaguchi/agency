@@ -6,6 +6,8 @@ import type { Target } from '../routes'
 export interface Transport {
   get: <T>(target: Target<`GET ${string}`>, signal?: AbortSignal) => Promise<T>
   post: <T>(target: Target<`POST ${string}`>, body: unknown, keepalive?: boolean) => Promise<T>
+  /** A PUT replaces what is at the route with its body: the write token and JSON, as a POST. */
+  put: <T>(target: Target<`PUT ${string}`>, body: unknown) => Promise<T>
   /** A DELETE has the write token and no body. */
   remove: (target: Target<`DELETE ${string}`>) => Promise<unknown>
 }
