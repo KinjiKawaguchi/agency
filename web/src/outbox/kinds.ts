@@ -13,7 +13,7 @@ export interface KindBehavior<Entry extends OutboxEntry = OutboxEntry> {
   send: (api: ApiClient, entry: Entry) => Promise<unknown>
   draftReturnsTo: DraftReturn
   /** The refusal of the node that the page has words for, when it has any. */
-  refusalOf: (status: number | undefined, reason: string | undefined) => Refusal | undefined
+  refusalOf: (status: number | undefined, reason: string | undefined, code?: string) => Refusal | undefined
   /** What is read again once the node has taken one, so that what it says of it is on the screen. Asked when it is needed, not when the table is made. */
   invalidates: () => ReadonlyArray<readonly string[]>
 }

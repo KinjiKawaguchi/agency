@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
@@ -66,6 +66,41 @@ describe('what a task that did not go says of why, in the tray', () => {
   it.each([400, 409])('keeps the node’s reason when it refused with a %s', async (status) => {
     const row = await tried(() => json({ error: PROBE }, status))
     await waitFor(() => expect(row()).toHaveTextContent(`The node did not accept it: “${PROBE}”`))
+  })
+
+  it.each([400, 409])('says the reason of a refusal with a code it knows in our words, and leaves the node’s sentence out (%s)', async (status) => {
+    const row = await tried(() => json({ error: PROBE, code: 'budgetAlreadySet' }, status))
+    await waitFor(() => expect(row()).toHaveTextContent('The unit already has that weekly budget.'))
+    expect(everythingSaid()).not.toContain(PROBE)
+  })
+
+  it('says a refusal’s reason in Japanese when the node gave a code, and quotes its sentence for a code it does not know', async () => {
+    const known = await tried(() => json({ error: PROBE, code: 'targetsFull' }, 409), 'ja')
+    await waitFor(() => expect(known()).toHaveTextContent('この組織は、すでに持てる数の目標を持っています。'))
+    expect(everythingSaid()).not.toContain(PROBE)
+    window.localStorage.removeItem(OUTBOX_STORAGE_KEY)
+  })
+
+  it('quotes the node’s sentence for a code of a newer node, and for the codes that name no reason', async () => {
+    for (const code of ['aCodeOfANewerNode', 'conflict']) {
+      const row = await tried(() => json({ error: PROBE, code }, 409))
+      await waitFor(() => expect(row()).toHaveTextContent(`The node did not accept it: “${PROBE}”`))
+      window.localStorage.removeItem(OUTBOX_STORAGE_KEY)
+      cleanup()
+    }
+  })
+
+  it('says a kept refusal’s code in our words after a reload, since the entry keeps the code', async () => {
+    const entry = {
+      id: 'e'.repeat(32), org: 'acme', team: 'app', itemKey: 'priority:acme:app:app#20', itemTitle: TASK, text: '', draft: { text: '', choice: 'low' },
+      envelope: { body: { id: 'e'.repeat(32), kind: 'prioritize' }, signer: 'd-000000000000', signature: 'x' }, createdAt: '2026-11-24T12:00:00Z', attempts: 1, phase: 'failed', status: 409,
+      reason: PROBE, code: 'kpiExists',
+    }
+    window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([entry]))
+    renderApp({ path: '/desk', node: createTestNode({ tickets: true, prioritize: true }), enrolled: true })
+    const tray = await screen.findByRole('region', { name: /^Sending/ })
+    await waitFor(() => expect(tray.querySelector('.tray-reason')?.textContent).toBe('The org already has a KPI with that id.'))
+    expect(everythingSaid()).not.toContain(PROBE)
   })
 
   it('says it in Japanese, and the node’s English only as the reason of a refusal', async () => {
