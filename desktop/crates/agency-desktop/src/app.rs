@@ -1,0 +1,142 @@
+//! The app for a node the person signs in to: what the store says decides the first screen, a sign-in leads to the
+//! inbox, and a read that finds the sign-in gone leads back to the sign-in.
+use crate::{
+    inbox::{InboxView, Read, SignInGone},
+    signin::{Bridge, SignInView, SignedIn},
+};
+use desktop_client::{
+    ClientIdentity, NodeOrigin,
+    signin::{CredentialStore, TokenKey, TokenStore},
+};
+use desktop_inbox::{AccountKey, SignInScreen, Start, read_signed_in, start};
+use desktop_words::Words;
+use gpui::{AnyView, Context, FontWeight, Subscription, Task, Window, div, prelude::*};
+use gpui_component::ActiveTheme;
+use std::{sync::Arc, thread};
+
+pub struct AppView {
+    origin: NodeOrigin,
+    words: Words,
+    bridge: Bridge,
+    store: Arc<dyn TokenStore>,
+    shown: Option<AnyView>,
+    task: Option<Task<()>>,
+    subscription: Option<Subscription>,
+}
+
+impl AppView {
+    /// Asks the store what is kept for the node, on a thread of its own, and shows the screen it leads to.
+    pub fn new(
+        origin: NodeOrigin,
+        words: Words,
+        bridge: Bridge,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let store: Arc<dyn TokenStore> = Arc::new(CredentialStore::new(bridge.clone()));
+        let mut view = Self {
+            origin: origin.clone(),
+            words,
+            bridge,
+            store: store.clone(),
+            shown: None,
+            task: None,
+            subscription: None,
+        };
+        // The store is asked through the bridge, which waits for the main thread: a thread of its own, not the
+        // background executor, whose tasks a test runs on the main thread itself.
+        let (sender, answer) = futures::channel::oneshot::channel();
+        thread::spawn(move || {
+            sender.send(start(store.as_ref(), &origin)).ok();
+        });
+        view.task = Some(cx.spawn_in(window, async move |this, cx| {
+            let Ok(first) = answer.await else {
+                return;
+            };
+            this.update_in(cx, |this, window, cx| match first {
+                Start::Screen(screen) => this.show_sign_in(screen, window, cx),
+                Start::Token(key) => this.show_inbox(&key, window, cx),
+            })
+            .ok();
+        }));
+        view
+    }
+
+    fn show_sign_in(&mut self, screen: SignInScreen, window: &mut Window, cx: &mut Context<Self>) {
+        let view = cx.new(|_| {
+            SignInView::new(
+                self.origin.clone(),
+                self.words,
+                screen,
+                self.bridge.clone(),
+                self.store.clone(),
+            )
+        });
+        self.subscription = Some(cx.subscribe_in(
+            &view,
+            window,
+            |this, _, SignedIn(key), window, cx| this.show_inbox(key, window, cx),
+        ));
+        self.shown = Some(view.into());
+        cx.notify();
+    }
+
+    fn show_inbox(&mut self, key: &TokenKey, window: &mut Window, cx: &mut Context<Self>) {
+        let Ok(account) = AccountKey::new(&self.origin.text(), key.account()) else {
+            return self.show_sign_in(SignInScreen::StoreUnreadable, window, cx);
+        };
+        let (origin, store, key) = (self.origin.clone(), self.store.clone(), key.clone());
+        let read: Read = {
+            let (origin, store, key) = (origin, store.clone(), key.clone());
+            Arc::new(move || {
+                let identity = ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?;
+                read_signed_in(&origin, store.clone(), &key, identity)
+            })
+        };
+        let words = self.words;
+        let view = cx.new(|cx| InboxView::signed_in(account, read, words, window, cx));
+        self.subscription =
+            Some(
+                cx.subscribe_in(&view, window, move |this, _, SignInGone, window, cx| {
+                    this.forget(key.clone());
+                    this.show_sign_in(SignInScreen::Expired, window, cx);
+                }),
+            );
+        self.shown = Some(view.into());
+        cx.notify();
+    }
+
+    /// The token that was found gone is forgotten, so that the next start does not read with it again.
+    fn forget(&self, key: TokenKey) {
+        let store = self.store.clone();
+        thread::spawn(move || {
+            // A store that cannot forget it leaves the token, which the next sign-in replaces.
+            let _ = store.discard(&key);
+        });
+    }
+}
+
+impl Render for AppView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        match self.shown.clone() {
+            Some(view) => div().size_full().child(view),
+            None => div()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(cx.theme().background)
+                .text_color(cx.theme().foreground)
+                .child(
+                    div()
+                        .text_2xl()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Agency"),
+                ),
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "app_tests.rs"]
+mod tests;

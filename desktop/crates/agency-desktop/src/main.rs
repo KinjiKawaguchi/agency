@@ -6,9 +6,11 @@
 // A Windows app with no console window; test builds keep theirs so that cargo reads their output.
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
+mod app;
 mod inbox;
 mod launch;
 mod shell;
+mod signin;
 mod smoke;
 mod standard_error;
 mod startup;
@@ -33,13 +35,17 @@ fn main() -> ExitCode {
     match mode {
         Mode::Smoke => smoke::start(),
         // A development run is one that hosted captures check: the renderer's lines go into their logs.
-        Mode::Development { .. } => standard_error::start(),
+        Mode::Development { .. } | Mode::Node { .. } => standard_error::start(),
         Mode::Normal => {}
     }
     Application::new().run(move |cx| {
         gpui_component::init(cx);
         Theme::sync_system_appearance(None, cx);
         if let Mode::Development {
+            is_dark: Some(is_dark),
+            ..
+        }
+        | Mode::Node {
             is_dark: Some(is_dark),
             ..
         } = mode
@@ -76,6 +82,11 @@ fn open_window(mode: Mode, cx: &mut App) {
         ..Default::default()
     };
     let opened = cx.open_window(options, |window, cx| match mode.clone() {
+        Mode::Node { origin, words, .. } => {
+            let bridge = signin::Bridge::serve(signin::System, cx);
+            let app = cx.new(|cx| app::AppView::new(origin, words, bridge, window, cx));
+            cx.new(|cx| Root::new(app, window, cx))
+        }
         // The account stands in for the sign-in step: its inbox read checks discovery first.
         Mode::Development {
             address,

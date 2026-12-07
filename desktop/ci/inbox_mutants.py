@@ -195,6 +195,14 @@ cases = [
     ("signin-name", "signin.rs", "Self::Fresh => \"signin-fresh\",", "Self::Fresh => \"signin-expired\",", "every_state_says_a_sentence_of_its_own_in_each_language_and_has_one_stable_name"),
     ("signin-sentence", "signin.rs", "Self::Expired => words.sign_in_expired().into(),", "Self::Expired => words.sign_in_fresh().into(),", "every_state_says_a_sentence_of_its_own_in_each_language_and_has_one_stable_name"),
     ("signin-cancel", "signin.rs", "SignInError::Cancelled => Self::Fresh,", "SignInError::Cancelled => Self::Failed(SignInFailure::TimedOut),", "each_way_a_sign_in_ends_is_told_by_its_own_state"),
+    ("start-fresh", "start.rs", "Ok(None) => return Start::Screen(SignInScreen::Fresh),", "Ok(None) => return Start::Screen(SignInScreen::Expired),", "a_store_with_nothing_kept_starts_at_the_invitation"),
+    ("start-expired", "start.rs", "Ok(None) => Start::Screen(SignInScreen::Expired),", "Ok(None) => Start::Screen(SignInScreen::Fresh),", "an_account_whose_token_is_gone_starts_at_an_expired_sign_in"),
+    ("start-token", "start.rs", "Ok(Some(_)) => Start::Token(key),", "Ok(Some(_)) => Start::Screen(SignInScreen::Fresh),", "a_kept_token_starts_the_inbox_of_its_account"),
+    ("start-pointer", "start.rs", "return Start::Screen(SignInScreen::StoreUnreadable);", "return Start::Screen(SignInScreen::Fresh);", "a_pointer_that_is_not_an_account_is_an_unreadable_store"),
+    ("start-pointer-error", "start.rs", "Err(error) => return Start::Screen(error.into()),", "Err(_) => return Start::Screen(SignInScreen::Fresh),", "a_store_that_cannot_be_used_or_read_is_told_as_such_at_each_call"),
+    ("start-load-error", "start.rs", "Err(error) => Start::Screen(error.into()),", "Err(_) => Start::Screen(SignInScreen::Expired),", "a_store_that_cannot_be_used_or_read_is_told_as_such_at_each_call"),
+    ("read-no-token", "start.rs", "Ok(None) => Err(Error::Redirect),", "Ok(None) => Err(Error::Transport),", "a_read_without_a_token_is_the_nodes_redirect_and_one_the_store_cannot_give_is_no_unreachable_node"),
+    ("read-store", "start.rs", "Err(_) => Err(Error::InvalidIdentity),", "Err(_) => Err(Error::Transport),", "a_read_without_a_token_is_the_nodes_redirect_and_one_the_store_cannot_give_is_no_unreachable_node"),
 ]
 
 

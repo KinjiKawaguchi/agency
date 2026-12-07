@@ -16,7 +16,10 @@ desktop-inbox = { path = "../desktop-inbox" }
 desktop-words = { path = "../desktop-words" }
 gpui.workspace = true
 gpui-component.workspace = true
+anyhow = "1"
+futures = "0.3"
 log = "0.4.35"
+url = "2"
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
