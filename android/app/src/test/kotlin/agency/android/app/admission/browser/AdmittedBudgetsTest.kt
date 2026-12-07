@@ -10,26 +10,31 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Each budget route's answer belongs to the admission and delegate that asked it, as the progress read's. */
+/** Each budget and funding route's answer belongs to the admission and delegate that asked it, as the progress read's. */
 class AdmittedBudgetsTest {
-    private val routes: List<(BudgetReads) -> BudgetRead<*>> = listOf({ it.team("acme", "app") }, { it.units("acme") })
+    /** Each route takes its reader from one admission's organizations, and reads when called. */
+    private val routes: List<(Organizations) -> () -> BudgetRead<*>> = listOf(
+        { o -> val reader = o.budgets!!; { reader.team("acme", "app") } },
+        { o -> val reader = o.budgets!!; { reader.units("acme") } },
+        { o -> val reader = o.funding!!; { reader.access() } },
+        { o -> val reader = o.funding!!; { reader.org("acme") } })
 
     @Test fun delegateReplacementUnderSameLeaseStopsOldReadsAndNewReadsWork() = routes.forEach { read ->
         val f = Fixture()
-        val old = f.active.organizations().budgets!!
+        val old = read(f.active.organizations())
         f.active.restore(f.node())
-        assertEquals(BudgetRead.Failed(Failure.NOT_ADMITTED), read(old))
+        assertEquals(BudgetRead.Failed(Failure.NOT_ADMITTED), old())
         assertEquals(0, f.calls)
-        assertTrue(read(f.active.organizations().budgets!!) is BudgetRead.Ready)
+        assertTrue(read(f.active.organizations())() is BudgetRead.Ready)
         assertEquals(1, f.calls); assertFalse(f.active.needsSignIn())
     }
 
     @Test fun disconnectOrReplacementDuringTheReadCannotPublish() = routes.forEach { read ->
         for (disconnect in listOf(true, false)) {
             val f = Fixture()
-            val reader = f.active.organizations().budgets!!
+            val reader = read(f.active.organizations())
             f.during = { if (disconnect) f.lifecycle.forget(f.address) else f.active.restore(f.node()) }
-            assertEquals(BudgetRead.Failed(Failure.NOT_ADMITTED), read(reader))
+            assertEquals(BudgetRead.Failed(Failure.NOT_ADMITTED), reader())
             if (!disconnect) assertFalse(f.active.needsSignIn())
         }
     }
@@ -37,7 +42,7 @@ class AdmittedBudgetsTest {
     @Test fun onlyAnAdmissionFailureExpiresTheCredential() = routes.forEach { read ->
         for (reason in listOf(Failure.TRANSPORT, Failure.NOT_ADMITTED)) {
             val f = Fixture(); f.reason = reason
-            assertEquals(BudgetRead.Failed(reason), read(f.active.organizations().budgets!!))
+            assertEquals(BudgetRead.Failed(reason), read(f.active.organizations())())
             assertEquals(reason == Failure.NOT_ADMITTED, f.active.needsSignIn())
         }
     }
@@ -62,6 +67,12 @@ class AdmittedBudgetsTest {
                         BudgetPart(1.0, null, BudgetState.OK, false), BudgetPart(1.0, null, BudgetState.OK, false)))
                     override fun units(org: String) = answer(UnitBudgets("acme", "2026-11-23", "2026-11-24T12:00:00Z",
                         UnitBudget(null, 1.0, null, null, false, null, false), emptyList()))
+                }
+                override val funding = object : FundingReads {
+                    override val offersOrgProgress = true
+                    override fun access() = answer(Unit)
+                    override fun org(org: String) = answer(BudgetFunding(listOf(NodeFunding("https://example.test", "home", true,
+                        NodeFundingState.Read(emptyList()))), emptyList()))
                 }
             }
         }

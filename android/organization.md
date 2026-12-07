@@ -83,6 +83,27 @@ which is kept as the node wrote it so that it joins with the tickets. Anything e
 read. A project the answer does not list moved in no window. `unavailable` and `cut` keep the
 team ids; the node's reasons are not kept, since no screen says them.
 
+## Funding reads
+
+`FundingReads` reads the owner's funding for the Budget tab from the admitted home node only
+(docs/protocol.md "The owner's view: `GET /api/funding`" and "Progress"): `org` reads the funding
+overview and the home node's thresholds of `GET /api/orgs/<org>/progress?days=7` (capability
+`orgProgress`), and `access` asks `GET /api/funding` whether the owner's funding is there at all,
+for a node that does not list `orgProgress`. Both are the owner's alone: the node answers anyone
+else 403. A guest is not asked, nor is an org the account does not have; a 403 or 404 is `Denied`
+and that route is not asked again for that org in this session. Other failures carry only a fixed
+failure kind and may be read again. Both go through the admission boundary (`AdmittedFunding`,
+spec/android-organization-reads).
+
+Each answer is checked whole before any of it is drawn, as the web's `readBudgetFunding` checks
+it: every node is listed once by origin and exactly one is the home node; a node is `read` with
+its sources, `notShown`, `notOffered` with the release it names, or `unreachable` with a reason
+(not kept: no screen says it); each source is listed once, of kind `subscription` or `apiKey`,
+with at most one window of each name and that name's length; a use is a whole percent up to 1000,
+a forecast the node's own status, and a time a wire timestamp; a threshold is a whole percent from
+1 to 100, once for each source. Labels, ids and the sources another node reports the same account
+as are kept as the node gave them; a screen makes them printable. Anything else fails the read.
+
 ## Budget reads
 
 `BudgetReads` reads this week's spend against the weekly budgets from the admitted home node
