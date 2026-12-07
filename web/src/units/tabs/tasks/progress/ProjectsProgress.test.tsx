@@ -106,13 +106,13 @@ describe('the progress of each project on the tasks tab', () => {
   it('says when a team of the unit did more than the node reads at once', async () => {
     const cut = { org: 'acme', generatedAt: NOW.toISOString(), windowHours: [1, 3, 5, 12, 24], projects: [], unavailable: [], cut: ['app'] }
     await showProjects({ projectProgress: true }, () => json(cut))
-    expect(within(await bars()).getByText(/its oldest hours count less than happened/)).toBeInTheDocument()
+    expect(within(await bars()).getByText(/the oldest hours show less than happened/)).toBeInTheDocument()
   })
 
   it('says nothing of a cut team that is not of the unit', async () => {
     const cut = { org: 'acme', generatedAt: NOW.toISOString(), windowHours: [1, 3, 5, 12, 24], projects: [], unavailable: [], cut: ['site'] }
     await showProjects({ projectProgress: true }, () => json(cut))
-    expect(within(await bars()).queryByText(/its oldest hours count less than happened/)).not.toBeInTheDocument()
+    expect(within(await bars()).queryByText(/the oldest hours show less than happened/)).not.toBeInTheDocument()
   })
 
   it('shows the failure and a reload in place of the rows when the read fails, and the bars once it works', async () => {
