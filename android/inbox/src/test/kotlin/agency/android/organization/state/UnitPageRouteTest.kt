@@ -44,6 +44,11 @@ class UnitPageRouteTest {
         try {
             assertTrue(started.await(5, TimeUnit.SECONDS))
             compose.onNodeWithText("Units").performClick()
+            // The reads end only once the page is gone and nothing waits to be drawn: the test rule resumes a read on the thread it
+            // ends on and applies the pending changes there, so a read that ends while the close is drawn would touch the views from
+            // that thread.
+            compose.waitForIdle()
+            compose.onNodeWithTag("unit-page").assertDoesNotExist()
         } finally { release.countDown() }
         assertTrue(completed.await(5, TimeUnit.SECONDS))
         compose.waitForIdle()
