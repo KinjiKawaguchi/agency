@@ -38,7 +38,8 @@ class TheWrapperCache(unittest.TestCase):
             with self.subTest(f'{name} {job}'):
                 wrappers = [step for step in caches if step['with']['key'].startswith('gradle-wrapper-')]
                 self.assertEqual(len(wrappers), 1)
-                self.assertRegex(wrappers[0]['with']['path'], r'^(~|\$\{\{ env\.GRADLE_USER_HOME \}\})/(\.gradle/)?wrapper$')
+                # The path as written decides the entry that is found: `~/.gradle/wrapper` and `/home/runner/.gradle/wrapper` are two entries of one key.
+                self.assertEqual(wrappers[0]['with']['path'], '${{ env.GRADLE_USER_HOME }}/wrapper')
                 for step in caches:
                     if step['with']['key'].startswith('android-'):
                         self.assertNotIn('wrapper', step['with']['path'], 'the dependencies are one entry, the wrapper another')
@@ -54,12 +55,12 @@ class TheWrapperCache(unittest.TestCase):
         self.assertEqual({(ROOT / path).read_bytes() for path in files}.__len__(), 1, f'{sorted(files)} must have the same content, or the jobs would not share the entry')
 
     def test_the_jobs_that_share_the_entry_have_the_same_gradle_home_because_a_cache_is_found_by_its_path(self) -> None:
-        # android-client.yml uses the default, ~/.gradle; the others name it.
         for name in GRADLE_WORKFLOWS:
             text = (WORKFLOWS / name).read_text()
-            for line in re.findall(r"GRADLE_USER_HOME=%s/([^\\]+)\\n' \"([^\"]+)\"", text):
-                with self.subTest(name):
-                    self.assertEqual(line, ('.gradle', '$HOME'))
+            found = re.findall(r"GRADLE_USER_HOME=%s/([^\\]+)\\n' \"([^\"]+)\"", text)
+            with self.subTest(name):
+                self.assertTrue(found, 'the workflow names the home of Gradle')
+                self.assertTrue(all(line == ('.gradle', '$HOME') for line in found))
 
 
 if __name__ == '__main__':
