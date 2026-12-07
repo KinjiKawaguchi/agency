@@ -236,6 +236,7 @@ capabilities! {
     AgentMessages "agentMessages" Feature r#"Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations` and one conversation), and the push kind `reply` (see "Messages to agents" and "Push notifications" in protocol.md). A client offers "Talk to" and registers `reply` only toward a node that lists it; an older node refuses `reply` in `events` (400)."#;
     AgentTools "agentTools" Feature r#"An agent's tools on the node's own machine, which `agency mcp` calls over loopback: `POST /api/orgs/<org>/teams/<team>/agents/<name>/ask`, `reply` and `talk-reply`, and `GET .../requests` and `.../directory` (see "Agents' tools" in protocol.md). `agency mcp` refuses to start toward a node that does not list it."#;
     AgentUnitKeys "agentUnitKeys" SignedField r#"An agent-held delegation: `root.agentDelegations` (a unit, the agent that holds its key, the key, the ids in its reach, `until`, the budget ceiling and the limits), `addedBy` on the units, agents and external parties the key adds, `retiredAgents`, and the `note` of the version it signs; the agent-key route `org-version`, the held `unitChange` and the `unit` notice (see "An agent-held delegation" in protocol.md). The root's node sets a delegation only when every node of the org lists it."#;
+    AgentUnitTeamNodes "agentUnitTeamNodes" SignedField r#"The rule that a version of an agent's unit key which places a team on a node that runs no team of the org (the version it follows decides) is the root's to sign: the node refuses it as a version of that key, however it was marked (agency#3525; see "An agent-held delegation" in protocol.md). It is used by every org with a delegation, so the root's node sets a delegation only when every node of the org lists it: a node without it would take such a version as marked."#;
     AimChanges "aimChanges" Feature r#"The owner's app sets or takes out the aim of a project (`teams[].plan.aims`): `POST /api/orgs/<org>/teams/<team>/aims` and `POST …/aims/clear`, which the root's node holds for `agency root-sign` like a device change (see "An aim, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `orgAims`, which says that every node of the org reads aims in a version."#;
     AndroidAppLinks "androidAppLinks" Feature r#"The Android app's sign-in: `GET /.well-known/assetlinks.json` from `access.androidApp`, and the handoff's `via=link` for it (see "App sign-in" in protocol.md). It says the release knows them, not that the owner set `access.androidApp`: until then the file answers 404 and the link opens in the browser."#;
     AppliedDecisions "appliedDecisions" Feature r#"The lasting record of the decisions a team's node applied, for the node's owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints (see "The decision record" in protocol.md)."#;
@@ -340,6 +341,9 @@ impl Capability {
         if !root.agent_delegations.is_empty() || !definition.retired_agents.is_empty() || has_added
         {
             used.insert(Capability::AgentUnitKeys);
+        }
+        if !root.agent_delegations.is_empty() {
+            used.insert(Capability::AgentUnitTeamNodes);
         }
         if root.sequencer.is_some() || !root.delegations.is_empty() {
             used.insert(Capability::UnitKeys);
@@ -846,6 +850,18 @@ mod tests {
             AccountKey::from_seed([1; 32]).public(),
         )];
         assert!(needs(&delegated), "a delegation");
+        let needs_placing = |definition: &OrgDefinition| {
+            Capability::used_by(definition).contains(&Capability::AgentUnitTeamNodes)
+        };
+        assert!(
+            needs_placing(&delegated),
+            "a delegation: a node without the rule on the placing of teams takes a version that breaks it as marked"
+        );
+        assert!(!needs_placing(&in_units()), "an org with no delegation");
+        assert!(
+            !needs_placing(&in_units().with_retired_agents(vec![id("old")])),
+            "a retired agent id alone leaves no version for the rule to judge"
+        );
         assert!(
             needs(&in_units().with_retired_agents(vec![id("old")])),
             "a retired agent id"
