@@ -80,14 +80,6 @@ impl HttpPeers {
         Self { routes, ..self }
     }
 
-    /// Sends `request`; an error names the node as it was asked for (`PeerRoutes::as_named`).
-    async fn send(&self, request: reqwest::RequestBuilder) -> reqwest::Result<reqwest::Response> {
-        request
-            .send()
-            .await
-            .map_err(|error| self.routes.as_named(error))
-    }
-
     /// The address of `path` on `node`, or why this node does not connect to `node`.
     fn url(&self, node: &str, path: &str) -> Result<String, PeerError> {
         if !self.allows_local && names_a_local_place(node) {
@@ -226,7 +218,10 @@ impl HttpPeers {
         body: &B,
     ) -> Result<T, PeerError> {
         answer(
-            self.send(self.http.post(self.url(node, path)?).json(body))
+            self.http
+                .post(self.url(node, path)?)
+                .json(body)
+                .send()
                 .await,
         )
         .await
@@ -242,7 +237,7 @@ impl HttpPeers {
         for (name, value) in read_headers(auth) {
             request = request.header(name, value);
         }
-        answer(self.send(request).await).await
+        answer(request.send().await).await
     }
 }
 
@@ -262,7 +257,7 @@ impl Peers for HttpPeers {
         if let Some(tag) = have.filter(|tag| is_tag(tag)) {
             request = request.header(reqwest::header::IF_NONE_MATCH, format!("\"{tag}\""));
         }
-        let response = self.send(request).await.map_err(unreachable)?;
+        let response = request.send().await.map_err(unreachable)?;
         if response.status() == reqwest::StatusCode::NOT_MODIFIED {
             return Ok(ViewRead::Unchanged);
         }
@@ -357,12 +352,11 @@ impl Peers for HttpPeers {
             DefinitionAccess::Signed(auth) => self.get_signed(node, path, auth).await,
             DefinitionAccess::InviteCode(code) => {
                 answer(
-                    self.send(
-                        self.http
-                            .get(self.url(node, path)?)
-                            .header(INVITE_CODE, code),
-                    )
-                    .await,
+                    self.http
+                        .get(self.url(node, path)?)
+                        .header(INVITE_CODE, code)
+                        .send()
+                        .await,
                 )
                 .await
             }
@@ -408,7 +402,7 @@ impl Peers for HttpPeers {
         for (name, value) in read_headers(auth) {
             request = request.header(name, value);
         }
-        let _: serde_json::Value = answer(self.send(request).await).await?;
+        let _: serde_json::Value = answer(request.send().await).await?;
         Ok(())
     }
 
@@ -474,7 +468,7 @@ impl Peers for HttpPeers {
     }
 
     async fn get_join(&self, node: &str, path: &str) -> Result<RootAnswer, PeerError> {
-        answer::<RootWire>(self.send(self.http.get(self.url(node, path)?)).await)
+        answer::<RootWire>(self.http.get(self.url(node, path)?).send().await)
             .await
             .map(RootWire::into_answer)
     }

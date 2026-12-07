@@ -232,8 +232,8 @@ pub async fn node_reading_through_the_cache(
 
 /// What makes a node the same on every run: its account key comes from `seed` and its random values count up, so
 /// keys, signatures and ids repeat. A node `known_as` a URL keeps that URL, and so the documents that hold it, the
-/// same on every run, while it listens on a port the system hands out: the nodes it and `reaching` name are
-/// connected to where they listen (`PeerRoutes`).
+/// same on every run, while it listens on a port the system hands out: the nodes `reaching` names are connected
+/// to where they listen (`PeerRoutes`).
 struct Seeded {
     seed: u8,
     known_as: Option<String>,
@@ -298,7 +298,6 @@ async fn node_from(
     let peers_reached_at: Vec<_> = seeded
         .iter()
         .flat_map(|seeded| seeded.reaching.iter().cloned())
-        .chain(known_as.clone().map(|url| (url, listens_at.clone())))
         .collect();
     let data = DataDir::new(dir.path().join("node"));
     data.create_key().unwrap();
