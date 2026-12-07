@@ -1,5 +1,17 @@
 import Foundation
 
+/// What the person does once a locked Face ID is back: a message that was being sent is sent again; a change of devices is tried again.
+public enum SigningRetry: Equatable, Sendable {
+    case send, tryAgain
+
+    var words: String {
+        switch self {
+        case .send: "もう一度送ってください。"
+        case .tryAgain: "もう一度試してください。"
+        }
+    }
+}
+
 /// Why the device key did not sign, as the signer says it to the screens: the system's own error is mapped once, at the signer, so that no screen shows the system's words or
 /// takes a cancelled confirmation for a failure.
 public enum SigningFailure: Error, Equatable, Sendable {
@@ -47,14 +59,17 @@ public enum SigningFailure: Error, Equatable, Sendable {
 
     static let localAuthenticationDomain = "com.apple.LocalAuthentication"
 
-    /// What a screen says of it, or `nil` when a cancelled confirmation says nothing.
-    public var words: String? {
+    /// What a screen says of it, or `nil` when a cancelled confirmation says nothing. `retry` ends the sentence of a lock: what the person does once Face ID is back.
+    public func words(retry: SigningRetry = .send) -> String? {
         switch self {
         case .cancelled: nil
-        case .biometryLocked(let biometry, let device): Ja.Failure.biometryLocked(biometry: biometry.name, device: device.name)
+        case .biometryLocked(let biometry, let device): Ja.Failure.biometryLocked(biometry: biometry.name, device: device.name, retry: retry)
         case .other: Ja.Failure.couldNotSign
         }
     }
+
+    /// What a screen says of it for a message or a decision that was being sent.
+    public var words: String? { words() }
 
     /// Whether `error` is a cancelled confirmation, which no screen shows.
     public static func isCancelled(_ error: Error) -> Bool {
