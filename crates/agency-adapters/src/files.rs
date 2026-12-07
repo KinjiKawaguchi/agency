@@ -627,8 +627,8 @@ impl BoundReaderStore for DataDir {
 }
 
 impl ReplicaStore for DataDir {
-    fn load_replica(&self, org: &Id, team: &Id) -> Option<Replica> {
-        read_json(
+    fn load_replica(&self, org: &Id, team: &Id) -> Result<Option<Replica>> {
+        read_one_strict(
             &self
                 .dir("replicas")
                 .join(org.as_str())

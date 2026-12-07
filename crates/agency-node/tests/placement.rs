@@ -120,7 +120,7 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
         alice
             .node
             .store()
-            .load_replica(&id("acme"), &id("app"))
+            .load_replica(&id("acme"), &id("app")).unwrap()
             .is_none(),
         "no replica of a team that runs here"
     );

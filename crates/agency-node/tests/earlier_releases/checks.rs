@@ -152,6 +152,8 @@ fn check_replicas(store: &dyn ReplicaStore, data: &Path) -> Result<(), String> {
             let (org, team) = (id(&file_name(&org_dir))?, id(&stem(&path))?);
             let replica = store
                 .load_replica(&org, &team)
+                .ok()
+                .flatten()
                 .ok_or_else(|| format!("the replica of {org}/{team} does not read"))?;
             let view = replica
                 .view

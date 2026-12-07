@@ -35,7 +35,7 @@ async fn invite_join_replica_and_signed_decision() {
     let replica: Replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app"))
+        .load_replica(&id("acme"), &id("app")).unwrap()
         .unwrap();
     assert_eq!(replica.error, None);
     assert_eq!(replica.view.unwrap().requests[0].id, "r-1");
@@ -72,7 +72,7 @@ async fn decisions_wait_while_the_team_node_sleeps_and_arrive_after() {
     let replica: Replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app"))
+        .load_replica(&id("acme"), &id("app")).unwrap()
         .unwrap_or_default();
     assert!(
         replica.error.is_some(),
@@ -126,7 +126,7 @@ async fn refuses_strangers_tampering_reused_invites_and_fake_nodes() {
     assert!(carol
         .node
         .store()
-        .load_replica(&id("acme"), &id("app"))
+        .load_replica(&id("acme"), &id("app")).unwrap()
         .is_none());
     let mut request = http.get(format!("{}/fed/v1/teams/acme/app/view", alice.url()));
     let auth = sign_read(

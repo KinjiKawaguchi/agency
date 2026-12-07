@@ -53,7 +53,7 @@ fn groups(node: &Node) -> Result<Vec<Group>> {
         {
             let replica = node
                 .store()
-                .load_replica(&definition.org, &place.id)
+                .load_replica(&definition.org, &place.id)?
                 .unwrap_or_default();
             by_node
                 .entry(place.node.clone())

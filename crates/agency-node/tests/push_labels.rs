@@ -91,7 +91,7 @@ async fn a_request_of_a_team_elsewhere_is_named_by_the_definitions_label_never_i
     let replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app"))
+        .load_replica(&id("acme"), &id("app")).unwrap()
         .unwrap();
     assert_eq!(
         replica.view.unwrap().label,

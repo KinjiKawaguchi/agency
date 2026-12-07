@@ -243,16 +243,16 @@ async fn waiting_in(
     definition: &OrgDefinition,
     team: &Id,
     is_hidden: bool,
-) -> Vec<Candidate> {
+) -> Result<Vec<Candidate>> {
     let org = &definition.org;
     let Some(person) = definition.member(&node.account()) else {
-        return vec![];
+        return Ok(vec![]);
     };
     if let Some(hosted) = node.hosted(org, team) {
-        return waiting_in_hosted(node, definition, &hosted, &person.id, is_hidden).await;
+        return Ok(waiting_in_hosted(node, definition, &hosted, &person.id, is_hidden).await);
     }
     let (view, mine) = {
-        let replica = node.store().load_replica(org, team).unwrap_or_default();
+        let replica = node.store().load_replica(org, team)?.unwrap_or_default();
         let Replica {
             view,
             viewer,
@@ -260,7 +260,7 @@ async fn waiting_in(
             ..
         } = replica;
         let Some(view) = view else {
-            return vec![];
+            return Ok(vec![]);
         };
         let reader = Reader::Remote {
             viewer: viewer.as_deref(),
@@ -271,10 +271,10 @@ async fn waiting_in(
     };
     let label = team_label(definition, team);
     let requests = view.requests.iter();
-    requests
+    Ok(requests
         .filter(|request| mine.contains(&request.id))
         .map(|request| waiting(org, team, &label, request, is_hidden))
-        .collect()
+        .collect())
 }
 
 /// Requests that are `person`'s to decide in a team on this node, by the same rule as `TeamSnapshot.mine`.
@@ -306,7 +306,7 @@ async fn waiting_for_owner(node: &Node, is_hidden: bool) -> Result<Vec<Candidate
     let mut all = vec![];
     for doc in node.store().read_orgs()? {
         for place in doc.body.teams() {
-            all.extend(waiting_in(node, &doc.body, &place.id, is_hidden).await);
+            all.extend(waiting_in(node, &doc.body, &place.id, is_hidden).await?);
         }
     }
     Ok(all)
