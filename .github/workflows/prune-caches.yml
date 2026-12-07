@@ -6,8 +6,8 @@ name: prune-caches
 # the limit with generations that nobody reads, and the cache that goes is whichever is oldest, not the one that is of no use. A pull request or a train builds on a merge with today's
 # main and restores the newest entry of its key's prefix; the second one serves only a run on an older main. A save is the post step of the job that makes it, which no step of the
 # same job comes after, and a run that starts after another workflow ends (`workflow_run`) is a trigger that zizmor refuses. So it runs on each push to main, as a workflow of its own
-# that waits for main.yml's run of the same commit to end before it prunes (main's checks are not touched: this run is not one of the commit's checks, and nothing waits for it);
-# the entries that the push replaced are gone when that run ends. Every half hour and by hand it runs as well, as a backstop for a push whose run did not start or did not end in time:
+# that prunes every 20 seconds while main.yml's run of the same commit goes on and once more when it has ended (main's checks are not touched: this run is not one of the commit's
+# checks, and nothing waits for it); the entries that the push replaced are gone when that run ends. Every half hour and by hand it runs as well, as a backstop for a push whose run did not start or did not end in time:
 # the schedule alone was left out for 7 hours once, and the native build lost its Rust cache to the eviction that followed.
 
 on:
@@ -40,9 +40,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The saves of main's run are the post steps of its jobs: they are in the cache when the run has ended, cancelled by a newer push or not. A run that does not appear in two
-      # minutes (or whose wait fails) is not waited for: the older entries go at once, and the backstop takes the rest.
-      - name: Wait for main's run of this commit to end
+      # The saves of main's run are the post steps of its jobs, and each is in the cache when its job ends: the entries it replaces are deleted from then on, every 20 seconds while main's
+      # run goes, so that the old and the new generation of the big Rust caches do not exist together for the length of the run (the two desktop entries were saved 30 seconds apart, and
+      # the repository's caches passed 10 GB, where GitHub evicts the entry read least recently: agency#3471). The loop deletes only what a newer entry of the same kind replaced, so it
+      # may run at any time; its calls are a list of the caches and the status of the run, six a minute. A run that does not appear in two minutes (or whose status cannot be read) is
+      # not waited for: the older entries go at once, and the backstop takes the rest.
+      - name: Delete the replaced entries while main's run of this commit goes on
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,8 +62,13 @@ jobs:
             echo "main.yml has no run of $COMMIT after two minutes: pruning without waiting."
             exit 0
           fi
-          echo "Waiting for main.yml run $run_id of $COMMIT to end."
-          gh run watch "$run_id" --repo "$REPO" --interval 30 > /dev/null || echo "The wait for run $run_id failed: pruning now."
+          echo "Pruning while main.yml run $run_id of $COMMIT goes on."
+          while true; do
+            status="$(gh run view "$run_id" --repo "$REPO" --json status --jq .status)" || { echo "The status of run $run_id cannot be read: pruning now."; break; }
+            [ "$status" = completed ] && break
+            python3 -I -B scripts/ci/prune_caches.py --repo "$REPO" | grep '^deleting ' || true
+            sleep 20
+          done
       - name: Delete the older entries of each cache and check what is left against the budget
         env:
           GH_TOKEN: ${{ github.token }}
