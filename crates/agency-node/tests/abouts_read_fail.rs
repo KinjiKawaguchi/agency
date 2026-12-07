@@ -74,7 +74,7 @@ async fn a_read_of_another_node_is_not_signed_while_what_was_kept_of_it_cannot_b
 async fn the_reads_of_the_other_nodes_fail_and_write_nothing_over() {
     let (alice, url, _) = alice_with_abouts_broken().await;
 
-    let error = refresh(&alice.node, &alice.node.store().load_org(&id("acme")).unwrap().body).await.unwrap_err();
+    let error = refresh(&alice.node, &alice.node.store().load_org(&id("acme")).unwrap().unwrap().body).await.unwrap_err();
     names_the_file(&error.message, "about/acme.json");
     assert!(is_kept(&alice), "the pass did not write over it");
 
