@@ -59,12 +59,16 @@ public final class DiagnosticReporter {
         waiting = (try? storage.load()) ?? []
     }
 
-    /// Keeps what MetricKit gave and sends it, when it can be sent. What the node would drop is left out.
+    /// Keeps what MetricKit gave and sends it, when it can be sent. What the node would drop is left out, and so is what already waits: the system gives a payload again
+    /// when a delivery was missed.
     public func receive(_ inputs: [DiagnosticInput]) async {
         let at = now()
         let made = inputs.compactMap { DiagnosticMapper.entry(from: $0, now: at) }
-        guard !made.isEmpty, !standing().isGuest else { return await send() }
-        waiting = Array((waiting + made).suffix(Self.maxWaiting))
+        let new = made.reduce(into: [DiagnosticEntry]()) { kept, entry in
+            if !waiting.contains(entry), !kept.contains(entry) { kept.append(entry) }
+        }
+        guard !new.isEmpty, !standing().isGuest else { return await send() }
+        waiting = Array((waiting + new).suffix(Self.maxWaiting))
         keep()
         await send()
     }
