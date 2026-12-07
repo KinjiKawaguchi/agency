@@ -168,6 +168,13 @@ public final class DevicesStore {
     /// Whether a device can be removed from here: this build has a way to, and the node's list has been read.
     public var offersRemoval: Bool { remover != nil && list != nil }
 
+    /// The way to fix a key the team does not take, from the node's list as last read: `nil` until it is read, and when it does not hold this device.
+    public var custodyFix: CustodyFix? {
+        // `list` is not observed: reading `isLoaded` and `rows`, which are set with it, is what makes a view that reads this draw again when the list is read.
+        guard isLoaded, !rows.isEmpty, let list else { return nil }
+        return CustodyFix(list, ownKey: ownKey)
+    }
+
     /// What removing this device comes to, from the node's list as last read.
     public func removalPlan(for row: DeviceFacts.Row) -> DeviceRemovalPlan? {
         list.map { DeviceRemovalPlan(for: row, in: $0, ownKey: ownKey, keptDecisions: keptDecisions(row.id)) }

@@ -51,7 +51,7 @@ struct TalkRefusalCaptureTests {
         #expect(sentences.count == 7 && Set(sentences).count == 7, "each of the seven messages has its own line")
         #expect(sentences.allSatisfy { !$0.replacingOccurrences(of: "iPhone", with: "").unicodeScalars.contains { $0.isASCII && $0.properties.isAlphabetic } }, "a line is in Japanese, with no word of the node's English")
         for scheme in [ColorScheme.light, .dark] {
-            let view = ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in }, onWriteAgain: { _ in }, onSeeAgents: {}).padding(Theme.gutter)
+            let view = ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in }, onWriteAgain: { _ in }, onSeeAgents: {}, onHowToFix: {}).padding(Theme.gutter)
             let phone = Snapshot.capture("talk-refusals", view, scheme: scheme)
             #expect(!phone.png.isEmpty && phone.size.width == Snapshot.phoneWidth, "the refusals fit a phone")
             let wide = Snapshot.capture("talk-refusals", view, scheme: scheme, width: 720)
