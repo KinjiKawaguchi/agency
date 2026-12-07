@@ -81,6 +81,33 @@ describe('a value that would not stay one path segment', () => {
     await expect(api.conversation('acme', '.', 'lead')).rejects.toThrow(UnsafeSegment)
     expect(seen).toEqual([])
   })
+
+  it('leaves what a module gives that is not an object of calls as it is: a promise, nothing, a text', () => {
+    const api = createApiClient(() => Promise.reject(new Error('not sent')))
+    const promise = Promise.resolve('made at once')
+    expect(api.calls(() => promise)).toBe(promise)
+    expect(api.calls(() => null)).toBeNull()
+    expect(api.calls(() => 'a text')).toBe('a text')
+    expect(api.calls(() => 7)).toBe(7)
+  })
+
+  it('makes each call of an object of calls fail as a call: a rejection of an error, also for what is thrown that is not one', async () => {
+    const api = createApiClient(() => Promise.reject(new Error('not sent')))
+    const calls = api.calls(() => ({
+      broken: (): Promise<string> => {
+        throw new Error('before it asked')
+      },
+      odd: (): Promise<string> => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        throw 'a text, not an error'
+      },
+      fine: (word: string) => Promise.resolve(`${word}!`),
+    }))
+    await expect(calls.broken()).rejects.toThrow('before it asked')
+    await expect(calls.odd()).rejects.toBeInstanceOf(Error)
+    await expect(calls.odd()).rejects.toMatchObject({ message: 'a text, not an error' })
+    await expect(calls.fine('yes')).resolves.toBe('yes!')
+  })
 })
 
 /** What the client asks for, as the node sees it: the method and the path with its query. */

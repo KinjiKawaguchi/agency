@@ -115,8 +115,8 @@ impl ConversationStore for DataDir {
         write_json(&self.conversation_path(org, team), records)
     }
 
-    fn conversation_reads(&self) -> Option<ConversationReads> {
-        read_json(&self.root().join(CONVERSATION_READS))
+    fn conversation_reads(&self) -> Result<Option<ConversationReads>> {
+        read_one_strict(&self.root().join(CONVERSATION_READS))
     }
 
     fn save_conversation_reads(&self, reads: &ConversationReads) -> Result<()> {
@@ -171,5 +171,71 @@ impl ConversationStore for DataDir {
 
     fn save_agent_message_copies_dropped(&self, org: &Id, tally: &[DroppedCopies]) -> Result<()> {
         write_json(&self.agent_messages_path(org, "copies-dropped.json"), tally)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    /// A data directory holding `bytes` as its read marks.
+    fn holding(bytes: &[u8]) -> (tempfile::TempDir, DataDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path().to_path_buf());
+        std::fs::write(data.root().join(CONVERSATION_READS), bytes).unwrap();
+        (dir, data)
+    }
+
+    /// Text that is often JSON, and often JSON close to the marks: a mark with a field of another type, a list, a
+    /// number, cut short or not.
+    fn content() -> impl Strategy<Value = Vec<u8>> {
+        let near = prop_oneof![
+            Just(r#"{"since":"2026-12-01T00:00:00Z","marks":{"acme/app/lead":{"id":"r-1","seq":"3"}}}"#.to_owned()),
+            Just(r#"{"since":"2026-12-01T00:00:00Z","marks":{"acme/app/lead":{"id":"r-1","seq":3}}}"#.to_owned()),
+            Just(r#"{"since":"2026-12-01T00:00:00Z"}"#.to_owned()),
+            Just(r#"{"marks":{}}"#.to_owned()),
+            Just("[]".to_owned()),
+            Just("3".to_owned()),
+        ];
+        prop_oneof![
+            (near, any::<usize>()).prop_map(|(text, cut)| {
+                let bytes = text.into_bytes();
+                let end = if cut % 2 == 0 {
+                    bytes.len()
+                } else {
+                    cut % (bytes.len() + 1)
+                };
+                bytes[..end].to_vec()
+            }),
+            proptest::collection::vec(any::<u8>(), 0..64),
+        ]
+    }
+
+    proptest! {
+        /// Whatever the file holds, the marks are read only when the file parses as marks; any other content is an
+        /// error that names the file, never "no marks yet", and reading it leaves the file as it was.
+        #[test]
+        fn a_file_of_marks_is_read_as_it_is_or_is_an_error_that_names_it(bytes in content()) {
+            let (_dir, data) = holding(&bytes);
+            let parsed = serde_json::from_slice::<ConversationReads>(&bytes).ok();
+            match data.conversation_reads() {
+                Ok(read) => prop_assert_eq!(read, Some(parsed.unwrap())),
+                Err(error) => {
+                    prop_assert!(parsed.is_none());
+                    prop_assert!(error.to_string().contains("conversation-reads.json"), "{}", error);
+                }
+            }
+            prop_assert_eq!(std::fs::read(data.root().join(CONVERSATION_READS)).unwrap(), bytes);
+        }
+    }
+
+    #[test]
+    fn no_file_of_marks_is_no_marks_yet_and_a_folder_in_its_place_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path().to_path_buf());
+        assert_eq!(data.conversation_reads().unwrap(), None);
+        std::fs::create_dir(data.root().join(CONVERSATION_READS)).unwrap();
+        assert!(data.conversation_reads().is_err());
     }
 }

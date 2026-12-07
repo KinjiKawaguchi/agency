@@ -116,6 +116,10 @@ describe('a run that judged no mutant', () => {
   it('is judged when a test caught a mutant, none caught it, or no test runs the line, and not when every mutant was left out or invalid', () => {
     for (const status of ['Killed', 'Timeout', 'Survived', 'NoCoverage']) expect(judgement(only(status))).toBe('judged')
     expect(judgement(only('Ignored', 'CompileError', 'RuntimeError', 'Pending'))).toBe('none-run')
+    expect(judgement(only('Ignored', 'Pending'))).toBe('none-run')
+    expect(judgement(only('CompileError', 'CompileError'))).toBe('none-run')
+    expect(judgement(only('Ignored'))).toBe('all-ignored')
+    expect(judgement(only('Ignored', 'CompileError'))).toBe('all-ignored')
     expect(judgement(only('CompileError', 'Killed'))).toBe('judged')
   })
 
@@ -125,8 +129,9 @@ describe('a run that judged no mutant', () => {
   })
 
   it('fails the run only when no mutant could be put to a test, and a survivor fails it only when the run blocks', () => {
-    expect(exitCodeOf(only('Ignored', 'CompileError'), false)).toBe(1)
-    expect(exitCodeOf(only('Ignored', 'CompileError'), true)).toBe(1)
+    expect(exitCodeOf(only('CompileError', 'RuntimeError'), false)).toBe(1)
+    expect(exitCodeOf(only('Ignored', 'Pending'), true)).toBe(1)
+    expect(exitCodeOf(only('Ignored', 'CompileError'), true)).toBe(0)
     expect(exitCodeOf(only(), false)).toBe(0)
     expect(exitCodeOf(only('Killed'), true)).toBe(0)
     expect(exitCodeOf(only('Survived'), false)).toBe(0)
@@ -142,10 +147,18 @@ describe('a run that judged no mutant', () => {
   })
 
   it('says so, with what became of the mutants, when none could be put to a test, and how many lines it left out', () => {
-    const text = summary(only('CompileError', 'CompileError', 'Ignored'), { lines: 5, leftOut: 7 })
-    expect(text).toContain('**No mutant was judged:** Stryker made 3 mutants and none of them could be put to a test (2 CompileError, 1 Ignored): the run is at fault, not the lines.')
+    const text = summary(only('CompileError', 'CompileError', 'Pending'), { lines: 5, leftOut: 7 })
+    expect(text).toContain('**No mutant was judged:** Stryker made 3 mutants and none of them could be put to a test (2 CompileError, 1 Pending): the run is at fault, not the lines.')
     expect(text).toContain('\n\n**7 more changed lines were not mutated:** a run looks at the first 5.\n')
     expect(text).not.toContain('caught by a test')
+  })
+
+  it('says that every mutant was left out, by file load or by a disable comment, and does not blame the run', () => {
+    const text = summary(only('Ignored', 'Ignored', 'CompileError'), { lines: 2, leftOut: 0 })
+    expect(text).toBe(
+      "### Mutation testing of the web client's changed lines\n\n**No mutant was judged:** every mutant of the 2 changed lines was left out: each one runs only while its file loads (a constant, a function defined at the top of a file; `ignoreStatic` in `web/stryker.config.json`) or sits under a `// Stryker disable` comment, so no test was asked about them.\n",
+    )
+    expect(text).not.toContain('the run is at fault')
   })
 })
 

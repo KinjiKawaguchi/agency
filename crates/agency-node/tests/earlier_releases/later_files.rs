@@ -4,7 +4,7 @@
 //! fails. What a snapshot cannot hold (a retry, a runtime release that says its version) is written by hand as
 //! the release's types write it.
 use super::{
-    damaged, damaged_in, file_name, id, json_files, parse_file, rewrite, sorted_entries, stem,
+    damaged, file_name, id, json_files, parse_file, rewrite, sorted_entries, stem,
 };
 use agency_adapters::files::DataDir;
 use agency_core::ports::{AboutStore, AuditStore, OwnOriginStore, PushStore};
@@ -296,14 +296,16 @@ fn a_runtime_release_v0_4_0_wrote_with_its_version_is_read() {
     assert_eq!(result, Ok(1));
 }
 
-/// The day file of v0.7.0's record of applied decisions, in a copy of its snapshot.
+/// The one day file of the record of applied decisions that a snapshot holds, in a copy of it.
 fn audit_day(data: &Path) -> std::path::PathBuf {
-    data.join("audit/acme/app/2026-11-30.jsonl")
+    let days = sorted_entries(&data.join("audit/acme/app"));
+    assert_eq!(days.len(), 1, "a snapshot holds one day of the record");
+    days.into_iter().next().unwrap()
 }
 
 #[test]
 fn an_audit_line_the_node_cannot_read_fails() {
-    let error = damaged_in("v0.7.0", "alice", |data| {
+    let error = damaged("alice", |data| {
         let text = std::fs::read_to_string(audit_day(data)).unwrap();
         let mut line: Value = serde_json::from_str(text.trim()).unwrap();
         line["kind"] = Value::from(7);
@@ -318,7 +320,7 @@ fn an_audit_line_the_node_cannot_read_fails() {
 
 #[test]
 fn an_audit_line_the_node_reads_differently_fails() {
-    let error = damaged_in("v0.7.0", "alice", |data| {
+    let error = damaged("alice", |data| {
         let text = std::fs::read_to_string(audit_day(data)).unwrap();
         let mut line: Value = serde_json::from_str(text.trim()).unwrap();
         line["a member the node does not know"] = Value::from(1);
@@ -335,7 +337,7 @@ fn an_audit_line_the_node_reads_differently_fails() {
 
 #[test]
 fn an_earlier_day_of_the_record_is_read_with_the_newest() {
-    let decisions = damaged_in("v0.7.0", "alice", |data| {
+    let decisions = damaged("alice", |data| {
         let text = std::fs::read_to_string(audit_day(data)).unwrap();
         let mut line: Value = serde_json::from_str(text.trim()).unwrap();
         line["id"] = Value::from("9aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
@@ -352,7 +354,7 @@ fn an_earlier_day_of_the_record_is_read_with_the_newest() {
 
 #[test]
 fn a_file_in_the_record_that_is_not_a_day_fails() {
-    let error = damaged_in("v0.7.0", "alice", |data| {
+    let error = damaged("alice", |data| {
         std::fs::write(data.join("audit/acme/app/notes.txt"), "x").unwrap();
     })
     .unwrap_err();
