@@ -47,6 +47,7 @@ pub mod kept;
 mod kept_versions;
 pub mod kpis;
 pub mod label_look;
+pub mod local_reach;
 pub mod logging_config;
 pub mod members;
 pub mod metrics_config;
