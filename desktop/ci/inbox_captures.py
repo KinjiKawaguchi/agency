@@ -79,7 +79,7 @@ def team(state):
         request["context"] = "Make the release key now, or after the build review?"
         request["explanation"] = explanation()
         request["thread"] = []
-    elif state in ("item", "box", "confirm", "refused", "held", "rewritten"):
+    elif state in ("item", "box", "confirm", "declined", "held", "rewritten"):
         request["context"] = "The signing key for the release is due. Make it now, or after the review of the build?"
         request["options"] = [{"key": "make", "text": "Make it now", "isRecommended": True},
                               {"key": "wait", "text": "After the review", "isRecommended": False}]
@@ -88,6 +88,8 @@ def team(state):
         request["thread"] = long_thread()
         if state == "rewritten":
             request["context"] = "The signing key for the release is due. Make it now, or wait for the new build plan?"
+            # A rewritten explanation is another explanation: the box the person began holds until they read it.
+            request["explanation"] = explanation()
     else:
         request["thread"] = [
             {"from": "lead", "text": "The key is ready to make once you agree.", "at": "2026-01-02T00:00:00Z"}]
@@ -378,7 +380,7 @@ def main():
                     captured.append(capture(address, "box", locale, theme, width, open_then(width, "1"), SIGNER))
                     captured.append(capture(address, "confirm", locale, theme, width,
                                             open_then(width, "1", "ctrl+Return"), SIGNER))
-                    captured.append(capture(address, "refused", locale, theme, width,
+                    captured.append(capture(address, "declined", locale, theme, width,
                                             open_then(width, "1", "ctrl+Return", "Return"), SIGNER))
                 captured.append(capture(address, "held", locale, theme, 1000, hold_the_box(1000), SIGNER))
     finally:

@@ -23,7 +23,7 @@ const cases = [
     'control characters and lone surrogates are refused'],
   ['changed-once', 'assert.equal(text.split(from).length, 2,', 'assert.equal(2, 2,',
     'a changed sentence is the web\'s with one word replaced, and the web\'s word is found once'],
-  ['changed-word', 'return rustLiteral(text.replace(from, to))', 'return rustLiteral(text)',
+  ['changed-word', 'return text.replace(from, to)', 'return text',
     'a changed sentence is the web\'s with one word replaced, and the web\'s word is found once'],
   ['braces', "source.replaceAll('{', '{{').replaceAll('}', '}}')", 'source',
     'braces in a wording stay literal text in the format string'],
