@@ -108,7 +108,7 @@ struct ParticipantRowView: View {
                     if let since { Text(Ja.UnitParticipants.since(JaFormat.clock(since))).font(.caption).foregroundStyle(.secondary) }
                 }
                 if isTeamShown { Text(row.place.label).font(.caption).foregroundStyle(.secondary).wrapping() }
-                if !row.person.status.isEmpty { Text(row.person.status).font(.caption).foregroundStyle(.secondary).wrapping() }
+                if !row.person.status.isEmpty { AuthoredText(text: row.person.status).font(.caption).foregroundStyle(.secondary).wrapping() }
             }
             Spacer(minLength: 0)
             if let talk, let onTalk {
@@ -139,7 +139,7 @@ struct BlockedRowView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(row.item.title).font(.subheadline.weight(.semibold)).wrapping()
+            AuthoredText(text: row.item.title).font(.subheadline.weight(.semibold)).wrapping()
             Text(detail).font(.caption).foregroundStyle(.secondary).wrapping()
         }
         .padding(.vertical, 4)
