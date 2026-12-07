@@ -102,7 +102,8 @@ EXAMPLES = {
     "the icon the desktop app's own icon is compared with": ('web/public/icons/seal.svg', {'web', 'desktop'}),
     'icons': ('web/public/icons/mark.svg', {'web'}),
     'the web client and its mutants': ('web/src/app/shell.ts', {'web', 'mutation'}),
-    'the web dependencies and test settings, which the web mutants run on': ('web/package-lock.json', {'web', 'mutation'}),
+    'the web dependencies and test settings, which the web mutants run on': ('web/package.json', {'web', 'mutation'}),
+    'the web dependencies, which the web mutants run on and whose Playwright version the browser cache is keyed by': ('web/package-lock.json', {'web', 'mutation', 'e2e'}),
     'the web client': ('web/tsconfig.json', {'web'}),
     'Swift words that the desktop client and the word check read, and the apps are built with': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'apple-build', 'desktop', 'repo'}),
     'Swift words that the word check reads, and the apps are built with': ('apple/AgencyKit/Sources/AgencyModel/Wording/Ja.swift', {'apple', 'apple-build', 'repo'}),
@@ -394,6 +395,9 @@ class RulesTest(unittest.TestCase):
         for path in ('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'):
             with self.subTest(path):
                 self.assertIn('mutation', selected(path))
+
+    def test_the_end_to_end_runs_run_when_the_lock_file_of_the_web_client_changes_since_the_browser_cache_is_keyed_by_it(self):
+        self.assertIn('e2e', selected('web/package-lock.json'))
 
     def test_the_code_the_models_stand_for_runs_the_models(self):
         for path in ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs', 'crates/agency-core/src/claims.rs',

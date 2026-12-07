@@ -206,7 +206,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/public/icons/**',), ('web',), 'icons'),
     (('web/src/**', 'web/mutation/**', 'web/stryker.config.json', 'web/vitest.mutation.config.ts', 'web/scripts/mutate-diff.ts'),
      ('web', 'mutation'), 'the web client and its mutants'),
-    (('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'), ('web', 'mutation'), 'the web dependencies and test settings, which the web mutants run on'),
+    (('web/package-lock.json',), ('web', 'mutation', 'e2e'), 'the web dependencies, which the web mutants run on and whose Playwright version the browser cache is keyed by'),
+    (('web/package.json', 'web/vitest.config.ts'), ('web', 'mutation'), 'the web dependencies and test settings, which the web mutants run on'),
     (('web/README.md',), ('web', 'repo'), 'a test of the end-to-end workflow reads the names of the artifacts it gives'),
     (('web/**',), ('web',), 'the web client'),
 
