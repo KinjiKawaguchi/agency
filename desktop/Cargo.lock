@@ -36,6 +36,7 @@ dependencies = [
  "anyhow",
  "desktop-client",
  "desktop-components",
+ "desktop-decide",
  "desktop-inbox",
  "desktop-words",
  "futures",
