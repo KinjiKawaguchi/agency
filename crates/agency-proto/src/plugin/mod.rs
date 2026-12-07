@@ -8,7 +8,7 @@ mod settings;
 
 pub use answer::{read_answer, read_describe, BadAnswer, MAX_ANSWER_BYTES, MIN_KEY_CHARS};
 pub use routes::*;
-pub use rules::{evaluate, RuleState};
+pub use rules::{beyond, evaluate, Beyond, RuleState, MAX_BEYOND_SHOWN};
 pub use settings::{check_setting, MAX_CHOICES, MAX_INTEGER, MAX_LINES, MAX_TEXT, MAX_URL};
 
 use crate::explanation::Part;
@@ -172,13 +172,57 @@ impl ReadRequest {
     }
 }
 
-/// One figure of a read, by the id a rule names as its `measure`.
+/// At most this many items under one measure.
+pub const MAX_MEASURE_ITEMS: usize = 50;
+/// The longest name of an item, in characters.
+pub const MAX_ITEM_NAME: usize = 80;
+
+/// What one item (a repository, a service) contributes to a measure, in the measure's unit: the value of the item's
+/// own, which the node compares with a rule's limit as it does the measure's.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
+pub struct MeasureItem {
+    /// As the plugin's parts name the item, so that a client can set the two side by side.
+    pub name: String,
+    pub value: TargetValue,
+}
+
+impl MeasureItem {
+    pub fn new(name: impl Into<String>, value: TargetValue) -> Self {
+        Self {
+            name: name.into(),
+            value,
+        }
+    }
+}
+
+/// One figure of a read, by the id a rule names as its `measure`, and optionally the figures of the items it is made of.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+#[non_exhaustive]
 pub struct Measure {
     pub id: Id,
     pub value: TargetValue,
+    /// The items the measure is made of, at most `MAX_MEASURE_ITEMS`, each name once, in the order the plugin gives
+    /// them: left out when the plugin gives none. The node names those that break a rule (`Beyond`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<MeasureItem>,
+}
+
+impl Measure {
+    pub fn new(id: Id, value: TargetValue) -> Self {
+        Self {
+            id,
+            value,
+            items: vec![],
+        }
+    }
+
+    pub fn with_items(self, items: Vec<MeasureItem>) -> Self {
+        Self { items, ..self }
+    }
 }
 
 /// A read as the node keeps it: the parts of the panel (the explanation's catalog without `mock`, made printable)
