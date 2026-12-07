@@ -234,7 +234,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   }
 
   /** The node's own account, with the devices it holds: the signed routes check against them. */
-  const devices = createMockDevices(options.deviceOrgs ?? [ORG_DEFINITION.org], me.account.id, options.devices ?? [])
+  const devices = createMockDevices(options.deviceOrgs ?? [ORG_DEFINITION.org], me.account.id, options.devices ?? [], options.deviceRename === true)
 
   const decideSigned = async (request: Request, view: TeamView): Promise<Response> => {
     const write = await readWrite(request)

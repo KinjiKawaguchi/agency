@@ -57,7 +57,7 @@ async function verifies(device: Device, kind: SignedKind, signed: Signed<Record<
 
 const isFresh = (at: unknown, now: number, maxAge: number = MAX_AGE): boolean => typeof at === 'string' && Date.parse(at) >= now - maxAge && Date.parse(at) <= now + MAX_AHEAD
 
-export function createMockDevices(orgs: readonly string[], account: string, initial: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'> & { in?: readonly string[] }> = []): MockDevices {
+export function createMockDevices(orgs: readonly string[], account: string, initial: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'> & { in?: readonly string[] }> = [], takesRename = false): MockDevices {
   const seededIn = (org: string): readonly Device[] => initial.filter((one) => one.in === undefined || one.in.includes(org)).map(({ in: _in, ...one }) => ({ ...one, addedAt: timestampOf(new Date()) }))
   let devices = new Map<string, readonly Device[]>(orgs.map((org) => [org, seededIn(org)]))
   let requests: readonly DeviceRequest[] = []
@@ -110,6 +110,18 @@ export function createMockDevices(orgs: readonly string[], account: string, init
       const id = (body.body as { device: string }).device
       if (holder(org, id) === undefined) return refuse(409, 'There is no such device.')
       devices = new Map([...devices, [org, (devices.get(org) ?? []).filter((one) => one.id !== id)]])
+      return undefined
+    }
+    // A node without the capability `deviceRename` does not know the op, and answers as it does for any change it cannot read.
+    if (op === 'rename' && takesRename) {
+      const { device: id, label } = body.body as { device?: string; label?: unknown }
+      const target = typeof id === 'string' ? holder(org, id) : undefined
+      if (target === undefined) return refuse(409, 'There is no such device.')
+      if (typeof label !== 'string' || [...label].length < 1 || [...label].length > MAX_LABEL || /\p{Cc}/u.test(label)) return refuse(400, 'The label is 1 to 80 characters.')
+      if (label === target.label) return refuse(409, 'The device already has this label.')
+      // The root's node holds a rename of a key that ranks above the one that signed it, for its owner to sign: nothing is renamed.
+      if (waitsForRoot(custodyOf(signer), custodyOf(target))) return 'held'
+      devices = new Map([...devices, [org, (devices.get(org) ?? []).map((one) => (one.id === id ? { ...one, label } : one))]])
       return undefined
     }
     return refuse(400, 'The change is malformed.')

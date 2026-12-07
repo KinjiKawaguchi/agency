@@ -10,5 +10,6 @@ export const rootChanges = {
   addMember: (label: string, member: string) => `Add member ${label} (${member})`,
   addDevice: (label: string, member: string) => `Add device ${label} for ${member}`,
   removeDevice: (device: string, member: string) => `Remove device ${device} of ${member}`,
+  renameDevice: (device: string, label: string, member: string) => `Rename device ${device} of ${member} to ${label}`,
   command: ['Sign them together on the root key’s node: run ', ' there.'] satisfies Around,
 }
