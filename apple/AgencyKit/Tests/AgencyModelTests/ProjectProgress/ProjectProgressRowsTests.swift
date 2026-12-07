@@ -83,6 +83,23 @@ struct ProjectProgressRowsTests {
         #expect(ProjectProgressRows.scale(of: ProjectProgressRows.rows(of: [Self.project("app", "app#1")], answer: try Self.answer([]))) == 1)
     }
 
+    @Test("a project that two teams list is one row with the counts of the first of them that was read, and it is read when either was")
+    func sharedProject() throws {
+        func shared(_ teams: [String]) -> UnitProject {
+            let epic = TicketEpic(ticket: Ticket(ref: "app#1", title: "Epic: Sign-in", status: .inProgress, pullRequests: []), children: [])
+            return UnitProject(key: "app/app#1", team: teams[0], teams: teams, epic: epic)
+        }
+        let both = try Self.answer([Self.moved("app", "app#1", [2, 0, 0, 0, 0], at: "2026-12-07T11:30:00Z"), Self.moved("web", "app#1", [5, 5, 0, 0, 0], at: "2026-12-07T11:50:00Z")])
+        let first = ProjectProgressRows.rows(of: [shared(["app", "web"])], answer: both)
+        #expect(first.count == 1 && first[0].counts == [2, 0, 0, 0, 0] && first[0].sinceSeconds == 1_800, "the first team's counts, once")
+        let second = ProjectProgressRows.rows(of: [shared(["app", "web"])], answer: try Self.answer([Self.moved("web", "app#1", [5, 5, 0, 0, 0], at: "2026-12-07T11:50:00Z")], unavailable: ["app"]))
+        #expect(second[0].counts == [5, 5, 0, 0, 0], "the first team was not read: the next that was, and the project is read")
+        let none = ProjectProgressRows.rows(of: [shared(["app", "web"])], answer: try Self.answer([], unavailable: ["app", "web"]))
+        #expect(none[0].counts == nil && !none[0].isStalled, "no team was read: nothing is known")
+        let quiet = ProjectProgressRows.rows(of: [shared(["app", "web"])], answer: try Self.answer([], unavailable: ["app"]))
+        #expect(quiet[0].counts == [0, 0, 0, 0, 0] && quiet[0].isStalled, "web was read and lists no item: zeros, and it stalled")
+    }
+
     @Test("a pick keeps the rows with items in the window, or the stalled ones, and a row whose team was not read is in neither; nothing picked keeps all")
     func picks() throws {
         let projects = [Self.project("app", "app#1"), Self.project("app", "app#2"), Self.project("web", "web#1")]

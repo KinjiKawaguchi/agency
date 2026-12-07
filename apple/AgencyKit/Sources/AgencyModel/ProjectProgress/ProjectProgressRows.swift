@@ -32,13 +32,15 @@ public enum ProjectProgressRows {
     private static let hourSeconds = 3_600
 
     /// The rows, in the order the owner reads them: the projects that moved, the most recent first, then the others in the order of `projects` (the list's own: state, then priority).
-    /// A project the answer does not list had no item in any window: the node lists only the ones that did.
+    /// A project the answer does not list had no item in any window: the node lists only the ones that did. A project that several teams list is one row: it is read when any of those teams
+    /// was, and it has the counts of the first of them, in the unit's order, whose answer lists it.
     public static func rows(of projects: [UnitProject], answer: ProjectsProgress) -> [ProjectProgressRow] {
         let unread = Set(answer.unavailable.map(\.team))
         let moved = Dictionary(answer.projects.map { (UnitTaskItems.key(team: $0.team, ref: $0.project), $0) }, uniquingKeysWith: { first, _ in first })
         let rows = UnitTaskList.rows(of: projects).map { project -> ProjectProgressRow in
-            let found = moved[project.key]
-            let isRead = !unread.contains(project.team)
+            let readBy = project.teams.filter { !unread.contains($0) }
+            let found = readBy.lazy.compactMap { moved[UnitTaskItems.key(team: $0, ref: project.epic.ticket.rawRef)] }.first
+            let isRead = !readBy.isEmpty
             // The zeros of a project the node does not list are the node's answer: it lists every project that moved.
             let counts: [Int]? = !isRead ? nil : (found?.counts ?? answer.windowHours.map { _ in 0 })
             let since = found.map { max(0, WireNumber.rounded(answer.generatedAt.date.timeIntervalSince($0.lastAt.date))) }

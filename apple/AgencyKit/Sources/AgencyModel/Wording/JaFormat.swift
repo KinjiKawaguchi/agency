@@ -56,6 +56,9 @@ public enum JaFormat {
     /// `1,234`.
     public static func integer(_ value: Int) -> String { grouped(value) }
 
+    /// Names one after another, as a Japanese sentence lists them (`Intl.ListFormat` of `ja` on the web).
+    public static func list(_ names: [String]) -> String { names.joined(separator: "、") }
+
     private static func grouped(_ value: Int) -> String {
         let digits = String(value)
         return digits.enumerated().map { index, digit in
