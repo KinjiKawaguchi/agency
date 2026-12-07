@@ -143,12 +143,14 @@ impl Harness<'_> {
     /// selector, or nothing when it is not drawn.
     pub(super) fn bounds(&mut self, selector: &'static str) -> Option<Bounds<gpui::Pixels>> {
         let account = self.account.clone();
-        let (inbox, decisions, signing, filters_open, opened, clock, read, words) =
+        let (inbox, decisions, signing, sheet, scroll, filters_open, opened, clock, read, words) =
             self.view.read_with(&*self.visual, |view, _| {
                 (
                     view.inbox.clone(),
                     view.decisions.clone(),
                     view.signing.clone(),
+                    view.sheet,
+                    view.item_scroll.clone(),
                     view.filters_open,
                     view.opened,
                     view.clock,
@@ -171,6 +173,8 @@ impl Harness<'_> {
                             inbox,
                             decisions,
                             signing,
+                            sheet,
+                            item_scroll: scroll,
                             filters_open,
                             opened,
                             clock,
