@@ -486,3 +486,68 @@ async fn an_agents_key_that_takes_a_seat_out_ends_the_links_made_for_it() {
         "the link made for the seat ended with it"
     );
 }
+
+fn break_file(alice: &Running, file: &str) {
+    let path = alice.data_dir().join(file);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, "{ not a record").unwrap();
+}
+
+const SUSPENDED: &str = "suspended-unit-keys.json";
+const MARKS: &str = "orgs/acme.unit-marks.json";
+
+#[tokio::test]
+async fn a_version_is_not_marked_while_the_suspended_keys_cannot_be_read() {
+    let alice = delegated(5).await;
+    let before = current(&alice).body.version;
+    break_file(&alice, SUSPENDED);
+
+    let (status, answer) = send(&alice, &signed_by(&alice, &agent_key(), add_worker)).await;
+
+    assert!(status.is_server_error(), "{status}: {answer}");
+    assert_eq!(current(&alice).body.version, before);
+    assert_eq!(alice.sequencer_keys.signed(), 0, "nothing is marked");
+}
+
+#[tokio::test]
+async fn a_version_is_not_marked_while_the_marks_that_count_its_rates_cannot_be_read() {
+    let alice = delegated(5).await;
+    let before = current(&alice).body.version;
+    break_file(&alice, MARKS);
+
+    let (status, answer) = send(&alice, &signed_by(&alice, &agent_key(), add_worker)).await;
+
+    assert!(status.is_server_error(), "{status}: {answer}");
+    assert_eq!(current(&alice).body.version, before);
+    assert_eq!(alice.sequencer_keys.signed(), 0, "nothing is marked");
+}
+
+#[tokio::test]
+async fn a_version_for_the_owner_is_not_held_while_the_marks_that_count_the_hours_removals_cannot_be_read() {
+    let alice = delegated(5).await;
+    break_file(&alice, MARKS);
+
+    let (status, answer) = send(&alice, &signed_by(&alice, &agent_key(), add_carol)).await;
+
+    assert!(status.is_server_error(), "{status}: {answer}");
+    assert!(pending_root::waiting(&alice.node).unwrap().is_empty(), "nothing is held");
+}
+
+#[tokio::test]
+async fn the_owner_signs_no_held_version_while_the_suspended_keys_cannot_be_read() {
+    let alice = delegated(5).await;
+    let before = current(&alice).body.version;
+    let (status, _) = send(&alice, &signed_by(&alice, &agent_key(), add_carol)).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let ids: Vec<String> = pending_root::waiting(&alice.node)
+        .unwrap()
+        .into_iter()
+        .map(|one| one.id)
+        .collect();
+    break_file(&alice, SUSPENDED);
+
+    let run = pending_root::sign_held(&alice.node, &acme(), &ids).await;
+
+    assert!(run.map_or(true, |run| run.signed.is_empty()), "nothing was signed");
+    assert_eq!(current(&alice).body.version, before);
+}

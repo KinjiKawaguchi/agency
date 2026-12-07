@@ -107,7 +107,7 @@ async fn a_revoked_grants_key_suspends_the_delegations_it_is_the_key_of_on_the_r
     assert!(suspend_delegations_of_key(&alice.node, &other)
         .unwrap()
         .is_empty());
-    assert!(alice.node.store().suspended_unit_keys(&acme()).is_empty());
+    assert!(alice.node.store().suspended_unit_keys(&acme()).unwrap().is_empty());
     let key = AccountKey::from_seed([2; 32]).public();
     let held = suspend_delegations_of_key(&alice.node, &key).unwrap();
     assert_eq!(held.len(), 1);
@@ -119,7 +119,7 @@ async fn a_revoked_grants_key_suspends_the_delegations_it_is_the_key_of_on_the_r
         ),
         ("qa", "tester", true)
     );
-    assert_eq!(alice.node.store().suspended_unit_keys(&acme()), [id("qa")]);
+    assert_eq!(alice.node.store().suspended_unit_keys(&acme()).unwrap(), [id("qa")]);
 }
 
 #[tokio::test]

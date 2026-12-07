@@ -51,10 +51,11 @@ pub trait OrgStore {
     fn lock_versions(&self, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>>;
     /// The units of `org` whose keys this node, the org's root, marks no version of for now (`agency unit-key
     /// suspend`): this node's own choice, kept apart from the definition, until the root removes the delegation.
-    fn suspended_unit_keys(&self, org: &Id) -> Vec<Id>;
+    /// An error when the file cannot be read: the choice is never taken for none.
+    fn suspended_unit_keys(&self, org: &Id) -> Result<Vec<Id>>;
     /// The marks this node, the org's root, made of versions a unit's key signed, in the last day or so: what the rates
-    /// of the mark path count. Empty when there is none, or when the index cannot be read.
-    fn unit_marks(&self, org: &Id) -> Vec<UnitMark>;
+    /// of the mark path count. Empty when there is none; an error when the index is there and cannot be read.
+    fn unit_marks(&self, org: &Id) -> Result<Vec<UnitMark>>;
     /// Adds `mark` to the index of `org`'s marks, and drops the ones made before `since`.
     fn add_unit_mark(&self, org: &Id, mark: &UnitMark, since: &str) -> Result<()>;
     /// Suspends the key of `unit` of `org` here, or lets it be marked again.
@@ -67,7 +68,7 @@ pub trait OrgStore {
     /// Notes when this node took a version that starts a recovery, by its own clock.
     fn note_recovery_start(&self, org: &Id, version: u64, at: &str) -> Result<()>;
     /// When this node took the version `version` of `org` that starts a recovery, if it did.
-    fn recovery_started(&self, org: &Id, version: u64) -> Option<String>;
+    fn recovery_started(&self, org: &Id, version: u64) -> Result<Option<String>>;
 }
 
 /// Invites, keyed by the SHA-256 of their code. The code itself is never stored.
