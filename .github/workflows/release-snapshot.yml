@@ -2,7 +2,7 @@ name: release-snapshot
 
 # Keeps what a release wrote (docs/releasing.md, "Keeping what the release wrote") and opens the pull request for it,
 # labelled fix-main, once the tag exists: until the newest tag has its testdata/releases/<tag>/, the release-snapshot job
-# of ci.yml fails on every push to main, and while main is red the merge daemon takes only fix-main pull requests, so
+# of repo.yml (called by ci.yml) fails on every push to main, and while main is red the merge daemon takes only fix-main pull requests, so
 # a snapshot pull request opened without the label held every other merge for two hours after v0.7.0. It is called by
 # release-please.yml with the tag of a node release, and can be run by hand from the Actions tab for a tag that has no
 # snapshot. The data is made by throwaway nodes of the tag (scripts/release/snapshot-data.sh): test keys of an org that
