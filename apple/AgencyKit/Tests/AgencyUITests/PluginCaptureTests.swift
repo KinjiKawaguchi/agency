@@ -37,11 +37,11 @@ struct PluginCaptureTests {
         let reasonMember = reason.map { #","reason":"\#($0)""# } ?? ""
         let readMember = readAt.map { #","readAt":"\#($0)""# } ?? ""
         let body = parts ? #","parts":[\#(summary),\#(table)]"# : ""
-        return try! JSONDecoder().decode(Panel.self, from: Data(#"{"plugin":"maintenance","label":"リポジトリの状態","reads":"GitHub（セキュリティ警告と、依存の更新のプルリクエスト）","unit":"\#(unit)","everySeconds":3600,"state":"\#(state)"\#(reasonMember)\#(readMember)\#(body),"rules":\#(rules)}"#.utf8))
+        return try! JSONDecoder().decode(Panel.self, from: Data(#"{"plugin":"maintenance","label":"リポジトリの状態","reads":"GitHub（セキュリティ警告と、依存の更新のプルリクエスト）","unit":"\#(unit)","everySeconds":3600,"state":"\#(state)"\#(reasonMember)\#(readMember)\#(body),"rules":\#(rules)\#(unit == "app" ? #","onBroken":["mark"],"limits":[]"# : "")}"#.utf8))
     }
 
     private func view(_ panel: Panel, isReference: Bool = false) -> some View {
-        PluginPanelView(panel: panel, isReference: isReference, attachedTo: "App", onDetach: { nil }).padding(Theme.gutter)
+        PluginPanelView(panel: panel, isReference: isReference, attachedTo: "App", onSettings: isReference ? nil : {}, onDetach: { nil }).padding(Theme.gutter)
     }
 
     private func expectFits(_ result: Snapshot.Result, _ name: String, width: CGFloat) {
@@ -111,6 +111,20 @@ struct PluginCaptureTests {
             for width in widths {
                 let sheet = AddPluginSheet(store: store, org: "acme", unit: "app", unitLabel: "App", plugins: store.attachable).roundControls()
                 let drawn = hosted("plugin-add-sheet", sheet, scheme: scheme, width: width)
+                #expect(drawn.pixelsWide > 0 && drawn.pixelsHigh > 0, "the sheet was not drawn")
+            }
+        }
+    }
+
+    @Test("the settings of a plugin: the interval chosen from the mock's two, and the mark")
+    func settingsSheet() async throws {
+        let store = UnitPluginsStore(source: CatalogSource())
+        let held = try panel(rules: kept)
+        let draft = try #require(PluginSettingsDraft(panel: held, in: "app"))
+        for scheme in [ColorScheme.light, .dark] {
+            for width in widths {
+                let sheet = PluginSettingsSheet(store: store, org: "acme", unit: "app", plugin: "maintenance", name: held.label, draft: draft).roundControls()
+                let drawn = hosted("plugin-settings-sheet", sheet, scheme: scheme, width: width)
                 #expect(drawn.pixelsWide > 0 && drawn.pixelsHigh > 0, "the sheet was not drawn")
             }
         }
