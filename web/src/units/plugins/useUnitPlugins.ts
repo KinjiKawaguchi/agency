@@ -1,5 +1,5 @@
-import { orgPluginsQuery, unitPluginsQuery } from '../../api/lazyQueries/unitPlugins'
-import type { OrgPlugins, UnitPlugins } from '../../api/calls/unitPlugins'
+import { orgPluginsQuery, pluginSpecsQuery, unitPluginsQuery } from '../../api/lazyQueries/unitPlugins'
+import type { OrgPlugins, PluginSpec, UnitPlugins } from '../../api/calls/unitPlugins'
 import { useMemo } from 'react'
 import { markedUnits } from './panelRules'
 import { usePluginRead, type PluginRead } from './usePluginRead'
@@ -18,3 +18,6 @@ export function useMarkedUnits(org: string): ReadonlySet<string> {
   const answer = read.status === 'available' ? read.value : undefined
   return useMemo(() => (answer === undefined ? NONE : markedUnits(answer)), [answer])
 }
+
+/** The node's plugins with what the owner may set when attaching one: read when a sheet that attaches opens, and kept as the node's list is. */
+export const usePluginSpecs = (): PluginRead<PluginSpec[]> => usePluginRead((api) => pluginSpecsQuery(api))

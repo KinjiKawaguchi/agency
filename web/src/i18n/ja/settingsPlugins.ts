@@ -11,9 +11,9 @@ export const settingsPlugins: Messages['settingsPlugins'] = {
   keysUnreadable: '使う鍵を読めませんでした',
   separator: '、',
   turnOn: (name) => `${name}を入れる`,
-  turnOff: (name) => `${name}を外す`,
+  turnOff: (name) => `${name}を止める`,
   turningOn: '入れています',
-  turningOff: '外しています',
+  turningOff: '止めています',
   switchFailed: {
     refused: '切り替えられませんでした。ノードが受け付けませんでした。',
     unreachable: '切り替えられませんでした。ノードに接続できません。',

@@ -28,10 +28,21 @@ export function standingOf(panel: Pick<Panel, 'state' | 'readAt' | 'reason'>): P
   }
 }
 
-/** The parts a panel draws: those of an answer it has (current or stale), and none for one that is waiting or cannot be read, whatever else the node sent. */
+/**
+ * The parts a panel draws: those of a current answer, and none for one that is waiting, stale or cannot be read, whatever else the node sent: a last good answer is not drawn as if it
+ * were current, and the words that would tell it apart are the owner's to say. A `mock` is never a plugin's part (the node refuses it) and is left out here too.
+ */
 export function partsOf(panel: Pick<Panel, 'state' | 'parts'>): NonNullable<Panel['parts']> {
   // stand-in-ok(optional): a plugin that gave no parts has nothing to draw, and `parts` is read from an answer that has come
-  return panel.state === 'ok' || panel.state === 'stale' ? (panel.parts ?? []) : []
+  return panel.state === 'ok' ? (panel.parts ?? []).filter((part) => part.type !== 'mock') : []
+}
+
+/** How often the panel is read, in the unit that says it exactly: whole days, then whole hours, then whole minutes, and seconds for the rest. */
+export function everyOf(seconds: number): { unit: 'seconds' | 'minutes' | 'hours' | 'days'; count: number } {
+  if (seconds % 86_400 === 0) return { unit: 'days', count: seconds / 86_400 }
+  if (seconds % 3_600 === 0) return { unit: 'hours', count: seconds / 3_600 }
+  if (seconds % 60 === 0) return { unit: 'minutes', count: seconds / 60 }
+  return { unit: 'seconds', count: seconds }
 }
 
 /** Whether the panel is attached to a unit above the one shown: the unit shows it as a reference. */
