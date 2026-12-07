@@ -408,6 +408,7 @@ Each browser and phone that decides for you has its own key, which it makes and 
 2. Open **Settings**, then **Browsers and apps that sign**, and choose **Add this device**. The page shows its pairing code.
 3. Confirm the code in one of these places:
    - on a device you have already added: open **Settings**, then **Browsers and apps that sign**, find the request, and confirm it if the codes match;
+   - in an org where you have no device yet, on the iPhone app, when it is added with its key in hardware to another org whose root key is on this node: open **Settings**, then **Browsers and apps that sign**, and approve the request there. This node adds the device with its account key, and the page names that app;
    - on the node's terminal: `agency device-add`. Without any device yet, it signs with the node's account key; afterwards, with the CLI device once that is added.
 
 A request waits for an hour, and the node keeps at most 10.

@@ -7,11 +7,11 @@ export interface Approval {
   deviceOrgs: readonly string[]
   /** The labels of those devices, each once, in the order the node lists them. */
   deviceLabels: readonly string[]
-  /** Orgs in which the account has no device yet: only the node's own machine can approve the first one. */
+  /** Orgs in which the account has no device yet: the first one is approved from a phone that can (`firstApproversOf`), or on the node's own machine. */
   nodeOrgs: readonly string[]
 }
 
-/** How the device with this key gets approved: from a device the account has in each org that has one, on the node's machine in each that has none (docs/protocol.md, "Devices"). */
+/** How the device with this key gets approved: from a device the account has in each org that has one; in each that has none, from a phone that can approve a first device or on the node's machine (docs/protocol.md, "Devices"). */
 export function approvalOf(list: DeviceList, publicKey: string): Approval {
   const lacking = new Set(orgsLacking(list, publicKey))
   const held = list.orgs.filter((org) => lacking.has(org.org))
@@ -21,6 +21,16 @@ export function approvalOf(list: DeviceList, publicKey: string): Approval {
     deviceLabels: [...new Set(withDevices.flatMap((org) => org.devices.map((device) => device.label)))],
     nodeOrgs: held.filter((org) => org.devices.length === 0).map((org) => org.org),
   }
+}
+
+/**
+ * The labels of the account's devices that can approve its first device in an org, each once (docs/protocol.md, "A first
+ * device, from another org's device"): kept in hardware, and listed in an org whose root key this node holds. The home
+ * node checks the same when the approval comes; this only says where to go, so a device it would refuse is never named.
+ */
+export function firstApproversOf(list: DeviceList, rootOrgs: readonly string[]): readonly string[] {
+  const held = list.orgs.filter((org) => rootOrgs.includes(org.org))
+  return [...new Set(held.flatMap((org) => org.devices.filter((device) => device.custody === 'hardware').map((device) => device.label)))]
 }
 
 /** The longest command the page prints. */
