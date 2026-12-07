@@ -60,3 +60,4 @@ jobs:
         uses: ./.github/actions/flaky-summary
         with:
           name: web
+          part: ${{ matrix.part }}
