@@ -157,7 +157,9 @@ struct UnitsPage: View {
                 ),
                 member: heldStart == nil ? opened.map { opened in memberPage(opened, chart: chart, tree: tree, grouped: grouped, org: org) } : nil,
                 page: { unit in
-                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org, unit: unit?.id) }, requested: $tab) { tab in
+                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org, unit: unit?.id) }, requested: $tab, actions: { one in
+                        NewTaskHeadAction(tickets: tickets, org: org, unit: one.id, tree: tree)
+                    }) { tab in
                         frame(of: tab, unit: unit, chart: chart, tree: tree, states: states, org: org)
                     }
                     // Whether the 予算 tab is offered for a unit is known only after the node has answered for the teams under it.

@@ -28,9 +28,9 @@ on:
   workflow_call:
     inputs:
       os:
-        description: The runner to check on (ubuntu-24.04 or windows-2022).
+        description: The runner to check on (ubuntu-latest or windows-2022).
         required: false
-        default: ubuntu-24.04
+        default: ubuntu-latest
         type: string
       ref:
         description: The commit to check; empty checks the commit of the run.
@@ -46,7 +46,7 @@ concurrency:
   # A new push to a pull request cancels its older run, and so does a newer push to main: a train puts several commits on main at once, and the tree of the
   # newest holds the others. A merge group, a run by hand, a night's run and a call by another workflow (the Windows checks, a release) are verdicts on their commit:
   # each has the commit's group, and two of them on one commit share it, the newer replacing the one that waits.
-  group: desktop-prototype-${{ github.workflow }}-${{ inputs.os || 'ubuntu-24.04' }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'desktop-prototype' && 'main' || inputs.ref || github.sha }}
+  group: desktop-prototype-${{ github.workflow }}-${{ inputs.os || 'ubuntu-latest' }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'desktop-prototype' && 'main' || inputs.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'desktop-prototype') }}
 
 env:
@@ -61,9 +61,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022]
+        os: [ubuntu-latest, windows-2022]
         exclude:
-          - os: ${{ (inputs.os || 'ubuntu-24.04') == 'windows-2022' && 'ubuntu-24.04' || 'windows-2022' }}
+          - os: ${{ (inputs.os || 'ubuntu-latest') == 'windows-2022' && 'ubuntu-latest' || 'windows-2022' }}
     defaults:
       run:
         working-directory: desktop
@@ -144,8 +144,8 @@ jobs:
   # dependencies are built again for it, 112 of the 215 s of the mutants job. A run of main builds each package here, in a cache of its own that only
   # desktop-mutants.yml restores (shared-key desktop-mutants): the entry of the `inbox` job, which every pull request restores, stays the build of the workspace.
   warm-mutants:
-    if: ${{ github.ref == 'refs/heads/main' && (inputs.os || 'ubuntu-24.04') == 'ubuntu-24.04' }}
-    runs-on: ubuntu-24.04
+    if: ${{ github.ref == 'refs/heads/main' && (inputs.os || 'ubuntu-latest') == 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
