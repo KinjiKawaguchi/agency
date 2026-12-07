@@ -14,7 +14,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: ./.github/actions/apt-retries
+    - uses: ./.github/actions/apt-setup
     # Under /var/tmp, which the sandbox user of apt can reach (the runner's home is not open to it); the files of the cache are the packages only. A restored package is used
     # when its name, version and hash are the ones the package index lists, and any other is downloaded.
     - name: Keep the downloaded system packages where the cache reads them
@@ -22,21 +22,6 @@ runs:
       run: |
         mkdir -p /var/tmp/apt-debs
         printf 'Dir::Cache::archives "/var/tmp/apt-debs";\nAPT::Keep-Downloaded-Packages "true";\n' | sudo tee /etc/apt/apt.conf.d/81-playwright-archives
-    # The runner's apt takes its packages from azure.archive.ubuntu.com first, which answered at 0.8 to 1.6 MB/s while us.archive.ubuntu.com answered at 20 to 28 MB/s for
-    # the same file in the same minute (agency#2400: the three browsers' 176 MB took minutes, and jobs were cancelled at their time limit). The country mirror goes first in
-    # the runner's own list and the others stay behind it, so a mirror that fails is replaced by the next, as the list does for its first. A runner whose image has no
-    # such list is left as it is.
-    - name: Put a fast Ubuntu mirror first
-      shell: bash
-      env:
-        MIRRORS: ${{ env.APT_MIRRORS_FILE || '/etc/apt/apt-mirrors.txt' }}
-      run: |
-        if [ -f "$MIRRORS" ]; then
-          sudo sed -i '1i http://us.archive.ubuntu.com/ubuntu/\tpriority:0' "$MIRRORS"
-          cat "$MIRRORS"
-        else
-          echo "no $MIRRORS on this image: apt keeps its own mirror"
-        fi
     - name: Install the browsers
       shell: bash
       working-directory: web

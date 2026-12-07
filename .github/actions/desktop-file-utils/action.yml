@@ -7,9 +7,9 @@ runs:
   using: composite
   steps:
     - if: runner.environment == 'github-hosted'
-      uses: ./.github/actions/apt-retries
+      uses: ./.github/actions/apt-setup
     - if: runner.environment == 'github-hosted'
       shell: bash
-      run: sudo apt-get install -y desktop-file-utils
+      run: timeout 300 sudo apt-get install -y desktop-file-utils
     - shell: bash
       run: command -v desktop-file-validate
