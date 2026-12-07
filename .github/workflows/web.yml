@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         part: [1, 2]
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.HEAVY_LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       # Two commits deep: the checkout of a pull request is its merge commit, and its first parent is the base the growth is judged against.
