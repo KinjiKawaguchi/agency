@@ -372,7 +372,6 @@ async fn node_from(
             .as_ref()
             .map(|(built_ins, _)| built_ins.clone()),
         plugin_environment: built_in_plugins.map(|(_, environment)| environment),
-        ..Default::default()
     };
     let opened = agency_node::open(data, overrides).unwrap();
     let mut running = Running {
