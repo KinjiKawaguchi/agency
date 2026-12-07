@@ -3,7 +3,7 @@ name: mutation-nightly
 # The mutants of the lines that `main` changes, judged once a night instead of by shards on each pull request (agency#3083): the pool of three lab
 # runners could not give every pull request's shards a start inside the time its required checks take, and 42 of 244 shards had any work to do.
 #
-# One run a day at 18:00 UTC (03:00 JST), started by mutation-nightly-start.yml (a job on the lab runners is not started by `schedule`, docs/ci-runners.md),
+# One run a day at 03:00 JST, started by mutation-nightly-start.yml, which a timer on the build machine dispatches (a job on the lab runners is not started by `schedule`, docs/ci-runners.md),
 # at most 10 hours: the Rust lines `main` changed since the last run (scripts/ci/mutants_nightly.py orders the
 # files by what they decide, takes them while the 600-mutant budget lasts, and keeps the rest for the next night), in three shards, and the web
 # client's changed lines (100 of them, Stryker). A survivor becomes an issue for the pull request that changed its line, for the person on its
