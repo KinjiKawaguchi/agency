@@ -63,7 +63,7 @@ async fn carol_decides(alice: &Running, laptop: &AccountKey) {
     .await;
     assert_eq!(status, 202, "{answer}");
     agency_core::outbox::deliver_due(&alice.node).await.unwrap();
-    assert_eq!(alice.node.store().recent_decisions(10).len(), 1);
+    assert_eq!(alice.node.store().recent_decisions(10).unwrap().len(), 1);
 }
 
 /// Forgets the teams' names for carol, which a removal without a seat is refused over.
@@ -94,15 +94,15 @@ async fn ending_a_guests_access_drops_what_the_node_kept_and_keeps_the_decision_
     assert_eq!(doc.body.version, before + 1, "one version");
     assert!(doc.body.member(&id("carol")).is_none());
     assert!(doc.body.revoked.contains(&laptop.public()));
-    assert!(guests::admit(&alice.node, CAROL).is_none(), "no sign-in");
-    assert!(alice.node.store().guest(CAROL).is_none());
+    assert!(guests::admit(&alice.node, CAROL).unwrap().is_none(), "no sign-in");
+    assert!(alice.node.store().guest(CAROL).unwrap().is_none());
     assert!(alice.node.store().push_tokens().is_empty());
     assert!(
         alice.node.store().guest_notified(&carol_ref()).is_none(),
         "the list of requests told of is gone too"
     );
     assert_eq!(
-        alice.node.store().recent_decisions(10).len(),
+        alice.node.store().recent_decisions(10).unwrap().len(),
         1,
         "the decision log keeps what was decided"
     );
@@ -158,8 +158,8 @@ async fn a_member_turned_into_a_seat_keeps_the_requests_addressed_to_it_in_one_v
             &vec![]
         )
     );
-    assert!(guests::admit(&alice.node, CAROL).is_none());
-    assert_eq!(alice.node.store().recent_decisions(10).len(), 1);
+    assert!(guests::admit(&alice.node, CAROL).unwrap().is_none());
+    assert_eq!(alice.node.store().recent_decisions(10).unwrap().len(), 1);
     let snapshot = team_snapshot(&alice.node, &acme(), &id("app"))
         .await
         .unwrap();
@@ -218,8 +218,12 @@ async fn the_seats_a_member_took_come_back_and_a_pending_claim_of_one_is_dropped
     let digest = alice
         .node
         .store()
-        .claim_for_seat(&acme(), &id("dan"))
-        .unwrap();
+        .claims()
+        .unwrap()
+        .into_iter()
+        .find(|(_, record)| record.seat == id("dan"))
+        .unwrap()
+        .0;
     let record = alice
         .data_dir()
         .join("claims")
@@ -272,8 +276,10 @@ async fn the_seats_a_member_took_come_back_and_a_pending_claim_of_one_is_dropped
         alice
             .node
             .store()
-            .claim_for_seat(&acme(), &id("dan"))
-            .is_none()
+            .claims()
+            .unwrap()
+            .iter()
+            .all(|(_, record)| record.seat != id("dan"))
             && !record.exists(),
         "a link made before cannot take the seat back"
     );

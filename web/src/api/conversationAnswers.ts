@@ -25,6 +25,10 @@ export interface ShownAgent {
   /** `text` is the node's one-line last line; left out for a reply held back, and by a node from before it: never stood in for. */
   last?: { at: string; kind: LastKind; text?: string }
   isAwaitingReply: boolean
+  /** How many of the agent's replies the account has not read, as the node counts them: left out when the node keeps no read marks, so it is never 0 by default and never counted by the client. */
+  unread?: number
+  /** In the answer of a search: the newest entry that holds the words searched for, with its line around the match. Left out for an agent that matched by its name or its team alone. */
+  hit?: { id: string; at: string; kind: 'message' | 'reply'; text: string }
   /** The key custodies a device must have for the team's node to take its messages. Empty when the node names none: the team's setting is wrong and its agents take no messages. */
   takesCustody: readonly Custody[]
 }
@@ -59,6 +63,8 @@ export interface ConversationAnswer {
 const STATES: readonly PersonState[] = ['working', 'idle', 'away', 'unknown']
 const MESSAGE_STATES: readonly MessageState[] = ['queued', 'delivered', 'expired', 'refused']
 const LAST_KINDS = ['message', 'reply', 'held'] as const
+/** An entry that holds the words searched for has words: a held reply, which has none, is never a hit. */
+const HIT_KINDS = ['message', 'reply'] as const
 /** A kind this client does not know is `unknown`: the entry is still there, so the row says when, never that nothing was written. */
 type LastKind = (typeof LAST_KINDS)[number] | 'unknown'
 const CUSTODIES: readonly Custody[] = ['hardware', 'browser', 'file']
@@ -95,6 +101,19 @@ const stateOf = (value: unknown): PersonState | undefined => STATES.find((one) =
 /** The custodies a team takes, in the order of their rank; one this client does not know is left out, and a field left out is none. */
 const custodiesOf = (value: unknown): readonly Custody[] => (value === undefined ? [] : CUSTODIES.filter((one) => asList(value, 'taken custodies').includes(one)))
 
+/** A count the node gives of the replies not read: a whole number from 0; anything else is not a count and is left out (never 0 in its place). */
+// Stryker disable next-line ConditionalExpression: Number.isInteger is false for anything that is not a number, so the typeof only narrows the type for the comparison; the same line with it taken out is no different to a caller.
+const count = (value: unknown): number | undefined => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined)
+
+/** The hit of a search: the entry's id and time, its kind, and its line made printable. One that lacks a part is left out, as the agent then has only its own last line. */
+function hitOf(value: unknown): ShownAgent['hit'] {
+  if (typeof value !== 'object' || value === null) return undefined
+  const given = value as Raw
+  const kind = HIT_KINDS.find((one) => one === given.kind)
+  if (typeof given.id !== 'string' || given.id === '' || typeof given.at !== 'string' || given.at === '' || kind === undefined || typeof given.text !== 'string') return undefined
+  return { id: given.id, at: given.at, kind, text: printable(given.text) }
+}
+
 function agent(raw: unknown): ShownAgent {
   const given = asObject(raw, 'agent')
   const state = stateOf(given.state)
@@ -110,6 +129,8 @@ function agent(raw: unknown): ShownAgent {
     ...(given.orgAgent === undefined ? {} : { orgAgent: text(given.orgAgent, 'org agent') }),
     ...(last === undefined ? {} : { last: { at: text(last.at, 'last entry time'), kind: lastKind, ...(last.text === undefined || lastKind === 'unknown' ? {} : { text: printable(text(last.text, 'last line')) }) } }),
     isAwaitingReply: flag(given.isAwaitingReply, 'agent awaiting a reply'),
+    ...(count(given.unread) === undefined ? {} : { unread: count(given.unread) as number }),
+    ...(hitOf(given.hit) === undefined ? {} : { hit: hitOf(given.hit) as NonNullable<ShownAgent['hit']> }),
     // A custody of a later release is left out, as the node leaves it out; none named (the field is left out too) is none.
     takesCustody: custodiesOf(given.takesCustody),
   }
@@ -161,4 +182,11 @@ export function readConversation(raw: unknown): ConversationAnswer {
       return shown === undefined ? [] : [shown]
     }),
   }
+}
+
+/** The answer to a read mark: the conversation's unread replies. */
+export function readUnread(raw: unknown): number {
+  const unread = count(asObject(raw, 'answer').unread)
+  if (unread === undefined) throw new MalformedAnswer('unread replies')
+  return unread
 }

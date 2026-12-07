@@ -16,6 +16,23 @@ use agency_proto::org::{
 };
 use agency_proto::{Id, Kind};
 
+/// Until when a node still takes the invite code of a definition read from the query string (`?code=`). A joiner of
+/// this release sends it in the `x-agency-invite-code` header, so that no URL a proxy or a log keeps holds it; the
+/// older joiners, whose link is good for 7 days, send the query. After this date the query is not read.
+pub const INVITE_CODE_IN_QUERY_UNTIL: &str = "2027-02-01T00:00:00Z";
+
+/// The invite code of a definition read: the header's, or else the query's while `INVITE_CODE_IN_QUERY_UNTIL` has not
+/// passed.
+pub fn definition_code<'a>(
+    node: &Node,
+    header: Option<&'a str>,
+    query: Option<&'a str>,
+) -> Option<&'a str> {
+    let is_query_taken =
+        clock::parse(INVITE_CODE_IN_QUERY_UNTIL).is_some_and(|until| node.now() < until);
+    header.or_else(|| query.filter(|_| is_query_taken))
+}
+
 /// The org definition for a member's signed read, or for anyone with an open invite code.
 pub fn read_definition(
     node: &Node,
@@ -34,7 +51,7 @@ pub fn read_definition(
     }
     let doc =
         doc.ok_or_else(|| unseen::refused("an invite code for an org this node does not have"))?;
-    Ok(crate::unit_readers::last_by_root(node, doc))
+    crate::unit_readers::last_by_root(node, doc)
 }
 
 /// Accepts a definition sent by another node: with a copy, only its next version; without one, only a
@@ -44,7 +61,7 @@ pub fn read_definition(
 pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
     // Anyone can send a definition, so nobody waits for the write lock for one that no key this node
     // accepts signed. What is read here may change before the lock is taken, so it is checked again under it.
-    if !is_taken(node, &doc) {
+    if !is_taken(node, &doc)? {
         refuse_unsigned(node, node.store().load_org(&doc.body.org).as_ref(), &doc)?;
     }
     let org = doc.body.org.clone();
@@ -58,7 +75,7 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
     // A version this node already took, byte for byte, is answered as taken. It is checked by its
     // digest against this node's own history before any signature: a version that named a new root is
     // signed by the old one, which is no longer the root of the copy here.
-    if is_taken(node, &doc) {
+    if is_taken(node, &doc)? {
         return Ok(());
     }
     refuse_unsigned(node, Some(&current), &doc)?;
@@ -74,9 +91,11 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
         };
     }
     let succession = verify_successor(&current, &doc).map_err(Error::bad_request)?;
+    let is_agent = matches!(succession, Succession::AgentUnit { .. });
+    super::refuse_new_local_origins(node, Some(&current.body), &doc.body, is_agent)?;
     match succession {
         // A unit-signed version is taken as a root one is: its key, its mark and its subtree are checked already.
-        Succession::Root | Succession::Unit { .. } => {}
+        Succession::Root | Succession::Unit { .. } | Succession::AgentUnit { .. } => {}
         Succession::RecoveryStart => {
             // Noted before the version is kept: a start kept without its note could never finish.
             let now = clock::format(node.now());
@@ -95,15 +114,18 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
 
 /// When a recovery started by `start` takes effect on this node: `RECOVERY_WAIT_SECONDS` after this
 /// node took the start, by its own clock.
-pub fn recovery_takes_effect(node: &Node, start: &SignedOrg) -> Option<OffsetDateTime> {
+/// None when this node noted no start; an error when the note is there and cannot be read.
+pub fn recovery_takes_effect(node: &Node, start: &SignedOrg) -> Result<Option<OffsetDateTime>> {
     let org = &start.body.org;
-    let took = node.store().recovery_started(org, start.body.version)?;
-    Some(clock::parse(&took)? + Duration::seconds(RECOVERY_WAIT_SECONDS))
+    let Some(took) = node.store().recovery_started(org, start.body.version)? else {
+        return Ok(None);
+    };
+    Ok(clock::parse(&took).map(|at| at + Duration::seconds(RECOVERY_WAIT_SECONDS)))
 }
 
 pub(super) fn refuse_an_early_finish(node: &Node, start: &SignedOrg) -> Result<()> {
     let org = &start.body.org;
-    match recovery_takes_effect(node, start) {
+    match recovery_takes_effect(node, start)? {
         Some(at) if at <= node.now() => Ok(()),
         Some(at) => Err(Error::new(
             ErrorKind::Conflict,
@@ -120,10 +142,11 @@ pub(super) fn refuse_an_early_finish(node: &Node, start: &SignedOrg) -> Result<(
 }
 
 /// Whether this node took this version already, byte for byte.
-pub(super) fn is_taken(node: &Node, doc: &SignedOrg) -> bool {
-    node.store()
-        .load_org_version(&doc.body.org, doc.body.version)
-        .is_some_and(|kept| kept.digest() == doc.digest())
+pub(super) fn is_taken(node: &Node, doc: &SignedOrg) -> Result<bool> {
+    let kept = node
+        .store()
+        .load_org_version(&doc.body.org, doc.body.version)?;
+    Ok(kept.is_some_and(|kept| kept.digest() == doc.digest()))
 }
 
 /// Refuses a definition that is not signed by a key this node accepts for the org: against the copy it has, the root
@@ -182,6 +205,7 @@ pub(super) fn receive_first(node: &Node, doc: SignedOrg) -> Result<()> {
         verify_genesis(&doc).map_err(Error::bad_request)?;
     }
     doc.body.validate().map_err(Error::bad_request)?;
+    super::refuse_new_local_origins(node, None, &doc.body, false)?;
     keep_org(node, &doc)
 }
 
@@ -214,11 +238,14 @@ pub fn read_versions(
     let mut versions = vec![];
     let mut bytes = 0;
     for version in after.saturating_add(1)..=last {
-        let doc = node.store().load_org_version(org, version).ok_or_else(|| {
-            Error::not_found(format!(
-                "this node does not have every version of {org} after {after}"
-            ))
-        })?;
+        let doc = node
+            .store()
+            .load_org_version(org, version)?
+            .ok_or_else(|| {
+                Error::not_found(format!(
+                    "this node does not have every version of {org} after {after}"
+                ))
+            })?;
         let size = agency_proto::wire::encoded_len(&doc);
         if !versions.is_empty() && bytes + size > VERSIONS_ANSWER_BYTES {
             break;

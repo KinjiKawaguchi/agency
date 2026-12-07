@@ -43,13 +43,75 @@ fn the_text_without_breaks_has_no_white_space_and_none_of_the_characters_that_sh
 }
 
 #[test]
-fn a_run_of_escapes_that_is_no_utf_8_stays_as_it_was_written() {
+fn only_the_escapes_that_are_not_part_of_a_character_stay_as_they_were_written() {
+    let decoded = super::unhide::percent_decoded;
+    assert_eq!(decoded("ghp%5F%FFx 100%"), "ghp_%FFx 100%");
+    assert_eq!(decoded("%FF%67%68%70%5F"), "%FFghp_");
+    assert_eq!(decoded("%C3%67%E6%97"), "%C3g%E6%97");
+    assert_eq!(decoded("%e6%97%a5%e6"), "\u{65e5}%e6");
+    assert_eq!(decoded("%c3%a9%FF%c3%a9"), "\u{e9}%FF\u{e9}");
+    assert_eq!(decoded("ghp%5Fx %e6%97%a5"), "ghp_x \u{65e5}");
+    assert_eq!(decoded("%FF%FE"), "%FF%FE");
+}
+
+#[test]
+fn an_escape_is_read_whole_with_its_end_or_without_it_and_one_in_another_to_three_levels() {
+    let unescaped = super::unhide::unescaped;
+    assert_eq!(unescaped("a&#95;b&#95c&#x5f;d&#x5Fz"), "a_b_c_d_z");
     assert_eq!(
-        super::unhide::percent_decoded("ghp%5F%FFx 100%"),
-        "ghp%5F%FFx 100%"
+        unescaped("a\\u{5f}b\\u{1F600}c\\u{}d"),
+        "a_b\u{1f600}c\\u{}d"
     );
+    assert_eq!(unescaped("a&#37;5Fb\\u00255Fc%26%2395%3Bd"), "a_b_c_d");
+    assert_eq!(unescaped("a%2525255F"), "a%5F");
+    assert_eq!(unescaped("&#99999999;&#;"), "&#99999999;&#;");
+    // A named reference is read with its `&` and `;`, whatever the length of its name.
+    assert_eq!(unescaped("a&lt;b&lowbar;c&UnderBar;d&gt"), "a<b_c_d&gt");
+}
+
+/// Each reading of an encoded run on its own: the texts of the cases that are encoded are held by other rules too, so a
+/// wrong value of one character, or bits carried wrong from one byte to the next, would pass there unseen.
+#[test]
+fn an_encoded_run_decodes_to_its_bytes_exactly() {
+    use super::encoded::{decoded_base64, holds_encoded_marker};
     assert_eq!(
-        super::unhide::percent_decoded("ghp%5Fx %e6%97%a5"),
-        "ghp_x \u{65e5}"
+        decoded_base64(b"QUtJQUlPU0ZPRE5ON0VYQU1QTEU"),
+        b"AKIAIOSFODNN7EXAMPLE"
     );
+    assert_eq!(decoded_base64(b"4K-AQQ"), [0xe0, 0xaf, 0x80, 0x41]);
+    // An AWS key id as hex: its capitals' codes end in digits (`A` is 41), so each digit is read by its value or the
+    // capital is read as another character.
+    let hex: String = "AKIAIOSFODNN7EXAMPLE"
+        .bytes()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    assert!(holds_encoded_marker(&hex));
+}
+
+/// Every character the look-alike table reads as another, by code point, each with what it reads as: the table is
+/// read through every character, so that no entry is added or lost without this list naming it.
+const LOOKALIKES: &str = "\
+    ıi ɑa ɡg ɩi ΑA ΒB ΕE ΖZ ΗH ΙI ΚK ΜM \
+    ΝN ΟO ΡP ΤT ΥY ΧX αa γy ιi νv οo ρp \
+    υu ЅS ІI ЈJ АA ВB ЕE КK МM НH ОO РP \
+    СC ТT ХX аa еe оo рp сc уy хx ѕs іi \
+    јj ҮY һh ӏl ԁd ԚQ ԛq ԜW ԝw զq հh ոn \
+    սu ցg օo ᎢT ᎪA ᎫJ ᎬE ᎳW ᎷM ᎻH ᏀG ᏃZ \
+    ᏙV ᏚS ᏞL ᏟC ᏢP ᏦK ᏴB ạa ‐- ‒- –- —- \
+    ⁃- −- ⲟo ⲣp ꓗK ꓮA ꜱs ꞡg";
+
+#[test]
+fn the_lookalike_table_holds_these_characters_and_no_other() {
+    let read: Vec<(char, char)> = (0..=u32::from(char::MAX))
+        .filter_map(char::from_u32)
+        .filter_map(|char| super::lookalikes::latin(char).map(|latin| (char, latin)))
+        .collect();
+    let listed: Vec<(char, char)> = LOOKALIKES
+        .split_whitespace()
+        .map(|pair| {
+            let mut chars = pair.chars();
+            (chars.next().unwrap(), chars.next().unwrap())
+        })
+        .collect();
+    assert_eq!(read, listed);
 }

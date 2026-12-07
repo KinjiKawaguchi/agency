@@ -76,7 +76,8 @@ struct ConversationWireTests {
         #expect(reason == "this device cannot write to agents")
         guard case .held(let heldID, _, let answered) = answer.entries[1] else { Issue.record("the second is a held reply"); return }
         #expect(heldID == "c-0009" && answered == ["00112233445566778899aabbccddeeff"])
-        guard case .reply(_, _, let text, let inReplyTo) = answer.entries[4] else { Issue.record("the fifth is a reply"); return }
+        guard case .reply(let reply) = answer.entries[4] else { Issue.record("the fifth is a reply"); return }
+        let (text, inReplyTo) = (reply.text, reply.inReplyTo)
         #expect(text == "The sign-in page is in review (app#12).\nI expect it on main this afternoon." && inReplyTo == ["a0b1c2d3e4f5061728394a5b6c7d8e9f"])
         #expect(answer.entries.map(\.at.text) == answer.entries.map(\.at.text).sorted(), "the node's order is kept")
     }
@@ -99,8 +100,27 @@ struct ConversationWireTests {
         #expect(answer.entries.count == 2)
         guard case .message(_, _, let text, let state, let reason) = answer.entries[0] else { Issue.record("a message"); return }
         #expect(text == "one?\ntwo" && state == .unknown && reason == "no?pe")
-        guard case .reply(_, _, let replyText, _) = answer.entries[1] else { Issue.record("a reply"); return }
+        guard case .reply(let reply) = answer.entries[1] else { Issue.record("a reply"); return }
+        let replyText = reply.text
         #expect(replyText == "yes?")
+    }
+
+    @Test("a reply the agent wrote again after a held one says so; left out, or any value but true, it does not, and the entry and the thread are kept")
+    func writtenAgain() throws {
+        func replies(_ extra: String) throws -> [Bool] {
+            let answer = try conversation(#"""
+            {"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","isAwaitingReply":false,"entries":[
+              {"kind":"reply","id":"c-1","at":"2026-11-29T12:02:00Z","text":"Again.","inReplyTo":[]\#(extra)},
+              {"kind":"held","id":"c-2","at":"2026-11-29T12:03:00Z","inReplyTo":[]}
+            ]}
+            """#)
+            #expect(answer.entries.count == 2, "the thread is kept: \(extra)")
+            return answer.entries.compactMap { entry in if case .reply(let reply) = entry, reply.text == "Again." { reply.isWrittenAgain } else { nil } }
+        }
+        #expect(try replies(#","isWrittenAgain":true"#) == [true])
+        for extra in ["", #","isWrittenAgain":false"#, #","isWrittenAgain":"yes""#, #","isWrittenAgain":1"#, #","isWrittenAgain":null"#, #","isWrittenAgain":[true]"#] {
+            #expect(try replies(extra) == [false], "\(extra)")
+        }
     }
 
     @Test("an entry of a known kind that is malformed fails the answer, and so does a target that does not fit the rule", arguments: [

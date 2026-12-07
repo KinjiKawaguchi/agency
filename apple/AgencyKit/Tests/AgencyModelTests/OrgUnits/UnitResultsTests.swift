@@ -8,8 +8,8 @@ struct UnitResultsTests {
     private static let from = "2026-09-01"
     private static let until = "2026-11-29"
 
-    private func row(unit: String = "count", before: Double? = nil, points: [(String, Double)]) throws -> UnitResults.Row {
-        let card = KpiCard(series: try OutcomeSamples.series(unit: unit, before: before, points: points), until: Self.until)
+    private func row(unit: String = "count", goodWhen: String = "higher", before: Double? = nil, points: [(String, Double)]) throws -> UnitResults.Row {
+        let card = KpiCard(series: try OutcomeSamples.series(unit: unit, goodWhen: goodWhen, before: before, points: points), until: Self.until)
         return UnitResults.Row(card: card, from: Self.from, until: Self.until)
     }
 
@@ -55,37 +55,73 @@ struct UnitResultsTests {
         #expect(row.trend == .list([.init(day: "11月1日", value: "-3"), .init(day: "11月20日", value: "7")]))
     }
 
+    @Test("a KPI says which way is better when the node says, and nothing when it does not")
+    func betterWhen() throws {
+        #expect(try row(goodWhen: "higher", points: [("2026-11-20", 7)]).betterWhen == Ja.Outcomes.higher)
+        #expect(try row(goodWhen: "lower", points: [("2026-11-20", 7)]).betterWhen == Ja.Outcomes.lower)
+        #expect(try row(goodWhen: "sideways", points: [("2026-11-20", 7)]).betterWhen == nil, "a way this app does not know is not claimed")
+    }
+
+    @Test("a rise is good for a higher-is-better KPI and bad for a lower-is-better one, and the word says it besides the colour",
+          arguments: [("higher", Movement.Tone.better, Ja.Outcomes.better), ("lower", .worse, Ja.Outcomes.worse)])
+    func rise(goodWhen: String, tone: Movement.Tone, word: String) throws {
+        let move = try #require(try row(goodWhen: goodWhen, before: 3, points: [("2026-11-20", 7)]).move)
+        #expect(move.sentence == Ja.Outcomes.movementFrom(Ja.Outcomes.rose, change: "+4", base: "3", day: "10月31日"))
+        #expect(move.tone == tone && move.toneWord == word)
+    }
+
+    @Test("a fall is bad for a higher-is-better KPI and good for a lower-is-better one",
+          arguments: [("higher", Movement.Tone.worse, Ja.Outcomes.worse), ("lower", .better, Ja.Outcomes.better)])
+    func fall(goodWhen: String, tone: Movement.Tone, word: String) throws {
+        let move = try #require(try row(goodWhen: goodWhen, before: 9, points: [("2026-11-20", 7)]).move)
+        #expect(move.sentence == Ja.Outcomes.movementFrom(Ja.Outcomes.fell, change: "-2", base: "9", day: "10月31日"))
+        #expect(move.tone == tone && move.toneWord == word)
+    }
+
+    @Test("a number that did not move says so, with no better or worse; a KPI that does not say which way is better colours nothing")
+    func neutral() throws {
+        let same = try #require(try row(before: 7, points: [("2026-11-20", 7)]).move)
+        #expect(same.sentence == Ja.Outcomes.movementSame(base: "7", day: "10月31日") && same.toneWord == nil && same.tone == .neutral)
+        let unknown = try #require(try row(goodWhen: "sideways", before: 3, points: [("2026-11-20", 7)]).move)
+        #expect(unknown.toneWord == nil && unknown.tone == .neutral && unknown.sentence.contains(Ja.Outcomes.rose))
+    }
+
+    @Test("there is no movement without both a number before the period and one in it")
+    func noMove() throws {
+        #expect(try row(points: [("2026-11-20", 7)]).move == nil, "no baseline")
+        #expect(try row(before: 5, points: []).move == nil, "no number in the period")
+        #expect(try row(points: []).move == nil)
+    }
+
     @Test("while the first read is awaited the tab is loading, and an answer with no KPI is the empty state")
     func bodies() throws {
-        #expect(UnitResults.body(of: nil, loading: .loading, needsSignIn: false, hasAnswered: false) == .loading)
-        #expect(UnitResults.body(of: nil, loading: .idle, needsSignIn: false, hasAnswered: false) == .loading)
-        #expect(UnitResults.body(of: answered([]), loading: .loaded, needsSignIn: false, hasAnswered: true) == .empty)
+        #expect(UnitResults.body(of: nil, failureReason: nil, needsSignIn: false) == .loading)
+        #expect(UnitResults.body(of: answered([]), failureReason: nil, needsSignIn: false) == .empty)
         let one = try card([("2026-11-20", 7)])
-        guard case .kpis(let rows) = UnitResults.body(of: answered([one]), loading: .loaded, needsSignIn: false, hasAnswered: true) else {
+        guard case .kpis(let rows) = UnitResults.body(of: answered([one]), failureReason: nil, needsSignIn: false) else {
             Issue.record("no KPIs")
             return
         }
         #expect(rows.map(\.id) == ["k"])
         // A refresh under way keeps the numbers read before.
-        #expect(UnitResults.body(of: answered([one]), loading: .loading, needsSignIn: false, hasAnswered: true) != .loading)
+        #expect(UnitResults.body(of: answered([one]), failureReason: nil, needsSignIn: false) != .loading)
     }
 
     @Test("a read that failed shows the failure and no numbers, as the web does; an ended sign-in says that")
     func failures() throws {
         let one = try card([("2026-11-20", 7)])
-        #expect(UnitResults.body(of: answered([one]), loading: .failed("down"), needsSignIn: false, hasAnswered: true) == .failed("down"))
-        #expect(UnitResults.body(of: nil, loading: .failed("down"), needsSignIn: false, hasAnswered: false) == .failed("down"))
-        #expect(UnitResults.body(of: answered([one]), loading: .failed(Ja.Desk.signInEnded), needsSignIn: true, hasAnswered: true) == .signInEnded)
+        #expect(UnitResults.body(of: answered([one]), failureReason: "down", needsSignIn: false) == .failed("down"))
+        #expect(UnitResults.body(of: nil, failureReason: "down", needsSignIn: false) == .failed("down"))
+        #expect(UnitResults.body(of: answered([one]), failureReason: Ja.Desk.signInEnded, needsSignIn: true) == .signInEnded)
     }
 
     @Test("the tab is the owner's alone: an org the node refused takes the tab away, a read that failed or is awaited keeps its place")
     func access() {
-        #expect(UnitResults.access(hasOrg: true, loading: .loaded, needsSignIn: false, hasAnswered: true) == .available)
-        #expect(UnitResults.access(hasOrg: false, loading: .loaded, needsSignIn: false, hasAnswered: true) == .none, "refused or not the account's: no tab, no word")
-        #expect(UnitResults.access(hasOrg: false, loading: .loading, needsSignIn: false, hasAnswered: false) == .loading)
-        #expect(UnitResults.access(hasOrg: false, loading: .idle, needsSignIn: false, hasAnswered: false) == .loading)
-        #expect(UnitResults.access(hasOrg: false, loading: .failed("down"), needsSignIn: false, hasAnswered: false) == .unknown, "a failure is not a refusal")
-        #expect(UnitResults.access(hasOrg: false, loading: .failed("down"), needsSignIn: false, hasAnswered: true) == .unknown, "an org that a partial failure left out is not refused")
-        #expect(UnitResults.access(hasOrg: false, loading: .failed(Ja.Desk.signInEnded), needsSignIn: true, hasAnswered: false) == .unknown)
+        #expect(UnitResults.access(hasOrg: true, failureReason: nil, needsSignIn: false, hasAnswered: true) == .available)
+        #expect(UnitResults.access(hasOrg: false, failureReason: nil, needsSignIn: false, hasAnswered: true) == .none, "refused or not the account's: no tab, no word")
+        #expect(UnitResults.access(hasOrg: false, failureReason: nil, needsSignIn: false, hasAnswered: false) == .loading)
+        #expect(UnitResults.access(hasOrg: false, failureReason: "down", needsSignIn: false, hasAnswered: false) == .unknown, "a failure is not a refusal")
+        #expect(UnitResults.access(hasOrg: false, failureReason: "down", needsSignIn: false, hasAnswered: true) == .unknown, "an org that a partial failure left out is not refused")
+        #expect(UnitResults.access(hasOrg: false, failureReason: Ja.Desk.signInEnded, needsSignIn: true, hasAnswered: false) == .unknown)
     }
 }

@@ -5,7 +5,8 @@
                              $DEFAULT_BRANCH; exits 1 when a check was not as it should be or the pull request goes to another branch
     pr_result.py timings     reads the jobs of run $RUN_ID of $REPO from GitHub and prints a table of each one's wait and run time
     pr_result.py mirror      for an event that changes nothing a check reads (an edit of the title or body of a pull request, a label): reads the check runs
-                             named $CHECK (default `pr-result`) of commit $HEAD_SHA of $REPO and exits 1 unless the newest one that is not run $RUN_ID passed
+                             named $CHECK (default `pr-result`) of commit $HEAD_SHA of $REPO and exits 1 unless the newest one that is not run $RUN_ID passed;
+                             for `pr-result`, unless the areas of that one passed (its title check is not followed: the run checks the title anew)
 
 The verdict holds the `changes` job and the area jobs of pr.yml to what `pick-checks.py` selected: an area that was selected has run and passed,
 one that was not selected was skipped. A job that is skipped when its area was selected is a failure, so that a wrong condition in pr.yml cannot
@@ -16,9 +17,11 @@ holds other changes) is picked on a smaller change than it will bring to the def
 the base. pr.yml also runs again when the base is edited, so that a pull request moved to the default branch is picked again.
 
 An edit of the title or the body changes nothing the checks read, so it runs none of them again: `changes` and every area are skipped, and `pr-result`
-says what the newest earlier `pr-result` of the same commit said. It has to say something and not be skipped: a later check of the same name counts for the
-merge, and a skipped one reads as a pass that hides an earlier failure. The run of such an edit waits in its group (pr.yml) until the run it follows has
-ended, so the earlier one is never still going; a result that is not there, not finished or not a success is a failure. pr-changes.yml does the same for
+says what the areas of the newest earlier `pr-result` of the same commit came to: its verdict step, or the step that followed an earlier one in a
+run for an edit. Its title check is not followed, since an edit can be what fixes the title: pr.yml checks the title of each run anew. It has to say something and not be skipped: a later check of the same name counts for the
+merge, and a skipped one reads as a pass that hides an earlier failure. The run of such an edit is in a group of its own (pr.yml: a run that waits in the group of a push takes the place of the push's own pending run, which
+then never starts), and waits here until every other run of the workflow for the same commit has ended; a result that is not there, not finished or not a
+success is a failure. A check run that was cancelled is no result: it is a run that was replaced, and the newest one that ended is followed. pr-changes.yml does the same for
 the edits and the labels its report does not read.
 """
 
@@ -29,6 +32,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+from collections.abc import Callable
 from datetime import datetime
 
 # The areas of pick-checks.py that pr.yml judges, and the jobs of each (one for each workflow the area runs). test_pr_result.py holds this table to the
@@ -40,21 +45,30 @@ AREA_JOBS = {
     'web': ('area-web',),
     'e2e': ('area-e2e',),
     'workflows': ('area-workflows',),
-    'android': ('area-android-client', 'area-android-inbox', 'area-android-protocol'),
+    # The Mac app and the iPhone app built with Xcode: a pull request that breaks either is red (agency#2668).
+    'apple-build': ('area-apple-build',),
+    'android': ('area-android-client', 'area-android-inbox'),
+    'android-protocol': ('area-android-protocol',),
+    # area-desktop-installer is a stand-in that runs the words check (pr.yml), until the follow-up of agency#2342 removes it.
     'desktop': ('area-desktop-prototype', 'area-desktop-installer'),
+    'desktop-words': ('area-desktop-words',),
+    # A proof that fails stops the pull request that picked it (agency#2013).
+    'kani': ('area-proofs-kani',),
+    'proofs': ('area-proofs-tla',),
 }
-# The areas that run beside and are not judged: they take long and report only (a survivor of the mutants, a proof that fails), so `pr-result` does not
-# wait for them and does not look at them. They may skip a train branch.
+# The areas that run beside and are not judged: they take long and report only (a survivor of the mutants), so `pr-result` does not wait for them
+# and does not look at them. They may skip a train branch.
 ADVISORY_AREA_JOBS = {
-    'mutation': ('area-mutation-rust', 'area-mutation-web'),
-    'proofs': ('area-proofs-kani', 'area-proofs-tla'),
+    'desktop-mutants': ('area-desktop-mutants',),
+    'mutation': ('area-mutation-rust',),
+    'mutation-python': ('area-mutation-python',),
     'macos': ('area-macos',),
 }
 JUDGED_JOBS = frozenset(job for jobs in AREA_JOBS.values() for job in jobs)
 ADVISORY_JOBS = frozenset(job for jobs in ADVISORY_AREA_JOBS.values() for job in jobs)
 PASSED = 'success'
-# A run by hand (workflow_dispatch) is for the branch of a release snapshot, which GitHub starts no checks for (release-snapshot.yml dispatches it
-# there). On any other branch it checks the branch's own tip, not the merge with the default branch, and would put a `pr-result` on the pull
+# A run by hand (workflow_dispatch) is accepted for the branch of a release snapshot. It is not the pull request's own run, so the ruleset does not count
+# its pr-result (release-snapshot.yml approves the pull request's held pull_request run instead). On any other branch it checks the branch's own tip, not the merge with the default branch, and would put a `pr-result` on the pull
 # request's head that never tested that merge.
 DISPATCH_REF = re.compile(r'refs/heads/test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+')
 LEFT_OUT = 'skipped'
@@ -136,16 +150,61 @@ def timings(jobs: list[dict], own: str = 'pr-result') -> list[str]:
     return rows
 
 
-def mirror(runs: list[dict], own_run_id: str, name: str = 'pr-result') -> tuple[bool, str]:
-    """Whether the newest check run called `name` that is not the one of run `own_run_id` passed, and what to say about it."""
-    earlier = [run for run in runs if run.get('name') == name and f'/actions/runs/{own_run_id}/' not in (run.get('details_url') or '')]
+# The steps of pr-result (pr.yml) whose outcome is what its areas came to: the verdict, or in a run for an edit the step that followed an earlier one.
+VERDICT_STEP = 'Every area the change picked passed, and the others were left out'
+MIRROR_STEP = 'The title or body was edited, and nothing is run again; the result is the earlier one'
+
+
+def areas_outcome(steps: list[dict]) -> str | None:
+    """The conclusion of the step of a pr-result job that judged its areas, or None when neither ran; the title check is not one of them."""
+    ran = [step for step in steps if step.get('name') in (VERDICT_STEP, MIRROR_STEP) and step.get('conclusion') not in (None, 'skipped')]
+    return ran[0].get('conclusion') if len(ran) == 1 else None
+
+
+def mirror(runs: list[dict], own_run_id: str, name: str = 'pr-result', outcome_of: Callable[[dict], str | None] | None = None) -> tuple[bool, str]:
+    """Whether the newest check run called `name` that is not the one of run `own_run_id` passed, and what to say about it.
+
+    `outcome_of` reads the part of a run to follow (for pr-result, its areas); without it, the run's own conclusion is followed.
+    """
+    earlier = [run for run in runs if run.get('name') == name and f'/actions/runs/{own_run_id}/' not in (run.get('details_url') or '') and run.get('conclusion') != 'cancelled']
     if not earlier:
         return False, f'{name}: no earlier result for this commit to follow, and this event runs no check'
     newest = max(earlier, key=lambda run: int(run['id']))
-    state = printable(newest.get('conclusion') or newest.get('status') or '?')
-    if newest.get('conclusion') == 'success':
+    outcome = newest.get('conclusion') if outcome_of is None else outcome_of(newest)
+    state = printable(outcome or newest.get('status') or '?')
+    if outcome == 'success':
         return True, f'{name}: nothing this check reads changed; the newest earlier result of this commit passed ({state}), and nothing is run again'
     return False, f'{name}: nothing this check reads changed; the newest earlier result of this commit is {state}, not a pass'
+
+
+UNFINISHED = ('queued', 'in_progress', 'waiting', 'pending', 'requested')
+WAIT_SECONDS = 900  # pr.yml's pr-result job allows 20 minutes: the run it waits for takes about 6
+WAIT_EVERY = 15
+
+
+def unfinished_runs(runs: list[dict], own_run_id: str, workflow: str) -> list[dict]:
+    """The runs of `workflow` other than this one that have not ended (a run of the same commit: a push's, which an edit follows)."""
+    return [run for run in runs if run.get('name') == workflow and str(run.get('id')) != str(own_run_id) and run.get('status') in UNFINISHED]
+
+
+def wait_for_earlier_runs(read: Callable[[], list[dict]], own_run_id: str, workflow: str, sleep: Callable[[float], None] | None = None,
+                          limit: int = WAIT_SECONDS, every: int = WAIT_EVERY) -> list[dict]:
+    """Polls until no other run of `workflow` for the commit is unfinished; returns the ones still unfinished after `limit` seconds (none when all ended)."""
+    left: list[dict] = []
+    for waited in range(0, limit + 1, every):
+        left = unfinished_runs(read(), own_run_id, workflow)
+        if not left or waited + every > limit:
+            break
+        (sleep or time.sleep)(every)
+    return left
+
+
+def read_runs(repo: str, sha: str) -> list[dict]:
+    out = subprocess.run(
+        ['gh', 'api', '--paginate', f'repos/{repo}/actions/runs?head_sha={sha}&event=pull_request&per_page=100', '--jq', '.workflow_runs[]'],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return [json.loads(line) for line in out.splitlines() if line.strip()]
 
 
 def read_check_runs(repo: str, sha: str, name: str = 'pr-result') -> list[dict]:
@@ -154,6 +213,18 @@ def read_check_runs(repo: str, sha: str, name: str = 'pr-result') -> list[dict]:
         capture_output=True, text=True, check=True,
     ).stdout
     return [json.loads(line) for line in out.splitlines() if line.strip()]
+
+
+def read_steps(repo: str, check_run: dict) -> list[dict]:
+    """The steps of the job a check run of Actions stands for (its id is the job's)."""
+    out = subprocess.run(
+        ['gh', 'api', f'repos/{repo}/actions/jobs/{int(check_run["id"])}', '--jq', '.steps'],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    steps = json.loads(out or 'null')
+    if not isinstance(steps, list) or not all(isinstance(step, dict) for step in steps):
+        raise ValueError('the steps of the job cannot be read')
+    return steps
 
 
 def read_jobs(repo: str, run_id: str) -> list[dict]:
@@ -187,7 +258,17 @@ def main(argv: list[str]) -> int:
             name = os.environ.get('CHECK') or 'pr-result'
             if not re.fullmatch(r'[a-z][a-z-]*', name):
                 raise ValueError(name)
-            ok, line = mirror(read_check_runs(os.environ['REPO'], os.environ['HEAD_SHA'], name), os.environ['RUN_ID'], name)
+            repo = os.environ['REPO']
+            if name == 'pr-result':
+                # An edit runs in a group of its own: the run it follows may still be going, or queued.
+                head, own = os.environ['HEAD_SHA'], os.environ['RUN_ID']
+                left = wait_for_earlier_runs(lambda: read_runs(repo, head), own, os.environ.get('GITHUB_WORKFLOW') or 'pr')
+                if left:
+                    print(f'pr-result: the earlier run of this commit has not ended in {WAIT_SECONDS // 60} minutes ({", ".join(str(run["id"]) for run in left)}), so there is no result to follow')
+                    return 1
+            # pr-result checks the title in each run: an edit follows only what its areas came to (pr-changes has no such step and is followed whole).
+            outcome_of = (lambda run: areas_outcome(read_steps(repo, run))) if name == 'pr-result' else None
+            ok, line = mirror(read_check_runs(repo, os.environ['HEAD_SHA'], name), os.environ['RUN_ID'], name, outcome_of)
         except (KeyError, ValueError, subprocess.CalledProcessError):
             print('pr-result: the earlier results of this commit cannot be read')
             return 1

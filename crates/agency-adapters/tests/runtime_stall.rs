@@ -14,16 +14,22 @@ use common::*;
 use serde_json::{json, Value};
 use std::time::Duration;
 
-/// The runtime stalls past 0.3 s; the node looks after 0.1 s, for at most 0.3 s, sends again for 0.6 s (a runtime with
-/// `writeId`) or looks again after 0.5 s (any other).
-fn quick() -> CommandRuntime {
-    CommandRuntime::default().stalling(StallPolicy {
-        first: Duration::from_millis(300),
+/// The node waits 3 s for a run, looks after 0.1 s for at most 3 s, sends again for 3 s (a runtime with `writeId`) or
+/// looks again after 0.5 s (any other). A run that is to answer answers well within 3 s however busy the machine is (the
+/// fake starts a few processes); one that is to stall is held (`Fake::hold`) until the node kills it, so no test depends
+/// on how long either takes.
+fn policy() -> StallPolicy {
+    StallPolicy {
+        first: Duration::from_secs(3),
         wait: Duration::from_millis(100),
-        look: Duration::from_millis(300),
-        again: Duration::from_millis(600),
+        look: Duration::from_secs(3),
+        again: Duration::from_secs(3),
         later: Duration::from_millis(500),
-    })
+    }
+}
+
+fn quick() -> CommandRuntime {
+    CommandRuntime::default().stalling(policy())
 }
 
 fn describing(features: &str) -> String {
@@ -84,7 +90,7 @@ fn filed_by_the_ask(view: &mut Value) {
 #[tokio::test]
 async fn a_runtime_with_write_id_gets_one_for_each_write_and_the_same_one_again() {
     let fake = idempotent_runtime();
-    fake.delay_once("ask", "2");
+    fake.hold_once("ask");
     let asked = quick()
         .ask(&fake.team("app"), "backend", question())
         .await
@@ -118,7 +124,7 @@ async fn a_write_that_landed_late_is_answered_from_its_record_and_never_done_twi
     let fake = idempotent_runtime();
     // The first run takes the ask at once and answers late; what the node looks at (the view) does not show it yet.
     fake.land_first("ask");
-    fake.delay_once("ask", "2");
+    fake.hold_once("ask");
     let asked = quick()
         .ask(&fake.team("app"), "backend", question())
         .await
@@ -137,13 +143,9 @@ async fn a_write_that_landed_late_is_answered_from_its_record_and_never_done_twi
 async fn a_runtime_without_write_id_is_never_run_again_and_the_write_that_lands_is_found() {
     let fake = plain_runtime();
     fake.land_first("ask");
-    fake.delay_once("ask", "2");
-    // The request is not in the view at the first look (0.4 s), and is there at the last one (0.9 s).
-    let dir = fake.path().to_path_buf();
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(600)).await;
-        std::fs::write(dir.join("view.json"), view_with(filed_by_the_ask)).unwrap();
-    });
+    fake.hold_once("ask");
+    // The request is not in the view at the first look, and is there at the last one.
+    fake.answer_from_the_second_run("view", &view_with(filed_by_the_ask));
     let asked = quick()
         .ask(&fake.team("app"), "backend", question())
         .await
@@ -165,14 +167,14 @@ async fn a_runtime_without_write_id_is_never_run_again_and_the_write_that_lands_
 async fn what_is_not_found_is_told_as_one_that_may_still_be_taken_never_as_not_taken() {
     // A runtime without `writeId`.
     let fake = plain_runtime();
-    fake.delay("ask", "5");
+    fake.hold("ask");
     let error = quick()
         .ask(&fake.team("app"), "backend", question())
         .await
         .unwrap_err();
     assert!(error.is_stall(), "{error:?}");
     for said in [
-        "did not answer within 0.3 seconds",
+        "did not answer within 3 seconds",
         "the request was not in what the team has 0.5 seconds later",
         "the machine the team runs on is busy",
         "the request may still be taken",
@@ -189,7 +191,7 @@ async fn what_is_not_found_is_told_as_one_that_may_still_be_taken_never_as_not_t
 
     // A runtime with `writeId`, that does not answer the second run either.
     let fake = idempotent_runtime();
-    fake.delay("ask", "5");
+    fake.hold("ask");
     let error = quick()
         .ask(&fake.team("app"), "backend", question())
         .await
@@ -197,7 +199,7 @@ async fn what_is_not_found_is_told_as_one_that_may_still_be_taken_never_as_not_t
     assert!(
         error
             .message
-            .contains("nor again within 0.6 seconds after a wait of 0.1 seconds"),
+            .contains("nor again within 3 seconds after a wait of 0.1 seconds"),
         "{}",
         error.message
     );
@@ -212,7 +214,7 @@ async fn what_is_not_found_is_told_as_one_that_may_still_be_taken_never_as_not_t
 #[tokio::test]
 async fn an_old_request_of_the_same_words_is_not_the_ask() {
     let fake = plain_runtime();
-    fake.delay_once("ask", "2");
+    fake.hold_once("ask");
     // The same request, filed years ago: it does not stand for this ask.
     fake.answer(
         "view",
@@ -237,8 +239,8 @@ async fn an_old_request_of_the_same_words_is_not_the_ask() {
 #[tokio::test]
 async fn a_view_that_cannot_be_read_says_it_is_not_known_whether_the_write_was_taken() {
     let fake = idempotent_runtime();
-    fake.delay("ask", "5");
-    fake.delay("view", "5");
+    fake.hold("ask");
+    fake.hold("view");
     let error = quick()
         .ask(&fake.team("app"), "backend", question())
         .await
@@ -261,7 +263,7 @@ async fn a_view_that_cannot_be_read_says_it_is_not_known_whether_the_write_was_t
 #[tokio::test]
 async fn a_reply_a_close_and_a_talk_reply_taken_late_are_found_and_carry_the_key() {
     let fake = idempotent_runtime();
-    fake.delay_once("reply", "2");
+    fake.hold_once("reply");
     fake.answer(
         "view",
         &view_with(|view| {
@@ -291,7 +293,7 @@ async fn a_reply_a_close_and_a_talk_reply_taken_late_are_found_and_carry_the_key
         fake.inputs("reply")[0]["writeId"].as_str().unwrap()
     ));
 
-    fake.delay_once("close", "2");
+    fake.hold_once("close");
     fake.answer(
         "view",
         &view_with(|view| {
@@ -314,7 +316,7 @@ async fn a_reply_a_close_and_a_talk_reply_taken_late_are_found_and_carry_the_key
     );
 
     // The request is still there: the close is sent again with its key, and taken once.
-    fake.delay_once("close", "2");
+    fake.hold_once("close");
     fake.answer("view", &format!(r#"{{"result":{SAMPLE}}}"#), 0);
     quick()
         .close(&fake.team("app"), "backend", close)
@@ -343,7 +345,7 @@ async fn a_reply_to_a_message_is_found_in_the_conversation_and_otherwise_sent_ag
         in_reply_to: message.clone(),
         text: "On it.".into(),
     };
-    fake.delay_once("talkReply", "2");
+    fake.hold_once("talkReply");
     fake.answer(
         "conversation",
         &feed(json!([{
@@ -358,7 +360,7 @@ async fn a_reply_to_a_message_is_found_in_the_conversation_and_otherwise_sent_ag
         .unwrap();
     assert_eq!(fake.started("talkReply"), 1);
 
-    fake.delay_once("talkReply", "2");
+    fake.hold_once("talkReply");
     fake.answer("conversation", &feed(json!([])), 0);
     let answered = quick()
         .talk_reply(&fake.team("app"), "backend", reply())
@@ -411,24 +413,18 @@ async fn a_write_id_is_drawn_at_random_with_128_bits_and_reaches_no_log_and_no_a
     let runtime = CommandRuntime::with_log(Box::new(move |line| {
         kept.lock().unwrap().push(line.to_owned())
     }))
-    .stalling(StallPolicy {
-        first: Duration::from_millis(300),
-        wait: Duration::from_millis(100),
-        look: Duration::from_millis(300),
-        again: Duration::from_millis(300),
-        later: Duration::from_millis(100),
-    });
+    .stalling(policy());
     let fake = idempotent_runtime();
-    // Every run stalls and then fails, so that everything the node could log or answer is produced.
-    fake.delay("ask", "5");
-    let mut answers = vec![];
-    for _ in 0..4 {
-        let error = runtime
-            .ask(&fake.team("app"), "backend", question())
-            .await
-            .unwrap_err();
-        answers.push(error.message);
-    }
+    // Every run stalls and then fails, so that everything the node could log or answer is produced. The four writes go at
+    // once: each waits out its two held runs.
+    fake.hold("ask");
+    let team = fake.team("app");
+    let stalled = (0..4).map(|_| runtime.ask(&team, "backend", question()));
+    let mut answers: Vec<String> = futures_util::future::join_all(stalled)
+        .await
+        .into_iter()
+        .map(|asked| asked.unwrap_err().message)
+        .collect();
     fake.answer("ask", r#"{"error":{"status":500,"message":"broke"}}"#, 1);
     fake.delay("ask", "0");
     for _ in 0..2 {

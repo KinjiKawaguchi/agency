@@ -24,6 +24,7 @@ describe('the inbox, narrowed by words', () => {
     expect(cardTitles()).toEqual([QUESTION])
     expect(document.querySelector('.inbox-title mark')?.textContent).toBe('database')
     expect(document.querySelector('.inbox-results')).toHaveTextContent('1 of 3 requests match.')
+    expect(document.querySelector('.inbox-results')).not.toHaveClass('sr-only')
     await user.click(screen.getByRole('button', { name: 'Remove “database”' }))
     expect(cardTitles()).toHaveLength(3)
     expect(screen.queryByText(/requests match/)).not.toBeInTheDocument()
@@ -45,7 +46,10 @@ describe('the inbox, narrowed by words', () => {
     await user.type(await ready(), 'zzzz')
     expect(await screen.findByText('No request matches')).toBeInTheDocument()
     expect(screen.getByText('Change the words or the filters, or remove them.')).toBeInTheDocument()
+    // The heading of the empty list says it on the screen; the status line says it to a screen reader only, so it is not seen twice.
     expect(document.querySelector('.inbox-results')).toHaveTextContent('No request matches.')
+    expect(document.querySelector('.inbox-results')).toHaveAttribute('role', 'status')
+    expect(document.querySelector('.inbox-results')).toHaveClass('sr-only')
     await user.click(screen.getByRole('button', { name: 'Remove all conditions' }))
     expect(cardTitles()).toHaveLength(3)
     expect(await ready()).toHaveValue('')

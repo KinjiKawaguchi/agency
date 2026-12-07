@@ -6,11 +6,10 @@ import { setConfirmBefore, shouldConfirm, useConfirmBefore } from './confirmBefo
 import { ConfirmSheet } from './inbox/ConfirmSheet'
 import { placeOf, requestEntryOf } from './inbox/entries'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ApiError } from '../api/client'
+import { writeFailureText } from '../api/writeFailure'
 import { CannotSignError, useSignDecision, useSigningState } from '../device/useDecide'
-import { SignInExpiredError } from '../api/session'
 import type { Messages } from '../i18n/en'
-import { useTeams } from '../api/queries'
+import { useTeams, type UnreadTeam } from '../api/queries'
 import { requestKey, teamKey } from '../api/teams'
 import { behaviorOf } from '../outbox/kinds'
 import { useOutbox } from '../outbox/OutboxProvider'
@@ -31,6 +30,7 @@ import { NO_CONDITIONS, type Conditions } from './inbox/conditions'
 import { signEntryOf } from './inbox/entries'
 import { rootChangesOf } from '../rootchange/changes'
 import { InboxItemSkeleton } from './inbox/InboxSkeleton'
+import { MissingRequest } from './inbox/MissingRequest'
 import { InboxList, InboxUnread } from './inbox/InboxList'
 import { asGiven, printable } from '../shared/printable'
 import { useDeskKeys } from './useDeskKeys'
@@ -45,10 +45,9 @@ function chosenOf(item: DeskItem, draft: Draft): { choice?: string; choiceLabel?
   return { choice: draft.choice, ...(label === undefined ? {} : { choiceLabel: label }) }
 }
 
-function sendFailureText(t: Messages, failure: unknown, reason: string): string {
-  if (failure instanceof SignInExpiredError) return t.app.signInExpired.message
+function sendFailureText(t: Messages, failure: unknown): string {
   if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.desk.paper.cannotSign.unsupported : t.desk.paper.cannotSign.prompt
-  return failure instanceof ApiError && failure.status === 409 ? t.desk.paper.refused(reason) : t.desk.paper.sendFailed(reason)
+  return writeFailureText(t, t.desk.paper.sendFailed, failure)
 }
 
 /** Below this width the inbox is a list, and a request opened from it is a screen of its own. */
@@ -63,10 +62,13 @@ interface DeskPageProps {
   team?: string | undefined
 }
 
+// A page opened for one team that was read says nothing of the others.
+const NO_UNREAD: readonly UnreadTeam[] = []
+
 export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: DeskPageProps) {
   const { t } = useI18n()
   const navigate = useNavigate()
-  const { me, teams: everyTeam, isLoading, error, failing } = useTeams()
+  const { me, teams: everyTeam, isLoading, error, failing, unreadTeams, listError } = useTeams()
   const scope = onlyTeam === undefined ? undefined : everyTeam.find((team) => teamKey(team) === onlyTeam)
   const teams = useMemo(() => (scope === undefined ? everyTeam : [scope]), [everyTeam, scope])
   // A team the viewer is not in is said, and every team is shown: it is held (or not) by the viewer's own orgs, not by which teams have been read so far.
@@ -149,8 +151,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           if (next !== undefined && next !== item.key) onSelect(next)
         }
       } catch (failure) {
-        const reason = failure instanceof Error ? failure.message : String(failure)
-        toast(sendFailureText(t, failure, reason), 'error')
+        toast(sendFailureText(t, failure), 'error')
       } finally {
         signingNow.current.delete(item.key)
       }
@@ -184,6 +185,10 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   })
 
   const confirmingItem = confirming === null ? undefined : items.find((item) => item.key === confirming.key)
+  // A request that is named and is not on the desk is not replaced by another: it is waited for while a team is still being read, and then it is said that it is not there.
+  const isNamedAndAbsent = requested !== undefined && selectedSign === undefined && !isListScreen && current === undefined
+  const isWaiting = isLoading && (items.length === 0 || isNamedAndAbsent)
+  const openPlace = isWaiting ? <InboxItemSkeleton /> : isNamedAndAbsent ? <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} /> : null
   if (me === undefined) return <InboxUnread error={error ?? failing} onRetry={retry} />
 
   return (
@@ -199,12 +204,12 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       )}
       <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined}>
         <div className="desk-pile">
-          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={error} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} />}
+          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} />}
         </div>
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />
         ) : current === undefined ? (
-          isLoading && items.length === 0 ? <InboxItemSkeleton /> : null
+          openPlace
         ) : (
           <InboxItem
             key={current.key}

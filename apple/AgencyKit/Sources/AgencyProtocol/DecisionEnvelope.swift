@@ -12,6 +12,8 @@ public enum EnvelopeError: Error, Equatable, Sendable {
     case unknownKind
     /// A `prioritize` whose choice is none of the six words, or that has a text.
     case malformedPriority
+    /// A `createTicket` whose title, once trimmed, is empty, is longer than a ticket's title may be, or holds a line break or a character that hides or reorders text.
+    case malformedTitle
 }
 
 /// A decision envelope: one answer to a request, one decision on a board item, or the owner's priority for a ticket.
@@ -21,6 +23,9 @@ public enum EnvelopeError: Error, Equatable, Sendable {
 ///
 /// A `prioritize` answers no request: its `target` is the ticket's `prioritizeWith`, its `choice` one of
 /// `priorityChoices` (`none` clears the ticket's own priority) and its text is empty.
+///
+/// A `createTicket` answers no request either: its `target` is the `createWith` of the team or of an epic, its text the new ticket's title and
+/// its choice, when there is one, the ticket's own priority (one of `newTicketPriorities`; `none` is no choice here).
 public struct DecisionEnvelope: Equatable, Sendable {
     public enum Kind: String, OpenWireEnum {
         /// Answers a request (`target` is the request id).
@@ -29,6 +34,8 @@ public struct DecisionEnvelope: Equatable, Sendable {
         case judge
         /// Sets or clears a ticket's priority (`target` is the ticket's `prioritizeWith`, `choice` a priority word).
         case prioritize
+        /// Makes a ticket on a team's board (`target` is a `createWith` of the team or of one of its epics, `text` the title, `choice` a priority or none).
+        case createTicket
         /// A kind a node names that this app does not know. It is read, so that the list around it still reads, and it is never
         /// signed: `validate()` refuses it.
         case unknown
@@ -36,6 +43,12 @@ public struct DecisionEnvelope: Equatable, Sendable {
 
     /// The choices of a `prioritize`: the five priorities of a ticket, and `none` to clear its own.
     public static let priorityChoices = ["highest", "high", "medium", "low", "deferred", "none"]
+
+    /// The priorities a new ticket may be given: the five words, and not `none`, since a new ticket has no priority to clear.
+    public static let newTicketPriorities = ["highest", "high", "medium", "low", "deferred"]
+
+    /// The longest title of a new ticket, in characters (Unicode scalars, as the node counts them), once trimmed.
+    public static let maxTicketTitleLength = 200
 
     public static let maxTextLength = 4000
     public static let maxChoiceLength = 20
@@ -86,7 +99,20 @@ public struct DecisionEnvelope: Equatable, Sendable {
             throw EnvelopeError.malformedID(field: field)
         }
         guard Self.isTarget(target) else { throw EnvelopeError.malformedTarget }
-        if kind == .prioritize { try validatePriority() } else { try validateAnswer() }
+        switch kind {
+        case .prioritize: try validatePriority()
+        case .createTicket: try validateCreateTicket()
+        default: try validateAnswer()
+        }
+    }
+
+    /// A new ticket's title, once trimmed, is 1 to 200 characters with none that hides or reorders text (a line break is one), and its priority, when it has one, is
+    /// one of the five words.
+    private func validateCreateTicket() throws {
+        let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, title.unicodeScalars.count <= Self.maxTicketTitleLength, !NodeLabel.hasHidden(title) else { throw EnvelopeError.malformedTitle }
+        if let choice, !choice.isEmpty, !Self.newTicketPriorities.contains(choice) { throw EnvelopeError.malformedPriority }
+        try requireTime()
     }
 
     /// A priority is one of the six words and no text: it has no comment and no free answer.
@@ -123,7 +149,7 @@ public struct DecisionEnvelope: Equatable, Sendable {
     }
 
     /// 1 to 120 characters of letters, digits and `._#-`.
-    static func isTarget(_ value: String) -> Bool {
+    public static func isTarget(_ value: String) -> Bool {
         let bytes = Array(value.utf8)
         return (1...120).contains(bytes.count) && bytes.allSatisfy {
             (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || [46, 95, 35, 45].contains($0)

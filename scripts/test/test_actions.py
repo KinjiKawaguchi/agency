@@ -14,17 +14,19 @@ WORKFLOWS = ROOT / '.github' / 'workflows'
 SHARED = {
     'dtolnay/rust-toolchain@': 'setup-rust',
     'Swatinem/rust-cache@': 'setup-rust',
+    'actions/cache@': 'cache-on-main',
+    'actions/cache/restore@': 'cache-on-main',
     'actions/setup-node@': 'setup-web',
     'ms-playwright': 'playwright',
     'apt.conf.d/80-retries': 'apt-retries',
     'flaky-summary.sh': 'flaky-summary',
 }
 
+# A step that only restores, on purpose: compose-inbox must not be able to save the native outputs (test_compose_inbox_native.py), which cache-on-main would do on main.
+RESTORE_ONLY = {('android-inbox.yml', 'actions/cache/restore@')}
+
 # Workflows that still repeat it. They run on a tag or a release, so a pull request cannot show that the action works there.
-STILL_INLINE = {
-    'android-release.yml', 'desktop-release.yml', 'desktop-windows-installer.yml', 'release-please.yml', 'release-snapshot.yml',
-    'release.yml', 'sbom.yml', 'flaky-weekly.yml',
-}
+STILL_INLINE: set[str] = set()
 
 
 def action_files() -> list[Path]:
@@ -65,6 +67,21 @@ def path_filters(text: str) -> list[list[str]]:
             index += 1
         filters.append(items)
     return filters
+
+
+def glob_matches(pattern: str, path: str) -> bool:
+    """A path against a pattern of a workflow's `paths:` filter: `*` is any characters but `/`, `**` any characters, and `**/` any directories or none."""
+    regex, index = '', 0
+    while index < len(pattern):
+        if pattern.startswith('**/', index):
+            regex, index = regex + '(?:.*/)?', index + 3
+        elif pattern.startswith('**', index):
+            regex, index = regex + '.*', index + 2
+        elif pattern[index] == '*':
+            regex, index = regex + '[^/]*', index + 1
+        else:
+            regex, index = regex + re.escape(pattern[index]), index + 1
+    return re.fullmatch(regex, path) is not None
 
 
 class ActionsTest(unittest.TestCase):
@@ -118,6 +135,8 @@ class ActionsTest(unittest.TestCase):
                 continue
             text = path.read_text()
             for marker, action in SHARED.items():
+                if (path.name, marker) in RESTORE_ONLY:
+                    continue
                 with self.subTest(f'{path.name}: {marker}'):
                     self.assertNotIn(marker, text, f'use .github/actions/{action}')
 
@@ -137,10 +156,34 @@ class ActionsTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertTrue(any(marker in text for marker in SHARED), 'it no longer repeats anything: take it off STILL_INLINE')
 
+    def test_a_change_of_a_gradle_file_of_the_android_release_build_runs_the_release_workflow(self):
+        # The release build has no cache, so it is the only job that resolves every artifact: a dependency changed in a module (android/app/build.gradle.kts)
+        # that does not run it can pass each check of the pull request and break the release (agency#3164).
+        android = ROOT / 'android'
+        projects = re.findall(r'":(\w[\w-]*)"', re.search(r'include\((.*?)\)', (android / 'settings.gradle.kts').read_text(), re.S).group(1))
+        self.assertIn('app', projects)
+        files = ['settings.gradle.kts', 'build.gradle.kts', 'gradle.properties', 'gradlew', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties']
+        files += [f'{name}/build.gradle.kts' for name in projects]
+        (paths,) = path_filters((WORKFLOWS / 'release-android.yml').read_text())
+        patterns = [item.strip('\'" ') for item in paths]
+        for name in files:
+            with self.subTest(name):
+                self.assertTrue((android / name).is_file(), 'the list of files of this test is out of date')
+                self.assertTrue(any(glob_matches(pattern, f'android/{name}') for pattern in patterns), f'a change of android/{name} does not run release-android.yml')
+
+    def test_a_pattern_of_a_paths_filter_means_what_it_does_on_github(self):
+        self.assertTrue(glob_matches('android/**/*.gradle.kts', 'android/app/build.gradle.kts'))
+        self.assertTrue(glob_matches('android/**/*.gradle.kts', 'android/build.gradle.kts'))
+        self.assertTrue(glob_matches('android/*.gradle.kts', 'android/build.gradle.kts'))
+        self.assertFalse(glob_matches('android/*.gradle.kts', 'android/app/build.gradle.kts'))
+        self.assertTrue(glob_matches('android/gradle/**', 'android/gradle/wrapper/gradle-wrapper.properties'))
+        self.assertFalse(glob_matches('android/gradlew*', 'android/other/gradlew'))
+
     def test_the_mutation_shards_restore_the_cache_that_the_rust_checks_save(self):
         keys = {name: re.findall(r'shared-key: (\S+)', (WORKFLOWS / name).read_text()) for name in ('rust.yml', 'mutation-rust.yml')}
-        self.assertEqual(keys['rust.yml'], ['rust'])
-        self.assertEqual(set(keys['mutation-rust.yml']), set(keys['rust.yml']), 'the plan and the shards restore the same cache')
+        # The lint job's cache is of check mode, which the mutants do not build; the tests' cache is the one they restore.
+        self.assertEqual(keys['rust.yml'], ['rust-lint', 'rust'])
+        self.assertEqual(set(keys['mutation-rust.yml']), {'rust'}, 'the plan and the shards restore the cache of the tests')
         self.assertEqual(len(keys['mutation-rust.yml']), 2, 'one for the plan and one for the shards')
 
 

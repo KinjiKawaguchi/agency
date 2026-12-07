@@ -10,7 +10,7 @@
       "state": {
         "attempts": 1,
         "kind": "queued",
-        "lastError": "error sending request for url (http://127.0.0.1:7701/fed/v1/teams/acme/app/envelopes)",
+        "lastError": "error sending request",
         "nextAt": "2026-11-24T12:00:15Z"
       },
       "target": "r-1",

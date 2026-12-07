@@ -7,7 +7,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Invite {
     pub node: String,
     pub org: Id,
@@ -16,6 +16,8 @@ pub struct Invite {
     /// The invite code (16 random bytes as base64url).
     pub code: String,
 }
+
+crate::debug_redacting!(Invite { node, org, fp } redacts [code]);
 
 const SCHEME: &str = "agency:join?";
 
@@ -109,7 +111,7 @@ impl Invite {
 }
 
 /// A join request (kind `join`). Its signature is checked with the body's `publicKey`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct JoinRequest {
     pub org: Id,
@@ -119,6 +121,8 @@ pub struct JoinRequest {
     pub public_key: PublicKey,
     pub at: String,
 }
+
+crate::debug_redacting!(JoinRequest { org, account, label, public_key, at } redacts [code]);
 
 #[cfg(test)]
 mod tests {

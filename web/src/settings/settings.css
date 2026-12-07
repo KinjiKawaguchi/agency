@@ -201,3 +201,9 @@
 .settings-account-face .face { width: 32px; height: 32px; }
 .settings-row-title { flex: 1; text-align: left; }
 .settings-account-name { margin: 0 0 12px; font-weight: 600; overflow-wrap: anywhere; }
+
+.settings-subs {
+  display: flex;
+  flex-direction: column;
+  margin-top: 1.25rem;
+}

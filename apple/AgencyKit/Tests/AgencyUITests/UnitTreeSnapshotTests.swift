@@ -88,7 +88,7 @@ struct UnitTreeSnapshotTests {
         )
         return UnitTreeView(
             tree: units, rows: rows, selected: selected, isReadingStates: isReading,
-            onSelect: { _ in }, onToggleFold: { _ in }, onShowMore: { _ in }, onTalk: { _ in }
+            onSelect: { _ in }, onToggleFold: { _ in }, onShowMore: { _ in }, onOpenMember: { _ in }, onTalk: { _ in }
         )
     }
 

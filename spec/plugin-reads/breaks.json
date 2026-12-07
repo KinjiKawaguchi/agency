@@ -1,0 +1,52 @@
+[
+  {
+    "invariant": "FloorHeld",
+    "break": "a pass decides from what it listed, before it held the attachment",
+    "edits": [
+      [
+        "    /\\ IF Due\n",
+        "    /\\ IF verdict\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "FloorHeld",
+    "break": "a pass reads an attachment that a read holds",
+    "edits": [
+      [
+        "    /\\ IF held\n",
+        "    /\\ IF FALSE\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "FloorHeld",
+    "break": "making an attachment again forgets when the plugin last ran",
+    "edits": [
+      [
+        "    /\\ asRead' = FALSE\n    /\\ UNCHANGED <<now, ran, held, pass, verdict, task, endedAt, floorKept>>\n\nDetach ==",
+        "    /\\ asRead' = FALSE\n    /\\ ran' = NoTime\n    /\\ UNCHANGED <<now, held, pass, verdict, task, endedAt, floorKept>>\n\nDetach =="
+      ]
+    ]
+  },
+  {
+    "invariant": "FloorHeld",
+    "break": "the guard is let go before the read notes its end",
+    "edits": [
+      [
+        "Release ==\n    /\\ task = \"noted\"\n",
+        "Release ==\n    /\\ task \\in {\"ended\", \"noted\"}\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "FloorHeld",
+    "break": "a read whose answer cannot be kept does not note that it ran",
+    "edits": [
+      [
+        "    /\\ ran' = now\n    /\\ last' = IF attached /\\ asRead THEN now ELSE last\n    /\\ UNCHANGED <<now, attached, held, pass, verdict, asRead, endedAt, floorKept>>\n",
+        "    /\\ last' = IF attached /\\ asRead THEN now ELSE last\n    /\\ UNCHANGED <<now, attached, ran, held, pass, verdict, asRead, endedAt, floorKept>>\n"
+      ]
+    ]
+  }
+]

@@ -16,7 +16,7 @@ private val talkAgents = listOf(
 )
 private val talkBase = ConversationList(talkAgents, emptyList())
 private fun talkReady(answer: ConversationList = talkBase) = TalkListState(canSearch = true,
-    canReadMarks = true, base = talkBase, answer = answer, reading = false)
+    canReadMarks = true, base = talkListReading(talkBase), answer = talkListReading(answer))
 
 @Composable private fun ShowTalk(state: TalkListState) {
     InboxTheme { TalkListScreen(state, {}, {}, {}) }
@@ -31,7 +31,7 @@ fun TalkListSearch() = ShowTalk(talkReady(ConversationList(listOf(talkAgents.fir
 )), emptyList())).copy(query = "一覧"))
 
 @PreviewTest @PhonePreviews @Composable
-fun TalkListSearching() = ShowTalk(talkReady().copy(query = "一覧", reading = true))
+fun TalkListSearching() = ShowTalk(talkReady().copy(query = "一覧", asking = "一覧"))
 
 @PreviewTest @PhonePreviews @Composable
 fun TalkListFailed() = ShowTalk(talkReady().copy(query = "一覧", problem = TalkProblem.UNREACHABLE))
@@ -43,7 +43,7 @@ fun TalkListPartial() = ShowTalk(talkReady(talkBase.copy(unavailable = listOf(Un
 fun TalkListLoading() = ShowTalk(TalkListState(canSearch = true))
 
 @PreviewTest @PhonePreviews @Composable
-fun TalkListEmpty() = ShowTalk(talkReady(ConversationList(emptyList(), emptyList())).copy(base = ConversationList(emptyList(), emptyList())))
+fun TalkListEmpty() = ShowTalk(talkReady(ConversationList(emptyList(), emptyList())).copy(base = talkListReading(ConversationList(emptyList(), emptyList()))))
 
 @PreviewTest @PhonePreviews @Composable
 fun TalkListNoMatch() = ShowTalk(talkReady(ConversationList(emptyList(), emptyList())).copy(query = "見つからない言葉"))

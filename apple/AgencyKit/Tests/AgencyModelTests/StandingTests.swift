@@ -54,13 +54,13 @@ struct RouterStandingTests {
     func leads() {
         let router = ShellRouter()
         router.standing = guest
-        router.open(NewsBanner(kind: .request, text: "x", count: 1, destination: .people))
+        router.open(NewsBanner(kind: .request, text: "x", count: 1, destination: .unit(UnitRoute(org: "acme", unit: "app"))))
         #expect(router.tab == .desk)
         router.open(NewsBanner(kind: .device, text: "x", count: 1, destination: .devices))
         #expect(router.tab == .settings && router.settings == SettingsOpen(row: .devices), "the devices are a row of the settings, which everyone has")
         let member = ShellRouter(standing: .member)
-        member.open(NewsBanner(kind: .request, text: "x", count: 1, destination: .people))
-        #expect(member.tab == .organization && member.organizationPage == .people)
+        member.open(NewsBanner(kind: .request, text: "x", count: 1, destination: .unit(UnitRoute(org: "acme", unit: "app"))))
+        #expect(member.tab == .organization && member.unitToOpen == UnitRoute(org: "acme", unit: "app"))
     }
 
     @Test("the screens come back when the node says the viewer is not a guest, and the open screen is not changed by it")

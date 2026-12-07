@@ -7,6 +7,7 @@ import type { TokenCounts } from './clientApi'
 import type { DayEffort, DayEvaluation, Effort, EffortType, Evaluation, EvaluationSummary, MergedCounts, NewFeatureSummary, OrgWithoutTeam, ParticipantEvaluation, RepositoryEvaluation, TeamEffort, TeamEvaluation, TeamUnavailable, WithoutTeamRepository } from './evaluationApi'
 
 import { MalformedAnswer } from './malformedAnswer'
+import { peerText } from '../shared/peerText'
 
 type Raw = Record<string, unknown>
 
@@ -84,7 +85,7 @@ function summary(raw: unknown): EvaluationSummary {
 }
 
 const unavailable = (raw: unknown): TeamUnavailable[] =>
-  asList(raw).map((one) => ({ team: text(asObject(one).team, 'team'), reason: typeof asObject(one).reason === 'string' ? (asObject(one).reason as string) : '' }))
+  asList(raw).map((one) => ({ team: text(asObject(one).team, 'team'), reason: typeof asObject(one).reason === 'string' ? peerText(asObject(one).reason as string) : '' }))
 
 /** The period a report or a team names: its first and last calendar day, in the time zone of the node that answers. */
 const periodOf = (given: Raw): { from: string; until: string } => ({ from: text(given.from, 'first day'), until: text(given.until, 'last day') }) // shown-ok(period): the first day of a range

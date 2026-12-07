@@ -1,5 +1,6 @@
 package agency.android.talk.conversation
 
+import agency.android.client.reading.Reading
 import agency.android.client.talk.Conversation
 import agency.android.client.text.shownLabel
 import agency.android.inbox.LocalInboxWarningColor
@@ -18,20 +19,23 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun ConversationScreen(state: ConversationState, onBack: () -> Unit, onRefresh: () -> Unit,
     onVisible: (Set<String>) -> Unit, modifier: Modifier = Modifier, active: Boolean = true,
-    scrollToEnd: Boolean = true,
+    scrollToEnd: Boolean = true, writing: ConversationWriting? = null,
 ) {
     if (state.access == TalkAccess.HIDDEN) return
+    LaunchedEffect(state.read, state.asking, state.problem) {
+        state.conversation?.takeIf { !state.asking && state.problem == null && it.readAt != null }?.let { writing?.onRead?.invoke(it) }
+    }
     val words = TalkWords.forLanguage(LocalConfiguration.current.locales[0].language)
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text(words.text("back")) }
-            TalkIconButton(R.drawable.talk_refresh, words.text("retry"), !state.reading, onRefresh)
+            TalkIconButton(R.drawable.talk_refresh, words.text("retry"), !state.asking, onRefresh)
         }
         when {
             state.access == TalkAccess.UNAVAILABLE -> Text(words.text("unavailable"))
             state.problem == ConversationProblem.NOT_FOUND -> Text(words.text("notFound"))
-            state.conversation != null -> ConversationBody(state, words, onVisible, active, scrollToEnd)
-            state.reading -> ConversationLoading(words)
+            state.conversation != null -> ConversationBody(state, words, onVisible, active, scrollToEnd, writing)
+            state.read == Reading.Loading -> ConversationLoading(words)
             else -> Text(words.text("readFailed"), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
@@ -39,15 +43,21 @@ fun ConversationScreen(state: ConversationState, onBack: () -> Unit, onRefresh: 
 
 @Composable
 private fun ColumnScope.ConversationBody(state: ConversationState, words: TalkWords,
-    onVisible: (Set<String>) -> Unit, active: Boolean, scrollToEnd: Boolean,
+    onVisible: (Set<String>) -> Unit, active: Boolean, scrollToEnd: Boolean, writing: ConversationWriting?,
 ) {
     val conversation = requireNotNull(state.conversation)
     ConversationHeading(conversation, words)
-    if (state.reading) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (state.asking) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (state.problem != null) Text(words.text("conversation.readFailed"),
         Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (conversation.readAt == null) ConversationLoading(words)
-    else ConversationThread(conversation, words, onVisible, active && !state.reading, scrollToEnd, Modifier.weight(1f))
+    else {
+        val known = conversation.entries.map { it.id }.toSet()
+        val thread = if (writing == null) conversation else conversation.copy(entries =
+            conversation.entries + writing.kept.filterNot { it.id in known })
+        ConversationThread(thread, words, onVisible, active && !state.asking, scrollToEnd, Modifier.weight(1f), writing?.row, writing?.showEmpty ?: true)
+    }
+    writing?.composer?.invoke()
     if (conversation.isAwaitingReply) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TalkIcon(R.drawable.talk_clock)
         Text(words.text("waitingFor", "label" to shownLabel(conversation.label)), style = MaterialTheme.typography.bodySmall)

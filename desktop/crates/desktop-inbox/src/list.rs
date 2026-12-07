@@ -1,6 +1,7 @@
 //! What the inbox list shows for each read state. A count is shown only from one complete read that nothing
-//! has failed since; a failed read is told in the app's own words, never with the node's text.
-use crate::{Inbox, ReadStatus, Row};
+//! has failed since; a failed read is told in the app's own words, never with the node's text. A read that missed
+//! a team shows the teams read, with the failure above them and no count.
+use crate::{Inbox, InboxData, ReadStatus, Row};
 use desktop_client::Error;
 
 /// The kind of node answer a failed read is told as.
@@ -27,6 +28,7 @@ impl From<Error> for Failure {
             Error::UpdateNode => Self::UpdateNode,
             Error::Rejected(_)
             | Error::Redirect
+            | Error::WrongAccount
             | Error::InvalidResponse
             | Error::ResponseTooLarge
             | Error::InvalidPath
@@ -65,8 +67,10 @@ pub enum List<'a> {
         failure: Option<Failure>,
         /// A read after it is under way: the rows stay, with a quiet loading line after them.
         rereading: bool,
-        /// None while a failure is told.
+        /// None while a failure is told, and while a team failed.
         summary: Option<Summary>,
+        /// Whether every team was read, so that a group's count counts all of it: false while a team failed.
+        counted: bool,
         /// None while a failure is told or a read is under way.
         nothing: Option<Nothing>,
     },
@@ -76,13 +80,18 @@ impl Inbox {
     pub fn list(&self) -> List<'_> {
         let failure = match self.status() {
             ReadStatus::Failed(error) => Some(Failure::from(error)),
+            ReadStatus::Ready => self
+                .data()
+                .and_then(InboxData::team_failure)
+                .map(Failure::from),
             _ => None,
         };
         let (Some(data), Some(rows)) = (self.data(), self.visible()) else {
             return failure.map_or(List::Loading, List::Unreadable);
         };
         let rereading = self.status() == ReadStatus::Loading;
-        let summary = failure.is_none().then(|| Summary {
+        let counted = data.is_complete();
+        let summary = (failure.is_none() && counted).then(|| Summary {
             requests: data.rows().len(),
             waiting: data.waiting_people(),
         });
@@ -99,6 +108,7 @@ impl Inbox {
             failure,
             rereading,
             summary,
+            counted,
             nothing,
         }
     }

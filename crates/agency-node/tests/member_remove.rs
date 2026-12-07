@@ -104,6 +104,7 @@ async fn the_root_an_unknown_member_and_a_member_still_named_are_refused() {
         label: "Counsel".into(),
         ask_about: vec![],
         relays: vec![id("bob")],
+        added_by: None,
     };
     seats::add_external(&alice.node, &acme(), counsel).unwrap();
     let department = Department {
@@ -154,9 +155,9 @@ async fn a_hosted_members_sign_in_and_push_registrations_go_with_it() {
         .unwrap();
 
     remove_member(&alice.node, &acme(), &id("carol")).unwrap();
-    assert!(guests::admit(&alice.node, CAROL).is_none());
+    assert!(guests::admit(&alice.node, CAROL).unwrap().is_none());
     assert!(
-        alice.node.store().guest(CAROL).is_none(),
+        alice.node.store().guest(CAROL).unwrap().is_none(),
         "the record is dropped"
     );
     assert!(

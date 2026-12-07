@@ -50,6 +50,42 @@ struct DeviceFactsTests {
         #expect(rows[1].label == "Laptop")
     }
 
+    @Test("the row of the key this app had before it was moved is named while the node lists it, and only that row")
+    func earlierKeyRow() {
+        let devices = list("""
+        {"orgs":[{"org":"acme","devices":[\(device("d-1", "K1", label: "iPhone", at: "2026-11-23T12:00:00Z")),\(device("d-2", "K2", label: "iPhone", at: "2026-11-24T12:00:00Z")),\(device("d-3", "K3", label: "Laptop", at: "2026-11-22T12:00:00Z"))]}],"requests":[]}
+        """)
+        let rows = DeviceFacts.rows(devices, ownKey: "K2", earlierKey: "K1")
+        #expect(rows.filter(\.isEarlierKey).map(\.id) == ["d-1"])
+        #expect(rows.first { $0.isThisPhone }?.isEarlierKey == false)
+        #expect(DeviceFacts.rows(devices, ownKey: "K2").allSatisfy { !$0.isEarlierKey }, "with no earlier handle kept, no row is named")
+        #expect(DeviceFacts.rows(devices, ownKey: "K2", earlierKey: "gone").allSatisfy { !$0.isEarlierKey }, "a key the node does not list names nothing")
+    }
+
+    @Test("a request for a key that is in some orgs: this device adds it where it is a device and the key lacks it, and the rest wait")
+    func addPlan() {
+        let devices = list("""
+        {"orgs":[{"org":"acme","devices":[\(device("d-o-acme", "OWN")),\(device("d-k", "K"))]},
+        {"org":"beta","devices":[\(device("d-o-beta", "OWN"))]},{"org":"gamma","devices":[\(device("d-o-gamma", "OWN"))]},
+        {"org":"delta","devices":[\(device("d-x", "other"))]}],"requests":[]}
+        """)
+        let plan = DeviceFacts.addPlan(devices, key: "K", ownKey: "OWN")
+        #expect(plan.adds == ["beta", "gamma"])
+        #expect(plan.targets.map(\.signer) == ["d-o-beta", "d-o-gamma"])
+        #expect(plan.waits == ["delta"])
+        #expect(plan.canApprove)
+    }
+
+    @Test("a key that is in every org has nothing to add and nothing to wait for; a device in none of the lacking orgs cannot approve")
+    func addPlanEnds() {
+        let everywhere = list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-o", "OWN")),\#(device("d-k", "K"))]},{"org":"beta","devices":[\#(device("d-k", "K"))]}],"requests":[]}"#)
+        let none = DeviceFacts.addPlan(everywhere, key: "K", ownKey: "OWN")
+        #expect(none.adds.isEmpty && none.waits.isEmpty && !none.canApprove)
+        let elsewhere = list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-k", "K"))]},{"org":"beta","devices":[\#(device("d-x", "other"))]}],"requests":[]}"#)
+        let cannot = DeviceFacts.addPlan(elsewhere, key: "K", ownKey: "OWN")
+        #expect(cannot.adds.isEmpty && cannot.waits == ["beta"] && !cannot.canApprove)
+    }
+
     @Test("the node's real list reads")
     func fixture() {
         let devices = Fixture.decode(DeviceList.self, "device-list")
@@ -64,11 +100,25 @@ private final class FakePoster: DeviceChangePoster, @unchecked Sendable {
     var result: Result<DeviceChangeResult, Error> = .success(DeviceChangeResult(outcome: .applied, message: nil))
     /// What the next submissions answer, one each, before `result` is used.
     var queue: [Result<DeviceChangeResult, Error>] = []
+    /// What the node lists of itself.
+    var capabilities: [String] = []
     private var _submitted: [SignedDeviceChange] = []
+    private var _firsts: [SignedDeviceChange] = []
     private var _calls: [String] = []
     private var times = 0
 
     init(devices: DeviceList) { self.devices = devices }
+
+    /// What went to `POST /api/devices/first`.
+    var firsts: [SignedDeviceChange] { lock.withLock { _firsts } }
+    func about() async throws -> About { About(capabilities: capabilities) }
+    func submitFirstDeviceChange(_ change: SignedDeviceChange) async throws -> DeviceChangeResult {
+        let next = lock.withLock { () -> Result<DeviceChangeResult, Error> in
+            _firsts.append(change)
+            return queue.isEmpty ? result : queue.removeFirst()
+        }
+        return try next.get()
+    }
 
     var submitted: [SignedDeviceChange] { lock.withLock { _submitted } }
     var calls: [String] { lock.withLock { _calls } }
@@ -269,6 +319,19 @@ struct DeviceChangeSenderTests {
         #expect(Set(poster.submitted.map(\.change.at)).count == 2)
     }
 
+    @Test("a request that is partly approved adds the key only to the orgs that still lack it")
+    func remainder() async throws {
+        let poster = FakePoster(devices: devices("""
+        {"org":"acme","devices":[\(device("d-own-acme", own)),\(device(newKey.deviceId, newKey.publicKey))]},
+        {"org":"beta","devices":[\(device("d-own-beta", own))]},
+        {"org":"gamma","devices":[\(device("d-other", "someone-else"))]}
+        """))
+        let results = try await sender(poster).add(newKey)
+        #expect(results.count == 1)
+        #expect(poster.submitted.map(\.change.org) == ["beta"])
+        #expect(poster.submitted.map(\.signer) == ["d-own-beta"])
+    }
+
     @Test("with no org to add it to, nothing is signed")
     func nowhere() async throws {
         let poster = FakePoster(devices: devices(#"{"org":"acme","devices":[\#(device("d-x", "someone-else"))]}"#))
@@ -352,22 +415,56 @@ private final class FakeSource: DevicesSource, @unchecked Sendable {
     private let lock = NSLock()
     var result: Result<DeviceList, Error>
     var held: Result<[RootChangeRef], Error> = .success([])
+    var capabilities: [String] = []
     init(_ result: Result<DeviceList, Error>) { self.result = result }
-    func devices() async throws -> DeviceList { try lock.withLock { try result.get() } }
-    func heldChanges() async throws -> [RootChangeRef] { try lock.withLock { try held.get() } }
+    func about() async throws -> About { About(capabilities: capabilities) }
+
+    /// Whether the next read waits, after it has taken its answer, until `releaseRead()`: an older read that ends after a newer one.
+    private var holdsNext = false
+    private var readGate: CheckedContinuation<Void, Never>?
+    func holdNextRead() { lock.withLock { holdsNext = true } }
+    var isHoldingRead: Bool { lock.withLock { readGate != nil } }
+    func releaseRead() { lock.withLock { let waiting = readGate; readGate = nil; return waiting }?.resume() }
+
+    func devices() async throws -> DeviceList {
+        let (answer, holds): (Result<DeviceList, Error>, Bool) = lock.withLock {
+            defer { holdsNext = false }
+            return (result, holdsNext)
+        }
+        if holds { await withCheckedContinuation { continuation in lock.withLock { readGate = continuation } } }
+        return try answer.get()
+    }
+    /// Whether the next read of the held changes waits, after it has taken its answer, until `releaseHeld()`.
+    private var holdsNextHeld = false
+    private var heldGate: CheckedContinuation<Void, Never>?
+    func holdNextHeldRead() { lock.withLock { holdsNextHeld = true } }
+    var isHoldingHeld: Bool { lock.withLock { heldGate != nil } }
+    func releaseHeld() { lock.withLock { let waiting = heldGate; heldGate = nil; return waiting }?.resume() }
+
+    func heldChanges() async throws -> [RootChangeRef] {
+        let (answer, holds): (Result<[RootChangeRef], Error>, Bool) = lock.withLock {
+            defer { holdsNextHeld = false }
+            return (held, holdsNextHeld)
+        }
+        if holds { await withCheckedContinuation { continuation in lock.withLock { heldGate = continuation } } }
+        return try answer.get()
+    }
 }
 
-private final class FakeAdder: DeviceAdder, @unchecked Sendable {
+private final class FakeAdder: DeviceApprover, @unchecked Sendable {
     private let lock = NSLock()
     var result: Result<[DeviceChangeResult], Error> = .success([DeviceChangeResult(outcome: .applied, message: nil)])
     private var _added: [DeviceRequest] = []
+    private var _shown: [DeviceFacts.AddPlan] = []
+    /// The plans the store passed, one for each approval.
+    var shown: [DeviceFacts.AddPlan] { lock.withLock { _shown } }
     var gate: CheckedContinuation<Void, Never>?
     var holds = false
     var added: [DeviceRequest] { lock.withLock { _added } }
     var isHolding: Bool { lock.withLock { gate != nil } }
     func release() { lock.withLock { let waiting = gate; gate = nil; return waiting }?.resume() }
-    func add(_ request: DeviceRequest) async throws -> [DeviceChangeResult] {
-        lock.withLock { _added.append(request) }
+    func approve(_ request: DeviceRequest, shown: DeviceFacts.AddPlan) async throws -> [DeviceChangeResult] {
+        lock.withLock { _added.append(request); _shown.append(shown) }
         if lock.withLock({ holds }) { await withCheckedContinuation { c in lock.withLock { gate = c } } }
         return try lock.withLock { try result.get() }
     }
@@ -387,6 +484,18 @@ struct DevicesStoreTests {
         list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string))]}],"requests":[\#(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey)),\#(request("d-me", "x", own.string))]}"#)
     }
 
+    @Test("a store told the key this app had before names the node's row of that key, and no other")
+    func namesTheEarlierKey() async throws {
+        let earlier = try SoftwareP256Signer(rawPrivateKey: Data(repeating: 0x0c, count: 32)).publicKey
+        let both = list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string)),\#(device("d-earlier", earlier.string))]}],"requests":[]}"#)
+        let named = DevicesStore(source: FakeSource(.success(both)), adder: FakeAdder(), ownKey: own, earlierKey: earlier)
+        await named.refresh()
+        #expect(named.rows.filter(\.isEarlierKey).map(\.id) == ["d-earlier"])
+        let plain = DevicesStore(source: FakeSource(.success(both)), adder: FakeAdder(), ownKey: own)
+        await plain.refresh()
+        #expect(plain.rows.allSatisfy { !$0.isEarlierKey })
+    }
+
     @Test("the open screen asks again every few seconds, so a new request needs no reload")
     func polls() {
         #expect(DevicesStore.pollSeconds == 4)
@@ -403,6 +512,33 @@ struct DevicesStoreTests {
         #expect(store.requests.map(\.deviceId) == [newKey.deviceId])
     }
 
+    @Test("a request already added in some orgs is still listed, with what approving does here and where it waits")
+    func partlyApproved() async {
+        let partly = list("""
+        {"orgs":[{"org":"acme","devices":[\(device("d-own", own.string)),\(device(newKey.deviceId, newKey.publicKey))]},
+        {"org":"beta","devices":[\(device("d-own-beta", own.string))]},{"org":"gamma","devices":[\(device("d-x", "other"))]}],
+        "requests":[\(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey))]}
+        """)
+        let store = store(FakeSource(.success(partly)), FakeAdder())
+        await store.refresh()
+        #expect(store.requests.map(\.deviceId) == [newKey.deviceId])
+        let plan = store.plans[newKey.publicKey]
+        #expect(plan?.adds == ["beta"])
+        #expect(plan?.waits == ["gamma"])
+    }
+
+    @Test("a request this phone is in none of the lacking orgs for has a plan that cannot approve")
+    func cannotApproveHere() async {
+        let elsewhere = list("""
+        {"orgs":[{"org":"acme","devices":[\(device("d-own", own.string)),\(device(newKey.deviceId, newKey.publicKey))]},
+        {"org":"beta","devices":[\(device("d-x", "other"))]}],"requests":[\(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey))]}
+        """)
+        let store = store(FakeSource(.success(elsewhere)), FakeAdder())
+        await store.refresh()
+        #expect(store.plans[newKey.publicKey]?.canApprove == false)
+        #expect(store.plans[newKey.publicKey]?.waits == ["beta"])
+    }
+
     @Test("a failed read says why and keeps what was shown")
     func failure() async {
         let source = FakeSource(.success(waiting))
@@ -417,6 +553,73 @@ struct DevicesStoreTests {
         #expect(store.loadFailure == nil)
     }
 
+    private func listing(_ extra: [String] = [], requests: [String] = []) -> DeviceList {
+        list(#"{"orgs":[{"org":"acme","devices":[\#(([device("d-own", own.string)] + extra).joined(separator: ","))]}],"requests":[\#(requests.joined(separator: ","))]}"#)
+    }
+
+    /// Starts a read that takes `stale` and waits, then lets a newer read take `fresh` and end, then lets the older one end.
+    private func overlap(_ source: FakeSource, _ store: DevicesStore, stale: Result<DeviceList, Error>, fresh: Result<DeviceList, Error>) async {
+        source.result = stale
+        source.holdNextRead()
+        let older = Task { await store.refresh() }
+        while !source.isHoldingRead { await Task.yield() }
+        source.result = fresh
+        await store.refresh()
+        source.releaseRead()
+        await older.value
+    }
+
+    @Test("an older read that ends after a newer one does not bring back a device the newer read no longer lists")
+    func olderReadDoesNotBringBackARemovedDevice() async {
+        let source = FakeSource(.success(listing()))
+        let store = store(source, FakeAdder())
+        await overlap(source, store, stale: .success(listing([device("d-gone", newKey.publicKey)])), fresh: .success(listing()))
+        #expect(store.rows.map(\.id) == ["d-own"], "the device was removed before the newer read, and the older read saw it")
+    }
+
+    @Test("an older read that ends after a newer one does not take back what this phone confirmed for a request the newer read lists")
+    func olderReadKeepsTheLocalConfirmation() async {
+        let withRequest = listing(requests: [request(newKey.deviceId, newKey.pairingCode, newKey.publicKey)])
+        let source = FakeSource(.success(withRequest))
+        let store = store(source, FakeAdder())
+        await store.refresh()
+        await store.confirm(newKey)
+        #expect(store.confirmed[newKey.publicKey] != nil)
+        await overlap(source, store, stale: .success(listing()), fresh: .success(withRequest))
+        #expect(store.confirmed[newKey.publicKey] != nil, "the older list did not have the request yet, and filtered the confirmation away for good")
+        #expect(store.requests.map(\.publicKey) == [newKey.publicKey])
+    }
+
+    private func additionHeldAtTheNode() -> RootChangeRef {
+        RootChangeRef(id: "c1", org: "acme", what: "x", receivedAt: "2026-11-26T09:00:00Z", kind: "addDevice", member: "alice", label: "iPhone", device: newKey.deviceId)
+    }
+
+    @Test("an older read that is still asking what the node holds when a newer one ends does not put its older answer over the newer")
+    func olderHeldReadDoesNotOverwrite() async {
+        let withRequest = listing(requests: [request(newKey.deviceId, newKey.pairingCode, newKey.publicKey)])
+        let source = FakeSource(.success(withRequest))
+        source.held = .success([additionHeldAtTheNode()])
+        source.holdNextHeldRead()
+        let store = store(source, FakeAdder())
+        let older = Task { await store.refresh() }
+        while !source.isHoldingHeld { await Task.yield() }
+        source.held = .success([])
+        await store.refresh()
+        #expect(store.held.isEmpty, "the node no longer holds the addition")
+        source.releaseHeld()
+        await older.value
+        #expect(store.held.isEmpty, "the older read asked before the node let go of it")
+    }
+
+    @Test("an older read that fails after a newer one answered shows no failure, and the answer stays")
+    func olderFailureDoesNotCoverANewerAnswer() async {
+        let source = FakeSource(.success(listing()))
+        let store = store(source, FakeAdder())
+        await overlap(source, store, stale: .failure(NodeError.http(status: 502, message: nil)), fresh: .success(listing()))
+        #expect(store.loadFailure == nil)
+        #expect(store.isLoaded && store.rows.count == 1)
+    }
+
     @Test("a read that was cancelled (the reload replaced it) says nothing and keeps what was shown", arguments: [CancellationError() as any Error, URLError(.cancelled) as any Error])
     func cancelledRead(error: any Error) async {
         let source = FakeSource(.success(waiting))
@@ -427,6 +630,36 @@ struct DevicesStoreTests {
         #expect(store.loadFailure == nil, "a cancellation says nothing about the node")
         #expect(store.rows.count == 1)
         #expect(store.isLoaded)
+    }
+
+    @Test("confirming passes the plan the screen showed for the request, so that the approval adds the key to those orgs only")
+    func confirmPassesTheShownPlan() async throws {
+        let source = FakeSource(.success(waiting))
+        let adder = FakeAdder()
+        let store = store(source, adder)
+        await store.refresh()
+        let asked = store.requests[0]
+        let shown = try #require(store.plans[asked.publicKey])
+        // The list moves on after the screen was drawn; what is passed is still what the person saw.
+        source.result = .success(list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string))]},{"org":"beta","devices":[\#(device("d-own", own.string))]}],"requests":[\#(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey))]}"#))
+        await store.confirm(asked)
+        #expect(adder.shown == [shown])
+    }
+
+    @Test("an approval that signed nothing because the orgs changed says so, and the list is read again so that the screen shows the new plan")
+    func planChangedReadsAgain() async throws {
+        let source = FakeSource(.success(waiting))
+        let adder = FakeAdder()
+        adder.result = .failure(DeviceChangeSenderError.planChanged)
+        let store = store(source, adder)
+        await store.refresh()
+        let asked = store.requests[0]
+        #expect(store.plans[asked.publicKey]?.adds == ["acme"])
+        source.result = .success(list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string))]},{"org":"beta","devices":[\#(device("d-own", own.string))]}],"requests":[\#(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey))]}"#))
+        await store.confirm(asked)
+        #expect(store.confirmFailures[asked.publicKey] == Ja.Devices.planChanged)
+        #expect(store.plans[asked.publicKey]?.adds == ["acme", "beta"], "the screen reads the list again and shows the orgs an approval would add the key to now")
+        #expect(store.confirmed.isEmpty && store.held.isEmpty)
     }
 
     @Test("confirming adds the device, says so, and the list is read again")

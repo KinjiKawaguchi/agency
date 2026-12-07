@@ -1,5 +1,6 @@
 package agency.android.talk.conversation
 
+import agency.android.client.reading.Reading
 import agency.android.client.talk.*
 import agency.android.talk.TalkAccess
 import kotlinx.coroutines.*
@@ -174,6 +175,22 @@ class ConversationSessionTest {
         assertNull(session.state.value.conversation)
         assertEquals(ConversationProblem.NOT_FOUND, session.state.value.problem)
         session.visible(setOf("reply-3")); yield(); assertTrue(source.marks.isEmpty())
+        session.close()
+    }
+
+    @Test fun `a conversation never read whole is loading or unreadable, never an empty thread`() = runBlocking {
+        val source = Source(); val session = source.session(this)
+        yield()
+        assertEquals(Reading.Loading, session.state.value.read); assertTrue(session.state.value.asking)
+        source.reads.removeFirst().resumeWithException(IllegalStateException("private diagnostic")); yield()
+        assertTrue(session.state.value.read is Reading.Unreadable); assertNull(session.state.value.conversation)
+        assertFalse(session.state.value.toString().contains("private diagnostic"))
+        session.refresh(); yield()
+        assertTrue("the failure stays until an answer comes", session.state.value.read is Reading.Unreadable)
+        source.reads.removeFirst().resume(answer); yield()
+        assertEquals(Reading.Complete(answer), session.state.value.read)
+        session.refresh(); yield(); source.reads.removeFirst().resumeWithException(ConversationHttpFailure(404)); yield()
+        assertTrue("a conversation the node no longer has is not kept", session.state.value.read is Reading.Unreadable)
         session.close()
     }
 

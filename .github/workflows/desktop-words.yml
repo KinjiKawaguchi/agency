@@ -1,0 +1,32 @@
+name: desktop-words
+
+# The words the desktop generates from the web's (desktop/tools/inbox-words.mjs): the generated files match the web's words, the guard's refusal tests
+# pass, and breaking each deciding line of the guard fails its test. It needs Node and nothing else, so a change to the web's words that the desktop
+# reads runs this alone, not the desktop's build (pr.yml, area-desktop-words).
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  words:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+        with:
+          install: none
+      - name: Check the inbox words against the web
+        run: node tools/inbox-words.mjs
+      - name: Test the guard's refusals
+        run: node --test tools/inbox-words.test.mjs
+      - name: Break each deciding line of the guard
+        run: node tools/wording-mutants.mjs

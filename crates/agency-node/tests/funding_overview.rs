@@ -6,7 +6,9 @@ mod common;
 use agency_core::about::of_node;
 use agency_core::config::{FundingConfig, UsageCollector};
 use agency_core::federation_config::FundingReader;
-use agency_core::funding_overview::{CAP_REACHED, MAX_READS, MAX_RELEASE_CHARS, NOT_KNOWN};
+use agency_core::funding_overview::{
+    CAP_REACHED, MAX_READS, MAX_RELEASE_CHARS, NOT_KNOWN, NO_ANSWER, REFUSED,
+};
 use agency_core::orgs;
 use agency_core::peer_about::{refresh, PeerAbout};
 use agency_proto::about::Capability;
@@ -124,7 +126,9 @@ async fn a_refresh_makes_at_most_the_cap_of_reads_with_each_orgs_try_counted_and
         (MAX_READS - 10, 10 - (MAX_READS - 10))
     );
     assert!(
-        capped.iter().all(|one| one["reason"] == CAP_REACHED),
+        capped
+            .iter()
+            .all(|one| one["reason"] == CAP_REACHED && one["code"] == "notAsked"),
         "{answer}"
     );
     let order: Vec<&String> = states.keys().collect();
@@ -174,6 +178,7 @@ async fn a_node_shows_why_it_has_nothing_and_the_answer_is_kept_for_a_minute_unl
     );
     assert_eq!(shown[&unknown]["state"], "unreachable");
     assert_eq!(shown[&unknown]["reason"], NOT_KNOWN);
+    assert_eq!(shown[&unknown]["code"], "notAsked");
     let host = answering.strip_prefix("http://").unwrap();
     assert_eq!(shown[&answering]["node"]["label"], host);
     assert_eq!(
@@ -296,4 +301,86 @@ async fn two_spellings_of_one_node_are_one_node_read_once() {
     assert_eq!(shown.keys().collect::<Vec<_>>(), [&lower], "{answer}");
     assert_eq!(shown[&lower]["state"], "read", "{answer}");
     assert_eq!(reads.load(Ordering::SeqCst), 1);
+}
+
+/// A node that answers every read with an error: 500, with its own words.
+async fn erring_node() -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let app = axum::Router::new().fallback(|| async {
+        (
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            axum::Json(json!({"error": "the disk is full"})),
+        )
+    });
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    origin
+}
+
+#[tokio::test]
+async fn a_node_that_erred_or_did_not_answer_says_why_with_a_code_beside_its_words() {
+    let home = node("alice", memory_runtime().0).await;
+    orgs::create(&home.node, id("acme"), "Acme".into()).unwrap();
+    let erring = erring_node().await;
+    let silent = {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        format!("http://{}", listener.local_addr().unwrap())
+    };
+    place_on(&home, "acme", "erring", &erring, true);
+    place_on(&home, "acme", "silent", &silent, true);
+
+    let answer = overview(&home).await;
+    let shown = states(&answer);
+    assert_eq!(shown[&erring]["state"], "unreachable", "{answer}");
+    assert_eq!(shown[&erring]["reason"], REFUSED);
+    assert_eq!(shown[&erring]["code"], "refused");
+    assert_eq!(shown[&silent]["state"], "unreachable", "{answer}");
+    assert_eq!(shown[&silent]["reason"], NO_ANSWER);
+    assert_eq!(shown[&silent]["code"], "couldNotReach");
+}
+
+/// A node that answers every read with `source`.
+async fn node_answering(source: Value) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let app = axum::Router::new().fallback(move || {
+        let source = source.clone();
+        async move { axum::Json(json!({ "sources": [source] })) }
+    });
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    origin
+}
+
+/// A window of another node carries the forecast the home node works out by its own clock, and not one that node
+/// sent (docs/protocol.md, "Where a window is going").
+#[tokio::test]
+async fn a_peers_window_carries_the_home_nodes_forecast_and_not_the_one_it_sent() {
+    let home = node("alice", memory_runtime().0).await;
+    orgs::create(&home.node, id("acme"), "Acme".into()).unwrap();
+    // Three of five hours in at 50%: the pace ends at 83%, so the window will go unused.
+    let resets_at = agency_proto::clock::format(home.node.now() + Duration::hours(2));
+    let sent = json!({
+        "id": "max", "label": "Max", "kind": "subscription",
+        "windows": [{
+            "name": "fiveHour", "lengthHours": 5, "utilization": 50, "resetsAt": resets_at,
+            "forecast": { "projectedAtReset": 500, "status": "willRunOut" }
+        }]
+    });
+    let origin = node_answering(sent).await;
+    place_on(&home, "acme", "answering", &origin, true);
+
+    let answer = overview(&home).await;
+    let window = &states(&answer)[&origin]["sources"][0]["windows"][0];
+    assert_eq!(
+        window["forecast"],
+        json!({ "projectedAtReset": 83, "hasPace": true, "status": "unused" }),
+        "{answer}"
+    );
+    // The answer kept for a minute carries it too.
+    let kept = overview(&home).await;
+    assert_eq!(
+        states(&kept)[&origin]["sources"][0]["windows"][0]["forecast"],
+        window["forecast"],
+        "{kept}"
+    );
 }

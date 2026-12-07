@@ -17,6 +17,9 @@ use agency_proto::seat::Seat;
 use agency_proto::{Id, JoinRequest, Kind, OrgDefinition, Person, Role, Signed};
 use serde::{Deserialize, Serialize};
 
+mod withdraw;
+pub use withdraw::{open_invites, withdraw_invite, OpenInvite, Withdrawn};
+
 pub const INVITE_DAYS: i64 = 7;
 /// How far a join request's time may be from the root node's clock, either way.
 pub const JOIN_SKEW_SECONDS: i64 = 600;
@@ -33,6 +36,10 @@ pub struct InviteRecord {
     /// The seat whoever joins with it takes (docs/glossary.md, "Claim link"); the department is the seat's.
     #[serde(default)]
     pub seat: Option<Id>,
+    /// The owner withdrew it before it was used: it is refused as if it did not exist. Written only when true, so
+    /// that a record of an invite that was never withdrawn reads and writes as it always has.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub withdrawn: bool,
 }
 
 /// On the root key's node: creates an invite and returns its link.
@@ -74,6 +81,7 @@ fn create_invite(
         expires_at,
         used_by: None,
         seat,
+        withdrawn: false,
     };
     node.store().save_invite(&code_digest(&code), &record)?;
     Ok(Invite {
@@ -85,13 +93,17 @@ fn create_invite(
     .to_link())
 }
 
-/// The invite, if it is for this org, unused, and not expired.
+/// The invite, if it is for this org, unused, not withdrawn, and not expired.
 pub fn open_invite(node: &Node, org: &Id, code: &str) -> Option<InviteRecord> {
     let record = node.store().load_invite(&code_digest(code))?;
-    let is_open = &record.org == org
+    is_open(node, org, &record).then_some(record)
+}
+
+pub(crate) fn is_open(node: &Node, org: &Id, record: &InviteRecord) -> bool {
+    &record.org == org
         && record.used_by.is_none()
-        && clock::parse(&record.expires_at).is_some_and(|at| at > node.now());
-    is_open.then_some(record)
+        && !record.withdrawn
+        && clock::parse(&record.expires_at).is_some_and(|at| at > node.now())
 }
 
 /// On the root key's node: checks the join request's signature, the invite, and duplicates, then signs
@@ -130,7 +142,7 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
     };
     // A joiner that gave up waiting while the root still added it asks again: it is answered with the version
     // that added it, not refused for an invite it used itself.
-    if let Some(doc) = already_joined(node, org, request) {
+    if let Some(doc) = already_joined(node, org, request)? {
         return Ok(RootAnswer::Signed(Box::new(doc)));
     }
     open_invite(node, org, &request.code).ok_or_else(no_invite)?;
@@ -182,25 +194,29 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
 /// The version that added the joiner of `request`, when this invite was used by its account and the org has that
 /// account with that key: the answer it did not wait for. The request is signed by the key it names, so only the
 /// joiner can ask for it.
-fn already_joined(node: &Node, org: &Id, request: &JoinRequest) -> Option<SignedOrg> {
-    let record = node.store().load_invite(&code_digest(&request.code))?;
+fn already_joined(node: &Node, org: &Id, request: &JoinRequest) -> Result<Option<SignedOrg>> {
+    let Some(record) = node.store().load_invite(&code_digest(&request.code)) else {
+        return Ok(None);
+    };
     if &record.org != org || record.used_by.as_ref() != Some(&request.account) {
-        return None;
+        return Ok(None);
     }
     let has_joiner = |doc: &SignedOrg| {
         doc.body.people.iter().any(|one| {
             one.account == request.account && one.public_key.as_ref() == Some(&request.public_key)
         })
     };
-    let current = node.store().load_org(org).filter(has_joiner)?;
+    let Some(current) = node.store().load_org(org).filter(has_joiner) else {
+        return Ok(None);
+    };
     let mut added = current;
     while added.body.version > 1 {
-        match node.store().load_org_version(org, added.body.version - 1) {
+        match node.store().load_org_version(org, added.body.version - 1)? {
             Some(before) if has_joiner(&before) => added = before,
             _ => break,
         }
     }
-    Some(added)
+    Ok(Some(added))
 }
 
 /// The next version with the joiner added, as the invite says; refused when the account is a member by now.
@@ -458,11 +474,11 @@ async fn chain_to(
     Ok(chain)
 }
 
-/// A version between the one the joiner checked and the one that adds it: the root key's, or a unit's key's
-/// (agency#684). A recovery in between is not taken while joining.
+/// A version between the one the joiner checked and the one that adds it: the root key's, or a unit's key's, a person's
+/// or an agent's (agency#684, agency#2024). A recovery in between is not taken while joining.
 fn verify_chained(last: &SignedOrg, version: &SignedOrg) -> Result<()> {
     match verify_successor(last, version).map_err(Error::bad_request)? {
-        Succession::Root | Succession::Unit { .. } => Ok(()),
+        Succession::Root | Succession::Unit { .. } | Succession::AgentUnit { .. } => Ok(()),
         _ => Err(Error::bad_request(
             "a recovery of the root key is under way: join again once it is finished",
         )),
@@ -482,7 +498,7 @@ pub enum Joined {
 /// they did. A join the root's node no longer knows (refused, or expired) is forgotten.
 pub async fn finish_joins(node: &Node) -> Result<Vec<Joined>> {
     let mut done = vec![];
-    for waiting in node.store().waiting_joins() {
+    for waiting in node.store().waiting_joins()? {
         let path = routes::held_join(&waiting.org, &waiting.pending);
         let answer = node.peers().get_join(&waiting.node, &path).await;
         let invite = Invite {
@@ -503,4 +519,98 @@ pub async fn finish_joins(node: &Node) -> Result<Vec<Joined>> {
         }
     }
     Ok(done)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::org::{PendingRoot, Root};
+    use agency_proto::AccountKey;
+
+    fn id(raw: &str) -> Id {
+        Id::parse(raw).unwrap()
+    }
+
+    fn key(seed: u8) -> AccountKey {
+        AccountKey::from_seed([seed; 32])
+    }
+
+    /// Version 1 of an org whose root key has the seed 1 and whose recovery key has the seed 2.
+    fn first() -> SignedOrg {
+        let mut root = Root::new(id("alice"), key(1).public());
+        root.recovery = Some(key(2).public());
+        let body = OrgDefinition::new(
+            id("acme"),
+            "Acme".into(),
+            root,
+            "2026-12-01T00:00:00Z".into(),
+        );
+        Signed::sign(Kind::Org, body, id("alice"), &key(1)).unwrap()
+    }
+
+    fn next(
+        current: &SignedOrg,
+        change: impl FnOnce(&mut OrgDefinition),
+        signer: &AccountKey,
+    ) -> SignedOrg {
+        let mut body = OrgDefinition::successor_of(current, "2026-12-01T01:00:00Z".into());
+        change(&mut body);
+        Signed::sign(Kind::Org, body, id("alice"), signer).unwrap()
+    }
+
+    #[test]
+    fn a_version_the_root_key_signed_is_taken_into_the_chain() {
+        let last = first();
+        verify_chained(&last, &next(&last, |_| {}, &key(1))).unwrap();
+    }
+
+    #[test]
+    fn a_version_that_does_not_follow_the_last_is_refused() {
+        let last = first();
+        let two = next(&last, |_| {}, &key(1));
+        let error = verify_chained(&last, &next(&two, |_| {}, &key(1))).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::BadRequest);
+        assert!(
+            error.message.contains("not the next version"),
+            "{}",
+            error.message
+        );
+    }
+
+    #[test]
+    fn a_version_nobody_with_a_key_signed_is_refused() {
+        let last = first();
+        let error = verify_chained(&last, &next(&last, |_| {}, &key(9))).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::BadRequest);
+    }
+
+    #[test]
+    fn a_recovery_in_between_is_not_taken_while_joining() {
+        let last = first();
+        let start = next(
+            &last,
+            |body| {
+                body.root.pending = Some(PendingRoot {
+                    public_key: Some(key(3).public()),
+                    recovery: None,
+                    sequencer: None,
+                });
+            },
+            &key(2),
+        );
+        assert_eq!(
+            verify_successor(&last, &start).unwrap(),
+            Succession::RecoveryStart,
+            "the recovery key's version is a valid recovery start"
+        );
+        let error = verify_chained(&last, &start).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::BadRequest);
+        assert!(
+            error
+                .message
+                .contains("recovery of the root key is under way"),
+            "{}",
+            error.message
+        );
+    }
 }

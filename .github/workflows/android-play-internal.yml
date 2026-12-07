@@ -1,7 +1,7 @@
 name: android-play-internal
 
-# Puts the Android release that a run of android-release built, verified and signed on the internal testing track of
-# Google Play. It runs only by hand, from main, for the run id of an android-release run of a release tag: Play is the
+# Puts the Android release that a run of release-android built, verified and signed on the internal testing track of
+# Google Play. It runs only by hand, from main, for the run id of a release-android run of a release tag: Play is the
 # owner's to open (docs/releasing.md, "Publishing to the internal test track"). Until the owner sets the Environment
 # 'play-internal' and its settings, a run fails at its first step with the names that are missing, before it signs or
 # publishes anything.
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       run-id:
-        description: The id of the android-release run whose AAB goes to Play (the run of a release tag, not of a pull request).
+        description: The id of the release-android run whose AAB goes to Play (the run of a release tag, not of a pull request).
         required: true
         type: string
       status:
@@ -35,6 +35,7 @@ concurrency:
 jobs:
   verify:
     if: github.ref == 'refs/heads/main'
+    # Pinned with `publish`, until a run of this workflow has run on the latest image: it runs only from main with the Play credentials, so no pull request shows it works there.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -46,6 +47,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The run is named by whoever starts this workflow: only a run of this repository's main that builds and signs the
+      # Android release is taken, and its signature is checked against the same repository and ref below.
+      - name: Take only a run of this repository's main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run-id }}
+        run: android/release/check-run.sh "$RUN_ID"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: agency-android-*
@@ -54,7 +63,7 @@ jobs:
           run-id: ${{ inputs.run-id }}
           github-token: ${{ github.token }}
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      # The signature is the one android-release.yml makes on main with its own identity; a build of a branch or of a pull
+      # The signature is the one release-android.yml makes on main with its own identity; a build of a branch or of a pull
       # request has none and stops here.
       - name: Verify the checksums and the files
         env:
@@ -62,8 +71,10 @@ jobs:
         run: |
           cd dist
           cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
-            --certificate-identity "https://github.com/$REPOSITORY/.github/workflows/android-release.yml@refs/heads/main" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+            --certificate-identity "https://github.com/$REPOSITORY/.github/workflows/release-android.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-github-workflow-repository "$REPOSITORY" \
+            --certificate-github-workflow-ref refs/heads/main
           sha256sum --check --strict SHA256SUMS
       - name: Take the one AAB
         id: aab
@@ -85,6 +96,7 @@ jobs:
   publish:
     needs: verify
     if: github.ref == 'refs/heads/main'
+    # Pinned with `verify`.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: play-internal

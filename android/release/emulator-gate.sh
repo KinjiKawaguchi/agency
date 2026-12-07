@@ -167,7 +167,7 @@ lowmem_kills() { # <log> <pid>...
   local log="$1" pid line reason
   shift
   for pid in "$@"; do
-    line="$(grep -E "lowmemorykiller.*Kill '${app_id}' \(${pid}\)" "$log" | head -n 1 || true)"
+    line="$(grep -E "lowmemorykiller.*Kill '${app_id}' \(${pid}\)" "$log" | sed -n 1p || true)"
     [[ -n "$line" ]] || continue
     reason="$(printf '%s' "$line" | sed -n 's/.*reason: *//p')"
     printf 'pid %s: %s\n' "$pid" "${reason:-no reason given}"
@@ -254,7 +254,7 @@ check_start() { # <start> <the pid of the start before, or empty>
   fi
   [[ "${started[0]}" == "$pid" ]] || fail "$label: the app runs as pid $pid but the log shows it started as pid ${started[0]} (see logs/logcat-$n.log)"
   [[ "$rc_dumpsys" == 0 ]] || fail "$label: the activity list could not be read (see logs/activities-$n.log)"
-  grep -i 'ResumedActivity' "$output/logs/activities-$n.log" | grep -qF "$app_id" || fail "$label: the app's activity is not in front"
+  grep -qF -- "$app_id" <<<"$(grep -i 'ResumedActivity' "$output/logs/activities-$n.log")" || fail "$label: the app's activity is not in front"
   [[ "$rc_rm" == 0 ]] || fail "$label: the last screen dump could not be removed"
   [[ "$rc_dump" == 0 ]] || fail "$label: the screen could not be dumped (see logs/ui-dump-$n.log)"
   [[ "$rc_cat" == 0 ]] || fail "$label: the screen dump could not be read (see logs/ui-$n.xml)"

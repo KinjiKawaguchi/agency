@@ -26,9 +26,9 @@ public protocol DraftStorage: Sendable {
 @MainActor
 @Observable
 public final class DeskStore {
-    public enum Loading: Equatable, Sendable {
-        case idle
-        case loading
+    /// How the last read that ended came out, for what has to act on a read ending (the push registration, the sign-in asked for, a notification's request looked for).
+    /// It is `nil` while a read is under way and before the first one has ended; it says nothing of whether what was read is whole (that is `read`).
+    public enum ReadEnd: Equatable, Sendable {
         case loaded
         case failed(String)
     }
@@ -63,7 +63,13 @@ public final class DeskStore {
     /// node says it again; otherwise it starts as `loading`.
     public private(set) var standing: Standing = .loading
     public private(set) var recentFailure: String?
-    public private(set) var loading: Loading = .idle
+    /// What the desk has read of the account's teams, by `org/team`: `loading` until a team has answered, `partial` while some have not (still being read, or unreadable),
+    /// `complete` once every team has an answer (a team whose later read failed keeps its last one, and the reading says so with `refreshFailed`), `unreadable` when the
+    /// account could not be read at all. A count or an empty line is drawn only from a complete one.
+    public private(set) var read: Reading<[Team], String> = .loading
+    public private(set) var readEnd: ReadEnd?
+    /// Whether a read is under way now.
+    public private(set) var isReading = false
     /// Teams whose view could not be read, by `org/team`, with the reason.
     public private(set) var teamFailures: [String: String] = [:]
     /// The Access session ended: the sign-in has to run again before anything else works.
@@ -123,10 +129,6 @@ public final class DeskStore {
         }
     }
 
-    /// Whether a read has finished at least once. Set once and never reset: a later read under way or a failed one does not
-    /// make the desk unread again.
-    public private(set) var hasAnswered = false
-
     /// Whether the last read that finished failed, wholly (the account, the sign-in) or in part (a team that could not be
     /// read, so the number is not the whole desk). Set when a read fails and cleared when one finishes without a
     /// failure; a read under way leaves it as it was, so a place that shows the number (the Mac's menu bar) does not
@@ -135,18 +137,43 @@ public final class DeskStore {
 
     /// Whether the node has answered: a read finished, or a team's view was read. Before that the lists are empty because
     /// nothing was read, not because nothing is there, and a screen shows that it is loading, not an empty desk.
-    public var hasAnswer: Bool { hasAnswered || !teams.isEmpty }
+    public var hasAnswer: Bool {
+        switch read {
+        case .complete, .partial: true
+        case .loading, .unreadable: false
+        }
+    }
+
+    /// Whether every team of the account has an answer or a failure, so that nothing is still waiting to be read: only then is a team that is not among them one the account does not have.
+    var isSettled: Bool {
+        switch read {
+        case .complete: true
+        case .partial(_, let missing): !missing.contains { $0.state == .loading }
+        case .loading, .unreadable: false
+        }
+    }
 
     /// The number for the tab and the app icon. `0` also before the node has answered: use `knownWaitingCount` where
     /// "not read yet" must not look like "nothing waits".
     public var waitingCount: Int { Desk.waitingCount(teams, excluding: decidedItemIDs) }
 
-    /// How many requests wait for the owner, or `nil` until a read has finished (then it stays known: a refresh under way
-    /// or a failed one keeps the last number).
-    public var knownWaitingCount: Int? { hasAnswered ? waitingCount : nil }
+    /// How many requests wait for the owner, or `nil` until every team has been asked (then it stays known: a refresh under way
+    /// or a failed one keeps the last number). When a team could not be read the number is of the others: it is said while it is above nothing, and is never 0 then, since a team
+    /// that could not be read may hold what waits.
+    public var knownWaitingCount: Int? {
+        switch read {
+        case .complete: waitingCount
+        case .partial: isSettled && waitingCount > 0 ? waitingCount : nil
+        case .loading, .unreadable: nil
+        }
+    }
     public var situation: Situation { Situation(teams: teams, items: items) }
 
     public func item(_ id: String) -> DeskItem? { items.first { $0.id == id } }
+
+    /// Whether the read that was last asked for has ended, with the teams' answers or without them. While it has not, a team that has not answered may still hold what is not
+    /// among `items` yet.
+    public var hasReadEnded: Bool { readEnd != nil }
 
     /// The changes that wait for the root key's owner, as cards of the inbox. None when the node says none wait; the inbox is drawn only once the
     /// node has answered, so an empty list here is the node's word.
@@ -156,8 +183,10 @@ public final class DeskStore {
 
     /// Reads every team's view and the recent decisions. A team that cannot be read does not hide the others.
     public func refresh() async {
-        let before = loading
-        loading = .loading
+        let before = readEnd
+        readEnd = nil
+        isReading = true
+        defer { isReading = false }
         do {
             let me = try await source.me()
             recoveries = RecoveryNotice.all(in: me.orgs)
@@ -173,27 +202,34 @@ public final class DeskStore {
             apply(snapshots, keys: keys)
             await refreshRecent()
             needsSignIn = false
-            hasAnswered = true
             isReadFailing = !teamFailures.isEmpty
-            loading = .loaded
+            readEnd = .loaded
         } catch where Self.isCancelled(error) {
             // The screen that asked went away (the Mac's sidebar cancels the desk's read when another screen is chosen):
             // that says nothing about the node, so what was known stays as it was.
-            loading = before
+            readEnd = before
         } catch NodeError.sessionExpired {
             needsSignIn = true
-            isReadFailing = true
-            loading = .failed(Ja.Desk.signInEnded)
+            fail(Ja.Desk.signInEnded)
         } catch NodeError.notSignedIn {
             needsSignIn = true
-            isReadFailing = true
-            loading = .failed(Ja.Failure.notSignedIn)
+            fail(Ja.Failure.notSignedIn)
         } catch {
-            isReadFailing = true
             // Nothing earlier to go by: the viewer is taken for anyone else, whose screens show their own failures. A sign-in that has
             // ended (above) says nothing of who is asking, so it leaves the viewer not yet told.
             if standing == .loading { standing = .unknown }
-            loading = .failed(Self.reason(error))
+            fail(Self.reason(error))
+        }
+    }
+
+    /// A read that failed as a whole: what was read stays, with the reason, and an account never read is unreadable.
+    private func fail(_ reason: String) {
+        isReadFailing = true
+        readEnd = .failed(reason)
+        switch read {
+        case .loading, .unreadable: read = .unreadable(failures: [ReadFailure(why: reason)])
+        case .complete(let teams, _): read = .complete(teams, refreshFailed: reason)
+        case .partial: break
         }
     }
 
@@ -206,23 +242,44 @@ public final class DeskStore {
     /// A team that was read keeps its last answer when a later read of it fails, as the web client does, and
     /// its failure is still reported; a team the account no longer lists is dropped.
     private func apply(_ snapshots: [(key: String, result: Result<TeamSnapshot, Error>)], keys: Set<String>) {
-        var failures: [String: String] = [:]
-        var read = lastRead.filter { keys.contains($0.key) }
+        let arrived = Set(snapshots.map(\.key))
+        // A team that has not answered in this read yet keeps what was said of it before, its failure included.
+        var failures = teamFailures.filter { keys.contains($0.key) && !arrived.contains($0.key) }
+        var answers = lastRead.filter { keys.contains($0.key) }
         for (key, result) in snapshots {
             switch result {
-            case .success(let snapshot): read[key] = Team(snapshot: snapshot)
+            case .success(let snapshot): answers[key] = Team(snapshot: snapshot)
             case .failure(let error): failures[key] = Self.reason(error)
             }
         }
-        lastRead = read
-        let loaded = keys.sorted().compactMap { read[$0] }
+        lastRead = answers
+        let loaded = keys.sorted().compactMap { answers[$0] }
         teams = loaded
         teamFailures = failures
+        settle(keys: keys, answers: answers, failures: failures)
         openItems = Desk.openItems(loaded)
         // What the owner saw of a request is forgotten only when every team of the account has answered in this read: a team that has not answered yet
         // (the teams are shown as they answer) may still hold the requests it is kept for.
         let answered = Set(snapshots.compactMap { entry in if case .success = entry.result { entry.key } else { nil } })
         seen.observe(openItems, isComplete: answered == keys)
+    }
+
+    /// What the desk has read, from what each team has said: whole when every team has an answer, partial while one has none, and nothing yet while none has answered
+    /// (a refresh in which nothing has answered yet leaves what was read before).
+    private func settle(keys: Set<String>, answers: [String: Team], failures: [String: String]) {
+        let ordered = keys.sorted()
+        let loaded = ordered.compactMap { answers[$0] }
+        let missing = ordered.filter { answers[$0] == nil }.map { key in
+            failures[key].map { Missing(part: key, state: .unreadable, why: $0) } ?? Missing(part: key, state: .loading)
+        }
+        if missing.isEmpty {
+            let failed = ordered.compactMap { failures[$0] }.first
+            read = .complete(loaded, refreshFailed: failed)
+        } else if loaded.isEmpty, missing.contains(where: { $0.state == .loading }) {
+            if case .unreadable = read { read = .loading }
+        } else {
+            read = .partial(readSoFar: loaded, missing: missing)
+        }
     }
 
     private func refreshRecent() async {
@@ -279,7 +336,7 @@ public final class DeskStore {
             Task { await outbox.flush() }
         } catch NodeError.sessionExpired {
             needsSignIn = true
-            sendFailures[id] = Ja.Outbox.signInEnded
+            sendFailures[id] = Ja.Outbox.signInEndedUnsent
         } catch OutboxError.notKept {
             sendFailures[id] = Ja.Outbox.notKept
         } catch where SigningFailure.isCancelled(error) {
@@ -292,8 +349,8 @@ public final class DeskStore {
     /// The owner lets go of a decision the node refused for good: the item returns to the pile with what they typed and picked.
     public func discardDecision(_ id: String) {
         guard let entry = outbox.entries.first(where: { $0.id == id }), outbox.discard(id) else { return }
-        // A priority is no request of the pile: there is nothing to give back.
-        guard !entry.isPriority else { return }
+        // A priority and a new task are no request of the pile: there is nothing to give back.
+        guard !entry.isPriority, !entry.isNewTicket else { return }
         drafts[entry.itemID] = DeskDraft(text: entry.text, optionKey: entry.choice)
         storage.save(drafts)
     }

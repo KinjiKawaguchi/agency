@@ -5,6 +5,7 @@ use crate::change_words::every_change;
 use crate::error::Result;
 use crate::node::Node;
 use crate::orgs::load;
+use agency_proto::agent_unit_keys::delegation_of;
 use agency_proto::clock::{self, OffsetDateTime};
 pub use agency_proto::history::{HistoryEntry, SignatureCheck};
 use agency_proto::org::{verify_successor, SignedOrg, Succession};
@@ -25,8 +26,20 @@ fn signer_of(before: Option<&SignedOrg>, doc: &SignedOrg) -> Option<String> {
         .map(|key| format!("recovery key {}", key.fingerprint()))
 }
 
-/// A version a unit's key signed is read with the whole rule: the key, the mark, and what that key may change.
+/// A version a unit's key signed is read with the whole rule: the key, the mark, and what that key may change. The key
+/// of a person and the key of an agent are told apart, and an agent's note is quoted last, as the words of whoever
+/// asked the agent, which decide nothing.
 fn unit_signer_of(before: &SignedOrg, doc: &SignedOrg, unit: &Id) -> Option<String> {
+    if let Some(version) = agent_version(before, doc) {
+        let note = version
+            .note
+            .map(|note| format!(", asked as \"{note}\""))
+            .unwrap_or_default();
+        return Some(format!(
+            "agent {}, with key {} of unit {unit}, marked by the root's node{note}",
+            version.agent, version.key
+        ));
+    }
     let is_taken = verify_successor(before, doc) == Ok(Succession::Unit { unit: unit.clone() });
     let delegation = before
         .body
@@ -40,6 +53,27 @@ fn unit_signer_of(before: &SignedOrg, doc: &SignedOrg, unit: &Id) -> Option<Stri
             delegation.account,
             delegation.public_key.fingerprint()
         )
+    })
+}
+
+/// A version an agent's unit key signed, as `verify_successor` takes it.
+struct AgentVersion {
+    agent: Id,
+    key: String,
+    note: Option<String>,
+}
+
+/// What `doc` shows of the agent that signed it, when `before` holds the agent's delegation of the unit it names and the
+/// whole rule takes it.
+fn agent_version(before: &SignedOrg, doc: &SignedOrg) -> Option<AgentVersion> {
+    let unit = doc.unit.as_ref()?;
+    let delegation = delegation_of(&before.body, unit)?;
+    let is_taken =
+        verify_successor(before, doc) == Ok(Succession::AgentUnit { unit: unit.clone() });
+    is_taken.then(|| AgentVersion {
+        agent: delegation.agent.clone(),
+        key: delegation.public_key.fingerprint(),
+        note: doc.note.as_deref().map(agency_proto::org::printable),
     })
 }
 
@@ -67,10 +101,14 @@ fn entry(kept_before: Option<&SignedOrg>, doc: &SignedOrg) -> HistoryEntry {
             agency_proto::org::printable(&doc.body.label)
         )],
     };
+    let agent = just_before.and_then(|before| agent_version(before, doc));
     HistoryEntry {
         version,
         at: Some(doc.body.at.clone()),
         signature: Some(signature),
+        unit: doc.unit.clone().filter(|_| signed_by.is_some()),
+        agent: agent.as_ref().map(|version| version.agent.clone()),
+        note: agent.and_then(|version| version.note),
         signed_by,
         follows,
         compared_with: kept_before
@@ -79,6 +117,62 @@ fn entry(kept_before: Option<&SignedOrg>, doc: &SignedOrg) -> HistoryEntry {
         changes,
         is_kept: true,
     }
+}
+
+/// The entries of the versions an agent's unit key signed among the newest `count` versions of `org`, signed at or after
+/// `since`, oldest first. It loads those versions and the one before them, and no older one, so that the push pass that
+/// asks every 30 seconds does not read a long history each time.
+pub(crate) fn recent_agent_entries(
+    node: &Node,
+    org: &Id,
+    count: u64,
+    since: OffsetDateTime,
+) -> Result<Vec<HistoryEntry>> {
+    let current = load(node, org)?;
+    let first = current.body.version.saturating_sub(count);
+    let mut before: Option<SignedOrg> = match first.checked_sub(1) {
+        Some(version) => node.store().load_org_version(org, version)?,
+        None => None,
+    };
+    let mut entries = vec![];
+    for version in first..=current.body.version {
+        let Some(doc) = node.store().load_org_version(org, version)? else {
+            before = None;
+            continue;
+        };
+        let is_recent = clock::parse(&doc.body.at).is_some_and(|at| at >= since);
+        if is_recent
+            && before
+                .as_ref()
+                .and_then(|before| agent_version(before, &doc))
+                .is_some()
+        {
+            entries.push(entry(before.as_ref(), &doc));
+        }
+        before = Some(doc);
+    }
+    Ok(entries)
+}
+
+/// Whether a read of the history asks for `version`, which `doc` is (none when this node does not keep it) and `before`
+/// is the last one kept before it.
+fn is_wanted(
+    query: &HistoryQuery,
+    version: u64,
+    doc: Option<&SignedOrg>,
+    before: Option<&SignedOrg>,
+) -> bool {
+    let is_in_time = doc.is_none_or(|doc| {
+        let at = clock::parse(&doc.body.at);
+        query
+            .since
+            .is_none_or(|since| at.is_none_or(|at| at >= since))
+    });
+    let is_agents = || {
+        doc.zip(before)
+            .is_some_and(|(doc, before)| agent_version(before, doc).is_some())
+    };
+    version > query.after && is_in_time && (!query.is_agents_only || is_agents())
 }
 
 /// What a read of the history asks for.
@@ -90,6 +184,8 @@ pub struct HistoryQuery {
     pub after: u64,
     /// At most this many entries.
     pub limit: usize,
+    /// Only the versions an agent's unit key signed: what the owner can see and undo.
+    pub is_agents_only: bool,
 }
 
 impl HistoryQuery {
@@ -99,6 +195,7 @@ impl HistoryQuery {
             since,
             after: 0,
             limit: usize::MAX,
+            is_agents_only: false,
         }
     }
 }
@@ -117,14 +214,8 @@ pub fn org_history_page(node: &Node, org: &Id, query: &HistoryQuery) -> Result<H
     let mut before: Option<SignedOrg> = None;
     let mut entries = vec![];
     for version in 1..=current.body.version {
-        let doc = node.store().load_org_version(org, version);
-        let is_wanted = version > query.after
-            && doc.as_ref().is_none_or(|doc| {
-                let at = clock::parse(&doc.body.at);
-                query
-                    .since
-                    .is_none_or(|since| at.is_none_or(|at| at >= since))
-            });
+        let doc = node.store().load_org_version(org, version)?;
+        let is_wanted = is_wanted(query, version, doc.as_ref(), before.as_ref());
         if is_wanted && entries.len() >= query.limit {
             return Ok(HistoryPage {
                 entries,
@@ -139,6 +230,9 @@ pub fn org_history_page(node: &Node, org: &Id, query: &HistoryQuery) -> Result<H
                 signed_by: None,
                 follows: None,
                 compared_with: None,
+                unit: None,
+                agent: None,
+                note: None,
                 changes: vec![],
                 is_kept: false,
             }),

@@ -23,6 +23,7 @@ async fn an_applied_id_is_kept_while_its_envelope_can_still_be_sent_and_dropped_
             .node
             .store()
             .is_applied(&EnvelopeId::from_bytes([byte; 16]))
+            .unwrap()
     };
     let applied = || alice.runtime.0.lock().unwrap().applied.len();
     let at = |plus: Duration| {
@@ -147,7 +148,7 @@ fn versions(parcels: &[Parcel]) -> Vec<u64> {
 #[tokio::test]
 async fn an_envelope_that_waited_past_its_life_is_refused_as_expired_and_not_a_second_before() {
     let alice = with_a_decision_waiting_for_far().await;
-    assert_eq!(envelopes(&pending(&alice.node)), 1);
+    assert_eq!(envelopes(&pending(&alice.node).unwrap()), 1);
 
     // Exactly seven days after the envelope was made it can still be accepted: it is tried again.
     alice.clock.advance(Duration::days(7));
@@ -159,7 +160,7 @@ async fn an_envelope_that_waited_past_its_life_is_refused_as_expired_and_not_a_s
         "{outcomes:?}"
     );
     assert_eq!(
-        envelopes(&pending(&alice.node)),
+        envelopes(&pending(&alice.node).unwrap()),
         1,
         "not expired at seven days"
     );
@@ -170,13 +171,17 @@ async fn an_envelope_that_waited_past_its_life_is_refused_as_expired_and_not_a_s
         outcomes.contains(&Outcome::Refused("expired before it was delivered".into())),
         "{outcomes:?}"
     );
-    assert_eq!(envelopes(&pending(&alice.node)), 0, "no longer retried");
-    let refused = alice.node.store().refused_parcels();
+    assert_eq!(
+        envelopes(&pending(&alice.node).unwrap()),
+        0,
+        "no longer retried"
+    );
+    let refused = alice.node.store().refused_parcels().unwrap();
     assert_eq!(envelopes(&refused), 1);
     let reason = refused.iter().find_map(|one| one.last_error.clone());
     assert_eq!(reason.as_deref(), Some("expired before it was delivered"));
 
-    let log = agency_core::client::decision_log(&alice.node, None);
+    let log = agency_core::client::decision_log(&alice.node, None).unwrap();
     let state = &log.entries[0].state;
     assert!(
         matches!(state, agency_proto::client::DecisionState::Refused { message } if message == "expired before it was delivered"),
@@ -195,7 +200,7 @@ async fn of_the_versions_waiting_for_a_node_the_org_no_longer_places_a_team_on_o
         TeamPlace::new(far.clone(), "Far", NOWHERE),
     )
     .unwrap();
-    let placed = versions(&pending(&alice.node));
+    let placed = versions(&pending(&alice.node).unwrap());
     assert_eq!(
         placed.len(),
         1,
@@ -208,9 +213,9 @@ async fn of_the_versions_waiting_for_a_node_the_org_no_longer_places_a_team_on_o
         Ok(())
     })
     .unwrap();
-    assert_eq!(versions(&pending(&alice.node)).len(), 2);
+    assert_eq!(versions(&pending(&alice.node).unwrap()).len(), 2);
     deliver_due(&alice.node).await.unwrap();
-    let removal = versions(&pending(&alice.node));
+    let removal = versions(&pending(&alice.node).unwrap());
     assert_eq!(
         removal.len(),
         1,
@@ -221,7 +226,7 @@ async fn of_the_versions_waiting_for_a_node_the_org_no_longer_places_a_team_on_o
         "and the one that removes far stays: it tells the node it was removed"
     );
     assert!(
-        alice.node.store().refused_parcels().is_empty(),
+        alice.node.store().refused_parcels().unwrap().is_empty(),
         "a dropped version is not a refusal"
     );
 
@@ -235,7 +240,11 @@ async fn of_the_versions_waiting_for_a_node_the_org_no_longer_places_a_team_on_o
         .unwrap();
         alice.clock.advance(Duration::minutes(10));
         deliver_due(&alice.node).await.unwrap();
-        assert_eq!(versions(&pending(&alice.node)), removal, "after {label}");
+        assert_eq!(
+            versions(&pending(&alice.node).unwrap()),
+            removal,
+            "after {label}"
+        );
     }
 }
 #[tokio::test]
@@ -250,7 +259,7 @@ async fn versions_for_a_node_that_a_newer_version_still_places_a_team_on_are_all
     .unwrap();
     deliver_due(&alice.node).await.unwrap();
     assert_eq!(
-        versions(&pending(&alice.node)).len(),
+        versions(&pending(&alice.node).unwrap()).len(),
         2,
         "both wait for the node, in order"
     );
@@ -280,6 +289,7 @@ async fn an_origin_written_another_way_is_still_the_node_a_newer_version_places_
     .unwrap();
     deliver_due(&alice.node).await.unwrap();
     let under_the_first: Vec<Parcel> = pending(&alice.node)
+        .unwrap()
         .into_iter()
         .filter(|parcel| parcel.to == written)
         .collect();

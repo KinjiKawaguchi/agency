@@ -63,18 +63,22 @@ struct UnitTaskDetailView: View {
     let teamName: String
     /// The team's name when its read failed and what shows is the task as it was last read.
     let unanswered: String?
+    /// Where the priority is decided: `nil` where the app has no store of decisions, and the row only shows it.
+    var priority: (org: String, store: TicketsStore)?
     let onBack: () -> Void
+    /// What the way back is named for: the list it was opened from, or the page of the member whose task it was opened from.
+    var backName: String = Ja.UnitTasks.Detail.back
     @AccessibilityFocusState private var isHeadingFocused: Bool
 
     var body: some View {
         let detail = UnitTaskDetail(task: task, teamName: teamName)
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Button(action: onBack) {
-                Text(Ja.UnitTasks.Detail.backTo(Ja.UnitTasks.Detail.back)).font(.subheadline).frame(minHeight: 44, alignment: .leading)
+                Text(Ja.UnitTasks.Detail.backTo(backName)).font(.subheadline).frame(minHeight: 44, alignment: .leading)
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.accentColor)
-            .accessibilityLabel(Ja.UnitTasks.Detail.backTo(Ja.UnitTasks.Detail.back))
+            .accessibilityLabel(Ja.UnitTasks.Detail.backTo(backName))
             if let unanswered {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Ja.UnitTasks.teamsMissing).font(.subheadline).wrapping()
@@ -104,7 +108,7 @@ struct UnitTaskDetailView: View {
 
     private func properties(_ detail: UnitTaskDetail) -> some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
-            ForEach(Array(detail.properties.enumerated()), id: \.offset) { _, property in PropertyRow(property: property, task: task) }
+            ForEach(Array(detail.properties.enumerated()), id: \.offset) { _, property in PropertyRow(property: property, task: task, priority: priority) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Ja.UnitTasks.Detail.properties)
@@ -115,6 +119,7 @@ struct UnitTaskDetailView: View {
 private struct PropertyRow: View {
     let property: UnitTaskDetail.Property
     let task: UnitTask
+    let priority: (org: String, store: TicketsStore)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -134,15 +139,29 @@ private struct PropertyRow: View {
                 StateIcon(state: state, isDecorative: true)
                 Text(property.words).font(.subheadline).wrapping()
             }
-        case .priority(let priority, _):
-            HStack(spacing: 6) {
-                PriorityIcon(priority: priority).accessibilityHidden(true)
-                Text(property.words).font(.subheadline).wrapping()
+        case .priority(let current, _):
+            if let priority {
+                PriorityControl(task: task, current: current, org: priority.org, store: priority.store)
+            } else {
+                PriorityValue(priority: current, words: property.words)
             }
         case .assignee:
             TaskTag(text: property.words)
         default:
             Text(property.words).font(.subheadline).wrapping()
+        }
+    }
+}
+
+/// The priority as it is: its mark and word.
+struct PriorityValue: View {
+    let priority: TicketPriority?
+    let words: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            PriorityIcon(priority: priority).accessibilityHidden(true)
+            Text(words).font(.subheadline).wrapping()
         }
     }
 }

@@ -1,6 +1,6 @@
 //! What the check reads of a snapshot: everything the node keeps in a data directory, through the node's
 //! stores and its Client API, compared with what is on disk.
-use super::later_files;
+use super::{counters, later_files};
 use super::{
     file_name, id, json_files, parse_file, recovery_start_of, sorted_entries, stem, version_of,
 };
@@ -30,7 +30,12 @@ const READ_BELOW: &[&str] = &[
     "config.json",
     // the lock that config.json is written under: an empty file, with nothing in it to read
     "config.lock",
+    // read in counters
+    "conversation-reads.json",
     "decisions.json",
+    // a count that earlier releases kept of an app handoff that is gone: nothing reads it, and a snapshot that
+    // holds it is still a snapshot of a node that is read
+    "deprecated-handoffs.json",
     "desk-refresh.json",
     // read by opening the node, which refuses a layout newer than its own
     "format",
@@ -54,15 +59,20 @@ fn check_org_chain(store: &dyn OrgStore, data: &Path, org: &Id) -> Result<Signed
     let mut chain: Vec<SignedOrg> = Vec::new();
     for path in json_files(&history) {
         if let Some(version) = recovery_start_of(&path) {
-            store.recovery_started(org, version).ok_or_else(|| {
-                format!("the recovery start of {org} version {version} does not read")
-            })?;
+            store
+                .recovery_started(org, version)
+                .ok()
+                .flatten()
+                .ok_or_else(|| {
+                    format!("the recovery start of {org} version {version} does not read")
+                })?;
             continue;
         }
         let version =
             version_of(&path).ok_or_else(|| format!("{}: not a version number", path.display()))?;
         let doc = store
             .load_org_version(org, version)
+            .map_err(|error| error.to_string())?
             .ok_or_else(|| format!("version {version} of {org} does not read"))?;
         if doc.body.version != version {
             return Err(format!(
@@ -166,7 +176,7 @@ fn check_decisions(
     }
     let written = parse_file(&path)?;
     let written = written.as_array().ok_or("decisions.json is not a list")?;
-    let read = store.recent_decisions(usize::MAX);
+    let read = store.recent_decisions(usize::MAX).unwrap_or_default();
     if read.len() != written.len() {
         return Err(format!(
             "decisions.json holds {} records and the node reads {}",
@@ -182,7 +192,7 @@ fn check_decisions(
     {
         let id: EnvelopeId = serde_json::from_value(Value::String(id.clone()))
             .map_err(|error| format!("applied.json: {error}"))?;
-        if !store.is_applied(&id) {
+        if !store.is_applied(&id).map_err(|error| error.to_string())? {
             return Err(format!(
                 "applied.json lists {}, which the node does not read",
                 id.as_str()
@@ -270,6 +280,7 @@ pub(super) async fn read_everything(data: &Path) -> Result<usize, String> {
     check_invites(&store, data)?;
     check_push_state(&store, data)?;
     later_files::check(&store, data)?;
+    counters::check(&store, data)?;
     let decisions = check_decisions(&store, data)?;
     check_client_api(&opened, decisions).await?;
     Ok(decisions)

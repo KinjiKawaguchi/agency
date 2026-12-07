@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import type { Me, RootChangeRef } from '../src/api/clientApi'
 import { budgetChart, teamBudget } from '../src/test/unitBudget'
-import { pageScrollsSideways, resetNode } from './helpers'
+import { pageScrollsSideways, resetNode, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [{ name: 'wide', width: 1440, height: 1000 }, { name: 'phone', width: 390, height: 844 }] as const
@@ -52,15 +52,15 @@ for (const viewport of VIEWPORTS) for (const theme of ['light', 'dark'] as const
     await input.fill('-1')
     await expect(input).toHaveAccessibleDescription(/0 以上の整数/)
     await expect(sheet.getByRole('button', { name: '変更を送る' })).toBeDisabled()
-    await page.screenshot({ path: `${DIRECTORY}/budget-edit-invalid-${viewport.name}-${theme}.png` })
+    await screenshot(page, { path: `${DIRECTORY}/budget-edit-invalid-${viewport.name}-${theme}.png` })
     await input.fill('80')
     await expect(sheet).toContainText('この値だと、配った合計が $130 になり、上の単位の予算 $100 を超えます。変更は送れます。')
-    await page.screenshot({ path: `${DIRECTORY}/budget-edit-over-${viewport.name}-${theme}.png` })
+    await screenshot(page, { path: `${DIRECTORY}/budget-edit-over-${viewport.name}-${theme}.png` })
     await sheet.getByRole('button', { name: '変更を送る' }).click()
     await expect(sheet).not.toBeVisible()
     await expect(page.locator('.budget-waiting')).toContainText('今の $50 のままです。')
     await expect(page.locator('.budget-waiting')).toContainText('インボックスの「署名が必要」に出ています。')
-    await page.screenshot({ path: `${DIRECTORY}/budget-edit-held-${viewport.name}-${theme}.png` })
+    await screenshot(page, { path: `${DIRECTORY}/budget-edit-held-${viewport.name}-${theme}.png` })
     expect(await pageScrollsSideways(page)).toBe(false)
   })
 }
@@ -82,7 +82,7 @@ for (const viewport of VIEWPORTS) for (const theme of ['light', 'dark'] as const
     await expect(page.locator('.budget-waiting')).toContainText('今の $50 のままです。')
     await expect(sheet).not.toBeVisible()
     await notice.scrollIntoViewIfNeeded()
-    await page.screenshot({ path: `${DIRECTORY}/budget-edit-exceeded-${viewport.name}-${theme}.png` })
+    await screenshot(page, { path: `${DIRECTORY}/budget-edit-exceeded-${viewport.name}-${theme}.png` })
     expect(await pageScrollsSideways(page)).toBe(false)
   })
 }
@@ -112,7 +112,7 @@ for (const locale of ['en', 'ja'] as const) for (const viewport of VIEWPORTS) fo
       : 'The node cannot take it right now. Wait a moment and send this again.')
     await expect(sheet).not.toContainText(nodeText)
     await expect(input).toHaveValue('60'); await expect(input).toBeEnabled(); await expect(submit).toBeEnabled()
-    await page.screenshot({ path: `${DIRECTORY}/budget-busy-${locale}-${viewport.name}-${theme}.png` })
+    await screenshot(page, { path: `${DIRECTORY}/budget-busy-${locale}-${viewport.name}-${theme}.png` })
     expect(await pageScrollsSideways(page)).toBe(false)
     await submit.click()
     await expect.poll(() => writes).toBe(2)

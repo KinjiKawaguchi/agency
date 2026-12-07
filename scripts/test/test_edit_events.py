@@ -8,6 +8,7 @@ skipped would be a later check of the same name that reads as a pass and hides a
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import stat
@@ -40,6 +41,11 @@ def workflow(name: str) -> dict:
 
 def evaluate(expression: str, action: str | None, changes: dict | None = None, label: str | None = None) -> bool:
     """The `${{ }}` expression of a condition, for the part of the language these workflows use, against an event with this action, `changes` and label."""
+    return bool(value_of(expression, action, changes, label))
+
+
+def value_of(expression: str, action: str | None, changes: dict | None = None, label: str | None = None) -> object:
+    """What the expression says, not only whether it is true (`a && '-edit' || ''` is a string)."""
     text = expression.strip()
     match = re.fullmatch(r'\$\{\{(.*)\}\}', text, re.S)
     text = (match.group(1) if match else text).strip()
@@ -50,7 +56,7 @@ def evaluate(expression: str, action: str | None, changes: dict | None = None, l
     text = text.replace('always()', 'True')
     # `changed` is true for a property that is there, even an empty object, and false for one that is absent (null).
     namespace = {'action': action, 'label_name': label, 'changed': lambda key: key in (changes or {}), 'starts_with': lambda value, prefix: (value or '').startswith(prefix)}
-    return bool(eval(text, {'__builtins__': {}}, namespace))  # noqa: S307 - a condition of this repository's own workflow, with no builtins
+    return eval(text, {'__builtins__': {}}, namespace)  # noqa: S307 - a condition of this repository's own workflow, with no builtins
 
 
 PLAIN = "github.event.action == 'edited' && !github.event.changes.base"
@@ -74,12 +80,20 @@ class PrYmlEdits(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertFalse(self.runs_checks('edited', changes))
 
-    def test_only_a_plain_edit_waits_for_the_run_in_flight_and_every_other_event_cancels_it(self) -> None:
-        expression = self.document['concurrency']['cancel-in-progress']
-        for action, changes, cancels in (('synchronize', None, True), ('opened', None, True), ('reopened', None, True), (None, None, True), ('edited', {'base': {}}, True),
-                                         ('edited', {'body': {}}, False), ('edited', {'title': {}}, False)):
+    def test_only_a_plain_edit_has_a_group_of_its_own_so_that_it_never_takes_the_place_of_a_push_that_waits(self) -> None:
+        group = self.document['concurrency']['group']
+        suffix = re.findall(r'\$\{\{(.*?)\}\}', group)[-1]
+        self.assertTrue(group.startswith('pr-${{ github.event.pull_request.number || github.ref }}'))
+        for action, changes, own in (('synchronize', None, False), ('opened', None, False), ('reopened', None, False), (None, None, False), ('edited', {'base': {}}, False),
+                                     ('edited', {'body': {}}, True), ('edited', {'title': {}}, True)):
             with self.subTest(action=action, changes=changes):
-                self.assertEqual(evaluate(expression, action, changes), cancels)
+                self.assertEqual(value_of(suffix, action, changes), '-edit' if own else '')
+
+    def test_every_event_cancels_the_run_before_it_in_its_group(self) -> None:
+        self.assertIs(self.document['concurrency']['cancel-in-progress'], True)
+
+    def test_a_plain_edit_may_wait_for_the_run_it_follows_as_long_as_the_wait_is_and_a_judging_run_takes_seconds(self) -> None:
+        self.assertEqual(self.jobs['pr-result']['timeout-minutes'] * 60 > RESULT.WAIT_SECONDS, True)
 
     def test_the_areas_follow_changes_and_pr_result_is_never_skipped(self) -> None:
         for name, job in self.jobs.items():
@@ -103,7 +117,7 @@ class PrYmlEdits(unittest.TestCase):
         self.assertEqual(follow['env']['HEAD_SHA'], '${{ github.event.pull_request.head.sha }}')
         self.assertEqual(follow['env']['RUN_ID'], '${{ github.run_id }}')
         self.assertNotIn('CHECK', follow['env'], 'the default check is pr-result')
-        self.assertEqual(self.jobs['pr-result']['permissions'], {'contents': 'read', 'actions': 'read', 'checks': 'read'})
+        self.assertEqual(self.jobs['pr-result']['permissions'], {'contents': 'read', 'actions': 'read', 'checks': 'read', 'pull-requests': 'read'})
 
     def test_the_script_that_follows_is_the_default_branchs_and_not_the_pull_requests(self) -> None:
         checkout = self.jobs['pr-result']['steps'][0]
@@ -185,15 +199,60 @@ class Mirror(unittest.TestCase):
         self.assertFalse(RESULT.mirror([check_run(8, 10, name='pr-changes')], '99')[0])
 
 
+def step(name: str, conclusion: str | None) -> dict:
+    return {'name': name, 'status': 'completed', 'conclusion': conclusion}
+
+
+TITLE_STEP = 'Check the title and the breaking-change footer'
+
+
+class AreasOfAnEarlierPrResult(unittest.TestCase):
+    """An edit follows what the areas of the earlier pr-result came to, never its title check: an edit can be what fixes the title."""
+
+    def test_a_run_that_failed_only_on_its_title_is_followed_as_a_pass(self) -> None:
+        steps = [step(RESULT.VERDICT_STEP, 'success'), step(RESULT.MIRROR_STEP, 'skipped'), step(TITLE_STEP, 'failure')]
+        self.assertEqual(RESULT.areas_outcome(steps), 'success')
+        self.assertTrue(RESULT.mirror([check_run(5, 10, conclusion='failure')], '99', 'pr-result', lambda run: RESULT.areas_outcome(steps))[0])
+
+    def test_a_failed_verdict_is_followed_as_a_failure_whatever_the_title(self) -> None:
+        steps = [step(RESULT.VERDICT_STEP, 'failure'), step(RESULT.MIRROR_STEP, 'skipped'), step(TITLE_STEP, 'success')]
+        self.assertEqual(RESULT.areas_outcome(steps), 'failure')
+        self.assertFalse(RESULT.mirror([check_run(5, 10, conclusion='failure')], '99', 'pr-result', lambda run: RESULT.areas_outcome(steps))[0])
+
+    def test_an_earlier_run_for_an_edit_is_followed_by_what_it_followed(self) -> None:
+        self.assertEqual(RESULT.areas_outcome([step(RESULT.VERDICT_STEP, 'skipped'), step(RESULT.MIRROR_STEP, 'success'), step(TITLE_STEP, 'failure')]), 'success')
+        self.assertEqual(RESULT.areas_outcome([step(RESULT.VERDICT_STEP, 'skipped'), step(RESULT.MIRROR_STEP, 'failure'), step(TITLE_STEP, 'success')]), 'failure')
+
+    def test_a_run_whose_areas_were_not_judged_is_no_pass(self) -> None:
+        for steps in ([], [step(TITLE_STEP, 'success')], [step(RESULT.VERDICT_STEP, 'skipped'), step(RESULT.MIRROR_STEP, 'skipped')],
+                      [step(RESULT.VERDICT_STEP, None)], [step(RESULT.VERDICT_STEP, 'success'), step(RESULT.MIRROR_STEP, 'success')]):
+            with self.subTest(steps=steps):
+                self.assertIsNone(RESULT.areas_outcome(steps))
+                self.assertFalse(RESULT.mirror([check_run(5, 10)], '99', 'pr-result', lambda run, steps=steps: RESULT.areas_outcome(steps))[0])
+
+    def test_the_names_are_the_steps_of_pr_yml(self) -> None:
+        names = [step['name'] for step in workflow('pr.yml')['jobs']['pr-result']['steps'] if 'name' in step]
+        self.assertIn(RESULT.VERDICT_STEP, names)
+        self.assertIn(RESULT.MIRROR_STEP, names)
+        self.assertIn(TITLE_STEP, names)
+
+    def test_the_title_is_checked_in_a_run_for_an_edit_too(self) -> None:
+        title = next(step for step in workflow('pr.yml')['jobs']['pr-result']['steps'] if step.get('name') == TITLE_STEP)
+        self.assertNotIn('edited', title['if'], 'an edit of the title is what the title check is for')
+
+
+PASSED_STEPS = json.dumps([step(RESULT.VERDICT_STEP, 'success'), step(RESULT.MIRROR_STEP, 'skipped'), step(TITLE_STEP, 'failure')])
+
+
 class MirrorCommand(unittest.TestCase):
     """`pr_result.py mirror` with a stand-in for gh that answers as the API does (one check run a line, as `--jq '.check_runs[]'` prints them)."""
 
-    def run_mirror(self, answer: str, **env: str) -> tuple[int, str, str]:
+    def run_mirror(self, answer: str, steps: str = PASSED_STEPS, **env: str) -> tuple[int, str, str]:
         with tempfile.TemporaryDirectory() as folder:
             bin_dir = Path(folder)
             asked = bin_dir / 'asked'
             gh = bin_dir / 'gh'
-            gh.write_text(f'#!/bin/bash\necho "$*" >> "{asked}"\ncat <<\'JSON\'\n{answer}\nJSON\n')
+            gh.write_text(f'#!/bin/bash\necho "$*" >> "{asked}"\ncase "$*" in\n  *actions/jobs/*) cat <<\'JSON\'\n{steps}\nJSON\n  ;;\n  *) cat <<\'JSON\'\n{answer}\nJSON\n  ;;\nesac\n')
             gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
             base = {'REPO': 'o/r', 'HEAD_SHA': 'abc123', 'RUN_ID': '99', 'PATH': f'{bin_dir}:{os.environ["PATH"]}'}
             done = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'mirror'], env={**base, **env}, capture_output=True, text=True)
@@ -202,8 +261,9 @@ class MirrorCommand(unittest.TestCase):
     def test_a_passed_earlier_result_passes_and_a_failed_one_fails(self) -> None:
         passed = '{"id":5,"name":"pr-result","status":"completed","conclusion":"success","details_url":"https://x/actions/runs/10/job/5"}'
         failed = passed.replace('success', 'failure')
+        failed_areas = json.dumps([step(RESULT.VERDICT_STEP, 'failure'), step(TITLE_STEP, 'success')])
         self.assertEqual(self.run_mirror(passed)[0], 0)
-        code, out, _ = self.run_mirror(failed)
+        code, out, _ = self.run_mirror(failed, failed_areas)
         self.assertEqual(code, 1)
         self.assertIn('failure', out)
 
@@ -220,6 +280,22 @@ class MirrorCommand(unittest.TestCase):
 
     def test_an_answer_that_cannot_be_read_is_a_failure(self) -> None:
         self.assertEqual(self.run_mirror('not json')[0], 1)
+        passed = '{"id":5,"name":"pr-result","status":"completed","conclusion":"success","details_url":"https://x/actions/runs/10/job/5"}'
+        for steps in ('not json', '{"name": "a step"}', '["a step"]'):
+            with self.subTest(steps=steps):
+                code, out, _ = self.run_mirror(passed, steps)
+                self.assertEqual(code, 1)
+                self.assertIn('cannot be read', out, 'said, and not a stack trace')
+
+    def test_pr_result_follows_the_areas_of_the_earlier_job_and_pr_changes_its_conclusion(self) -> None:
+        titled = '{"id":5,"name":"pr-result","status":"completed","conclusion":"failure","details_url":"https://x/actions/runs/10/job/5"}'
+        code, _, asked = self.run_mirror(titled)
+        self.assertEqual(code, 0, 'an earlier run that failed only on its title')
+        self.assertIn('actions/jobs/5', asked)
+        failed = titled.replace('pr-result', 'pr-changes')
+        code, _, asked = self.run_mirror(failed, CHECK='pr-changes')
+        self.assertEqual(code, 1)
+        self.assertNotIn('actions/jobs/', asked)
 
     def test_without_the_environment_it_fails(self) -> None:
         done = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'mirror'], env={'PATH': os.environ['PATH']}, capture_output=True, text=True)

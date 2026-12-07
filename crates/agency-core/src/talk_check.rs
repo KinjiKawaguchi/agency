@@ -53,7 +53,7 @@ use crate::error::{Error, Result};
 use crate::node::Node;
 use crate::orgs::{is_root, load};
 use crate::peer_about::{peer_origins, peers_of};
-use agency_proto::org::{Custody, OrgDefinition, SignedOrg};
+use agency_proto::org::{Custody, Device, OrgDefinition, SignedOrg};
 use agency_proto::runtime::RuntimeError;
 use agency_proto::{Id, PublicKey};
 
@@ -68,7 +68,7 @@ pub async fn run(node: &Node, org: &Id, team: &Id, files: HarnessFiles) -> Resul
             Error::not_found(format!("this node runs no team {team} of org {org}"))
         })?;
     let doc = load(node, org)?;
-    let mut checks = vec![custody(&hosted), kill_switch(&hosted)];
+    let mut checks = vec![custody(&hosted, &doc.body), kill_switch(&hosted)];
     checks.extend(by_hand());
     checks.extend(root_key(node, &doc));
     checks.push(owner_device(&doc.body, &hosted.owner));
@@ -103,9 +103,13 @@ pub fn by_hand() -> Vec<Check> {
     .collect()
 }
 
-/// The team's `talk` on this node: left out (hardware only) or exactly `["hardware"]`.
-pub fn custody(hosted: &HostedTeam) -> Check {
+/// The team's `talk`: the org's definition's when it sets it, else this node's, left out (hardware only) or exactly
+/// `["hardware"]`.
+pub fn custody(hosted: &HostedTeam, definition: &OrgDefinition) -> Check {
     let what = "the team's talk.custody";
+    if let Some(set) = definition.talk_custody(&hosted.team) {
+        return org_custody(what, &set);
+    }
     let Some(talk) = &hosted.talk else {
         return Check::new(
             what,
@@ -117,7 +121,7 @@ pub fn custody(hosted: &HostedTeam) -> Check {
         let says = "is empty: the owner's messages to this team are off until it lists hardware (agent messages are not: only runtime.talk.enabled false in the harness stops them)";
         return Check::new(what, Outcome::Failed, says);
     }
-    if let Err(why) = hosted.talk_custody() {
+    if let Err(why) = hosted.talk_custody(None) {
         return Check::new(
             what,
             Outcome::Failed,
@@ -132,6 +136,19 @@ pub fn custody(hosted: &HostedTeam) -> Check {
         );
     }
     Check::new(what, Outcome::Passed, "[\"hardware\"]")
+}
+
+/// The team's `talk` as the org's definition sets it, which the root key signed and checked: only a list that lets more
+/// than the hardware write is a finding.
+fn org_custody(what: &str, set: &[Custody]) -> Check {
+    if set == [Custody::Hardware] {
+        return Check::new(what, Outcome::Passed, "set by the org: [\"hardware\"]");
+    }
+    Check::new(
+        what,
+        Outcome::Failed,
+        "the org lets browsers write: while agents run as this node's OS user, a browser here keeps its key where they can read it; let only the hardware write from the team's screen",
+    )
 }
 
 /// How messages to this team are stopped at once: a step to try by hand, which nothing here can test.
@@ -190,7 +207,9 @@ pub fn root_key(node: &Node, doc: &SignedOrg) -> Vec<Check> {
     vec![in_keychain, apart]
 }
 
-/// The team's owner has a device whose key the hardware keeps, with its pairing code to compare on the phone.
+/// The team's owner has a device whose key the hardware keeps, with its pairing code to compare on the phone. Every
+/// device of the owner is listed with where its key is kept: one that says nothing counts as a file key, and the words
+/// say so and how to bring it up to date.
 pub fn owner_device(definition: &OrgDefinition, owner: &Id) -> Check {
     let what = "the owner's hardware device";
     let devices = definition
@@ -202,21 +221,50 @@ pub fn owner_device(definition: &OrgDefinition, owner: &Id) -> Check {
         .filter(|device| device.custody == Some(Custody::Hardware))
         .map(|device| format!("{} ({})", device.label, device.public_key.pairing_code()))
         .collect();
+    let listed = listed_devices(&devices);
     if hardware.is_empty() {
+        let unstated: Vec<&str> = devices
+            .iter()
+            .filter(|device| device.custody.is_none())
+            .map(|device| device.label.as_str())
+            .collect();
+        let again = if unstated.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "; {} states no custody, so it counts as a file key: add it again from the app, which states it",
+                unstated.join(", ")
+            )
+        };
         return Check::new(
             what,
             Outcome::Failed,
-            format!("{owner} has no device whose key the hardware keeps: add the phone again from the app, and compare the pairing code in the root's prompt with the phone's"),
+            format!("{owner} has no device whose key the hardware keeps ({listed}): add the phone again from the app, and compare the pairing code in the root's prompt with the phone's{again}"),
         );
     }
     Check::new(
         what,
         Outcome::Passed,
         format!(
-            "{}: compare the pairing code on the phone",
+            "{}: compare the pairing code on the phone (devices: {listed})",
             hardware.join(", ")
         ),
     )
+}
+
+/// Each device with where its key is kept, in the words of the definition (`hardware`, `browser`, `file`), or that it
+/// says none.
+fn listed_devices(devices: &[Device]) -> String {
+    if devices.is_empty() {
+        return "no devices".to_owned();
+    }
+    let one = |device: &Device| match device.custody {
+        Some(Custody::Hardware) => format!("{}: hardware", device.label),
+        Some(Custody::Browser) => format!("{}: browser", device.label),
+        Some(Custody::File) => format!("{}: file", device.label),
+        None => format!("{}: not stated, counts as a file key", device.label),
+    };
+    devices.iter().map(one).collect::<Vec<_>>().join(", ")
 }
 
 /// What this node finds of the harness itself, not as the runtime says it (a runtime that answers for another could

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { codeFromHash, forgetClaimCode, takeClaimCode } from './claimCode'
 
 const CODE = 'k3JfA9xQ2mVb7LzP'

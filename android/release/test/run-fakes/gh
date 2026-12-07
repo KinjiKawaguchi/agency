@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Stands in for gh in android/release/test/check-run.sh: it answers the one call of check-run.sh with the five lines that
+# the test sets in FAKE_RUN (path, branch, event, head repository, repository, one per line), and logs the call.
+set -u
+echo "$*" >> "$FAKE_STATE/calls"
+[ "${FAKE_RUN:-}" = unreadable ] && { echo "gh: HTTP 404" >&2; exit 1; }
+printf '%s\n' "$FAKE_RUN"

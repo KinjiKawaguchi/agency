@@ -37,6 +37,7 @@ pub async fn accept_notice(
         &path,
     )?;
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
+    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     if from_team == team {
         return Err(Error::bad_request(
             "an agent of the same team is written to through its harness",
@@ -45,7 +46,7 @@ pub async fn accept_notice(
     let place = definition
         .team(from_team)
         .ok_or_else(|| Error::bad_request(format!("{org} has no team {from_team}")))?;
-    if node.store().is_message_taken(id) {
+    if crate::strict_records::is_message_taken(node, id)? {
         return copy_of(node, org, team, id);
     }
     let message = read_from(node, org, &place, id).await?;
@@ -166,7 +167,7 @@ async fn mark_handed(node: &Node, message: &MessageFromAgent) -> Result<()> {
 /// finds the record that says the message is still being handed, never a taken id with no record (`duplicate`).
 async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<Option<Result<Accepted>>> {
     let _guard = node.write_lock().lock().await;
-    if node.store().is_message_taken(&message.id) {
+    if crate::strict_records::is_message_taken(node, &message.id)? {
         return Ok(Some(copy_of(
             node,
             &message.org,

@@ -39,6 +39,43 @@ struct DecisionEnvelopeTests {
         #expect(throws: EnvelopeError.malformedPriority) { try make(kind: .prioritize, target: "app#12", text: "high", choice: nil).validate() }
     }
 
+    @Test("a new ticket is a title with no priority or one of the five words", arguments: [nil, "", "highest", "high", "medium", "low", "deferred"] as [String?])
+    func createTicket(choice: String?) throws {
+        try make(kind: .createTicket, target: "app#10", text: "Fix the sign-in link", choice: choice).validate()
+    }
+
+    @Test("a title is trimmed before it is counted, and 200 characters are the most", arguments: [
+        ("  Fix the link  ", true), (String(repeating: "a", count: 200), true), ("  " + String(repeating: "a", count: 200) + "  ", true),
+        (String(repeating: "あ", count: 200), true), (String(repeating: "a", count: 201), false), (String(repeating: "🙂", count: 201), false),
+    ])
+    func titleLength(title: String, isValid: Bool) {
+        if isValid {
+            #expect(throws: Never.self) { try make(kind: .createTicket, target: "app#10", text: title, choice: nil).validate() }
+        } else {
+            #expect(throws: EnvelopeError.malformedTitle) { try make(kind: .createTicket, target: "app#10", text: title, choice: nil).validate() }
+        }
+    }
+
+    @Test("a title that is empty, or has a line break, a tab, or a character that hides or reorders text, is refused", arguments: [
+        "", "   ", "\n", "Fix\nthe link", "Fix\tthe link", "Fix\u{202E}the link", "Fix\u{200B}the link", "Fix\u{0000}the link", "\u{2028}",
+    ])
+    func malformedTitle(title: String) {
+        #expect(throws: EnvelopeError.malformedTitle) { try make(kind: .createTicket, target: "app#10", text: title, choice: nil).validate() }
+    }
+
+    @Test("`none` and any other word are no priority of a new ticket")
+    func newTicketPriority() {
+        for word in ["none", "urgent", "High", " high"] {
+            #expect(throws: EnvelopeError.malformedPriority) { try make(kind: .createTicket, target: "app#10", text: "A title", choice: word).validate() }
+        }
+    }
+
+    @Test("a new ticket names its place by the target rule and carries a time")
+    func createTicketTarget() {
+        #expect(throws: EnvelopeError.malformedTarget) { try make(kind: .createTicket, target: "owner/repo#10", text: "A title", choice: nil).validate() }
+        #expect(throws: EnvelopeError.malformedTime) { try make(kind: .createTicket, target: "app#10", text: "A title", choice: nil, at: "yesterday").validate() }
+    }
+
     @Test("a priority names its ticket by the target rule, and the same words are no priority on an answer")
     func priorityTarget() throws {
         #expect(throws: EnvelopeError.malformedTarget) { try make(kind: .prioritize, target: "owner/repo#12", text: "", choice: "low").validate() }
