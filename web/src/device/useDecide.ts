@@ -79,6 +79,15 @@ export function useSigningState(org: string): SigningState {
 }
 
 
+/** Whether this browser has asked to be added and its request still waits for a device to approve it: what "not added" means for someone who has done what the screen would ask. */
+export function useHasAskedToBeAdded(): boolean {
+  const api = useApi()
+  const key = useDeviceKey()
+  const devices = useRead(devicesQuery(api))
+  if (key.status !== 'ready' || devices.status !== 'complete') return false
+  return devices.value.requests.some((request) => request.publicKey === key.key.publicKey)
+}
+
 /** Where this device's key is kept in `org`, as the org lists it; nothing while that is being read or could not be, and for a key the org does not hold. */
 export function useDeviceCustody(org: string): Custody | undefined {
   const api = useApi()
