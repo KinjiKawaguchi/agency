@@ -50,8 +50,6 @@ export const talk = {
   message: {
     queued: (label: string) => `Waiting for ${label}`,
     queuedAway: (label: string) => `Waiting for ${label}. It expires if an hour passes before it starts.`,
-    expired: 'Not delivered: it expired',
-    refused: 'Not delivered. The node did not accept it.',
     unknown: 'Where it is is not known',
   },
   noReplyYet: 'No reply yet',

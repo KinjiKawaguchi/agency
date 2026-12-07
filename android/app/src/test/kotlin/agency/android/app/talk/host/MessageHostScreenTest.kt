@@ -128,7 +128,7 @@ class MessageHostScreenTest {
         conversation = conversation.copy(entries = listOf(ConversationEntry("node-message", "2026-12-04T00:00:00Z",
             "message", "Please read", "refused", "SECRET NODE ENGLISH ERROR")))
         show(null)
-        compose.onNodeWithText(words.text("message.refused")).assertExists()
+        compose.onNodeWithText(words.text("refusal.lead") + words.text("refusal.lines.node")).assertExists()
         compose.onNodeWithText("SECRET NODE ENGLISH ERROR").assertDoesNotExist()
         compose.onNodeWithText(words.text("host.discard")).assertDoesNotExist()
         compose.onNodeWithText(words.text("host.sendAgain")).performClick()

@@ -51,8 +51,6 @@ export const talk: Messages['talk'] = {
   message: {
     queued: (label: string) => `${label}に届くのを待っています`,
     queuedAway: (label: string) => `${label}に届くのを待っています。起動する前に 1 時間たつと、期限切れになります。`,
-    expired: '届きませんでした(期限切れ)',
-    refused: '届きませんでした。ノードが受け付けませんでした。',
     unknown: '今どこにあるか分かりません',
   },
   noReplyYet: '返信はまだありません',
