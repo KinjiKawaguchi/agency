@@ -104,15 +104,32 @@ case "$output" in *'| `rust: after-a-server-error` | 1 | fix/b |'*) ;; *) fail "
 case "$output" in *"Server Error"*) fail "a server error that a later read made good is printed: $output" ;; esac
 rm -f "$work/jobs-asked"
 echo 3 > "$work/server-errors-12"
+echo "[$(annotation 'rust: in-a-run-that-was-read')]" > "$work/annotations-111.json"
 run acme/app 265
-expect "a read that ends in a server error three times ends the script" "$status" 1
+expect "a run whose jobs end in a server error three times is left out, and the list is posted" "$status" 0
 expect "no read is made a fourth time" "$(grep -c '^12$' "$work/jobs-asked")" 3
-case "$output" in *"HTTP 502"*) ;; *) fail "gh's words are not said: $output" ;; esac
-[ ! -e "$work/posted.md" ] || fail "a week that was not read whole was posted"
-rm -f "$work/jobs-asked" "$work/server-errors-12"
+case "$output" in *"reading repos/acme/app/actions/runs/12/jobs: gh: Server Error (HTTP 502)"*) ;; *) fail "the read and gh's words are not said: $output" ;; esac
+posted="$(cat "$work/posted.md")"
+case "$posted" in *"**Runs not read:**"*"- https://example.test/runs/12"*) ;; *) fail "the run that was left out is not named: $posted" ;; esac
+case "$posted" in *"after-a-server-error"*) fail "a run that was left out was listed: $posted" ;; esac
+case "$posted" in *'`rust: in-a-run-that-was-read` | 1 | feat/a |'*) ;; *) fail "the other runs are not listed: $posted" ;; esac
+rm -f "$work/jobs-asked" "$work/server-errors-12" "$work/posted.md"
+# A run with one job whose annotations could not be read keeps what its other jobs gave, and is named once however many of its reads failed.
+echo 3 > "$work/server-errors-job-121"
+echo 3 > "$work/server-errors-job-122"
+echo "[$(annotation 'web: kept-from-a-run-read-in-part')]" > "$work/annotations-123.json"
+run acme/app 265 --dry-run
+expect "a run whose annotations could not be read is left out, and the list is made" "$status" 0
+case "$output" in *'kept-from-a-run-read-in-part'*) ;; *) fail "what the run's other jobs gave is not kept: $output" ;; esac
+expect "the run is named once" "$(grep -c '^- https://example.test/runs/12$' <<<"$output")" 1
+case "$output" in *"**Runs not read:**"*) ;; *) fail "no runs not read: $output" ;; esac
+rm -f "$work"/server-errors-job-*
+run acme/app 265 --dry-run
+case "$output" in *"Runs not read"*) fail "a week read whole names runs not read: $output" ;; esac
+rm -f "$work/jobs-asked"
 touch "$work/no-access-12"
 run acme/app 265 --dry-run
-expect "a failure that is not a server error ends the script" "$status" 1
+expect "a failure that is not a server error ends the script, with gh's status" "$status" 1
 expect "and is not read again" "$(grep -c '^12$' "$work/jobs-asked")" 1
 case "$output" in *"HTTP 404"*) ;; *) fail "gh's words are not said: $output" ;; esac
 rm -f "$work/no-access-12"
