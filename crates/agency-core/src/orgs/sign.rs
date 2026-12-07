@@ -171,6 +171,15 @@ pub(crate) fn sign_by(node: &Node, body: OrgDefinition, sign: &RootSigner) -> Re
     refuse_too_large(&body)?;
     refuse_new_hidden_labels(node, &body)?;
     refuse_new_reserved_ids(node, &body)?;
+    super::refuse_new_local_origins(
+        node,
+        node.store()
+            .load_org(&body.org)
+            .as_ref()
+            .map(|doc| &doc.body),
+        &body,
+        false,
+    )?;
     let org = body.org.clone();
     // Before anything is signed: the links of every seat this version takes out or brings back end (`seat_links`).
     let previous = node.store().load_org(&org);

@@ -37,7 +37,7 @@ class TheStart(unittest.TestCase):
 
     def test_it_starts_the_nightly_workflow_on_main_from_a_hosted_runner_that_may_start_workflows_only(self) -> None:
         job = START['jobs']['start']
-        self.assertEqual(job['runs-on'], 'ubuntu-24.04')
+        self.assertEqual(job['runs-on'], 'ubuntu-latest')
         self.assertEqual(job['permissions'], {'actions': 'write'})
         self.assertEqual(job['if'], "github.ref == 'refs/heads/main'")
         self.assertEqual(step_named(job, 'Start')['run'], 'gh workflow run mutation-nightly.yml --repo "${REPO}" --ref main')

@@ -17,6 +17,7 @@ use agency_proto::clock::OffsetDateTime;
 use agency_proto::clock::{self, Duration};
 use agency_proto::device::{check_device_change, custody_needs_presence, device_change_key};
 use agency_proto::org::{verify_root_successor, SignedOrg};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::{
     AccountKey, Device, DeviceChange, DeviceOp, Id, Kind, OrgDefinition, PublicKey, Signed,
@@ -172,6 +173,33 @@ fn requests_busy() -> Error {
     )
 }
 
+/// The orgs a device request is for: every org of the node's account for the owner, and the hosted member's own org
+/// for a guest.
+fn orgs_asked(node: &Node, caller: &crate::guests::Caller) -> Result<Vec<SignedOrg>> {
+    match caller {
+        crate::guests::Caller::Owner => my_orgs(node),
+        crate::guests::Caller::Guest(guest) => {
+            Ok(node.store().load_org(&guest.org).into_iter().collect())
+        }
+    }
+}
+
+/// The refusal of a device that asks to be added with a key the orgs `revoked_in` have revoked. A removal is per org,
+/// and a removed device's key never comes back there (`validate_devices` refuses the approval), so the request is
+/// refused before anyone is shown a pairing code for it, and the device is told which orgs removed it and to make a
+/// new key.
+fn revoked_key_refused(revoked_in: &[Id]) -> Error {
+    let orgs: Vec<&str> = revoked_in.iter().map(Id::as_str).collect();
+    Error::new(
+        ErrorKind::Conflict,
+        format!(
+            "this device's key was removed from {}, so it cannot be added again: make a new key on the device and ask with that",
+            orgs.join(", ")
+        ),
+    )
+    .with_code(RefusalCode::DeviceKeyRevoked)
+}
+
 /// Records a device that asks to be added, and answers with its pairing code.
 pub fn request_device(node: &Node, input: DeviceRequestInput) -> Result<DeviceRequest> {
     // The node's own terminal asks directly on its machine.
@@ -200,6 +228,14 @@ pub fn request_device_as(
     }
     if input.public_key == node.key().public() {
         return Err(Error::bad_request("the account key cannot be a device key"));
+    }
+    let revoked_in: Vec<Id> = orgs_asked(node, caller)?
+        .into_iter()
+        .filter(|doc| doc.body.revoked.contains(&input.public_key))
+        .map(|doc| doc.body.org)
+        .collect();
+    if !revoked_in.is_empty() {
+        return Err(revoked_key_refused(&revoked_in));
     }
     // From reading the requests to writing them back: a command of the CLI waits for another one, and the node that
     // serves never stalls on a holder that is alive.

@@ -193,6 +193,13 @@ public actor NodeClient {
         try await write("POST", "/api/telemetry", body: try report.body)
     }
 
+    /// Hands the node what MetricKit gave this app of its crashes and hangs (`POST /api/diagnostics`, "Diagnostics" in `docs/protocol.md`). Owner only: anyone
+    /// else is told 403, and a node without the route 404 (405 for one that has the path and not the method). A report the node cannot read is 400, one over
+    /// 64 KiB is 413, and one that would pass a cap of the node is 429 with `Retry-After`.
+    public func reportDiagnostics(_ report: DiagnosticReport) async throws -> DiagnosticAnswer {
+        try await write("POST", "/api/diagnostics", body: try report.body)
+    }
+
     /// Where each team of an org spent its tokens over the last `days` days (1 to 90), by work type.
     public func effort(org: String, days: Int) async throws -> Effort {
         try await get("/api/orgs/\(Self.segment(org))/effort?days=\(days)")

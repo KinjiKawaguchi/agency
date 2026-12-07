@@ -33,7 +33,7 @@ async fn a_node_keeps_the_origins_it_was_configured_with_at_each_start_and_the_l
         .unwrap();
         let ports = Ports {
             store: Arc::new(DataDir::new(dir.path().join("node"))),
-            peers: Arc::new(HttpPeers::new().unwrap()),
+            peers: Arc::new(HttpPeers::new(true).unwrap()),
             runtime: Arc::new(MemoryRuntime::default()),
             clock: Arc::new(ManualClock::at(T0)),
             random: Arc::new(CountingRandom::default()),
@@ -116,7 +116,7 @@ async fn a_file_of_origins_that_cannot_be_read_is_left_as_it_is_said_once_and_on
     let said = Arc::new(Said::default());
     let ports = Ports {
         store: Arc::new(DataDir::new(dir.path().join("node"))),
-        peers: Arc::new(HttpPeers::new().unwrap()),
+        peers: Arc::new(HttpPeers::new(true).unwrap()),
         runtime: Arc::new(MemoryRuntime::default()),
         clock: Arc::new(ManualClock::at(T0)),
         random: Arc::new(CountingRandom::default()),
