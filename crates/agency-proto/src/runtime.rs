@@ -12,11 +12,12 @@ use ts_rs::TS;
 
 pub const RUNTIME_VERSION: &str = "agency-runtime/1";
 
-/// Names a team runtime gives meaning of its own: `owner` is the team's owner (see "agency-runtime/1"), and
-/// `board` and `unverified` are participants of the reference runtime that are no org member. The node passes
-/// a member's id to the runtime as `by`, so no member, seat, or external party may newly take one of these
-/// as its id: a runtime would read a decision by it as one by that name.
-pub const RESERVED_NAMES: [&str; 3] = ["owner", "board", "unverified"];
+/// Names a team runtime gives meaning of its own: `owner` is the team's owner (see "agency-runtime/1"),
+/// `board` and `unverified` are participants of the reference runtime that are no org member, and `rules` is
+/// the author the node files its requests for broken rules as (see "When a rule breaks"). The node passes a
+/// member's id to the runtime as `by`, so no member, seat, or external party may newly take one of these as
+/// its id: a runtime would read a decision by it as one by that name. No agent writes as one of them either.
+pub const RESERVED_NAMES: [&str; 4] = ["owner", "board", "unverified", "rules"];
 
 /// Whether `id` is one of `RESERVED_NAMES`.
 pub fn is_reserved_name(id: &Id) -> bool {
