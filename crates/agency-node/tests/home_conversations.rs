@@ -177,7 +177,7 @@ async fn an_agents_label_is_the_definitions_for_a_team_here_and_one_elsewhere_ne
     memory.lock().unwrap().people = vec![lead.clone()];
     in_units(&alice, Some(&bob.url()));
     // Bob's node takes the same version, so that it names `lead` as the org's agent `web-lead`.
-    bob.replace_kept_version(&alice.node.store().load_org(&id("acme")).unwrap());
+    bob.replace_kept_version(&alice.node.store().load_org(&id("acme")).unwrap().unwrap());
     with_people(&bob, "web", &[("lead", "web-lead")]);
     agency_core::views::refresh(&alice.node).await.unwrap();
     assert_eq!(
@@ -201,7 +201,7 @@ async fn a_team_node_that_names_another_teams_agent_as_its_own_gets_no_label() {
     memory.lock().unwrap().people = vec![lead];
     in_units(&alice, Some(&bob.url()));
     // Bob's node holds a version that moves app's agent into web, and names it as web's participant `lead`.
-    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let moved: Vec<_> = theirs
         .body
         .agents()
@@ -222,7 +222,7 @@ async fn a_team_node_that_names_another_teams_agent_as_its_own_gets_no_label() {
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     assert_eq!(
         replica.agent_parties.len(),

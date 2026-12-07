@@ -160,6 +160,21 @@ for name, deciding, replacement, test in [
     ("layout-page", ".max_w(px(1200.))", ".max_w(px(1760.))", "the_wide_layout_holds_up_to_the_widest_capture"),
 ]:
     run_case((name, "inbox/mod.rs", deciding, replacement, test), "agency-desktop")
+for name, file, deciding, replacement, test in [
+    ("decide-opened", "inbox/mod.rs", "self.decisions = self.decisions.opened(key, decidable);",
+     "self.decisions = self.decisions.clone();",
+     "opening_a_request_gives_it_a_box_that_a_read_keeps_with_what_was_written"),
+    ("decide-read", "inbox/mod.rs", "this.decisions = this.decisions.after_read(data);",
+     "this.decisions = this.decisions.clone();", "a_read_that_no_longer_lists_a_request_drops_its_box"),
+    ("decide-only-read", "inbox/decide.rs", "detail.decidable()?;", "let _ = detail.decidable();",
+     "a_request_that_is_only_read_has_no_place_to_decide"),
+    ("decide-reason", "inbox/decide.rs", "Signing::Unavailable => self.cannot_sign(cx),",
+     "Signing::Unavailable => div(),",
+     "with_no_key_that_can_sign_the_request_says_why_instead_of_showing_a_box"),
+    ("decide-first-index", "inbox/item.rs", "+ usize::from(decide.is_some())", "",
+     "the_jump_scrolls_to_the_first_explanation"),
+]:
+    run_case((name, file, deciding, replacement, test), "agency-desktop")
 run_case(("account-flag", "launch.rs",
           ".map(|id| AccountKey::new(address, &id).map_err(|_| USAGE))\n            .transpose()?;",
           ".and_then(|id| AccountKey::new(address, &id).ok());",

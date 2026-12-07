@@ -349,7 +349,7 @@ async fn the_viewer_is_the_member_the_account_is_never_the_head_nor_a_label_that
     let owner_label = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .people[0]

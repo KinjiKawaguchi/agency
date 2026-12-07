@@ -36,7 +36,7 @@ pub(crate) fn membership_of(node: &Node, caller: &Caller, org: &Id) -> Result<(S
     if !caller.is_in(org) {
         return Err(not_found());
     }
-    let doc = node.store().load_org(org).ok_or_else(not_found)?;
+    let doc = node.store().load_org(org)?.ok_or_else(not_found)?;
     let person = doc
         .body
         .member(&caller.account(node))
@@ -45,34 +45,39 @@ pub(crate) fn membership_of(node: &Node, caller: &Caller, org: &Id) -> Result<(S
     Ok((doc, person))
 }
 
-pub(crate) fn team_ref(node: &Node, org: &Id, place: &TeamPlace, person: &Person) -> TeamRef {
+pub(crate) fn team_ref(
+    node: &Node,
+    org: &Id,
+    place: &TeamPlace,
+    person: &Person,
+) -> Result<TeamRef> {
     let (location, viewer) = match node.hosted(org, &place.id) {
         Some(hosted) => (TeamLocation::Local, viewer_name(&hosted, &person.id)),
         None => (
             TeamLocation::Remote,
             node.store()
-                .load_replica(org, &place.id)
+                .load_replica(org, &place.id)?
                 .and_then(|replica| replica.viewer),
         ),
     };
-    TeamRef {
+    Ok(TeamRef {
         id: place.id.clone(),
         label: place.label.clone(),
         location,
         viewer,
         repository: None,
-    }
+    })
 }
 
 /// The team as the node's owner reads it: `team_ref` and the repository a client links a bare `#123` to. A guest's
 /// `Me` is built with `team_ref` alone, since a repository's name is the owner's to give out.
-fn owner_team_ref(node: &Node, org: &Id, place: &TeamPlace, person: &Person) -> TeamRef {
-    TeamRef {
+fn owner_team_ref(node: &Node, org: &Id, place: &TeamPlace, person: &Person) -> Result<TeamRef> {
+    Ok(TeamRef {
         repository: node
             .hosted(org, &place.id)
             .and_then(|hosted| repository_of(&hosted)),
-        ..team_ref(node, org, place, person)
-    }
+        ..team_ref(node, org, place, person)?
+    })
 }
 
 /// The repository a client links a bare `#123` to: the team's only one, on github.com. A team with none or several has no
@@ -149,7 +154,7 @@ fn org_ref(node: &Node, account: &Id, doc: &SignedOrg) -> Result<Option<OrgRef>>
         .body
         .teams()
         .map(|place| owner_team_ref(node, &doc.body.org, &place, &person))
-        .collect();
+        .collect::<Result<Vec<_>>>()?;
     Ok(Some(OrgRef {
         id: doc.body.org.clone(),
         label: doc.body.label.clone(),
@@ -212,7 +217,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
             source: SnapshotSource::Local,
         });
     }
-    let replica = node.store().load_replica(org, team).unwrap_or_default();
+    let replica = node.store().load_replica(org, team)?.unwrap_or_default();
     let Replica {
         fetched_at,
         tried_at,

@@ -119,11 +119,16 @@ impl InboxView {
             None
         };
         // The scroller's children are flat, so that the first explanation is its last child to scroll to.
-        let first_index =
-            1 + usize::from(detail.is_long()) + shown.len() + usize::from(fold.is_some());
+        let decide = self.decide_box(detail, cx);
+        let first_index = 1
+            + usize::from(decide.is_some())
+            + usize::from(detail.is_long())
+            + shown.len()
+            + usize::from(fold.is_some());
         div().size_full().child(
             self.scroller()
                 .child(self.request_head(detail, has_back, cx))
+                .children(decide)
                 .when(detail.is_long(), |el| {
                     el.child(
                         div().child(

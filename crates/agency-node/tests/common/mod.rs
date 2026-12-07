@@ -633,7 +633,7 @@ pub fn put_org_in_units(
     elsewhere: &str,
 ) {
     use agency_proto::org::OrgDefinition;
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = serde_json::to_value(&current.body).unwrap();
     let object = body.as_object_mut().unwrap();
     object.remove("departments");

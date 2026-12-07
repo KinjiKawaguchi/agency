@@ -36,6 +36,7 @@ dependencies = [
  "anyhow",
  "desktop-client",
  "desktop-components",
+ "desktop-decide",
  "desktop-inbox",
  "desktop-words",
  "futures",
@@ -1572,8 +1573,12 @@ dependencies = [
 name = "desktop-inbox"
 version = "0.0.0"
 dependencies = [
+ "agency-proto",
+ "base64 0.23.1",
  "desktop-client",
+ "desktop-decide",
  "desktop-words",
+ "p256",
  "regex",
  "serde_json",
  "url",

@@ -13,7 +13,7 @@ use agency_proto::{Id, PublicKey};
 /// key whose fingerprint the entry pins, is answered; an answerer, an account that only hosts teams and everyone else
 /// get the `NotFound` a stranger gets, so the answer does not tell whether this node has funding or a list.
 pub fn read_funding(node: &Node, org: &Id, auth: &ReadAuth) -> Result<NodeFunding> {
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let definition = doc.as_ref().map(|doc| &doc.body);
     let path = routes::funding(org);
     let reader = verify_team_read_once(node, definition, doc.is_some(), auth, "GET", &path)?;

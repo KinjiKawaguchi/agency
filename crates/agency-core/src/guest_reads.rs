@@ -42,7 +42,7 @@ pub fn me(node: &Node, guest: &Guest) -> Result<Me> {
         .teams()
         .filter(|place| addresses(node, &doc.body, &place.id, &guest.member))
         .map(|place| team_ref(node, &doc.body.org, &place, &person))
-        .collect();
+        .collect::<Result<Vec<_>>>()?;
     Ok(Me {
         account: AccountRef {
             id: person.id.clone(),

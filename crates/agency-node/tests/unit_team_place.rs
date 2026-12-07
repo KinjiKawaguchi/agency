@@ -17,7 +17,7 @@ fn acme() -> Id {
 }
 
 fn current(alice: &Running) -> SignedOrg {
-    alice.node.store().load_org(&acme()).unwrap()
+    alice.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 fn refused(result: Result<SignedOrg, Error>, kind: ErrorKind) -> String {

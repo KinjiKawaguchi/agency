@@ -364,7 +364,7 @@ async fn the_signature_names_the_range_and_only_a_member_reads() {
     assert_eq!(unsigned.status(), 404);
 
     let carol = node_with("carol", memory_runtime().0, None).await;
-    let copy = alice.node.store().load_org(&id("acme")).unwrap();
+    let copy = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     carol.node.store().save_org(&copy).unwrap();
     assert_eq!(
         federated(&alice, &carol, &id("carol"), &path(7), &path(7))

@@ -90,7 +90,7 @@ fn a_version_in_units_is_not_written_when_the_format_cannot_be_raised() {
     assert!(data.save_org(&moved).is_err());
     let org = &moved.body.org;
     assert_eq!(
-        data.load_org(org),
+        data.load_org(org).unwrap(),
         Some(first.clone()),
         "the version before stays current"
     );

@@ -1,5 +1,7 @@
 //! App-owned inbox state. No GPUI, credentials, signing or network scheduling.
 mod adapter;
+mod decidable;
+mod decisions;
 mod detail;
 mod explanation;
 mod filters;
@@ -13,6 +15,7 @@ mod steps;
 mod time;
 
 pub use adapter::{Content, Group, InboxData, Row};
+pub use decisions::Decisions;
 pub use detail::{ChangeDetail, Detail, PostLine, Poster, RequestDetail, SHOWN_POSTS};
 pub use explanation::{
     Background, Bar, Check, DeltaRow, Effect, Explanation, MOCK_HTML_LIMIT, Part, Term,

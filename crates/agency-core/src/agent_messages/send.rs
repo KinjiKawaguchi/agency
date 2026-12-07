@@ -52,7 +52,7 @@ pub async fn send_with_key(
     }
     let doc = node
         .store()
-        .load_org(org)
+        .load_org(org)?
         .ok_or_else(|| Error::not_found(format!("this node has no org {org}")))?;
     let place = doc
         .body

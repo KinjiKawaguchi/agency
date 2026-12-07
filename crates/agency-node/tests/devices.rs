@@ -248,7 +248,7 @@ async fn the_cli_device_decides_only_once_added() {
     };
     let added = add_device(&alice.node, "Phone", &phone.public(), Some(&signer)).await.unwrap();
     assert!(matches!(&added[..], [(_, Added::Done(_))]), "{added:?}");
-    let doc = alice.node.store().load_org(&org).unwrap();
+    let doc = alice.node.store().load_org(&org).unwrap().unwrap();
     assert!(doc
         .body
         .device(&id("alice"), &phone.public().device_id())
@@ -267,7 +267,7 @@ async fn a_members_devices_are_added_and_removed_through_the_roots_node() {
         &added[..],
         [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Delivered
     ));
-    let root_copy = alice.node.store().load_org(&id("acme")).unwrap();
+    let root_copy = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(root_copy
         .body
         .device(&id("bob"), &laptop.public().device_id())
@@ -358,7 +358,7 @@ async fn a_change_waits_in_the_outbox_while_the_roots_node_sleeps() {
         .advance(agency_proto::clock::Duration::seconds(15));
     deliver_due(&bob.node).await.unwrap();
     refresh(&bob.node).await.unwrap();
-    let copy = bob.node.store().load_org(&id("acme")).unwrap();
+    let copy = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(copy
         .body
         .device(&id("bob"), &laptop.public().device_id())
@@ -469,7 +469,7 @@ async fn fake_root(doc: agency_proto::org::SignedOrg) -> String {
 async fn a_version_from_the_roots_node_is_kept_only_if_the_root_signed_it() {
     let (alice, _) = alice().await;
     let bob = joined_bob(&alice).await;
-    let before = bob.node.store().load_org(&id("acme")).unwrap();
+    let before = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     let fake = fake_root(before.clone()).await;
     bob.node
         .update_config(|config| {
@@ -482,7 +482,7 @@ async fn a_version_from_the_roots_node_is_kept_only_if_the_root_signed_it() {
         .unwrap();
     let added = add_device(&bob.node, "Laptop", &AccountKey::generate().public(), None).await.unwrap();
     assert!(matches!(&added[..], [(_, Added::Failed(_))]), "{added:?}");
-    let after = bob.node.store().load_org(&id("acme")).unwrap();
+    let after = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(after.body.version, before.body.version);
     assert_eq!(after.body.label, "Acme");
 }
@@ -553,7 +553,7 @@ async fn the_account_key_adding_a_hardware_key_is_held_for_the_root_and_a_file_k
         matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Applied),
         "{added:?}"
     );
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let (_, kept) = doc
         .body
         .device(&id("alice"), &cli.public().device_id())
@@ -646,7 +646,7 @@ async fn an_approver_may_lower_the_custody_a_device_asked_with_but_never_raise_i
         DeviceChangeOutcome::Applied,
         "a lower custody is signed as written"
     );
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let (_, kept) = doc
         .body
         .device(&id("alice"), &tablet.public().device_id())
@@ -673,7 +673,7 @@ async fn a_requested_device_is_added_with_the_custody_it_asked_with() {
         matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Applied),
         "{added:?}"
     );
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let (_, kept) = doc
         .body
         .device(&id("alice"), &cli.public().device_id())

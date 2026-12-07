@@ -101,7 +101,7 @@ fn checked(
     if &message.org != org || &message.team != team {
         return Err(Error::bad_request(refusal::MISPLACED));
     }
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let (person, custody) = signer(doc.as_ref(), signed)?;
     let person = person.clone();
     let doc = doc.ok_or_else(|| Error::internal("the org's definition is gone"))?;
@@ -220,7 +220,7 @@ fn check_rate(node: &Node, kept: &[ConversationRecord], member: &Id) -> Result<(
 
 /// The team's runtime offers that agent now: a participant of kind `agent` whose `talkWith` is the message's `to`.
 pub(crate) async fn check_agent(node: &Node, hosted: &HostedTeam, to: &str) -> Result<()> {
-    if mapping_here(node, &hosted.org, &hosted.team, to).is_removed() {
+    if mapping_here(node, &hosted.org, &hosted.team, to)?.is_removed() {
         return Err(Error::not_found(refusal::NO_AGENT));
     }
     let view = views::runtime_view(node, hosted).await?;

@@ -95,7 +95,7 @@ fn set(alice: &Running, custody: &[Custody]) -> agency_core::Result<RootAnswer> 
 }
 
 fn written_by(alice: &Running) -> Option<Vec<Custody>> {
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     doc.body.talk_custody(&id("app"))
 }
 
@@ -305,7 +305,7 @@ async fn the_owner_asks_over_the_route_and_sees_the_held_change_on_the_desk() {
     assert_eq!(change["team"], "app");
     assert_eq!(change["custody"], json!(["hardware", "browser"]));
     assert_eq!(change["what"], r#"let browsers write to the agents of team "app""#);
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let held = pending_root::waiting(&alice.node).unwrap();
     assert_eq!(
         held[0].named(&doc.body),

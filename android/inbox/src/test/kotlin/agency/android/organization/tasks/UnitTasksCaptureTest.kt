@@ -48,7 +48,7 @@ class UnitTasksCaptureTest {
                 Row(Modifier.fillMaxSize()) {
                     if (wide) OrganizationTreeScreen(Reading.Complete(listOf(OrganizationBranch(
                         OrganizationRef("acme", "Acme"), Reading.Complete(ChartRead.Ready(chart))))), {}, null, Modifier.width(360.dp))
-                    UnitPageFrame(chart, "root", !wide, {}, selectedTab = "tasks", tasksVisible = true) {
+                    UnitPageFrame(chart, "root", !wide, {}, selectedTab = "tasks", tabs = listOf("state", "tasks")) {
                         key(state) { UnitTasksPanel(chart, "root", answer(state, language)) {} }
                     }
                 }

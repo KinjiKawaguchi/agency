@@ -53,7 +53,7 @@ pub fn admit(node: &Node, email: &str) -> Result<Option<Guest>> {
     let Some(guest) = node.store().guest(&email.trim().to_lowercase())? else {
         return Ok(None);
     };
-    let Some(doc) = node.store().load_org(&guest.org) else {
+    let Some(doc) = node.store().load_org(&guest.org)? else {
         return Ok(None);
     };
     // Only the root's node hosts members.

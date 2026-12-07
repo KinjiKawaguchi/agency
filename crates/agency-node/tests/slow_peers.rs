@@ -97,8 +97,8 @@ async fn a_node_that_never_answers_does_not_hold_the_outbox_for_another_node() {
         took < TIMEOUT * 3 / 2,
         "the nodes at once, each silent one tried once: {took:?}"
     );
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
-    let at_bob = bob.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
+    let at_bob = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(
         at_bob.body.version, current.body.version,
         "bob has every version, in order"
@@ -153,7 +153,7 @@ async fn notifications_and_the_outbox_keep_their_pace_while_replicas_wait() {
             .sent
             .iter()
             .any(|(_, notice)| format!("{:?}", notice.kind).contains("r-2"));
-        let at_bob = bob.node.store().load_org(&id("acme")).unwrap();
+        let at_bob = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
         if is_told && at_bob.body.label == "Acme, Inc." {
             break;
         }
@@ -171,7 +171,7 @@ async fn a_version_that_waits_for_its_next_attempt_holds_back_the_later_ones() {
     let (alice, _) = alice().await;
     let mut bob = joined_bob(&alice).await;
     bob_hosts_a_team(&alice, &bob).await;
-    let before = bob.node.store().load_org(&id("acme")).unwrap().body.version;
+    let before = bob.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
 
     bob.stop().await;
     for round in 0..2 {
@@ -186,15 +186,15 @@ async fn a_version_that_waits_for_its_next_attempt_holds_back_the_later_ones() {
     bob.start().await;
     // bob is back, but the first version is not due yet: the second must not go ahead of it.
     deliver_due(&alice.node).await.unwrap();
-    let at_bob = bob.node.store().load_org(&id("acme")).unwrap();
+    let at_bob = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(at_bob.body.version, before, "nothing out of order");
 
     alice
         .clock
         .advance(agency_proto::clock::Duration::seconds(16));
     deliver_due(&alice.node).await.unwrap();
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
-    let at_bob = bob.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
+    let at_bob = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(at_bob.body.version, current.body.version, "both, in order");
     assert_eq!(at_bob.body.label, "Acme 1");
 }

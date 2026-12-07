@@ -43,7 +43,7 @@ fn break_version(alice: &Running, version: u64) -> PathBuf {
 }
 
 fn newest(alice: &Running) -> u64 {
-    alice.node.store().load_org(&id("acme")).unwrap().body.version
+    alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version
 }
 
 fn says_it_could_not_be_read(error: &agency_core::Error) {
@@ -126,7 +126,7 @@ async fn the_history_of_an_org_fails_while_a_version_cannot_be_read_and_is_no_en
 #[tokio::test]
 async fn a_version_is_not_taken_again_or_answered_as_taken_while_its_kept_copy_cannot_be_read() {
     let (alice, _) = alice().await;
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     orgs::receive(&alice.node, current.clone()).await.unwrap();
     let path = break_version(&alice, current.body.version);
 
@@ -204,7 +204,7 @@ async fn with_a_seat_taken_by_bob() -> Running {
     agency_core::invites::join(&bob.node, &link, |_| true)
         .await
         .unwrap();
-    assert!(alice.node.store().load_org(&acme()).unwrap().body.seats.is_empty());
+    assert!(alice.node.store().load_org(&acme()).unwrap().unwrap().body.seats.is_empty());
     alice
 }
 

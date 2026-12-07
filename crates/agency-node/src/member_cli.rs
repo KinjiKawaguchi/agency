@@ -85,7 +85,7 @@ pub fn guest_remove(node: &Node, args: GuestRemove) -> Result<()> {
     let member = Id::parse(&args.member).map_err(anyhow::Error::msg)?;
     let doc = node
         .store()
-        .load_org(&org)
+        .load_org(&org)?
         .ok_or_else(|| anyhow::anyhow!("no org {org}"))?;
     if !doc
         .body
@@ -134,7 +134,7 @@ pub fn guests(node: &Node, args: Guests) -> Result<()> {
     let org = Id::parse(&args.org).map_err(anyhow::Error::msg)?;
     let doc = node
         .store()
-        .load_org(&org)
+        .load_org(&org)?
         .ok_or_else(|| anyhow::anyhow!("no org {org}"))?;
     for person in doc.body.people.iter().filter(|person| person.is_hosted()) {
         println!("{} ({} devices)", person.id, person.devices.len());

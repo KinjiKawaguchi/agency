@@ -18,10 +18,19 @@ for (const language of ['en', 'ja']) {
   const { unitTasks: tasks } = await import(new URL(`../../web/src/i18n/${language}/unitTasks.ts`, import.meta.url))
   const { projectProgress: progress } = await import(new URL(`../../web/src/i18n/${language}/projectProgress.ts`, import.meta.url))
   const { durationUnits } = await import(new URL(`../../web/src/i18n/${language}/durationUnits.ts`, import.meta.url))
+  const { unitBudget: budget } = await import(new URL(`../../web/src/i18n/${language}/unitBudget.ts`, import.meta.url))
   // A word with a count is given twice, for 1 (`.one`) and for any other count (`.many`), as `moreAbove` is: the app picks by the count.
   const counted = (key, word) => ({ [`${key}.one`]: word(1), [`${key}.many`]: word('{count}') })
   const expected = {
-    'page.tabs.tasks': words.page.tabs.tasks,
+    'page.tabs.tasks': words.page.tabs.tasks, 'page.tabs.budget': words.page.tabs.budget,
+    ...Object.fromEntries(['weekly', 'allocation', 'notSet', 'allocationEmpty', 'allocationUncapped', 'overAllocation', 'overSpend', 'noBudget',
+      'noSpend', 'partial', 'breakdown', 'breakdownHint', 'self', 'couldNotRead'].map(key => [`budget.${key}`, budget[key]])),
+    ...Object.fromEntries(['unitCap', 'unitCapPercent', 'givenTotal', 'cap', 'capPercent', 'spentTotal', 'remaining', 'beyond', 'total']
+      .map(key => [`budget.${key}`, budget[key]('{amount}')])),
+    'budget.since': budget.since('{date}'), 'budget.differentWeeks': budget.differentWeeks('{names}'), 'budget.unread': budget.unread('{names}'),
+    'budget.allocationWithin': budget.allocationWithin('{cap}', '{given}', '{rest}'), 'budget.allocationOver': budget.allocationOver('{cap}', '{given}'),
+    'budget.overAllocationDetail': budget.overAllocationDetail('{given}', '{cap}'), 'budget.spentAgainst': budget.spentAgainst('{cap}', '{spent}'),
+    'budget.overSpendDetail': budget.overSpendDetail('{cap}', '{spent}'), 'budget.share': budget.share('{amount}', '{total}'),
     ...Object.fromEntries(['loading', 'switchLabel', 'filters.label', 'filters.priority', 'filters.assignee', 'filters.project', 'filters.unassigned', 'filters.noProject', 'filters.remove', 'empty.title', 'empty.text', 'noTeam.title', 'noTeam.text', 'noMatch.text', 'noMatch.remove', 'teamsMissing', 'row.unassigned', 'projectHeads.project', 'projectHeads.owner', 'projectHeads.done']
       .map(key => [`tasks.${key}`, lookup(tasks, key)])),
     ...Object.fromEntries(Object.entries(tasks.states).map(([key, value]) => [`tasks.states.${key}`, value])),
