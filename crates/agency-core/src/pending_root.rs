@@ -570,6 +570,7 @@ fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) 
     let org = &current.body.org;
     let key = current.body.root.public_key.clone();
     let mut run = SignRun::default();
+    let mut unreadable = None;
     let mut work = |sign: &crate::ports::RootSigner| -> std::result::Result<(), String> {
         let mut doc = current.clone();
         // The addresses that claims signed earlier in this run make a sign-in: their records are kept only after the
@@ -586,6 +587,13 @@ fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) 
                     run.signed.push((one.clone(), signed));
                 }
                 Err(error) if error.kind == ErrorKind::Forbidden => return Err(error.message),
+                // A file the check could not read decides nothing about the change: the run stops, and every change
+                // stays held, rather than one being dropped for what this node failed to read.
+                Err(error) if error.kind == ErrorKind::Internal => {
+                    let why = error.message.clone();
+                    unreadable = Some(error);
+                    return Err(why);
+                }
                 Err(error) => run.dropped.push((one.clone(), error.message)),
             }
         }
@@ -598,6 +606,9 @@ fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) 
         node.root_keys()
             .with_signer(org, &key, &purpose_of(&current.body, held), &mut work)
     };
+    if let Some(error) = unreadable {
+        return Err(error);
+    }
     answer.map_err(|why| {
         Error::new(
             ErrorKind::Forbidden,
@@ -619,7 +630,7 @@ fn next_body(
 ) -> Result<(agency_proto::OrgDefinition, Option<String>)> {
     match &held.change {
         RootChange::Join { request } => {
-            let record = crate::invites::held_invite(node, &request.body)
+            let record = crate::invites::held_invite(node, &request.body)?
                 .ok_or_else(|| Error::bad_request("its invite is no longer held for it"))?;
             // The owner withdrew the invite after the join was held: the join is refused, as the owner's own refusal
             // would, and signs nothing. The invite stays withdrawn.

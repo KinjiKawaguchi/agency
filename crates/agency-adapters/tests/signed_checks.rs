@@ -73,7 +73,9 @@ async fn join_requests_must_be_signed_by_the_key_they_add() {
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Unauthorized);
     assert!(
-        open_invite(&alice.node, &id("acme"), &code).is_some(),
+        open_invite(&alice.node, &id("acme"), &code)
+            .unwrap()
+            .is_some(),
         "the invite stays unused"
     );
 }
