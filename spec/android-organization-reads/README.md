@@ -39,8 +39,8 @@ credential installation does not publish a generation.
 python3 -I scripts/ci/check_tla.py   # every model of MODELS, this one included
 ```
 
-The operation is nondeterministically a chart, agent-state, activity, tickets or
-project-progress read. All five kinds use the same before/after boundary; the model checks every kind
+The operation is nondeterministically a chart, agent-state, activity, tickets,
+project-progress, team-budget or units'-budget read. All seven kinds use the same before/after boundary; the model checks every kind
 under the same interleavings. `AdmittedUnitStates.guarded` maps `Dispatch`,
 `Complete` and `FailSignIn` to `OrganizationReadBoundary.read`, just as
 `AdmittedOrganizations.chart` does. `AdmittedUnitStatesTest` breaks the production
@@ -56,3 +56,7 @@ owner, capability, org and refusal gates separately.
 `AdmittedProjectProgress.read` applies the same boundary to the owner-only
 project-progress read, and `AdmittedProjectProgressTest` checks it the same three
 ways. `ProjectProgressClientTest` pins its owner, capability, org and refusal gates.
+
+`AdmittedBudgets` applies the same boundary to the team-budget and units'-budget
+reads, and `AdmittedBudgetsTest` checks both the same three ways.
+`BudgetClientTest` pins their member, capability, org and per-route refusal gates.
