@@ -118,7 +118,7 @@ private fun DecisionProblemRow(entry: RecentDecision, title: String, words: Inbo
         else -> null
     }
     detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-    if (result is DecisionResult.Refused) result.reason.text?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    if (result is DecisionResult.Refused) result.reason.text?.let { Text(shownLabel(it), style = MaterialTheme.typography.bodySmall) }
     Text(words.text("decided.discardNote"), style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = onDiscard, modifier = Modifier.semantics {
@@ -140,7 +140,7 @@ private fun RetryingLines(nextTryAt: Instant?, result: DecisionResult.Retryable,
         else -> words.text("decided.retryingAt", "when" to retryWhen(until, locale))
     }
     Text(line, style = MaterialTheme.typography.bodySmall)
-    result.reason?.text?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    result.reason?.text?.let { Text(shownLabel(it), style = MaterialTheme.typography.bodySmall) }
 }
 
 /** A wait of a minute or more as the web says it (`Intl.RelativeTimeFormat`): in minutes under an hour, else in hours. */
