@@ -100,6 +100,8 @@ public final class TicketsStore {
     public private(set) var canPrioritize = false
     /// Whether the node lists the capability `prioritize`, as its `about` said at the last read of it; `nil` while that has not been read, and when it could not be: not known is not no.
     public private(set) var listsPrioritize: Bool?
+    /// Whether the owner may ask for a new task: the node lists the capability `createTicket`, and this device can sign and keep a decision. The places come with each team's tickets.
+    public private(set) var canCreate = false
     /// Why the last pick of a priority was not sent, in words; `nil` when it was kept or none was made.
     public private(set) var priorityFailure: String?
     /// The ticket (`TicketLine.id`) that `priorityFailure` is about.
@@ -159,6 +161,7 @@ public final class TicketsStore {
             let about = try await retry.run { try await source.about() }
             listsPrioritize = about.capabilities.contains("prioritize")
             canPrioritize = about.capabilities.contains("prioritize") && signer != nil && outbox != nil
+            canCreate = about.capabilities.contains("createTicket") && signer != nil && outbox != nil
             guard about.capabilities.contains("tickets") else {
                 setOrgs([])
                 isAvailable = false
@@ -247,6 +250,37 @@ public final class TicketsStore {
         }
         setOrgs(next, refreshFailed: isReadNow ? nil : failure)
         isAvailable = next.contains { $0.answer != nil }
+    }
+
+    // MARK: Asking for a new task
+
+    /// Asks for a new task: signs the request (Face ID), keeps the signed decision on the device, and is done; the node is told from the outbox, as often as it takes, and the screen reads
+    /// again once it has. A request is kept once for each envelope: two tasks of one title are two tasks.
+    public func createTicket(title: String, priority: TicketPriority?, at place: NewTask.Place, org: String, team: String) async -> NewTask.Outcome {
+        guard canCreate, let signer, let outbox else { return .failed(Ja.NewTask.notSent) }
+        let decision = PreparedDecision(newTicketAt: place.target, title: title, priority: priority, org: org, team: team)
+        do {
+            let signed = try await signer.sign(decision)
+            let itemID = PendingDecision.newTicketItemID(org: org, team: team, id: signed.envelope.id)
+            try outbox.keep(PendingDecision(itemID: itemID, signed: signed, isComment: false, createdAt: now()))
+            Task {
+                await outbox.flush()
+                await refresh()
+            }
+            return .kept
+        } catch let error as CannotSignError {
+            return .failed(error.message)
+        } catch NodeError.sessionExpired {
+            needsSignIn = true
+            return .failed(Ja.Outbox.signInEndedUnsent)
+        } catch OutboxError.notKept {
+            return .failed(Ja.Outbox.notKept)
+        } catch let failure as SigningFailure {
+            // A cancelled confirmation is no failure and says nothing; a lock says what to do.
+            return failure.words.map(NewTask.Outcome.failed) ?? .cancelled
+        } catch {
+            return .failed(Ja.NewTask.notSent)
+        }
     }
 
     // MARK: Setting a priority
