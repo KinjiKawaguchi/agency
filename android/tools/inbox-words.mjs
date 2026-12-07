@@ -61,8 +61,8 @@ for (const locale of ['en', 'ja']) {
   const { app, time } = await import(new URL(`../../web/src/i18n/${locale}/shell.ts`, import.meta.url))
   const desk = await readFile(new URL(`../../web/src/i18n/${locale}/desk.ts`, import.meta.url), 'utf8')
   const rootChanges = await readFile(new URL(`../../web/src/i18n/${locale}/rootChanges.ts`, import.meta.url), 'utf8')
-  // These three functions are plain template literals; fail if their shape changes.
-  const rootWords = ['addMember', 'addDevice', 'removeDevice'].map(key => {
+  // These four functions are plain template literals; fail if their shape changes.
+  const rootWords = ['addMember', 'addDevice', 'removeDevice', 'renameDevice'].map(key => {
     const template = rootChanges.match(new RegExp(`${key}: [^\\n]+=> \x60([^\x60]+)\x60,`))?.[1]
     assert(template, `${locale}: review the ${key} wording function`)
     return [`root.${key}`, template.replace(/\$\{(label|member|device)\}/g, '{$1}')]
