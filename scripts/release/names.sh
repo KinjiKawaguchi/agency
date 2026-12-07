@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by attach.sh and publish.sh: the files a node release holds, which both name from this one list.
 #
 #   release_file_names <version>    one file name for each line

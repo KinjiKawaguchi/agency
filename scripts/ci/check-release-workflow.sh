@@ -267,6 +267,7 @@ forbid "release.yml writes the tag into a ref of a script (refs/tags/\${{ ... }}
 # groups that run at once, and both could attach to one release.
 # shellcheck disable=SC2016  # the text of the workflow
 require "release.yml does not group its runs by the tag alone (concurrency group: release-files-\${{ inputs.tag || github.ref }}): a run by hand and release-please's call for one tag could attach at once." "$(cat "$release")" 'group: release-files-${{ inputs.tag || github.ref }}'
+# shellcheck disable=SC2016  # the text of the workflow
 forbid "the concurrency group of release.yml names github.workflow, which is the caller's name in a called workflow: two runs for one tag would not wait for each other." "$release" 'group: release-${{ github.workflow }}'
 unattached="$(job_block "$release" unattached)"
 # shellcheck disable=SC2016  # the text of the workflow

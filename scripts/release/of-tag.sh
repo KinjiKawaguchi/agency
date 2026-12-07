@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by attach.sh and publish.sh: the one release of a tag, as the repository's list of releases shows it (a draft is in the
 # list for a token that can write, and is not found by its tag).
 #
@@ -18,6 +19,7 @@ release_of_tag() {
     0 | "") echo "there is no release for $tag among the repository's newest releases" >&2; return 1 ;;
     *) echo "${lines[0]} releases have the tag $tag: a file could go to the wrong one" >&2; return 1 ;;
   esac
+  # shellcheck disable=SC2034  # read by the scripts that source this file
   release_id="${lines[1]}" release_is_draft="${lines[2]}"
   [[ "$release_id" =~ ^[0-9]+$ ]] || { echo "the release of $tag has no id: '$release_id'" >&2; return 1; }
   asset_ids=() asset_states=() asset_names=()
