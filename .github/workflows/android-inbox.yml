@@ -316,7 +316,7 @@ jobs:
           test -c /dev/kvm
           sudo chmod 666 /dev/kvm
       - name: Install build packages
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+        run: python3 android/tools/sdkmanager_retry.py "platforms;android-36" "build-tools;36.0.0"
       - name: Check the emulator script
         run: shellcheck android/inbox/tools/mock-emulator.sh
       # The emulator and its system image are not needed to build the tests: they install and the emulator boots beside the build, and
@@ -326,7 +326,7 @@ jobs:
         background: true
         run: |
           export MOCK_TESTS_BUILT_FILE="$ANDROID_OUTPUT_DIR/tests-built"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "system-images;android-35;google_apis;x86_64"
+          python3 android/tools/sdkmanager_retry.py "emulator" "system-images;android-35;google_apis;x86_64"
           android/inbox/tools/mock-emulator.sh
       - name: Build the real WebView tests
         run: |
