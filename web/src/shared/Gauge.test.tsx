@@ -31,6 +31,18 @@ describe('a gauge', () => {
     expect(screen.getByRole('meter').querySelector('.limit')).toHaveStyle({ left: '75%' })
   })
 
+  it('names a limit at its right end once, above, and leaves the end word out', () => {
+    gauge({ value: 30, end: 120, limit: { at: 120, label: 'Budget $120 (100%)' } })
+    expect(screen.getAllByText('Budget $120 (100%)')).toHaveLength(1)
+    expect(screen.getByText('0')).toBeInTheDocument()
+  })
+
+  it('names a limit short of the end above and the end under, as they are two places', () => {
+    gauge({ value: 30, end: 120, endLabel: 'Spent $150', limit: { at: 100, label: 'Budget $100' } })
+    expect(screen.getByText('Budget $100')).toBeInTheDocument()
+    expect(screen.getByText('Spent $150')).toBeInTheDocument()
+  })
+
   it('has no line when there is no limit', () => {
     gauge()
     expect(screen.getByRole('meter').querySelector('.limit')).toBeNull()
