@@ -157,7 +157,7 @@ for name, deciding, replacement, test in [
      "below_the_wide_width_a_step_opens_the_request_in_the_lists_place"),
     ("keys-listener", ".on_key_down(cx.listener(Self::step_key))", "",
      "j_and_k_open_the_requests_in_the_lists_order_and_stop_at_the_ends"),
-    ("layout-page", ".max_w(px(1200.))", ".max_w(px(1760.))", "the_wide_layout_holds_up_to_the_widest_capture"),
+    ("layout-page", "px(1760.) } else { px(1200.) }", "px(1760.) } else { px(1760.) }", "the_wide_layout_holds_up_to_the_widest_capture"),
 ]:
     run_case((name, "inbox/mod.rs", deciding, replacement, test), "agency-desktop")
 for name, file, deciding, replacement, test in [

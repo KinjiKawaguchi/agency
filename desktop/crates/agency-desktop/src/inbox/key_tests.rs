@@ -142,7 +142,7 @@ fn below_the_wide_width_a_step_opens_the_request_in_the_lists_place(cx: &mut Tes
 #[gpui::test]
 fn the_wide_layout_holds_up_to_the_widest_capture(cx: &mut TestAppContext) {
     let app = start(cx, Words::English, mixed());
-    for (width, item) in [(1000., 660.), (1560., 1200.)] {
+    for (width, item) in [(1000., 660.), (1300., 860.), (1560., 1200.)] {
         app.visual.simulate_resize(size(px(width), px(820.)));
         app.visual.run_until_parked();
         let bounds = app
