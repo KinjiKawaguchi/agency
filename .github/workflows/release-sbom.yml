@@ -23,6 +23,7 @@ on:
       - web/package-lock.json
       - scripts/release/sbom.sh
       - .github/workflows/release-sbom.yml
+      - .github/actions/**
 
 permissions:
   contents: read
@@ -43,12 +44,12 @@ jobs:
         with:
           ref: ${{ inputs.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/setup-web
         with:
-          node-version: 26
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+          install: none
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
+          cache: 'false'
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-cyclonedx@0.5.10

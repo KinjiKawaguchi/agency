@@ -60,9 +60,9 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
+          cache: 'false'
       - name: Keep the data of the release
         run: scripts/release/snapshot-data.sh "$TAG"
       # The token goes to the one push inside the script, as a header, and to gh; the checkout above left it out of .git/config.
