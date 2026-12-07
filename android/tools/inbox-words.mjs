@@ -58,7 +58,7 @@ const lookup = (root, path) => path.split('.').reduce((object, key) => object[ke
 for (const locale of ['en', 'ja']) {
   const { inbox: webInbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
   const inbox = { ...webInbox, ...nativeTemplates[locale] }
-  const { app } = await import(new URL(`../../web/src/i18n/${locale}/shell.ts`, import.meta.url))
+  const { app, time } = await import(new URL(`../../web/src/i18n/${locale}/shell.ts`, import.meta.url))
   const desk = await readFile(new URL(`../../web/src/i18n/${locale}/desk.ts`, import.meta.url), 'utf8')
   const rootChanges = await readFile(new URL(`../../web/src/i18n/${locale}/rootChanges.ts`, import.meta.url), 'utf8')
   // These three functions are plain template literals; fail if their shape changes.
@@ -71,6 +71,7 @@ for (const locale of ['en', 'ja']) {
   assert(refusedNoReason, `${locale}: review the paper.refused wording function`)
   const entries = [
     ...rootWords,
+    ['time.unknown', time.unknown],
     ['explanation.mockBy', inbox.explanation.mock('{author}')],
     ['decided.refusedNoReason', refusedNoReason + (locale === 'ja' ? '。' : '.')],
     ['recent.underMinute', desk.match(/underMinute: '([^']+)'/)?.[1]],
