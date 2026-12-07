@@ -79,13 +79,15 @@ def team(state):
         request["context"] = "Make the release key now, or after the build review?"
         request["explanation"] = explanation()
         request["thread"] = []
-    elif state == "item":
+    elif state in ("item", "box", "confirm", "refused", "held", "rewritten"):
         request["context"] = "The signing key for the release is due. Make it now, or after the review of the build?"
         request["options"] = [{"key": "make", "text": "Make it now", "isRecommended": True},
                               {"key": "wait", "text": "After the review", "isRecommended": False}]
         request["blocks"] = ["backend"]
         request["document"] = "# Release key\n\nThe key signs the desktop builds. It is kept on the release machine."
         request["thread"] = long_thread()
+        if state == "rewritten":
+            request["context"] = "The signing key for the release is due. Make it now, or wait for the new build plan?"
     else:
         request["thread"] = [
             {"from": "lead", "text": "The key is ready to make once you agree.", "at": "2026-01-02T00:00:00Z"}]
@@ -95,9 +97,23 @@ def team(state):
 class Node(http.server.BaseHTTPRequestHandler):
     state = "ready"
     calls = []
+    posts = []
 
     def log_message(self, *_):
         pass
+
+    def do_POST(self):
+        """A decision the app signs with its throwaway key: the key is no device of the account, so it is refused."""
+        length = int(self.headers.get("content-length", "0"))
+        self.rfile.read(length)
+        self.posts.append(self.path)
+        data = json.dumps({"error": "The key is not a device of this account."}).encode()
+        code = 403 if self.path == "/api/orgs/acme/teams/app/envelopes" else 404
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_GET(self):
         self.calls.append((self.path, self.headers.get("x-agency-client"),
@@ -219,9 +235,9 @@ def describe_stall(app, window, log):
     log.flush()
 
 
-def launch_and_save(address, locale, theme, width, name, log, before_save):
+def launch_and_save(address, locale, theme, width, name, log, before_save, extra):
     app = subprocess.Popen([str(BINARY), "--development-node", address, "--language", locale,
-                            "--appearance", theme, "--development-account", "alice"],
+                            "--appearance", theme, "--development-account", "alice", *extra],
                            stdout=log, stderr=subprocess.STDOUT)
     try:
         window = window_for(app)
@@ -253,14 +269,14 @@ def launch_and_save(address, locale, theme, width, name, log, before_save):
         app.wait(timeout=10)
 
 
-def capture(address, state, locale, theme, width, before_save=lambda _: None):
+def capture(address, state, locale, theme, width, before_save=lambda _: None, extra=()):
     """Capture one state; a start whose window never draws is described in its log and started again, at most
     three times. Says whether the state was captured, so that every state is tried before the run fails."""
     Node.state = state
     name = f"inbox-{state}-{locale}-{theme}-{width}"
     with (OUTPUT / f"{name}.log").open("w") as log:
         for attempt in range(1, 4):
-            if launch_and_save(address, locale, theme, width, name, log, before_save):
+            if launch_and_save(address, locale, theme, width, name, log, before_save, extra):
                 break
             print(f"{name}: start {attempt} showed one colour for 5 s", flush=True)
         else:
@@ -298,6 +314,41 @@ def step_with_keys(window):
     time.sleep(2)
 
 
+SIGNER = ("--development-signer",)
+
+
+def pick_first_option(window):
+    """Open the first row, then press 1: the first option is picked in the box."""
+    command("xdotool", "key", "--delay", "300", "1")
+    time.sleep(2)
+
+
+def open_then(width, *keys):
+    """Open the first row as `open_first_row` does, then press each key in turn, as a keyboard does."""
+    opening = open_first_row(width)
+
+    def run(window):
+        opening(window)
+        for key in keys:
+            command("xdotool", "key", "--delay", "300", key)
+            time.sleep(2)
+    return run
+
+
+def hold_the_box(width):
+    """Open the first row, pick an option, then read again after the node rewrote the explanation: the box is held."""
+    opening = open_first_row(width)
+
+    def run(window):
+        opening(window)
+        command("xdotool", "key", "--delay", "300", "1")
+        time.sleep(2)
+        Node.state = "rewritten"
+        command("xdotool", "mousemove", "--window", window, "290", "35", "click", "1")
+        time.sleep(3)
+    return run
+
+
 def main():
     ports = free_ports()
     node = http.server.ThreadingHTTPServer(("127.0.0.1", next(ports)), Node)
@@ -322,6 +373,14 @@ def main():
                     captured.append(capture(address, "keys", locale, theme, width, step_with_keys))
                     captured.append(capture(address, "explanation", locale, theme, width, open_first_row(width)))
             captured.append(capture(address, "change", locale, "light", 1000, open_first_row(1000)))
+            for theme in ["light", "dark"]:
+                for width in [390, 1000, 1560]:
+                    captured.append(capture(address, "box", locale, theme, width, open_then(width, "1"), SIGNER))
+                    captured.append(capture(address, "confirm", locale, theme, width,
+                                            open_then(width, "1", "ctrl+Return"), SIGNER))
+                    captured.append(capture(address, "refused", locale, theme, width,
+                                            open_then(width, "1", "ctrl+Return", "Return"), SIGNER))
+                captured.append(capture(address, "held", locale, theme, 1000, hold_the_box(1000), SIGNER))
     finally:
         node.shutdown()
         node.server_close()

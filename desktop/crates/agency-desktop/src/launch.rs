@@ -170,6 +170,25 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "capture-fixtures"))]
+    #[test]
+    fn a_build_without_the_capture_feature_has_no_signer_flag() {
+        let address = "http://127.0.0.1:4711";
+        for args in [
+            vec![
+                "--development-node",
+                address,
+                "--development-account",
+                "alice",
+                "--development-signer",
+            ],
+            vec!["--development-signer"],
+            vec!["--development-node", address, "--development-signer"],
+        ] {
+            assert_eq!(mode(&args), Err(USAGE), "{args:?}");
+        }
+    }
+
     #[test]
     fn a_node_to_sign_in_to_takes_a_valid_address_and_the_shared_options_and_no_account() {
         use desktop_words::Words;

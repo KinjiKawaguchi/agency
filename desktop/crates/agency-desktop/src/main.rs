@@ -7,6 +7,8 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
 mod app;
+#[cfg(feature = "capture-fixtures")]
+mod capture_fixtures;
 mod inbox;
 mod launch;
 mod shell;
@@ -27,13 +29,29 @@ use std::process::ExitCode;
 const APP_ID: &str = "agency-desktop";
 
 fn main() -> ExitCode {
-    let mode = match Mode::from_args(std::env::args_os().skip(1)) {
+    #[cfg(feature = "capture-fixtures")]
+    let (args, has_capture_signer) = match capture_fixtures::take_flag(std::env::args_os().skip(1))
+    {
+        Ok(taken) => taken,
+        Err(usage) => {
+            eprintln!("{usage}");
+            return ExitCode::from(2);
+        }
+    };
+    #[cfg(not(feature = "capture-fixtures"))]
+    let args = std::env::args_os().skip(1);
+    let mode = match Mode::from_args(args) {
         Ok(mode) => mode,
         Err(usage) => {
             eprintln!("{usage}");
             return ExitCode::from(2);
         }
     };
+    #[cfg(feature = "capture-fixtures")]
+    if let Err(usage) = capture_fixtures::check(has_capture_signer, &mode) {
+        eprintln!("{usage}");
+        return ExitCode::from(2);
+    }
     match mode {
         Mode::Smoke => smoke::start(),
         // A development run is one that hosted captures check: the renderer's lines go into their logs.
@@ -60,6 +78,9 @@ fn main() -> ExitCode {
             };
             Theme::change(theme, None, cx);
         }
+        #[cfg(feature = "capture-fixtures")]
+        open_window(mode, has_capture_signer, cx);
+        #[cfg(not(feature = "capture-fixtures"))]
         open_window(mode, cx);
         cx.on_window_closed(|cx| {
             if cx.windows().is_empty() {
@@ -73,7 +94,11 @@ fn main() -> ExitCode {
 }
 
 /// Opens the app's window, or ends the process with status 1 when it cannot.
-fn open_window(mode: Mode, cx: &mut App) {
+fn open_window(
+    mode: Mode,
+    #[cfg(feature = "capture-fixtures")] has_capture_signer: bool,
+    cx: &mut App,
+) {
     let bounds = Bounds::centered(None, size(px(1000.), px(720.)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -97,8 +122,16 @@ fn open_window(mode: Mode, cx: &mut App) {
             account: Some(account),
             ..
         } => {
+            #[cfg(feature = "capture-fixtures")]
+            let signing = has_capture_signer
+                .then(|| capture_fixtures::signing(&account, &address))
+                .flatten();
             let inbox =
                 cx.new(|cx| inbox::InboxView::development(account, address, words, window, cx));
+            #[cfg(feature = "capture-fixtures")]
+            if let Some(signing) = signing {
+                inbox.update(cx, |view, _| view.set_signing(signing));
+            }
             cx.new(|cx| Root::new(inbox, window, cx))
         }
         _ => {
