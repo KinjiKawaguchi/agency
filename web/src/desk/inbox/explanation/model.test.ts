@@ -103,3 +103,35 @@ describe('which parts are drawn across the whole width', () => {
     expect(flags([delta])).toEqual([true])
   })
 })
+
+describe('the tone of a text and of a table’s cells', () => {
+  const tableWith = (tones: unknown, rows: unknown[] = [['a', '1', '2'], ['b', '3', '4']]) => base([{ type: 'table', columns: ['Name', 'X', 'Y'], rows, tones }])
+  const tableOf = (parts: ReturnType<typeof modelOf>) => {
+    const part = parts?.parts[0]
+    if (part?.kind !== 'table') throw new Error('not a table')
+    return part
+  }
+
+  it('is the word good or warn of a text, and none for any other word', () => {
+    expect(modelOf(base([{ type: 'text', text: 'One.', tone: 'warn' }]))?.parts[0]).toMatchObject({ tone: 'warn' })
+    expect(modelOf(base([{ type: 'text', text: 'One.', tone: 'good' }]))?.parts[0]).toMatchObject({ tone: 'good' })
+    expect(modelOf(base([{ type: 'text', text: 'One.', tone: 'red' }]))?.parts[0]).toMatchObject({ tone: undefined })
+    expect(modelOf(base([{ type: 'text', text: 'One.' }]))?.parts[0]).toMatchObject({ tone: undefined })
+  })
+
+  it('is told of a cell by its row and column among the body, and a cell with none has none', () => {
+    const part = tableOf(modelOf(tableWith([{ row: 1, column: 2, tone: 'warn' }, { row: 0, column: 1, tone: 'good' }])))
+    expect(part.tones).toEqual([[undefined, 'good', undefined], [undefined, undefined, 'warn']])
+  })
+
+  it('keeps the row it names when a row that cannot be drawn is left out before it', () => {
+    const part = tableOf(modelOf(tableWith([{ row: 1, column: 1, tone: 'warn' }], [['a', '1'], ['b', '3', '4']])))
+    expect(part.rows).toEqual([['b', '3', '4']])
+    expect(part.tones).toEqual([[undefined, 'warn', undefined]])
+  })
+
+  it('leaves out a tone of a word it does not know, of a cell that is not there, and what is not a list', () => {
+    expect(tableOf(modelOf(tableWith([{ row: 0, column: 1, tone: 'red' }, { row: 9, column: 1, tone: 'warn' }, { row: 0, column: 9, tone: 'warn' }]))).tones).toEqual([[undefined, undefined, undefined], [undefined, undefined, undefined]])
+    expect(tableOf(modelOf(tableWith('warn'))).tones).toEqual([[undefined, undefined, undefined], [undefined, undefined, undefined]])
+  })
+})

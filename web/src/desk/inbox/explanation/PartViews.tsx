@@ -47,6 +47,8 @@ function Bar({ bar, unit }: { bar: BarModel; unit: string | undefined }) {
   )
 }
 
+const toneClass = (tone: 'good' | 'warn' | undefined): string | undefined => (tone === undefined ? undefined : `is-${tone}`)
+
 function Table({ part }: { part: Extract<PartModel, { kind: 'table' }> }) {
   const { t } = useI18n()
   return (
@@ -72,11 +74,11 @@ function Table({ part }: { part: Extract<PartModel, { kind: 'table' }> }) {
             <tr key={at}>
               {row.map((cell, index) =>
                 index === 0 ? (
-                  <th key={index} scope="row">
+                  <th key={index} scope="row" className={toneClass(part.tones[at]?.[index])}>
                     <LinkedText text={cell} />
                   </th>
                 ) : (
-                  <td key={index} className={index === part.recommended ? 'is-claim' : undefined}>
+                  <td key={index} className={[index === part.recommended ? 'is-claim' : '', toneClass(part.tones[at]?.[index]) ?? ''].join(' ').trim() || undefined} data-label={part.columns[index]}>
                     <LinkedText text={cell} />
                   </td>
                 ),
@@ -98,7 +100,7 @@ export function PartView({ part, author, isAlone }: { part: PartModel; author: s
       return (
         <div className="inbox-exp-part is-wide">
           <Title title={part.title} />
-          <p className="inbox-post-text">
+          <p className={part.tone === undefined ? 'inbox-post-text' : `inbox-post-text is-${part.tone}`}>
             <LinkedText text={part.text} />
           </p>
         </div>

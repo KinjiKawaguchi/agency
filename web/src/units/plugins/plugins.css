@@ -23,8 +23,24 @@
 .plugin-unread { margin: 8px 0 0; font-size: 13px; }
 .plugin-panel .inbox-explanation { margin-top: 8px; }
 .plugin-panel .skeleton.box { height: 120px; }
-/* A word of a cell is not broken inside; the table scrolls inside its own frame when it is wider than the screen. */
+/* A word of a cell is not broken inside, and a name (the first cell) takes its own width; the other columns take the rest. */
 .plugin-panel .inbox-exp-table th,
 .plugin-panel .inbox-exp-table td { overflow-wrap: normal; word-break: normal; }
 .plugin-panel .inbox-exp-table th:first-child,
-.plugin-panel .inbox-exp-table td:first-child { white-space: nowrap; }
+.plugin-panel .inbox-exp-table td:first-child { width: 1%; white-space: nowrap; }
+
+/* On a narrow screen each row is a block: its first cell is the title, the others read "header: value", and the row of headers is not drawn. */
+@media (max-width: 620px) {
+  .plugin-panel .inbox-exp-table,
+  .plugin-panel .inbox-exp-table tbody,
+  .plugin-panel .inbox-exp-table tr,
+  .plugin-panel .inbox-exp-table th,
+  .plugin-panel .inbox-exp-table td { display: block; width: auto; }
+  .plugin-panel .inbox-exp-table thead { display: none; }
+  .plugin-panel .inbox-exp-table tr { padding: 8px 0; border-top: 1px solid var(--border); }
+  .plugin-panel .inbox-exp-table th,
+  .plugin-panel .inbox-exp-table td { padding: 1px 0; border-top: none; }
+  .plugin-panel .inbox-exp-table tbody th { color: var(--ink); font-weight: 650; white-space: normal; overflow-wrap: anywhere; }
+  .plugin-panel .inbox-exp-table td { font-size: 13px; overflow-wrap: anywhere; }
+  .plugin-panel .inbox-exp-table td::before { content: attr(data-label) ": "; color: var(--ink-3); }
+}

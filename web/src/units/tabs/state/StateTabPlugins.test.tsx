@@ -69,6 +69,29 @@ describe('a unit’s plugin panels on its 状態 tab', () => {
     expect(uptime.queryByText('A page')).not.toBeInTheDocument()
   })
 
+  it('give each cell of a table the header it answers to, so that a narrow screen can read "header: value"', async () => {
+    const parts = [{ type: 'table', columns: ['Repository', 'Alerts', 'Updates'], rows: [['acme-py', 'off', '5 open']] }]
+    open('app', { unitPanels: withState({ parts }) })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByText('off')).toHaveAttribute('data-label', 'Alerts')
+    expect(uptime.getByText('5 open')).toHaveAttribute('data-label', 'Updates')
+  })
+
+  it('draw the tone the node gave a text and a cell, and none where it gave none', async () => {
+    const parts = [
+      { type: 'text', text: '3 break a rule.', tone: 'warn' },
+      { type: 'text', text: 'All is read.' },
+      { type: 'table', columns: ['Repository', 'Alerts'], rows: [['acme-py', 'off'], ['acme-js', 'none']], tones: [{ row: 0, column: 1, tone: 'warn' }, { row: 1, column: 1, tone: 'good' }] },
+    ]
+    open('app', { unitPanels: withState({ parts }) })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByText('3 break a rule.')).toHaveClass('is-warn')
+    expect(uptime.getByText('All is read.')).not.toHaveClass('is-warn', 'is-good')
+    expect(uptime.getByText('off')).toHaveClass('is-warn')
+    expect(uptime.getByText('none')).toHaveClass('is-good')
+    expect(uptime.getByText('acme-py').closest('th')).not.toHaveClass('is-warn')
+  })
+
   it('say it in Japanese', async () => {
     open('app', { unitPanels: [own] }, 'ja')
     const uptime = await panel('Uptime')

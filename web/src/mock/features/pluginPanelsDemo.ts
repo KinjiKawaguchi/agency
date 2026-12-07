@@ -17,8 +17,19 @@ export const MAINTENANCE_PANELS: readonly unknown[] = [
     state: 'ok',
     readAt: '2026-11-24T11:30:00Z',
     parts: [
-      { type: 'text', text: '4 repositories, 3 of them break a rule.' },
-      { type: 'table', columns: ['Repository', 'Vulnerability alerts', 'Dependency updates', 'Last update'], rows: REPOSITORIES.map((row) => [...row]) },
+      { type: 'text', text: '4 repositories, 3 of them break a rule.', tone: 'warn' },
+      { type: 'table', columns: ['Repository', 'Vulnerability alerts', 'Dependency updates', 'Last update'], rows: REPOSITORIES.map((row) => [...row]),
+        tones: [
+          { row: 0, column: 1, tone: 'warn' },
+          { row: 0, column: 2, tone: 'warn' },
+          { row: 1, column: 1, tone: 'warn' },
+          { row: 1, column: 2, tone: 'good' },
+          { row: 2, column: 1, tone: 'warn' },
+          { row: 2, column: 2, tone: 'warn' },
+          { row: 3, column: 1, tone: 'good' },
+          { row: 3, column: 2, tone: 'warn' },
+        ],
+      },
     ],
     rules: [
       { rule: 'alerts', label: 'No critical or high vulnerability alerts', kind: 'atMost', unit: 'count', state: 'broken', measure: '1', limit: '0' },
