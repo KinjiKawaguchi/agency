@@ -15,7 +15,7 @@ extension Ja.Talk.Refusal {
 
         /// With one device to add it again from, the question names it; with several the person picks the one that is at hand.
         public static func isAtHand(_ name: String) -> String { "\(name) は、いま、手元にありますか" }
-        public static let whichIsAtHand = "いま、手元にあるのは、どれですか"
+        public static let whichIsAtHand = "いま手元にあるのはどれですか"
         public static let yes = "あります"
         public static let no = "ありません"
         public static let noneAtHand = "どれも、手元にありません"

@@ -13,7 +13,7 @@ struct CustodyFixWordsTests {
         #expect(Fix.why(phone) == "この iPhone の鍵は、ファイルに置かれています。このチームがメッセージを受け取るのは、鍵をハードウェアに置いたブラウザやアプリからだけです。")
         #expect(Fix.how(phone) == "直すには、この iPhone を一度外して、ほかのブラウザかアプリから、もう一度追加します。まず、そのブラウザかアプリがあるか見ます。")
         #expect(Fix.isAtHand("iPad") == "iPad は、いま、手元にありますか" && Fix.yes == "あります" && Fix.no == "ありません")
-        #expect(Fix.whichIsAtHand == "いま、手元にあるのは、どれですか" && Fix.noneAtHand == "どれも、手元にありません")
+        #expect(Fix.whichIsAtHand == "いま手元にあるのはどれですか" && Fix.noneAtHand == "どれも、手元にありません")
     }
 
     @Test("when it is not the time to remove it: the title, why, what still works, and where to come back from")
