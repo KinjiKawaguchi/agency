@@ -63,8 +63,8 @@ class AppleBuildWorkflow(unittest.TestCase):
             self.assertRegex(job['runs-on'], r'^(macos|xcode)-[a-z0-9.-]+$')
 
     def test_both_apps_are_built_on_their_own_legs_and_one_leg_does_not_stop_the_other(self) -> None:
-        self.assertEqual(sorted(self.jobs), ['build', 'build-latest', 'build-xcode-27'])
-        for name, job in self.jobs.items():
+        self.assertEqual(sorted(self.jobs), ['build', 'build-latest', 'build-xcode-27', 'launch-xcode-27'])
+        for name, job in ((name, job) for name, job in self.jobs.items() if name != 'launch-xcode-27'):
             self.assertEqual(job['strategy']['matrix'], {'app': ['ios', 'mac']})
             self.assertIs(job['strategy']['fail-fast'], False)
             action = job['steps'][1]
@@ -177,6 +177,55 @@ class PackageOnXcode27(unittest.TestCase):
     def test_the_label_is_known_to_actionlint(self) -> None:
         text = (ROOT / '.github' / 'actionlint.yaml').read_text()
         self.assertIn('- xcode-27', text)
+
+
+class LaunchOnXcode27(unittest.TestCase):
+    """The apps started on the image of Xcode 27, each night and by hand (agency#1487)."""
+
+    def setUp(self) -> None:
+        self.job = load('apple-build.yml')['jobs']['launch-xcode-27']
+        self.steps = self.job['steps']
+        self.text = '\n'.join(step.get('run', '') for step in self.steps)
+
+    def test_it_runs_each_night_and_by_hand_on_the_image_of_xcode_27_and_on_no_pull_request(self) -> None:
+        self.assertEqual(self.job['runs-on'], 'xcode-27')
+        for event, runner, expected in (('schedule', None, True), ('workflow_dispatch', 'xcode-27', True), ('workflow_dispatch', 'macos-latest', False),
+                                        ('workflow_dispatch', 'macos-15', False), ('pull_request', 'macos-15', False)):
+            self.assertEqual(evaluate(self.job['if'], event, runner), expected, (event, runner))
+
+    def test_both_apps_are_built_with_xcode_27_before_they_are_started(self) -> None:
+        builds = [step for step in self.steps if step.get('uses') == './.github/actions/build-apple-app']
+        self.assertEqual([step['with'] for step in builds], [{'app': 'ios', 'xcode': '27'}, {'app': 'mac', 'xcode': '27'}])
+        self.assertLess(self.steps.index(builds[0]), next(i for i, step in enumerate(self.steps) if step.get('name') == 'Start the iPhone app in a simulator'))
+        self.assertLess(self.steps.index(builds[1]), next(i for i, step in enumerate(self.steps) if step.get('name') == 'Start the Mac app'))
+
+    def test_the_built_iphone_app_must_hold_its_scene_manifest_and_be_linked_against_an_ios_27_sdk(self) -> None:
+        self.assertIn("Print :UIApplicationSceneManifest", self.text)
+        self.assertIn('vtool -show-build', self.text)
+        self.assertIn("grep -Eq 'sdk 27\\.'", self.text)
+
+    def test_the_iphone_app_is_started_in_an_ios_27_simulator_and_must_still_run_after_ten_seconds(self) -> None:
+        self.assertIn('"iOS-27" in runtime', self.text)
+        self.assertIn('"Duo" not in device["name"]', self.text, 'a model with two displays cannot be photographed without choosing one')
+        for command in ('xcrun simctl boot', 'xcrun simctl install', 'xcrun simctl launch', 'xcrun simctl io "$udid" screenshot', 'launchctl list'):
+            self.assertIn(command, self.text)
+        self.assertLess(self.text.index('xcrun simctl launch'), self.text.index('sleep 10'))
+        self.assertLess(self.text.index('sleep 10'), self.text.index('launchctl list'))
+        self.assertIn('is not running ten seconds after it was started', self.text)
+        self.assertIn("trap 'xcrun simctl shutdown", self.text)
+
+    def test_the_mac_app_must_still_run_after_ten_seconds_and_its_log_is_printed_between_stop_commands_when_it_does_not(self) -> None:
+        start = next(step['run'] for step in self.steps if step.get('name') == 'Start the Mac app')
+        self.assertLess(start.index('sleep 10'), start.index('kill -0 "$pid"'))
+        self.assertLess(start.index('echo "::stop-commands::$token"'), start.index('tail -n 30'))
+        self.assertLess(start.index('tail -n 30'), start.index('echo "::$token::"'))
+        self.assertIn('exit 1', start[start.index('else'):])
+
+    def test_the_first_screens_are_kept_as_an_artifact_even_when_a_step_failed(self) -> None:
+        upload = self.steps[-1]
+        self.assertRegex(upload['uses'], r'^actions/upload-artifact@[0-9a-f]{40}')
+        self.assertEqual(upload['if'], 'always()')
+        self.assertEqual(upload['with']['path'], '${{ runner.temp }}/shots')
 
 
 class PrYmlAppleBuild(unittest.TestCase):
