@@ -13,7 +13,7 @@ export const teamTalk = {
   signOn: 'To sign it, run this on the root key’s node, which asks for your presence:',
   copy: 'Copy',
   copied: 'Copied.',
-  refused: (reason: string) => `Not changed: ${reason}`,
+  notChanged: 'Not changed.',
   busy: 'The node is busy. Try again in a moment.',
 }
 

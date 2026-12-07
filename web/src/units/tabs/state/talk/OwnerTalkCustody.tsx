@@ -7,6 +7,7 @@ import { useApi } from '../../../../api/context'
 import { ApiError } from '../../../../api/errors'
 import { MalformedAnswer } from '../../../../api/malformedAnswer'
 import { meQuery } from '../../../../api/queries'
+import { writeFailureText } from '../../../../api/writeFailure'
 import { useI18n } from '../../../../i18n'
 import { completeOf } from '../../../../reading/reading'
 import { useRead } from '../../../../reading/useRead'
@@ -75,8 +76,7 @@ function TalkFailure({ error }: { error: Error | null }) {
   const { t } = useI18n()
   if (error === null) return null
   if (error instanceof ApiError && error.status === 503) return <p role="status" className="muted">{t.teamTalk.busy}</p>
-  const message = error instanceof ApiError && error.status >= 400 && error.status < 500 ? t.teamTalk.refused(error.message) : error.message
-  return <p role="alert">{message}</p>
+  return <p role="alert">{writeFailureText(t, t.teamTalk.notChanged, error)}</p>
 }
 
 /** The newest held change of who may write to `team`'s agents, from the owner's desk. */
