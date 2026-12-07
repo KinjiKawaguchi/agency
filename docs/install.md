@@ -737,7 +737,7 @@ Make a GitHub token that may read the Dependabot alerts and the pull requests of
 ]
 ```
 
-`repos` are at most 30 lines of `owner/name`, each at most 80 characters. The node refuses to start for one that is not, naming it. Restart the node, switch the plugin on (`POST /api/plugins/agency-maintenance/on`) and attach it to a unit. The token goes to `api.github.com` and to no other host, and it is in no log line, error or answer. `docs/data.md` says what the node sends, and `docs/protocol.md` ("Plugins") what the plugin answers.
+`repos` are at most 30 lines of `owner/name`, each at most 80 characters and none named twice (without regard to case). The node refuses to start for one that is not, naming it. Restart the node, switch the plugin on (`POST /api/plugins/agency-maintenance/on`) and attach it to a unit. The token goes to `api.github.com` and to no other host, and it is in no log line, error or answer. `docs/data.md` says what the node sends, and `docs/protocol.md` ("Plugins") what the plugin answers.
 
 
 ## Moving an org to units
