@@ -20,7 +20,7 @@ struct ShellScreen: View {
             TalkScreen(talk: talkKit, openConversation: Bindable(model.router).openConversation, onSignInAgain: signInAgain)
         case .organization:
             OrganizationScreen(
-                orgChart: session.orgChart, tickets: session.tickets, outcomes: session.outcomes, budgets: session.unitBudgets, talk: talkKit,
+                orgChart: session.orgChart, unitPage: session.unitPage, talk: talkKit,
                 unitToOpen: Bindable(model.router).unitToOpen, onOpenConversation: { model.router.showConversation($0) },
                 onOpenRequest: { model.router.openRequest($0) }, onOpenInbox: { model.router.openInbox() }, onSignInAgain: signInAgain
             )
