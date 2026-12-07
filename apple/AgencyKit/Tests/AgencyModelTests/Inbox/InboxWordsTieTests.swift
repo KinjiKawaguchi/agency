@@ -117,11 +117,14 @@ struct InboxWordsTieTests {
         #expect(Ja.Recent.refusedDetail("not yours to decide") == web)
     }
 
-    @Test("the confirmation's hint is the web's with Face ID where the web says the browser, the one difference of the words")
+    @Test("the confirmation's hint is the web's with the device's own confirmation where the web says the browser, the one difference of the words")
     func confirmHint() throws {
         let web = try #require(try WebWords.inbox().text("confirm.hint"))
-        #expect(Ja.InboxItem.confirmHint == web.replacingOccurrences(of: "このブラウザで署名してから", with: "Face ID で署名してから"))
-        #expect(Ja.InboxItem.confirmHint != web)
+        let protections: [KeyProtection] = [.faceID, .touchID, .faceIDOrPasscode, .touchIDOrPasscode, .passcode, .touchIDOrPassword]
+        for protection in protections {
+            #expect(Ja.InboxItem.confirmHint(protection) == web.replacingOccurrences(of: "このブラウザで", with: Ja.Key.by(protection)), "\(protection)")
+            #expect(Ja.InboxItem.confirmHint(protection) != web, "\(protection)")
+        }
     }
 
     @Test("the reading of the web's file sees a word, a word with holes, and a change")
