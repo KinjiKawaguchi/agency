@@ -147,6 +147,56 @@ describe('devices screen', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'The codes match: approve it' })).toBeEnabled())
   })
 
+  it('makes a new key when the node says this browser’s key was removed, warns about every org, and asks again with the new key', async () => {
+    const user = userEvent.setup()
+    const node = createMockNode()
+    const keyStore = memoryKeyStore()
+    const removed = (await browserKey(keyStore)).publicKey
+    const asked: string[] = []
+    // The node refuses the removed key with its code, as a node that has it in an org's revoked list does, and takes any other.
+    const client = createApiClient(async (request) => {
+      if (request.method === 'POST' && new URL(request.url, 'http://mock.local').pathname === '/api/devices/requests') {
+        const { publicKey } = (await request.clone().json()) as { publicKey: string }
+        asked.push(publicKey)
+        if (publicKey === removed) {
+          return new Response(JSON.stringify({ error: 'this device\'s key was removed from acme', code: 'deviceKeyRevoked' }), { status: 409, headers: { 'content-type': 'application/json' } })
+        }
+      }
+      return node.handle(request)
+    })
+    renderApp({ path: '/devices', node, keyStore, client })
+    await user.click(await screen.findByRole('button', { name: 'Add this device' }))
+    expect(await screen.findByText(/This browser’s key was removed from an org of your account/)).toBeInTheDocument()
+    expect(screen.getByText(/every org this browser was in has to add it again/)).toBeInTheDocument()
+    expect(screen.queryByText(/Could not ask the node/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add this device' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Make a new key for this browser' }))
+    await waitFor(async () => expect((await browserKey(keyStore)).publicKey).not.toBe(removed))
+    const fresh = await browserKey(keyStore)
+    await user.click(await screen.findByRole('button', { name: 'Add this device' }))
+    expect(await screen.findByText(/Waiting for you to approve this device/)).toBeInTheDocument()
+    expect(asked).toEqual([removed, fresh.publicKey])
+    expect(screen.getByLabelText('Pairing code of this device')).toHaveTextContent(fresh.pairingCode)
+  })
+
+  it('makes no new key for any other refusal of the request', async () => {
+    const user = userEvent.setup()
+    const node = createMockNode()
+    const keyStore = memoryKeyStore()
+    const held = (await browserKey(keyStore)).publicKey
+    const client = createApiClient(async (request) =>
+      request.method === 'POST' && new URL(request.url, 'http://mock.local').pathname === '/api/devices/requests'
+        ? new Response(JSON.stringify({ error: 'the device label is 1 to 80 characters', code: 'invalid' }), { status: 400, headers: { 'content-type': 'application/json' } })
+        : node.handle(request),
+    )
+    renderApp({ path: '/devices', node, keyStore, client })
+    await user.click(await screen.findByRole('button', { name: 'Add this device' }))
+    expect(await screen.findByText(/Could not ask the node/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Make a new key for this browser' })).not.toBeInTheDocument()
+    expect((await browserKey(keyStore)).publicKey).toBe(held)
+  })
+
   it('says why when the node refuses to add the device', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
