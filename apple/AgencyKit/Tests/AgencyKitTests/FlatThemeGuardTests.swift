@@ -56,8 +56,6 @@ struct FlatThemeGuardTests {
 
     /// The screens and pages that switch between views, each through `UnderlineTabs`, never a segmented picker or a pill.
     static let switches = [
-        "AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift",
-        "AgencyKit/Sources/AgencyUI/Costs/CostsContent.swift",
         "AgencyKit/Sources/AgencyUI/Evaluation/NodeSpeedView.swift",
         "AgencyKit/Sources/AgencyUI/Settings/VoiceLanguageTabs.swift",
     ]

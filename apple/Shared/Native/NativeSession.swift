@@ -43,7 +43,6 @@ final class NativeSession {
     /// Whether the home node sends the kinds the owner chose, or `nil` until it has answered the registration.
     private(set) var nodeSendsPushKinds: Bool?
     /// The funding sources and each team's token use, read from the same client.
-    let costs: CostsStore
     /// The subscriptions the home node runs on, for the home node's page of the settings.
     let nodeSubscriptions: NodeSubscriptionsStore
     /// How fast each team ships, and where its effort goes, read from the same client.
@@ -147,7 +146,6 @@ final class NativeSession {
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
         self.telemetry = telemetry
-        costs = CostsStore(source: cached)
         nodeSubscriptions = NodeSubscriptionsStore(source: client)
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
