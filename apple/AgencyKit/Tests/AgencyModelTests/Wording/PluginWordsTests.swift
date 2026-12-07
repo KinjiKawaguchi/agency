@@ -26,14 +26,22 @@ struct PluginWordsTests {
         #expect(units.entries["day"]?.template == Ja.Plugins.day)
     }
 
-    @Test("the words of the panels and of the sheets are those of the web's panel pull request, kept here until they are on main")
-    func panelsAndSheets() {
+    @Test("the words of the panels and of the sheets are the web's")
+    func panelsAndSheets() throws {
         typealias W = Ja.Plugins
-        #expect(W.from("App") == "App に付いています")
-        #expect(W.unread == "読めません" && W.kind == "プラグイン")
-        #expect(W.add == "＋ プラグインを足す" && W.addTitle == "プラグインを足す" && W.confirmAdd == "足す" && W.cancel == "やめる")
-        #expect(W.addIn("App") == "App に付けます。下の単位にも出ます。")
-        #expect(W.taken("リポジトリの状態") == "リポジトリの状態（付いています）")
-        #expect(W.addFailed == "プラグインを足せませんでした。" && W.detach == "外す" && W.detachFailed == "プラグインを外せませんでした。")
+        let web = try WebWords.named("unitPlugins")
+        let differences = web.mismatches([
+            ("from", ["App"], W.from("App")),
+            ("panel.kind", [], W.kind), ("panel.unread", [], W.unread),
+            ("panel.every.seconds", ["90"], "\(90) 秒ごと"), ("panel.every.minutes", ["5"], W.every(seconds: 300)), ("panel.every.hours", ["2"], W.every(seconds: 7_200)), ("panel.every.days", ["3"], W.every(seconds: 259_200)),
+            ("attach.add", [], W.add), ("attach.title", [], W.addTitle), ("attach.scope", ["App"], W.addIn("App")), ("attach.taken", ["P"], W.taken("P")),
+            ("attach.submit", [], W.confirmAdd), ("attach.cancel", [], W.cancel), ("attach.failed", [], W.addFailed),
+            ("attach.detach", [], W.detach), ("attach.detachFailed", [], W.detachFailed),
+        ])
+        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
+        // The web joins the rules' names with a full stop inside the template.
+        let rules = try #require(web.entries["panel.rules"]?.template.replacingOccurrences(of: "${labels.join('。')}", with: "A。B"))
+        #expect(W.rulesLine(["A", "B"]) == rules)
+        #expect(W.every(seconds: 90) == "90 秒ごと")
     }
 }
