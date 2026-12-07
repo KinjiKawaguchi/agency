@@ -89,6 +89,9 @@ describe('the features together', () => {
   })
 })
 
+/** The moment the activity feed is read at, an hour after its `since` below: the feed is built from `since` to the clock, so a test that reads the real clock costs more with every day that passes. */
+const feedClock = () => Date.parse('2026-11-25T12:00:00Z')
+
 /**
  * The features that are not a capability of the node: the owner's numbers and the activity feed. They say no capability, and while they are off their routes
  * answer with the node's own words, so what they have in common is held here, as the others' is held above.
@@ -102,7 +105,7 @@ const WITHOUT_CAPABILITY = [
 describe.each(WITHOUT_CAPABILITY)('the $name feature of the mock node, which is no capability of the node', ({ options, off, fails, path, asked: askedOf, query }) => {
   it('says no capability, on or off, and answers its route when on', async () => {
     expect(capabilitiesOf(options)).toEqual([])
-    expect((await answerOf(ask(path), options))?.status).toBe(200)
+    expect((await answerOf(ask(path), { ...options, activityClock: feedClock }))?.status).toBe(200)
   })
 
   it('answers its route with the node’s words while it is off, and with the status it is made to fail with', async () => {
@@ -334,7 +337,6 @@ describe('the token use of a team, as the node reads it', () => {
 
 describe('the activity of a team, as the node reads it', () => {
   const since = '2026-11-25T11:00:00Z'
-  const clock = () => Date.parse('2026-11-25T12:00:00Z')
 
   it('refuses a team whose node has not been reached (503), and one that is not there (404 “No such team.”), before it looks at the route: whether the feed is on, off or failing', async () => {
     const [org, team] = UNREADABLE_TEAM.split('/')
@@ -347,13 +349,13 @@ describe('the activity of a team, as the node reads it', () => {
   })
 
   it('lets the agents of the org’s other teams write to a team’s, and not its own', async () => {
-    const node = createMockNode({ activity: true, activityClock: clock, now })
+    const node = createMockNode({ activity: true, activityClock: feedClock, now })
     const viewOf = async (team: string): Promise<TeamView> => ((await (await node.handle(ask(`/api/orgs/acme/teams/${team}/view`))).json()) as { view: TeamView }).view
     const [app, site] = [await viewOf('app'), await viewOf('site')]
     const outsiders = site.people.filter((person) => person.kind === 'agent').map((person) => person.id)
     const answer = await (await node.handle(ask(`/api/orgs/acme/teams/app/activity?since=${since}`))).json()
     expect(outsiders.length).toBeGreaterThan(0)
-    expect(answer).toEqual(activityFor(app, Date.parse(since), clock(), MAX_EVENTS, outsiders))
+    expect(answer).toEqual(activityFor(app, Date.parse(since), feedClock(), MAX_EVENTS, outsiders))
   })
 })
 
