@@ -14,6 +14,7 @@ import { metricsCalls } from '../../api/calls/metrics'
 import { outcomesCalls } from '../../api/calls/outcomes'
 import { pluginsCalls } from '../../api/calls/plugins'
 import { ticketsCalls } from '../../api/calls/tickets'
+import { unitPluginsCalls } from '../../api/calls/unitPlugins'
 import { usageCalls } from '../../api/calls/usage'
 import { at } from '../../api/routes'
 import { projectsProgressAt } from '../../mock/features/projectProgress'
@@ -90,6 +91,8 @@ export const SURFACES: readonly Surface[] = [
   },
   { name: 'progress', path: `/api/orgs/${ORG}/progress`, fixtures: [read('progress.sample.json')], run: (api) => fundingFor(api, ORG) },
   { name: 'plugins', path: '/api/plugins', fixtures: [(read('plugins.sample.json') as unknown as { list: Node }).list], run: (api) => api.calls(pluginsCalls).plugins() },
+  { name: 'unitPlugins', path: `/api/orgs/${ORG}/units/${TEAM}/plugins`, fixtures: [(read('plugins.sample.json') as unknown as { unit: Node }).unit], run: (api) => api.calls(unitPluginsCalls).unitPlugins(ORG, TEAM) },
+  { name: 'orgPlugins', path: `/api/orgs/${ORG}/plugins`, fixtures: [(read('plugins.sample.json') as unknown as { org: Node }).org], run: (api) => api.calls(unitPluginsCalls).orgPlugins(ORG) },
   { name: 'vapidKey', path: '/api/push/vapid', fixtures: [read('client/push-vapid.json')], run: (api) => api.vapidKey() },
   { name: 'pushSubscriptions', path: '/api/push/subscriptions', fixtures: [read('client/push-subscription-list.json')], run: (api) => api.calls(destinationCalls).pushSubscriptions() },
   { name: 'pushTokens', path: '/api/push/tokens', fixtures: [read('client/push-token-list.json')], run: (api) => api.calls(destinationCalls).pushTokens() },

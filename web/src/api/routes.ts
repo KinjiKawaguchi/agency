@@ -38,7 +38,7 @@ const isUnsafeSegment = (value: string): boolean => value === '' || value === '.
  * with no value, a value with no part, and a template that does not start with a method and `/api/` are mistakes of the code and throw. A
  * value that is empty, `.` or `..`, or text that cannot be written in an address, throws `UnsafeSegment`, whatever the route.
  */
-export function at<Route extends `${'GET' | 'POST' | 'DELETE'} /api/${string}`>(route: Route, values: Readonly<Record<string, Value>> = {}, query: Readonly<Record<string, Value | undefined>> = {}): Target<Route> {
+export function at<Route extends `${'GET' | 'POST' | 'PUT' | 'DELETE'} /api/${string}`>(route: Route, values: Readonly<Record<string, Value>> = {}, query: Readonly<Record<string, Value | undefined>> = {}): Target<Route> {
   const template = route.slice(route.indexOf(' ') + 1)
   const wanted = [...template.matchAll(/\{([a-z]+)\}/g)].map((found) => found[1] ?? '' /* stand-in-ok(index): a part found by the pattern has its name */)
   const given = Object.keys(values)
