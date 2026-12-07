@@ -71,7 +71,7 @@ async fn the_first_pass_only_records_what_waits() {
     register(&alice, json!({})).await;
     let pass = notify_waiting(&alice.node).await.unwrap();
     assert_eq!((pass.sent, woken(&alice)), (0, 0));
-    let state = alice.node.store().desk_refresh().expect("it is recorded");
+    let state = alice.node.store().desk_refresh().unwrap().expect("it is recorded");
     assert_eq!(state.waiting, vec!["acme/app/r-1".to_owned()]);
 }
 
@@ -90,7 +90,7 @@ async fn a_request_that_is_decided_wakes_the_iphones_once_the_floor_has_passed()
         "a request leaving the desk is not an alert"
     );
     assert_eq!(
-        alice.node.store().desk_refresh().unwrap().waiting,
+        alice.node.store().desk_refresh().unwrap().unwrap().waiting,
         Vec::<String>::new()
     );
     notify_waiting(&alice.node).await.unwrap();
@@ -163,7 +163,7 @@ async fn a_request_alert_that_reached_an_iphone_is_the_wake_and_no_push_follows(
     let pass = notify_waiting(&alice.node).await.unwrap();
     assert_eq!((pass.sent, alerts(&alice), woken(&alice)), (1, 1, 0));
     assert_eq!(
-        alice.node.store().desk_refresh().unwrap().waiting,
+        alice.node.store().desk_refresh().unwrap().unwrap().waiting,
         vec!["acme/app/r-1".to_owned(), "acme/app/r-2".to_owned()],
         "the alert counts as the wake: the desk it asked about is recorded"
     );
@@ -197,7 +197,7 @@ async fn with_no_iphone_registered_nothing_is_sent_and_the_desk_is_recorded_all_
     let pass = notify_waiting(&alice.node).await.unwrap();
     assert_eq!((woken(&alice), pass.failures.len()), (0, 0));
     assert_eq!(
-        alice.node.store().desk_refresh().unwrap().waiting,
+        alice.node.store().desk_refresh().unwrap().unwrap().waiting,
         Vec::<String>::new(),
         "an iPhone registered later is not woken for what happened before it"
     );
@@ -214,7 +214,7 @@ async fn a_push_that_fails_is_tried_again_after_the_floor_not_at_every_pass() {
     let failed = notify_waiting(&alice.node).await.unwrap();
     assert_eq!((woken(&alice), failed.failures.len()), (0, 1));
     assert_eq!(
-        alice.node.store().desk_refresh().unwrap().waiting,
+        alice.node.store().desk_refresh().unwrap().unwrap().waiting,
         vec!["acme/app/r-1".to_owned()],
         "the failed change is still pending"
     );
@@ -270,9 +270,9 @@ async fn an_iphone_apns_no_longer_accepts_is_removed_by_a_wake_too() {
         .gone
         .push(TOKEN_HEX.to_owned());
     notify_waiting(&alice.node).await.unwrap();
-    assert!(alice.node.store().push_tokens().is_empty());
+    assert!(alice.node.store().push_tokens().unwrap().is_empty());
     assert_eq!(
-        alice.node.store().desk_refresh().unwrap().waiting,
+        alice.node.store().desk_refresh().unwrap().unwrap().waiting,
         Vec::<String>::new(),
         "the token was the only one and is gone: nothing to wake, so it is recorded"
     );
@@ -293,7 +293,7 @@ async fn a_request_for_someone_else_is_not_the_owners_desk() {
     assert_eq!(woken(&alice), 1, "r-1 is bob's now: it left alice's desk");
     assert_eq!(alerts(&alice), 0, "and r-9 is bob's, so no alert");
     assert_eq!(
-        alice.node.store().desk_refresh().unwrap().waiting,
+        alice.node.store().desk_refresh().unwrap().unwrap().waiting,
         Vec::<String>::new()
     );
 }
@@ -360,7 +360,7 @@ async fn a_node_upgraded_with_no_record_of_the_desk_records_it_and_wakes_nothing
         .store()
         .save_notified(&["acme/app/r-1".to_owned()])
         .unwrap();
-    assert!(alice.node.store().desk_refresh().is_none());
+    assert!(alice.node.store().desk_refresh().unwrap().is_none());
     pass_after(&alice, 60);
     decide(&memory, "r-1");
     notify_waiting(&alice.node).await.unwrap();
@@ -370,7 +370,7 @@ async fn a_node_upgraded_with_no_record_of_the_desk_records_it_and_wakes_nothing
         "what happened before there was a record is not announced"
     );
     assert_eq!(
-        alice.node.store().desk_refresh().unwrap().waiting,
+        alice.node.store().desk_refresh().unwrap().unwrap().waiting,
         Vec::<String>::new(),
         "the desk is recorded as it is now"
     );

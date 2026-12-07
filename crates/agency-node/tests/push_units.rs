@@ -207,6 +207,7 @@ async fn a_node_that_never_told_of_agents_versions_records_those_there_and_tells
         .store()
         .notified()
         .unwrap()
+        .unwrap()
         .into_iter()
         .filter(|key| key != "baseline/unit" && !key.starts_with("unit/"))
         .collect();

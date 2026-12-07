@@ -161,7 +161,7 @@ async fn a_hosted_members_sign_in_and_push_registrations_go_with_it() {
         "the record is dropped"
     );
     assert!(
-        alice.node.store().push_tokens().is_empty(),
+        alice.node.store().push_tokens().unwrap().is_empty(),
         "and its app's token"
     );
     assert!(current(&alice).body.revoked.contains(&laptop.public()));

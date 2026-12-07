@@ -735,40 +735,40 @@ impl ShipLedger for DataDir {
 }
 
 impl PushStore for DataDir {
-    fn push_tokens(&self) -> Vec<PushToken> {
-        read_json(&self.0.join("push-tokens.json")).unwrap_or_default()
+    fn push_tokens(&self) -> Result<Vec<PushToken>> {
+        Ok(read_one_strict(&self.0.join("push-tokens.json"))?.unwrap_or_default())
     }
 
     fn save_push_tokens(&self, tokens: &[PushToken]) -> Result<()> {
         write_json(&self.0.join("push-tokens.json"), tokens)
     }
 
-    fn push_retries(&self) -> Vec<Retry> {
-        read_json(&self.0.join("push-retries.json")).unwrap_or_default()
+    fn push_retries(&self) -> Result<Vec<Retry>> {
+        Ok(read_one_strict(&self.0.join("push-retries.json"))?.unwrap_or_default())
     }
 
     fn save_push_retries(&self, retries: &[Retry]) -> Result<()> {
         write_json(&self.0.join("push-retries.json"), retries)
     }
 
-    fn web_subscriptions(&self) -> Vec<WebSubscription> {
-        read_json(&self.0.join("web-push-subscriptions.json")).unwrap_or_default()
+    fn web_subscriptions(&self) -> Result<Vec<WebSubscription>> {
+        Ok(read_one_strict(&self.0.join("web-push-subscriptions.json"))?.unwrap_or_default())
     }
 
     fn save_web_subscriptions(&self, subscriptions: &[WebSubscription]) -> Result<()> {
         write_json(&self.0.join("web-push-subscriptions.json"), subscriptions)
     }
 
-    fn notified(&self) -> Option<Vec<String>> {
-        read_json(&self.0.join("notified.json"))
+    fn notified(&self) -> Result<Option<Vec<String>>> {
+        read_one_strict(&self.0.join("notified.json"))
     }
 
     fn save_notified(&self, keys: &[String]) -> Result<()> {
         write_json(&self.0.join("notified.json"), keys)
     }
 
-    fn desk_refresh(&self) -> Option<agency_core::push::DeskRefresh> {
-        read_json(&self.0.join("desk-refresh.json"))
+    fn desk_refresh(&self) -> Result<Option<agency_core::push::DeskRefresh>> {
+        read_one_strict(&self.0.join("desk-refresh.json"))
     }
 
     fn save_desk_refresh(&self, state: &agency_core::push::DeskRefresh) -> Result<()> {

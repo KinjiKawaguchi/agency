@@ -104,6 +104,13 @@ fn check_push_retries(store: &dyn PushStore, data: &Path) -> Result<(), String> 
         .ok_or("push-retries.json is not a list")?;
     let read: Vec<Value> = store
         .push_retries()
+        .map_err(|error| {
+            format!(
+                "push-retries.json holds {} retries and the node reads none: {}",
+                written.len(),
+                error.message
+            )
+        })?
         .iter()
         .map(|retry| serde_json::to_value(retry).unwrap())
         .collect();
@@ -262,7 +269,7 @@ const V0_4_0_RETRY: &str = r#"[{
 fn a_retry_v0_4_0_wrote_is_read() {
     let result = damaged("alice", |data| {
         std::fs::write(data.join("push-retries.json"), V0_4_0_RETRY).unwrap();
-        let retries = DataDir::new(data.to_owned()).push_retries();
+        let retries = DataDir::new(data.to_owned()).push_retries().unwrap();
         assert_eq!(retries.len(), 1);
         assert_eq!(retries[0].key, "acme/app/request-1");
         assert_eq!(

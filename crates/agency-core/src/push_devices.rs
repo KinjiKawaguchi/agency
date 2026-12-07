@@ -123,12 +123,12 @@ pub(crate) fn drop_removed_devices(node: &Node) -> Result<()> {
         Ok(device.filter(|_| !is_current))
     };
     let mut dropped: BTreeMap<Id, Dropped> = BTreeMap::new();
-    for one in node.store().push_tokens() {
+    for one in node.store().push_tokens()? {
         if let Some(device) = removed(one.guest, one.device)? {
             dropped.entry(device).or_default().tokens.push(one.token);
         }
     }
-    for one in node.store().web_subscriptions() {
+    for one in node.store().web_subscriptions()? {
         if let Some(device) = removed(one.guest, one.device)? {
             dropped
                 .entry(device)
