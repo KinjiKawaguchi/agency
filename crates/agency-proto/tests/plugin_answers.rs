@@ -520,3 +520,61 @@ fn a_bad_answer_is_told_in_the_node_s_own_words_never_with_a_text_of_the_answer(
         );
     }
 }
+
+fn with_items(items: Vec<Value>) -> Value {
+    json!({ "parts": [], "measures": [{ "id": "m", "value": "1", "items": items }] })
+}
+
+fn item(name: &str) -> Value {
+    json!({ "name": name, "value": "1" })
+}
+
+#[test]
+fn a_measures_items_are_taken_at_fifty_and_a_name_at_eighty_characters_and_refused_one_over() {
+    let fifty: Vec<Value> = (0..50).map(|n| item(&format!("repo-{n}"))).collect();
+    let answer = read(with_items(fifty.clone())).unwrap();
+    assert_eq!(answer.measures[0].items.len(), 50);
+    let mut fifty_one = fifty;
+    fifty_one.push(item("repo-50"));
+    assert!(matches!(
+        read(with_items(fifty_one)),
+        Err(BadAnswer::OverLimit(_))
+    ));
+    assert!(read(with_items(vec![item(&"a".repeat(80))])).is_ok());
+    assert!(matches!(
+        read(with_items(vec![item(&"a".repeat(81))])),
+        Err(BadAnswer::OverLimit(_))
+    ));
+    assert!(matches!(
+        read(with_items(vec![item("")])),
+        Err(BadAnswer::OverLimit(_))
+    ));
+}
+
+#[test]
+fn an_item_given_twice_under_a_measure_makes_the_answer_bad_and_the_same_name_under_two_measures_does_not(
+) {
+    assert!(matches!(
+        read(with_items(vec![item("a"), item("a")])),
+        Err(BadAnswer::Malformed(_))
+    ));
+    let two = json!({ "parts": [], "measures": [
+        { "id": "m", "value": "1", "items": [item("a")] },
+        { "id": "n", "value": "1", "items": [item("a")] },
+    ] });
+    assert!(read(two).is_ok());
+}
+
+#[test]
+fn an_items_name_is_made_printable_and_a_name_that_is_the_key_makes_the_answer_bad() {
+    let answer = read(with_items(vec![item("acme/\u{202e}web")])).unwrap();
+    assert!(answer.measures[0].items[0]
+        .name
+        .chars()
+        .all(|c| !c.is_control()));
+    assert_ne!(answer.measures[0].items[0].name, "acme/\u{202e}web");
+    assert!(matches!(
+        read(with_items(vec![item(KEY)])),
+        Err(BadAnswer::KeyInAnswer)
+    ));
+}
