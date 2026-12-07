@@ -49,14 +49,25 @@ struct EvaluationWireTests {
         #expect(evaluation.unavailable == [TeamUnavailable(team: "ops", reason: "the team's node could not be reached")])
     }
 
-    @Test("a type the node leaves out counts as 0, and a list that is missing is empty")
+    @Test("a type the node leaves out counts as 0, a list that is missing is empty, and a cost that is left out is not known")
     func missing() throws {
         let evaluation = try decode(answer(team: #"{"team":"app","from":"2026-11-11","until":"2026-11-24","summary":{"merged":{"feat":2},"mainRedSeconds":0,"longestRedSeconds":0,"reverts":0},"byDay":[{"date":"2026-11-24"}]}"#))
         let team = evaluation.teams[0]
         #expect(team.summary.merged == MergedCounts(feat: 2))
         #expect(team.byDay[0].merged.total == 0)
         #expect(team.byDay[0].prLeadSeconds.isEmpty)
-        #expect(team.byDay[0].costUsd == 0)
+        #expect(team.byDay[0].costUsd == nil, "a cost the node leaves out is not known, never 0")
+    }
+
+    @Test("a known cost of 0 is 0, and a team with no usage known has no cost per pull request")
+    func zeroAndUnknown() throws {
+        let summary = #""summary":{"merged":{"feat":1},"mainRedSeconds":0,"longestRedSeconds":0,"reverts":0,"costPerMergedPrUsd":0}"#
+        let known = try decode(answer(team: #"{"team":"app","from":"2026-11-11","until":"2026-11-24",\#(summary),"byDay":[{"date":"2026-11-24","costUsd":0}]}"#)).teams[0]
+        #expect(known.byDay[0].costUsd == 0)
+        #expect(known.summary.costPerMergedPrUsd == 0)
+        let unknown = try decode(answer(team: #"{"team":"app","from":"2026-11-11","until":"2026-11-24","summary":{"merged":{"feat":1},"mainRedSeconds":0,"longestRedSeconds":0,"reverts":0},"byDay":[{"date":"2026-11-24"}]}"#)).teams[0]
+        #expect(unknown.byDay[0].costUsd == nil)
+        #expect(unknown.summary.costPerMergedPrUsd == nil)
     }
 
     @Test("a number that is negative refuses the whole answer, wherever it is")
