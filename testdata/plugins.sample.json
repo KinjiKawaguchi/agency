@@ -49,8 +49,8 @@
   "org": {
     "org": "acme",
     "attachments": [
-      { "unit": "app", "plugin": "uptime", "state": "ok", "broken": 1, "unknown": 0 },
-      { "unit": "dev", "plugin": "uptime", "state": "unreadable", "broken": 0, "unknown": 1 }
+      { "unit": "app", "plugin": "uptime", "state": "ok", "broken": 1, "unknown": 0, "marked": true },
+      { "unit": "dev", "plugin": "uptime", "state": "unreadable", "broken": 0, "unknown": 1, "marked": false }
     ]
   },
   "unit": {

@@ -44,7 +44,7 @@ pub struct AttachmentOf {
 }
 
 impl AttachmentOf {
-    fn of(attachment: &PluginAttachment) -> Self {
+    pub(super) fn of(attachment: &PluginAttachment) -> Self {
         Self {
             org: attachment.org.clone(),
             unit: attachment.unit.clone(),

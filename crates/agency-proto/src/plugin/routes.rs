@@ -144,17 +144,21 @@ pub enum UnreadableReason {
     SettingsChanged,
 }
 
-/// An attachment of an org's plugin that is on, for the org tree: its panel's state and how many of its rules are
-/// broken and unknown.
+/// An attachment of an org's plugin that is on, for the org tree: its panel's state, how many of its rules are broken
+/// and unknown, and whether the tree marks its unit.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[ts(export, optional_fields)]
 pub struct OrgAttachment {
     pub unit: Id,
     pub plugin: Id,
     pub state: PanelState,
     pub broken: u32,
     pub unknown: u32,
+    /// Whether the org tree marks the unit: a rule is broken and the attachment's `onBroken` holds `mark`. The node
+    /// decides it, so that a mark is always the owner's choice; a client marks nothing when it is left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marked: Option<bool>,
 }
 
 /// `GET /api/orgs/<org>/plugins`.
