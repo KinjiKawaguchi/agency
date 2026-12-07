@@ -8,6 +8,8 @@ import { decisionsTaken, enrolBrowser, resetNode, trackErrors } from './helpers'
 
 const ALLOWED: ReadonlyArray<readonly [method: string, path: RegExp]> = [
   ['GET', /^\/api\/me$/],
+  // What the node takes (its capabilities), which the node serves a guest too: the devices section offers a rename only toward a node that takes one.
+  ['GET', /^\/api\/about$/],
   ['GET', /^\/api\/decisions$/],
   ['GET', /^\/api\/devices$/],
   ['POST', /^\/api\/devices\/(requests|changes)$/],

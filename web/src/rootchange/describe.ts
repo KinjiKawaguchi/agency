@@ -7,5 +7,6 @@ export function describeChange(change: HeldChange, text: Messages['desk']['rootC
   if (kind === 'addMember' && member !== undefined && label !== undefined) return text.addMember(label, member)
   if (kind === 'addDevice' && member !== undefined && label !== undefined) return text.addDevice(label, member)
   if (kind === 'removeDevice' && member !== undefined && device !== undefined) return text.removeDevice(device, member)
+  if (kind === 'renameDevice' && member !== undefined && device !== undefined && label !== undefined) return text.renameDevice(device, label, member)
   return change.what ?? text.unknownChange
 }

@@ -21,6 +21,7 @@ import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { isHeldFor } from '../rootchange/held'
 import { RemoveDevice } from './RemoveDevice'
+import { RenameDevice } from './RenameDevice'
 import { MISSING_ORGS_ID } from './missingOrgs'
 import { useOrgLabel } from './orgLabel'
 import { useDeviceKey, useReplaceDeviceKey } from './useDeviceKey'
@@ -262,6 +263,7 @@ function YourDevices({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceLi
             {device.publicKey === deviceKey.publicKey ? <span className="device-here">{t.devicesPage.thisOne}</span> : null}
             <span className="muted">{t.devicesPage.addedOn(fmt.dateTime(device.addedAt))}</span>
             <span className="muted">{device.custody === undefined ? t.deviceCustody.keptInUnstated(t.deviceCustody.where[custodyOf(device)]) : t.deviceCustody.keptIn(isCustody(device.custody) ? t.deviceCustody.where[device.custody] : printable(String(device.custody)))}</span>
+            <RenameDevice device={device} list={list} ownKey={deviceKey} />
             <RemoveDevice device={device} list={list} ownKey={deviceKey} />
           </li>
         ))}
