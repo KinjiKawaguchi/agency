@@ -472,7 +472,7 @@ async fn an_agents_key_that_takes_a_seat_out_ends_the_links_made_for_it() {
     })
     .unwrap();
     claims::seat_invite(&alice.node, &acme(), id("carol"), "carol@example.com").unwrap();
-    assert_eq!(alice.node.store().claims().len(), 1);
+    assert_eq!(alice.node.store().claims().unwrap().len(), 1);
 
     let removal = signed_by(&alice, &agent_key(), |body| {
         body.seats.retain(|one| one.id != id("carol"));
@@ -482,7 +482,7 @@ async fn an_agents_key_that_takes_a_seat_out_ends_the_links_made_for_it() {
     assert_eq!(status, StatusCode::OK, "{answer}");
     assert!(current(&alice).body.seats.is_empty(), "the seat is out");
     assert!(
-        alice.node.store().claims().is_empty(),
+        alice.node.store().claims().unwrap().is_empty(),
         "the link made for the seat ended with it"
     );
 }

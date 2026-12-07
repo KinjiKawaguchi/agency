@@ -48,23 +48,22 @@ fn hosted_keys(body: &OrgDefinition, seat: &Id) -> Vec<PublicKey> {
 }
 
 /// Ends every claim link made for `seat`, in whatever state it stands, except a claim a browser redeemed with one of
-/// `hosted_with`. The links are found from the claims themselves, not from the index of links by seat, which names one
-/// link and is written after it; the index keeps naming the claim that stays.
-fn end_for_seat(node: &Node, org: &Id, seat: &Id, hosted_with: &[PublicKey]) -> Result<()> {
-    let mut kept: Option<String> = None;
-    for (digest, record) in node.store().claims() {
+/// `hosted_with`. The links are found by reading every claim, so that a link that cannot be read stops the change
+/// instead of staying beside the new one.
+pub(crate) fn end_for_seat(
+    node: &Node,
+    org: &Id,
+    seat: &Id,
+    hosted_with: &[PublicKey],
+) -> Result<()> {
+    for (digest, record) in node.store().claims()? {
         if &record.org != org || &record.seat != seat {
             continue;
         }
         match &record.state {
-            ClaimState::Redeemed(redemption) if hosted_with.contains(&redemption.public_key) => {
-                kept = Some(digest);
-            }
+            ClaimState::Redeemed(redemption) if hosted_with.contains(&redemption.public_key) => {}
             _ => node.store().remove_claim(&digest)?,
         }
     }
-    match kept {
-        Some(digest) => node.store().save_claim_for_seat(org, seat, &digest),
-        None => node.store().remove_claim_for_seat(org, seat),
-    }
+    Ok(())
 }
