@@ -167,13 +167,15 @@ struct UnitTasksView: View {
         self.org = answer.org
         let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))
         self.scoped = scoped
-        items = UnitTaskItems.items(of: scoped.teams)
+        let made = UnitTaskItems.items(of: scoped.teams, nodes: UnitTaskItems.nodes(of: chart))
+        items = made
         _shown = State(initialValue: shown)
         _filters = State(initialValue: start?.filters ?? filters)
         _layout = State(initialValue: layout)
         _showDone = State(initialValue: showDone)
         _opened = State(initialValue: start?.task ?? opened)
-        _selected = State(initialValue: (start?.task ?? opened)?.key)
+        // An address names a task by the team it asks for, which may be any team that lists it: the row is the one the tab draws for it.
+        _selected = State(initialValue: (start?.task ?? opened).map { UnitTaskItems.taskKey(in: made.tasks, key: $0.key) })
         // Only a task opened from a page has a way back to it; a narrowing alone starts the tab where it is.
         _start = State(initialValue: start?.task == nil ? nil : start)
     }
@@ -183,7 +185,7 @@ struct UnitTasksView: View {
             switch opened.map(resolution) {
             case .shown(let task)?:
                 UnitTabScroll {
-                    UnitTaskDetailView(task: task, teamName: label(of: task.team), unanswered: scoped.unavailable.first { $0.team == task.team }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: close, backName: start?.backName ?? Ja.UnitTasks.Detail.back)
+                    UnitTaskDetailView(task: task, teamName: JaFormat.list(task.teams.map(label(of:))), unanswered: scoped.unavailable.first { task.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: close, backName: start?.backName ?? Ja.UnitTasks.Detail.back)
                         .onChange(of: task) { _, now in opened = now }
                 }
             case .closed?:
@@ -197,7 +199,7 @@ struct UnitTasksView: View {
 
     /// Whether the detail that is open is still there: a task that the whole answer for its team no longer has is gone, and one whose team did not answer stays as it was last read.
     private func resolution(of task: UnitTask) -> UnitTaskDetail.Resolution {
-        let answered = !scoped.unavailable.contains { $0.team == task.team }
+        let answered = task.teams.contains { team in !scoped.unavailable.contains { $0.team == team } }
         return UnitTaskDetail.resolve(key: task.key, in: items.tasks, lastRead: task, isWhole: isWhole && answered)
     }
 
