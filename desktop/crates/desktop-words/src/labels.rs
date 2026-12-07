@@ -521,10 +521,52 @@ impl Words {
         }
     }
 
+    pub const fn settings_button(self) -> &'static str {
+        match self {
+            Self::English => "Settings",
+            Self::Japanese => "設定",
+        }
+    }
+
+    pub const fn settings_title(self) -> &'static str {
+        match self {
+            Self::English => "Confirm before deciding",
+            Self::Japanese => "決める前の確認",
+        }
+    }
+
+    pub const fn settings_label(self) -> &'static str {
+        match self {
+            Self::English => "Ask for a confirmation before deciding",
+            Self::Japanese => "決める前に、確認の画面を出す",
+        }
+    }
+
+    pub const fn settings_on_note(self) -> &'static str {
+        match self {
+            Self::English => "Pressing Decide shows a confirmation.",
+            Self::Japanese => "「決める」を押すと、確認の画面が出ます。",
+        }
+    }
+
+    pub const fn settings_off_note(self) -> &'static str {
+        match self {
+            Self::English => "Pressing Decide signs and sends at once.",
+            Self::Japanese => "「決める」を押した瞬間に、署名して送ります。",
+        }
+    }
+
+    pub const fn settings_hint(self) -> &'static str {
+        match self {
+            Self::English => "It cannot be taken back once signed. Choosing “Do not ask again” in the confirmation turns this off.",
+            Self::Japanese => "署名のあとは取り消せません。インボックスで確認の画面の「次回から表示しない」を入れると、ここがオフになります。",
+        }
+    }
+
     pub const fn confirm_hint(self) -> &'static str {
         match self {
-            Self::English => "It is signed in this app, then sent to the team’s node. It cannot be taken back once signed.",
-            Self::Japanese => "このアプリで署名してから、チームのノードへ送ります。署名のあとは取り消せません。",
+            Self::English => "It is signed in this app, then sent to the team’s node. It cannot be taken back once signed. This is asked every time you decide, until you choose below not to be asked again.",
+            Self::Japanese => "このアプリで署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。",
         }
     }
 

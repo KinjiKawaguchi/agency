@@ -5,7 +5,8 @@ use super::InboxView;
 use agency_proto::{Envelope, Signed};
 use desktop_components::Prose;
 use desktop_decide::{
-    Deciding, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure, Signer, Stage,
+    Confirmation, Deciding, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure, Signer,
+    Stage,
 };
 use desktop_inbox::{ItemKey, RequestDetail};
 use gpui::{Div, div, prelude::*};
@@ -101,6 +102,7 @@ impl InboxView {
                     .text_color(muted)
                     .child(Prose::new(self.words.confirm_hint())),
             )
+            .child(self.skip_next_row(cx))
             .child(
                 div()
                     .flex()
@@ -152,6 +154,10 @@ impl InboxView {
         let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
             return;
         };
+        if self.is_skip_next_checked {
+            self.is_skip_next_checked = false;
+            self.set_confirmation(Confirmation::Skip, cx);
+        }
         let mut request = None;
         self.decisions = self.decisions.step(&key, |deciding| {
             let (deciding, asked) = deciding.confirm().ask_presence();
