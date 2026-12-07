@@ -40,8 +40,8 @@ struct ExplanationFiguresTests {
         #expect(ExplanationFigures.fill(value: -5, max: 100, items: items) == 0, "a bar never has a negative length")
     }
 
-    private let text = Explanation.Part.text(title: nil, text: "t")
-    private let table = Explanation.Part.table(title: nil, columns: ["", "a"], rows: [["r", "1"]], recommended: 1)
+    private let text = Explanation.Part.text(title: nil, text: "t", tone: nil)
+    private let table = Explanation.Part.table(title: nil, columns: ["", "a"], rows: [["r", "1"]], recommended: 1, tones: [])
     private let delta = Explanation.Part.delta(title: nil, rows: [])
     private let bars = Explanation.Part.bars(title: nil, items: [], decimals: 0, max: nil, unit: nil)
     private let checks = Explanation.Part.checklist(title: nil, items: [])

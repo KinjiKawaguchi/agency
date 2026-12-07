@@ -35,6 +35,8 @@ enum Theme {
     /// The light fill behind the selected row, a little of the accent.
     static let selectedFill = Color.accentColor.opacity(0.10)
     static let warning = Color.orange
+    /// What a plugin says is kept or well: green, as the mock draws it.
+    static let good = Color.green
     static let danger = Color.red
 }
 
