@@ -3,6 +3,7 @@
 // is not there: a member the type says is there must be, and be what the type says. The words of a closed set (a panel's state, a rule's kind) are only checked to be text: a node newer than
 // the page may say one the page does not know, and `panelRules.ts` says what the page does with it. A figure is the plugin's: `measure` and `limit` are kept as the node's text, never turned
 // into a number, and one that is left out stays left out. The words a plugin wrote (its name, what it reads, a rule's label) are printable, as every label from outside is.
+import type { Beyond } from '../../../bindings/Beyond'
 import type { OnBroken } from '../../../bindings/OnBroken'
 import type { OrgAttachment } from '../../../bindings/OrgAttachment'
 import type { OrgPlugins } from '../../../bindings/OrgPlugins'
@@ -21,7 +22,19 @@ import type { UnreadableReason } from '../../../bindings/UnreadableReason'
 import { printable } from '../shared/printable'
 import { anything, count, dict, flag, list, maybe, obj, reading, text, word } from './shape'
 
-const ruleShape = obj<PanelRule>({ rule: text, label: text, kind: word<RuleKind>(), unit: word<RuleUnit>(), state: word<RuleState>(), measure: maybe(text), limit: maybe(text) })
+/** The names of the items beyond a rule's limit, with how many there are in all: the node's, at most ten names. */
+const beyondShape = obj<Beyond>({ count, items: list(text) })
+
+const ruleShape = obj<PanelRule>({
+  rule: text,
+  label: text,
+  kind: word<RuleKind>(),
+  unit: word<RuleUnit>(),
+  state: word<RuleState>(),
+  measure: maybe(text),
+  limit: maybe(text),
+  beyond: maybe(beyondShape),
+})
 
 const panelShape = obj<Panel>({
   plugin: text,

@@ -10,8 +10,8 @@ use crate::node::Node;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::org::OrgDefinition;
 use agency_proto::plugin::{
-    evaluate, OnBroken, OrgAttachment, OrgPlugins, Panel, PanelRule, PanelState, PluginAttachment,
-    ReadAnswer, RuleSpec, RuleState, UnitPlugins, UnreadableReason,
+    beyond, evaluate, OnBroken, OrgAttachment, OrgPlugins, Panel, PanelRule, PanelState,
+    PluginAttachment, ReadAnswer, RuleSpec, RuleState, UnitPlugins, UnreadableReason,
 };
 use agency_proto::target::TargetValue;
 use agency_proto::Id;
@@ -193,6 +193,10 @@ fn panel_rule(
     let state = evaluate(rule, limit, answer);
     // A rule is `unknown` exactly when there is no such measure, so it never carries one.
     let measure = answer.and_then(|answer| answer.measure(&rule.measure));
+    // Only a broken rule names items, and only those of the measure it is broken by.
+    let beyond = (state == RuleState::Broken)
+        .then(|| beyond(rule, limit, answer))
+        .flatten();
     PanelRule {
         rule: rule.id.clone(),
         label: rule.label.clone(),
@@ -201,6 +205,7 @@ fn panel_rule(
         state,
         measure: measure.cloned(),
         limit: limit.cloned(),
+        beyond,
     }
 }
 
@@ -270,16 +275,59 @@ mod tests {
         };
         let answer = ReadAnswer {
             parts: vec![],
-            measures: vec![agency_proto::plugin::Measure {
-                id: Id::parse("open").unwrap(),
-                value: value("7"),
-            }],
+            measures: vec![agency_proto::plugin::Measure::new(
+                Id::parse("open").unwrap(),
+                value("7"),
+            )],
         };
         let shown = panel_rule(&rule, &attachment, Some(&answer));
         assert_eq!(
             (shown.state, shown.limit),
             (RuleState::Broken, Some(value("5")))
         );
+    }
+
+    #[test]
+    fn only_a_broken_rule_names_the_items_beyond_its_limit() {
+        use agency_proto::plugin::{Measure, MeasureItem, RuleKind, RuleUnit};
+        let value = |raw: &str| TargetValue::parse(raw).unwrap();
+        let rule = RuleSpec {
+            id: Id::parse("open").unwrap(),
+            label: "Open".into(),
+            kind: RuleKind::AtMost,
+            measure: Id::parse("open").unwrap(),
+            unit: RuleUnit::Count,
+            default: Some(value("5")),
+        };
+        let attachment = PluginAttachment {
+            org: Id::parse("acme").unwrap(),
+            unit: Id::parse("app").unwrap(),
+            plugin: Id::parse("deps").unwrap(),
+            settings: Default::default(),
+            limits: vec![],
+            on_broken: vec![],
+            every_seconds: 300,
+        };
+        let answer = |whole: &str| ReadAnswer {
+            parts: vec![],
+            measures: vec![
+                Measure::new(Id::parse("open").unwrap(), value(whole)).with_items(vec![
+                    MeasureItem::new("repo-a", value("9")),
+                    MeasureItem::new("repo-b", value("1")),
+                ]),
+            ],
+        };
+        let broken = panel_rule(&rule, &attachment, Some(&answer("7")));
+        assert_eq!(broken.state, RuleState::Broken);
+        let named = broken.beyond.expect("a broken rule names its items");
+        assert_eq!((named.count, named.items), (1, vec!["repo-a".to_owned()]));
+        let kept = panel_rule(&rule, &attachment, Some(&answer("3")));
+        assert_eq!(kept.state, RuleState::Ok);
+        assert_eq!(
+            kept.beyond, None,
+            "an item beyond the limit under a measure that keeps it"
+        );
+        assert_eq!(panel_rule(&rule, &attachment, None).beyond, None);
     }
 
     #[test]
