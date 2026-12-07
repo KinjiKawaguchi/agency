@@ -11,11 +11,14 @@ struct UnitGoalTab: View {
     let course: UnitGoals.Course
     let store: OutcomesStore?
     let org: String
+    /// The owner's plugins of the unit, whose rules it keeps; `nil` draws none.
+    let plugins: PluginsScope?
     private let unit: String
     private let tree: UnitTree
     private let labels: [String: String]
 
-    init(chart: OrgChartAnswer, unit: String, course: UnitGoals.Course, store: OutcomesStore?, org: String) {
+    init(chart: OrgChartAnswer, unit: String, course: UnitGoals.Course, store: OutcomesStore?, org: String, plugins: PluginsScope? = nil) {
+        self.plugins = plugins
         content = UnitGoals.body(of: unit, in: chart)
         self.course = course
         self.store = store
@@ -25,6 +28,12 @@ struct UnitGoalTab: View {
         labels = Dictionary(chart.units.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// The rules the unit's plugins keep, once they are read; none are drawn before that, or where the node serves none.
+    private func pluginRules() -> [PanelRules.RuleToKeep] {
+        guard let plugins, let rules = plugins.store.rules(of: unit, in: org) else { return [] }
+        return rules
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacing) {
@@ -32,13 +41,15 @@ struct UnitGoalTab: View {
                     Text(Ja.UnitGoal.title).font(.headline)
                     Text(Ja.UnitGoal.scope).font(.subheadline).foregroundStyle(.secondary).wrapping()
                 }
+                let rules = pluginRules()
                 switch content {
-                case .empty: GoalEmpty()
+                case .empty: if rules.isEmpty { GoalEmpty() }
                 case .goals(let goals):
                     if course == .failed { Text(Ja.UnitGoal.numbersUnread).font(.subheadline).foregroundStyle(.secondary).wrapping() }
                     ForEach(goals) { GoalCard(goal: $0, course: course, store: store, org: org) }
                     if content.hasAbove { Text(Ja.UnitGoal.aboutAbove).font(.footnote).foregroundStyle(.secondary).wrapping() }
                 }
+                if let plugins, !rules.isEmpty { PluginRulesSection(rules: rules, hasTargets: content != .empty, label: plugins.label) }
                 if let store { UnitReadingsSection(content: store.unitReadings(of: org, unit: unit, tree: tree, labels: labels)) }
             }
             .padding(.horizontal, Theme.gutter)
@@ -46,6 +57,7 @@ struct UnitGoalTab: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .polling { if let store, await store.goalCourse(of: org) != .none { await store.refresh() } }
+        .polling { if let plugins { await plugins.store.refresh(org: plugins.org, unit: plugins.unit) } }
     }
 }
 

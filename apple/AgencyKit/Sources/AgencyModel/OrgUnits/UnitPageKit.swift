@@ -10,10 +10,13 @@ public struct UnitPageKit {
     public let outcomes: OutcomesStore?
     /// The weekly budget of each unit, which the 予算 tab draws; `nil` offers none.
     public let budgets: UnitBudgetKit?
+    /// The owner's plugins, which the 状態 and 目標 tabs and the tree's "!" draw; `nil` offers none.
+    public let plugins: UnitPluginsStore?
 
-    public init(tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetKit? = nil) {
+    public init(tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetKit? = nil, plugins: UnitPluginsStore? = nil) {
         self.tickets = tickets
         self.outcomes = outcomes
         self.budgets = budgets
+        self.plugins = plugins
     }
 }

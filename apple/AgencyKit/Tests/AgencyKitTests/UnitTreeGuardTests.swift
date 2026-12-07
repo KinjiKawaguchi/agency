@@ -68,7 +68,13 @@ struct UnitTreeGuardTests {
         ("UnitBudgetTab.swift", "case .loading: UnitBudgetLoading()", "the amounts are bars while the first read is awaited"),
         ("UnitsPage.swift", "if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain, start: taskStart(for: unit.id, chart: chart)) }", "the tasks tab draws the unit's tasks from the owner's tickets, entered from a member's page where it was"),
         ("UnitTasksTab.swift", "case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer, isWhole: !read.isStale, start: start, store: tickets)", "what was read is drawn, even when the last read failed"),
-        ("UnitsPage.swift", "if let unit { UnitGoalTab(chart: chart, unit: unit.id, course: outcomes?.goalCourse(of: org) ?? .none, store: outcomes, org: org) }", "the goal tab draws the unit's targets from the chart and the owner's numbers beside them from the same read as the results tab, and none where the org is not read"),
+        ("UnitsPage.swift", "if let unit { UnitGoalTab(chart: chart, unit: unit.id, course: outcomes?.goalCourse(of: org) ?? .none, store: outcomes, org: org, plugins: pluginsScope(org: org, unit: unit.id, tree: tree)) }", "the goal tab draws the unit's targets from the chart and the owner's numbers beside them from the same read as the results tab, and none where the org is not read"),
+        ("UnitsPage.swift", "isMarked: { plugins?.isMarked($0, in: org) == true },", "the tree marks a unit with \"!\" when the node says it is marked, and never by counting broken rules"),
+        ("UnitsPage.swift", "plugins: pluginsScope(org: org, unit: unit.id, tree: tree),", "the 状態 tab draws the plugins of the unit"),
+        ("UnitStateTab.swift", "if let plugins { UnitPluginPanels(store: plugins.store, org: plugins.org, unit: plugins.unit, label: plugins.label) }", "the plugin panels are drawn on the 状態 tab for the unit whose page it is"),
+        ("UnitGoalTab.swift", "case .empty: if rules.isEmpty { GoalEmpty() }", "a unit with no target that has rules to keep is not said to have no goal"),
+        ("UnitGoalTab.swift", "if let plugins, !rules.isEmpty { PluginRulesSection(rules: rules, hasTargets: content != .empty, label: plugins.label) }", "the rules the unit's plugins keep are drawn on the 目標 tab, apart from the targets"),
+        ("UnitTreeRows.swift", "if isMarked { RuleMark() }", "the mark is beside the name of a marked unit"),
         ("UnitGoalTab.swift", "if course == .failed { Text(Ja.UnitGoal.numbersUnread)", "numbers that could not be read are said once above the goals, and the targets stay"),
         ("UnitGoalTab.swift", ".polling { if let store, await store.goalCourse(of: org) != .none { await store.refresh() } }", "the owner's numbers are read again while the tab is open, and never asked for by a viewer the node refuses them to"),
         ("UnitGoalTab.swift", ".coveredWhenInactive()", "the owner's numbers are covered whenever the iPhone app is not in front"),
@@ -172,6 +178,14 @@ struct UnitTreeGuardTests {
                 #expect(!code.contains(forbidden), "\(file) draws \(forbidden): the head of a place is only its first row")
             }
         }
+    }
+
+    @Test("the plugin panels come first on the 状態 tab, above the participants, as on the web")
+    func panelsAboveParticipants() throws {
+        let code = try Self.code("UnitStateTab.swift")
+        let panels = try #require(code.range(of: "UnitPluginPanels(")?.lowerBound)
+        let participants = try #require(code.range(of: "UnitParticipantsView(")?.lowerBound)
+        #expect(panels < participants)
     }
 
     @Test("no state stands in for one the node did not give, and no zero for a count the node did not")
