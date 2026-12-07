@@ -6,7 +6,11 @@
 //! exited 0.
 //!
 //! The reaper runs between fork and exec of the node's process, so it makes only system calls and allocates nothing.
-//! It closes every descriptor it holds, so that the command's output ends when the command's processes have ended.
+//! It closes every descriptor but the standard three before it starts the command, among them the one through which the
+//! node's spawn learns that the exec was made: the spawn waits, on the thread that also runs the call's deadline, until
+//! every copy of it is closed, so a command that stopped the reaper first (`kill -STOP $PPID`) would hold the spawn and
+//! the deadline with it. It closes the standard three once the command has started, so that the command's output ends
+//! when the command's processes have ended.
 //! Where the reaper cannot be made (no subreaper, no list of a process's children), the command is not run.
 use std::io;
 use std::time::Duration;
@@ -70,6 +74,7 @@ fn become_reaper(bound: Option<libc::c_int>) -> io::Result<()> {
         return Err(io::Error::last_os_error());
     }
     let (signals, before) = blocked()?;
+    closed_above_standard(bound);
     // SAFETY: the process has one thread; the child only makes system calls before it execs.
     let command = unsafe { libc::fork() };
     if command < 0 {
@@ -78,15 +83,24 @@ fn become_reaper(bound: Option<libc::c_int>) -> io::Result<()> {
     if command == 0 {
         return as_the_command(&before);
     }
-    if !closed_from(0) {
-        for descriptor in 0..bound.unwrap_or(0) {
-            // SAFETY: closes this process's descriptors only; the reaper writes and reads none of them.
-            unsafe { libc::close(descriptor) };
-        }
+    for descriptor in 0..3 {
+        // SAFETY: closes this process's standard descriptors, which only the command uses.
+        unsafe { libc::close(descriptor) };
     }
     let code = reap(command, &signals);
     // SAFETY: ends the reaper without running anything of the node's process.
     unsafe { libc::_exit(code) }
+}
+
+/// Closes every descriptor above the standard three: with `close_range`, or one at a time up to `bound`. The command
+/// gets the standard three only (`descriptors`), so it loses none it would have had.
+fn closed_above_standard(bound: Option<libc::c_int>) {
+    if !closed_from(3) {
+        for descriptor in 3..bound.unwrap_or(0) {
+            // SAFETY: closes this process's descriptors only; the reaper writes and reads none of them.
+            unsafe { libc::close(descriptor) };
+        }
+    }
 }
 
 /// Closes every descriptor from `first` up with `close_range`; false where there is none (Linux before 5.9) or it is

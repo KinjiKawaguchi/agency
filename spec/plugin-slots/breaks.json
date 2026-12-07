@@ -28,5 +28,15 @@
         "    /\\ UNCHANGED slots\n"
       ]
     ]
+  },
+  {
+    "invariant": "NeverStuck",
+    "break": "a call whose command stops the reaper never ends: the spawn holds the thread its deadline runs on",
+    "edits": [
+      [
+        "End(c) ==\n    /\\ pc[c] = \"running\"\n",
+        "End(c) ==\n    /\\ pc[c] = \"running\"\n    /\\ c /= <<Twice, 2>>\n"
+      ]
+    ]
   }
 ]
