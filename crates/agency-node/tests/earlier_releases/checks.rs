@@ -206,6 +206,8 @@ fn check_invites(store: &dyn InviteStore, data: &Path) -> Result<(), String> {
     for path in json_files(&data.join("invites")) {
         store
             .load_invite(&stem(&path))
+            .ok()
+            .flatten()
             .ok_or_else(|| format!("the invite {} does not read", file_name(&path)))?;
     }
     Ok(())

@@ -13,12 +13,8 @@ struct UnitsPage: View {
     static let treeWidth: CGFloat = 340
 
     let store: OrgChartStore
-    /// The owner's tickets, which the タスク tab draws and which says whether the tab is offered.
-    let tickets: TicketsStore
-    /// The owner's numbers, which the 成果 tab draws and which says whether the tab is offered; `nil` offers none.
-    var outcomes: OutcomesStore?
-    /// The weekly budget of each unit, which the 予算 tab draws and which says whether the tab is offered; `nil` offers none.
-    var budgets: UnitBudgetKit?
+    /// What the tabs of a unit's page draw, and what says whether a tab is offered: the owner's tickets, numbers and budgets.
+    let unitPage: UnitPageKit
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
     /// Opens the requests of one team, from the count of the ones that wait for the viewer on the 状態 tab.
@@ -50,16 +46,14 @@ struct UnitsPage: View {
     ///   - tab: the tab of its page asked for, as an address would name it; `nil` opens the first the viewer has.
     ///   - toOpen: the unit a link names, which this page chooses (with its org) and then lets go of; `nil` names none.
     init(
-        store: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetKit? = nil, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
+        store: OrgChartStore, unitPage: UnitPageKit, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
         onOpenRequest: @escaping (String) -> Void = { _ in }, onOpenInbox: @escaping () -> Void = {},
         onOpenTeamDesk: @escaping (TeamScope) -> Void = { _ in }, onSignInAgain: @escaping () -> Void
     ) {
         self.onOpenRequest = onOpenRequest
         self.onOpenInbox = onOpenInbox
         self.store = store
-        self.tickets = tickets
-        self.outcomes = outcomes
-        self.budgets = budgets
+        self.unitPage = unitPage
         self.talk = talk
         self.toOpen = toOpen
         self.onOpenTeamDesk = onOpenTeamDesk
@@ -67,6 +61,10 @@ struct UnitsPage: View {
         _selected = State(initialValue: selected)
         _tab = State(initialValue: tab)
     }
+
+    private var tickets: TicketsStore { unitPage.tickets }
+    private var outcomes: OutcomesStore? { unitPage.outcomes }
+    private var budgets: UnitBudgetKit? { unitPage.budgets }
 
     /// What the tasks tab of a team opens on when it is entered from a member's page.
     private struct HeldStart: Equatable {

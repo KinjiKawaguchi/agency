@@ -636,9 +636,44 @@ async fn on_linux_a_command_that_maps_past_the_address_space_limit_fails() {
     assert_eq!(read.unwrap(), serde_json::from_str(ANSWER).unwrap());
 }
 
-#[tokio::test]
-async fn a_timed_out_command_is_reaped_before_the_call_returns() {
-    let bench = bench();
+/// How long a call whose command runs out of its second and does not stop may take to return: the second, the reaper's
+/// grace, and a wide margin for a loaded machine.
+const RETURNS_WITHIN: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// The number a command wrote to `file`, once it is there.
+fn written_pid(file: &Path) -> Option<rustix::process::Pid> {
+    let number: i32 = std::fs::read_to_string(file).ok()?.trim().parse().ok()?;
+    rustix::process::Pid::from_raw(number)
+}
+
+/// Runs `call` on a thread and a runtime of its own, and gives what it returns within `bound`; otherwise kills the
+/// process whose number is in `started` (so that nothing the test started outlives it) and fails. A call that blocks
+/// the thread it runs on (a spawn that does not return) also stops every timer of a runtime on that thread, so the
+/// bound is kept from another thread, and the test ends by itself whatever the code under it does.
+fn within<T: Send + 'static>(
+    bound: std::time::Duration,
+    started: &Path,
+    call: impl std::future::Future<Output = T> + Send + 'static,
+) -> T {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let _ = sender.send(runtime.block_on(call));
+    });
+    receiver.recv_timeout(bound).unwrap_or_else(|_| {
+        if let Some(pid) = written_pid(started) {
+            let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+        }
+        panic!("the call did not return within {bound:?}")
+    })
+}
+
+#[test]
+fn a_timed_out_command_is_reaped_before_the_call_returns() {
+    let bench = Arc::new(bench());
     // The process the node started, which writes its number: on Linux the reaper (the command's parent), which the
     // command stops, so that only the node's KILL after the reaper's grace ends it; elsewhere the command, which
     // ignores TERM, so that only the group's KILL ends it.
@@ -647,16 +682,15 @@ async fn a_timed_out_command_is_reaped_before_the_call_returns() {
     #[cfg(not(target_os = "linux"))]
     let script = "trap '' TERM\necho $$ > started\nexec sleep 30\n";
     let plugin = bench.plugin("stubborn", script, &[]);
-    let read = bench.runner.read(&plugin, &read_request()).await;
+    let file = bench.working("stubborn").join("started");
+    let read = within(RETURNS_WITHIN, &file, {
+        let bench = Arc::clone(&bench);
+        async move { bench.runner.read(&plugin, &read_request()).await }
+    });
     assert_eq!(read.unwrap_err(), PluginFailure::TimedOut);
-    let started: i32 = std::fs::read_to_string(bench.working("stubborn").join("started"))
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap();
+    let started = written_pid(&file).unwrap();
     // Asked at once: a process killed and not yet reaped is still in the process table, so a slot is given back only
     // after the reap.
-    let started = rustix::process::Pid::from_raw(started).unwrap();
     assert!(
         rustix::process::test_kill_process(started).is_err(),
         "the process the node started is not reaped when the call returns"
@@ -860,3 +894,6 @@ async fn five_slow_plugins_run_four_at_once_and_never_two_calls_of_one() {
     }
     assert_eq!(most, slots::MAX_CALLS);
 }
+
+#[cfg(target_os = "linux")]
+mod node_gone;

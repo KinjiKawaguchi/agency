@@ -198,7 +198,7 @@ proptest! {
         store.discard(&key).unwrap();
         for (op, name, user, secret) in fake.calls.lock().unwrap().iter() {
             prop_assert!(!name.contains(&token_text) && !user.contains(&token_text), "{op}");
-            prop_assert!(*op != "write" || secret == token_text.as_bytes());
+            prop_assert!(*op != "write" || !name.starts_with("agency-desktop-token:") || secret == token_text.as_bytes());
             prop_assert!(*op == "write" || secret.is_empty());
         }
     }
@@ -224,7 +224,15 @@ fn a_sign_in_keeps_its_token_in_the_platforms_store_and_a_later_read_uses_it() {
         &|_| (),
     )
     .unwrap();
-    assert_eq!(fake.kept.lock().unwrap().len(), 1);
+    assert_eq!(
+        fake.kept.lock().unwrap().len(),
+        2,
+        "the token and the pointer to its account"
+    );
+    assert_eq!(
+        store.account_of(&origin).unwrap().as_deref(),
+        Some(key.account())
+    );
     let transport = StoredTransport::open(&origin, store, key).unwrap().unwrap();
     let me = desktop_client::ReadClient::new(transport, identity)
         .me()
@@ -236,5 +244,111 @@ fn a_sign_in_keeps_its_token_in_the_platforms_store_and_a_later_read_uses_it() {
             .last()
             .unwrap()
             .contains(&format!("\r\ncf-access-token: {TOKEN}\r\n"))
+    );
+}
+
+#[test]
+fn the_account_last_kept_for_a_node_is_found_by_the_node_alone() {
+    let fake = Fake::default();
+    let store = CredentialStore::with_sandbox(fake.clone(), false);
+    let origin = NodeOrigin::new("https://home.example.com").unwrap();
+    assert_eq!(store.account_of(&origin).unwrap(), None);
+    store
+        .save(&key("https://home.example.com", "alice"), &token(TOKEN))
+        .unwrap();
+    assert_eq!(store.account_of(&origin).unwrap().as_deref(), Some("alice"));
+    store
+        .save(&key("https://home.example.com", "bob"), &token(TOKEN))
+        .unwrap();
+    assert_eq!(
+        store.account_of(&origin).unwrap().as_deref(),
+        Some("bob"),
+        "the last one kept"
+    );
+    let other = NodeOrigin::new("https://other.example.com").unwrap();
+    assert_eq!(
+        store.account_of(&other).unwrap(),
+        None,
+        "another node has its own"
+    );
+    for (_, name, user, secret) in fake.calls.lock().unwrap().iter() {
+        if name.starts_with("agency-desktop-account:") {
+            assert!(!secret.starts_with(b"eyJ"), "the pointer holds no token");
+            assert!(user.is_empty() || user == "agency-desktop");
+        }
+    }
+}
+
+#[test]
+fn forgetting_a_token_forgets_the_pointer_only_when_it_points_at_that_account() {
+    let store = CredentialStore::with_sandbox(Fake::default(), false);
+    let origin = NodeOrigin::new("https://home.example.com").unwrap();
+    let (alice, bob) = (
+        key("https://home.example.com", "alice"),
+        key("https://home.example.com", "bob"),
+    );
+    store.save(&alice, &token(TOKEN)).unwrap();
+    store.save(&bob, &token(TOKEN)).unwrap();
+    store.discard(&alice).unwrap();
+    assert_eq!(
+        store.account_of(&origin).unwrap().as_deref(),
+        Some("bob"),
+        "bob's pointer stays"
+    );
+    store.discard(&bob).unwrap();
+    assert_eq!(store.account_of(&origin).unwrap(), None);
+}
+
+#[test]
+fn a_token_whose_pointer_could_not_be_kept_is_taken_back() {
+    /// Writes the token and refuses the pointer.
+    struct NoPointer(Fake);
+    impl Credentials for NoPointer {
+        fn read(&self, name: &str) -> Result<Option<(String, Vec<u8>)>, CredentialsError> {
+            self.0.read(name)
+        }
+        fn write(&self, name: &str, user: &str, secret: &[u8]) -> Result<(), CredentialsError> {
+            if name.starts_with("agency-desktop-account:") {
+                Err(CredentialsError)
+            } else {
+                self.0.write(name, user, secret)
+            }
+        }
+        fn delete(&self, name: &str) -> Result<(), CredentialsError> {
+            self.0.delete(name)
+        }
+    }
+    let fake = Fake::default();
+    let store = CredentialStore::with_sandbox(NoPointer(fake.clone()), false);
+    let alice = key("https://home.example.com", "alice");
+    assert_eq!(store.save(&alice, &token(TOKEN)), Err(StoreError::Failed));
+    assert!(
+        fake.kept.lock().unwrap().is_empty(),
+        "no token that nothing would find"
+    );
+}
+
+#[test]
+fn a_pointer_that_is_not_an_account_is_not_handed_out_and_a_sandbox_has_none() {
+    let fake = Fake::default();
+    let store = CredentialStore::with_sandbox(fake.clone(), false);
+    let origin = NodeOrigin::new("https://home.example.com").unwrap();
+    let name = "agency-desktop-account:https://home.example.com";
+    for bytes in [
+        vec![0xff, 0xfe],
+        b"has a space".to_vec(),
+        Vec::new(),
+        "a".repeat(129).into_bytes(),
+    ] {
+        fake.kept
+            .lock()
+            .unwrap()
+            .insert(name.to_owned(), ("agency-desktop".to_owned(), bytes));
+        assert_eq!(store.account_of(&origin).err(), Some(StoreError::Failed));
+    }
+    let sandboxed = CredentialStore::with_sandbox(Fake::default(), true);
+    assert_eq!(
+        sandboxed.account_of(&origin).err(),
+        Some(StoreError::Unavailable)
     );
 }

@@ -420,8 +420,8 @@ impl PendingRootStore for DataDir {
 }
 
 impl InviteStore for DataDir {
-    fn load_invite(&self, digest: &str) -> Option<InviteRecord> {
-        read_json(&self.dir("invites").join(format!("{digest}.json")))
+    fn load_invite(&self, digest: &str) -> Result<Option<InviteRecord>> {
+        crate::strict_read::read_one_strict(&self.dir("invites").join(format!("{digest}.json")))
     }
 
     fn save_invite(&self, digest: &str, record: &InviteRecord) -> Result<()> {
@@ -429,19 +429,8 @@ impl InviteStore for DataDir {
     }
 
     /// Every file of `invites/`, named by the digest it holds.
-    fn invites(&self) -> Vec<(String, InviteRecord)> {
-        let Ok(entries) = fs::read_dir(self.dir("invites")) else {
-            return vec![];
-        };
-        entries
-            .flatten()
-            .filter_map(|entry| {
-                let path = entry.path();
-                let digest = path.file_stem()?.to_str()?.to_owned();
-                let is_json = path.extension().is_some_and(|ext| ext == "json");
-                is_json.then(|| read_json(&path).map(|record| (digest, record)))?
-            })
-            .collect()
+    fn invites(&self) -> Result<Vec<(String, InviteRecord)>> {
+        crate::strict_read::read_named_strict(&self.dir("invites"), |_| true)
     }
 }
 
@@ -565,8 +554,8 @@ impl GuestStore for DataDir {
     }
 
     /// `guests/notified/<sha256 of org/member>.json`.
-    fn guest_notified(&self, guest: &GuestRef) -> Option<Vec<String>> {
-        read_json(&self.guest_notified_path(guest))
+    fn guest_notified(&self, guest: &GuestRef) -> Result<Option<Vec<String>>> {
+        crate::strict_read::read_one_strict(&self.guest_notified_path(guest))
     }
 
     fn save_guest_notified(&self, guest: &GuestRef, keys: &[String]) -> Result<()> {

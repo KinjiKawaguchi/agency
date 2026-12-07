@@ -40,7 +40,7 @@ async fn the_owner_lists_the_open_invites_and_withdraws_one_by_its_id() {
     let first = invite(&alice.node, &acme(), None, Role::Member).unwrap();
     alice.clock.advance(agency_proto::clock::Duration::hours(1));
     let second = invite(&alice.node, &acme(), None, Role::Answerer).unwrap();
-    let listed = open_invites(&alice.node, &acme());
+    let listed = open_invites(&alice.node, &acme()).unwrap();
     assert_eq!(listed.len(), 2, "{listed:?}");
     assert_eq!(listed[0].role, Role::Member, "the one that ends first comes first");
     assert_eq!(listed[1].role, Role::Answerer);
@@ -50,14 +50,14 @@ async fn the_owner_lists_the_open_invites_and_withdraws_one_by_its_id() {
     let gone = withdraw_invite(&alice.node, &acme(), &listed[1].id).await.unwrap();
     assert_eq!(gone.invite, listed[1]);
     assert_eq!(gone.held_join, None);
-    let left = open_invites(&alice.node, &acme());
+    let left = open_invites(&alice.node, &acme()).unwrap();
     assert_eq!(left, vec![listed[0].clone()]);
 
     let bob = node("bob", memory_runtime().0).await;
     bob.clock.advance(agency_proto::clock::Duration::hours(1));
     assert!(join(&bob.node, &second, |_| true).await.is_err(), "the one by its id is withdrawn");
     join(&bob.node, &first, |_| true).await.unwrap();
-    assert!(open_invites(&alice.node, &acme()).is_empty(), "an invite that was used is not open");
+    assert!(open_invites(&alice.node, &acme()).unwrap().is_empty(), "an invite that was used is not open");
 }
 
 /// The listing is ordered by when the invites end, not by the order the files are read in: with eight invites a
@@ -69,7 +69,7 @@ async fn the_open_invites_come_soonest_to_end_first() {
         invite(&alice.node, &acme(), None, Role::Member).unwrap();
         alice.clock.advance(agency_proto::clock::Duration::minutes(1));
     }
-    let listed = open_invites(&alice.node, &acme());
+    let listed = open_invites(&alice.node, &acme()).unwrap();
     assert_eq!(listed.len(), 8);
     assert!(listed.windows(2).all(|pair| pair[0].expires_at < pair[1].expires_at), "{listed:?}");
 }
@@ -79,7 +79,7 @@ async fn an_invite_that_has_ended_is_not_open_and_cannot_be_withdrawn() {
     let (alice, _) = alice().await;
     let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
     alice.clock.advance(agency_proto::clock::Duration::days(8));
-    assert!(open_invites(&alice.node, &acme()).is_empty());
+    assert!(open_invites(&alice.node, &acme()).unwrap().is_empty());
     let refused = withdraw_invite(&alice.node, &acme(), &code_of(&link)).await.unwrap_err();
     assert_eq!(refused.kind, ErrorKind::NotFound, "{refused:?}");
 }
@@ -89,7 +89,7 @@ async fn what_is_not_an_open_invite_of_the_org_is_not_withdrawn() {
     let (alice, _) = alice().await;
     let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
     let code = code_of(&link);
-    let id_of = open_invites(&alice.node, &acme())[0].id.clone();
+    let id_of = open_invites(&alice.node, &acme()).unwrap()[0].id.clone();
     for unknown in ["no-such-code", "abc", "0123456789ab", ""] {
         let refused = withdraw_invite(&alice.node, &acme(), unknown).await.unwrap_err();
         assert_eq!(refused.kind, ErrorKind::NotFound, "{unknown:?}: {refused:?}");
@@ -99,7 +99,7 @@ async fn what_is_not_an_open_invite_of_the_org_is_not_withdrawn() {
     let elsewhere = invite(&alice.node, &id("beta"), None, Role::Member).unwrap();
     let refused = withdraw_invite(&alice.node, &acme(), &code_of(&elsewhere)).await.unwrap_err();
     assert_eq!(refused.kind, ErrorKind::NotFound, "{refused:?}");
-    assert_eq!(open_invites(&alice.node, &id("beta")).len(), 1);
+    assert_eq!(open_invites(&alice.node, &id("beta")).unwrap().len(), 1);
 
     withdraw_invite(&alice.node, &acme(), &code).await.unwrap();
     let again = withdraw_invite(&alice.node, &acme(), &code).await.unwrap_err();
@@ -119,7 +119,7 @@ async fn an_id_that_two_invites_share_names_neither_and_only_the_root_withdraws(
     let (alice, _) = alice().await;
     let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
     let digest = code_digest(&code_of(&link));
-    let record = alice.node.store().load_invite(&digest).unwrap();
+    let record = alice.node.store().load_invite(&digest).unwrap().unwrap();
     for ending in ["1", "2"] {
         let shared = format!("abcdef00000000{ending}");
         alice.node.store().save_invite(&shared, &record).unwrap();
@@ -128,9 +128,9 @@ async fn an_id_that_two_invites_share_names_neither_and_only_the_root_withdraws(
     assert_eq!(short.kind, ErrorKind::NotFound, "seven characters name nothing: {short:?}");
     let refused = withdraw_invite(&alice.node, &acme(), "abcdef00").await.unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict, "{refused:?}");
-    assert_eq!(open_invites(&alice.node, &acme()).len(), 3, "none was withdrawn");
+    assert_eq!(open_invites(&alice.node, &acme()).unwrap().len(), 3, "none was withdrawn");
     withdraw_invite(&alice.node, &acme(), "ABCDEF000000001").await.unwrap();
-    assert_eq!(open_invites(&alice.node, &acme()).len(), 2);
+    assert_eq!(open_invites(&alice.node, &acme()).unwrap().len(), 2);
 
     let bob = joined_bob(&alice).await;
     let refused = withdraw_invite(&bob.node, &acme(), &code_of(&link)).await.unwrap_err();
@@ -143,7 +143,7 @@ async fn a_record_says_it_was_withdrawn_only_when_it_was() {
     let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
     let digest = code_digest(&code_of(&link));
     let kept = |alice: &common::Running| {
-        serde_json::to_value(alice.node.store().load_invite(&digest).unwrap()).unwrap()
+        serde_json::to_value(alice.node.store().load_invite(&digest).unwrap().unwrap()).unwrap()
     };
     assert!(kept(&alice).get("withdrawn").is_none(), "a record never withdrawn reads and writes as it always has");
     let mut older = kept(&alice);
@@ -209,7 +209,7 @@ fn the_commands_list_the_open_invites_and_withdraw_one() {
     )
     .unwrap();
     for text in [link.trim(), other.trim()] {
-        let record = opened.node.store().load_invite(&code_digest(&code_of(text))).unwrap();
+        let record = opened.node.store().load_invite(&code_digest(&code_of(text))).unwrap().unwrap();
         assert!(record.withdrawn, "{text}");
     }
 }
@@ -234,7 +234,7 @@ async fn an_invite_a_held_join_uses_is_withdrawn_and_stays_withdrawn_when_that_j
     assert_eq!(again.kind, ErrorKind::NotFound, "already withdrawn: {again:?}");
 
     agency_core::pending_root::refuse(&alice.node, &held[0].id).unwrap();
-    assert!(open_invites(&alice.node, &acme()).is_empty(), "the refused join did not give the invite back");
+    assert!(open_invites(&alice.node, &acme()).unwrap().is_empty(), "the refused join did not give the invite back");
     let carol = node("carol", memory_runtime().0).await;
     let refused = join(&carol.node, &link, |_| true).await;
     assert!(refused.is_err(), "a second join with the withdrawn code: {refused:?}");
@@ -267,7 +267,7 @@ async fn the_owner_of_one_org_does_not_withdraw_the_invite_a_held_join_of_anothe
     let refused = withdraw_invite(&alice.node, &acme(), &code_of(&link)).await.unwrap_err();
     assert_eq!(refused.kind, ErrorKind::NotFound, "{refused:?}");
     let digest = code_digest(&code_of(&link));
-    assert!(!alice.node.store().load_invite(&digest).unwrap().withdrawn, "beta's invite is as it was");
+    assert!(!alice.node.store().load_invite(&digest).unwrap().unwrap().withdrawn, "beta's invite is as it was");
 }
 
 /// A later `agency root-sign` signs every change that waits, so a held join whose invite was withdrawn is not signed

@@ -28,5 +28,15 @@
         "    /\\ UNCHANGED slots\n"
       ]
     ]
+  },
+  {
+    "invariant": "NeverStuck",
+    "break": "a call never ends: its deadline does not run",
+    "edits": [
+      [
+        "End(c) ==\n    /\\ pc[c] = \"running\"\n",
+        "End(c) ==\n    /\\ pc[c] = \"running\"\n    /\\ c /= <<Twice, 2>>\n"
+      ]
+    ]
   }
 ]
