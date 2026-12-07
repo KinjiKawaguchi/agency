@@ -7,6 +7,8 @@
 //! The repositories are the entry's settings, which no request can change.
 mod answer;
 mod github;
+#[cfg(test)]
+mod paging_tests;
 mod repository;
 mod spec;
 #[cfg(test)]

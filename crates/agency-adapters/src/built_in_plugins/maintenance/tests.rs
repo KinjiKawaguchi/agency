@@ -17,19 +17,19 @@ const TOKEN: &str = "ghp_tok3n_value";
 const NOW: &str = "2026-12-08T00:00:00Z";
 
 #[derive(Default)]
-struct Seen {
-    targets: Mutex<Vec<String>>,
+pub(super) struct Seen {
+    pub(super) targets: Mutex<Vec<String>>,
     authorizations: Mutex<Vec<Option<String>>>,
 }
 
 impl Seen {
-    fn targets(&self) -> Vec<String> {
+    pub(super) fn targets(&self) -> Vec<String> {
         self.targets.lock().unwrap().clone()
     }
 }
 
 /// A host that answers each target (`path?query`) as `reply` says, and notes what it was asked.
-async fn host(
+pub(super) async fn host(
     reply: impl Fn(&str) -> Response + Send + Sync + Clone + 'static,
 ) -> (u16, Arc<Seen>) {
     let seen = Arc::new(Seen::default());
@@ -55,11 +55,11 @@ async fn host(
     (port, seen)
 }
 
-fn ok(body: serde_json::Value) -> Response {
+pub(super) fn ok(body: serde_json::Value) -> Response {
     (StatusCode::OK, body.to_string()).into_response()
 }
 
-fn status(code: u16) -> Response {
+pub(super) fn status(code: u16) -> Response {
     (
         StatusCode::from_u16(code).unwrap(),
         json!({"message": "words of GitHub"}).to_string(),
@@ -67,16 +67,16 @@ fn status(code: u16) -> Response {
         .into_response()
 }
 
-fn alert(severity: &str) -> serde_json::Value {
+pub(super) fn alert(severity: &str) -> serde_json::Value {
     json!({ "number": 1, "security_advisory": { "severity": severity, "summary": "A title of GitHub's" } })
 }
 
-fn pull(login: &str, created: &str) -> serde_json::Value {
+pub(super) fn pull(login: &str, created: &str) -> serde_json::Value {
     json!({ "user": { "login": login }, "created_at": created, "title": "Bump left-pad from 1 to 2" })
 }
 
 /// A fake in which `alerts` and `pulls` are what every repository has.
-fn with(
+pub(super) fn with(
     alerts: Vec<serde_json::Value>,
     pulls: Vec<serde_json::Value>,
 ) -> impl Fn(&str) -> Response + Clone {
@@ -89,7 +89,7 @@ fn with(
     }
 }
 
-fn plugin(port: u16) -> Maintenance {
+pub(super) fn plugin(port: u16) -> Maintenance {
     Maintenance::reading(Origin::loopback_for_tests(port))
 }
 
@@ -118,11 +118,11 @@ async fn bytes(plugin: &Maintenance, repos: &[&str]) -> Vec<u8> {
         .unwrap()
 }
 
-async fn read(plugin: &Maintenance, repos: &[&str]) -> ReadAnswer {
+pub(super) async fn read(plugin: &Maintenance, repos: &[&str]) -> ReadAnswer {
     serde_json::from_slice(&bytes(plugin, repos).await).unwrap()
 }
 
-fn table(answer: &ReadAnswer) -> (Vec<Vec<String>>, Vec<CellTone>) {
+pub(super) fn table(answer: &ReadAnswer) -> (Vec<Vec<String>>, Vec<CellTone>) {
     table_of(&answer.parts)
 }
 
@@ -143,7 +143,7 @@ fn table_of(parts: &[Part]) -> (Vec<Vec<String>>, Vec<CellTone>) {
     }
 }
 
-fn measure(answer: &ReadAnswer, name: &str) -> Option<(String, Vec<(String, String)>)> {
+pub(super) fn measure(answer: &ReadAnswer, name: &str) -> Option<(String, Vec<(String, String)>)> {
     let found = answer.measures.iter().find(|one| one.id.as_str() == name)?;
     let items = found
         .items
@@ -295,99 +295,15 @@ async fn a_list_that_is_not_a_200_array_of_known_items_is_not_read() {
     }
 }
 
-/// A fake whose every list is `total` critical alerts, in pages of the size asked (at most `cap`), with a `Link` when
-/// `has_link`.
-fn pages_of(total: usize, has_link: bool, cap: usize) -> impl Fn(&str) -> Response + Clone {
-    move |target: &str| {
-        if !target.contains("/dependabot/alerts") {
-            return ok(json!([]));
-        }
-        let number = |name: &str| {
-            let query = target.split_once('?').unwrap().1;
-            let pair = query
-                .split('&')
-                .find_map(|pair| pair.strip_prefix(&format!("{name}=")));
-            pair.unwrap().parse::<usize>().unwrap()
-        };
-        let (page, per_page) = (number("page"), number("per_page").min(cap));
-        let before = (page - 1) * per_page;
-        let here = total.saturating_sub(before).min(per_page);
-        let body = json!(vec![alert("critical"); here]);
-        let is_more = before + here < total;
-        let mut response = (StatusCode::OK, body.to_string()).into_response();
-        if has_link && is_more {
-            let link = format!(
-                "<http://127.0.0.1:1/elsewhere?page={}>; rel=\"next\"",
-                page + 1
-            );
-            response.headers_mut().insert("link", link.parse().unwrap());
-        }
-        response
-    }
-}
-
-#[tokio::test]
-async fn a_long_list_is_read_page_by_page_with_or_without_a_link() {
-    for has_link in [true, false] {
-        let (port, seen) = host(pages_of(45, has_link, usize::MAX)).await;
-        let answer = read(&plugin(port), &["acme/app"]).await;
-        assert_eq!(
-            measure(&answer, "urgent-alerts").unwrap().0,
-            "45",
-            "link {has_link}"
-        );
-        let alert_pages: Vec<String> = seen
-            .targets()
-            .into_iter()
-            .filter(|one| one.contains("/alerts"))
-            .collect();
-        assert!(alert_pages.contains(
-            &"/repos/acme/app/dependabot/alerts?state=open&per_page=20&page=3".to_owned()
-        ));
-    }
-}
-
-#[tokio::test]
-async fn a_list_beyond_the_pages_it_reads_is_not_read_short() {
-    let (port, seen) = host(pages_of(20 * 21, true, usize::MAX)).await;
-    let answer = read(&plugin(port), &["acme/app"]).await;
-    assert!(measure(&answer, "urgent-alerts").is_none());
-    let asked = seen
-        .targets()
-        .into_iter()
-        .filter(|one| one.contains("/alerts"))
-        .count();
-    assert_eq!(asked, 20);
-}
-
-#[tokio::test]
-async fn a_link_to_another_origin_is_never_followed() {
-    let (elsewhere, reached) = host(|_| ok(json!([alert("critical")]))).await;
-    let (port, _) = host(move |target: &str| {
-        let mut response = ok(json!([alert("low")]));
-        if target.contains("/dependabot/alerts") && target.ends_with("page=1") {
-            let link = format!("<http://127.0.0.1:{elsewhere}/steal>; rel=\"next\"");
-            response.headers_mut().insert("link", link.parse().unwrap());
-        }
-        if target.ends_with("page=2") {
-            return ok(json!([]));
-        }
-        response
-    })
-    .await;
-    let answer = read(&plugin(port), &["acme/app"]).await;
-    assert!(reached.targets().is_empty(), "the other origin was asked");
-    assert_eq!(measure(&answer, "urgent-alerts").unwrap().0, "0");
-}
-
 #[tokio::test]
 async fn the_key_is_in_the_one_header_and_in_no_url() {
     let (port, seen) = host(with(vec![], vec![])).await;
     let _ = bytes(&plugin(port), &["acme/app"]).await;
     let targets = seen.targets();
     assert_eq!(targets.len(), 2);
-    assert!(targets
-        .contains(&"/repos/acme/app/dependabot/alerts?state=open&per_page=20&page=1".to_owned()));
+    assert!(
+        targets.contains(&"/repos/acme/app/dependabot/alerts?state=open&per_page=20".to_owned())
+    );
     assert!(targets.contains(&"/repos/acme/app/pulls?state=open&per_page=10&page=1".to_owned()));
     assert!(targets.iter().all(|one| !one.contains(TOKEN)));
     let expected = Some(format!("Bearer {TOKEN}"));
@@ -483,6 +399,12 @@ fn the_settings_of_an_entry_are_checked_when_the_node_starts() {
         check(settings(&many)),
         Err(".repos names more than 30 repositories".to_owned())
     );
+    let named_before = ".repos[1] names a repository named before".to_owned();
+    for again in ["acme/app", "Acme/App", "ACME/APP"] {
+        let both = settings(&["acme/app", again]);
+        assert_eq!(check(both), Err(named_before.clone()), "{again}");
+    }
+    assert_eq!(check(settings(&["acme/app", "acme/app2"])), Ok(()));
     let text = BTreeMap::from([(
         "repos".to_owned(),
         SettingValue::Text("acme/app".to_owned()),
@@ -522,13 +444,6 @@ fn it_is_known_by_its_reserved_id_with_one_key_and_offers_two_rules() {
         limits,
         [("urgent-alerts", "0"), ("oldest-update-seconds", "604800")]
     );
-}
-
-#[tokio::test]
-async fn a_host_that_gives_pages_shorter_than_asked_is_read_to_the_end_by_its_link() {
-    let (port, _) = host(pages_of(12, true, 5)).await;
-    let answer = read(&plugin(port), &["acme/app"]).await;
-    assert_eq!(measure(&answer, "urgent-alerts").unwrap().0, "12");
 }
 
 #[tokio::test(flavor = "multi_thread")]

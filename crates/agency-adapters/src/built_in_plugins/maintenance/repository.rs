@@ -66,14 +66,22 @@ pub fn repositories(settings: &BTreeMap<String, SettingValue>) -> Result<Vec<Rep
             ".{REPOSITORIES} names more than {MAX_REPOSITORIES} repositories"
         ));
     }
-    lines
-        .iter()
-        .enumerate()
-        .map(|(index, line)| {
-            Repository::parse(line)
-                .ok_or_else(|| format!(".{REPOSITORIES}[{index}] is not owner/name"))
-        })
-        .collect()
+    let mut named: Vec<String> = Vec::new();
+    let mut repositories = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        let repository = Repository::parse(line)
+            .ok_or_else(|| format!(".{REPOSITORIES}[{index}] is not owner/name"))?;
+        // GitHub's owners and names are the same whatever their case: a repository named twice would be counted twice.
+        let key = repository.full_name().to_ascii_lowercase();
+        if named.contains(&key) {
+            return Err(format!(
+                ".{REPOSITORIES}[{index}] names a repository named before"
+            ));
+        }
+        named.push(key);
+        repositories.push(repository);
+    }
+    Ok(repositories)
 }
 
 #[cfg(test)]
