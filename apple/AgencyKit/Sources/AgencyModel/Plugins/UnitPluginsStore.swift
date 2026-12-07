@@ -195,6 +195,14 @@ public final class UnitPluginsStore {
         }
     }
 
+    /// Saves what the owner changed of a plugin on a unit (the attachment is sent again, as `PluginSettingsDraft` makes it), and reads the unit's panels and the org's marks again.
+    /// Answers what went wrong, or `nil`.
+    public func save(org: String, unit: String, plugin: String, draft: PluginSettingsDraft) async -> String? {
+        await change(org: org, unit: unit, head: Ja.Plugins.saveFailed) {
+            _ = try await self.source.attachPlugin(org: org, unit: unit, plugin: plugin, input: draft.input)
+        }
+    }
+
     /// Detaches a plugin from the unit it is attached to. Answers what went wrong, or `nil`.
     public func detach(org: String, unit: String, plugin: String) async -> String? {
         await change(org: org, unit: unit, head: Ja.Plugins.detachFailed) {

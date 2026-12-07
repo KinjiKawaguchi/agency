@@ -14,6 +14,12 @@ struct UnitPluginPanels: View {
     /// The name of a unit of the org, for "App に付いています" and the sheet that adds a plugin.
     let label: (String) -> String
     @State private var isAdding = false
+    /// The plugin whose settings are open.
+    @State private var settingsOf: String?
+
+    private var isSettingsOpen: Binding<Bool> {
+        Binding(get: { settingsOf != nil }, set: { if !$0 { settingsOf = nil } })
+    }
 
     var body: some View {
         switch store.body(of: unit, in: org) {
@@ -28,7 +34,10 @@ struct UnitPluginPanels: View {
             if !panels.isEmpty || canAdd {
                 VStack(alignment: .leading, spacing: Theme.spacing) {
                     ForEach(panels, id: \.plugin) { panel in
-                        PluginPanelView(panel: panel, isReference: PanelRules.isReference(panel, in: unit), attachedTo: label(panel.unit)) {
+                        PluginPanelView(
+                            panel: panel, isReference: PanelRules.isReference(panel, in: unit), attachedTo: label(panel.unit),
+                            onSettings: PluginSettingsDraft(panel: panel, in: unit) == nil ? nil : { settingsOf = panel.plugin }
+                        ) {
                             await store.detach(org: org, unit: unit, plugin: panel.plugin)
                         }
                     }
@@ -42,6 +51,11 @@ struct UnitPluginPanels: View {
                 .coveredWhenInactive()
                 .sheet(isPresented: $isAdding) {
                     AddPluginSheet(store: store, org: org, unit: unit, unitLabel: label(unit), plugins: store.attachable)
+                }
+                .sheet(isPresented: isSettingsOpen) {
+                    if let panel = panels.first(where: { $0.plugin == settingsOf }), let draft = PluginSettingsDraft(panel: panel, in: unit) {
+                        PluginSettingsSheet(store: store, org: org, unit: unit, plugin: panel.plugin, name: panel.label, draft: draft)
+                    }
                 }
             }
         }
@@ -57,6 +71,8 @@ struct PluginPanelView: View {
     let isReference: Bool
     /// The name of the unit it is attached to.
     let attachedTo: String
+    /// Opens the plugin's settings: only for a panel of the unit's own attachment that gave it back.
+    var onSettings: (() -> Void)?
     let onDetach: () async -> String?
     @State private var isDetaching = false
     @State private var failure: String?
@@ -77,7 +93,10 @@ struct PluginPanelView: View {
             Text(Ja.Plugins.meta(reads: panel.reads, every: Ja.Plugins.every(seconds: panel.everySeconds), attachedTo: isReference ? attachedTo : nil))
                 .font(.footnote).foregroundStyle(.secondary).wrapping()
             if !isReference {
-                Button(Ja.Plugins.detach) { detach() }.buttonStyle(.bordered).font(.subheadline).disabled(isDetaching)
+                HStack(spacing: 8) {
+                    if let onSettings { Button(Ja.Plugins.settings, action: onSettings).buttonStyle(.bordered).font(.subheadline) }
+                    Button(Ja.Plugins.detach) { detach() }.buttonStyle(.bordered).font(.subheadline).disabled(isDetaching)
+                }
             }
         }
     }

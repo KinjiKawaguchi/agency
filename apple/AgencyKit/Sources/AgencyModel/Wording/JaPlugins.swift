@@ -43,6 +43,16 @@ extension Ja {
         public static let addFailed = "プラグインを足せませんでした。"
         public static let detach = "外す"
         public static let detachFailed = "プラグインを外せませんでした。"
+
+        // MARK: Its settings, as the owner's mock words them
+
+        public static let settings = "設定"
+        public static func settingsTitle(_ name: String) -> String { "\(name)の設定" }
+        public static let intervalLabel = "読む間隔"
+        public static let onBrokenLabel = "決まりを守れていないとき"
+        public static let markOption = "組織の木で、単位に印を付ける"
+        public static let save = "保存する"
+        public static let saveFailed = "プラグインの設定を保存できませんでした。"
         /// What was being done, then what happened.
         public static func failed(_ head: String, because tail: String) -> String { head + tail }
 

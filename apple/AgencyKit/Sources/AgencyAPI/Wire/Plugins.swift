@@ -86,8 +86,14 @@ public struct Panel: Decodable, Equatable, Sendable {
     /// a design is never drawn from a plugin.
     public let parts: [Explanation.Part]
     public let rules: [PanelRule]
+    /// What the attachment holds, given back so that a save that sends it again drops nothing: only on the panel of the unit's own attachment, never on one attached above, and `nil`
+    /// there. `onBroken` is empty when the owner marked nothing (so a missing one never means empty), `limits` are the owner's own limits and not `rules[].limit` (the one in force, which
+    /// may be a rule's default), and `settings` are those of a plugin with no keys: left out for one that has keys, which also says that none are offered.
+    public let onBroken: [String]?
+    public let limits: [RuleLimit]?
+    public let settings: [String: SettingValue]?
 
-    private enum Keys: String, CodingKey { case plugin, label, reads, unit, everySeconds, state, reason, readAt, parts, rules }
+    private enum Keys: String, CodingKey { case plugin, label, reads, unit, everySeconds, state, reason, readAt, parts, rules, onBroken, limits, settings }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
@@ -102,6 +108,9 @@ public struct Panel: Decodable, Equatable, Sendable {
         let slots = try container.decodeIfPresent([Lenient<PartSlot>].self, forKey: .parts) ?? []
         parts = slots.compactMap { $0.value?.part }.filter { if case .mock = $0 { false } else { true } }
         rules = try container.decode([PanelRule].self, forKey: .rules)
+        onBroken = try container.decodeIfPresent([String].self, forKey: .onBroken)
+        limits = try container.decodeIfPresent([RuleLimit].self, forKey: .limits)
+        settings = try container.decodeIfPresent([String: SettingValue].self, forKey: .settings)
     }
 
     /// The time of the answer; `nil` when the panel has none or the node wrote it in a form that cannot be read.
