@@ -118,19 +118,25 @@ that is too low fails the harness. The bound is also about memory: at 66 the
 second harness of an agent's key needed 21 GB and a 16 GB runner was shut down
 under it; at 10 both need under 2 GB and under a minute.
 
-The proofs run as the job `area-proofs-kani / proto-kani (all)` of `pr.yml` when a change picks the `kani` area (what the
+The proofs run as the jobs `area-proofs-kani / proto-kani (completion)` and `proto-kani (chains)` of `pr.yml` when a change picks the `kani` area (what the
 proofs read: the protocol crate, the workspace's `Cargo.toml` and `Cargo.lock`, `.cargo/config.toml`, their groups, their workflow and the
-actions it uses) or when the pull request is a merge train (`train/...`), and `pr-result` counts it: a proof that fails stops the pull request (agency#2013). All the harnesses run in one `cargo kani` on seven parallel
-threads (`-j 7`, one for each harness): the set-up, the install of the verifier and the compile of the crate are paid once, and the job
-lasts as long as its longest harness. `scripts/ci/kani-groups.json` names the harnesses of the group (the file can hold more groups,
-each a job of the matrix of `proto-kani.yml`, `scripts/test/test_kani_groups.py`). Every job first runs
+actions it uses) or when the pull request is a merge train (`train/...`), and `pr-result` counts them: a proof that fails stops the pull request (agency#2013). The harnesses of a group run in one `cargo kani` on parallel
+threads (`-j 5`, one for each harness of the largest group): the set-up, the install of the verifier and the compile of the crate are paid once for the group, and the job
+lasts as long as its longest harness. `scripts/ci/kani-groups.json` names the harnesses of each group (each a job of the matrix of `proto-kani.yml`,
+`scripts/test/test_kani_groups.py`). Every job first runs
 `scripts/ci/kani_groups.py check`, which fails unless the groups name exactly the harnesses the crate writes, each once, so a new
-harness is added to the group in the same pull request or the proofs fail; and it fails unless the output of Kani names each
+harness is added to a group in the same pull request or the proofs fail; and it fails unless the output of Kani names each
 harness of the group once as checked and says that all of them verified (`kani_groups.py verified`).
+
+Why two groups and not one: all seven harnesses in one job on a hosted 4-CPU runner took 4.8 to 5.0 minutes at the median (5.5 at the 90th percentile; the proof step 169 to 284 s),
+since seven solvers and their preparations shared four CPUs. The two harnesses of `completion` are the slowest to solve there
+(`completion_requires_a_valid_signature` took 107 to 194 s whichever group it was in, and 174 s in a group of two); the other five prove in about a minute beside each other.
+In two jobs, 4 runs on a branch took 119 to 143 s (`chains`) and 149 to 217 s (`completion`), the median of the longest 193 s. A job that holds
+`completion_requires_a_valid_signature` stays near three minutes however the others are grouped (measured with two to four groups); going lower asks for a cheaper harness, not for more jobs.
 
 What a harness costs on the loaded thalys runners (jobs of 12/05, medians): the solver and Kani's preparation of the harness (its
 `goto-cc` and `goto-instrument` passes, which run again for each harness and are not shared), and a job also spends about 100 s on
-the set-up, the install and the compile of the crate, whatever it proves.
+the set-up, the install and the compile of the crate, whatever it proves (the last row took 107 to 194 s of solver time on the hosted runners of 12/07, not 14 s).
 
 | Harness | Solver | Preparation (about) | Together |
 | --- | --- | --- | --- |
@@ -140,11 +146,6 @@ the set-up, the install and the compile of the crate, whatever it proves.
 | `agent_unit_authority_is_never_root` | 68 s | 16 s | 84 s |
 | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | 47 s | 12 s | 59 s |
 | `completion_requires_a_valid_signature` | 14 s | 5 s | 19 s |
-
-In one job on parallel threads the job takes the longest harness and one set-up: 2.0 to 2.5 minutes on the self-hosted slots (4
-CPUs, 96 GB) and 4.0 to 4.4 minutes on thalys, whose chain half alone is 3.9 minutes in a job of its own. The whole job peaks at
-5 GB of memory (the sum of the resident memory of `cargo kani` and its children). Three minutes on thalys is not reachable: the
-chain half's solver and preparation alone take 134 s there.
 
 The build of the crate's dependencies under Kani (`target/kani`, one entry for each week) is kept in a cache that only a run of
 main saves (`.github/actions/cache-on-main`); a job restores it and compiles the crate itself, so that it builds only what the

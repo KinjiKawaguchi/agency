@@ -81,7 +81,7 @@ class TheCrateAndTheGroupsTest(unittest.TestCase):
         job = yaml.safe_load(WORKFLOW.read_text())['jobs']['proto-kani']
         proof = next(step for step in job['steps'] if step.get('env', {}).get('GROUP') == '${{ matrix.group }}')['run']
         self.assertRegex(proof, r'--output-format terse -j \d+ \|')
-        self.assertGreaterEqual(int(re.search(r'-j (\d+)', proof).group(1)), len(GROUPS.groups_of()['all']))
+        self.assertGreaterEqual(int(re.search(r'-j (\d+)', proof).group(1)), max(len(members) for members in GROUPS.groups_of().values()))
 
     def test_the_arguments_of_a_group_are_a_harness_flag_before_each_name(self) -> None:
         for group, members in GROUPS.groups_of().items():
