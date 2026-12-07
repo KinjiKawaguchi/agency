@@ -8,7 +8,7 @@ interface BoardProps {
   /** Whether the column of the finished tasks is there too. */
   showDone: boolean
   /** The name of an org team as the unit shows it, when tasks come from more than one team (a third line of an item is drawn only then). */
-  teamName: ((team: string) => string) | undefined
+  teamName: ((teams: readonly string[]) => string) | undefined
   selected: string | undefined
   onOpen: (key: string) => void
 }
@@ -51,7 +51,7 @@ function Column({ column, teamName, selected, onOpen }: { column: StateGroup } &
                 <span className="ut-tag">{task.ticket.assignee ?? t.unitTasks.row.unassigned}</span>
               </span>
               <span className="ut-card-title">{task.ticket.title}</span>
-              {teamName === undefined ? null : <span className="ut-card-team">{teamName(task.team)}</span>}
+              {teamName === undefined ? null : <span className="ut-card-team">{teamName(task.teams)}</span>}
             </button>
           </li>
         ))}
