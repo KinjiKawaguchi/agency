@@ -177,7 +177,7 @@ jobs:
   # its checksum file. It is listed in SHA256SUMS and signed with the Linux builds (attach), and no file is made on a person's machine.
   macos:
     needs: resolve
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -273,7 +273,7 @@ jobs:
     needs: [resolve, attach]
     if: inputs.tag != ''
     # Pinned until a release has run on the latest image: this job runs only for a tag, so no other run shows it works there.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write
