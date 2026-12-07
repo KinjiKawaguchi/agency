@@ -23,19 +23,24 @@ jobs:
         with:
           persist-credentials: false
       - name: Use disposable build outputs
-        run: printf 'ANDROID_OUTPUT_DIR=%s/android-client\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+        run: |
+          {
+            printf 'ANDROID_OUTPUT_DIR=%s/android-client\n' "$RUNNER_TEMP"
+            printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
+          } >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      # The entry of compose-inbox, under the same key, which only compose-inbox saves: the dependencies of this job are in it (a build of the client with that entry restored
+      # The entry of compose-inbox, under the same key and the same path (a cache is found only by the path as it is written: `~/.gradle/caches` finds nothing that was saved
+      # as `/home/runner/.gradle/caches`, and this job fetched everything from the network), which only compose-inbox saves: the dependencies of this job are in it (a build of the client with that entry restored
       # downloads nothing), and an entry of its own was 302 MB of the same files in the repository's 10 GB (agency#3471). The cache that setup-java keeps (`cache: gradle`)
       # is saved by each pull request's merge ref and filled the repository's 10 GB (agency#2400).
       - name: Cache the Gradle dependencies
         uses: ./.github/actions/cache-on-main
         with:
           save: 'false'
-          path: ~/.gradle/caches
+          path: ${{ env.GRADLE_USER_HOME }}/caches
           key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
@@ -44,7 +49,7 @@ jobs:
       - name: Cache the Gradle wrapper
         uses: ./.github/actions/cache-on-main
         with:
-          path: ~/.gradle/wrapper
+          path: ${{ env.GRADLE_USER_HOME }}/wrapper
           key: gradle-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
       - name: Test dependency retry and recover from a forced HTTP 503
         run: |
