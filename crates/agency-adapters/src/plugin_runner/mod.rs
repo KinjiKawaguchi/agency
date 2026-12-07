@@ -20,8 +20,8 @@ use agency_core::config::PluginConfig;
 use agency_core::ports::{PluginFailure, PluginRunner};
 use agency_proto::canonical::canonical_of;
 use agency_proto::plugin::{
-    read_answer, read_describe, BadAnswer, DescribeRequest, Description, ReadAnswer, ReadRequest,
-    MIN_KEY_CHARS,
+    read_command_answer, read_describe, BadAnswer, DescribeRequest, Description, ReadAnswer,
+    ReadRequest, MIN_KEY_CHARS,
 };
 use async_trait::async_trait;
 use process::{Call, Ended};
@@ -174,7 +174,7 @@ impl PluginRunner for CommandPlugins {
         request: &ReadRequest,
     ) -> Result<ReadAnswer, PluginFailure> {
         let input = canonical_of(request).map_err(|_| PluginFailure::Failed)?;
-        self.call(plugin, input, read_answer).await
+        self.call(plugin, input, read_command_answer).await
     }
 }
 

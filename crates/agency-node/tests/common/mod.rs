@@ -216,6 +216,25 @@ pub async fn node_with(
     node_from(account, runtime, certs, None, false, true, None).await
 }
 
+/// `node_with`, with plugins built into the node and where their keys come from.
+pub async fn node_with_certs_and_built_ins(
+    account: &str,
+    runtime: Arc<dyn TeamRuntime>,
+    certs: Option<Arc<dyn CertSource>>,
+    built_in_plugins: BuiltInPlugins,
+) -> Running {
+    node_from(
+        account,
+        runtime,
+        certs,
+        None,
+        false,
+        true,
+        Some(built_in_plugins),
+    )
+    .await
+}
+
 /// A node with `built_ins` built into it, whose plugins' keys come from `environment`.
 pub async fn node_with_built_ins(
     account: &str,
@@ -243,7 +262,7 @@ pub async fn node_reading_through_the_cache(
 }
 
 /// Plugins built into a test's node and where their keys come from.
-type BuiltInPlugins = (
+pub type BuiltInPlugins = (
     Vec<Arc<dyn agency_core::ports::BuiltInPlugin>>,
     agency_adapters::plugin_runner::SharedEnvironment,
 );
