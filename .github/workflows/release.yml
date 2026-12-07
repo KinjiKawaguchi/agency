@@ -107,9 +107,10 @@ jobs:
     steps:
       # The image is bare: the tools that the runner's own system has (a C toolchain, git, curl, sudo for the Debian check) are installed first.
       - name: Install the build tools
+        timeout-minutes: 5
         run: |
-          apt-get update
-          apt-get install --yes --no-install-recommends build-essential ca-certificates cmake curl git pkg-config sudo xz-utils zstd
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install --yes --no-install-recommends build-essential ca-certificates cmake curl git pkg-config sudo xz-utils zstd
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve.outputs.sha }}
@@ -156,8 +157,9 @@ jobs:
           [ -z "$RELEASE_FLAG" ] || args+=(--release)
           scripts/release/debian-package.sh target/release/agency "${{ matrix.arch }}" dist "${args[@]}"
       - name: Check the Debian package
+        timeout-minutes: 10
         run: |
-          apt-get -o Acquire::Retries=5 install --yes lintian
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install --yes lintian
           scripts/release/debian-check.sh dist/*.deb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

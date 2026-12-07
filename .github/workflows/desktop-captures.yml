@@ -32,7 +32,9 @@ jobs:
           save-cache: never
           workspaces: desktop -> ../../desktop-target
           shared-key: desktop-prototype
+      - uses: ./.github/actions/apt-setup
       - name: Install Linux build and display dependencies
+        timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 gnome-keyring fonts-dejavu-core fonts-noto-cjk vulkan-tools

@@ -60,10 +60,13 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/apt-setup
       # The system packages install in a background step while the toolchain and the build cache are restored and the checks that need no library run;
       # the wait is before the build, the first step that needs them. A `wait` takes no `if`, so the step is the same on Windows,
       # where it ends at once.
       - name: Install the Linux build and display dependencies
+        timeout-minutes: 5
         id: apt
         background: true
         run: |
@@ -160,7 +163,9 @@ jobs:
         with:
           workspaces: desktop -> ../../desktop-target
           shared-key: desktop-mutants
+      - uses: ./.github/actions/apt-setup
       - name: Install Linux build and display dependencies
+        timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools

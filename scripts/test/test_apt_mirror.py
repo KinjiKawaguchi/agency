@@ -1,4 +1,4 @@
-"""The step of .github/actions/playwright that puts a fast Ubuntu mirror first in the runner's own list, run against a list of the same form."""
+"""The step of .github/actions/apt-setup that puts a fast Ubuntu mirror first in the runner's own list, run against a list of the same form."""
 from __future__ import annotations
 
 import os
@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-ACTION = ROOT / '.github' / 'actions' / 'playwright' / 'action.yml'
+ACTION = ROOT / '.github' / 'actions' / 'apt-setup' / 'action.yml'
 RUNNER_LIST = 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://archive.ubuntu.com/ubuntu/\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n'
 
 
@@ -44,10 +44,11 @@ class FastMirror(unittest.TestCase):
         self.assertEqual((status, after), (0, None))
         self.assertIn('apt keeps its own mirror', output)
 
-    def test_the_step_runs_before_the_install_and_after_the_apt_settings(self) -> None:
-        names = [candidate.get('name') or candidate.get('uses') for candidate in yaml.safe_load(ACTION.read_text())['runs']['steps']]
-        self.assertLess(names.index('./.github/actions/apt-retries'), names.index('Put a fast Ubuntu mirror first'))
-        self.assertLess(names.index('Put a fast Ubuntu mirror first'), names.index('Install the browsers'))
+    def test_the_step_comes_after_the_retries_the_action_writes_and_the_install_of_the_browsers_takes_the_action_first(self) -> None:
+        names = [candidate.get('name') or 'retries' for candidate in yaml.safe_load(ACTION.read_text())['runs']['steps']]
+        self.assertLess(names.index('retries'), names.index('Put a fast Ubuntu mirror first'))
+        playwright = [candidate.get('name') or candidate.get('uses') for candidate in yaml.safe_load((ROOT / '.github' / 'actions' / 'playwright' / 'action.yml').read_text())['runs']['steps']]
+        self.assertLess(playwright.index('./.github/actions/apt-setup'), playwright.index('Install the browsers'))
 
     def test_the_mirror_is_one_that_serves_the_same_archive_over_http_like_the_runners_own(self) -> None:
         self.assertIn("http://us.archive.ubuntu.com/ubuntu/\\tpriority:0", step()['run'])

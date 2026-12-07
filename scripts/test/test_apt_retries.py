@@ -1,4 +1,4 @@
-"""The apt configuration that .github/actions/apt-retries writes: failed fetches are tried again, and a fetch that stalls is cut off so that it can be."""
+"""The apt configuration that .github/actions/apt-setup writes: failed fetches are tried again, and a fetch that stalls is cut off so that it can be."""
 from __future__ import annotations
 
 import re
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-ACTION = Path(__file__).resolve().parents[2] / '.github' / 'actions' / 'apt-retries' / 'action.yml'
+ACTION = Path(__file__).resolve().parents[2] / '.github' / 'actions' / 'apt-setup' / 'action.yml'
 
 
 def configuration() -> dict[str, str]:
