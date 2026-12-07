@@ -8,5 +8,6 @@ interface Organizations {
     /** Absent only for an adapter that cannot yet supply unit pages. */
     val unitStates: agency.android.client.organization.state.UnitStates? get() = null
     val unitTasks: agency.android.client.organization.tasks.UnitTasks? get() = null
+    val projectProgress: agency.android.client.organization.progress.ProjectProgressReads? get() = null
     fun chart(org: String): ChartRead
 }

@@ -81,5 +81,21 @@ of at most a week, one count for each window from 0 to 5,000 and at least one it
 listed project, each project once, wire timestamps, team ids and a printable epic reference,
 which is kept as the node wrote it so that it joins with the tickets. Anything else fails the
 read. A project the answer does not list moved in no window. `unavailable` and `cut` keep the
-team ids; the node's reasons are not kept, since no screen says them. The bars that draw it on
-the Tasks tab are their own slice (#3155).
+team ids; the node's reasons are not kept, since no screen says them.
+
+## Project progress bars
+
+The Projects view of a unit's Tasks tab draws the read as the web's bars: one bar per project
+of its progress items over the windows, the oldest on the left, each as long as its share of
+the longest bar, with the time of its last move, its waiting pull requests and an amber ring
+once nothing moved for 3 hours. Touching a part of a bar picks that window and a ring picks
+the stalled projects; the line above the bars says what the pick holds, and nothing is hidden.
+
+The read goes through the same admission boundary as the other organization reads
+(`AdmittedProjectProgress`, spec/android-organization-reads). It starts when the Projects view
+is drawn, while the app is started, and is read again every 30 seconds. A refusal or a sign-in
+failure ends the reads and the view shows the project rows as they are without progress. Until
+the first answer the project names wait above a bar's place; a failed first read says so and
+offers to read again, and is not read again until asked. A later failure keeps the bars the node
+gave. A project of a team the node could not read says so instead of a bar, and the cut note
+appears only when a cut team is one of the unit's.

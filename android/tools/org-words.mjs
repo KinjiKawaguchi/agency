@@ -16,6 +16,10 @@ for (const language of ['en', 'ja']) {
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
   const { unitState: state } = await import(new URL(`../../web/src/i18n/${language}/unitState.ts`, import.meta.url))
   const { unitTasks: tasks } = await import(new URL(`../../web/src/i18n/${language}/unitTasks.ts`, import.meta.url))
+  const { projectProgress: progress } = await import(new URL(`../../web/src/i18n/${language}/projectProgress.ts`, import.meta.url))
+  const { durationUnits } = await import(new URL(`../../web/src/i18n/${language}/durationUnits.ts`, import.meta.url))
+  // A word with a count is given twice, for 1 (`.one`) and for any other count (`.many`), as `moreAbove` is: the app picks by the count.
+  const counted = (key, word) => ({ [`${key}.one`]: word(1), [`${key}.many`]: word('{count}') })
   const expected = {
     'page.tabs.tasks': words.page.tabs.tasks,
     ...Object.fromEntries(['loading', 'switchLabel', 'filters.label', 'filters.priority', 'filters.assignee', 'filters.project', 'filters.unassigned', 'filters.noProject', 'filters.remove', 'empty.title', 'empty.text', 'noTeam.title', 'noTeam.text', 'noMatch.text', 'noMatch.remove', 'teamsMissing', 'row.unassigned', 'projectHeads.project', 'projectHeads.owner', 'projectHeads.done']
@@ -29,6 +33,19 @@ for (const language of ['en', 'ja']) {
     'tasks.progress': tasks.progress('{done}', '{total}'), 'tasks.progressOf': tasks.progressOf('{title}'),
     'tasks.missing': tasks.missing('{team}'), 'tasks.notNamed': tasks.notNamed('{team}'),
     'time.unknown': time.unknown,
+    ...Object.fromEntries(['label', 'windows.lastHour', 'rampTo', 'failed', 'reload', 'teamUnread', 'cut', 'clear']
+      .map(key => [`progress.${key}`, lookup(progress, key)])),
+    ...counted('progress.projects', count => progress.projects(count)),
+    'progress.windows.between': progress.windows.between('{from}', '{to}'),
+    ...Object.fromEntries(['one', 'many'].flatMap(items => ['one', 'many'].map(projects => [`progress.picked.${items}.${projects}`,
+      progress.picked('{window}', items === 'one' ? 1 : '{items}', projects === 'one' ? 1 : '{projects}')]))),
+    ...counted('progress.pickedStalled', count => progress.pickedStalled(count, '{hours}')),
+    'progress.rampFrom': progress.rampFrom('{hours}'), 'progress.lastMove': progress.lastMove('{duration}'),
+    'progress.noMove': progress.noMove('{hours}'), 'progress.stalled': progress.stalled('{hours}'),
+    'progress.waiting': progress.waiting('{count}'),
+    ...counted('progress.bar', count => progress.bar('{title}', count)),
+    ...counted('progress.segment', count => progress.segment('{window}', count)),
+    ...Object.fromEntries(Object.entries(durationUnits).map(([key, value]) => [`duration.${key}`, value])),
     ...Object.fromEntries(['page.back', 'page.choose', 'page.notFound.title', 'page.notFound.text', 'page.tabs.state']
       .map(key => [key, lookup(words, key)])),
     'page.head': words.page.head('{name}'), 'page.tabsLabel': words.page.tabsLabel('{name}'),

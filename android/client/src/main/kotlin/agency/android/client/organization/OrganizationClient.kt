@@ -9,6 +9,8 @@ import java.util.concurrent.atomic.AtomicReference
 class OrganizationClient internal constructor(capabilities: Set<String>, viewer: Me,
     private val get: (String) -> NodeResponse) : Organizations {
     override val unitTasks: agency.android.client.organization.tasks.UnitTasks = agency.android.client.organization.tasks.UnitTasksClient(capabilities, viewer, get)
+    override val projectProgress: agency.android.client.organization.progress.ProjectProgressReads =
+        agency.android.client.organization.progress.ProjectProgressClient(capabilities, viewer, get)
     override val unitStates: agency.android.client.organization.state.UnitStates = agency.android.client.organization.state.UnitStateClient(capabilities, viewer, get)
     override val account = viewer.account.id
     override val isGuest = viewer.isGuest

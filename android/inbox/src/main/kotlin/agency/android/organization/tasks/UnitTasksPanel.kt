@@ -21,7 +21,8 @@ import androidx.compose.ui.unit.dp
 internal typealias TasksReading = Reading<TasksRead, Nothing>
 
 @Composable
-internal fun UnitTasksPanel(chart: OrganizationChart, unit: String, reading: TasksReading, onRetry: () -> Unit) {
+internal fun UnitTasksPanel(chart: OrganizationChart, unit: String, reading: TasksReading,
+    progress: agency.android.client.organization.progress.ProjectProgressReads? = null, reads: kotlin.coroutines.CoroutineContext = kotlinx.coroutines.Dispatchers.IO, onRetry: () -> Unit) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     when (reading) {
         Reading.Loading -> Column(Modifier.testTag("tasks-loading"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -31,7 +32,7 @@ internal fun UnitTasksPanel(chart: OrganizationChart, unit: String, reading: Tas
         is Reading.Complete -> when (val result = reading.value) {
             TasksRead.Denied -> Unit
             is TasksRead.Failed -> TasksFailed(words, onRetry)
-            is TasksRead.Ready -> TasksAnswer(chart, scopeTasks(chart, unit, result.answer), words)
+            is TasksRead.Ready -> TasksAnswer(chart, scopeTasks(chart, unit, result.answer), words, progress, reads)
         }
         // One org's answer has no parts, so neither comes; were one to, it is not the whole board, so no empty board is drawn of it.
         is Reading.Partial, is Reading.Unreadable -> TasksFailed(words, onRetry)
@@ -44,7 +45,8 @@ private fun TasksFailed(words: OrganizationWords, onRetry: () -> Unit) = Column 
 }
 
 @Composable
-private fun TasksAnswer(chart: OrganizationChart, data: ScopedTasks, words: OrganizationWords) {
+private fun TasksAnswer(chart: OrganizationChart, data: ScopedTasks, words: OrganizationWords,
+    progress: agency.android.client.organization.progress.ProjectProgressReads?, reads: kotlin.coroutines.CoroutineContext) {
     var projects by remember { mutableStateOf(false) }
     var filters by remember { mutableStateOf(TaskFilters()) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -72,7 +74,8 @@ private fun TasksAnswer(chart: OrganizationChart, data: ScopedTasks, words: Orga
                 if ((if (projects) selectedProjects.isEmpty() else tasks.isEmpty()) && filters != TaskFilters()) {
                     Text(words.text("tasks.noMatch.text"))
                     TextButton({ filters = TaskFilters() }) { Text(words.text("tasks.noMatch.remove")) }
-                } else if (projects) ProjectRows(selectedProjects, chart, data.teamIds.size > 1, words)
+                } else if (projects) agency.android.organization.tasks.progress.ProjectsWithProgress(selectedProjects, chart,
+                    data.teamIds.size > 1, data.teamIds, progress, reads, words)
                 else TaskGroups(tasks, chart, data.teamIds.size > 1, words)
             }
         }

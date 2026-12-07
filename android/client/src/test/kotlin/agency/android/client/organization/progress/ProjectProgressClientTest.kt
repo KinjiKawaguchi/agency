@@ -2,6 +2,9 @@ package agency.android.client.organization.progress
 
 import agency.android.client.inbox.*
 import agency.android.client.node.*
+import agency.android.client.about
+import agency.android.client.fixture
+import agency.android.client.release
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -131,6 +134,21 @@ class ProjectProgressClientTest {
             if (offline) throw NodeFailure(Failure.TRANSPORT)
             NodeResponse(status, body)
         }
+    }
+
+    @Test fun nodeClientMakesTheProgressPortThroughTheSameHomeTransport() {
+        val calls = mutableListOf<String>()
+        val client = NodeClient(NodeTransport { path, _, posted ->
+            calls.add(path); assertNull(posted)
+            NodeResponse(200, when (path) {
+                "/api/about" -> about.replace("deviceCustody", "projectProgress")
+                "/api/me" -> fixture("me")
+                "/api/orgs/acme/progress/projects" -> ANSWER
+                else -> error("Unexpected route")
+            })
+        }, release)
+        assertTrue(client.organizations().projectProgress!!.read("acme") is ProgressRead.Ready)
+        assertEquals(listOf("/api/about", "/api/me", "/api/orgs/acme/progress/projects"), calls)
     }
 
     companion object {
