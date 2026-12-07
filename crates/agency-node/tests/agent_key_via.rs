@@ -328,7 +328,7 @@ async fn a_message_queued_with_a_key_is_never_told_or_given_back_once_the_key_is
     let held = queued_on(&bob, 2, 22);
     let read = |message: &MessageFromAgent| {
         let path = routes::agent_message(&id("acme"), &id("web"), &message.id);
-        let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path);
+        let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path).unwrap();
         read_back(&bob.node, &id("acme"), &id("web"), &message.id, &auth)
     };
     assert_eq!(
@@ -370,7 +370,7 @@ async fn while_the_grants_cannot_be_read_a_message_queued_with_a_key_waits() {
     std::fs::write(bob.data_dir().join("agent-keys.json"), "not json").unwrap();
     bob.clock.advance(Duration::milliseconds(1));
     let path = routes::agent_message(&id("acme"), &id("web"), &waiting.id);
-    let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path);
+    let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path).unwrap();
     assert!(read_back(&bob.node, &id("acme"), &id("web"), &waiting.id, &auth).is_err());
 
     let retold = retell_due(&bob.node).await.unwrap();

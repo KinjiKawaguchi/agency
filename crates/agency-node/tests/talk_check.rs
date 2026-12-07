@@ -248,3 +248,15 @@ async fn the_socket_the_runtime_says_is_the_one_whose_directory_is_checked() {
         Outcome::Failed
     );
 }
+
+#[tokio::test]
+async fn what_was_kept_of_the_other_nodes_that_cannot_be_read_is_a_failed_check_that_names_the_file() {
+    let (alice, _) = alice().await;
+    let abouts = alice.data_dir().join("about").join("acme.json");
+    std::fs::create_dir_all(abouts.parent().unwrap()).unwrap();
+    std::fs::write(&abouts, "{ not an about").unwrap();
+    let checks = run(&alice, no_files()).await;
+    let others = find(&checks, "the org's other nodes");
+    assert_eq!(others.outcome, Outcome::Failed, "{}", others.says);
+    assert!(others.says.contains("about/acme.json"), "{}", others.says);
+}

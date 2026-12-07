@@ -68,8 +68,11 @@ pub(crate) fn is_due(kept: Option<&PeerAbout>, now: OffsetDateTime) -> bool {
 
 async fn read_one(node: &Node, org: &Id, origin: &str, previous: Option<&PeerAbout>) -> PeerAbout {
     let path = routes::about(org);
-    let auth = sign_for_peer(node, org, origin, &path);
     let now = node.now_text();
+    let auth = match sign_for_peer(node, org, origin, &path) {
+        Ok(auth) => auth,
+        Err(error) => return kept_answer(Err(error.message), now, previous),
+    };
     let answer = node.peers().get_about(origin, &path, &auth).await;
     kept_answer(answer.map_err(|error| error.to_string()), now, previous)
 }
@@ -107,7 +110,7 @@ fn kept_answer(
 pub async fn refresh(node: &Node, definition: &OrgDefinition) -> Result<()> {
     let org = &definition.org;
     let origins = peer_origins(node, definition);
-    let before = node.store().peer_abouts(org);
+    let before = node.store().peer_abouts(org)?;
     let mut kept = before.clone();
     kept.retain(|origin, _| origins.contains(origin));
     for origin in &origins {
@@ -131,7 +134,7 @@ pub async fn refresh(node: &Node, definition: &OrgDefinition) -> Result<()> {
 /// node that joined the org holds its definition and so can answer. The next `refresh` forgets the entry if no
 /// team names the node by then.
 pub async fn read_origin(node: &Node, org: &Id, origin: &str) -> Result<()> {
-    let mut kept = node.store().peer_abouts(org);
+    let mut kept = node.store().peer_abouts(org)?;
     let next = read_one(node, org, origin, kept.get(origin)).await;
     kept.insert(origin.to_owned(), next);
     node.store().save_peer_abouts(org, &kept)
@@ -140,7 +143,7 @@ pub async fn read_origin(node: &Node, org: &Id, origin: &str) -> Result<()> {
 /// A call to `origin` answered 404: its entry is read again once ten minutes have passed since the last
 /// try, since the peer may not be the release it was read as. A peer never read is read anyway.
 pub fn note_not_found(node: &Node, org: &Id, origin: &str) -> Result<()> {
-    let mut kept = node.store().peer_abouts(org);
+    let mut kept = node.store().peer_abouts(org)?;
     match kept.get_mut(origin) {
         Some(entry) if !entry.should_read_again => entry.should_read_again = true,
         _ => return Ok(()),
@@ -149,7 +152,7 @@ pub fn note_not_found(node: &Node, org: &Id, origin: &str) -> Result<()> {
 }
 
 /// What this node has read of the other nodes of `org`, by origin.
-pub fn peers_of(node: &Node, org: &Id) -> BTreeMap<String, PeerAbout> {
+pub fn peers_of(node: &Node, org: &Id) -> Result<BTreeMap<String, PeerAbout>> {
     node.store().peer_abouts(org)
 }
 
@@ -160,12 +163,13 @@ pub(crate) fn lists(
     org: &Id,
     origin: &str,
     capability: agency_proto::about::Capability,
-) -> bool {
-    node.store()
-        .peer_abouts(org)
+) -> Result<bool> {
+    Ok(node
+        .store()
+        .peer_abouts(org)?
         .get(origin)
         .and_then(|kept| kept.about.as_ref())
-        .is_some_and(|about| about.lists(capability))
+        .is_some_and(|about| about.lists(capability)))
 }
 
 #[cfg(test)]

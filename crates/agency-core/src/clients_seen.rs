@@ -26,7 +26,7 @@ pub type ClientsSeen = BTreeMap<String, BTreeMap<String, SeenVersion>>;
 
 /// Notes that an admitted request came from `seen`.
 pub fn note(node: &Node, seen: &ClientVersion) -> Result<()> {
-    let mut all = node.store().clients_seen();
+    let mut all = node.store().clients_seen()?;
     let versions = all.entry(seen.platform.name().to_owned()).or_default();
     let before = versions.get(&seen.version);
     let last_build = seen.build.or_else(|| before.and_then(|one| one.last_build));
@@ -51,6 +51,6 @@ pub fn note(node: &Node, seen: &ClientVersion) -> Result<()> {
 }
 
 /// What the node has seen, by platform and version.
-pub fn seen(node: &Node) -> ClientsSeen {
+pub fn seen(node: &Node) -> Result<ClientsSeen> {
     node.store().clients_seen()
 }

@@ -68,7 +68,7 @@ async fn notice(
     id_: &EnvelopeId,
 ) -> (StatusCode, Value) {
     let path = routes::agent_notice(&id("acme"), &id("app"), &id(from_team), id_);
-    let auth = sign_request_for_peer(&signer.node, &id("acme"), &alice.url(), "POST", &path);
+    let auth = sign_request_for_peer(&signer.node, &id("acme"), &alice.url(), "POST", &path).unwrap();
     let mut request = reqwest::Client::new().post(format!("{}{path}", alice.url()));
     for (name, value) in agency_adapters::peers::read_headers(&auth) {
         request = request.header(name, value);
@@ -129,7 +129,7 @@ async fn a_reviewer_on_one_node_reaches_the_author_on_another() {
     assert_eq!(sent_state(&bob, &message), SentState::Taken);
     let path = routes::agent_message(&id("acme"), &id("web"), &message);
     tick(&[&alice, &bob]);
-    let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path);
+    let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path).unwrap();
     let again = read_back(&bob.node, &id("acme"), &id("web"), &message, &auth);
     assert_eq!(
         again.unwrap_err().kind,
@@ -269,7 +269,7 @@ async fn the_sender_gives_back_only_a_fresh_message_it_still_waits_on() {
     let stale = kept_on(&bob, "app", &old, 12);
     let read = |message: &MessageFromAgent| {
         let path = routes::agent_message(&id("acme"), &id("web"), &message.id);
-        let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path);
+        let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path).unwrap();
         read_back(&bob.node, &id("acme"), &id("web"), &message.id, &auth)
     };
     assert_eq!(read(&fresh).unwrap(), fresh);
@@ -292,7 +292,7 @@ async fn the_sender_gives_back_only_a_fresh_message_it_still_waits_on() {
         "taken: not given back again"
     );
     let path = routes::agent_message(&id("acme"), &id("web"), &fresh.id);
-    let for_get = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "POST", &path);
+    let for_get = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "POST", &path).unwrap();
     assert_eq!(
         read_back(&bob.node, &id("acme"), &id("web"), &fresh.id, &for_get)
             .unwrap_err()
@@ -740,7 +740,7 @@ async fn the_sender_gives_back_only_what_a_team_it_runs_wrote() {
     for (team, what) in [("ops", "a team not run here"), ("web", "asked as web's")] {
         let path = routes::agent_message(&id("acme"), &id(team), &of_ops.id);
         tick(&[&alice, &bob]);
-        let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path);
+        let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path).unwrap();
         let read = read_back(&bob.node, &id("acme"), &id(team), &of_ops.id, &auth);
         assert_eq!(read.unwrap_err().kind, ErrorKind::NotFound, "{what}");
     }

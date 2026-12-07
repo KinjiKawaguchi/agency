@@ -202,7 +202,7 @@ async fn a_message_is_not_given_back_as_not_found_while_the_sent_file_cannot_be_
         running.clock.advance(agency_proto::clock::Duration::seconds(1));
     }
     let path = routes::agent_message(&id("acme"), &id("web"), &message.id);
-    let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path);
+    let auth = sign_request_for_peer(&alice.node, &id("acme"), &bob.url(), "GET", &path).unwrap();
 
     let error = read_back(&bob.node, &id("acme"), &id("web"), &message.id, &auth).unwrap_err();
 
