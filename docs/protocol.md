@@ -1497,7 +1497,7 @@ The numbers of the delivery evaluation ("Evaluation") for the last 7 days, for t
 - **The panel** is one `table` part, a row for each team: its name, the three numbers (a number that is not known is written `not known`, and a team that runs elsewhere `on another node`), and a `text` part under it when any team is not read, naming those. It is the node's own words, **in the viewer's language**: one read of the plugin gives its `parts` in `en` and in `ja` from the same numbers (and its measures once), the node checks and keeps both, and a panel is served in the language the client asks for (`lang=en` or `lang=ja`, English when it asks for none); the plugin's words for both live with the plugin. A command plugin's `parts` stay as the command wrote them.
 - **Its rules** (`describe`), each on a measure it gives **only when every team of the unit was read and has the number**, so that a unit is never shown as keeping a rule that a team's missing number could break (`unknown`, never `ok`, "Rules"):
   - `merges-at-least`, `atLeast` on the measure `merges` (`count`): the merges of the unit's teams added up;
-  - `ship-time-at-most`, `atMost` on the measure `shipSeconds` (`seconds`): the longest of the teams' medians.
+  - `ship-time-at-most`, `atMost` on the measure `ship-seconds` (`seconds`): the longest of the teams' medians.
   There is no rule on the cost per item: the units of a rule have no money.
 
 `GET /api/plugins` lists the entries of `config.json` in their order, built-in plugins among them; a built-in plugin's entry has `provider: "node"`, and its `keys` are as for a command's.

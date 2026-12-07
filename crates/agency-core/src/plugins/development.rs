@@ -157,6 +157,11 @@ mod tests {
     }
 
     #[test]
+    fn a_read_waits_for_the_delivery_numbers_inside_the_20_seconds_of_a_call() {
+        assert_eq!(FACTS_WAIT, Duration::from_secs(10));
+    }
+
+    #[test]
     fn a_unit_the_definition_does_not_name_is_unknown() {
         assert_eq!(teams("nowhere"), Err(UnitUnknown));
     }
