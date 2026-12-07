@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { en } from '../i18n/en'
 import { ja } from '../i18n/ja'
-import { knownRefusalCode } from './refusalCode'
+import { refusalSentence } from './refusalCode'
 
 // The list of the protocol (`testdata/refusal-codes.json`, which the node's tests and the generated `RefusalCode` follow), read from where it is.
 const listed = (JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'testdata', 'refusal-codes.json'), 'utf8')) as { codes: { code: string; status: number }[] }).codes
@@ -11,17 +11,15 @@ const NAMES_NO_REASON = ['invalid', 'conflict']
 
 describe('the codes of a refusal that this client has words for', () => {
   it('are all the codes of the protocol but the two that name no reason of their own', () => {
-    expect(listed.filter(({ code }) => knownRefusalCode(code) === undefined).map(({ code }) => code)).toEqual(NAMES_NO_REASON)
-    expect(listed.filter(({ code }) => knownRefusalCode(code) !== undefined).length).toBe(listed.length - NAMES_NO_REASON.length)
+    expect(listed.filter(({ code }) => refusalSentence(en.app.writeRefusal, code) === undefined).map(({ code }) => code)).toEqual(NAMES_NO_REASON)
+    expect(Object.keys(en.app.writeRefusal).length).toBe(listed.length - NAMES_NO_REASON.length)
+    expect(Object.keys(ja.app.writeRefusal).sort()).toEqual(Object.keys(en.app.writeRefusal).sort())
   })
 
   it('have a sentence in both languages, each its own', () => {
     for (const { code } of listed.filter(({ code: one }) => !NAMES_NO_REASON.includes(one))) {
-      const known = knownRefusalCode(code)
-      expect(known, code).toBeDefined()
-      if (known === undefined) continue
-      expect(en.app.writeRefusal[known].trim(), code).not.toBe('')
-      expect(ja.app.writeRefusal[known].trim(), code).not.toBe('')
+      expect(refusalSentence(en.app.writeRefusal, code)?.trim(), code).toBeTruthy()
+      expect(refusalSentence(ja.app.writeRefusal, code)?.trim(), code).toBeTruthy()
     }
     for (const catalog of [en, ja]) {
       const sentences = Object.values(catalog.app.writeRefusal)
@@ -30,7 +28,7 @@ describe('the codes of a refusal that this client has words for', () => {
   })
 
   it('are not the names of the properties of an object, nor a code the client does not know, nor none given', () => {
-    for (const given of [undefined, '', 'constructor', '__proto__', 'hasOwnProperty', 'aCodeOfANewerNode', 'Invalid', ' budgetNotSet']) expect(knownRefusalCode(given), String(given)).toBeUndefined()
-    expect(knownRefusalCode('budgetNotSet')).toBe('budgetNotSet')
+    for (const given of [undefined, '', 'constructor', '__proto__', 'hasOwnProperty', 'aCodeOfANewerNode', 'Invalid', ' budgetNotSet']) expect(refusalSentence(en.app.writeRefusal, given), String(given)).toBeUndefined()
+    expect(refusalSentence(en.app.writeRefusal, 'budgetNotSet')).toBe(en.app.writeRefusal.budgetNotSet)
   })
 })

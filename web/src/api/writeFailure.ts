@@ -1,6 +1,6 @@
 import type { Messages } from '../i18n/en'
 import { printable } from '../shared/printable'
-import { knownRefusalCode } from '../shared/refusalCode'
+import { refusalSentence } from '../shared/refusalCode'
 import { ApiError, RETRIED_STATUSES } from './errors'
 import { SignInExpiredError } from './session'
 
@@ -52,8 +52,8 @@ export function writeTail(t: Messages, status: number | undefined, reason: strin
     case 'unreachable':
       return t.app.unreachable
     case 'refused': {
-      const known = knownRefusalCode(code)
-      if (known !== undefined) return t.app.writeRefusal[known]
+      const known = refusalSentence(t.app.writeRefusal, code)
+      if (known !== undefined) return known
       const shown = quotableReason(reason)
       return shown === '' ? t.app.writeNotAccepted : t.app.writeRefused(shown)
     }

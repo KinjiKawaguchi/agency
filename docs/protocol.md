@@ -739,7 +739,7 @@ agency export --verify <dir>
   - The manifest is not signed, so someone who changes a file and the manifest together is caught only where a signature stands in the way: in the versions. The decisions and the numbers are the node's own records, which no one else signed.
   - A recovery's finish is checked as signed and formed, not for its wait of 72 hours: each node counts the wait from when it took the start, and an export does not carry that.
   - To fix an export in time, keep the SHA-256 of `manifest.json` somewhere else.
-- **A history with a version missing** (a version between the first and the last that this node does not hold) is not exported: the export would not be a chain, so the gap is a fault to look at first.
+- **A history with a version missing** (a version between the first and the last that this node does not hold) is not exported: the export would not be a chain, so the gap is a fault to look at first. A version this node holds and cannot read is not exported either, the first one included: it is no version "not held", and a history that starts later than it did is no chain that starts there.
 
 ## Federation routes
 

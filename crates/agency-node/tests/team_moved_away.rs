@@ -83,7 +83,7 @@ async fn a_team_the_definition_never_placed_here_is_served() {
     assert_eq!(accepted, Accepted::Applied);
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
     assert_eq!(
-        alice.node.team_moved_to(&id("acme"), &id("app")),
+        alice.node.team_moved_to(&id("acme"), &id("app")).unwrap(),
         None,
         "never placed here is no move"
     );
@@ -107,7 +107,10 @@ async fn a_renamed_own_origin_is_no_move() {
     // And so is a version that writes the new origin for the team.
     alice.clock.advance(Duration::minutes(1));
     move_team(&alice.node, &id("acme"), &id("app"), renamed.into()).unwrap();
-    assert_eq!(alice.node.team_moved_to(&id("acme"), &id("app")), None);
+    assert_eq!(
+        alice.node.team_moved_to(&id("acme"), &id("app")).unwrap(),
+        None
+    );
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
 }
 

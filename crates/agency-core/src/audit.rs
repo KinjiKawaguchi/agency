@@ -130,12 +130,13 @@ pub(crate) fn recent_agent_entries(
 ) -> Result<Vec<HistoryEntry>> {
     let current = load(node, org)?;
     let first = current.body.version.saturating_sub(count);
-    let mut before: Option<SignedOrg> = first
-        .checked_sub(1)
-        .and_then(|version| node.store().load_org_version(org, version));
+    let mut before: Option<SignedOrg> = match first.checked_sub(1) {
+        Some(version) => node.store().load_org_version(org, version)?,
+        None => None,
+    };
     let mut entries = vec![];
     for version in first..=current.body.version {
-        let Some(doc) = node.store().load_org_version(org, version) else {
+        let Some(doc) = node.store().load_org_version(org, version)? else {
             before = None;
             continue;
         };
@@ -213,7 +214,7 @@ pub fn org_history_page(node: &Node, org: &Id, query: &HistoryQuery) -> Result<H
     let mut before: Option<SignedOrg> = None;
     let mut entries = vec![];
     for version in 1..=current.body.version {
-        let doc = node.store().load_org_version(org, version);
+        let doc = node.store().load_org_version(org, version)?;
         let is_wanted = is_wanted(query, version, doc.as_ref(), before.as_ref());
         if is_wanted && entries.len() >= query.limit {
             return Ok(HistoryPage {

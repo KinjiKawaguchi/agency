@@ -88,7 +88,12 @@ pub async fn nested_org() -> Running {
 /// it is, and takes the others).
 pub async fn take_from(alice: &Running, bob: &Running) {
     let mut version = current(bob).body.version;
-    while let Some(doc) = alice.node.store().load_org_version(&acme(), version + 1) {
+    while let Some(doc) = alice
+        .node
+        .store()
+        .load_org_version(&acme(), version + 1)
+        .unwrap()
+    {
         if doc.body.is_in_units() && !current(bob).body.is_in_units() {
             bob.replace_kept_version(&doc);
         } else {

@@ -3,6 +3,7 @@
 //! recovery clears them. Each test breaks one rule of `unit_keys` and expects the version refused.
 mod common;
 
+use agency_proto::agent_unit_keys::AgentDelegation;
 use agency_proto::keys::AccountKey;
 use agency_proto::org::{verify_successor, OrgDefinition, PendingRoot, SignedOrg, Succession};
 use agency_proto::org_units::{Agent, OrgUnit};
@@ -115,7 +116,7 @@ fn a_document_naming_a_unit_or_carrying_a_mark_is_no_root_version() {
 
 #[test]
 fn a_change_outside_the_units_subtree_is_refused() {
-    let changes: [(&str, Edit); 9] = [
+    let changes: [(&str, Edit); 8] = [
         (
             "a person moved out",
             Box::new(|body| {
@@ -180,15 +181,70 @@ fn a_change_outside_the_units_subtree_is_refused() {
             "a team removed",
             Box::new(|body| body.units_mut().retain(|one| one.id != id("ios"))),
         ),
-        (
-            "the delegation's quota",
-            Box::new(|body| body.root.delegations[0].units = 50),
-        ),
     ];
     for (what, change) in changes {
         let next = unit_signed(&base(), |body| change(body));
         assert!(
             refused(&next).contains("changes only what is below"),
+            "{what}: {}",
+            refused(&next)
+        );
+    }
+}
+
+/// The root is the root key's alone: each of its fields changed by a unit's key is refused by the line that names the
+/// root (`check_unmarked`), before what is below the unit is compared. The Kani harness `proofs/unit_root.rs` holds the
+/// same line over every combination of these changes in its bounds.
+#[test]
+fn a_units_key_changes_nothing_of_the_root() {
+    let other = || AccountKey::from_seed([0x48; 32]).public();
+    let changes: [(&str, Edit); 8] = [
+        (
+            "the root's account",
+            Box::new(|body| body.root.account = id("owner")),
+        ),
+        (
+            "the root key",
+            Box::new(move |body| body.root.public_key = other()),
+        ),
+        (
+            "the recovery key",
+            Box::new(move |body| body.root.recovery = Some(other())),
+        ),
+        (
+            "a recovery that waits",
+            Box::new(move |body| {
+                body.root.pending = Some(PendingRoot {
+                    public_key: Some(other()),
+                    recovery: None,
+                    sequencer: None,
+                })
+            }),
+        ),
+        (
+            "the sequencer key",
+            Box::new(|body| body.root.sequencer = None),
+        ),
+        (
+            "the delegation's quota",
+            Box::new(|body| body.root.delegations[0].units = 50),
+        ),
+        (
+            "a delegation taken away",
+            Box::new(|body| body.root.delegations = vec![]),
+        ),
+        (
+            "an agent's delegation",
+            Box::new(move |body| {
+                body.root.agent_delegations =
+                    vec![AgentDelegation::new(id("ios"), id("helper"), other())]
+            }),
+        ),
+    ];
+    for (what, change) in changes {
+        let next = unit_signed(&base(), |body| change(body));
+        assert!(
+            refused(&next).contains("changes nothing of the root"),
             "{what}: {}",
             refused(&next)
         );

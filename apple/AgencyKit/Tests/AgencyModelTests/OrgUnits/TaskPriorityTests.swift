@@ -19,12 +19,15 @@ private final class Source: TicketsSource, @unchecked Sendable {
 private final class Signer: DeskSigner, @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
+    private var labels: [String?] = []
     var fails: Error?
     var signed: Int { lock.withLock { count } }
+    /// What the owner chose, as each signed decision says it.
+    var choiceLabels: [String?] { lock.withLock { labels } }
 
     func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
         if let fails { throw fails }
-        let number = lock.withLock { () -> Int in count += 1; return count }
+        let number = lock.withLock { () -> Int in count += 1; labels.append(decision.choiceLabel); return count }
         let envelope = decision.envelope(id: String(format: "%032x", number), account: "alice", at: Timestamp.string(from: Date()))
         try envelope.validate()
         return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
@@ -97,6 +100,17 @@ struct TaskPriorityTests {
         let other = try #require(PriorityChoice.inDetail.first { $0.priority != current })
         await store.setPriority(other, of: settable, in: "acme")
         #expect(signer.signed == 1)
+    }
+
+    @Test("clearing a priority signs one decision, which says it clears; the entry is not among the five")
+    func clearing() async {
+        #expect(!PriorityChoice.inDetail.contains(.clear))
+        let store = store()
+        await store.refresh()
+        let (settable, _) = tasks()
+        await store.setPriority(.clear, of: settable, in: "acme")
+        #expect(signer.signed == 1)
+        #expect(signer.choiceLabels == [Ja.Tickets.choiceLabel(.clear)])
     }
 
     @Test("while the decision is kept the row says so: waiting for its next try is not sending, a refusal for good is the one failure sentence, and nothing is said once the node took it")

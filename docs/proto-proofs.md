@@ -1,11 +1,20 @@
 # Bounded proofs of protocol acceptance gates
 
 The Kani harnesses in `crates/agency-proto/src/proofs/` call the production
-`verify_successor`, `verify_root_successor`, and `Signed::completed` functions.
-They are compiled only with `cfg(kani)`; normal builds have no verifier
-dependency. The message serializer and verification stubs are also compiled in
-unit tests, which pin their bounded truth tables independently of the solver.
-This is the first, bounded slice of #1740, not a proof of the whole protocol.
+`verify_successor`, `verify_root_successor`, `unit_keys::check_unmarked` (through
+`verify_successor`), `Signed::completed`, and the envelope's age checks
+(`envelope::is_within_its_life`, `envelope::is_past_its_life`). They are compiled
+only with `cfg(kani)`; normal builds have no verifier dependency. The message
+serializer and verification stubs are also compiled in unit tests, which pin their
+bounded truth tables independently of the solver. They are bounded proofs of the
+checks #1740 names, not a proof of the whole protocol:
+
+| Check | Harness |
+| --- | --- |
+| A version signed by a unit's key changes no field of the root | `a_units_key_changes_no_field_of_the_root`, and `unit_authority_is_never_root` for the authority it gets |
+| A version that does not follow the current one is refused | `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` |
+| A signature by another key than the one the check needs is refused | the two chain harnesses (the current root key, never the candidate's), `message_completion_binds_body_kind_and_key` and `completion_requires_a_valid_signature` |
+| An envelope past its expiry is refused | `an_envelope_is_taken_exactly_within_its_life` and `an_envelope_is_expired_exactly_after_its_life` |
 
 ## Properties
 
@@ -18,6 +27,9 @@ This is the first, bounded slice of #1740, not a proof of the whole protocol.
 | `chain_cannot_skip_a_version_or_signature_link_signed_by_another` | The same, with the signer not the current root account | `Root` requires verification under the **current** root key, the current root account as signer, the same org, exactly the next version, and the current signed document's digest. A valid consecutive candidate is also accepted, so unconditional refusal does not satisfy the property. |
 | `message_completion_binds_body_kind_and_key` | Two bodies (0/1); signed body chosen independently; signing and verifying key independently chosen from two opaque identities; message/envelope signature kind | `Signed::completed(Kind::Message, …)` succeeds exactly for the same body, message kind and selected key. It preserves body and signer and adds no unit authority. |
 | `completion_requires_a_valid_signature` | All `u8` bodies; `Envelope` or `Org`; valid/invalid signature verdict | `Signed::completed` succeeds exactly when verification succeeds; a failed verification returns `NotCompleted::Signature`. |
+| `a_units_key_changes_no_field_of_the_root` | Current version 1–256, with unit `a` delegated to account `a` under the second key and the sequencer key set; a candidate signed by the unit's key and marked, in which each of six fields of the root is independently kept or changed: the account, the root key, the recovery key, a pending recovery, the sequencer key, the delegations | A candidate that changes any of them is refused; one that changes none is taken only as `Unit`, never `Root`. Both a taken and a refused unchanged candidate are reached (`kani::cover!`). |
+| `an_envelope_is_taken_exactly_within_its_life` | Every age, to the nanosecond: whole seconds over all of `i64`, and a fraction of a second of the same sign | `is_within_its_life` holds exactly when the age, truncated to whole seconds, is from 5 minutes ahead to 7 days old; at a whole second or more past 7 days it is refused. |
+| `an_envelope_is_expired_exactly_after_its_life` | The same ages | `is_past_its_life` holds exactly when the age in whole seconds is more than 7 days, and an expired age is never within its life. |
 
 The two chain harnesses are one proof divided by one input, whether the signer is the
 current root account. They share a body (`check_chain` in `proofs/succession.rs`) that takes
@@ -94,6 +106,27 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   both is refused by `agent_unit_keys::validate`, which the harnesses do not claim). `kani::cover!` lines show that
   each harness reaches an agent's version taken and, in the second, one refused.
 
+- In `a_units_key_changes_no_field_of_the_root`, `unit_keys::check_unmarked` runs as it is up to its
+  check of what changed below the unit (`check_subtree_change`), which is replaced by a function that takes or
+  refuses, whichever the verifier picks: it reads the unit's subtree through hash sets, whose keys the verifier takes
+  as any value, and a run of the real one on a single fixed version did not finish in ten minutes. **What is proved
+  is the line of `check_unmarked` that compares the root** (`next.body.root != now.root`), which refuses before that
+  check. `residual`, inside it, keeps the root too, so the two refuse the same versions; the residual's own rule
+  (what may change below the unit, the targets, budgets, heads and quotas) is not proved by Kani and is held by
+  `tests/unit_keys.rs`. `is_marked` answers yes, as in the unit harness. The org has no units, and the agents'
+  delegations are not among the changed fields: comparing their lists of ids took the run past fifteen minutes;
+  `a_units_key_changes_nothing_of_the_root` in `tests/unit_keys.rs` changes them, with the six others, through the
+  same line. An agent's key (`agent_unit_keys`) has its own rule, which these harnesses do not reach.
+- The expiry harnesses take the age as given: the subtraction of the signed time from the node's (`now - at`, in
+  the `time` crate) and the parsing of the signed time (`clock::parse`) are assumed. A harness over two times, through
+  the crate's calendar arithmetic, did not finish in ten minutes. Each place that takes an envelope calls
+  `Envelope::is_fresh`, which is `is_within_its_life(now - at)` once the time parses; a time that does not parse is
+  never fresh. A member's message (an hour, `message::is_fresh_at`) and an agent's message use their own function and
+  are not proved here.
+  The calls are held by tests that fail when the call is removed: the team's node
+  (`accept_envelope_for` in `agency-core`) by `crates/agency-node/tests/envelope_life.rs`, and the home node that
+  relays a decision (`signed_decisions`) by `refusal_codes.rs`.
+
 Recovery, genesis, version exhaustion at `u64::MAX`, parsing unbounded data,
 replay state, storage, the node's clocks, and concurrent updates are outside this
 slice. Existing Rust tests and protocol vectors remain necessary.
@@ -108,8 +141,8 @@ cargo kani setup
 cargo kani -p agency-proto --lib -Z stubbing --harness proofs:: --output-format terse
 ```
 
-Every harness has an explicit loop-unwinding bound: 66 for the harnesses that
-compare keys, enough for the 65-byte key equality loop and its terminating
+Every harness that runs a loop has an explicit loop-unwinding bound (the two
+expiry harnesses run none): 66 for the harnesses that compare keys, enough for the 65-byte key equality loop and its terminating
 check, and 10 for the two harnesses of an agent's key, whose paths compare no
 key (the signature check, the person's-key rule and the classification are
 replaced). Unwinding assertions, overflow checks, and memory checks remain
@@ -147,6 +180,10 @@ the set-up, the install and the compile of the crate, whatever it proves (the la
 | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | 47 s | 12 s | 59 s |
 | `completion_requires_a_valid_signature` | 14 s | 5 s | 19 s |
 
+`a_units_key_changes_no_field_of_the_root` and the two expiry harnesses are not in that measurement. They are in
+`completion`, which then holds five: alone on a freccia core the first took 103 to 115 s of solver, and each expiry
+harness under a second, so the job is still as long as `completion_requires_a_valid_signature`.
+
 The build of the crate's dependencies under Kani (`target/kani`, one entry for each week) is kept in a cache that only a run of
 main saves (`.github/actions/cache-on-main`); a job restores it and compiles the crate itself, so that it builds only what the
 cache lacks. Main runs the proofs after every push, which saves it, and by hand
@@ -178,8 +215,10 @@ is refused whatever else is removed, so the other five can only show in the harn
 | Turn off the dispatch to an agent's rule in `unit_keys::succession`, or read the delegation from the candidate instead of the current version | `agent_unit_authority_is_never_root` and `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` |
 | Take a version of an agent's key that arms (drop the arming refusal in `agent_unit_keys::check_unmarked`), or refuse one that does not arm | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` |
 | Let `verify_root_successor` accept other succession kinds | `unit_authority_is_never_root` |
-| Bypass the verification refusal in `Signed::completed` | `message_completion_binds_body_kind_and_key` | Two bodies (0/1); signed body chosen independently; signing and verifying key independently chosen from two opaque identities; message/envelope signature kind | `Signed::completed(Kind::Message, …)` succeeds exactly for the same body, message kind and selected key. It preserves body and signer and adds no unit authority. |
-| `completion_requires_a_valid_signature` |
+| Bypass the verification refusal in `Signed::completed` | `message_completion_binds_body_kind_and_key` and `completion_requires_a_valid_signature` |
+| Remove the comparison of the root in `unit_keys::check_unmarked` | `a_units_key_changes_no_field_of_the_root` |
+| Drop the upper bound of an envelope's life in `is_within_its_life` | `an_envelope_is_taken_exactly_within_its_life` |
+| Move the bound of `is_past_its_life` one second later | `an_envelope_is_expired_exactly_after_its_life` |
 
 The stubs of the agent-key harnesses (`proofs/agent_unit.rs`) are over-approximations, and a wrong stub must make a
 harness fail, or the proof says nothing. Each was broken once and run at `unwind(10)` with Kani 0.68.0 (each break fails

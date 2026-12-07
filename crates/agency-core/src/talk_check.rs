@@ -50,10 +50,11 @@ pub struct TalkCheck {
 
 use crate::config::HostedTeam;
 use crate::error::{Error, Result};
+use crate::local_reach::is_reached_on_this_machine_only;
 use crate::node::Node;
 use crate::orgs::{is_root, load};
 use crate::peer_about::{peer_origins, peers_of};
-use agency_proto::org::{Custody, OrgDefinition, SignedOrg};
+use agency_proto::org::{Custody, Device, OrgDefinition, SignedOrg};
 use agency_proto::runtime::RuntimeError;
 use agency_proto::{Id, PublicKey};
 
@@ -71,7 +72,9 @@ pub async fn run(node: &Node, org: &Id, team: &Id, files: HarnessFiles) -> Resul
     let mut checks = vec![custody(&hosted, &doc.body), kill_switch(&hosted)];
     checks.extend(by_hand());
     checks.extend(root_key(node, &doc));
-    checks.push(owner_device(&doc.body, &hosted.owner));
+    let config = node.config();
+    let is_local_only = is_reached_on_this_machine_only(&config.listen, &config.url);
+    checks.push(owner_device(&doc.body, &hosted.owner, is_local_only));
     let trusted = node.config().trusted_fingerprint(org).map(str::to_owned);
     let setup = node.runtime().talk_setup(&hosted).await;
     let setup_report = setup.as_ref().ok().and_then(|one| one.report.clone());
@@ -207,8 +210,11 @@ pub fn root_key(node: &Node, doc: &SignedOrg) -> Vec<Check> {
     vec![in_keychain, apart]
 }
 
-/// The team's owner has a device whose key the hardware keeps, with its pairing code to compare on the phone.
-pub fn owner_device(definition: &OrgDefinition, owner: &Id) -> Check {
+/// The team's owner has a device whose key the hardware keeps, with its pairing code to compare on the phone. Every
+/// device of the owner is listed with where its key is kept: one that says nothing counts as a file key, and the words
+/// say so and how to bring it up to date. A node that is reached from this machine only (`is_local_only`) is out of a
+/// phone's reach, so the words name the app on this machine instead.
+pub fn owner_device(definition: &OrgDefinition, owner: &Id, is_local_only: bool) -> Check {
     let what = "the owner's hardware device";
     let devices = definition
         .member(owner)
@@ -219,21 +225,72 @@ pub fn owner_device(definition: &OrgDefinition, owner: &Id) -> Check {
         .filter(|device| device.custody == Some(Custody::Hardware))
         .map(|device| format!("{} ({})", device.label, device.public_key.pairing_code()))
         .collect();
+    let listed = listed_devices(&devices);
     if hardware.is_empty() {
+        let unstated: Vec<&str> = devices
+            .iter()
+            .filter(|device| device.custody.is_none())
+            .map(|device| device.label.as_str())
+            .collect();
+        let again = if unstated.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "; {} states no custody, so it counts as a file key: add it again from the app, which states it",
+                unstated.join(", ")
+            )
+        };
         return Check::new(
             what,
             Outcome::Failed,
-            format!("{owner} has no device whose key the hardware keeps: add the phone again from the app, and compare the pairing code in the root's prompt with the phone's"),
+            format!("{owner} has no device whose key the hardware keeps ({listed}): {}, and compare the pairing code in the root's prompt with {}{again}", how_to_add(is_local_only), where_to_compare(is_local_only)),
         );
     }
     Check::new(
         what,
         Outcome::Passed,
         format!(
-            "{}: compare the pairing code on the phone",
-            hardware.join(", ")
+            "{}: compare the pairing code {} (devices: {listed})",
+            hardware.join(", "),
+            if is_local_only {
+                "in the app on this machine"
+            } else {
+                "on the phone"
+            }
         ),
     )
+}
+
+/// How a hardware device is added: from the phone's app, or, on a node no phone can reach, from the app on this machine.
+fn how_to_add(is_local_only: bool) -> &'static str {
+    if is_local_only {
+        "no phone can reach this node, which is reached from this machine only: add the app on this machine again, with a key the hardware keeps"
+    } else {
+        "add the phone again from the app"
+    }
+}
+
+fn where_to_compare(is_local_only: bool) -> &'static str {
+    if is_local_only {
+        "the app's"
+    } else {
+        "the phone's"
+    }
+}
+
+/// Each device with where its key is kept, in the words of the definition (`hardware`, `browser`, `file`), or that it
+/// says none.
+fn listed_devices(devices: &[Device]) -> String {
+    if devices.is_empty() {
+        return "no devices".to_owned();
+    }
+    let one = |device: &Device| match device.custody {
+        Some(Custody::Hardware) => format!("{}: hardware", device.label),
+        Some(Custody::Browser) => format!("{}: browser", device.label),
+        Some(Custody::File) => format!("{}: file", device.label),
+        None => format!("{}: not stated, counts as a file key", device.label),
+    };
+    devices.iter().map(one).collect::<Vec<_>>().join(", ")
 }
 
 /// What this node finds of the harness itself, not as the runtime says it (a runtime that answers for another could

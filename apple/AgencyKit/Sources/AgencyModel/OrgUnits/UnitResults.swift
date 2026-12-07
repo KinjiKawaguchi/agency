@@ -41,20 +41,58 @@ public enum UnitResults {
             case list([Listed])
         }
 
+        /// How the latest number moved from the one before the period, in the web's words: the sentence, and, when the KPI says which way is better, whether this is it (the word says it as
+        /// the colour does).
+        public struct Move: Equatable, Sendable {
+            public let sentence: String
+            public let tone: Movement.Tone
+            /// 良い方 or 悪い方; none when the KPI does not say which way is better, or the number did not move.
+            public let toneWord: String?
+        }
+
         public let id: String
         public let label: String
+        /// "Higher is better" or "lower is better", when the node says; nothing otherwise.
+        public let betterWhen: String?
         public let figure: Figure
+        public let move: Move?
         public let trend: Trend
 
         public init(card: KpiCard, from: String, until: String) {
             id = card.id
             label = card.label
+            betterWhen = switch card.kpi.goodWhen {
+            case .higher: Ja.Outcomes.higher
+            case .lower: Ja.Outcomes.lower
+            case .unknown: nil
+            }
+            move = Self.move(of: card, until: until)
             figure = switch card.figure {
             case .latest(let text, let day): .latest(value: text, entered: Ja.Outcomes.lastEntered(day))
             case .older(let text, let day): .older(lastNumber: Ja.Outcomes.lastNumber(text, day: day))
             case .none: .never
             }
             trend = Self.trend(of: card, from: from, until: until)
+        }
+
+        private static func move(of card: KpiCard, until: String) -> Move? {
+            guard let movement = card.movement, let baseline = card.baseline else { return nil }
+            let base = OutcomeFormat.value(baseline.value, unit: card.unit)
+            let day = OutcomeFormat.day(baseline.day, relativeTo: until)
+            let direction = switch movement.direction {
+            case .rose: Ja.Outcomes.rose
+            case .fell: Ja.Outcomes.fell
+            case .unchanged: Ja.Outcomes.unchanged
+            }
+            let sentence = movement.direction == .unchanged
+                ? Ja.Outcomes.movementSame(base: base, day: day)
+                : Ja.Outcomes.movementFrom(direction, change: movement.change, base: base, day: day)
+            let toneWord: String? = switch movement.tone {
+            case .better: Ja.Outcomes.better
+            case .worse: Ja.Outcomes.worse
+            case .neutral: nil
+            }
+            return Move(sentence: sentence, tone: movement.tone, toneWord: toneWord)
         }
 
         private static func trend(of card: KpiCard, from: String, until: String) -> Trend {

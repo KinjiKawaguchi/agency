@@ -309,8 +309,8 @@ impl OrgStore for DataDir {
         self.1.load(org, &self.org_path(org))
     }
 
-    fn load_org_version(&self, org: &Id, version: u64) -> Option<SignedOrg> {
-        read_json(&self.org_version_path(org, version))
+    fn load_org_version(&self, org: &Id, version: u64) -> Result<Option<SignedOrg>> {
+        crate::strict_read::read_one_strict(&self.org_version_path(org, version))
     }
 
     fn save_org(&self, doc: &SignedOrg) -> Result<()> {

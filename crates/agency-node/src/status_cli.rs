@@ -206,7 +206,17 @@ pub fn warn_misplaced(node: &Node, write: impl Fn(String)) {
             ));
             continue;
         };
-        if let Some(moved_to) = node.team_moved_to(&misplaced.org, &misplaced.team) {
+        let moved = match node.team_moved_to(&misplaced.org, &misplaced.team) {
+            Ok(moved) => moved,
+            Err(error) => {
+                write(format!(
+                    "team {}/{}: whether it moved away could not be told, the history of org {} could not be read: {error}; move that file out of the data directory, or put a good copy back",
+                    misplaced.org, misplaced.team, misplaced.org
+                ));
+                continue;
+            }
+        };
+        if let Some(moved_to) = moved {
             write(format!(
                 "team {}/{} moved to {moved_to}: this node takes no decision, message or agent-message notice for it any more (it answers 409 teamMovedAway); if the move was a mistake, run on the root key's node: agency team-move --org {} --team {} --node {}; otherwise remove the team from config.json",
                 misplaced.org,
