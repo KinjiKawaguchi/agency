@@ -154,6 +154,41 @@ pub fn plugin_malformed_known_part() -> Value {
     json!({ "answer": raw, "result": result(raw) })
 }
 
+/// `partTones` of the vectors: a text part's `tone` and a table's `tones` as a plugin's answer is read, and as a request's
+/// explanation is checked (it has none).
+pub fn part_tones() -> Value {
+    const ANSWERS: [(&str, &str); 6] = [
+        (
+            "a text tone and cell tones",
+            r#"{"parts":[{"type":"text","text":"2 repos, 1 breaks a rule","tone":"warn"},{"type":"table","columns":["","Alerts"],"rows":[["app","2"],["web","0"]],"tones":[{"row":0,"column":1,"tone":"warn"},{"row":1,"column":1,"tone":"good"}]}],"measures":[]}"#,
+        ),
+        (
+            "no tone, as before",
+            r#"{"parts":[{"type":"text","text":"x"},{"type":"table","columns":["","A"],"rows":[["a","1"]]}],"measures":[]}"#,
+        ),
+        (
+            "a word that is not good or warn",
+            r#"{"parts":[{"type":"text","text":"x","tone":"red"}],"measures":[]}"#,
+        ),
+        (
+            "a tone of a cell the table does not have",
+            r#"{"parts":[{"type":"table","columns":["","A"],"rows":[["a","1"]],"tones":[{"row":1,"column":0,"tone":"good"}]}],"measures":[]}"#,
+        ),
+        (
+            "a cell with two tones",
+            r#"{"parts":[{"type":"table","columns":["","A"],"rows":[["a","1"]],"tones":[{"row":0,"column":1,"tone":"good"},{"row":0,"column":1,"tone":"warn"}]}],"measures":[]}"#,
+        ),
+        (
+            "a colour in place of a word",
+            r##"{"parts":[{"type":"text","text":"x","tone":"#ff0000"}],"measures":[]}"##,
+        ),
+    ];
+    json!({
+        "key": KEY,
+        "answers": ANSWERS.iter().map(|(what, raw)| json!({ "what": what, "answer": raw, "result": result(raw) })).collect::<Vec<_>>(),
+    })
+}
+
 /// `pluginRuleItems` of the vectors: a measure may carry the items it is made of, which the node compares with a rule's
 /// limit as it does the measure and names when they break it, the first ten with the full count (agency#3444).
 pub fn plugin_rule_items() -> Value {
