@@ -5,8 +5,6 @@ export const unitParticipants: Messages['unitParticipants'] = {
   none: 'この単位のチームに、メンバーの記載はありません。',
   lanes: { 'needs-you': 'あなたの返信待ち', working: '作業中', waiting: '待ち', idle: '待機中', away: '離席' },
   since: (time) => `${time} から`,
-  summary: (working, total) => `メンバー ${total} 人のうち ${working} 人が作業中です。`,
-  waitingOnYou: (count) => `メンバー ${count} 人があなたの返事を待っています。`,
   blocked: {
     title: '止まっている仕事',
     reasons: { needsDecision: '返信待ち', external: '外部の対応待ち', waitingOnPrevious: '先行する仕事待ち', timeOrEquipment: '時間か機材待ち' },
