@@ -30,10 +30,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
           targets: x86_64-pc-windows-msvc
+          cache: 'false'
       # The installer carries the app's icon (desktop/packaging/agency-desktop.ico). Until the app has one, a stand-in of one
       # pixel (an ICO file with a single 32-bit image) is made, and a run of the check with the app's own icon uses that.
       - name: Make a stand-in icon when the app has none
