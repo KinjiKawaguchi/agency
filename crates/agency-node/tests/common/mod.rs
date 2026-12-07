@@ -349,6 +349,7 @@ async fn node_from(
         root_keys: Some(root_keys.clone()),
         sequencer_keys: Some(sequencer_keys.clone()),
         peer_routes: agency_adapters::peer_routes::PeerRoutes::new(peers_reached_at),
+        ..Default::default()
     };
     let opened = agency_node::open(data, overrides).unwrap();
     let mut running = Running {

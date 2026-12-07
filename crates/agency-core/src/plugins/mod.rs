@@ -6,6 +6,7 @@
 //! A plugin's version, settings and rules come from its last `describe` (`described`): a plugin the node could not
 //! describe is listed without them, and an attachment that sets a setting or a limit of one is refused, since there is
 //! no spec to check it against.
+pub mod built_in;
 mod described;
 mod panels;
 mod readings;
@@ -108,14 +109,27 @@ fn entry(
         })
         .collect();
     let described = node.plugin_descriptions().of(plugin);
+    let built_in = plugin
+        .is_built_in()
+        .then(|| node.built_ins().find(&plugin.id).cloned())
+        .flatten();
     PluginEntry {
         id: plugin.id.clone(),
         label: plugin
             .label
             .clone()
+            .or_else(|| built_in.as_ref().map(|one| one.label().to_owned()))
             .unwrap_or_else(|| plugin.id.to_string()),
-        reads: plugin.reads.clone().unwrap_or_default(),
-        provider: Provider::Command,
+        reads: plugin
+            .reads
+            .clone()
+            .or_else(|| built_in.as_ref().map(|one| one.reads().to_owned()))
+            .unwrap_or_default(),
+        provider: if plugin.is_built_in() {
+            Provider::Node
+        } else {
+            Provider::Command
+        },
         is_on: state.on.contains(&plugin.id),
         version: described.as_ref().and_then(|one| one.version.clone()),
         keys: Some(keys),

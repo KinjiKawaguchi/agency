@@ -17,6 +17,8 @@ pub mod app_links;
 pub mod attempts;
 mod audit_files;
 pub mod budget;
+pub mod built_in_http;
+pub mod built_in_plugins;
 pub mod checked_url;
 pub mod client_api;
 mod conversation_files;
