@@ -38,6 +38,14 @@ struct ShellRouterTests {
         #expect(router.tab == .desk && router.openItemID == nil && router.openConversation == nil)
     }
 
+    @Test("a push for an agent's change of a unit opens the desk, from any screen, and opens no request")
+    func unitPush() throws {
+        let router = ShellRouter(standing: .member)
+        router.tab = .organization
+        router.open(try link(["type": "unit", "org": "acme", "unit": "dev", "agent": "scout", "isRemoval": false]))
+        #expect(router.tab == .desk && router.openItemID == nil && router.openConversation == nil)
+    }
+
     @Test("a push for a reply shows the talk entry and names the conversation to open, and opens no request on the desk")
     func replyPush() throws {
         let router = ShellRouter(standing: .member)

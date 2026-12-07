@@ -121,7 +121,7 @@ for name, file, deciding, replacement, test in [
      "every_free_text_of_an_explanation_makes_its_addresses_links"),
     ("link-summary", "inbox/explanation.rs", 'linked_text("inbox-exp-summary", summary, cx.theme().link)', "plain_text(summary)",
      "every_free_text_of_an_explanation_makes_its_addresses_links"),
-    ("link-mock", "inbox/explanation.rs", "div().whitespace_normal().child(text.to_owned())",
+    ("link-mock", "inbox/explanation.rs", "div().whitespace_normal().child(Prose::new(text.to_owned()))",
      'linked_text("plain", text, gpui::black())', "nothing_in_a_mock_opens_anything"),
     ("item-nothing-open", "inbox/item.rs", "None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) =>",
      "None if true =>", "the_line_to_open_a_request_is_said_only_beside_rows_to_open"),
@@ -238,6 +238,16 @@ for name, deciding, replacement in [
     run_case((name, "read_message.rs", deciding, replacement,
               "placeholder_keeps_the_requested_width_and_value_height"), "desktop-components")
 
+for name, deciding, replacement, test in [
+    ("break-rule", "!NOT_AT_LINE_START.contains(after) && !NOT_AT_LINE_END.contains(before)", "true",
+     "a_closing_mark_does_not_start_a_line_and_brings_the_character_before_it_down"),
+    ("break-paragraph", ".filter(|&start| !text[..start].ends_with('\\n'))", ".filter(|_| true)",
+     "a_line_feed_the_text_has_makes_one_line_end_and_no_empty_line"),
+    ("break-run-over", "None if may_break_between(before, character) => {", "None => {",
+     "a_line_with_no_place_to_break_runs_over_by_the_mark_instead_of_starting_with_it"),
+]:
+    run_case((name, "prose.rs" if name == "break-paragraph" else "line_break.rs", deciding, replacement, test),
+             "desktop-components")
 for name, deciding, replacement in [
     ("filter-search", ".child(self.search)", ""),
     ("filter-trigger", ".child(self.trigger)", ""),

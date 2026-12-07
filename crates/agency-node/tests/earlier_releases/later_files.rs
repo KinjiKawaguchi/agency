@@ -134,7 +134,13 @@ fn check_runtime_releases(store: &DataDir, data: &Path) -> Result<(), String> {
     let written = written
         .as_object()
         .ok_or("runtime-releases.json is not a map")?;
-    let read = agency_adapters::runtime_releases::read(store);
+    let read = agency_adapters::runtime_releases::read(store).map_err(|error| {
+        format!(
+            "runtime-releases.json holds {} teams and the node reads none: {}",
+            written.len(),
+            error.message
+        )
+    })?;
     if read.len() != written.len() {
         return Err(format!(
             "runtime-releases.json holds {} teams and the node reads {}",

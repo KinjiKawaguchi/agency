@@ -119,7 +119,7 @@ impl PendingRootChange {
         let code = match &self.change {
             RootChange::Device { change } => match &change.body.op {
                 DeviceOp::Add { device } => Some(device.public_key.pairing_code()),
-                DeviceOp::Remove { device } => current
+                DeviceOp::Remove { device } | DeviceOp::Rename { device, .. } => current
                     .device(&change.body.account, device)
                     .map(|(_, listed)| listed.public_key.pairing_code()),
             },
@@ -130,7 +130,7 @@ impl PendingRootChange {
         let custody = match &self.change {
             RootChange::Device { change } => match &change.body.op {
                 DeviceOp::Add { device } => device.custody.map(custody_word),
-                DeviceOp::Remove { .. } => None,
+                DeviceOp::Remove { .. } | DeviceOp::Rename { .. } => None,
             },
             RootChange::Join { .. }
             | RootChange::ClaimSeat { .. }
@@ -163,6 +163,12 @@ impl PendingRootChange {
                 }
                 DeviceOp::Remove { device } => {
                     format!("remove device {device} of {}", change.body.account)
+                }
+                DeviceOp::Rename { device, label } => {
+                    format!(
+                        "rename device {device} of {} to {label}",
+                        change.body.account
+                    )
                 }
             },
             RootChange::ClaimSeat {
@@ -218,6 +224,11 @@ impl PendingRootChange {
                 DeviceOp::Remove { device } => {
                     (RootChangeKind::RemoveDevice, None, Some(device.clone()))
                 }
+                DeviceOp::Rename { device, label } => (
+                    RootChangeKind::RenameDevice,
+                    Some(label.clone()),
+                    Some(device.clone()),
+                ),
             },
             RootChange::ClaimSeat { device, .. } => (
                 RootChangeKind::ClaimSeat,

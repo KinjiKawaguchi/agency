@@ -46,6 +46,8 @@ fn unreadable_key_files(node: &Node) -> Vec<String> {
             ));
         }
     }
+    // Orgs that cannot be read are said once, by `agency status`'s own line ("The orgs could not be read"): the marks of
+    // each are checked once they can be.
     for doc in store.read_orgs().unwrap_or_default() {
         if let Err(error) = store.unit_marks(&doc.body.org) {
             lines.push(unreadable_changes_line(

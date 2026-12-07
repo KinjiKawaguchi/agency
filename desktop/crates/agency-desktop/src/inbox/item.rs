@@ -1,6 +1,7 @@
 //! The open item, as the web's open request (`web/src/desk/inbox/InboxItem.tsx`, `Feed.tsx`, `SignDetail.tsx`).
 //! Read-only: the box that decides, and the note that an explanation changed, come with deciding.
 use super::{InboxView, body::group_label};
+use desktop_components::Prose;
 use desktop_inbox::{ChangeDetail, Detail, ItemKey, PostLine, Poster, RequestDetail, utc_millis};
 use desktop_words::integer;
 use gpui::{ClipboardItem, Div, FontWeight, SharedString, div, prelude::*, px};
@@ -45,7 +46,7 @@ impl InboxView {
                 div()
                     .debug_selector(|| "inbox-nothing-open".into())
                     .text_color(cx.theme().muted_foreground)
-                    .child(self.words.nothing_open()),
+                    .child(Prose::new(self.words.nothing_open())),
             ),
             None => div(),
         }
@@ -77,7 +78,7 @@ impl InboxView {
             .text_xl()
             .font_weight(FontWeight::SEMIBOLD)
             .whitespace_normal()
-            .child(title.to_owned())
+            .child(Prose::new(title.to_owned()))
     }
 
     fn scroller(&self) -> gpui::Stateful<Div> {
@@ -261,7 +262,11 @@ impl InboxView {
             .border_color(cx.theme().border)
             .child(self.who(&post.poster, post.at, post.choice, cx))
             .when(!post.text.is_empty(), |el| {
-                el.child(div().whitespace_normal().child(post.text.to_owned()))
+                el.child(
+                    div()
+                        .whitespace_normal()
+                        .child(Prose::new(post.text.to_owned())),
+                )
             })
     }
 
@@ -289,7 +294,7 @@ impl InboxView {
                         div()
                             .debug_selector(|| "inbox-context".into())
                             .whitespace_normal()
-                            .child(request.context.clone()),
+                            .child(Prose::new(request.context.clone())),
                     )
                 }),
             })
@@ -317,7 +322,7 @@ impl InboxView {
                             .rounded_md()
                             .bg(cx.theme().muted)
                             .whitespace_normal()
-                            .child(document.clone()),
+                            .child(Prose::new(document.clone())),
                     )
                 })
             })
@@ -358,7 +363,11 @@ impl InboxView {
                         .rounded_md()
                         .border_1()
                         .border_color(cx.theme().border)
-                        .child(div().whitespace_normal().child(self.words.sign_here()))
+                        .child(
+                            div()
+                                .whitespace_normal()
+                                .child(Prose::new(self.words.sign_here())),
+                        )
                         .child(
                             div()
                                 .flex()

@@ -203,6 +203,19 @@
     },
     "signerKey": "p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s="
   },
+  "deviceChangeRename": {
+    "ed25519": {
+      "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":\"laptop\",\"label\":\"Work laptop\",\"op\":\"rename\",\"org\":\"acme\"}",
+      "signature": "T5jxNU3DxacE/YqNE19F/uGYkBU9kXsDw2ZGDBJUyeMC8qg1zK0omPkdiCVEeAp+wgZUkIRNhnBef/t3nqvUBA==",
+      "signer": "laptop"
+    },
+    "p256": {
+      "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":\"tablet\",\"label\":\"Work tablet 日本語\",\"op\":\"rename\",\"org\":\"acme\"}",
+      "signature": "gIP5fsM0n/7p6IDdGUnX5YQlbWyQCA0G+24mE46LPMoeX3cZWJOKe+gpg8wWS+SqURagi00Dpf4Z0BXm6Kjp7Q==",
+      "signedText": "agency/v1/device\n{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":\"tablet\",\"label\":\"Work tablet 日本語\",\"op\":\"rename\",\"org\":\"acme\"}",
+      "signer": "d-a652124afda7"
+    }
+  },
   "envelope": {
     "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"id\":\"00112233445566778899aabbccddeeff\",\"kind\":\"answer\",\"org\":\"acme\",\"payload\":{\"choice\":\"ア\",\"text\":\"\"},\"target\":\"r-20260101-000000-abcd\",\"team\":\"app\"}",
     "signature": "TZ8RbVmH8OD+bG45WJG5OA/FGlCr7+Qtap6RoOh91J6mWS++gTkUq2Eov6Pt7BAIAARnuZ+6EpgxzMVtbAGNBA==",

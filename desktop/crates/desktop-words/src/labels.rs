@@ -493,6 +493,20 @@ impl Words {
         }
     }
 
+    pub const fn note_label_open(self) -> &'static str {
+        match self {
+            Self::English => "Your answer",
+            Self::Japanese => "答え",
+        }
+    }
+
+    pub const fn option_recommended(self) -> &'static str {
+        match self {
+            Self::English => "The author’s recommendation",
+            Self::Japanese => "起案者のおすすめ",
+        }
+    }
+
     pub const fn confirm_hint(self) -> &'static str {
         match self {
             Self::English => "It is signed in this app, then sent to the team’s node. It cannot be taken back once signed. This is asked every time you decide, until you choose below not to be asked again.",

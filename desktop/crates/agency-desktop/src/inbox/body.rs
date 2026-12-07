@@ -1,6 +1,6 @@
 //! What the list area shows for each read state (`Inbox::list`).
 use super::{InboxView, titles::failure_lines};
-use desktop_components::{ReadMessage, skeleton_bar};
+use desktop_components::{Prose, ReadMessage, skeleton_bar};
 use desktop_inbox::{Failure, Group, List, Nothing};
 use desktop_words::Words;
 use gpui::{AnyElement, App, Div, div, prelude::*, px};
@@ -92,13 +92,13 @@ impl InboxView {
     /// A failed read in the app's words, with reading again by hand only.
     fn failure(&self, failure: Failure, id: &'static str, cx: &mut Context<Self>) -> ReadMessage {
         let (title, reason) = failure_lines(self.words, failure);
-        ReadMessage::new(title)
+        ReadMessage::new(Prose::new(title))
             .when_some(reason, |message, reason| {
                 message.description(
                     div()
                         .debug_selector(move || format!("inbox-reason-{failure:?}"))
                         .whitespace_normal()
-                        .child(reason),
+                        .child(Prose::new(reason)),
                 )
             })
             .action(
@@ -119,14 +119,14 @@ impl InboxView {
                 words.no_match_text(),
             ),
         };
-        let message = ReadMessage::new(title)
+        let message = ReadMessage::new(Prose::new(title))
             .leading(
                 div()
                     .text_2xl()
                     .text_color(cx.theme().muted_foreground)
                     .child("○"),
             )
-            .description(div().whitespace_normal().child(text))
+            .description(div().whitespace_normal().child(Prose::new(text)))
             .when(nothing == Nothing::NoMatch, |message| {
                 message.action(
                     Button::new("inbox-clear-conditions")

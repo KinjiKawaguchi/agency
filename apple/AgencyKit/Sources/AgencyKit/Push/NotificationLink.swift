@@ -5,7 +5,8 @@ import Foundation
 /// A request's payload has no `type` (`{ "agency": { "org", "team", "request" } }`); the others name it:
 /// `{ "agency": { "type": "device" } }`, `{ "agency": { "type": "decision", "org", "team", "id" } }` and
 /// `{ "agency": { "type": "recovery", "org" } }`, `{ "agency": { "type": "root", "org", "id" } }` and
-/// `{ "agency": { "type": "teamNode", "org", "team", "teams", "state" } }`, and a reply of an AI agent,
+/// `{ "agency": { "type": "teamNode", "org", "team", "teams", "state" } }`, a version an agent's unit key signed,
+/// `{ "agency": { "type": "unit", "org", "unit", "agent", "isRemoval" } }`, and a reply of an AI agent,
 /// `{ "agency": { "type": "reply", "org", "team", "talkWith" } }`: it names a conversation by plain identifiers and never carries the reply's
 /// text, which the conversation reads from the node.
 public enum NotificationLink: Equatable, Sendable {
@@ -21,6 +22,9 @@ public enum NotificationLink: Equatable, Sendable {
     /// A team's node has not answered the owner's node for 24 hours, or answers again: the desk, as the web's notice leads (the chart says
     /// since when a team's node does not answer).
     case teamNode(org: String)
+    /// An agent's unit key signed a version of an org the owner is the root of: the desk, as the web's notice leads. What changed is in the notice's own words, and the
+    /// unit and the agent it names are for the history, which the owner reads with `agency audit`.
+    case unit(org: String)
     /// An AI agent replied: the conversation with it, by the org, the team and the route key of the agent (`talkWith`).
     case reply(org: String, team: String, talkWith: String)
     /// A reply whose conversation the payload does not name by identifiers this app takes: the list of conversations.
@@ -37,6 +41,7 @@ public enum NotificationLink: Equatable, Sendable {
         case .recovery(let org): org
         case .root(let org): org
         case .teamNode(let org): org
+        case .unit(let org): org
         case .reply(let org, _, _): org
         case .devices, .replies, .inbox: nil
         }
@@ -69,6 +74,10 @@ public enum NotificationLink: Equatable, Sendable {
             // is the org's desk.
             guard let org = RequestLink.identifier(keys["org"]) else { return nil }
             self = .teamNode(org: org)
+        case let type as String where type == "unit":
+            // The unit, the agent and whether something was removed are for the notice's words, which the node writes; where it leads is the org's desk.
+            guard let org = RequestLink.identifier(keys["org"]) else { return nil }
+            self = .unit(org: org)
         case let type as String where type == "reply":
             // A reply names its conversation by plain identifiers; a payload that names none of them, or an odd one, opens the list, which is
             // one screen whatever the payload says.
