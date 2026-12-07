@@ -41,7 +41,7 @@ fun TalkWorkspace(client: Conversations, selected: ConversationKey?, onSelect: (
                         OnRefresh(refresh) { reader.refresh() }
                         ConversationScreen(conversation, { onSelect(null) }, reader::refresh, reader::visible,
                             active = active, writing = conversation.conversation?.let { answer ->
-                                writing(answer, state.answer?.agents?.firstOrNull { it.key == selected }, reader::refresh)
+                                writing(answer, state.answer.rows?.agents?.firstOrNull { it.key == selected }, reader::refresh)
                             })
                     }
                 } else if (split) Text(InboxWords.forLanguage(LocalConfiguration.current.locales[0].language)
