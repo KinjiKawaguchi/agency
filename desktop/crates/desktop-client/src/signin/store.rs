@@ -43,6 +43,8 @@ pub enum StoreError {
 }
 
 pub trait TokenStore: Send + Sync {
+    /// The account whose token was last kept for this node, so a later start knows which key to ask for.
+    fn account_of(&self, origin: &NodeOrigin) -> std::result::Result<Option<String>, StoreError>;
     /// Whether the store can be used at all, asked before a sign-in starts.
     fn check(&self) -> std::result::Result<(), StoreError>;
     fn load(&self, key: &TokenKey) -> std::result::Result<Option<Token>, StoreError>;
