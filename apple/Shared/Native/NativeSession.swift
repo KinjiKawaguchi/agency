@@ -44,8 +44,8 @@ final class NativeSession {
     private(set) var nodeSendsPushKinds: Bool?
     /// The subscriptions the home node runs on, for the home node's page of the settings.
     let nodeSubscriptions: NodeSubscriptionsStore
-    /// How fast each team ships, and where its effort goes, read from the same client.
-    let evaluation: EvaluationStore
+    /// How fast the home node answers, for the settings' row of the node's speed.
+    let nodeSpeed: NodeSpeedStore
     /// The org chart: every org under the account, as the tree of units draws it, with what each team's view says its members are doing.
     let orgChart: OrgChartStore
     /// The owner's numbers for what each org measures: offered only when the node lets the owner read them.
@@ -152,7 +152,7 @@ final class NativeSession {
             standing: { [desk] in desk.standing }
         )
         nodeSubscriptions = NodeSubscriptionsStore(source: client)
-        evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
+        nodeSpeed = NodeSpeedStore(source: client)
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
         unitBudgets = UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client), change: UnitBudgetChangeStore(source: client))
@@ -214,7 +214,6 @@ final class NativeSession {
             await pairing?.refresh()
             // A member the node hosts has the desk and the devices: the owner's screens are not offered, and what they read would be refused.
             guard !desk.standing.isGuest else { break }
-            await evaluation.refresh()
             await orgChart.refresh()
             await talk.refresh()
         case .canceled:

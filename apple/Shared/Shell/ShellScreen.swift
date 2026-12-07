@@ -32,7 +32,7 @@ struct ShellScreen: View {
                 confirmation: session.desk.confirmation,
                 widgets: session.widgets.preferences,
                 devices: session.devices,
-                nodeSpeed: session.evaluation.nodeSpeed,
+                nodeSpeed: session.nodeSpeed,
                 subscriptions: session.nodeSubscriptions,
                 voice: session.voice,
                 nodeSendsPushKinds: session.nodeSendsPushKinds,
