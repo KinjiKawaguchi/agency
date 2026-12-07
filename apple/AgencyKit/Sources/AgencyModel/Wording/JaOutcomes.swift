@@ -48,7 +48,7 @@ extension Ja {
         public static let notShipped = "まだ完了していないため、比べる対象がありません。"
         public static let shipDateUnknown = "完了した日が分からないため、比べられません。"
         public static func noBaseline(day: String, windowDays: Int) -> String {
-            "完了の前の \(windowDays) 日に数値がありません。\(day) 以前の日付の数値があれば読めます。"
+            "完了の前の \(windowDays) 日に数値がありません。\(day) 以前の日付の数値を入れてください。"
         }
 
         public static func tooEarly(readableFrom day: String, settleDays: Int) -> String {
@@ -56,12 +56,12 @@ extension Ja {
         }
 
         public static func noFollowUp(windowDays: Int) -> String {
-            "完了のあとの \(windowDays) 日に数値がなく、比べられません。あとから数値が入っても読めません。"
+            "完了のあとの \(windowDays) 日に数値がなく、比べられません。これから入れても読めません。"
         }
         public static func tooFew(points: Int, needs: Int) -> String { "完了の前後の数値が足りません: \(points) / \(needs)" }
         /// A state a newer node has: nothing is claimed of it.
-        public static let unreadable = "この読み取りは、このアプリではまだ読めません。"
-        public static func overlap(_ epics: [String]) -> String { "同じ期間に完了した次の仕事とは区別できません: \(epics.joined(separator: "、"))" }
+        public static let unreadable = "この読み取りは、このバージョンでは表示できない形です。"
+        public static func overlap(_ epics: [String]) -> String { "同じ期間に完了した次の仕事とは区別できません: \(epics.joined(separator: ", "))" }
 
         /// The numbers of a ready reading: before and after the day the work shipped, each with its day.
         public static func ready(before: String, beforeDay: String, after: String, afterDay: String) -> String {

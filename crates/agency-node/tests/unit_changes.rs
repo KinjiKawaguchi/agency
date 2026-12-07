@@ -257,3 +257,88 @@ async fn a_root_that_does_not_take_the_version_is_said_in_words_that_cover_an_ol
         "{said}"
     );
 }
+
+/// alice's own org in units, alice the head of `dev` and the holder of its key: her node holds the org's root key and
+/// has no entry for a root's node, as no node has for an org it is the root of.
+async fn root_holds_its_own_unit() -> Running {
+    let (alice, _) = common::alice().await;
+    put_org_in_units(
+        &alice,
+        json!([
+            { "id": "top", "label": "Acme", "head": "alice" },
+            { "id": "dev", "label": "Dev", "parent": "top", "head": "alice" },
+            { "id": "app", "label": "App", "parent": "top", "team": { "node": alice.url() } },
+        ]),
+        json!([]),
+        &[("alice", "dev")],
+        "top",
+    );
+    unit_delegations::set_sequencer_key(&alice.node, &acme()).unwrap();
+    let key = unit_changes::create_key(&alice.node, &acme(), &id("dev")).unwrap();
+    let delegation = Delegation {
+        unit: id("dev"),
+        account: id("alice"),
+        public_key: key,
+        units: 4,
+        agents: 4,
+    };
+    unit_delegations::set_delegation(&alice.node, &acme(), delegation).unwrap();
+    assert_eq!(alice.node.config().root_node(&acme()), None, "no entry for a root's node");
+    alice
+}
+
+#[tokio::test]
+async fn a_node_that_holds_the_root_applies_a_change_below_its_unit_and_marks_it_itself() {
+    let alice = root_holds_its_own_unit().await;
+    let before = current(&alice).body.version;
+    let marked = unit_changes::apply(&alice.node, &acme(), &id("dev"), &add("web"))
+        .await
+        .unwrap();
+    assert_eq!(marked.unit, Some(id("dev")));
+    assert!(marked.sequence.is_some(), "marked by this node, the root's");
+    assert_eq!(marked.body.version, before + 1);
+    assert_eq!(current(&alice), marked, "kept");
+    assert_eq!(alice.sequencer_keys.signed(), 1);
+}
+
+#[tokio::test]
+async fn a_node_that_holds_the_root_judges_the_change_as_the_roots_route_does() {
+    let alice = root_holds_its_own_unit().await;
+    let outside: Reorganization = serde_json::from_value(
+        json!({ "units": [{ "id": "ops", "label": "Ops", "parent": "top" }] }),
+    )
+    .unwrap();
+    let before = current(&alice);
+    let refused = unit_changes::apply(&alice.node, &acme(), &id("dev"), &outside)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::BadRequest, "outside the unit: {refused}");
+    unit_delegations::suspend(&alice.node, &acme(), &id("dev"), true).unwrap();
+    let refused = unit_changes::apply(&alice.node, &acme(), &id("dev"), &add("web"))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Forbidden, "{refused}");
+    assert!(refused.to_string().contains("suspended"), "{refused}");
+    assert_eq!(current(&alice), before, "nothing was kept");
+    assert_eq!(alice.sequencer_keys.signed(), 0);
+}
+
+#[tokio::test]
+async fn a_node_that_does_not_hold_the_root_and_has_no_entry_for_it_is_refused_as_before() {
+    let (_, bob, _) = delegated().await;
+    bob.node
+        .update_config(|config| config.trusted.iter_mut().for_each(|one| one.root_node = None))
+        .unwrap();
+    assert_eq!(bob.node.config().root_node(&acme()), None);
+    let before = current(&bob);
+    let refused = unit_changes::apply(&bob.node, &acme(), &id("dev"), &add("web"))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Unavailable, "{refused}");
+    assert!(
+        refused.to_string().contains("this node does not know where the root of org acme runs"),
+        "{refused}"
+    );
+    assert_eq!(current(&bob), before);
+}
+

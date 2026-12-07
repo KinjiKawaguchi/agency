@@ -185,6 +185,15 @@ cases = [
     ("step-start", "steps.rs", "(Some(at), Step::Previous) => at.checked_sub(1),",
      "(Some(at), Step::Previous) => Some(at.saturating_sub(1)),",
      "a_step_goes_to_the_next_or_the_one_before_and_stops_at_both_ends"),
+    ("signin-not-set-up", "signin.rs", "SignInError::NotSetUp => Self::NotSetUp,", "SignInError::NotSetUp => Self::Fresh,", "each_way_a_sign_in_ends_is_told_by_its_own_state"),
+    ("signin-refused", "signin.rs", "SignInError::Refused => Self::Failed(SignInFailure::NotAccepted),", "SignInError::Refused => Self::Failed(SignInFailure::BadAnswer),", "each_way_a_sign_in_ends_is_told_by_its_own_state"),
+    ("signin-busy", "signin.rs", "SignInError::TooManyTries => Self::Failed(SignInFailure::Busy),", "SignInError::TooManyTries => Self::Failed(SignInFailure::Unreachable),", "each_way_a_sign_in_ends_is_told_by_its_own_state"),
+    ("signin-store", "signin.rs", "StoreError::Unavailable => Self::NoSecretStore,", "StoreError::Unavailable => Self::StoreUnreadable,", "a_store_that_cannot_be_used_and_one_that_cannot_be_read_are_told_apart"),
+    ("signin-read", "signin.rs", "matches!(error, Error::Redirect | Error::WrongAccount)", "matches!(error, Error::Redirect)", "only_a_gone_sign_in_sends_a_read_back_to_the_screen"),
+    ("signin-control", "signin.rs", "Self::Waiting { .. } => Control::Cancel,", "Self::Waiting { .. } => Control::SignIn,", "waiting_offers_to_cancel_and_every_other_state_offers_to_sign_in"),
+    ("signin-port", "signin.rs", "Self::Waiting { port } => words.sign_in_waiting(port),", "Self::Waiting { port: _ } => words.sign_in_waiting(0),", "the_waiting_screen_shows_the_port_and_no_other_state_does"),
+    ("signin-name", "signin.rs", "Self::Fresh => \"signin-fresh\",", "Self::Fresh => \"signin-expired\",", "every_state_says_a_sentence_of_its_own_in_each_language_and_has_one_stable_name"),
+    ("signin-sentence", "signin.rs", "Self::Expired => words.sign_in_expired().into(),", "Self::Expired => words.sign_in_fresh().into(),", "every_state_says_a_sentence_of_its_own_in_each_language_and_has_one_stable_name"),
 ]
 
 

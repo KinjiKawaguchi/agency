@@ -11,12 +11,18 @@ struct UnitGoalTab: View {
     let course: UnitGoals.Course
     let store: OutcomesStore?
     let org: String
+    private let unit: String
+    private let tree: UnitTree
+    private let labels: [String: String]
 
     init(chart: OrgChartAnswer, unit: String, course: UnitGoals.Course, store: OutcomesStore?, org: String) {
         content = UnitGoals.body(of: unit, in: chart)
         self.course = course
         self.store = store
         self.org = org
+        self.unit = unit
+        tree = UnitTree(units: chart.units)
+        labels = Dictionary(chart.units.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
     }
 
     var body: some View {
@@ -33,6 +39,7 @@ struct UnitGoalTab: View {
                     ForEach(goals) { GoalCard(goal: $0, course: course, store: store, org: org) }
                     if content.hasAbove { Text(Ja.UnitGoal.aboutAbove).font(.footnote).foregroundStyle(.secondary).wrapping() }
                 }
+                if let store { UnitReadingsSection(content: store.unitReadings(of: org, unit: unit, tree: tree, labels: labels)) }
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, Theme.spacing)

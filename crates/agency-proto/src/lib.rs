@@ -18,6 +18,7 @@ pub mod conversation;
 pub mod conversation_answers;
 pub mod create_ticket;
 pub mod device;
+pub mod device_reset;
 pub mod diagnostics;
 pub mod digest;
 pub mod directory;
@@ -69,6 +70,7 @@ pub mod view;
 pub mod wire;
 
 pub use device::{DeviceChange, DeviceOp};
+pub use device_reset::{reset_devices, ResetRefusal};
 pub use envelope::{Envelope, EnvelopeKind, Payload};
 pub use ids::{EnvelopeId, Id};
 pub use invite::{Invite, JoinRequest};

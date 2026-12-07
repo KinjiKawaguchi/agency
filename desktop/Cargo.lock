@@ -1570,6 +1570,7 @@ name = "desktop-inbox"
 version = "0.0.0"
 dependencies = [
  "desktop-client",
+ "desktop-words",
  "regex",
  "serde_json",
  "url",
