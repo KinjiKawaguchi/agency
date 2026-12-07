@@ -182,6 +182,6 @@ describe('the calls of the client, read from its source', () => {
   it('name each template once in a form the node can know: a method, `/api/`, lower-case parts in braces, no value in it', () => {
     const templates = [...lines.join('\n').matchAll(/\bat\('([A-Z]+ \/api\/[^']*)'/g)].map((found) => found[1] ?? '')
     expect(templates.length).toBeGreaterThan(20)
-    for (const template of templates) expect(template, template).toMatch(/^(GET|POST|DELETE) \/api\/[a-z]+(\/([a-z-]+|\{[a-z]+\}))*$/)
+    for (const template of templates) expect(template, template).toMatch(/^(GET|POST|PUT|DELETE) \/api\/[a-z]+(\/([a-z-]+|\{[a-z]+\}))*$/)
   })
 })

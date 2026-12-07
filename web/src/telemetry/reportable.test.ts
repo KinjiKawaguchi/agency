@@ -14,8 +14,8 @@ const usedTemplates = (): Set<string> => {
   const found = new Set<string>()
   for (const path of sourcesOf(join(process.cwd(), 'src'))) {
     const source = readFileSync(path, 'utf8')
-    for (const match of source.matchAll(/at\(\s*'((?:GET|POST|DELETE) \/api\/[^']+)'/g)) found.add(match[1] ?? '')
-    for (const match of source.matchAll(/const \w+ = '((?:GET|POST|DELETE) \/api\/[^']+)'/g)) found.add(match[1] ?? '')
+    for (const match of source.matchAll(/at\(\s*'((?:GET|POST|PUT|DELETE) \/api\/[^']+)'/g)) found.add(match[1] ?? '')
+    for (const match of source.matchAll(/const \w+ = '((?:GET|POST|PUT|DELETE) \/api\/[^']+)'/g)) found.add(match[1] ?? '')
   }
   return found
 }
@@ -26,10 +26,14 @@ const usedTemplates = (): Set<string> => {
  */
 const NOT_REPORTED: Readonly<Record<string, string>> = {
   'POST /api/telemetry': 'the report itself is never timed',
-  // The node serves the plugins with the node part of #1535; its table then lists them, and these lines go.
-  'GET /api/plugins': 'no node serves it yet, so its table does not list it',
-  'POST /api/plugins/{plugin}/on': 'no node serves it yet, so its table does not list it',
-  'POST /api/plugins/{plugin}/off': 'no node serves it yet, so its table does not list it',
+  // The plugins are the owner's alone, and the node's table of reportable routes leaves them out: a sample of one would only be dropped and counted.
+  'GET /api/plugins': 'the owner’s alone, and not in the node’s table of reportable routes',
+  'POST /api/plugins/{plugin}/on': 'the owner’s alone, and not in the node’s table of reportable routes',
+  'POST /api/plugins/{plugin}/off': 'the owner’s alone, and not in the node’s table of reportable routes',
+  'GET /api/orgs/{org}/units/{unit}/plugins': 'the owner’s alone, and not in the node’s table of reportable routes',
+  'GET /api/orgs/{org}/plugins': 'the owner’s alone, and not in the node’s table of reportable routes',
+  'PUT /api/orgs/{org}/units/{unit}/plugins/{plugin}': 'the owner’s alone, and not in the node’s table of reportable routes',
+  'DELETE /api/orgs/{org}/units/{unit}/plugins/{plugin}': 'the owner’s alone, and not in the node’s table of reportable routes',
 }
 
 describe('the routes the page may name in a report', () => {
