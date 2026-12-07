@@ -69,6 +69,6 @@ internal fun BudgetLoading() = Column(Modifier.testTag("budget-loading"), vertic
 
 @Composable
 internal fun BudgetFailed(ui: BudgetUi) = Column(Modifier.testTag("budget-failed")) {
-    Text(ui.words.text("readFailed"))
+    Text(ui.words.text("budget.couldNotRead"))
     TextButton(ui.onRetry, Modifier.testTag("budget-retry")) { Text(ui.words.text("retry")) }
 }
