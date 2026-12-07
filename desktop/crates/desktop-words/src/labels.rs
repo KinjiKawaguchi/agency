@@ -318,4 +318,25 @@ impl Words {
         }
     }
 
+    pub const fn sign_in_unreachable(self) -> &'static str {
+        match self {
+            Self::English => "The node cannot be reached. Try again in a moment.",
+            Self::Japanese => "ノードに接続できません。少し待って、もう一度試してください。",
+        }
+    }
+
+    pub const fn sign_in_busy(self) -> &'static str {
+        match self {
+            Self::English => "The node is limiting how fast it takes this. Wait a moment, then try again.",
+            Self::Japanese => "ノードが、受け付ける速さを抑えています。少し待って、もう一度試してください。",
+        }
+    }
+
+    pub const fn sign_in_not_accepted(self) -> &'static str {
+        match self {
+            Self::English => "The node did not accept it.",
+            Self::Japanese => "ノードが受け付けませんでした。",
+        }
+    }
+
 }
