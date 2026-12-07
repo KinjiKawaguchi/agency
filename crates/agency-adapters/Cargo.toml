@@ -10,6 +10,9 @@ publish.workspace = true
 # What only the node's tests use: a route served in two Client API versions (agency#1092), and peers reached where a
 # test's node listens (`PeerRoutes`). Never in a release build: one with it does not compile (`lib.rs`).
 test-routes = []
+# What only the tests of a plugin built into the node use: the stand-in origin of a fake host (`Origin::loopback_for_tests`),
+# the one origin that is not https. Never in a release build: one with it does not compile (`lib.rs`).
+test-origins = []
 
 [dependencies]
 agency-core.workspace = true
@@ -36,6 +39,8 @@ tokio.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
+# This crate's own integration tests name the stand-in origin of a fake host.
+agency-adapters = { path = ".", features = ["test-origins"] }
 proptest.workspace = true
 tempfile.workspace = true
 

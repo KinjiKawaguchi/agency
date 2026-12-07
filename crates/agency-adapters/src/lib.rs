@@ -8,6 +8,8 @@ pub const USER_AGENT: &str = concat!("agency-node/", env!("CARGO_PKG_VERSION"));
 // the node's tests turn it on (its dev-dependencies), and a release build never has it.
 #[cfg(all(feature = "test-routes", not(debug_assertions)))]
 compile_error!("test-routes is for the node's tests only: a release build must not have it");
+#[cfg(all(feature = "test-origins", not(debug_assertions)))]
+compile_error!("test-origins is for the tests only: a release build must not have it");
 
 pub mod access;
 mod activity_window;

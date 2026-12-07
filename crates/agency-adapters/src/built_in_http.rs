@@ -21,6 +21,8 @@ pub const MAX_BODY: usize = 256 * 1024;
 pub struct Origin {
     base: Url,
     fixed: (String, String, Option<u16>),
+    /// Whether this is the stand-in origin of a test, the one that may be plain http. A release build has no such field.
+    #[cfg(any(test, feature = "test-origins"))]
     is_for_tests: bool,
 }
 
@@ -46,12 +48,15 @@ impl Origin {
         is_the_host.then(|| Self {
             fixed: fixed_of(&base),
             base,
+            #[cfg(any(test, feature = "test-origins"))]
             is_for_tests: false,
         })
     }
 
-    /// `http://127.0.0.1:<port>`: the stand-in of a test's fake host, the one way an origin is not https. No release
-    /// code calls it: the node's own plugins are given `https`, and only a test of the node names this.
+    /// `http://127.0.0.1:<port>`: the stand-in of a test's fake host, the one way an origin is not https. It is built
+    /// only in this crate's tests and with `test-origins`, which only the tests turn on (their dev-dependencies), so
+    /// that release code cannot name it and a release build has no origin that is not https.
+    #[cfg(any(test, feature = "test-origins"))]
     pub fn loopback_for_tests(port: u16) -> Self {
         let base = Url::parse(&format!("http://127.0.0.1:{port}/")).expect("a loopback origin");
         Self {
@@ -59,6 +64,14 @@ impl Origin {
             base,
             is_for_tests: true,
         }
+    }
+
+    /// Whether the connection is over https only: always, but for a test's stand-in origin.
+    fn requires_https(&self) -> bool {
+        #[cfg(any(test, feature = "test-origins"))]
+        return !self.is_for_tests;
+        #[cfg(not(any(test, feature = "test-origins")))]
+        true
     }
 
     /// Whether `url` is of this origin, as a client would connect: the same scheme, host and port, and no user.
@@ -98,7 +111,7 @@ impl Https {
     /// A client of `origin`, every call of which is limited to `within`.
     pub fn new(origin: Origin, within: Duration) -> Option<Self> {
         let client = direct(reqwest::Client::builder())
-            .https_only(!origin.is_for_tests)
+            .https_only(origin.requires_https())
             .timeout(within)
             .build()
             .ok()?;
