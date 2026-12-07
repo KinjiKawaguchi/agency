@@ -249,6 +249,9 @@ def launch_and_save(address, locale, theme, width, name, log, before_save, extra
             return False
         command("xdotool", "windowfocus", "--sync", window)
         command("xdotool", "mousemove", "--window", window, "20", "20")
+        # The window opens centred on the display, so a wider one would run off its right edge and the capture would
+        # cut it there: it goes to the corner first.
+        command("xdotool", "windowmove", "--sync", window, "0", "0")
         # The window opens at 1000 x 720, so this is always one change of size, never two in a row.
         command("xdotool", "windowsize", "--sync", window, str(width), "820")
         time.sleep(2)
@@ -296,12 +299,13 @@ def read_again_after_failing(window):
 
 
 def open_first_row(width):
-    """Open the first row of the list: 340 px wide from the left edge of a column of at most 1200 px, clicked on its
+    """Open the first row of the list: 340 px wide (360 from 1400 px) from the left edge of a column of at most 1200 px (1760 from 1400 px), clicked on its
     title, 230 px down, under the first group's heading; the row ends above 280 px, so a click lower opens the next
     one. The pointer rests on the row first, so that the window has drawn the rows (an
     idle one draws on the move) before the click."""
     def click(window):
-        left = (width - min(width, 1200)) // 2 if width >= 720 else 0
+        page = 1760 if width >= 1400 else 1200
+        left = (width - min(width, page)) // 2 if width >= 720 else 0
         command("xdotool", "mousemove", "--window", window, str(left + 150), "230")
         time.sleep(2)
         command("xdotool", "click", "1")
