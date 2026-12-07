@@ -218,6 +218,26 @@ fn the_tripwire_looks_before_any_text_is_made_printable() {
 }
 
 #[test]
+fn a_key_that_the_japanese_rendering_holds_only_once_printable_is_a_key_in_the_answer() {
+    let key = "abcd?efgh";
+    let answer = json!({
+        "parts": [{ "type": "source", "text": "see" }],
+        "translations": { "ja": [{ "type": "source", "text": "see abcd\tefgh" }] },
+        "measures": [],
+    });
+    assert_eq!(
+        read_answer(answer.to_string().as_bytes(), &[key]),
+        Err(BadAnswer::KeyInAnswer)
+    );
+    let without = json!({
+        "parts": [{ "type": "source", "text": "see" }],
+        "translations": { "ja": [{ "type": "source", "text": "see" }] },
+        "measures": [],
+    });
+    assert!(read_answer(without.to_string().as_bytes(), &[key]).is_ok());
+}
+
+#[test]
 fn a_key_too_short_to_be_given_is_never_looked_for() {
     assert!(read_answer(good().to_string().as_bytes(), &["", "1234567"]).is_ok());
     assert_eq!(

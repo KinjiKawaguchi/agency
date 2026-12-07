@@ -924,6 +924,13 @@
         "what": "a rendering that is a mock"
       }
     ],
+    "keptKey": {
+      "answer": "{\"parts\":[{\"type\":\"source\",\"text\":\"see\"}],\"translations\":{\"ja\":[{\"type\":\"source\",\"text\":\"see abcd\\tefgh\"}]},\"measures\":[]}",
+      "key": "abcd?efgh",
+      "result": {
+        "bad": "keyInAnswer"
+      }
+    },
     "key": "ghp_0123456789abcdef"
   },
   "plugins": {

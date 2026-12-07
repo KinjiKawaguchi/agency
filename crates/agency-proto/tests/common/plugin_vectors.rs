@@ -306,5 +306,18 @@ pub fn plugin_translations() -> Value {
             "result": result(raw),
             "resultOfACommand": for_a_command(raw),
         })).collect::<Vec<_>>(),
+        "keptKey": translation_kept_key(),
     })
+}
+
+/// A key that a text of the Japanese rendering holds only once it is made printable (a tab becomes the key's `?`): the
+/// English parts hold none, so only the check of what would be kept, translations included, finds it.
+fn translation_kept_key() -> Value {
+    const KEPT_KEY: &str = "abcd?efgh";
+    let raw = r#"{"parts":[{"type":"source","text":"see"}],"translations":{"ja":[{"type":"source","text":"see abcd\tefgh"}]},"measures":[]}"#;
+    let result = match read_answer(raw.as_bytes(), &[KEPT_KEY]) {
+        Ok(answer) => json!({ "read": answer }),
+        Err(bad) => json!({ "bad": word(&bad) }),
+    };
+    json!({ "key": KEPT_KEY, "answer": raw, "result": result })
 }
