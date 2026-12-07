@@ -146,7 +146,7 @@ impl Envelope {
     /// Whether it is older than it can be accepted: more than 7 days old. One that is too far ahead is not expired
     /// (it may become fresh), and a time that does not parse is not either.
     pub fn is_expired(&self, now: time::OffsetDateTime) -> bool {
-        clock::parse(&self.at).is_some_and(|at| (now - at).whole_seconds() > MAX_AGE_SECONDS)
+        clock::parse(&self.at).is_some_and(|at| is_past_its_life(now - at))
     }
 
     /// Whether it is within its acceptance period: at most 7 days old, and at most 5 minutes ahead (clock skew).
@@ -163,10 +163,18 @@ pub fn is_still_replayable(recorded_at: &str, now: time::OffsetDateTime) -> bool
 
 /// Whether a signed time is at most 7 days old and at most 5 minutes ahead (clock skew).
 pub(crate) fn is_fresh_at(at: &str, now: time::OffsetDateTime) -> bool {
-    clock::parse(at).is_some_and(|at| {
-        let age = (now - at).whole_seconds();
-        (-MAX_AHEAD_SECONDS..=MAX_AGE_SECONDS).contains(&age)
-    })
+    clock::parse(at).is_some_and(|at| is_within_its_life(now - at))
+}
+
+/// Whether something of this age (the node's time less its signed time) is at most 7 days old and at most 5 minutes
+/// ahead, counted in whole seconds. The Kani harnesses of `proofs/expiry.rs` hold it over every age.
+pub(crate) fn is_within_its_life(age: time::Duration) -> bool {
+    (-MAX_AHEAD_SECONDS..=MAX_AGE_SECONDS).contains(&age.whole_seconds())
+}
+
+/// Whether something of this age is more than 7 days old, counted in whole seconds.
+pub(crate) fn is_past_its_life(age: time::Duration) -> bool {
+    age.whole_seconds() > MAX_AGE_SECONDS
 }
 
 #[cfg(test)]
