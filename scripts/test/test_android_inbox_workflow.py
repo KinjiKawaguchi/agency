@@ -138,7 +138,7 @@ class TwoJobs(unittest.TestCase):
         shared = self.cache_step('compose-inbox')['with']
         client = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-client.yml').read_text())['jobs']['kotlin-client']['steps']
         step = next(step for step in client if step.get('name') == 'Cache the Gradle dependencies')
-        self.assertEqual(step['with'], {**shared, 'save': 'false', 'path': '~/.gradle/caches'})
+        self.assertEqual(step['with'], {**shared, 'save': 'false'}, 'the same key and the same path as written: a cache is found by both')
         self.assertNotIn('client-gradle', (ROOT / '.github' / 'workflows' / 'android-client.yml').read_text())
 
     def test_the_test_job_sets_up_no_node(self) -> None:
