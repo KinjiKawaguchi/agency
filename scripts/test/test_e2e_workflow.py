@@ -50,7 +50,8 @@ class TheSuiteInParts(unittest.TestCase):
         self.assertEqual(runs.count('npm run e2e:browsers'), 1)
         action = next(candidate for candidate in engines['steps'] if candidate.get('uses') == './.github/actions/playwright')
         self.assertEqual(action['with']['browsers'], 'chromium firefox webkit')
-        self.assertFalse(any(str(candidate.get('uses', '')).endswith('/cache-on-main') for candidate in engines['steps']), 'the repository\'s caches are nearly full: the three browsers are not cached')
+        caches = [candidate['with']['path'] for candidate in engines['steps'] if str(candidate.get('uses', '')).endswith('/cache-on-main')]
+        self.assertEqual(caches, ['/var/tmp/apt-debs/*.deb'], 'the repository\'s caches are nearly full: the three browsers are not cached, their system packages are')
         for candidate in JOB['steps']:
             with self.subTest(step=candidate.get('name')):
                 self.assertNotIn('e2e:browsers', candidate.get('run', ''))
@@ -72,14 +73,48 @@ class TheSuiteInParts(unittest.TestCase):
 class ThePlaywrightCache(unittest.TestCase):
     KEY = "playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}"
 
+    def cache_steps_before_the_install(self, name: str) -> list[dict]:
+        steps = DOCUMENT['jobs'][name]['steps']
+        install = next(index for index, step in enumerate(steps) if step.get('uses') == './.github/actions/playwright')
+        return [step for step in steps[:install] if step.get('uses') == './.github/actions/cache-on-main']
+
     def test_a_job_that_installs_the_browser_restores_and_saves_them_through_a_step_of_its_own_before_the_install(self) -> None:
+        # The save of a cache a composite action calls is skipped (agency#3454): the job's own step does it.
         for name in ('browser', 'nodes'):
             with self.subTest(job=name):
+                browsers = [step for step in self.cache_steps_before_the_install(name) if step['with']['path'] == '~/.cache/ms-playwright']
+                self.assertEqual([step['with'] for step in browsers], [{'path': '~/.cache/ms-playwright', 'key': self.KEY}])
+
+    def test_every_job_that_installs_system_packages_keeps_them_in_the_folder_apt_writes_to_and_in_a_cache_of_a_week(self) -> None:
+        # The Ubuntu mirror answers some downloads in minutes: the packages of a week are cached and only the ones that changed since are downloaded.
+        sets = {'browser': 'shell', 'nodes': 'shell', 'engines': 'engines'}
+        for name, kind in sets.items():
+            with self.subTest(job=name):
                 steps = DOCUMENT['jobs'][name]['steps']
-                install = next(index for index, step in enumerate(steps) if step.get('uses') == './.github/actions/playwright')
-                cache = steps[install - 1]
-                self.assertEqual(cache['uses'], './.github/actions/cache-on-main', 'the save of a cache a composite action calls is skipped (agency#3454)')
-                self.assertEqual(cache['with'], {'path': '~/.cache/ms-playwright', 'key': self.KEY})
+                debs = [step for step in self.cache_steps_before_the_install(name) if step['with']['path'] == '/var/tmp/apt-debs/*.deb']
+                self.assertEqual(len(debs), 1)
+                key = f'playwright-debs-${{{{ runner.os }}}}-${{{{ runner.arch }}}}-{kind}-${{{{ steps.week.outputs.value }}}}'
+                self.assertEqual(debs[0]['with']['key'], key)
+                self.assertEqual(debs[0]['with']['restore-keys'].strip(), key.rsplit('${{', 1)[0])
+                week = next(step for step in steps if step.get('id') == 'week')
+                self.assertEqual(week['run'], 'echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"')
+                self.assertLess(steps.index(week), steps.index(debs[0]))
+
+    def test_one_part_saves_the_packages_of_the_one_browser_and_the_others_restore_them(self) -> None:
+        saves = DOCUMENT['jobs']['browser']['steps']
+        step = next(step for step in saves if step.get('with', {}).get('path') == '/var/tmp/apt-debs/*.deb')
+        self.assertEqual(step['with']['save'], "${{ matrix.shard == 1 && 'true' || 'false' }}")
+        nodes = next(step for step in DOCUMENT['jobs']['nodes']['steps'] if step.get('with', {}).get('path') == '/var/tmp/apt-debs/*.deb')
+        self.assertEqual(nodes['with']['save'], 'false')
+
+    def test_the_install_keeps_the_downloaded_packages_where_the_cache_reads_them(self) -> None:
+        action = yaml.safe_load((ROOT / '.github' / 'actions' / 'playwright' / 'action.yml').read_text())
+        keep = next(step for step in action['runs']['steps'] if 'apt-debs' in step.get('run', ''))
+        self.assertIn('Dir::Cache::archives \\"/var/tmp/apt-debs\\"', keep['run'].replace('"', '\\"').replace('\\\\', '\\'))
+        self.assertIn('APT::Keep-Downloaded-Packages', keep['run'])
+        names = [step.get('uses') or step.get('name') for step in action['runs']['steps']]
+        self.assertLess(names.index('./.github/actions/apt-retries'), names.index(keep['name']))
+        self.assertLess(names.index(keep['name']), names.index('Install the browsers'))
 
     def test_the_install_action_has_no_cache_of_its_own(self) -> None:
         action = yaml.safe_load((ROOT / '.github' / 'actions' / 'playwright' / 'action.yml').read_text())
