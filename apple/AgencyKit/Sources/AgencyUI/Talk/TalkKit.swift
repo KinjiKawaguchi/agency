@@ -31,11 +31,17 @@ public struct TalkKit {
     public let voice: VoiceKit?
     /// Shows the unit of an agent's team on the org screen, the link 組織で見る of a conversation; `nil` offers no link.
     public let seeInOrg: (@MainActor (UnitRoute) -> Void)?
+    /// The person's devices, which the way to fix a key the team does not take reads and removes this device from; `nil` offers no such way.
+    public let devices: DevicesStore?
+    /// Shows the list of signing browsers and apps; `nil` offers no link to it.
+    public let openDevices: (@MainActor () -> Void)?
 
     public init(
         store: TalkStore, outbox: MessageOutbox, deviceCustody: DeviceKeyCustody?, voice: VoiceKit? = nil, seeInOrg: (@MainActor (UnitRoute) -> Void)? = nil,
-        conversation: @escaping @MainActor (TalkableAgent) -> ConversationStore
+        devices: DevicesStore? = nil, openDevices: (@MainActor () -> Void)? = nil, conversation: @escaping @MainActor (TalkableAgent) -> ConversationStore
     ) {
+        self.devices = devices
+        self.openDevices = openDevices
         self.store = store
         self.outbox = outbox
         self.deviceCustody = deviceCustody?.word

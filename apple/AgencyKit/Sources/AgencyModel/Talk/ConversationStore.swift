@@ -105,7 +105,7 @@ public final class ConversationStore {
     @ObservationIgnored public var willSign: (@MainActor () -> Void)?
 
     /// Which device the app is on, for the words that name it.
-    @ObservationIgnored private let ownDevice: Ja.Talk.Refusal.Device
+    public let ownDevice: Ja.Talk.Refusal.Device
     @ObservationIgnored private let source: any ConversationSource
     @ObservationIgnored private let outbox: MessageOutbox
     @ObservationIgnored private let signer: DeviceMessageSigner?
