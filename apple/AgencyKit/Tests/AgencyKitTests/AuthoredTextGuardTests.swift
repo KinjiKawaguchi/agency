@@ -34,7 +34,7 @@ struct AuthoredTextGuardTests {
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "AuthoredText(text: explanation.summary)", "an explanation's summary"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "AuthoredText(text: \"\\(term.term): \\(term.meaning)\")", "the terms of the background"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "AuthoredText(text: text).font(.subheadline).wrapping() } } } }", "what the background is about, why now and if nobody decides"),
-        ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "authoredBlock(title) { AuthoredText(text: text).font(.subheadline).wrapping() }", "the paragraph of a text part"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "authoredBlock(title) { AuthoredText(text: text).font(.subheadline).toned(tone).wrapping() }", "the paragraph of a text part"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "if let title, !title.isEmpty { AuthoredText(text: title)", "the title of a part, which is the author's"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "block(Ja.InboxItem.explanationCaution(author: author)) { AuthoredText(text: text)", "a caution"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "case .source(let text): AuthoredText(text: text)", "a source, where the address of a pull request most often is"),

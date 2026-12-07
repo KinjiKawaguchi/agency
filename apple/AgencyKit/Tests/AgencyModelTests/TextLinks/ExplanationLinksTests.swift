@@ -31,8 +31,8 @@ struct ExplanationLinksTests {
         texts += explanation.background.terms.map { "\($0.term): \($0.meaning)" }
         for part in explanation.parts {
             switch part {
-            case .text(let title, let text): texts += [title, text].compactMap { $0 }
-            case .table(let title, let columns, let rows, _): texts += [title].compactMap { $0 } + columns + rows.flatMap { $0 }
+            case .text(let title, let text, _): texts += [title, text].compactMap { $0 }
+            case .table(let title, let columns, let rows, _, _): texts += [title].compactMap { $0 } + columns + rows.flatMap { $0 }
             case .checklist(let title, let items): texts += [title].compactMap { $0 } + items.map(\.text)
             case .caution(let text), .source(let text): texts.append(text)
             case .delta, .bars, .mock: break

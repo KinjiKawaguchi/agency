@@ -115,6 +115,18 @@ public enum PanelRules {
         Set(org.attachments.filter { $0.marked == true }.map(\.unit))
     }
 
+    /// What breaks a rule, only for a rule the node says is broken and only when the plugin named some: the names are the first the plugin gave and the count is the node's.
+    public static func beyond(of rule: RuleToKeep) -> Beyond? {
+        guard rule.standing == .broken, let beyond = rule.rule.beyond, !beyond.items.isEmpty else { return nil }
+        return beyond
+    }
+
+    /// 「守れていない: a、b」, and 「ほか N つ」 at its end when the node counts more than the names it gave.
+    public static func beyondLine(_ beyond: Beyond) -> String {
+        let more = beyond.count - beyond.items.count
+        return Ja.Plugins.beyondLabel + " " + (beyond.items + (more > 0 ? [Ja.Plugins.beyondMore(more)] : [])).joined(separator: Ja.Plugins.beyondSeparator)
+    }
+
     /// The word a rule's state is said by.
     public static func word(for standing: RuleStanding) -> String {
         switch standing {
