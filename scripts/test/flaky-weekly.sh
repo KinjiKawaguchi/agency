@@ -26,7 +26,7 @@ echo '{"total_count":2,"workflow_runs":[
 echo '{"total_count":1288,"workflow_runs":[
  {"id":14,"head_branch":"feat/c","html_url":"https://example.test/runs/14"}]}' > "$work/runs-${middle}T12.json"
 echo '{"total_count":1,"workflow_runs":[
- {"id":13,"head_branch":"main","html_url":"https://example.test/runs/13"}]}' > "$work/runs-${today}T00.json"
+ {"id":13,"head_branch":"main","html_url":"https://example.test/runs/13"}]}' > "$work/main-runs-${today}T00.json"
 # The runs before the checks became reusable workflows name their jobs rust, web and e2e; the later ones `rust / test`, `web / test` and
 # `e2e / browser`, in parts since the suite is cut into four (`e2e / browser (2)`), (and `e2e / nodes`, which writes no flaky report).
 for id in 11 13 14; do
@@ -73,8 +73,8 @@ for ago in 7 6 5 4 3 2 1 0; do
   day="$(date -u -d "$ago days ago" +%F)"
   case "$(cat "$work/runs-asked")" in *"created=${day}T00:00:00Z..${day}T05:59:59Z "*"per_page=100"*"--paginate"*) ;; *) fail "the runs of $day were not asked for, all pages: $(cat "$work/runs-asked")" ;; esac
 done
-expect "each six hours of a past day is asked for, of ci.yml and of pr.yml (and none after now)" "$(grep -c "created=${middle}T" "$work/runs-asked")" 8
-expect "no window that starts after now is asked for" "$(grep -c "created=${today}T" "$work/runs-asked")" "$((2 * (10#$(date -u +%H) / 6 + 1)))"
+expect "each six hours of a past day is asked for, of main.yml, ci.yml and pr.yml (and none after now)" "$(grep -c "created=${middle}T" "$work/runs-asked")" 12
+expect "no window that starts after now is asked for" "$(grep -c "created=${today}T" "$work/runs-asked")" "$((3 * (10#$(date -u +%H) / 6 + 1)))"
 case "$output" in *"Not every run was read"*"${middle}T12:00:00Z..${middle}T17:59:59Z (1288 runs)"*) ;; *) fail "a period that held more runs than GitHub lists is not said: $output" ;; esac
 case "$output" in *"only-in-the-big-window"*) ;; *) fail "the runs of a window were not read" ;; esac
 

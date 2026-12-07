@@ -1,12 +1,10 @@
 name: proto-kani
 
 # A pull request runs the proofs only when it changes what they read (pick-checks.py, the area `kani`: the protocol crate, the workspace's dependencies, the groups,
-# this workflow and the actions it uses), and a merge train always does. Main runs them after every push, since `ci.yml` does not: a break across pull requests is found
+# this workflow and the actions it uses), and a merge train always does. Main runs them after every push (main.yml calls this workflow): a break across pull requests is found
 # once per merge, and the run saves the cache the proofs restore (the build of the crate's dependencies under Kani), which a pull request and a train only restore. A run by
 # hand (`gh workflow run proto-kani.yml --ref main`) renews that build, which GitHub drops after seven days without a read.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
   workflow_call:
 
@@ -14,11 +12,11 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its older run, and so does a newer push to main: a train puts several commits on main at once, and the tree of the newest
-  # holds the others. A run on main saves the caches at its end, and the newer run, which has the same key, saves them in its place. A merge group, a run by hand
-  # and a call by another workflow are verdicts on their commit: each has the commit's group and is never cancelled.
-  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani') && 'main' || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani') }}
+  # A new push to a pull request cancels its older run, and a newer push to main cancels main.yml's run, and this call with it: a train puts several commits on main at once,
+  # and the tree of the newest holds the others. A run on main saves the caches at its end. A merge group and a run by hand are verdicts on their commit: each has the
+  # commit's group and is never cancelled.
+  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # One job for each group of harnesses in scripts/ci/kani-groups.json (agency#2484). The harnesses of a group run in one `cargo kani` on parallel threads, one for each, and

@@ -218,6 +218,7 @@ cases = [
     ("decisions-drop-gone", "decisions.rs", "(is_listed || !is_over).then(", "true.then(", "a_box_whose_request_is_no_longer_listed_is_dropped"),
     ("decisions-over-sent", "decisions.rs", "matches!(next.stage(), Stage::Gone | Stage::Sent)", "matches!(next.stage(), Stage::Gone)", "a_sent_decision_stays_while_its_request_is_listed_and_goes_when_it_is_not"),
     ("decisions-step", "decisions.rs", "Some(deciding) => self.with(key, step(deciding.clone())),", "Some(_) => self.clone(),", "what_was_written_is_kept_through_a_read_of_the_same_request"),
+    ("start-check", "start.rs", "if let Err(error) = store.check() {", "if let Err(error) = Ok::<(), desktop_client::signin::StoreError>(()) {", "a_store_that_cannot_be_used_is_told_before_anything_is_asked_of_it"),
 ]
 
 

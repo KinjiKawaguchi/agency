@@ -6,22 +6,9 @@ name: desktop-prototype
 # compiles). The deciding-line mutants are desktop-mutants.yml (advisory, Linux), the words the desktop generates from the web desktop-words.yml,
 # and the rendering captures desktop-captures.yml (by hand only).
 #
-# Linux restores the build of the dependencies from the cache of main, keyed by desktop/Cargo.lock; a run on main saves it.
+# Linux restores the build of the dependencies from the cache of main, keyed by desktop/Cargo.lock; a run on main saves it (the run after each push to main is main.yml's,
+# which calls this).
 on:
-  push:
-    branches: [main]
-    # desktop-decide builds the protocol crate (crates/agency-proto), with the versions of the root Cargo.toml.
-    paths:
-      - desktop/**
-      - testdata/client/**
-      - testdata/about.sample.json
-      - testdata/label-hidden-chars.json
-      - web/public/icons/seal.svg
-      - apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift
-      - crates/agency-proto/**
-      - Cargo.toml
-      - .github/workflows/desktop-prototype.yml
-      - .github/actions/**
   # Each night on main, so that the cache follows a new stable toolchain (part of its key) before a pull request needs it.
   schedule:
     - cron: '17 18 * * *'
@@ -43,11 +30,11 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its older run, and so does a newer push to main: a train puts several commits on main at once, and the tree of the
-  # newest holds the others. A merge group, a run by hand, a night's run and a call by another workflow (the Windows checks, a release) are verdicts on their commit:
-  # each has the commit's group, and two of them on one commit share it, the newer replacing the one that waits.
-  group: desktop-prototype-${{ github.workflow }}-${{ inputs.os || 'ubuntu-latest' }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'desktop-prototype' && 'main' || inputs.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'desktop-prototype') }}
+  # A new push to a pull request cancels its older run, and a newer push to main cancels main.yml's run, and this call with it. A merge group, a run by hand, a night's run
+  # and a call by another workflow (the Windows checks, a release) are verdicts on their commit: each has the commit's group, and two of them on one commit share it, the newer
+  # replacing the one that waits.
+  group: desktop-prototype-${{ github.workflow }}-${{ inputs.os || 'ubuntu-latest' }}-${{ github.event_name == 'pull_request' && github.ref || inputs.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TARGET_DIR: ${{ github.workspace }}/../desktop-target

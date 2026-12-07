@@ -1,0 +1,85 @@
+"""The run after a push to main checks every area that a pull request can be checked in (agency#1838).
+
+The merge daemon reads one run to know whether main is red: `main.yml`. An area that `pr.yml` calls and `main.yml` does not was red on main with nobody told:
+the Android tests failed on main for hours, since the run the daemon reads did not run them and their own run on the push was nobody's to read. So `main.yml`
+calls every workflow `pr.yml` calls, with no condition, and a workflow it calls does not start on a push to main of its own (a second run of the commit, which no one reads).
+"""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+import yaml
+
+WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
+
+
+def load(name: str) -> dict:
+    return yaml.safe_load((WORKFLOWS / name).read_text())
+
+
+def called(document: dict) -> set[str]:
+    """The files of the workflows the jobs of the document call."""
+    return {Path(job['uses']).name for job in (document.get('jobs') or {}).values() if job.get('uses', '').startswith('./.github/workflows/')}
+
+
+def triggers(document: dict) -> dict:
+    on = document.get('on', document.get(True))
+    return {on: None} if isinstance(on, str) else (on if isinstance(on, dict) else {name: None for name in on})
+
+
+def not_called(entry: dict, other: dict) -> set[str]:
+    """What `entry` calls that `other` does not."""
+    return called(entry) - called(other)
+
+
+def called_with_a_push_of_their_own(entry: dict, files: dict[str, dict]) -> set[str]:
+    """The workflows `entry` calls that also start on a push."""
+    return {name for name in called(entry) if 'push' in triggers(files[name])}
+
+
+def with_a_condition(document: dict) -> set[str]:
+    """The jobs that a condition or another job holds back: a run of everything has neither."""
+    return {name for name, job in (document.get('jobs') or {}).items() if 'if' in job or 'needs' in job}
+
+
+class TheChecks(unittest.TestCase):
+    PR = {'jobs': {'area-a': {'uses': './.github/workflows/a.yml'}, 'area-b': {'uses': './.github/workflows/b.yml'}, 'pr-result': {'runs-on': 'x'}}}
+
+    def test_an_area_the_other_run_lacks_is_found(self) -> None:
+        main = {'jobs': {'a': {'uses': './.github/workflows/a.yml'}}}
+        self.assertEqual(not_called(self.PR, main), {'b.yml'})
+        self.assertEqual(not_called(self.PR, {'jobs': {'a': {'uses': './.github/workflows/a.yml'}, 'b': {'uses': './.github/workflows/b.yml'}}}), set())
+
+    def test_a_called_workflow_that_starts_on_a_push_of_its_own_is_found(self) -> None:
+        main = {'jobs': {'a': {'uses': './.github/workflows/a.yml'}, 'b': {'uses': './.github/workflows/b.yml'}}}
+        files = {'a.yml': {'on': {'push': {'branches': ['main']}, 'workflow_call': None}}, 'b.yml': {'on': {'workflow_call': None, 'schedule': [{'cron': '1 1 * * *'}]}}}
+        self.assertEqual(called_with_a_push_of_their_own(main, files), {'a.yml'})
+        self.assertEqual(called_with_a_push_of_their_own(main, {**files, 'a.yml': {'on': ['workflow_call']}}), set())
+
+    def test_a_job_with_a_condition_or_a_need_is_found(self) -> None:
+        document = {'jobs': {'a': {'uses': 'x'}, 'b': {'uses': 'x', 'if': 'false'}, 'c': {'uses': 'x', 'needs': 'a'}}}
+        self.assertEqual(with_a_condition(document), {'b', 'c'})
+
+
+class MainRunsWhatPullRequestsRun(unittest.TestCase):
+    def test_every_workflow_that_pr_yml_calls_is_called_by_main_yml(self) -> None:
+        self.assertEqual(not_called(load('pr.yml'), load('main.yml')), set(), 'an area of pull requests that the run of main does not call: a break there is red on main and nobody is told')
+
+    def test_main_yml_calls_each_area_without_a_condition(self) -> None:
+        self.assertEqual(with_a_condition(load('main.yml')), set(), 'a run of everything has no `if` and no `needs`')
+        for name, job in load('main.yml')['jobs'].items():
+            self.assertIn('uses', job, f'{name} is not a call of a workflow')
+
+    def test_a_workflow_called_by_main_yml_does_not_start_on_a_push_to_main_of_its_own(self) -> None:
+        files = {name: load(name) for name in called(load('main.yml'))}
+        self.assertEqual(called_with_a_push_of_their_own(load('main.yml'), files), set(), 'its run is a second one of the commit, which the merge daemon does not read')
+
+    def test_main_yml_starts_on_a_push_to_main_only(self) -> None:
+        on = triggers(load('main.yml'))
+        self.assertEqual(on['push'], {'branches': ['main']})
+
+
+if __name__ == '__main__':
+    unittest.main()

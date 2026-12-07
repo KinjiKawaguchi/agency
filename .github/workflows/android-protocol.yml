@@ -1,22 +1,6 @@
 name: android-protocol
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/android-protocol.yml'
-      - 'android/protocol-probe/**'
-      - 'android/protocol/consumer-rules.pro'
-      - 'android/tools/native_protocol.py'
-      - 'android/tools/native_key.py'
-      - 'android/tools/gradle_retry.py'
-      - 'crates/agency-proto/**'
-      - 'crates/agency-client-protocol/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - '.cargo/config.toml'
-      - 'testdata/vectors.json'
-      - '.github/actions/**'
   # Each night on main, so that the native outputs follow a new stable toolchain (part of their key) before a pull request needs them.
   schedule:
     - cron: '41 18 * * *'
@@ -27,10 +11,9 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its older run. After a push to main one run goes on and one waits: a train's commits in between are replaced by the
-  # newest, and the run that has started is not cancelled, since it saves the caches of main at its end. A merge group, a run by hand and a call by another
-  # workflow are verdicts on their commit: each has the commit's group and is never cancelled.
-  group: android-protocol-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'android-protocol' && 'main' || github.sha }}
+  # A new push to a pull request cancels its older run. A call by main.yml (the run after a push to main) is cancelled with that run, which a newer push cancels; a merge
+  # group, a run by hand and a night's run are verdicts on their commit: each has the commit's group and is never cancelled.
+  group: android-protocol-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

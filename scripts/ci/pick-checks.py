@@ -111,7 +111,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # The steps of the Apple build are an action of their own that only apple-build.yml calls: they come before the rule for the shared steps below, which runs everything.
     (('.github/actions/build-apple-app/**',), ('apple-build', 'workflows', 'repo'), 'the steps of the Apple build: it runs, and is linted'),
     # The entry and the check workflows, the shared steps and this script decide what runs: a change to any of them runs everything.
-    (('.github/workflows/pr.yml', '.github/workflows/main.yml', '.github/workflows/ci.yml',
+    (('.github/workflows/pr.yml', '.github/workflows/main.yml',
       '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml',
       '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py'),
      AREAS, 'it decides what runs'),
