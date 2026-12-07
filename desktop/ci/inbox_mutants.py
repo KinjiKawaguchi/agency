@@ -211,6 +211,13 @@ cases = [
     ("decide-team", "decidable.rs", "team: Id::parse(&team.team).ok()?,", "team: Id::parse(&team.org.org).ok()?,", "an_open_request_is_decided_where_it_is_answered"),
     ("decide-options", "decidable.rs", ".map(|option| option.key.clone())", ".map(|option| option.text.clone())", "an_open_request_is_decided_where_it_is_answered"),
     ("decide-explanation", "decidable.rs", "serde_json::to_string(&request.explanation).ok()?,", "String::new(),", "a_rewritten_explanation_is_another_one_and_a_read_of_the_same_is_not"),
+    ("decisions-in-flight", "decisions.rs", "Some(existing) if is_in_flight(existing.stage()) =>", "Some(existing) if false =>", "opening_a_request_in_the_middle_of_a_send_does_not_lose_the_send"),
+    ("decisions-keep-draft", "decisions.rs", "Some(existing) => existing.draft().clone(),", "Some(_) => Draft::default(),", "opening_a_held_request_again_shows_the_new_explanation_and_keeps_what_was_written"),
+    ("decisions-read-now", "decisions.rs", "Some(Detail::Request(detail)) => detail.decidable(),", "Some(Detail::Request(_)) => None,", "what_was_written_is_kept_through_a_read_of_the_same_request"),
+    ("decisions-drop-over", "decisions.rs", "(is_listed || !is_over).then(", "(is_listed && !is_over).then(", "a_decision_signed_before_its_request_went_goes_on"),
+    ("decisions-drop-gone", "decisions.rs", "(is_listed || !is_over).then(", "true.then(", "a_box_whose_request_is_no_longer_listed_is_dropped"),
+    ("decisions-over-sent", "decisions.rs", "matches!(next.stage(), Stage::Gone | Stage::Sent)", "matches!(next.stage(), Stage::Gone)", "a_sent_decision_stays_while_its_request_is_listed_and_goes_when_it_is_not"),
+    ("decisions-step", "decisions.rs", "Some(deciding) => self.with(key, step(deciding.clone())),", "Some(_) => self.clone(),", "what_was_written_is_kept_through_a_read_of_the_same_request"),
 ]
 
 
