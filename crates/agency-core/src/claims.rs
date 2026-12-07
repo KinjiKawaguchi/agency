@@ -93,7 +93,7 @@ pub fn seat_invite(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatI
             "that email is the node owner's",
         ));
     }
-    if node.store().guest(&email).is_some() {
+    if node.store().guest(&email)?.is_some() {
         return Err(Error::new(
             ErrorKind::Conflict,
             "that email is already a guest",
@@ -101,9 +101,7 @@ pub fn seat_invite(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatI
     }
     let code = code_from_bytes(node.random());
     let digest = code_digest(&code);
-    if let Some(old) = node.store().claim_for_seat(org, &seat) {
-        node.store().remove_claim(&old)?;
-    }
+    crate::seat_links::end_for_seat(node, org, &seat, &[])?;
     let record = ClaimRecord {
         org: org.clone(),
         seat: seat.clone(),
@@ -112,7 +110,6 @@ pub fn seat_invite(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatI
         state: ClaimState::Open,
     };
     node.store().save_claim(&digest, &record)?;
-    node.store().save_claim_for_seat(org, &seat, &digest)?;
     let (base, local_only) = match node.config().access {
         Some(access) => (format!("https://{}", access.public_host), false),
         None => (node.url(), true),
@@ -132,7 +129,7 @@ fn unknown() -> Error {
 /// refuses a redeem before the key and label are looked at. An unknown code and a spent one are the same answer.
 fn open_claim(node: &Node, code: &str, email: &str) -> Result<(String, ClaimRecord)> {
     let digest = code_digest(code);
-    let record = node.store().load_claim(&digest).ok_or_else(unknown)?;
+    let record = node.store().load_claim(&digest)?.ok_or_else(unknown)?;
     if record.state != ClaimState::Open {
         return Err(unknown());
     }
@@ -175,7 +172,7 @@ pub async fn redeem(
         .ok_or_else(|| Error::new(ErrorKind::Conflict, "that seat is not in the org any more"))?;
     let key = PublicKey::try_from(public_key.to_owned())
         .map_err(|_| Error::bad_request("the key is not an Ed25519 or P-256 device key"))?;
-    if doc.body.has_key(&key) || is_held_by_a_claim(node, &key) {
+    if doc.body.has_key(&key) || is_held_by_a_claim(node, &key)? {
         return Err(Error::new(
             ErrorKind::Conflict,
             "that key is already in use in this org",
@@ -203,10 +200,11 @@ pub async fn redeem(
 
 /// Whether a claim that was redeemed (and not rejected) already holds `key`: one that ended without the owner's
 /// confirmation holds nothing any more.
-fn is_held_by_a_claim(node: &Node, key: &PublicKey) -> bool {
+fn is_held_by_a_claim(node: &Node, key: &PublicKey) -> Result<bool> {
     let now = node.now();
-    node.store()
-        .claims()
+    Ok(node
+        .store()
+        .claims()?
         .iter()
         .any(|(_, record)| match &record.state {
             ClaimState::Redeemed(redemption) => {
@@ -214,7 +212,7 @@ fn is_held_by_a_claim(node: &Node, key: &PublicKey) -> bool {
             }
             ClaimState::Confirmed(redemption) => &redemption.public_key == key,
             ClaimState::Open => false,
-        })
+        }))
 }
 
 /// Where the claim of the person who signed in with `email` stands: its seat's and org's labels, the pairing code
@@ -225,7 +223,7 @@ pub fn state(node: &Node, email: &str) -> Result<ClaimStatus> {
     let now = node.now();
     let mut mine: Vec<(ClaimRecord, Redemption, ClaimProgress)> = node
         .store()
-        .claims()
+        .claims()?
         .into_iter()
         .filter(|(_, record)| record.email == email)
         .filter_map(|(_, record)| match record.state.clone() {
@@ -258,18 +256,19 @@ pub fn state(node: &Node, email: &str) -> Result<ClaimStatus> {
 /// Whether `email` has a claim link that can still be used or is waiting for the owner: one not yet redeemed and
 /// not expired, or one redeemed and not confirmed within `CLAIM_DAYS` of its redeem. Only such an address is
 /// admitted, and only to the claim; after that it is nobody again.
-pub fn is_claimant(node: &Node, email: &str) -> bool {
+pub fn is_claimant(node: &Node, email: &str) -> Result<bool> {
     let email = email.trim().to_lowercase();
     let now = node.now();
-    node.store()
-        .claims()
+    Ok(node
+        .store()
+        .claims()?
         .iter()
         .filter(|(_, record)| record.email == email)
         .any(|(_, record)| match record.state {
             ClaimState::Open => clock::parse(&record.expires_at).is_some_and(|at| at > now),
             ClaimState::Redeemed(ref redemption) => !redemption.has_ended(now),
             ClaimState::Confirmed(_) => false,
-        })
+        }))
 }
 
 /// A claim a browser has redeemed and the owner has not confirmed yet, as the owner sees it: no address, no key.
@@ -287,11 +286,11 @@ pub struct PendingClaim {
 }
 
 /// The claims waiting for the owner, the oldest first. One whose time ran out is not among them.
-pub fn pending(node: &Node) -> Vec<PendingClaim> {
+pub fn pending(node: &Node) -> Result<Vec<PendingClaim>> {
     let now = node.now();
     let mut waiting: Vec<PendingClaim> = node
         .store()
-        .claims()
+        .claims()?
         .into_iter()
         .filter_map(|(_, record)| {
             let ClaimState::Redeemed(redemption) = record.state else {
@@ -321,7 +320,7 @@ pub fn pending(node: &Node) -> Vec<PendingClaim> {
         })
         .collect();
     waiting.sort_by(|a, b| a.redeemed_at.cmp(&b.redeemed_at));
-    waiting
+    Ok(waiting)
 }
 
 /// The claim of `seat` in `org` in the state `want` picks, with the digest it is kept under.
@@ -330,11 +329,12 @@ fn claim_of(
     org: &Id,
     seat: &Id,
     want: impl Fn(&ClaimState) -> bool,
-) -> Option<(String, ClaimRecord)> {
-    node.store()
-        .claims()
+) -> Result<Option<(String, ClaimRecord)>> {
+    Ok(node
+        .store()
+        .claims()?
         .into_iter()
-        .find(|(_, record)| &record.org == org && &record.seat == seat && want(&record.state))
+        .find(|(_, record)| &record.org == org && &record.seat == seat && want(&record.state)))
 }
 
 /// What a pairing code is compared as: without dashes or spaces, in lower case.
@@ -373,10 +373,11 @@ pub async fn confirm(node: &Node, org: &Id, seat: &Id, pairing: &str) -> Result<
         is_waiting(state, now)
             || matches!(state, ClaimState::Redeemed(redemption)
                 if is_hosted_with(&doc, seat, &redemption.public_key))
-    }) else {
+    })?
+    else {
         if claim_of(node, org, seat, |state| {
             matches!(state, ClaimState::Confirmed(_))
-        })
+        })?
         .is_some()
         {
             return Ok(doc);
@@ -450,7 +451,7 @@ fn redeemed_with_pairing(
     pairing: &str,
 ) -> Result<(ClaimRecord, Redemption)> {
     let now = node.now();
-    let (_, record) = claim_of(node, org, seat, |state| is_waiting(state, now))
+    let (_, record) = claim_of(node, org, seat, |state| is_waiting(state, now))?
         .ok_or_else(|| Error::not_found(format!("no claim of seat {seat} waits in org {org}")))?;
     let ClaimState::Redeemed(redemption) = record.state.clone() else {
         return Err(unknown());
@@ -538,19 +539,19 @@ fn redeemed_with(
         org,
         seat,
         |state| matches!(state, ClaimState::Redeemed(redemption) if &redemption.public_key == key),
-    )
+    )?
     .ok_or_else(no_longer_waits)
 }
 
 /// Whether `seat`'s claim is confirmed, and it was redeemed with `key`.
-fn is_confirmed_with(node: &Node, org: &Id, seat: &Id, key: &PublicKey) -> bool {
-    claim_of(
+fn is_confirmed_with(node: &Node, org: &Id, seat: &Id, key: &PublicKey) -> Result<bool> {
+    Ok(claim_of(
         node,
         org,
         seat,
         |state| matches!(state, ClaimState::Confirmed(redemption) if &redemption.public_key == key),
-    )
-    .is_some()
+    )?
+    .is_some())
 }
 
 /// `seat`'s claim, while it waits redeemed with `key`: `redeemed_with`, and its time has not run out.
@@ -585,8 +586,13 @@ pub fn mark_confirmed(node: &Node, org: &Id, seat: &Id, key: &PublicKey) -> Resu
     let (digest, mut record) = match redeemed_with(node, org, seat, key) {
         Ok(found) => found,
         // The node's own pass (`mark_hosted_claims`) marked it between the publish and this mark: nothing is left to do.
-        Err(_) if is_confirmed_with(node, org, seat, key) => return Ok(()),
-        Err(error) => return Err(error),
+        Err(error) => {
+            return if is_confirmed_with(node, org, seat, key)? {
+                Ok(())
+            } else {
+                Err(error)
+            }
+        }
     };
     let ClaimState::Redeemed(redemption) = record.state.clone() else {
         return Err(unknown());
@@ -605,7 +611,7 @@ pub async fn mark_hosted_claims(node: &Node) -> Result<Vec<(Id, Id)>> {
     // written back. A run whose claim this marked first is not failed: `mark_confirmed` takes it as done.
     let _guard = node.write_lock().lock().await;
     let mut marked = vec![];
-    for (digest, mut record) in node.store().claims() {
+    for (digest, mut record) in node.store().claims()? {
         let ClaimState::Redeemed(redemption) = record.state.clone() else {
             continue;
         };
@@ -627,7 +633,7 @@ pub async fn mark_hosted_claims(node: &Node) -> Result<Vec<(Id, Id)>> {
 pub async fn reject(node: &Node, org: &Id, seat: &Id) -> Result<()> {
     let _guard = node.write_lock().lock().await;
     let now = node.now();
-    let (digest, _) = claim_of(node, org, seat, |state| is_waiting(state, now))
+    let (digest, _) = claim_of(node, org, seat, |state| is_waiting(state, now))?
         .ok_or_else(|| Error::not_found(format!("no claim of seat {seat} waits in org {org}")))?;
     node.store().remove_claim(&digest)
 }

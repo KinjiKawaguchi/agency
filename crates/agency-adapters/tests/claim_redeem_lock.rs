@@ -139,7 +139,7 @@ async fn a_link_spent_while_a_redeem_waited_for_the_lock_is_not_spent_again() {
                 }
             },
             |fixture| {
-                let mut record = fixture.node.store().load_claim(&digest).unwrap();
+                let mut record = fixture.node.store().load_claim(&digest).unwrap().unwrap();
                 record.state = ClaimState::Redeemed(Redemption {
                     public_key: first.public(),
                     label: "Laptop".into(),
@@ -159,6 +159,7 @@ async fn a_link_spent_while_a_redeem_waited_for_the_lock_is_not_spent_again() {
         .node
         .store()
         .load_claim(&agency_proto::invite::code_digest(&code))
+        .unwrap()
         .unwrap();
     let ClaimState::Redeemed(kept) = record.state else {
         panic!("{record:?}")
