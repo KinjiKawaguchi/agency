@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import type { EvaluationSummary } from '../api/evaluationApi'
 import { I18nProvider } from '../i18n'
-import { emptyCounts } from './series'
+import { emptyCounts } from '../trends/series'
 import { SummaryTiles } from './SummaryTiles'
 
 const summary = (overrides: Partial<EvaluationSummary>): EvaluationSummary => ({ merged: emptyCounts(), mainRedSeconds: 0, longestRedSeconds: 0, reverts: 0, ...overrides })

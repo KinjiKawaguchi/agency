@@ -1,7 +1,7 @@
 import type { ParticipantEvaluation } from '../api/evaluationApi'
 import { useI18n } from '../i18n'
 import { printable } from '../shared/printable'
-import { formatDuration } from './duration'
+import { formatDuration } from '../trends/duration'
 import '../i18n/areas/evaluation'
 import '../i18n/areas/durationUnits'
 import { ChartLegend } from '../shared/ChartLegend'

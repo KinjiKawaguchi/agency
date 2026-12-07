@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { teamEvaluation } from '../mock/evaluation'
 import { createMockNode } from '../mock/node'
-import { formatDuration } from './duration'
+import { formatDuration } from '../trends/duration'
 import { renderApp } from '../test/render'
 
 const section = async (name: string) => within((await screen.findByRole('heading', { level: 2, name })).closest('section') as HTMLElement)

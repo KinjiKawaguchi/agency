@@ -1,11 +1,10 @@
 import type { KpiSeries } from '../../../api/outcomesApi'
-import { TrendChart } from '../../../evaluation/TrendChart'
-import { daysEnding, niceMax } from '../../../evaluation/series'
+import { TrendChart } from '../../../trends/TrendChart'
+import { daysEnding, niceMax } from '../../../trends/series'
 import { useI18n } from '../../../i18n'
 import { formatKpiAxis, formatKpiValue } from './format'
 import '../../../i18n/areas/outcomes'
 import '../../../i18n/areas/durationUnits'
-import '../../../evaluation/evaluation.css'
 
 /** The shared chart has a zero floor; negative series keep every signed number in a list. */
 export function ResultsTrend({ series, until, days }: { series: KpiSeries; until: string; days: number }) {
