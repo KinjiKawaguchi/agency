@@ -9,6 +9,9 @@
 (*                       request `toClose`; a claimed request stays to be settled (`isEnded`); unknown changes      *)
 (*                       nothing                                                                                    *)
 (*   Detach    steps.rs  RuleBreakings::followed with no attachment: the breaking ends                              *)
+(*   Unname    steps.rs  RuleBreakings::followed with the attachment kept and `a` no longer named while the         *)
+(*                       other action has a step: `a`'s step goes, but a claimed request, which stays until it is   *)
+(*                       settled; a request the node filed and that waits is to be closed                           *)
 (*   Claim     due.rs    `due` (the rule's last time, and `Room`) and steps.rs `claimed`, under the record's lock:  *)
 (*                       the attempt is written, and counts at once                                                 *)
 (*   Again     due.rs    `due` of a claim whose call failed, once `retryAt` is past (`isRetry`)                     *)
@@ -140,6 +143,17 @@ Start(r) ==
 Read(r) == Start(r) \/ End(r)
 
 Detach(r) == End(r)
+
+(* `followed` with the attachment kept, `a` no longer named while the other action still has a step (with none,   *)
+(* the breaking ends: Detach). It is taken again at each later read, as `followed` is, so a request filed meanwhile *)
+(* is closed. A step that is gone never comes back in this breaking: Claim takes only a waiting one.                *)
+Unname(r, a) ==
+    /\ open[r]
+    /\ \E o \in Actions \ {a}: step[r][o] # "none"
+    /\ step' = [step EXCEPT ![r][a] = IF a = "request" /\ step[r][a] = "claimed" THEN "claimed" ELSE "none"]
+    /\ filed' = [filed EXCEPT ![r] = IF a = "request" /\ filed[r] = "waiting" THEN "toClose" ELSE filed[r]]
+    /\ Keep(<<now, open, isEnded, retryAt, writeId, last, notices, closeFailures, answer, took, filings, held, moved,
+              claims, gapKept, askedMoved>>)
 
 Claim(r, a) ==
     /\ open[r] /\ step[r][a] = "waiting"
@@ -273,7 +287,7 @@ Next ==
     \/ \E r \in Rules:
         \/ Read(r) \/ Detach(r) \/ Again(r) \/ Ask(r) \/ Settle(r) \/ Moved(r) \/ Told(r) \/ Restart(r)
         \/ Answered(r) \/ Close(r) \/ TeamClose(r)
-        \/ \E a \in Actions: Claim(r, a)
+        \/ \E a \in Actions: Claim(r, a) \/ Unname(r, a)
     \/ Move \/ Tick
 
 Spec == Init /\ [][Next]_vars
