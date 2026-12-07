@@ -13,6 +13,9 @@ fail-fast = false
 # More tests at once than the runner has CPUs: most of the slow ones wait on a clock or a timeout and use none. On 4 CPUs the run took
 # 125 s at 4 and 90 s at 16, for the same CPU time (about 290 s); the slowest test alone takes 33 s.
 test-threads = 16
+# A test that has run for 3 minutes is ended and fails, by name, and is then run once more like any test that fails: a hung one costs 3 minutes and not the
+# job's limit. A part's whole job takes about 2 to 4 minutes, the slowest test alone 33 s, and nextest says SLOW every `period` a test runs on.
+slow-timeout = { period = "60s", terminate-after = 3 }
 
 [profile.ci.junit]
 path = "junit.xml"

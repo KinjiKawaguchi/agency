@@ -151,11 +151,24 @@ class PrChangesEdits(unittest.TestCase):
                 self.assertTrue(evaluate(self.follows['if'], action, changes, label))
         self.assertFalse(evaluate(self.follows['if'], 'labeled', None, 'area:web'))
 
-    def test_only_an_event_the_report_reads_cancels_the_report_in_flight(self) -> None:
-        expression = self.document['concurrency']['cancel-in-progress']
-        for action, changes, label in (('synchronize', None, None), ('labeled', None, 'area:node'), ('edited', {'title': {}}, None), ('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold'), ('unlabeled', None, 'area:ci')):
+    def test_only_an_event_the_report_does_not_read_has_a_group_of_its_own_so_that_it_never_takes_the_place_of_a_push_that_waits(self) -> None:
+        group = self.document['concurrency']['group']
+        suffix = re.findall(r'\$\{\{(.*?)\}\}', group)[-1]
+        self.assertTrue(group.startswith('pr-changes-${{ github.event.pull_request.number }}'))
+        for action, changes, label in (('synchronize', None, None), ('opened', None, None), ('reopened', None, None), ('edited', {'title': {}}, None), ('edited', {'base': {}}, None),
+                                       ('labeled', None, 'area:node'), ('unlabeled', None, 'area:web')):
             with self.subTest(action=action, changes=changes, label=label):
-                self.assertEqual(evaluate(expression, action, changes, label), self.runs_report(action, changes, label))
+                self.assertEqual(value_of(suffix, action, changes, label), '')
+        for action, changes, label in (('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold'), ('labeled', None, 'areas')):
+            with self.subTest(action=action, changes=changes, label=label):
+                self.assertEqual(value_of(suffix, action, changes, label), '-edit')
+                self.assertFalse(self.runs_report(action, changes, label), 'the events with a group of their own are the ones that follow the earlier result')
+
+    def test_every_event_cancels_the_run_before_it_in_its_group(self) -> None:
+        self.assertIs(self.document['concurrency']['cancel-in-progress'], True)
+
+    def test_a_mirror_may_wait_for_the_run_it_follows_as_long_as_the_wait_is(self) -> None:
+        self.assertGreater(self.document['jobs']['pr-changes']['timeout-minutes'] * 60, RESULT.WAIT_SECONDS)
 
     def test_the_test_of_the_report_is_not_run_for_an_event_it_does_not_follow_and_the_job_has_the_read_it_needs(self) -> None:
         self.assertEqual(self.steps['Test the report']['if'], '${{ !(%s) }}' % evaluate_text(self.follows['if']))

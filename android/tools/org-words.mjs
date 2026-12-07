@@ -15,7 +15,19 @@ for (const language of ['en', 'ja']) {
   const { app, time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
   const { unitState: state } = await import(new URL(`../../web/src/i18n/${language}/unitState.ts`, import.meta.url))
+  const { unitTasks: tasks } = await import(new URL(`../../web/src/i18n/${language}/unitTasks.ts`, import.meta.url))
   const expected = {
+    'page.tabs.tasks': words.page.tabs.tasks,
+    ...Object.fromEntries(['loading', 'switchLabel', 'filters.label', 'filters.priority', 'filters.assignee', 'filters.project', 'filters.unassigned', 'filters.noProject', 'filters.remove', 'empty.title', 'empty.text', 'noTeam.title', 'noTeam.text', 'noMatch.text', 'noMatch.remove', 'teamsMissing', 'row.unassigned', 'projectHeads.project', 'projectHeads.owner', 'projectHeads.done']
+      .map(key => [`tasks.${key}`, lookup(tasks, key)])),
+    ...Object.fromEntries(Object.entries(tasks.states).map(([key, value]) => [`tasks.states.${key}`, value])),
+    ...Object.fromEntries(Object.entries(tasks.priorities).map(([key, value]) => [`tasks.priorities.${key}`, value])),
+    'tasks.tasks': tasks.tasks('{count}'), 'tasks.projects': tasks.projects('{count}'),
+    'tasks.group.fold': tasks.group.fold('{state}', '{count}'), 'tasks.group.more': tasks.group.more('{count}'),
+    'tasks.priorityOf': tasks.priorityOf('{name}'), 'tasks.row.team': tasks.row.team('{name}'),
+    'tasks.row.pullRequest': tasks.row.pullRequest('{number}'),
+    'tasks.progress': tasks.progress('{done}', '{total}'), 'tasks.progressOf': tasks.progressOf('{title}'),
+    'tasks.missing': tasks.missing('{team}'), 'tasks.notNamed': tasks.notNamed('{team}'),
     'time.unknown': time.unknown,
     ...Object.fromEntries(['page.back', 'page.choose', 'page.notFound.title', 'page.notFound.text', 'page.tabs.state']
       .map(key => [key, lookup(words, key)])),

@@ -21,6 +21,8 @@ struct MessageRow: View {
     var onWriteAgain: ((String) -> Void)?
     /// Goes to the agents there are to talk to; `nil` where the list is already beside the conversation.
     var onSeeAgents: (() -> Void)?
+    /// Opens the way to fix a key the team does not take; `nil` offers none.
+    var onHowToFix: (() -> Void)?
 
     var body: some View {
         switch entry.content {
@@ -121,6 +123,8 @@ struct MessageRow: View {
                 Button(Ja.Talk.Refusal.writeAgain) { onWriteAgain?(refusal.messageID) }.buttonStyle(.bordered).font(.subheadline).disabled(isBusy)
             case .seeAgents? where onSeeAgents != nil:
                 IconButton(name: .agent, word: Ja.Talk.Refusal.seeAgents) { onSeeAgents?() }
+            case .howToFix? where onHowToFix != nil:
+                Button(Ja.Talk.Refusal.howToFix) { onHowToFix?() }.buttonStyle(.bordered).font(.subheadline)
             case .howToFix?, .seeAgents?, nil:
                 EmptyView()
             }

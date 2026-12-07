@@ -21,8 +21,6 @@ struct NoStandInValuesTests {
 
     /// What is allowed, and why. Anything new fails until it is read and named here.
     private static let allowedDefaults: [Use: String] = [
-        Use(file: "AgencyKit/Sources/AgencyUI/Charts/ChartPlots.swift", line: "private var dayCount: Int { lines.first?.count ?? 0 }"):
-            "the width of a plot with no lines",
         Use(file: "Shared/Native/NativeSession.swift", line: "let ownKey = signer?.publicKey.string ?? \"\""):
             "this device has no key: nothing of the node's",
         Use(file: "Shared/Native/DraftDefaultsStorage.swift", line: "UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: DeskDraft].self, from: $0) } ?? [:]"):
