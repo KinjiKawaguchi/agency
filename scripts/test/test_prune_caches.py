@@ -161,6 +161,11 @@ class TheOtherKindsThatSaveAGenerationEach(unittest.TestCase):
             cache(n, f'kani-build-Linux-X64-0.6{n}.0-2026-W49', n) for n in (6, 7)]
         self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2, 4, 6])
 
+    def test_the_system_packages_of_the_browsers_keep_the_newest_week_of_each_set(self) -> None:
+        caches = [cache(10 * index + n, f'playwright-debs-Linux-X64-{kind}-2026-W{48 + n}', n) for index, kind in enumerate(('engines', 'shell'), 1) for n in (1, 2, 3)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [11, 12, 21, 22])
+        self.assertEqual(pc.stale([cache(1, 'playwright-debs-Linux-X64-other-2026-W49', 1), cache(2, 'playwright-debs-Linux-X64-other-2026-W49', 2)]), [], 'a set that is not one of the two')
+
     def test_the_native_outputs_keep_two_of_each_kind_because_they_are_a_megabyte(self) -> None:
         caches = [cache(10 * index + n, f'android-native-{kind}-{n:024x}', n, size=1) for index, kind in enumerate(('host', 'android'), 1) for n in (1, 2, 3)]
         self.assertEqual([one['id'] for one in pc.stale(caches)], [11, 21])

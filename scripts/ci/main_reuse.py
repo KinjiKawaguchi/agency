@@ -37,7 +37,7 @@ NEVER_SKIPPED = {
 }
 # The areas whose cache has a key for each week, saved by the first run of main in that week: with no entry of the current week the area runs, whatever a train passed, so that
 # the run saves it and a pull request does not build from nothing until the nightly run (the prefix of the key and the area).
-WEEKLY_CACHES = {'proofs-kani': 'kani-build-', 'apple': 'apple-package-'}
+WEEKLY_CACHES = {'proofs-kani': 'kani-build-', 'apple': 'apple-package-', 'e2e': 'playwright-debs-'}
 TRAIN_PREFIX = 'train/'
 LOOKBACK_HOURS = 6
 MAX_CANDIDATES = 30
