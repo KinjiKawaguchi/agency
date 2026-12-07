@@ -18,6 +18,7 @@ mod signin;
 mod smoke;
 mod standard_error;
 mod startup;
+mod talk;
 #[cfg(test)]
 mod wrapping_tests;
 

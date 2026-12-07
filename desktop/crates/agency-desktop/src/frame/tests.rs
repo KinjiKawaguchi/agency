@@ -1,5 +1,6 @@
-use super::{FrameView, TalkRead};
+use super::FrameView;
 use crate::inbox::{InboxView, Read};
+use crate::talk::{TalkRead, TalkView};
 use desktop_client::{
     Error,
     talk::{Agent, ConversationList, Custody, TalkWith},
@@ -53,7 +54,7 @@ impl Harness<'_> {
     fn page(&mut self) -> Page {
         self.visual.run_until_parked();
         self.frame
-            .read_with(self.visual, |frame, _| frame.shown_page())
+            .read_with(self.visual, |frame, cx| frame.shown_page(cx))
     }
 
     fn click(&mut self, selector: &'static str) {
@@ -82,7 +83,8 @@ fn open(
     let (_, visual) = cx.add_window_view(|window, cx| {
         let read: Read = Arc::new(|| Err(Error::Transport));
         let inbox = cx.new(|cx| InboxView::new(account.clone(), read, Words::English, window, cx));
-        let frame = cx.new(|cx| FrameView::new(account, inbox, read_talk, Words::English, cx));
+        let talk = cx.new(|cx| TalkView::new(account, read_talk, Words::English, cx));
+        let frame = cx.new(|cx| FrameView::new(inbox, talk, Words::English, cx));
         shown = Some(frame.clone());
         Root::new(frame, window, cx)
     });
@@ -121,6 +123,18 @@ fn a_node_with_talk_has_a_rail_that_leads_to_talk_and_back(cx: &mut TestAppConte
     assert!(frame.is_drawn("talk-page"));
     frame.click("rail-inbox");
     assert_eq!(frame.page(), Page::Inbox);
+}
+
+#[gpui::test]
+fn a_node_that_stops_offering_talk_takes_the_person_back_to_the_inbox(cx: &mut TestAppContext) {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let mut frame = open(cx, move || match calls.fetch_add(1, Ordering::SeqCst) {
+        0 => Ok(Some(answer(vec![None]))),
+        _ => Ok(None),
+    });
+    frame.click("rail-talk");
+    assert_eq!(frame.page(), Page::Inbox, "the second read says no talk");
+    assert!(!frame.is_drawn("rail-talk-unread"));
 }
 
 #[gpui::test]

@@ -1,9 +1,10 @@
 //! The app for a node the person signs in to: what the store says decides the first screen, a sign-in leads to the
 //! inbox, and a read that finds the sign-in gone leads back to the sign-in.
 use crate::{
-    frame::{FrameView, TalkRead},
+    frame::FrameView,
     inbox::{InboxView, Read, SignInGone},
     signin::{Bridge, SignInView, SignedIn},
+    talk::{TalkRead, TalkView},
 };
 use desktop_client::{
     ClientIdentity, NodeOrigin,
@@ -110,7 +111,8 @@ impl AppView {
                     this.show_sign_in(SignInScreen::Expired, window, cx);
                 }),
             );
-        let frame = cx.new(|cx| FrameView::new(account, inbox, read_talk, words, cx));
+        let talk = cx.new(|cx| TalkView::new(account, read_talk, words, cx));
+        let frame = cx.new(|cx| FrameView::new(inbox, talk, words, cx));
         self.shown = Some(frame.into());
         cx.notify();
     }
