@@ -57,7 +57,7 @@ class HostTalkRetirementCriteriaTest {
     private fun writeDraft(text: String, scope: DraftScope = draft) = drafts().let {
         requireNotNull(it.write(it.read(scope), text))
     }
-    private fun prompt(host: HostModel) = (host.departure.state.value as DisconnectPrompt.Confirm).snapshot
+    private fun prompt(host: HostModel) = host.departure.state.value!!.snapshot!!
     @Before fun setup() { Dispatchers.setMain(dispatcher) }
     @After fun cleanup() { model?.disconnect(); dispatcher.scheduler.advanceUntilIdle(); Dispatchers.resetMain() }
 

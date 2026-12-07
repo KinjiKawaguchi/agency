@@ -338,7 +338,7 @@ class MessageHostScreenTest {
             val writing = hostMessageWriting(model, conversation, null, true,
                 { reads++; model.refresh() }, {}, visible = { voiceVisible },
                 onNavigation = { stop -> stopForNavigation = stop; { stopForNavigation = {} } })
-            ConversationScreen(ConversationState(conversation = conversation, reading = false), {}, {}, {}, writing = writing)
+            ConversationScreen(ConversationState(read = agency.android.client.reading.Reading.Complete(conversation)), {}, {}, {}, writing = writing)
             }
         } }
     }

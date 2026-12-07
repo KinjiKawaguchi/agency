@@ -17,7 +17,7 @@ class DisconnectTalkCriteriaTest {
                 val empty = message == emptySet<String>() && draft == emptySet<String>()
                 assertEquals(if (empty) 1 else 0, leaves)
                 if (!empty) {
-                    assertEquals(snapshot, (guard.state.value as DisconnectPrompt.Confirm).snapshot)
+                    assertEquals(snapshot, guard.state.value!!.snapshot!!)
                     guard.confirm(); runCurrent(); assertEquals(1, leaves)
                 }
             }
@@ -35,7 +35,7 @@ class DisconnectTalkCriteriaTest {
             fresh = changed
             guard.confirm(); runCurrent()
             assertEquals(0, leaves)
-            assertEquals(fresh, (guard.state.value as DisconnectPrompt.Confirm).snapshot)
+            assertEquals(fresh, guard.state.value!!.snapshot!!)
         }
         guard.confirm(); runCurrent(); assertEquals(1, leaves)
     }
@@ -61,6 +61,6 @@ class DisconnectTalkCriteriaTest {
         callbacks.last()(fresh)
         callbacks.first()(DisconnectSnapshot(emptySet(), emptySet(), emptySet()))
         assertEquals(0, leaves)
-        assertEquals(fresh, (guard.state.value as DisconnectPrompt.Confirm).snapshot)
+        assertEquals(fresh, guard.state.value!!.snapshot!!)
     }
 }

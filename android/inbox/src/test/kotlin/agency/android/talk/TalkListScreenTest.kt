@@ -20,7 +20,7 @@ class TalkListScreenTest {
         state = "working", unread = 4, last = LastEntry("2026-01-01T00:00:00Z", "reply", "A reply"))
     private val base = ConversationList(listOf(alice), emptyList())
     private fun ready(answer: ConversationList = base) = TalkListState(canSearch = true, canReadMarks = true,
-        base = base, answer = answer, reading = false)
+        base = talkListReading(base), answer = talkListReading(answer))
     private fun show(state: TalkListState, retry: () -> Unit = {}, open: (ConversationKey) -> Unit = {}) {
         compose.setContent { InboxTheme { TalkListScreen(state, {}, retry, open) } }
     }
@@ -60,22 +60,22 @@ class TalkListScreenTest {
     @Test fun `absent unread values do not become zero or a complete unread total`() {
         val other = alice.copy(talkWith = "bob", label = "Bob", unread = null)
         val partial = ConversationList(listOf(alice, other), emptyList())
-        show(ready(partial).copy(base = partial))
+        show(ready(partial).copy(base = talkListReading(partial)))
         compose.onAllNodesWithContentDescription("4 new replies").assertCountEquals(1)
         compose.onNodeWithText("0").assertDoesNotExist()
     }
 
     @Test fun `searching and failure keep rows while no match waits for success`() {
-        var state by mutableStateOf(ready().copy(query = "needle", reading = true))
+        var state by mutableStateOf(ready().copy(query = "needle", asking = "needle"))
         compose.setContent { InboxTheme { TalkListScreen(state, {}, {}, {}) } }
         compose.onNodeWithText("Alice").assertExists()
         compose.onNodeWithContentDescription("Searching…").assertExists()
         compose.onNodeWithText("No agent matches.").assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(reading = false, problem = TalkProblem.UNREACHABLE) }
+        compose.runOnIdle { state = state.copy(asking = null, problem = TalkProblem.UNREACHABLE) }
         compose.onNodeWithText("Alice").assertExists()
         compose.onNodeWithText("The search could not be run.").assertExists()
         compose.onNodeWithText("No agent matches.").assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(answer = ConversationList(emptyList(), emptyList()), problem = null) }
+        compose.runOnIdle { state = state.copy(answer = talkListReading(ConversationList(emptyList(), emptyList())), problem = null) }
         compose.onNodeWithText("No agent matches.").assertExists()
     }
 
@@ -83,6 +83,25 @@ class TalkListScreenTest {
         show(ready(ConversationList(emptyList(), listOf(UnreadTeam("acme", "site")))))
         compose.onNodeWithText("acme / site").assertExists()
         compose.onNodeWithText(TalkWords.forLanguage("en").text("empty")).assertDoesNotExist()
+    }
+
+    @Test fun `a list missing a team draws its rows without counts or an empty line`() {
+        val partial = ConversationList(listOf(alice), listOf(UnreadTeam("acme", "site")))
+        show(ready(partial).copy(base = talkListReading(partial)))
+        compose.onNodeWithText("Alice").assertExists()
+        compose.onNodeWithText("acme / site").assertExists()
+        compose.onNodeWithContentDescription("1 agent").assertDoesNotExist()
+        compose.onNodeWithContentDescription("1 conversation is waiting for a reply").assertDoesNotExist()
+        // The row's own number stays (the node gave it for that conversation); the head's total of the list does not.
+        compose.onAllNodesWithContentDescription("4 new replies").assertCountEquals(1)
+    }
+
+    @Test fun `a first read that failed shows its failure and no empty line`() {
+        show(TalkListState(canSearch = true, answer = agency.android.client.reading.Reading.Unreadable(
+            listOf(agency.android.client.reading.Failure("OTHER"))), problem = TalkProblem.OTHER))
+        compose.onNodeWithText("This page could not be loaded.").assertExists()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("empty")).assertDoesNotExist()
+        compose.onNodeWithTag("talk-skeleton").assertDoesNotExist()
     }
 
     @Test fun `opening a hit passes its actual team key and shows the authored text`() {
@@ -104,7 +123,7 @@ class TalkListScreenTest {
     @Test fun `team filters distinguish equal team names in different orgs`() {
         val other = alice.copy(org = "example", label = "Bob")
         val answer = ConversationList(listOf(alice, other), emptyList())
-        show(ready(answer).copy(base = answer))
+        show(ready(answer).copy(base = talkListReading(answer)))
         compose.onNodeWithContentDescription("Filter").performClick()
         compose.onAllNodesWithText("acme / App")[0].performClick()
         compose.onNodeWithText("Alice").assertExists()
@@ -123,17 +142,17 @@ class TalkListScreenTest {
         assertEquals(1, retries)
     }
     @Test fun `an empty prior search cannot claim no match while a new query is pending or failed`() {
-        var state by mutableStateOf(ready(ConversationList(emptyList(), emptyList())).copy(query = "next", reading = true))
+        var state by mutableStateOf(ready(ConversationList(emptyList(), emptyList())).copy(query = "next", asking = "next"))
         compose.setContent { InboxTheme { TalkListScreen(state, {}, {}, {}) } }
         compose.onNodeWithText("No agent matches.").assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(reading = false, problem = TalkProblem.REFUSED) }
+        compose.runOnIdle { state = state.copy(asking = null, problem = TalkProblem.REFUSED) }
         compose.onNodeWithText("No agent matches.").assertDoesNotExist()
         compose.onNodeWithText("The search could not be run.").assertExists()
     }
 
     @Test fun `only a complete successful empty list shows empty`() {
         val empty = ConversationList(emptyList(), emptyList())
-        show(ready(empty).copy(base = empty))
+        show(ready(empty).copy(base = talkListReading(empty)))
         compose.onNodeWithText(TalkWords.forLanguage("en").text("empty")).assertExists()
         compose.onNodeWithContentDescription("0 agents").assertExists()
     }
