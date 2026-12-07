@@ -88,6 +88,26 @@ fn the_conversation_sample_is_read_and_written_back_as_it_is() {
 }
 
 #[test]
+fn a_conversation_the_node_stopped_asking_in_is_read_and_written_back_as_it_is() {
+    let sample = read("conversation.stopped.sample.json");
+    let conversation: Conversation = serde_json::from_value(sample.clone()).unwrap();
+    assert!(conversation.has_stopped_asking && !conversation.is_awaiting_reply);
+    assert_eq!(serde_json::to_value(&conversation).unwrap(), sample);
+}
+
+#[test]
+fn the_field_is_left_out_when_false_and_read_as_false_when_left_out() {
+    let sample = read("conversation.client.sample.json");
+    assert!(sample.get("hasStoppedAsking").is_none());
+    let conversation: Conversation = serde_json::from_value(sample).unwrap();
+    assert!(!conversation.has_stopped_asking);
+    assert!(serde_json::to_value(&conversation)
+        .unwrap()
+        .get("hasStoppedAsking")
+        .is_none());
+}
+
+#[test]
 fn a_conversations_entries_are_oldest_first() {
     let conversation: Conversation =
         serde_json::from_value(read("conversation.client.sample.json")).unwrap();
