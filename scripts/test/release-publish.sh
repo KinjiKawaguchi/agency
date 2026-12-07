@@ -20,7 +20,7 @@ names() { # names <version>: the files of a complete release
     "agency_${v}_arm64.deb" "agency_${v}_arm64.deb.sha256" "agency-$v-sbom-rust.cdx.json" "agency-$v-sbom-web.cdx.json" SHA256SUMS SHA256SUMS.sigstore.json
 }
 release_json() { # release_json <tag> <id> <draft> [names on stdin]: one release as the API lists it
-  jq -Rn --arg tag "$1" --argjson id "$2" --argjson draft "$3" '[inputs] | {tag_name: $tag, id: $id, draft: $draft, assets: to_entries | map({id: (.key + 1000), name: .value})}'
+  jq -Rn --arg tag "$1" --argjson id "$2" --argjson draft "$3" '[inputs] | {tag_name: $tag, id: $id, draft: $draft, assets: to_entries | map({id: (.key + 1000), name: .value, state: "uploaded"})}'
 }
 run() { # run <tag> <releases json>: sets status and output
   rm -rf "$work/state"; mkdir -p "$work/state"
@@ -59,6 +59,10 @@ run v1.2.3 "$(printf '%s\nstray.txt\n' "$(names 1.2.3)" | release_json v1.2.3 77
 expect "a draft with a file that a release does not hold is refused" "$status" 1
 [ -z "$patches" ] || fail "a release with a stray file was published"
 mentions "and the file is named" "holds 1 files that a release does not: stray.txt" "$output"
+run v1.2.3 "$(printf '%s' "$complete" | jq '.assets |= map(if .name == "SHA256SUMS" then .state = "starter" else . end)' | list)"
+expect "a file whose upload was cut off does not count" "$status" 1
+[ -z "$patches" ] || fail "a release with a half-uploaded file was published"
+mentions "and it is named as missing" "lacks 1 of its files: SHA256SUMS" "$output"
 run v1.2.3 "$(names 1.2.2 | release_json v1.2.3 77 true | list)"
 expect "files of another version are not the release's files" "$status" 1
 run v1.2.3 "$(names 1.2.3 | release_json v1.2.3 77 false | list)"

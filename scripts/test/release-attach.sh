@@ -25,7 +25,7 @@ dist() { # dist <version> [file to leave out] [file to add]: a directory of what
 release_json() { # release_json <tag> <id> <draft> [asset names]: one release as the API lists it, an asset has the id 1000 and its place
   local tag="$1" id="$2" draft="$3"
   shift 3
-  printf '%s\n' "$@" | jq -Rn --arg tag "$tag" --argjson id "$id" --argjson draft "$draft" '[inputs | select(. != "")] | {tag_name: $tag, id: $id, draft: $draft, assets: to_entries | map({id: (.key + 1000), name: .value})}'
+  printf '%s\n' "$@" | jq -Rn --arg tag "$tag" --argjson id "$id" --argjson draft "$draft" '[inputs | select(. != "")] | {tag_name: $tag, id: $id, draft: $draft, assets: to_entries | map({id: (.key + 1000), name: .value, state: "uploaded"})}'
 }
 run() { # run <tag> <releases json> [publish after]: sets status, output and calls
   rm -rf "$work/state"; mkdir -p "$work/state"
@@ -54,6 +54,11 @@ expect "a draft that holds files of an earlier run is given them again" "$status
 expect "each replaced file is deleted by its asset id, once" "$deletes" 2
 mentions "the first by its id" "api --method DELETE repos/acme/app/releases/assets/1000 --silent" "$calls"
 mentions "the second by its id" "api --method DELETE repos/acme/app/releases/assets/1001 --silent" "$calls"
+
+run v1.2.3 "$(release_json v1.2.3 77 true SHA256SUMS | jq '.assets[0].state = "starter"' | list)"
+expect "a file whose upload was cut off is replaced like any other of the same name" "$status" 0
+expect "it is deleted by its id" "$deletes" 1
+mentions "that id" "releases/assets/1000 --silent" "$calls"
 
 run v1.2.3 "$(printf '%s\n%s' "$(release_json v1.2.2 70 false)" "$(release_json v1.2.3 77 true)" | list)"
 expect "the release of the tag is found among others" "$status" 0

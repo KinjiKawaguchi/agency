@@ -27,7 +27,11 @@ fail() {
 release_of_tag "$tag" || fail "nothing was changed"
 id="$release_id"
 [ "$release_is_draft" = true ] || fail "the release $tag is not a draft: a published release gets no file and is not published again"
-attached=("${asset_names[@]}")
+# A file counts only when it is uploaded: one that an upload left half way is not the file.
+attached=()
+for index in "${!asset_names[@]}"; do
+  [ "${asset_states[$index]}" != uploaded ] || attached+=("${asset_names[$index]}")
+done
 
 mapfile -t expected < <(release_file_names "$version")
 missing=() extra=()
