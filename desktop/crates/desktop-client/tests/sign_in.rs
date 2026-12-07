@@ -3,7 +3,7 @@ mod support;
 
 use desktop_client::{
     ClientIdentity, NodeOrigin,
-    signin::{SignInError, SignInSettings, StoreError, TokenKey, TokenStore, sign_in},
+    signin::{Cancel, SignInError, SignInSettings, StoreError, TokenKey, TokenStore, sign_in},
 };
 use std::{
     sync::{Arc, Mutex},
@@ -31,6 +31,7 @@ fn run(
         identity: &identity,
         wait,
         page: "You can close this page.",
+        cancel: &Cancel::default(),
     };
     let ports = Mutex::new(Vec::new());
     let result = sign_in(&origin, &settings, browser, store, &|port| {
@@ -113,6 +114,7 @@ fn a_store_that_cannot_keep_the_token_ends_the_sign_in_with_nothing_kept() {
         identity: &identity,
         wait: Duration::from_secs(10),
         page: "x",
+        cancel: &Cancel::default(),
     };
     let store = FullStore(MemoryStore::default());
     let result = sign_in(&origin, &settings, &FakeBrowser::new(true), &store, &|_| ());
@@ -224,5 +226,30 @@ fn a_redirect_of_the_account_read_is_told_as_a_redirect() {
     assert!(
         store.kept.lock().unwrap().is_empty(),
         "a token that cannot be read is not kept"
+    );
+}
+
+#[test]
+fn a_cancelled_sign_in_takes_no_callback_redeems_nothing_and_keeps_nothing() {
+    let server = Node::signing_in(TOKEN).start();
+    let origin = NodeOrigin::new(&server.address).unwrap();
+    let identity = identity();
+    let cancel = Cancel::default();
+    let settings = SignInSettings {
+        identity: &identity,
+        wait: Duration::from_secs(10),
+        page: "x",
+        cancel: &cancel,
+    };
+    let (browser, store) = (FakeBrowser::new(true), MemoryStore::default());
+    // The person cancels as soon as the port is told, and the browser comes back anyway.
+    let result = sign_in(&origin, &settings, &browser, &store, &|_| cancel.cancel());
+    assert_eq!(result.unwrap_err(), SignInError::Cancelled);
+    assert!(store.kept.lock().unwrap().is_empty());
+    assert_eq!(*store.calls.lock().unwrap(), ["check"]);
+    let requests = server.finish();
+    assert!(
+        requests.iter().all(|request| !request.starts_with("POST ")),
+        "no code is redeemed: {requests:?}"
     );
 }
