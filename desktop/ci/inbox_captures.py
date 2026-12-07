@@ -274,11 +274,11 @@ def launch_and_save(address, locale, theme, width, name, log, before_save, extra
         app.wait(timeout=10)
 
 
-def capture(address, state, locale, theme, width, before_save=lambda _: None, extra=()):
+def capture(address, state, locale, theme, width, before_save=lambda _: None, extra=(), label=None):
     """Capture one state; a start whose window never draws is described in its log and started again, at most
     three times. Says whether the state was captured, so that every state is tried before the run fails."""
     Node.state = state
-    name = f"inbox-{state}-{locale}-{theme}-{width}"
+    name = f"inbox-{label or state}-{locale}-{theme}-{width}"
     with (OUTPUT / f"{name}.log").open("w") as log:
         for attempt in range(1, 4):
             if launch_and_save(address, locale, theme, width, name, log, before_save, extra):
@@ -291,11 +291,39 @@ def capture(address, state, locale, theme, width, before_save=lambda _: None, ex
     return True
 
 
-def read_again_after_failing(window):
-    """Fail the next read, then press the heading's "Read again" (top right of the 340 px list at 1000 px)."""
-    Node.state = "other"
-    command("xdotool", "mousemove", "--window", window, "290", "35", "click", "1")
-    time.sleep(2)
+# Where the heading's "Settings" button starts, from the left edge of the list, as the app's own tests measure it:
+# the button is the last in the heading, so its width is the language's, and its place moves 20 px at 1400 px.
+SETTINGS_LEFT_AT_390 = {"en": 280, "ja": 331}
+
+
+def settings_left(locale, width):
+    """The left edge of the "Settings" button: from 720 px the list is 51 px narrower than at 390 px, and from 1400 px
+    it is 20 px wider than that."""
+    if width < 720:
+        return SETTINGS_LEFT_AT_390[locale]
+    return SETTINGS_LEFT_AT_390[locale] - 51 + (20 if width >= 1400 else 0)
+
+
+def press_read_again(window, locale, width):
+    """Press the heading's "Read again", which ends where "Settings" begins: a point 15 px before it is on it."""
+    command("xdotool", "mousemove", "--window", window, str(settings_left(locale, width) - 15), "35", "click", "1")
+    time.sleep(3)
+
+
+def read_again_after_failing(locale):
+    """Fail the next read, then press the heading's "Read again" of the 1000 px window."""
+    def run(window):
+        Node.state = "other"
+        press_read_again(window, locale, 1000)
+    return run
+
+
+def open_settings(locale, width):
+    """Press the heading's "Settings", 20 px inside its left edge: the sheet of the setting opens over the list."""
+    def run(window):
+        command("xdotool", "mousemove", "--window", window, str(settings_left(locale, width) + 20), "35", "click", "1")
+        time.sleep(2)
+    return run
 
 
 def open_first_row(width):
@@ -341,8 +369,9 @@ def open_then(width, *keys):
     return run
 
 
-def hold_the_box(width):
-    """Open the first row, pick an option, then read again after the node rewrote the explanation: the box is held."""
+def hold_the_box(width, locale):
+    """Open the first row, pick an option, then read again after the node rewrote the explanation: the box is held.
+    Where the item takes the list's place (below 720 px) the way to "Read again" is back, and the row is opened again."""
     opening = open_first_row(width)
 
     def run(window):
@@ -350,8 +379,13 @@ def hold_the_box(width):
         command("xdotool", "key", "--delay", "300", "1")
         time.sleep(2)
         Node.state = "rewritten"
-        command("xdotool", "mousemove", "--window", window, "290", "35", "click", "1")
-        time.sleep(3)
+        if width >= 720:
+            press_read_again(window, locale, width)
+            return
+        command("xdotool", "mousemove", "--window", window, "100", "32", "click", "1")
+        time.sleep(2)
+        press_read_again(window, locale, width)
+        opening(window)
     return run
 
 
@@ -372,7 +406,7 @@ def main():
             for state in ["loading", "empty", "refused", "other"]:
                 captured.append(capture(address, state, locale, "light", 1000))
             captured.append(capture(closed, "unreachable", locale, "light", 1000))
-            captured.append(capture(address, "kept", locale, "light", 1000, read_again_after_failing))
+            captured.append(capture(address, "kept", locale, "light", 1000, read_again_after_failing(locale)))
             for theme in ["light", "dark"]:
                 for width in [390, 1000, 1560]:
                     captured.append(capture(address, "item", locale, theme, width, open_first_row(width)))
@@ -386,7 +420,12 @@ def main():
                                             open_then(width, "1", "ctrl+Return"), SIGNER))
                     captured.append(capture(address, "declined", locale, theme, width,
                                             open_then(width, "1", "ctrl+Return", "Return"), SIGNER))
-                captured.append(capture(address, "held", locale, theme, 1000, hold_the_box(1000), SIGNER))
+                # The column layout starts at 1400 px; the box beside the posts is captured at that width as well.
+                captured.append(capture(address, "box", locale, theme, 1400, open_then(1400, "1"), SIGNER))
+                for width in [390, 1000, 1560]:
+                    captured.append(capture(address, "held", locale, theme, width, hold_the_box(width, locale), SIGNER))
+                    captured.append(capture(address, "ready", locale, theme, width, open_settings(locale, width),
+                                            label="settings"))
     finally:
         node.shutdown()
         node.server_close()
