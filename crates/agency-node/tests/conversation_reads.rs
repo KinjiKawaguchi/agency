@@ -297,10 +297,10 @@ async fn the_node_starting_again_keeps_the_marks_and_the_time_it_began() {
     let (alice, _, _) = ready().await;
     keep(&alice, vec![reply("r-1"), reply("r-2"), reply("r-3")]);
     assert_eq!(mark(&alice, "r-2").await.1, json!({ "unread": 1 }));
-    let kept = alice.node.store().conversation_reads().unwrap();
+    let kept = alice.node.store().conversation_reads().unwrap().unwrap();
     agency_core::conversations::begin_reads(&alice.node).unwrap();
     assert_eq!(
-        alice.node.store().conversation_reads().unwrap(),
+        alice.node.store().conversation_reads().unwrap().unwrap(),
         kept,
         "a start keeps what an earlier one wrote"
     );
@@ -312,7 +312,7 @@ async fn a_mark_is_kept_for_the_org_the_team_and_the_target() {
     let (alice, _, _) = ready().await;
     keep(&alice, vec![reply("r-1")]);
     mark(&alice, "r-1").await;
-    let reads = alice.node.store().conversation_reads().unwrap();
+    let reads = alice.node.store().conversation_reads().unwrap().unwrap();
     assert_eq!(
         reads.marks.keys().collect::<Vec<_>>(),
         ["acme/app/lead"],
@@ -326,4 +326,53 @@ async fn a_reply_whose_time_cannot_be_read_counts_as_new() {
     let odd = record("not a time", reply("r-1"));
     store(&alice.node, &id("acme"), &id("app"), vec![odd]).unwrap();
     assert_eq!(unread(&alice).await, 1);
+}
+
+/// A data directory with a key and a configuration, and `contents` as its read marks.
+fn data_holding(dir: &std::path::Path, contents: &[u8]) -> agency_adapters::files::DataDir {
+    use agency_core::config::{Account, NodeConfig};
+    use agency_core::ports::ConfigStore as _;
+    let data = agency_adapters::files::DataDir::new(dir.join("node"));
+    data.create_key().unwrap();
+    let account = Account {
+        id: id("alice"),
+        label: "Alice".into(),
+    };
+    let config = NodeConfig::new("http://127.0.0.1:1", "127.0.0.1:1", account, "scrum");
+    data.save_config(&config).unwrap();
+    std::fs::write(data.root().join("conversation-reads.json"), contents).unwrap();
+    data
+}
+
+#[test]
+fn a_node_does_not_open_over_read_marks_it_cannot_read_and_leaves_them_as_they_were() {
+    let cut_short = br#"{"since":"2026-12-01T00:00:00Z","marks":{"acme/app/le"#;
+    let seq_a_string =
+        br#"{"since":"2026-12-01T00:00:00Z","marks":{"acme/app/lead":{"id":"r-1","seq":"3"}}}"#;
+    for contents in [&b"not json"[..], cut_short, seq_a_string] {
+        let dir = tempfile::tempdir().unwrap();
+        let data = data_holding(dir.path(), contents);
+        let path = data.root().join("conversation-reads.json");
+        let error = match agency_node::open(data, agency_node::Overrides::default()) {
+            Ok(_) => panic!("the node opened over {}", String::from_utf8_lossy(contents)),
+            Err(error) => format!("{error:#}"),
+        };
+        assert!(
+            error.contains("conversation-reads.json") && error.contains("could not be read"),
+            "{error}"
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), contents, "the file is left as it was");
+    }
+}
+
+#[test]
+fn a_node_with_no_read_marks_opens_and_begins_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = data_holding(dir.path(), b"");
+    let path = data.root().join("conversation-reads.json");
+    std::fs::remove_file(&path).unwrap();
+    agency_node::open(data, agency_node::Overrides::default()).unwrap();
+    let begun: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(begun["marks"], json!({}));
+    assert!(begun["since"].is_string(), "{begun}");
 }
