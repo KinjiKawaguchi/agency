@@ -80,7 +80,8 @@ async fn the_client_api_answers_409_with_the_code_for_a_revoked_key() {
     .await;
     assert_eq!(status, 409, "{refusal}");
     assert_eq!(refusal["code"], "deviceKeyRevoked");
-    assert!(refusal["error"].as_str().unwrap().contains("make a new key"), "{refusal}");
+    let words = refusal["error"].as_str().unwrap();
+    assert!(words.contains("removed from acme") && words.contains("make a new key"), "{refusal}");
 }
 
 proptest! {

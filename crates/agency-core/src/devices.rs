@@ -184,13 +184,18 @@ fn orgs_asked(node: &Node, caller: &crate::guests::Caller) -> Result<Vec<SignedO
     }
 }
 
-/// The refusal of a device that asks to be added with a key an org it asks for has revoked. A removed device's key
-/// never comes back (`validate_devices` refuses the approval), so the request is refused before anyone is shown a
-/// pairing code for it, and the device is told to make a new key.
-fn revoked_key_refused() -> Error {
+/// The refusal of a device that asks to be added with a key the orgs `revoked_in` have revoked. A removal is per org,
+/// and a removed device's key never comes back there (`validate_devices` refuses the approval), so the request is
+/// refused before anyone is shown a pairing code for it, and the device is told which orgs removed it and to make a
+/// new key.
+fn revoked_key_refused(revoked_in: &[Id]) -> Error {
+    let orgs: Vec<&str> = revoked_in.iter().map(Id::as_str).collect();
     Error::new(
         ErrorKind::Conflict,
-        "this device's key was removed from the account, so it cannot be added again: make a new key on the device and ask with that",
+        format!(
+            "this device's key was removed from {}, so it cannot be added again: make a new key on the device and ask with that",
+            orgs.join(", ")
+        ),
     )
     .with_code(RefusalCode::DeviceKeyRevoked)
 }
@@ -224,11 +229,13 @@ pub fn request_device_as(
     if input.public_key == node.key().public() {
         return Err(Error::bad_request("the account key cannot be a device key"));
     }
-    let is_revoked = orgs_asked(node, caller)?
-        .iter()
-        .any(|doc| doc.body.revoked.contains(&input.public_key));
-    if is_revoked {
-        return Err(revoked_key_refused());
+    let revoked_in: Vec<Id> = orgs_asked(node, caller)?
+        .into_iter()
+        .filter(|doc| doc.body.revoked.contains(&input.public_key))
+        .map(|doc| doc.body.org)
+        .collect();
+    if !revoked_in.is_empty() {
+        return Err(revoked_key_refused(&revoked_in));
     }
     // From reading the requests to writing them back: a command of the CLI waits for another one, and the node that
     // serves never stalls on a holder that is alive.

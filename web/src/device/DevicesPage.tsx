@@ -39,7 +39,7 @@ const KEY_REVOKED: RefusalCode = 'deviceKeyRevoked'
 export const isKeyRevoked = (error: unknown): boolean => error instanceof ApiError && error.code === KEY_REVOKED
 
 /**
- * The key of this browser was removed from the account: it says so, warns that the new key has to be added again in every org, and makes the new key in place of the old one
+ * The key of this browser was removed from an org of the account: it says so, warns that the new key has to be added again in every org, and makes the new key in place of the old one
  * (the request is then asked again with the new key, as for any browser not added yet).
  */
 function RevokedKey({ onNewKey }: { onNewKey: () => void }) {

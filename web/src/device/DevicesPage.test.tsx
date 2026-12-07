@@ -159,14 +159,14 @@ describe('devices screen', () => {
         const { publicKey } = (await request.clone().json()) as { publicKey: string }
         asked.push(publicKey)
         if (publicKey === removed) {
-          return new Response(JSON.stringify({ error: 'this device\'s key was removed from the account', code: 'deviceKeyRevoked' }), { status: 409, headers: { 'content-type': 'application/json' } })
+          return new Response(JSON.stringify({ error: 'this device\'s key was removed from acme', code: 'deviceKeyRevoked' }), { status: 409, headers: { 'content-type': 'application/json' } })
         }
       }
       return node.handle(request)
     })
     renderApp({ path: '/devices', node, keyStore, client })
     await user.click(await screen.findByRole('button', { name: 'Add this device' }))
-    expect(await screen.findByText(/This browser’s key was removed from your account/)).toBeInTheDocument()
+    expect(await screen.findByText(/This browser’s key was removed from an org of your account/)).toBeInTheDocument()
     expect(screen.getByText(/every org this browser was in has to add it again/)).toBeInTheDocument()
     expect(screen.queryByText(/Could not ask the node/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add this device' })).toBeDisabled()

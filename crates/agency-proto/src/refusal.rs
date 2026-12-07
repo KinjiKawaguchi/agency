@@ -58,7 +58,7 @@ pub enum RefusalCode {
     TargetsFull,
     /// The unit has no such target.
     TargetMissing,
-    /// The device's key was removed from the account (it is in an org's revoked list), so it cannot be added again.
+    /// The device's key was removed from an org of the account (it is in that org's revoked list), so it cannot be added again.
     DeviceKeyRevoked,
 }
 

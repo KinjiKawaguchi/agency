@@ -28,7 +28,7 @@ export const devicesPage = {
   asking: 'Asking…',
   askFailed: 'Could not ask the node.',
   revokedKey: {
-    lead: 'This browser’s key was removed from your account, so it cannot be added again. Make a new key for this browser and ask to add that one.',
+    lead: 'This browser’s key was removed from an org of your account, so it cannot be added again. Make a new key for this browser and ask to add that one.',
     everyOrg: 'The new key is in no org yet: every org this browser was in has to add it again, each approved from another device there.',
     make: 'Make a new key for this browser',
     making: 'Making a new key…',
