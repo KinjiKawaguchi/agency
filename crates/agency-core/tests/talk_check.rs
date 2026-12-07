@@ -158,10 +158,9 @@ fn a_team_left_at_hardware_passes_and_any_other_custody_fails() {
 
 #[test]
 fn the_owner_passes_only_with_a_hardware_device_and_its_pairing_code_is_said() {
-    assert_eq!(
-        owner_device(&org(vec![]), &id("alice")).outcome,
-        Outcome::Failed
-    );
+    let none = owner_device(&org(vec![]), &id("alice"));
+    assert_eq!(none.outcome, Outcome::Failed);
+    assert!(none.says.contains("no devices"), "{}", none.says);
     let unsaid = org(vec![device(3, None), device(4, Some(Custody::Browser))]);
     assert_eq!(
         owner_device(&unsaid, &id("alice")).outcome,
@@ -173,6 +172,62 @@ fn the_owner_passes_only_with_a_hardware_device_and_its_pairing_code_is_said() {
     let check = owner_device(&org(vec![phone]), &id("alice"));
     assert_eq!(check.outcome, Outcome::Passed);
     assert!(check.says.contains(&code), "{}", check.says);
+}
+
+#[test]
+fn a_device_that_states_no_custody_is_named_as_a_file_key_with_how_to_add_it_again() {
+    let unsaid = device(3, None);
+    let label = unsaid.label.clone();
+    let check = owner_device(&org(vec![unsaid]), &id("alice"));
+    assert_eq!(check.outcome, Outcome::Failed);
+    assert!(
+        check
+            .says
+            .contains(&format!("{label}: not stated, counts as a file key")),
+        "{}",
+        check.says
+    );
+    assert!(
+        check.says.contains(&format!(
+            "{label} states no custody, so it counts as a file key: add it again from the app"
+        )),
+        "{}",
+        check.says
+    );
+}
+
+#[test]
+fn a_device_that_states_its_custody_is_listed_with_it_and_needs_no_adding_again() {
+    let browser = device(4, Some(Custody::Browser));
+    let file = device(6, Some(Custody::File));
+    let failing = owner_device(&org(vec![browser.clone(), file.clone()]), &id("alice"));
+    assert_eq!(failing.outcome, Outcome::Failed);
+    assert!(
+        failing
+            .says
+            .contains(&format!("{}: browser", browser.label)),
+        "{}",
+        failing.says
+    );
+    assert!(
+        failing.says.contains(&format!("{}: file", file.label)),
+        "{}",
+        failing.says
+    );
+    assert!(!failing.says.contains("add it again"), "{}", failing.says);
+    let phone = device(5, Some(Custody::Hardware));
+    let passing = owner_device(&org(vec![phone.clone(), device(3, None)]), &id("alice"));
+    assert_eq!(passing.outcome, Outcome::Passed);
+    assert!(
+        passing.says.contains(&format!("{}: hardware", phone.label)),
+        "{}",
+        passing.says
+    );
+    assert!(
+        passing.says.contains("not stated, counts as a file key"),
+        "{}",
+        passing.says
+    );
 }
 
 #[test]
