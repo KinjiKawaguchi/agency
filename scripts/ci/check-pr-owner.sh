@@ -4,8 +4,8 @@
 # sends that notice to the lead, who has to look for the author first, and the pull request sits out of the
 # queue meanwhile.
 #
-#   PR_BODY='...' [PR_AUTHOR=login] [AGENTS_FILE=path] scripts/ci/check-pr-owner.sh
-#   PR_REPO=owner/repo PR_NUMBER=7 GH_TOKEN=... [PR_AUTHOR=login] [AGENTS_FILE=path] scripts/ci/check-pr-owner.sh
+#   PR_BODY='...' [PR_AUTHOR=login] [PR_HEAD_REF=branch] [AGENTS_FILE=path] scripts/ci/check-pr-owner.sh
+#   PR_REPO=owner/repo PR_NUMBER=7 GH_TOKEN=... [PR_AUTHOR=login] [PR_HEAD_REF=branch] [AGENTS_FILE=path] scripts/ci/check-pr-owner.sh
 #
 # The body is text anyone can write: it comes in the environment, never on a command line. With PR_NUMBER the script
 # reads the body of the pull request as it is now, from the API: a rerun of an earlier run replays the event of that
@@ -13,15 +13,23 @@
 # three times (PR_FETCH_PAUSE seconds apart, 5 by default); a body that cannot be read fails the check, and the event's
 # body is never taken in its place.
 #
-# The owner is the one scripts/ci/pr-owner.sh reads, and it must be a name of .github/agents.txt. A bot's pull
-# request (a dependency update, a release) has no agent behind it and is let through.
+# The owner is the one scripts/ci/pr-owner.sh reads, and it must be a name of .github/agents.txt. A pull request that
+# no agent writes is let through, by who opened it and never by what its body says: the author's login ends in [bot]
+# (release-please and the release snapshot, which the workflow's token opens, Renovate, Dependabot), or its branch is
+# one of the merge daemon's and the lead's trains (`train/`). Everything else, an agent's or a person's, needs the line.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 agents_file="${AGENTS_FILE:-$here/../../.github/agents.txt}"
 author="${PR_AUTHOR:-}"
 
+head_ref="${PR_HEAD_REF:-}"
+
 if [[ "$author" == *"[bot]" ]]; then
   echo "A bot's pull request needs no owner."
+  exit 0
+fi
+if [[ "$head_ref" == train/* ]]; then
+  echo "A train's pull request needs no owner."
   exit 0
 fi
 

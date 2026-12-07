@@ -80,10 +80,10 @@ owner "a line after a comment on one line" AgencyCI $'<!-- note -->\nOwner: Agen
 # The check.
 agents="$scratch/agents.txt"
 printf '%s\n' AgencyCI AgencyOps AgencyiOS > "$agents"
-# check <what> <ok|bad> <body> [author]: runs the check, says what went wrong. Sets output.
+# check <what> <ok|bad> <body> [author [branch]]: runs the check, says what went wrong. Sets output.
 check() {
   local status=0
-  output="$(PR_BODY="$3" PR_AUTHOR="${4:-}" AGENTS_FILE="$agents" "$scratch/scripts/ci/check-pr-owner.sh" 2>&1)" || status=$?
+  output="$(PR_BODY="$3" PR_AUTHOR="${4:-}" PR_HEAD_REF="${5:-}" AGENTS_FILE="$agents" "$scratch/scripts/ci/check-pr-owner.sh" 2>&1)" || status=$?
   if [ "$2" = ok ] && [ "$status" -ne 0 ]; then fail "$1: wanted ok, got $status: $output"; fi
   if [ "$2" = bad ] && [ "$status" -ne 1 ]; then fail "$1: wanted a failure, got $status: $output"; fi
   return 0
@@ -112,6 +112,18 @@ check "a bot's pull request, no owner" ok 'Bump a dependency.' 'renovate[bot]'
 check "a bot's pull request, an unknown owner" ok 'Owner: AgencyNobody' 'release-please[bot]'
 check "a person's pull request is held to it" bad 'Bump a dependency.' 'alice'
 check "a login that only holds bot" bad 'Bump a dependency.' 'robot'
+# Who writes no body: release-please, the release snapshot (the workflow's token), Renovate, Dependabot, and the trains.
+check "release-please" ok 'chore(main): release 0.12.0' 'github-actions[bot]' 'release-please--branches--main'
+check "the release snapshot" ok 'Keeps the data of v0.11.0.' 'github-actions[bot]' 'test/keep-data-v0.11.0'
+check "Dependabot" ok 'Bump a crate.' 'dependabot[bot]' 'dependabot/cargo/x'
+check "a merge train's draft" ok '' 'KinjiKawaguchi' 'train/1207-134500-4242'
+check "a lead train's draft" ok '' 'KinjiKawaguchi' 'train/lead-3248'
+check "an agent's pull request without the line is held to it, on its branch" bad 'Because.' 'KinjiKawaguchi' 'fix/something'
+check "a person's pull request without the line is held to it" bad '' 'alice' 'feat/x'
+check "a branch that only holds train" bad 'Because.' 'KinjiKawaguchi' 'feat/train/x'
+check "a branch that starts like train" bad 'Because.' 'KinjiKawaguchi' 'trains/x'
+check "the owner line is no way round a train's rule, and a train needs none" ok 'Owner: AgencyNobody' 'KinjiKawaguchi' 'train/x'
+check "a bot's branch name is not what lets it through" ok 'Because.' 'renovate[bot]' ''
 status=0
 output="$(PR_BODY='Owner: AgencyOps' AGENTS_FILE="$scratch/none.txt" "$scratch/scripts/ci/check-pr-owner.sh" 2>&1)" || status=$?
 [ "$status" -eq 1 ] || fail "a list that cannot be read: wanted a failure, got $status: $output"
@@ -143,12 +155,12 @@ cat > "$fake/sleep" <<'SLEEP'
 printf '%s\n' "$*" >> "$FAKE_SLEPT"
 SLEEP
 chmod +x "$fake/gh" "$fake/sleep"
-# live <what> <ok|bad> <answer> [fails [author [event body]]]: the body of the event says the other thing and must not matter. Sets output.
+# live <what> <ok|bad> <answer> [fails [author [event body [branch]]]]: the body of the event says the other thing and must not matter. Sets output.
 live() {
   local status=0
   rm -f "$fake/asked" "$fake/count" "$fake/slept"
   output="$(PATH="$fake:$PATH" FAKE_ASKED="$fake/asked" FAKE_COUNT="$fake/count" FAKE_SLEPT="$fake/slept" FAKE_ANSWER="$3" FAKE_FAILS="${4:-0}" PR_FETCH_PAUSE=7 \
-    PR_REPO=acme/app PR_NUMBER=7 PR_AUTHOR="${5:-}" PR_BODY="${6:-the body of the event}" AGENTS_FILE="$agents" "$scratch/scripts/ci/check-pr-owner.sh" 2>&1)" || status=$?
+    PR_REPO=acme/app PR_NUMBER=7 PR_AUTHOR="${5:-}" PR_HEAD_REF="${7:-}" PR_BODY="${6:-the body of the event}" AGENTS_FILE="$agents" "$scratch/scripts/ci/check-pr-owner.sh" 2>&1)" || status=$?
   if [ "$2" = ok ] && [ "$status" -ne 0 ]; then fail "$1: wanted ok, got $status: $output"; fi
   if [ "$2" = bad ] && [ "$status" -ne 1 ]; then fail "$1: wanted a failure, got $status: $output"; fi
   return 0
@@ -172,6 +184,9 @@ mentions "the API cannot be read" "could not be read from the API"
 live "the body of the event is never taken in the place of the API's" bad 'Owner: AgencyOps' 3 '' 'Owner: AgencyOps'
 live "a bot's pull request is not asked about" ok 'Because.' 3 'renovate[bot]'
 [ ! -e "$fake/asked" ] || fail "a bot's pull request asked the API"
+live "a train's pull request is not asked about" ok 'Because.' 3 'KinjiKawaguchi' '' 'train/1207-134500-4242'
+[ ! -e "$fake/asked" ] || fail "a train's pull request asked the API"
+live "an agent's pull request on another branch is asked about" bad 'Because.' 0 'KinjiKawaguchi' '' 'fix/x'
 
 # The list of agents: one name a line, sorted (byte order), no repeats, no blank lines, nothing but a name on a line.
 # list_problem <file>: says what is wrong with the file, or nothing.
