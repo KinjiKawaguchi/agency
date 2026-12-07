@@ -127,7 +127,7 @@ read.
 
 ## Budget tab
 
-A unit page's 予算 tab draws the budget reads as the web's does, in three parts.
+A unit page's 予算 tab draws the budget reads as the web's does, in four parts.
 
 - **This week's spend.** Where the node reads units' budgets, the unit's own row: the spend since
   the week's first day, the weekly budget on a bar with its 100% mark, and what is left, or by how
@@ -142,11 +142,19 @@ A unit page's 予算 tab draws the budget reads as the web's does, in three part
   stopped.
 - **Breakdown.** What each unit below spent, and the unit's own team when it spent anything, as a
   share of the whole. There is no breakdown when the teams answered for different weeks.
+- **Subscriptions.** For the nodes the unit's teams run on, in the order the node gives them (its
+  own first, as "This node"): each node's state, and the weekly window of each of its
+  subscriptions. On the home node's cards, the line to watch the node set, when the pace so far
+  reaches it, and the time left to the reset. Another node's cards show usage and the reset only.
+  A node that was not reached says so with a way to read again, never with an empty card; a node
+  that does not share its usage, or whose release cannot share it, says that instead. Two cards of
+  one account say each other's name. A reading taken before its window was reset shows no pace.
+  A unit known to have spent nothing this week has no subscriptions part, as on the web.
 
 Each part has its own loading place (no number in it), its own failure with a way to read again,
 and its own quiet refusal: a refused part is left out and the others stay. The tab is there
-unless the node refuses every part it would show (the teams' spend, and the units' budgets or a
-unit with nothing below it). Both reads start when the unit page opens, so that the tab can
+unless the node refuses every part it would show (the teams' spend, the units' budgets or a
+unit with nothing below it, and the owner's funding). The reads start when the unit page opens, so that the tab can
 appear, and are read again every 30 seconds while the tab is the open one and the app is
 started. A refusal or a sign-in failure ends that read.
 
