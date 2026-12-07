@@ -134,6 +134,9 @@ class UnitBudgetPanelTest {
         compose.onNodeWithTag("budget-allocation").onChildren().filterToOne(hasTestTag("budget-failed")).assertExists()
         compose.onNodeWithTag("budget-breakdown").assertDoesNotExist()
         compose.onAllNodesWithText("$", substring = true).assertCountEquals(0)
+        // The page itself was read: each part says that it, under its own heading, could not be read.
+        compose.onAllNodesWithText("Could not be read.").assertCountEquals(2)
+        compose.onNodeWithText("This page could not be loaded.").assertDoesNotExist()
     }
 
     @Test fun aRefusedSpendLeavesTheAllocationAndAnUnreadTeamKeepsTheOthers() {
