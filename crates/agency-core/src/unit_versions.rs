@@ -6,7 +6,8 @@ use crate::change_words::every_change;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::{
-    hold_versions, is_root, load, publish, refuse_new_hidden_labels, refuse_new_reserved_ids,
+    hold_versions, is_root, load, publish, refuse_new_hidden_labels, refuse_new_local_origins,
+    refuse_new_reserved_ids,
 };
 use crate::pending_root::{hold, RootChange};
 use crate::ports::UnitMark;
@@ -59,6 +60,8 @@ pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<RootAnswer> {
     doc.body.validate().map_err(Error::bad_request)?;
     refuse_new_hidden_labels(node, &doc.body)?;
     refuse_new_reserved_ids(node, &doc.body)?;
+    let is_agent = delegation_of(&current.body, &judged.unit).is_some();
+    refuse_new_local_origins(node, Some(&current.body), &doc.body, is_agent)?;
     // A unit's key changes no team's node and no field outside `unitShape`, so this refuses nothing today; it keeps a
     // field added later from reaching a node that does not list it.
     check_before_signing(node, &current.body, &doc.body)?;
@@ -111,7 +114,7 @@ fn judge(node: &Node, org: &Id, current: &SignedOrg, doc: &SignedOrg) -> Result<
     let (unit, change) = verdict(current, doc).map_err(Error::bad_request)?;
     let removals = change.removals;
     let is_over_the_limits = removals > delegation.removals_per_version as usize
-        || removed_this_hour(node, org, &unit) + removals > delegation.removals_per_hour as usize;
+        || removed_this_hour(node, org, &unit)? + removals > delegation.removals_per_hour as usize;
     let is_for_the_owner = !change.arming.is_empty() || is_over_the_limits;
     Ok(Judged {
         unit,
@@ -121,15 +124,16 @@ fn judge(node: &Node, org: &Id, current: &SignedOrg, doc: &SignedOrg) -> Result<
 }
 
 /// How many things the marks this node made for `unit` in the last hour removed.
-fn removed_this_hour(node: &Node, org: &Id, unit: &Id) -> usize {
+fn removed_this_hour(node: &Node, org: &Id, unit: &Id) -> Result<usize> {
     let now = node.now();
-    node.store()
-        .unit_marks(org)
+    Ok(node
+        .store()
+        .unit_marks(org)?
         .iter()
         .filter(|one| &one.unit == unit)
         .filter(|one| clock::parse(&one.at).is_some_and(|at| (now - at).whole_seconds() <= 60 * 60))
         .map(|one| one.removals as usize)
-        .sum()
+        .sum())
 }
 
 /// The body the owner's root key signs for a held version of an agent's key: the holder's, as it was signed, while it is
@@ -159,7 +163,7 @@ pub(crate) fn held_body(
     })?;
     if node
         .store()
-        .suspended_unit_keys(&current.body.org)
+        .suspended_unit_keys(&current.body.org)?
         .contains(unit)
     {
         return Err(Error::new(
@@ -171,6 +175,7 @@ pub(crate) fn held_body(
     held.body.validate().map_err(Error::bad_request)?;
     refuse_new_hidden_labels(node, &held.body)?;
     refuse_new_reserved_ids(node, &held.body)?;
+    refuse_new_local_origins(node, Some(&current.body), &held.body, true)?;
     check_before_signing(node, &current.body, &held.body)?;
     Ok(held.body.clone())
 }
@@ -283,7 +288,7 @@ fn check_signed(node: &Node, org: &Id, doc: &SignedOrg) -> Result<()> {
             "the version was signed more than {MARK_FRESH_SECONDS} seconds from this node's time: sign it again"
         )));
     }
-    if node.store().suspended_unit_keys(org).contains(unit) {
+    if node.store().suspended_unit_keys(org)?.contains(unit) {
         return Err(Error::new(
             ErrorKind::Forbidden,
             format!("the key of unit {unit} is suspended on the root's node"),
@@ -328,7 +333,7 @@ fn check_rates(
 ) -> Result<()> {
     let now = node.now();
     let (mut hour, mut day, mut org_day) = (0, 0, 0);
-    for one in node.store().unit_marks(org) {
+    for one in node.store().unit_marks(org)? {
         let Some(age) = clock::parse(&one.at).map(|at| (now - at).whole_seconds()) else {
             continue;
         };

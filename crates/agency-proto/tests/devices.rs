@@ -6,6 +6,7 @@ use agency_proto::{
     clock, AccountKey, Device, DeviceChange, DeviceOp, Envelope, EnvelopeId, EnvelopeKind, Id,
     Kind, OrgDefinition, Payload, Person, Signed, Timestamp,
 };
+use proptest::prelude::*;
 
 const AT: &str = "2026-11-24T12:00:00Z";
 
@@ -42,9 +43,10 @@ fn org(keys: &Keys) -> OrgDefinition {
     .with_people(vec![person("alice", &keys.alice), person("bob", &keys.bob)])
 }
 
+/// A device named by its key's pairing code, as every add names it, with `name` as its label.
 fn device(name: &str, key: &AccountKey) -> Device {
     Device::new(
-        id(name),
+        code(key),
         name.into(),
         key.public(),
         Timestamp::parse(AT).unwrap(),
@@ -60,8 +62,24 @@ fn change(account: &str, op: DeviceOp) -> DeviceChange {
     }
 }
 
-fn signed(change: DeviceChange, signer: &str, key: &AccountKey) -> Signed<DeviceChange> {
-    Signed::sign(Kind::Device, change, id(signer), key).unwrap()
+/// A device's id: its key's pairing code.
+fn code(key: &AccountKey) -> Id {
+    key.public().device_id()
+}
+
+/// Signed by an account's key, named by the account.
+fn signed(change: DeviceChange, account: &str, key: &AccountKey) -> Signed<DeviceChange> {
+    Signed::sign(Kind::Device, change, id(account), key).unwrap()
+}
+
+/// Signed by the device whose key `key` is.
+fn by(change: DeviceChange, key: &AccountKey) -> Signed<DeviceChange> {
+    Signed::sign(Kind::Device, change, code(key), key).unwrap()
+}
+
+/// The sentence of a refused change.
+fn refusal(current: &OrgDefinition, change: &Signed<DeviceChange>) -> String {
+    check_device_change(current, change, now()).unwrap_err()
 }
 
 fn add(account: &str, new: Device) -> DeviceChange {
@@ -93,7 +111,7 @@ fn the_account_key_adds_only_the_first_device() {
     let current = with_laptop(&keys, &laptop);
     assert_eq!(
         current
-            .device(&id("bob"), &id("laptop"))
+            .device(&id("bob"), &code(&laptop))
             .unwrap()
             .1
             .public_key,
@@ -105,15 +123,15 @@ fn the_account_key_adds_only_the_first_device() {
         check_device_change(&current, &by_account, now()).is_err(),
         "once bob has a device, his account key cannot add another"
     );
-    let by_laptop = signed(add("bob", device("phone", &phone)), "laptop", &laptop);
+    let by_laptop = by(add("bob", device("phone", &phone)), &laptop);
     let next = check_device_change(&current, &by_laptop, now()).unwrap();
-    assert!(next.device(&id("bob"), &id("phone")).is_some());
+    assert!(next.device(&id("bob"), &code(&phone)).is_some());
 
     let remove_by_account = signed(
         change(
             "bob",
             DeviceOp::Remove {
-                device: id("laptop"),
+                device: code(&laptop),
             },
         ),
         "bob",
@@ -127,11 +145,17 @@ fn a_change_is_signed_by_the_device_it_names() {
     let keys = keys();
     let (laptop, phone) = (AccountKey::generate(), AccountKey::generate());
     let current = with_laptop(&keys, &laptop);
-    let wrong_key = signed(add("bob", device("phone", &phone)), "laptop", &phone);
+    let wrong_key = Signed::sign(
+        Kind::Device,
+        add("bob", device("phone", &phone)),
+        code(&laptop),
+        &phone,
+    )
+    .unwrap();
     assert!(check_device_change(&current, &wrong_key, now()).is_err());
-    let unknown = signed(add("bob", device("phone", &phone)), "tablet", &phone);
+    let unknown = by(add("bob", device("phone", &phone)), &phone);
     assert!(check_device_change(&current, &unknown, now()).is_err());
-    let others = signed(add("alice", device("phone", &phone)), "laptop", &laptop);
+    let others = by(add("alice", device("phone", &phone)), &laptop);
     assert!(
         check_device_change(&current, &others, now()).is_err(),
         "bob's device cannot add a device for alice"
@@ -139,7 +163,7 @@ fn a_change_is_signed_by_the_device_it_names() {
     let as_envelope = Signed::sign(
         Kind::Envelope,
         add("bob", device("phone", &phone)),
-        id("laptop"),
+        code(&laptop),
         &laptop,
     )
     .unwrap();
@@ -186,10 +210,6 @@ fn node_keys_and_repeated_keys_are_never_device_keys() {
         ("bob's account key", device("phone", &keys.bob)),
         ("the root key", device("phone", &keys.alice)),
         ("a key already on a device", device("phone", &laptop)),
-        (
-            "a repeated device id",
-            device("laptop", &AccountKey::generate()),
-        ),
         ("an empty label", {
             let mut unnamed = device("phone", &AccountKey::generate());
             unnamed.label = String::new();
@@ -197,10 +217,10 @@ fn node_keys_and_repeated_keys_are_never_device_keys() {
         }),
     ];
     for (name, new) in cases {
-        let change = signed(add("bob", new), "laptop", &laptop);
+        let change = by(add("bob", new), &laptop);
         assert!(
-            check_device_change(&current, &change, now()).is_err(),
-            "{name}"
+            refusal(&current, &change).contains("malformed label, a repeated id or key"),
+            "{name}: refused by the rule of a well-formed definition"
         );
     }
     let alice_first = signed(add("alice", device("phone", &laptop)), "alice", &keys.alice);
@@ -215,34 +235,32 @@ fn a_removed_device_is_revoked_for_good() {
     let keys = keys();
     let (laptop, phone) = (AccountKey::generate(), AccountKey::generate());
     let current = with_laptop(&keys, &laptop);
-    let add_phone = signed(add("bob", device("phone", &phone)), "laptop", &laptop);
+    let add_phone = by(add("bob", device("phone", &phone)), &laptop);
     let two = check_device_change(&current, &add_phone, now()).unwrap();
-    let lost = signed(
+    let lost = by(
         change(
             "bob",
             DeviceOp::Remove {
-                device: id("phone"),
+                device: code(&phone),
             },
         ),
-        "laptop",
         &laptop,
     );
     let one = check_device_change(&two, &lost, now()).unwrap();
-    assert!(one.device(&id("bob"), &id("phone")).is_none());
+    assert!(one.device(&id("bob"), &code(&phone)).is_none());
     assert!(one.revoked.contains(&phone.public()));
 
-    let back = signed(add("bob", device("phone2", &phone)), "laptop", &laptop);
+    let back = by(add("bob", device("phone again", &phone)), &laptop);
     assert!(
-        check_device_change(&one, &back, now()).is_err(),
-        "a revoked key cannot come back under another id"
+        refusal(&one, &back).contains("revoked"),
+        "a revoked key cannot come back"
     );
-    let by_lost = signed(
+    let by_lost = by(
         add("bob", device("tablet", &AccountKey::generate())),
-        "phone",
         &phone,
     );
     assert!(check_device_change(&one, &by_lost, now()).is_err());
-    assert!(envelope_signer(&one, &decision("phone", &phone)).is_err());
+    assert!(envelope_signer(&one, &decision(code(&phone).as_str(), &phone)).is_err());
 }
 
 fn decision(signer: &str, key: &AccountKey) -> Signed<Envelope> {
@@ -268,14 +286,19 @@ fn only_a_members_own_device_signs_a_decision() {
     let laptop = AccountKey::generate();
     let current = with_laptop(&keys, &laptop);
     assert_eq!(
-        envelope_signer(&current, &decision("laptop", &laptop)).map(|person| &person.id),
+        envelope_signer(&current, &decision(code(&laptop).as_str(), &laptop))
+            .map(|person| &person.id),
         Ok(&id("bob"))
     );
     assert!(
         envelope_signer(&current, &decision("bob", &keys.bob)).is_err(),
         "the account key, which bob's node holds, does not sign decisions"
     );
-    assert!(envelope_signer(&current, &decision("laptop", &AccountKey::generate())).is_err());
+    assert!(envelope_signer(
+        &current,
+        &decision(code(&laptop).as_str(), &AccountKey::generate())
+    )
+    .is_err());
 
     let alice_laptop = AccountKey::generate();
     let first = signed(
@@ -285,7 +308,11 @@ fn only_a_members_own_device_signs_a_decision() {
     );
     let both = check_device_change(&current, &first, now()).unwrap();
     assert!(
-        envelope_signer(&both, &decision("desk", &alice_laptop)).is_err(),
+        envelope_signer(
+            &both,
+            &decision(code(&alice_laptop).as_str(), &alice_laptop)
+        )
+        .is_err(),
         "alice's device cannot decide as bob"
     );
 }
@@ -297,4 +324,77 @@ fn pairing_codes_are_twelve_hex_characters_in_groups() {
     assert_eq!(code.len(), 14);
     assert_eq!(code.replace('-', ""), key.fingerprint()[..12]);
     assert_eq!(code.matches('-').count(), 2);
+}
+
+/// A version signed before the rule may list a device under another id. It stays valid as it is: its devices still
+/// sign, and such a device can still be removed. Only a new add is held to the rule.
+#[test]
+fn a_device_listed_under_another_id_stays_and_can_be_removed() {
+    let keys = keys();
+    let (laptop, phone) = (AccountKey::generate(), AccountKey::generate());
+    let listed = Device::new(
+        id("laptop"),
+        "Laptop".into(),
+        laptop.public(),
+        Timestamp::parse(AT).unwrap(),
+    );
+    let earlier = org(&keys).with_people(vec![
+        person("alice", &keys.alice),
+        person("bob", &keys.bob).with_devices(vec![listed]),
+    ]);
+    earlier.validate().unwrap();
+    assert_eq!(
+        envelope_signer(&earlier, &decision("laptop", &laptop)).map(|person| &person.id),
+        Ok(&id("bob"))
+    );
+    let add_phone = Signed::sign(
+        Kind::Device,
+        add("bob", device("phone", &phone)),
+        id("laptop"),
+        &laptop,
+    )
+    .unwrap();
+    let two = check_device_change(&earlier, &add_phone, now()).unwrap();
+    let remove = by(
+        change(
+            "bob",
+            DeviceOp::Remove {
+                device: id("laptop"),
+            },
+        ),
+        &phone,
+    );
+    let one = check_device_change(&two, &remove, now()).unwrap();
+    assert!(one.device(&id("bob"), &id("laptop")).is_none());
+}
+
+fn other_id() -> impl Strategy<Value = Option<u8>> {
+    prop::option::of(any::<u8>())
+}
+
+proptest! {
+    /// An add is taken exactly when the added device's id is its own key's pairing code: not another key's, nor a
+    /// name. Everything else about the add is one the rules take.
+    #[test]
+    fn an_add_is_taken_exactly_when_its_id_is_its_keys_pairing_code(
+        seed in any::<[u8; 32]>(),
+        other in other_id(),
+        is_a_name in any::<bool>(),
+    ) {
+        let keys = Keys { alice: AccountKey::from_seed([1; 32]), bob: AccountKey::from_seed([2; 32]) };
+        let new = AccountKey::from_seed(seed);
+        prop_assume!(new.public() != keys.alice.public() && new.public() != keys.bob.public());
+        let named = match (other, is_a_name) {
+            (_, true) => id("tablet"),
+            (Some(byte), false) => code(&AccountKey::from_seed([byte; 32])),
+            (None, false) => code(&new),
+        };
+        let added = Device::new(named.clone(), "Tablet".into(), new.public(), Timestamp::parse(AT).unwrap());
+        let first = signed(add("bob", added), "bob", &keys.bob);
+        let checked = check_device_change(&org(&keys), &first, now());
+        prop_assert_eq!(checked.is_ok(), named == code(&new), "{:?} for {}: {:?}", named, code(&new), checked);
+        if let Err(sentence) = checked {
+            prop_assert_eq!(sentence, "the added device's id is not its key's pairing code");
+        }
+    }
 }

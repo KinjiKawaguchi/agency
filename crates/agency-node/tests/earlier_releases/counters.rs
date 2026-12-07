@@ -13,15 +13,18 @@ pub(super) fn check(store: &DataDir, data: &Path) -> Result<(), String> {
     check_conversation_reads(store, data)
 }
 
-/// `conversation-reads.json`: the marks the node reads are those on disk, with when it began keeping them. (A file the
-/// node cannot read at all is begun again when it opens, so only a file it reads differently is left to find.)
+/// `conversation-reads.json`: the marks the node reads are those on disk, with when it began keeping them. A file the
+/// node cannot read stops it from opening, so the one left to find here is a file it reads differently.
 fn check_conversation_reads(store: &dyn ConversationStore, data: &Path) -> Result<(), String> {
     let path = data.join("conversation-reads.json");
     if !path.exists() {
         return Ok(());
     }
     let written = parse_file(&path)?;
-    let read = store.conversation_reads().map(|reads| json!(reads));
+    let read = store
+        .conversation_reads()
+        .map_err(|error| error.to_string())?
+        .map(|reads| json!(reads));
     if read.as_ref() != Some(&written) {
         return Err(format!(
             "conversation-reads.json holds {written} and the node reads {read:?}"

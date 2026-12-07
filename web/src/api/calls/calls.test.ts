@@ -52,7 +52,7 @@ describe('the calls of the features', () => {
     ])
     // The words are in the body: the path is the template's, with nothing of them in it.
     expect(search.path).toBe(search.route.slice('POST '.length))
-    await expect(talk.markConversationRead('acme', 'app', '..', 'c-1')).rejects.toMatchObject({ status: 404 })
+    await expect(talk.markConversationRead('acme', 'app', '..', 'c-1')).rejects.toMatchObject({ status: 404, message: 'No such conversation.' })
     expect(sent).toHaveLength(2)
   })
 })

@@ -63,7 +63,7 @@ fn node_of(account: &str) -> Fixture {
     let lock = Arc::new(CountingLock::default());
     let ports = Ports {
         store: Arc::new(data),
-        peers: Arc::new(HttpPeers::new().unwrap()),
+        peers: Arc::new(HttpPeers::new(true).unwrap()),
         runtime: Arc::new(MemoryRuntime::default()),
         clock: Arc::new(ManualClock::at(T0)),
         random: Arc::new(CountingRandom::default()),

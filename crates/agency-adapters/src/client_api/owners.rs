@@ -156,6 +156,7 @@ mod tests {
                     numbers
                 ),
                 ("GET /api/orgs/{org}/outcomes/readings".to_owned(), numbers),
+                ("GET /api/orgs/{org}/plugins".to_owned(), plugins),
                 (
                     "GET /api/orgs/{org}/progress".to_owned(),
                     "only the node's owner may read the org's progress"
@@ -187,6 +188,10 @@ mod tests {
                 (
                     "GET /api/orgs/{org}/tickets".to_owned(),
                     "only the node's owner may read the org's tickets"
+                ),
+                (
+                    "GET /api/orgs/{org}/units/{unit}/plugins".to_owned(),
+                    plugins
                 ),
                 ("GET /api/plugins".to_owned(), plugins),
                 ("POST /api/conversations/search".to_owned(), talks),

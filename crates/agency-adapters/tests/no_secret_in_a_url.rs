@@ -33,7 +33,7 @@ fn dead_peer() -> String {
 }
 
 fn peers() -> HttpPeers {
-    HttpPeers::new().unwrap()
+    HttpPeers::new(true).unwrap()
 }
 
 #[tokio::test]

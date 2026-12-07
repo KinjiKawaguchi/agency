@@ -116,7 +116,7 @@ pub(super) fn damaged(node: &str, damage: impl FnOnce(&Path)) -> Result<usize, S
 }
 
 /// The snapshot of a release, copied, so that a test can break one thing in it.
-pub(super) fn damaged_in(
+fn damaged_in(
     release: &str,
     node: &str,
     damage: impl FnOnce(&Path),

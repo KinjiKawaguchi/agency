@@ -73,8 +73,13 @@ pub fn bare(account: &str) -> Fixture {
         label: account.to_uppercase(),
     };
     let url = format!("http://{}.example", account.id);
-    data.save_config(&NodeConfig::new(url, "127.0.0.1:0", account, "scrum"))
-        .unwrap();
+    // The teams of these tests are placed on the loopback address.
+    data.save_config(
+        &NodeConfig::new(url, "127.0.0.1:0", account, "scrum").with_federation(
+            agency_core::federation_config::FederationConfig::default().with_local_origins(),
+        ),
+    )
+    .unwrap();
     let clock = ManualClock::at(T0);
     let runtime = MemoryRuntime::default();
     runtime
@@ -85,7 +90,7 @@ pub fn bare(account: &str) -> Fixture {
         .push(("r-1".into(), "Make a key?".into()));
     let ports = Ports {
         store: Arc::new(data),
-        peers: Arc::new(HttpPeers::new().unwrap()),
+        peers: Arc::new(HttpPeers::new(true).unwrap()),
         runtime: Arc::new(runtime.clone()),
         clock: Arc::new(clock.clone()),
         random: Arc::new(CountingRandom::default()),

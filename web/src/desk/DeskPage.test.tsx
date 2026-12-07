@@ -303,9 +303,10 @@ describe('decision desk', () => {
     // Answer the request behind the viewer's back, so the node no longer has it.
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    // The request is off the pile and the failure is a row of the recent decisions with the node's words; discarding gives it back with what was chosen.
+    // The request is off the pile and the failure is a row of the recent decisions, told in our words for a 404 and not in the node's; discarding gives it back with what was chosen.
     const recent = await screen.findByRole('region', { name: 'Recent decisions' })
-    expect(await within(recent).findByText(/That request is not open\./)).toBeInTheDocument()
+    expect(await within(recent).findByText('It is no longer there. Open the page again to check.')).toBeInTheDocument()
+    expect(recent).not.toHaveTextContent('That request is not open.')
     expect(recent.querySelector('.is-kept.is-failed')).toHaveTextContent('Could not be sent')
     await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await user.click(await pile.findByText(PROPOSAL))
@@ -315,6 +316,12 @@ describe('decision desk', () => {
   it('warns when a team’s data is a copy that could not be refreshed', async () => {
     renderApp({ siteError: 'connection refused' })
     expect(await screen.findByText(/Showing a copy of this team from .*Its node could not be reached: connection refused/)).toBeInTheDocument()
+  })
+
+  it('says a copy that could not be refreshed in the web’s words when the node gave a code, and not the node’s', async () => {
+    renderApp({ siteError: 'connection refused', siteErrorCode: 'refused' })
+    expect(await screen.findByText(/Showing a copy of this team from .*The team’s node answered with an error\.$/)).toBeInTheDocument()
+    expect(screen.queryByText(/connection refused/)).not.toBeInTheDocument()
   })
 
   it('says nothing about a copy that was refreshed fine', async () => {
