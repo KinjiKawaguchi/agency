@@ -46,6 +46,11 @@ jobs:
       - if: steps.web.outputs.present == 'true'
         uses: ./.github/actions/setup-web
       - if: steps.web.outputs.present == 'true'
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - if: steps.web.outputs.present == 'true'
         uses: ./.github/actions/playwright
       - if: steps.web.outputs.present == 'true'
         name: Type-check the end-to-end tests
@@ -100,7 +105,6 @@ jobs:
       - uses: ./.github/actions/playwright
         with:
           browsers: chromium firefox webkit
-          cache: 'false'
       - name: Type-check the browser tests
         working-directory: web
         run: npx tsc --noEmit -p e2e-browsers
@@ -130,6 +134,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-web
+      - uses: ./.github/actions/cache-on-main
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
       - uses: ./.github/actions/playwright
       - name: Build the web client, which the node embeds
         working-directory: web
