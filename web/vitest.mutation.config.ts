@@ -7,7 +7,7 @@ export const READS_THE_SOURCE_TEXT = ['src/shared/standInValues.test.ts', 'src/a
 
 // The tests as Stryker runs them: the client's own configuration, CI's retries included, so that a flake in the tests that cover a mutant does not
 // call it caught or end the run; without the reporter that writes the flakes down, which has nothing to say about a mutant.
-// The wire fuzz tests (`src/api/wireFuzz.test.ts`, `src/app/wireFuzzScreens.test.tsx`) cover nearly every reader and take more than a minute at their usual number of cases; a mutant is judged by the tests
+// The wire fuzz tests (`src/api/wireFuzz.test.ts`, `src/app/wireFuzzScreens.N.test.tsx`) cover nearly every reader and take more than a minute at their usual number of cases; a mutant is judged by the tests
 // that cover it, one run each, so they run a few cases here and a few of the values at the edges (the same seed, so the same ones each time). A reader that a mutant breaks is still met by every fixture.
 export const FEWER_FUZZ_CASES = { AGENCY_FUZZ_CASES: '40', AGENCY_FUZZ_RENDER_CASES: '2', AGENCY_FUZZ_RENDER_EDGES: '1', AGENCY_FUZZ_EDGES: '150' }
 
