@@ -1,7 +1,7 @@
 //! The node's journal of the device changes it refuses or holds (agency#2388): one line for each, so that the owner of the
 //! node can find out afterwards why an approval of a device did not go through, in the words its sender got.
 //!
-//! A line names the change by its ids alone: the org, the account, the device added or removed, and the device (or
+//! A line names the change by its ids alone: the org, the account, the device added, removed or renamed, and the device (or
 //! account) that signed it. Ids are lowercase letters, digits and `-` (`Id::parse`), so a line holds no key, no
 //! signature, no label and nothing a sender wrote freely. A refusal that tells its caller only "not found" (see
 //! `unseen`) is not written here: the federation route logs it with its reason, at most so many a minute, since anyone
@@ -19,6 +19,7 @@ pub(crate) fn named(signed: &Signed<DeviceChange>) -> String {
     let (op, device) = match &change.op {
         DeviceOp::Add { device } => ("an add", &device.id),
         DeviceOp::Remove { device } => ("a removal", device),
+        DeviceOp::Rename { device, .. } => ("a rename", device),
     };
     format!(
         "{op} of device {device} for {} in {}, signed by {}",
