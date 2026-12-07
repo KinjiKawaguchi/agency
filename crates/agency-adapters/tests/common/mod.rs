@@ -16,7 +16,7 @@ pub const PARTICIPANTS: &str = include_str!("../../../../testdata/participantmet
 pub const ACTIVITY: &str = include_str!("../../../../testdata/activity.sample.json");
 pub const TICKETS: &str = include_str!("../../../../testdata/tickets.sample.json");
 
-/// The fake runtime's script. It is run as `sh runtime.sh`, never executed itself: a program that was just
+/// The fake runtime's script. A response holding `@WRITE_ID@` says back the `writeId` of the request it answers. It is run as `sh runtime.sh`, never executed itself: a program that was just
 /// written cannot be executed while any process still holds it open for writing (`ETXTBSY`, "Text file
 /// busy"), and another test's `fork` can hold that descriptor for a moment, which failed a test now and then.
 /// A file that only `sh` reads has no such wait, and the shell it starts is never written by a test.
@@ -34,6 +34,7 @@ if [ -n "$wid" ] && [ -f "$FAKE_DIR/wid-$wid" ]; then
 fi
 answer=$(cat "$FAKE_DIR/$op.json")
 if [ "$runs" -ge 2 ] && [ -f "$FAKE_DIR/$op.from-second.json" ]; then answer=$(cat "$FAKE_DIR/$op.from-second.json"); fi
+answer=$(printf '%s' "$answer" | sed "s/@WRITE_ID@/$wid/g")
 if [ -f "$FAKE_DIR/$op.delay-once" ]; then
   wait_for=$(cat "$FAKE_DIR/$op.delay-once"); rm -f "$FAKE_DIR/$op.delay-once"
 else

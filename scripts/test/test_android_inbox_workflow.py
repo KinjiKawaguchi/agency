@@ -88,17 +88,6 @@ class TwoJobs(unittest.TestCase):
         self.assertEqual(len(caches), 2)
         self.assertEqual(caches[0], caches[1])
 
-    def test_the_key_of_the_shared_entry_reads_this_workflow_so_that_a_change_of_what_the_fetch_steps_fetch_saves_it_again(self) -> None:
-        # The entry is saved once per key. The fetch steps for the WebView tests came in with no change of the Gradle files, so the key stayed and the entry
-        # saved before them never held the tests' dependencies: mock-webview fetched them from Maven Central on every run and a 429 reddened it (agency#2400).
-        client = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-client.yml').read_text())['jobs']['kotlin-client']['steps']
-        keys = [self.cache_step(name)['with']['key'] for name in JOBS]
-        keys += [step['with']['key'] for name in ('mock-webview',) for step in jobs()[name]['steps'] if step.get('name') == 'Cache WebView test dependencies']
-        keys += [step['with']['key'] for step in client if step.get('name') == 'Cache the Gradle dependencies']
-        self.assertEqual(len(keys), 4)
-        for key in keys:
-            self.assertIn("'.github/workflows/android-inbox.yml'", key)
-
     def cache_step(self, name: str) -> dict:
         return next(step for step in jobs()[name]['steps'] if step.get('name') == 'Cache Compose dependencies')
 

@@ -10,6 +10,7 @@ use agency_proto::agent_tools::{AgentClose, Ask, Asked};
 use agency_proto::runtime::WriteId;
 use common::*;
 use serde_json::json;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 fn describing(features: &str) -> String {
@@ -230,4 +231,89 @@ async fn a_command_that_does_not_start_at_the_write_is_not_run_though_its_descri
         "describe\n",
         "described once, by the command that works"
     );
+}
+
+/// The command runtime with a first wait of 3 s and a log that keeps its lines.
+fn logging() -> (CommandRuntime, Arc<Mutex<Vec<String>>>) {
+    let lines: Arc<Mutex<Vec<String>>> = Arc::default();
+    let kept = Arc::clone(&lines);
+    let runtime = CommandRuntime::with_log(Box::new(move |line| {
+        kept.lock().unwrap().push(line.to_owned());
+    }))
+    .stalling(StallPolicy {
+        first: Duration::from_secs(3),
+        ..StallPolicy::default()
+    });
+    (runtime, lines)
+}
+
+/// The key is a secret of the node (a record that a process of the same account planted could answer for a write that never
+/// ran only if it knew the key in advance): it reaches no log line and no answer of the node, even when the runtime says it
+/// back in its error or in output that is not a response. The runtime's own words stay.
+#[tokio::test]
+async fn a_write_id_a_runtime_says_back_reaches_no_log_and_no_answer_of_the_node() {
+    let said =
+        r#"{"error":{"status":503,"message":"cannot file under @WRITE_ID@ (again @WRITE_ID@)"}}"#;
+    let (runtime, lines) = logging();
+    let fake = listing(true);
+    fake.answer("ask", said, 1);
+    fake.answer("close", said, 1);
+    let team = fake.team("app");
+    let key = key();
+    let asked = runtime
+        .node_ask(&team, "rules", request(), Some(key.clone()))
+        .await;
+    let closed = runtime
+        .node_close(
+            &team,
+            "rules",
+            AgentClose {
+                request: "r-9".into(),
+                note: None,
+            },
+            Some(key.clone()),
+        )
+        .await;
+    let mut answers = Vec::new();
+    for outcome in [asked.map(|_| ()), closed] {
+        let Err(NodeWriteError::Answered(error)) = outcome else {
+            panic!("the runtime's own error is the answer: {outcome:?}");
+        };
+        answers.push(error.message);
+    }
+    fake.answer("ask", "not a response @WRITE_ID@", 0);
+    let other = WriteId::from_bytes([8; 16]);
+    let silent = runtime
+        .node_ask(&team, "rules", request(), Some(other.clone()))
+        .await;
+    assert_eq!(silent.unwrap_err(), NodeWriteError::NoAnswer);
+    let log = lines.lock().unwrap().join("\n");
+    assert!(
+        log.contains("cannot file under"),
+        "the failure was logged: {log:?}"
+    );
+    for one in [&key, &other] {
+        assert!(!log.contains(one.as_str()), "a log line holds a key: {log}");
+    }
+    for answer in &answers {
+        assert!(answer.starts_with("cannot file under"), "{answer}");
+        assert!(
+            !answer.contains(key.as_str()),
+            "an answer holds the key: {answer}"
+        );
+    }
+}
+
+/// A write that is answered logs nothing of its own, and so nothing that could hold the key.
+#[tokio::test]
+async fn an_answered_write_logs_no_line_that_holds_the_key() {
+    let (runtime, lines) = logging();
+    let fake = listing(true);
+    let team = fake.team("app");
+    runtime
+        .node_ask(&team, "rules", request(), Some(key()))
+        .await
+        .unwrap();
+    let log = lines.lock().unwrap().join("\n");
+    assert!(!log.contains(key().as_str()), "{log}");
 }

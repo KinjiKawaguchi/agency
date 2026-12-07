@@ -46,13 +46,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # The key reads this file: the fetch steps of compose-inbox below decide what the entry holds, and a key that stayed the same when they changed kept the entry saved before
-      # (a key is saved once), so the WebView and client jobs fetched what it lacked from Maven Central and a 429 reddened them (agency#2400).
       - name: Cache Compose dependencies
         uses: ./.github/actions/cache-on-main
         with:
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       - name: Cache Gradle wrapper
@@ -240,7 +238,7 @@ jobs:
         with:
           save: 'false'
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       - name: Cache Gradle wrapper
@@ -312,7 +310,7 @@ jobs:
         with:
           save: 'false'
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       # One cache of the wrapper for every Gradle job (the one in android-client.yml says why).

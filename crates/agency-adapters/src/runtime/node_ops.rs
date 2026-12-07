@@ -25,6 +25,18 @@ fn listing_for(op: &str, sends_key: bool) -> impl Fn(&Describe) -> bool + '_ {
     move |description| description.supports(op) && (!sends_key || description.takes_write_id())
 }
 
+/// What the runtime said, without the `writeId` it was sent: the key is a secret of the node, and a runtime may say it back in
+/// an error, which the node logs and gives its caller. The runtime's own words are kept otherwise.
+fn without_key(error: RuntimeError, key: Option<&str>) -> RuntimeError {
+    match key {
+        Some(key) => RuntimeError {
+            message: error.message.replace(key, "[writeId]"),
+            ..error
+        },
+        None => error,
+    }
+}
+
 impl CommandRuntime {
     /// One run of the node's own write `op`, under `write_id` as given.
     pub(super) async fn node_write<T: DeserializeOwned>(
@@ -47,13 +59,21 @@ impl CommandRuntime {
         if sends_key && !described.takes_write_id() {
             return Err(NodeWriteError::NotListed(write_id_not_listed()));
         }
+        let sent_key = write_id.as_ref().map(|id| id.as_str().to_owned());
         let call_with = match write_id {
             Some(id) => call_with.with_write_id(id.as_str().to_owned()),
             None => call_with,
         };
         // The first run's wait of an agent's write: 20 seconds unless a test sets it.
         let within = self.inner.stall.first;
-        let ran = run_once::<T>(&team.runtime, &request(team, call_with), within).await;
+        let ran = run_once::<T>(&team.runtime, &request(team, call_with), within)
+            .await
+            .map(|response| match response {
+                RuntimeResponse::Error(error) => {
+                    RuntimeResponse::Error(without_key(error, sent_key.as_deref()))
+                }
+                result => result,
+            });
         let observed: Result<(), RuntimeError> = match &ran {
             Ok(RuntimeResponse::Result(_)) => Ok(()),
             Ok(RuntimeResponse::Error(error))
@@ -88,6 +108,24 @@ mod tests {
             "features": features,
         }))
         .expect("a description")
+    }
+
+    proptest::proptest! {
+        /// Whatever a runtime says around the key, and however often it says it, nothing of what the node keeps of the
+        /// message holds the key, and the words around it are kept.
+        #[test]
+        fn a_message_loses_every_copy_of_the_key_and_keeps_the_words_around_it(
+            bytes in proptest::array::uniform16(proptest::num::u8::ANY),
+            parts in proptest::collection::vec("[ -~]{0,12}", 1..6),
+        ) {
+            let key = WriteId::from_bytes(bytes);
+            let message = parts.join(key.as_str());
+            let error = RuntimeError { status: 503, message: message.clone() };
+            let kept = without_key(error, Some(key.as_str()));
+            proptest::prop_assert!(!kept.message.contains(key.as_str()));
+            proptest::prop_assert_eq!(kept.status, 503);
+            proptest::prop_assert_eq!(kept.message, parts.join("[writeId]"));
+        }
     }
 
     #[test]

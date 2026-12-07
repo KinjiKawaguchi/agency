@@ -3,11 +3,13 @@
 mod clock;
 mod delivery;
 mod keys;
+mod node_writes;
 mod notifier;
 mod runtime;
 
 pub use clock::{CountingRandom, ManualClock};
 pub use delivery::{MemoryDelivery, MemoryDeliveryState};
 pub use keys::{MemoryRootKeys, MemorySequencerKeys};
+pub use node_writes::{NodeWriteCall, NodeWriteSent, NodeWrites};
 pub use notifier::{MemoryNotifier, MemoryNotifierState, NoJournal, NoNotifier};
 pub use runtime::{AgentMessageGate, MemoryRuntime, MemoryRuntimeState};

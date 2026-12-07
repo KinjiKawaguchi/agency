@@ -6,7 +6,6 @@
 //! A plugin's version, settings and rules come from its last `describe` (`described`): a plugin the node could not
 //! describe is listed without them, and an attachment that sets a setting or a limit of one is refused, since there is
 //! no spec to check it against.
-pub mod breakings;
 pub mod built_in;
 mod described;
 pub mod development;

@@ -1,10 +1,8 @@
-//! Where the node keeps the owner's plugin switches and attachments (`plugins/state.json`), the last good answer of
-//! each attachment (`plugin-answers/<org>/<unit>/<plugin>.json`) and the record of broken rules (`rule-breakings.json`),
-//! as `docs/data.md` lists them: business data of the owner's and what it leads to, so the directories are the
-//! account's alone (`0700`) and so are the files (`0600`).
+//! Where the node keeps the owner's plugin switches and attachments (`plugins/state.json`) and the last good answer of
+//! each attachment (`plugin-answers/<org>/<unit>/<plugin>.json`), as `docs/data.md` lists them: business data of the
+//! owner's, so the directories are the account's alone (`0700`) and so are the files (`0600`).
 use crate::files::{io_error, temp_path, DataDir};
 use agency_core::error::Result;
-use agency_core::plugins::breakings::RuleBreakings;
 use agency_core::plugins::{AttachmentOf, KeptAnswer, PluginState};
 use agency_core::ports::PluginStore;
 use std::fs;
@@ -16,8 +14,6 @@ use std::path::{Path, PathBuf};
 const PLUGIN_STATE: &str = "plugins/state.json";
 /// The last good answers, one file for each attachment.
 const PLUGIN_ANSWERS: &str = "plugin-answers";
-/// The record of broken rules: ids and times only.
-const RULE_BREAKINGS: &str = "rule-breakings.json";
 
 impl DataDir {
     fn plugin_state_path(&self) -> PathBuf {
@@ -106,19 +102,6 @@ impl PluginStore for DataDir {
             _ => Ok(()),
         }
     }
-
-    fn rule_breakings(&self) -> Result<RuleBreakings> {
-        let path = self.root().join(RULE_BREAKINGS);
-        // A time the clock cannot read does not parse as a `Timestamp`, so such a record is an error here too.
-        Ok(read_json(&path)?.unwrap_or_default())
-    }
-
-    fn save_rule_breakings(&self, record: &RuleBreakings) -> Result<()> {
-        let path = self.root().join(RULE_BREAKINGS);
-        let text =
-            serde_json::to_string_pretty(record).map_err(|error| io_error(&path, error))? + "\n";
-        write_private(self.root(), &path, &text)
-    }
 }
 
 #[cfg(test)]
@@ -153,33 +136,6 @@ mod tests {
             .map(|e| e.file_name())
             .collect();
         assert_eq!(names, ["state.json"], "nothing else left beside it");
-    }
-
-    #[test]
-    fn the_record_of_broken_rules_is_the_accounts_own_and_one_that_cannot_be_read_is_an_error_left_as_it_is(
-    ) {
-        let dir = tempfile::tempdir().unwrap();
-        let data = DataDir::new(dir.path().to_owned());
-        assert_eq!(
-            data.rule_breakings().unwrap(),
-            RuleBreakings::default(),
-            "none kept is empty"
-        );
-        let record = RuleBreakings {
-            notices: vec![agency_proto::Timestamp::parse("2026-12-08T00:00:00Z").unwrap()],
-            ..RuleBreakings::default()
-        };
-        data.save_rule_breakings(&record).unwrap();
-        assert_eq!(data.rule_breakings().unwrap(), record);
-        assert_eq!(mode(&dir.path().join("rule-breakings.json")), 0o600);
-        for broken in ["{ not json", "{\"notices\": [\"2026-13-40T00:00:00Z\"]}"] {
-            fs::write(dir.path().join("rule-breakings.json"), broken).unwrap();
-            assert!(data.rule_breakings().is_err(), "{broken}");
-            assert_eq!(
-                fs::read_to_string(dir.path().join("rule-breakings.json")).unwrap(),
-                broken
-            );
-        }
     }
 
     #[test]
