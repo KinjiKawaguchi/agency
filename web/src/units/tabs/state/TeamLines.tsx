@@ -1,37 +1,27 @@
-import { Link } from '@tanstack/react-router'
-import { useI18n } from '../../../i18n'
-import { ReplicaNotice } from '../../../shared/ReplicaNotice'
+import { hasReplicaNotice, ReplicaNotice } from '../../../shared/ReplicaNotice'
 import { Skeleton } from '../../../shared/Skeleton'
 import { TeamFailed } from '../../../shared/TeamFailed'
 import type { TeamLine } from './participants'
-import '../../../i18n/areas/unitParticipants'
+
+/** Whether a team has anything to say of itself: that it has not answered yet, that it could not be read, or that its view is a copy that says why. A team read from its own node says nothing. */
+const hasSomethingToSay = (line: TeamLine): boolean => line.status !== 'ready' || hasReplicaNotice(line.source)
 
 /**
- * What each team of the unit says of itself: how many of its participants are working, and how many wait for the viewer's answer (a link to the requests of that team). A copied
- * view says how old it is; a team that could not be read says so and is not counted, and one still being read is a placeholder, never "0 of 0".
+ * What a team of the unit says of itself when its participants are not all there is to say: a team still being read is a placeholder, one that could not be read says so and is
+ * not counted, and a copied view says how old it is. A team that was read from its own node has no line.
  */
 export function TeamLines({ lines }: { lines: readonly TeamLine[] }) {
-  const { t } = useI18n()
-  const words = t.unitParticipants
+  const said = lines.filter(hasSomethingToSay)
+  if (said.length === 0) return null
   return (
     <div className="us-teams">
-      {lines.map((line) => (
+      {said.map((line) => (
         // Stryker disable next-line StringLiteral: the key of a list item, which no behaviour reads.
         <div key={`${line.org}/${line.team}`} className="us-team">
           <b className="us-team-name">{line.label}</b>
           {line.status === 'loading' ? <Skeleton kind="short" /> : null}
           {line.status === 'failed' ? <TeamFailed org={line.org} team={line.team} failure={line.failure} /> : null}
-          {line.status === 'ready' ? (
-            <>
-              <span className="us-team-count">{words.summary(line.working, line.total)}</span>
-              {line.waitingOnYou === 0 ? null : (
-                <Link className="us-team-waiting" to="/desk" search={{ team: `${line.org}/${line.team}` }}>
-                  {words.waitingOnYou(line.waitingOnYou)}
-                </Link>
-              )}
-              <ReplicaNotice source={line.source} />
-            </>
-          ) : null}
+          {line.status === 'ready' ? <ReplicaNotice source={line.source} /> : null}
         </div>
       ))}
     </div>
