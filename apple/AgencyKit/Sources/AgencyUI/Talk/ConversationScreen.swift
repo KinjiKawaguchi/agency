@@ -15,6 +15,8 @@ struct ConversationScreen: View {
     var onSeeInOrg: (() -> Void)?
     /// Goes to the list of agents; `nil` where the list stands beside the conversation.
     var onSeeAgents: (() -> Void)?
+    /// What the way to fix a key the team does not take reads and removes this device from; `nil` offers no such way.
+    var keyFix: KeyFix?
     /// Told the newest entry the node holds once the end of the conversation has been on the screen: the read mark moves through it. `nil` sends none.
     var onNewestSeen: ((String) -> Void)?
     let onSignInAgain: () -> Void
@@ -22,6 +24,8 @@ struct ConversationScreen: View {
     @State private var isComposerFocused = false
     /// Whether the end of the thread is in the visible part of the list now.
     @State private var isEndOnScreen = false
+    /// Whether the way to fix a key the team does not take is open.
+    @State private var isFixingKey = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -37,7 +41,7 @@ struct ConversationScreen: View {
                         }
                         ConversationThread(
                             store: store, onSeeInOrg: onSeeInOrg, onSendAgain: { id in Task { await store.sendAgain(id) } }, onDiscard: { _ = store.discard($0) },
-                            onWriteAgain: { _ = store.writeAgain($0) }, onSeeAgents: onSeeAgents,
+                            onWriteAgain: { _ = store.writeAgain($0) }, onSeeAgents: onSeeAgents, onHowToFix: keyFix == nil ? nil : { isFixingKey = true },
                             onToFirst: {
                                 store.showAll()
                                 // Once the whole thread is drawn, its first entry is the one at the top.
@@ -67,6 +71,9 @@ struct ConversationScreen: View {
                 Text(waiting).font(.footnote).foregroundStyle(.secondary).wrapping().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.gutter).padding(.top, 8)
             }
             Composer(store: store, access: access, voice: voice, isFieldFocused: $isComposerFocused)
+        }
+        .sheet(isPresented: $isFixingKey) {
+            if let keyFix { CustodyFixSheet(store: keyFix.devices, device: store.ownDevice.named, onOpenList: keyFix.openList) { isFixingKey = false } }
         }
         .navigationTitle(Ja.Talk.conversationWith(store.label))
         #if os(iOS)
@@ -98,6 +105,7 @@ struct ConversationHost: View {
     private let onSignInAgain: () -> Void
     private let onSeeInOrg: (() -> Void)?
     private let onSeeAgents: (() -> Void)?
+    private let keyFix: KeyFix?
 
     init(agent: TalkableAgent, kit: TalkKit, onSeeAgents: (() -> Void)? = nil, onSignInAgain: @escaping () -> Void) {
         let conversation = kit.conversation(agent)
@@ -115,18 +123,25 @@ struct ConversationHost: View {
         access = TalkAccess.resolve(agent, deviceCustody: kit.deviceCustody)
         self.onSignInAgain = onSignInAgain
         self.onSeeAgents = onSeeAgents
+        keyFix = kit.devices.map { KeyFix(devices: $0, openList: kit.openDevices) }
         // The unit of a team has the team's id, as the web's link to it takes it.
         onSeeInOrg = kit.seeInOrg.map { open in { open(UnitRoute(org: agent.org, unit: agent.team)) } }
     }
 
     var body: some View {
         ConversationScreen(
-            store: store, outbox: kit.outbox, access: access, voice: voice, onSeeInOrg: onSeeInOrg, onSeeAgents: onSeeAgents,
+            store: store, outbox: kit.outbox, access: access, voice: voice, onSeeInOrg: onSeeInOrg, onSeeAgents: onSeeAgents, keyFix: keyFix,
             onNewestSeen: { [talk = kit.store, org = store.org, team = store.team, talkWith = store.talkWith] entry in
                 Task { await talk.markRead(org: org, team: team, talkWith: talkWith, through: entry) }
             },
             onSignInAgain: onSignInAgain
         )
     }
+}
+
+/// What the way to fix a key the team does not take needs: the person's devices, and the way to their list.
+struct KeyFix {
+    let devices: DevicesStore
+    let openList: (() -> Void)?
 }
 #endif

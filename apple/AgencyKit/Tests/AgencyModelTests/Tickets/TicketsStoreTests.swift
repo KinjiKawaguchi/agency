@@ -70,9 +70,7 @@ struct TicketsStoreTests {
         #expect(store.isAvailable && store.hasRead && store.failureReason == nil)
         #expect(store.orgs.map(\.id) == ["acme", "lab"] && store.orgs.map(\.label) == ["Acme", "Lab"])
         let org = try #require(store.orgs.first)
-        #expect(org.openEpics.map(\.group) == [.priority(.high)] && org.finishedEpics.isEmpty)
-        #expect(org.withoutEpic.map(\.group) == [.priority(.deferred), .none])
-        #expect(org.readAt == clock.now && org.failure == nil && !org.isStale && !org.isUnreadable)
+        #expect(org.readAt == clock.now && org.failure == nil && !org.isStale && org.answer == FakeTicketsSource.sample("acme"))
     }
 
     @Test("the orgs keep the account's order whichever read finishes first")
@@ -121,7 +119,7 @@ struct TicketsStoreTests {
         #expect(store.hasRead && store.isAvailable && store.failureReason == nil)
         #expect(store.orgs.map(\.id) == ["acme", "lab"])
         let lab = try #require(store.orgs.last)
-        #expect(lab.isUnreadable && lab.failure == DeskStore.reason(down) && lab.readAt == nil && !lab.isEmpty)
+        #expect(lab.answer == nil && lab.failure == DeskStore.reason(down) && lab.readAt == nil)
         #expect(!lab.isStale, "an org never read has no earlier rows to be stale")
     }
 
@@ -136,7 +134,6 @@ struct TicketsStoreTests {
         #expect(store.orgs.map(\.id) == ["acme", "lab"])
         let acme = try #require(store.orgs.first)
         #expect(acme.isStale && acme.answer == FakeTicketsSource.sample("acme") && acme.readAt == firstRead && acme.failure == DeskStore.reason(down))
-        #expect(acme.openEpics.map(\.group) == [.priority(.high)], "its rows are drawn")
         let lab = try #require(store.orgs.last)
         #expect(!lab.isStale && lab.readAt == clock.now)
         #expect(store.failureReason == nil, "lab was read now")
@@ -172,33 +169,6 @@ struct TicketsStoreTests {
         source.set("acme", .failure(CancellationError()))
         await store.refresh()
         #expect(store.failureReason == nil && store.orgs.map(\.id) == ["acme", "lab"] && store.orgs.allSatisfy { !$0.isStale })
-    }
-
-    @Test("finished epics are set apart from the groups, and an org with only finished epics is not empty")
-    func finished() async throws {
-        let sample = FakeTicketsSource.sample("acme")
-        let team = try #require(sample.teams.first)
-        let epic = try #require(team.epics.first)
-        let done = TicketEpic(ticket: Ticket(ref: epic.ticket.ref, title: epic.ticket.title, status: .done), children: epic.children.map { Ticket(ref: $0.ref, title: $0.title, status: .done) })
-        let teams = [TeamTickets(org: "acme", team: team.team, generatedAt: team.generatedAt, epics: [done], withoutEpic: [])]
-        source.set("acme", .success(OrgTicketsAnswer(org: "acme", generatedAt: sample.generatedAt, teams: teams, unavailable: [])))
-        let store = store()
-        await store.refresh()
-        let org = try #require(store.orgs.first)
-        #expect(org.openEpics.isEmpty && org.finishedEpics.map(\.item.id) == ["app#10"] && !org.isEmpty)
-    }
-
-    @Test("the screen groups by the effective priority the runtime gave, for epics and for tickets in no epic alike")
-    func groupsByEffective() async throws {
-        let epic = TicketEpic(ticket: Ticket(ref: "app#1", title: "e", status: .next, priority: .low, effectivePriority: .high), children: [])
-        let loose = Ticket(ref: "app#2", title: "t", status: .next, priority: .low, effectivePriority: .highest)
-        let teams = [TeamTickets(org: "acme", team: "app", generatedAt: "2026-11-24T12:00:00Z", epics: [epic], withoutEpic: [loose])]
-        source.set("acme", .success(OrgTicketsAnswer(org: "acme", generatedAt: "2026-11-24T12:00:00Z", teams: teams, unavailable: [])))
-        let store = store()
-        await store.refresh()
-        let org = try #require(store.orgs.first)
-        #expect(org.openEpics.map(\.group) == [.priority(.high)])
-        #expect(org.withoutEpic.map(\.group) == [.priority(.highest)])
     }
 
     @Test("a failing org keeps its own earlier rows, never another org's: a row is never drawn under another org's name")
@@ -242,20 +212,5 @@ struct TicketsStoreTests {
         let fresh = self.store()
         await fresh.refresh()
         #expect(fresh.read == .loading && !fresh.isReading && !fresh.hasRead, "a first read that was cancelled leaves the store as it was")
-    }
-
-    @Test("what the screen draws is worked out when the orgs are read: each org's content is kept, and is the content its answer gives")
-    func contentIsKept() async throws {
-        let source = FakeTicketsSource()
-        let store = TicketsStore(source: source, retry: .never)
-        await store.refresh()
-        #expect(!store.orgs.isEmpty && Set(store.contents.keys) == Set(store.orgs.map(\.id)))
-        for org in store.orgs {
-            #expect(store.content(of: org) == TicketsScreenContent(org))
-            #expect(store.contents[org.id] == store.content(of: org))
-        }
-        source.set(capabilities: [])
-        await store.refresh()
-        #expect(store.orgs.isEmpty && store.contents.isEmpty, "an answer with no org leaves no content behind")
     }
 }

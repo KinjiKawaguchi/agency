@@ -72,7 +72,7 @@ DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'j
 
 # The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
-ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'list', 'unitState')
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'list', 'unitState', 'unitTasks')
 
 # The code each model of spec/ stands for, by the folder of the model: a change to that code checks the models, so that a model counts in pr-result for a
 # change to what it models and not only for a change to the model (agency#2013). The rules below that select `proofs` for code read their paths from here, and
@@ -153,6 +153,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/ci/kani-groups.json', 'scripts/ci/kani_groups.py'), ('kani', 'repo'), 'the groups the Kani proofs run in, and the script that reads them'),
     (('scripts/ci/e2e-shards.py', 'scripts/test/test_e2e_shards.py'), ('e2e', 'repo'), 'cuts the end-to-end browser tests into the parts of equal time'),
     (('scripts/ci/check-e2e-screenshots.sh', 'scripts/test/test_check_e2e_screenshots.py'), ('e2e', 'repo'), 'a step of the end-to-end runs: the check of the screenshots taken outside the switch'),
+    (('scripts/ci/install-playwright.sh', 'scripts/test/install-playwright.sh', 'scripts/ci/run-e2e-leg.sh', 'scripts/test/test_run_e2e_leg.py', 'scripts/test/test_e2e_workflow.py'),
+     ('e2e', 'repo'), 'installs the browsers of the end-to-end runs and runs the legs of the browser tests'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.

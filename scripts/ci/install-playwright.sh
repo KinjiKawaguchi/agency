@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Installs the Playwright browsers and the system packages they need (`playwright install --with-deps`), and tries again when that fails.
+# Installs the Playwright browsers and the system packages they need (`playwright install --with-deps` is `install-deps` and then `install`), the two at once
+# since the download of the browsers does not wait for apt, and tries again when either fails.
 #
 #   scripts/ci/install-playwright.sh BROWSER...        (from web/, where Playwright is installed)
 #
@@ -20,7 +21,13 @@ show_package_index() {
 }
 
 for attempt in $(seq 1 "$attempts"); do
-  if npx playwright install --with-deps "$@"; then
+  npx playwright install-deps "$@" &
+  deps_pid=$!
+  browsers_status=0
+  npx playwright install "$@" || browsers_status=$?
+  deps_status=0
+  wait "$deps_pid" || deps_status=$?
+  if [ "$browsers_status" -eq 0 ] && [ "$deps_status" -eq 0 ]; then
     exit 0
   fi
   echo "::warning::Installing the Playwright browsers failed (try $attempt of $attempts)."

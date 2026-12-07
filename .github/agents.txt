@@ -1,0 +1,17 @@
+AgencyAndroid
+AgencyCI
+AgencyCodex
+AgencyCompat
+AgencyCore
+AgencyCore2
+AgencyDesktop
+AgencyFixtures
+AgencyLead
+AgencyOps
+AgencyRed
+AgencyTalk
+AgencyTalk2
+AgencyTickets
+AgencyTickets2
+AgencyiOS
+AgencyiOS2

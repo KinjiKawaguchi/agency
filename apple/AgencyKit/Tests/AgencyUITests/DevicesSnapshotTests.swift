@@ -31,7 +31,7 @@ struct DevicesSnapshotTests {
     ) -> DevicesContent {
         DevicesContent(
             code: code, pairing: pairing, isAsking: isAsking, rows: rows, requests: requests, plans: plans, lacking: lacking, isLoaded: true, loadFailure: nil,
-            confirming: confirming, confirmed: confirmed, held: held, confirmFailures: failures, now: now, onAdd: {}, onCheck: {}, onConfirm: { _ in }
+            confirming: confirming, confirmed: confirmed, held: held, confirmFailures: failures, now: now, onAdd: {}, onCheck: {}, onConfirm: { _, _ in }
         )
     }
 

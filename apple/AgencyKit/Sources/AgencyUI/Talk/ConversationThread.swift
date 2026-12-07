@@ -14,6 +14,7 @@ struct ConversationThread: View {
     var onWriteAgain: ((String) -> Void)?
     /// Goes to the list of agents; `nil` where it is beside the conversation.
     var onSeeAgents: (() -> Void)?
+    var onHowToFix: (() -> Void)?
     /// Unfolds the earlier entries and takes the reader to the first of them.
     var onToFirst: (() -> Void)?
 
@@ -26,7 +27,7 @@ struct ConversationThread: View {
             ForEach(store.shownThread) { entry in
                 MessageRow(
                     entry: entry, agent: store.label, line: store.stateLine(of: entry), refusal: store.refusalLine(of: entry), isBusy: store.isSigning,
-                    onSendAgain: onSendAgain, onDiscard: onDiscard, onWriteAgain: onWriteAgain, onSeeAgents: onSeeAgents
+                    onSendAgain: onSendAgain, onDiscard: onDiscard, onWriteAgain: onWriteAgain, onSeeAgents: onSeeAgents, onHowToFix: onHowToFix
                 )
                     .id(entry.id)
             }

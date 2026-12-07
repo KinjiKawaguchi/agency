@@ -168,6 +168,13 @@ public final class DevicesStore {
     /// Whether a device can be removed from here: this build has a way to, and the node's list has been read.
     public var offersRemoval: Bool { remover != nil && list != nil }
 
+    /// The way to fix a key the team does not take, from the node's list as last read: `nil` until it is read, and when it does not hold this device.
+    public var custodyFix: CustodyFix? {
+        // `list` is not observed: reading `isLoaded` and `rows`, which are set with it, is what makes a view that reads this draw again when the list is read.
+        guard isLoaded, !rows.isEmpty, let list else { return nil }
+        return CustodyFix(list, ownKey: ownKey)
+    }
+
     /// What removing this device comes to, from the node's list as last read.
     public func removalPlan(for row: DeviceFacts.Row) -> DeviceRemovalPlan? {
         list.map { DeviceRemovalPlan(for: row, in: $0, ownKey: ownKey, keptDecisions: keptDecisions(row.id)) }
@@ -246,10 +253,10 @@ public final class DevicesStore {
     }
 
     /// Adds the device that asked, after the person compared the codes. One request at a time.
-    public func confirm(_ request: DeviceRequest) async {
+    /// - Parameter shown: the plan the card showed for the request when it was pressed; the approval is for the orgs that plan names, whatever the list says by now.
+    public func confirm(_ request: DeviceRequest, shown: DeviceFacts.AddPlan) async {
         let key = request.publicKey
-        // A request is listed with the plan the screen showed for it, and the approval is for the orgs that plan names: a request with no plan was never shown one.
-        guard !confirming.contains(key), let shown = plans[key] else { return }
+        guard !confirming.contains(key) else { return }
         confirming.insert(key)
         confirmFailures[key] = nil
         defer { confirming.remove(key) }
