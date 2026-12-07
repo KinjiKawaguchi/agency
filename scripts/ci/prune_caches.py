@@ -36,11 +36,13 @@ BUDGET_GB = 8
 LIMIT_GB = 10
 RUST_KEY = re.compile(r'^(v0-rust-.+)-[0-9a-f]{8}-[0-9a-f]{8}$')
 GRADLE_KEY = re.compile(
-    r'^((?:android-(?:client|inbox|mock|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|gradle-wrapper-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))-[0-9a-f]{64}$'
+    r'^((?:android-(?:inbox|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|gradle-wrapper-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))-[0-9a-f]{64}$'
 )
 APPLE_KEY = re.compile(r'^(apple-package-[A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9a-f]{16}-[0-9a-f]{64}-\d{4}-W\d{2}$')
 ROBOLECTRIC_KEY = re.compile(r'^(robolectric-sdk)-\d+-robolectric-\d+-i\d+$')
 KANI_KEY = re.compile(r'^(kani-build-[A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9][0-9.]*-\d{4}-W\d{2}$')
+# Caches that no job saves or restores any more: every entry of them goes, the newest too (agency#3471: the WebView job and the Kotlin client job restore the entry of compose-inbox).
+RETIRED_KEYS = tuple(re.compile(rf'^android-{job}-gradle-[A-Za-z0-9]+-[A-Za-z0-9]+-[0-9a-f]{{64}}$') for job in ('mock', 'client'))
 NATIVE_KEY = re.compile(r'^(android-native-(?:host|android))-[0-9a-f]{24}$')
 # Each kind with the least it keeps: the native outputs are a megabyte a generation, and a pull request on an older main may still read the one before.
 KINDS = ((RUST_KEY, 1), (GRADLE_KEY, 1), (APPLE_KEY, 1), (ROBOLECTRIC_KEY, 1), (KANI_KEY, 1), (NATIVE_KEY, 2))
@@ -65,7 +67,7 @@ def stale(caches: list[dict], keep: int = KEEP) -> list[dict]:
             group = (found[0], cache.get('ref', ''))
             groups[group].append(cache)
             least[group] = found[1]
-    older = []
+    older = [cache for cache in caches if any(retired.match(cache.get('key', '')) for retired in RETIRED_KEYS)]
     for group, members in groups.items():
         newest_first = sorted(members, key=lambda one: (one['created_at'], one['id']), reverse=True)
         kept_keys = list(dict.fromkeys(one['key'] for one in newest_first))[:max(keep, least[group])]

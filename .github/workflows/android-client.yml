@@ -28,15 +28,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # A run of main saves the Gradle caches and every other run restores them: the cache that setup-java keeps (`cache: gradle`) is saved by each pull request's
-      # merge ref, 317 MB each, and filled the repository's 10 GB (agency#2400).
+      # The entry of compose-inbox, under the same key, which only compose-inbox saves: the dependencies of this job are in it (a build of the client with that entry restored
+      # downloads nothing), and an entry of its own was 302 MB of the same files in the repository's 10 GB (agency#3471). The cache that setup-java keeps (`cache: gradle`)
+      # is saved by each pull request's merge ref and filled the repository's 10 GB (agency#2400).
       - name: Cache the Gradle dependencies
         uses: ./.github/actions/cache-on-main
         with:
+          save: 'false'
           path: ~/.gradle/caches
-          key: android-client-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/client/build.gradle.kts') }}
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            android-client-gradle-${{ runner.os }}-${{ runner.arch }}-
+            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       # The wrapper (149 MB) is one cache of its own, shared by every Gradle job: it is the same file in each of them, and inside the cache of each job it was a copy of it
       # in the repository's 10 GB. The key names the properties file of the job's project, and the files of the projects are the same.
       - name: Cache the Gradle wrapper
