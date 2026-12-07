@@ -56,7 +56,7 @@ class HostCredentialRecoveryTest {
         advanceUntilIdle()
         model.departure.request()
         advanceUntilIdle()
-        assertEquals(DisconnectPrompt.Confirm(DisconnectSnapshot(null, emptySet(), emptySet())), model.departure.state.value)
+        assertEquals(disconnectReading(DisconnectSnapshot(null, emptySet(), emptySet())), model.departure.state.value)
         model.departure.cancel()
         assertEquals(0, admission.removals)
         assertEquals(listOf(fixture.kept), store.entries)

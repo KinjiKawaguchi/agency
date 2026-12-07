@@ -1,5 +1,6 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.junit.Assert.*
@@ -7,6 +8,20 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DisconnectGuardTest {
+    @Test fun aCheckIsWholeOnlyWhenEveryPartWasReadAndNamesEachPartItCouldNotRead() {
+        val read: Set<String>? = setOf("a")
+        for (mask in 0 until 8) {
+            val snapshot = DisconnectSnapshot(read.takeIf { mask and 1 == 0 }, read.takeIf { mask and 2 == 0 }, read.takeIf { mask and 4 == 0 })
+            val unread = listOfNotNull(DisconnectPart.DECISIONS.takeIf { mask and 1 != 0 },
+                DisconnectPart.MESSAGES.takeIf { mask and 2 != 0 }, DisconnectPart.DRAFTS.takeIf { mask and 4 != 0 })
+            val reading = disconnectReading(snapshot)
+            if (unread.isEmpty()) assertEquals(Reading.Complete(snapshot), reading)
+            else assertEquals(unread, (reading as Reading.Partial).missing.map { it.part })
+            assertEquals(snapshot, reading.snapshot)
+        }
+        assertNull(Reading.Loading.let { it as DisconnectRead }.snapshot)
+    }
+
     @Test fun zeroLeavesWithoutAConfirmationButKeptAndUnreadableNeedConsent() = runTest {
         for (ids in listOf(emptySet(), setOf("a"), setOf("a", "b"), null)) {
             var leaves = 0
@@ -14,7 +29,7 @@ class DisconnectGuardTest {
             guard.request(); runCurrent()
             assertEquals(if (ids == emptySet<String>()) 1 else 0, leaves)
             if (ids != emptySet<String>()) {
-                assertEquals(ids?.size, (guard.state.value as DisconnectPrompt.Confirm).snapshot.count)
+                assertEquals(ids?.size, guard.state.value!!.snapshot!!.count)
                 guard.confirm(); runCurrent()
                 assertEquals(1, leaves)
             }
@@ -29,11 +44,11 @@ class DisconnectGuardTest {
         ids = setOf("b")
         guard.confirm(); runCurrent()
         assertEquals(0, leaves)
-        assertEquals(setOf("b"), (guard.state.value as DisconnectPrompt.Confirm).snapshot.ids)
+        assertEquals(setOf("b"), guard.state.value!!.snapshot!!.ids)
         ids = null
         guard.confirm(); runCurrent()
         assertEquals(0, leaves)
-        assertNull((guard.state.value as DisconnectPrompt.Confirm).snapshot.count)
+        assertNull(guard.state.value!!.snapshot!!.count)
         guard.confirm(); runCurrent()
         assertEquals(1, leaves)
     }
@@ -69,7 +84,7 @@ class DisconnectGuardTest {
         callback!!(kept)
         callback!!(DisconnectSnapshot(emptySet(), emptySet(), emptySet()))
         assertEquals(0, leaves)
-        assertEquals(kept, (guard.state.value as DisconnectPrompt.Confirm).snapshot)
+        assertEquals(kept, guard.state.value!!.snapshot!!)
         guard.confirm(); runCurrent()
         callback!!(kept); callback!!(kept)
         assertEquals(1, leaves)
@@ -83,7 +98,7 @@ class DisconnectGuardTest {
         fresh = fresh.copy(revision = "after")
         guard.confirm(); runCurrent()
         assertEquals(0, leaves)
-        assertEquals(fresh, (guard.state.value as DisconnectPrompt.Confirm).snapshot)
+        assertEquals(fresh, guard.state.value!!.snapshot!!)
         guard.confirm(); runCurrent()
         assertEquals(1, leaves)
     }
