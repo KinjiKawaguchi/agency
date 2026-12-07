@@ -90,6 +90,7 @@ jobs:
           - { arch: x86_64, runner: ubuntu-24.04 }
           - { arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     # The build runs in an Ubuntu 22.04 container, not on the system of the runner: a binary refers to the glibc of the system that builds it, and
     # the release promises glibc 2.34 or later (docs/install.md). renovate.json keeps the image on 22.04; the glibc floor check below fails the
     # build when the binary needs more than the release promises.
@@ -216,6 +217,7 @@ jobs:
     if: inputs.tag != ''
     needs: [resolve, linux, macos, sbom]
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     permissions:
       contents: write
       id-token: write
