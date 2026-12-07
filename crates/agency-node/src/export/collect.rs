@@ -56,7 +56,7 @@ pub fn decisions(node: &Node, org: &Id) -> Result<ExportFile> {
 /// The owner's numbers for the org, in the order they were entered, when this node keeps any: they are kept
 /// on the owner's node only, so no other node has a file for them.
 pub fn outcomes(node: &Node, org: &Id) -> Result<Option<ExportFile>> {
-    let observations = node.store().observations(org);
+    let observations = node.store().observations(org)?;
     if observations.is_empty() {
         return Ok(None);
     }

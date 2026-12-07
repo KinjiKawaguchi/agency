@@ -110,7 +110,7 @@ pub async fn readings(node: &Node, org: &Id) -> Result<Readings> {
     let (doc, _) = membership(node, org)?;
     let views = aimed_views(node, &doc.body).await;
     let shipped = remember(node, &doc.body, &views)?;
-    let counted = effective(node.store().observations(org));
+    let counted = effective(node.store().observations(org)?);
     let today = node.now().to_offset(node.utc_offset()).date();
     let planned = planned_aims(node, &doc.body, &views, &shipped);
     let readings = planned

@@ -131,6 +131,7 @@ fn of(alice: &Running, kpi: &str) -> Vec<Observation> {
         .node
         .store()
         .observations(&id("acme"))
+        .unwrap()
         .into_iter()
         .filter(|one| one.kpi == id(kpi))
         .collect()
@@ -312,6 +313,28 @@ async fn nothing_is_written_while_the_numbers_cannot_be_read_and_the_days_come_l
     let pass = write_finished_days(&alice.node).await;
     assert!(pass.failures.is_empty(), "{pass:?}");
     assert_eq!(of(&alice, "cost").len(), 1);
+}
+
+#[tokio::test]
+async fn numbers_that_cannot_be_read_are_a_failure_of_the_pass_and_nothing_is_entered() {
+    let (alice, _) = alice_with_connectors().await;
+    alice.delivery.0.lock().unwrap().facts = Some(Ok(facts()));
+    let file = alice.data_dir().join("outcomes").join("acme.jsonl");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "{ not a number\n").unwrap();
+    let pass = write_finished_days(&alice.node).await;
+    assert_eq!(pass.failures.len(), 4, "one for each connector: {pass:?}");
+    for (index, failure) in pass.failures.iter().enumerate() {
+        assert!(failure.contains(&format!("outcomes.connectors[{index}]")), "{failure}");
+        assert!(failure.contains("acme.jsonl of this node could not be read"), "{failure}");
+        assert!(!failure.contains("not a number"), "{failure}");
+        assert!(failure.contains("no numbers entered this time"), "{failure}");
+    }
+    assert!(
+        alice.delivery.0.lock().unwrap().asked.is_empty(),
+        "the team's numbers are not read for days the node cannot tell are empty"
+    );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "{ not a number\n");
 }
 
 #[tokio::test]
