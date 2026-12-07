@@ -173,6 +173,16 @@ cases = [
     ("key-chars", "signin/store.rs", "account.bytes().all(|byte| byte.is_ascii_graphic())", "true", "a_key_is_the_nodes_own_identifier_and_nothing_else"),
     ("key-origin", "signin/store.rs", "origin: origin.text(),", "origin: String::new(),", "a_key_is_the_nodes_own_identifier_and_nothing_else"),
     ("secret-verifier-in-url", "signin/mod.rs", "            self.challenge()\n", "            self.verifier.text()\n", "the_token_and_the_verifier_leave_the_app_only_where_the_protocol_puts_them"),
+    ("cred-sandbox", "signin/credentials.rs", "if self.is_sandboxed {", "if false {", "a_sandboxed_process_has_no_store_and_the_platform_is_never_asked"),
+    ("cred-name-account", "signin/credentials.rs", "format!(\"agency-desktop-token:{}#{}\", key.origin(), key.account())", "format!(\"agency-desktop-token:{}\", key.origin())", "a_node_and_an_account_each_have_their_own_entry"),
+    ("cred-name-origin", "signin/credentials.rs", "format!(\"agency-desktop-token:{}#{}\", key.origin(), key.account())", "format!(\"agency-desktop-token:{}\", key.account())", "a_node_and_an_account_each_have_their_own_entry"),
+    ("cred-user", "signin/credentials.rs", "if user != key.account() {", "if false {", "an_entry_that_is_not_this_accounts_or_not_a_token_is_not_handed_out"),
+    ("cred-token-shape", "signin/credentials.rs", "Token::new(&text).map(Some).map_err(|_| StoreError::Failed)", "Ok(Token::new(&text).ok())", "an_entry_that_is_not_this_accounts_or_not_a_token_is_not_handed_out"),
+    ("cred-check-kind", "signin/credentials.rs", ".map_err(|_| StoreError::Unavailable)", ".map_err(|_| StoreError::Failed)", "a_platform_that_fails_is_unavailable_for_the_check_and_failed_for_the_rest"),
+    ("cred-check-name", "signin/credentials.rs", "const CHECK_NAME: &str = \"agency-desktop-store-check\";", "const CHECK_NAME: &str = \"agency-desktop-token:x#y\";", "the_check_only_reads_a_name_nothing_is_kept_under"),
+    ("cred-secret", "signin/credentials.rs", "token.expose().as_bytes()", "key.account().as_bytes()", "a_token_is_kept_and_read_back_and_forgotten"),
+    ("cred-save-user", "signin/credentials.rs", ".write(&name_of(key), key.account(),", ".write(&name_of(key), \"\",", "a_token_is_kept_and_read_back_and_forgotten"),
+    ("cred-discard", "signin/credentials.rs", ".delete(&name_of(key))", ".delete(\"agency-desktop-nothing\")", "a_token_is_kept_and_read_back_and_forgotten"),
 ]
 
 
