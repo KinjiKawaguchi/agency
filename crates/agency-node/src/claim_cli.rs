@@ -60,8 +60,8 @@ pub struct ClaimReject {
 
 /// The lines that list the claims waiting for the owner, and none when there is none. Texts someone else chose (a
 /// browser's name, a seat's label) are printed without what hides or reorders a line.
-pub fn claim_lines(node: &Node) -> Vec<String> {
-    claims::pending(node)
+pub fn claim_lines(node: &Node) -> Result<Vec<String>> {
+    Ok(claims::pending(node)?
         .into_iter()
         .map(|claim| {
             format!(
@@ -74,17 +74,18 @@ pub fn claim_lines(node: &Node) -> Vec<String> {
                 claim.redeemed_at
             )
         })
-        .collect()
+        .collect())
 }
 
-pub fn list(node: &Node) {
-    let lines = claim_lines(node);
+pub fn list(node: &Node) -> Result<()> {
+    let lines = claim_lines(node)?;
     if lines.is_empty() {
         println!("No claim waits for you.");
     }
     for line in lines {
         println!("{line}");
     }
+    Ok(())
 }
 
 pub async fn confirm(node: &Node, args: ClaimConfirm) -> Result<()> {

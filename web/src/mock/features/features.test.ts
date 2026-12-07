@@ -17,6 +17,7 @@ const FEATURES = [
   { capability: 'orgChart', options: { chart: 'sample' as const }, path: '/api/orgs/acme/chart', asked: { chart: 'sample' as const }, query: [['chart', '1']], readFrom: 'chart=1', read: { chart: 'sample' } },
   { capability: 'history', options: { history: 3 }, path: '/api/orgs/acme/history', asked: { history: 3 }, query: [['history', '3']], readFrom: 'history=3', read: { history: 3 } },
   { capability: 'members', options: { members: true as const }, path: '/api/orgs/acme/members', asked: { members: true }, query: [['members', '1']], readFrom: 'members=1', read: { members: true } },
+  { capability: 'plugins', options: { plugins: 'sample' as const }, path: '/api/plugins', asked: { plugins: 'sample' as const }, query: [['plugins', '1']], readFrom: 'plugins=1', read: { plugins: 'sample' } },
   { capability: 'tickets', options: { tickets: true as const }, path: '/api/orgs/acme/tickets', asked: { tickets: true }, query: [['tickets', '1']], readFrom: 'tickets=1', read: { tickets: true } },
 ]
 
@@ -88,6 +89,9 @@ describe('the features together', () => {
   })
 })
 
+/** The moment the activity feed is read at, an hour after its `since` below: the feed is built from `since` to the clock, so a test that reads the real clock costs more with every day that passes. */
+const feedClock = () => Date.parse('2026-11-25T12:00:00Z')
+
 /**
  * The features that are not a capability of the node: the owner's numbers and the activity feed. They say no capability, and while they are off their routes
  * answer with the node's own words, so what they have in common is held here, as the others' is held above.
@@ -101,7 +105,7 @@ const WITHOUT_CAPABILITY = [
 describe.each(WITHOUT_CAPABILITY)('the $name feature of the mock node, which is no capability of the node', ({ options, off, fails, path, asked: askedOf, query }) => {
   it('says no capability, on or off, and answers its route when on', async () => {
     expect(capabilitiesOf(options)).toEqual([])
-    expect((await answerOf(ask(path), options))?.status).toBe(200)
+    expect((await answerOf(ask(path), { ...options, activityClock: feedClock }))?.status).toBe(200)
   })
 
   it('answers its route with the node’s words while it is off, and with the status it is made to fail with', async () => {
@@ -124,6 +128,7 @@ describe('the push features of the mock node', () => {
     expect(capabilitiesOf({ webPush: true })).toEqual(['webPush'])
     expect(capabilitiesOf({ pushDevice: true })).toEqual(['pushDevice'])
     expect(capabilitiesOf({ teamNodeNotices: true })).toEqual(['teamNodeNotices'])
+    expect(capabilitiesOf({ unitNotices: true })).toEqual(['unitNotices'])
     expect(capabilitiesOf({ webPushFailing: true })).toEqual([])
   })
 
@@ -167,6 +172,12 @@ describe('the push features of the mock node', () => {
     expect((await subscribe({ webPush: true, teamNodeNotices: true }, body)).answer?.status).toBe(200)
   })
 
+  it('takes the kind unit only for a node with unitNotices', async () => {
+    const body = input({ events: ['request', 'unit'] })
+    expect((await subscribe({ webPush: true, teamNodeNotices: true }, body)).answer?.status).toBe(400)
+    expect((await subscribe({ webPush: true, unitNotices: true }, body)).answer?.status).toBe(200)
+  })
+
   it('says every registration was refused by its push service when it is asked to, and not otherwise', async () => {
     expect(((await (await subscribe({ webPush: true, webPushFailing: true }, input())).answer?.json()) as { lastFailure?: unknown }).lastFailure).toBeDefined()
     expect(((await (await subscribe({ webPush: true }, input())).answer?.json()) as { lastFailure?: unknown }).lastFailure).toBeUndefined()
@@ -189,7 +200,7 @@ describe('the push features of the mock node', () => {
   it('is asked for by the running node from what it resolved, and by a test as the query says', () => {
     expect(optionsFromQuery(undefined, { ...resolvedOff, webPush: true, webPushFailing: true })).toMatchObject({ webPush: true, webPushFailing: true })
     expect(optionsFromQuery(undefined, resolvedOff)).not.toHaveProperty('webPush')
-    expect(optionsFromQuery(new URLSearchParams('pushDevice=1&teamNodeNotices=1'), resolvedOff)).toMatchObject({ pushDevice: true, teamNodeNotices: true })
+    expect(optionsFromQuery(new URLSearchParams('pushDevice=1&teamNodeNotices=1&unitNotices=1'), resolvedOff)).toMatchObject({ pushDevice: true, teamNodeNotices: true, unitNotices: true })
     expect(queryOfFeatures({ webPush: true, webPushFailing: true, pushDevice: true })).toEqual(expect.arrayContaining([['webPush', '1'], ['webPushFailing', '1'], ['pushDevice', '1']]))
   })
 })
@@ -326,7 +337,6 @@ describe('the token use of a team, as the node reads it', () => {
 
 describe('the activity of a team, as the node reads it', () => {
   const since = '2026-11-25T11:00:00Z'
-  const clock = () => Date.parse('2026-11-25T12:00:00Z')
 
   it('refuses a team whose node has not been reached (503), and one that is not there (404 “No such team.”), before it looks at the route: whether the feed is on, off or failing', async () => {
     const [org, team] = UNREADABLE_TEAM.split('/')
@@ -339,13 +349,13 @@ describe('the activity of a team, as the node reads it', () => {
   })
 
   it('lets the agents of the org’s other teams write to a team’s, and not its own', async () => {
-    const node = createMockNode({ activity: true, activityClock: clock, now })
+    const node = createMockNode({ activity: true, activityClock: feedClock, now })
     const viewOf = async (team: string): Promise<TeamView> => ((await (await node.handle(ask(`/api/orgs/acme/teams/${team}/view`))).json()) as { view: TeamView }).view
     const [app, site] = [await viewOf('app'), await viewOf('site')]
     const outsiders = site.people.filter((person) => person.kind === 'agent').map((person) => person.id)
     const answer = await (await node.handle(ask(`/api/orgs/acme/teams/app/activity?since=${since}`))).json()
     expect(outsiders.length).toBeGreaterThan(0)
-    expect(answer).toEqual(activityFor(app, Date.parse(since), clock(), MAX_EVENTS, outsiders))
+    expect(answer).toEqual(activityFor(app, Date.parse(since), feedClock(), MAX_EVENTS, outsiders))
   })
 })
 

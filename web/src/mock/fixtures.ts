@@ -85,8 +85,8 @@ export function fundingSources(now: Date): Funding[] {
       kind: 'subscription',
       // Four of seven days in at 52%: on pace. Three of five hours in at 74%: it will run out.
       windows: [
-        { name: 'sevenDay', lengthHours: 168, utilization: 52, resetsAt: at(3 * DAY) },
-        { name: 'fiveHour', lengthHours: 5, utilization: 74, resetsAt: at(2 * HOUR) },
+        { name: 'sevenDay', lengthHours: 168, utilization: 52, resetsAt: at(3 * DAY), forecast: { projectedAtReset: 91, hasPace: true, status: 'onPace' } },
+        { name: 'fiveHour', lengthHours: 5, utilization: 74, resetsAt: at(2 * HOUR), forecast: { projectedAtReset: 123, fullAt: at(63 * MINUTE), hasPace: true, status: 'willRunOut' } },
       ],
       readAt,
     },
@@ -95,7 +95,7 @@ export function fundingSources(now: Date): Funding[] {
       label: 'Lab plan',
       kind: 'subscription',
       // Two of seven days in at 21%: it will not be used up. No five-hour window is running.
-      windows: [{ name: 'sevenDay', lengthHours: 168, utilization: 21, resetsAt: at(5 * DAY) }],
+      windows: [{ name: 'sevenDay', lengthHours: 168, utilization: 21, resetsAt: at(5 * DAY), forecast: { projectedAtReset: 74, hasPace: true, status: 'unused' } }],
       readAt,
     },
   ]

@@ -4,7 +4,7 @@
 // `reportsTo` or a `unit` that names no one, and a count or a name that is not what it should be. The names are text from the org's own definition
 // and are made printable, so that none is drawn as the node gave it.
 import { printable } from '../shared/printable'
-import type { ChartMember, ChartUnit, OrgChart } from './clientApi'
+import type { ChartMember, ChartTeam, ChartUnit, Custody, OrgChart } from './clientApi'
 import { MalformedAnswer } from './malformedAnswer'
 import { readKpis, readTargets } from './orgChartGoals'
 
@@ -24,12 +24,27 @@ const count = (value: unknown, what: string): number => {
   return value
 }
 
+const CUSTODIES: readonly Custody[] = ['hardware', 'browser', 'file']
+
+/**
+ * Who may write to the team's agents, as the org's definition says it: left out when it says nothing, which is not "the hardware only" (the team's node then decides). A
+ * custody this client does not know is left out of the list, in the order of their rank.
+ */
+function teamOf(raw: unknown): ChartTeam {
+  const given = asObject(raw)
+  const node = text(given.node, 'team node')
+  if (given.talkCustody === undefined) return { node }
+  if (!Array.isArray(given.talkCustody) || given.talkCustody.some((one) => typeof one !== 'string')) throw new MalformedAnswer('team talk custody')
+  const listed = given.talkCustody as unknown[]
+  return { node, talkCustody: CUSTODIES.filter((one) => listed.includes(one)) }
+}
+
 function unitOf(raw: unknown, kpis: OrgChart['kpis']): ChartUnit {
   const given = asObject(raw)
   const holds = asObject(given.holds)
   const parent = optionalText(given.parent, 'unit parent')
   const head = optionalText(given.head, 'unit head')
-  const team = given.team === undefined ? undefined : text(asObject(given.team).node, 'team node')
+  const team = given.team === undefined ? undefined : teamOf(given.team)
   const lead = given.runtimeLead === undefined ? undefined : asObject(given.runtimeLead)
   const targets = readTargets(given.targets, kpis)
   const party = lead === undefined ? undefined : optionalText(lead.party, 'runtime lead party')
@@ -38,7 +53,7 @@ function unitOf(raw: unknown, kpis: OrgChart['kpis']): ChartUnit {
     label: printable(text(given.label, 'unit label')),
     ...(parent === undefined ? {} : { parent }),
     ...(head === undefined ? {} : { head }),
-    ...(team === undefined ? {} : { team: { node: team } }),
+    ...(team === undefined ? {} : { team }),
     holds: { people: count(holds.people, 'people held'), agents: count(holds.agents, 'agents held') },
     ...(given.waiting === undefined ? {} : { waiting: count(given.waiting, 'waiting') }),
     ...(targets === undefined || targets.length === 0 ? {} : { targets }),

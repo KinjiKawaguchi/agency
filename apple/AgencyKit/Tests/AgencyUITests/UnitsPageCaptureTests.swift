@@ -1,6 +1,7 @@
 #if canImport(SwiftUI) && os(macOS)
 import AgencyAPI
 import AgencyModel
+import AgencyProtocol
 import AppKit
 import SwiftUI
 import Testing
@@ -42,7 +43,9 @@ struct UnitsPageCaptureTests {
         /// From now the Access session has ended.
         func endSignIn() { lock.withLock { hasSignInEnded = true } }
 
-        func about() async throws -> About { About(capabilities: ["tickets"]) }
+        /// Whether the node lists the capability that takes priorities, for the detail that decides one.
+        var takesPriorities = false
+        func about() async throws -> About { About(capabilities: takesPriorities ? ["tickets", "prioritize"] : ["tickets"]) }
         func me() async throws -> Me {
             if lock.withLock({ hasSignInEnded }) { throw NodeError.sessionExpired }
             return try JSONDecoder().decode(Me.self, from: Data(#"""
@@ -58,6 +61,7 @@ struct UnitsPageCaptureTests {
                 if let priority { fields.append(#""priority":"\#(priority)","effectivePriority":"\#(priority)""#) }
                 if let inherited { fields.append(#""effectivePriority":"\#(inherited)""#) }
                 if let assignee { fields.append(#""assignee":"\#(assignee)""#) }
+                if ref == "T-101" { fields.append(#""prioritizeWith":"\#(ref)""#) }
                 if let points { fields.append(#""points":\#(points)"#) }
                 let pulls = pull.map { #"[{"repo":"acme/app","number":\#($0),"title":"A change"}]"# } ?? "[]"
                 fields.append(#""pullRequests":\#(pulls)"#)
@@ -341,7 +345,7 @@ struct UnitsPageCaptureTests {
     }
 
     /// The detail of a task of the made-up org, opened over the tab. `without` takes a team's answer out of the read (the team did not answer), so that what shows is the task as it was last read.
-    private func detailView(_ ref: String, without team: String? = nil, isWhole: Bool = true) async throws -> some View {
+    private func detailView(_ ref: String, without team: String? = nil, isWhole: Bool = true, store: TicketsStore? = nil) async throws -> some View {
         let full = try await FakeTickets().orgTickets(org: "acme")
         let task = try #require(UnitTaskItems.items(of: full.teams).tasks.first { $0.ticket.ref == ref })
         let answer = team.map { gone in
@@ -349,7 +353,7 @@ struct UnitsPageCaptureTests {
                 org: full.org, generatedAt: full.generatedAt, teams: full.teams.filter { $0.team != gone }, unavailable: [TicketsUnavailable(team: gone, reason: "the team's node does not answer")]
             )
         } ?? full
-        return UnitTasksView(chart: teamed, tree: UnitTree(units: teamed.units), unit: "product", answer: answer, isWhole: isWhole, opened: task)
+        return UnitTasksView(chart: teamed, tree: UnitTree(units: teamed.units), unit: "product", answer: answer, isWhole: isWhole, opened: task, store: store)
     }
 
     @Test("a task's detail: its text and its properties, beside each other from 1000 points and one under the other below, with what the node left out said as the list says it")
@@ -365,6 +369,58 @@ struct UnitsPageCaptureTests {
                 let kept = capture("units-task-detail-team-unanswered", try await detailView("T-101", without: "app"), scheme: scheme, width: width, height: 620)
                 #expect(isDrawn(kept, x: 20...(Int(width) - 20), y: 20...360), "a team that did not answer is named above, and the task stays as it was last read at \(Int(width)) (\(scheme))")
             }
+        }
+    }
+
+    private struct StandInSigner: DeskSigner {
+        let failure: (any Error)?
+        func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
+            if let failure { throw failure }
+            let envelope = decision.envelope(id: String(format: "%032x", 1), account: "alice", at: Timestamp.string(from: Date()))
+            return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
+        }
+    }
+
+    private struct NotYetSubmitter: DecisionSubmitter {
+        let error: NodeError
+        func submit(_ decision: SignedDecision, org: String, team: String) async throws -> DecisionResult { throw error }
+    }
+
+    @Test("the priority of a task in its detail: a choice where it can be decided, the sentence where it cannot, nothing claimed where it is not known, and the line under it while a decision is kept or when it failed")
+    func taskPriority() async throws {
+        let states = ["choice", "cannot-change", "not-known", "sending", "waiting", "refused", "no-key"]
+        for scheme in schemes {
+            for width in [390, 1180] as [CGFloat] {
+                for name in states {
+                    let source = FakeTickets()
+                    source.takesPriorities = name != "cannot-change"
+                    let submitter = NotYetSubmitter(error: .http(status: name == "refused" ? 403 : 503, message: "the node's own words"))
+                    let signer = StandInSigner(failure: name == "no-key" ? CannotSignError(message: Ja.Key.Unusable.cannotDecide) : nil)
+                    let outbox = DecisionOutbox(storage: MemoryOutboxStorage(), submitter: submitter)
+                    let store = TicketsStore(source: source, signer: signer, outbox: outbox, retry: .never)
+                    if name != "not-known" { await store.refresh() }
+                    let full = try await FakeTickets().orgTickets(org: "acme")
+                    let task = try #require(UnitTaskItems.items(of: full.teams).tasks.first { $0.ticket.ref == "T-101" })
+                    if ["sending", "waiting", "refused", "no-key"].contains(name) {
+                        await store.setPriority(.low, of: task, in: "acme")
+                        if name != "sending" && name != "no-key" { for _ in 0..<300 where outbox.entries.first?.failure == nil { try await Task.sleep(for: .milliseconds(10)) } }
+                    }
+                    let rep = capture("units-task-priority-\(name)", try await detailView("T-101", store: store), scheme: scheme, width: width, height: 560)
+                    #expect(isDrawn(rep, x: 20...(Int(width) - 20), y: 20...360), "the properties at \(Int(width)) (\(name), \(scheme))")
+                }
+            }
+        }
+    }
+
+    @Test("a task opened from a member's page has its way back named for the member, and the detail is drawn as from the list")
+    func taskDetailFromAMember() async throws {
+        let full = try await FakeTickets().orgTickets(org: "acme")
+        let task = try #require(UnitTaskItems.items(of: full.teams).tasks.first { $0.ticket.ref == "T-101" })
+        for scheme in schemes {
+            let start = TaskStart(task: task, backName: "Lead", onLeave: {})
+            let view = UnitTasksView(chart: teamed, tree: UnitTree(units: teamed.units), unit: "product", answer: full, isWhole: true, start: start)
+            let rep = capture("units-task-detail-from-member", view, scheme: scheme, width: 390, height: 560)
+            #expect(isDrawn(rep, x: 20...370, y: 20...360), "the detail is drawn (\(scheme))")
         }
     }
 

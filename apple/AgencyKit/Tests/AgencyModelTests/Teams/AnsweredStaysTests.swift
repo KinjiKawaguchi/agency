@@ -5,7 +5,7 @@ import Testing
 
 /// One source that answers every screen's reads, with an account that has nothing in it (no orgs): what the screens must keep
 /// saying, as the owner's rule says (agency#303, #314), through a refresh under way, a failed one and a cancelled one.
-private final class EmptyAccountSource: OverviewSource, OrgChartSource, EvaluationSource, @unchecked Sendable {
+private final class EmptyAccountSource: OverviewSource, OrgChartSource, @unchecked Sendable {
     enum Mode { case answer, fail, cancel, hold }
 
     private let lock = NSLock()
@@ -29,8 +29,6 @@ private final class EmptyAccountSource: OverviewSource, OrgChartSource, Evaluati
     func teamSnapshot(org: String, team: String) async throws -> TeamSnapshot { throw NodeError.http(status: 404, message: nil) }
     func usage(org: String, team: String, days: Int) async throws -> TokenUsage { throw NodeError.http(status: 404, message: nil) }
     func orgDefinition(org: String) async throws -> OrgDefinition { throw NodeError.http(status: 404, message: nil) }
-    func evaluation(org: String, days: Int) async throws -> Evaluation { throw NodeError.http(status: 404, message: nil) }
-    func effort(org: String, days: Int) async throws -> Effort { throw NodeError.http(status: 404, message: nil) }
     func orgPlans(org: String) async throws -> OrgPlans { throw NodeError.http(status: 404, message: nil) }
     func about() async throws -> About { throw NodeError.http(status: 404, message: nil) }
     func budget(org: String, team: String) async throws -> BudgetStatus { throw NodeError.http(status: 404, message: nil) }
@@ -52,17 +50,9 @@ private struct Screen {
 @Suite("A screen that has answered stays answered")
 struct AnsweredStaysTests {
     private func screens(_ source: EmptyAccountSource) -> [Screen] {
-        let overview = OverviewStore(source: source, retry: .never)
-        let costs = CostsStore(source: source, retry: .never)
         let orgChart = OrgChartStore(source: source, retry: .never)
-        let people = PeopleStore(source: source, retry: .never)
-        let evaluation = EvaluationStore(source: source, retry: .never)
         return [
-            Screen(name: "overview", hasAnswered: { overview.hasAnswered }, isLoading: { overview.loading == .loading }, state: { "\(overview.loading)" }, refresh: { await overview.refresh() }),
-            Screen(name: "costs", hasAnswered: { costs.hasAnswered }, isLoading: { costs.loading == .loading }, state: { "\(costs.loading)" }, refresh: { await costs.refresh() }),
-            Screen(name: "org chart", hasAnswered: { orgChart.hasAnswered }, isLoading: { orgChart.loading == .loading }, state: { "\(orgChart.loading)" }, refresh: { await orgChart.refresh() }),
-            Screen(name: "people", hasAnswered: { people.hasAnswered }, isLoading: { people.loading == .loading }, state: { "\(people.loading)" }, refresh: { await people.refresh() }),
-            Screen(name: "evaluation", hasAnswered: { evaluation.hasAnswered }, isLoading: { evaluation.loading == .loading }, state: { "\(evaluation.loading)" }, refresh: { await evaluation.refresh() }),
+            Screen(name: "org chart", hasAnswered: { orgChart.orgsRead.whole != nil }, isLoading: { orgChart.isReading }, state: { "\(orgChart.orgsRead)" }, refresh: { await orgChart.refresh() }),
         ]
     }
 

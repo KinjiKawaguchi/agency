@@ -28,11 +28,8 @@ public final class ShellRouter {
 
     /// The entries of the tab bar, the rail and the sidebar.
     public var availableTabs: [AppTab] { AppTab.tabs(for: standing) }
-    public var organizationPage: OrganizationPage = .orgChart
     /// The team the desk is asked to show only, until the person clears it or goes to another screen. The desk says whether the account has it.
     public var deskScope: TeamScope?
-    /// The org the evaluation is asked to open on, until the results screen has taken it. The screen says whether the account has it.
-    public var resultsOrg: String?
     /// The unit of an org's tree a link names, until the page of units has taken it. The page says whether the account has it.
     public var unitToOpen: UnitRoute?
     /// The desk item to open on the desk (`<org>:<team>:<request>`), until the desk has taken it.
@@ -72,22 +69,10 @@ public final class ShellRouter {
         if tab == .settings { tab = .desk }
     }
 
-    /// The desk, on one team (a link on the heading of a team of the chart).
+    /// The desk, on one team.
     public func openDesk(on scope: TeamScope) {
         tab = .desk
         deskScope = scope
-    }
-
-    /// The results page of the organization entry, on the evaluation of one org (a link on the heading of a team of the chart).
-    public func openResults(of org: String) {
-        // A viewer who does not have the organization is taken to the desk, and no org is kept for a screen that will not ask for it.
-        guard availableTabs.contains(.organization) else {
-            tab = .desk
-            return
-        }
-        organizationPage = .results
-        tab = .organization
-        resultsOrg = org
     }
 
     /// The page of units of the organization entry, on one unit of an org (the link 組織で見る of a conversation: the unit of a team has the team's id).
@@ -97,9 +82,20 @@ public final class ShellRouter {
             tab = .desk
             return
         }
-        organizationPage = .units
         tab = .organization
         unitToOpen = UnitRoute(org: org, unit: unit)
+    }
+
+    /// The desk on every team (the link of the owner's own page to the requests that wait for their answer).
+    public func openInbox() {
+        tab = .desk
+        deskScope = nil
+    }
+
+    /// The desk, on one request (the link of a member's page that waits for the owner's answer): its key is `<org>:<team>:<request>`.
+    public func openRequest(_ key: String) {
+        tab = .desk
+        openItemID = key
     }
 
     /// Shows every team on the desk again.
@@ -113,9 +109,8 @@ public final class ShellRouter {
         case .desk(let itemID):
             tab = .desk
             openItemID = itemID
-        case .people:
-            organizationPage = .people
-            tab = .organization
+        case .unit(let route):
+            openUnit(org: route.org, unit: route.unit)
         case .devices:
             openSettings(row: .devices)
         }
@@ -129,7 +124,7 @@ public final class ShellRouter {
             openItemID = DeskItem.key(org: request.org, team: request.team, request: request.request)
         case .devices:
             openSettings(row: .devices)
-        case .decision, .recovery, .root, .teamNode:
+        case .decision, .recovery, .root, .teamNode, .inbox:
             tab = .desk
         case .reply(let org, let team, let talkWith):
             openTalk(conversation: ConversationRoute(org: org, team: team, talkWith: talkWith))

@@ -1,9 +1,13 @@
 package agency.android.app.admission
 
+import kotlinx.coroutines.flow.*
+
 import agency.android.client.node.*
 import agency.android.client.pairing.PairingIdentity
 
-internal class ClientHomeNode(private val client: NodeClient) : HomeNode, ConversationHomeNode {
+internal class ClientHomeNode(private val client: NodeClient) : HomeNode, ConversationHomeNode, OrganizationHomeNode {
+    override val organizationSession: StateFlow<Any> = MutableStateFlow<Any>(Any()).asStateFlow()
+    override fun organizations() = client.organizations()
     override fun conversations() = client.conversations()
     override fun inbox() = client.inbox()
     override fun decisionTime() = client.decisionTime()

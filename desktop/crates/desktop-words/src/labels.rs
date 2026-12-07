@@ -248,4 +248,95 @@ impl Words {
         }
     }
 
+    pub const fn background(self) -> &'static str {
+        match self {
+            Self::English => "Background",
+            Self::Japanese => "この判断の背景",
+        }
+    }
+
+    pub const fn about(self) -> &'static str {
+        match self {
+            Self::English => "What it is about",
+            Self::Japanese => "何の話",
+        }
+    }
+
+    pub const fn why_now(self) -> &'static str {
+        match self {
+            Self::English => "Why now",
+            Self::Japanese => "なぜ今",
+        }
+    }
+
+    pub const fn if_nobody_decides(self) -> &'static str {
+        match self {
+            Self::English => "If nobody decides",
+            Self::Japanese => "決めないと",
+        }
+    }
+
+    pub const fn terms(self) -> &'static str {
+        match self {
+            Self::English => "Words",
+            Self::Japanese => "言葉",
+        }
+    }
+
+    pub const fn mock_not_drawn(self) -> &'static str {
+        match self {
+            Self::English => "The mock could not be drawn here. What it shows:",
+            Self::Japanese => "ここではモックを表示できませんでした。内容は次のとおりです。",
+        }
+    }
+
+    pub const fn source(self) -> &'static str {
+        match self {
+            Self::English => "Source",
+            Self::Japanese => "出典",
+        }
+    }
+
+    pub const fn recommended(self) -> &'static str {
+        match self {
+            Self::English => "The author’s pick",
+            Self::Japanese => "起案者のおすすめ",
+        }
+    }
+
+    pub const fn done(self) -> &'static str {
+        match self {
+            Self::English => "(done)",
+            Self::Japanese => "（済み）",
+        }
+    }
+
+    pub const fn to_do(self) -> &'static str {
+        match self {
+            Self::English => "(to do)",
+            Self::Japanese => "（これから）",
+        }
+    }
+
+    pub const fn sign_in_unreachable(self) -> &'static str {
+        match self {
+            Self::English => "The node cannot be reached. Try again in a moment.",
+            Self::Japanese => "ノードに接続できません。少し待って、もう一度試してください。",
+        }
+    }
+
+    pub const fn sign_in_busy(self) -> &'static str {
+        match self {
+            Self::English => "The node is limiting how fast it takes this. Wait a moment, then try again.",
+            Self::Japanese => "ノードが、受け付ける速さを抑えています。少し待って、もう一度試してください。",
+        }
+    }
+
+    pub const fn sign_in_not_accepted(self) -> &'static str {
+        match self {
+            Self::English => "The node did not accept it.",
+            Self::Japanese => "ノードが受け付けませんでした。",
+        }
+    }
+
 }

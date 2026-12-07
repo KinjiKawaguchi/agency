@@ -7,8 +7,6 @@ public protocol OutcomesSource: Sendable {
     func me() async throws -> Me
     func outcomes(org: String, days: Int) async throws -> Outcomes
     func readings(org: String) async throws -> Readings
-    /// The evaluation of the last `days` days, for the cost under the KPIs.
-    func evaluation(org: String, days: Int) async throws -> Evaluation
     func enterNumber(org: String, input: ObservationInput) async throws -> KpiObservation
     func numberHistory(org: String, kpi: String, limit: Int) async throws -> [KpiObservation]
 }
@@ -69,26 +67,29 @@ public struct OrgOutcomes: Equatable, Identifiable, Sendable {
 @MainActor
 @Observable
 public final class OutcomesStore {
-    public enum Loading: Equatable, Sendable {
-        case idle
-        case loading
-        case loaded
-        case failed(String)
-    }
-
     /// The periods to choose from, in days. A number is kept monthly more often than not, so the longest is the default.
     public static let periods = [30, 90]
     public static let defaultDays = 90
 
-    public private(set) var loading: Loading = .idle
+    /// The orgs the owner may read, in the account's order: `loading` until the first read has answered, then the orgs. A refresh under way, a failed one or a cancelled one
+    /// does not take them back (a failed one is the same orgs with `refreshFailed`), so a page that was offered stays offered.
+    public private(set) var read: Reading<[OrgOutcomes], String> = .loading
+    /// Whether a read is under way now.
+    public private(set) var isReading = false
     /// The Access session ended: the sign-in has to run again before anything else works.
     public private(set) var needsSignIn = false
     public private(set) var days = OutcomesStore.defaultDays
-    /// The orgs the owner may read, in the account's order.
-    public private(set) var orgs: [OrgOutcomes] = []
-    /// Whether a read has finished at least once. Set once and never reset, like the desk's: a refresh under way or a
-    /// failed one does not make the page unread again.
-    public private(set) var hasAnswered = false
+    public var orgs: [OrgOutcomes] { read.whole ?? [] }
+    /// Whether a read has finished at least once.
+    public var hasRead: Bool { read.whole != nil }
+    /// Why the last read failed, in words: it never worked, or it did and a refresh failed. `nil` when the last read worked.
+    public var failureReason: String? {
+        switch read {
+        case .unreadable(let failures): failures.first?.why
+        case .complete(_, let refreshFailed): refreshFailed
+        case .loading, .partial: nil
+        }
+    }
     /// Whether the node has let the owner read the numbers of at least one org. The page is offered only then: not while
     /// it loads, not on a refusal, not when the read failed before it ever worked. Once a read worked it stays offered
     /// until a read finishes with every org refusing.
@@ -97,34 +98,20 @@ public final class OutcomesStore {
     /// The history of a KPI the owner has opened, by `org/kpi`: kept only while it is open, in memory like the rest.
     public private(set) var histories: [String: HistoryState] = [:]
 
-    /// What the org's work cost on the days its KPIs are drawn over, by org, for the period shown. An org not in it has not been
-    /// read: its cost is on its way, which is not a cost of nothing. It is read after the numbers are on screen (an evaluation asks
-    /// every team's runtime, which is slow) and again no sooner than `costLifetime` later.
-    public private(set) var costs: [String: OrgCost] = [:]
-
-    /// How long a read cost is kept before a refresh asks again.
-    public static let costLifetime: TimeInterval = 300
-    @ObservationIgnored private var costsReadAt: [String: Date] = [:]
-    /// The cost reads under way, by org: each is the in-flight marker of its org.
-    @ObservationIgnored private var costTasks: [String: Task<Void, Never>] = [:]
-    /// Which period's cost reads the markers belong to; another period starts a new one.
-    @ObservationIgnored private var costGeneration = 0
-    @ObservationIgnored private let now: @Sendable () -> Date
 
     @ObservationIgnored private let source: any OutcomesSource
     @ObservationIgnored private let retry: RetryPolicy
 
-    public init(source: any OutcomesSource, retry: RetryPolicy = .standard, now: @escaping @Sendable () -> Date = { Date() }) {
+    public init(source: any OutcomesSource, retry: RetryPolicy = .standard) {
         self.source = source
         self.retry = retry
-        self.now = now
     }
 
     // MARK: Reading
 
     public func refresh() async {
-        let before = loading
-        loading = .loading
+        isReading = true
+        defer { isReading = false }
         do {
             let me = try await source.me()
             needsSignIn = false
@@ -139,67 +126,20 @@ public final class OutcomesStore {
             }
             // A period chosen meanwhile has its own answer coming; this one is for the old one.
             guard days == self.days else { return }
-            apply(results, before: before)
-            startCostReads()
+            apply(results)
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
             needsSignIn = true
-            loading = .failed(Ja.Desk.signInEnded)
+            read = failed(Ja.Desk.signInEnded)
         } catch is CancellationError {
             // A read that was cancelled says nothing: what was there stays.
-            loading = before
         } catch {
-            loading = .failed(DeskStore.reason(error))
+            read = failed(DeskStore.reason(error))
         }
     }
 
-    /// Starts the read of the cost of each org that needs one, in a task of its own, and returns at once: an evaluation asks every team's
-    /// runtime and is slow, so the numbers and the refresh that brought them are not held back for it. An org whose cost is being read
-    /// is not asked again by a second refresh (the task is its in-flight marker), one whose cost was read lately is not asked either, and
-    /// one whose cost could not be read is asked again. Another period cancels what is under way.
-    private func startCostReads() {
-        let (source, retry, stamp, generation) = (source, retry, now(), costGeneration)
-        for org in orgs where costTasks[org.id] == nil && needsCost(org, at: stamp) {
-            costTasks[org.id] = Task { [weak self] in
-                let cost = await Self.readCost(of: org, source: source, retry: retry)
-                self?.finishCost(of: org.id, cost, generation: generation, at: stamp)
-            }
-        }
-    }
-
-    private func needsCost(_ org: OrgOutcomes, at stamp: Date) -> Bool {
-        // Only a cost that was read is kept: one that could not be read is asked for again.
-        guard case .ready? = costs[org.id], let readAt = costsReadAt[org.id] else { return true }
-        return stamp.timeIntervalSince(readAt) >= Self.costLifetime
-    }
-
-    private func finishCost(of id: String, _ cost: OrgCost?, generation: Int, at stamp: Date) {
-        // A period chosen meanwhile has its own cost coming (and its own markers): what is left of the old one touches nothing.
-        guard generation == costGeneration else { return }
-        costTasks[id] = nil
-        // A read that was cancelled says nothing.
-        guard let cost else { return }
-        costs[id] = cost
-        costsReadAt[id] = stamp
-    }
-
-    /// Waits for the costs that are being read: for a test, or a screen that has to show them before it goes on.
-    public func waitForCosts() async {
-        // A task removes its marker when it finishes.
-        while let task = costTasks.values.first { await task.value }
-    }
-
-    /// `nil` when the read was cancelled, which says nothing.
-    private static func readCost(of org: OrgOutcomes, source: any OutcomesSource, retry: RetryPolicy) async -> OrgCost? {
-        let dates = OutcomeDay.dates(from: org.from, until: org.until)
-        guard !dates.isEmpty else { return .unavailable }
-        do {
-            let evaluation = try await retry.run { try await source.evaluation(org: org.id, days: dates.count) }
-            return .ready(CostOnDays(evaluation: evaluation, dates: dates))
-        } catch is CancellationError {
-            return nil
-        } catch {
-            return .unavailable
-        }
+    /// The orgs after a read that failed: the orgs that were read stay, with the reason, and a read that never worked is unreadable.
+    private func failed(_ reason: String) -> Reading<[OrgOutcomes], String> {
+        read.whole.map { .complete($0, refreshFailed: reason) } ?? .unreadable(failures: [ReadFailure(why: reason)])
     }
 
     /// The key of a KPI's history in `histories`.
@@ -266,11 +206,6 @@ public final class OutcomesStore {
     public func choose(days: Int) async {
         guard Self.periods.contains(days), days != self.days else { return }
         self.days = days
-        costTasks.values.forEach { $0.cancel() }
-        costTasks = [:]
-        costGeneration += 1
-        costs = [:]
-        costsReadAt = [:]
         await refresh()
     }
 
@@ -311,9 +246,8 @@ public final class OutcomesStore {
         do {
             let answer = try await retry.run { try await source.readings(org: id) }
             let kpiOf = Dictionary(kpis.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let teamLabel = Dictionary(org.teams.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
             let today = String(answer.generatedAt.text.prefix(10))
-            return .lines(answer.readings.map { ReadingLine(reading: $0, team: teamLabel[$0.team] ?? $0.team, kpi: kpiOf[$0.kpi], today: today) })
+            return .lines(answer.readings.map { ReadingLine(reading: $0, kpi: kpiOf[$0.kpi], today: today) })
         } catch NodeError.http(404, _), NodeError.http(403, _) {
             return .unavailable
         } catch {
@@ -321,7 +255,7 @@ public final class OutcomesStore {
         }
     }
 
-    private func apply(_ results: [OrgRead], before: Loading) {
+    private func apply(_ results: [OrgRead]) {
         var answers: [OrgOutcomes] = []
         var failure: String?
         var isCancelled = false
@@ -337,22 +271,17 @@ public final class OutcomesStore {
         }
         if isSignInEnded {
             needsSignIn = true
-            loading = .failed(Ja.Desk.signInEnded)
+            read = failed(Ja.Desk.signInEnded)
             return
         }
-        if isCancelled {
-            loading = before
-            return
-        }
+        if isCancelled { return }
         // A read that could not finish for some org says nothing of whether the owner may read, so what is shown stays; the
         // failure is said, over what was read.
         if answers.isEmpty, let failure {
-            loading = .failed(failure)
+            read = failed(failure)
             return
         }
-        orgs = answers
+        read = .complete(answers, refreshFailed: failure)
         isAvailable = !answers.isEmpty
-        hasAnswered = true
-        loading = failure.map { .failed($0) } ?? .loaded
     }
 }

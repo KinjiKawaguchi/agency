@@ -4,21 +4,29 @@ import AgencyModel
 import SwiftUI
 
 /// A person or an agent under a unit: their icon with the state dot the team's view gives them (none when it did not give one, and never idle in its place), their name,
-/// 「責任者」 when they head the place and 「兼務」 when they are drawn here only because they head it, and, for an agent the node says may be written to, the talk bubble.
+/// and, for an agent the node says may be written to, the talk bubble. The row carries no role or affiliation tag: the head of a place is only its first row.
 struct UnitMemberRow: View {
     let member: UnitMember
     let depth: Int
     /// The teams are still being read: a dot that is not there yet is a placeholder, not an absence.
     let isReadingStates: Bool
+    /// Opens the member's page.
+    let onOpen: () -> Void
     let onTalk: (TalkableAgent) -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            icon
-            Text(member.member.label).font(.subheadline).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            if member.isLead { Tag(text: Ja.OrgUnits.head) }
-            if member.isCopy { Tag(text: Ja.OrgUnits.also, color: .secondary) }
-            Spacer(minLength: 0)
+            Button(action: onOpen) {
+                HStack(spacing: 8) {
+                    icon
+                    Text(member.member.label).font(.subheadline).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isLink)
             if let agent = member.talk {
                 IconButton(name: .chat) { onTalk(agent) }
                     .accessibilityLabel(Ja.Talk.talkToAgent(member.member.label))

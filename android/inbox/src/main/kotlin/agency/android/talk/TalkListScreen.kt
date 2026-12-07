@@ -1,5 +1,6 @@
 package agency.android.talk
 
+import agency.android.client.reading.Reading
 import agency.android.client.talk.*
 import agency.android.client.text.shownLabel
 import agency.android.client.text.trimNodeWhitespace
@@ -25,21 +26,22 @@ fun TalkListScreen(state: TalkListState, onQuery: (String) -> Unit, onRetry: () 
     val words = TalkWords.forLanguage(LocalConfiguration.current.locales[0].language)
     var teams by remember { mutableStateOf<Set<UnreadTeam>>(emptySet()) }
     var filtersOpen by remember { mutableStateOf(false) }
-    val agents = state.answer?.agents?.filter { teams.isEmpty() || UnreadTeam(it.org, it.team) in teams }
+    val agents = state.answer.rows?.agents?.filter { teams.isEmpty() || UnreadTeam(it.org, it.team) in teams }
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { TalkListHead(state, words, onQuery, { filtersOpen = !filtersOpen }) }
             if (state.access == TalkAccess.UNAVAILABLE) {
                 item { Text(words.text("unavailable")) }
             } else {
-                if (filtersOpen) item { TalkTeamFilters(state.base, teams, words) { teams = it } }
-                if (teams.isNotEmpty()) item { TalkSelectedTeams(state.base, teams, words) { teams = teams - it } }
+                if (filtersOpen) item { TalkTeamFilters(state.base.rows, teams, words) { teams = it } }
+                if (teams.isNotEmpty()) item { TalkSelectedTeams(state.base.rows, teams, words) { teams = teams - it } }
                 item { TalkListNotices(state, words, onRetry) }
-                if (state.answer == null && state.reading) item { TalkSkeleton() }
+                if (state.answer == Reading.Loading) item { TalkSkeleton() }
                 items(agents.orEmpty(), key = { listOf(it.org, it.team, it.talkWith).joinToString(":") { value -> "${value.length}:$value" } }) { agent ->
                     TalkAgentRow(agent, state.canReadMarks, words) { onOpen(agent.key) }
                 }
-                if (agents?.isEmpty() == true && !state.reading && state.problem == null && state.answer.unavailable.isEmpty()) {
+                // The empty line is true only of a whole answer, with nothing asked after it and no ask failed.
+                if (state.answer is Reading.Complete && agents?.isEmpty() == true && state.asking == null && state.problem == null) {
                     item { Text(words.text(if (trimNodeWhitespace(state.query).isNotEmpty() || teams.isNotEmpty())
                         "head.noMatch" else "empty"), style = MaterialTheme.typography.bodyMedium) }
                 }
@@ -51,7 +53,7 @@ fun TalkListScreen(state: TalkListState, onQuery: (String) -> Unit, onRetry: () 
 @Composable
 private fun TalkListNotices(state: TalkListState, words: TalkWords, onRetry: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.reading && state.answer != null) LinearProgressIndicator(Modifier.fillMaxWidth().semantics {
+        if (state.asking != null && state.answer != Reading.Loading) LinearProgressIndicator(Modifier.fillMaxWidth().semantics {
             contentDescription = words.text(if (trimNodeWhitespace(state.query).isEmpty()) "list" else "searching")
         })
         state.problem?.let {
@@ -62,7 +64,7 @@ private fun TalkListNotices(state: TalkListState, words: TalkWords, onRetry: () 
                 TextButton(onClick = onRetry) { Text(words.text("retry")) }
             }
         }
-        state.answer?.unavailable?.takeIf { it.isNotEmpty() }?.let { unavailable ->
+        (state.answer as? Reading.Partial)?.missing?.map { it.part }?.let { unavailable ->
             Text(words.text("teamsMissing"), style = MaterialTheme.typography.bodySmall)
             unavailable.forEach { team -> Text(words.text("missing", "org" to shownLabel(team.org),
                 "team" to shownLabel(team.team)), style = MaterialTheme.typography.bodySmall) }

@@ -1,0 +1,46 @@
+name: macos
+
+# The Rust tests on macOS, for the two crates that hold code only macOS compiles (`cfg(target_os = "macos")`: the key file's access control list, the
+# keychain stores). No other job runs on macOS, so nothing else tests that code. Only the tests inside the crates run (`--lib`), where that code and its tests
+# live: the integration tests of the node that start a server behind a certificate of their own (agency-node `claim_refused`, `oidc_issuer`, `oidc_provider`)
+# are refused by macOS's certificate check.
+# A pull request runs it through pr-advisory.yml (`area-macos`) when a file named in MACOS_CODE of scripts/ci/pick-checks.py changes. It also runs after each merge
+# to main and every Monday: a macOS runner can wait long, so a push that follows another replaces the run of the one before it (a run of main is for the
+# tip, and the tip holds the earlier merge), and a pull request's run is never cancelled for another's.
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 2 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    # The group is the job's and not the workflow's: a called workflow's group would be read in the caller's name, and a group the caller (pr-advisory.yml) also
+    # holds waits for itself for ever.
+    concurrency:
+      group: macos-${{ github.event_name == 'push' && 'main' || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          shared-key: macos
+      # A test that fails is run once more, as in rust.yml; one that then passes is named in the summary below.
+      - name: Run the tests of the crates that hold macOS code
+        env:
+          FLAKY_REPORT: ${{ runner.temp }}/flaky-macos.txt
+        run: scripts/ci/cargo-test-retry.sh -p agency-node -p agency-adapters --lib --locked
+      - name: Show the tests that passed only on a retry
+        if: always()
+        uses: ./.github/actions/flaky-summary
+        with:
+          name: macos

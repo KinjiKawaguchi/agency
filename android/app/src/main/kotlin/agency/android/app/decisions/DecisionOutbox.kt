@@ -116,7 +116,7 @@ internal class DecisionOutbox(
             val response = send(checked)
             requireCurrent()
             if (response.status in 200..299) DecisionResult.Accepted
-            else decisionHttpFailure(response.status, response.reason, checked.signedAt)
+            else decisionHttpFailure(response.status, response.reason, checked.signedAt, response.retryAfterSeconds)
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (failure: NodeFailure) {
             when (failure.reason) {

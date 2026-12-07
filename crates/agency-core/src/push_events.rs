@@ -3,6 +3,7 @@
 //! once, by its key in the notified list.
 use crate::client::{decision_log, MAX_LOG_LIMIT};
 use crate::devices::pending_requests;
+use crate::error::Result;
 use crate::node::Node;
 use crate::notice::{Notice, NoticeKind};
 use crate::orgs::recovery_takes_effect;
@@ -33,8 +34,8 @@ pub(crate) fn device_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> 
 
 /// The decisions in the log whose state is now `refused`, by decision id. One that was queued and is
 /// refused later is new when it is first seen refused.
-pub(crate) fn decision_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> {
-    decision_log(node, Some(MAX_LOG_LIMIT))
+pub(crate) fn decision_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
+    Ok(decision_log(node, Some(MAX_LOG_LIMIT))?
         .entries
         .into_iter()
         .filter(|entry| matches!(entry.state, DecisionState::Refused { .. }))
@@ -50,39 +51,39 @@ pub(crate) fn decision_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate
                 badge: 0,
             },
         })
-        .collect()
+        .collect())
 }
 
 /// The recoveries that wait in orgs whose root is this node's account, by org and the start's version. A
 /// recovery is told even on a node's first pass, which records the rest unsent: the owner can cancel it only
 /// while it waits.
-pub(crate) fn recovery_candidates(node: &Node) -> Vec<Candidate> {
+pub(crate) fn recovery_candidates(node: &Node) -> Result<Vec<Candidate>> {
     let account = node.account();
-    node.store()
-        .orgs()
-        .into_iter()
-        .filter(|doc| doc.body.root.account == account && doc.body.root.pending.is_some())
-        .map(|doc| Candidate {
+    let mut candidates = vec![];
+    for doc in node.store().read_orgs()? {
+        if doc.body.root.account != account || doc.body.root.pending.is_none() {
+            continue;
+        }
+        candidates.push(Candidate {
             key: format!("recovery/{}/{}", doc.body.org, doc.body.version),
             notice: Notice {
                 kind: NoticeKind::Recovery {
                     org: doc.body.org.clone(),
                     started_at: node
                         .store()
-                        .recovery_started(&doc.body.org, doc.body.version),
-                    takes_effect_at: recovery_takes_effect(node, &doc).map(clock::format),
+                        .recovery_started(&doc.body.org, doc.body.version)?,
+                    takes_effect_at: recovery_takes_effect(node, &doc)?.map(clock::format),
                 },
                 badge: 0,
             },
-        })
-        .collect()
+        });
+    }
+    Ok(candidates)
 }
 
 /// The changes held for the owner's `agency root-sign`, by handle. Each is told once, like a device request.
-pub(crate) fn root_change_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> {
-    let Ok(held) = crate::pending_root::waiting(node) else {
-        return vec![];
-    };
+pub(crate) fn root_change_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
+    let held = crate::pending_root::waiting(node)?;
     let count = |org: &agency_proto::Id| {
         let in_org = held.iter().filter(|one| &one.org == org).count();
         u32::try_from(in_org).unwrap_or(u32::MAX)
@@ -91,7 +92,7 @@ pub(crate) fn root_change_candidates(node: &Node, is_hidden: bool) -> Vec<Candid
         .iter()
         .map(|one| (count(&one.org), one.clone()))
         .collect();
-    counted
+    Ok(counted
         .into_iter()
         .map(|(waiting, one)| Candidate {
             key: format!("root/{}", one.notice_id()),
@@ -105,7 +106,7 @@ pub(crate) fn root_change_candidates(node: &Node, is_hidden: bool) -> Vec<Candid
                 badge: 0,
             },
         })
-        .collect()
+        .collect())
 }
 
 /// How many of the newest replies are candidates: fewer than the keys kept of the kind, so that a reply whose key was
@@ -115,9 +116,9 @@ pub(crate) const REPLIES_CONSIDERED: usize = crate::push::NOTIFIED_KEPT / 2;
 /// The agents' replies to the owner, by team and reply id, the newest `REPLIES_CONSIDERED`. A held reply is told as a
 /// reply: the agent answered, and the conversation shows it held. The notice names the agent by the label its team
 /// gives (none when the node hides titles or does not know it), and never carries the reply's text.
-pub(crate) async fn reply_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> {
+pub(crate) async fn reply_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
     // Oldest first, as `replies_for` gives them.
-    let replies = crate::conversations::replies_for(node);
+    let replies = crate::conversations::replies_for(node)?;
     let newest = replies.len().saturating_sub(REPLIES_CONSIDERED);
     let mut candidates = vec![];
     // Each agent's label is read once a pass, however many of its replies are candidates.
@@ -158,5 +159,5 @@ pub(crate) async fn reply_candidates(node: &Node, is_hidden: bool) -> Vec<Candid
             },
         });
     }
-    candidates
+    Ok(candidates)
 }

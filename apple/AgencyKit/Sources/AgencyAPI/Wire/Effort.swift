@@ -86,10 +86,10 @@ public struct EffortTokens: Decodable, Equatable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
-        input = Int(try container.amount(.input))
-        output = Int(try container.amount(.output))
-        cacheRead = Int(try container.amount(.cacheRead))
-        cacheWrite = Int(try container.amount(.cacheWrite))
+        input = try container.countAmount(.input)
+        output = try container.countAmount(.output)
+        cacheRead = try container.countAmount(.cacheRead)
+        cacheWrite = try container.countAmount(.cacheWrite)
     }
 }
 
@@ -180,7 +180,7 @@ public struct OrgPlans: Decodable, Equatable, Sendable {
     }
 
     private static func isCount(_ value: Double) -> Int? {
-        value >= 0 && value == value.rounded() && value.isFinite ? Int(value) : nil
+        Int(exactly: value).flatMap { WireNumber.isCount($0) ? $0 : nil }
     }
 
     private static func valid(_ plan: Plan) -> TeamPlan? {
@@ -190,7 +190,7 @@ public struct OrgPlans: Decodable, Equatable, Sendable {
             guard let share = allocation[type.rawValue].flatMap(isCount) else { return nil }
             shares[type] = share
         }
-        guard shares.values.reduce(0, +) == 100 else { return nil }
+        guard WireNumber.sum(shares.values) == 100 else { return nil }
         return TeamPlan(allocation: shares, weeklyBudgetUsd: budget)
     }
 }

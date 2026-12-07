@@ -1,5 +1,7 @@
 package agency.android.talk.conversation
 
+import agency.android.client.reading.Failure as ReadFailure
+import agency.android.client.reading.Reading
 import agency.android.client.talk.*
 import agency.android.talk.TalkAccess
 import kotlinx.coroutines.*
@@ -7,13 +9,24 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class ConversationProblem { READ, NOT_FOUND }
+
+/** The conversation as the node answered it: not yet, failed, or whole. */
+typealias ConversationRead = Reading<Conversation, Nothing>
+
+/**
+ * [read] is what the node answered; [asking] says a read is on its way, with the earlier answer kept meanwhile, and
+ * [problem] why the last read failed, with the earlier answer kept when there is one.
+ */
 data class ConversationState(
     val access: TalkAccess = TalkAccess.AVAILABLE,
-    val conversation: Conversation? = null,
-    val reading: Boolean = true,
+    val read: ConversationRead = Reading.Loading,
+    val asking: Boolean = false,
     val problem: ConversationProblem? = null,
     val unread: Long? = null,
-)
+) {
+    /** The conversation, once the node answered it whole: never a stand-in while it is read or after it failed. */
+    val conversation: Conversation? get() = (read as? Reading.Complete)?.value
+}
 
 /** One selected conversation; visibility, not fetching, permits a read mark. UI dispatcher only. */
 class ConversationSession internal constructor(
@@ -27,7 +40,7 @@ class ConversationSession internal constructor(
     private val onDenied: () -> Unit,
     private val marks: ReadMarkGate = ReadMarkGate(),
 ) : AutoCloseable {
-    internal constructor(client: ConversationClient, key: ConversationKey, scope: CoroutineScope,
+    internal constructor(client: Conversations, key: ConversationKey, scope: CoroutineScope,
         onUnread: (Long) -> Unit, onDenied: () -> Unit, marks: ReadMarkGate = ReadMarkGate(),
     ) : this(key, ConversationState(access = when {
         client.isGuest -> TalkAccess.HIDDEN
@@ -55,13 +68,13 @@ class ConversationSession internal constructor(
         val turn = ++readTurn
         readJob?.cancel()
         attempted = acknowledged
-        mutable.value = state.value.copy(reading = true, problem = null)
+        mutable.value = state.value.copy(asking = true, problem = null)
         readJob = scope.launch {
             try {
                 val answer = read()
                 if (turn != readTurn) return@launch
                 require(answer.key == key)
-                mutable.value = state.value.copy(conversation = answer, reading = false)
+                mutable.value = state.value.copy(read = Reading.Complete(answer), asking = false)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { if (turn == readTurn) failed(error) }
         }
@@ -69,7 +82,7 @@ class ConversationSession internal constructor(
 
     fun visible(ids: Set<String>) {
         visibleIds = ids.toSet()
-        if (!canMark || state.value.access != TalkAccess.AVAILABLE || state.value.reading) return
+        if (!canMark || state.value.access != TalkAccess.AVAILABLE || state.value.asking) return
         val answer = state.value.conversation?.takeIf { it.readAt != null } ?: return
         val entries = answer.entries
         val candidate = entries.lastOrNull { it.id in ids && it.kind in setOf("message", "reply", "held") } ?: return
@@ -114,15 +127,17 @@ class ConversationSession internal constructor(
         if (marking) return
         val missing = error is ConversationHttpFailure && error.status == 404
         if (missing) { desired = null; markJob?.cancel(); markJob = null; life++ }
-        mutable.value = state.value.copy(reading = false,
-            conversation = if (missing) null else state.value.conversation,
-            problem = if (missing) ConversationProblem.NOT_FOUND else ConversationProblem.READ)
+        val problem = if (missing) ConversationProblem.NOT_FOUND else ConversationProblem.READ
+        // A conversation the node no longer has, or none read yet, is unreadable, by the problem's name only.
+        val kept = state.value.read.takeIf { !missing && it is Reading.Complete }
+        mutable.value = state.value.copy(asking = false, problem = problem,
+            read = kept ?: Reading.Unreadable(listOf(ReadFailure(problem.name))))
     }
 
     override fun close() {
         readTurn++; life++
         readJob?.cancel(); markJob?.cancel()
         desired = null; visibleIds = emptySet()
-        mutable.value = ConversationState(access = TalkAccess.HIDDEN, reading = false)
+        mutable.value = ConversationState(access = TalkAccess.HIDDEN)
     }
 }

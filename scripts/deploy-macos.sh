@@ -53,7 +53,7 @@ fail() { echo "deploy: $*" >&2; exit 1; }
 [ -f "$dir/config.json" ] || fail "$dir has no config.json"
 agency="$(cd "$(dirname "$agency")" 2>/dev/null && pwd -P)/$(basename "$agency")" || fail "the directory of $agency does not exist"
 if [ -z "$url" ]; then
-  listen="$(sed -n 's/.*"listen"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$dir/config.json" | head -n 1)"
+  listen="$(sed -n 's/.*"listen"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$dir/config.json" | sed -n 1p)"
   [ -n "$listen" ] || fail "cannot read \"listen\" from $dir/config.json; give --url"
   url="http://$listen"
 fi
@@ -67,7 +67,7 @@ scratch=""
 trap 'rm -rf "$lock" "$scratch"' EXIT
 scratch="$(mktemp -d "$agency.deploy.XXXXXX")"
 
-job_pid() { launchctl print "$target" 2>/dev/null | sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\)$/\1/p' | head -n 1; }
+job_pid() { launchctl print "$target" 2>/dev/null | sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\)$/\1/p' | sed -n 1p; }
 answers() { curl -sf --max-time 3 -o /dev/null "$url/api/me"; }
 
 # Restarts the job and waits for the node to answer and to keep running. Returns 1 with the reason on

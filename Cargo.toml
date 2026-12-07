@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/agency-proto", "crates/agency-core", "crates/agency-adapters", "crates/agency-node"]
+members = ["crates/agency-proto", "crates/agency-core", "crates/agency-adapters", "crates/agency-node", "crates/agency-node-test-list"]
 
 [workspace.package]
 edition = "2021"
-version = "0.7.0"
+version = "0.11.0"
 license = "MIT OR Apache-2.0"
 publish = false
 
@@ -37,6 +37,9 @@ hmac = "0.13"
 rust-embed = "8"
 # http2: APNs accepts only HTTP/2.
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls", "http2"] }
+# Already in the tree through tokio: a plugin's command is started with no descriptor but its standard ones.
+libc = "0.2"
+rustix = { version = "1", default-features = false, features = ["std", "process"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Property tests: a rule checked over generated inputs, shrunk to the smallest that breaks it (#2013).

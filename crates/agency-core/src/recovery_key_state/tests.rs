@@ -37,10 +37,11 @@ fn chain() -> BTreeMap<u64, SignedOrg> {
 /// The state of version `latest`, with this node keeping the versions from `first_kept` on.
 fn state_from(kept: &BTreeMap<u64, SignedOrg>, latest: u64, first_kept: u64) -> RecoveryKeyState {
     state_of(&kept[&latest], |version| {
-        (first_kept..=latest)
+        Ok((first_kept..=latest)
             .contains(&version)
-            .then(|| kept[&version].clone())
+            .then(|| kept[&version].clone()))
     })
+    .unwrap()
 }
 
 #[test]
@@ -120,4 +121,21 @@ fn a_key_that_the_first_version_has_is_dated_by_it_when_this_node_keeps_that_ver
         None,
         "a node that keeps from 2 cannot tell that 2 did not set it"
     );
+}
+
+#[test]
+fn a_version_that_cannot_be_read_is_an_error_whichever_search_reads_it() {
+    let kept = chain();
+    for unreadable in 1..=4 {
+        let state = state_of(&kept[&5], |version| {
+            if version == unreadable {
+                Err(crate::Error::internal(
+                    "000000.json of this node could not be read",
+                ))
+            } else {
+                Ok(Some(kept[&version].clone()))
+            }
+        });
+        assert!(state.is_err(), "version {unreadable}: {state:?}");
+    }
 }

@@ -124,5 +124,7 @@ class InboxListTest {
         assertEquals("1 post", words.count("card.posts", 1))
         assertEquals("3 posts", words.count("card.posts", 3))
         assertEquals("投稿 3 件", InboxWords.forLanguage("ja").count("card.posts", 3))
+        assertEquals("1 request matches.", words.text("applied.matching.one", "shown" to 1))
+        assertEquals("条件に合うリクエスト 1 件", InboxWords.forLanguage("ja").text("applied.matching.one", "shown" to 1))
     }
 }

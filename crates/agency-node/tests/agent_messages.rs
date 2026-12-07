@@ -188,7 +188,7 @@ async fn a_notice_is_taken_only_for_what_the_senders_team_node_gives_back() {
         "the sender's team is the addressee's own"
     );
     assert!(app.lock().unwrap().agent_messages.is_empty());
-    assert!(!alice.node.store().is_message_taken(&forged));
+    assert!(!alice.node.store().is_message_taken(&forged).unwrap());
 
     let (status, said) = notice(&bob, &alice, "web", &kept.id).await;
     assert_eq!(
@@ -453,6 +453,38 @@ async fn a_notice_told_again_after_the_message_was_taken_is_a_duplicate() {
     assert_eq!(app.lock().unwrap().agent_messages.len(), 1);
 }
 
+#[tokio::test]
+async fn a_record_of_taken_messages_that_cannot_be_read_takes_no_copy_and_is_not_written_over() {
+    let (alice, app, bob, _) = two_teams().await;
+    let Sent::Taken(message) = send(&bob.node, &id("acme"), review("hi")).await.unwrap() else {
+        panic!("taken")
+    };
+    tick(&[&alice, &bob]);
+    let path = alice.data_dir().join("messages-taken.json");
+    let good = std::fs::read_to_string(&path).unwrap();
+    let broken = "{ not a record of ids";
+    std::fs::write(&path, broken).unwrap();
+
+    let (status, said) = notice(&bob, &alice, "web", &message).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "a copy is not taken as a first one: {said}");
+    tick(&[&alice, &bob]);
+    let other = send(&bob.node, &id("acme"), review("and this"))
+        .await
+        .unwrap();
+    assert!(
+        matches!(other, Sent::Queued(_)),
+        "the addressee's node refused it, so it waits: {other:?}"
+    );
+
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    assert_eq!(app.lock().unwrap().agent_messages.len(), 1, "nothing was handed again");
+
+    std::fs::write(&path, good).unwrap();
+    tick(&[&alice, &bob]);
+    let (status, said) = notice(&bob, &alice, "web", &message).await;
+    assert_eq!((status, said["duplicate"].as_bool()), (StatusCode::OK, Some(true)), "{said}");
+}
+
 /// A node at the address the definition gives `web` that answers every read with what `serves` holds, whatever it is
 /// asked.
 async fn serving() -> (String, Arc<Mutex<String>>) {
@@ -543,7 +575,7 @@ async fn a_message_read_back_that_differs_from_the_notice_in_one_field_is_refuse
             "{field}"
         );
         assert!(app.lock().unwrap().agent_messages.is_empty(), "{field}");
-        assert!(!alice.node.store().is_message_taken(&named), "{field}");
+        assert!(!alice.node.store().is_message_taken(&named).unwrap(), "{field}");
     }
     // The same node serving the message the notice names is taken: the refusals above are the one field's.
     *serves.lock().unwrap() = serde_json::to_string(&exact).unwrap();
@@ -564,7 +596,7 @@ async fn a_runtime_that_cannot_take_it_now_lets_the_id_go_so_a_new_notice_is_tak
         panic!("queued while the runtime cannot take it")
     };
     assert!(
-        !alice.node.store().is_message_taken(&message),
+        !alice.node.store().is_message_taken(&message).unwrap(),
         "the id is let go"
     );
     assert_eq!(sent_state(&bob, &message), SentState::Queued);
@@ -770,5 +802,17 @@ async fn a_copy_of_a_refused_message_is_a_duplicate_and_not_told_again() {
         (StatusCode::OK, Some(true)),
         "{said}"
     );
+    assert!(app.lock().unwrap().agent_messages.is_empty());
+}
+
+#[tokio::test]
+async fn a_team_that_moved_away_takes_no_notice_of_an_agent_message() {
+    let (alice, app, bob, _) = two_teams().await;
+    let kept = kept_on(&bob, "app", &bob.node.now_text(), 40);
+    agency_core::orgs::move_team(&alice.node, &id("acme"), &id("app"), "http://127.0.0.1:9".into())
+        .unwrap();
+    let (status, said) = notice(&bob, &alice, "web", &kept.id).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{said}");
+    assert!(said["error"].as_str().unwrap().contains("http://127.0.0.1:9"), "{said}");
     assert!(app.lock().unwrap().agent_messages.is_empty());
 }

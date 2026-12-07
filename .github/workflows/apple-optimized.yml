@@ -1,0 +1,67 @@
+name: apple-optimized
+
+# The tests of the iPhone app's package in the optimizer's build, kept off pull requests and merge trains (a pull request runs the debug build, apple.yml): a crash that only
+# the optimized build has (the 0.3.1 app ended at launch on a method passed on unapplied) shows here and not in the debug run. It runs after a push to main that changes the
+# package or what its tests read, each night, and by hand. This runs on Linux, so it cannot see what only the Apple compiler does; the same command on a Mac does, and
+# `docs/apple.md` says to run it there before an Apple release is cut. A failed run on main opens an issue for the iPhone app (area:apple), or comments on the one still open.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apple/**
+      - testdata/**
+      - web/src/i18n/**
+      - .github/workflows/apple-optimized.yml
+  schedule:
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # After a push to main only the newest commit is tested: a train puts several commits on main at once, and a newer push cancels the run of the one before it,
+  # which the tree of the newer one holds. A night's run, a run by hand and a call by another workflow are verdicts on their commit: each has the commit's group
+  # and a push does not cancel it.
+  group: apple-optimized-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'apple-optimized' && 'main' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'apple-optimized' }}
+
+jobs:
+  optimized:
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apple/AgencyKit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift test -c release -Xswiftc -enable-testing
+
+  report:
+    needs: optimized
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue for the iPhone app, or comment on the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          export TITLE='apple: the optimized-build tests failed on main'
+          body="The tests of the iPhone app's package in the optimizer's build failed on main ($EVENT, commit $SHA). Run: $RUN_URL"
+          number=$(gh issue list --repo "$REPO" --state open --label area:apple --search "in:title \"$TITLE\"" --json number,title \
+            --jq '.[] | select(.title == env.TITLE) | .number' | head -1)
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$TITLE" --label area:apple --body "$body"
+          fi

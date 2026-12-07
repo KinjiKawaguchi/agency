@@ -51,6 +51,7 @@ fn entry(kind: ConversationEntryKind, member: &str, to: &str) -> ConversationEnt
         message: None,
         in_reply_to: vec![],
         text: None,
+        refused_because: None,
     }
 }
 
@@ -264,4 +265,79 @@ fn reads_keep_two_seconds_apart_and_back_off_after_failures() {
     assert_eq!(due_wait(Cadence::Recent, Some(59), 0), None);
     assert_eq!(due_wait(Cadence::Recent, Some(60), 0), Some(0));
     assert_eq!(due_wait(Cadence::Quiet, None, 0), None);
+}
+
+/// The lifecycle of a message under any feed (agency#2762). Proved over feeds of up to 12 entries about 3 messages, each
+/// delivered, expired or refused, with any reason text: a message leaves `queued` at most once, to the state of the first
+/// entry about it, and never moves again; a refused one keeps only the node's words, a protocol word at most. Assumed: the
+/// feed passed `ConversationFeed::check` (its shape is not what is proved here) and each entry names the member and the
+/// agent the message was handed to (`handed`, tested above).
+mod lifecycle {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn state_entry() -> impl Strategy<Value = (u8, ConversationEntryKind, Option<String>)> {
+        (
+            1u8..=3,
+            prop_oneof![
+                Just(ConversationEntryKind::Delivered),
+                Just(ConversationEntryKind::Expired),
+                Just(ConversationEntryKind::Refused),
+            ],
+            prop::option::of(prop_oneof![
+                Just("custody".to_owned()),
+                Just("signature".to_owned()),
+                "[a-z ]{1,40}",
+            ]),
+        )
+    }
+
+    fn state_of_kind(kind: ConversationEntryKind) -> MessageState {
+        match kind {
+            ConversationEntryKind::Delivered => MessageState::Delivered,
+            ConversationEntryKind::Expired => MessageState::Expired,
+            _ => MessageState::Refused,
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn a_message_leaves_waiting_once_to_the_first_state_said_of_it(
+            said in prop::collection::vec(state_entry(), 0..=12),
+        ) {
+            let records: Vec<_> = (1..=3).map(|n| message("owner", "lead", n, MessageState::Queued, 5)).collect();
+            let entries: Vec<_> = said
+                .iter()
+                .enumerate()
+                .map(|(at, (n, kind, because))| ConversationEntry {
+                    id: format!("e-{at}"),
+                    message: Some(mid(*n)),
+                    refused_because: (*kind == ConversationEntryKind::Refused).then(|| because.clone()).flatten(),
+                    ..entry(*kind, "owner", "lead")
+                })
+                .collect();
+            // One page at a time, as the node reads them, and all at once: the end is the same.
+            let paged = entries.iter().fold(records.clone(), |kept, one| merge_runtime(kept, std::slice::from_ref(one), now()).records);
+            let whole = merge_runtime(records, &entries, now()).records;
+            for kept in [&paged, &whole] {
+                for n in 1..=3u8 {
+                    let first = said.iter().find(|(m, ..)| *m == n);
+                    let expected = first.map_or(MessageState::Queued, |(_, kind, _)| state_of_kind(*kind));
+                    prop_assert_eq!(state_of(kept, n), expected, "message {}", n);
+                    let reason = kept.iter().find_map(|record| match &record.entry {
+                        RecordEntry::Message { id, reason, .. } if id == &mid(n) => Some(reason.clone()),
+                        _ => None,
+                    }).flatten();
+                    let words = first.filter(|(_, kind, _)| *kind == ConversationEntryKind::Refused).map(|(_, _, because)| {
+                        crate::conversations::refusal::runtime_refused(because.as_deref())
+                    });
+                    prop_assert_eq!(&reason, &words, "message {}", n);
+                    if let Some(reason) = &reason {
+                        let word = reason.strip_prefix("the team's runtime refused the message").unwrap_or("?");
+                        prop_assert!(word.is_empty() || crate::conversations::refusal::RUNTIME_REASONS.iter().any(|known| word == format!(": {known}")), "{}", reason);
+                    }
+                }
+            }
+        }
+    }
 }

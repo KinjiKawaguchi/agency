@@ -22,6 +22,11 @@ pub struct FederationConfig {
     /// reaches it. Empty by default, so the node answers no one.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub funding_readers: Vec<FundingReader>,
+    /// Take, write and connect to a team's node at an address that is not on the public internet (loopback, private,
+    /// link-local, unspecified). Off by default: for tests and a network of nodes on one LAN. A version signed by an
+    /// agent's unit key never places a team there, whatever this says.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub allow_local_origins: bool,
 }
 
 /// One reader of this node's funding: a member of an org, with the fingerprint of the account key the org's definition
@@ -57,6 +62,14 @@ fn is_fingerprint(text: &str) -> bool {
 }
 
 impl FederationConfig {
+    /// These settings with `allowLocalOrigins` on.
+    pub fn with_local_origins(self) -> Self {
+        Self {
+            allow_local_origins: true,
+            ..self
+        }
+    }
+
     pub fn is_default(&self) -> bool {
         *self == Self::default()
     }

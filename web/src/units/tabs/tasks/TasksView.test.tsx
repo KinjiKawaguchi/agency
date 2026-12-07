@@ -495,8 +495,8 @@ describe('the board', () => {
   })
 })
 
-const NOW = Date.now()
-const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
+// Read when it is called, not once when the file is loaded: a test that starts late on a busy machine would be drawn a minute older than the minutes it names.
+const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
 const EVENTS: ActivityEvent[] = [
   { id: 'e-1', at: ago(50), kind: 'statusChanged', ref: 'app#13', title: 'Ask for a passkey on the sign-in page', from: 'next', to: 'inProgress', epic: 'app#10' },
   { id: 'e-2', at: ago(20), kind: 'prOpened', ref: 'acme/app#41', title: 'feat(web): ask for a passkey', by: 'bob', issue: 'app#13', epic: 'app#10' },
@@ -791,6 +791,26 @@ describe('what the node has not said yet', () => {
     expect(screen.queryByText(/What counts now is the project/)).not.toBeInTheDocument()
   })
 
+  it('offers to clear the own priority of a task in a project as taking the project’s', async () => {
+    const user = userEvent.setup()
+    const team = answer.teams[0] as OrgTicketsAnswer['teams'][number]
+    const withOwn = (one: ShownTicket): ShownTicket => (one.ref === 'app#13' ? { ...one, priority: 'low', effectivePriority: 'low' } : one)
+    show(oneTeam, 'top', { ...answer, teams: [{ ...team, epics: team.epics.map((epic) => ({ ...epic, children: epic.children.map(withOwn) })) }] }, 'en', [], { prioritize: true })
+    await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+    const inProject = await screen.findByRole('combobox', { name: 'Priority' })
+    await waitFor(() => expect(inProject).toHaveValue('low'))
+    expect(within(inProject).getAllByRole('option').at(-1)).toHaveTextContent(/^Clear it \(take the project’s\)$/)
+  })
+
+  it('offers to clear the own priority of a task in no project as clearing it, since there is nothing to take', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { prioritize: true })
+    await user.click(rowsOf(section('Tasks that are backlog'))[1] as HTMLElement)
+    const choice = await screen.findByRole('combobox', { name: 'Priority' })
+    await waitFor(() => expect(choice).toHaveValue('deferred'))
+    expect(within(choice).getAllByRole('option').at(-1)).toHaveTextContent(/^Clear it$/)
+  })
+
   it('draws no team line on a card of a board of one team', async () => {
     const user = userEvent.setup()
     show(oneTeam, 'top')
@@ -811,6 +831,13 @@ describe('the priority of a project in its detail', () => {
   it('is a choice where the board gave the project a target and the node takes priorities', async () => {
     const properties = await openProject({ prioritize: true })
     expect(await properties.findByRole('combobox', { name: 'Priority' })).toHaveValue('high')
+  })
+
+  it('offers to clear the project’s own priority as clearing it: a project has nothing above it to take', async () => {
+    const properties = await openProject({ prioritize: true })
+    const choice = await properties.findByRole('combobox', { name: 'Priority' })
+    await waitFor(() => expect(choice).toBeEnabled())
+    expect(within(choice).getAllByRole('option').at(-1)).toHaveTextContent(/^Clear it$/)
   })
 
   it('sends the pick for the project’s own target, in the org and the team that report it', async () => {

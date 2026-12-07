@@ -119,6 +119,25 @@ extension DeskStoreTests {
         #expect(store.draft(for: entry.itemID) == DeskDraft(), "nothing is kept under the priority's key")
     }
 
+    @Test("a new task that the node refused and the owner lets go of gives the desk no draft back: it answers no request of the pile")
+    func discardedNewTaskLeavesNoDraft() throws {
+        let store = makeStore()
+        let envelope = DecisionEnvelope(
+            id: String(repeating: "c", count: 32), kind: .createTicket, org: "acme", team: "app", target: "app#1", text: "Fix the link", choice: "high",
+            account: "alice", at: "2026-11-24T12:00:00Z"
+        )
+        var entry = PendingDecision(
+            itemID: PendingDecision.newTicketItemID(org: "acme", team: "app", id: envelope.id),
+            signed: SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: "Fix the link", choiceLabel: "高"),
+            isComment: false, createdAt: Date(timeIntervalSince1970: 0)
+        )
+        entry.failedForTest(PendingDecision.Failure(reason: "refused", isFinal: true, status: 403))
+        try store.outbox.keep(entry)
+        store.discardDecision(entry.id)
+        #expect(store.outbox.entries.isEmpty)
+        #expect(store.draft(for: entry.itemID) == DeskDraft(), "nothing is kept under the new task's key")
+    }
+
     private func log(_ state: String, target: String = "r-1") -> DecisionLog {
         let json = """
         {"entries":[{"choice":"a","decidedAt":"2026-11-27T10:00:00Z","id":"env-1","kind":"answer","org":"acme","state":\(state),
@@ -179,6 +198,19 @@ extension DeskStoreTests {
         #expect(store.sendFailures[first] == nil)
     }
 
+    @Test("a cancelled confirmation says nothing and keeps the draft; a locked Face ID says what to do")
+    func signCancelledOrLocked() async {
+        let store = makeStore()
+        await store.refresh()
+        store.setText("keep me", for: first)
+        sender.set(failure: SigningFailure.cancelled)
+        await store.send(.answer("keep me"), for: first)
+        #expect(store.sendFailures[first] == nil && store.draft(for: first).text == "keep me" && store.outbox.entries.isEmpty && store.sending.isEmpty)
+        sender.set(failure: SigningFailure.biometryLocked(.touchID, .iPhone))
+        await store.send(.answer("keep me"), for: first)
+        #expect(store.sendFailures[first] == Ja.Failure.biometryLocked(biometry: "Touch ID", device: "iPhone") && store.draft(for: first).text == "keep me")
+    }
+
     @Test("a decision that cannot be written to the device is not accepted: the draft stays and the item stays")
     func notKept() async {
         let store = makeStore()
@@ -199,6 +231,8 @@ extension DeskStoreTests {
         await store.send(.answer("x"), for: first)
         #expect(store.needsSignIn)
         #expect(store.draft(for: first).text == "x")
+        #expect(store.sendFailures[first] == Ja.Outbox.signInEndedUnsent, "nothing was signed or kept, so it promises no send: the owner decides again")
+        #expect(store.outbox.entries.isEmpty, "nothing is kept to be sent after the sign-in")
     }
 
     @Test("a reply the request does not allow is refused before anything is signed")

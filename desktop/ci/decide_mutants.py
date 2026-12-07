@@ -1,0 +1,108 @@
+"""Break each deciding line of desktop-decide (#2138, slice 1) and require the test that protects it to fail."""
+import os
+import pathlib
+import subprocess
+
+assert os.environ.get("CI") == "true", "Desktop tests run in GitHub CI only"
+root = pathlib.Path(__file__).resolve().parents[1]
+source = root / "crates" / "desktop-decide" / "src"
+output = root / "artifacts"
+output.mkdir(exist_ok=True)
+
+NO_DOCUMENT = "stage: reviewing(Some(Notice::NoDocument(why))),"
+NOT_SENT = "stage: reviewing(Some(Notice::NotSent(why))),"
+EMPTIED = "\n                    draft: Draft::default(),"
+
+# (name, file, [(deciding text, replacement), ...], test): every edit of a case is applied together.
+cases = [
+    ("silent", "provider.rs", [("silent: false,", "silent: true,")],
+     "one_send_asks_the_provider_once_and_never_silently"),
+    ("asked-once", "deciding.rs",
+     [("let stage = Stage::AwaitingPresence {\n                    prepared,\n                    is_stale: false,\n                };",
+       "let stage = Stage::Prepared(prepared);")],
+     "a_prepared_decision_gives_its_request_once"),
+    ("no-retry", "deciding.rs",
+     [("match complete(prepared, outcome) {", "match complete(prepared.clone(), outcome) {"),
+      (NO_DOCUMENT, "stage: Stage::Prepared(prepared),")],
+     "no_answer_but_a_signature_signs_or_sends_anything_and_none_is_retried"),
+    ("confirm-first", "deciding.rs",
+     [("Ok(prepared) if confirmation == Confirmation::Ask || self.is_confirmation_forced => {",
+       "Ok(prepared) if false => {")],
+     "the_confirmation_asks_nothing_until_confirmed_and_a_cancel_asks_nothing"),
+    ("digest-once", "provider.rs",
+     [("Sha256::digest(prepared.signing_text()).into()", "Sha256::digest(Sha256::digest(prepared.signing_text())).into()")],
+     "the_digest_is_one_sha256_of_the_signed_text"),
+    ("kind-line", "prepare.rs", [("const KIND: Kind = Kind::Envelope;", "const KIND: Kind = Kind::Message;")],
+     "the_provider_signs_the_reviewed_envelope"),
+    ("low-s", "complete.rs", [("signature.normalize_s().to_bytes()", "signature.to_bytes()")],
+     "a_high_s_signature_still_gives_a_document_with_the_low_s"),
+    ("comment", "prepare.rs", [("SendKind::Comment => None,", "SendKind::Comment => draft.choice.clone(),")],
+     "a_comment_never_carries_an_option"),
+    ("unknown-option", "prepare.rs",
+     [("Some(key) if !decidable.option_keys", "Some(key) if false && !decidable.option_keys")],
+     "deciding_takes_one_of_the_requests_options"),
+    ("need-option", "prepare.rs",
+     [("None if send == SendKind::Decide &&", "None if false && send == SendKind::Decide &&")],
+     "deciding_takes_one_of_the_requests_options"),
+    ("not-a-decision", "prepare.rs",
+     [("if !matches!(kind, EnvelopeKind::Answer | EnvelopeKind::Judge) {", "if false {")],
+     "deciding_takes_one_of_the_requests_options"),
+    ("held", "deciding.rs", [("_ if is_changed => Stage::Held,", "_ if false => Stage::Held,")],
+     "a_rewritten_explanation_before_the_check_drops_the_prepared_decision"),
+    ("forced-confirmation", "deciding.rs", [(" || self.is_confirmation_forced", "")],
+     "a_rewritten_explanation_before_the_check_drops_the_prepared_decision"),
+    ("stale-marked", "deciding.rs", [("is_stale: is_stale || is_changed", "is_stale")],
+     "a_rewritten_explanation_during_the_check_sends_nothing_even_when_signed"),
+    ("stale-dropped", "deciding.rs",
+     [("Stage::AwaitingPresence { is_stale: true, .. } => Self {",
+       "Stage::AwaitingPresence { is_stale: true, .. } if false => Self {")],
+     "a_rewritten_explanation_during_the_check_sends_nothing_even_when_signed"),
+    ("held-after-send", "deciding.rs",
+     [("(Stage::Sending(_), Err(_)) if !is_read => Self {", "(Stage::Sending(_), Err(_)) if false => Self {")],
+     "a_send_not_taken_after_a_rewrite_holds_the_box_for_the_new_explanation"),
+    ("held-on-poll", "deciding.rs",
+     [("Stage::Held if !is_changed => Stage::Reviewing { notice: None },", "Stage::Held => Stage::Reviewing { notice: None },")],
+     "a_second_read_of_the_same_rewrite_keeps_the_box_held"),
+    ("forced-spent-on-show", "deciding.rs",
+     [("stage: Stage::Confirming(prepared),", "stage: Stage::Confirming(prepared),\n                    is_confirmation_forced: false,")],
+     "a_confirmation_asked_by_a_rewrite_is_spent_only_by_confirming"),
+    ("forced-kept", "deciding.rs",
+     [("stage: Stage::Prepared(prepared),\n                is_confirmation_forced: false,", "stage: Stage::Prepared(prepared),")],
+     "a_confirmation_asked_by_a_rewrite_is_spent_only_by_confirming"),
+    ("edit-guard", "deciding.rs",
+     [("Stage::Reviewing { .. } | Stage::Held => Self { draft, ..self },", "_ => Self { draft, ..self },")],
+     "nothing_typed_while_the_box_is_closed_changes_what_was_written"),
+    ("gone", "deciding.rs", [("stage: Stage::Gone,", "stage: self.stage,")],
+     "a_request_gone_during_the_check_sends_nothing"),
+    ("draft-cancel", "deciding.rs", [("stage: reviewing(notice),", "stage: reviewing(notice)," + EMPTIED)],
+     "a_cancel_or_a_failure_keeps_what_was_written"),
+    ("draft-unsigned", "deciding.rs", [(NO_DOCUMENT, NO_DOCUMENT + EMPTIED)],
+     "a_cancel_or_a_failure_keeps_what_was_written"),
+    ("draft-not-sent", "deciding.rs", [(NOT_SENT, NOT_SENT + EMPTIED)],
+     "a_cancel_or_a_failure_keeps_what_was_written"),
+]
+
+
+def run_case(case):
+    name, file, edits, test = case
+    path = source / file
+    original = path.read_text()
+    mutated = original
+    for deciding, replacement in edits:
+        assert mutated.count(deciding) == 1, (name, "deciding line changed", deciding)
+        mutated = mutated.replace(deciding, replacement)
+    try:
+        path.write_text(mutated)
+        result = subprocess.run(
+            ["cargo", "test", "--locked", "-p", "desktop-decide", "--", "--exact", test], cwd=root,
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+        (output / f"decide-mutant-{name}.txt").write_text(result.stdout)
+        assert result.returncode != 0 and f"{test} ... FAILED" in result.stdout, (name, result.stdout)
+        print(f"KILLED decide {name}: {test}", flush=True)
+    finally:
+        path.write_text(original)
+
+
+for case in cases:
+    run_case(case)

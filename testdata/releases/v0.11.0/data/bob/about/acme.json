@@ -1,0 +1,80 @@
+{
+  "http://127.0.0.1:4791": {
+    "about": {
+      "node": "0.11.0",
+      "contracts": {
+        "federation": [
+          1
+        ],
+        "signedText": [
+          1
+        ],
+        "runtime": [
+          1
+        ],
+        "clientApi": {
+          "current": 1,
+          "oldest": 1
+        }
+      },
+      "capabilities": [
+        "activity",
+        "agentKeys",
+        "agentMessageCopies",
+        "agentMessages",
+        "agentTools",
+        "agentUnitKeys",
+        "aimChanges",
+        "androidAppLinks",
+        "appliedDecisions",
+        "budget",
+        "claimLinks",
+        "conversationSearch",
+        "conversationUnread",
+        "createTicket",
+        "deviceCustody",
+        "effort",
+        "firstDeviceApproval",
+        "fundingForecast",
+        "fundingReads",
+        "history",
+        "hostedMembers",
+        "loopbackSignIn",
+        "members",
+        "messagesFromAgents",
+        "orgAims",
+        "orgChart",
+        "orgExternals",
+        "orgKpis",
+        "orgPlan",
+        "orgProgress",
+        "orgRecovery",
+        "orgSeats",
+        "outcomes",
+        "plugins",
+        "prioritize",
+        "projectProgress",
+        "pushDevice",
+        "readAudience",
+        "richRequests",
+        "signOut",
+        "talkCustodyChanges",
+        "targetChanges",
+        "teamNodeNotices",
+        "teamTalkCustody",
+        "tickets",
+        "unitBudgetChanges",
+        "unitBudgets",
+        "unitKeys",
+        "unitNotices",
+        "unitShape",
+        "unitTargets",
+        "viewUnchanged",
+        "webPush"
+      ]
+    },
+    "readAt": "2026-12-07T03:05:29Z",
+    "triedAt": "2026-12-07T03:05:29Z",
+    "shouldReadAgain": false
+  }
+}

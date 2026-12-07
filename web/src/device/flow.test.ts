@@ -88,7 +88,16 @@ describe('where this device stands', () => {
   const asked: DeviceRequest = { label: 'Phone', publicKey: OTHER, deviceId: 'd-000000000000', pairingCode: '0000-0000-0000', requestedAt: '2026-11-24T12:00:00Z' }
 
   it('is enrolled once any org lists its key, under the id that org gave it', () => {
-    expect(enrollmentOf(MINE, list([{ org: 'acme', devices: [device('d-1', OTHER)] }, { org: 'lab', devices: [device('d-2', MINE)] }]))).toEqual({ status: 'enrolled', deviceId: 'd-2' })
+    expect(enrollmentOf(MINE, list([{ org: 'acme', devices: [device('d-1', OTHER)] }, { org: 'lab', devices: [device('d-2', MINE)] }]))).toEqual({ status: 'enrolled', deviceId: 'd-2', lacking: ['acme'], request: undefined })
+  })
+
+  it('is enrolled in every org it is listed in: nothing lacks it, and no request is shown for it', () => {
+    expect(enrollmentOf(MINE, list([{ org: 'acme', devices: [device('d-1', MINE)] }, { org: 'lab', devices: [device('d-2', MINE)] }]))).toEqual({ status: 'enrolled', deviceId: 'd-1', lacking: [], request: undefined })
+  })
+
+  it('is enrolled in one org and asks for the others: the orgs that lack it, and the request that waits', () => {
+    const own: DeviceRequest = { ...asked, publicKey: MINE }
+    expect(enrollmentOf(MINE, list([{ org: 'acme', devices: [device('d-1', MINE)] }, { org: 'lab', devices: [device('d-9', OTHER)] }], [own]))).toEqual({ status: 'enrolled', deviceId: 'd-1', lacking: ['lab'], request: own })
   })
 
   it('is pending while its request waits, and none when it has not asked', () => {

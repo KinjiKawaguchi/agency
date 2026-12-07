@@ -52,7 +52,7 @@ async fn a_member_that_missed_versions_takes_them_in_order() {
     let ours = bob.node.store().load_org(&id("acme")).unwrap();
     assert_eq!(ours.digest(), theirs.digest());
     for older in 1..version(&bob) {
-        let kept = bob.node.store().load_org_version(&id("acme"), older);
+        let kept = bob.node.store().load_org_version(&id("acme"), older).unwrap();
         if older >= 3 {
             assert!(kept.is_some(), "version {older} is in bob's history");
         }
@@ -65,7 +65,7 @@ async fn a_device_added_after_missed_versions_is_kept() {
     let bob = joined_bob(&alice).await;
     write_versions(&alice, 3);
     let laptop = AccountKey::generate();
-    let added = add_device(&bob.node, "Laptop", &laptop.public(), None).await;
+    let added = add_device(&bob.node, "Laptop", &laptop.public(), None).await.unwrap();
     assert!(matches!(&added[..], [(_, Added::Done(_))]), "{added:?}");
     assert_eq!(version(&bob), version(&alice));
 }

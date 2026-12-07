@@ -29,8 +29,9 @@ describe('how a try that did not take ends', () => {
   })
 
   it('takes a Retry-After of a 503, in seconds, up to an hour', () => {
-    expect(classify({ status: 503, message: 'full', retryAfterSeconds: 90 })).toEqual({ kind: 'retry', reason: 'full', retryAfterMs: 90_000 })
+    expect(classify({ status: 503, message: 'full', retryAfterSeconds: 90 })).toEqual({ kind: 'retry', reason: 'full', status: 503, retryAfterMs: 90_000 })
     expect(classify({ status: 503, message: 'full', retryAfterSeconds: 999_999 })).toMatchObject({ retryAfterMs: 3_600_000 })
+    expect(classify({ status: 503, message: 'full' })).not.toHaveProperty('retryAfterMs')
   })
 })
 
@@ -53,13 +54,27 @@ describe('a kept decision after a try', () => {
     expect(after).not.toHaveProperty('nextAt')
   })
 
-  it('keeps the status of the refusal that stopped it, and drops it when it is tried again or waits', () => {
+  it('keeps the status of the answer that stopped it or made it wait, and drops it when it is tried again with none', () => {
     const stopped = afterFailure(entry(), classify({ status: 403, message: 'refused' }), NOW)
     expect(stopped).toMatchObject({ phase: 'failed', status: 403 })
     expect(sendAgain(stopped)).not.toHaveProperty('status')
-    expect(afterFailure(stopped, { kind: 'retry', reason: 'busy' }, NOW)).not.toHaveProperty('status')
-    expect(classify({ status: 503, message: 'busy' })).not.toHaveProperty('status')
+    expect(afterFailure(stopped, { kind: 'retry', reason: 'no answer' }, NOW)).not.toHaveProperty('status')
+    expect(classify({ status: 503, message: 'busy' })).toMatchObject({ kind: 'retry', status: 503 })
+    expect(classify({ message: 'Failed to fetch', isNetwork: true })).not.toHaveProperty('status')
+    expect(afterFailure(stopped, classify({ status: 429, message: 'slow down' }), NOW)).toMatchObject({ phase: 'retrying', status: 429 })
     expect(afterFailure(entry(), { kind: 'stop', reason: 'no status here' }, NOW)).not.toHaveProperty('status')
+  })
+
+  it('keeps the code of the refusal that stopped it or made it wait, as it keeps the status, and drops it when it is tried again with none', () => {
+    const stopped = afterFailure(entry(), classify({ status: 409, message: 'the unit has that budget', code: 'budgetAlreadySet' }), NOW)
+    expect(stopped).toMatchObject({ phase: 'failed', status: 409, code: 'budgetAlreadySet' })
+    expect(sendAgain(stopped)).not.toHaveProperty('code')
+    expect(afterFailure(stopped, classify({ status: 503, message: 'busy' }), NOW)).not.toHaveProperty('code')
+    expect(afterFailure(stopped, { kind: 'retry', reason: 'no answer' }, NOW)).not.toHaveProperty('code')
+    expect(afterFailure(entry(), classify({ status: 409, message: 'no code from an older node' }), NOW)).not.toHaveProperty('code')
+    expect(classify({ status: 409, message: 'x', code: 'kpiExists' })).toEqual({ kind: 'stop', reason: 'x', status: 409, code: 'kpiExists' })
+    expect(classify({ status: 429, message: 'x', code: 'kpiExists' })).toMatchObject({ kind: 'retry', code: 'kpiExists' })
+    expect(classify({ message: 'Failed to fetch', isNetwork: true, code: 'kpiExists' })).not.toHaveProperty('code')
   })
 
   it('names the decisions that set a priority, by the kind of the envelope, and keys them apart from a request’s', () => {

@@ -21,7 +21,8 @@ import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun InboxControls(snapshot: InboxSnapshot?, entries: List<InboxEntry>?, conditions: InboxConditions, words: InboxWords, onChange: (InboxConditions) -> Unit) {
+internal fun InboxControls(snapshot: InboxSnapshot?, entries: List<InboxEntry>?, conditions: InboxConditions, words: InboxWords,
+    partialRead: Boolean = false, onChange: (InboxConditions) -> Unit) {
     var filtersOpen by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -41,7 +42,12 @@ internal fun InboxControls(snapshot: InboxSnapshot?, entries: List<InboxEntry>?,
         }
         if (chips.isNotEmpty() && entries != null) {
             val count = entries.count(conditions::matches)
-            Text(words.text("applied.results", "shown" to count, "all" to entries.size),
+            val key = when {
+                !partialRead -> "applied.results"
+                count == 1 -> "applied.matching.one"
+                else -> "applied.matching"
+            }
+            Text(words.text(key, "shown" to count, "all" to entries.size),
                 style = MaterialTheme.typography.bodySmall)
         }
         KindChoices(conditions, words, snapshot != null, onChange)

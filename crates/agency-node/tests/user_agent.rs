@@ -24,7 +24,7 @@ async fn requests_to_other_nodes_carry_a_user_agent() {
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
 
-    let peers = HttpPeers::new().unwrap();
+    let peers = HttpPeers::new(true).unwrap();
     let _ = peers
         .get_view(
             &url,

@@ -9,6 +9,7 @@ use crate::views::{self, is_addressed_to, Reader};
 use agency_proto::client::RelayedFor;
 use agency_proto::device::envelope_key;
 use agency_proto::org::SignedOrg;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::Kind;
 use agency_proto::{
@@ -123,6 +124,33 @@ pub enum Accepted {
     Duplicate,
 }
 
+/// Runs `effect` once the envelope's id is recorded as applied, so that a stop, or a write that fails, after the runtime
+/// took the decision cannot let a copy be applied again: the sender's outbox sends copies, and an answer or a judgement
+/// carries no id the runtime could catch a copy by. An effect that fails lets the id go, so that a copy is taken as a
+/// first one: it applied nothing here, and the refusal it gets is the runtime's again. A record that cannot be written
+/// is a failure before the effect, and nothing is handed over. After a stop between the record and the end of the
+/// effect the id stays, and the decision is made again by its person.
+async fn recorded_first<T>(
+    node: &Node,
+    id: &EnvelopeId,
+    effect: impl std::future::Future<Output = Result<T>>,
+) -> Result<T> {
+    node.store()
+        .record_applied(id, &node.now_text())
+        .map_err(|_| {
+            Error::new(
+                ErrorKind::Unavailable,
+                "this node could not record the decision now; send it again",
+            )
+        })?;
+    let result = effect.await;
+    if result.is_err() {
+        // An id that cannot be let go stays, and a copy is told it was received: it fails closed.
+        let _ = node.store().forget_applied(id);
+    }
+    result
+}
+
 /// A runtime's 400 and 404 are refusals; everything else means the runtime cannot act now.
 pub(crate) fn runtime_refusal(error: RuntimeError) -> Error {
     let kind = match error.status {
@@ -178,14 +206,17 @@ async fn check_addressee(
             && is_addressed_to(&reader, request)
     });
     match found {
-        Some(request) => Ok(
-            views::addressed_party(definition, hosted, request.to.as_deref()).map(|(id, label)| {
-                RelayedFor {
-                    id: id.clone(),
-                    label: label.to_owned(),
-                }
-            }),
-        ),
+        Some(request) => {
+            check_choice_is_offered(request, envelope)?;
+            Ok(
+                views::addressed_party(definition, hosted, request.to.as_deref()).map(
+                    |(id, label)| RelayedFor {
+                        id: id.clone(),
+                        label: label.to_owned(),
+                    },
+                ),
+            )
+        }
         None => Err(Error::new(
             ErrorKind::Forbidden,
             format!(
@@ -194,6 +225,22 @@ async fn check_addressee(
             ),
         )),
     }
+}
+
+/// A choice in the answer is one of the request's options, from the view just read: the runtime is never handed a
+/// choice that a request which lists options does not offer. A request that lists none takes its answer as text, and is
+/// left to the runtime as before.
+fn check_choice_is_offered(
+    request: &agency_proto::view::Request,
+    envelope: &Envelope,
+) -> Result<()> {
+    let Some(choice) = &envelope.payload.choice else {
+        return Ok(());
+    };
+    if request.options.is_empty() || request.options.iter().any(|option| &option.key == choice) {
+        return Ok(());
+    }
+    Err(Error::bad_request("the request does not offer this choice"))
 }
 
 /// Verifies an envelope sent to a team on this node and applies it. Checked in order: shape, where it
@@ -221,7 +268,8 @@ pub(crate) async fn accept_envelope_for(
     if &envelope.org != org || &envelope.team != team {
         return Err(Error::bad_request(
             "the envelope's org and team differ from where it was sent",
-        ));
+        )
+        .with_code(RefusalCode::EnvelopeElsewhere));
     }
     let hosted = node.hosted(org, team);
     let doc = node.store().load_org(org);
@@ -257,31 +305,35 @@ pub(crate) async fn accept_envelope_for(
             "an envelope from {account} for {org}/{team}, which does not run on this node"
         )));
     };
+    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     if !envelope.is_fresh(node.now()) {
-        return Err(Error::bad_request(
-            "the envelope expired, or its time is too far ahead",
-        ));
+        return Err(
+            Error::bad_request("the envelope expired, or its time is too far ahead")
+                .with_code(RefusalCode::EnvelopeExpired),
+        );
     }
-    if is_from_before_the_team_came(node, doc.as_ref(), envelope) {
-        return Err(Error::bad_request(
-            "the envelope was made before the team came to this node",
-        ));
+    if is_from_before_the_team_came(node, doc.as_ref(), envelope)? {
+        return Err(
+            Error::bad_request("the envelope was made before the team came to this node")
+                .with_code(RefusalCode::EnvelopeBeforeTeamHere),
+        );
     }
     let _guard = node.write_lock().lock().await;
-    if node.store().is_applied(&envelope.id) {
+    if crate::strict_records::is_applied(node, &envelope.id)? {
         return Ok((Accepted::Duplicate, None));
     }
     if matches!(
         envelope.kind,
         EnvelopeKind::Prioritize | EnvelopeKind::CreateTicket
     ) {
-        if envelope.kind == EnvelopeKind::Prioritize {
-            crate::priorities::apply(node, &hosted, envelope, &person.id).await?;
-        } else {
-            crate::ticket_creation::apply(node, &hosted, envelope, &person.id).await?;
-        }
-        node.store()
-            .record_applied(&envelope.id, &node.now_text())?;
+        recorded_first(node, &envelope.id, async {
+            if envelope.kind == EnvelopeKind::Prioritize {
+                crate::priorities::apply(node, &hosted, envelope, &person.id).await
+            } else {
+                crate::ticket_creation::apply(node, &hosted, envelope, &person.id).await
+            }
+        })
+        .await?;
         crate::applied_decisions::note_applied(node, &signed, &person.id, None);
         return Ok((Accepted::Applied, None));
     }
@@ -295,12 +347,13 @@ pub(crate) async fn accept_envelope_for(
         on_behalf_of: on_behalf_of.as_ref().map(|party| party.id.to_string()),
         payload: envelope.payload.clone(),
     };
-    node.runtime()
-        .decide(&hosted, decision)
-        .await
-        .map_err(runtime_refusal)?;
-    node.store()
-        .record_applied(&envelope.id, &node.now_text())?;
+    recorded_first(node, &envelope.id, async {
+        node.runtime()
+            .decide(&hosted, decision)
+            .await
+            .map_err(runtime_refusal)
+    })
+    .await?;
     let party = on_behalf_of.as_ref().map(|party| &party.id);
     crate::applied_decisions::note_applied(node, &signed, &person.id, party);
     Ok((Accepted::Applied, on_behalf_of))
@@ -308,9 +361,23 @@ pub(crate) async fn accept_envelope_for(
 
 /// Whether `envelope` was made before its team was placed on the node it runs on now: it was made for the node the
 /// team ran on before, which received it, and which this node cannot know applied it.
-fn is_from_before_the_team_came(node: &Node, doc: Option<&SignedOrg>, envelope: &Envelope) -> bool {
-    let placed =
-        doc.and_then(|doc| crate::team_moves::placed_at(node, doc, &envelope.team, node.now()));
+/// A version of the org's history that this node kept and cannot read decides nothing: the envelope is sent again.
+fn is_from_before_the_team_came(
+    node: &Node,
+    doc: Option<&SignedOrg>,
+    envelope: &Envelope,
+) -> Result<bool> {
+    let placed = match doc {
+        Some(doc) => {
+            crate::team_moves::placed_at(node, doc, &envelope.team, node.now()).map_err(|_| {
+                Error::new(
+                    ErrorKind::Unavailable,
+                    "this node could not read the history of the org just now; send it again",
+                )
+            })?
+        }
+        None => None,
+    };
     let made = agency_proto::clock::parse(&envelope.at);
-    matches!((made, placed), (Some(made), Some(placed)) if made < placed)
+    Ok(matches!((made, placed), (Some(made), Some(placed)) if made < placed))
 }

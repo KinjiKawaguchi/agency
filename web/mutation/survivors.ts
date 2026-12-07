@@ -74,13 +74,43 @@ const total = (tally: Record<string, number>): number => Object.values(tally).re
 
 const code = (text: string): string => `\`${text.replaceAll('`', "'")}\``
 
-export type Judgement = 'judged' | 'nothing-to-mutate' | 'none-run'
+/** What a run was given to look at: the changed lines, and the tests chosen for them (none chosen is Stryker's own choice, every test that reaches a changed file). */
+export interface RunSelection {
+  readonly lines: number
+  readonly leftOut: number
+  readonly testFiles?: number
+  /** The changed files that none of the chosen tests reaches. */
+  readonly untested?: readonly string[]
+}
+
+/** The line that says which tests the mutants were put to, so that a survivor on a file nobody tests near is read for what it is. */
+function testsNote(selection: RunSelection): string {
+  const chosen = selection.testFiles === undefined ? '' : `The mutants were put to the ${selection.testFiles} test files nearest to the changed files (those that import them, or the files that import them), not to every test that reaches them.`
+  const untested = selection.untested ?? []
+  const none = untested.length === 0 ? '' : ` No test is near ${untested.map((file) => `\`${file}\``).join(', ')}, so its mutants are not put to one.`
+  return `${chosen}${none}`.trim()
+}
+
+export type Judgement = 'judged' | 'nothing-to-mutate' | 'all-ignored' | 'none-run'
 
 /** Whether the run judged any mutant: a report with none is no result, and must not read as one (“every mutant was caught” of no mutant at all). */
 export function judgement(report: Report): Judgement {
   const tally = counts(report)
   if (total(tally) === 0) return 'nothing-to-mutate'
-  return [...DECIDED].some((status) => (tally[status] ?? 0) > 0) ? 'judged' : 'none-run'
+  if ([...DECIDED].some((status) => (tally[status] ?? 0) > 0)) return 'judged'
+  const isOnlyLeftOut = Object.keys(tally).every((status) => status === 'Ignored' || status === 'CompileError') && (tally.Ignored ?? 0) > 0
+  return isOnlyLeftOut ? 'all-ignored' : 'none-run'
+}
+
+/** What Stryker prints when its first run of all the tests, before any mutant, takes longer than `dryRunTimeoutMinutes` (web/stryker.config.json) allows. */
+export const FIRST_RUN_TIMED_OUT = 'Initial test run timed out'
+
+/** The summary when Stryker ended without a report: no mutant was judged, and when its own output says why (the first run of the tests ran out of time), so does the summary. */
+export function unfinishedSummary(exitStatus: number | null, output: string): string {
+  const why = output.includes(FIRST_RUN_TIMED_OUT)
+    ? 'its first run of all the tests, before any mutant, took longer than `dryRunTimeoutMinutes` in `web/stryker.config.json` allows'
+    : 'the log of the run says why'
+  return `${HEADING}\n\n**No mutant was judged:** Stryker did not finish (exit ${exitStatus}): ${why}.\n`
 }
 
 /** The exit status of a run: a run that no mutant could be put to a test for is a failure of the run; a survivor is one only when the run is set to block. */
@@ -89,22 +119,24 @@ export function exitCodeOf(report: Report, isBlocking: boolean): number {
   return isBlocking && survivorsOf(report).length > 0 ? 1 : 0
 }
 
-const HEADING = "### Mutation testing of the web client's changed lines (report only)"
+const HEADING = "### Mutation testing of the web client's changed lines"
 
 /** The summary of a run that judged no mutant: it says so, and why, and never that anything was caught. */
-function unjudgedSummary(report: Report, selection: { lines: number; leftOut: number }): string {
+function unjudgedSummary(report: Report, selection: RunSelection): string {
   const tally = counts(report)
   const made = total(tally)
   const why =
     made === 0
       ? `the ${selection.lines} changed lines hold nothing Stryker puts wrong (a comment, an import, a type), so there was nothing for a test to catch.`
-      : `Stryker made ${made} mutants and none of them could be put to a test (${Object.entries(tally).map(([status, count]) => `${count} ${status}`).join(', ')}): the run is at fault, not the lines.`
+      : judgement(report) === 'all-ignored'
+        ? `every mutant of the ${selection.lines} changed lines was left out: each one runs only while its file loads (a constant, a function defined at the top of a file; \`ignoreStatic\` in \`web/stryker.config.json\`) or sits under a \`// Stryker disable\` comment, so no test was asked about them.`
+        : `Stryker made ${made} mutants and none of them could be put to a test (${Object.entries(tally).map(([status, count]) => `${count} ${status}`).join(', ')}): the run is at fault, not the lines.`
   const more = selection.leftOut > 0 ? `\n\n**${selection.leftOut} more changed lines were not mutated:** a run looks at the first ${selection.lines}.` : ''
   return `${HEADING}\n\n**No mutant was judged:** ${why}${more}\n`
 }
 
 /** The summary: the verdict first, then one line for each survivor, then what was not looked at. */
-export function summary(report: Report, selection: { lines: number; leftOut: number }): string {
+export function summary(report: Report, selection: RunSelection): string {
   if (judgement(report) !== 'judged') return unjudgedSummary(report, selection)
   const survivors = survivorsOf(report)
   const tally = counts(report)
@@ -112,6 +144,7 @@ export function summary(report: Report, selection: { lines: number; leftOut: num
   const head = [HEADING]
   head.push(`${selection.lines} changed lines were mutated: ${made} mutants, ${survivors.length} survived (${tally.NoCoverage ?? 0} on lines no test runs).`)
   if (selection.leftOut > 0) head.push(`**${selection.leftOut} more changed lines were not mutated:** a run looks at the first ${selection.lines}.`)
+  if (testsNote(selection) !== '') head.push(testsNote(selection))
   if (survivors.length === 0) return `${head.join('\n\n')}\n\nEvery mutant was caught by a test.\n`
   const rows = survivors.map(
     (one) => `- \`${one.file}:${one.line}\` ${one.mutator}${one.isUncovered ? ' (no test runs it)' : ''}: ${code(one.original)} → ${code(one.replacement)}`,
@@ -123,5 +156,5 @@ export function summary(report: Report, selection: { lines: number; leftOut: num
 export function untestedSummary(files: readonly string[], selection: { lines: number; leftOut: number }): string {
   const names = files.map((file) => `- \`${file}\``).join('\n')
   const more = selection.leftOut > 0 ? `\n\n**${selection.leftOut} more changed lines were not looked at:** a run looks at the first ${selection.lines}.` : ''
-  return `### Mutation testing of the web client's changed lines (report only)\n\nNo test runs any of the ${selection.lines} changed lines: no test file imports ${files.length === 1 ? 'the file' : 'these files'}, so no mutant of them can be caught.${more}\n\n${names}\n`
+  return `### Mutation testing of the web client's changed lines\n\nNo test runs any of the ${selection.lines} changed lines: no test file imports ${files.length === 1 ? 'the file' : 'these files'}, so no mutant of them can be caught.${more}\n\n${names}\n`
 }

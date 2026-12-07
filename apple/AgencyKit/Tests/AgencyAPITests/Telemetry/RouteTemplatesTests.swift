@@ -68,11 +68,11 @@ struct RouteTemplatesTests {
         }
     }
 
-    @Test("what is none of the listed routes is not named: another method, an extra or a missing segment, an empty id, the report itself")
+    @Test("what is none of the listed routes is not named: another method, an extra or a missing segment, an empty id, the reports themselves")
     func notListed() {
         let none: [(String, String)] = [
             ("POST", "/api/me"), ("GET", "/api/me/extra"), ("GET", "/api/orgs//view"), ("GET", "/api/orgs/acme/teams/app"),
-            ("GET", "/api/orgs/acme/teams//view"), ("POST", "/api/telemetry"), ("POST", "/app/redeem"), ("GET", "/fed/v1/orgs/acme/about"),
+            ("GET", "/api/orgs/acme/teams//view"), ("POST", "/api/telemetry"), ("POST", "/api/diagnostics"), ("POST", "/app/redeem"), ("GET", "/fed/v1/orgs/acme/about"),
             ("GET", "/api/orgs/acme/teams/app/view/"), ("GET", ""), ("GET", "api/me"), ("get", "/api/me"),
         ]
         for (method, path) in none {

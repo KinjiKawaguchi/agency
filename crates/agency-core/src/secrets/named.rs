@@ -1,5 +1,6 @@
 //! What is read on the text as it was written, with its word boundaries: a bearer token, and a key of Agency next to a
 //! word that names a key. Words run together would make these match prose, so they are never read without breaks.
+use super::encoded::decoded_base64;
 use super::{gap_ends, is_base64, is_space, is_word_edge, run_end, starts_with_any_case};
 
 /// The words that name a key, any case, each with what may stand between its two words.
@@ -72,29 +73,51 @@ pub(super) fn has_basic_credentials(text: &str) -> bool {
     })
 }
 
-/// Standard base64 decoded, with no padding and the bits that make no whole byte dropped.
-fn decoded_base64(encoded: &[u8]) -> Vec<u8> {
-    let value = |byte: u8| match byte {
-        b'A'..=b'Z' => byte - b'A',
-        b'a'..=b'z' => byte - b'a' + 26,
-        b'0'..=b'9' => byte - b'0' + 52,
-        b'+' => 62,
-        _ => 63,
-    };
-    let (bytes, _, _) = encoded.iter().fold(
-        (Vec::new(), 0u32, 0u32),
-        |(mut bytes, bits, count), byte| {
-            let (bits, count) = ((bits << 6) | u32::from(value(*byte)), count + 6);
-            match count >= 8 {
-                true => {
-                    bytes.push((bits >> (count - 8)) as u8);
-                    (bytes, bits & ((1 << (count - 8)) - 1), count - 8)
-                }
-                false => (bytes, bits, count),
-            }
-        },
-    );
-    bytes
+/// A URL with a user and a password: a scheme (a letter, then letters, digits, `+`, `.` or `-`), `://`, a user, `:`, a
+/// password of at least one character, and `@`, none of them white space, `/`, `?`, `#` or `@`. A URL with a user and
+/// no password (`ssh://git@host`) is let through, and so is one whose user and password are both example words
+/// ([`EXAMPLE_USERS`], [`EXAMPLE_PASSWORDS`]: `user:pass`, `foo:bar`), as a setup is explained with. A default that real
+/// setups are installed with (`admin:admin`, `root:root`, `admin:changeme`) is no example word: on a real host it opens
+/// the service, so a URL with one is held whatever its host.
+pub(super) fn has_url_credentials(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let is_scheme = |byte: &u8| byte.is_ascii_alphanumeric() || b"+.-".contains(byte);
+    (0..bytes.len())
+        .filter(|at| bytes[*at..].starts_with(b"://"))
+        .any(|at| {
+            let scheme = bytes[..at]
+                .iter()
+                .rev()
+                .take_while(|byte| is_scheme(byte))
+                .count();
+            let has_scheme = bytes[at - scheme..at].iter().any(u8::is_ascii_alphabetic);
+            let rest = &text[at + 3..];
+            let userinfo = rest
+                .split(|char: char| char.is_whitespace() || "/?#@".contains(char))
+                .next()
+                .unwrap_or_default();
+            let has_password = userinfo.split_once(':').is_some_and(|(user, password)| {
+                !password.is_empty() && !is_example(user, password)
+            });
+            has_scheme && has_password && rest[userinfo.len()..].starts_with('@')
+        })
+}
+
+/// The users of a URL an example is written with: none, a placeholder, or a name examples use. No account a setup
+/// is installed with (`root`, `admin`, `test`).
+const EXAMPLE_USERS: [&str; 10] = [
+    "", "user", "username", "name", "a", "x", "foo", "me", "alice", "bob",
+];
+
+/// The passwords of a URL an example is written with: a placeholder, or a word examples use. No password a setup is
+/// installed with (`root`, `admin`, `test`, `changeme`).
+const EXAMPLE_PASSWORDS: [&str; 9] = [
+    "pass", "password", "passwd", "pw", "secret", "b", "x", "bar", "foobar",
+];
+
+/// Whether a URL's user and password are both example words.
+fn is_example(user: &str, password: &str) -> bool {
+    EXAMPLE_USERS.contains(&user) && EXAMPLE_PASSWORDS.contains(&password)
 }
 
 /// Where a key of Agency's shape that starts at `start` ends: 43 characters of base64 and `=`.

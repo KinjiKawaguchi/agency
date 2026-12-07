@@ -40,17 +40,64 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
     const first = await openProposal({ richRequests: true })
     const table = within(first).getByRole('table')
     expect(within(table).getAllByText('The author’s pick')).toHaveLength(1)
+    // Each row starts with its header cell, and the cells of the marked column, and only those, carry the claim.
+    const rows = [...table.querySelectorAll('tbody tr')]
+    expect(rows.length).toBeGreaterThan(0)
+    const marked = [...table.querySelectorAll('thead th')].findIndex((cell) => cell.classList.contains('is-claim'))
+    for (const row of rows) {
+      const cells = [...row.children]
+      expect(cells[0]?.tagName).toBe('TH')
+      expect(cells[0]).toHaveAttribute('scope', 'row')
+      expect(cells.slice(1).every((cell) => cell.tagName === 'TD')).toBe(true)
+      expect(cells.map((cell) => cell.classList.contains('is-claim'))).toEqual(cells.map((_, index) => index === marked && index > 0))
+    }
     // The sample's table recommends the first option column; the option marked as recommended is the one the controls name.
     const group = screen.getByRole('radiogroup', { name: 'Options' })
     expect(within(group).getAllByText(/recommend/i)).toHaveLength(1)
   })
 
-  it('makes no link, button or control of what the author wrote', async () => {
-    const text = 'See https://example.test/a, write to a@example.test or call 03-1234-5678 on 2026-12-01.'
-    const view = withExplanation(explanationOf([{ type: 'text', text }, { type: 'source', text }, { type: 'caution', text }]))
+  it('makes a link of an https address in the author’s text, and none of a `javascript:` or `file:` address or of a Markdown link’s words', async () => {
+    const text = 'Read https://example.com/a, not javascript:alert(1) or file:///etc/hosts, and [the report](https://evil.example/x).'
+    const view = withExplanation(explanationOf([{ type: 'text', text }]))
     const first = await openProposal({ richRequests: true, view })
-    expect(within(first).getAllByText(/See https:\/\/example.test\/a/)).toHaveLength(3)
-    expect(first.querySelectorAll('.inbox-explanation a, .inbox-explanation button, .inbox-explanation input, .inbox-explanation [role="button"]')).toHaveLength(0)
+    const anchors = [...first.querySelectorAll<HTMLAnchorElement>('.inbox-explanation a')]
+    // The https address is a link; a Markdown link is not read, so it stays as written and its own address, host and all, is the link.
+    expect(anchors.map((anchor) => [anchor.textContent, anchor.getAttribute('href')])).toEqual([
+      ['https://example.com/a', 'https://example.com/a'],
+      ['https://evil.example/x', 'https://evil.example/x'],
+    ])
+    for (const anchor of anchors) {
+      expect(anchor).toHaveAttribute('target', '_blank')
+      expect(anchor).toHaveAttribute('rel', 'noopener noreferrer')
+    }
+    expect(within(first).getByText(/javascript:alert\(1\) or file:\/\/\/etc\/hosts, and \[the report\]\(/)).toBeVisible()
+    // The words are drawn whole, as written, and stay text to select and copy.
+    expect(first.querySelector('.inbox-exp-parts .inbox-post-text')).toHaveTextContent(text)
+  })
+
+  it('makes links in every free text of the explanation, titles included, and none in the labels of a change or of bars, a mock, or a control', async () => {
+    const at = (where: string): string => `See https://example.com/${where} now.`
+    const view = withExplanation({
+      summary: at('summary'),
+      background: { about: at('about'), whyNow: at('whyNow'), ifNobodyDecides: at('ifNobodyDecides'), terms: [{ term: at('term'), meaning: at('meaning') }] },
+      parts: [
+        { type: 'text', title: at('title'), text: at('text') },
+        { type: 'table', title: at('tableTitle'), columns: [at('column'), 'B'], rows: [[at('rowHead'), at('cell')]] },
+        { type: 'checklist', title: at('checklistTitle'), items: [{ text: at('item'), done: false }] },
+        { type: 'caution', text: at('caution') },
+        { type: 'source', text: at('source') },
+        { type: 'delta', title: at('deltaTitle'), rows: [{ label: at('deltaLabel'), from: at('from'), to: at('to') }] },
+        { type: 'bars', title: at('barsTitle'), items: [{ label: at('bar'), value: 1 }] },
+        { type: 'mock', title: at('mockTitle'), html: `<a href="https://example.com/mock">${at('mock')}</a>`, fallback: at('fallback') },
+      ] as Explanation['parts'],
+    })
+    const first = await openProposal({ richRequests: true, view })
+    const linked = [...first.querySelectorAll<HTMLAnchorElement>('.inbox-explanation a')].map((anchor) => anchor.getAttribute('href')?.replace('https://example.com/', ''))
+    expect(linked).toEqual([
+      'summary', 'about', 'whyNow', 'ifNobodyDecides', 'term', 'meaning', 'title', 'text', 'tableTitle', 'column', 'rowHead', 'cell', 'checklistTitle', 'item', 'caution', 'source',
+      'deltaTitle', 'barsTitle',
+    ])
+    expect(first.querySelectorAll('.inbox-explanation button, .inbox-explanation input, .inbox-explanation [role="button"]')).toHaveLength(0)
   })
 
   it('draws a mock under a heading that says whose it is, the author of the first post, and names its frame by the same words', async () => {
@@ -69,6 +116,13 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
     expect(within(first).queryByText('From a later release')).toBeNull()
     expect(within(first).queryByText('Heading of nothing')).toBeNull()
     expect(first.querySelector('.inbox-exp-track i')).toHaveStyle({ width: '100%' })
+  })
+
+  it('draws no summary for an explanation whose summary is empty', async () => {
+    const view = withExplanation({ summary: '', background: { about: 'Only a background.', whyNow: '', ifNobodyDecides: '' }, parts: [] })
+    const first = await openProposal({ richRequests: true, view })
+    expect(within(first).getByText('Only a background.')).toBeVisible()
+    expect(first.querySelector('.inbox-exp-summary')).toBeNull()
   })
 
   it('draws no explanation heading for an explanation whose background is empty', async () => {

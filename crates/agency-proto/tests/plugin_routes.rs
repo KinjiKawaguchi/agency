@@ -58,3 +58,11 @@ fn an_attachment_refuses_an_unknown_member_and_the_reserved_on_broken_words() {
         assert!(attach(body.clone()).is_err(), "{body}");
     }
 }
+
+#[test]
+fn an_org_attachment_without_marked_reads_as_none_and_none_is_left_out() {
+    let old = json!({ "org": "acme", "attachments": [{ "unit": "app", "plugin": "uptime", "state": "ok", "broken": 1, "unknown": 0 }] });
+    let read: OrgPlugins = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(read.attachments[0].marked, None);
+    assert_eq!(serde_json::to_value(&read).unwrap(), old);
+}
