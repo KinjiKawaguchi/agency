@@ -79,7 +79,7 @@ async fn bob_with_two_devices() -> (Running, Running, AccountKey, AccountKey) {
     let bob = joined_bob(&alice).await;
     common::for_bob(&alice, &memory, "r-1");
     let (laptop, phone) = (AccountKey::generate(), AccountKey::generate());
-    add_device(&bob.node, "Laptop", &laptop.public(), None).await;
+    add_device(&bob.node, "Laptop", &laptop.public(), None).await.unwrap();
     let (status, _) = send(
         &bob,
         "/api/devices/changes",
@@ -171,7 +171,7 @@ async fn a_rename_the_rules_refuse_changes_nothing() {
 async fn a_member_cannot_rename_a_device_of_another_member() {
     let (alice, bob, laptop, _) = bob_with_two_devices().await;
     let alice_cli = AccountKey::generate();
-    add_device(&alice.node, "CLI", &alice_cli.public(), None).await;
+    add_device(&alice.node, "CLI", &alice_cli.public(), None).await.unwrap();
     let version = alice.node.store().load_org(&id("acme")).unwrap().body.version;
     // bob's laptop names alice's device, in a change for bob and in one for alice
     for account in ["bob", "alice"] {
@@ -201,7 +201,7 @@ async fn a_rename_of_a_phone_by_a_browser_waits_for_the_root_and_a_browser_renam
         Some(Custody::Hardware),
         None,
     )
-    .await;
+    .await.unwrap();
     let held: Vec<String> = agency_core::pending_root::waiting(&alice.node)
         .unwrap()
         .into_iter()

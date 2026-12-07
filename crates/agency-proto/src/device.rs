@@ -113,11 +113,11 @@ pub fn check_device_change(
 
 /// Whether an add names its device by its key's pairing code (`PublicKey::device_id`), as the person compares it. Only
 /// a new change is checked: a version already signed that lists a device under another id stays valid, and that device
-/// can still be removed.
+/// can still be removed or renamed. A remove and a rename name no new key.
 fn names_its_key(op: &DeviceOp) -> bool {
     match op {
         DeviceOp::Add { device } => device.id == device.public_key.device_id(),
-        DeviceOp::Remove { .. } => true,
+        DeviceOp::Remove { .. } | DeviceOp::Rename { .. } => true,
     }
 }
 
