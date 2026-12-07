@@ -1,5 +1,5 @@
 #!/bin/bash
-# Packs a release build: the binary, the script that runs it as a service, the install guides, and the
+# Packs a release build: the binary, the scripts that run it as a service, the install guides, and the
 # licenses.
 #
 #   scripts/release/package.sh <agency binary> <linux|macos> <x86_64|arm64> <output directory> [--release]
@@ -32,7 +32,7 @@ mkdir -p "$stage/$name" "$out"
 install -m 755 "$binary" "$stage/$name/agency"
 case "$os" in
   linux) service_scripts=(scripts/systemd-unit.sh) ;;
-  macos) service_scripts=(scripts/launchd-plist.sh scripts/deploy-macos.sh) ;;
+  macos) service_scripts=(scripts/launchd-plist.sh scripts/deploy-macos.sh scripts/sign-macos.sh) ;;
 esac
 for file in "${service_scripts[@]}"; do
   install -m 755 "$file" "$stage/$name/$(basename "$file")"
