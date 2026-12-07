@@ -2,7 +2,7 @@
 import AgencyModel
 import SwiftUI
 
-/// What the app tells the owner, as two sections for a form: while the app is open, and while it is closed.
+/// What the app tells the owner, as two blocks of a settings screen: while the app is open, and while it is closed.
 /// A switch for each kind of news; the text wraps, so nothing here is wider than the screen.
 public struct NotificationSettingsSections: View {
     private let store: NotificationPreferencesStore
@@ -20,30 +20,25 @@ public struct NotificationSettingsSections: View {
     }
 
     public var body: some View {
-        Section {
+        SettingsBlock(heading: Ja.NotificationSettings.appOpenHeading, footer: Ja.NotificationSettings.appOpenFooter) {
             ForEach(EventKind.allCases, id: \.self) { kind in
-                Toggle(
+                SettingsSwitch(
                     Ja.NotificationSettings.title(of: kind),
                     isOn: Binding(get: { store.preferences.bannerKinds.contains(kind) }, set: { store.setBanner(kind, isOn: $0) })
                 )
             }
-        } header: {
-            Text(Ja.NotificationSettings.appOpenHeading)
-        } footer: {
-            Text(Ja.NotificationSettings.appOpenFooter)
         }
-        Section {
+        SettingsBlock(
+            heading: Ja.NotificationSettings.appClosedHeading,
+            footer: nodeSendsKinds == false ? Ja.NotificationSettings.requestsOnly + Ja.NotificationSettings.appClosedFooter : Ja.NotificationSettings.appClosedFooter
+        ) {
             ForEach(pushKinds, id: \.self) { kind in
-                Toggle(
+                SettingsSwitch(
                     Ja.NotificationSettings.title(of: kind),
                     isOn: Binding(get: { store.preferences.pushKinds.contains(kind) }, set: { store.setPush(kind, isOn: $0) })
                 )
                 .disabled(kind != .request && nodeSendsKinds == false)
             }
-        } header: {
-            Text(Ja.NotificationSettings.appClosedHeading)
-        } footer: {
-            Text(nodeSendsKinds == false ? Ja.NotificationSettings.requestsOnly + Ja.NotificationSettings.appClosedFooter : Ja.NotificationSettings.appClosedFooter)
         }
     }
 }

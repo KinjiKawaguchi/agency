@@ -12,13 +12,13 @@ public struct RootChangeRef: Decodable, Equatable, Sendable {
     public let what: String?
     /// When the node took the request (an RFC 3339 time, as the node wrote it).
     public let receivedAt: String
-    /// `addMember`, `addDevice` or `removeDevice` for the kinds an app words itself; any other value is a kind it does not know.
+    /// `addMember`, `addDevice`, `removeDevice` or `renameDevice` for the kinds an app words itself; any other value is a kind it does not know.
     public let kind: String?
-    /// The member it is for: the joiner for `addMember`; the owner of the device for the other two.
+    /// The member it is for: the joiner for `addMember`; the owner of the device for the other three.
     public let member: String?
-    /// The member's label for `addMember`; the device's label for `addDevice`.
+    /// The member's label for `addMember`; the device's label for `addDevice`; the new label for `renameDevice`.
     public let label: String?
-    /// The device's id for `addDevice` and `removeDevice`: so that the device an owner approved is known to be held.
+    /// The device's id for `addDevice`, `removeDevice` and `renameDevice`: so that the device an owner approved is known to be held.
     public let device: String?
     /// The unit a `setUnitBudget` or `clearUnitBudget` is for.
     public let unit: String?

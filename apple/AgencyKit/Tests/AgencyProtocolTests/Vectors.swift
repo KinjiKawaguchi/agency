@@ -48,6 +48,9 @@ struct Vectors {
     let deviceChangeSignerKey: String
     let deviceChangeAdd: SignedDeviceChangeVector
     let deviceChangeRemove: SignedDeviceChangeVector
+    /// A rename of a device, signed by the P-256 device (`signerKey` above) and by the Ed25519 device `laptop`.
+    let deviceChangeRenameP256: SignedDeviceChangeVector
+    let deviceChangeRenameEd25519: Signed
 
     /// A device change by the P-256 device: its canonical JSON, the signed text, and the signature.
     struct SignedDeviceChangeVector {
@@ -99,8 +102,8 @@ struct Vectors {
             UInt8(privateHex[privateHex.index(privateHex.startIndex, offsetBy: $0)...][..<privateHex.index(privateHex.startIndex, offsetBy: $0 + 2)], radix: 16)!
         })
         let changes = root["deviceChangeP256"]!
-        func change(_ key: String) -> SignedDeviceChangeVector {
-            let fields = changes[key]!
+        func change(_ key: String, in group: JSONValue? = nil) -> SignedDeviceChangeVector {
+            let fields = (group ?? changes)[key]!
             let canonical = string(fields["canonical"])
             return SignedDeviceChangeVector(
                 canonical: canonical, signedText: string(fields["signedText"]),
@@ -136,7 +139,13 @@ struct Vectors {
             ),
             deviceChangeSignerKey: string(changes["signerKey"]),
             deviceChangeAdd: change("add"),
-            deviceChangeRemove: change("remove")
+            deviceChangeRemove: change("remove"),
+            deviceChangeRenameP256: change("p256", in: root["deviceChangeRename"]!),
+            deviceChangeRenameEd25519: Signed(
+                canonical: string(root["deviceChangeRename"]!["ed25519"]!["canonical"]),
+                signature: Data(base64Encoded: string(root["deviceChangeRename"]!["ed25519"]!["signature"]))!,
+                signer: string(root["deviceChangeRename"]!["ed25519"]!["signer"])
+            )
         )
     }
 

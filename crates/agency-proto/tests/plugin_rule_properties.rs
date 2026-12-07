@@ -9,7 +9,8 @@
 //!
 //! What is assumed: `TargetValue::parse` takes exactly the one form (its own tests).
 use agency_proto::plugin::{
-    evaluate, Measure, ReadAnswer, RuleKind, RuleSpec, RuleState, RuleUnit,
+    beyond, evaluate, Measure, MeasureItem, ReadAnswer, RuleKind, RuleSpec, RuleState, RuleUnit,
+    MAX_BEYOND_SHOWN,
 };
 use agency_proto::target::TargetValue;
 use agency_proto::Id;
@@ -75,10 +76,7 @@ fn read(measure: Option<i128>) -> ReadAnswer {
     ReadAnswer {
         parts: vec![],
         measures: measure
-            .map(|one| Measure {
-                id: id("m"),
-                value: value(one),
-            })
+            .map(|one| Measure::new(id("m"), value(one)))
             .into_iter()
             .collect(),
     }
@@ -136,5 +134,66 @@ proptest! {
         let answer = read(None);
         let state = evaluate(&rule(kind, default), Some(&value(limit)), is_read.then_some(&answer));
         prop_assert_eq!(state, RuleState::Unknown);
+    }
+}
+
+/// A measure of `m` with `items` (each named `i<n>` by its place, which is unique) and a rule over it.
+fn with_items(items: &[i128]) -> ReadAnswer {
+    let items = items
+        .iter()
+        .enumerate()
+        .map(|(place, one)| MeasureItem::new(format!("i{place}"), value(*one)))
+        .collect();
+    ReadAnswer {
+        parts: vec![],
+        measures: vec![Measure::new(id("m"), value(0)).with_items(items)],
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(4096))]
+
+    /// **The items a rule names are exactly the items beyond its limit**, as exact decimals: the count is every one of
+    /// them, the names are the first `MAX_BEYOND_SHOWN` in the order given, and a rule with none beyond the limit,
+    /// no limit, no default, or no such measure names none.
+    #[test]
+    fn a_rule_names_exactly_the_items_beyond_its_limit_the_first_few_with_the_full_count(
+        items in proptest::collection::vec(millionths(), 0..40),
+        limit in millionths(),
+        default in proptest::option::of(millionths()),
+        is_set in any::<bool>(),
+        kind in kind(),
+    ) {
+        let owners = is_set.then(|| value(limit));
+        let in_force = if is_set { Some(limit) } else { default };
+        let named = beyond(&rule(kind, default), owners.as_ref(), Some(&with_items(&items)));
+        let Some(in_force) = in_force else {
+            prop_assert_eq!(named, None, "no limit in force names nothing");
+            return Ok(());
+        };
+        let beyond: Vec<String> = items
+            .iter()
+            .enumerate()
+            .filter(|(_, one)| match kind {
+                RuleKind::AtMost => **one > in_force,
+                RuleKind::AtLeast => **one < in_force,
+            })
+            .map(|(place, _)| format!("i{place}"))
+            .collect();
+        match named {
+            None => prop_assert!(beyond.is_empty(), "items beyond the limit, none named"),
+            Some(named) => {
+                prop_assert_eq!(named.count as usize, beyond.len());
+                let shown: Vec<String> = beyond.into_iter().take(MAX_BEYOND_SHOWN).collect();
+                prop_assert_eq!(named.items, shown);
+            }
+        }
+    }
+
+    #[test]
+    fn a_rule_over_no_measure_or_no_read_names_no_item(limit in millionths(), kind in kind()) {
+        let other = ReadAnswer { parts: vec![], measures: vec![] };
+        prop_assert_eq!(beyond(&rule(kind, None), Some(&value(limit)), Some(&other)), None);
+        prop_assert_eq!(beyond(&rule(kind, None), Some(&value(limit)), None), None);
     }
 }

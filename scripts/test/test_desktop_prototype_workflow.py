@@ -41,6 +41,19 @@ def runs(document: dict) -> str:
     return ' '.join(str(candidate.get('run', '')) for job in document['jobs'].values() for candidate in job['steps'])
 
 
+
+# What only runs the app (a display, fonts, a Vulkan driver), which the deciding-line mutants' tests do not.
+RUNTIME_ONLY = {'libvulkan1', 'mesa-vulkan-drivers', 'xvfb', 'xdotool', 'imagemagick', 'dbus-x11', 'fonts-dejavu-core', 'fonts-noto-cjk',
+                'vulkan-tools'}
+
+
+def packages(job: dict) -> list[str]:
+    """The packages a job installs with apt, in order, without the options."""
+    found = [re.search(r'apt-get install ([^;}\n]+)', candidate['run']).group(1).split() for candidate in job['steps']
+             if 'apt-get install' in candidate.get('run', '')]
+    assert len(found) == 1, found
+    return [word for word in found[0] if not word.startswith('-')]
+
 class WhatEachWorkflowRuns(unittest.TestCase):
     def test_the_check_of_a_pull_request_runs_neither_the_deciding_line_mutants_nor_the_captures(self) -> None:
         self.assertEqual(set(PROTOTYPE['jobs']), {'inbox', 'warm-mutants'})
@@ -60,7 +73,15 @@ class WhatEachWorkflowRuns(unittest.TestCase):
         job = MUTANTS['jobs']['mutants']
         self.assertEqual(job['runs-on'], 'ubuntu-latest')
         self.assertEqual(job['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
-        self.assertEqual(job['strategy']['matrix']['script'], ['mutants', 'client_mutants', 'inbox_mutants', 'decide_mutants'])
+        legs: dict[str, list[str]] = {}
+        for leg in job['strategy']['matrix']['include']:
+            legs.setdefault(leg['script'], []).append(leg['shard'])
+        self.assertEqual(list(legs), ['mutants', 'client_mutants', 'inbox_mutants', 'decide_mutants'])
+        for script, shards in legs.items():
+            # Every leg of a script, once: together they run each of its cases (ci/mutant_legs.py, agency#2578).
+            self.assertEqual(shards, [f'{leg}/{len(shards)}' for leg in range(1, len(shards) + 1)], script)
+        run = next(candidate for candidate in job['steps'] if candidate.get('name') == 'Run deciding-line mutants')
+        self.assertEqual(run['env']['MUTANTS_SHARD'], '${{ matrix.shard }}')
         self.assertIn('workflow_call', triggers(MUTANTS))
 
     def test_the_run_of_main_builds_the_packages_the_mutants_test_in_a_job_and_a_cache_of_its_own(self) -> None:
@@ -85,18 +106,14 @@ class WhatEachWorkflowRuns(unittest.TestCase):
         self.assertNotIn('python ci/warm_mutants.py', runs({'jobs': {'inbox': INBOX}}), 'what the inbox job builds stays the workspace')
         self.assertEqual(self.setup_key(INBOX), 'desktop-prototype')
 
-    def test_the_job_installs_what_the_mutants_job_installs(self) -> None:
-        def install(job: dict) -> str:
-            return next(candidate['run'] for candidate in job['steps'] if candidate.get('name') == 'Install Linux build and display dependencies')
-        self.assertEqual(install(PROTOTYPE['jobs']['warm-mutants']), install(MUTANTS['jobs']['mutants']))
+    def test_the_mutants_job_links_against_what_the_build_it_restores_was_built_with(self) -> None:
+        # The mutants' tests draw on GPUI's test platform, which opens no display and shapes no text: the legs leave out what only runs the app.
+        built, linked = packages(PROTOTYPE['jobs']['warm-mutants']), packages(MUTANTS['jobs']['mutants'])
+        self.assertEqual(linked, [name for name in built if name not in RUNTIME_ONLY])
+        self.assertTrue(RUNTIME_ONLY <= set(built), 'each package left out is one the build installs')
 
     def test_every_job_that_builds_installs_the_same_packages_and_the_inbox_job_waits_for_them_before_the_build(self) -> None:
-        def packages(job: dict) -> str:
-            found = [re.search(r'apt-get install -y ([^;}]+)', candidate['run']).group(1).strip() for candidate in job['steps'] if 'apt-get install' in candidate.get('run', '')]
-            self.assertEqual(len(found), 1)
-            return found[0]
-        listed = [packages(job) for job in (INBOX, PROTOTYPE['jobs']['warm-mutants'], MUTANTS['jobs']['mutants'])]
-        self.assertEqual(listed.count(listed[0]), 3, listed)
+        self.assertEqual(packages(INBOX), packages(PROTOTYPE['jobs']['warm-mutants']))
         names = [candidate.get('name') for candidate in INBOX['steps']]
         start, wait = names.index('Install the Linux build and display dependencies'), names.index('Wait for the Linux build and display dependencies')
         self.assertLess(start, wait)

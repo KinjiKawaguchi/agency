@@ -36,5 +36,7 @@ export const NOT_SHOWN: Readonly<Record<string, string>> = {
   funding: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `fundingAnswers.test.ts` and the budget page tests drive it with a client of their own',
   progress: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `fundingAnswers.test.ts` and the budget page tests drive it with a client of their own',
   projectsProgress: 'drawn once the Projects button of the Tasks tab is pressed, which an address does not say: `ProjectsProgress.test.tsx` and `projectsProgressAnswers.test.ts` drive it',
+  unitPlugins: 'no screen draws a unit’s plugin panels yet (the data layer of agency#3446 comes first): `unitPluginsAnswers.test.ts` drives the reader',
+  orgPlugins: 'no screen draws the org’s plugin marks yet (the data layer of agency#3447 comes first): `unitPluginsAnswers.test.ts` drives the reader',
   vapidKey: 'read only by Web Push when the browser offers it, which jsdom does not: `webPush.test.ts` and the notices tests drive it with a stand-in browser',
 }

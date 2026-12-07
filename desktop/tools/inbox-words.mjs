@@ -37,11 +37,15 @@ const labels = {
   // What is said of a decision the node did not take: the web's head, then what happened.
   send_failed: 'desk.paper.sendFailed', could_not_answer: 'app.couldNotAnswer',
 }
-// The web's sentence with one word of it changed for the desktop app (the app is not a browser, and it has no
-// Command key): the web's own sentence is the source, and a change that finds its word not exactly once fails.
+// The web's sentence with a part of it changed for the desktop app (the app is not a browser, it has no Command key,
+// and it has no setting yet to stop asking for the confirmation, so the clause that points at one is left out): the
+// web's own sentence is the source, and a change that finds its part not exactly once fails.
 const changed = {
-  confirm_hint: ['confirm.hint', [['this browser', 'this app'], ['このブラウザ', 'このアプリ']]],
-  box_keys: ['box.keys', [['⌘', 'Ctrl'], ['⌘', 'Ctrl']]],
+  confirm_hint: ['confirm.hint', [
+    [['this browser', 'this app'], [' This is asked every time you decide, until you choose below not to be asked again.', '']],
+    [['このブラウザ', 'このアプリ'], ['この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。', '']],
+  ]],
+  box_keys: ['box.keys', [[['⌘', 'Ctrl']], [['⌘', 'Ctrl']]]],
 }
 const templates = {
   write_failure: ['app.writeFailure', ['head', '&str'], ['tail', '&str']],
@@ -139,10 +143,10 @@ export const generate = inboxes => {
     method(name, '', "&'static str", inboxes.map(inbox => rustLiteral(found(inbox, key)))))
   const swaps = Object.entries(changed).map(([name, [key, swaps]]) =>
     method(name, '', "&'static str", inboxes.map((inbox, index) => {
-      const [from, to] = swaps[index]
-      const text = found(inbox, key)
-      assert.equal(text.split(from).length, 2, `the web's ${key} does not hold ${from} exactly once`)
-      return rustLiteral(text.replace(from, to))
+      return rustLiteral(swaps[index].reduce((text, [from, to]) => {
+        assert.equal(text.split(from).length, 2, `the web's ${key} does not hold ${from} exactly once`)
+        return text.replace(from, to)
+      }, found(inbox, key)))
     })))
   const formats = Object.entries(templates).map(([name, [key, ...parameters]]) =>
     method(name, parameters.map(([arg, type]) => `, ${arg}: ${type}`).join(''), 'String',

@@ -261,6 +261,12 @@ pub(super) fn tally(input: &Input) -> (Period, BTreeMap<String, Day>, u64) {
     (period, days, longest)
 }
 
+/// The summary of the team's delivery over the last `input.days` calendar days, without the rest of the report.
+pub(super) fn summary_of(input: &Input) -> EvaluationSummary {
+    let (_, days, longest) = tally(input);
+    summarize(&days, longest)
+}
+
 /// The team's delivery numbers over the last `input.days` calendar days.
 pub fn evaluate(team: Id, input: &Input) -> TeamEvaluation {
     let (period, days, longest) = tally(input);

@@ -36,8 +36,12 @@ struct RootChangeNoticeTests {
             change(#","what":"add member carol (Carol)","kind":"addMember","member":"carol","label":"Carol""#, id: "a"),
             change(#","what":"add device iPhone for bob","kind":"addDevice","member":"bob","label":"iPhone""#, id: "b"),
             change(#","what":"remove device d-1 of bob","kind":"removeDevice","member":"bob","device":"d-1""#, id: "c"),
+            change(#","what":"rename device d-1 of bob to Work phone","kind":"renameDevice","member":"bob","label":"Work phone","device":"d-1""#, id: "d"),
         ])))
-        #expect(notice.items.map(\.what) == ["組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の追加", "bob のブラウザやアプリ d-1 の取り外し"])
+        #expect(notice.items.map(\.what) == [
+            "組織のメンバー Carol（carol）の追加", "bob のブラウザやアプリ「iPhone」の追加", "bob のブラウザやアプリ d-1 の取り外し",
+            "bob のブラウザやアプリ d-1 の名前を「Work phone」に変える",
+        ])
     }
 
     @Test("the node's own words are said for a kind the app does not know, and for a known kind that lacks a field")
@@ -47,8 +51,9 @@ struct RootChangeNoticeTests {
             change(#","what":"add member carol (Carol)","kind":"addMember","member":"carol""#, id: "b"),
             change(#","what":"remove device d-1 of bob","kind":"removeDevice","device":"d-1""#, id: "c"),
             change(#","what":"add device iPhone for bob""#, id: "d"),
+            change(#","what":"rename device d-1 of bob to Work phone","kind":"renameDevice","member":"bob","device":"d-1""#, id: "e"),
         ])))
-        #expect(notice.items.map(\.what) == ["rotate the moon", "add member carol (Carol)", "remove device d-1 of bob", "add device iPhone for bob"])
+        #expect(notice.items.map(\.what) == ["rotate the moon", "add member carol (Carol)", "remove device d-1 of bob", "add device iPhone for bob", "rename device d-1 of bob to Work phone"])
     }
 
     @Test("a change with neither words nor fields to word it from is left out, and a list of only those says nothing")
