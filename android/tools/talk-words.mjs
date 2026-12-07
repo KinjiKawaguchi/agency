@@ -22,7 +22,6 @@ const native = {
     'host.unreadable': 'The messages kept in this app could not be read. You cannot send until they are. What you wrote is kept.',
     'host.unexpected': 'The message may have reached the home node. It is not sent again by itself. Read the conversation before sending again.',
     'host.signIn': 'Your sign-in expired. Sign in again and this message is sent.',
-    'message.refused': 'Not delivered. The node did not accept it.',
     searching: 'Searching…', searchHint: 'Names, teams and messages',
     searchFailed: 'The search could not be run.',
     'composer.draftNotKept': 'This draft is not kept in this app. If you close this screen, what you wrote is lost.',
@@ -55,7 +54,6 @@ const native = {
     'host.unreadable': 'このアプリに残したメッセージを読み込めませんでした。読み込めるまで、送れません。書いた内容は残してあります。',
     'host.unexpected': 'このメッセージは、ホームノードに届いている場合があります。自動では送り直しません。送り直す前に、会話を読み直してください。',
     'host.signIn': 'サインインが切れています。サインインし直すと、このメッセージを送ります。',
-    'message.refused': '届きませんでした。ノードが受け付けませんでした。',
     searching: '検索しています…', searchHint: '名前、チーム、メッセージ',
     searchFailed: '検索できませんでした。',
     'composer.draftNotKept': '下書きをこのアプリに残せていません。この画面を閉じると、書いた内容は消えます。',
@@ -70,10 +68,18 @@ const native = {
     'composer.custodyTakes': 'このチームがメッセージを受け取るのは、鍵を{taken}に置いたブラウザやアプリからだけです。このアプリの鍵は{own}にあるため、送った内容は「届きませんでした」と表示されます。',
   },
 }
+// The key's sentence names this app where the web names the browser, as the iPhone app names the iPhone: the same sentence but for the name.
+const browserNames = { en: ['This browser’s ', 'This app’s '], ja: ['このブラウザの', 'このアプリの'] }
+const custodyLine = (language, line) => {
+  const [web, own] = browserNames[language]
+  assert(line.startsWith(web), `${language}: review the key's refusal sentence, which no longer names the browser first`)
+  return own + line.slice(web.length)
+}
 const lookup = (root, path) => path.split('.').reduce((value, key) => value[key], root)
 for (const language of ['en', 'ja']) {
   const { settingsScreen } = await import(new URL(`../../web/src/i18n/${language}/settingsScreen.ts`, import.meta.url))
   const { talk } = await import(new URL(`../../web/src/i18n/${language}/talk.ts`, import.meta.url))
+  const { talkRefusal: refusal } = await import(new URL(`../../web/src/i18n/${language}/talkRefusal.ts`, import.meta.url))
   const deskSource = await readFile(new URL(`../../web/src/i18n/${language}/desk.ts`, import.meta.url), 'utf8')
   const tray = Object.fromEntries(['sendAgain', 'discard', 'unreachable'].map(key => {
     const match = deskSource.match(new RegExp(`\\b${key}: '([^']+)'`))
@@ -102,9 +108,14 @@ for (const language of ['en', 'ja']) {
     ...Object.fromEntries(icons), ...native[language],
     'host.sendAgain': tray.sendAgain, 'host.discard': tray.discard, 'host.stopped': tray.unreachable,
     'message.queued': talk.message.queued('{label}'), 'message.queuedAway': talk.message.queuedAway('{label}'),
-    'message.expired': talk.message.expired, 'message.unknown': talk.message.unknown,
-    // Catalogs with only a reason function still use the agreed reason-free wording.
-    'message.refused': typeof talk.message.refused === 'string' ? talk.message.refused : native[language]['message.refused'],
+    'message.unknown': talk.message.unknown,
+    // A send the home node turned down, with no reason kept: the web's line for a write it did not accept.
+    'host.refused': app.writeFailure(talk.composer.notSent, app.writeNotAccepted),
+    // Why the team's node did not take a message: the web's sentence for each refusal (`talkRefusal`), never the node's own.
+    'refusal.lead': refusal.lead,
+    ...Object.fromEntries(Object.entries(refusal.lines).map(([kind, line]) => [`refusal.lines.${kind}`, kind === 'custody' ? custodyLine(language, line) : line])),
+    'refusal.runtimeBecause': refusal.runtimeBecause('{reason}'),
+    ...Object.fromEntries(Object.entries(refusal.runtimeReasons).map(([reason, words]) => [`refusal.reasons.${reason}`, words])),
     noReplyYet: talk.noReplyYet,
     'nav.inbox': nav.desk, 'nav.talk': nav.talk,
     'nav.organization': nav.organization, 'nav.settings': nav.settings, 'nav.label': nav.label,
