@@ -20,7 +20,7 @@ interface Props {
   projects: readonly Project[]
   /** The teams of the unit: the progress of the org's other teams is not this tab's. */
   teams: readonly string[]
-  teamName: ((team: string) => string) | undefined
+  teamName: ((teams: readonly string[]) => string) | undefined
   selected: string | undefined
   onSelect: (key: string) => void
 }

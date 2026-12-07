@@ -7,7 +7,7 @@ import '../../../i18n/areas/unitTasks'
 interface ListProps {
   tasks: readonly Task[]
   /** The name of an org team as the unit shows it, when tasks come from more than one team (the tag is not drawn otherwise). */
-  teamName: ((team: string) => string) | undefined
+  teamName: ((teams: readonly string[]) => string) | undefined
   selected: string | undefined
   onSelect: (key: string) => void
 }
@@ -66,7 +66,7 @@ function TaskRow({ task, teamName, isSelected, onSelect }: { task: Task; teamNam
         <StateIcon state={ticket.status} />
         <span className="ut-title">{ticket.title}</span>
         {project === undefined ? null : <span className="ut-tag">{project.title}</span>}
-        {teamName === undefined ? null : <span className="ut-tag">{t.unitTasks.row.team(teamName(task.team))}</span>}
+        {teamName === undefined ? null : <span className="ut-tag">{t.unitTasks.row.team(teamName(task.teams))}</span>}
         {ticket.pullRequests.map((pull) => (
           <span key={`${pull.repo}#${pull.number}`} className="ut-tag" title={`${pull.repo}#${pull.number} ${pull.title}`}>
             {t.unitTasks.row.pullRequest(pull.number)}

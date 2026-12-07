@@ -20,7 +20,7 @@ interface ProjectDetailProps {
   tasks: readonly Task[]
   /** The name of the team that answers for the project, as the unit shows it; the team of each task is named in the list only where tasks come from more than one team. */
   teamName: string
-  teamNameOf: ((team: string) => string) | undefined
+  teamNameOf: ((teams: readonly string[]) => string) | undefined
   selected: string | undefined
   onOpenTask: (key: string) => void
   /** What the way back is called: the tab, or the project the task was opened from. */

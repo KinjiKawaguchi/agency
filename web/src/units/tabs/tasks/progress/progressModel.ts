@@ -36,15 +36,17 @@ const openPullRequests = (project: Project): number => {
 
 /**
  * The rows, in the order the owner reads them: the projects that moved, the most recent first, then the others in the order of the project list (state,
- * then priority). A project the answer does not list moved in none of the windows: the node lists only the ones that did.
+ * then priority). A project the answer does not list moved in none of the windows: the node lists only the ones that did. A project that several teams
+ * list is one row: it is read when any of those teams was, and it has the counts of the first of them, in the unit's order, whose answer lists it.
  */
 export function progressRows(projects: readonly Project[], answer: ProjectsProgress): readonly ProgressRow[] {
   const unread = new Set(answer.unavailable.map((one) => one.team))
   const moved = new Map(answer.projects.map((one) => [keyOf(one.team, one.project), one]))
   const generated = Date.parse(answer.generatedAt)
   const rows = projectRows(projects).map((project): ProgressRow => {
-    const found = moved.get(project.key)
-    const isRead = !unread.has(project.team)
+    const readBy = project.teams.filter((team) => !unread.has(team))
+    const found = readBy.map((team) => moved.get(keyOf(team, project.epic.ref))).find((one) => one !== undefined)
+    const isRead = readBy.length > 0
     // A project the node does not list had no item in any window: its zeros are the node's answer, not a stand-in.
     const counts = !isRead ? undefined : found === undefined ? answer.windowHours.map(() => 0) : found.counts
     const sinceSeconds = found === undefined ? undefined : Math.max(0, Math.round((generated - Date.parse(found.lastAt)) / 1000))
