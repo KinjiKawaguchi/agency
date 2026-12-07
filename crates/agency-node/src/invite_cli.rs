@@ -34,7 +34,9 @@ pub struct Invites {
 pub struct InviteRevoke {
     #[arg(long)]
     org: String,
-    /// The invite's code, or its id as `agency invites` lists it
+    /// The invite's code, or its id as `agency invites` lists it. A code is base64url and may begin with "-", which
+    /// is still the code and not an option.
+    #[arg(allow_hyphen_values = true)]
     invite: String,
 }
 
