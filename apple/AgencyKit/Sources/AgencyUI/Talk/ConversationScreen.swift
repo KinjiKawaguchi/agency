@@ -13,6 +13,8 @@ struct ConversationScreen: View {
     var voice: VoiceInputStore?
     /// Shows the unit of the agent's team on the org screen; `nil` offers no link.
     var onSeeInOrg: (() -> Void)?
+    /// Goes to the list of agents; `nil` where the list stands beside the conversation.
+    var onSeeAgents: (() -> Void)?
     /// Told the newest entry the node holds once the end of the conversation has been on the screen: the read mark moves through it. `nil` sends none.
     var onNewestSeen: ((String) -> Void)?
     let onSignInAgain: () -> Void
@@ -35,6 +37,7 @@ struct ConversationScreen: View {
                         }
                         ConversationThread(
                             store: store, onSeeInOrg: onSeeInOrg, onSendAgain: { id in Task { await store.sendAgain(id) } }, onDiscard: { _ = store.discard($0) },
+                            onWriteAgain: { _ = store.writeAgain($0) }, onSeeAgents: onSeeAgents,
                             onToFirst: {
                                 store.showAll()
                                 // Once the whole thread is drawn, its first entry is the one at the top.
@@ -94,8 +97,9 @@ struct ConversationHost: View {
     private let access: TalkAccess
     private let onSignInAgain: () -> Void
     private let onSeeInOrg: (() -> Void)?
+    private let onSeeAgents: (() -> Void)?
 
-    init(agent: TalkableAgent, kit: TalkKit, onSignInAgain: @escaping () -> Void) {
+    init(agent: TalkableAgent, kit: TalkKit, onSeeAgents: (() -> Void)? = nil, onSignInAgain: @escaping () -> Void) {
         let conversation = kit.conversation(agent)
         // Voice writes the conversation's draft and nothing else: it is given the way to write it, and to ask whether it may listen, and no more.
         let voice = kit.voice.map { kit in
@@ -110,13 +114,14 @@ struct ConversationHost: View {
         self.kit = kit
         access = TalkAccess.resolve(agent, deviceCustody: kit.deviceCustody)
         self.onSignInAgain = onSignInAgain
+        self.onSeeAgents = onSeeAgents
         // The unit of a team has the team's id, as the web's link to it takes it.
         onSeeInOrg = kit.seeInOrg.map { open in { open(UnitRoute(org: agent.org, unit: agent.team)) } }
     }
 
     var body: some View {
         ConversationScreen(
-            store: store, outbox: kit.outbox, access: access, voice: voice, onSeeInOrg: onSeeInOrg,
+            store: store, outbox: kit.outbox, access: access, voice: voice, onSeeInOrg: onSeeInOrg, onSeeAgents: onSeeAgents,
             onNewestSeen: { [talk = kit.store, org = store.org, team = store.team, talkWith = store.talkWith] entry in
                 Task { await talk.markRead(org: org, team: team, talkWith: talkWith, through: entry) }
             },

@@ -6,31 +6,9 @@ import type { RefusalCode } from '../api/clientApi'
  */
 export type KnownRefusalCode = Exclude<RefusalCode, 'invalid' | 'conflict'>
 
-// A record, so that a code added to the list is a type error here until it is listed (and the words of the catalog, which are a record of the same codes, until it has some).
-const KNOWN: Readonly<Record<KnownRefusalCode, true>> = {
-  envelopeElsewhere: true,
-  envelopeExpired: true,
-  envelopeBeforeTeamHere: true,
-  newerDecisionApplied: true,
-  numberDateOutOfRange: true,
-  budgetAboveLimit: true,
-  observationsFull: true,
-  budgetAlreadySet: true,
-  budgetNotSet: true,
-  kpiExists: true,
-  kpiUnchanged: true,
-  kpiStillAimed: true,
-  kpiStillTargeted: true,
-  kpiUnlisted: true,
-  planMissing: true,
-  aimMissing: true,
-  aimExists: true,
-  aimsFull: true,
-  targetExists: true,
-  targetsFull: true,
-  targetMissing: true,
-  deviceKeyRevoked: true,
-}
-
-/** The code if this client has words for it; none for `invalid` and `conflict`, for a code a newer node gives, and for none given. */
-export const knownRefusalCode = (given: string | undefined): KnownRefusalCode | undefined => (given !== undefined && Object.hasOwn(KNOWN, given) ? (given as KnownRefusalCode) : undefined)
+/**
+ * The sentence of the catalog for a code, or none for `invalid` and `conflict`, for a code a newer node gives, and for none given. The catalog is a record of every `KnownRefusalCode`, so that a code added to the
+ * list is a type error until it has a sentence, and the codes it holds are the codes this client knows.
+ */
+export const refusalSentence = (sentences: Readonly<Record<KnownRefusalCode, string>>, given: string | undefined): string | undefined =>
+  given !== undefined && Object.hasOwn(sentences, given) ? sentences[given as KnownRefusalCode] : undefined

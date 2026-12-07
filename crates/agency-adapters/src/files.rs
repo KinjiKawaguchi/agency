@@ -22,7 +22,6 @@ use agency_core::views::Replica;
 use agency_core::web_push::WebSubscription;
 use agency_core::{Error, Result};
 use agency_proto::client::{GuestRef, PushToken};
-use agency_proto::digest::sha256_hex;
 use agency_proto::observation::Observation;
 use agency_proto::org::SignedOrg;
 use agency_proto::{AccountKey, EnvelopeId, Id};
@@ -310,8 +309,8 @@ impl OrgStore for DataDir {
         self.1.load(org, &self.org_path(org))
     }
 
-    fn load_org_version(&self, org: &Id, version: u64) -> Option<SignedOrg> {
-        read_json(&self.org_version_path(org, version))
+    fn load_org_version(&self, org: &Id, version: u64) -> Result<Option<SignedOrg>> {
+        crate::strict_read::read_one_strict(&self.org_version_path(org, version))
     }
 
     fn save_org(&self, doc: &SignedOrg) -> Result<()> {
@@ -447,32 +446,13 @@ impl InviteStore for DataDir {
 }
 
 impl ClaimStore for DataDir {
-    fn load_claim(&self, digest: &str) -> Option<ClaimRecord> {
-        read_json(&self.dir("claims").join(format!("{digest}.json")))
+    fn load_claim(&self, digest: &str) -> Result<Option<ClaimRecord>> {
+        crate::strict_read::read_one_strict(&self.dir("claims").join(format!("{digest}.json")))
     }
 
     /// Every file of `claims/`, named by the digest it holds.
-    fn claims(&self) -> Vec<(String, ClaimRecord)> {
-        let Ok(entries) = fs::read_dir(self.dir("claims")) else {
-            return vec![];
-        };
-        entries
-            .flatten()
-            .filter_map(|entry| {
-                let path = entry.path();
-                let digest = path.file_stem()?.to_str()?.to_owned();
-                let is_json = path.extension().is_some_and(|ext| ext == "json");
-                is_json.then(|| read_json(&path).map(|record| (digest, record)))?
-            })
-            .collect()
-    }
-
-    fn claim_for_seat(&self, org: &Id, seat: &Id) -> Option<String> {
-        read_json(&self.dir("claims-by-seat").join(format!(
-            "{}-{}.json",
-            sha256_hex(org.as_str().as_bytes()),
-            sha256_hex(seat.as_str().as_bytes())
-        )))
+    fn claims(&self) -> Result<Vec<(String, ClaimRecord)>> {
+        crate::strict_read::read_named_strict(&self.dir("claims"), |_| true)
     }
 
     fn save_claim(&self, digest: &str, record: &ClaimRecord) -> Result<()> {
@@ -481,28 +461,6 @@ impl ClaimStore for DataDir {
 
     fn remove_claim(&self, digest: &str) -> Result<()> {
         remove(&self.dir("claims").join(format!("{digest}.json")))
-    }
-
-    fn save_claim_for_seat(&self, org: &Id, seat: &Id, digest: &str) -> Result<()> {
-        write_json(
-            &self.dir("claims-by-seat").join(format!(
-                "{}-{}.json",
-                sha256_hex(org.as_str().as_bytes()),
-                sha256_hex(seat.as_str().as_bytes())
-            )),
-            &digest,
-        )
-    }
-
-    fn remove_claim_for_seat(&self, org: &Id, seat: &Id) -> Result<()> {
-        if let Some(digest) = self.claim_for_seat(org, seat) {
-            self.remove_claim(&digest)?;
-        }
-        remove(&self.dir("claims-by-seat").join(format!(
-            "{}-{}.json",
-            sha256_hex(org.as_str().as_bytes()),
-            sha256_hex(seat.as_str().as_bytes())
-        )))
     }
 }
 
@@ -589,8 +547,8 @@ impl OutboxStore for DataDir {
 
 impl GuestStore for DataDir {
     /// `guests/<sha256 of the email>.json`: an email is never a file name.
-    fn guest(&self, email: &str) -> Option<Guest> {
-        read_json(&self.guest_path(email))
+    fn guest(&self, email: &str) -> Result<Option<Guest>> {
+        crate::strict_read::read_one_strict(&self.guest_path(email))
     }
 
     fn put_guest(&self, guest: &Guest) -> Result<()> {

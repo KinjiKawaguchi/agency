@@ -26,9 +26,7 @@ SHARED = {
 RESTORE_ONLY = {('android-inbox.yml', 'actions/cache/restore@')}
 
 # Workflows that still repeat it. They run on a tag or a release, so a pull request cannot show that the action works there.
-STILL_INLINE = {
-    'release-desktop.yml', 'desktop-windows-installer.yml', 'release.yml',
-}
+STILL_INLINE: set[str] = set()
 
 
 def action_files() -> list[Path]:

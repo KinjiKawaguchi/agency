@@ -52,13 +52,13 @@ fn version(alice: &Running) -> u64 {
 
 fn state_of(alice: &Running, code: &str) -> ClaimState {
     let digest = agency_proto::invite::code_digest(code);
-    alice.node.store().load_claim(&digest).unwrap().state
+    alice.node.store().load_claim(&digest).unwrap().unwrap().state
 }
 
 #[tokio::test]
 async fn a_waiting_claim_is_listed_with_what_the_owner_compares_and_no_address() {
     let (alice, _) = with_a_waiting_claim().await;
-    let waiting = claims::pending(&alice.node);
+    let waiting = claims::pending(&alice.node).unwrap();
     assert_eq!(waiting.len(), 1);
     assert_eq!(waiting[0].seat, id("carol"));
     assert_eq!(waiting[0].seat_label, "Carol (finance)");
@@ -98,16 +98,16 @@ async fn confirming_with_the_right_pairing_code_makes_the_member_the_guest_and_t
     );
     assert!(doc.body.seats.iter().all(|one| one.id != id("carol")));
     assert_eq!(
-        guests::admit(&alice.node, CAROL).expect("the guest").member,
+        guests::admit(&alice.node, CAROL).unwrap().expect("the guest").member,
         id("carol")
     );
     assert!(matches!(state_of(&alice, &code), ClaimState::Confirmed(_)));
     let status = claims::state(&alice.node, CAROL).unwrap();
     assert_eq!(status.state, ClaimProgress::In);
     assert_eq!(status.seat, "Carol (finance)");
-    assert!(claims::pending(&alice.node).is_empty());
+    assert!(claims::pending(&alice.node).unwrap().is_empty());
     assert!(
-        !claims::is_claimant(&alice.node, CAROL),
+        !claims::is_claimant(&alice.node, CAROL).unwrap(),
         "now a guest, no claimant"
     );
 
@@ -136,7 +136,7 @@ async fn a_wrong_pairing_code_confirms_nothing() {
     }
     assert_eq!(version(&alice), before, "nothing was signed");
     assert!(matches!(state_of(&alice, &code), ClaimState::Redeemed(_)));
-    assert!(guests::admit(&alice.node, CAROL).is_none());
+    assert!(guests::admit(&alice.node, CAROL).unwrap().is_none());
 }
 
 #[tokio::test]
@@ -160,7 +160,7 @@ async fn a_claim_is_confirmed_only_once_the_root_has_signed() {
         "still waiting"
     );
     assert!(
-        alice.node.store().guest(CAROL).is_none(),
+        alice.node.store().guest(CAROL).unwrap().is_none(),
         "no guest without a signed version"
     );
 
@@ -259,12 +259,12 @@ async fn a_refused_claim_is_dropped_and_the_link_stays_spent() {
         .await
         .unwrap();
 
-    assert!(claims::pending(&alice.node).is_empty());
+    assert!(claims::pending(&alice.node).unwrap().is_empty());
     assert_eq!(
         claims::state(&alice.node, CAROL).unwrap_err().kind,
         ErrorKind::NotFound
     );
-    assert!(!claims::is_claimant(&alice.node, CAROL));
+    assert!(!claims::is_claimant(&alice.node, CAROL).unwrap());
     let again = claims::redeem(
         &alice.node,
         &code,
@@ -356,5 +356,5 @@ async fn each_seat_is_confirmed_with_its_own_pairing_code_and_no_other() {
         doc.body.member(&id("carol")).is_none(),
         "carol's claim still waits"
     );
-    assert_eq!(claims::pending(&alice.node).len(), 1);
+    assert_eq!(claims::pending(&alice.node).unwrap().len(), 1);
 }

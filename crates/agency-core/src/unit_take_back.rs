@@ -112,7 +112,7 @@ fn earlier_version(node: &Node, current: &SignedOrg, target: u64) -> Result<Sign
             current.body.version
         )));
     }
-    let earlier = node.store().load_org_version(org, target).ok_or_else(|| {
+    let earlier = node.store().load_org_version(org, target)?.ok_or_else(|| {
         Error::not_found(format!("this node kept no version {target} of org {org}"))
     })?;
     if !earlier.body.is_in_units() {
@@ -126,10 +126,12 @@ fn earlier_version(node: &Node, current: &SignedOrg, target: u64) -> Result<Sign
 /// The version before the newest one the key of `unit` signed.
 fn version_before_the_keys_newest(node: &Node, current: &SignedOrg, unit: &Id) -> Result<u64> {
     let org = &current.body.org;
-    let newest = (1..=current.body.version)
-        .rev()
-        .filter_map(|version| node.store().load_org_version(org, version))
-        .find(|doc| doc.unit.as_ref() == Some(unit))
+    let newest = crate::kept_versions::kept_among(node, org, (1..=current.body.version).rev())
+        .find(|doc| {
+            doc.as_ref()
+                .map_or(true, |doc| doc.unit.as_ref() == Some(unit))
+        })
+        .transpose()?
         .map(|doc| doc.body.version);
     match newest {
         Some(version) => Ok(version.saturating_sub(1)),

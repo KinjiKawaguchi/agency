@@ -408,6 +408,7 @@ Each browser and phone that decides for you has its own key, which it makes and 
 2. Open **Settings**, then **Browsers and apps that sign**, and choose **Add this device**. The page shows its pairing code.
 3. Confirm the code in one of these places:
    - on a device you have already added: open **Settings**, then **Browsers and apps that sign**, find the request, and confirm it if the codes match;
+   - in an org where you have no device yet, on the iPhone app, when it is added with its key in hardware to another org whose root key is on this node: open **Settings**, then **Browsers and apps that sign**, and approve the request there. This node adds the device with its account key, and the page names that app;
    - on the node's terminal: `agency device-add`. Without any device yet, it signs with the node's account key; afterwards, with the CLI device once that is added.
 
 A request waits for an hour, and the node keeps at most 10.
@@ -911,6 +912,7 @@ The node writes these to `~/.agency/logs/node.jsonl`. The table shows each as `a
 | `Node running: <url> (listening on <address>)` and `Web client: …` | The node started. |
 | `agency: cannot listen on 127.0.0.1:4400: Address already in use` | Another process holds the port; launchd or systemd tries again every 10 seconds. `lsof -nP -iTCP:4400 -sTCP:LISTEN` shows which. |
 | `agency: team acme/app runs on this node (…), but the org places it at …` | The node's `url` changed. Run the `agency team-move` the line gives. If only the spelling differs (the host's case, the default port), nothing else changes; after a real rename, decisions made before it and not yet delivered are refused and must be made again. |
+| `agency: team acme/app moved to …: this node takes no decision, message or agent-message notice for it any more` | The org's latest version places the team on another node than this one, after it was placed here. This node answers 409 `teamMovedAway` for it (decisions and messages made for this node must be made again, on the team's new node). If the move was a mistake, run the `agency team-move` back that the line gives on the root key's node; otherwise take the team out of `config.json`. A team the org never placed here is not refused: it only gets the line above. |
 | The node does not start and says `access.<field> …` or `oidc.<field> …` | That field of the setting is wrong: fix it in `config.json`. |
 | The node does not start and says `access and oidc are both set …` | Keep one of them. |
 | `agency: the access appId is malformed (…)` | Fix `appId`. The rest of `access` still works; the app sign-in does not. |
@@ -1030,7 +1032,7 @@ An agent key lets one agent use its own tools without being you: on a machine th
   - a reply holding a made-up token-shaped string, shown as held;
   - a message from a browser, shown as not delivered with the custody reason;
   - a message to an agent that is away, shown as expired after an hour.
-- **The root key:** in the keychain, asking for your presence, and not this node's account key. This is checked on the root's node. And **your phone**, added as a `hardware` device, with its pairing code to compare on the phone.
+- **The root key:** in the keychain, asking for your presence, and not this node's account key. This is checked on the root's node. And **your phone**, added as a `hardware` device, with its pairing code to compare on the phone. The check lists each device you have with where its key is kept; a device added before devices said so states none and counts as a file key, and the check names it and says to add it again from the app, which states it. A node that listens on a loopback address and gives a loopback `url` is reached from its own machine only, and no phone can reach it: the check then names the app on this machine, with a key the hardware keeps, in place of the phone.
 - **The harness, as this node finds it itself:**
   - the paths come from the team's `SCRUM_STATE_DIR` (or `~/.claude/scrum`) and `SCRUM_RUNTIME_SOCKET`; a team that names no socket has the one the harness chose, in a private directory it makes and may move, so the runtime's own answer is the place (its `socket` and `socketDir`, which must be absolute, the socket in that directory), and the owner and mode of both are checked like every other path (the directory 0700, the socket 0600, this user's); a team that names a socket keeps the node's expectation, and a runtime that says another fails;
   - `runtime.talk` is read from its `config.json`;

@@ -18,7 +18,7 @@ export const unitTargetEditor = {
   stays: (value: string) => `Until it is signed, the target stays ${value}.`,
   staysUnset: 'Until it is signed, this unit has no target for this KPI.',
   inInbox: 'It is listed under Needs a signature in the inbox.',
-  refused: (reason: string) => `The node refused it: ${reason}`,
+  notChanged: 'The target was not changed.',
 }
 
 // This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.

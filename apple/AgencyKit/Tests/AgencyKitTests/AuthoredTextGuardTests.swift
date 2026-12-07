@@ -21,7 +21,7 @@ struct AuthoredTextGuardTests {
         ("AgencyKit/Sources/AgencyUI/AuthoredText/AuthoredText.swift", ".textSelection(.enabled)", "the words can be selected"),
         ("AgencyKit/Sources/AgencyUI/AuthoredText/AuthoredText.swift", "Text(LinkedText.attributed(text, repository: repository) + trailingWords)", "what is a link is decided by LinkedText, and the words of the app after the author's are never one"),
         ("AgencyKit/Sources/AgencyUI/AuthoredText/AuthoredText.swift", "LinkTarget.isOpenable($0) ? .systemAction : .discarded", "a link opens in the system's browser, and only one that may be opened"),
-        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "AuthoredText(text: text).font(.body).multilineTextAlignment(.leading).wrapping() if let line { status(line) }", "the owner's own message"),
+        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "AuthoredText(text: text).font(.body).multilineTextAlignment(.leading).wrapping() if let refusal { refused(refusal) } else if let line { status(line) }", "the owner's own message"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "AuthoredText(text: item.text).font(.body).multilineTextAlignment(.leading).wrapping() } case .item(.held", "an agent's reply"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", ".contextMenu { copyButton }", "a whole message is copied from its menu"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetail.swift", "AuthoredText(text: request.title)", "a request's title"),

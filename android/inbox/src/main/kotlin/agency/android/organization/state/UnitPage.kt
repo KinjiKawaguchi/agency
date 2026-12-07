@@ -23,7 +23,8 @@ import kotlinx.coroutines.Dispatchers
 /** Selection belongs to this admitted organization session, not to an account-independent shell. */
 @Composable
 internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) -> Unit, source: UnitStates,
-    reads: CoroutineContext = Dispatchers.IO, tasks: agency.android.client.organization.tasks.UnitTasks? = null) {
+    reads: CoroutineContext = Dispatchers.IO, talk: OrganizationTalk? = null, tasks: agency.android.client.organization.tasks.UnitTasks? = null) {
+    val links = rememberUnitTalkLinks(talk, reads)
     var selection by remember { mutableStateOf<TreePosition?>(null) }
     BackHandler(enabled = selection != null) { selection = null }
     val scroll = rememberLazyListState()
@@ -36,7 +37,7 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
                 { org, unit -> selection = TreePosition(org, unit) },
                 Modifier.then(if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()), scroll)
             if (selection != null && chart != null) {
-                key(selection) { UnitPageRoute(chart, selection!!.unit, source, !wide, reads, onBack = { selection = null }, tasks = tasks) }
+                key(selection) { UnitPageRoute(chart, selection!!.unit, source, !wide, reads, links, tasks = tasks, onBack = { selection = null }) }
             } else if (wide) {
                 val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
                 Text(words.text("page.choose"), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)

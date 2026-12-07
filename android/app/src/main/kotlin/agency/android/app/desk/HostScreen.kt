@@ -61,7 +61,11 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
             when (selected) {
                 AppEntry.INBOX -> ConnectedInbox(state, model, interactive, Modifier.weight(1f))
                 AppEntry.TALK -> HostTalkScreen(talk, model, interactive, Modifier.weight(1f))
-                AppEntry.ORGANIZATION -> state.organizations?.let { HostOrganizations(it, null) }
+                AppEntry.ORGANIZATION -> state.organizations?.let { organizations ->
+                    // One talk per admitted session, so that the organization screens read the agents to talk to once.
+                    val orgTalk = remember(organizations, state.canTalk, talk.denied) { model.organizationTalk()?.takeIf { !talk.denied } }
+                    HostOrganizations(organizations, orgTalk, null)
+                }
                 AppEntry.SETTINGS -> HostVoiceSettings(interactive)
             }
         }

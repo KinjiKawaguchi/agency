@@ -47,7 +47,7 @@ public struct TalkScreen: View {
             list(open: nil) { conversations.append($0) }
                 // The back button of a pushed conversation reads the menu's own name for the entry, as the web's 「‹ 会話」 does.
                 .navigationTitle(Ja.Talk.menu)
-                .navigationDestination(for: TalkTarget.self) { conversation(of: $0) }
+                .navigationDestination(for: TalkTarget.self) { conversation(of: $0, onSeeAgents: { conversations = [] }) }
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
@@ -70,9 +70,9 @@ public struct TalkScreen: View {
     }
 
     @ViewBuilder
-    private func conversation(of target: TalkTarget) -> some View {
+    private func conversation(of target: TalkTarget, onSeeAgents: (() -> Void)? = nil) -> some View {
         if let agent = talk.store.agent(org: target.org, team: target.team, talkWith: target.talkWith) {
-            ConversationHost(agent: agent, kit: talk, onSignInAgain: onSignInAgain)
+            ConversationHost(agent: agent, kit: talk, onSeeAgents: onSeeAgents, onSignInAgain: onSignInAgain)
         } else if !talk.store.hasRead {
             // Opened from a notification before the list of agents was read: the conversation is not gone, it is not read yet.
             SkeletonCard().padding(Theme.gutter)

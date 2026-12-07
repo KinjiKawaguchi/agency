@@ -25,7 +25,7 @@ export interface TargetNodeOptions {
   /** `/api/me` is refused with this status. */
   meStatus?: number
   /** What the node answers a target change: held for the owner's signature (the default), signed at once, a refusal, or a failure of the connection. */
-  answer?: 'held' | 'signed' | { status: number; error: string } | Error
+  answer?: 'held' | 'signed' | { status: number; error: string; code?: string } | Error
   /** What the definition lists as KPIs: the four of `KPIS` (the default), none, only Activation (which the unit has a target for), or four of which Satisfaction has no unit. */
   kpis?: 'none' | 'activation' | 'noUnit'
   /** The definition is not answered until this is. */
@@ -87,7 +87,7 @@ export function createTargetNode(options: TargetNodeOptions = {}): TargetNode {
     writes.push({ path: url.pathname, body, token: request.headers.get('x-agency-token') })
     await options.wait
     if (options.answer instanceof Error) throw options.answer
-    if (typeof options.answer === 'object') return Response.json({ error: options.answer.error }, { status: options.answer.status })
+    if (typeof options.answer === 'object') return Response.json({ error: options.answer.error, ...(options.answer.code === undefined ? {} : { code: options.answer.code }) }, { status: options.answer.status })
     const change = isClear === undefined ? body : { kpi: body.kpi }
     if (options.answer === 'signed') {
       signedTargets.set(unit, withChange(unit, change))

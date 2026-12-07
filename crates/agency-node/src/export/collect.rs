@@ -22,9 +22,9 @@ pub fn kept_versions(node: &Node, org: &Id) -> Result<Vec<SignedOrg>> {
     let Some(current) = store.load_org(org) else {
         bail!("this node holds no org {org}");
     };
-    let chain: Vec<SignedOrg> = (1..=current.body.version)
-        .filter_map(|version| store.load_org_version(org, version))
-        .collect();
+    let chain = (1..=current.body.version)
+        .filter_map(|version| store.load_org_version(org, version).transpose())
+        .collect::<agency_core::Result<Vec<SignedOrg>>>()?;
     let is_unbroken = chain
         .windows(2)
         .all(|pair| pair[1].body.version == pair[0].body.version + 1);

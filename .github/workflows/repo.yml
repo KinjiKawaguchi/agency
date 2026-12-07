@@ -99,6 +99,10 @@ jobs:
         run: |
           shellcheck -x scripts/test/release-snapshot.sh
           scripts/test/release-snapshot.sh
+      - name: Test the script that lets the snapshot's nodes place a team on the loopback address
+        run: |
+          shellcheck -x scripts/release/allow-local-origins.sh scripts/test/allow-local-origins.sh
+          scripts/test/allow-local-origins.sh
       - name: Check the script that finds what the tests left in the tree
         run: shellcheck -x scripts/ci/check-clean-tree.sh
       - name: Check that the tests left the tree as it was

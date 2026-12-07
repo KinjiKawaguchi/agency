@@ -20,7 +20,7 @@ struct ShellScreen: View {
             TalkScreen(talk: talkKit, openConversation: Bindable(model.router).openConversation, onSignInAgain: signInAgain)
         case .organization:
             OrganizationScreen(
-                orgChart: session.orgChart, tickets: session.tickets, outcomes: session.outcomes, budgets: session.unitBudgets, costs: session.costs, talk: talkKit, page: Bindable(model.router).organizationPage,
+                orgChart: session.orgChart, tickets: session.tickets, outcomes: session.outcomes, budgets: session.unitBudgets, talk: talkKit,
                 unitToOpen: Bindable(model.router).unitToOpen, onOpenConversation: { model.router.showConversation($0) },
                 onOpenRequest: { model.router.openRequest($0) }, onOpenInbox: { model.router.openInbox() }, onSignInAgain: signInAgain
             )
@@ -33,6 +33,7 @@ struct ShellScreen: View {
                 widgets: session.widgets.preferences,
                 devices: session.devices,
                 nodeSpeed: session.evaluation.nodeSpeed,
+                subscriptions: session.nodeSubscriptions,
                 voice: session.voice,
                 nodeSendsPushKinds: session.nodeSendsPushKinds,
                 pushKinds: session.offeredPushKinds,
@@ -58,7 +59,7 @@ struct ShellScreen: View {
         ) { agent in
             ConversationStore(
                 org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,
-                drafts: drafts
+                drafts: drafts, ownDevice: .current
             )
         }
     }

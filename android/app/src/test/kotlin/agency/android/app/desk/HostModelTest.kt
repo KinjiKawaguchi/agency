@@ -52,7 +52,7 @@ class HostModelTest {
         assertNull(model.state.value.address)
         assertNull(model.state.value.selected)
         assertTrue(model.state.value.drafts.isEmpty())
-        assertEquals(EnrollmentRead.Unavailable, model.state.value.enrollment)
+        assertNull(model.state.value.enrollment)
     }
 
     @Test fun aReadThatBecomesAGuestClearsTheOwnerSessionEvenWithTheSameAccountId() = runTest(dispatcher) {
@@ -87,6 +87,14 @@ class HostModelTest {
         assertEquals(0, node.requests)
     }
 
+    @Test fun aGuestHasNoPairingToReadNotAnAnsweredOne() = runTest(dispatcher) {
+        node.snapshot = node.snapshot.copy(me = node.snapshot.me.copy(isGuest = true))
+        model.connect("http://127.0.0.1:4700")
+        advanceUntilIdle()
+        assertTrue(model.state.value.read is Reading.Complete)
+        assertNull("no pairing applies to a guest", model.state.value.enrollment)
+    }
+
     @Test fun keyFailureKeepsTheReadOnlyInboxAndReportsFailure() = runTest(dispatcher) {
         model.connect("http://127.0.0.1:4700")
         advanceUntilIdle()
@@ -94,7 +102,7 @@ class HostModelTest {
         model.requestDevice("Android")
         advanceUntilIdle()
         assertTrue(model.state.value.read is Reading.Complete)
-        assertEquals(EnrollmentRead.Failed(HostProblem.HARDWARE), model.state.value.enrollment)
+        assertEquals(HostProblem.HARDWARE, model.state.value.enrollment?.hostProblem)
         assertEquals(0, node.requests)
     }
 }

@@ -23,6 +23,8 @@ use std::sync::PoisonError;
 pub const SIGN_IN_AGAIN: &str =
     "sign in again: this sign-in was made with a key the provider does not publish";
 /// The refusal of a sign-in the provider vouched for that names nobody the node knows: no owner, guest or claimant.
+/// What a sign-in is told while the node cannot read the records that say who may sign in.
+const NOT_READABLE: &str = "this node could not read who may sign in just now; try again";
 const NOBODY_KNOWN: &str = "this sign-in is not the node's owner or a guest of it";
 /// The 503 while the provider's keys cannot be read, with `Retry-After` the seconds before the node tries again.
 const NO_KEYS: &str = "the sign-in provider's keys cannot be read now; try again in a moment";
@@ -89,11 +91,17 @@ async fn admit(
         // Only a known identity is admitted: the owner's email, which always wins, or a current guest's.
         // Any other sign-in, one without an email included, is refused.
         Ok(identity) if is_owner(api, &identity) => Ok(Admitted::Access(identity)),
-        Ok(identity) => identity
-            .email
-            .as_deref()
-            .and_then(|email| admitted_as_other(api, email))
-            .ok_or_else(|| {
+        Ok(identity) => {
+            let admitted = match identity.email.as_deref() {
+                Some(email) => admitted_as_other(api, email).map_err(|error| {
+                    (api.log)(&format!(
+                        "refused a sign-in: this node could not read who may sign in ({error})"
+                    ));
+                    (StatusCode::SERVICE_UNAVAILABLE, NOT_READABLE)
+                })?,
+                None => None,
+            };
+            admitted.ok_or_else(|| {
                 let why = if identity.has_unverified_email {
                     "whose email the provider did not say it verified, so it names no guest"
                 } else {
@@ -104,7 +112,8 @@ async fn admit(
                     access.provider().name()
                 ));
                 (StatusCode::FORBIDDEN, NOBODY_KNOWN)
-            }),
+            })
+        }
         Err(refusal) => Err(refused(api, access, refusal)),
     }
 }
@@ -148,12 +157,13 @@ fn refused(
 
 /// What an Access sign-in that is not the owner's is admitted as: a current guest, else a person whose address a
 /// claim link was made for (and no more than that), else nothing.
-fn admitted_as_other(api: &ClientApi, email: &str) -> Option<Admitted> {
-    if let Some(guest) = agency_core::guests::admit(&api.node, email) {
-        return Some(Admitted::Guest(guest));
+/// An error when a record it reads cannot be read: nobody is admitted on a guess about it.
+fn admitted_as_other(api: &ClientApi, email: &str) -> Result<Option<Admitted>, agency_core::Error> {
+    if let Some(guest) = agency_core::guests::admit(&api.node, email)? {
+        return Ok(Some(Admitted::Guest(guest)));
     }
-    agency_core::claims::is_claimant(&api.node, email)
-        .then(|| Admitted::Claimant(email.trim().to_lowercase()))
+    let is_claimant = agency_core::claims::is_claimant(&api.node, email)?;
+    Ok(is_claimant.then(|| Admitted::Claimant(email.trim().to_lowercase())))
 }
 
 /// Constant-time comparison, so the token cannot be guessed byte by byte from response times.
