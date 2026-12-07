@@ -74,7 +74,7 @@ spawn() {
 fresh_root() {
   rm -rf "$place/root"
   mkdir -p "$place/root/.github/workflows"
-  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/release-sbom.yml .github/workflows/release-android.yml .github/workflows/android-play-internal.yml .github/workflows/release-resolve-ref.yml .github/workflows/ci.yml .github/workflows/release-desktop.yml .github/workflows/release-snapshot.yml .github/workflows/pr.yml "$place/root/.github/workflows/"
+  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/release-sbom.yml .github/workflows/release-android.yml .github/workflows/android-play-internal.yml .github/workflows/release-resolve-ref.yml .github/workflows/main.yml .github/workflows/release-desktop.yml .github/workflows/release-snapshot.yml .github/workflows/pr.yml "$place/root/.github/workflows/"
   mkdir -p "$place/root/scripts/release"
   cp scripts/release/open-snapshot-pr.sh "$place/root/scripts/release/"
   cp release-please-config.json "$place/root/"
@@ -308,13 +308,13 @@ fi
 }
 
 # The release pull requests get their check from the held run of pr.yml of their branches, which the 'checks' job approves.
-spawn broken "the checks job approves the run of ci.yml instead" release-please.yml 's|for workflow in pr.yml; do|for workflow in ci.yml; do|' "does not approve the held run of pr.yml"
-spawn broken "the checks job waits for a run of ci.yml too" release-please.yml 's|for workflow in pr.yml; do|for workflow in ci.yml pr.yml; do|' "waits for a run of ci.yml"
+spawn broken "the checks job approves the run of main.yml instead" release-please.yml 's|for workflow in pr.yml; do|for workflow in main.yml; do|' "does not approve the held run of pr.yml"
+spawn broken "the checks job waits for a run of main.yml too" release-please.yml 's|for workflow in pr.yml; do|for workflow in main.yml pr.yml; do|' "waits for a run of main.yml"
 spawn broken "the snapshot checks job looks for a run of another event" release-snapshot.yml 's|event=pull_request|event=push|' "does not look for the pull_request run of pr.yml"
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "the held run is not approved" release-please.yml 's|actions/runs/\$run_id/approve|actions/runs/$run_id/other|' "does not approve the held pr.yml run"
 # shellcheck disable=SC2016  # the text of the workflow
-spawn broken "ci.yml is dispatched again, which the ruleset does not count" release-please.yml '/^  checks:/,/^  builds:/ s|^          exit "\$failed"|          gh workflow run ci.yml\n          exit "$failed"|' "dispatches a workflow"
+spawn broken "main.yml is dispatched again, which the ruleset does not count" release-please.yml '/^  checks:/,/^  builds:/ s|^          exit "\$failed"|          gh workflow run main.yml\n          exit "$failed"|' "dispatches a workflow"
 spawn broken "a run of another event is approved" release-please.yml 's|event=pull_request|event=push|' "does not look for the run of the pull_request event"
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "a run of an older commit is approved" release-please.yml 's|&head_sha=\$2||' "does not look for the run of the pull_request event"
@@ -465,7 +465,7 @@ spawn broken "the snapshot call has no actions: write" release-please.yml '/^  s
 spawn broken "the checks job has no actions: write" release-snapshot.yml 's|      actions: write|      actions: read|' "'checks' job of release-snapshot.yml has no actions: write"
 spawn broken "the snapshot job has an actions scope" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: write\n      actions: write|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
 # shellcheck disable=SC2016  # the text of the workflow
-spawn broken "the snapshot job starts a workflow" release-snapshot.yml 's|run: scripts/release/open-snapshot-pr.sh "$TAG"|run: gh workflow run ci.yml --ref main|' "starts a workflow (gh workflow run)"
+spawn broken "the snapshot job starts a workflow" release-snapshot.yml 's|run: scripts/release/open-snapshot-pr.sh "$TAG"|run: gh workflow run main.yml --ref main|' "starts a workflow (gh workflow run)"
 spawn broken "the checks job has a contents scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      contents: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
 spawn broken "the checks job has a pull-requests scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      pull-requests: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
 spawn broken "the checks job checks out the repository" release-snapshot.yml '/^  checks:/,$ s|    steps:|    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1|' "checks out the repository"

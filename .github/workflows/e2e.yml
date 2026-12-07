@@ -1,7 +1,7 @@
 name: e2e
 
 # The end-to-end runs: the built web client against the mock node (and in three browsers), and against real nodes.
-# Called by ci.yml (a check of it reports as `<job of ci.yml> / <job here>`), and run by hand from the Actions tab.
+# Called by main.yml (a check of it reports as `<job of main.yml> / <job here>`), and run by hand from the Actions tab.
 on:
   workflow_call:
     inputs:
@@ -134,7 +134,7 @@ jobs:
       - name: Build the web client, which the node embeds
         working-directory: web
         run: npm run build
-      # The key stays `e2e-nodes`, the name this job had in ci.yml: the cache main saved under it is still the one restored.
+      # The key is `e2e-nodes`, the one the cache main saved is under.
       - uses: ./.github/actions/setup-rust
         with:
           shared-key: e2e-nodes

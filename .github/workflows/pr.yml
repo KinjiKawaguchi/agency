@@ -127,7 +127,7 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android-inbox.yml
 
-  # The native protocol library and its 16 KB runtime test (android-protocol.yml): picked by the files that workflow starts on main for.
+  # The native protocol library and its 16 KB runtime test (android-protocol.yml): picked by the files its outputs are built from.
   area-android-protocol:
     needs: changes
     if: needs.changes.outputs.android-protocol == 'true'
