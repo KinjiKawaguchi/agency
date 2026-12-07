@@ -5,6 +5,7 @@
 //! mock, have none.
 use super::InboxView;
 use super::linked_text::linked_text;
+use desktop_components::Prose;
 use desktop_inbox::{Background, Bar, Check, DeltaRow, Effect, Explanation, Part, wide_flags};
 use gpui::{Div, FontWeight, SharedString, div, prelude::*, px, relative};
 use gpui_component::ActiveTheme;
@@ -34,7 +35,7 @@ fn kind(part: &Part) -> &'static str {
 
 /// An author's text, its lines kept, with no link: what a mock says.
 fn plain_text(text: &str) -> Div {
-    div().whitespace_normal().child(text.to_owned())
+    div().whitespace_normal().child(Prose::new(text.to_owned()))
 }
 
 impl InboxView {
@@ -78,7 +79,7 @@ impl InboxView {
             .text_sm()
             .font_weight(FontWeight::BOLD)
             .text_color(cx.theme().muted_foreground)
-            .child(title.into())
+            .child(Prose::new(title))
     }
 
     /// A heading over the author's text, as the background's rows and terms are drawn.
@@ -118,7 +119,10 @@ impl InboxView {
                 body.as_deref()?,
                 link,
             );
-            Some(Self::entry(div().text_color(muted).child(heading), body))
+            Some(Self::entry(
+                div().text_color(muted).child(Prose::new(heading)),
+                body,
+            ))
         })
         .collect();
         if rows.is_empty() && background.terms.is_empty() {
@@ -327,13 +331,13 @@ impl InboxView {
                 div()
                     .font_weight(FontWeight::BOLD)
                     .whitespace_normal()
-                    .child(title.to_owned())
+                    .child(Prose::new(title.to_owned()))
             }))
             .child(
                 div()
                     .text_color(cx.theme().muted_foreground)
                     .whitespace_normal()
-                    .child(self.words.mock_not_drawn()),
+                    .child(Prose::new(self.words.mock_not_drawn())),
             )
             .child(
                 plain_text(fallback).debug_selector(move || format!("inbox-exp-{index}-fallback")),
@@ -375,7 +379,7 @@ impl InboxView {
                 div()
                     .whitespace_normal()
                     .text_color(cx.theme().muted_foreground)
-                    .child(row.label.clone()),
+                    .child(Prose::new(row.label.clone())),
             )
             .child(
                 div()
@@ -412,7 +416,7 @@ impl InboxView {
                     .w(BAR_LABEL)
                     .flex_shrink_0()
                     .whitespace_normal()
-                    .child(bar.label.clone()),
+                    .child(Prose::new(bar.label.clone())),
             )
             .child(
                 div()
