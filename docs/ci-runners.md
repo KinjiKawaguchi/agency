@@ -43,6 +43,8 @@ Only the exact value `freccia-linux` moves a job, so a job that is pinned to a h
 starts itself (`pull_request`) stay on a hosted runner; the job's `runs-on` says so. Its code reaches freccia only after the lead has read it and
 queued it.
 
+A hosted job names `ubuntu-latest`, so that its image moves when GitHub moves it. Only a job whose output is a released binary or package is pinned to `ubuntu-24.04` (`linux` of `release.yml`, `build` of `release-desktop.yml` and of `release-android.yml`: what they build refers to the image's glibc and toolchain), and the jobs that no pull request run has shown on the latest image yet (`publish` of `release.yml`, `verify` and `publish` of `android-play-internal.yml`, `gate` and `sign` of `release-android.yml`), until a run has. Each pin has a comment that says why.
+
 Only Linux jobs are moved. macOS, Windows, Android and every job that uses a container or Docker stay on hosted runners, chosen per job in the
 workflow.
 

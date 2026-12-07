@@ -74,7 +74,7 @@ pub fn take_back(node: &Node, org: &Id, unit: &Id, plan: TakeBackPlan) -> Result
         )
     })?;
     let earlier = earlier_version(node, &current, plan.target)?;
-    let was_suspended = node.store().suspended_unit_keys(org);
+    let was_suspended = node.store().suspended_unit_keys(org)?;
     let newly: Vec<&Id> = plan
         .suspends
         .iter()

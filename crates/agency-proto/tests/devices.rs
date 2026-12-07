@@ -207,20 +207,37 @@ fn node_keys_and_repeated_keys_are_never_device_keys() {
     let laptop = AccountKey::generate();
     let current = with_laptop(&keys, &laptop);
     let cases = [
-        ("bob's account key", device("phone", &keys.bob)),
-        ("the root key", device("phone", &keys.alice)),
-        ("a key already on a device", device("phone", &laptop)),
-        ("an empty label", {
-            let mut unnamed = device("phone", &AccountKey::generate());
-            unnamed.label = String::new();
-            unnamed
-        }),
+        (
+            "bob's account key",
+            device("phone", &keys.bob),
+            ACCOUNT_OR_ROOT,
+        ),
+        (
+            "the root key",
+            device("phone", &keys.alice),
+            ACCOUNT_OR_ROOT,
+        ),
+        (
+            "a key already on a device",
+            device("phone", &laptop),
+            SAME_KEY,
+        ),
+        (
+            "an empty label",
+            {
+                let mut unnamed = device("phone", &AccountKey::generate());
+                unnamed.label = String::new();
+                unnamed
+            },
+            LABEL,
+        ),
     ];
-    for (name, new) in cases {
+    for (name, new, words) in cases {
         let change = by(add("bob", new), &laptop);
-        assert!(
-            refusal(&current, &change).contains("malformed label, a repeated id or key"),
-            "{name}: refused by the rule of a well-formed definition"
+        assert_eq!(
+            refusal(&current, &change),
+            words,
+            "{name}: refused with its own words"
         );
     }
     let alice_first = signed(add("alice", device("phone", &laptop)), "alice", &keys.alice);
@@ -228,6 +245,73 @@ fn node_keys_and_repeated_keys_are_never_device_keys() {
         check_device_change(&current, &alice_first, now()).is_err(),
         "a key on bob's device cannot also be alice's"
     );
+}
+
+/// The words of each cause `validate_devices` refuses a definition for.
+const LABEL: &str =
+    "a device's label is empty, longer than 80 characters, or holds a control character";
+const ACCOUNT_OR_ROOT: &str = "a device's key is an account key or the root key";
+const REVOKED: &str =
+    "a device's key was removed from the org and is revoked: the device needs a new key";
+const SAME_KEY: &str = "two devices have the same key";
+const SAME_ID: &str = "a person has two devices with the same id";
+
+#[test]
+fn two_devices_of_a_person_under_one_id_are_refused_with_their_own_words() {
+    let keys = keys();
+    let (laptop, phone) = (AccountKey::generate(), AccountKey::generate());
+    let mut twin = device("phone", &phone);
+    twin.id = code(&laptop);
+    let bob = person("bob", &keys.bob).with_devices(vec![device("laptop", &laptop), twin]);
+    let definition = org(&keys).with_people(vec![person("alice", &keys.alice), bob]);
+    assert_eq!(definition.validate().unwrap_err(), SAME_ID);
+}
+
+/// bob's definition with two devices and the one defect `defect` names (none for 5), and the words it is refused with.
+fn with_defect(defect: u8, label: &str) -> (OrgDefinition, Option<&'static str>) {
+    let keys = keys();
+    let (laptop, phone) = (AccountKey::generate(), AccountKey::generate());
+    let mut second = device(label, &phone);
+    let mut revoked = vec![];
+    let words = match defect {
+        0 => {
+            second.label = String::new();
+            Some(LABEL)
+        }
+        1 => {
+            second.public_key = keys.bob.public();
+            Some(ACCOUNT_OR_ROOT)
+        }
+        2 => {
+            revoked.push(phone.public());
+            Some(REVOKED)
+        }
+        3 => {
+            second.public_key = laptop.public();
+            Some(SAME_KEY)
+        }
+        4 => {
+            second.id = code(&laptop);
+            Some(SAME_ID)
+        }
+        _ => None,
+    };
+    let bob = person("bob", &keys.bob).with_devices(vec![device("laptop", &laptop), second]);
+    let mut definition = org(&keys).with_people(vec![person("alice", &keys.alice), bob]);
+    definition.revoked = revoked;
+    (definition, words)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+    /// Whatever the label of a well-formed device, a definition with one defect among its devices is refused with
+    /// that defect's own words, and one with none is taken.
+    #[test]
+    fn each_device_defect_is_refused_with_its_own_words(defect in 0u8..6, label in "[A-Za-z][A-Za-z0-9 ]{0,40}") {
+        let (definition, words) = with_defect(defect, &label);
+        let refused = definition.validate().err();
+        prop_assert_eq!(refused.as_deref(), words);
+    }
 }
 
 #[test]
@@ -251,9 +335,10 @@ fn a_removed_device_is_revoked_for_good() {
     assert!(one.revoked.contains(&phone.public()));
 
     let back = by(add("bob", device("phone again", &phone)), &laptop);
-    assert!(
-        refusal(&one, &back).contains("revoked"),
-        "a revoked key cannot come back"
+    assert_eq!(
+        refusal(&one, &back),
+        REVOKED,
+        "a revoked key cannot come back, and the refusal says the device needs a new key"
     );
     let by_lost = by(
         add("bob", device("tablet", &AccountKey::generate())),

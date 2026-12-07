@@ -47,7 +47,7 @@ jobs:
   # (desktop-v*, android-v*, apple-v*) have builds of their own. A draft is not found by its tag with this job's token, so a release that
   # is found is a published one. With no tag there is nothing to check.
   unattached:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
@@ -85,6 +85,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The runner is pinned: the files of a release are built here, and a newer image changes the toolchain they come from.
           - { arch: x86_64, runner: ubuntu-24.04 }
           - { arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
@@ -271,6 +272,7 @@ jobs:
   publish:
     needs: [resolve, attach]
     if: inputs.tag != ''
+    # Pinned until a release has run on the latest image: this job runs only for a tag, so no other run shows it works there.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

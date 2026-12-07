@@ -22,7 +22,7 @@ async fn failure_of(status: &str, body: &serde_json::Value) -> PeerError {
         );
         stream.write_all(answer.as_bytes()).unwrap();
     });
-    HttpPeers::new()
+    HttpPeers::new(true)
         .unwrap()
         .get_view(
             &format!("http://{address}"),

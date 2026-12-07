@@ -7,9 +7,41 @@ use agency_proto::{EnvelopeId, Id};
 /// What to do with a file the node cannot read. It names the file in its own words and never writes over it.
 const WHAT_TO_DO: &str = "move that file out of the data directory, or put a good copy back; the node never writes over it, so until then a decision cannot be kept";
 
+/// What to do with a file of an org's keys or marks the node cannot read.
+const WHAT_TO_DO_FOR_KEYS: &str = "move that file out of the data directory, or put a good copy back; the node never writes over it, so until then a change that needs it fails";
+
 /// One line for a store file that cannot be read.
 fn unreadable_line(what: &str, error: &agency_core::Error) -> String {
     format!("The {what} could not be read: {error}; {WHAT_TO_DO}")
+}
+
+/// One line for a file about the keys of units that cannot be read.
+fn unreadable_keys_line(what: &str, error: &agency_core::Error) -> String {
+    format!("The {what} could not be read: {error}; {WHAT_TO_DO_FOR_KEYS}")
+}
+
+/// A line for each of the files the node keeps about the keys of units (the units whose keys it suspended, and the marks
+/// of each org) that cannot be read.
+fn unreadable_key_files(node: &Node) -> Vec<String> {
+    let store = node.store();
+    let mut lines = vec![];
+    if let Ok(org) = Id::parse("probe") {
+        if let Err(error) = store.suspended_unit_keys(&org) {
+            lines.push(unreadable_keys_line(
+                "record of suspended unit keys",
+                &error,
+            ));
+        }
+    }
+    for doc in store.read_orgs().unwrap_or_default() {
+        if let Err(error) = store.unit_marks(&doc.body.org) {
+            lines.push(unreadable_keys_line(
+                &format!("record of unit marks of {}", doc.body.org),
+                &error,
+            ));
+        }
+    }
+    lines
 }
 
 /// A line for each of the files a decision or a message is kept through (the decision log, the outbox, the ids of the
@@ -42,5 +74,6 @@ pub fn unreadable_lines(node: &Node) -> Vec<String> {
                 .map(|_| ()),
         );
     }
+    lines.extend(unreadable_key_files(node));
     lines
 }

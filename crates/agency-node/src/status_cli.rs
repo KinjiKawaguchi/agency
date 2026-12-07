@@ -95,9 +95,11 @@ pub async fn status(node: &Node, data: &DataDir) {
             );
         }
         if let Some(pending) = &doc.body.root.pending {
-            let at = orgs::recovery_takes_effect(node, doc)
-                .map(agency_proto::clock::format)
-                .unwrap_or_else(|| "a time this node has no record of".to_owned());
+            let at = match orgs::recovery_takes_effect(node, doc) {
+                Ok(Some(at)) => agency_proto::clock::format(at),
+                Ok(None) => "a time this node has no record of".to_owned(),
+                Err(error) => format!("a time this node could not read ({error})"),
+            };
             let what = if pending.public_key.is_some() {
                 "a new root key"
             } else {

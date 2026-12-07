@@ -74,9 +74,9 @@ jobs:
           # The checkout does not keep the token in .git/config: the steps that run the branch's code (cargo update) do not have it. The push below passes it for that one command.
           persist-credentials: false
       - if: steps.pr.outputs.branch != ''
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
+          cache: 'false'
       - if: steps.pr.outputs.branch != ''
         name: Update the workspace crates' versions in ${{ matrix.locks }}
         env:

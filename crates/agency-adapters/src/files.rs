@@ -247,6 +247,14 @@ impl DataDir {
         Ok(read_one_strict(&self.applied_path())?.unwrap_or_default())
     }
 
+    /// The units whose keys are suspended, by org: none when the file is not there, an error when it cannot be read.
+    fn suspended_unit_keys_of_all(&self) -> Result<std::collections::BTreeMap<Id, Vec<Id>>> {
+        Ok(
+            crate::strict_read::read_one_strict(&self.0.join("suspended-unit-keys.json"))?
+                .unwrap_or_default(),
+        )
+    }
+
     fn prioritized_path(&self) -> PathBuf {
         self.0.join("prioritized.json")
     }
@@ -322,14 +330,14 @@ impl OrgStore for DataDir {
         crate::org_versions::lock(&self.dir("orgs"), org, wait)
     }
 
-    fn suspended_unit_keys(&self, org: &Id) -> Vec<Id> {
-        let all: std::collections::BTreeMap<Id, Vec<Id>> =
-            read_json(&self.0.join("suspended-unit-keys.json")).unwrap_or_default();
-        all.get(org).cloned().unwrap_or_default()
+    fn suspended_unit_keys(&self, org: &Id) -> Result<Vec<Id>> {
+        let all = self.suspended_unit_keys_of_all()?;
+        Ok(all.get(org).cloned().unwrap_or_default())
     }
 
-    fn unit_marks(&self, org: &Id) -> Vec<agency_core::ports::UnitMark> {
-        read_json(&self.dir("orgs").join(format!("{org}.unit-marks.json"))).unwrap_or_default()
+    fn unit_marks(&self, org: &Id) -> Result<Vec<agency_core::ports::UnitMark>> {
+        let path = self.dir("orgs").join(format!("{org}.unit-marks.json"));
+        Ok(crate::strict_read::read_one_strict(&path)?.unwrap_or_default())
     }
 
     fn add_unit_mark(
@@ -344,8 +352,11 @@ impl OrgStore for DataDir {
                 .zip(since)
                 .is_none_or(|(at, since)| at >= since)
         };
-        let mut marks: Vec<agency_core::ports::UnitMark> =
-            self.unit_marks(org).into_iter().filter(is_recent).collect();
+        let mut marks: Vec<agency_core::ports::UnitMark> = self
+            .unit_marks(org)?
+            .into_iter()
+            .filter(is_recent)
+            .collect();
         marks.push(mark.clone());
         write_json(
             &self.dir("orgs").join(format!("{org}.unit-marks.json")),
@@ -355,7 +366,7 @@ impl OrgStore for DataDir {
 
     fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()> {
         let path = self.0.join("suspended-unit-keys.json");
-        let mut all: std::collections::BTreeMap<Id, Vec<Id>> = read_json(&path).unwrap_or_default();
+        let mut all = self.suspended_unit_keys_of_all()?;
         let units = all.entry(org.clone()).or_default();
         units.retain(|one| one != unit);
         if is_suspended {
@@ -375,8 +386,8 @@ impl OrgStore for DataDir {
         write_json(&self.recovery_start_path(org, version), at)
     }
 
-    fn recovery_started(&self, org: &Id, version: u64) -> Option<String> {
-        read_json(&self.recovery_start_path(org, version))
+    fn recovery_started(&self, org: &Id, version: u64) -> Result<Option<String>> {
+        crate::strict_read::read_one_strict(&self.recovery_start_path(org, version))
     }
 }
 

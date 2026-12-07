@@ -116,6 +116,28 @@ struct VectorTests {
         #expect(Vectors.verifies(vectors.devicePublicKey, signature: vectors.prioritizeEnvelope.signature, kind: "envelope", canonical: canonical))
     }
 
+    @Test("a createTicket envelope encodes to the vector, and the node's signature verifies over our bytes")
+    func createTicketEnvelope() throws {
+        let envelope = DecisionEnvelope(
+            id: "1a2b3c4d5e6f708192a3b4c5d6e7f801", kind: .createTicket, org: "acme", team: "app",
+            target: "app#10", text: "Fix the sign-in link", choice: "high", account: "alice", at: "2026-11-24T12:00:00Z"
+        )
+        try envelope.validate()
+        let canonical = try CanonicalJSON.encode(envelope.json)
+        #expect(canonical == vectors.createTicketEnvelope.canonical)
+        #expect(Vectors.verifies(vectors.devicePublicKey, signature: vectors.createTicketEnvelope.signature, kind: "envelope", canonical: canonical))
+    }
+
+    @Test("the kind of a createTicket is part of what is signed: the same body as a priority does not verify with its signature")
+    func createTicketKindIsSigned() throws {
+        let asPriority = DecisionEnvelope(
+            id: "1a2b3c4d5e6f708192a3b4c5d6e7f801", kind: .prioritize, org: "acme", team: "app",
+            target: "app#10", text: "Fix the sign-in link", choice: "high", account: "alice", at: "2026-11-24T12:00:00Z"
+        )
+        let canonical = try CanonicalJSON.encode(asPriority.json)
+        #expect(!Vectors.verifies(vectors.devicePublicKey, signature: vectors.createTicketEnvelope.signature, kind: "envelope", canonical: canonical))
+    }
+
     @Test("the kind is part of what is signed: the same body as an answer does not verify with the priority's signature")
     func prioritizeKindIsSigned() throws {
         let asAnswer = DecisionEnvelope(

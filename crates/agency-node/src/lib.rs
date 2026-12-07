@@ -253,7 +253,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
     let ports = Ports {
         store: Arc::new(data),
         peers: Arc::new(TimedPeers::new(
-            HttpPeers::new()?,
+            HttpPeers::new(config.federation.allow_local_origins)?,
             recorder.clone(),
             agency_adapters::peers::TIMEOUT,
         )),

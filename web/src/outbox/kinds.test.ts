@@ -44,6 +44,8 @@ describe('what differs between the kinds of kept entry', () => {
     expect(behaviorOf(entry({ kind: 'ticket' })).refusalOf(403, 'only the owner')).toBe('owner')
     expect(behaviorOf(entry({ kind: 'ticket' })).refusalOf(404, 'no such place')).toBe('harness')
     expect(behaviorOf(entry({ kind: 'ticket' })).refusalOf(400, 'a newer decision')).toBeUndefined()
+    expect(behaviorOf(entry({ kind: 'ticket' })).refusalOf(400, 'x', 'newerDecisionApplied')).toBeUndefined()
+    expect(behaviorOf(entry({ kind: 'priority' })).refusalOf(400, 'x', 'newerDecisionApplied')).toBe('newer')
     expect(behaviorOf(entry({ kind: 'ticket' })).refusalOf(400, 'malformed title')).toBeUndefined()
   })
 

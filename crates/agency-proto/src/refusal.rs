@@ -58,6 +58,8 @@ pub enum RefusalCode {
     TargetsFull,
     /// The unit has no such target.
     TargetMissing,
+    /// The device's key was removed from an org of the account (it is in that org's revoked list), so it cannot be added again.
+    DeviceKeyRevoked,
     /// The team's current version places it on another node than this one, which held it before.
     TeamMovedAway,
 }
@@ -88,6 +90,7 @@ impl RefusalCode {
         Self::TargetExists,
         Self::TargetsFull,
         Self::TargetMissing,
+        Self::DeviceKeyRevoked,
         Self::TeamMovedAway,
     ];
 
@@ -118,6 +121,7 @@ impl RefusalCode {
             | Self::TargetExists
             | Self::TargetsFull
             | Self::TargetMissing
+            | Self::DeviceKeyRevoked
             | Self::TeamMovedAway => 409,
         }
     }
@@ -157,6 +161,7 @@ impl RefusalCode {
             Self::TargetExists => "targetExists",
             Self::TargetsFull => "targetsFull",
             Self::TargetMissing => "targetMissing",
+            Self::DeviceKeyRevoked => "deviceKeyRevoked",
             Self::TeamMovedAway => "teamMovedAway",
         }
     }

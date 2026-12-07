@@ -803,6 +803,7 @@ Nodes of one org read each other with signed reads. A node of this release makes
 
   Take the line out once both nodes are updated. The same line helps an account whose node you rolled back to a release without `readAudience`. A node keeps the accounts it has taken such a read from in `bound-readers.json` in its data directory, so a restart does not reset anything, and `agency status` lists them.
 - When every node of the org is updated, set `"federation": { "requireReadAudience": true }` on each node to refuse the older reads from every account. Without it, a read that was made the old way and captured before its account first named the node can still be replayed there. `requireReadAudience` needs `url` to be this node's origin as `https://<host>[:<port>]` (or `http://` on a loopback address), and the node refuses to start otherwise.
+- A team's node must be at an address on the public internet. A node refuses to write a version that places a team at `localhost`, a loopback, private, link-local or unspecified address, and to take one from another node, and connects to another node only at a public address. For nodes on one LAN, and for tests, set `"federation": { "allowLocalOrigins": true }` on every node of the org and restart them: they then write, take and connect to such origins, except in a version that an agent's key signed, which is always refused.
 
 ### The oldest app release the node serves
 

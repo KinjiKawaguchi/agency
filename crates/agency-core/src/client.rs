@@ -122,25 +122,15 @@ pub fn me(node: &Node) -> Result<Me> {
         label: config.account.label.clone(),
         fingerprint,
     };
-    let orgs = node.store().read_orgs()?.into_iter().filter_map(|doc| {
-        let person = doc.body.member(&config.account.id)?.clone();
-        let teams = doc
-            .body
-            .teams()
-            .map(|place| owner_team_ref(node, &doc.body.org, &place, &person))
-            .collect();
-        Some(OrgRef {
-            id: doc.body.org.clone(),
-            label: doc.body.label.clone(),
-            is_root: is_root(node, &doc),
-            teams,
-            recovery: started_recovery(node, &doc),
-            recovery_key: Some(crate::recovery_key_state::state(node, &doc)),
-        })
-    });
+    let mut orgs = vec![];
+    for doc in node.store().read_orgs()? {
+        if let Some(org) = org_ref(node, &config.account.id, &doc)? {
+            orgs.push(org);
+        }
+    }
     Ok(Me {
         account,
-        orgs: orgs.collect(),
+        orgs,
         funding: funding(node),
         hides_titles: is_hiding_titles(node),
         node_id: agency_proto::client::node_id(&config.url),
@@ -150,14 +140,36 @@ pub fn me(node: &Node) -> Result<Me> {
     })
 }
 
+/// The org as the account `account` is in it, if it is a member of it.
+fn org_ref(node: &Node, account: &Id, doc: &SignedOrg) -> Result<Option<OrgRef>> {
+    let Some(person) = doc.body.member(account).cloned() else {
+        return Ok(None);
+    };
+    let teams = doc
+        .body
+        .teams()
+        .map(|place| owner_team_ref(node, &doc.body.org, &place, &person))
+        .collect();
+    Ok(Some(OrgRef {
+        id: doc.body.org.clone(),
+        label: doc.body.label.clone(),
+        is_root: is_root(node, doc),
+        teams,
+        recovery: started_recovery(node, doc)?,
+        recovery_key: Some(crate::recovery_key_state::state(node, doc)),
+    }))
+}
+
 /// The recovery of `doc` that waits, if one does.
-fn started_recovery(node: &Node, doc: &SignedOrg) -> Option<StartedRecovery> {
-    let pending = doc.body.root.pending.as_ref()?;
-    Some(StartedRecovery {
-        takes_effect_at: crate::orgs::recovery_takes_effect(node, doc).map(clock::format),
+fn started_recovery(node: &Node, doc: &SignedOrg) -> Result<Option<StartedRecovery>> {
+    let Some(pending) = doc.body.root.pending.as_ref() else {
+        return Ok(None);
+    };
+    Ok(Some(StartedRecovery {
+        takes_effect_at: crate::orgs::recovery_takes_effect(node, doc)?.map(clock::format),
         new_root_key: pending.public_key.as_ref().map(PublicKey::fingerprint),
         replaces_recovery_key: pending.recovery.is_some(),
-    })
+    }))
 }
 
 /// The current definition of an org the account belongs to.

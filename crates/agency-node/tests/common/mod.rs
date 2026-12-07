@@ -8,8 +8,10 @@ pub mod evaluation;
 pub mod guests;
 pub mod handoff;
 pub mod oidc_issuer;
+pub mod plugin_reads;
 pub mod plugins;
 pub mod port;
+pub mod recovery;
 pub mod talk;
 
 use agency_adapters::access::CertSource;
@@ -21,6 +23,7 @@ use agency_adapters::memory::{
     MemoryRuntimeState,
 };
 use agency_core::config::{Account, HostedTeam, NodeConfig, RuntimeCommand};
+use agency_core::federation_config::FederationConfig;
 use agency_core::invites::{self, join};
 use agency_core::ports::{ConfigStore, TeamRuntime};
 use agency_core::{orgs, Node};
@@ -203,7 +206,13 @@ pub async fn node_with(
     runtime: Arc<dyn TeamRuntime>,
     certs: Option<Arc<dyn CertSource>>,
 ) -> Running {
-    node_from(account, runtime, certs, None, false).await
+    node_from(account, runtime, certs, None, false, true).await
+}
+
+/// A node whose configuration does not allow local origins (`federation.allowLocalOrigins`), as a node on the public
+/// internet is: it neither takes a team at a loopback address nor connects to one.
+pub async fn node_on_the_public_internet(account: &str, runtime: Arc<dyn TeamRuntime>) -> Running {
+    node_from(account, runtime, None, None, false, false).await
 }
 
 /// A node that reads GitHub through the cache the real node has (what was read is served while it is read
@@ -212,7 +221,7 @@ pub async fn node_reading_through_the_cache(
     account: &str,
     runtime: Arc<dyn TeamRuntime>,
 ) -> Running {
-    node_from(account, runtime, None, None, true).await
+    node_from(account, runtime, None, None, true, true).await
 }
 
 /// A node that is the same on every run: its account key comes from `seed`, its random values count
@@ -224,7 +233,7 @@ pub async fn seeded_node(
     seed: u8,
     port: u16,
 ) -> Running {
-    node_from(account, runtime, None, Some((seed, port)), false).await
+    node_from(account, runtime, None, Some((seed, port)), false, true).await
 }
 
 async fn node_from(
@@ -233,6 +242,7 @@ async fn node_from(
     certs: Option<Arc<dyn CertSource>>,
     fixed: Option<(u8, u16)>,
     through_the_cache: bool,
+    allows_local_origins: bool,
 ) -> Running {
     let dir = TempDir::new().unwrap();
     let held = port::HeldPort::take(fixed.map(|(_, port)| port));
@@ -249,12 +259,16 @@ async fn node_from(
         id: id(account),
         label: account.to_uppercase(),
     };
-    data.save_config(&NodeConfig::new(
-        url,
-        format!("127.0.0.1:{port}"),
-        account,
-        "scrum",
-    ))
+    // The test nodes run on the loopback address, where their teams are placed.
+    data.save_config(
+        &NodeConfig::new(url, format!("127.0.0.1:{port}"), account, "scrum").with_federation(
+            if allows_local_origins {
+                FederationConfig::default().with_local_origins()
+            } else {
+                FederationConfig::default()
+            },
+        ),
+    )
     .unwrap();
     let clock = ManualClock::at(T0);
     let notifier = MemoryNotifier::default();
@@ -517,6 +531,15 @@ pub fn read_delivery_on(alice: &Running, host: &str) {
 /// (`XDG_CONFIG_HOME`), so that what a command keeps there, such as an org's root key, never goes into the
 /// configuration of the account the tests run as. Every test that runs the binary starts it here
 /// (`binary_keeps_to_test_dirs.rs`).
+/// The node `agency init` made in `dir` takes and writes teams at loopback addresses, where these tests place them.
+pub fn allow_local_origins(dir: &std::path::Path) {
+    let data = DataDir::new(dir.to_owned());
+    let config = data.load_config().unwrap();
+    let federation = config.federation.clone().with_local_origins();
+    data.save_config(&config.with_federation(federation))
+        .unwrap();
+}
+
 pub fn agency_in(dir: &std::path::Path) -> std::process::Command {
     let name = dir
         .file_name()

@@ -130,7 +130,7 @@ async fn a_revoke_on_another_node_than_the_roots_suspends_nothing_and_says_so() 
     let held = suspend_delegations_of_key(&bob.node, &agent_key().public()).unwrap();
     assert_eq!(held.len(), 1);
     assert!(!held[0].is_suspended, "the delegation goes on");
-    assert!(bob.node.store().suspended_unit_keys(&acme()).is_empty());
+    assert!(bob.node.store().suspended_unit_keys(&acme()).unwrap().is_empty());
     assert!(apply(&bob, &agent_key(), &hire("worker")).await.is_ok());
-    assert!(alice.node.store().suspended_unit_keys(&acme()).is_empty());
+    assert!(alice.node.store().suspended_unit_keys(&acme()).unwrap().is_empty());
 }
