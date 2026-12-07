@@ -4,11 +4,12 @@
 //! subtree, never used unattended.
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::orgs::{load, receive};
+use crate::orgs::{is_root, load, receive};
 use crate::ports::PeerError;
 use crate::read_auth::sign_for_peer;
 use crate::reorganize::{self, Reorganization};
 use crate::routes;
+use crate::unit_versions::mark;
 use agency_proto::org::{OrgDefinition, SignedOrg};
 use agency_proto::root_change::{PendingRootAnswer, RootAnswer};
 use agency_proto::unit_keys::Delegation;
@@ -62,6 +63,9 @@ pub(crate) async fn send(
     org: &Id,
     sign: impl Fn(&SignedOrg) -> Result<SignedOrg>,
 ) -> Result<Sent> {
+    if is_root(node, &load(node, org)?) {
+        return send_here(node, org, sign);
+    }
     let root_node = root_node(node, org)?;
     let mut is_first = true;
     loop {
@@ -83,6 +87,21 @@ pub(crate) async fn send(
             }
             Err(error) => return Err(refused(&root_node, error)),
         }
+    }
+}
+
+/// `send` on the node that holds the org's root key: no route, no peer. It makes the checks and the mark the root's route
+/// makes (`unit_versions::mark`, the one function behind that route), so a version is judged the same wherever its holder
+/// runs, and the mark is kept here as `mark` publishes it. A version that is no longer the next one (a command of the
+/// root's own got in between) is refused as the route refuses it (409): the holder runs the command again.
+fn send_here(
+    node: &Node,
+    org: &Id,
+    sign: impl Fn(&SignedOrg) -> Result<SignedOrg>,
+) -> Result<Sent> {
+    match mark(node, org, sign(&load(node, org)?)?)? {
+        RootAnswer::Signed(marked) => Ok(Sent::Marked(marked)),
+        RootAnswer::Pending(held) => Ok(Sent::Held(held)),
     }
 }
 
