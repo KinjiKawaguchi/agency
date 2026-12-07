@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ci'))
 
@@ -187,6 +188,17 @@ class TheRunGitHubCannotAnswerFor(unittest.TestCase):
 
 
 class TheKeptAnswers(unittest.TestCase):
+    def test_the_jobs_of_a_run_are_asked_for_once_and_kept_for_a_recount(self) -> None:
+        gh = FakeGh()
+        counts = []
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(mc, 'Gh', lambda: gh):
+            for _ in range(2):
+                mc.main(['--repo', REPO, '--cache', folder], logs=FakeLogs(), now=NOW, out=io.StringIO())
+                counts.append((len([path for path in gh.asked if '/jobs?' in path]), len([path for path in gh.asked if '/runs?' in path])))
+        self.assertEqual(counts[0][0], 3, 'one call for each of the three runs')
+        self.assertEqual(counts[1][0], 3, 'a recount asks for no run again')
+        self.assertGreater(counts[1][1], counts[0][1], 'the lists of runs are asked for again')
+
     def test_the_answer_for_a_job_is_read_from_the_folder_the_second_time(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             logs = mc.Logs(Path(folder))

@@ -13,7 +13,7 @@ it restored, from the lines the cache actions print:
 
 and reports, for each kind of run and each job that has a cache: how many runs of it hit exactly, fell back, or found nothing (a job with several caches counts as
 its worst case), and the median minutes the job took in each case. `--sample N` reads N runs of each kind, spread evenly over the window: a job log is one
-call, and the REST API only is used. The answer for a finished job is kept in `--cache`.
+call, and the REST API only is used. The answer for a finished job, and the jobs of a finished run, are kept in `--cache`: a recount over the same window asks again for the lists of runs only.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from github_api import Gh  # noqa: E402
-from measure_ci import instant, median, minutes_between, number_text  # noqa: E402
+from measure_ci import CachedGh, instant, median, minutes_between, number_text  # noqa: E402
 
 KINDS = ('pull request', 'train', 'main push')
 CASES = ('exact', 'fallback', 'none')  # best first: a job counts as its worst case
@@ -209,7 +209,7 @@ def main(argv: list[str], gh=None, logs: Logs | None = None, now: datetime | Non
         end, start = end.replace(tzinfo=timezone.utc), start.replace(tzinfo=timezone.utc)
     if end <= start:
         raise SystemExit('--to must be after --from')
-    gh, logs = gh or Gh(), logs or Logs(args.cache)
+    gh, logs = gh or CachedGh(Gh(), args.cache), logs or Logs(args.cache)
     runs = runs_in(gh, args.repo, start, end)
     chosen = [run for kind in KINDS for run in evenly([run for run in runs if kind_of(run) == kind], args.sample)]
     results = [measure_run(gh, logs, args.repo, run, args.least) for run in chosen]
