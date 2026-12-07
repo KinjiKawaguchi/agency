@@ -10,6 +10,7 @@ mod decide_cli;
 mod decisions_cli;
 mod dept_cli;
 mod device_cli;
+mod device_reset_cli;
 mod diagnostics_cli;
 mod directory_cli;
 mod funding_cli;
@@ -132,6 +133,7 @@ enum Command {
     InviteRevoke(invite_cli::InviteRevoke),
     Join(invite_cli::Join),
     DeviceAdd(device_cli::DeviceAdd),
+    DeviceReset(device_reset_cli::DeviceReset),
     Decide(decide_cli::Decide),
     Decisions(decisions_cli::Decisions),
     /// Re-reads the replicas once and retries the outbox once
@@ -280,6 +282,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Audit(args) => audit_cli::audit(&node, args)?,
         Command::Decisions(args) => decisions_cli::decisions(&node, args)?,
         Command::MemberRemove(args) => member_cli::member_remove(&node, args)?,
+        Command::DeviceReset(args) => device_reset_cli::device_reset(&node, args)?,
         Command::MemberSet(args) => member_cli::member_set(&node, args)?,
         Command::GuestRemove(args) => member_cli::guest_remove(&node, args)?,
         Command::Guests(args) => member_cli::guests(&node, args)?,

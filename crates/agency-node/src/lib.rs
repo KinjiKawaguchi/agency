@@ -5,6 +5,7 @@ pub mod background;
 pub mod budget;
 pub mod build_info;
 pub mod conversation_reads;
+pub mod device_reset_flow;
 pub mod export;
 pub mod mcp;
 pub mod passphrase_prompt;
