@@ -144,6 +144,14 @@ struct ShownLabelsGuardTests {
     /// A field with one of these names is an id, a key, a time or a code the node writes for the app, in every wire type that has one: it is matched, sent back or read, and never drawn
     /// as it is. A new field of one of these names is trusted to be that; a new name is not.
     private static let namedStrings: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:RuleLimit.public let rule: String":
+            "a rule's id, which the app sends back with the limit the owner typed",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:RuleLimit.public let limit: String":
+            "the limit the owner typed, as decimal text, which the app sends and the node answers back; a screen draws the limit of `PanelRule`, which is shown",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:PluginAttachment.public let onBroken: [String]":
+            "what a broken rule does, a word of the node's (`mark`) that the app tests for and never draws",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:PluginAttachInput.public let onBroken: [String]?":
+            "what a broken rule does, a word the app sends (`mark`), never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:AppBuild.public let build: String":
             "what the app sends and keeps in its own pending file, built from the system's report of its own failure (the app's version and build, the OS, a binary's file name and UUID, the OS's reason): never read from a node, never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:AppBuild.public let version: String":
@@ -177,7 +185,7 @@ struct ShownLabelsGuardTests {
         "heads": "member ids", "party": "a participant name that is matched, never drawn", "node": "a node id", "nodeId": "a node id", "department": "a department id",
         "account": "an account id", "reportsTo": "a member id", "orgAgent": "an org agent's id", "talkWith": "a target the app sends a message to, offered only when it fits the rule",
         "target": "the target of an envelope the app sends", "prioritizeWith": "the target of a priority decision the app sends", "createWith": "the target of a new-task decision the app sends", "project": "an epic's reference, matched with the tickets' and never drawn (the tickets name it)", "cut": "team ids, matched with the unit's teams and never drawn",
-        "key": "the key of an option", "by": "the id of the member who decided, compared with the account id", "blocks": "participant names that are matched, never drawn",
+        "plugin": "a plugin id", "rule": "a rule id", "readAt": "a time as the node wrote it, read as a time (`Panel.readTime`)", "key": "the key of an option", "by": "the id of the member who decided, compared with the account id", "blocks": "participant names that are matched, never drawn",
         "issue": "an issue reference, never drawn", "kpi": "a KPI id; a screen that has no label for it draws `NodeLabel.shown` of it", "person": "a participant name that is matched; a screen draws its label, else `NodeLabel.shown` of it",
         "enteredBy": "a member id, never drawn", "group": "a name of the node's own route groups", "peer": "a node the node names itself", "client": "a client the node names itself",
         "kind": "a word the node writes itself", "capabilities": "the words the app tests for", "oldestApp": "versions", "events": "event names the app registers",
