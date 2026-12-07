@@ -29,6 +29,7 @@ const KNOWN: Readonly<Record<KnownRefusalCode, true>> = {
   targetExists: true,
   targetsFull: true,
   targetMissing: true,
+  deviceKeyRevoked: true,
 }
 
 /** The code if this client has words for it; none for `invalid` and `conflict`, for a code a newer node gives, and for none given. */
