@@ -26,6 +26,25 @@ class ConversationSessionTest {
         ConversationSession(key, ConversationState(access = access), canMark, scope, ::read, ::mark,
             { counts = counts + it }, { denied++ }, marks)
 
+    @Test fun `the client's read and mark run on the context the session is given`() = runBlocking {
+        val threads = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        val client = object : Conversations {
+            override val account = "alice"; override val isGuest = false; override val available = true
+            override val canSearch = false; override val canMarkRead = true
+            override fun list() = error("not read here")
+            override fun search(query: String) = error("not read here")
+            override fun conversation(key: ConversationKey) = answer.also { threads += Thread.currentThread() }
+            override fun markRead(key: ConversationKey, through: String) = ReadMarked(0).also { threads += Thread.currentThread() }
+            override fun send(submission: SignedMessageSubmission) = error("not sent here")
+        }
+        val session = ConversationSession(client, key, this, {}, {}, reads = EmptyCoroutineContext)
+        withTimeout(5_000) { while (session.state.value.conversation == null) yield() }
+        session.visible(setOf("reply-3"))
+        withTimeout(5_000) { while (threads.size < 2) yield() }
+        session.close()
+        assertEquals(listOf(Thread.currentThread()), threads.distinct())
+    }
+
     @Test fun `fetching never marks and only known visible entries can mark`() = runBlocking {
         val source = Source(); val session = source.session(this)
         session.visible(setOf("reply-3")); yield()
