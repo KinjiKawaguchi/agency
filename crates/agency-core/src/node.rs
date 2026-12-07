@@ -45,6 +45,8 @@ pub struct Node {
     is_unreadable_said: AtomicBool,
     /// Whether the owner has been told that the file of the origins this node has had cannot be read.
     is_own_origins_unreadable_said: AtomicBool,
+    /// The moves away of teams the log has said (org, team and the origin it moved to), once each (`team_moves`).
+    moved_away_said: Mutex<std::collections::HashSet<(Id, Id, String)>>,
     /// When each other node (by its origin as the node writes it) last answered this node, other than to a read of a
     /// team's view: a replica waiting for such a node is read at the next pass (`views`). Kept in memory only, and
     /// never written to a replica, so it cannot overwrite what a read saved.
@@ -124,6 +126,7 @@ impl Node {
             bound_readers_lock: Mutex::default(),
             is_unreadable_said: AtomicBool::new(false),
             is_own_origins_unreadable_said: AtomicBool::new(false),
+            moved_away_said: Mutex::default(),
             answers: Mutex::default(),
             unit_requests: Mutex::default(),
             failed_catch_ups: Mutex::default(),
@@ -180,6 +183,15 @@ impl Node {
             }
         }
         origins
+    }
+
+    /// Whether this is the first time the move of `team` to `origin` is said; remembered in memory only, so a restart
+    /// says it once more.
+    pub(crate) fn is_first_said_moved(&self, org: &Id, team: &Id, origin: &str) -> bool {
+        self.moved_away_said
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert((org.clone(), team.clone(), origin.to_owned()))
     }
 
     /// Sets what is rung when a parcel is queued. Set once, by the process that delivers the outbox.

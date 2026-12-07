@@ -10,7 +10,7 @@ use agency_core::ErrorKind;
 use agency_proto::clock::Duration;
 use agency_proto::refusal::RefusalCode;
 use agency_proto::AccountKey;
-use common::{alice, id, signed_answer, Running};
+use common::{alice, alice_placed_elsewhere, id, signed_answer, Running};
 
 const ELSEWHERE: &str = "http://127.0.0.1:9";
 
@@ -78,7 +78,11 @@ async fn a_version_that_does_not_move_the_team_refuses_nothing() {
 
 #[tokio::test]
 async fn a_version_that_only_spells_the_place_another_way_is_no_move() {
-    let (alice, phone) = with_phone().await;
+    // The team was never placed on this node's origins, which is the case where a spelling decides whether a version
+    // moved the team.
+    let (alice, _) = alice_placed_elsewhere("https://elsewhere.example.net").await;
+    let phone = AccountKey::generate();
+    add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
     alice.clock.advance(Duration::minutes(1));
     move_team(
         &alice.node,
