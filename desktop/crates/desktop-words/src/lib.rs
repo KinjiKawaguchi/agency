@@ -4,6 +4,7 @@ mod ago;
 mod labels;
 mod relative;
 mod signin;
+mod signing;
 mod startup;
 mod templates;
 

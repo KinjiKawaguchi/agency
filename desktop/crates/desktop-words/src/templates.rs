@@ -87,6 +87,48 @@ impl Words {
         }
     }
 
+    pub fn comment_label(self, from: &str) -> String {
+        match self {
+            Self::English => format!("Comment (optional). A question goes here too. Sent without a decision, it reaches {from} and waits for a reply. Written with a decision, it is a note."),
+            Self::Japanese => format!("コメント（任意）。質問も、ここに書きます。決めずに送ると、{from} に届き、返信を待ちます。決めるときに書くと、補足になります。"),
+        }
+    }
+
+    pub fn decide_with(self, option: &str) -> String {
+        match self {
+            Self::English => format!("Decide with “{option}”"),
+            Self::Japanese => format!("「{option}」で決める"),
+        }
+    }
+
+    pub fn reply_with(self, option: &str) -> String {
+        match self {
+            Self::English => format!("Reply with “{option}”"),
+            Self::Japanese => format!("「{option}」で返信する"),
+        }
+    }
+
+    pub fn over_limit(self, most: &str, over: &str) -> String {
+        match self {
+            Self::English => format!("A comment is at most {most} characters. It is over by {over}."),
+            Self::Japanese => format!("コメントは {most} 文字までです。{over} 文字超えています。"),
+        }
+    }
+
+    pub fn confirm_chose(self, choice: &str) -> String {
+        match self {
+            Self::English => format!("You chose “{choice}”."),
+            Self::Japanese => format!("「{choice}」を選びました。"),
+        }
+    }
+
+    pub fn confirm_note(self, text: &str) -> String {
+        match self {
+            Self::English => format!("Note: {text}"),
+            Self::Japanese => format!("補足: {text}"),
+        }
+    }
+
     pub fn posts(self, count: usize) -> String {
         match self {
             Self::English => if count == 1 { "1 post".to_owned() } else { format!("{count} posts") },
