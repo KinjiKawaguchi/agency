@@ -49,7 +49,7 @@ class SubscriptionsPanelTest {
         show("product", ready())
         inNode("home", hasText("Threshold 80%")).assertCountEquals(1)
         inNode("home", hasText("left)", substring = true)).assertCountEquals(1)
-        inNode("home", hasText("80% at", substring = true)).assertCountEquals(1)
+        inNode("home", hasText("Expected to reach 80% at", substring = true)).assertCountEquals(1)
         inNode("bob", hasText("Threshold", substring = true)).assertCountEquals(0)
         inNode("bob", hasText("left)", substring = true)).assertCountEquals(0)
         inNode("bob", hasText("Resets", substring = true)).assertCountEquals(1)
