@@ -89,6 +89,8 @@ EXAMPLES = {
     "words that the Android inbox, the desktop's word check and the word check read": ('web/src/i18n/en/inbox.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo'}),
     "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read": ('web/src/i18n/ja/rootChanges.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'}),
     "words that the Android words tools, the desktop's word check and the word check read": ('web/src/i18n/en/rootChanges.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo'}),
+    "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read (the talk words)": ('web/src/i18n/ja/talk.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'}),
+    "words that the Android words tools, the desktop's word check and the word check read (the talk words)": ('web/src/i18n/en/talk.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo'}),
     "words and their formats that the desktop's word check and the word check read": ('web/src/i18n/format.ts', {'web', 'mutation', 'desktop-words', 'repo'}),
     'Japanese words that the Android words tools, the iPhone tests and the word check read': ('web/src/i18n/ja/desk.ts', {'web', 'mutation', 'android', 'repo', 'apple'}),
     'words that the Android words tools and the word check read': ('web/src/i18n/en/desk.ts', {'web', 'mutation', 'android', 'repo'}),
@@ -337,7 +339,7 @@ class RulesTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         source = (root / 'desktop' / 'tools' / 'inbox-words.mjs').read_text()
         read = {f'web/src/i18n/{locale}/{name}.ts' for name in re.findall(r'src/i18n/\$\{locale\}/(\w+)\.ts', source) for locale in ('en', 'ja')}
-        self.assertEqual(len(read), 6, 'the generator reads three files of each language')
+        self.assertEqual(len(read), 8, 'the generator reads four files of each language')
         self.assertEqual(read, set(PICK.DESKTOP_WORDS))
 
     def test_the_end_to_end_runs_follow_the_web_client_and_the_node_they_drive(self):

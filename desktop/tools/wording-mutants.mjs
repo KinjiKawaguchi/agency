@@ -21,6 +21,10 @@ const cases = [
   ['control', '/[\\u0000-\\u001f\\u007f]/u', '/(?!)/u', 'control characters and lone surrogates are refused'],
   ['surrogate', "assert(value.isWellFormed(), 'a wording holds a lone surrogate')", 'void value',
     'control characters and lone surrogates are refused'],
+  ['changed-once', 'assert.equal(text.split(from).length, 2,', 'assert.equal(2, 2,',
+    'a changed sentence is the web\'s with one word replaced, and the web\'s word is found once'],
+  ['changed-word', 'return rustLiteral(text.replace(from, to))', 'return rustLiteral(text)',
+    'a changed sentence is the web\'s with one word replaced, and the web\'s word is found once'],
   ['braces', "source.replaceAll('{', '{{').replaceAll('}', '}}')", 'source',
     'braces in a wording stay literal text in the format string'],
 ]
