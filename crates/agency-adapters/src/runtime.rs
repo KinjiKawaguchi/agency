@@ -6,7 +6,7 @@ use crate::runtime_releases::ReleaseLog;
 use crate::swr::{ReadCounts, Run, Swr};
 use crate::Log;
 use agency_core::config::{HostedTeam, RuntimeCommand};
-use agency_core::ports::TeamRuntime;
+use agency_core::ports::{NodeWriteError, TeamRuntime};
 use agency_core::talk_check::TalkSetup;
 use agency_core::views::{check_view, LeftOutSaid};
 use agency_proto::activity::{Activity, MAX_LIMIT};
@@ -26,8 +26,8 @@ use agency_proto::org::SignedOrg;
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::{PriorityChoice, PRIORITIZE_OP};
 use agency_proto::runtime::{
-    Decided, Describe, RuntimeError, ACTIVITY_OP, MEMBERS_OP, PARTICIPANT_METRICS_OP, TICKETS_OP,
-    TOKEN_USAGE_OP,
+    Decided, Describe, RuntimeError, WriteId, ACTIVITY_OP, MEMBERS_OP, PARTICIPANT_METRICS_OP,
+    TICKETS_OP, TOKEN_USAGE_OP,
 };
 use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::talk_settings::TALK_SETTINGS_OP;
@@ -78,7 +78,38 @@ async fn call_within<T: DeserializeOwned>(
     request: &RuntimeRequest,
     timeout: Duration,
 ) -> Result<T, RuntimeError> {
-    use tokio::io::AsyncWriteExt;
+    match run_once::<T>(runtime, request, timeout).await {
+        Ok(RuntimeResponse::Result(result)) => Ok(result),
+        Ok(RuntimeResponse::Error(error)) => Err(error),
+        Err(RunFailed::BeforeSpawn(error) | RunFailed::AfterSpawn(error)) => Err(error),
+    }
+}
+
+/// How a run failed before the runtime answered: before its process existed, so that nothing was sent, or after,
+/// when it may have done the write all the same.
+enum RunFailed {
+    BeforeSpawn(RuntimeError),
+    AfterSpawn(RuntimeError),
+}
+
+/// Runs the command once, waiting at most `timeout`: the runtime's response, its error included, or the node's own
+/// failure, by whether the process existed (`RunFailed`).
+async fn run_once<T: DeserializeOwned>(
+    runtime: &RuntimeCommand,
+    request: &RuntimeRequest,
+    timeout: Duration,
+) -> Result<RuntimeResponse<T>, RunFailed> {
+    let child = spawned(runtime, request).map_err(RunFailed::BeforeSpawn)?;
+    answer_of(child, timeout)
+        .await
+        .map_err(RunFailed::AfterSpawn)
+}
+
+/// The runtime's process, started with the request's input ready: nothing is sent yet.
+fn spawned(
+    runtime: &RuntimeCommand,
+    request: &RuntimeRequest,
+) -> Result<(tokio::process::Child, Vec<u8>), RuntimeError> {
     let (program, args) = runtime
         .command
         .split_first()
@@ -92,9 +123,18 @@ async fn call_within<T: DeserializeOwned>(
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .kill_on_drop(true);
-    let mut child = command
+    let child = command
         .spawn()
         .map_err(|error| unavailable(format!("cannot start the team runtime: {error}")))?;
+    Ok((child, input))
+}
+
+/// What the started process answers: its response, or the node's failure to have one.
+async fn answer_of<T: DeserializeOwned>(
+    (mut child, input): (tokio::process::Child, Vec<u8>),
+    timeout: Duration,
+) -> Result<RuntimeResponse<T>, RuntimeError> {
+    use tokio::io::AsyncWriteExt;
     if let Some(mut stdin) = child.stdin.take() {
         stdin
             .write_all(&input)
@@ -105,21 +145,17 @@ async fn call_within<T: DeserializeOwned>(
         .await
         .map_err(|_| stalled(timeout))?
         .map_err(|error| unavailable(format!("the team runtime failed: {error}")))?;
-    match serde_json::from_slice::<RuntimeResponse<T>>(&output.stdout) {
-        Ok(RuntimeResponse::Result(result)) => Ok(result),
-        Ok(RuntimeResponse::Error(error)) => Err(error),
-        Err(_) => {
-            let stderr: String = String::from_utf8_lossy(&output.stderr)
-                .trim()
-                .chars()
-                .take(300)
-                .collect();
-            Err(unavailable(format!(
-                "the team runtime did not write an agency-runtime/1 response ({}): {stderr}",
-                output.status
-            )))
-        }
-    }
+    serde_json::from_slice::<RuntimeResponse<T>>(&output.stdout).map_err(|_| {
+        let stderr: String = String::from_utf8_lossy(&output.stderr)
+            .trim()
+            .chars()
+            .take(300)
+            .collect();
+        unavailable(format!(
+            "the team runtime did not write an agency-runtime/1 response ({}): {stderr}",
+            output.status
+        ))
+    })
 }
 
 /// Whether a failure says that a command was not found: the runtime's own command, or one that it runs
@@ -602,6 +638,7 @@ fn window_run(inner: &Arc<Inner>, team: &HostedTeam, start: clock::OffsetDateTim
 
 mod agent_ops;
 mod described;
+mod node_ops;
 use agent_ops::Written;
 pub use described::DescribeAgain;
 use described::{listing, Descriptions};
@@ -886,6 +923,48 @@ impl TeamRuntime for CommandRuntime {
             write_id: None,
         };
         self.agent_write::<Decided>(team, CLOSE_OP, call_with, Some(written))
+            .await
+            .map(|_| ())
+    }
+
+    async fn described(&self, team: &HostedTeam) -> Result<Describe, RuntimeError> {
+        let wants = |one: &Describe| one.supports(ASK_OP) && one.supports(CLOSE_OP);
+        self.inner.described(team, wants).await
+    }
+
+    async fn described_now(&self, team: &HostedTeam) -> Result<Describe, RuntimeError> {
+        self.inner.described_now(team).await
+    }
+
+    async fn node_ask(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        ask: Ask,
+        write_id: Option<WriteId>,
+    ) -> Result<Asked, NodeWriteError> {
+        let call_with = RuntimeCall::Ask {
+            from: from.to_owned(),
+            ask,
+            write_id: None,
+        };
+        self.node_write(team, ASK_OP, call_with, write_id).await
+    }
+
+    async fn node_close(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        close: AgentClose,
+        write_id: Option<WriteId>,
+    ) -> Result<(), NodeWriteError> {
+        let call_with = RuntimeCall::Close {
+            request: close.request,
+            from: from.to_owned(),
+            note: close.note,
+            write_id: None,
+        };
+        self.node_write::<Decided>(team, CLOSE_OP, call_with, write_id)
             .await
             .map(|_| ())
     }
