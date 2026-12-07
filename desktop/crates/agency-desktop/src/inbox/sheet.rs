@@ -247,12 +247,12 @@ impl InboxView {
             _ if self.sheet == Some(Sheet::Settings) => Some(Sheet::Settings),
             _ => None,
         };
+        if settled != Some(Sheet::Confirm) {
+            self.is_skip_next_checked = false;
+        }
         if settled == Some(Sheet::Confirm) && self.sheet != settled {
             // The confirmation's keys are the page's: the note, which may still hold the focus, is behind it.
             window.focus(&self.focus);
-        }
-        if settled != Some(Sheet::Confirm) {
-            self.is_skip_next_checked = false;
         }
         self.sheet = settled;
     }
