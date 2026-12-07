@@ -376,16 +376,9 @@ def open_then(width, *keys):
 
 def hold_the_box(width, locale):
     """Open the first row, pick an option, then read again after the node rewrote the explanation: the box is held.
-    Below 720 px the item takes the list's place, so "Read again" is out of reach, and a request opened again shows the
-    explanation as it is: the held box is reached by narrowing a window that was wide when the explanation changed."""
-    if width < 720:
-        wide = hold_the_box(1000, locale)
-
-        def narrowed(window):
-            wide(window)
-            command("xdotool", "windowsize", "--sync", window, str(width), "820")
-            time.sleep(3)
-        return narrowed
+    Only from 720 px: below it the item takes the list's place, so "Read again" is out of reach while a request is open,
+    and a request opened again shows the explanation as it is, so no held box is drawn there."""
+    assert width >= 720, width
     opening = open_first_row(width)
 
     def run(window):
@@ -430,8 +423,9 @@ def main():
                                             open_then(width, "1", "ctrl+Return", "Return"), SIGNER))
                 # The column layout starts at 1400 px; the box beside the posts is captured at that width as well.
                 captured.append(capture(address, "box", locale, theme, 1400, open_then(1400, "1"), SIGNER))
-                for width in [390, 1000, 1560]:
+                for width in [1000, 1560]:
                     captured.append(capture(address, "held", locale, theme, width, hold_the_box(width, locale), SIGNER))
+                for width in [390, 1000, 1560]:
                     captured.append(capture(address, "ready", locale, theme, width, open_settings(locale, width),
                                             label="settings"))
     finally:
