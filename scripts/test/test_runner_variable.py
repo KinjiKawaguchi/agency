@@ -87,7 +87,7 @@ class TheJobsThatCarryTheVariable(unittest.TestCase):
             if 'LINUX_RUNNER' in str(value) or 'freccia' in str(value):
                 continue
             with self.subTest(workflow=workflow, job=job):
-                self.assertRegex(str(value), r'^(ubuntu-(latest|\d\d\.\d\d)|windows-[\w.-]+|macos-[\w.-]+|\$\{\{ matrix\.(os|runner) \}\})$')
+                self.assertRegex(str(value), r'^(ubuntu-(latest|\d\d\.\d\d)|windows-[\w.-]+|macos-[\w.-]+|xcode-[\w.-]+|\$\{\{ matrix\.(os|runner) \}\})$')
 
 
 class TheProofs(unittest.TestCase):
