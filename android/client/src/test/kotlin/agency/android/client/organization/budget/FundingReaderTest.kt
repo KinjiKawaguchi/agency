@@ -77,11 +77,4 @@ class FundingReaderTest {
             assertEquals("$from -> $to", Failure.INVALID_RESPONSE, (failure as? NodeFailure)?.reason)
         }
     }
-
-    @Test fun theAccessProbeReadsTheOverviewForItsShapeOnly() {
-        val overview = answer.substringAfter("{\"funding\":").substringBefore(",\n      \"thresholds\"")
-        readFundingAccess(overview)
-        val failure = runCatching { readFundingAccess(overview.replace("\"isHome\":true", "\"isHome\":false")) }.exceptionOrNull()
-        assertEquals(Failure.INVALID_RESPONSE, (failure as? NodeFailure)?.reason)
-    }
 }

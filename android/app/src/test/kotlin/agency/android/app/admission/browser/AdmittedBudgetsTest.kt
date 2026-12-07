@@ -16,7 +16,6 @@ class AdmittedBudgetsTest {
     private val routes: List<(Organizations) -> () -> BudgetRead<*>> = listOf(
         { o -> val reader = o.budgets!!; { reader.team("acme", "app") } },
         { o -> val reader = o.budgets!!; { reader.units("acme") } },
-        { o -> val reader = o.funding!!; { reader.access() } },
         { o -> val reader = o.funding!!; { reader.org("acme") } })
 
     @Test fun delegateReplacementUnderSameLeaseStopsOldReadsAndNewReadsWork() = routes.forEach { read ->
@@ -68,12 +67,8 @@ class AdmittedBudgetsTest {
                     override fun units(org: String) = answer(UnitBudgets("acme", "2026-11-23", "2026-11-24T12:00:00Z",
                         UnitBudget(null, 1.0, null, null, false, null, false), emptyList()))
                 }
-                override val funding = object : FundingReads {
-                    override val offersOrgProgress = true
-                    override fun access() = answer(Unit)
-                    override fun org(org: String) = answer(BudgetFunding(listOf(NodeFunding("https://example.test", "home", true,
-                        NodeFundingState.Read(emptyList()))), emptyList()))
-                }
+                override val funding = FundingReads { answer(BudgetFunding(listOf(NodeFunding("https://example.test", "home", true,
+                    NodeFundingState.Read(emptyList()))), emptyList())) }
             }
         }
         private fun <T> answer(value: T): BudgetRead<T> { calls++; during(); return reason?.let { BudgetRead.Failed(it) } ?: BudgetRead.Ready(value) }

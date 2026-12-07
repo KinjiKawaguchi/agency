@@ -18,9 +18,6 @@ internal fun readBudgetFunding(body: String): BudgetFunding {
     return BudgetFunding(readFundingOverview(raw["funding"].objectValue()), thresholds)
 }
 
-/** `GET /api/funding` read for its shape only: whether the owner's funding is there to show. */
-internal fun readFundingAccess(body: String) { readFundingOverview(decode<JsonObject>(body)) }
-
 private fun readFundingOverview(raw: JsonObject): List<NodeFunding> {
     val nodes = raw.array("nodes").map { node(it.objectValue()) }
     distinct(nodes) { it.origin }

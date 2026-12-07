@@ -11,8 +11,6 @@ internal class AdmittedBudgets(private val source: BudgetReads, private val boun
 
 /** The owner's funding reads, under the same boundary as the budget reads. */
 internal class AdmittedFunding(private val source: FundingReads, private val boundary: OrganizationReadBoundary) : FundingReads {
-    override val offersOrgProgress get() = source.offersOrgProgress
-    override fun access(): BudgetRead<Unit> = boundary.admitted { source.access() }
     override fun org(org: String): BudgetRead<BudgetFunding> = boundary.admitted { source.org(org) }
 }
 

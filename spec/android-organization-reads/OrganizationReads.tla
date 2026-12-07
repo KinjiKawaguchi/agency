@@ -2,7 +2,7 @@
 EXTENDS Naturals, TLC
 VARIABLES live, delegate, epoch, phase, source, safeStart, safeResult, safeExpiry, publishedEpoch, operation
 vars == <<live, delegate, epoch, phase, source, safeStart, safeResult, safeExpiry, publishedEpoch, operation>>
-Init == /\ operation \in {"chart", "agents", "activity", "tickets", "progress", "teamBudget", "unitBudgets", "fundingAccess", "orgFunding"}
+Init == /\ operation \in {"chart", "agents", "activity", "tickets", "progress", "teamBudget", "unitBudgets", "orgFunding"}
         /\ live = TRUE /\ delegate = 1 /\ epoch = 1
         /\ phase = "idle" /\ source = 0 /\ publishedEpoch = 1
         /\ safeStart = TRUE /\ safeResult = TRUE /\ safeExpiry = TRUE
@@ -29,7 +29,7 @@ Renew == /\ live /\ epoch < 2 /\ epoch' = epoch + 1 /\ delegate' = epoch'
 Close == /\ live /\ live' = FALSE
          /\ UNCHANGED <<delegate, epoch, phase, source, safeStart, safeResult, safeExpiry, publishedEpoch, operation>>
 Next == Resolve \/ Dispatch \/ Complete \/ FailSignIn \/ Reject \/ Renew \/ Close
-TypeOK == /\ operation \in {"chart", "agents", "activity", "tickets", "progress", "teamBudget", "unitBudgets", "fundingAccess", "orgFunding"}
+TypeOK == /\ operation \in {"chart", "agents", "activity", "tickets", "progress", "teamBudget", "unitBudgets", "orgFunding"}
           /\ live \in BOOLEAN /\ delegate \in 0..2 /\ epoch \in 1..2
           /\ publishedEpoch \in 1..2
           /\ source \in 0..2 /\ phase \in {"idle", "resolved", "sent", "done"}

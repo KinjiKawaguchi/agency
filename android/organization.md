@@ -86,13 +86,13 @@ team ids; the node's reasons are not kept, since no screen says them.
 ## Funding reads
 
 `FundingReads` reads the owner's funding for the Budget tab from the admitted home node only
-(docs/protocol.md "The owner's view: `GET /api/funding`" and "Progress"): `org` reads the funding
-overview and the home node's thresholds of `GET /api/orgs/<org>/progress?days=7` (capability
-`orgProgress`), and `access` asks `GET /api/funding` whether the owner's funding is there at all,
-for a node that does not list `orgProgress`. Both are the owner's alone: the node answers anyone
-else 403. A guest is not asked, nor is an org the account does not have; a 403 or 404 is `Denied`
-and that route is not asked again for that org in this session. Other failures carry only a fixed
-failure kind and may be read again. Both go through the admission boundary (`AdmittedFunding`,
+(docs/protocol.md "The owner's view: `GET /api/funding`" and "Progress"): the funding overview
+and the home node's thresholds of `GET /api/orgs/<org>/progress?days=7` (capability
+`orgProgress`). The route is the owner's alone (the node answers anyone else 403), so its refusal
+is also the answer to whether there is funding to show, and no other route is asked for that. A
+guest is not asked, nor is an org the account does not have; a 403 or 404 is `Denied` and the org
+is not asked again in this session. Other failures carry only a fixed failure kind and may be read
+again. The read goes through the admission boundary (`AdmittedFunding`,
 spec/android-organization-reads).
 
 Each answer is checked whole before any of it is drawn, as the web's `readBudgetFunding` checks

@@ -4,15 +4,12 @@ package agency.android.client.organization.budget
  * The owner's funding, as the Budget tab reads it from the admitted home node only (docs/protocol.md, "The owner's view:
  * `GET /api/funding`" and "Progress"). Nothing here works out a window, a pace or a sameness: the home node did.
  */
-interface FundingReads {
-    /** Whether the node shows its owner's funding at all (`GET /api/funding`): asked only where the node does not list `orgProgress`. */
-    fun access(): BudgetRead<Unit>
-
-    /** The funding overview and the home node's thresholds of `GET /api/orgs/<org>/progress?days=7` (capability `orgProgress`). */
+fun interface FundingReads {
+    /**
+     * The funding overview and the home node's thresholds of `GET /api/orgs/<org>/progress?days=7` (capability `orgProgress`).
+     * The route is the owner's alone, so its refusal is the answer to whether there is funding to show.
+     */
     fun org(org: String): BudgetRead<BudgetFunding>
-
-    /** Whether the node lists `orgProgress`, so that a screen can say it does not offer the read rather than show nothing. */
-    val offersOrgProgress: Boolean
 }
 
 /** Only the progress fields the Budget tab reads; no delivery figure stands in for a budget. */
