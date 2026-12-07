@@ -88,7 +88,7 @@ struct SettingsRowsTests {
     func confirmWords() {
         #expect(Ja.Settings.confirmSwitch == "決める前に、確認の画面を出す")
         #expect(Ja.Settings.confirmShown == "「決める」を押すと、確認の画面が出ます。")
-        #expect(Ja.Settings.confirmHidden == "「決める」を押した瞬間に、署名して送ります。")
+        #expect(Ja.Settings.confirmHidden == "「決める」を押した瞬間に、署名して送ります。ただし、書き直された説明を読んだあとは、この設定にかかわらず確認が出ます。")
         #expect(Ja.Settings.confirmHint == "署名のあとは取り消せません。インボックスで確認の画面の「次回から表示しない」を入れると、ここがオフになります。")
     }
 }
