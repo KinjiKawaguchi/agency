@@ -1,11 +1,31 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DeviceList } from '../api/clientApi'
-import { approvalOf, nodeCommandOf } from './approval'
+import fc from 'fast-check'
+import { approvalOf, firstApproversOf, nodeCommandOf } from './approval'
 
 const device = (id: string, label: string, publicKey: string) => ({ id, label, publicKey, addedAt: '2026-11-24T12:00:00Z' })
 const MINE = 'M'.repeat(43) + '='
 const list = (orgs: DeviceList['orgs'], extra: object = {}): DeviceList => ({ orgs, requests: [], ...extra }) as DeviceList
+
+describe('firstApproversOf', () => {
+  const custodies = [undefined, 'file', 'browser', 'hardware'] as const
+  it('names each device kept in hardware in an org whose root key this node holds, once, and no other', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ org: fc.constantFrom('acme', 'lab', 'beta'), label: fc.constantFrom('Phone', 'Pad', 'Laptop'), custody: fc.constantFrom(...custodies) }), { maxLength: 8 }),
+        fc.subarray(['acme', 'lab', 'beta']),
+        (devices, roots) => {
+          const orgs = ['acme', 'lab', 'beta'].map((org) => ({ org, devices: devices.filter((one) => one.org === org).map((one, at) => ({ ...device(`d-${at}`, one.label, 'K'.repeat(43) + '='), ...(one.custody === undefined ? {} : { custody: one.custody }) })) }))
+          const named = firstApproversOf(list(orgs), roots)
+          const expected = new Set(devices.filter((one) => one.custody === 'hardware' && roots.includes(one.org)).map((one) => one.label))
+          expect(new Set(named)).toEqual(expected)
+          expect(named.length).toBe(expected.size)
+        },
+      ),
+    )
+  })
+})
 
 describe('approvalOf', () => {
   it('says the first device is approved on the node’s machine when the account has no device', () => {
