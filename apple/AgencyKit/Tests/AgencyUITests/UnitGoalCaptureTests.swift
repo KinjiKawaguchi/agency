@@ -13,9 +13,11 @@ import Testing
 @Suite("The goal tab, rendered", .serialized)
 struct UnitGoalCaptureTests {
     private final class Source: OutcomesSource, @unchecked Sendable {
+        enum History { case entries, none, down }
         let isOwner: Bool
         let isDown: Bool
-        init(isOwner: Bool = true, isDown: Bool = false) { (self.isOwner, self.isDown) = (isOwner, isDown) }
+        let history: History
+        init(isOwner: Bool = true, isDown: Bool = false, history: History = .entries) { (self.isOwner, self.isDown, self.history) = (isOwner, isDown, history) }
 
         func me() async throws -> Me {
             if isDown { throw NodeError.http(status: 503, message: nil) }
@@ -38,7 +40,19 @@ struct UnitGoalCaptureTests {
         func readings(org: String) async throws -> Readings { throw NodeError.http(status: 404, message: nil) }
         func evaluation(org: String, days: Int) async throws -> Evaluation { throw NodeError.http(status: 404, message: nil) }
         func enterNumber(org: String, input: ObservationInput) async throws -> KpiObservation { throw NodeError.http(status: 404, message: nil) }
-        func numberHistory(org: String, kpi: String, limit: Int) async throws -> [KpiObservation] { [] }
+        func numberHistory(org: String, kpi: String, limit: Int) async throws -> [KpiObservation] {
+            switch history {
+            case .none: return []
+            case .down: throw NodeError.http(status: 503, message: "the node is down")
+            case .entries:
+                func entry(_ day: String, _ value: Double, _ at: String, note: String? = nil) -> String {
+                    let note = note.map { #","note":"\#($0)""# } ?? ""
+                    return #"{"kpi":"\#(kpi)","date":"\#(day)","value":\#(value),"source":{"kind":"manual"},"enteredAt":"\#(at)","enteredBy":"owner"\#(note)}"#
+                }
+                let list = [entry("2026-11-20", 44.5, "2026-11-22T09:00:00Z", note: "Corrected after the audit"), entry("2026-11-20", 41, "2026-11-21T09:00:00Z"), entry("2026-10-20", 31.5, "2026-10-21T09:00:00Z")]
+                return try JSONDecoder().decode([KpiObservation].self, from: Data("[\(list.joined(separator: ","))]".utf8))
+            }
+        }
     }
 
     /// `dev` has a target for revenue and for activation; `app`, under it, one for activation only; `ops` has none.
@@ -94,6 +108,23 @@ struct UnitGoalCaptureTests {
         let background = at(rep.pixelsWide - 10, rep.pixelsHigh - 10)
         for column in x { for row in y where zip(at(column, row), background).map({ abs($0 - $1) }).reduce(0, +) > 0.05 { return true } }
         return false
+    }
+
+    @Test("the owner's numbers of a KPI: its history open with entries, with none, and unread, and the sheet that enters a number")
+    func numbers() async throws {
+        let kinds: [(String, Source.History)] = [("goal-history", .entries), ("goal-history-empty", .none), ("goal-history-unread", .down)]
+        for scheme in schemes {
+            for (name, history) in kinds {
+                let owner = await store(Source(history: history))
+                let activation = try #require(owner.goalNumbers(of: "activation", in: "acme")?.kpi)
+                await owner.showHistory(org: "acme", kpi: activation)
+                let tab = UnitGoalTab(chart: Self.chart, unit: "app", course: owner.goalCourse(of: "acme"), store: owner, org: "acme")
+                let rep = capture("units-\(name)", tab, scheme: scheme, width: 390, height: 900)
+                #expect(isDrawn(rep, x: 16...374, y: 16...300), "\(name) (\(scheme))")
+            }
+            let sheet = EnterNumberSheet(label: "Activation", unit: .percent, today: "2026-11-29") { _ in .problem(.value) }
+            #expect(isDrawn(capture("units-goal-enter", sheet, scheme: scheme, width: 390, height: 420), x: 16...374, y: 16...200), "the sheet (\(scheme))")
+        }
     }
 
     @Test("the tab in each of its states: with the owner's numbers, for a viewer without them, loading, unread, and a unit with no goal")

@@ -43,7 +43,7 @@ struct RoundCornersGuardTests {
     @Test("a file that sets a sheet's size gives the sheet its corners and its round buttons")
     func sheetsAreRound() {
         let sheets = Self.sources.filter { $0.code.contains(".presentationDetents(") }
-        #expect(sheets.count == 5, "the sheets of the app: \(sheets.map(\.path))")
+        #expect(sheets.count == 6, "the sheets of the app: \(sheets.map(\.path))")
         for sheet in sheets {
             let detents = sheet.code.components(separatedBy: ".presentationDetents(").count - 1
             let rounds = sheet.code.components(separatedBy: ".roundSheet()").count - 1
