@@ -113,7 +113,7 @@ async fn record_inner(
     let _guard = node.write_lock().lock().await;
     let own: Vec<Observation> = node
         .store()
-        .observations(org)
+        .observations(org)?
         .into_iter()
         .filter(|one| one.kpi == input.kpi)
         .collect();
@@ -153,7 +153,7 @@ pub fn outcomes(node: &Node, org: &Id, days: Option<u32>) -> Result<Outcomes> {
     let (doc, _) = membership(node, org)?;
     let period = Period::new(node.now(), node.utc_offset(), days);
     let (from, until) = (period.first(), period.last());
-    let counted = effective(node.store().observations(org));
+    let counted = effective(node.store().observations(org)?);
     let series = doc
         .body
         .kpis
@@ -200,7 +200,7 @@ pub fn history(node: &Node, org: &Id, kpi: &Id, limit: Option<u32>) -> Result<Ve
     }
     let mut own: Vec<Observation> = node
         .store()
-        .observations(org)
+        .observations(org)?
         .into_iter()
         .filter(|one| &one.kpi == kpi)
         .collect();

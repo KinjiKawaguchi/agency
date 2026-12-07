@@ -318,8 +318,10 @@ pub trait PushStore {
 /// The numbers of the outcome analysis: business data, kept only on this node, appended and never
 /// rewritten (see "Outcomes" in docs/protocol.md).
 pub trait OutcomeStore {
-    /// Every observation of the org, oldest first (in the order they were appended).
-    fn observations(&self, org: &Id) -> Vec<Observation>;
+    /// Every observation of the org, oldest first (in the order they were appended); none when the node has kept none,
+    /// and an error when the file cannot be read, so that a number counted or checked against is never one of a shorter
+    /// list.
+    fn observations(&self, org: &Id) -> Result<Vec<Observation>>;
     /// Appends one observation. The caller holds the node's write lock.
     fn append_observation(&self, org: &Id, observation: &Observation) -> Result<()>;
 }
@@ -340,7 +342,8 @@ pub struct ShipRecord {
 pub trait ShipLedger {
     /// Every record of the org, in the order they were appended. An epic can have more than one when two
     /// passes saw it at once: the first is the one that counts.
-    fn ships(&self, org: &Id) -> Vec<ShipRecord>;
+    /// An error when the ledger cannot be read: an epic is never written down again as seen for the first time.
+    fn ships(&self, org: &Id) -> Result<Vec<ShipRecord>>;
     /// Appends one record.
     fn append_ship(&self, org: &Id, record: &ShipRecord) -> Result<()>;
 }
