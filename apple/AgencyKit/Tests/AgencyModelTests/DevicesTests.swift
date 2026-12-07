@@ -6,6 +6,10 @@ import Testing
 
 private func list(_ json: String) -> DeviceList { try! JSONDecoder().decode(DeviceList.self, from: Data(json.utf8)) }
 
+/// The plan the store holds for the request, as the card that shows it would pass it.
+@MainActor
+private func shown(_ store: DevicesStore, _ request: DeviceRequest) -> DeviceFacts.AddPlan { store.plans[request.publicKey]! }
+
 private func device(_ id: String, _ key: String, label: String = "x", at: String = "2026-11-24T12:00:00Z") -> String {
     #"{"addedAt":"\#(at)","id":"\#(id)","label":"\#(label)","publicKey":"\#(key)"}"#
 }
@@ -583,7 +587,7 @@ struct DevicesStoreTests {
         let source = FakeSource(.success(withRequest))
         let store = store(source, FakeAdder())
         await store.refresh()
-        await store.confirm(newKey)
+        await store.confirm(newKey, shown: shown(store, newKey))
         #expect(store.confirmed[newKey.publicKey] != nil)
         await overlap(source, store, stale: .success(listing()), fresh: .success(withRequest))
         #expect(store.confirmed[newKey.publicKey] != nil, "the older list did not have the request yet, and filtered the confirmation away for good")
@@ -640,9 +644,11 @@ struct DevicesStoreTests {
         await store.refresh()
         let asked = store.requests[0]
         let shown = try #require(store.plans[asked.publicKey])
-        // The list moves on after the screen was drawn; what is passed is still what the person saw.
+        // The list moves on after the card was drawn; what is passed is still what the card showed.
         source.result = .success(list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string))]},{"org":"beta","devices":[\#(device("d-own", own.string))]}],"requests":[\#(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey))]}"#))
-        await store.confirm(asked)
+        await store.refresh()
+        #expect(store.plans[asked.publicKey] != shown, "the list as read now has another plan for the request")
+        await store.confirm(asked, shown: shown)
         #expect(adder.shown == [shown])
     }
 
@@ -656,7 +662,7 @@ struct DevicesStoreTests {
         let asked = store.requests[0]
         #expect(store.plans[asked.publicKey]?.adds == ["acme"])
         source.result = .success(list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string))]},{"org":"beta","devices":[\#(device("d-own", own.string))]}],"requests":[\#(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey))]}"#))
-        await store.confirm(asked)
+        await store.confirm(asked, shown: shown(store, asked))
         #expect(store.confirmFailures[asked.publicKey] == Ja.Devices.planChanged)
         #expect(store.plans[asked.publicKey]?.adds == ["acme", "beta"], "the screen reads the list again and shows the orgs an approval would add the key to now")
         #expect(store.confirmed.isEmpty && store.held.isEmpty)
@@ -670,7 +676,7 @@ struct DevicesStoreTests {
         await store.refresh()
         let request = store.requests[0]
         source.result = .success(list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string)),\#(device(newKey.deviceId, newKey.publicKey))]}],"requests":[]}"#))
-        await store.confirm(request)
+        await store.confirm(request, shown: shown(store, request))
         #expect(adder.added == [request])
         #expect(store.rows.count == 2)
         #expect(store.requests.isEmpty)
@@ -684,7 +690,7 @@ struct DevicesStoreTests {
         adder.result = .success([DeviceChangeResult(outcome: .queued, message: "node asleep")])
         let store = store(FakeSource(.success(waiting)), adder)
         await store.refresh()
-        await store.confirm(store.requests[0])
+        await store.confirm(store.requests[0], shown: shown(store, store.requests[0]))
         #expect(store.confirmed[newKey.publicKey] == Ja.Devices.queued("node asleep"))
     }
 
@@ -694,10 +700,10 @@ struct DevicesStoreTests {
         adder.result = .failure(DeviceChangeSenderError.codeMismatch)
         let store = store(FakeSource(.success(waiting)), adder)
         await store.refresh()
-        await store.confirm(store.requests[0])
+        await store.confirm(store.requests[0], shown: shown(store, store.requests[0]))
         #expect(store.confirmFailures[newKey.publicKey] == Ja.Devices.codeMismatch)
         adder.result = .success([DeviceChangeResult(outcome: .applied, message: nil)])
-        await store.confirm(store.requests[0])
+        await store.confirm(store.requests[0], shown: shown(store, store.requests[0]))
         #expect(store.confirmFailures[newKey.publicKey] == nil)
         #expect(adder.added.count == 2)
     }
@@ -709,10 +715,10 @@ struct DevicesStoreTests {
         let store = store(FakeSource(.success(waiting)), adder)
         await store.refresh()
         let request = store.requests[0]
-        let first = Task { await store.confirm(request) }
+        let first = Task { await store.confirm(request, shown: shown(store, request)) }
         await waitUntil { adder.isHolding }
         #expect(store.confirming == [request.publicKey])
-        await store.confirm(request)
+        await store.confirm(request, shown: shown(store, request))
         adder.release()
         await first.value
         #expect(adder.added.count == 1)
@@ -734,7 +740,7 @@ struct DevicesHeldTests {
         adder.result = results
         let store = DevicesStore(source: FakeSource(.success(waiting)), adder: adder, ownKey: own)
         await store.refresh()
-        await store.confirm(store.requests[0])
+        await store.confirm(store.requests[0], shown: shown(store, store.requests[0]))
         return store
     }
 
@@ -821,7 +827,7 @@ struct DevicesHeldTests {
         adder.result = .success([result(.pending)])
         let store = DevicesStore(source: source, adder: adder, ownKey: own)
         await store.refresh()
-        await store.confirm(store.requests[0])
+        await store.confirm(store.requests[0], shown: shown(store, store.requests[0]))
         #expect(!store.held.isEmpty)
         source.result = .success(list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string)),\#(device(newKey.deviceId, newKey.publicKey))]}],"requests":[]}"#))
         await store.refresh()
