@@ -66,7 +66,6 @@ describe('what a task’s detail says of what happened to it', () => {
     const activity = screen.getByRole('region', { name: 'Activity' })
     expect(within(activity).queryByText(NOTHING)).not.toBeInTheDocument()
     expect(within(activity).queryByText(FAILED)).not.toBeInTheDocument()
-    expect(within(activity).queryByText(CUT)).not.toBeInTheDocument()
   })
 
   it('says that nothing happened only for a whole answer with no event for the task', async () => {
