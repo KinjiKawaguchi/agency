@@ -1,10 +1,10 @@
 {
   "groups": {
     "chain": [
-      "proofs::succession::chain_cannot_skip_a_version_or_signature_link_signed_by_the_account"
+      "proofs::succession::chain_cannot_skip_a_version_or_signature_link_signed_by_another"
     ],
     "signatures": [
-      "proofs::succession::chain_cannot_skip_a_version_or_signature_link_signed_by_another",
+      "proofs::succession::chain_cannot_skip_a_version_or_signature_link_signed_by_the_account",
       "proofs::signatures::completion_requires_a_valid_signature",
       "proofs::messages::message_completion_binds_body_kind_and_key"
     ],
