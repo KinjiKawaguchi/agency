@@ -110,11 +110,17 @@ describe('the confirmation before deciding', () => {
     renderApp({ confirmBefore: false, path: '/settings?item=confirm' })
     const switchOf = async () => screen.findByRole('switch', { name: /Ask for a confirmation before deciding/ })
     expect(await switchOf()).not.toBeChecked()
-    expect(screen.getByText('Pressing Decide signs and sends at once.')).toBeInTheDocument()
+    expect(screen.getByText('Pressing Decide signs and sends at once, except after you have read a changed explanation: then the confirmation is asked anyway.')).toBeInTheDocument()
     await user.click(await switchOf())
     expect(await switchOf()).toBeChecked()
     expect(window.localStorage.getItem('agency.inbox.confirmBefore')).toBeNull()
     expect(screen.getByText('Pressing Decide shows a confirmation.')).toBeInTheDocument()
+  })
+
+  it('says in Japanese too that a changed explanation that was read is confirmed whatever the setting says', async () => {
+    window.localStorage.setItem('agency.inbox.confirmBefore', 'off')
+    renderApp({ confirmBefore: false, path: '/settings?item=confirm', locale: 'ja' })
+    expect(await screen.findByText('「決める」を押した瞬間に、署名して送ります。ただし、書き直された説明を読んだあとは、この設定にかかわらず確認が出ます。')).toBeInTheDocument()
   })
 
   it('says it is asked every time until the choice below is made, and that choice sits below the sentence', async () => {
