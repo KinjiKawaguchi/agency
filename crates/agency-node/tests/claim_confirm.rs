@@ -44,7 +44,7 @@ fn version(alice: &Running) -> u64 {
     alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .version
@@ -299,7 +299,7 @@ async fn a_refused_claim_is_dropped_and_the_link_stays_spent() {
         alice
             .node
             .store()
-            .load_org(&id("acme"))
+            .load_org(&id("acme")).unwrap()
             .unwrap()
             .body
             .seats
@@ -350,7 +350,7 @@ async fn each_seat_is_confirmed_with_its_own_pairing_code_and_no_other() {
     )
     .await
     .unwrap();
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(doc.body.member(&id("dan")).is_some());
     assert!(
         doc.body.member(&id("carol")).is_none(),

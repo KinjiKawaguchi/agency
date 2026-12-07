@@ -69,7 +69,7 @@ fn a_second_version_of_one_number_is_refused_and_the_first_kept() {
     );
     let org = id("acme");
     assert_eq!(
-        one.load_org(&org),
+        one.load_org(&org).unwrap(),
         Some(ops.clone()),
         "the current version is the first"
     );
@@ -81,7 +81,7 @@ fn a_second_version_of_one_number_is_refused_and_the_first_kept() {
 
     other.save_org(&ops).unwrap();
     assert_eq!(
-        one.load_org(&org),
+        one.load_org(&org).unwrap(),
         Some(ops),
         "the same version again is taken as it is"
     );

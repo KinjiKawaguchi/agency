@@ -8,7 +8,7 @@
 //! and a later write then always has a newer time than any kept copy's file, in this process or another (the rule
 //! git uses for its index). This process's own writes go through `write`, which drops the copy and counts the write,
 //! so a load that took its key before the write keeps nothing of what it read.
-use crate::files::read_json;
+use agency_core::{Error, Result};
 use agency_proto::org::SignedOrg;
 use agency_proto::Id;
 use std::collections::HashMap;
@@ -60,7 +60,7 @@ pub struct OrgCache {
     kept: Mutex<Kept>,
     stat: fn(&Path) -> Option<FileKey>,
     now: fn() -> SystemTime,
-    read: fn(&Path) -> Option<SignedOrg>,
+    read: fn(&Path) -> Result<Option<SignedOrg>>,
 }
 
 impl Default for OrgCache {
@@ -76,41 +76,45 @@ impl OrgCache {
             kept: Mutex::default(),
             stat,
             now,
-            read: read_json,
+            read: read_org,
         }
     }
 
     /// The same, reading a file with `read`, for a test to act between a read and what follows it.
     #[cfg(test)]
-    fn reading_with(self, read: fn(&Path) -> Option<SignedOrg>) -> Self {
+    fn reading_with(self, read: fn(&Path) -> Result<Option<SignedOrg>>) -> Self {
         Self { read, ..self }
     }
 
     /// The definition of `org` in `path`: the kept copy while the file is the one it was read from, else read again.
     /// The file is parsed without the lock, so a read of one org never waits for another's parse; a copy is kept only
-    /// when no `write` of this process came between its key and its read.
-    pub fn load(&self, org: &Id, path: &Path) -> Option<Arc<SignedOrg>> {
+    /// when no `write` of this process came between its key and its read. A file that is there and cannot be read is
+    /// an error, never taken for none, and leaves no copy.
+    pub fn load(&self, org: &Id, path: &Path) -> Result<Option<Arc<SignedOrg>>> {
         let Some(key) = (self.stat)(path) else {
             self.kept().copies.remove(org);
-            return read_json(path).map(Arc::new);
+            return Ok((self.read)(path)?.map(Arc::new));
         };
         let writes = {
             let mut kept = self.kept();
             if let Some((kept_key, doc)) = kept.copies.get(org) {
                 if *kept_key == key {
-                    return Some(doc.clone());
+                    return Ok(Some(doc.clone()));
                 }
             }
             kept.copies.remove(org);
             kept.writes.get(org).copied()
         };
         let read_at = (self.now)();
-        let doc: Arc<SignedOrg> = Arc::new((self.read)(path)?);
+        let Some(doc) = (self.read)(path)? else {
+            return Ok(None);
+        };
+        let doc = Arc::new(doc);
         let mut kept = self.kept();
         if is_settled(&key, read_at) && kept.writes.get(org).copied() == writes {
             kept.copies.insert(org.clone(), (key, doc.clone()));
         }
-        Some(doc)
+        Ok(Some(doc))
     }
 
     /// Writes `org`'s file with `write` under the cache's lock, drops its copy and counts the write: the next load
@@ -128,6 +132,12 @@ impl OrgCache {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
+}
+
+/// The definition in the file at `path`, named with its folder: `<org>.json` alone could be another file of the node.
+pub(crate) fn read_org(path: &Path) -> Result<Option<SignedOrg>> {
+    crate::strict_read::read_one_strict(path)
+        .map_err(|error| Error::internal(format!("orgs/{}", error.message)))
 }
 
 /// Whether the file was older than `SETTLED` at `read_at`.

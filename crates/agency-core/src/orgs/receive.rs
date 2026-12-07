@@ -41,7 +41,7 @@ pub fn read_definition(
     auth: &ReadAuth,
     path: &str,
 ) -> Result<SignedOrg> {
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let has_invite = match code {
         Some(code) => open_invite(node, org, code)?.is_some(),
         None => false,
@@ -65,14 +65,14 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
     // Anyone can send a definition, so nobody waits for the write lock for one that no key this node
     // accepts signed. What is read here may change before the lock is taken, so it is checked again under it.
     if !is_taken(node, &doc)? {
-        refuse_unsigned(node, node.store().load_org(&doc.body.org).as_ref(), &doc)?;
+        refuse_unsigned(node, judged_copy(node, &doc.body.org).as_ref(), &doc)?;
     }
     let org = doc.body.org.clone();
     // A version from another node is a writer of a version too: it waits for no command, and a sender whose
     // version is refused with 503 sends it again.
     let _versions = hold_versions(node, &org)?;
     let _guard = node.write_lock().lock().await;
-    let Some(current) = node.store().load_org(&org) else {
+    let Some(current) = judged_copy(node, &org) else {
         return receive_first(node, doc);
     };
     // A version this node already took, byte for byte, is answered as taken. It is checked by its
@@ -230,7 +230,7 @@ pub fn read_versions(
     auth: &ReadAuth,
     path: &str,
 ) -> Result<Versions> {
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let definition = doc.as_ref().map(|doc| &doc.body);
     verify_read_once(node, definition, doc.is_some(), auth, "GET", path)?;
     let current = doc
@@ -285,7 +285,7 @@ pub async fn receive_posted(node: &Node, doc: SignedOrg) -> Result<()> {
 /// The root's node to take the versions before `doc` from: when `doc` is past the next version of this node's copy,
 /// is signed by the copy's root key, and this node knows where the root runs.
 fn root_to_catch_up_from(node: &Node, doc: &SignedOrg) -> Option<String> {
-    let current = node.store().load_org(&doc.body.org)?;
+    let current = judged_copy(node, &doc.body.org)?;
     let root = &current.body.root;
     let is_ahead = doc.body.version > current.body.version + 1;
     let is_roots = doc.signer == root.account && doc.verify(Kind::Org, &root.public_key);
@@ -293,6 +293,14 @@ fn root_to_catch_up_from(node: &Node, doc: &SignedOrg) -> Option<String> {
         return None;
     }
     node.config().root_node(&doc.body.org).map(str::to_owned)
+}
+
+/// This node's copy of `org` as a version another node sends is judged against it. A copy that is there and cannot be
+/// read is judged as none, which admits less than any copy: only a version the root key this node trusts signed
+/// (`refuse_untrusted_first`), and never one older than the versions kept, which `save_org` refuses. That version is
+/// the way back from a copy that cannot be read (agency#1014): the root's node signs one and this node takes it.
+fn judged_copy(node: &Node, org: &Id) -> Option<SignedOrg> {
+    node.store().load_org(org).ok().flatten()
 }
 
 /// Brings this node's copy of an org up to `target` from the node at `origin`, one version at a time:

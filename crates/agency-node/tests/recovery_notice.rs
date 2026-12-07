@@ -34,7 +34,7 @@ async fn register_for_requests_only(running: &Running) {
 async fn started(alice: &Running) -> AccountKey {
     let words = AccountKey::from_seed([0x31; 32]);
     recovery::add(&alice.node, &id("acme"), words.public()).unwrap();
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = OrgDefinition::successor_of(&current, alice.node.now_text());
     body.root.pending = Some(PendingRoot {
         public_key: Some(AccountKey::from_seed([0x32; 32]).public()),
@@ -174,7 +174,7 @@ async fn new_words_replace_the_old_ones_after_the_wait() {
     let root = alice
         .node
         .store()
-        .load_org(&org)
+        .load_org(&org).unwrap()
         .unwrap()
         .body
         .root
@@ -264,12 +264,12 @@ async fn a_root_moves_into_a_keychain_only_once_the_org_has_a_recovery_key() {
     let (alice, _) = alice().await;
     let org = id("acme");
     alice.root_keys.need_recovery(true);
-    let before = alice.node.store().load_org(&org).unwrap();
+    let before = alice.node.store().load_org(&org).unwrap().unwrap();
     let refused = orgs::rotate_root(&alice.node, &org).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict);
     assert!(refused.message.contains("root-recovery"), "{refused:?}");
     assert_eq!(
-        alice.node.store().load_org(&org).unwrap().digest(),
+        alice.node.store().load_org(&org).unwrap().unwrap().digest(),
         before.digest()
     );
 
@@ -295,7 +295,7 @@ async fn a_locked_keychain_keeps_the_node_the_root_but_finishes_no_recovery() {
         agency_proto::org::RECOVERY_WAIT_SECONDS,
     ));
     alice.root_keys.lock(true);
-    let current = alice.node.store().load_org(&org).unwrap();
+    let current = alice.node.store().load_org(&org).unwrap().unwrap();
     assert!(
         orgs::is_root(&alice.node, &current),
         "still the root while locked"

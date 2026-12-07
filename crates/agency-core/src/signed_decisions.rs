@@ -103,6 +103,7 @@ pub async fn decide_signed(
             // The replica is read as the node's own account's: for anyone else it says nothing of them.
             relayed_for: (account == &node.account())
                 .then(|| remote_relayed_for(node, &doc.body, org, team, envelope))
+                .transpose()?
                 .flatten(),
             ..record
         };
@@ -129,9 +130,19 @@ pub(crate) fn remote_relayed_for(
     org: &Id,
     team: &Id,
     envelope: &Envelope,
+) -> Result<Option<RelayedFor>> {
+    let Some(replica) = node.store().load_replica(org, team)? else {
+        return Ok(None);
+    };
+    Ok(relayed_for_in(&replica, definition, envelope))
+}
+
+fn relayed_for_in(
+    replica: &crate::views::Replica,
+    definition: &OrgDefinition,
+    envelope: &Envelope,
 ) -> Option<RelayedFor> {
-    let replica = node.store().load_replica(org, team)?;
-    let reader = Reader::of_replica(&replica);
+    let reader = Reader::of_replica(replica);
     let view = replica.view.as_ref()?;
     let request = view.requests.iter().find(|request| {
         request.answer_with.kind == envelope.kind

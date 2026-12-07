@@ -39,7 +39,7 @@ async fn kept(alice: &Running) -> agency_core::views::Replica {
     alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap()
 }
 
@@ -108,7 +108,7 @@ async fn the_team_says_the_custodies_the_orgs_definition_sets() {
         .await
         .unwrap();
     deliver_due(&alice.node).await.unwrap();
-    let doc = bob.node.store().load_org(&id("acme")).unwrap();
+    let doc = bob.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(
         doc.body.talk_custody(&id("web")),
         Some(vec![Custody::Hardware, Custody::Browser]),

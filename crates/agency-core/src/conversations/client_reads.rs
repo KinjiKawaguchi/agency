@@ -68,18 +68,18 @@ async fn team_read(
         };
     }
     match node.store().load_replica(org, &place.id) {
-        Some(Replica {
+        Ok(Some(Replica {
             view: Some(view),
             may_message: true,
             takes_custody,
             agent_parties,
             ..
-        }) => TeamRead::Read(TeamAgents {
+        })) => TeamRead::Read(TeamAgents {
             people: view.people,
             takes: takes_custody,
             parties: views::known_parties(definition, &place.id, &agent_parties),
         }),
-        Some(Replica { view: Some(_), .. }) => TeamRead::NotOwned,
+        Ok(Some(Replica { view: Some(_), .. })) => TeamRead::NotOwned,
         _ => TeamRead::Unread,
     }
 }

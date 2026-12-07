@@ -193,7 +193,7 @@ async fn a_node_that_restarts_still_takes_no_unbound_read_from_that_account() {
     );
     alice.clock.advance(Duration::seconds(1));
     let auth = sign_read(bob.node.key(), &id("bob"), "GET", &path, alice.node.now());
-    let doc = reopened.node.store().load_org(&id("acme"));
+    let doc = reopened.node.store().load_org(&id("acme")).unwrap();
     let refused = agency_core::read_auth::verify_read_once(
         &reopened.node,
         doc.as_ref().map(|doc| &doc.body),

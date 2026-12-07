@@ -19,7 +19,7 @@ fn acme() -> Id {
 }
 
 fn current(alice: &Running) -> agency_proto::org::SignedOrg {
-    alice.node.store().load_org(&acme()).unwrap()
+    alice.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 #[tokio::test]

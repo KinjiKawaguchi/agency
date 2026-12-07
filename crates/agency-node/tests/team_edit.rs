@@ -7,7 +7,7 @@ use agency_proto::org::TeamPlace;
 use common::{alice, id, joined_bob, Running};
 
 fn body(running: &Running) -> agency_proto::OrgDefinition {
-    running.node.store().load_org(&id("acme")).unwrap().body
+    running.node.store().load_org(&id("acme")).unwrap().unwrap().body
 }
 
 /// A team in the org's definition that is not in alice's own configuration.

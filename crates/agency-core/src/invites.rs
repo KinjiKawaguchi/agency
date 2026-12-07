@@ -207,7 +207,7 @@ fn already_joined(node: &Node, org: &Id, request: &JoinRequest) -> Result<Option
             one.account == request.account && one.public_key.as_ref() == Some(&request.public_key)
         })
     };
-    let Some(current) = node.store().load_org(org).filter(has_joiner) else {
+    let Some(current) = node.store().load_org(org)?.filter(has_joiner) else {
         return Ok(None);
     };
     let mut added = current;
@@ -310,7 +310,7 @@ pub(crate) fn release_held_invite(node: &Node, held: &PendingRootChange) -> Resu
 /// definition names now (it may have been rotated), or else the trusted one.
 fn refuse_another_org(node: &Node, invite: &Invite) -> Result<()> {
     let org = &invite.org;
-    let stored = node.store().load_org(org);
+    let stored = node.store().load_org(org)?;
     let known = match &stored {
         Some(doc) => Some(doc.body.root.public_key.fingerprint()),
         None => node.config().trusted_fingerprint(org).map(str::to_owned),
@@ -422,7 +422,7 @@ async fn keep_joined(
     }
     let _guard = node.write_lock().lock().await;
     refuse_another_org(node, invite)?;
-    let stored = node.store().load_org(&invite.org);
+    let stored = node.store().load_org(&invite.org)?;
     if stored.is_none_or(|stored| stored.body.version < joined.body.version) {
         for version in &chain {
             keep_org(node, version)?;

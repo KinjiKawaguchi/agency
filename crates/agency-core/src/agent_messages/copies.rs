@@ -95,7 +95,7 @@ pub(super) fn keep_copy(
 /// the 404 of every federation route.
 pub fn read_copies(node: &Node, org: &Id, team: &Id, auth: &ReadAuth) -> Result<TeamCopies> {
     let path = routes::agent_message_copies(org, team);
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let definition = doc.as_ref().map(|doc| &doc.body);
     let reader = verify_read_once(
         node,

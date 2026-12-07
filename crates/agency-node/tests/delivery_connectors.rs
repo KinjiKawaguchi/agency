@@ -557,3 +557,19 @@ async fn a_day_that_ended_after_the_numbers_were_read_is_not_written_from_them()
         Some(1.0)
     );
 }
+
+/// The org's definition cannot be read: no number is entered, and the pass says why as a failure, which a later pass
+/// may find otherwise, never as a refusal of the setting. The node still starts.
+#[tokio::test]
+async fn no_number_is_entered_while_the_definition_cannot_be_read() {
+    let (alice, _) = alice_with_connectors().await;
+    std::fs::write(alice.data_dir().join("orgs/acme.json"), "{ not a definition").unwrap();
+    let pass = write_finished_days(&alice.node).await;
+    assert_eq!(pass.written, 0, "{pass:?}");
+    assert!(pass.refused.is_empty(), "{pass:?}");
+    assert!(
+        pass.failures.iter().any(|one| one.contains("orgs/acme.json of this node could not be read")),
+        "{pass:?}"
+    );
+    assert!(check_units(&alice.node).is_ok(), "the start is not stopped");
+}

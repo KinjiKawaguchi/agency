@@ -11,7 +11,7 @@ use agency_proto::refusal::RefusalCode;
 use common::{alice, id, joined_bob, Running};
 
 fn body(running: &Running) -> agency_proto::OrgDefinition {
-    running.node.store().load_org(&id("acme")).unwrap().body
+    running.node.store().load_org(&id("acme")).unwrap().unwrap().body
 }
 
 fn revenue() -> Kpi {

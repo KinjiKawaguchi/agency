@@ -225,7 +225,7 @@ fn replicas(reader: &Running) -> Vec<(TeamPlace, Option<agency_core::views::Repl
             doc.body
                 .teams()
                 .map(|place| {
-                    let replica = store.load_replica(&doc.body.org, &place.id);
+                    let replica = store.load_replica(&doc.body.org, &place.id).unwrap();
                     (place.clone(), replica)
                 })
                 .collect::<Vec<_>>()

@@ -118,10 +118,10 @@ async fn a_first_copy_must_be_signed_by_the_trusted_root_key() {
         ErrorKind::NotFound,
         "the trusted root key, but signed by another key"
     );
-    assert!(carol.node.store().load_org(&id("acme")).is_none());
+    assert!(carol.node.store().load_org(&id("acme")).unwrap().is_none());
 
     receive(&carol.node, first_copy(&root, &root))
         .await
         .unwrap();
-    assert!(carol.node.store().load_org(&id("acme")).is_some());
+    assert!(carol.node.store().load_org(&id("acme")).unwrap().is_some());
 }

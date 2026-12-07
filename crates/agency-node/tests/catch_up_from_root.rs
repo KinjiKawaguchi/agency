@@ -34,7 +34,7 @@ fn version(running: &Running) -> u64 {
     running
         .node
         .store()
-        .load_org(&id("beta"))
+        .load_org(&id("beta")).unwrap()
         .unwrap()
         .body
         .version
@@ -86,7 +86,7 @@ async fn member_nodes_that_missed_versions_take_the_one_that_places_their_teams(
         let replica = alice
             .node
             .store()
-            .load_replica(&id("beta"), &id(&format!("t{index}")))
+            .load_replica(&id("beta"), &id(&format!("t{index}"))).unwrap()
             .unwrap();
         assert!(replica.error.is_none(), "t{index}: {:?}", replica.error);
         assert!(replica.view.is_some(), "t{index} was read");
@@ -120,7 +120,7 @@ async fn a_version_ahead_that_the_root_did_not_sign_reads_nothing_from_the_root(
     let first = joined_beta(&alice, "n0").await;
     let second = joined_beta(&alice, "n1").await;
     let behind = version(&first);
-    let latest = alice.node.store().load_org(&id("beta")).unwrap();
+    let latest = alice.node.store().load_org(&id("beta")).unwrap().unwrap();
 
     let posted = reqwest::Client::new()
         .post(format!("{}/fed/v1/orgs/beta/definition", first.url()))
@@ -170,7 +170,7 @@ async fn reposts_of_a_version_whose_catch_up_failed_read_the_root_once_a_wait() 
     for name in ["n1", "n2"] {
         joined_beta(&alice, name).await;
     }
-    let latest = alice.node.store().load_org(&id("beta")).unwrap();
+    let latest = alice.node.store().load_org(&id("beta")).unwrap().unwrap();
     assert!(version(&first) + 1 < latest.body.version);
     let (root, reads) = counting_root();
     first

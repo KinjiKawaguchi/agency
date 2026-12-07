@@ -69,7 +69,7 @@ async fn ready() -> (Running, AccountKey, AccountKey, AccountKey) {
 }
 
 fn devices_in(alice: &Running, org: &str) -> Vec<Device> {
-    let doc = alice.node.store().load_org(&id(org)).unwrap();
+    let doc = alice.node.store().load_org(&id(org)).unwrap().unwrap();
     doc.body.member(&id("alice")).unwrap().devices.clone()
 }
 
@@ -103,7 +103,7 @@ async fn a_browser_never_approves_a_first_device() {
 #[tokio::test]
 async fn a_device_of_an_org_whose_root_key_is_elsewhere_never_approves() {
     let (alice, phone, _, laptop) = ready().await;
-    let mut elsewhere = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut elsewhere = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     elsewhere.body.root.public_key = AccountKey::generate().public();
     alice.replace_kept_version(&elsewhere);
     let error = approve_first_device(&alice.node, approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true))
@@ -118,7 +118,7 @@ async fn a_device_of_an_org_whose_root_key_is_elsewhere_never_approves() {
 #[tokio::test]
 async fn a_locked_keychain_never_stands_for_a_root_key_held_elsewhere() {
     let (alice, phone, _, laptop) = ready().await;
-    let mut elsewhere = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut elsewhere = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     elsewhere.body.root.public_key = AccountKey::generate().public();
     alice.replace_kept_version(&elsewhere);
     alice.root_keys.lock(true);
@@ -134,7 +134,7 @@ async fn a_locked_keychain_never_stands_for_a_root_key_held_elsewhere() {
 #[tokio::test]
 async fn a_device_of_an_org_rooted_by_another_account_never_approves() {
     let (alice, phone, _, laptop) = ready().await;
-    let mut other = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut other = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     other.body.root.account = id("bob");
     alice.replace_kept_version(&other);
     let error = approve_first_device(&alice.node, approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true))

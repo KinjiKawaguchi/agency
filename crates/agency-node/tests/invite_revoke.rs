@@ -27,7 +27,7 @@ async fn a_withdrawn_invite_refuses_the_join_and_leaves_the_other_invites_alone(
     withdraw_invite(&alice.node, &acme(), &code_of(&link)).await.unwrap();
     let refused = join(&bob.node, &link, |_| true).await;
     assert!(refused.is_err(), "a withdrawn invite: {refused:?}");
-    let org = alice.node.store().load_org(&acme()).unwrap();
+    let org = alice.node.store().load_org(&acme()).unwrap().unwrap();
     assert!(org.body.member(&id("bob")).is_none(), "bob did not get in");
 
     let joined = join(&bob.node, &other, |_| true).await.unwrap();
@@ -290,7 +290,7 @@ async fn a_signing_run_drops_a_held_join_whose_invite_was_withdrawn_and_signs_th
     assert_eq!(run.signed.len(), 1, "only carol's join is signed");
     assert_eq!(run.dropped.len(), 1, "{:?}", run.dropped);
     assert!(run.dropped[0].1.contains("withdrawn"), "the run says why: {:?}", run.dropped);
-    let org = alice.node.store().load_org(&acme()).unwrap();
+    let org = alice.node.store().load_org(&acme()).unwrap().unwrap();
     assert!(org.body.member(&id("bob")).is_none(), "bob was not admitted");
     assert!(org.body.member(&id("carol")).is_some());
     assert!(pending_root::waiting(&alice.node).unwrap().is_empty(), "gone from waiting");

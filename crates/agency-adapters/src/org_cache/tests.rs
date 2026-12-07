@@ -65,10 +65,13 @@ fn a_new_file_with_the_old_ones_key_is_read_while_the_file_is_recent() {
     let cache = OrgCache::with(one_key, a_moment_later);
     let (one, two) = versions("Acme one", "Acme two");
     write_json(&path, &one).unwrap();
-    assert_eq!(cache.load(&acme(), &path).unwrap().body.label, "Acme one");
+    assert_eq!(
+        cache.load(&acme(), &path).unwrap().unwrap().body.label,
+        "Acme one"
+    );
     write_json(&path, &two).unwrap();
     assert_eq!(
-        cache.load(&acme(), &path).unwrap().body.label,
+        cache.load(&acme(), &path).unwrap().unwrap().body.label,
         "Acme two",
         "the same key, but the file was too recent to keep a copy of"
     );
@@ -80,11 +83,17 @@ fn a_settled_file_is_parsed_once_and_a_recent_one_each_time() {
     let path = dir.path().join("acme.json");
     write_json(&path, &versions("Acme", "Acme two").0).unwrap();
     let settled = OrgCache::with(one_key, long_after);
-    let first = settled.load(&acme(), &path).unwrap();
-    assert!(Arc::ptr_eq(&first, &settled.load(&acme(), &path).unwrap()));
+    let first = settled.load(&acme(), &path).unwrap().unwrap();
+    assert!(Arc::ptr_eq(
+        &first,
+        &settled.load(&acme(), &path).unwrap().unwrap()
+    ));
     let recent = OrgCache::with(one_key, a_moment_later);
-    let first = recent.load(&acme(), &path).unwrap();
-    assert!(!Arc::ptr_eq(&first, &recent.load(&acme(), &path).unwrap()));
+    let first = recent.load(&acme(), &path).unwrap().unwrap();
+    assert!(!Arc::ptr_eq(
+        &first,
+        &recent.load(&acme(), &path).unwrap().unwrap()
+    ));
 }
 
 #[test]
@@ -93,10 +102,13 @@ fn a_write_of_this_process_drops_the_kept_copy_whatever_the_key() {
     let data = DataDir::with_org_cache(dir.path().into(), OrgCache::with(one_key, long_after));
     let (one, two) = versions("Acme one", "Acme two");
     save(&data, &one).unwrap();
-    assert_eq!(data.load_org(&acme()).unwrap().body.label, "Acme one");
+    assert_eq!(
+        data.load_org(&acme()).unwrap().unwrap().body.label,
+        "Acme one"
+    );
     save(&data, &two).unwrap();
     assert_eq!(
-        data.load_org(&acme()).unwrap().body.label,
+        data.load_org(&acme()).unwrap().unwrap().body.label,
         "Acme two",
         "the key did not change, the write went through the cache"
     );
@@ -111,7 +123,10 @@ fn a_version_is_not_written_over_the_one_after_it() {
     save(&data, &two).unwrap();
     let refused = save(&data, &one).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict, "{refused:?}");
-    assert_eq!(data.load_org(&acme()).unwrap().body.label, "Acme two");
+    assert_eq!(
+        data.load_org(&acme()).unwrap().unwrap().body.label,
+        "Acme two"
+    );
 }
 
 #[test]
@@ -131,24 +146,43 @@ fn on_disk_a_settled_file_is_kept_and_a_file_put_in_its_place_is_read() {
     };
     write_json(&path, &one).unwrap();
     settle(&path);
-    let first = cache.load(&acme(), &path).unwrap();
-    assert!(Arc::ptr_eq(&first, &cache.load(&acme(), &path).unwrap()));
+    let first = cache.load(&acme(), &path).unwrap().unwrap();
+    assert!(Arc::ptr_eq(
+        &first,
+        &cache.load(&acme(), &path).unwrap().unwrap()
+    ));
     write_json(&path, &two).unwrap();
     settle(&path);
-    assert_eq!(cache.load(&acme(), &path).unwrap().body.label, "Acme two");
+    assert_eq!(
+        cache.load(&acme(), &path).unwrap().unwrap().body.label,
+        "Acme two"
+    );
 }
 
 #[test]
-fn a_file_that_is_gone_or_unreadable_is_no_definition() {
+fn a_file_that_is_gone_is_no_definition_and_one_that_cannot_be_read_is_an_error() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("acme.json");
     let cache = OrgCache::default();
     write_json(&path, &versions("Acme", "Acme two").0).unwrap();
-    assert!(cache.load(&acme(), &path).is_some());
+    assert!(cache.load(&acme(), &path).unwrap().is_some());
     std::fs::remove_file(&path).unwrap();
-    assert!(cache.load(&acme(), &path).is_none());
+    assert!(cache.load(&acme(), &path).unwrap().is_none());
     std::fs::write(&path, "not a definition").unwrap();
-    assert!(cache.load(&acme(), &path).is_none());
+    let error = cache.load(&acme(), &path).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Internal);
+    assert!(
+        error
+            .message
+            .starts_with("orgs/acme.json of this node could not be read"),
+        "{}",
+        error.message
+    );
+    assert!(
+        !error.message.contains("not a definition"),
+        "nothing it holds: {}",
+        error.message
+    );
 }
 
 /// On a file system that gives a freed inode to the next file (ext4: a, b, a, b), a definition written twice after a
@@ -162,7 +196,10 @@ fn a_definition_written_twice_after_it_was_read_is_never_the_one_that_was_read()
     let (_, three) = versions("Acme 2", "Acme 3");
     write_json(&path, &one).unwrap();
     let first_time = std::fs::metadata(&path).unwrap().modified().unwrap();
-    assert_eq!(cache.load(&acme(), &path).unwrap().body.label, "Acme 1");
+    assert_eq!(
+        cache.load(&acme(), &path).unwrap().unwrap().body.label,
+        "Acme 1"
+    );
     write_json(&path, &two).unwrap();
     write_json(&path, &three).unwrap();
     std::fs::File::options()
@@ -171,7 +208,10 @@ fn a_definition_written_twice_after_it_was_read_is_never_the_one_that_was_read()
         .unwrap()
         .set_modified(first_time)
         .unwrap();
-    assert_eq!(cache.load(&acme(), &path).unwrap().body.label, "Acme 3");
+    assert_eq!(
+        cache.load(&acme(), &path).unwrap().unwrap().body.label,
+        "Acme 3"
+    );
 }
 
 thread_local! {
@@ -180,8 +220,8 @@ thread_local! {
 }
 
 /// Reads the file, then runs the step a test set, as a write of this process landing just after the read would.
-fn read_then_write(path: &Path) -> Option<SignedOrg> {
-    let doc = read_json(path);
+fn read_then_write(path: &Path) -> agency_core::Result<Option<SignedOrg>> {
+    let doc = super::read_org(path);
     if let Some(step) = AFTER_READ.with(|step| step.borrow_mut().take()) {
         step();
     }
@@ -202,12 +242,12 @@ fn a_write_between_the_read_and_the_keeping_leaves_no_copy() {
         }))
     });
     assert_eq!(
-        cache.load(&acme(), &path).unwrap().body.label,
+        cache.load(&acme(), &path).unwrap().unwrap().body.label,
         "Acme one",
         "what was read before the write"
     );
     assert_eq!(
-        cache.load(&acme(), &path).unwrap().body.label,
+        cache.load(&acme(), &path).unwrap().unwrap().body.label,
         "Acme two",
         "the key did not change, and the copy read before the write was not kept"
     );

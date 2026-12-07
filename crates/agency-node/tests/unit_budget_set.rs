@@ -30,7 +30,7 @@ async fn in_units() -> Running {
 }
 
 fn budget_of(alice: &Running, unit: &str) -> Option<u32> {
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     doc.body.unit_budget(&id(unit))
 }
 
@@ -38,7 +38,7 @@ fn version(alice: &Running) -> u64 {
     alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .version
@@ -196,7 +196,7 @@ async fn an_org_written_with_departments_has_no_unit_to_set_and_is_told_how_to_m
 #[tokio::test]
 async fn the_root_is_told_each_budget_in_words_and_never_an_unnamed_change() {
     let alice = in_units().await;
-    let before = alice.node.store().load_org(&id("acme")).unwrap().body;
+    let before = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
     let (doc, _) = set_budgets(&alice.node, &id("acme"), budgets(&[("web", Some(300))])).unwrap();
     let said = describe(Some(&before), &doc.body);
     assert!(

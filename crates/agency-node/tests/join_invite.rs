@@ -73,7 +73,7 @@ async fn two_joins_with_one_invite_at_once_make_one_member() {
         1,
         "bob: {by_bob:?}, carol: {by_carol:?}"
     );
-    let doc = alice.node.store().load_org(&acme()).unwrap();
+    let doc = alice.node.store().load_org(&acme()).unwrap().unwrap();
     let joined = ["bob", "carol"]
         .iter()
         .filter(|one| doc.body.member(&id(one)).is_some())

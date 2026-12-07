@@ -183,7 +183,7 @@ async fn a_federation_read_is_a_members_for_the_question_it_signed() {
     );
 
     let carol = node_with("carol", memory_runtime().0, None).await;
-    let copy = alice.node.store().load_org(&id("acme")).unwrap();
+    let copy = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     carol.node.store().save_org(&copy).unwrap();
     assert_eq!(
         federated(&alice, &carol, &id("carol"), &asked, &asked).await,
@@ -303,7 +303,7 @@ async fn an_answer_that_is_not_valid_is_unavailable() {
         let team = format!("ext{number}");
         let place = TeamPlace::new(id(&team), "ext", lying_node(answer).await);
         orgs::add_team(&alice.node, &id("acme"), place).unwrap();
-        let latest = alice.node.store().load_org(&id("acme")).unwrap();
+        let latest = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
         bob.node.store().save_org(&latest).unwrap();
         let response = Client::new()
             .get(format!(

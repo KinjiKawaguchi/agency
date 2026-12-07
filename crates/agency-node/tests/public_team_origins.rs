@@ -45,7 +45,7 @@ const LOCAL: [&str; 9] = [
 async fn a_node_writes_no_team_at_a_local_origin_unless_its_configuration_allows_it() {
     let (alice, _) = alice().await;
     refuse_local_origins(&alice);
-    let before = alice.node.store().load_org(&id("acme")).unwrap().body.version;
+    let before = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
     for origin in LOCAL {
         let refused = add_team(&alice.node, &id("acme"), place("qa", origin)).unwrap_err();
         assert!(
@@ -54,7 +54,7 @@ async fn a_node_writes_no_team_at_a_local_origin_unless_its_configuration_allows
             refused.message
         );
     }
-    let kept = alice.node.store().load_org(&id("acme")).unwrap().body;
+    let kept = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
     assert_eq!(kept.version, before, "nothing was written");
     add_team(&alice.node, &id("acme"), place("qa", PUBLIC)).unwrap();
 
@@ -87,11 +87,11 @@ async fn a_node_takes_no_version_that_places_a_team_at_a_local_origin_unless_its
     let (alice, _) = alice().await;
     let bob = joined_bob(&alice).await;
     refuse_local_origins(&bob);
-    let taken = bob.node.store().load_org(&id("acme")).unwrap().body.version;
+    let taken = bob.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
     add_team(&alice.node, &id("acme"), place("qa", "http://10.1.2.3")).unwrap();
-    let version = |running: &Running| running.node.store().load_org(&id("acme")).unwrap().body.version;
+    let version = |running: &Running| running.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
     assert!(version(&alice) > taken);
-    let posted = alice.node.store().load_org(&id("acme")).unwrap();
+    let posted = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
 
     let refused = agency_core::orgs::receive(&bob.node, posted.clone()).await.unwrap_err();
     assert!(
@@ -204,7 +204,7 @@ async fn a_node_on_the_public_internet_does_not_connect_to_the_node_that_invited
 async fn the_first_version_a_node_takes_of_an_org_places_no_team_at_a_local_origin_either() {
     let (alice, _) = alice().await;
     add_team(&alice.node, &id("acme"), place("qa", "http://10.1.2.3")).unwrap();
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let dave = common::node_on_the_public_internet("dave", common::memory_runtime().0).await;
     dave.node
         .update_config(|config| config.trust(id("acme"), doc.body.root.public_key.fingerprint()))
@@ -217,5 +217,5 @@ async fn the_first_version_a_node_takes_of_an_org_places_no_team_at_a_local_orig
         "{}",
         refused.message
     );
-    assert!(dave.node.store().load_org(&id("acme")).is_none());
+    assert!(dave.node.store().load_org(&id("acme")).unwrap().is_none());
 }

@@ -65,7 +65,7 @@ impl LeftOutSaid {
 /// The TeamView of a team this node hosts, read from its runtime, with each request's `via` from this node's record.
 pub(crate) async fn runtime_view(node: &Node, hosted: &HostedTeam) -> Result<TeamView> {
     // The runtime is handed the definition with its view, so that its harness holds it before any message has passed.
-    if let Some(definition) = node.store().load_org_shared(&hosted.org) {
+    if let Some(definition) = node.store().load_org_shared(&hosted.org)? {
         node.runtime().offer_definition(definition);
     }
     let view = node
@@ -113,7 +113,7 @@ pub async fn hosted_view(
     path: &str,
 ) -> Result<FederatedView> {
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org_shared(org);
+    let doc = node.store().load_org_shared(org)?;
     let definition = doc.as_deref().map(|doc| &doc.body);
     let reader = verify_team_read_once(node, definition, hosted.is_some(), auth, "GET", path)?;
     let hosted =

@@ -59,7 +59,7 @@ async fn alice_with_a_plan() -> Running {
 }
 
 fn body(alice: &Running) -> agency_proto::OrgDefinition {
-    alice.node.store().load_org(&id("acme")).unwrap().body
+    alice.node.store().load_org(&id("acme")).unwrap().unwrap().body
 }
 
 fn aims_of(alice: &Running) -> Vec<(String, String)> {

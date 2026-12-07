@@ -92,9 +92,13 @@ async fn fetch_view(
 }
 
 async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()> {
+    // A replica that cannot be read is replaced by this read: it only keeps what the team's node answered, and the
+    // answer is read again (what is lost is the count of failed tries).
     let previous = node
         .store()
         .load_replica(org, &place.id)
+        .ok()
+        .flatten()
         .unwrap_or_default();
     let now = node.now_text();
     // The tag is sent only for a view this node holds, to a node that lists `viewUnchanged`.
@@ -167,6 +171,8 @@ fn definition_sources(node: &Node, doc: &SignedOrg) -> Vec<String> {
     let answered = |place: &&TeamPlace| {
         node.store()
             .load_replica(org, &place.id)
+            .ok()
+            .flatten()
             .is_some_and(|replica| replica.error.is_none() && replica.fetched_at.is_some())
     };
     let team_node = elsewhere
@@ -225,8 +231,13 @@ pub fn waiting_lines(node: &Node) -> Result<Vec<String>> {
             .teams()
             .filter(|place| !node.runs_here(org, &place.id))
         {
-            let Some(replica) = node.store().load_replica(org, &place.id) else {
-                continue;
+            let replica = match node.store().load_replica(org, &place.id) {
+                Ok(Some(replica)) => replica,
+                Ok(None) => continue,
+                Err(error) => {
+                    lines.push(format!("Team {org}/{}: {error}", place.id));
+                    continue;
+                }
             };
             let Some(next) = replica.next_read_at() else {
                 continue;
@@ -285,7 +296,8 @@ fn is_due(node: &Node, org: &Id, place: &TeamPlace, due: Due) -> bool {
     if due == Due::All {
         return true;
     }
-    let Some(replica) = node.store().load_replica(org, &place.id) else {
+    // A replica that cannot be read is due: the read that follows replaces it.
+    let Ok(Some(replica)) = node.store().load_replica(org, &place.id) else {
         return true;
     };
     let Some(next) = replica.next_read_at() else {

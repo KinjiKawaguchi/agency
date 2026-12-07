@@ -523,7 +523,7 @@ async fn answered() -> Answers {
     let team = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .teams()
