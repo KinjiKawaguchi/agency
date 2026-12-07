@@ -254,7 +254,11 @@ def main(argv: list[str]) -> int:
         return 0 if ok and not refused and not wrong_base else 1
     if argv[1:] == ['timings']:
         print('### Time of each job\n')
-        print('\n'.join(timings(read_jobs(os.environ['REPO'], os.environ['RUN_ID']))))
+        # A table for people to read: the jobs that GitHub does not give (a server error) leave the table out and do not turn the required check red.
+        try:
+            print('\n'.join(timings(read_jobs(os.environ['REPO'], os.environ['RUN_ID']))))
+        except (KeyError, ValueError, subprocess.CalledProcessError):
+            print('The jobs of this run could not be read, so there is no table of their times.')
         return 0
     if argv[1:] == ['mirror']:
         try:
