@@ -82,14 +82,16 @@ pub(super) fn forget_cancelled_root(node: &Node, previous: &SignedOrg, next: &Si
 }
 
 /// After a version that names a new root (signed by the old one, as `verify_successor` checked), the
-/// trust this node keeps for the org moves to the new root, so a later first copy is checked against it.
+/// trust this node keeps for the org moves to the new root, so a later first copy is checked against it. A recovery's
+/// finish also moves where this node sends what it sends to the root: to the node the start named, and only to that one.
 pub(super) fn follow_new_root(node: &Node, previous: &SignedOrg, next: &SignedOrg) -> Result<()> {
     let (old, new) = (&previous.body.root.public_key, &next.body.root.public_key);
     if old == new {
         return Ok(());
     }
     let (org, from, to) = (&next.body.org, old.fingerprint(), new.fingerprint());
-    node.update_config(|config| config.retrust(org, &from, to))
+    let root_node = agency_proto::org::root_node_after(previous, next);
+    node.update_config(|config| config.retrust_at(org, &from, to, root_node.as_deref()))
 }
 
 /// A team the org removed has no view to keep: this node's replica of it is deleted.

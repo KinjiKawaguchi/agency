@@ -69,6 +69,16 @@ pub fn verify_root_successor(current: &SignedOrg, next: &SignedOrg) -> Result<()
     }
 }
 
+/// The node of the new root that `next` hands the org's other nodes to: the one the start in `current` named, and only
+/// when `next` is a finish that `verify_successor` takes. A version, or a sender, that is anything else moves no one:
+/// where a node sends what it sends to the root is decided by what the recovery key signed.
+pub fn root_node_after(current: &SignedOrg, next: &SignedOrg) -> Option<String> {
+    match verify_successor(current, next) {
+        Ok(Succession::RecoveryFinish) => current.body.root.pending.as_ref()?.node.clone(),
+        _ => None,
+    }
+}
+
 fn succession(current: &SignedOrg, next: &SignedOrg) -> Result<Succession, String> {
     // A version that names a unit is a unit's key's, and only its rule takes it; every other version is checked
     // with `verify`, which refuses a document that names a unit or carries a mark.

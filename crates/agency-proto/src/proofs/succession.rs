@@ -1,5 +1,7 @@
 use super::*;
-use crate::org::{verify_root_successor, verify_successor, Succession};
+use crate::org::{
+    root_node_after, verify_root_successor, verify_successor, PendingRoot, Succession,
+};
 use crate::signed::Sequence;
 
 kani::stub_set!(
@@ -88,4 +90,128 @@ fn chain_cannot_skip_a_version_or_signature_link_signed_by_the_account() {
 #[kani::use_stub_set(gates)]
 fn chain_cannot_skip_a_version_or_signature_link_signed_by_another() {
     check_chain(false);
+}
+
+// The node of the new root is taken from a finish and from nothing else. The current version has a recovery key (the second
+// identity) and a start that waits, which names a node or none; the candidate is signed by one of three keys, follows the
+// current version or not, has the change of a finish (the start's pending applied, and nothing else) or another, and
+// carries a pending of its own naming another node or none. What comes out is the node the start named, exactly when
+// `verify_successor` takes the candidate as a finish, and never a node of the candidate's own. The current version is
+// fixed (the chain harnesses range over it), and the proof is divided by who signed the candidate, as they divide theirs
+// by the signer: one run over all three did not finish in 25 minutes.
+/// The inputs a harness pins, so that its run is short: a free one is `None`.
+#[derive(Clone, Copy)]
+struct Shape {
+    is_finish_shaped: Option<bool>,
+    carries_a_node_of_its_own: Option<bool>,
+}
+
+const FREE: Shape = Shape {
+    is_finish_shaped: None,
+    carries_a_node_of_its_own: None,
+};
+
+fn check_root_node(signature: &str, shape: Shape) {
+    let named: bool = kani::any();
+    let linked: bool = kani::any();
+    let finish_shaped = shape.is_finish_shaped.unwrap_or_else(kani::any);
+    let carries_a_node_of_its_own = shape.carries_a_node_of_its_own.unwrap_or_else(kani::any);
+    let mut current = document(2, "p", None);
+    current.body.root.recovery = Some(key(true));
+    let start = PendingRoot::new().with_public_key(Some(key(true)));
+    current.body.root.pending = Some(if named { start.with_node("n") } else { start });
+    let mut next = document(3, signature, Some("p".into()));
+    next.body = OrgDefinition::successor_of(&current, String::new());
+    next.body.root.public_key = key(true);
+    next.body.root.pending = carries_a_node_of_its_own.then(|| {
+        PendingRoot::new()
+            .with_public_key(Some(key(true)))
+            .with_node("m")
+    });
+    if !linked {
+        next.body.prev = Some("q".into());
+    }
+    if !finish_shaped {
+        next.body.root.sequencer = Some(key(false));
+    }
+    let node = root_node_after(&current, &next);
+    let is_finish = signature == "u" && linked && finish_shaped && !carries_a_node_of_its_own;
+    assert_eq!(node.is_some(), named && is_finish);
+    assert!(node.as_deref().is_none_or(|node| node == "n"));
+    if node.is_some() {
+        assert!(matches!(
+            verify_successor(&current, &next),
+            Ok(Succession::RecoveryFinish)
+        ));
+    }
+}
+
+#[kani::proof]
+#[kani::unwind(66)]
+#[kani::use_stub_set(gates)]
+fn the_root_node_is_taken_from_a_finish_the_recovery_key_signed_and_the_start_named_it_in() {
+    let shape = Shape {
+        is_finish_shaped: Some(true),
+        carries_a_node_of_its_own: Some(false),
+    };
+    check_root_node("u", shape);
+}
+
+#[kani::proof]
+#[kani::unwind(66)]
+#[kani::use_stub_set(gates)]
+fn the_root_node_is_never_taken_from_a_version_the_recovery_key_signed_that_is_not_a_finish() {
+    let shape = Shape {
+        is_finish_shaped: Some(false),
+        carries_a_node_of_its_own: Some(false),
+    };
+    check_root_node("u", shape);
+}
+
+#[kani::proof]
+#[kani::unwind(66)]
+#[kani::use_stub_set(gates)]
+fn the_root_node_is_never_taken_from_a_version_that_carries_a_node_of_its_own_and_is_not_a_finish()
+{
+    let shape = Shape {
+        is_finish_shaped: Some(false),
+        carries_a_node_of_its_own: Some(true),
+    };
+    check_root_node("u", shape);
+}
+
+#[kani::proof]
+#[kani::unwind(66)]
+#[kani::use_stub_set(gates)]
+fn the_root_node_is_never_taken_from_a_finish_that_carries_a_node_of_its_own() {
+    let shape = Shape {
+        is_finish_shaped: Some(true),
+        carries_a_node_of_its_own: Some(true),
+    };
+    check_root_node("u", shape);
+}
+
+#[kani::proof]
+#[kani::unwind(66)]
+#[kani::use_stub_set(gates)]
+fn the_root_node_is_never_taken_from_a_version_the_root_key_signed() {
+    check_root_node("r", FREE);
+}
+
+#[kani::proof]
+#[kani::unwind(66)]
+#[kani::use_stub_set(gates)]
+fn the_root_node_is_never_taken_from_a_finish_a_stranger_signed() {
+    let shape = Shape {
+        is_finish_shaped: Some(true),
+        carries_a_node_of_its_own: Some(false),
+    };
+    check_root_node("x", shape);
+}
+
+#[kani::proof]
+#[kani::unwind(66)]
+#[kani::use_stub_set(gates)]
+fn the_root_node_is_never_taken_from_a_version_no_current_key_signed() {
+    check_root_node("x", FREE);
 }

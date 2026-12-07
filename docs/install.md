@@ -112,6 +112,7 @@ No other node reaches it and it reaches no other node: there is no tunnel, no Cl
 
 [What a node keeps](data.md) lists every file a node writes, what it holds, for how long, and how to delete it, then its keys and what leaves the machine.
 Everything it stores stays in its data directory.
+That is the node's boundary. The harness that runs the team is outside it: it reads and writes the team's board with `gh`, to the GitHub host its `host` setting names (github.com when it names none), and the agents it starts (Claude Code sessions) send their prompts, which hold what the team works on, to their model provider. The node neither carries nor sees that traffic. If a company's rules do not allow the model provider or the GitHub host to see its work, settle that before the team starts.
 
 ### Create the node, the org, and the team
 
@@ -119,6 +120,11 @@ Everything it stores stays in its data directory.
 agency init --account alice --label "Alice" \
   --url http://127.0.0.1:4400 --listen 127.0.0.1:4400 \
   --scrum "$(command -v scrum)"
+```
+
+The team runs on this node, at the node's own loopback address, and a node refuses to place a team at a loopback address unless its configuration allows it. Allow it before `team-add`: add `"federation": { "allowLocalOrigins": true }` to `config.json` in the data directory (no node runs yet, so nothing needs a restart). Without it, `team-add` says `team app is placed at http://127.0.0.1:4400, which is not an address on the public internet` and writes nothing. A local-only node has no other node to take a version from or to connect to, so the setting opens nothing.
+
+```sh
 agency org-create --org acme --label "Acme"
 agency team-add --org acme --team app --label "App" --state-dir ~/teams/app
 agency status
@@ -129,7 +135,9 @@ agency status
 - `--state-dir` is the team's state directory for the harness. A relative path is stored as an absolute one.
 - `org-create` makes a root key for the new org and makes this node its root's node. `team-add` without `--node` runs the team on this node, owned by this node's account.
 
-`agency status` should show the account, `Org acme (Acme), version 2, root key`, and `Team on this node: acme/app (owner alice) runs <scrum> runtime`. `agency audit --org acme` lists every version of the org, who signed it, and what it changed, oldest first.
+`agency status` should show the account, `Org acme (Acme), version 2, root key`, and `Team on this node: acme/app (owner alice) runs <scrum> runtime`.
+
+The team's runtime is the harness, and it has to be set up for the team's board before the team answers: run `scrum init` with the same `--state-dir` as `team-add` (see "Setting up a machine" in the harness's README), with `--host <host>` when the board is on a GitHub Enterprise host, and sign `gh` in to that host as the account that runs the node (`gh auth login --hostname <host>`). Until then the team's view answers `503` with `scrum-harness is not configured`, and after that with `the board has not been read yet; a refresh was started` until `gh` has read the board. `agency audit --org acme` lists every version of the org, who signed it, and what it changed, oldest first.
 
 The data directory now holds `account.key`, the node's account key. It signs the node's reads, join requests, and your first device in an org, so anyone who can read it can read what you can read.
 The org's root key, which signs every version of the org (its members, devices, and teams), is kept apart from it, in `~/.config/agency/root-keys/` (one file per org and key, readable by its owner only), and is read only when a version is signed.
@@ -137,7 +145,7 @@ Keep both on this machine, and out of anything that syncs or shares files.
 A backup of the data directory does not hold the root key. Back the root key up on its own, because without it nobody can change the org again: copy `~/.config/agency/root-keys/` to storage that is offline and encrypted (for example an encrypted disk image kept off this Mac), and copy it again after `agency root-rotate`, which makes a new key and removes the old one.
 An org made before root keys were kept apart uses `account.key` as its root until you move it to its own key with `agency root-rotate --org acme`.
 
-Give each org a recovery key, so that the org is not lost with the root key: `agency root-recovery --org acme` shows 24 words once. Write them on paper, keep them away from this Mac, and type back the three words it asks for. With the words, `agency root-recover --org acme` moves the org to a new root key made on the node you run it on, 72 hours later (`agency root-recover --org acme --finish`, on that same node). In those 72 hours your devices are told, `agency status` shows it, and the node's log says it, and anything the root key signs cancels it, for example `agency root-cancel-recovery --org acme`. Whoever has the words can start a recovery, and only your answer in those 72 hours stops it.
+Give each org a recovery key, so that the org is not lost with the root key: `agency root-recovery --org acme` shows 24 words once. Write them on paper, keep them away from this Mac, and type back the three words it asks for. With the words, `agency root-recover --org acme` moves the org to a new root key made on the node you run it on, 72 hours later (`agency root-recover --org acme --finish`, on that same node). The start names that node, so that your org's other nodes send to it once the recovery is finished; if a node of the org is too old to read that (`recoveryNode`), the command says so and `--without-node` starts the recovery without naming it, and the other nodes go on sending to the node they send to now. In those 72 hours your devices are told, `agency status` shows it, and the node's log says it, and anything the root key signs cancels it, for example `agency root-cancel-recovery --org acme`. Whoever has the words can start a recovery, and only your answer in those 72 hours stops it.
 
 When the root key asks for your presence, the node never signs because someone else asked: a member's new device, a join with your invite, or a device you approve from your phone waits until you run `agency root-sign` on this Mac. It lists every waiting change, then signs them all after one Touch ID press that names them. `agency status` and the desk in the app show what waits; a change that waits 7 days is dropped.
 

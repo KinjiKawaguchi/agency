@@ -282,12 +282,22 @@ impl NodeConfig {
     /// Moves the trust in `org` from one root key to the next, once a version that names the new root
     /// (signed by the old one) was accepted. Only the trusted fingerprint `from` is replaced.
     pub fn retrust(&mut self, org: &Id, from: &str, to: String) {
+        self.retrust_at(org, from, to, None);
+    }
+
+    /// `retrust`, and where the new root's node is, when a verified finish named one: `None` for this node itself (it
+    /// is the root's node, which records none) and for a version that moves the key and not the node. The old node is
+    /// kept until a finish names another, since a rotation moves the key on the same node.
+    pub fn retrust_at(&mut self, org: &Id, from: &str, to: String, root_node: Option<&str>) {
         let trusted = self
             .trusted
             .iter_mut()
             .find(|one| &one.org == org && one.root_fingerprint == from);
         if let Some(one) = trusted {
             one.root_fingerprint = to;
+            if let Some(node) = root_node {
+                one.root_node = (node != self.url).then(|| node.to_owned());
+            }
         }
     }
 

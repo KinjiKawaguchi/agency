@@ -224,11 +224,7 @@ fn a_move_that_changes_the_root_or_what_the_org_measures_or_who_it_asks_is_refus
         (
             "a recovery started",
             Box::new(move |body| {
-                body.root.pending = Some(PendingRoot {
-                    public_key: Some(other),
-                    recovery: None,
-                    sequencer: None,
-                })
+                body.root.pending = Some(PendingRoot::new().with_public_key(Some(other)))
             }),
         ),
         (

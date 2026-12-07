@@ -48,6 +48,7 @@ const templates = {
   root_add_member: ['rootChanges.addMember', ['label', '&str'], ['member', '&str']],
   root_add_device: ['rootChanges.addDevice', ['label', '&str'], ['member', '&str']],
   root_remove_device: ['rootChanges.removeDevice', ['device', '&str'], ['member', '&str']],
+  root_rename_device: ['rootChanges.renameDevice', ['device', '&str'], ['label', '&str'], ['member', '&str']],
   from: ['detail.from', ['name', '&str'], ['when', '&str']], chose: ['thread.chose', ['choice', '&str']],
   read_document: ['thread.readDocument', ['characters', '&str']],
   caution: ['explanation.caution', ['author', '&str']], mock: ['explanation.mock', ['author', '&str']],
