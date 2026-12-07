@@ -103,7 +103,7 @@ test('a web wording that says one of several things by its first value is one me
   const talk = generate(web)['talk.rs']
   assert.match(talk, /pub fn talk_last_message\(self, when: &str\) -> String \{\n        match self \{\n            Self::English => format!\("You wrote \{when\}"\),/)
   assert.match(talk, /pub fn talk_last_reply\(self, when: &str\) -> String \{\n        match self \{\n            Self::English => format!\("It replied \{when\}"\),/)
-  assert.match(talk, /pub fn talk_last_unknown\(self, when: &str\) -> String \{\n        match self \{\n            Self::English => format!\("\{when\}"\),/)
+  assert.match(talk, /pub fn talk_last_unknown\(self, when: &str\) -> String \{\n        match self \{\n            Self::English => when.to_owned\(\),/)
 })
 
 test('a count written in digits keeps its singular apart from the plural', () => {

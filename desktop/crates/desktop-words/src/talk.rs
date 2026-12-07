@@ -334,8 +334,8 @@ impl Words {
 
     pub fn talk_reply_from(self, label: &str) -> String {
         match self {
-            Self::English => format!("{label}"),
-            Self::Japanese => format!("{label}"),
+            Self::English => label.to_owned(),
+            Self::Japanese => label.to_owned(),
         }
     }
 
@@ -404,22 +404,22 @@ impl Words {
 
     pub fn talk_last_unknown(self, when: &str) -> String {
         match self {
-            Self::English => format!("{when}"),
-            Self::Japanese => format!("{when}"),
+            Self::English => when.to_owned(),
+            Self::Japanese => when.to_owned(),
         }
     }
 
     pub fn talk_agents(self, count: usize) -> String {
         match self {
             Self::English => { let shown = crate::integer(count); if count == 1 { format!("{shown} agent") } else { format!("{shown} agents") } },
-            Self::Japanese => { let shown = crate::integer(count); if count == 1 { format!("{shown} 体") } else { format!("{shown} 体") } },
+            Self::Japanese => { let shown = crate::integer(count); format!("{shown} 体") },
         }
     }
 
     pub fn talk_waiting(self, count: usize) -> String {
         match self {
             Self::English => { let shown = crate::integer(count); if count == 1 { format!("{shown} conversation is waiting for a reply") } else { format!("{shown} conversations are waiting for a reply") } },
-            Self::Japanese => { let shown = crate::integer(count); if count == 1 { format!("返信を待っている会話 {shown} 件") } else { format!("返信を待っている会話 {shown} 件") } },
+            Self::Japanese => { let shown = crate::integer(count); format!("返信を待っている会話 {shown} 件") },
         }
     }
 

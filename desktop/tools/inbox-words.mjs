@@ -141,7 +141,11 @@ export const rustFormat = (fn, parameters, { except = () => false } = {}) => {
   }
   // Braces in the wording stay literal; only the slots become Rust format arguments.
   const escaped = source.replaceAll('{', '{{').replaceAll('}', '}}')
-  return `format!(${rustLiteral(parameters.reduce((text, [name]) => text.replaceAll(slot(name), `{${name}}`), escaped))})`
+  const text = parameters.reduce((text, [name]) => text.replaceAll(slot(name), `{${name}}`), escaped)
+  // A wording that is only its one value is that value as a `String`, not a format of it.
+  const alone = parameters.find(([name]) => text === `{${name}}`)
+  if (alone) return `${alone[0]}.${alone[1] === '&str' ? 'to_owned' : 'to_string'}()`
+  return `format!(${rustLiteral(text)})`
 }
 
 const method = (name, args, type, arms) =>
@@ -183,6 +187,7 @@ const shownArm = fn => {
   const [one, many] = [1, 2].map(count => shown => fn(count, shown))
   for (const count of [0, 2, 3, 101, 1234]) assert.equal(fn(count, slot('shown')), many(slot('shown')), `the wording branches on ${count}`)
   const parameters = [['shown', '&str']]
+  if (one(slot('shown')) === many(slot('shown'))) return `{ let shown = crate::integer(count); ${rustFormat(many, parameters)} }`
   return `{ let shown = crate::integer(count); if count == 1 { ${rustFormat(one, parameters)} } else { ${rustFormat(many, parameters)} } }`
 }
 
