@@ -1,6 +1,6 @@
 // What a subscription's card says of a window's pace and reset, and of the same account reported twice. The words of the card's kinds, windows and verdicts are the costs area's.
 export const funding = {
-  reachesThreshold: (percent: string, time: string) => `${percent} at ${time}`,
+  reachesThreshold: (percent: string, time: string) => `Expected to reach ${percent} at ${time}`,
   reachesThresholdTitle: 'When this pace reaches the threshold',
   limitTitle: 'When this pace uses up the whole allowance',
   expected: (percent: string) => `About ${percent} by the reset`,
