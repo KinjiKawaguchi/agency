@@ -86,6 +86,10 @@ class App:
         self.window = base.window_for(self.process)
         assert base.first_frame(self.window, self.picture("first")), f"{name} drew nothing"
         base.command("xdotool", "windowfocus", "--sync", self.window)
+        self.away()
+
+    def away(self):
+        """The pointer off every control: a button under it is drawn as hovered, which is another picture."""
         base.command("xdotool", "mousemove", "--window", self.window, "20", "20")
 
     def picture(self, name):
@@ -99,6 +103,7 @@ class App:
 
     def settled(self, name):
         """A picture of the window once it has stopped changing."""
+        self.away()
         time.sleep(1.5)
         path = self.picture(name)
         assert base.is_painted(self.window, path), f"{path.name} stayed one colour"
@@ -109,6 +114,7 @@ class App:
         is one button under the sentence, whose line count changes with the state and the language."""
         for y in range(240, 560, 14):
             base.command("xdotool", "mousemove", "--window", self.window, str(CENTRE), str(y), "click", "1")
+            self.away()
             time.sleep(0.4)
             if has_effect():
                 return
