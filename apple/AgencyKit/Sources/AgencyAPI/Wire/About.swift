@@ -68,6 +68,8 @@ public struct About: Decodable, Equatable, Sendable {
         case conversationSearch
         /// The node serves how far each project moved in the last 24 hours, in five windows (`GET /api/orgs/<org>/progress/projects`), for the owner.
         case projectProgress
+        /// The node serves its plugins, the panels of a unit's plugins and the attachments of an org, and takes `PUT` and `DELETE` on a unit's plugin (`GET /api/plugins`, `/api/orgs/<org>/plugins`, `/api/orgs/<org>/units/<unit>/plugins`). The owner's alone.
+        case plugins
     }
 }
 
