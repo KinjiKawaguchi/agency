@@ -201,12 +201,9 @@ async fn a_manifest_that_names_another_root_key_fails() {
 #[tokio::test]
 async fn no_file_holds_a_key() {
     // A seeded node, whose root key is the one a mutant can name again: it is alice's org's root, the key that
-    // matters most. The port is outside what the system hands out, and no other test in this file uses it.
+    // matters most.
     let (runtime, memory) = common::memory_runtime();
-    let alice = common::alice_on(
-        common::seeded_node("alice", runtime, 7, 7741).await,
-        &memory,
-    );
+    let alice = common::alice_on(common::seeded_node("alice", runtime, 7).await, &memory);
     let (alice, device_key, _bob) = filled(alice).await;
     let (_dir, to) = exported(&alice);
     let account_key = std::fs::read_to_string(alice.data_dir().join("account.key")).unwrap();

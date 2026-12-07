@@ -7,7 +7,8 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-# A route served in two Client API versions, for the node's tests only (agency#1092). Never in a release build.
+# What only the node's tests use: a route served in two Client API versions (agency#1092), and peers reached where a
+# test's node listens (`PeerRoutes`). Never in a release build: one with it does not compile (`lib.rs`).
 test-routes = []
 
 [dependencies]

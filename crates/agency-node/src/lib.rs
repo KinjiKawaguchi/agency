@@ -73,6 +73,8 @@ pub struct Overrides {
     pub root_keys: Option<Arc<dyn RootKeys>>,
     /// Where the orgs' sequencer keys are kept (default: the login keychain on macOS, files of their own elsewhere, apart from the root keys).
     pub sequencer_keys: Option<Arc<dyn agency_core::ports::SequencerKeys>>,
+    /// Where to connect for the nodes a test names (`PeerRoutes`; none outside the node's tests).
+    pub peer_routes: agency_adapters::peer_routes::PeerRoutes,
 }
 
 /// The store of org root keys the configuration names.
@@ -254,7 +256,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
     let ports = Ports {
         store: Arc::new(data),
         peers: Arc::new(TimedPeers::new(
-            HttpPeers::new(config.federation.allow_local_origins)?,
+            HttpPeers::new(config.federation.allow_local_origins)?.routed(overrides.peer_routes),
             recorder.clone(),
             agency_adapters::peers::TIMEOUT,
         )),
