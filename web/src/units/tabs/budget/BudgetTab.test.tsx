@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../../../api/client'
 import { ApiProvider } from '../../../api/context'
@@ -285,6 +285,22 @@ it('says nothing of the same subscription when the node names none', async () =>
   show()
   await screen.findByRole('heading', { name: '制作チームの契約' })
   expect(screen.queryByText(/と同じ$/)).toBeNull()
+})
+const withDesign = (design: Partial<UnitBudgets['units'][number]>): UnitBudgets => ({ ...allocations, units: allocations.units.map(one => one.unit === 'design' ? { ...one, ...design } : one) })
+it.each([
+  ['within its budget', withDesign({}), '$200'],
+  ['over its budget', withDesign({ spentUsd: 250, state: 'over' }), '$200'],
+  ['having given more than its budget', withDesign({ capUsd: 100, givenUsd: 150, exceeded: true }), '$100'],
+] as const)('says the budget once at each bar that has one, and names no right end the bar above has named, for a unit %s (%s)', async (_state, allocation, amount) => {
+  for (const locale of ['ja', 'en'] as const) {
+    cleanup()
+    show({ allocation, capabilities: ['budget', 'unitBudgets', 'orgProgress'], locale })
+    await screen.findByRole('heading', { name: '制作チームの契約' })
+    const bars = [...document.querySelectorAll('.gauge-box')].filter(box => box.querySelector('.gauge-limit-label') !== null && box.closest('.sub-card') === null)
+    expect(bars).toHaveLength(2)
+    for (const bar of bars) expect((bar.textContent ?? '').split(amount)).toHaveLength(2)
+    expect(document.querySelector('.budget-allocation .budget-scale')).toBeNull()
+  }
 })
 it('orders weekly spend, allocation, breakdown and subscriptions with separate access', async () => {
   show({ allocation: allocations, capabilities: ['budget', 'unitBudgets', 'orgProgress'] })
