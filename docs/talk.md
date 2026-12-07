@@ -62,8 +62,8 @@ After you press send, the message is kept on your device until your node has tak
 | Not sent: <reason> | Your node refused it for good. **Discard** puts the words back in the field. |
 | Waiting for <agent> | The team's node holds it and the agent's session does not have it yet. |
 | Delivered to <agent> | The agent's session has it. This does not say the agent has read it or will do what it says. |
-| Not delivered: it expired | It did not reach the session within an hour. |
-| Not delivered: <reason> | The team's node refused it, and says why: for example that this device cannot write to agents, or that the agent is not offered. |
+| Not delivered. It expired before the agent took it. | It did not reach the session within an hour. |
+| Not delivered. <why> | The team's node refused it. The line says why in one sentence, never in the node's own words: for example that this device's key is not kept where this team takes it, or that the agent is not taking messages now. |
 | No reply yet | A delivered message has waited a day for a reply. It is a fact, not a failure. |
 
 When an agent's session is not running, the top of its conversation says so; a message waits for it until it starts, for an hour at most.
