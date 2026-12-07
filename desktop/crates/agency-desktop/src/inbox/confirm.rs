@@ -24,7 +24,7 @@ pub enum Signing {
     /// A key that signs and a way to deliver what it signed; the platform's key provider (#2138) gives the first,
     /// and until it exists only tests have one.
     #[cfg_attr(
-        not(test),
+        not(any(test, feature = "capture-fixtures")),
         expect(dead_code, reason = "made by the platform's key provider (#2138)")
     )]
     Ready(Box<Ready>),
@@ -39,6 +39,12 @@ pub struct Ready {
 }
 
 impl InboxView {
+    /// Gives the view the key it signs with, for the capture build.
+    #[cfg(feature = "capture-fixtures")]
+    pub(crate) fn set_signing(&mut self, signing: Signing) {
+        self.signing = signing;
+    }
+
     /// The confirmation card: what is about to be signed and sent, said back before the key signs it.
     pub(super) fn confirmation(
         &self,

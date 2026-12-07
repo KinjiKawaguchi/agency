@@ -189,6 +189,42 @@ class TheBudget(unittest.TestCase):
         self.assertEqual(run(FakeGh(self.caches(9 * self.GB)), '--dry-run')[0], 1)
 
 
+class ThePeak(unittest.TestCase):
+    GB = 1024
+
+    def rust(self, number: int, job: str, size: int, day: int = 1, ref: str = 'refs/heads/main') -> dict:
+        return cache(number, f'v0-rust-{job}-Linux-x64-{number:08x}-bd31effc', day, ref=ref, size=size)
+
+    def test_the_peak_is_what_is_left_plus_the_newest_rust_entry_of_each_cache_once_more(self) -> None:
+        caches = [self.rust(1, 'a', 2 * self.GB), self.rust(2, 'b', 1 * self.GB), cache(3, 'robolectric-sdk-15-robolectric-1-2-i7', 1, size=1 * self.GB)]
+        self.assertIn('peak at a new toolchain: 7.00 GB, under the 10 GB', run(FakeGh(caches))[1])
+
+    def test_only_the_rust_caches_are_counted_again(self) -> None:
+        self.assertEqual(pc.rust_generation_bytes([cache(1, 'kani-build-Linux-X64-0.68.0-2026-W49', 1, size=500), cache(2, 'apple-package-Linux-X64-a', 1, size=500),
+                                                   cache(3, 'other-Linux-x64-00000003-bd31effc', 1, size=500)]), 0, 'a key that ends in two hashes is not a Rust cache')
+
+    def test_the_older_entry_of_a_rust_cache_is_not_counted_again_only_the_newest(self) -> None:
+        old, new = self.rust(1, 'a', 1 * self.GB, day=1), self.rust(2, 'a', 3 * self.GB, day=2)
+        self.assertEqual(pc.rust_generation_bytes([old, new]), 3 * self.GB * MB)
+        self.assertEqual(pc.rust_generation_bytes([new, old]), 3 * self.GB * MB)
+
+    def test_each_ref_counts_its_own_newest(self) -> None:
+        caches = [self.rust(1, 'a', 1 * self.GB), self.rust(2, 'a', 1 * self.GB, ref='refs/pull/7/merge')]
+        self.assertEqual(pc.rust_generation_bytes(caches), 2 * self.GB * MB)
+
+    def test_over_ten_gb_it_says_so_by_how_much_and_the_run_is_not_red_for_it(self) -> None:
+        caches = [self.rust(1, 'a', 3 * self.GB), self.rust(2, 'b', 3 * self.GB)]
+        status, output = run(FakeGh(caches))
+        self.assertEqual(status, 0, 'the exit status is the budget\'s: 6 GB is under it')
+        self.assertIn('peak at a new toolchain: 12.00 GB, OVER the 10 GB by 2.00 GB', output)
+
+    def test_exactly_ten_gb_is_not_over(self) -> None:
+        self.assertIn('10.00 GB, under the 10 GB', run(FakeGh([self.rust(1, 'a', 5 * self.GB)]))[1])
+
+    def test_the_limit_is_the_10_gb_of_the_repository(self) -> None:
+        self.assertEqual(pc.LIMIT_GB, 10)
+
+
 class TheWorkflow(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

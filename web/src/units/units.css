@@ -117,6 +117,8 @@ span.unit-fold { cursor: default; }
 .unit-node:hover { background: var(--hover); }
 .unit-node[aria-current='true'] { background: var(--accent-soft); }
 .unit-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The node says a plugin's rule of the unit is broken: a small amber square, to look at and nothing to press. */
+.unit-mark { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 2px; background: var(--hold); color: var(--bg); font-size: 11px; font-weight: 700; line-height: 1; }
 .unit-level { flex: none; margin-left: auto; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) { .unit-canvas { transition: none; } }

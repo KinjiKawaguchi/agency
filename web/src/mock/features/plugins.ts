@@ -90,6 +90,7 @@ export const pluginsFeature: MockFeature<PluginsOptions, PluginsOptions> = {
     }
   },
   isOwnerRoute: (pathname) => LIST.test(pathname) || SWITCH.test(pathname) || UNIT_PANELS.test(pathname) || ORG_ATTACHMENTS.test(pathname) || ATTACHMENT.test(pathname),
-  fromQuery: (query) => (query?.get('plugins') === '1' ? { plugins: 'sample' } : {}),
-  toQuery: ({ plugins }) => (plugins === 'sample' ? [['plugins', '1']] : []),
+  // `plugins=1` lists the plugins; `pluginPanels=1` also gives every unit the sample's panels and the org the sample's attachments, for a screen to be looked at.
+  fromQuery: (query) => (query?.get('plugins') === '1' ? { plugins: 'sample', ...(query.get('pluginPanels') === '1' ? { unitPanels: 'sample' as const, orgAttachments: 'sample' as const } : {}) } : {}),
+  toQuery: ({ plugins, unitPanels }) => (plugins === 'sample' ? [['plugins', '1'] as [string, string], ...(unitPanels === 'sample' ? [['pluginPanels', '1'] as [string, string]] : [])] : []),
 }

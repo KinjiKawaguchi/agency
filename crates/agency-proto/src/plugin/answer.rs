@@ -1,7 +1,10 @@
 //! Reading what a plugin's command answered: a `read` as the explanation's parts without `mock`, and a `describe`.
 //! Any breach makes the whole answer bad: the node shows the reason `badAnswer`, never the plugin's words.
 use super::settings::check_setting;
-use super::{Description, Measure, ReadAnswer, MAX_LABEL, MAX_MEASURES, MAX_RULES, MAX_SETTINGS};
+use super::{
+    Description, Measure, MeasureItem, ReadAnswer, MAX_ITEM_NAME, MAX_LABEL, MAX_MEASURES,
+    MAX_MEASURE_ITEMS, MAX_RULES, MAX_SETTINGS,
+};
 use super::{MAX_VERSION, PROTOCOL};
 use crate::explanation::{limits, Part, PART_TYPES};
 use crate::org::{printable, printable_text};
@@ -42,11 +45,15 @@ pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer>
     let measures: Vec<Measure> = match value.get("measures") {
         Some(measures) => serde_json::from_value(measures.clone()).map_err(|_| {
             BadAnswer::Malformed(
-                "the measures are not a list of an id and a value in its one form".into(),
+                "the measures are not a list of an id, a value in its one form and items of a name and such a value".into(),
             )
         })?,
         None => return Err(BadAnswer::Malformed("no measures".into())),
     };
+    let measures = measures
+        .into_iter()
+        .map(with_printable_names)
+        .collect::<Vec<_>>();
     check_parts(&parts)?;
     check_measures(&measures)?;
     kept(ReadAnswer { parts, measures }, keys)
@@ -212,6 +219,41 @@ fn check_measures(measures: &[Measure]) -> Result<(), BadAnswer> {
     let mut seen = HashSet::new();
     if !measures.iter().all(|measure| seen.insert(&measure.id)) {
         return Err(BadAnswer::Malformed("a measure is given twice".into()));
+    }
+    measures.iter().try_for_each(check_items)
+}
+
+/// A measure's items with their names made printable, as every text of an answer is.
+fn with_printable_names(measure: Measure) -> Measure {
+    let items = measure
+        .items
+        .iter()
+        .map(|item| MeasureItem::new(printable(&item.name), item.value.clone()))
+        .collect();
+    measure.with_items(items)
+}
+
+/// At most `MAX_MEASURE_ITEMS` items, each named by 1 to `MAX_ITEM_NAME` characters and once: an item that is given
+/// twice would be counted twice by a rule that names the items that break it.
+fn check_items(measure: &Measure) -> Result<(), BadAnswer> {
+    if measure.items.len() > MAX_MEASURE_ITEMS {
+        return Err(BadAnswer::OverLimit(format!(
+            "more than {MAX_MEASURE_ITEMS} items under a measure"
+        )));
+    }
+    let mut names = HashSet::new();
+    for item in &measure.items {
+        let length = item.name.chars().count();
+        if length == 0 || length > MAX_ITEM_NAME {
+            return Err(BadAnswer::OverLimit(format!(
+                "an item's name is not 1 to {MAX_ITEM_NAME} characters"
+            )));
+        }
+        if !names.insert(item.name.as_str()) {
+            return Err(BadAnswer::Malformed(
+                "an item is given twice under a measure".into(),
+            ));
+        }
     }
     Ok(())
 }
