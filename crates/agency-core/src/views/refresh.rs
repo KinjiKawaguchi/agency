@@ -39,7 +39,11 @@ async fn fetch_view(
     have: Option<&str>,
 ) -> Result<Fetched, FetchFailure> {
     let path = routes::view(org, &place.id);
-    let auth = sign_team_read(node, org, place, &path);
+    let auth = sign_team_read(node, org, place, &path).map_err(|error| FetchFailure {
+        message: error.message,
+        code: ReasonCode::NotAsked,
+        is_not_found: false,
+    })?;
     let read = node
         .peers()
         .get_view(&place.node, &path, &auth, have)
@@ -94,10 +98,9 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
         .unwrap_or_default();
     let now = node.now_text();
     // The tag is sent only for a view this node holds, to a node that lists `viewUnchanged`.
-    let have = previous.tag.as_deref().filter(|_| {
-        previous.view.is_some()
-            && peer_about::lists(node, org, &place.node, Capability::ViewUnchanged)
-    });
+    let can_ask_unchanged = previous.view.is_some()
+        && peer_about::lists(node, org, &place.node, Capability::ViewUnchanged)?;
+    let have = previous.tag.as_deref().filter(|_| can_ask_unchanged);
     let next = match fetch_view(node, org, place, have).await {
         Ok(Fetched::Changed(fetched, tag)) => Replica {
             fetched_at: Some(now.clone()),
@@ -187,11 +190,11 @@ fn definition_sources(node: &Node, doc: &SignedOrg) -> Vec<String> {
 
 /// Takes a newer org definition from the first of the nodes `definition_sources` names that has one, with the versions
 /// in between. A node that has no newer version than this one is no end of the pass: the next is asked.
-async fn refresh_definition(node: &Node, doc: &SignedOrg) {
+async fn refresh_definition(node: &Node, doc: &SignedOrg) -> Result<()> {
     let org = &doc.body.org;
     for source in definition_sources(node, doc) {
         let path = routes::definition(org);
-        let access = DefinitionAccess::Signed(sign_for_peer(node, org, &source, &path));
+        let access = DefinitionAccess::Signed(sign_for_peer(node, org, &source, &path)?);
         let Ok(newer) = node.peers().get_definition(&source, &path, &access).await else {
             continue;
         };
@@ -202,8 +205,9 @@ async fn refresh_definition(node: &Node, doc: &SignedOrg) {
             let _ = orgs::catch_up(node, &source, org, newer.body.version).await;
         }
         let _ = orgs::receive(node, newer).await;
-        return;
+        return Ok(());
     }
+    Ok(())
 }
 
 /// What `agency status` says of the teams whose node is being waited for: one line each, with since when its reads
@@ -322,12 +326,12 @@ async fn refresh_teams(node: &Node, due: Due) -> Result<()> {
         .collect::<Vec<Result<()>>>();
     let peers = stream::iter(orgs)
         .map(|doc| async move {
-            let (about, ()) = futures_util::future::join(
+            let (about, definition) = futures_util::future::join(
                 peer_about::refresh(node, &doc.body),
                 refresh_definition(node, &doc),
             )
             .await;
-            about
+            about.and(definition)
         })
         .buffer_unordered(READS_AT_ONCE)
         .collect::<Vec<Result<()>>>();

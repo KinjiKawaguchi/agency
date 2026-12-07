@@ -4,10 +4,13 @@ use agency_core::Node;
 use agency_proto::Id;
 
 pub fn peer_lines(node: &Node, org: &Id) -> Vec<String> {
-    peers_of(node, org)
-        .iter()
-        .map(|(origin, peer)| format!("  Peer {origin}: {}", describe(peer)))
-        .collect()
+    match peers_of(node, org) {
+        Ok(peers) => peers
+            .iter()
+            .map(|(origin, peer)| format!("  Peer {origin}: {}", describe(peer)))
+            .collect(),
+        Err(error) => vec![format!("  Peers: {}", error.message)],
+    }
 }
 
 fn describe(peer: &PeerAbout) -> String {

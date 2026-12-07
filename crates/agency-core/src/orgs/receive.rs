@@ -306,7 +306,7 @@ pub async fn catch_up(node: &Node, origin: &str, org: &Id, target: u64) -> Resul
             return Ok(());
         }
         let path = routes::versions(org, current);
-        let auth = sign_for_peer(node, org, origin, &path);
+        let auth = sign_for_peer(node, org, origin, &path)?;
         let fetched = node
             .peers()
             .get_versions(origin, &path, &auth)

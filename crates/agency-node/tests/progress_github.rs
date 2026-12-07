@@ -219,7 +219,7 @@ async fn the_release_repository_is_named_by_the_setting_and_each_node_is_measure
         TeamPlace::new(id("lab"), "lab", origin),
     )
     .unwrap();
-    let mut kept = alice.node.store().peer_abouts(&id("acme"));
+    let mut kept = alice.node.store().peer_abouts(&id("acme")).unwrap();
     let now = alice.node.now_text();
     let own = alice.node.url();
     for (origin, release) in [
@@ -300,7 +300,7 @@ async fn the_release_another_node_names_is_shown_as_printable_text_and_cut() {
     )
     .unwrap();
     let said = format!("0.6.0\u{202e}{}", "9".repeat(60));
-    let mut kept = alice.node.store().peer_abouts(&id("acme"));
+    let mut kept = alice.node.store().peer_abouts(&id("acme")).unwrap();
     let now = alice.node.now_text();
     kept.insert(
         origin.to_owned(),
@@ -511,4 +511,24 @@ async fn a_slow_github_does_not_hold_the_review_and_what_it_was_reading_is_there
     );
     assert_eq!(github["issuesClosed"], 3);
     assert_eq!(github["nodes"][0]["behindCommits"], 12);
+}
+
+/// What this node kept of the org's other nodes cannot be read: the nodes are not measured, and the release repository
+/// is named as unavailable with the reason, instead of a list of nodes that leaves the others out.
+#[tokio::test]
+async fn the_nodes_are_not_measured_while_what_was_kept_of_them_cannot_be_read() {
+    let (alice, _) = alice().await;
+    configure(&alice);
+    read_github(&alice);
+    let abouts = alice.data_dir().join("about").join("acme.json");
+    std::fs::create_dir_all(abouts.parent().unwrap()).unwrap();
+    std::fs::write(&abouts, "{ not an about").unwrap();
+    let answer = progress(&alice).await;
+    let github = &answer["github"];
+    assert!(github["nodes"].as_array().unwrap().is_empty(), "{github}");
+    let unavailable = github["unavailable"].as_array().unwrap();
+    assert!(
+        unavailable.iter().any(|one| one["reason"].as_str().unwrap_or_default().contains("about/acme.json")),
+        "{github}"
+    );
 }

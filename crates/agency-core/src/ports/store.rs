@@ -345,9 +345,10 @@ pub trait ShipLedger {
     fn append_ship(&self, org: &Id, record: &ShipRecord) -> Result<()>;
 }
 
-/// What this node has read of the other nodes of an org, by the node's origin (`peer_about`).
+/// What this node has read of the other nodes of an org, by the node's origin (`peer_about`): none when nothing is
+/// kept, and an error naming the file when what is kept cannot be read.
 pub trait AboutStore {
-    fn peer_abouts(&self, org: &Id) -> BTreeMap<String, PeerAbout>;
+    fn peer_abouts(&self, org: &Id) -> Result<BTreeMap<String, PeerAbout>>;
     fn save_peer_abouts(&self, org: &Id, abouts: &BTreeMap<String, PeerAbout>) -> Result<()>;
 }
 
@@ -383,9 +384,10 @@ pub trait GuestStore {
     fn remove_guest_notified(&self, guest: &agency_proto::client::GuestRef) -> Result<()>;
 }
 
-/// The app releases the node has seen (`clients_seen`), kept in its data directory.
+/// The app releases the node has seen (`clients_seen`), kept in its data directory: none when nothing is kept, and an
+/// error naming the file when what is kept cannot be read.
 pub trait ClientsSeenStore {
-    fn clients_seen(&self) -> ClientsSeen;
+    fn clients_seen(&self) -> Result<ClientsSeen>;
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()>;
 }
 

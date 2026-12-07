@@ -86,7 +86,7 @@ pub(crate) fn check_before_signing(
     let already = Capability::used_by(current);
     let newly: BTreeSet<Capability> = used.difference(&already).copied().collect();
     let in_the_org = peer_origins(node, current);
-    let kept = peers_of(node, &next.org);
+    let kept = peers_of(node, &next.org)?;
     let now = node.now();
     let mut behind: Vec<String> = vec![];
     let mut missing: BTreeSet<Capability> = BTreeSet::new();

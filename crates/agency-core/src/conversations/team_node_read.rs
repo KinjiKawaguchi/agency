@@ -57,7 +57,7 @@ pub async fn read_team_node(node: &Node, org: &Id, team: &Id) -> Result<RuntimeR
             .as_deref()
             .and_then(|cursor| cursor.parse::<u64>().ok());
         let path = routes::conversations(org, team, after, MAX_FEED_LIMIT);
-        let auth = sign_team_read(node, org, &place, &path);
+        let auth = sign_team_read(node, org, &place, &path)?;
         let feed = node
             .peers()
             .get_conversations(&place.node, &path, &auth)

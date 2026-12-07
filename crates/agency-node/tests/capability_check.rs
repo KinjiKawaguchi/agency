@@ -220,7 +220,7 @@ async fn the_nodes_checked_are_those_of_the_version_being_signed_not_of_the_one_
 
 /// What alice has kept of another node (as well as of bob): `about` as read five minutes ago.
 fn keep_also(alice: &Running, origin: &str, about: About) {
-    let mut kept = alice.node.store().peer_abouts(&id("acme"));
+    let mut kept = alice.node.store().peer_abouts(&id("acme")).unwrap();
     let read_at = agency_proto::clock::format(alice.node.now() - Duration::minutes(5));
     let entry = PeerAbout {
         about: Some(about),
@@ -348,7 +348,7 @@ async fn a_node_that_joined_the_org_can_be_read_before_it_is_given_a_team() {
     read_origin(&alice.node, &id("acme"), &bob.url())
         .await
         .unwrap();
-    let kept = alice.node.store().peer_abouts(&id("acme"));
+    let kept = alice.node.store().peer_abouts(&id("acme")).unwrap();
     assert_eq!(
         kept[&bob.url()].about,
         Some(agency_core::about::this_node())
@@ -362,7 +362,7 @@ async fn a_node_that_cannot_be_reached_is_kept_as_not_answering() {
     read_origin(&alice.node, &id("acme"), "http://127.0.0.1:1")
         .await
         .unwrap();
-    let entry = alice.node.store().peer_abouts(&id("acme"))["http://127.0.0.1:1"].clone();
+    let entry = alice.node.store().peer_abouts(&id("acme")).unwrap()["http://127.0.0.1:1"].clone();
     assert_eq!(entry.about, None);
     assert!(entry.error.is_some());
 }
@@ -411,4 +411,19 @@ async fn a_node_that_lists_only_the_name_an_earlier_build_gave_the_units_capabil
         refused.message
     );
     assert_eq!(version(&alice), before, "nothing was written");
+}
+
+/// What alice kept of the org's other nodes cannot be read: the version is not signed, and the reason names the file
+/// (a node is not taken for one that lists the capability).
+#[tokio::test]
+async fn a_version_is_not_signed_while_what_was_kept_of_the_other_nodes_cannot_be_read() {
+    let (alice, _bob) = alice_and_bob().await;
+    let before = version(&alice);
+    let abouts = alice.data_dir().join("about").join("acme.json");
+    std::fs::create_dir_all(abouts.parent().unwrap()).unwrap();
+    std::fs::write(&abouts, "{ not an about").unwrap();
+    let refused = kpis::add(&alice.node, &id("acme"), kpi("activation")).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Internal, "{}", refused.message);
+    assert!(refused.message.contains("about/acme.json"), "{}", refused.message);
+    assert_eq!(version(&alice), before, "nothing was signed");
 }
