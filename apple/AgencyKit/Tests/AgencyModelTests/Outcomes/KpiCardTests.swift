@@ -58,7 +58,7 @@ struct KpiCardTests {
             return try #require(KpiCard(series: series).movement)
         }
         let fell = try movement(goodWhen: "lower", before: 10, latest: 6)
-        #expect(fell.direction == .fell && fell.tone == .better && fell.text == "下がった -4（-40%）良い方")
+        #expect(fell.direction == .fell && fell.tone == .better && fell.text == "下がった \u{2212}4（-40%）良い方")
         let rose = try movement(goodWhen: "lower", before: 10, latest: 12)
         #expect(rose.direction == .rose && rose.tone == .worse && rose.text == "上がった +2（+20%）悪い方")
         let fellHigher = try movement(goodWhen: "higher", before: 10, latest: 6)

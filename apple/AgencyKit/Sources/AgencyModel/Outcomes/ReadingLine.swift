@@ -49,10 +49,13 @@ public struct ReadingLine: Equatable, Identifiable, Sendable {
         overlapping = said.overlapping
     }
 
-    /// "上がった +5ポイント (+13%)良い方": the share is the node's `changeRatio` as a whole percent with its sign, none when it is written as 0% (`0%`), and nothing when the answer has none.
+    /// "上がった +5ポイント (+13%)良い方", and "変わらず 0ポイント" when nothing moved (the web writes the zero change too): the share is the node's `changeRatio` as a whole percent with its sign, none when it is written as 0% (`0%`), and nothing when the answer has none.
     static func movementText(_ moved: Movement, changeRatio: Double?) -> String {
-        guard moved.direction != .unchanged else { return Ja.Outcomes.unchanged }
-        let word = moved.direction == .rose ? Ja.Outcomes.rose : Ja.Outcomes.fell
+        let word = switch moved.direction {
+        case .rose: Ja.Outcomes.rose
+        case .fell: Ja.Outcomes.fell
+        case .unchanged: Ja.Outcomes.unchanged
+        }
         let share = changeRatio.map { ratio -> String in
             let shown = OutcomeFormat.wholePercent(abs(ratio) * 100)
             return " (\(shown == OutcomeFormat.wholePercent(0) ? "" : ratio > 0 ? "+" : "\u{2212}")\(shown))"
