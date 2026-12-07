@@ -142,7 +142,13 @@ spawn broken "the Linux job runs its steps under sh" release.yml 's|shell: bash|
 spawn broken "the glibc floor is not checked" release.yml 's|scripts/release/glibc-floor.sh|true|' "does not check the glibc floor"
 spawn broken "the glibc floor is checked on another file" release.yml 's|glibc-floor.sh target/release/agency|glibc-floor.sh /bin/true|' "does not check the glibc floor"
 # shellcheck disable=SC2016  # $TAG is the text of the workflow
-spawn broken "the release does not get dist/*" release.yml 's|gh release upload "\$TAG" dist/\*|gh release upload "$TAG" dist/agency.tar.gz|' "does not upload dist/*"
+spawn broken "the release does not get dist" release.yml 's|scripts/release/attach.sh "\$TAG" dist|scripts/release/attach.sh "$TAG" other|' "does not attach dist through scripts/release/attach.sh"
+# shellcheck disable=SC2016  # the text of the workflow
+spawn broken "the files go to the release by its tag again" release.yml 's|scripts/release/attach.sh "\$TAG" dist|gh release upload "$TAG" dist/* --clobber|' "does not attach dist through scripts/release/attach.sh"
+# shellcheck disable=SC2016  # the text of the workflow
+spawn broken "the concurrency group is the workflow's name again" release.yml 's|group: release-files-|group: release-${{ github.workflow }}-|' "does not group its runs by the tag alone"
+# shellcheck disable=SC2016  # the text of the workflow
+spawn broken "the concurrency group does not name the tag" release.yml 's|group: release-files-${{ inputs.tag \|\| github.ref }}|group: release-files-${{ github.ref }}|' "does not group its runs by the tag alone"
 spawn broken "the Linux checkout keeps the token" release.yml '/^  linux:/,/^  sbom:/ s|persist-credentials: false|persist-credentials: true|' "'linux' job does not set persist-credentials: false"
 spawn broken "the attach checkout keeps the token" release.yml '/^  attach:/,$ s|persist-credentials: false|persist-credentials: true|' "'attach' job does not set persist-credentials: false"
 spawn broken "the SBOM checkout keeps the token" release-sbom.yml 's|persist-credentials: false|persist-credentials: true|' "'sbom' job does not set persist-credentials: false"

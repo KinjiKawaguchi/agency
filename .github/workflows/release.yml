@@ -36,8 +36,10 @@ on:
 permissions:
   contents: read
 
+# A called workflow's github.workflow is its caller's name, so the name would put release-please's call and a run by hand for one tag in
+# two groups that run at once: the group is the tag alone (a run with no tag has its ref), and a run with a tag waits for the one before it.
 concurrency:
-  group: release-${{ github.workflow }}-${{ inputs.tag || github.ref }}
+  group: release-files-${{ inputs.tag || github.ref }}
   cancel-in-progress: ${{ inputs.tag == '' }}
 
 jobs:
@@ -242,14 +244,15 @@ jobs:
           [ "$REPOSITORY_ID" = 1470194976 ] && [ "$REF" = refs/heads/main ] || { echo "no signature for a run of repository $REPOSITORY_ID on $REF: only this repository's main signs a release" >&2; exit 1; }
           scripts/release/checksums.sh dist "$TAG"
           cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
-      # The release is a draft here (the 'unattached' job refused a published one), which nobody has downloaded from: a run that failed half
-      # way is run again and replaces its own files.
+      # The release is a draft here, which nobody has downloaded from: a run that failed half way is run again and replaces its own files. The
+      # script reads the release again before each file and gives a release that was published meanwhile nothing more ('unattached' looked
+      # once, before the builds), and uploads by the release's id.
       - name: Attach the builds to the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
-        run: gh release upload "$TAG" dist/* --clobber
+        run: scripts/release/attach.sh "$TAG" dist
 
   # The release is published when every file of it is attached (scripts/release/publish.sh names what a release holds), and not before.
   publish:
