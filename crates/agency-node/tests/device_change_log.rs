@@ -50,6 +50,7 @@ fn expected_refusal(change: &Signed<DeviceChange>, reason: &str) -> String {
     let (op, device) = match &change.body.op {
         DeviceOp::Add { device } => ("an add", device.id.to_string()),
         DeviceOp::Remove { device } => ("a removal", device.to_string()),
+        DeviceOp::Rename { device, .. } => ("a rename", device.to_string()),
     };
     let named = format!("{op} of device {device} for alice in acme, signed by {}", change.signer);
     refused_line(&named, reason)
@@ -87,6 +88,10 @@ async fn each_refusal_of_check_device_change_writes_one_line_with_its_reason() {
     refused_for(&alice, by_phone(change(&alice, misnamed)), "not its key's pairing code").await;
     let unknown = DeviceOp::Remove { device: id("no-such-device") };
     refused_for(&alice, by_phone(change(&alice, unknown)), "no device no-such-device").await;
+    // A rename's line names the device by its id alone, never the label it was given.
+    let unknown = DeviceOp::Rename { device: id("no-such-device"), label: "Work laptop".into() };
+    refused_for(&alice, by_phone(change(&alice, unknown)), "no-such-device").await;
+    assert!(lines(&alice, "warn").iter().all(|line| !line.contains("Work laptop")), "no label in a line");
     refused_for(&alice, by_phone(change(&alice, add(&alice, &phone, None))), "key").await;
     let unnamed = Device::new(laptop.public().device_id(), String::new(), laptop.public(), now(&alice));
     let unnamed = DeviceOp::Add { device: Box::new(unnamed) };

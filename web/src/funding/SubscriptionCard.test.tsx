@@ -75,7 +75,7 @@ describe('a subscription card', () => {
   it('says when the pace reaches the threshold, in amber, when that is before the reset', () => {
     show({ windows: [weekAt60], threshold: 80 })
     const fact = within(facts()).getByTitle('When this pace reaches the threshold')
-    expect(fact).toHaveTextContent(/^80% at /)
+    expect(fact).toHaveTextContent(/^Expected to reach 80% at /)
     expect(fact).toHaveClass('is-amber')
     expect(within(facts()).queryByText(/^About /)).not.toBeInTheDocument()
   })
@@ -101,29 +101,29 @@ describe('a subscription card', () => {
 
   it('says when the limit is reached, in amber, and no percent above 100, when the pace passes the whole allowance before the reset', () => {
     show({ windows: [quickWeek] })
-    const fact = within(facts()).getByText(/^100% at /)
+    const fact = within(facts()).getByText(/^Expected to reach 100% at /)
     expect(fact).toHaveClass('is-amber')
     expect(fact).toHaveAttribute('title', 'When this pace uses up the whole allowance')
-    expect(fact).toHaveTextContent(new RegExp(`^100% at ${new Date(NOW + 28 * HOUR).toLocaleString('en-US', { month: 'short', day: 'numeric' })}`))
+    expect(fact).toHaveTextContent(new RegExp(`^Expected to reach 100% at ${new Date(NOW + 28 * HOUR).toLocaleString('en-US', { month: 'short', day: 'numeric' })}`))
     expect(facts().textContent).not.toMatch(/About|240/)
   })
 
   it('names the threshold first when the pace reaches it before the limit', () => {
     show({ windows: [quickWeek], threshold: 80 })
-    expect(within(facts()).getByText(/^80% at /)).toBeInTheDocument()
-    expect(within(facts()).queryByText(/^100% at /)).not.toBeInTheDocument()
+    expect(within(facts()).getByText(/^Expected to reach 80% at /)).toBeInTheDocument()
+    expect(within(facts()).queryByText(/^Expected to reach 100% at /)).not.toBeInTheDocument()
   })
 
   it('says no pace fact of a window that is already full: the bar and its percent say it', () => {
     show({ windows: [reading('fiveHour', 2.5, 100, { projectedAtReset: 200, hasPace: true, status: 'willRunOut' })] })
-    expect(within(facts()).queryByText(/^(About|100% at|No pace)/)).not.toBeInTheDocument()
+    expect(within(facts()).queryByText(/^(About|Expected to reach|No pace)/)).not.toBeInTheDocument()
     expect(within(facts()).getByText(/^Resets /)).toBeInTheDocument()
   })
 
   it('does not say a window of no length is from before the reset: it has no pace to tell and keeps its reset', () => {
     show({ windows: [{ ...reading('sevenDay', 84, 40), lengthHours: 0 }] })
     expect(screen.queryByText(/from before the reset/)).not.toBeInTheDocument()
-    expect(within(facts()).queryByText(/^(About|100% at|No pace)/)).not.toBeInTheDocument()
+    expect(within(facts()).queryByText(/^(About|Expected to reach|No pace)/)).not.toBeInTheDocument()
     expect(within(facts()).getByText(/^Resets .+ left\)$/)).toBeInTheDocument()
   })
 
@@ -200,7 +200,7 @@ describe('a subscription card', () => {
 
   it('says its facts in Japanese as facts, not sentences', () => {
     show({ windows: [weekAt60], threshold: 80, same: [{ source: '契約B', node: 'ノードB' }] }, 'ja')
-    expect(within(facts()).getByTitle('このペースでしきい値に届く時刻')).toHaveTextContent(/ に 80%$/)
+    expect(within(facts()).getByTitle('このペースでしきい値に届く時刻')).toHaveTextContent(/ に 80% の見込み$/)
     expect(within(facts()).getByText(/^リセット .+（あと 3 日 12 時間）$/)).toBeInTheDocument()
     expect(screen.getByTitle('ノードの申告で、確かめられません')).toHaveTextContent('ノードB の 契約B と同じ')
     expect(document.body.textContent).not.toMatch(/達します|ごろ/)
@@ -214,6 +214,6 @@ describe('the title of the limit fact in Japanese', () => {
         <SubscriptionCard source={source} now={NOW} windows={[quickWeek]} />
       </I18nProvider>,
     )
-    expect(document.querySelector('.sub-facts [title="このペースで枠を使い切る時刻"]')).toHaveTextContent(/ に 100%$/)
+    expect(document.querySelector('.sub-facts [title="このペースで枠を使い切る時刻"]')).toHaveTextContent(/ に 100% の見込み$/)
   })
 })

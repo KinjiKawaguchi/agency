@@ -1,5 +1,6 @@
 import type { Me } from '../../api/clientApi'
 import { useI18n } from '../../i18n'
+import { OrgChip } from '../../shared/OrgChip'
 import type { Conditions, Sort } from './conditions'
 
 const toggled = (list: readonly string[], value: string): string[] => (list.includes(value) ? list.filter((one) => one !== value) : [...list, value])
@@ -16,14 +17,14 @@ export function InboxFilters({ me, froms, conditions, onChange }: { me: Me; from
         {me.orgs.map((org) => (
           <div className="inbox-forg" key={org.id}>
             {isManyOrgs ? (
-              <button type="button" className="inbox-tchip is-org" aria-pressed={conditions.places.includes(org.id)} onClick={() => onChange({ ...conditions, places: toggled(conditions.places, org.id) })}>
+              <OrgChip isOrg isPressed={conditions.places.includes(org.id)} onToggle={() => onChange({ ...conditions, places: toggled(conditions.places, org.id) })}>
                 {text.orgAll(org.label)}
-              </button>
+              </OrgChip>
             ) : null}
             {org.teams.map((team) => (
-              <button type="button" className="inbox-tchip" key={team.id} aria-pressed={conditions.places.includes(`${org.id}/${team.id}`)} onClick={() => onChange({ ...conditions, places: toggled(conditions.places, `${org.id}/${team.id}`) })}>
+              <OrgChip key={team.id} isPressed={conditions.places.includes(`${org.id}/${team.id}`)} onToggle={() => onChange({ ...conditions, places: toggled(conditions.places, `${org.id}/${team.id}`) })}>
                 {team.label}
-              </button>
+              </OrgChip>
             ))}
           </div>
         ))}
@@ -33,9 +34,9 @@ export function InboxFilters({ me, froms, conditions, onChange }: { me: Me; from
           <span className="inbox-flabel">{text.froms}</span>
           <div className="inbox-forg">
             {froms.map((from) => (
-              <button type="button" className="inbox-tchip" key={from} aria-pressed={conditions.froms.includes(from)} onClick={() => onChange({ ...conditions, froms: toggled(conditions.froms, from) })}>
+              <OrgChip key={from} isPressed={conditions.froms.includes(from)} onToggle={() => onChange({ ...conditions, froms: toggled(conditions.froms, from) })}>
                 {from}
-              </button>
+              </OrgChip>
             ))}
           </div>
         </div>

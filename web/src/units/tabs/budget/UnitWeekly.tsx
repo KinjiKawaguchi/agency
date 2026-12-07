@@ -28,7 +28,7 @@ export function UnitWeekly(props: TabProps) {
     <div className="budget-amount"><p><span className="budget-number">{spent}</span>{cap === undefined ? null : <> <span className="muted">{t.unitBudget.cap(cap)}</span></>}</p>{controls.remove}</div>
     {row.capUsd === undefined || cap === undefined ? null : <>
       <Gauge value={row.spentUsd} end={Math.max(row.capUsd, row.spentUsd)} label={t.unitBudget.spentAgainst(cap, spent)} startLabel="$0"
-        endLabel={row.spentUsd > row.capUsd ? t.unitBudget.spentTotal(spent) : t.unitBudget.capPercent(cap)}
+        endLabel={row.spentUsd > row.capUsd ? t.unitBudget.spentTotal(spent) : undefined}
         limit={{ at: row.capUsd, label: t.unitBudget.capPercent(cap), caution: row.state === 'over' }} />
       {row.partial === true ? null : row.state === 'over'
         ? (excess === undefined ? null : <p>{t.unitBudget.beyond(excess)}</p>)

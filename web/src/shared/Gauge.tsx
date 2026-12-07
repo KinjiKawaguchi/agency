@@ -14,9 +14,9 @@ interface GaugeProps {
   value: number
   /** The value at the right edge of the frame: the whole the gauge shows. */
   end: number
-  /** The words under the left edge (where 0 is) and the right edge, which names the whole ("100%", "Budget $40"). */
+  /** The words under the left edge (where 0 is) and the right edge, which names the whole ("Spent $40"). A limit at the right edge names it above, so its end word is left out. */
   startLabel: string
-  endLabel: string
+  endLabel?: string
   limit?: GaugeLimit
 }
 
@@ -31,6 +31,7 @@ export function Gauge({ label, value, end, startLabel, endLabel, limit }: GaugeP
   // The value itself, held inside the frame: worked out from the percentage it would be a long fraction (0.9999999999999999) to a screen reader.
   const valueShown = Number.isFinite(value) && Number.isFinite(end) && end > 0 ? Math.min(end, Math.max(0, value)) : 0
   const boundary = limit === undefined ? undefined : percentOf(limit.at, end)
+  const isLimitAtEnd = boundary !== undefined && boundary >= 100
   const alignment = boundary !== undefined && boundary < 30 ? 'left' : boundary !== undefined && boundary > 70 ? 'right' : 'center'
   return (
     <div className="gauge-box">
@@ -48,7 +49,7 @@ export function Gauge({ label, value, end, startLabel, endLabel, limit }: GaugeP
       </div>
       <div className="gauge-ends">
         <span>{startLabel}</span>
-        <span>{endLabel}</span>
+        {isLimitAtEnd ? null : <span>{endLabel}</span>}
       </div>
     </div>
   )

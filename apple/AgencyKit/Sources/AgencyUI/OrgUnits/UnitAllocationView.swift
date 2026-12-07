@@ -10,15 +10,12 @@ struct UnitAllocationView: View {
 
     private func money(_ amount: Int) -> String { UnitWeekly.money(Double(amount)) }
 
-    private var edge: String {
-        if allocation.endsAtBudget, let cap = allocation.cap { return Ja.UnitBudget.unitCap(money(cap)) }
-        return Ja.UnitBudget.givenTotal(money(allocation.given))
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             summary
             ForEach(allocation.rows) { row in line(row) }
+            // With a budget the bar above the rows names the right end; without one the rows are drawn against what the unit gave, and this says so once.
+            if allocation.drawsScaleUnderRows, !allocation.rows.isEmpty { GaugeScale(end: Ja.UnitBudget.givenTotal(money(allocation.given))) }
             if allocation.isExceeded, let cap = allocation.cap {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Ja.UnitBudget.overAllocation).font(.subheadline.weight(.semibold))
@@ -55,7 +52,7 @@ struct UnitAllocationView: View {
         VStack(alignment: .leading, spacing: 4) {
             Button { onOpen(row.unit) } label: { Text(row.label).font(.subheadline.weight(.semibold)).wrapping() }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
             if let cap = row.cap {
-                GaugeBar(fraction: allocation.end > 0 ? Double(cap) / allocation.end : 0, end: edge, spoken: "\(row.label): \(money(cap))")
+                GaugeBar(fraction: allocation.end > 0 ? Double(cap) / allocation.end : 0, end: "", showsScale: false, spoken: "\(row.label): \(money(cap))")
                 HStack(spacing: 8) {
                     Text(money(cap)).font(.subheadline).monospacedDigit()
                     Spacer(minLength: 0)

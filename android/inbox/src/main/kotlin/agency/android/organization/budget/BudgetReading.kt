@@ -20,9 +20,11 @@ internal sealed interface TeamSpend {
 
 internal typealias SpendReading = Reading<TeamSpend, ChartUnit>
 internal typealias UnitsReading = Reading<BudgetRead<UnitBudgets>, Nothing>
+internal typealias FundingReading = Reading<BudgetRead<BudgetFunding>, Nothing>
 
-/** The tab's two reads. Each is the node's word on its own: one refused or failed leaves the other as it is. */
-internal data class BudgetReadings(val spend: SpendReading, val units: UnitsReading)
+/** The tab's reads. Each is the node's word on its own: one refused or failed leaves the others as they are. */
+internal data class BudgetReadings(val spend: SpendReading, val units: UnitsReading,
+    val funding: FundingReading = Reading.Complete(BudgetRead.Denied))
 
 private const val POLL_MILLIS = 30_000L
 
@@ -32,12 +34,10 @@ private const val POLL_MILLIS = 30_000L
  */
 @Composable
 internal fun rememberBudgetReadings(source: BudgetReads?, chart: OrganizationChart, unit: String, selected: Boolean, attempt: Int,
-    reads: CoroutineContext = Dispatchers.IO): BudgetReadings {
+    reads: CoroutineContext = Dispatchers.IO, funding: FundingReads? = null): BudgetReadings {
     val teams = remember(chart, unit) { teamsUnder(chart, unit) }
     var spend by remember(source, chart, unit) { mutableStateOf<SpendReading>(
         if (source == null || teams.isEmpty()) Reading.Complete(TeamSpend.Refused) else Reading.Loading) }
-    var units by remember(source, chart.org) { mutableStateOf<UnitsReading>(
-        if (source == null) Reading.Complete(BudgetRead.Denied) else Reading.Loading) }
     val visible by rememberUpdatedState(selected)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(source, chart, unit, lifecycle, attempt) {
@@ -51,18 +51,29 @@ internal fun rememberBudgetReadings(source: BudgetReads?, chart: OrganizationCha
             }
         }
     }
-    LaunchedEffect(source, chart.org, lifecycle, attempt) {
+    val units = rememberOrgRead(source, chart.org, lifecycle, attempt, reads, { visible }) { reader, org -> reader.units(org) }
+    val owners = rememberOrgRead(funding, chart.org, lifecycle, attempt, reads, { visible }) { reader, org -> reader.org(org) }
+    return BudgetReadings(spend, units, owners)
+}
+
+/** A read of the whole org from `source`, polled as the tab's others are; no source, or its refusal, is the node's no. */
+@Composable
+private fun <S : Any, T> rememberOrgRead(source: S?, org: String, lifecycle: Lifecycle, attempt: Int, reads: CoroutineContext,
+    visible: () -> Boolean, read: (S, String) -> BudgetRead<T>): Reading<BudgetRead<T>, Nothing> {
+    var reading by remember(source, org) { mutableStateOf<Reading<BudgetRead<T>, Nothing>>(
+        if (source == null) Reading.Complete(BudgetRead.Denied) else Reading.Loading) }
+    LaunchedEffect(source, org, lifecycle, attempt) {
         if (source == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if ((units as? Reading.Complete)?.value == BudgetRead.Denied) return@repeatOnLifecycle
-            polled({ visible }) {
-                val answer = withContext(reads) { source.units(chart.org) }
-                units = Reading.Complete(answer)
+            if ((reading as? Reading.Complete)?.value == BudgetRead.Denied) return@repeatOnLifecycle
+            polled(visible) {
+                val answer = withContext(reads) { read(source, org) }
+                reading = Reading.Complete(answer)
                 answer == BudgetRead.Denied || answer == BudgetRead.Failed(NodeFailureKind.NOT_ADMITTED)
             }
         }
     }
-    return BudgetReadings(spend, units)
+    return reading
 }
 
 /** The first read always, then every 30 seconds while the tab is open, until a read says it ends the reads. */

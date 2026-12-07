@@ -19,14 +19,27 @@ for (const language of ['en', 'ja']) {
   const { projectProgress: progress } = await import(new URL(`../../web/src/i18n/${language}/projectProgress.ts`, import.meta.url))
   const { durationUnits } = await import(new URL(`../../web/src/i18n/${language}/durationUnits.ts`, import.meta.url))
   const { unitBudget: budget } = await import(new URL(`../../web/src/i18n/${language}/unitBudget.ts`, import.meta.url))
+  const { funding } = await import(new URL(`../../web/src/i18n/${language}/funding.ts`, import.meta.url))
+  const { costs } = await import(new URL(`../../web/src/i18n/${language}/costs.ts`, import.meta.url))
   // A word with a count is given twice, for 1 (`.one`) and for any other count (`.many`), as `moreAbove` is: the app picks by the count.
   const counted = (key, word) => ({ [`${key}.one`]: word(1), [`${key}.many`]: word('{count}') })
   const expected = {
     'page.tabs.tasks': words.page.tabs.tasks, 'page.tabs.budget': words.page.tabs.budget,
     ...Object.fromEntries(['weekly', 'allocation', 'notSet', 'allocationEmpty', 'allocationUncapped', 'overAllocation', 'overSpend', 'noBudget',
       'noSpend', 'partial', 'breakdown', 'breakdownHint', 'self', 'couldNotRead'].map(key => [`budget.${key}`, budget[key]])),
-    ...Object.fromEntries(['unitCap', 'unitCapPercent', 'givenTotal', 'cap', 'capPercent', 'spentTotal', 'remaining', 'beyond', 'total']
+    ...Object.fromEntries(['unitCapPercent', 'givenTotal', 'cap', 'capPercent', 'spentTotal', 'remaining', 'beyond', 'total']
       .map(key => [`budget.${key}`, budget[key]('{amount}')])),
+    ...Object.fromEntries(['subscriptions', 'allowance', 'thisNode', 'home', 'readableLess', 'unreadable', 'notShared', 'notSupported', 'notShown',
+      'noSubscriptions', 'unavailable'].map(key => [`budget.${key}`, budget[key]])),
+    'budget.threshold': budget.threshold('{percent}'), 'budget.usageLabel': budget.usageLabel('{percent}'),
+    'budget.thresholdLabel': budget.thresholdLabel('{used}', '{threshold}'), 'budget.cannotShare': budget.cannotShare('{release}'),
+    ...Object.fromEntries(['reachesThresholdTitle', 'limitTitle', 'expectedTitle', 'noPace', 'noPaceTitle', 'sameTitle'].map(key => [`funding.${key}`, funding[key]])),
+    'funding.reachesThreshold': funding.reachesThreshold('{percent}', '{time}'), 'funding.expected': funding.expected('{percent}'),
+    'funding.over': funding.over('{percent}'), 'funding.resets': funding.resets('{when}'), 'funding.resetsIn': funding.resetsIn('{when}', '{left}'),
+    'funding.same': funding.same('{source}', '{node}'),
+    'costs.kind.subscription': costs.kinds.subscription, 'costs.kind.apiKey': costs.kinds.apiKey,
+    'costs.window.sevenDay': costs.windows.sevenDay, 'costs.window.fiveHour': costs.windows.fiveHour,
+    'costs.unknownUsage': costs.unknownUsage, 'costs.stale': costs.stale('{window}'),
     'budget.since': budget.since('{date}'), 'budget.differentWeeks': budget.differentWeeks('{names}'), 'budget.unread': budget.unread('{names}'),
     'budget.allocationWithin': budget.allocationWithin('{cap}', '{given}', '{rest}'), 'budget.allocationOver': budget.allocationOver('{cap}', '{given}'),
     'budget.overAllocationDetail': budget.overAllocationDetail('{given}', '{cap}'), 'budget.spentAgainst': budget.spentAgainst('{cap}', '{spent}'),
