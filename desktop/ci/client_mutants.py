@@ -182,7 +182,7 @@ cases = [
     ("cred-check-name", "signin/credentials.rs", "const CHECK_NAME: &str = \"agency-desktop-store-check\";", "const CHECK_NAME: &str = \"agency-desktop-token:x#y\";", "the_check_only_reads_a_name_nothing_is_kept_under"),
     ("cred-secret", "signin/credentials.rs", "token.expose().as_bytes()", "key.account().as_bytes()", "a_token_is_kept_and_read_back_and_forgotten"),
     ("cred-save-user", "signin/credentials.rs", ".write(&name_of(key), key.account(),", ".write(&name_of(key), \"\",", "a_token_is_kept_and_read_back_and_forgotten"),
-    ("cred-discard", "signin/credentials.rs", ".delete(&name_of(key))", ".delete(\"agency-desktop-nothing\")", "a_token_is_kept_and_read_back_and_forgotten"),
+    ("cred-discard", "signin/credentials.rs", "            .delete(&name_of(key))\n            .map_err(|_| StoreError::Failed)?;", "            .delete(\"agency-desktop-nothing\")\n            .map_err(|_| StoreError::Failed)?;", "a_token_is_kept_and_read_back_and_forgotten"),
     ("ptr-undo", "signin/credentials.rs", "let _ = credentials.delete(&name_of(key));\n            return Err(StoreError::Failed);", "return Err(StoreError::Failed);", "a_token_whose_pointer_could_not_be_kept_is_taken_back"),
     ("ptr-fail", "signin/credentials.rs", "if pointer.is_err() {", "if false {", "a_token_whose_pointer_could_not_be_kept_is_taken_back"),
     ("ptr-guard", "signin/credentials.rs", "if kept.is_some_and(|(_, account)| account == key.account().as_bytes()) {", "if kept.is_some() {", "forgetting_a_token_forgets_the_pointer_only_when_it_points_at_that_account"),
