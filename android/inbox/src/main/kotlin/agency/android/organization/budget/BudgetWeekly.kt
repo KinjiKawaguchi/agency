@@ -45,8 +45,9 @@ private fun UnitWeekly(row: UnitBudget, weekStart: String, ui: BudgetUi) {
     if (cap == null) return
     val capText = format.money(cap)
     val over = row.state == BudgetState.OVER
+    // The end is what was spent once it is past the budget; within it, the budget's line is at the end and names it.
     BudgetGauge(words.text("budget.spentAgainst", "cap" to capText, "spent" to spent), row.spentUsd, maxOf(cap.toDouble(), row.spentUsd),
-        "$0", words.text(if (row.spentUsd > cap) "budget.spentTotal" else "budget.capPercent", "amount" to if (row.spentUsd > cap) spent else capText),
+        "$0", words.text("budget.spentTotal", "amount" to spent),
         GaugeLimit(cap.toDouble(), words.text("budget.capPercent", "amount" to capText), over))
     if (!row.partial) {
         // The excess is said only when it is more than the money format shows as nothing.
