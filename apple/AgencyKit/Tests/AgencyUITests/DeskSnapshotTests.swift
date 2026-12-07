@@ -144,6 +144,10 @@ struct DeskSnapshotTests {
             let chosen = ConfirmSheet(summary: ConfirmationSummary(item: item, reply: .choose(optionKey: option.key, note: "With one condition.")), skipsNext: .constant(false), onSend: {}, onCancel: {})
             expectFits(Snapshot.capture("confirm", chosen, scheme: scheme), "the confirmation (\(scheme))")
         }
+        // The words follow the device's own confirmation: a key that takes the passcode says so, and a Mac's says its password.
+        let passcode = ConfirmSheet(summary: ConfirmationSummary(item: item, reply: .choose(optionKey: option.key, note: "With one condition.")), skipsNext: .constant(false), onSend: {}, onCancel: {})
+        expectFits(Snapshot.capture("confirm-passcode", passcode.environment(\.keyProtection, .faceIDOrPasscode)), "the confirmation of a key that takes the passcode")
+        expectFits(Snapshot.capture("confirm-mac", passcode.environment(\.keyProtection, .touchIDOrPassword)), "the confirmation of a Mac's key")
         let comment = ConfirmSheet(summary: ConfirmationSummary(item: item, reply: .comment("A question first.")), skipsNext: .constant(true), onSend: {}, onCancel: {})
         expectFits(Snapshot.capture("confirm-comment", comment), "the confirmation of a comment")
     }
