@@ -3,7 +3,6 @@ package agency.android.app.desk
 import agency.android.client.talk.*
 import agency.android.talk.conversation.ReadMarkGate
 import agency.android.app.enrollment.AccountChanged
-import agency.android.client.reading.Failure as ReadFailure
 import agency.android.client.reading.Reading
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,15 +21,10 @@ internal data class HostTalkState(
     val client: Conversations? get() = (session as? Reading.Complete)?.value
 
     /** Why the conversations could not be opened. */
-    val problem: HostProblem? get() =
-        (session as? Reading.Unreadable)?.failures?.firstNotNullOfOrNull { (it.cause as? TalkOpenFailed)?.problem }
+    val problem: HostProblem? get() = session?.hostProblem
 }
 
-/** The cause a failed open keeps: the host's problem only, never the node's words or the exception it came from. */
-private class TalkOpenFailed(val problem: HostProblem) : Exception(problem.name)
-
-private fun unreadable(error: Exception): TalkSessionRead =
-    Reading.Unreadable(listOf(ReadFailure("the conversations could not be opened", cause = TalkOpenFailed(hostProblem(error)))))
+private fun unreadable(error: Exception): TalkSessionRead = hostReadFailure(hostProblem(error))
 
 /** A talk session never survives leaving its admitted home/account. */
 internal class HostTalk(private val scope: CoroutineScope, private val io: CoroutineDispatcher,

@@ -172,7 +172,7 @@ internal class HostModel(
     fun refresh() {
         val active = session ?: return
         if (current.value.busy || departure.state.value != null) return
-        current.update { it.copy(busy = true, problem = null, read = Reading.Loading, enrollment = EnrollmentRead.Checking) }
+        current.update { it.copy(busy = true, problem = null, read = Reading.Loading, enrollment = Reading.Loading) }
         operation = viewModelScope.launch {
             try {
                 val snapshot = readAdmitted(active)
@@ -188,7 +188,7 @@ internal class HostModel(
             catch (error: Exception) {
                 current.value.decisions?.unavailable()
                 val failure = error as? NodeFailure ?: NodeFailure(Failure.TRANSPORT)
-                current.update { previous -> previous.copy(busy = false, read = inboxFailure(failure), enrollment = EnrollmentRead.Unavailable,
+                current.update { previous -> previous.copy(busy = false, read = inboxFailure(failure), enrollment = null,
                     problem = hostProblem(error), recoveryAddress = active.scope.origin.takeIf {
                         hostProblem(error) == HostProblem.KEPT_SIGN_IN || previous.recoveryAddress != null }) }
             }
@@ -242,15 +242,15 @@ internal class HostModel(
         val active = session ?: return
         val org = current.value.org ?: return
         if (current.value.busy || departure.state.value != null) return
-        current.update { it.copy(busy = true, enrollment = EnrollmentRead.Checking) }
+        current.update { it.copy(busy = true, enrollment = Reading.Loading) }
         operation = viewModelScope.launch {
             try {
                 val status = withContext(io) { enrollment.request(active.node, active.scope, org, label) }
-                current.update { it.copy(busy = false, enrollment = EnrollmentRead.Known(status)) }
+                current.update { it.copy(busy = false, enrollment = Reading.Complete(status)) }
             } catch (error: CancellationException) { throw error }
             catch (_: AccountChanged) { disconnect(); current.value = HostState(problem = HostProblem.ACCOUNT_CHANGED) }
             catch (error: Exception) {
-                current.update { it.copy(busy = false, enrollment = EnrollmentRead.Failed(hostProblem(error))) }
+                current.update { it.copy(busy = false, enrollment = hostReadFailure(hostProblem(error))) }
             }
         }
     }
@@ -260,14 +260,14 @@ internal class HostModel(
         val snapshot = current.value.read.snapshotSoFar() ?: return
         val org = current.value.org
         if (snapshot.me.isGuest || org == null) {
-            current.update { it.copy(busy = false, enrollment = EnrollmentRead.Unavailable) }
+            current.update { it.copy(busy = false, enrollment = null) }
             return
         }
-        current.update { it.copy(busy = true, enrollment = EnrollmentRead.Checking) }
+        current.update { it.copy(busy = true, enrollment = Reading.Loading) }
         val read = try {
-            EnrollmentRead.Known(withContext(io) { enrollment.read(active.node, active.scope, org) })
+            Reading.Complete(withContext(io) { enrollment.read(active.node, active.scope, org) })
         } catch (error: CancellationException) { throw error }
-        catch (error: Exception) { EnrollmentRead.Failed(hostProblem(error)) }
+        catch (error: Exception) { hostReadFailure(hostProblem(error)) }
         current.update { it.copy(busy = false, enrollment = read) }
     }
 
