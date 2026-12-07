@@ -77,6 +77,18 @@ owner "a comment of several lines" - $'<!--\nOwner: AgencyOps\n-->'
 owner "a comment, then a real line" AgencyCI $'<!--\nOwner: AgencyOps\n-->\nOwner: AgencyCI'
 owner "a line after a comment on one line" AgencyCI $'<!-- note -->\nOwner: AgencyCI'
 
+# The same cases under each awk the machine has: the program is run by mawk on Debian and Ubuntu (the runners), by gawk elsewhere.
+shim="$scratch/awks"
+for name in mawk gawk original-awk; do
+  command -v "$name" >/dev/null 2>&1 || continue
+  rm -rf "${shim:?}"; mkdir -p "$shim"; ln -s "$(command -v "$name")" "$shim/awk"
+  for case in $'Owner: AgencyOps|AgencyOps' $'   ```\nOwner: AgencyOps\n   ```|' $'  ```\nx\n```\nOwner: AgencyCI|AgencyCI' $'<!--\nOwner: AgencyOps\n-->|' $'## Why\n\nOwner: AgencyOps\n\nCloses #1|AgencyOps'; do
+    body="${case%|*}"; wanted="${case##*|}"
+    got="$(PATH="$shim:$PATH" PR_BODY="$body" "$scratch/scripts/ci/pr-owner.sh" 2>&1)" || true
+    [ "$got" = "$wanted" ] || fail "under $name: wanted [$wanted], got [$got] for [$body]"
+  done
+done
+
 # The check.
 agents="$scratch/agents.txt"
 printf '%s\n' AgencyCI AgencyOps AgencyiOS > "$agents"

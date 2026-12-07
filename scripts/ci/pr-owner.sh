@@ -14,10 +14,11 @@
 # with `>`). The first owner line of the body counts.
 set -euo pipefail
 export LC_ALL=C
+# The awk is whichever the machine has (mawk on Debian and Ubuntu, gawk, busybox): the program uses no interval expression (`{0,3}`), which mawk cannot compile.
 
 printf '%s\n' "${PR_BODY-}" | awk '
   in_comment { if (index($0, "-->") > 0) in_comment = 0; next }
-  /^ {0,3}(```|~~~)/ { fenced = !fenced; next }
+  /^ ? ? ?(```|~~~)/ { fenced = !fenced; next }
   fenced { next }
   index($0, "<!--") > 0 { rest = substr($0, index($0, "<!--") + 4); if (index(rest, "-->") == 0) in_comment = 1; next }
   tolower($0) ~ /^(owner( of this change)?|author):[ \t]*[a-z0-9_-]/ {
