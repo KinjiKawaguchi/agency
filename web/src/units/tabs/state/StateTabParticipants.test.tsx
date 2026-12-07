@@ -34,10 +34,12 @@ describe('the participants on the 状態 tab of a unit', () => {
     expect(lanes()).toEqual({ 'Needs your answer': ['Backend'], Working: ['Lead'], Waiting: ['Frontend'], Away: ['Docs'] })
   })
 
-  it('says, for each team, how many are working and how many wait for the viewer, the latter a link to the requests of that team', async () => {
+  it('says no count of its participants: what the lanes list is what there is to say', async () => {
     open('/org/acme/app?tab=state')
-    expect(await screen.findByText('2 of 4 participants are working.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '1 is waiting for your answer.' })).toHaveAttribute('href', '/desk?team=acme%2Fapp')
+    await screen.findByText('Needs your answer', { selector: '.us-lane-h' })
+    expect(screen.queryByText(/participants are working/)).toBeNull()
+    expect(screen.queryByText(/waiting for your answer\./)).toBeNull()
+    expect(within(document.querySelector('.us-col') as HTMLElement).queryByRole('link', { name: /waiting for your answer/ })).toBeNull()
   })
 
   it('lists the blocked work with its reason and since when, and says who holds it', async () => {
@@ -51,25 +53,21 @@ describe('the participants on the 状態 tab of a unit', () => {
 
   it('names the team on each row only when the unit has several teams below it', async () => {
     open('/org/acme/app?tab=state')
-    await screen.findByText('2 of 4 participants are working.')
-    expect(document.querySelectorAll('.us-team')).toHaveLength(1)
+    await screen.findByText('Needs your answer', { selector: '.us-lane-h' })
     expect(document.querySelector('.us-lane .us-tag')).toBeNull()
   })
 
-  it('names the team on each row, and has a line for each, when it has several', async () => {
+  it('names the team on each row when it has several, and draws no line for a team read from its own node', async () => {
     openWithTwoTeams('/org/acme/dev?tab=state')
-    await waitFor(() => expect(document.querySelectorAll('.us-team')).toHaveLength(2))
+    expect(document.querySelector('.us-team')).toBeNull()
     await waitFor(() => expect([...document.querySelectorAll('.us-lane .us-tag')].map((tag) => tag.textContent)).toContain('Web'))
   })
 
   it('says it in Japanese, with the words of the old participants page and the team’s label as it is', async () => {
     open('/org/acme/app?tab=state', 'ja')
-    expect(await screen.findByText('メンバー 4 人のうち 2 人が作業中です。')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'メンバー 1 人があなたの返事を待っています。' })).toBeInTheDocument()
-    expect(screen.getByText('あなたの返信待ち', { selector: '.us-lane-h' })).toBeInTheDocument()
+    expect(await screen.findByText('あなたの返信待ち', { selector: '.us-lane-h' })).toBeInTheDocument()
     expect(screen.getByText('止まっている仕事')).toBeInTheDocument()
-    expect(screen.getByText('App', { selector: '.us-team-name' })).toBeInTheDocument()
-    expect(screen.queryByText(/チーム$/, { selector: '.us-team-name' })).toBeNull()
+    expect(screen.queryByText(/人が作業中です/)).toBeNull()
   })
 
   it('says a unit with no team under it has none to list, and draws no lane and no blocked work', async () => {

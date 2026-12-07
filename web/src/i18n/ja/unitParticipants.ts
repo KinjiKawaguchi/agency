@@ -5,6 +5,7 @@ export const unitParticipants: Messages['unitParticipants'] = {
   none: 'この単位のチームに、メンバーの記載はありません。',
   lanes: { 'needs-you': 'あなたの返信待ち', working: '作業中', waiting: '待ち', idle: '待機中', away: '離席' },
   since: (time) => `${time} から`,
+  // The Apple app draws these two sentences and ties its words to them (UnitParticipantsWordsTieTests); the web does not draw them.
   summary: (working, total) => `メンバー ${total} 人のうち ${working} 人が作業中です。`,
   waitingOnYou: (count) => `メンバー ${count} 人があなたの返事を待っています。`,
   blocked: {
