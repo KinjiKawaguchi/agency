@@ -46,6 +46,8 @@ function show(options: { allocation?: UnitBudgets; allocationStatus?: number; pa
 
 describe('the budget tab', () => {
   it('draws the node’s week, subtree totals, exact mock words and only the home threshold', async () => {
+    // The fixture's windows reset on fixed days: the clock stands before both, so that the resets are still to come however late the test runs.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T12:00:00Z') })
     const { calls } = show()
     expect(await screen.findByText('$100')).toBeInTheDocument()
     expect(screen.getByText('この単位の週次予算は、まだ決まっていません。')).toBeInTheDocument()

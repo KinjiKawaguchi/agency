@@ -3,7 +3,8 @@ import type { UsageWindow } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
 import { Gauge } from '../shared/Gauge'
-import { forecastWindow, reachesAt, type WindowForecast } from './forecast'
+import type { WindowForecast } from '../../../bindings/WindowForecast'
+import { reachesAt } from './forecast'
 import './funding.css'
 import '../i18n/areas/costs'
 import '../i18n/areas/funding'
@@ -31,7 +32,8 @@ interface CardProps {
 
 interface PaceProps {
   reading: UsageWindow
-  forecast: WindowForecast
+  /** What the node said of where the window is going; none for a window it gave no forecast. */
+  forecast: WindowForecast | undefined
   now: number
   threshold: number | undefined
 }
@@ -49,15 +51,16 @@ function PaceFact({ reading, forecast, now, threshold }: PaceProps) {
       </span>
     )
   }
-  if (reading.utilization >= 100) return null
-  if (forecast.hitAt !== undefined) {
+  if (forecast === undefined || reading.utilization >= 100) return null
+  if (forecast.fullAt !== undefined) {
     return (
       <span className="sub-fact is-amber" title={t.funding.limitTitle}>
         <Icon name="clock" />
-        {t.funding.reachesThreshold(fmt.percent(100), fmt.dateTime(forecast.hitAt))}
+        {t.funding.reachesThreshold(fmt.percent(100), fmt.dateTime(forecast.fullAt))}
       </span>
     )
   }
+  if (forecast.hasPace === undefined) return null
   return forecast.hasPace ? (
     <span className="sub-fact" title={t.funding.expectedTitle}>
       <Icon name="clock" />
@@ -89,7 +92,7 @@ interface WindowProps {
 /** What stands under a window's bar: the facts of its pace and reset, or why there is no forecast. A window of no length has no pace to tell, and keeps its reset. */
 function WindowFacts({ reading, now, threshold, isOtherNode, hasVerdict }: WindowProps) {
   const { t } = useI18n()
-  const forecast = forecastWindow(reading, now)
+  const forecast = reading.forecast
   const isReset = Date.parse(reading.resetsAt) <= now
   if (isReset) {
     return (
@@ -101,7 +104,7 @@ function WindowFacts({ reading, now, threshold, isOtherNode, hasVerdict }: Windo
   return (
     <>
       <p className="sub-facts">
-        {forecast === undefined ? null : <PaceFact reading={reading} forecast={forecast} now={now} threshold={threshold} />}
+        <PaceFact reading={reading} forecast={forecast} now={now} threshold={threshold} />
         <ResetFact reading={reading} isOtherNode={isOtherNode} />
       </p>
       {hasVerdict && forecast !== undefined ? <p className="sub-verdict">{t.costs.verdicts[forecast.status]}</p> : null}
@@ -109,12 +112,12 @@ function WindowFacts({ reading, now, threshold, isOtherNode, hasVerdict }: Windo
   )
 }
 
-/** One window: its name and use, the bar with the threshold, and the facts under it. */
+/** One window: its name and use, the bar with the threshold, and the facts under it. The pace and the status are the node's: a window it gave no forecast for has none drawn. */
 function WindowBlock(props: WindowProps) {
   const { t, fmt } = useI18n()
-  const { reading, now, threshold, hasVerdict } = props
+  const { reading, threshold, hasVerdict } = props
   const used = fmt.percent(reading.utilization)
-  const forecast = forecastWindow(reading, now)
+  const forecast = reading.forecast
   return (
     <div className="sub-window">
       <div className="sub-top">
