@@ -336,6 +336,7 @@ fn refuses_a_malformed_report() {
     );
     assert!(refused(&|r| r.teams[0].by_day[0].cost_usd = None).contains("some days"));
     assert!(refused(&|r| {
+        r.teams[0].is_usage_known = false;
         for day in &mut r.teams[0].by_day {
             day.cost_usd = None;
         }
@@ -468,6 +469,7 @@ fn the_median_and_the_p90_are_worked_out_as_the_spec_says() {
 #[test]
 fn a_team_with_no_usage_known_has_no_cost_and_one_with_usage_has_every_cost() {
     let mut unknown = sample();
+    unknown.teams[0].is_usage_known = false;
     unknown.teams[0].summary.cost_per_merged_pr_usd = None;
     for day in &mut unknown.teams[0].by_day {
         day.cost_usd = None;
