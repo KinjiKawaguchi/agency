@@ -65,6 +65,8 @@ final class NativeSession {
     let voice = VoiceSettingsStore(input: PlatformSpeechInput.shared, preferences: SpeechPreferencesDefaults())
     /// What the app observed of its calls to this home node, for the node to show beside its own timing.
     let telemetry: ClientTelemetry
+    /// What MetricKit says of this app's crashes and hangs, kept until this home node has taken it, and sent to it alone.
+    let diagnostics: DiagnosticReporter
     /// What is new since the last read, as banners.
     let news: NewsStore
     /// What the widgets show, written after the desk is read.
@@ -145,6 +147,10 @@ final class NativeSession {
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
         self.telemetry = telemetry
+        diagnostics = DiagnosticReporter(
+            sender: client, storage: DiagnosticFiles.storage(host: homeNode.host), client: DiagnosticDevice.client, deviceClass: DiagnosticDevice.deviceClass,
+            standing: { [desk] in desk.standing }
+        )
         costs = CostsStore(source: cached)
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
