@@ -86,7 +86,7 @@ impl CommandRuntime {
     ) -> Result<T, RuntimeError> {
         let started = Instant::now();
         let result = async {
-            let described = self.inner.described(team).await?;
+            let described = self.inner.described(team, super::listing(op)).await?;
             if !described.supports(op) {
                 return Err(not_offered(op));
             }

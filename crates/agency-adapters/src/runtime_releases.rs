@@ -1,8 +1,8 @@
 //! Which harness release each hosted team's runtime says it is (`version` of `describe`, docs/protocol.md). The
-//! node reads `describe` once per team and process; what it read is kept in `runtime-releases.json` of the data
-//! directory, so that `agency status`, a separate process, can print it. A team with no entry has not been
-//! read since the file was made; an entry without a `version` is a runtime that did not say. An entry of a team
-//! the node no longer hosts is dropped the next time a team is noted.
+//! node reads `describe` when it first calls a team's runtime and again as `runtime::described` says; what it read
+//! last is kept in `runtime-releases.json` of the data directory, so that `agency status`, a separate process, can
+//! print it. A team with no entry has not been read since the file was made; an entry without a `version` is a
+//! runtime that did not say. An entry of a team the node no longer hosts is dropped the next time a team is noted.
 use crate::files::{read_json, write_json, DataDir};
 use agency_core::ports::Clock;
 use agency_proto::clock;
