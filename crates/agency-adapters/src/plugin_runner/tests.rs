@@ -604,13 +604,16 @@ async fn a_command_that_writes_past_the_file_size_limit_fails_and_leaves_no_core
          dd if=/dev/zero of=big bs=1 count=1 seek={past} 2>/dev/null || exit 1\n\
          printf '%s' '{ANSWER}'\n"
     );
-    let plugin = bench.plugin("writer", &script, &[]);
+    // The call's bound is not what is tested: on a loaded machine the shell and `dd` take seconds to start.
+    let plugin = bench
+        .plugin("writer", &script, &[])
+        .with_timeout_seconds(30);
     let read = bench.runner.read(&plugin, &read_request()).await;
     assert_eq!(read.unwrap_err(), PluginFailure::Failed);
     let core = std::fs::read_to_string(bench.working("writer").join("core-limit")).unwrap();
     assert_eq!(core, "0\n0\n", "soft and hard");
     let within = format!("dd if=/dev/zero of=big bs=1 count=1 seek={} 2>/dev/null || exit 1\nprintf '%s' '{ANSWER}'\n", past - 1);
-    let plugin = bench.plugin("fits", &within, &[]);
+    let plugin = bench.plugin("fits", &within, &[]).with_timeout_seconds(30);
     let read = bench.runner.read(&plugin, &read_request()).await;
     assert_eq!(
         read.unwrap(),
