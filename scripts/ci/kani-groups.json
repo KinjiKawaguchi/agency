@@ -7,7 +7,10 @@
       "proofs::agent_unit::agent_unit_authority_is_never_root",
       "proofs::agent_unit::a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm",
       "proofs::signatures::completion_requires_a_valid_signature",
-      "proofs::messages::message_completion_binds_body_kind_and_key"
+      "proofs::messages::message_completion_binds_body_kind_and_key",
+      "proofs::unit_root::a_units_key_changes_no_field_of_the_root",
+      "proofs::expiry::an_envelope_is_taken_exactly_within_its_life",
+      "proofs::expiry::an_envelope_is_expired_exactly_after_its_life"
     ]
   }
 }
