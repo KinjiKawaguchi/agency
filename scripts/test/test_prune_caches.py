@@ -107,7 +107,7 @@ class WhatIsStale(unittest.TestCase):
 
 
 class TheGradleCaches(unittest.TestCase):
-    KINDS = ('android-client-gradle-Linux-X64', 'android-inbox-gradle-Linux-X64', 'android-inbox-wrapper-Linux-X64', 'android-mock-gradle-Linux-X64', 'android-protocol-gradle-Linux-X64', 'gradle-wrapper-Linux-X64',
+    KINDS = ('android-inbox-gradle-Linux-X64', 'android-inbox-wrapper-Linux-X64', 'android-protocol-gradle-Linux-X64', 'gradle-wrapper-Linux-X64',
              'setup-java-Linux-x64-gradle', 'setup-java-Linux-x64-gradle-wrapper')
 
     def test_each_gradle_key_keeps_its_newest_entry_on_main(self) -> None:
@@ -129,6 +129,26 @@ class TheGradleCaches(unittest.TestCase):
                   cache(3, 'android-inbox-gradle-Linux-X64-' + HASH[:63], 3), cache(4, 'android-inbox-gradle-Linux-X64-' + HASH[:63], 4),
                   cache(5, f'android-inbox-gradle-Linux-X64-{HASH}-extra', 5), cache(6, f'android-inbox-gradle-Linux-X64-{HASH}-extra', 6)]
         self.assertEqual(pc.stale(caches), [])
+
+
+class TheRetiredCaches(unittest.TestCase):
+    def test_every_entry_of_a_cache_no_job_uses_any_more_goes_the_newest_too_on_every_ref(self) -> None:
+        caches = [cache(1, gradle('android-mock-gradle-Linux-X64', 1), 1), cache(2, gradle('android-mock-gradle-Linux-X64', 2), 2), cache(3, gradle('android-mock-gradle-Linux-X64', 3), 3, ref='refs/pull/9/merge'),
+                  cache(4, gradle('android-client-gradle-Linux-X64', 1), 4), cache(5, gradle('android-client-gradle-Linux-X64', 2), 5)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2, 3, 4, 5])
+
+    def test_the_entries_of_the_cache_that_replaced_it_and_a_key_that_only_looks_like_it_stay(self) -> None:
+        caches = [cache(1, gradle('android-inbox-gradle-Linux-X64', 1), 1), cache(2, f'android-mock-gradle-Linux-X64-{HASH[:63]}', 2), cache(3, f'android-mock-gradle-Linux-X64-{HASH}-extra', 3),
+                  cache(4, f'android-mocks-gradle-Linux-X64-{HASH}', 4)]
+        self.assertEqual(pc.stale(caches), [])
+
+    def test_an_entry_that_is_retired_and_a_kind_that_keeps_its_newest_are_listed_once_each(self) -> None:
+        caches = [cache(1, gradle('android-mock-gradle-Linux-X64', 1), 1), cache(2, gradle('android-inbox-gradle-Linux-X64', 1), 1), cache(3, gradle('android-inbox-gradle-Linux-X64', 2), 2)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2])
+
+    def test_a_retired_entry_is_not_counted_in_what_is_left(self) -> None:
+        caches = [cache(1, gradle('android-mock-gradle-Linux-X64', 1), 1, size=4096), cache(2, gradle('android-inbox-gradle-Linux-X64', 1), 1, size=1024)]
+        self.assertIn('1 caches left, 1.00 GB', run(FakeGh(caches))[1])
 
 
 def apple(n: int, week: int = 49) -> str:

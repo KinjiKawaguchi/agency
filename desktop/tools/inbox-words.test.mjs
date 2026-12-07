@@ -78,11 +78,14 @@ test('a changed sentence is the web\'s with one word replaced, and the web\'s wo
   assert.match(generated, /Self::English => "[^"]*signed in this app, then sent/)
   assert.match(generated, /Self::Japanese => "このアプリで署名してから/)
   assert.match(generated, /send with Ctrl \+ Enter\."/)
-  // The app has no setting to stop the confirmation, so its hint does not point at one.
-  assert.doesNotMatch(generated, /not to be asked again|表示しないことを選ぶ/)
-  assert.match(generated, /It cannot be taken back once signed\."/)
-  assert.match(generated, /署名のあとは取り消せません。"/)
-  assert.throws(() => generate(withEnglish('confirm.hint', 'It is signed in this browser.')), /does not hold  This is asked every time/)
+  // The app has the setting the hint points at, so the web's clause stays.
+  assert.match(generated, /until you choose below not to be asked again\."/)
+  assert.match(generated, /下で表示しないことを選ぶまで、決めるたびに出ます。"/)
+  // The off setting says the exception, and the Japanese hint quotes the check box's words exactly as the confirmation reads them.
+  assert.match(generated, /signs and sends at once, except after you have read a changed explanation/)
+  assert.match(generated, /書き直された説明を読んだあとは、この設定にかかわらず確認が出ます。"/)
+  const skipJapanese = web[1].confirm.skip
+  assert.ok(generated.includes(`「${skipJapanese}」を入れると`), 'the hint quotes the check box in full')
   assert.throws(() => generate(withEnglish('confirm.hint', 'Signed here.')), /does not hold this browser exactly once/)
   assert.throws(() => generate(withEnglish('box.keys', 'Send with ⌘ + Enter, or ⌘ + Return.')), /does not hold ⌘ exactly once/)
 })

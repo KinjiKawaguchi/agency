@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the
-plugin runner's slots (spec/plugin-slots), of the reads of a plugin attachment (spec/plugin-reads), of the move of a
+plugin runner's slots (spec/plugin-slots) and of the place of a plugin built into the node (spec/plugin-slots/built-in), of the reads of a plugin attachment (spec/plugin-reads), of the move of a
 device key (spec/key-move), of the Android app's organization reads (spec/android-organization-reads) and of its talk
 host (spec/android-*: drafts and their editor, signing, signed-message retention, delivery, admitted conversation calls,
 disconnect and voice capture) with TLC. A model is written in TLA+ (`<Module>.tla`) or, when it checks safety only, in Quint
@@ -52,6 +52,7 @@ MODELS = (
     ("claims", "ClaimLifecycle", "ClaimLifecycleLive"),
     ("key-move", "KeyMove", "KeyMove"),
     ("plugin-slots", "PluginSlots", "PluginSlots"),
+    ("plugin-slots/built-in", "BuiltInSlot", "BuiltInSlot"),
     ("plugin-reads", "PluginReads", "PluginReads"),
     ("android-organization-reads", "OrganizationReads", "OrganizationReads"),
     ("android-drafts", "MessageDrafts", "MessageDrafts"),

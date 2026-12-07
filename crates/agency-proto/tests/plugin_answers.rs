@@ -149,7 +149,7 @@ fn every_text_is_made_printable_before_its_limits_are_checked() {
         "measures": []
     }))
     .unwrap();
-    let Part::Text { title, text } = &answer.parts[0] else {
+    let Part::Text { title, text, .. } = &answer.parts[0] else {
         panic!("{:?}", answer.parts)
     };
     assert_eq!(title.as_deref(), Some("Ap?p"));
@@ -519,6 +519,48 @@ fn a_bad_answer_is_told_in_the_node_s_own_words_never_with_a_text_of_the_answer(
             words.chars().count()
         );
     }
+}
+
+fn table_with(tones: Value) -> Value {
+    json!({ "parts": [{
+        "type": "table", "columns": ["", "Alerts", "Update"],
+        "rows": [["app", "2", "1 d"], ["web", "0", "9 d"]],
+        "tones": tones
+    }], "measures": [] })
+}
+
+#[test]
+fn a_plugins_text_and_table_cells_may_carry_a_tone_the_node_checks() {
+    let answer = read(json!({ "parts": [{ "type": "text", "text": "2 repos, 1 breaks a rule", "tone": "warn" }], "measures": [] })).unwrap();
+    let Part::Text { tone, .. } = &answer.parts[0] else {
+        panic!("a text part");
+    };
+    assert_eq!(*tone, Some(agency_proto::explanation::Tone::Warn));
+    let tones = json!([
+        { "row": 0, "column": 1, "tone": "warn" },
+        { "row": 1, "column": 1, "tone": "good" },
+        { "row": 1, "column": 2, "tone": "good" }
+    ]);
+    assert!(read(table_with(tones)).is_ok());
+    assert!(read(table_with(json!([]))).is_ok());
+}
+
+#[test]
+fn a_tone_that_is_not_of_a_cell_twice_given_or_not_a_word_of_the_node_makes_the_answer_bad() {
+    let in_range = json!([{ "row": 1, "column": 2, "tone": "good" }]);
+    assert!(read(table_with(in_range)).is_ok());
+    for bad in [
+        json!([{ "row": 2, "column": 0, "tone": "good" }]),
+        json!([{ "row": 0, "column": 3, "tone": "good" }]),
+        json!([{ "row": 0, "column": 1, "tone": "good" }, { "row": 0, "column": 1, "tone": "warn" }]),
+        json!([{ "row": 0, "column": 1, "tone": "red" }]),
+        json!([{ "row": 0, "column": 1, "tone": "#ff0000" }]),
+    ] {
+        assert!(read(table_with(bad.clone())).is_err(), "{bad}");
+    }
+    let text = |tone: &str| json!({ "parts": [{ "type": "text", "text": "x", "tone": tone }], "measures": [] });
+    assert!(read(text("good")).is_ok() && read(text("warn")).is_ok());
+    assert!(read(text("amber")).is_err());
 }
 
 fn with_items(items: Vec<Value>) -> Value {
