@@ -2,8 +2,8 @@
 //! Any breach makes the whole answer bad: the node shows the reason `badAnswer`, never the plugin's words.
 use super::settings::check_setting;
 use super::{
-    Description, Measure, MeasureItem, ReadAnswer, MAX_ITEM_NAME, MAX_LABEL, MAX_MEASURES,
-    MAX_MEASURE_ITEMS, MAX_RULES, MAX_SETTINGS,
+    Description, Measure, MeasureItem, ReadAnswer, Translations, MAX_ITEM_NAME, MAX_LABEL,
+    MAX_MEASURES, MAX_MEASURE_ITEMS, MAX_RULES, MAX_SETTINGS,
 };
 use super::{MAX_VERSION, PROTOCOL};
 use crate::explanation::{limits, Part, PART_TYPES};
@@ -41,7 +41,8 @@ pub const MIN_KEY_CHARS: usize = 8;
 /// the node's own and hold no text of the answer.
 pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer> {
     let value = tripped(parse(bytes)?, keys)?;
-    let parts = known_parts(value.get("parts").cloned().map(printable_parts))?;
+    let parts = rendering(value.get("parts"))?;
+    let translations = translations_of(&value)?;
     let measures: Vec<Measure> = match value.get("measures") {
         Some(measures) => serde_json::from_value(measures.clone()).map_err(|_| {
             BadAnswer::Malformed(
@@ -54,9 +55,55 @@ pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer>
         .into_iter()
         .map(with_printable_names)
         .collect::<Vec<_>>();
-    check_parts(&parts)?;
     check_measures(&measures)?;
-    kept(ReadAnswer { parts, measures }, keys)
+    kept(
+        ReadAnswer {
+            parts,
+            translations,
+            measures,
+        },
+        keys,
+    )
+}
+
+/// A `read` answer of a command: as `read_answer` reads one, but with no `translations`, which only a plugin built
+/// into the node gives, so that a command's parts stay as the command wrote them for every reader.
+pub fn read_command_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer> {
+    let answer = read_answer(bytes, keys)?;
+    if answer.translations.is_some() {
+        return Err(BadAnswer::Malformed(
+            "only a plugin built into the node gives translations".into(),
+        ));
+    }
+    Ok(answer)
+}
+
+/// One rendering of the parts, read and checked on its own: made printable, the parts it knows, its limits.
+fn rendering(parts: Option<&Value>) -> Result<Vec<Part>, BadAnswer> {
+    let parts = known_parts(parts.cloned().map(printable_parts))?;
+    check_parts(&parts)?;
+    Ok(parts)
+}
+
+/// The `translations` of an answer, each rendering checked on its own: the only language is `ja`, and a member of
+/// another name is a bad answer.
+fn translations_of(value: &Value) -> Result<Option<Translations>, BadAnswer> {
+    let Some(translations) = value.get("translations") else {
+        return Ok(None);
+    };
+    let Some(members) = translations.as_object() else {
+        return Err(BadAnswer::Malformed(
+            "the translations are not an object".into(),
+        ));
+    };
+    if members.keys().any(|language| language != "ja") {
+        return Err(BadAnswer::Malformed(
+            "the translations hold a language this version does not have".into(),
+        ));
+    }
+    Ok(Some(Translations {
+        ja: rendering(members.get("ja"))?,
+    }))
 }
 
 /// `answer`, or `KeyInAnswer` when what would be kept of it holds one of `keys`.

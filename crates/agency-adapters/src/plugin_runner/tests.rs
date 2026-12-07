@@ -905,3 +905,14 @@ async fn five_slow_plugins_run_four_at_once_and_never_two_calls_of_one() {
 
 #[cfg(target_os = "linux")]
 mod node_gone;
+
+#[tokio::test]
+async fn a_commands_answer_with_translations_is_a_bad_answer_and_its_parts_are_never_translated() {
+    let bench = bench();
+    let script = "printf '%s' '{\"parts\":[{\"type\":\"text\",\"text\":\"a\"}],\"translations\":{\"ja\":[{\"type\":\"text\",\"text\":\"b\"}]},\"measures\":[]}'\n";
+    let plugin = bench.keyed("translating", script, "DEPS_TOKEN");
+    assert!(matches!(
+        bench.runner.read(&plugin, &read_request()).await,
+        Err(PluginFailure::BadAnswer(BadAnswer::Malformed(_)))
+    ));
+}
