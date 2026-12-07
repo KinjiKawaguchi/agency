@@ -101,7 +101,7 @@ fn check_org_chain(store: &dyn OrgStore, data: &Path, org: &Id) -> Result<Signed
             .map_err(|error| format!("{org} version {}: {error}", pair[1].body.version))?;
     }
     let current = store
-        .load_org(org)
+        .load_org(org).unwrap()
         .ok_or_else(|| format!("the current definition of {org} does not read"))?;
     match chain.last() {
         Some(last) if last.digest() == current.digest() => Ok(current),

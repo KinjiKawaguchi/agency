@@ -171,7 +171,7 @@ pub async fn hosted_activity(
         Err(_) => asked.received.to_owned(),
     };
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let reader = verify_team_read_once(
         node,
         doc.as_ref().map(|doc| &doc.body),

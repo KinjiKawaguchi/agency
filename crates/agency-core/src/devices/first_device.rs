@@ -197,7 +197,7 @@ fn take(
     let account = node.account();
     let target = node
         .store()
-        .load_org(&approval.body.org)
+        .load_org(&approval.body.org)?
         .ok_or_else(|| refused(Refused::NotMember))?;
     let orgs = node.store().read_orgs()?;
     let rooted_here: Vec<&OrgDefinition> = orgs

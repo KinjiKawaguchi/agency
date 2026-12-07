@@ -121,7 +121,13 @@ async fn join_requests_must_be_signed_within_ten_minutes() {
 #[test]
 fn signed_reads_are_accepted_within_five_minutes_either_way() {
     let alice = alice();
-    let definition = alice.node.store().load_org(&id("acme")).unwrap().body;
+    let definition = alice
+        .node
+        .store()
+        .load_org(&id("acme"))
+        .unwrap()
+        .unwrap()
+        .body;
     let path = "/fed/v1/teams/acme/app/view";
     let signed_at = |offset: i64| {
         sign_read(

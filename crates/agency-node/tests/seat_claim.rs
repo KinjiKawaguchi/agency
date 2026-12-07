@@ -53,7 +53,7 @@ async fn org_with_a_seat() -> (Running, Memory) {
 }
 
 fn current(alice: &Running) -> SignedOrg {
-    alice.node.store().load_org(&id("acme")).unwrap()
+    alice.node.store().load_org(&id("acme")).unwrap().unwrap()
 }
 
 fn code_of(link: &str) -> String {

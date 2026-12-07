@@ -121,7 +121,7 @@ pub fn unit_key_set_agent(
     let delegation = delegation_from(unit, agent, public_key, args, || {
         let current = node
             .store()
-            .load_org(org)
+            .load_org(org)?
             .ok_or_else(|| anyhow!("this node does not hold org {org}"))?;
         Ok(whole_unit(&current.body, unit))
     })?;

@@ -389,7 +389,7 @@ async fn the_numbers_are_in_a_private_file_and_nowhere_else_the_node_serves() {
         assert!(!answer.to_string().contains("1234567"), "{path}");
     }
     let definition =
-        serde_json::to_string(&alice.node.store().load_org(&id("acme")).unwrap()).unwrap();
+        serde_json::to_string(&alice.node.store().load_org(&id("acme")).unwrap().unwrap()).unwrap();
     assert!(
         !definition.contains("1234567"),
         "the signed definition holds no number"

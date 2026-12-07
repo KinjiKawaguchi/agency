@@ -18,7 +18,7 @@ fn acme() -> Id {
 }
 
 fn current(running: &Running) -> SignedOrg {
-    running.node.store().load_org(&acme()).unwrap()
+    running.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 /// Gives bob's node every version of alice's org it lacks. The version in units is the test's own

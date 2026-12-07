@@ -89,7 +89,7 @@ fn agent_key_create(node: &Node, args: &UnitKeyCreate, agent: &str) -> Result<()
     let (org, unit, agent) = (id(&args.org)?, id(&args.unit)?, id(agent)?);
     let current = node
         .store()
-        .load_org(&org)
+        .load_org(&org)?
         .ok_or_else(|| anyhow!("this node does not hold org {org}"))?;
     ensure_has_unit(&current.body, &org, &unit)?;
     let stem = format!("{org}-unit-{unit}-{agent}");
@@ -120,7 +120,7 @@ pub async fn unit_apply(node: &Node, args: UnitApply) -> Result<()> {
     if let Some(agent) = &args.agent {
         return agent_apply(node, &args, &org, agent, &change).await;
     }
-    let current = node.store().load_org(&org);
+    let current = node.store().load_org(&org)?;
     for line in agency_core::change_plan::describe(&change, current.as_ref().map(|doc| &doc.body)) {
         println!("{line}");
     }
@@ -149,7 +149,7 @@ async fn agent_apply(
         .as_deref()
         .expect("clap asks for it with --agent");
     let key = read_key_file(key_file)?;
-    let current = node.store().load_org(org);
+    let current = node.store().load_org(org)?;
     for line in agency_core::change_plan::describe(change, current.as_ref().map(|doc| &doc.body)) {
         println!("{line}");
     }

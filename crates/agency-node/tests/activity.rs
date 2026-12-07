@@ -156,7 +156,7 @@ async fn a_refusal_by_the_teams_node_is_403_and_not_unavailable() {
     join(&carol.node, &link, |_| true).await.unwrap();
     // carol's copy of the org says she is a member (it is behind alice's), so her node asks, and alice's
     // node, which has her as an answerer, refuses.
-    let mut doc = carol.node.store().load_org(&id("acme")).unwrap();
+    let mut doc = carol.node.store().load_org(&id("acme")).unwrap().unwrap();
     doc.body
         .people
         .iter_mut()

@@ -16,7 +16,7 @@ fn acme() -> Id {
 }
 
 fn current(alice: &Running) -> SignedOrg {
-    alice.node.store().load_org(&acme()).unwrap()
+    alice.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 fn refused(result: Result<SignedOrg, Error>, kind: ErrorKind) -> String {
@@ -360,7 +360,7 @@ async fn a_teams_people_may_name_an_agent_and_only_a_name_no_one_has_is_unknown(
         config.teams[0].people.insert("typo".into(), id("ghost"));
     })
     .unwrap();
-    let unknown = orgs::unknown_addressees(node);
+    let unknown = orgs::unknown_addressees(node).unwrap();
     let named: Vec<&str> = unknown.iter().map(|one| one.name.as_str()).collect();
     assert_eq!(named, ["typo"], "an agent of the org is someone it knows");
 }

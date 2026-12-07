@@ -19,7 +19,7 @@ fn acme() -> Id {
 }
 
 fn current(running: &Running) -> SignedOrg {
-    running.node.store().load_org(&acme()).unwrap()
+    running.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 fn department(raw: &str) -> Department {

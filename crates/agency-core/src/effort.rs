@@ -206,7 +206,7 @@ pub async fn hosted_effort(
     auth: &crate::read_auth::ReadAuth,
 ) -> Result<Effort> {
     let hosted = node.hosted(org, team);
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let reader = verify_team_read_once(
         node,
         doc.as_ref().map(|doc| &doc.body),

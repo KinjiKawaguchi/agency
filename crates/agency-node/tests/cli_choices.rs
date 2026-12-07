@@ -301,7 +301,7 @@ fn root_sign_takes_no_answer_from_a_pipe_and_lists_the_key_it_would_sign() {
         open()
             .node
             .store()
-            .load_org(&id("acme"))
+            .load_org(&id("acme")).unwrap()
             .unwrap()
             .body
             .version

@@ -474,3 +474,18 @@ async fn a_guests_pass_fails_and_keeps_its_file_while_what_it_was_told_cannot_be
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not a list");
 }
+
+#[tokio::test]
+async fn a_guests_pass_fails_while_the_orgs_definition_cannot_be_read() {
+    let (alice, _, _) = with_guest_and_runtime().await;
+    call(&alice, Method::POST, "/api/push/tokens", CAROL, Some(token(CAROLS_TOKEN))).await;
+    std::fs::write(alice.data_dir().join("orgs/acme.json"), "{ not a definition").unwrap();
+    let failed = notify_waiting(&alice.node).await.unwrap_err();
+    assert!(
+        failed.message.contains("acme.json") && failed.message.contains("could not be read"),
+        "{failed:?}"
+    );
+    let name = agency_proto::digest::sha256_hex(b"acme/carol");
+    let notified = alice.data_dir().join("guests").join("notified").join(format!("{name}.json"));
+    assert!(!notified.exists(), "nothing was recorded as told");
+}
