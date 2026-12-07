@@ -109,7 +109,7 @@ struct PluginsWireTests {
             ("GET /api/session", json(#"{"writeToken":"w-1","now":"2026-11-24T12:00:00Z"}"#)),
             ("GET /api/plugins", json(#"{"plugins":[]}"#)),
             ("GET /api/orgs/acme/plugins", json(#"{"org":"acme","attachments":[]}"#)),
-            ("GET /api/orgs/acme/units/dev/plugins", json(#"{"org":"acme","unit":"dev","panels":[]}"#)),
+            ("GET /api/orgs/acme/units/dev/plugins?lang=ja", json(#"{"org":"acme","unit":"dev","panels":[]}"#)),
             ("PUT /api/orgs/acme/units/dev/plugins/uptime", json(#"{"org":"acme","unit":"dev","plugin":"uptime","settings":{"url":"https://example.com"},"limits":[{"rule":"slow","limit":"2"}],"onBroken":["mark"],"everySeconds":3600}"#)),
             ("DELETE /api/orgs/acme/units/dev/plugins/uptime", HTTPResponse(status: 204, body: Data())),
         ])
@@ -143,17 +143,17 @@ struct PluginsWireTests {
     @Test("an id with a slash or a space is one path segment, never two")
     func segments() async throws {
         let transport = ScriptedTransport([
-            ("GET /api/orgs/a%2Fb/units/c%20d/plugins", json(#"{"org":"a/b","unit":"c d","panels":[]}"#)),
+            ("GET /api/orgs/a%2Fb/units/c%20d/plugins?lang=ja", json(#"{"org":"a/b","unit":"c d","panels":[]}"#)),
         ])
         let client = NodeClient(transport: transport, accessToken: { "access-jwt" })
         _ = try await client.unitPlugins(org: "a/b", unit: "c d")
-        #expect(transport.requests.last?.path == "/api/orgs/a%2Fb/units/c%20d/plugins")
+        #expect(transport.requests.last?.path == "/api/orgs/a%2Fb/units/c%20d/plugins?lang=ja")
     }
 
     @Test("an answer for another org or unit is no answer to this one")
     func otherUnit() async throws {
         let transport = ScriptedTransport([
-            ("GET /api/orgs/acme/units/dev/plugins", json(#"{"org":"acme","unit":"ops","panels":[]}"#)),
+            ("GET /api/orgs/acme/units/dev/plugins?lang=ja", json(#"{"org":"acme","unit":"ops","panels":[]}"#)),
             ("GET /api/orgs/acme/plugins", json(#"{"org":"other","attachments":[]}"#)),
         ])
         let client = NodeClient(transport: transport, accessToken: { "access-jwt" })
@@ -178,5 +178,22 @@ struct PluginsWireTests {
     @Test("the capability `plugins` is a word of the node's `about`")
     func capability() throws {
         #expect(About.Capability(rawValue: "plugins") != nil)
+    }
+
+    @Test("the unit's panels are asked in the language of the screens, and no other plugin read carries one")
+    func askedInTheViewersLanguage() async throws {
+        let unitText = #"{"org":"acme","unit":"app","panels":[]}"#
+        let orgText = #"{"org":"acme","attachments":[]}"#
+        let listText = #"{"plugins":[]}"#
+        let transport = ScriptedTransport([
+            ("GET /api/orgs/acme/units/app/plugins?lang=ja", json(unitText)), ("GET /api/orgs/acme/units/app/plugins?lang=en", json(unitText)),
+            ("GET /api/orgs/acme/plugins", json(orgText)), ("GET /api/plugins", json(listText)),
+        ])
+        let client = NodeClient(transport: transport, accessToken: { "access-jwt" })
+        _ = try await client.unitPlugins(org: "acme", unit: "app")
+        _ = try await client.unitPlugins(org: "acme", unit: "app", language: .english)
+        _ = try await client.orgPlugins(org: "acme")
+        _ = try await client.plugins()
+        #expect(transport.requests.map(\.path) == ["/api/orgs/acme/units/app/plugins?lang=ja", "/api/orgs/acme/units/app/plugins?lang=en", "/api/orgs/acme/plugins", "/api/plugins"])
     }
 }
