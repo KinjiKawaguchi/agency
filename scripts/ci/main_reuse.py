@@ -36,8 +36,13 @@ NEVER_SKIPPED = {
     'workflows': 'the build of the linters is a cache that only a run of main saves',
 }
 # The areas whose cache has a key for each week, saved by the first run of main in that week: with no entry of the current week the area runs, whatever a train passed, so that
-# the run saves it and a pull request does not build from nothing until the nightly run (the prefix of the key and the area).
-WEEKLY_CACHES = {'proofs-kani': 'kani-build-', 'apple': 'apple-package-', 'e2e': 'playwright-debs-'}
+# the run saves it and a pull request does not build from nothing until the nightly run (the prefixes of the keys, one for each entry the area saves, and the area). An area
+# that saves two entries runs until both are there: a run that saved one of them (the other job was cancelled) is not the week's.
+WEEKLY_CACHES = {
+    'proofs-kani': ('kani-build-',),
+    'apple': ('apple-package-',),
+    'e2e': ('playwright-debs-Linux-X64-engines-', 'playwright-debs-Linux-X64-shell-'),
+}
 TRAIN_PREFIX = 'train/'
 LOOKBACK_HOURS = 6
 MAX_CANDIDATES = 30
@@ -80,7 +85,7 @@ def decide(tree: str, candidates: list[dict], tree_of: Callable[[str], str], job
         return nothing('no run of this tree succeeded')
     states = {run['id']: [(area, area_state(jobs_of(run['id']), area)) for area in SKIPPABLE] for run in same if run.get('conclusion') in ('success', 'failure')}
     skip = tuple(area for area in SKIPPABLE if any(dict(s)[area] == 'success' for s in states.values()) and not any(dict(s)[area] == 'failed' for s in states.values()))
-    weekly = tuple(area for area in skip if area in WEEKLY_CACHES and not week_is_cached(WEEKLY_CACHES[area]))
+    weekly = tuple(area for area in skip if area in WEEKLY_CACHES and not all(week_is_cached(prefix) for prefix in WEEKLY_CACHES[area]))
     skip = tuple(area for area in skip if area not in weekly)
     proof = tuple(run['id'] for run in same if run.get('conclusion') == 'success' and any(dict(states[run['id']])[area] == 'success' for area in skip))
     return Decision(skip=skip, runs=proof, notes=tuple(f'{area} runs: its cache of this week is not saved yet' for area in weekly))
