@@ -17,6 +17,8 @@ struct Store {
     pointer: Mutex<Option<String>>,
     tokens: Mutex<HashMap<TokenKey, String>>,
     fails: Mutex<HashMap<&'static str, StoreError>>,
+    /// What was asked after the check.
+    asked: Mutex<Vec<&'static str>>,
 }
 
 impl Store {
@@ -40,10 +42,12 @@ impl TokenStore for Store {
         self.call("check")
     }
     fn account_of(&self, _: &NodeOrigin) -> Result<Option<String>, StoreError> {
+        self.asked.lock().unwrap().push("account_of");
         self.call("account_of")?;
         Ok(self.pointer.lock().unwrap().clone())
     }
     fn load(&self, key: &TokenKey) -> Result<Option<Token>, StoreError> {
+        self.asked.lock().unwrap().push("load");
         self.call("load")?;
         Ok(self
             .tokens
@@ -124,6 +128,21 @@ fn a_store_that_cannot_be_used_or_read_is_told_as_such_at_each_call() {
             start(&store, &origin()),
             Start::Screen(SignInScreen::StoreUnreadable),
             "{call}"
+        );
+    }
+}
+
+#[test]
+fn a_store_that_cannot_be_used_is_told_before_anything_is_asked_of_it() {
+    for (error, screen) in [
+        (StoreError::Unavailable, SignInScreen::NoSecretStore),
+        (StoreError::Failed, SignInScreen::StoreUnreadable),
+    ] {
+        let store = Store::failing("check", error);
+        assert_eq!(start(&store, &origin()), Start::Screen(screen));
+        assert!(
+            store.asked.lock().unwrap().is_empty(),
+            "nothing else is asked of it"
         );
     }
 }
