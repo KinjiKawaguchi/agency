@@ -21,6 +21,8 @@ describe('the panels of a unit as the page reads them', () => {
     const beyond = { count: 12, items: ['repo-a', 'repo-b'] }
     const withBeyond = (value: unknown) => ({ ...sample.unit, panels: [{ ...current, rules: [{ ...current?.rules[0], beyond: value }] }] })
     expect(readUnitPlugins(withBeyond(beyond)).panels[0]?.rules[0]?.beyond).toEqual(beyond)
+    const hidden = String.fromCodePoint(0x202e)
+    expect(readUnitPlugins(withBeyond({ count: 1, items: [`repo${hidden}a`] })).panels[0]?.rules[0]?.beyond?.items[0]).not.toContain(hidden)
     expect(() => readUnitPlugins(withBeyond({ count: '12', items: [] }))).toThrow(MalformedAnswer)
     expect(() => readUnitPlugins(withBeyond({ count: 1, items: [3] }))).toThrow(MalformedAnswer)
   })
