@@ -1,6 +1,6 @@
 import type { DeviceList } from '../../../../bindings/DeviceList'
 import { at } from '../routes'
-import type { Transport } from './transport'
+import { checked, type Transport } from './transport'
 
 export type { Custody } from '../../../../bindings/Custody'
 export type { Device } from '../../../../bindings/Device'
@@ -17,5 +17,5 @@ export interface DevicesCalls {
 }
 
 export const devicesCalls = ({ get }: Transport): DevicesCalls => ({
-  devices: () => get<DeviceList>(at('GET /api/devices')),
+  devices: async () => checked((await import('../devicesAnswers')).readDeviceList)(await get<unknown>(at('GET /api/devices'))),
 })
