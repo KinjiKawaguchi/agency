@@ -271,8 +271,8 @@ fn body_of<'a>(text: &'a str, name: &str) -> &'a str {
     &rest[..rest.find("\n    fn ").unwrap_or(rest.len())]
 }
 
-/// The links of the app come only from `linked_text`, which takes the rule from `desktop_inbox::links`; the labels of a
-/// change and of bars, and a mock, are drawn without it.
+/// The links of an author's text come only from `linked_text`, which takes the rule from `desktop_inbox::links`; the
+/// labels of a change and of bars, and a mock, are drawn without it. Only it and the sign-in's bridge open an address.
 #[test]
 fn links_are_made_only_by_linked_text_and_never_in_a_mock_or_a_label() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -294,7 +294,10 @@ fn links_are_made_only_by_linked_text_and_never_in_a_mock_or_a_label() {
             }
         }
     }
-    assert_eq!(makers, ["linked_text.rs"]);
+    // The sign-in's bridge opens the one address the sign-in flow gives it, the node's own handoff page, in the
+    // system browser; it makes no link of an author's text.
+    makers.sort();
+    assert_eq!(makers, ["bridge.rs", "linked_text.rs"]);
     let explanation = include_str!("explanation.rs");
     for name in ["mock", "delta_row", "bar"] {
         assert!(
