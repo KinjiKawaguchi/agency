@@ -4,7 +4,7 @@ import type { Kpi } from '../../../../../bindings/Kpi'
 import type { Target } from '../../../../../bindings/Target'
 import { useApi } from '../../../api/context'
 import { ApiError } from '../../../api/errors'
-import { failureText } from '../../../api/failure'
+import { writeFailureText } from '../../../api/writeFailure'
 import { useI18n } from '../../../i18n'
 import { isCalendarDay, valueProblem, valueUnit } from './targetForm'
 import { targetChangeCalls, type TargetChangeAnswer, type TargetRequest } from './targetChanges'
@@ -95,9 +95,9 @@ function TargetForm({ org, unit, mode, onClose, onComplete }: Props) {
   )
 }
 
-/** What the node said of a refusal, in its words, for every status; and the page's own words for a request that did not reach it. */
+/** What happened to the request for the change, in our words by what the node answered: its own sentence only for a refusal that has no code for the reason. */
 function Failure({ error }: { error: Error | null }) {
   const { t } = useI18n()
   if (error === null) return null
-  return <p role="alert">{error instanceof ApiError ? t.unitTargetEditor.refused(error.message) : failureText(t, error)}</p>
+  return <p role="alert">{writeFailureText(t, t.unitTargetEditor.notChanged, error)}</p>
 }

@@ -323,27 +323,41 @@ describe('what the screen says of the other answers', () => {
   })
 
   it.each([
-    { status: 409, reason: 'The unit already has this target.' },
-    { status: 400, reason: 'The deadline is not a day.' },
-    { status: 503, reason: 'busy' },
-  ])('$status: shows "The node refused it:" with the node’s reason in the sheet, keeps the draft and the controls, and says nothing was made (#1897)', async ({ status, reason }) => {
+    { status: 409, reason: 'The unit already has this target.', words: 'The node did not accept it: “The unit already has this target.”' },
+    { status: 400, reason: 'The deadline is not a day.', words: 'The node did not accept it: “The deadline is not a day.”' },
+    { status: 503, reason: 'busy', words: 'The node could not answer just now. Try again in a moment.' },
+  ])('$status: says in our words what the node answered in the sheet, its sentence only for a 400 and a 409 with no code, keeps the draft and the controls, and says nothing was made (#1897)', async ({ status, reason, words }) => {
     const target = open({ answer: { status, error: reason } })
     const { user, dialog } = await asking('Edit')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(`The node refused it: ${reason}`)
+    expect(await screen.findByRole('alert')).toHaveTextContent(`The target was not changed. ${words}`)
+    if (status === 503) expect(screen.getByRole('alert')).not.toHaveTextContent(reason)
     expect(dialog.getByLabelText('Value')).toHaveValue('45')
     expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeEnabled()
     expect(waitingLines()).toHaveLength(0)
     expect(target.targetsOf('app')).toEqual([{ kpi: 'activation', value: '41.5', by: '2027-03-31' }])
   }, 20000)
 
-  it.each([403, 404])('%d: shows the same line with the node’s reason, and disables the controls, which are never disabled without it (#1897)', async (status) => {
+  it('409 with a code: says the reason of the code in our words and leaves the node’s sentence out (#3052)', async () => {
+    open({ answer: { status: 409, error: 'the unit already has this target (node text)', code: 'targetExists' } })
+    const { user, dialog } = await asking('Edit')
+    await fill(user, dialog, '45', '2027-03-31')
+    await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The target was not changed. The unit already has that target.')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('node text')
+  }, 20000)
+
+  it.each([
+    [403, 'The node does not allow this.'],
+    [404, 'It is no longer there. Open the page again to check.'],
+  ])('%d: says what the node answered in our words, and disables the controls, which are never disabled without it (#1897)', async (status, words) => {
     const target = open({ answer: { status, error: 'Not yours to change.' } })
     const { user, dialog } = await asking('Edit')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('The node refused it: Not yours to change.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(`The target was not changed. ${words}`)
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Not yours')
     expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
     expect(dialog.getByRole('button', { name: 'Remove the target' })).toBeDisabled()
     expect(dialog.getByLabelText('Value')).toBeDisabled()
