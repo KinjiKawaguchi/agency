@@ -78,7 +78,7 @@ async fn call_within<T: DeserializeOwned>(
     request: &RuntimeRequest,
     timeout: Duration,
 ) -> Result<T, RuntimeError> {
-    match run_once::<T>(runtime, request, timeout).await {
+    match run_once::<T>(runtime, request, timeout, None).await {
         Ok(RuntimeResponse::Result(result)) => Ok(result),
         Ok(RuntimeResponse::Error(error)) => Err(error),
         Err(RunFailed::BeforeSpawn(error) | RunFailed::AfterSpawn(error)) => Err(error),
@@ -94,15 +94,28 @@ enum RunFailed {
 
 /// Runs the command once, waiting at most `timeout`: the runtime's response, its error included, or the node's own
 /// failure, by whether the process existed (`RunFailed`).
+///
+/// `hidden` is a secret of the node that the request carries (a `writeId`): what the runtime wrote on its stderr is
+/// scrubbed of it before it is cut into the failure's message, so that a copy the cut would leave in pieces is not kept.
 async fn run_once<T: DeserializeOwned>(
     runtime: &RuntimeCommand,
     request: &RuntimeRequest,
     timeout: Duration,
+    hidden: Option<&str>,
 ) -> Result<RuntimeResponse<T>, RunFailed> {
     let child = spawned(runtime, request).map_err(RunFailed::BeforeSpawn)?;
-    answer_of(child, timeout)
+    answer_of(child, timeout, hidden)
         .await
         .map_err(RunFailed::AfterSpawn)
+}
+
+/// `text` with every copy of `secret` (when there is one) replaced by `[writeId]`: the one place a secret is taken out of
+/// words the node logs or gives its caller.
+fn scrubbed(text: &str, secret: Option<&str>) -> String {
+    match secret {
+        Some(secret) if !secret.is_empty() => text.replace(secret, "[writeId]"),
+        _ => text.to_owned(),
+    }
 }
 
 /// The runtime's process, started with the request's input ready: nothing is sent yet.
@@ -133,6 +146,7 @@ fn spawned(
 async fn answer_of<T: DeserializeOwned>(
     (mut child, input): (tokio::process::Child, Vec<u8>),
     timeout: Duration,
+    hidden: Option<&str>,
 ) -> Result<RuntimeResponse<T>, RuntimeError> {
     use tokio::io::AsyncWriteExt;
     if let Some(mut stdin) = child.stdin.take() {
@@ -146,7 +160,7 @@ async fn answer_of<T: DeserializeOwned>(
         .map_err(|_| stalled(timeout))?
         .map_err(|error| unavailable(format!("the team runtime failed: {error}")))?;
     serde_json::from_slice::<RuntimeResponse<T>>(&output.stdout).map_err(|_| {
-        let stderr: String = String::from_utf8_lossy(&output.stderr)
+        let stderr: String = scrubbed(&String::from_utf8_lossy(&output.stderr), hidden)
             .trim()
             .chars()
             .take(300)

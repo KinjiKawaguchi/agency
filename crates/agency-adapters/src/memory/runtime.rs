@@ -1,5 +1,7 @@
 //! A team runtime (`TeamRuntime`) that keeps its requests, decisions, messages and conversations in memory.
+use super::node_writes::{NodeWriteCall, NodeWriteSent, NodeWrites};
 use agency_core::config::HostedTeam;
+use agency_core::ports::NodeWriteError;
 use agency_core::ports::TeamRuntime;
 use agency_proto::activity::{Activity, ActivityEvent};
 use agency_proto::agent_tools::{
@@ -7,7 +9,7 @@ use agency_proto::agent_tools::{
     REPLY_OP, TALK_REPLY_OP,
 };
 use agency_proto::prioritize::PriorityChoice;
-use agency_proto::runtime::RuntimeError;
+use agency_proto::runtime::{Describe, RuntimeError, WriteId};
 use agency_proto::view::{
     AnswerWith, EpicForecast, PersonStatus, Request, RequestKind, RequestOption, RequestTurn,
     ThreadMessage,
@@ -106,6 +108,8 @@ pub struct MemoryRuntimeState {
     /// A gate `message` waits at for the team named, before it takes the message, as a harness that is slow for one
     /// team does; the other teams' messages pass.
     pub message_gate: Option<(agency_proto::Id, AgentMessageGate)>,
+    /// The node's own writes: what the runtime describes itself as, how each write comes to, and what was sent.
+    pub node_writes: NodeWrites,
 }
 
 /// The two sides of a held `agentMessage` or `ask`: the runtime notifies `entered` once the call is in its hands, and
@@ -496,6 +500,60 @@ impl TeamRuntime for MemoryRuntime {
         }
         state.asked.remove(at);
         Ok(())
+    }
+
+    async fn described(&self, _team: &HostedTeam) -> Result<Describe, RuntimeError> {
+        self.0
+            .lock()
+            .map_err(|_| poisoned())?
+            .node_writes
+            .described(false)
+    }
+
+    async fn described_now(&self, _team: &HostedTeam) -> Result<Describe, RuntimeError> {
+        self.0
+            .lock()
+            .map_err(|_| poisoned())?
+            .node_writes
+            .described(true)
+    }
+
+    async fn node_ask(
+        &self,
+        _team: &HostedTeam,
+        from: &str,
+        ask: Ask,
+        write_id: Option<WriteId>,
+    ) -> Result<Asked, NodeWriteError> {
+        let call = NodeWriteCall {
+            from: from.to_owned(),
+            write_id,
+            sent: NodeWriteSent::Ask(ask),
+        };
+        let mut state = self
+            .0
+            .lock()
+            .map_err(|_| NodeWriteError::NotRun(poisoned()))?;
+        state.node_writes.run(call).map(|id| Asked { id })
+    }
+
+    async fn node_close(
+        &self,
+        _team: &HostedTeam,
+        from: &str,
+        close: AgentClose,
+        write_id: Option<WriteId>,
+    ) -> Result<(), NodeWriteError> {
+        let call = NodeWriteCall {
+            from: from.to_owned(),
+            write_id,
+            sent: NodeWriteSent::Close(close),
+        };
+        let mut state = self
+            .0
+            .lock()
+            .map_err(|_| NodeWriteError::NotRun(poisoned()))?;
+        state.node_writes.run(call).map(|_| ())
     }
 
     async fn talk_reply(
