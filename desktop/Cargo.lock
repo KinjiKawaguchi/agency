@@ -1589,6 +1589,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "desktop-talk"
+version = "0.0.0"
+dependencies = [
+ "desktop-client",
+ "desktop-inbox",
+ "proptest",
+]
+
+[[package]]
 name = "desktop-words"
 version = "0.0.0"
 
