@@ -27,10 +27,10 @@ release_json() { # release_json <tag> <id> <draft> [asset names]: one release as
   shift 3
   printf '%s\n' "$@" | jq -Rn --arg tag "$tag" --argjson id "$id" --argjson draft "$draft" '[inputs | select(. != "")] | {tag_name: $tag, id: $id, draft: $draft, assets: to_entries | map({id: (.key + 1000), name: .value, state: "uploaded"})}'
 }
-run() { # run <tag> <releases json> [publish after]: sets status, output and calls
+run() { # run <tag> <releases json> [publish after] [second page]: sets status, output and calls
   rm -rf "$work/state"; mkdir -p "$work/state"
   set +e
-  output="$(env PATH="$fakes:$PATH" FAKE_STATE="$work/state" FAKE_RELEASES="$2" FAKE_PUBLISH_AFTER="${3:-}" GH_REPO=acme/app "$script" "$1" "$work/dist" 2>&1)"
+  output="$(env PATH="$fakes:$PATH" FAKE_STATE="$work/state" FAKE_RELEASES="$2" FAKE_PUBLISH_AFTER="${3:-}" FAKE_RELEASES_PAGE2="${4:-[]}" GH_REPO=acme/app "$script" "$1" "$work/dist" 2>&1)"
   status=$?
   set -e
   calls="$(cat "$work/state/calls" 2> /dev/null || true)"
@@ -111,4 +111,21 @@ output="$(env PATH="$fakes:$PATH" FAKE_STATE="$work/state" FAKE_RELEASES="[]" "$
 status=$?
 set -e
 expect "no repository is a usage error" "$status" 2
+# Exactly one release of the tag, on every page of the list: a published release of the tag past the first page is still a second one.
+dist 1.2.3
+run v1.2.3 "$(release_json v1.2.3 77 true | list)" "" "$(release_json v1.2.3 60 false | list)"
+expect "a second release of the tag on the second page is refused" "$status" 1
+expect "and neither gets a file" "$uploads" 0
+expect "and nothing is deleted" "$deletes" 0
+run v1.2.3 "[]" "" "$(release_json v1.2.3 77 true | list)"
+expect "the draft of the tag on the second page is found" "$status" 0
+
+# docs/releasing.md says what the run refuses before it attaches, as the workflow and this script do it.
+doc="$(tr '\n' ' ' < docs/releasing.md)"
+for refusal in "a tag that is not a node release's" "a run from another branch" "a release that is already published" \
+  "a release it cannot look up" "a tag with no release or more than one (read on every page" \
+  "lacks a file of the release or holds one more" "a release that is no longer a draft, which it reads again before each file"; do
+  case "$doc" in *"$refusal"*) ;; *) fail "docs/releasing.md does not name the refusal: $refusal" ;; esac
+done
+
 echo "release-attach: ok"

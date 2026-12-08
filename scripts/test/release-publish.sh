@@ -22,10 +22,10 @@ names() { # names <version>: the files of a complete release
 release_json() { # release_json <tag> <id> <draft> [names on stdin]: one release as the API lists it
   jq -Rn --arg tag "$1" --argjson id "$2" --argjson draft "$3" '[inputs] | {tag_name: $tag, id: $id, draft: $draft, assets: to_entries | map({id: (.key + 1000), name: .value, state: "uploaded"})}'
 }
-run() { # run <tag> <releases json>: sets status and output
+run() { # run <tag> <releases json> [second page]: sets status and output
   rm -rf "$work/state"; mkdir -p "$work/state"
   set +e
-  output="$(env PATH="$fakes:$PATH" FAKE_STATE="$work/state" FAKE_RELEASES="$2" GH_REPO=acme/app "$script" "$1" 2>&1)"
+  output="$(env PATH="$fakes:$PATH" FAKE_STATE="$work/state" FAKE_RELEASES="$2" FAKE_RELEASES_PAGE2="${3:-[]}" GH_REPO=acme/app "$script" "$1" 2>&1)"
   status=$?
   set -e
   patches="$(cat "$work/state/patches" 2> /dev/null || true)"
@@ -86,4 +86,35 @@ output="$(env PATH="$fakes:$PATH" FAKE_STATE="$work/state" FAKE_RELEASES="$(prin
 status=$?
 set -e
 expect "no repository is a usage error" "$status" 2
+
+# The Latest mark: a release is published as the latest only by the rule of the repository (make_latest=legacy) when no published node
+# release is newer, and never by force; when one is, it is published with make_latest=false, whatever order GitHub would take.
+newer="$(names 1.2.4 | release_json v1.2.4 80 false)"
+run v1.2.3 "$(printf '%s\n%s' "$newer" "$complete" | list)"
+expect "an older release published after a newer one is published" "$status" 0
+expect "and does not take the latest from the newer one" "$patches" "api --method PATCH repos/acme/app/releases/77 -F draft=false -f make_latest=false --silent"
+run v1.2.3 "$(printf '%s\n%s' "$(names 1.10.0 | release_json v1.10.0 81 false)" "$complete" | list)"
+expect "versions are compared as numbers, not as text" "$patches" "api --method PATCH repos/acme/app/releases/77 -F draft=false -f make_latest=false --silent"
+run v1.2.3 "$complete" "$(printf '%s' "$newer" | list)" && run v1.2.3 "$(printf '%s' "$complete" | list)" "$(printf '%s' "$newer" | list)"
+expect "a newer release on the second page counts" "$patches" "api --method PATCH repos/acme/app/releases/77 -F draft=false -f make_latest=false --silent"
+for other in "$(names 1.2.4 | release_json v1.2.4 80 true)" "$(names 9.9.9 | release_json apple-v9.9.9 82 false)" \
+  "$(names 1.2.4 | release_json v1.2.4 80 false | jq '.prerelease = true')" "$(names 9.9.9 | release_json v9.9.9-next 83 false)"; do
+  run v1.2.3 "$(printf '%s\n%s' "$other" "$complete" | list)"
+  expect "a newer draft, prerelease, other app's release or tag that is not a node release's leaves the latest to the repository's rule" "$patches" "api --method PATCH repos/acme/app/releases/77 -F draft=false -f make_latest=legacy --silent"
+done
+
+# Exactly one release of the tag, on every page of the list.
+run v1.2.3 "$(printf '%s' "$complete" | list)" "$(names 1.2.3 | release_json v1.2.3 78 false | list)"
+expect "a second release of the tag on the second page is refused" "$status" 1
+[ -z "$patches" ] || fail "a tag with a second release on the second page was published"
+mentions "and it says there are two" "2 releases have the tag v1.2.3" "$output"
+run v1.2.3 "[]" "$(printf '%s' "$complete" | list)"
+expect "the release of the tag on the second page is found" "$status" 0
+
+# A file that is not one a release holds is refused whatever its state: an upload cut off half way is still on the release.
+run v1.2.3 "$(printf '%s' "$complete" | jq '.assets += [{id: 2000, name: "stray.sh", state: "starter"}]' | list)"
+expect "a draft with a half-uploaded file that a release does not hold is refused" "$status" 1
+[ -z "$patches" ] || fail "a release with a half-uploaded stray file was published"
+mentions "and the file is named" "holds 1 files that a release does not: stray.sh" "$output"
+
 echo "release-publish: ok"

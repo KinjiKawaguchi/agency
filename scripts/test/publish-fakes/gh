@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Stands in for gh in scripts/test/release-publish.sh: `gh api repos/<repo>/releases?per_page=100 --jq <filter>` runs the
-# script's own filter with jq on the JSON array in FAKE_RELEASES, and a PATCH is logged to FAKE_STATE/patches.
+# script's own filter with jq on the JSON array in FAKE_RELEASES, the first page; with --paginate it runs it on FAKE_RELEASES_PAGE2
+# too, as gh runs a filter on each page. A PATCH is logged to FAKE_STATE/patches.
 set -u
 case "$1 $2" in
   "api repos/"*)
     [ "${3:-}" = "--jq" ] || { echo "gh stand-in: unexpected $*" >&2; exit 64; }
     printf '%s' "${FAKE_RELEASES:-[]}" | jq -r "$4" ;;
+  "api --paginate")
+    [ "${4:-}" = "--jq" ] || { echo "gh stand-in: unexpected $*" >&2; exit 64; }
+    printf '%s' "${FAKE_RELEASES:-[]}" | jq -r "$5"
+    printf '%s' "${FAKE_RELEASES_PAGE2:-[]}" | jq -r "$5" ;;
   "api --method") echo "$*" >> "$FAKE_STATE/patches" ;;
   *) echo "gh stand-in: unexpected $*" >&2; exit 64 ;;
 esac
