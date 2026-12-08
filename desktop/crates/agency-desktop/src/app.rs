@@ -5,7 +5,7 @@ use crate::{
     inbox::{InboxView, SignInGone},
     reads::signed_in_reads,
     signin::{Bridge, SignInView, SignedIn},
-    talk::{TalkView, Writes},
+    talk::{Drafts, TalkView, Writes},
 };
 use desktop_client::{
     NodeOrigin,
@@ -23,6 +23,8 @@ pub struct AppView {
     bridge: Bridge,
     store: Arc<dyn TokenStore>,
     shown: Option<AnyView>,
+    /// The words in the talk boxes, which outlive the page: a sign-in that ends builds the page again.
+    drafts: Drafts,
     task: Option<Task<()>>,
     subscriptions: Vec<Subscription>,
 }
@@ -43,6 +45,7 @@ impl AppView {
             bridge,
             store: store.clone(),
             shown: None,
+            drafts: Drafts::default(),
             task: None,
             subscriptions: Vec::new(),
         };
@@ -101,9 +104,10 @@ impl AppView {
                 this.show_sign_in(SignInScreen::Expired, window, cx);
             }
         };
+        let drafts = self.drafts.clone();
         let talk = cx.new(|cx| {
             TalkView::new(account, reads.talk, reads.opener, words, window, cx)
-                .with_writes(Writes::unavailable(reads.post))
+                .with_writes(Writes::unavailable(reads.post, drafts))
         });
         // Either page finding the sign-in gone is the end of it for both: the next sign-in builds both again.
         self.subscriptions = vec![

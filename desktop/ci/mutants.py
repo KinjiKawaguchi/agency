@@ -353,6 +353,10 @@ SEND_CASES = [
     ('send-page-box', 'talk/conversation/mod.rs', '.children(self.composer.clone())', '', 'the_box_is_under_a_conversation_that_was_read_and_a_message_it_sent_makes_a_read'),
     ('send-page-reads', 'talk/conversation/mod.rs', 'cx.subscribe(&composer, |this, _, _: &Sent, cx| this.start_reading(cx)),', 'cx.subscribe(&composer, |_, _, _: &Sent, _| {}),', 'the_box_is_under_a_conversation_that_was_read_and_a_message_it_sent_makes_a_read'),
     ('send-page-gone', 'talk/conversation/mod.rs', 'cx.subscribe(&composer, |_, _, _: &SignInGone, cx| cx.emit(SignInGone)),', 'cx.subscribe(&composer, |_, _, _: &SignInGone, _| {}),', 'a_sign_in_the_box_finds_gone_is_told_to_the_app'),
+    ('send-draft-kept', 'talk/send/mod.rs', '.keep(&this.place, input.read(cx).value().as_ref());', '.keep(&this.place, "");', 'words_written_before_a_sign_in_ended_are_in_the_box_of_that_conversation_after_signing_in_and_no_other'),
+    ('send-draft-restored', 'talk/send/mod.rs', '.default_value(kept)', '.default_value("")', 'words_written_before_a_sign_in_ended_are_in_the_box_of_that_conversation_after_signing_in_and_no_other'),
+    ('send-draft-emptied', 'talk/send/drafts.rs', 'self.0.borrow_mut().insert(place.clone(), text.to_owned());', 'self.0.borrow_mut().entry(place.clone()).or_insert_with(|| text.to_owned());', 'a_box_that_was_emptied_keeps_nothing_for_the_next_page'),
+    ('send-draft-above', 'app.rs', 'let drafts = self.drafts.clone();', 'let drafts = Drafts::default();', 'the_words_in_a_talk_box_are_still_there_after_the_sign_in_ended_and_came_back'),
 ]
 for case in SEND_CASES:
     run_case(case, "agency-desktop")

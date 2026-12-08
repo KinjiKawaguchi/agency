@@ -2,7 +2,7 @@
 //! send can end. The key is a fake that signs for real and keeps what it was asked; the node is a fake that answers what
 //! the test says and keeps what it was sent.
 use super::lines::{custody_line, draft_line, failure_line};
-use super::{ComposerView, Parts, PostMessage, Sent, Sources, TalkReady, TalkSigning};
+use super::{ComposerView, Drafts, Parts, PostMessage, Sent, Sources, TalkReady, TalkSigning};
 use crate::inbox::SignInGone;
 use agency_proto::{
     Id, Kind, Message, PublicKey, Signed, conversation_answers::SignedMessageInput,
@@ -149,6 +149,7 @@ fn rig(
             post,
             custody,
             sources: Sources { millis, random },
+            drafts: Drafts::default(),
         };
         let composer = cx.new(|cx| ComposerView::new(parts, Words::English, window, cx));
         cx.subscribe(&composer, move |_, _, _: &Sent, _| {

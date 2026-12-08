@@ -2,6 +2,7 @@
 //! message once, posts the signed bytes, and says in the app's own words what became of it. The steps are the state
 //! machine's (`desktop-talk`'s `Sending`); this draws them and runs the two that wait, the key's answer and the node's,
 //! off the window's thread.
+mod drafts;
 mod flow;
 mod lines;
 mod signing;
@@ -13,6 +14,7 @@ use desktop_components::Prose;
 use desktop_decide::MessageTarget;
 use desktop_talk::{CustodyNote, Draft, MOST_CHARACTERS, Place, Sending};
 use desktop_words::{Words, integer};
+pub use drafts::Drafts;
 use gpui::{App, Context, Entity, EventEmitter, Subscription, Task, Window, div, prelude::*};
 use gpui_component::{
     ActiveTheme, Disableable,
@@ -63,6 +65,7 @@ pub struct ComposerView {
     started: i64,
     sources: Sources,
     task: Option<Task<()>>,
+    drafts: Drafts,
     _changes: Subscription,
 }
 
@@ -77,23 +80,34 @@ pub struct Parts {
     pub post: PostMessage,
     pub custody: Option<CustodyNote>,
     pub sources: Sources,
+    pub drafts: Drafts,
 }
 
 impl ComposerView {
     pub fn new(parts: Parts, words: Words, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let target = target_of(&parts.place);
         let placeholder = words.composer_placeholder(&parts.label);
+        let kept = parts.drafts.of(&parts.place);
         let input = cx.new(|cx| {
             InputState::new(window, cx)
                 .multi_line(true)
                 .rows(2)
                 .placeholder(placeholder)
+                .default_value(kept)
         });
-        let changes = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
-            InputEvent::Change => cx.notify(),
-            InputEvent::PressEnter { secondary: true } => this.on_send_key(window, cx),
-            _ => {}
-        });
+        let changes = cx.subscribe_in(
+            &input,
+            window,
+            |this, input, event, window, cx| match event {
+                InputEvent::Change => {
+                    this.drafts
+                        .keep(&this.place, input.read(cx).value().as_ref());
+                    cx.notify();
+                }
+                InputEvent::PressEnter { secondary: true } => this.on_send_key(window, cx),
+                _ => {}
+            },
+        );
         Self {
             place: parts.place,
             target,
@@ -106,6 +120,7 @@ impl ComposerView {
             started: 0,
             sources: parts.sources,
             task: None,
+            drafts: parts.drafts,
             _changes: changes,
         }
     }

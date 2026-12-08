@@ -2,7 +2,7 @@
 //! that were opened, which stay while the page lives so that a send under way ends where it was begun.
 use super::{
     TalkView,
-    send::{ComposerView, Parts, PostMessage, Sources, TalkSigning},
+    send::{ComposerView, Drafts, Parts, PostMessage, Sources, TalkSigning},
 };
 use desktop_client::talk::Custody;
 use desktop_talk::{Access, Place, custody_note};
@@ -18,15 +18,18 @@ pub struct Writes {
     pub signing: TalkSigning,
     pub post: PostOpener,
     pub sources: Sources,
+    /// The words in the boxes, kept for as long as the app runs.
+    pub drafts: Drafts,
 }
 
 impl Writes {
     /// No key to sign with: the page says so where the box would be.
-    pub fn unavailable(post: PostOpener) -> Self {
+    pub fn unavailable(post: PostOpener, drafts: Drafts) -> Self {
         Self {
             signing: TalkSigning::Unavailable,
             post,
             sources: Sources::system(),
+            drafts,
         }
     }
 }
@@ -61,6 +64,7 @@ impl TalkView {
             post: (self.writes.post)(place),
             custody,
             sources: self.writes.sources,
+            drafts: self.writes.drafts.clone(),
         };
         let words = self.words;
         let composer = cx.new(|cx| ComposerView::new(parts, words, window, cx));

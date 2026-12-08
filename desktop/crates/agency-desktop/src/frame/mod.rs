@@ -24,6 +24,11 @@ pub struct FrameView {
 }
 
 impl FrameView {
+    #[cfg(test)]
+    pub(crate) fn talk(&self) -> &Entity<TalkView> {
+        &self.talk
+    }
+
     pub fn new(
         inbox: Entity<InboxView>,
         talk: Entity<TalkView>,

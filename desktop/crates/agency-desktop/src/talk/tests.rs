@@ -1,4 +1,6 @@
-use super::{ConversationOpener, ConversationRead, TalkRead, TalkView, no_conversation};
+use super::{
+    ConversationOpener, ConversationRead, Drafts, TalkRead, TalkView, Writes, no_conversation,
+};
 use crate::inbox::SignInGone;
 use desktop_client::{
     Error,
@@ -346,11 +348,25 @@ fn the_search_takes_no_more_than_160_characters(cx: &mut TestAppContext) {
 fn open_opening(
     cx: &mut TestAppContext,
     list: Answer,
+    counts: (
+        Arc<std::sync::atomic::AtomicUsize>,
+        Arc<std::sync::atomic::AtomicUsize>,
+    ),
+    conversation: Result<Option<desktop_client::talk::Conversation>, Error>,
+) -> (Entity<TalkView>, &mut VisualTestContext) {
+    open_keeping(cx, list, counts, conversation, Drafts::default())
+}
+
+/// The same page, whose boxes keep their words in `drafts`, as the app's do across a sign-in.
+fn open_keeping(
+    cx: &mut TestAppContext,
+    list: Answer,
     (opened, list_reads): (
         Arc<std::sync::atomic::AtomicUsize>,
         Arc<std::sync::atomic::AtomicUsize>,
     ),
     conversation: Result<Option<desktop_client::talk::Conversation>, Error>,
+    drafts: Drafts,
 ) -> (Entity<TalkView>, &mut VisualTestContext) {
     cx.update(gpui_component::init);
     let read: TalkRead = Arc::new(move || {
@@ -367,7 +383,11 @@ fn open_opening(
     let account = AccountKey::new("http://127.0.0.1:4711", "alice").unwrap();
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let talk = cx.new(|cx| TalkView::new(account, read, opener, Words::English, window, cx));
+        let talk = cx.new(|cx| {
+            TalkView::new(account, read, opener, Words::English, window, cx).with_writes(
+                Writes::unavailable(Arc::new(|_| Arc::new(|_| Err(Error::Transport))), drafts),
+            )
+        });
         view = Some(talk.clone());
         Root::new(talk, window, cx)
     });
@@ -546,4 +566,112 @@ fn what_was_written_in_a_conversation_is_there_when_it_is_opened_again_and_no_se
         again.read_with(visual, |composer, cx| composer.text(cx)),
         "half a thought"
     );
+}
+
+/// What each box of the page holds, by conversation.
+fn boxes_of(talk: &Entity<TalkView>, visual: &mut VisualTestContext) -> Vec<(String, String)> {
+    let boxes = talk.read_with(visual, |talk, _| {
+        talk.composers
+            .iter()
+            .map(|(place, composer)| (place.talk_with.as_str().to_owned(), composer.clone()))
+            .collect::<Vec<_>>()
+    });
+    let mut held: Vec<_> = boxes
+        .into_iter()
+        .map(|(who, composer)| {
+            (
+                who,
+                composer.read_with(visual, |composer, cx| composer.text(cx)),
+            )
+        })
+        .collect();
+    held.sort();
+    held
+}
+
+fn fresh_counts() -> (
+    Arc<std::sync::atomic::AtomicUsize>,
+    Arc<std::sync::atomic::AtomicUsize>,
+) {
+    (
+        Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+        Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+    )
+}
+
+#[gpui::test]
+fn words_written_before_a_sign_in_ended_are_in_the_box_of_that_conversation_after_signing_in_and_no_other(
+    cx: &mut TestAppContext,
+) {
+    let agents = || {
+        list(
+            vec![
+                agent("app", "Lead", Some(2), false),
+                agent("app", "Designer", None, false),
+            ],
+            &[],
+        )
+    };
+    let drafts = Drafts::default();
+    let (before, visual) = open_keeping(
+        cx,
+        agents(),
+        fresh_counts(),
+        Ok(Some(conversation_of("Lead"))),
+        drafts.clone(),
+    );
+    click(visual, "talk-row-0");
+    let composer = before.read_with(visual, |talk, _| {
+        talk.composers.values().next().unwrap().clone()
+    });
+    composer.update_in(visual, |composer, window, cx| {
+        composer.write("the words before the sign-in ended", window, cx)
+    });
+    drop((before, composer));
+    // The sign-in ended and came back: the page is built again, over the same drafts.
+    let (after, visual) = open_keeping(
+        cx,
+        agents(),
+        fresh_counts(),
+        Ok(Some(conversation_of("Lead"))),
+        drafts,
+    );
+    click(visual, "talk-row-0");
+    let opened = boxes_of(&after, visual);
+    assert_eq!(opened.len(), 1);
+    assert_eq!(opened[0].1, "the words before the sign-in ended");
+    click(visual, "conversation-back");
+    click(visual, "talk-row-1");
+    let both = boxes_of(&after, visual);
+    assert_eq!(both.len(), 2);
+    let others: Vec<_> = both.iter().filter(|(who, _)| *who != opened[0].0).collect();
+    assert_eq!(others.len(), 1);
+    assert_eq!(others[0].1, "", "another conversation's box is not filled");
+}
+
+#[gpui::test]
+fn a_box_that_was_emptied_keeps_nothing_for_the_next_page(cx: &mut TestAppContext) {
+    let drafts = Drafts::default();
+    let (talk, visual) = open_keeping(
+        cx,
+        list(vec![agent("app", "Lead", Some(2), false)], &[]),
+        fresh_counts(),
+        Ok(Some(conversation_of("Lead"))),
+        drafts.clone(),
+    );
+    click(visual, "talk-row-0");
+    let composer = talk.read_with(visual, |talk, _| {
+        talk.composers.values().next().unwrap().clone()
+    });
+    let place = talk.read_with(visual, |talk, _| {
+        talk.composers.keys().next().unwrap().clone()
+    });
+    composer.update_in(visual, |composer, window, cx| {
+        composer.write("words", window, cx)
+    });
+    assert_eq!(drafts.of(&place), "words");
+    composer.update_in(visual, |composer, window, cx| {
+        composer.write("", window, cx)
+    });
+    assert_eq!(drafts.of(&place), "");
 }

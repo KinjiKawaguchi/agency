@@ -1,6 +1,6 @@
 use super::{Back, ConversationRead, ConversationView};
 use crate::inbox::SignInGone;
-use crate::talk::send::{ComposerView, Parts, Sent, Sources, TalkSigning};
+use crate::talk::send::{ComposerView, Drafts, Parts, Sent, Sources, TalkSigning};
 use desktop_client::{
     Error,
     talk::{AgentState, Conversation, Entry, MessageState, TalkWith},
@@ -461,6 +461,7 @@ fn open_with_box(cx: &mut TestAppContext, first: Answer) -> (Harness<'_>, Entity
             post: Arc::new(|_| Err(Error::Transport)),
             custody: None,
             sources: Sources::system(),
+            drafts: Drafts::default(),
         };
         let box_ = cx.new(|cx| ComposerView::new(parts, Words::English, window, cx));
         let page = cx.new(|cx| {

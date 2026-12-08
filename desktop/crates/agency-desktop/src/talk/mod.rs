@@ -22,7 +22,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use conversation::Back;
 pub use conversation::{ConversationRead, ConversationView};
-pub use send::{ComposerView, PostMessage};
+pub use send::{ComposerView, Drafts, PostMessage};
 pub use writes::{PostOpener, Writes};
 
 /// One read of the agents the account may talk to; `None` is a node that has no talk.
@@ -59,6 +59,11 @@ pub struct TalkView {
 impl EventEmitter<SignInGone> for TalkView {}
 
 impl TalkView {
+    #[cfg(test)]
+    pub(crate) fn drafts(&self) -> Drafts {
+        self.writes.drafts.clone()
+    }
+
     /// Talk for `account`, with the first read started: its answer decides whether talk is offered at all.
     pub fn new(
         account: AccountKey,
@@ -88,9 +93,10 @@ impl TalkView {
             opener,
             open: None,
             composers: HashMap::new(),
-            writes: Writes::unavailable(Arc::new(|_| {
-                Arc::new(|_| Err(desktop_client::Error::Transport))
-            })),
+            writes: Writes::unavailable(
+                Arc::new(|_| Arc::new(|_| Err(desktop_client::Error::Transport))),
+                Drafts::default(),
+            ),
             words,
             task: None,
             filter: AgentFilter::default(),
