@@ -231,3 +231,101 @@ async fn an_org_whose_definition_is_gone_names_no_unit_and_its_breakings_end() {
     alice.read_plugins().await;
     assert_eq!(open_orgs(&alice), ["acme"]);
 }
+
+/// `broken`, and a request the node filed for the rule a minute before, which the team's view does not list.
+async fn filed_and_gone() -> (common::Running, tempfile::TempDir) {
+    let (alice, dir) = broken().await;
+    let mut kept = record(&alice);
+    kept["requests"] = json!([{
+        "rule": { "org": "acme", "unit": "app", "plugin": "deps", "rule": "critical" },
+        "id": "r-9",
+        "filedAt": "2026-11-24T11:59:00Z"
+    }]);
+    std::fs::write(record_path(&alice), kept.to_string()).unwrap();
+    later(&alice, 300);
+    (alice, dir)
+}
+
+#[tokio::test]
+async fn a_request_that_stops_waiting_while_its_rule_is_broken_and_the_owner_did_not_decide_it_was_closed_by_the_team() {
+    let (alice, _dir) = filed_and_gone().await;
+    alice.read_plugins().await;
+    let kept = record(&alice);
+    assert_eq!(kept["requests"], json!([]), "no longer kept: {kept}");
+    assert_eq!(kept["closedByTeam"].as_array().map(Vec::len), Some(1), "{kept}");
+    let line = agency_core::plugins::breakings::closed_by_team_line(&alice.node);
+    assert!(line.is_some_and(|line| line.contains(": 1 ")));
+}
+
+/// The owner's answer `n`, through the node, to `target` in `org`'s team `team`.
+fn decided(n: u8, org: &str, team: &str, target: &str) -> agency_core::decisions::DecisionRecord {
+    agency_core::decisions::DecisionRecord {
+        id: agency_proto::EnvelopeId::from_bytes([n; 16]),
+        org: common::id(org),
+        team: common::id(team),
+        kind: agency_proto::EnvelopeKind::Answer,
+        target: target.into(),
+        title: None,
+        choice_label: None,
+        relayed_for: None,
+        payload: agency_proto::Payload {
+            text: "done".into(),
+            choice: None,
+        },
+        at: "2026-11-24T12:00:00Z".into(),
+        is_local: false,
+        by: None,
+        signer: None,
+    }
+}
+
+#[tokio::test]
+async fn a_request_the_owner_decided_through_the_node_is_not_counted_as_closed_by_the_team() {
+    let (alice, _dir) = filed_and_gone().await;
+    alice.node.store().append_decision(&decided(7, "acme", "app", "r-9")).unwrap();
+    alice.read_plugins().await;
+    let kept = record(&alice);
+    assert_eq!(kept["requests"], json!([]), "{kept}");
+    assert_eq!(kept.get("closedByTeam"), None, "{kept}");
+    assert_eq!(agency_core::plugins::breakings::closed_by_team_line(&alice.node), None);
+}
+
+/// A decision is the owner's on the node's request only in the request's own team: one on the same id in another team
+/// of the org, or in another org, leaves it counted as closed by the team.
+#[tokio::test]
+async fn a_decision_on_the_same_id_in_another_team_or_org_does_not_stand_for_the_owners() {
+    let (alice, _dir) = filed_and_gone().await;
+    for (n, org, team) in [(7, "acme", "web"), (8, "beta", "app")] {
+        alice.node.store().append_decision(&decided(n, org, team, "r-9")).unwrap();
+    }
+    alice.read_plugins().await;
+    let kept = record(&alice);
+    assert_eq!(kept["closedByTeam"].as_array().map(Vec::len), Some(1), "{kept}");
+}
+
+#[tokio::test]
+async fn a_request_that_stops_waiting_once_its_rule_is_kept_again_is_not_counted_as_closed_by_the_team() {
+    let (alice, dir) = filed_and_gone().await;
+    answer_with(dir.path(), json!([{ "id": "critical", "value": "0" }]));
+    alice.read_plugins().await;
+    let kept = record(&alice);
+    assert_eq!(kept.get("closedByTeam"), None, "{kept}");
+}
+
+#[tokio::test]
+async fn a_teams_snapshot_names_the_requests_the_node_filed_in_it_and_no_other() {
+    let (alice, _dir) = broken().await;
+    let mut kept = record(&alice);
+    let filed = |unit: &str, id: &str| {
+        json!({
+            "rule": { "org": "acme", "unit": unit, "plugin": "deps", "rule": "critical" },
+            "id": id,
+            "filedAt": "2026-11-24T11:59:00Z"
+        })
+    };
+    kept["requests"] = json!([filed("app", "r-9"), filed("product", "r-3")]);
+    std::fs::write(record_path(&alice), kept.to_string()).unwrap();
+    let (status, snapshot) = owner(&alice, Method::GET, "/api/orgs/acme/teams/app/view", None).await;
+    assert_eq!(status, 200, "{snapshot}");
+    assert_eq!(snapshot["ruleRequests"], json!(["r-9"]));
+}

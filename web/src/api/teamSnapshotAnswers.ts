@@ -96,6 +96,7 @@ const snapshot = obj<TeamSnapshot>({
   relayedFor: maybe(dict(text)),
   agentParties: maybe(list(obj({ name: text, id: text }))),
   personParties: maybe(list(obj({ name: text, id: text }))),
+  ruleRequests: maybe(list(text)),
   source: tagged('kind', { replica: obj({ fetchedAt: maybe(text), triedAt: text, error: maybe(text) }) }),
 })
 

@@ -232,6 +232,8 @@ describe('the parts inside a part of an answer', () => {
     expect(refused((snapshot) => (snapshot.agentParties = [{ name: 'a' }]))).toBe(true)
     expect(refused((snapshot) => (snapshot.personParties = [{ id: 'p' }]))).toBe(true)
     expect(refused((snapshot) => (snapshot.agentParties = [{ name: 'a', id: 'x' }]))).toBe(false)
+    expect(refused((snapshot) => (snapshot.ruleRequests = [7]))).toBe(true)
+    expect(refused((snapshot) => (snapshot.ruleRequests = ['r-1']))).toBe(false)
   })
 
   it('checks a request to add a device', () => {

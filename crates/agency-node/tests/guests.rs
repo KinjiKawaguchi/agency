@@ -51,6 +51,15 @@ async fn a_guest_reads_its_own_member_org_and_requests_and_nothing_of_the_owners
     );
     assert_eq!(me["orgs"][0]["teams"][0]["id"], "app");
 
+    // A request the node filed for a broken rule in the team is the owner's: a guest's snapshot lists none.
+    let filed = json!({
+        "requests": [{
+            "rule": { "org": "acme", "unit": "app", "plugin": "deps", "rule": "critical" },
+            "id": "r-9",
+            "filedAt": "2026-11-24T11:59:00Z"
+        }]
+    });
+    std::fs::write(alice.data_dir().join("rule-breakings.json"), filed.to_string()).unwrap();
     let (status, team) = call(
         &alice,
         Method::GET,
@@ -67,6 +76,7 @@ async fn a_guest_reads_its_own_member_org_and_requests_and_nothing_of_the_owners
         .map(|one| one["id"].as_str().unwrap())
         .collect();
     assert_eq!(ids, ["r-2"], "only the request addressed to carol");
+    assert_eq!(team.get("ruleRequests"), None, "{team}");
     assert_eq!(
         team["view"]["people"],
         json!([]),
