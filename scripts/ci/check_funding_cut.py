@@ -96,7 +96,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--today", type=datetime.date.fromisoformat, default=datetime.date.today())
     args = parser.parse_args()
-    problems = problems_of(findings_in(tracked_texts()), args.today)
+    texts = tracked_texts()
+    problems = problems_of(findings_in(texts), args.today) if texts else ["no client file was read: the check would pass on nothing"]
     for problem in problems:
         print(f"FAILED: {problem}")
     if problems:

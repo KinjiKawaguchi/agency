@@ -5,7 +5,9 @@ import datetime
 import importlib.util
 import io
 import pathlib
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -135,6 +137,10 @@ class AnExceptionIsADebtWithAnEnd(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn(WEB, found[0])
 
+    def test_the_only_exception_is_the_iphones_and_ends_two_weeks_after_its_issue(self):
+        """The pull request that takes the cut out of WindowForecast.swift (#3643) removes the entry and this test."""
+        self.assertEqual(check.EXCEPTIONS, {"apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift": ("#3643", datetime.date(2026, 12, 22))})
+
     def test_each_exception_of_the_repository_names_an_issue(self):
         for path, (issue, _last_day) in check.EXCEPTIONS.items():
             with self.subTest(path=path):
@@ -157,6 +163,29 @@ class WhatTheCheckSays(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(f"FAILED: {SWIFT}:2: holds the funding cut", printed)
         self.assertIn("agency#2194", printed)
+
+
+    def test_a_tree_in_which_no_file_was_read_fails(self):
+        code, printed = self.run_main({})
+        self.assertEqual(code, 1)
+        self.assertIn("no client file was read", printed)
+
+    def test_the_script_run_on_its_own_passes_today_and_fails_after_the_end_of_the_exception(self):
+        run = lambda today: subprocess.run([sys.executable, "-I", "-B", str(check.ROOT / "scripts/ci/check_funding_cut.py"), "--today", today], capture_output=True, text=True)
+        last_day = max(last for _issue, last in check.EXCEPTIONS.values())
+        self.assertEqual(run(last_day.isoformat()).returncode, 0)
+        after = run((last_day + datetime.timedelta(days=1)).isoformat())
+        self.assertEqual(after.returncode, 1)
+        self.assertIn("FAILED:", after.stdout)
+
+    def test_the_tracked_files_are_those_of_git_and_a_failing_git_fails_the_check(self):
+        with tempfile.TemporaryDirectory() as empty, mock.patch.object(check, "ROOT", pathlib.Path(empty)):
+            with self.assertRaises(subprocess.CalledProcessError):
+                check.tracked_texts()
+
+    def test_a_long_line_is_cut_at_120_characters_in_what_is_printed(self):
+        found = check.findings_in({WEB: "const below = 85; " + "const other = 1; " * 20 + "\n"})
+        self.assertEqual([len(one.text) for one in found], [120])
 
 
 class TheFilesItReads(unittest.TestCase):
