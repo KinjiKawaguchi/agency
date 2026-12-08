@@ -14,9 +14,9 @@ import org.junit.Test
 class AdmittedBudgetsTest {
     /** Each route takes its reader from one admission's organizations, and reads when called. */
     private val routes: List<(Organizations) -> () -> BudgetRead<*>> = listOf(
-        { o -> val reader = o.budgets!!; { reader.team("acme", "app") } },
-        { o -> val reader = o.budgets!!; { reader.units("acme") } },
-        { o -> val reader = o.funding!!; { reader.org("acme") } })
+        { o -> val reader = o.unitPage!!.budgets!!; { reader.team("acme", "app") } },
+        { o -> val reader = o.unitPage!!.budgets!!; { reader.units("acme") } },
+        { o -> val reader = o.unitPage!!.funding!!; { reader.org("acme") } })
 
     @Test fun delegateReplacementUnderSameLeaseStopsOldReadsAndNewReadsWork() = routes.forEach { read ->
         val f = Fixture()
@@ -61,14 +61,15 @@ class AdmittedBudgetsTest {
                 override val isGuest = false
                 override val organizations = listOf(OrganizationRef("acme", "Acme"))
                 override fun chart(org: String) = ChartRead.Unsupported
-                override val budgets = object : BudgetReads {
+                private val budgets = object : BudgetReads {
                     override fun team(org: String, team: String) = answer(TeamBudget("2026-11-23",
                         BudgetPart(1.0, null, BudgetState.OK, false), BudgetPart(1.0, null, BudgetState.OK, false)))
                     override fun units(org: String) = answer(UnitBudgets("acme", "2026-11-23", "2026-11-24T12:00:00Z",
                         UnitBudget(null, 1.0, null, null, false, null, false), emptyList()))
                 }
-                override val funding = FundingReads { answer(BudgetFunding(listOf(NodeFunding("https://example.test", "home", true,
+                private val funding = FundingReads { answer(BudgetFunding(listOf(NodeFunding("https://example.test", "home", true,
                     NodeFundingState.Read(emptyList()))), emptyList())) }
+                override val unitPage = UnitPageReads(NoUnitStates, budgets = budgets, funding = funding)
             }
         }
         private fun <T> answer(value: T): BudgetRead<T> { calls++; during(); return reason?.let { BudgetRead.Failed(it) } ?: BudgetRead.Ready(value) }

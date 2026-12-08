@@ -4,13 +4,17 @@ use crate::{
     frame::FrameView,
     inbox::{InboxView, Read, SignInGone},
     signin::{Bridge, SignInView, SignedIn},
-    talk::{TalkRead, TalkView},
+    talk::{ConversationOpener, ConversationRead, TalkRead, TalkView},
 };
 use desktop_client::{
     ClientIdentity, NodeOrigin,
     signin::{CredentialStore, TokenKey, TokenStore},
 };
-use desktop_inbox::{AccountKey, SignInScreen, Start, read_signed_in, read_talk_signed_in, start};
+use desktop_inbox::{
+    AccountKey, SignInScreen, Start, read_conversation_signed_in, read_signed_in,
+    read_talk_signed_in, start,
+};
+use desktop_talk::Place;
 use desktop_words::Words;
 use gpui::{AnyView, Context, FontWeight, Subscription, Task, Window, div, prelude::*};
 use gpui_component::ActiveTheme;
@@ -88,21 +92,8 @@ impl AppView {
         let Ok(account) = AccountKey::new(&self.origin.text(), key.account()) else {
             return self.show_sign_in(SignInScreen::StoreUnreadable, window, cx);
         };
-        let (origin, store, key) = (self.origin.clone(), self.store.clone(), key.clone());
-        let read: Read = {
-            let (origin, store, key) = (origin, store.clone(), key.clone());
-            Arc::new(move || {
-                let identity = ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?;
-                read_signed_in(&origin, store.clone(), &key, identity)
-            })
-        };
-        let read_talk: TalkRead = {
-            let (origin, key) = (self.origin.clone(), key.clone());
-            Arc::new(move || {
-                let identity = ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?;
-                read_talk_signed_in(&origin, store.clone(), &key, identity)
-            })
-        };
+        let (read, read_talk, opener) = signed_in_reads(&self.origin, &self.store, key);
+        let key = key.clone();
         let words = self.words;
         let inbox = cx.new(|cx| InboxView::signed_in(account.clone(), read, words, window, cx));
         let on_gone = {
@@ -112,7 +103,7 @@ impl AppView {
                 this.show_sign_in(SignInScreen::Expired, window, cx);
             }
         };
-        let talk = cx.new(|cx| TalkView::new(account, read_talk, words, window, cx));
+        let talk = cx.new(|cx| TalkView::new(account, read_talk, opener, words, window, cx));
         // Either page finding the sign-in gone is the end of it for both: the next sign-in builds both again.
         self.subscriptions = vec![
             cx.subscribe_in(&inbox, window, {
@@ -162,3 +153,38 @@ impl Render for AppView {
 #[cfg(test)]
 #[path = "app_tests.rs"]
 mod tests;
+
+/// What the signed-in pages read with: the inbox, the agents to talk to, and one conversation for the place it is asked
+/// for. Each read is made with the kept sign-in, and says so when it is gone.
+fn signed_in_reads(
+    origin: &NodeOrigin,
+    store: &Arc<dyn TokenStore>,
+    key: &TokenKey,
+) -> (Read, TalkRead, ConversationOpener) {
+    let (inbox_origin, inbox_store, inbox_key) = (origin.clone(), store.clone(), key.clone());
+    let read: Read = Arc::new(move || {
+        let identity = ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?;
+        read_signed_in(&inbox_origin, inbox_store.clone(), &inbox_key, identity)
+    });
+    let (talk_origin, talk_store, talk_key) = (origin.clone(), store.clone(), key.clone());
+    let read_talk: TalkRead = Arc::new(move || {
+        let identity = ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?;
+        read_talk_signed_in(&talk_origin, talk_store.clone(), &talk_key, identity)
+    });
+    let (origin, store, key) = (origin.clone(), store.clone(), key.clone());
+    let opener: ConversationOpener = Arc::new(move |place: Place| {
+        let (origin, store, key) = (origin.clone(), store.clone(), key.clone());
+        let read: ConversationRead = Arc::new(move || {
+            let identity = ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?;
+            read_conversation_signed_in(
+                &origin,
+                store.clone(),
+                &key,
+                identity,
+                (&place.org, &place.team, &place.talk_with),
+            )
+        });
+        read
+    });
+    (read, read_talk, opener)
+}

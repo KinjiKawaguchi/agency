@@ -1,9 +1,9 @@
 use super::FrameView;
 use crate::inbox::{InboxView, Read, SignInGone};
-use crate::talk::{TalkRead, TalkView};
+use crate::talk::{ConversationOpener, ConversationRead, TalkRead, TalkView, no_conversation};
 use desktop_client::{
     Error,
-    talk::{Agent, ConversationList, Custody, TalkWith},
+    talk::{Agent, Conversation, ConversationList, Custody, TalkWith},
 };
 use desktop_inbox::AccountKey;
 use desktop_talk::Page;
@@ -14,6 +14,7 @@ use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
 };
+use std::time::Duration;
 
 fn agent(unread: Option<u32>) -> Agent {
     Agent {
@@ -60,6 +61,13 @@ impl Harness<'_> {
             .read_with(self.visual, |frame, cx| frame.shown_page(cx))
     }
 
+    fn wait(&mut self, seconds: u64) {
+        self.visual
+            .executor()
+            .advance_clock(Duration::from_secs(seconds));
+        self.visual.run_until_parked();
+    }
+
     fn click(&mut self, selector: &'static str) {
         self.visual.run_until_parked();
         let bounds = self.visual.debug_bounds(selector).expect(selector);
@@ -73,6 +81,14 @@ impl Harness<'_> {
 fn open(
     cx: &mut TestAppContext,
     result: impl Fn() -> Result<Option<ConversationList>, Error> + Send + Sync + 'static,
+) -> Harness<'_> {
+    open_with(cx, result, no_conversation())
+}
+
+fn open_with(
+    cx: &mut TestAppContext,
+    result: impl Fn() -> Result<Option<ConversationList>, Error> + Send + Sync + 'static,
+    opener: ConversationOpener,
 ) -> Harness<'_> {
     cx.update(gpui_component::init);
     let reads = Arc::new(AtomicUsize::new(0));
@@ -88,7 +104,8 @@ fn open(
     let (_, visual) = cx.add_window_view(|window, cx| {
         let read: Read = Arc::new(|| Err(Error::Transport));
         let inbox = cx.new(|cx| InboxView::new(account.clone(), read, Words::English, window, cx));
-        let talk = cx.new(|cx| TalkView::new(account, read_talk, Words::English, window, cx));
+        let talk =
+            cx.new(|cx| TalkView::new(account, read_talk, opener, Words::English, window, cx));
         let counted = gone.clone();
         cx.subscribe(&talk, move |_, _, SignInGone, _| {
             counted.fetch_add(1, Ordering::SeqCst);
@@ -250,4 +267,61 @@ fn talk_has_no_count_where_the_node_has_no_talk_or_was_not_read(cx: &mut TestApp
     let frame = open(cx, || Ok(Some(answer(vec![Some(1), Some(1_234)]))));
     let unread = frame.talk.read_with(frame.visual, |talk, _| talk.unread());
     assert_eq!(unread.as_deref(), Some("1,235"));
+}
+
+fn quiet_conversation() -> Conversation {
+    Conversation {
+        org: "acme".into(),
+        team: "app".into(),
+        team_label: "App".into(),
+        talk_with: TalkWith::new("lead").unwrap(),
+        label: "Lead".into(),
+        state: None,
+        read_at: Some("2026-12-07T09:00:00Z".into()),
+        is_awaiting_reply: true,
+        has_stopped_asking: false,
+        entries: vec![],
+    }
+}
+
+#[gpui::test]
+fn a_conversation_is_not_read_while_the_person_is_on_another_page_and_is_when_back(
+    cx: &mut TestAppContext,
+) {
+    let reads = Arc::new(AtomicUsize::new(0));
+    let counted = reads.clone();
+    let opener: ConversationOpener = Arc::new(move |_| {
+        let counted = counted.clone();
+        let read: ConversationRead = Arc::new(move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Ok(Some(quiet_conversation()))
+        });
+        read
+    });
+    let mut frame = open_with(cx, || Ok(Some(answer(vec![None]))), opener);
+    frame.click("rail-talk");
+    frame.click("talk-row-0");
+    assert_eq!(reads.load(Ordering::SeqCst), 1);
+    frame.wait(3);
+    assert_eq!(reads.load(Ordering::SeqCst), 2, "read while it is the page");
+    frame.click("rail-inbox");
+    frame.wait(60);
+    assert_eq!(reads.load(Ordering::SeqCst), 2, "not read from the inbox");
+    assert!(
+        frame
+            .talk
+            .read_with(frame.visual, |talk, _| talk.is_conversation_open())
+    );
+    frame.click("rail-talk");
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        3,
+        "read at once on coming back"
+    );
+    assert!(
+        frame.is_drawn("conversation-page"),
+        "the same conversation is there"
+    );
+    frame.wait(3);
+    assert_eq!(reads.load(Ordering::SeqCst), 4);
 }

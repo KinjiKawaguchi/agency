@@ -58,9 +58,14 @@ impl FrameView {
         if self.shown_page(cx) == page {
             return;
         }
+        // An open conversation is not read in the background, and so is not marked read while it is not seen.
+        self.talk.update(cx, |talk, cx| talk.pause_conversation(cx));
         self.page = page;
         if page == Page::Talk {
-            self.talk.update(cx, |talk, cx| talk.refresh(cx));
+            self.talk.update(cx, |talk, cx| {
+                talk.refresh(cx);
+                talk.resume_conversation(cx);
+            });
         }
         cx.notify();
     }

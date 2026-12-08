@@ -49,7 +49,7 @@ class UnitTalkTest {
     @Test fun `the browser reads the agents to talk to once and draws no link when the read fails`() {
         var reads = 0
         var talk by mutableStateOf(OrganizationTalk({ reads++; listOf(reviewer) }, {}))
-        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, States, EmptyCoroutineContext, talk) } }
+        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, UnitPageReads(States), EmptyCoroutineContext, talk) } }
         compose.onNodeWithText("Product").performClick()
         compose.onNodeWithContentDescription("Talk to Reviewer").assertExists()
         compose.runOnIdle { assertEquals(1, reads) }
@@ -62,7 +62,7 @@ class UnitTalkTest {
     @Test fun `a new session draws no link of the one before it while its list is read`() {
         val held = HeldReads()
         var talk by mutableStateOf(OrganizationTalk({ listOf(reviewer) }, {}))
-        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, States, held, talk) } }
+        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, UnitPageReads(States), held, talk) } }
         compose.onNodeWithText("Product").performClick()
         compose.runOnIdle { held.runAll() }
         compose.onNodeWithContentDescription("Talk to Reviewer").assertExists()

@@ -147,7 +147,7 @@ class ProjectProgressClientTest {
                 else -> error("Unexpected route")
             })
         }, release)
-        assertTrue(client.organizations().projectProgress!!.read("acme") is ProgressRead.Ready)
+        assertTrue(client.organizations().unitPage.progress!!.read("acme") is ProgressRead.Ready)
         assertEquals(listOf("/api/about", "/api/me", "/api/orgs/acme/progress/projects"), calls)
     }
 
