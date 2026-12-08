@@ -52,6 +52,8 @@ public struct About: Decodable, Equatable, Sendable {
         case teamNodeNotices
         /// The node sends the push kind `unit` (an agent's unit key signed a version of an org the owner is the root of); an older node refuses it in `events` (400).
         case unitNotices
+        /// The node tells the owner of a broken rule with the push kind `rule`; an older node refuses it in `events` (400), which refuses the whole registration.
+        case ruleActions
         /// A request may carry an `explanation` (what a reader who knows nothing of the team needs to decide, as parts the app draws); `context` says the same as text.
         case richRequests
         /// The node adds an account's first device in an org for the approval of a hardware device it has in another org of the same node (`POST /api/devices/first`).
