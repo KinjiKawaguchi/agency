@@ -52,7 +52,7 @@ private struct WindowBlock: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.subheadline.weight(.semibold)).wrapping()
             Text("\(JaFormat.percent(Double(used))) · \(Ja.Funding.left(JaFormat.percent(max(0, 100 - Double(used)))))").font(.subheadline).wrapping()
-            Text("\(Ja.Funding.resetsIn(JaFormat.dateTime(resetsAt), Ago.text(from: resetsAt, now: now))) \(Ja.Funding.noForecast)").font(.footnote).foregroundStyle(.secondary).wrapping()
+            Text(Ja.Funding.noForecastText(resetsAt: resetsAt, now: now)).font(.footnote).foregroundStyle(.secondary).wrapping()
         }
     }
 
@@ -79,7 +79,7 @@ private struct WindowBlock: View {
             JaFormat.dateTime(forecast.resetsAt), relative: Ago.text(from: forecast.resetsAt, now: now), projected: expected
         )
         let hit = forecast.hitAt.map { Ja.Funding.hitLine(JaFormat.dateTime($0)) }
-        return [reset, hit, Ja.Funding.verdict(forecast.status)].compactMap { $0 }.joined(separator: " ")
+        return Ja.Funding.forecastText(reset: reset, hit: hit, verdict: Ja.Funding.verdict(forecast.status))
     }
 
     private func color(_ status: WindowStatus) -> Color {

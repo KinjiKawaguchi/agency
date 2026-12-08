@@ -77,4 +77,27 @@ struct FundingSummaryTests {
         let utc = try #require(TimeZone(identifier: "UTC"))
         #expect(JaFormat.dateTime(now, in: utc) == "11月24日 12:00")
     }
+
+    @Test("the Japanese funding text joins its sentences with no space, says あと or 後 but not both, and keeps its parentheses full-width")
+    func japaneseText() throws {
+        let statuses: [WindowStatus] = [.waste, .ok, .overrun]
+        var texts: [String] = []
+        let offsets: [TimeInterval] = [90 * 60, 3 * 3600, 6 * 86_400, 5 * 86_400 + 3 * 3600]
+        for offset in offsets {
+            let resetsAt = now.addingTimeInterval(offset)
+            texts.append(Ja.Funding.noForecastText(resetsAt: resetsAt, now: now))
+            for status in statuses {
+                let reset = Ja.Funding.resetLine(JaFormat.dateTime(resetsAt), relative: Ago.text(from: resetsAt, now: now), projected: JaFormat.percent(105))
+                texts.append(Ja.Funding.forecastText(reset: reset, hit: Ja.Funding.hitLine(JaFormat.dateTime(resetsAt)), verdict: Ja.Funding.verdict(status)))
+                texts.append(Ja.Funding.forecastText(reset: reset, hit: nil, verdict: Ja.Funding.verdict(status)))
+            }
+        }
+        let doubledTime = try NSRegularExpression(pattern: "あと[^）。]*後")
+        for text in texts {
+            #expect(!text.contains("。 ") && !text.contains("。　"), "a space after a full stop in \(text)")
+            #expect(doubledTime.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) == nil, "あと and 後 in \(text)")
+            #expect(!text.contains("(") && !text.contains(")"), "half-width parentheses in \(text)")
+        }
+        #expect(Ja.Funding.noForecastText(resetsAt: now.addingTimeInterval(6 * 86_400), now: now).contains("（あと 6 日）。ノードは"))
+    }
 }
