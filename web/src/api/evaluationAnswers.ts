@@ -24,6 +24,13 @@ function amount(value: unknown, what: string): number {
 /** A non-negative number, or `undefined` where the summary has nothing to say; the node leaves such a field out, and a null is read the same. */
 const optionalAmount = (value: unknown, what: string): number | undefined => (value === undefined || value === null ? undefined : amount(value, what))
 
+/** A flag the node gives only when it is true: `true` stays, a missing one or a `false` is left out, and anything else refuses the answer. */
+function onlyTrue(value: unknown, what: string): boolean {
+  if (value === undefined || value === null || value === false) return false
+  if (value !== true) throw new MalformedAnswer(what)
+  return true
+}
+
 /** The field as a property that is there only when there is something in it. */
 const present = <K extends string>(key: K, value: number | undefined): { [P in K]?: number } => (value === undefined ? {} : ({ [key]: value } as { [P in K]?: number }))
 
@@ -138,6 +145,8 @@ export function readEvaluation(raw: unknown): Evaluation {
       ...periodOf(team),
       summary: summary(team.summary),
       byDay: asList(team.byDay).map(day),
+      // The team says its token usage is known (its costs are costs, 0 included); a team whose usage is not known leaves it out.
+      ...(onlyTrue(team.usageKnown, 'usage known') ? { usageKnown: true } : {}),
       // Only the team's owner is given them: for anyone else they are left out, and stay left out here.
       ...(participants.length > 0 ? { participants } : {}),
       ...present('unattributedMerged', optionalAmount(team.unattributedMerged, 'merged')),

@@ -5,8 +5,9 @@
 //! - **Usage not reported gives no cost anywhere**: the summary's cost per merged pull request, each day's `costUsd`, each
 //!   day's cost per merged pull request (`day_numbers`) and the cost per item of the development numbers are all absent.
 //! - **Usage reported gives a number wherever something was merged**, 0 included: a known cost of 0 is 0.
+//! - **The team says which it is**: `usageKnown` is true exactly when usage is reported, whatever was merged.
 //! - **Knowing changes nothing else**: the evaluation of a team with usage reported and no cost listed is the evaluation
-//!   of a team with none reported, but for those cost fields.
+//!   of a team with none reported, but for those cost fields and `usageKnown`.
 //!
 //! Assumed: the period and the days are the evaluation's own (`Period`); the facts are the ones given.
 use super::*;
@@ -88,6 +89,7 @@ fn merged_total(summary: &agency_proto::evaluation::EvaluationSummary) -> u32 {
 
 fn without_costs(mut evaluation: TeamEvaluation) -> TeamEvaluation {
     evaluation.summary.cost_per_merged_pr_usd = None;
+    evaluation.is_usage_known = false;
     for day in &mut evaluation.by_day {
         day.cost_usd = None;
     }
@@ -100,6 +102,7 @@ proptest! {
         let unknown = input(&found, None);
         let evaluation = evaluate(team(), &unknown);
         prop_assert_eq!(evaluation.summary.cost_per_merged_pr_usd, None);
+        prop_assert!(!evaluation.is_usage_known, "the team says its usage is not known");
         prop_assert!(evaluation.by_day.iter().all(|day| day.cost_usd.is_none()));
         prop_assert!(day_numbers(&unknown).iter().all(|day| day.cost_per_merged_pr_usd.is_none()));
         prop_assert_eq!(development_numbers(&unknown).cost_per_item_usd, None);
@@ -109,6 +112,7 @@ proptest! {
     fn usage_reported_gives_a_cost_wherever_something_was_merged(found in pull_requests(), listed in costs()) {
         let known = input(&found, Some(&listed));
         let evaluation = evaluate(team(), &known);
+        prop_assert!(evaluation.is_usage_known, "the team says its usage is known, also when it spent nothing");
         prop_assert_eq!(evaluation.summary.cost_per_merged_pr_usd.is_some(), merged_total(&evaluation.summary) > 0);
         prop_assert!(evaluation.by_day.iter().all(|day| day.cost_usd.is_some()));
         let merged_on = |day: &agency_proto::evaluation::DayEvaluation| {
