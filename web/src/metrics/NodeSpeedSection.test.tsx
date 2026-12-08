@@ -6,11 +6,11 @@ import { heldNode } from '../test/heldNode'
 import { renderApp } from '../test/render'
 
 const TITLE = 'Response time of this node'
-const section = async () => within((await screen.findByRole('heading', { level: 2, name: TITLE })).closest('section') as HTMLElement)
-const open = (options: Parameters<typeof createMockNode>[0] = {}, extra: Parameters<typeof renderApp>[0] = {}) => renderApp({ path: '/evaluation', evaluation: true, node: createMockNode({ evaluation: true, ...options }), ...extra })
+const section = async () => within(await screen.findByRole('region', { name: TITLE }))
+const open = (options: Parameters<typeof createMockNode>[0] = {}, extra: Parameters<typeof renderApp>[0] = {}) => renderApp({ path: '/settings?item=speed', evaluation: true, node: createMockNode({ evaluation: true, ...options }), ...extra })
 const row = (scope: ReturnType<typeof within>, name: string) => scope.getByRole('rowheader', { name }).closest('tr') as HTMLElement
 
-describe('the node’s own response time, on the evaluation page', () => {
+describe('the node’s own response time, in the speed row of the settings', () => {
   it('is not drawn for anyone but the owner: no heading, no alert, nothing that says there is something', async () => {
     const node = createMockNode({ evaluation: true })
     const answers: number[] = []
@@ -19,8 +19,8 @@ describe('the node’s own response time, on the evaluation page', () => {
       if (new URL(request.url, 'http://mock.local').pathname === '/api/metrics') answers.push(answer.status)
       return answer
     })
-    renderApp({ path: '/evaluation', node, client })
-    await screen.findByRole('heading', { level: 1, name: 'Evaluation' })
+    renderApp({ path: '/settings?item=speed', node, client })
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
     await waitFor(() => expect(answers).toEqual([403]))
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
@@ -28,27 +28,28 @@ describe('the node’s own response time, on the evaluation page', () => {
     expect(screen.queryByText(/in-node read/i)).not.toBeInTheDocument()
   })
 
-  it('draws nothing of the section before the node has answered, only a skeleton: no heading, no words, no buttons', async () => {
+  it('draws nothing of the section before the node has answered: no region, no words, no buttons', async () => {
     const node = createMockNode({ evaluation: true, metrics: 'usual' })
     const { client, release } = heldNode(node, ['/api/metrics'])
-    renderApp({ path: '/evaluation', node, client })
-    await screen.findByRole('heading', { level: 1, name: 'Evaluation' })
-    await waitFor(() => expect(document.querySelector('.skeleton.box')).not.toBeNull())
+    renderApp({ path: '/settings?item=speed', node, client })
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
+    // The row is not offered until the node has answered, so there is nothing of the section yet.
+    expect(screen.queryByRole('region', { name: TITLE })).not.toBeInTheDocument()
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Last 7 days' })).not.toBeInTheDocument()
     release()
     const found = await section()
     expect(await found.findAllByText('Requests')).toHaveLength(2)
-    // On its own page it says what it is, and what a time means: both sentences, once.
-    expect(found.getByText(/How long this node took to answer/)).toBeInTheDocument()
+    // In its row, whose heading and line say what it is, it says only what a time means.
+    expect(found.queryByText(/How long this node took to answer/)).not.toBeInTheDocument()
     expect(found.getByText(/the upper bound of the bucket the requests fell in/)).toBeInTheDocument()
   })
 
   it('leaves nothing behind when the answer that was waited for is a 403: the heading never appears', async () => {
     const node = createMockNode({ evaluation: true })
     const { client, release } = heldNode(node, ['/api/metrics'])
-    renderApp({ path: '/evaluation', node, client })
-    await screen.findByRole('heading', { level: 1, name: 'Evaluation' })
+    renderApp({ path: '/settings?item=speed', node, client })
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
     release()
     await waitFor(() => expect(document.querySelector('.mt-section, .skeleton.box')).toBeNull())
@@ -61,10 +62,9 @@ describe('the node’s own response time, on the evaluation page', () => {
     expect(await (await section()).findByText('This node does not measure its response time yet.')).toBeInTheDocument()
   })
 
-  it('says what failed when the node cannot give the measurements, and still draws the rest of the page', async () => {
+  it('says what failed when the node cannot give the measurements', async () => {
     const { unmount } = open({ metricsFailWith: 503 })
     expect(await (await section()).findByRole('alert')).toHaveTextContent('The node could not give its measurements.')
-    expect(screen.getByRole('heading', { level: 2, name: 'App team' })).toBeInTheDocument()
     unmount()
   })
 
@@ -161,7 +161,7 @@ describe('the node’s own response time, on the evaluation page', () => {
       const body = (await answer.json()) as { series: Array<Record<string, unknown>> }
       return new Response(JSON.stringify({ ...body, series: body.series.map((one) => ({ ...one, buckets: [1] })) }), { status: 200, headers: { 'content-type': 'application/json' } })
     })
-    renderApp({ path: '/evaluation', node, client })
+    renderApp({ path: '/settings?item=speed', node, client })
     const alert = await (await section()).findByRole('alert')
     expect(alert).toHaveTextContent('The node could not give its measurements.')
     expect(alert).not.toHaveTextContent(/buckets/)
@@ -175,7 +175,7 @@ describe('the node’s own response time, on the evaluation page', () => {
       const body = (await answer.json()) as { series: Array<Record<string, unknown>> }
       return new Response(JSON.stringify({ ...body, series: body.series.map((one) => (one.group === 'usage' ? { ...one, group: 'constructor' } : one.group === 'devices' ? { ...one, group: 'brand-new' } : one)) }), { status: 200, headers: { 'content-type': 'application/json' } })
     })
-    renderApp({ path: '/evaluation', node, client })
+    renderApp({ path: '/settings?item=speed', node, client })
     const found = await section()
     expect(await found.findByRole('rowheader', { name: 'constructor' })).toBeInTheDocument()
     expect(found.getByRole('rowheader', { name: 'brand-new' })).toBeInTheDocument()
@@ -189,7 +189,7 @@ describe('the node’s own response time, on the evaluation page', () => {
       const body = (await answer.json()) as Record<string, unknown>
       return new Response(JSON.stringify({ ...body, budget: { inNodeReadP95Ms: 175 } }), { status: 200, headers: { 'content-type': 'application/json' } })
     })
-    renderApp({ path: '/evaluation', node, client })
+    renderApp({ path: '/settings?item=speed', node, client })
     const found = await section()
     expect(await found.findByText(/Cannot be told against the budget: p95 ≤ 250 ms, and the budget of 175 ms lies inside that range\./)).toBeInTheDocument()
     expect(found.queryByText(/Over the budget|Within the budget/)).not.toBeInTheDocument()
@@ -207,7 +207,7 @@ describe('the node’s own response time, on the evaluation page', () => {
       return node.handle(request)
     })
     const user = userEvent.setup()
-    renderApp({ path: '/evaluation', node, client })
+    renderApp({ path: '/settings?item=speed', node, client })
     const found = await section()
     await found.findAllByText('Requests')
     await user.click(found.getByRole('button', { name: 'Last 7 days' }))
@@ -227,7 +227,7 @@ describe('the node’s own response time, on the evaluation page', () => {
       return node.handle(request)
     })
     const user = userEvent.setup()
-    renderApp({ path: '/evaluation', node, client })
+    renderApp({ path: '/settings?item=speed', node, client })
     const found = await section()
     await found.findAllByText('Requests')
     await user.click(found.getByRole('button', { name: 'Last 7 days' }))
@@ -237,7 +237,7 @@ describe('the node’s own response time, on the evaluation page', () => {
 
   it('reads in Japanese, with the words of the glossary', async () => {
     open({ metrics: 'usual' }, { locale: 'ja' })
-    const found = within((await screen.findByRole('heading', { level: 2, name: 'このノードの応答時間' })).closest('section') as HTMLElement)
+    const found = within(await screen.findByRole('region', { name: 'このノードの応答時間' }))
     expect(await found.findByText(/上限の内です: p95 は 50 ミリ秒 以下。/)).toBeInTheDocument()
     expect(found.getByRole('rowheader', { name: 'インボックス' })).toBeInTheDocument()
     expect(found.getAllByText('ルートの区分')).toHaveLength(2)
@@ -301,7 +301,7 @@ describe('the node’s own response time, on the evaluation page', () => {
         const answer = (await reply.json()) as { series: Array<{ kind: string; client?: string }> }
         return new Response(JSON.stringify({ ...answer, series: answer.series.map((one) => (one.client === 'ios' ? { ...one, client: 'tablet' } : one)) }), { headers: { 'content-type': 'application/json' } })
       })
-      renderApp({ path: '/evaluation', evaluation: true, node, client })
+      renderApp({ path: '/settings?item=speed', evaluation: true, node, client })
       const found = await section()
       await found.findAllByText('Requests')
       expect(found.getByRole('heading', { name: 'What another client waited for' })).toBeInTheDocument()
@@ -310,7 +310,7 @@ describe('the node’s own response time, on the evaluation page', () => {
 
     it('says it in Japanese', async () => {
       open({ metrics: 'clients' }, { locale: 'ja' })
-      const found = within((await screen.findByRole('heading', { level: 2, name: 'このノードの応答時間' })).closest('section') as HTMLElement)
+      const found = within(await screen.findByRole('region', { name: 'このノードの応答時間' }))
       expect(await found.findByRole('heading', { name: 'Web クライアントが待った時間' })).toBeInTheDocument()
       expect(found.getByRole('heading', { name: 'iPhone アプリが待った時間' })).toBeInTheDocument()
     })
@@ -370,7 +370,7 @@ describe('the node’s own response time, on the evaluation page', () => {
 
     it('says in Japanese that a node without the buckets of the hours gives the slowest route’s p95', async () => {
       open({ metrics: 'usual', metricsWithoutHourBuckets: true }, { locale: 'ja' })
-      const found = within((await screen.findByRole('heading', { level: 2, name: 'このノードの応答時間' })).closest('section') as HTMLElement)
+      const found = within(await screen.findByRole('region', { name: 'このノードの応答時間' }))
       expect((await found.findAllByText(/1 点は、いちばん遅いルートの p95 です/)).length).toBeGreaterThan(1)
       expect(found.getByText(/上限の線より上にある点は、上限を破ったことを言いません/)).toBeInTheDocument()
     })
@@ -384,7 +384,7 @@ describe('the node’s own response time, on the evaluation page', () => {
         return node.handle(request)
       })
       const user = userEvent.setup()
-      renderApp({ path: '/evaluation', node, client })
+      renderApp({ path: '/settings?item=speed', node, client })
       const found = await section()
       await found.findAllByText('Requests')
       await user.click(found.getByRole('button', { name: 'Last 7 days' }))
@@ -440,7 +440,7 @@ describe('the node’s own response time, on the evaluation page', () => {
 
     it('says it in Japanese', async () => {
       open({ metrics: 'usual' }, { locale: 'ja' })
-      const found = within((await screen.findByRole('heading', { level: 2, name: 'このノードの応答時間' })).closest('section') as HTMLElement)
+      const found = within(await screen.findByRole('region', { name: 'このノードの応答時間' }))
       expect(await found.findByText('時間ごとの推移')).toBeInTheDocument()
       expect(found.getAllByRole('figure')[0]?.querySelector('figcaption')).toHaveTextContent('ノード内の読み取り')
       expect(found.getAllByText(/上限 100 ミリ秒/)).toHaveLength(1)
