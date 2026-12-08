@@ -169,7 +169,7 @@ def command_run(args: argparse.Namespace) -> int:
     work = Path(args.out).resolve().parent
     config, report_file = work / 'muter.conf.yml', work / 'muter-report.json'
     config.write_text(muter_config(plan.suites))
-    command = [str(Path(args.muter).resolve()), 'run', '--skip-update-check', '--skip-coverage', '-c', str(config), '--files-to-mutate', *plan.files,
+    command = [str(Path(args.muter).resolve()), 'run', '--skip-update-check', '--skip-coverage', '-c', str(config), *[argument for path in plan.files for argument in ('--files-to-mutate', path)],
                '--format', 'json', '--output', str(report_file)]
     started = time.monotonic()
     code, limit_reached = run_muter(command, str(Path(args.repo) / PACKAGE), args.limit)

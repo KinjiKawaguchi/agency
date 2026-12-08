@@ -347,8 +347,9 @@ class Commands(Repository):
         self.assertEqual(code, 0)
         arguments = (muter.parent / 'arguments').read_text().split('\n')
         self.assertEqual(arguments[:5], ['run', '--skip-update-check', '--skip-coverage', '-c', str(out_file.parent.resolve() / 'muter.conf.yml')])
-        self.assertEqual(arguments[5:8], ['--files-to-mutate', 'Sources/A.swift', 'Sources/B.swift'])
-        self.assertEqual(arguments[8:12], ['--format', 'json', '--output', str(out_file.parent.resolve() / 'muter-report.json')])
+        # Muter's option takes one value: each file has the flag before it, as in `--files-to-mutate a --files-to-mutate b` (two values after one flag are an unexpected argument, exit 64).
+        self.assertEqual(arguments[5:9], ['--files-to-mutate', 'Sources/A.swift', '--files-to-mutate', 'Sources/B.swift'])
+        self.assertEqual(arguments[9:13], ['--format', 'json', '--output', str(out_file.parent.resolve() / 'muter-report.json')])
         self.assertEqual((muter.parent / 'configuration').read_text(), AM.muter_config(['ATests', 'BTests']))
         result = json.loads(out_file.read_text())
         self.assertEqual((result['mutants'], result['caught'], result['survived'], result['error']), (5, 1, 1, None))
