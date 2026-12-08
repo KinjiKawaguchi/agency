@@ -118,7 +118,7 @@ class PluginControlsTest {
         compose.onNodeWithTag("plugin-choice-free").performClick()
         compose.onNodeWithTag("plugin-add-submit").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("The answer did not come, so it is not known whether this took effect. The panels are being read again.").assertExists()
+        compose.onNodeWithText("It is not known whether this took effect.").assertExists()
         assertEquals(1, node.ended)
     }
 
@@ -146,7 +146,7 @@ class PluginControlsTest {
         compose.onNodeWithTag("plugin-settings-save").performClick()
         compose.waitForIdle()
         assertTrue(node.sent.isEmpty())
-        compose.onNodeWithText("It was changed somewhere else, so nothing was sent. Open it again and try once more.").assertExists()
+        compose.onNodeWithText("It was changed somewhere else, so please open it again.").assertExists()
         compose.onNodeWithTag("plugin-settings-sheet").assertExists()
     }
 
@@ -168,7 +168,7 @@ class PluginControlsTest {
         compose.onNodeWithTag("plugin-settings-save").performClick()
         compose.waitForIdle()
         assertTrue(node.sent.isEmpty())
-        compose.onNodeWithText("It was changed somewhere else, so nothing was sent. Open it again and try once more.").assertExists()
+        compose.onNodeWithText("It was changed somewhere else, so please open it again.").assertExists()
     }
 
     @Test fun aDetachSendsADeleteAndAFailureIsSaidUnderThePanel() {

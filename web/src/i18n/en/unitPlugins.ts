@@ -28,9 +28,9 @@ export const unitPlugins = {
   /** What the app says of a write it did not send, or whose answer did not come. */
   write: {
     alreadyAttached: 'It is already attached to this unit.',
-    changed: 'It was changed somewhere else, so nothing was sent. Open it again and try once more.',
-    notKnown: 'The answer did not come, so it is not known whether this took effect. The panels are being read again.',
-    notRead: 'The plugins of this unit could not be read just now, so nothing was sent.',
+    changed: 'It was changed somewhere else, so please open it again.',
+    notKnown: 'It is not known whether this took effect.',
+    notRead: 'The plugins of this unit cannot be read just now.',
   },
   panel: {
     kind: 'Plugin',

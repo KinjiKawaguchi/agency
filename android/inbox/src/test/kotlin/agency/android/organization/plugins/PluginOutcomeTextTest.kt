@@ -15,9 +15,9 @@ class PluginOutcomeTextTest {
 
     @Test fun theSentencesTheAppSaysOfAWriteItDidNotSendOrCannotTell() {
         assertEquals("It is already attached to this unit.", say(PluginOutcome.AlreadyAttached))
-        assertEquals("It was changed somewhere else, so nothing was sent. Open it again and try once more.", say(PluginOutcome.Changed))
-        assertEquals("The plugins of this unit could not be read just now, so nothing was sent.", say(PluginOutcome.NotRead))
-        assertEquals("The answer did not come, so it is not known whether this took effect. The panels are being read again.", say(PluginOutcome.NotKnown))
+        assertEquals("It was changed somewhere else, so please open it again.", say(PluginOutcome.Changed))
+        assertEquals("The plugins of this unit cannot be read just now.", say(PluginOutcome.NotRead))
+        assertEquals("It is not known whether this took effect.", say(PluginOutcome.NotKnown))
     }
 
     @Test fun aFailureIsTheScreensSentenceThenWhatHappenedInTheWebsWords() {

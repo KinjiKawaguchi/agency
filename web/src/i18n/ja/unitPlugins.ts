@@ -22,9 +22,9 @@ export const unitPlugins: Messages['unitPlugins'] = {
   },
   write: {
     alreadyAttached: 'この単位には、すでに付いています。',
-    changed: 'ほかで変更されたため、何も送りませんでした。開き直して、もう一度試してください。',
-    notKnown: '答えが届かなかったため、反映されたかどうか分かりません。いま、読み直しています。',
-    notRead: 'この単位のプラグインをいま読めないため、何も送りませんでした。',
+    changed: 'ほかで変更されたため、開き直してください。',
+    notKnown: '反映されたかどうか分かりません。',
+    notRead: 'この単位のプラグインを、いま読めません。',
   },
   panel: {
     kind: 'プラグイン',
