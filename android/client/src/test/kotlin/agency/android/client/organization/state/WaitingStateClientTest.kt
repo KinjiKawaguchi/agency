@@ -34,10 +34,17 @@ class WaitingStateClientTest {
             withMine("[\"r-1\", \"r-9\"]"),
             withMine("[\"r-1\", \"r-1\"]"),
             snapshot.replace("\"id\": \"r-2\"", "\"id\": \"r-1\""),
+            withMine("[\"r-1\"]").replace("\"id\": \"r-2\"", "\"id\": \"r-1\""),
             snapshot.replace("\"team\": \"app\",\n    \"work\"", "\"team\": \"site\",\n    \"work\""),
             snapshot.replace("\"org\": \"acme\"", "\"org\": \"elsewhere\""),
             "{}", "[]", "private node text")
         for (text in bad) assertEquals(text, UnitRead.Failed(Failure.INVALID_RESPONSE), Fixture(text).client.waiting("acme", "app"))
+    }
+
+    @Test fun aRequestNamedTwiceIsNotCountedTwiceWhateverTheListOfTheViewersSays() {
+        // Only r-1 is listed as the viewer's, and the view holds it twice: the one thing wrong with the answer is the repeated id.
+        val twice = withMine("[\"r-1\"]").replace("\"id\": \"r-2\"", "\"id\": \"r-1\"")
+        assertEquals(UnitRead.Failed(Failure.INVALID_RESPONSE), Fixture(twice).client.waiting("acme", "app"))
     }
 
     @Test fun theViewResourceIsReadAndItsRefusalIsSharedWithTheAgentsRead() {
