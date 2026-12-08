@@ -60,6 +60,7 @@ internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?
         val reading = nowReadingOf(member, now.agents)
         Text(kindLine(member, reading, words), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (states != null) MemberNow(member, chart.viewer == member.id, chart.units.find { it.id == member.team }?.label, reading, now.flow, words, clock)
+        if (states != null && chart.viewer == member.id) WaitingOnYou(chart, states, words, reads)
         val held = heldReadingOf(member, reading, rememberTasksReading(tasks, chart.org, true, taskAttempt, reads))
         if (states != null && held != null) HeldTasks(chart, member, held, words, { taskAttempt++ }, onOpenTasks)
         Places(chart, member, words, onOpenUnit)
