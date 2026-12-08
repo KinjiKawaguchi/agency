@@ -155,10 +155,9 @@ fn the_words_in_a_talk_box_are_still_there_after_the_sign_in_ended_and_came_back
     }));
     let talk_of = |app: &Entity<AppView>, visual: &mut VisualTestContext| {
         let shown = app.read_with(visual, |app, _| app.shown.clone()).unwrap();
-        let frame = shown
-            .downcast::<FrameView>()
-            .ok()
-            .expect("the signed-in frame");
+        let Ok(frame) = shown.downcast::<FrameView>() else {
+            panic!("the signed-in frame");
+        };
         frame.read_with(visual, |frame, _| frame.talk().clone())
     };
     let place = Place {
