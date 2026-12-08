@@ -2,6 +2,7 @@ package agency.android.organization.plugins
 
 import agency.android.client.organization.OrganizationChart
 import agency.android.client.organization.plugins.*
+import agency.android.client.text.shownLabel
 import agency.android.organization.OrganizationWords
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -20,7 +21,7 @@ import androidx.compose.ui.unit.dp
 internal fun AddPluginDialog(chart: OrganizationChart, org: String, unit: String, controls: PluginControls, words: OrganizationWords, onClose: () -> Unit) {
     val actions = controls.actions
     var chosen by remember { mutableStateOf<String?>(null) }
-    val unitLabel = chart.units.find { it.id == unit }?.label?.let(agency.android.client.text::shownLabel) ?: unit
+    val unitLabel = chart.units.find { it.id == unit }?.label?.let { shownLabel(it) } ?: unit
     fun isTaken(spec: PluginSpec) = UnitRef(org, unit) in spec.attachedTo || controls.panels.any { it.plugin == spec.id && it.unit == unit }
     LaunchedEffect(actions.outcome) { if (actions.outcome == PluginOutcome.Done) { actions.clear(); onClose() } }
     AlertDialog(
