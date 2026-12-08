@@ -2,8 +2,9 @@
 //! The node's child is a reaper (`PR_SET_CHILD_SUBREAPER`): it starts the command in a process group of its own, and
 //! every process the command starts that loses its parent is handed to the reaper rather than to init. When the
 //! command exits, when the node asks the reaper to stop it (TERM: passed on to the command's group, with a grace), or
-//! when the node is gone (the reaper has another parent), the reaper kills its children one generation after another
-//! until it has none, and exits 0 only if the command exited 0.
+//! when the node is gone (the reaper has another parent; no grace then, since no one is left to wait for the command),
+//! the reaper kills its children one generation after another until it has none, and exits 0 only if the command
+//! exited 0.
 //!
 //! The reaper runs between fork and exec of the node's process, so it makes only system calls and allocates nothing.
 //! It closes every descriptor but the standard three before it starts the command, among them its copy of the one
@@ -75,9 +76,10 @@ fn become_reaper(bound: Option<libc::c_int>, node: libc::pid_t) -> io::Result<()
     if unsafe { libc::prctl(libc::PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) } != 0 {
         return Err(io::Error::last_os_error());
     }
-    // A reaper that its command stopped runs again when the node ends: the kernel sends it CONT then, whatever process
-    // it is handed to. Sent early (the node's thread that started it ended first), CONT changes nothing: the reaper
-    // ends what it holds only once its parent is no longer the node.
+    // The kernel sends the reaper CONT when the node ends, whatever process it is handed to: a reaper that its command
+    // stopped runs again, and the reaper, which waits for CONT, looks for the node at once. Sent early (the node's
+    // thread that started it ended first), CONT changes nothing: the reaper ends what it holds only once its parent is
+    // no longer the node, which it also looks for once a second.
     // SAFETY: `prctl` on this process.
     if unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGCONT, 0, 0, 0) } != 0 {
         return Err(io::Error::last_os_error());
@@ -134,7 +136,8 @@ fn can_list_children() -> bool {
 /// The list of the calling thread's children; the reaper has one thread.
 const CHILDREN: &std::ffi::CStr = c"/proc/thread-self/children";
 
-/// Blocks TERM and CHLD, so that the reaper waits for them, and gives the set and the mask before.
+/// Blocks TERM, CHLD and CONT, so that the reaper waits for them, and gives the set and the mask before. A blocked CONT
+/// still runs a stopped reaper again.
 fn blocked() -> io::Result<(libc::sigset_t, libc::sigset_t)> {
     // SAFETY: signal sets are plain data, filled by these calls before they are read.
     unsafe {
@@ -143,6 +146,7 @@ fn blocked() -> io::Result<(libc::sigset_t, libc::sigset_t)> {
         libc::sigemptyset(&raw mut signals);
         libc::sigaddset(&raw mut signals, libc::SIGTERM);
         libc::sigaddset(&raw mut signals, libc::SIGCHLD);
+        libc::sigaddset(&raw mut signals, libc::SIGCONT);
         if libc::sigprocmask(libc::SIG_BLOCK, &raw const signals, &raw mut before) != 0 {
             return Err(io::Error::last_os_error());
         }
@@ -165,14 +169,19 @@ fn as_the_command(before: &libc::sigset_t) -> io::Result<()> {
 }
 
 /// Waits for the command to exit, for TERM, or for the node (`node`) to be gone, then ends everything left; the
-/// reaper's exit code. The node is looked for once a second, so the reaper ends what is left within a second and its
-/// grace of the node's end.
+/// reaper's exit code. The node's end wakes the reaper (its CONT), and the node is also looked for once a second.
 fn reap(command: libc::pid_t, signals: &libc::sigset_t, node: libc::pid_t) -> libc::c_int {
     let status = loop {
         if let Some(status) = reaped_now(command) {
             break Some(status);
         }
-        if waited(signals, 1_000) == Some(libc::SIGTERM) || is_gone(node) {
+        let signal = waited(signals, 1_000);
+        // With the node gone, no one waits for the command's output or its status: the sweep kills what is left at
+        // once, without the grace TERM gives.
+        if is_gone(node) {
+            break None;
+        }
+        if signal == Some(libc::SIGTERM) {
             break termed(command, signals);
         }
     };
