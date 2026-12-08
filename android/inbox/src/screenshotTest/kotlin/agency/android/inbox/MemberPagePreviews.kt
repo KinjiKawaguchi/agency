@@ -60,4 +60,4 @@ private val busyFlow = FlowReading(UnitRead.Ready(ActivityPage("2026-12-08T12:00
     ShowNow(NowReading.Known(builderState), FlowReading(busyFlow.answer, emptyList()))
 @PreviewTest @PhonePreviews @Composable fun MemberNowTeamFailed() =
     ShowNow(NowReading.TeamFailed, FlowReading(UnitRead.Failed(Failure.TRANSPORT), emptyList()))
-@PreviewTest @PhonePreviews @Composable fun MemberNowLoading() = ShowNow(NowReading.Awaiting, FlowReading())
+// No preview of the loading state: its bars are indeterminate, an animation that never goes idle for a screenshot.
