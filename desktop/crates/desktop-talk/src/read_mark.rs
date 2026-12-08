@@ -1,4 +1,5 @@
 use crate::Place;
+use desktop_client::Error;
 use std::collections::HashMap;
 
 /// What the node answered to a read mark.
@@ -14,6 +15,18 @@ pub enum Outcome {
     /// conversation is opened again (`reopened`), never at the next start, so a node that always fails is asked once
     /// for each entry and each opening.
     Failed,
+}
+
+/// What the node's answer to a read mark is to the marks: only a 403 ends them (the account is not the owner), a 404 lets
+/// the entry go, and everything else, a sign-in that is gone (401) included, is a failure that changes nothing here;
+/// the sign-in flow is the page's to start, not this state's.
+pub fn mark_outcome(answer: &Result<(), Error>) -> Outcome {
+    match answer {
+        Ok(()) => Outcome::Marked,
+        Err(Error::NotAdmitted) => Outcome::Refused,
+        Err(Error::Rejected(404)) => Outcome::NotHeld,
+        Err(_) => Outcome::Failed,
+    }
 }
 
 /// When the account's read mark of a conversation moves: to its newest entry, once that entry has been on the screen,
