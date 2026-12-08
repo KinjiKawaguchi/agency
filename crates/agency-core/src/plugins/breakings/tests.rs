@@ -309,6 +309,20 @@ fn an_unnamed_request_that_waited_is_gone_for_the_breaking_and_one_with_no_named
     ));
 }
 
+/// A claimed notice is dropped when the attachment stops naming notify: kept, it would be sent again at its retry
+/// time after the owner took notify off. Only a claimed request is kept, for what the runtime may have filed.
+#[test]
+fn a_claimed_notice_is_gone_once_notify_is_no_longer_named() {
+    let app = rule("app", "outdated");
+    let record = RuleBreakings::default()
+        .observed(&app, RuleState::Broken, &BOTH, at(0))
+        .claimed(&app, Action::Notify, None, at(0))
+        .followed(|_| Some(vec![Action::Request]));
+    let breaking = record.breaking(&app).expect("open for request");
+    assert_eq!(breaking.step(Action::Notify), None, "{breaking:?}");
+    assert_eq!(breaking.step(Action::Request), Some(&Step::Waiting));
+}
+
 #[test]
 fn an_answered_request_is_no_longer_kept_and_the_others_are() {
     let (app, web) = (rule("app", "outdated"), rule("web", "outdated"));
