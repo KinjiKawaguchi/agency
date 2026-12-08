@@ -9,6 +9,9 @@ A changed file `Sources/<module>/.../Foo.swift` of `apple/AgencyKit` is judged b
 declares one, each suite whose body names a type that the file declares (read from the code, not kept by hand; at most MAX_SUITES a file), and the suites that the changed
 test files declare; Muter runs that one filter for every mutant of every judged file (so a mutant of one file may be caught by the suite of
 another that the same change names). A file with no suite of that name, none that names a type of it, and no changed test file to be judged by is not judged, and the summary says so. At most MAX_FILES files are judged; the rest are named.
+A function or property that returns `some View` is left out of the mutation, since Muter cannot build a mutant of one (it puts the mutated and the original body in two branches, whose
+types differ: the build of the package fails and the run ends with no verdict for any file): the run fences each with Muter's `// muter:disable` and `// muter:enable` in the files it
+hands to Muter, puts them back as they were, and the result says how many it left out in each file.
 The run stops at the time limit; the summary then names the files it did not judge. Muter is run with `--skip-coverage`, which leaves one build of the package.
 
 The result document (`result.json`) holds the counts and each survivor, so that the runs of many pull requests can be read by the API, not by eye: `judged`, `suites`,
@@ -19,6 +22,7 @@ changes a constant or the edge of a range, removes a `case` or a `guard`, or doe
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -27,7 +31,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import NamedTuple
+from typing import Iterator, NamedTuple
 
 PACKAGE = 'apple/AgencyKit'
 SOURCE = re.compile(r'^apple/AgencyKit/(Sources/.+\.swift)$')
@@ -37,6 +41,10 @@ MAX_FILES = 12
 MAX_SUITES = 30
 TYPE = re.compile(r'^[ \t]*(?:(?:public|internal|fileprivate|private|final|open)\s+)*(struct|class|enum|actor|protocol|extension)\s+(\w+)', re.MULTILINE)
 LIMIT_SECONDS = 1500
+# A function or a computed property that returns `some View`: its modifiers (attributes too), `func name` or `var name`.
+VIEW_DECLARATION = re.compile(r'^[ \t]*(?:(?:@\w+(?:\([^)\n]*\))?|public|internal|private|fileprivate|open|static|final|override|mutating|nonisolated)\s+)*(func|var)\s+\w+', re.MULTILINE)
+VIEW_RETURN = {'func': re.compile(r'->\s*some\s+View\b'), 'var': re.compile(r':\s*some\s+View\b')}
+NEXT_DECLARATION = re.compile(r'\n[ \t]*(?:func|var|let|struct|class|enum|case|init|extension)\b')
 CAUGHT = 'failed'  # Muter's word for a mutant that made the suite fail
 SURVIVED = 'passed'
 
@@ -109,6 +117,105 @@ def plan_of(changed: list[str], declared: dict[str, list[str]], exercising: dict
     return Plan(files, sorted(suites), not_judged)
 
 
+def find_or_end(text: str, needle: str, start: int) -> int:
+    """The index of the first `needle` from `start`; the length of the text when there is none."""
+    position = text.find(needle, start)
+    return len(text) if position < 0 else position
+
+
+def skip_string(text: str, index: int, quote: str) -> int:
+    """The index after a string literal whose opening quote ends just before `index`; an interpolation is read as code."""
+    while index < len(text):
+        if text.startswith('\\(', index):
+            index = scan(text, index + 2, ')') + 1
+        elif text[index] == '\\':
+            index += 2
+        elif text.startswith(quote, index):
+            return index + len(quote)
+        else:
+            index += 1
+    return len(text)
+
+
+def scan(text: str, index: int, stop: str) -> int:
+    """The index of the first character of `stop` from `index` that is outside brackets, comments and strings; the length of the text when there is none."""
+    depth = 0
+    while index < len(text):
+        character = text[index]
+        if text.startswith('//', index):
+            index = find_or_end(text, '\n', index)
+        elif text.startswith('/*', index):
+            index = find_or_end(text, '*/', index + 2) + 2
+        elif text.startswith('"""', index):
+            index = skip_string(text, index + 3, '"""')
+        elif character == '"':
+            index = skip_string(text, index + 1, '"')
+        elif character in stop and depth == 0:
+            return index
+        else:
+            depth = max(depth + (character in '({[') - (character in ')}]'), 0)
+            index += 1
+    return len(text)
+
+
+def view_spans(text: str) -> list[tuple[int, int]]:
+    """Where the functions and computed properties that return `some View` are in a Swift source: from the first line of each (its attributes included) to the end of its body, in order;
+    one inside another is not named."""
+    spans: list[tuple[int, int]] = []
+    for found in VIEW_DECLARATION.finditer(text):
+        if spans and found.start() in range(*spans[-1]):
+            continue
+        opening = scan(text, found.end(), '{')
+        signature = text[found.start():opening]
+        if opening >= len(text) or not VIEW_RETURN[found.group(1)].search(signature) or NEXT_DECLARATION.search(signature):
+            continue
+        spans.append((found.start(), min(scan(text, opening + 1, '}') + 1, len(text))))
+    return spans
+
+
+def line_end(text: str, index: int) -> int:
+    """The index after the line that holds `index`, and its newline; the length of the text for a last line with none."""
+    return min(find_or_end(text, '\n', index) + 1, len(text))
+
+
+def fence_views(text: str) -> tuple[str, int]:
+    """The source with each function and computed property that returns `some View` between `// muter:disable` and `// muter:enable`, and how many there are.
+
+    Views with nothing but blank lines and comments between them share one fence: an `enable` and a `disable` in the same leading trivia are read one after the other by every
+    node that holds it, so each flips what the one before it set, and the code under them is then mutated or not by the depth of its node."""
+    spans = [(start, line_end(text, end)) for start, end in view_spans(text)]
+    fences: list[tuple[int, int]] = []
+    for start, end in spans:
+        between = text[fences[-1][1]:start] if fences else None
+        if between is not None and all(not line.strip() or line.strip().startswith('//') for line in between.split('\n')):
+            fences[-1] = (fences[-1][0], end)
+        else:
+            fences.append((start, end))
+    for start, end in reversed(fences):
+        indent = text[start:len(text) - len(text[start:].lstrip(' \t'))]
+        text = text[:start] + f'{indent}// muter:disable\n' + text[start:end] + f'{indent}// muter:enable\n' + text[end:]
+    return text, len(spans)
+
+
+@contextlib.contextmanager
+def fenced(package: Path, files: list[str]) -> Iterator[dict[str, int]]:
+    """Fences the views of each file of the package that exists, for the time of the block, and puts the files back as they were. Gives the count of each file that has any."""
+    originals = {path: path.read_bytes() for path in (package / name for name in files) if path.is_file()}
+    counts: dict[str, int] = {}
+    try:
+        for name in files:
+            path = package / name
+            if path in originals:
+                text, count = fence_views(originals[path].decode('utf-8', 'surrogateescape'))
+                if count:
+                    path.write_bytes(text.encode('utf-8', 'surrogateescape'))
+                    counts[name] = count
+        yield counts
+    finally:
+        for path, data in originals.items():
+            path.write_bytes(data)
+
+
 def muter_config(suites: list[str]) -> str:
     return f'executable: /usr/bin/swift\narguments:\n- test\n- --filter\n- {"|".join(suites)}\nexclude: []\nexcludeCalls: []\n'
 
@@ -132,13 +239,14 @@ def summarize(report: dict) -> dict:
     return {'mutants': len(outcomes), 'caught': outcomes.count(CAUGHT), 'survived': len(survivors), 'otherOutcomes': other, 'survivors': survivors}
 
 
-def result_of(plan: Plan, report: dict | None, seconds: int, limit_reached: bool, error: str | None) -> dict:
+def result_of(plan: Plan, report: dict | None, seconds: int, limit_reached: bool, error: str | None, left_out: dict[str, int] | None = None) -> dict:
     counts = summarize(report) if report is not None else {'mutants': 0, 'caught': 0, 'survived': 0, 'otherOutcomes': {}, 'survivors': []}
     not_judged = list(plan.not_judged)
     if report is None and limit_reached:
         not_judged += [{'file': name, 'reason': 'the time limit was reached'} for name in plan.files]
     return {'judged': plan.files if report is not None else [], 'suites': plan.suites, 'notJudged': not_judged, **counts,
-            'seconds': seconds, 'limitReached': limit_reached, 'error': error}
+            'seconds': seconds, 'limitReached': limit_reached, 'error': error,
+            'viewsLeftOut': [{'file': name, 'functions': count} for name, count in sorted((left_out or {}).items())]}
 
 
 def render(result: dict) -> str:
@@ -152,6 +260,9 @@ def render(result: dict) -> str:
                   f'{result["survived"]} survived{other}, in {result["seconds"]} s.', '']
     if result['survivors']:
         lines += ['Mutants no test caught:', ''] + [f'- `{one["file"]}:{one["line"]}` {one["mutant"]}' for one in result['survivors']] + ['']
+    if result['viewsLeftOut']:
+        lines += ['Left out of the mutation (a function that returns `some View`: Muter cannot build a mutant of one):', ''] + [
+            f'- `{one["file"]}`: {one["functions"]}' for one in result['viewsLeftOut']] + ['']
     if result['notJudged']:
         lines += ['Not judged:', ''] + [f'- `{one["file"]}`: {one["reason"]}' for one in result['notJudged']] + ['']
     lines.append('Muter changes a comparison, drops a call with a side effect, changes the logical connectors and swaps a ternary. It does not change a constant or '
@@ -218,11 +329,13 @@ def command_run(args: argparse.Namespace) -> int:
     command = [str(Path(args.muter).resolve()), 'run', '--skip-update-check', '--skip-coverage', '-c', str(config), *[argument for path in plan.files for argument in ('--files-to-mutate', path)],
                '--format', 'json', '--output', str(report_file)]
     started = time.monotonic()
-    code, limit_reached = run_muter(command, str(Path(args.repo) / PACKAGE), args.limit)
+    package = Path(args.repo) / PACKAGE
+    with fenced(package, plan.files) as left_out:
+        code, limit_reached = run_muter(command, str(package), args.limit)
     seconds = round(time.monotonic() - started)
     report = json.loads(report_file.read_text()) if report_file.exists() else None
     error = 'the time limit was reached' if limit_reached else (f'Muter exited with {code} and wrote no report' if report is None else None)
-    return finish(args.out, result_of(plan, report, seconds, limit_reached, error))
+    return finish(args.out, result_of(plan, report, seconds, limit_reached, error, left_out))
 
 
 def main(argv: list[str] | None = None) -> int:

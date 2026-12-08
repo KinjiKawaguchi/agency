@@ -241,6 +241,141 @@ class Summary(unittest.TestCase):
         self.assertIn('- `Sources/A.swift`: the time limit was reached', text)
 
 
+VIEWS = """struct Screen {
+    /// A row.
+    @ViewBuilder
+    private func row(_ count: Int) -> some View {
+        let closing = "}"
+        let counted = "\\(["}"].count)"
+        Text("\\(["}"].count)" + closing + "\\(count > 1 ? "{" : "}")") // }
+    }
+
+    var body: some View {
+        VStack { row(1) }
+    }
+
+    var total: Int { 3 }
+    func plain() -> Int { 1 }
+    let kept: some View = Text("x")
+}
+"""
+
+
+class Views(unittest.TestCase):
+    """A function or a computed property that returns `some View` is fenced from Muter, which cannot build a mutant of one: that is what ended a run with exit 255 (agency#3794)."""
+
+    def test_views_next_to_each_other_share_one_fence_with_their_attributes(self) -> None:
+        text, count = AM.fence_views(VIEWS)
+        self.assertEqual(count, 2)
+        self.assertEqual((text.count('// muter:disable'), text.count('// muter:enable')), (1, 1))
+        lines = text.split('\n')
+        self.assertEqual(lines[lines.index('    @ViewBuilder') - 1], '    // muter:disable')
+        self.assertIn('    var body: some View {\n        VStack { row(1) }\n    }\n    // muter:enable\n\n    var total: Int { 3 }', text)
+        self.assertIn('    // muter:enable\n\n    var total: Int { 3 }\n    func plain() -> Int { 1 }\n    let kept: some View = Text("x")\n}', text)
+
+    def test_views_with_code_between_them_have_a_fence_each(self) -> None:
+        source = 'struct A {\n    var a: some View { Text("a") }\n    func plain() -> Int { 1 }\n    var b: some View { Text("b") }\n}\n'
+        text, count = AM.fence_views(source)
+        self.assertEqual(count, 2)
+        self.assertEqual(text, 'struct A {\n    // muter:disable\n    var a: some View { Text("a") }\n    // muter:enable\n    func plain() -> Int { 1 }\n'
+                               '    // muter:disable\n    var b: some View { Text("b") }\n    // muter:enable\n}\n')
+
+    def test_a_comment_between_two_views_does_not_part_their_fence(self) -> None:
+        source = 'struct A {\n    var a: some View { Text("a") }\n\n    /// The other.\n    var b: some View { Text("b") }\n}\n'
+        text, _ = AM.fence_views(source)
+        self.assertEqual((text.count('// muter:disable'), text.count('// muter:enable')), (1, 1))
+
+    def test_find_or_end_gives_the_length_of_the_text_when_there_is_none(self) -> None:
+        self.assertEqual((AM.find_or_end('\nx', '\n', 0), AM.find_or_end('ab\n', '\n', 0), AM.find_or_end('ab', '\n', 0)), (0, 2, 2))
+
+    def test_a_line_ends_after_its_newline_or_with_the_text(self) -> None:
+        self.assertEqual((AM.line_end('a\nb', 0), AM.line_end('a\nb', 2), AM.line_end('a\n', 1), AM.line_end('ab', 0)), (2, 3, 2, 2))
+
+    def test_a_string_ends_at_its_closing_quote_and_an_escape_does_not_close_it(self) -> None:
+        self.assertEqual(AM.skip_string('abc', 0, '"'), 3, 'an unterminated one ends with the text')
+        self.assertEqual(AM.skip_string('ab" tail', 0, '"'), 3)
+        self.assertEqual(AM.skip_string('\\n" tail', 0, '"'), 3, 'an escape takes the character after it')
+        self.assertEqual(AM.skip_string('\\"x" tail', 0, '"'), 4)
+        self.assertEqual(AM.skip_string('a"""b', 0, '"""'), 4, 'a triple quote closes a multi-line one')
+
+    def test_an_interpolation_in_a_string_is_code(self) -> None:
+        self.assertEqual(AM.skip_string('\\()" tail', 0, '"'), 4, 'an empty one')
+        self.assertEqual(AM.skip_string('\\(["}"].count)" tail', 0, '"'), 15, 'a string in it with a brace')
+        self.assertEqual(AM.skip_string('\\(f(")"))" tail', 0, '"'), 10, 'a bracket in a string in it')
+
+    def test_a_scan_stops_at_the_first_character_of_the_stop_set_outside_brackets_comments_and_strings(self) -> None:
+        self.assertEqual(AM.scan('abc', 0, ')'), 3, 'none: the length of the text')
+        self.assertEqual(AM.scan('a)b', 0, ')'), 1)
+        self.assertEqual(AM.scan('(a)b)', 0, ')'), 4, 'a bracket opened and closed is passed over')
+        self.assertEqual(AM.scan('{)}x)', 0, ')'), 4, 'a bracket of another kind opens too')
+        self.assertEqual(AM.scan('x, y', 0, ',;'), 1, 'any character of the set')
+        self.assertEqual(AM.scan(')))', 0, ')'), 0, 'depth never goes below nought')
+        self.assertEqual(AM.scan('} )', 1, ')'), 2, 'from the index given')
+
+    def test_a_scan_passes_over_comments_and_strings(self) -> None:
+        self.assertEqual(AM.scan('// )\n)', 0, ')'), 5, 'a line comment ends at its line')
+        self.assertEqual(AM.scan('// )', 0, ')'), 4, 'or with the text')
+        self.assertEqual(AM.scan('/* ) */)', 0, ')'), 7, 'a block comment')
+        self.assertEqual(AM.scan('/**/)', 0, ')'), 4, 'one with nothing in it')
+        self.assertEqual(AM.scan('/*/ ) */ )', 0, ')'), 9, 'the slash after the star does not close it')
+        self.assertEqual(AM.scan('/* )', 0, ')'), 4, 'an unterminated one ends with the text')
+        self.assertEqual(AM.scan('")" )', 0, ')'), 4, 'a string')
+        self.assertEqual(AM.scan('"" )', 0, ')'), 3, 'an empty one')
+        self.assertEqual(AM.scan('""")""" )', 0, ')'), 8, 'a multi-line one')
+        self.assertEqual(AM.scan('"""""" )', 0, ')'), 7, 'an empty multi-line one')
+
+    def test_the_span_of_a_view_ends_after_its_closing_brace(self) -> None:
+        source = 'struct A {\n    var a: some View { Text("a") }\n}\n'
+        (start, end), = AM.view_spans(source)
+        self.assertEqual((source[start:end], start), ('    var a: some View { Text("a") }', source.index('    var a')))
+        self.assertEqual(AM.view_spans('var a: some View {}'), [(0, 19)], 'a body that ends the text')
+
+    def test_a_view_with_an_empty_body_is_fenced_and_one_with_no_body_is_not(self) -> None:
+        self.assertEqual(AM.fence_views('struct A {\n    var a: some View {}\n}\n'), ('struct A {\n    // muter:disable\n    var a: some View {}\n    // muter:enable\n}\n', 1))
+        self.assertEqual(AM.fence_views('var a: some View'), ('var a: some View', 0))
+        self.assertEqual(AM.fence_views('var a: some View {}'), ('// muter:disable\nvar a: some View {}// muter:enable\n', 1))
+
+    def test_a_brace_in_a_string_or_a_comment_does_not_end_the_body(self) -> None:
+        text, _ = AM.fence_views(VIEWS)
+        body = text[text.index('private func row'):text.index('// muter:enable')]
+        self.assertIn('Text("\\(["}"].count)" + closing + "\\(count > 1 ? "{" : "}")") // }', body)
+        self.assertTrue(body.rstrip().endswith('}'))
+
+    def test_a_source_with_no_view_is_not_changed(self) -> None:
+        source = 'struct A {\n    func f() -> Int { 1 }\n    var g: Int { 2 }\n    func h(_ content: some View) -> Int { 3 }\n    var pending: some View\n    func after() -> Int { 4 }\n}\n'
+        self.assertEqual(AM.fence_views(source), (source, 0))
+
+    def test_a_view_inside_another_is_not_fenced_twice(self) -> None:
+        source = 'struct A {\n    var body: some View {\n        func inner() -> some View { Text("x") }\n        return inner()\n    }\n}\n'
+        text, count = AM.fence_views(source)
+        self.assertEqual((count, text.count('// muter:disable')), (1, 1))
+
+    def test_the_files_are_fenced_for_the_block_and_put_back_after_it(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            package = Path(directory)
+            (package / 'Sources').mkdir()
+            (package / 'Sources' / 'A.swift').write_text(VIEWS)
+            (package / 'Sources' / 'B.swift').write_text('struct B {}\n')
+            with AM.fenced(package, ['Sources/A.swift', 'Sources/B.swift', 'Sources/Gone.swift']) as counts:
+                self.assertEqual(counts, {'Sources/A.swift': 2})
+                self.assertIn('// muter:disable', (package / 'Sources' / 'A.swift').read_text())
+                self.assertEqual((package / 'Sources' / 'B.swift').read_text(), 'struct B {}\n')
+            self.assertEqual((package / 'Sources' / 'A.swift').read_text(), VIEWS)
+
+    def test_the_files_are_put_back_when_the_block_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'A.swift'
+            path.write_text(VIEWS)
+            with self.assertRaises(RuntimeError), AM.fenced(Path(directory), ['A.swift']):
+                raise RuntimeError('muter')
+            self.assertEqual(path.read_text(), VIEWS)
+
+    def test_the_summary_names_the_views_left_out_of_each_file(self) -> None:
+        result = AM.result_of(AM.Plan(['Sources/A.swift'], ['ATests'], []), {'fileReports': []}, 5, False, None, {'Sources/B.swift': 3, 'Sources/A.swift': 1})
+        self.assertEqual(result['viewsLeftOut'], [{'file': 'Sources/A.swift', 'functions': 1}, {'file': 'Sources/B.swift', 'functions': 3}])
+        self.assertIn('Left out of the mutation (a function that returns `some View`: Muter cannot build a mutant of one):\n\n- `Sources/A.swift`: 1\n- `Sources/B.swift`: 3', AM.render(result))
+        self.assertNotIn('Left out of the mutation', AM.render(AM.result_of(AM.Plan(['Sources/A.swift'], ['ATests'], []), {'fileReports': []}, 5, False, None)))
+
 def git(repo: Path, *args: str) -> None:
     subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', *args], check=True, capture_output=True)
 
@@ -437,6 +572,20 @@ class Commands(Repository):
         self.assertEqual(result['notJudged'], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'}])
         self.assertIn('- `Sources/C.swift`: no suite named CTests', text)
         self.assertFalse((self.repo / 'muter.conf.yml').exists())
+
+    def test_a_run_gives_muter_the_file_with_its_views_fenced_and_puts_it_back(self) -> None:
+        script = FAKE.replace('exit "$(cat', 'cat "Sources/A.swift" > "$(dirname "$0")/seen"\nexit "$(cat', 1)
+        muter = self.fake_muter(REPORT, script=script)
+        plan = self.plan_file(['Sources/A.swift'], ['ATests'])
+        (self.repo / AM.PACKAGE / 'Sources').mkdir()
+        source = self.repo / AM.PACKAGE / 'Sources' / 'A.swift'
+        source.write_text(VIEWS)
+        code, text = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(self.repo / 'result.json'))
+        self.assertEqual(code, 0)
+        self.assertEqual((muter.parent / 'seen').read_text(), AM.fence_views(VIEWS)[0])
+        self.assertEqual(source.read_text(), VIEWS)
+        self.assertEqual(json.loads((self.repo / 'result.json').read_text())['viewsLeftOut'], [{'file': 'Sources/A.swift', 'functions': 2}])
+        self.assertIn('- `Sources/A.swift`: 2', text)
 
     def test_a_run_of_muter_that_writes_no_report_fails(self) -> None:
         muter = self.fake_muter(None, code=3)
