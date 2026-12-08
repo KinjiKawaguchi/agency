@@ -3,10 +3,10 @@ use super::TalkView;
 use desktop_client::talk::{Agent, ConversationList};
 use desktop_components::{FilterBar, Prose};
 use desktop_talk::{
-    AgentFilter, filter_agents, last_line, state_words, summary, team_choices, unread_badge,
+    AgentFilter, Place, filter_agents, last_line, state_words, summary, team_choices, unread_badge,
 };
 use desktop_words::integer;
-use gpui::{AnyElement, Div, FontWeight, SharedString, div, prelude::*};
+use gpui::{AnyElement, Div, FontWeight, SharedString, Stateful, div, prelude::*};
 use gpui_component::{ActiveTheme, Selectable, button::*, input::Input};
 
 fn system_millis() -> i64 {
@@ -191,12 +191,19 @@ impl TalkView {
             .into_any_element()
     }
 
-    fn row(&self, index: usize, agent: &Agent, now: i64, cx: &Context<Self>) -> Div {
+    fn row(&self, index: usize, agent: &Agent, now: i64, cx: &Context<Self>) -> Stateful<Div> {
         let words = self.words;
+        let place = Place::of(agent);
+        let label = agent.label.clone();
         let last = last_line(agent, words, now);
         let muted = cx.theme().muted_foreground;
         div()
+            .id(("talk-row", index))
             .debug_selector(move || format!("talk-row-{index}"))
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.open_conversation(place.clone(), label.clone(), cx);
+            }))
             .flex()
             .flex_col()
             .gap_1()

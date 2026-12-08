@@ -1,4 +1,5 @@
-use super::{TalkRead, TalkView};
+use super::{ConversationOpener, ConversationRead, TalkRead, TalkView, no_conversation};
+use crate::inbox::SignInGone;
 use desktop_client::{
     Error,
     talk::{
@@ -106,7 +107,8 @@ fn open_with(cx: &mut TestAppContext, first: Answer, is_unanswered: bool) -> Har
     let account = AccountKey::new("http://127.0.0.1:4711", "alice").unwrap();
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let talk = cx.new(|cx| TalkView::new(account, read, Words::English, window, cx));
+        let talk = cx
+            .new(|cx| TalkView::new(account, read, no_conversation(), Words::English, window, cx));
         if is_unanswered {
             // The read is dropped before it can answer: the page is seen as it is while the node has not.
             talk.update(cx, |talk, _| talk.task = None);
@@ -338,4 +340,174 @@ fn the_search_takes_no_more_than_160_characters(cx: &mut TestAppContext) {
     assert_eq!(talk.query().chars().count(), 160, "the last one it takes");
     talk.visual.simulate_input("a");
     assert_eq!(talk.query().chars().count(), 160, "one more is not taken");
+}
+
+/// A talk page whose list is `list` and whose conversations are the one `conversation` gives.
+fn open_opening(
+    cx: &mut TestAppContext,
+    list: Answer,
+    (opened, list_reads): (
+        Arc<std::sync::atomic::AtomicUsize>,
+        Arc<std::sync::atomic::AtomicUsize>,
+    ),
+    conversation: Result<Option<desktop_client::talk::Conversation>, Error>,
+) -> (Entity<TalkView>, &mut VisualTestContext) {
+    cx.update(gpui_component::init);
+    let read: TalkRead = Arc::new(move || {
+        list_reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        list.clone()
+    });
+    let opener: ConversationOpener = Arc::new(move |place| {
+        assert_eq!((place.org.as_str(), place.team.as_str()), ("acme", "app"));
+        opened.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let answer = conversation.clone();
+        let read: ConversationRead = Arc::new(move || answer.clone());
+        read
+    });
+    let account = AccountKey::new("http://127.0.0.1:4711", "alice").unwrap();
+    let mut view = None;
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let talk = cx.new(|cx| TalkView::new(account, read, opener, Words::English, window, cx));
+        view = Some(talk.clone());
+        Root::new(talk, window, cx)
+    });
+    visual.run_until_parked();
+    (view.unwrap(), visual)
+}
+
+fn click(visual: &mut VisualTestContext, selector: &'static str) {
+    visual.run_until_parked();
+    let bounds = visual.debug_bounds(selector).expect(selector);
+    visual.simulate_click(bounds.center(), Modifiers::default());
+    visual.run_until_parked();
+}
+
+#[gpui::test]
+fn a_row_opens_its_conversation_in_place_of_the_list_and_back_returns_to_a_list_read_again(
+    cx: &mut TestAppContext,
+) {
+    let opened = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let list_reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let (reads, listed) = (opened.clone(), list_reads.clone());
+    let (talk, visual) = open_opening(
+        cx,
+        list(
+            vec![
+                agent("app", "Lead", Some(2), false),
+                agent("web", "Designer", None, false),
+            ],
+            &[],
+        ),
+        (opened, list_reads),
+        Ok(Some(conversation_of("Lead"))),
+    );
+    assert_eq!(listed.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert!(visual.debug_bounds("conversation-page").is_none());
+    click(visual, "talk-row-0");
+    assert_eq!(reads.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert!(talk.read_with(visual, |talk, _| talk.open.is_some()));
+    assert!(visual.debug_bounds("conversation-page").is_some());
+    click(visual, "conversation-back");
+    assert!(talk.read_with(visual, |talk, _| talk.open.is_none()));
+    assert_eq!(
+        listed.load(std::sync::atomic::Ordering::SeqCst),
+        2,
+        "the list is read again"
+    );
+}
+
+#[gpui::test]
+fn a_conversation_that_finds_the_sign_in_gone_tells_the_app_through_the_talk_page(
+    cx: &mut TestAppContext,
+) {
+    let opened = (
+        Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+        Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+    );
+    let gone = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = gone.clone();
+    let (talk, visual) = open_opening(
+        cx,
+        list(vec![agent("app", "Lead", None, false)], &[]),
+        opened,
+        Err(Error::Redirect),
+    );
+    visual.update(|_, cx| {
+        cx.subscribe(&talk, move |_, _: &SignInGone, _| {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        })
+        .detach();
+    });
+    click(visual, "talk-row-0");
+    assert_eq!(gone.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[gpui::test]
+fn a_conversation_is_closed_when_the_node_stops_having_talk_for_the_account(
+    cx: &mut TestAppContext,
+) {
+    cx.update(gpui_component::init);
+    let answer = Arc::new(Mutex::new(list(
+        vec![agent("app", "Lead", None, false)],
+        &[],
+    )));
+    let shared = answer.clone();
+    let read: TalkRead = Arc::new(move || shared.lock().unwrap().clone());
+    let opener: ConversationOpener = Arc::new(|_| Arc::new(|| Ok(Some(conversation_of("Lead")))));
+    let account = AccountKey::new("http://127.0.0.1:4711", "alice").unwrap();
+    let mut view = None;
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let talk = cx.new(|cx| TalkView::new(account, read, opener, Words::English, window, cx));
+        view = Some(talk.clone());
+        Root::new(talk, window, cx)
+    });
+    let talk = view.unwrap();
+    visual.run_until_parked();
+    click(visual, "talk-row-0");
+    assert!(talk.read_with(visual, |talk, _| talk.open.is_some()));
+    *answer.lock().unwrap() = Err(Error::NotAdmitted);
+    talk.update(visual, |talk, cx| talk.refresh(cx));
+    visual.run_until_parked();
+    assert!(talk.read_with(visual, |talk, _| talk.open.is_none()));
+}
+
+/// Leaving the conversation ends its reads: back, or another page of the rail.
+#[gpui::test]
+fn a_conversation_left_is_not_read_again(cx: &mut TestAppContext) {
+    let opened = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let list_reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let reads = opened.clone();
+    let (_talk, visual) = open_opening(
+        cx,
+        list(vec![agent("app", "Lead", Some(2), false)], &[]),
+        (opened, list_reads),
+        Ok(Some(conversation_of("Lead"))),
+    );
+    click(visual, "talk-row-0");
+    assert_eq!(reads.load(std::sync::atomic::Ordering::SeqCst), 1);
+    click(visual, "conversation-back");
+    visual
+        .executor()
+        .advance_clock(std::time::Duration::from_secs(60));
+    visual.run_until_parked();
+    assert_eq!(
+        reads.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "no read after back"
+    );
+}
+
+fn conversation_of(label: &str) -> desktop_client::talk::Conversation {
+    desktop_client::talk::Conversation {
+        org: "acme".into(),
+        team: "app".into(),
+        team_label: "APP".into(),
+        talk_with: TalkWith::new(&label.to_lowercase()).unwrap(),
+        label: label.into(),
+        state: None,
+        read_at: Some("2026-12-07T09:00:00Z".into()),
+        is_awaiting_reply: false,
+        has_stopped_asking: false,
+        entries: vec![],
+    }
 }
