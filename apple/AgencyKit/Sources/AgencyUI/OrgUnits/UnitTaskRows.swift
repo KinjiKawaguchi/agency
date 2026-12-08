@@ -147,6 +147,7 @@ private struct ProjectRow: View {
         .padding(.horizontal, Theme.rowInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .opensProject(project)
     }
 }
 #endif

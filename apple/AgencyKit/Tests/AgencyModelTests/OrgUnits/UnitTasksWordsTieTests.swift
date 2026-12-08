@@ -49,6 +49,8 @@ struct UnitTasksWordsTieTests {
             ("detail.state", [], W.state), ("detail.priority", [], W.priority), ("detail.assignee", [], W.assignee), ("detail.project", [], W.project), ("detail.none", [], W.none),
             ("detail.team", [], W.team), ("detail.points", [], W.points), ("detail.pullRequests", [], W.pullRequests), ("detail.openPullRequests", ["3"], W.openPullRequests("3")),
             ("detail.noPullRequests", [], W.noPullRequests), ("detail.cannotChange", [], W.cannotChange), ("detail.clear", [], W.clear), ("detail.clearToProject", [], W.clearToProject), ("detail.notHandedOut", [], W.notHandedOut), ("detail.effectiveFromProject", ["高"], W.effectiveFromProject("高")),
+            ("detail.lead", [], W.lead), ("detail.progress", ["1", "3"], W.progress("1", "3")), ("detail.progressEnd", ["3"], W.progressEnd("3")),
+            ("detail.tally", ["1", "2"], W.tally("1", "2")), ("detail.noTasks", [], W.noTasks),
         ]
         return list
     }
