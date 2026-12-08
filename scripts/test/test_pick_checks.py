@@ -150,16 +150,9 @@ EXAMPLES = {
 }
 
 
-# Models of spec/ that scripts/ci/check_tla.py does not run yet (agency#3718): their code picks `proofs`, which checks nothing of them.
-NOT_IN_MODELS = frozenset({'desktop-deciding'})
-
-
 def proofs_areas_of(model):
     """The areas that run the shards of check_tla.py the configurations of a model of spec/ are in: `proofs` for the shard `others`, `proofs-rules` for the two legs of the rule model."""
     configs = [config for directory, _, config in CHECK_TLA.MODELS if directory.split('/')[0] == model]
-    if model in NOT_IN_MODELS:
-        assert not configs, f'{model} is in MODELS of check_tla.py now: take it out of NOT_IN_MODELS'
-        return set()
     assert configs, f'{model} has no configuration in MODELS of check_tla.py'
     return {'proofs-rules' if config in CHECK_TLA.SEPARATE.values() else 'proofs' for config in configs}
 
