@@ -3,8 +3,7 @@ use super::TalkView;
 use desktop_client::talk::{Agent, ConversationList};
 use desktop_components::{FilterBar, Prose};
 use desktop_talk::{
-    AgentFilter, counts, filter_agents, last_line, state_words, team_choices, total_unread,
-    unread_badge,
+    AgentFilter, filter_agents, last_line, state_words, summary, team_choices, unread_badge,
 };
 use desktop_words::integer;
 use gpui::{AnyElement, Div, FontWeight, SharedString, div, prelude::*};
@@ -85,10 +84,7 @@ impl TalkView {
     /// What is counted: the agents and the conversations waiting for a reply, those the filter leaves, and the replies
     /// the node says are new, only when it gave every count.
     fn summary(&self, list: &ConversationList, shown: &[&Agent], cx: &Context<Self>) -> Div {
-        let counted = counts(shown.iter().copied());
-        let unread = total_unread(list)
-            .filter(|count| *count > 0)
-            .and_then(|count| usize::try_from(count).ok());
+        let counted = summary(self.words, list, shown);
         div()
             .debug_selector(|| "talk-counts".into())
             .flex()
@@ -96,15 +92,15 @@ impl TalkView {
             .gap_3()
             .text_xs()
             .text_color(cx.theme().muted_foreground)
-            .child(self.words.talk_agents(counted.agents))
-            .when_some(unread, |el, count| {
+            .child(counted.agents)
+            .when_some(counted.new_replies, |el, said| {
                 el.child(
                     div()
                         .debug_selector(|| "talk-unread-total".into())
-                        .child(self.words.new_replies(count)),
+                        .child(said),
                 )
             })
-            .child(self.words.talk_waiting(counted.waiting))
+            .child(counted.waiting)
     }
 
     fn choices(&self, list: &ConversationList, cx: &mut Context<Self>) -> Div {
@@ -218,11 +214,18 @@ impl TalkView {
                             .child(Prose::new(agent.label.clone())),
                     )
                     .when_some(state_words(agent.state, words), |el, state| {
-                        el.child(div().text_xs().text_color(muted).child(state))
+                        el.child(
+                            div()
+                                .debug_selector(move || format!("talk-row-{index}-state"))
+                                .text_xs()
+                                .text_color(muted)
+                                .child(state),
+                        )
                     })
                     .when(agent.is_awaiting_reply, |el| {
                         el.child(
                             div()
+                                .debug_selector(move || format!("talk-row-{index}-awaiting"))
                                 .text_xs()
                                 .text_color(muted)
                                 .child(words.talk_awaiting_reply()),
@@ -249,11 +252,19 @@ impl TalkView {
             )
             .child(match last {
                 Some(last) => div()
+                    .debug_selector(move || format!("talk-row-{index}-last"))
                     .text_xs()
                     .text_color(muted)
                     .child(last.said)
-                    .when_some(last.text, |el, text| el.child(Prose::new(text.to_owned()))),
+                    .when_some(last.text, |el, text| {
+                        el.child(
+                            div()
+                                .debug_selector(move || format!("talk-row-{index}-last-text"))
+                                .child(Prose::new(text.to_owned())),
+                        )
+                    }),
                 None => div()
+                    .debug_selector(move || format!("talk-row-{index}-nothing"))
                     .text_xs()
                     .text_color(muted)
                     .child(words.talk_no_conversation()),

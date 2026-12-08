@@ -3,7 +3,7 @@ mod support;
 use desktop_client::talk::AgentState;
 use desktop_client::talk::{Custody, LastEntry, LastKind};
 use desktop_inbox::{Failure, utc_millis};
-use desktop_talk::{Access, Page, last_line, pages, state_words, unread_badge};
+use desktop_talk::{Access, Page, last_line, pages, state_words, summary, unread_badge};
 use desktop_words::Words;
 use support::{agent, list};
 
@@ -120,4 +120,36 @@ fn the_rail_has_talk_only_when_the_node_has_said_it_has() {
     ] {
         assert_eq!(pages(&access), [Page::Inbox]);
     }
+}
+
+#[test]
+fn the_head_counts_what_the_filter_leaves_and_the_new_replies_of_the_whole_list() {
+    let mut waiting = agent("acme", "app", "App", "lead", "Lead");
+    waiting.is_awaiting_reply = true;
+    waiting.unread = Some(2);
+    let mut other = agent("acme", "app", "App", "coder", "Coder");
+    other.unread = Some(1);
+    let answer = list(vec![waiting.clone(), other.clone()]);
+    let all = summary(Words::English, &answer, &[&waiting, &other]);
+    assert_eq!(all.agents, "2 agents");
+    assert_eq!(all.waiting, "1 conversation is waiting for a reply");
+    assert_eq!(all.new_replies.as_deref(), Some("3 new replies"));
+    let one = summary(Words::English, &answer, &[&other]);
+    assert_eq!(
+        (one.agents.as_str(), one.waiting.as_str()),
+        ("1 agent", "0 conversations are waiting for a reply")
+    );
+    assert_eq!(
+        one.new_replies.as_deref(),
+        Some("3 new replies"),
+        "the whole list, not what a search leaves"
+    );
+    other.unread = None;
+    let partial = list(vec![waiting.clone(), other.clone()]);
+    assert_eq!(
+        summary(Words::English, &partial, &[&waiting]).new_replies,
+        None
+    );
+    let none = list(vec![]);
+    assert_eq!(summary(Words::English, &none, &[]).new_replies, None);
 }

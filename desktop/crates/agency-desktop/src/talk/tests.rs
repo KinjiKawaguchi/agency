@@ -1,11 +1,14 @@
 use super::{TalkRead, TalkView};
 use desktop_client::{
     Error,
-    talk::{Agent, ConversationList, Custody, TalkWith, UnreadTeam},
+    talk::{
+        Agent, AgentState, ConversationList, Custody, LastEntry, LastKind, TalkWith, UnreadTeam,
+    },
 };
 use desktop_inbox::AccountKey;
+use desktop_inbox::Failure;
 use desktop_words::Words;
-use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext, point, px, size};
+use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::Root;
 use std::sync::{Arc, Mutex};
 
@@ -68,6 +71,15 @@ impl Harness<'_> {
             search.update(cx, |input, cx| input.set_value(text, window, cx));
         });
         self.visual.run_until_parked();
+    }
+
+    fn is_choosing(&mut self) -> bool {
+        self.view.read_with(self.visual, |view, _| view.is_choosing)
+    }
+
+    fn query(&mut self) -> String {
+        self.view
+            .read_with(self.visual, |view, _| view.filter.query.clone())
     }
 
     fn height_of(&mut self, selector: &'static str) -> f32 {
@@ -158,6 +170,10 @@ fn the_total_of_new_replies_is_said_when_every_agent_gave_a_count(cx: &mut TestA
 fn a_node_that_has_no_agent_says_so_only_when_every_team_was_read(cx: &mut TestAppContext) {
     let mut talk = open(cx, list(vec![], &[]));
     assert!(talk.is_drawn("talk-empty"));
+    assert!(
+        !talk.is_drawn("talk-counts") && !talk.is_drawn("talk-search"),
+        "no head for no agent"
+    );
     assert!(!talk.is_drawn("talk-missing"));
     let mut talk = open(cx, list(vec![], &[("acme", "app")]));
     assert!(talk.is_drawn("talk-missing"));
@@ -184,6 +200,10 @@ fn the_words_typed_narrow_the_rows_and_a_match_of_none_says_so(cx: &mut TestAppC
     talk.type_in_search("lead");
     assert!(talk.height_of("talk-rows") < all, "one row of three");
     assert!(talk.is_drawn("talk-remove-query"));
+    talk.click("talk-remove-query");
+    assert_eq!(talk.query(), "", "the chip takes the words off");
+    assert_eq!(talk.height_of("talk-rows"), all);
+    talk.type_in_search("lead");
     assert!(!talk.is_drawn("talk-no-match"));
     talk.type_in_search("nobody");
     assert!(talk.is_drawn("talk-no-match"));
@@ -193,8 +213,13 @@ fn the_words_typed_narrow_the_rows_and_a_match_of_none_says_so(cx: &mut TestAppC
 fn a_chosen_team_narrows_the_rows_and_comes_off_by_its_chip(cx: &mut TestAppContext) {
     let mut talk = open(cx, three());
     let all = talk.height_of("talk-rows");
+    assert!(!talk.is_drawn("talk-choices"), "closed until asked for");
     talk.click("talk-teams-trigger");
     assert!(talk.is_drawn("talk-choices"));
+    assert!(talk.is_choosing());
+    talk.click("talk-teams-trigger");
+    assert!(!talk.is_choosing(), "the same button closes it");
+    talk.click("talk-teams-trigger");
     talk.click("talk-team-1");
     assert!(
         talk.height_of("talk-rows") < all,
@@ -225,5 +250,76 @@ fn nothing_is_drawn_of_the_agents_before_the_node_has_answered(cx: &mut TestAppC
     assert!(
         talk.is_drawn("talk-rows"),
         "and the agents come with the answer"
+    );
+}
+
+fn detailed() -> Answer {
+    let mut lead = agent("app", "Lead", None, true);
+    lead.state = Some(AgentState::Working);
+    lead.last = Some(LastEntry {
+        at: "2026-11-29T12:05:00Z".into(),
+        kind: LastKind::Reply,
+        text: Some("Done.".into()),
+    });
+    let mut held = agent("app", "Coder", None, false);
+    held.state = Some(AgentState::Unknown);
+    held.last = Some(LastEntry {
+        at: "2026-11-29T12:05:00Z".into(),
+        kind: LastKind::Held,
+        text: None,
+    });
+    list(vec![lead, held, agent("web", "Writer", None, false)], &[])
+}
+
+#[gpui::test]
+fn a_row_says_what_the_agent_does_and_what_was_last_said_and_nothing_it_was_not_told(
+    cx: &mut TestAppContext,
+) {
+    let mut talk = open(cx, detailed());
+    assert!(talk.is_drawn("talk-row-0-state") && talk.is_drawn("talk-row-0-awaiting"));
+    assert!(talk.is_drawn("talk-row-0-last") && talk.is_drawn("talk-row-0-last-text"));
+    assert!(!talk.is_drawn("talk-row-0-nothing"));
+    assert!(
+        talk.is_drawn("talk-row-1-last"),
+        "a held reply has its time"
+    );
+    assert!(
+        !talk.is_drawn("talk-row-1-last-text"),
+        "and none of its words"
+    );
+    assert!(
+        !talk.is_drawn("talk-row-1-state"),
+        "a state the team did not give is not idle"
+    );
+    assert!(!talk.is_drawn("talk-row-1-awaiting"));
+    assert!(talk.is_drawn("talk-row-2-nothing"));
+    assert!(!talk.is_drawn("talk-row-2-last"));
+}
+
+#[test]
+fn each_failure_has_its_own_words_in_each_language() {
+    use super::status::failure_line;
+    for words in [Words::English, Words::Japanese] {
+        let lines: Vec<_> = [
+            Failure::Unreachable,
+            Failure::Refused,
+            Failure::Other,
+            Failure::UpdateApp,
+            Failure::UpdateNode,
+        ]
+        .map(|failure| failure_line(words, failure))
+        .to_vec();
+        for (index, line) in lines.iter().enumerate() {
+            assert!(!line.is_empty());
+            assert!(!lines[..index].contains(line), "{line}");
+        }
+    }
+    assert_eq!(
+        failure_line(Words::English, Failure::Unreachable),
+        "The node cannot be reached. Try again in a moment."
+    );
+    assert_eq!(
+        failure_line(Words::English, Failure::Refused),
+        "The node did not give the answer."
     );
 }
