@@ -164,3 +164,41 @@ async fn a_failed_rule_notice_is_not_sent_again_once_its_rule_is_kept_again() {
     let after = notify_waiting(&alice.node).await.unwrap();
     assert_eq!(after.sent, 0, "the breaking ended");
 }
+
+/// A breaking's notice is news only while its `notify` is claimed: one that still waits (a bound had no room) is told
+/// nothing, and one that was told is not told again even once its key is no longer in the notified list.
+#[tokio::test]
+async fn only_a_claimed_notice_is_news() {
+    let (alice, _dir) = told_of_rules().await;
+    alice.read_plugins().await;
+    let path = alice.data_dir().join("rule-breakings.json");
+    let mut record: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    record["open"][0]["notify"] = json!({ "step": "waiting" });
+    std::fs::write(&path, record.to_string()).unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    assert!(rules_sent(&alice).is_empty(), "a notice that waits");
+    record["open"][0]["notify"] = json!({ "step": "done" });
+    std::fs::write(&path, record.to_string()).unwrap();
+    let notified = alice.data_dir().join("notified.json");
+    let keys: Vec<String> = serde_json::from_str(&std::fs::read_to_string(&notified).unwrap()).unwrap();
+    let others: Vec<String> = keys.into_iter().filter(|key| !key.starts_with("rule/")).collect();
+    std::fs::write(&notified, serde_json::to_string(&others).unwrap()).unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    assert!(rules_sent(&alice).is_empty(), "a notice that was told");
+}
+
+/// The notice carries the unit's label from the definition, and none when the node hides titles.
+#[tokio::test]
+async fn a_rule_notice_carries_the_units_label_unless_titles_are_hidden() {
+    for is_hidden in [false, true] {
+        let (alice, _dir) = told_of_rules().await;
+        alice.node.update_config(|config| config.hide_titles = is_hidden).unwrap();
+        alice.read_plugins().await;
+        notify_waiting(&alice.node).await.unwrap();
+        let sent = rules_sent(&alice);
+        let NoticeKind::Rule { label, .. } = &sent.first().expect("told").1.kind else {
+            panic!("{sent:?}");
+        };
+        assert_eq!(label.is_none(), is_hidden, "{label:?}");
+    }
+}
