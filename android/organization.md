@@ -264,6 +264,14 @@ node filters `personParties` to persons the definition places in the team's unit
 node says, not a fact the home node checked. A page of a person no team names says that the state is shown only when the team gives it, and a person under no
 team reads nothing.
 
-Not here yet: the tasks a member holds, the
-moves of those tasks and the pull requests of the member in the recent activity, what waits for the viewer's answer on the
+The tasks a member holds (the web's `HeldTasks`) come from the tickets of the org, the owner's alone (`UnitPageReads.tasks`, the read the
+タスク tab uses; no new read): a task is the member's when its assignee is exactly the name their team gives them (`AgentState.name`, the node's join),
+in that team's board and no other, so a name that differs in case or in a space is another name and the same name in another team is another member.
+They are listed by project (in the order the node gave them, the tasks in no project last) in the states In progress, Waiting for release and Next, with the
+count of the backlog as one line. A task and that line open the team's page on its タスク tab narrowed to that name. Where the node does not give the
+tickets there is no section at all; until the tickets and the team are read there is a bar; a member no team names is said to have no tasks found, and a team
+that could not be read, or whose board the tickets lack, is not said to hold nothing. The page knows one team of the member (`ChartMember.team`), so
+what the web shows for a member named in several teams is the one team's here.
+
+Not here yet: the moves of those tasks and the pull requests of the member in the recent activity, what waits for the viewer's answer on the
 viewer's own page, and a row of a member in the tree.
