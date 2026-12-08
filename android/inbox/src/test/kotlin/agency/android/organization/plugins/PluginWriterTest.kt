@@ -140,6 +140,15 @@ class PluginWriterTest {
         assertEquals(AttachInput(86_400, listOf("notify"), held.limits, held.settings), node.bodies.single())
     }
 
+    @Test fun aSaveSendsTheOwnersOwnLimitsAndNeverTheLimitInForceOfARule() {
+        val own = held.copy(limits = listOf(PluginLimit("alerts", "7")))
+        val withRule = PluginPanel("p", "Maintenance", "alerts", "app", 3600, PanelState.OK, emptyList(),
+            listOf(PanelRule("alerts", "No alert", RuleState.KEPT, RuleUnit.COUNT, "3", "0")), own)
+        val node = Node(); node.read = ready(withRule)
+        assertEquals(PluginOutcome.Done, node.writer().save("p", SettingsDraft(own, 86_400, true)))
+        assertEquals(listOf(PluginLimit("alerts", "7")), node.bodies.single().limits)
+    }
+
     @Test fun aDetachIsOneDeleteAndNothingElse() {
         val node = Node(); node.write = PluginWrite.Done(null)
         assertEquals(PluginOutcome.Done, node.writer().detach("p"))
