@@ -6,6 +6,8 @@ import agency.android.client.organization.outcomes.OutcomesRead
 import agency.android.client.reading.Reading
 import agency.android.inbox.InboxTheme
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.text.Normalizer
@@ -27,8 +29,8 @@ class UnitOutcomesPanelTest {
     private fun ready(vararg series: KpiSeries) =
         Reading.Complete(OutcomesRead.Ready(outcomes(*series))) as OutcomesReading
     private fun textOf(tag: String) = Normalizer.normalize(
-        compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
-            ?.joinToString("") { it.text }.orEmpty(), Normalizer.Form.NFKC)
+        compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty(),
+        Normalizer.Form.NFKC)
 
     @Test fun eachKpiSaysWhichWayIsBetterItsLatestNumberAndItsDay() {
         show(ready(*sampleSeries))
