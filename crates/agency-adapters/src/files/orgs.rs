@@ -59,7 +59,7 @@ impl OrgStore for DataDir {
     }
 
     fn lock_versions(&self, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>> {
-        crate::org_versions::lock(&self.dir("orgs"), org, wait)
+        crate::org_versions::lock(&self.dir("orgs"), org, wait, self.2)
     }
 
     fn suspended_unit_keys(&self, org: &Id) -> Result<Vec<Id>> {
