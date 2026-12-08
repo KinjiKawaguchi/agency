@@ -26,18 +26,22 @@ jobs:
       # The build of the package that main last made is kept, so that a pull request builds what it changed and not everything: SwiftPM takes a file with a
       # new modification time for a changed one, and a checkout stamps every file with its own time, so the manifest of main's build (apple/scripts/package-mtimes.sh)
       # gives each file that is the same as main's the time it had there. Only main saves it (the cache action does that); a pull request restores the newest.
-      - name: Name the toolchain and the week of the build that is kept
+      # The key ends with the tree of apple/AgencyKit: each change of the package on main is a new entry (and main_reuse.py runs this job on main until the entry of the tree is
+      # there), so that a pull request restores the build of a base a few commits old. With the week in the key the entry was saved once in a week, and a pull request rebuilt
+      # everything that main had changed since its first run of the week (agency#2400). prune_caches.py keeps the newest entry.
+      - name: Name the toolchain and the tree of the package whose build is kept
         id: build
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           {
             printf 'toolchain=%s\n' "$(swift --version 2>&1 | sha256sum | cut -c1-16)"
-            printf 'week=%s\n' "$(date -u +%G-W%V)"
+            printf 'package=%s\n' "$(git rev-parse HEAD:apple/AgencyKit)"
           } >> "$GITHUB_OUTPUT"
       - name: Restore the build of main
         uses: ./.github/actions/cache-on-main
         with:
           path: apple/AgencyKit/.build
-          key: apple-package-${{ runner.os }}-${{ runner.arch }}-${{ steps.build.outputs.toolchain }}-${{ hashFiles('apple/AgencyKit/Package.swift', 'apple/AgencyKit/Package.resolved') }}-${{ steps.build.outputs.week }}
+          key: apple-package-${{ runner.os }}-${{ runner.arch }}-${{ steps.build.outputs.toolchain }}-${{ hashFiles('apple/AgencyKit/Package.swift', 'apple/AgencyKit/Package.resolved') }}-${{ steps.build.outputs.package }}
           restore-keys: |
             apple-package-${{ runner.os }}-${{ runner.arch }}-${{ steps.build.outputs.toolchain }}-${{ hashFiles('apple/AgencyKit/Package.swift', 'apple/AgencyKit/Package.resolved') }}-
       - name: Give the files that did not change the times they had in that build
