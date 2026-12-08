@@ -26,21 +26,22 @@ import kotlinx.coroutines.*
 @Composable
 internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPageReads, showBack: Boolean,
     reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, clock: Clock = Clock.systemUTC(),
-    onOpenMember: ((String) -> Unit)? = null, onBack: () -> Unit) {
+    tasksOf: String? = null, onOpenMember: ((String) -> Unit)? = null, onBack: () -> Unit) {
     val source = page.states
     val tasks = page.tasks
     val progress = page.progress
     val budgets = page.budgets
     val funding = page.funding
     val outcomes = page.outcomes
-    var tab by remember(source, tasks, chart.org, unit) { mutableStateOf("state") }
+    var tab by remember(source, tasks, chart.org, unit) { mutableStateOf(if (tasksOf == null) "state" else "tasks") }
     var attempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
     val taskRead = rememberTasksReading(tasks, chart.org, tab == "tasks", attempt, reads)
     var budgetAttempt by remember(budgets, chart.org, unit) { mutableIntStateOf(0) }
     val budgetRead = rememberBudgetReadings(budgets, chart, unit, tab == "budget", budgetAttempt, reads, funding)
     var outcomesAttempt by remember(outcomes, chart.org) { mutableIntStateOf(0) }
     val outcomesRead = rememberOutcomesReading(outcomes, chart.org, outcomesAttempt, reads)
-    val tasksVisible = taskRead is Reading.Complete && taskRead.value != TasksRead.Denied
+    // A page opened onto the tasks keeps that tab while the tasks are read, and leaves it as any tab that goes away if they turn out not to be shown.
+    val tasksVisible = (taskRead is Reading.Complete && taskRead.value != TasksRead.Denied) || (tab == "tasks" && taskRead == Reading.Loading)
     val tabs = listOfNotNull("state", "tasks".takeIf { tasksVisible }, "budget".takeIf { budgetTabShown(chart, unit, budgetRead) }, "goal",
         "results".takeIf { outcomesTabShown(outcomesRead) })
     val selected = if (tab in tabs) tab else "state"
@@ -76,7 +77,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
     }
     UnitPageFrame(chart, unit, showBack, onBack, selected, tabs, { tab = it }, onOpenMember) {
         when (selected) {
-            "tasks" -> UnitTasksPanel(chart, unit, taskRead, progress, reads) { attempt++ }
+            "tasks" -> UnitTasksPanel(chart, unit, taskRead, progress, reads, tasksOf) { attempt++ }
             "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
             "goal" -> UnitGoalPanel(chart, unit)
             "results" -> UnitOutcomesPanel(outcomesRead) { outcomesAttempt++ }
