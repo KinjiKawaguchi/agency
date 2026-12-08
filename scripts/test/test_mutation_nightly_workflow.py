@@ -31,9 +31,8 @@ def step_named(job: dict, fragment: str) -> dict:
 
 
 class TheStart(unittest.TestCase):
-    def test_it_runs_at_eighteen_hundred_utc_every_day_and_by_hand(self) -> None:
-        self.assertEqual(triggers(START)['schedule'], [{'cron': '0 18 * * *'}])
-        self.assertEqual(set(triggers(START)), {'schedule', 'workflow_dispatch'})
+    def test_it_is_started_by_dispatch_only_since_a_timer_on_the_build_machine_keeps_the_time(self) -> None:
+        self.assertEqual(set(triggers(START)), {'workflow_dispatch'})
 
     def test_it_starts_the_nightly_workflow_on_main_from_a_hosted_runner_that_may_start_workflows_only(self) -> None:
         job = START['jobs']['start']
