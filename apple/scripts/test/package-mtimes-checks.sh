@@ -6,12 +6,13 @@ echo "package-mtimes.sh: the saved times of a package"
 MTIMES="$SCRIPTS/package-mtimes.sh"
 KIT="$SCRIPTS/../AgencyKit"
 
-if ! stat -c %.9Y / > /dev/null 2>&1; then
+if ! stat -c '%Y %y' / > /dev/null 2>&1; then
   echo "  skip  no GNU stat here: these checks run on Linux"
 else
   SAVED=1700000000.123456789
   FRESH=1800000000.987654321
-  mtime() { stat -c %.9Y -- "$1"; }
+  # Seconds and the nine digits of `%y`: `%.9Y` is a floating-point number in uutils and loses the last digits.
+  mtime() { local both; both=$(stat -c '%Y %y' -- "$1") || return 1; printf '%s.%s' "${both%% *}" "$(printf '%s' "${both#* }" | sed -E 's/^[^.]*\.([0-9]{9}).*/\1/')"; }
 
   # A small package with a source, a test, a file that is neither, and the two files that fix the build.
   new_package() { # name -> the directory
