@@ -36,6 +36,9 @@ IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 ALSO_RULES = (
     (('scripts/ci/*.py', 'scripts/ci/check-clean-tree.sh'), ('mutation-python',),
      'a Python script of the checks, or the step that looks at the tree the mutants left: the mutants of the changed Python lines run (advisory)'),
+    # The crates of the desktop with Kani harnesses (kani-groups.json, which test_kani_groups.py holds to this rule) and the desktop's dependencies.
+    (('desktop/crates/desktop-decide/**', 'desktop/Cargo.toml', 'desktop/Cargo.lock'), ('kani',),
+     'a desktop crate with Kani harnesses, or its dependencies: its proofs run'),
     # The main sources of the JVM modules of the Android build (JVM_MODULES of scripts/ci/mutants_kotlin.py, which test_mutants_kotlin.py holds to this rule).
     (('android/client/src/main/kotlin/**',), ('mutation-kotlin',),
      'the Kotlin code of a JVM module of the Android build: the mutants of the changed Kotlin lines run (advisory)'),
@@ -63,6 +66,8 @@ MACOS_CODE = (
 LINE_RULES = (
     (('crates/**/*.rs', 'crates/**/*.toml'), MACOS_MARKER, ('macos', 'repo'),
      'a line of macOS code is added or removed: the macOS tests run, and the test of the list of files that hold macOS code runs'),
+    (('**/*.rs',), re.compile(r'#\[kani::proof'), ('kani',),
+     'a Kani harness is added or removed: the proofs run, and their first step checks that a job runs the crate it is in (scripts/ci/kani_groups.py check)'),
     (('apple/**/*.swift',), re.compile(r'WebWords\.|web/src/i18n'), ('repo',),
      "a Swift file starts or stops reading the web's Japanese words: the test of what the iPhone tests read runs"),
 )

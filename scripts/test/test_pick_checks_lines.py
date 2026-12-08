@@ -122,6 +122,20 @@ class TheWebWordsOfTheAppleTests(unittest.TestCase):
         self.assertEqual(selected(change({self.FILE: WORDS}, {self.FILE: WORDS + 'let a = 2\n'})), {'apple'})
 
 
+class AKaniHarnessAddedOrRemoved(unittest.TestCase):
+    """A harness anywhere picks the proofs, so that their first step finds a crate no job runs (agency#3701)."""
+    FILE = 'desktop/crates/desktop-talk/src/lib.rs'
+
+    def test_a_harness_added_in_any_crate_picks_the_proofs(self):
+        self.assertTrue(change({self.FILE: PLAIN}, {self.FILE: PLAIN + '#[kani::proof]\nfn holds() {}\n'})['kani'])
+
+    def test_a_harness_removed_picks_the_proofs(self):
+        self.assertTrue(change({self.FILE: PLAIN + '#[kani::proof]\nfn holds() {}\n'}, {self.FILE: PLAIN})['kani'])
+
+    def test_a_rust_change_with_no_harness_line_does_not(self):
+        self.assertFalse(change({self.FILE: PLAIN}, {self.FILE: PLAIN + 'fn more() {}\n'})['kani'])
+
+
 class TheRulesFollowWhatTheTestsRead(unittest.TestCase):
     def test_the_macos_marker_matches_both_spellings_and_no_other_system(self):
         self.assertTrue(PICK.MACOS_MARKER.search('cfg(target_os = "macos")'))
@@ -151,7 +165,7 @@ class TheDiffOfSeveralFiles(unittest.TestCase):
             head = repo.commit({'crates/a/src/a.rs': 'x\ny\n'})
             with unittest.mock.patch.object(PICK, 'changed_lines_of', return_value=None):
                 found = PICK.lines_selected(folder, base, head, ['crates/a/src/a.rs'])
-        self.assertEqual([(path, set(areas)) for path, areas, _ in found], [('crates/a/src/a.rs', {'macos', 'repo'})])
+        self.assertEqual([(path, set(areas)) for path, areas, _ in found], [('crates/a/src/a.rs', {'macos', 'repo'}), ('crates/a/src/a.rs', {'kani'})])
 
 
 if __name__ == '__main__':

@@ -76,7 +76,7 @@ EXAMPLES = {
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
     'the Rust code a model of spec/ stands for (MODEL_CODE)': ('crates/agency-adapters/src/plugin_runner/slots.rs', {'rust', 'mutation', 'proofs'}),
     'the Swift code a model of spec/ stands for (MODEL_CODE)': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift', {'apple', 'apple-build', 'proofs'}),
-    'the desktop code a model of spec/ stands for (MODEL_CODE)': ('desktop/crates/desktop-decide/src/deciding.rs', {'desktop', 'desktop-mutants', 'proofs'}),
+    'the desktop code a model of spec/ stands for (MODEL_CODE)': ('desktop/crates/desktop-decide/src/deciding.rs', {'desktop', 'desktop-mutants', 'proofs', 'kani'}),
     'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
     'the refusals the web page, the Apple apps and the desktop app name word for word: a web test, an Apple test and a desktop test read the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web', 'apple', 'desktop'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
@@ -194,7 +194,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected('crates/agency-core/src/lib.rs'), {'rust', 'e2e', 'mutation'})
         self.assertEqual(selected('apple/App/Main.swift'), {'apple', 'apple-build'})
         self.assertEqual(selected('android/app/build.gradle.kts'), {'android'})
-        self.assertEqual(selected('desktop/Cargo.toml'), {'desktop', 'desktop-words'})
+        self.assertEqual(selected('desktop/Cargo.toml'), {'desktop', 'desktop-words', 'kani'})
         self.assertEqual(selected('docs/security.md'), {'repo'})
         self.assertEqual(selected('web/e2e/a.spec.ts'), {'e2e'})
         self.assertEqual(selected('.github/workflows/release.yml'), {'workflows', 'repo'})
@@ -532,7 +532,7 @@ class GlobTest(unittest.TestCase):
 
         self.assertEqual(selected('crates/agency-adapters/src/plugin_runner/limits.rs'), {'rust', 'mutation', 'e2e'}, 'the rest of the runner does not run the models')
         self.assertEqual(selected('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift'), {'apple', 'apple-build', 'proofs'})
-        self.assertEqual(selected('desktop/crates/desktop-decide/src/deciding.rs'), {'desktop', 'desktop-words', 'desktop-mutants', 'proofs'})
+        self.assertEqual(selected('desktop/crates/desktop-decide/src/deciding.rs'), {'desktop', 'desktop-words', 'desktop-mutants', 'proofs', 'kani'})
 
 
 class RepositoryTest(unittest.TestCase):

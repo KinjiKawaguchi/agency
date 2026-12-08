@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import yaml
@@ -53,8 +56,8 @@ def run(*arguments: str, stdin: str = '') -> subprocess.CompletedProcess[str]:
 
 
 class TheCrateAndTheGroupsTest(unittest.TestCase):
-    def test_the_groups_name_exactly_the_harnesses_the_crate_writes(self) -> None:
-        self.assertEqual(GROUPS.problems(GROUPS.groups_of(), GROUPS.harnesses_of()), [])
+    def test_the_groups_name_exactly_the_harnesses_each_crate_writes(self) -> None:
+        self.assertEqual(GROUPS.crate_problems(GROUPS.crates_of(), GROUPS.groups_of()), [])
 
     def test_the_crate_has_harnesses_for_the_groups_to_name(self) -> None:
         # A reading that found none would make the check above agree with an empty file.
@@ -72,9 +75,10 @@ class TheCrateAndTheGroupsTest(unittest.TestCase):
     def test_each_group_is_run_through_its_arguments_and_judged_by_its_output(self) -> None:
         job = yaml.safe_load(WORKFLOW.read_text())['jobs']['proto-kani']
         proof = next(step for step in job['steps'] if step.get('env', {}).get('GROUP') == '${{ matrix.group }}')['run']
-        for line in ('set -o pipefail', 'kani_groups.py harness-args "$GROUP"', 'kani_groups.py verified "$GROUP"', '"${harnesses[@]}"'):
+        for line in ('set -o pipefail', 'kani_groups.py harness-args "$GROUP"', 'kani_groups.py verified "$GROUP"', 'cargo kani "${arguments[@]}"'):
             self.assertIn(line, proof)
         self.assertNotIn('--harness proofs::', proof)
+        self.assertNotIn(' -p ', proof, "the crate comes from the group's arguments, not from the step")
 
     def test_the_harnesses_of_a_group_run_on_parallel_threads_in_the_terse_output_that_allows_it(self) -> None:
         # `-j` is Kani's parallel verification of harnesses and needs `--output-format terse`; without it the harnesses run one after another and the job lasts as long as all of them.
@@ -83,12 +87,36 @@ class TheCrateAndTheGroupsTest(unittest.TestCase):
         self.assertRegex(proof, r'--output-format terse -j \d+ \|')
         self.assertGreaterEqual(int(re.search(r'-j (\d+)', proof).group(1)), max(len(members) for members in GROUPS.groups_of().values()))
 
-    def test_the_arguments_of_a_group_are_a_harness_flag_before_each_name(self) -> None:
+    def test_the_arguments_of_a_group_are_its_crates_then_a_harness_flag_before_each_name(self) -> None:
+        crates = GROUPS.crates_of()
         for group, members in GROUPS.groups_of().items():
             with self.subTest(group):
+                crate = next(crate for crate in crates.values() if group in crate['groups'])
                 result = run('harness-args', group)
                 self.assertEqual(result.returncode, 0)
-                self.assertEqual(result.stdout.split('\n')[:-1], [word for member in members for word in ('--harness', member)])
+                self.assertEqual(result.stdout.split('\n')[:-1], [*crate['arguments'], *(word for member in members for word in ('--harness', member))])
+
+    def test_each_crate_is_built_by_its_own_package_and_the_desktops_through_its_own_workspace(self) -> None:
+        crates = GROUPS.crates_of()
+        self.assertEqual(crates['crates/agency-proto']['arguments'], ['-p', 'agency-proto', '--lib', '-Z', 'stubbing'])
+        self.assertEqual(crates['desktop/crates/desktop-decide']['arguments'], ['--manifest-path', 'desktop/Cargo.toml', '-p', 'desktop-decide', '--lib'])
+        for folder, crate in crates.items():
+            with self.subTest(folder):
+                package = crate['arguments'][crate['arguments'].index('-p') + 1]
+                self.assertIn(f'name = "{package}"', (ROOT / folder / 'Cargo.toml').read_text())
+
+    def test_every_crate_with_a_harness_on_this_tree_is_run_and_each_has_some(self) -> None:
+        self.assertEqual(GROUPS.uncovered(GROUPS.tracked_sources(), GROUPS.crates_of()), [])
+        for folder in GROUPS.crates_of():
+            with self.subTest(folder):
+                self.assertTrue(GROUPS.harnesses_of(ROOT / folder / 'src'), f'{folder} has no harness: take it out of the file')
+
+    def test_the_desktop_crate_with_harnesses_picks_the_proofs(self) -> None:
+        pick = (ROOT / 'scripts' / 'ci' / 'pick-checks.py').read_text()
+        for folder in GROUPS.crates_of():
+            if folder.startswith('desktop/'):
+                with self.subTest(folder):
+                    self.assertIn(f"'{folder}/**'", pick)
 
 
 def workflow() -> dict:
@@ -230,6 +258,88 @@ class ReadingTheSourcesTest(unittest.TestCase):
             self.assertEqual(GROUPS.harnesses_of(sources), ['proofs::b::first_harness', 'proofs::b::second_harness', 'proofs::root_one'])
 
 
+class ModulesWrittenInAFileTest(unittest.TestCase):
+    def test_a_harness_in_a_module_of_its_file_carries_that_module_and_one_after_it_does_not(self) -> None:
+        text = (
+            'fn before() {}\n'
+            '#[cfg(kani)]\n'
+            'mod proofs {\n'
+            '    use super::*;\n'
+            '    #[kani::proof]\n'
+            '    fn inside() {\n'
+            '        let s = "}}}";  // a } in a comment\n'
+            "        let c = '}';\n"
+            '    }\n'
+            '    pub(crate) mod deeper {\n'
+            '        #[kani::proof]\n'
+            '        fn nested() { if true { } }\n'
+            '    }\n'
+            '    #[kani::proof]\n'
+            '    fn back() {}\n'
+            '}\n'
+            '#[kani::proof]\n'
+            'fn outside() {}\n'
+        )
+        self.assertEqual(GROUPS.harnesses_in(text), ['proofs::inside', 'proofs::deeper::nested', 'proofs::back', 'outside'])
+
+    def test_a_module_with_no_body_in_the_file_is_no_module_of_what_follows(self) -> None:
+        self.assertEqual(GROUPS.harnesses_in('mod other;\n#[kani::proof]\nfn one() {}\n'), ['one'])
+
+
+class TheCratesTest(unittest.TestCase):
+    def tree(self, files: dict[str, str]) -> Path:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        for name, text in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
+        return root
+
+    def test_a_file_is_in_the_nearest_folder_above_it_with_a_manifest(self) -> None:
+        root = self.tree({'a/Cargo.toml': '', 'a/crates/b/Cargo.toml': '', 'a/crates/b/src/deep/x.rs': '', 'a/src/y.rs': '', 'loose/z.rs': ''})
+        self.assertEqual(GROUPS.crate_of('a/crates/b/src/deep/x.rs', root), 'a/crates/b')
+        self.assertEqual(GROUPS.crate_of('a/src/y.rs', root), 'a')
+        self.assertEqual(GROUPS.crate_of('loose/z.rs', root), '.')
+
+    def test_a_harness_in_a_crate_no_job_runs_is_named_and_one_in_a_run_crate_or_none_at_all_is_not(self) -> None:
+        root = self.tree({'run/Cargo.toml': '', 'run/src/a.rs': '#[kani::proof]\nfn a() {}\n', 'new/Cargo.toml': '', 'new/src/b.rs': '#[kani::proof]\nfn b() {}\n',
+                          'new/src/plain.rs': 'fn c() {}\n'})
+        files = ['new/src/b.rs', 'new/src/plain.rs', 'run/src/a.rs']
+        self.assertEqual(GROUPS.uncovered(files, {'run': {}}, root), ['a harness in a crate no Kani job runs (new): new/src/b.rs'])
+        self.assertEqual(GROUPS.uncovered(files, {'run': {}, 'new': {}}, root), [])
+
+    def test_a_folder_git_cannot_read_stops_the_check_instead_of_finding_no_harness(self) -> None:
+        root = self.tree({'a/Cargo.toml': '', 'a/src/a.rs': '#[kani::proof]\nfn a() {}\n'})
+        with self.assertRaises(subprocess.CalledProcessError):
+            GROUPS.tracked_sources(root)
+
+    def test_the_tracked_sources_are_the_rust_files_git_knows(self) -> None:
+        sources = GROUPS.tracked_sources()
+        self.assertIn('desktop/crates/desktop-decide/src/qualify.rs', sources)
+        self.assertTrue(all(name.endswith('.rs') for name in sources))
+        self.assertFalse(any(name.startswith('target/') for name in sources))
+
+    def test_each_crate_is_held_to_its_own_harnesses_and_each_group_to_one_crate(self) -> None:
+        root = self.tree({'p/src/proofs/a.rs': '#[kani::proof]\nfn one() {}\n', 'q/src/lib.rs': 'mod proofs {\n#[kani::proof]\nfn two() {}\n}\n'})
+        groups = {'g': ['proofs::a::one'], 'h': ['lib::proofs::two']}
+        crates = {'p': {'groups': ['g']}, 'q': {'groups': ['h']}}
+        self.assertEqual(GROUPS.crate_problems(crates, groups, root), [])
+        self.assertEqual(GROUPS.crate_problems({'p': {'groups': ['g']}, 'q': {'groups': []}}, groups, root),
+                         ['group h is in no crate', 'q: a harness no group names, so it would not run: lib::proofs::two'])
+        self.assertEqual(GROUPS.crate_problems({'p': {'groups': ['g', 'h']}, 'q': {'groups': ['h']}}, groups, root)[0], 'group h is in more than one crate, or named by none')
+        self.assertEqual(GROUPS.crate_problems({'p': {'groups': ['g', 'x']}, 'q': {'groups': ['h']}}, groups, root)[0], 'group x is in more than one crate, or named by none')
+        self.assertIn('p: a harness no group names, so it would not run: proofs::a::one', GROUPS.crate_problems({'p': {'groups': ['h']}, 'q': {'groups': ['g']}}, groups, root))
+
+    def test_the_check_fails_on_a_harness_in_a_crate_the_file_does_not_name(self) -> None:
+        with unittest.mock.patch.object(GROUPS, 'tracked_sources', return_value=['desktop/crates/desktop-decide/src/qualify.rs']), \
+             unittest.mock.patch.object(GROUPS, 'crates_of', return_value={'crates/agency-proto': GROUPS.crates_of()['crates/agency-proto']}), \
+             unittest.mock.patch.object(GROUPS, 'groups_of', return_value={name: members for name, members in GROUPS.groups_of().items() if name != 'desktop-decide'}), \
+             contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(GROUPS.main(['check']), 1)
+        self.assertIn('a harness in a crate no Kani job runs (desktop/crates/desktop-decide)', error.getvalue())
+
+
 class WhatIsWrongWithTheGroupsTest(unittest.TestCase):
     WRITTEN = ['proofs::a::one', 'proofs::a::two', 'proofs::b::three']
 
@@ -276,6 +386,13 @@ class WhatIsWrongWithARunTest(unittest.TestCase):
         for threads in (True, False):
             with self.subTest(threads=threads):
                 self.assertEqual(GROUPS.verified_problems(output_of(self.NAMED, threads=threads), self.NAMED), [])
+
+    def test_a_harness_kani_names_by_its_path_alone_is_checked(self) -> None:
+        # The desktop's crate prints `qualify::proofs::name`, with nothing before the path the group names.
+        output = 'Checking harness qualify::proofs::one...\n' + SUMMARY.format(passed=1, failed=0, total=1)
+        self.assertEqual(GROUPS.verified_problems(output, ['qualify::proofs::one']), [])
+        self.assertEqual(GROUPS.verified_problems(output, ['proofs::one']), [])
+        self.assertEqual(GROUPS.verified_problems(output, ['fs::one'])[0], 'not checked: fs::one')
 
     def test_the_order_of_the_threads_does_not_matter(self) -> None:
         self.assertEqual(GROUPS.verified_problems(output_of(list(reversed(self.NAMED))), self.NAMED), [])

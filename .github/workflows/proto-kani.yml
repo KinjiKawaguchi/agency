@@ -1,6 +1,7 @@
 name: proto-kani
 
-# A pull request runs the proofs only when it changes what they read (pick-checks.py, the area `kani`: the protocol crate, the workspace's dependencies, the groups,
+# A pull request runs the proofs only when it changes what they read (pick-checks.py, the area `kani`: the protocol crate, the desktop's crate of decisions (desktop-decide), a
+# line with a harness in any Rust file, the workspace's dependencies, the groups,
 # this workflow and the actions it uses), and a merge train always does. Main runs them after every push (main.yml calls this workflow): a break across pull requests is found
 # once per merge, and the run saves the cache the proofs restore (the build of the crate's dependencies under Kani), which a pull request and a train only restore. A run by
 # hand (`gh workflow run proto-kani.yml --ref main`) renews that build, which GitHub drops after seven days without a read.
@@ -28,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [completion, chains, recovery-node, recovery-node-refused]
+        group: [completion, chains, recovery-node, recovery-node-refused, desktop-decide]
     # A hosted runner, not the slots on freccia: the job waited 64 to 90 s for a slot of `freccia-linux` in 2 of 3 runs while the Rust tests held them, and on a
     # hosted runner it starts in 2 to 8 s and proves in the same time (job 138 and 142 s, the proof 99 to 107 s; on freccia 151 to 225 s with 94 to 167 s of proof).
     runs-on: ubuntu-latest
@@ -44,7 +45,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check that the groups name the crate's harnesses
+      # Every harness of the repository is in a crate the file names, and each crate's groups name exactly its harnesses (agency#3701).
+      - name: Check that the groups name the crates' harnesses
         run: python3 -I -B scripts/ci/kani_groups.py check
       - id: rust
         uses: ./.github/actions/setup-rust
@@ -84,8 +86,9 @@ jobs:
           GROUP: ${{ matrix.group }}
         run: |
           set -o pipefail
-          python3 -I -B scripts/ci/kani_groups.py harness-args "$GROUP" > "$RUNNER_TEMP/harnesses"
-          mapfile -t harnesses < "$RUNNER_TEMP/harnesses"
+          # The arguments that build the group's crate (kani-groups.json) and select its harnesses.
+          python3 -I -B scripts/ci/kani_groups.py harness-args "$GROUP" > "$RUNNER_TEMP/arguments"
+          mapfile -t arguments < "$RUNNER_TEMP/arguments"
           # One thread for each harness of the group, and no group has more than five: the four CPUs are not shared by more solvers than they have.
-          cargo kani -p agency-proto --lib -Z stubbing "${harnesses[@]}" --output-format terse -j 5 | tee "$RUNNER_TEMP/kani.log"
+          cargo kani "${arguments[@]}" --output-format terse -j 5 | tee "$RUNNER_TEMP/kani.log"
           python3 -I -B scripts/ci/kani_groups.py verified "$GROUP" < "$RUNNER_TEMP/kani.log"
