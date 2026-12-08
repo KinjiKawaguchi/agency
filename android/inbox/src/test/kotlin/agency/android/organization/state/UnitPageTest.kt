@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 class UnitPageTest {
     @get:Rule val compose = createComposeRule()
     @Test fun phoneNameOpensStateAndBackReturnsToTreeWhileFoldDoesNotNavigate() {
-        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, EmptyStates, EmptyCoroutineContext) } }
+        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, UnitPageReads(EmptyStates), EmptyCoroutineContext) } }
         compose.onNodeWithContentDescription("Fold Product").performClick()
         compose.onNodeWithTag("unit-page").assertDoesNotExist()
         compose.onNodeWithText("Product").performClick()
@@ -39,7 +39,7 @@ class UnitPageTest {
         compose.onNodeWithTag("org-tree").assertExists()
     }
     @Test @Config(qualifiers = "en-w1200dp-h900dp") fun wideNameKeepsTreeBesideTheUnitPage() {
-        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, EmptyStates, EmptyCoroutineContext) } }
+        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, UnitPageReads(EmptyStates), EmptyCoroutineContext) } }
         compose.onNodeWithText("Product").performClick()
         val tree = compose.onNodeWithTag("org-tree").fetchSemanticsNode().boundsInRoot
         val page = compose.onNodeWithTag("unit-page").fetchSemanticsNode().boundsInRoot

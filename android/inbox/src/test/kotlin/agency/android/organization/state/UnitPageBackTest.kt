@@ -30,7 +30,7 @@ class UnitPageBackTest {
             Reading.Complete(ChartRead.Ready(chart())))))
         compose.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-            InboxTheme { OrganizationBrowser(tree, {}, source, EmptyCoroutineContext) }
+            InboxTheme { OrganizationBrowser(tree, {}, UnitPageReads(source), EmptyCoroutineContext) }
         }
         compose.onNodeWithText("App").performClick()
         compose.onNodeWithTag("unit-page").assertExists()

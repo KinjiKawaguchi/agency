@@ -5,7 +5,7 @@ use desktop_client::{
     ClientIdentity, Error, NodeOrigin, ReadClient, Result,
     inbox::InboxSnapshot,
     signin::{StoredTransport, TokenKey, TokenStore},
-    talk::ConversationList,
+    talk::{Conversation, ConversationList, TalkWith},
 };
 use std::sync::Arc;
 
@@ -77,5 +77,19 @@ pub fn read_talk(
 ) -> Result<Option<ConversationList>> {
     with_client(origin, store, key, identity, |client| {
         client.conversations()
+    })
+}
+
+/// One read of the signed-in account's conversation with one agent; `None` is a node that has no talk. An answer for
+/// another conversation than the one asked for is refused.
+pub fn read_conversation(
+    origin: &NodeOrigin,
+    store: Arc<dyn TokenStore>,
+    key: &TokenKey,
+    identity: ClientIdentity,
+    (org, team, talk_with): (&str, &str, &TalkWith),
+) -> Result<Option<Conversation>> {
+    with_client(origin, store, key, identity, |client| {
+        client.conversation(org, team, talk_with)
     })
 }

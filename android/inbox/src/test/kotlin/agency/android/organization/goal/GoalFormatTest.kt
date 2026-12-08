@@ -27,6 +27,17 @@ class GoalFormatTest {
         assertEquals("€10.00", en.value(kpi(KpiUnit.MONEY, "EUR"), "10"))
     }
 
+    /** A code that is not one is the definition's own text: it is shown as any label of the node is, never with a character that does not print. */
+    @Test fun aCurrencyThatIsNotACodeIsShownWithoutCharactersThatDoNotPrint() {
+        for (code in listOf("U\u200BSD", "US\u202ED", "\u0007EUR", "J\uD800PY")) {
+            val shown = en.value(kpi(KpiUnit.MONEY, code), "10")
+            assertTrue("$shown", shown.startsWith("10 "))
+            assertTrue("$shown", shown.none { it == '\u200B' || it == '\u202E' || it == '\u0007' || it in '\uD800'..'\uDFFF' })
+            assertTrue("$shown", shown.contains('?'))
+        }
+        assertEquals("10 XYZ", en.value(kpi(KpiUnit.MONEY, "XYZ"), "10"))
+    }
+
     /** The KPI says the currency and the node the amount: the language changes how they are written (a yen sign's width, the separators), never which. */
     @Test fun theSameKpiShowsTheSameCurrencyAndAmountInEveryLanguage() {
         fun inBoth(kpi: ChartKpi, text: String, symbol: String, amount: String) = listOf(en, ja).forEach { format ->

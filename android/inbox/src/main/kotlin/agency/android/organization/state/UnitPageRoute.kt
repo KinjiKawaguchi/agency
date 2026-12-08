@@ -1,6 +1,7 @@
 package agency.android.organization.state
 
 import agency.android.client.organization.OrganizationChart
+import agency.android.client.organization.UnitPageReads
 import agency.android.organization.teamsUnder
 import agency.android.organization.tasks.*
 import agency.android.organization.budget.*
@@ -23,12 +24,14 @@ import kotlinx.coroutines.*
  * `clock` gives the time the first activity read starts from (an hour before it).
  */
 @Composable
-internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitStates, showBack: Boolean,
-    reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, tasks: agency.android.client.organization.tasks.UnitTasks? = null,
-    progress: agency.android.client.organization.progress.ProjectProgressReads? = null, clock: Clock = Clock.systemUTC(),
-    budgets: agency.android.client.organization.budget.BudgetReads? = null,
-    funding: agency.android.client.organization.budget.FundingReads? = null,
-    outcomes: agency.android.client.organization.outcomes.OutcomesReads? = null, onBack: () -> Unit) {
+internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPageReads, showBack: Boolean,
+    reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, clock: Clock = Clock.systemUTC(), onBack: () -> Unit) {
+    val source = page.states
+    val tasks = page.tasks
+    val progress = page.progress
+    val budgets = page.budgets
+    val funding = page.funding
+    val outcomes = page.outcomes
     var tab by remember(source, tasks, chart.org, unit) { mutableStateOf("state") }
     var attempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
     val taskRead = rememberTasksReading(tasks, chart.org, tab == "tasks", attempt, reads)

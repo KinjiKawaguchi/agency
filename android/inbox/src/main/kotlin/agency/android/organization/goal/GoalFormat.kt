@@ -2,6 +2,7 @@ package agency.android.organization.goal
 
 import agency.android.client.organization.ChartKpi
 import agency.android.client.organization.KpiUnit
+import agency.android.client.text.shownLabel
 import agency.android.organization.OrganizationWords
 import agency.android.organization.tasks.progress.formatDuration
 import android.text.format.DateFormat
@@ -40,7 +41,7 @@ internal class GoalFormat(private val locale: Locale, private val words: Organiz
 
     private fun money(number: Double, code: String?): String {
         if (code == null) return plain.format(number)
-        val currency = try { Currency.getInstance(code) } catch (_: IllegalArgumentException) { return "${plain.format(number)} $code" }
+        val currency = try { Currency.getInstance(code) } catch (_: IllegalArgumentException) { return "${plain.format(number)} ${shownLabel(code)}" }
         // The currency's own decimals (yen has none), whatever the language's currency format starts from.
         val decimals = currency.defaultFractionDigits.takeIf { it >= 0 } ?: 2
         return NumberFormat.getCurrencyInstance(locale).apply {

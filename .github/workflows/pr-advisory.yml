@@ -30,6 +30,7 @@ jobs:
       desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}
       apple-mutants: ${{ steps.pick.outputs.apple-mutants }}
       mutation: ${{ steps.pick.outputs.mutation }}
+      mutation-kotlin: ${{ steps.pick.outputs.mutation-kotlin }}
       macos: ${{ steps.pick.outputs.macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,6 +67,12 @@ jobs:
     uses: ./.github/workflows/mutation-rust.yml
     with:
       shards: false
+
+  # The mutants of the changed Kotlin lines of the JVM modules of the Android build (mutation-kotlin.yml, agency#3673): PIT, on a hosted runner.
+  area-mutation-kotlin:
+    needs: pick-advisory
+    if: needs.pick-advisory.outputs.mutation-kotlin == 'true'
+    uses: ./.github/workflows/mutation-kotlin.yml
 
   # The Rust tests on macOS, for the code that only macOS compiles (macos.yml).
   area-macos:

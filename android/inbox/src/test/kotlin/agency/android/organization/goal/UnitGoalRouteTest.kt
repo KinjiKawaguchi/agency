@@ -1,5 +1,6 @@
 package agency.android.organization.goal
 
+import agency.android.client.organization.UnitPageReads
 import agency.android.client.organization.state.*
 import agency.android.inbox.InboxTheme
 import agency.android.organization.state.UnitPageRoute
@@ -24,7 +25,7 @@ class UnitGoalRouteTest {
     }
 
     @Test fun theTabOpensTheUnitsTargetsAndStateComesBack() {
-        compose.setContent { InboxTheme { UnitPageRoute(goalChart(), "dev", states, true, EmptyCoroutineContext, onBack = {}) } }
+        compose.setContent { InboxTheme { UnitPageRoute(goalChart(), "dev", UnitPageReads(states), true, EmptyCoroutineContext, onBack = {}) } }
         compose.onNodeWithTag("goal-panel").assertDoesNotExist()
         compose.onNode(hasText("Targets") and hasClickAction()).assertIsNotSelected()
         compose.onNode(hasText("Targets") and hasClickAction()).performClick()
@@ -36,7 +37,7 @@ class UnitGoalRouteTest {
     }
 
     @Test fun everyTabFitsOnAPhoneWithoutScrolling() {
-        compose.setContent { InboxTheme { UnitPageRoute(goalChart(), "dev", states, true, EmptyCoroutineContext, onBack = {}) } }
+        compose.setContent { InboxTheme { UnitPageRoute(goalChart(), "dev", UnitPageReads(states), true, EmptyCoroutineContext, onBack = {}) } }
         val page = compose.onNodeWithTag("unit-page").fetchSemanticsNode().boundsInRoot
         val tab = compose.onNodeWithText("Targets").fetchSemanticsNode().boundsInRoot
         assertTrue("the last tab is cut off: $tab in $page", tab.right <= page.right)

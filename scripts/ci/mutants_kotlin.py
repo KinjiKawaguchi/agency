@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Mutants of the Kotlin lines a change adds in the JVM modules of the Android build (agency#3673), judged by PIT.
+
+    mutants_kotlin.py classes <diff>                     the classes PIT is given: one `<package>.<File>*` for each changed source file, comma-separated
+    mutants_kotlin.py report <diff> <mutations.xml>      the summary of the mutants on the added lines; exits 0 (1 with MUTANTS_BLOCKING=1 and a survivor)
+
+<diff> is `git diff -U0` of the change. Only the main sources of the modules in JVM_MODULES are judged: the Android modules' Compose and Robolectric tests
+do not run under PIT, so their lines stay with the tests and the hand-written mutation tables of their pull requests.
+
+PIT mutates the classes of a changed file, all of their lines; the report keeps the mutants of the lines the change adds (a mutant of code inlined from
+another function carries a line past the end of the file, so it is on none of them). It leaves out:
+- a line under `// mutants: skip next line: <why>` (a comment with no reason leaves nothing out), so that the exclusion and its reason are lines of the diff;
+- the mutants of code the Kotlin compiler writes and nobody wrote (COMPILER_WRITTEN): each kind is named, with the reason, and has a test.
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+# The JVM modules of the Android build (`org.jetbrains.kotlin.jvm`) and where their main sources are. scripts/test/test_mutants_kotlin.py fails when a
+# module of android/settings.gradle.kts applies that plugin and is not here.
+JVM_MODULES = {'android/client': ':client'}
+SOURCES = 'src/main/kotlin/'
+
+NEW_FILE = re.compile(r'^\+\+\+ (?:b/)?(.+?)\t?$')
+HUNK = re.compile(r'^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@')
+SKIP_NEXT_LINE = re.compile(r'\s*//\s*mutants:\s*skip next line:\s*\S')
+# A `when` with a subject on its own line: the conditionals PIT finds on that line are the dispatch the compiler writes for it (for a string subject, a
+# switch on its hash code and an equals). The conditions somebody wrote are on the lines of the branches.
+WHEN_SUBJECT = re.compile(r'\bwhen\s*\(.*\)\s*\{\s*$')
+# Standard-library functions that are inlined into the line that calls them, with their own comparison: a boundary changed in it changes the library.
+INLINED_COMPARISONS = ('.isFinite()',)
+
+CAUGHT = {'KILLED', 'TIMED_OUT', 'MEMORY_ERROR'}
+
+
+@dataclass(frozen=True)
+class Mutant:
+    path: str
+    line: int
+    status: str
+    mutator: str
+    description: str
+
+
+def added_lines(diff: str) -> dict[str, set[int]]:
+    """The lines a `git diff -U0` adds to each Kotlin main source of a JVM module, by number in the new file."""
+    found: dict[str, set[int]] = {}
+    path: str | None = None
+    for row in diff.split('\n'):
+        header = NEW_FILE.match(row)
+        if header:
+            path = header.group(1)
+            continue
+        hunk = HUNK.match(row)
+        if hunk and path and module_of(path) and path.endswith('.kt'):
+            first, count = int(hunk.group(1)), int(hunk.group(2) or '1')
+            if count:
+                found.setdefault(path, set()).update(range(first, first + count))
+    return found
+
+
+def module_of(path: str) -> str | None:
+    return next((module for module in JVM_MODULES if path.startswith(f'{module}/{SOURCES}')), None)
+
+
+def class_pattern(path: str) -> str:
+    """`android/client/src/main/kotlin/a/b/File.kt` gives `a.b.File*`: the class of the file, its nested classes and its top-level `FileKt`."""
+    module = module_of(path)
+    relative = Path(path[len(f'{module}/{SOURCES}'):])
+    return '.'.join((*relative.parent.parts, relative.stem)) + '*'
+
+
+def classes(diff: str) -> str:
+    return ','.join(sorted(class_pattern(path) for path in added_lines(diff)))
+
+
+def source_path(mutated_class: str, source_file: str) -> str | None:
+    """The changed file a mutant is in: its package's directory under a module's sources, and its source file's name."""
+    package = mutated_class.rsplit('.', 1)[0].replace('.', '/') if '.' in mutated_class else ''
+    for module in JVM_MODULES:
+        path = f'{module}/{SOURCES}{package}/{source_file}' if package else f'{module}/{SOURCES}{source_file}'
+        if (ROOT / path).is_file():
+            return path
+    return None
+
+
+def read_mutants(report: str) -> list[Mutant]:
+    found = []
+    for element in ET.fromstring(report):
+        path = source_path(element.findtext('mutatedClass') or '', element.findtext('sourceFile') or '')
+        if path is None:
+            continue
+        found.append(Mutant(path, int(element.findtext('lineNumber')), element.get('status') or '',
+                            (element.findtext('mutator') or '').split('.')[-1], element.findtext('description') or ''))
+    return found
+
+
+def skipped_lines(source: list[str]) -> set[int]:
+    """The numbers of the lines right below a `// mutants: skip next line: <why>`."""
+    return {number + 1 for number, text in enumerate(source, start=1) if SKIP_NEXT_LINE.match(text)}
+
+
+def compiler_written(mutant: Mutant, text: str) -> str | None:
+    """Why a mutant is of code the compiler wrote, or None for one of the source."""
+    if 'Conditional' in mutant.mutator and WHEN_SUBJECT.search(text):
+        return 'the dispatch of a `when` on its subject'
+    if mutant.mutator == 'ConditionalsBoundaryMutator' and any(call in text for call in INLINED_COMPARISONS):
+        return 'a comparison of an inlined standard-library function'
+    return None
+
+
+def judged(mutants: list[Mutant], diff: str) -> tuple[list[Mutant], int]:
+    """The mutants of the added lines that are of the source, and how many of those lines' mutants were the compiler's."""
+    lines = added_lines(diff)
+    sources: dict[str, list[str]] = {}
+    kept, left_out = [], 0
+    for mutant in mutants:
+        if mutant.line not in lines.get(mutant.path, set()):
+            continue
+        source = sources.setdefault(mutant.path, (ROOT / mutant.path).read_text(encoding='utf-8').split('\n'))
+        if mutant.line in skipped_lines(source):
+            continue
+        # The line is one the diff of this checkout adds, so it is in the file.
+        if compiler_written(mutant, source[mutant.line - 1]):
+            left_out += 1
+            continue
+        kept.append(mutant)
+    return kept, left_out
+
+
+def summary(kept: list[Mutant], left_out: int) -> str:
+    caught = sum(1 for mutant in kept if mutant.status in CAUGHT)
+    survived = [mutant for mutant in kept if mutant.status == 'SURVIVED']
+    untested = [mutant for mutant in kept if mutant.status == 'NO_COVERAGE']
+    other = len(kept) - caught - len(survived) - len(untested)
+    lines = ['### Mutation testing of the Kotlin lines changed (report only)', '',
+             f'{len(kept)} mutants ({caught} caught, {len(survived)} survived, {len(untested)} on a line no test runs, {other} that did not run);'
+             f' {left_out} of code the compiler writes left out.']
+    if survived:
+        lines += ['', '**Survived** (no test of the module failed):', ''] + [f'- `{m.path}:{m.line}`: {m.description}' for m in survived]
+    if untested:
+        lines += ['', '**On a line no test runs:**', ''] + [f'- `{m.path}:{m.line}`: {m.description}' for m in untested]
+    return '\n'.join(lines)
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) == 3 and argv[1] == 'classes':
+        print(classes(Path(argv[2]).read_text(encoding='utf-8')))
+        return 0
+    if len(argv) == 4 and argv[1] == 'report':
+        diff = Path(argv[2]).read_text(encoding='utf-8')
+        kept, left_out = judged(read_mutants(Path(argv[3]).read_text(encoding='utf-8')), diff)
+        print(summary(kept, left_out))
+        survived = any(mutant.status == 'SURVIVED' for mutant in kept)
+        return 1 if survived and os.environ.get('MUTANTS_BLOCKING') == '1' else 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
