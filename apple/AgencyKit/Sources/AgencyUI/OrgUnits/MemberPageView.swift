@@ -107,18 +107,20 @@ struct MemberPageView: View {
     private var placesSection: some View {
         if let places, !places.isEmpty {
             section(Ja.UnitPerson.Where.title) {
-                ForEach(places) { place in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Button { onOpenUnit(place.unit) } label: {
-                            Text(place.label).font(.subheadline).multilineTextAlignment(.leading).frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Color.accentColor)
-                        .accessibilityAddTraits(.isLink)
-                        if !place.tagLine.isEmpty { Text(place.tagLine).font(.subheadline).foregroundStyle(.secondary).wrapping() }
-                    }
-                }
+                VStack(alignment: .leading, spacing: 0) { ForEach(places) { place in placeRow(place) } }
             }
+        }
+    }
+
+    private func placeRow(_ place: MemberPlace) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Button { onOpenUnit(place.unit) } label: {
+                Text(place.label).font(.subheadline).multilineTextAlignment(.leading).frame(minHeight: 36, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.accentColor)
+            .accessibilityAddTraits(.isLink)
+            if !place.tagLine.isEmpty { Text(place.tagLine).font(.subheadline).foregroundStyle(.secondary).wrapping() }
         }
     }
 
