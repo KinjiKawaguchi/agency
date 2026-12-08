@@ -75,7 +75,7 @@ internal fun ExplanationHeading(text: String?, style: androidx.compose.ui.text.T
 private fun PartView(part: Part, author: String, words: InboxWords) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (part) {
-            is Part.Text -> { ExplanationHeading(part.title); ExplanationText(part.text, style = MaterialTheme.typography.bodyMedium) }
+            is Part.Text -> { ExplanationHeading(part.title); ExplanationText(part.text, style = MaterialTheme.typography.bodyMedium, tone = part.tone) }
             is Part.Delta -> DeltaView(part, words)
             is Part.Table -> TableView(part, words)
             is Part.Bars -> BarsView(part)

@@ -282,3 +282,24 @@ team's view across the pages is #3746. There is no link to the inbox yet: the sh
 
 Not here yet: the moves of those tasks and the pull requests of the member in the recent activity, the request that holds a member up on another
 member's page, and a row of a member in the tree.
+
+## Plugin reads and panels
+
+`UnitPageReads.plugins` reads `GET /api/orgs/{org}/units/{unit}/plugins?lang=` through the admission, as the other owner-only reads. `lang` is `ja` or `en` (what the screen
+speaks): a plugin built into the node words its parts for it, and any other word is refused before the network. A viewer who is not the owner (403) ends the asks for that
+org for the session; a 404 (a node without plugins, or a unit its definition does not have) is the answer for that unit only; both hide the panels. A guest, or an org
+the account does not list, is not asked.
+
+The reader keeps what a screen draws and checks the rest: the org and unit are the ones asked, a plugin and a rule appear once, every text a plugin wrote is made printable,
+and a state word this client does not know is a panel that cannot be read and a rule that is not known, never the good one. Only a current answer's parts are kept (the
+same catalog as an explanation, at most 20 and 30,000 characters, without `mock`); parts that do not parse make that panel one that cannot be read and leave the
+others. A text's `tone` and the `tones` of a table's cells are read for these parts only.
+
+The 状態 tab draws, under the agents and the flow, one panel for each plugin, nearest attachment first: its name, 「プラグイン」, what it reads and how often, and for one
+attached above the unit where it is attached; the rules it keeps in one line; and its body (the parts of a current answer, drawn as text with no link, `warn` amber and bold
+and `good` green; a bar while the first read has not ended; "cannot be read" for any other state, a last good answer included). Nothing is drawn while the read is asked or for
+a viewer who has none, as on the web; a read that failed says it cannot be read, and an answer that cannot be refreshed is replaced by that. The page asks when the tab is
+shown and every 30 seconds while it is (the web's panel has no timer of its own: its query is read again as the page is), never in the background, and not again once the node
+says the sign-in ended.
+
+Not here yet: attaching, setting and detaching a plugin (「設定」, 「外す」, 「＋ プラグインを足す」), the rules on the 目標 tab and the mark in the tree.

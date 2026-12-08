@@ -35,13 +35,26 @@ private fun readBackground(raw: JsonObject): Background = Background(
     }.filter { it.term.isNotBlank() && it.meaning.isNotBlank() } }.orEmpty(),
 )
 
-private fun readPart(raw: JsonObject): Part? {
+/**
+ * The parts of a plugin's panel, which are read as the parts of an explanation are, with the tones of a text and of the cells of a table and without `mock`: at most
+ * 20, the whole at most 30,000 characters, a part of a type this client does not know left out. `null` when anything else does not parse (the node would not have sent
+ * it), so that the panel says it cannot be read and nothing of it is drawn.
+ */
+fun readPluginParts(raw: JsonElement?): List<Part>? = try {
+    val parts = if (raw == null || raw is JsonNull) JsonArray(emptyList()) else raw.jsonArray
+    require(parts.size <= 20 && parts.toString().let { it.codePointCount(0, it.length) } <= 30_000)
+    require(parts.none { it.jsonObject["type"] == JsonPrimitive("mock") })
+    parts.mapNotNull { readPart(it.jsonObject, plugin = true) }
+} catch (_: IllegalArgumentException) { null }
+catch (_: NoSuchElementException) { null }
+
+private fun readPart(raw: JsonObject, plugin: Boolean = false): Part? {
     val type = raw.text("type", 30_000)
     if (type in setOf("text", "delta", "table", "bars", "checklist")) raw.title()
     return when (type) {
-        "text" -> raw.text("text", 2000, true).takeIf(String::isNotBlank)?.let { Part.Text(raw.title(), it) }
+        "text" -> raw.text("text", 2000, true).takeIf(String::isNotBlank)?.let { Part.Text(raw.title(), it, if (plugin) raw.tone() else null) }
         "delta" -> readDelta(raw)
-        "table" -> readTable(raw)
+        "table" -> readTable(raw, plugin)
         "bars" -> readBars(raw)
         "checklist" -> readChecklist(raw)
         "caution" -> raw.text("text", 1000, true).takeIf(String::isNotBlank)?.let { Part.Caution(it) }
@@ -69,14 +82,40 @@ private fun readDelta(raw: JsonObject): Part? {
     return visible.takeIf(List<DeltaRow>::isNotEmpty)?.let { Part.Delta(raw.title(), it) }
 }
 
-private fun readTable(raw: JsonObject): Part? {
+private fun readTable(raw: JsonObject, plugin: Boolean): Part? {
     val columns = raw.array("columns", 6).map { it.checkedText(120) }
     require(columns.isNotEmpty())
     val rows = raw.array("rows", 30).map { element ->
         element.jsonArray.also { require(it.size == columns.size) }.map { it.checkedText(120) }
     }
     val recommended = raw.optional("recommended")?.count()?.also { require(it > 0uL && it < columns.size.toULong()) }?.toInt()
-    return rows.filter { it.any(String::isNotBlank) }.takeIf(List<List<String>>::isNotEmpty)?.let { Part.Table(raw.title(), columns, it, recommended) }
+    val tones = if (plugin) raw.cellTones(rows.size, columns.size) else emptyList()
+    val kept = rows.withIndex().filter { (_, row) -> row.any(String::isNotBlank) }
+    // A tone is of a cell of the row as the author wrote it: it follows the row when blank rows are left out.
+    val shown = kept.map { it.value }
+    val moved = tones.mapNotNull { tone -> kept.indexOfFirst { it.index == tone.row }.takeIf { it >= 0 }?.let { tone.copy(row = it) } }
+    return shown.takeIf(List<List<String>>::isNotEmpty)?.let { Part.Table(raw.title(), columns, it, recommended, moved) }
+}
+
+private fun JsonObject.tone(): Tone? = optional("tone")?.let { toneOf(it.checkedText(10)) }
+
+private fun toneOf(word: String): Tone = when (word) {
+    "good" -> Tone.GOOD
+    "warn" -> Tone.WARN
+    else -> throw IllegalArgumentException("a tone is good or warn")
+}
+
+/** The tones of the cells of a table's body; each cell has at most one, and a cell must be one of the table. */
+private fun JsonObject.cellTones(rows: Int, columns: Int): List<CellTone> {
+    val tones = optional("tones")?.jsonArray.orEmpty().map { element ->
+        val one = element.jsonObject
+        val row = one.getValue("row").count().toInt()
+        val column = one.getValue("column").count().toInt()
+        require(row < rows && column < columns)
+        CellTone(row, column, toneOf(one.getValue("tone").checkedText(10)))
+    }
+    require(tones.map { it.row to it.column }.distinct().size == tones.size)
+    return tones
 }
 
 private fun readBars(raw: JsonObject): Part? {
