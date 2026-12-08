@@ -1,5 +1,6 @@
+use crate::{counts, total_unread};
 use desktop_client::talk::AgentState;
-use desktop_client::talk::{Agent, LastKind};
+use desktop_client::talk::{Agent, ConversationList, LastKind};
 use desktop_inbox::utc_millis;
 use desktop_words::Words;
 
@@ -43,4 +44,24 @@ pub fn state_words(state: Option<AgentState>, words: Words) -> Option<&'static s
 /// node did not give.
 pub fn unread_badge(agent: &Agent) -> Option<u32> {
     agent.unread.filter(|count| *count > 0)
+}
+
+/// What the head of the list counts, in words: the agents the filter leaves, and the conversations among them that wait
+/// for a reply; and the replies the node says are new in the whole list, only when it gave every count and there is one.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Summary {
+    pub agents: String,
+    pub new_replies: Option<String>,
+    pub waiting: String,
+}
+
+pub fn summary(words: Words, list: &ConversationList, shown: &[&Agent]) -> Summary {
+    let counted = counts(shown.iter().copied());
+    Summary {
+        agents: words.talk_agents(counted.agents),
+        new_replies: total_unread(list)
+            .filter(|count| *count > 0)
+            .map(|count| words.new_replies(usize::try_from(count).unwrap_or(usize::MAX))),
+        waiting: words.talk_waiting(counted.waiting),
+    }
 }
