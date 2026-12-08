@@ -39,7 +39,7 @@ struct ProjectAimCaptureTests {
         await store.refresh(org: "acme")
         let project = ProjectDetailCaptureTests.project
         return ProjectDetailView(
-            project: project, tasks: [], teamName: "App", teamNameOf: nil, unanswered: nil, aim: AimSource(org: "acme", chart: chart, store: store, isTeamsPage: true), onBack: {}
+            project: project, tasks: ProjectDetailCaptureTests.tasks(of: project), teamName: "App", teamNameOf: nil, unanswered: nil, aim: AimSource(org: "acme", chart: chart, store: store, isTeamsPage: true), onBack: {}
         )
     }
 

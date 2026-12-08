@@ -23,7 +23,7 @@ struct ProjectDetailCaptureTests {
         )
     )
 
-    private static func tasks(of project: UnitProject) -> [UnitTask] {
+    static func tasks(of project: UnitProject) -> [UnitTask] {
         project.epic.children.map { UnitTask(key: "app/\($0.ref)", team: "app", ticket: $0, project: ProjectRef(key: project.key, title: "Sign in with a passkey")) }
     }
 
