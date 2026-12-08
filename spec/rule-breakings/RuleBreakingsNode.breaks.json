@@ -8,5 +8,15 @@
         "{o \\in Rules : filed[o] = \"waiting\"}) < PerNode"
       ]
     ]
+  },
+  {
+    "property": "NoEscape",
+    "break": "a breaking that ends drops its claimed request, and what the runtime filed for it with it",
+    "edits": [
+      [
+        "    /\\ step' = [step EXCEPT ![r] = [a \\in Actions |->\n                    IF a = \"request\" /\\ step[r][a] = \"claimed\" THEN \"claimed\" ELSE \"none\"]]\n",
+        "    /\\ step' = [step EXCEPT ![r] = [a \\in Actions |-> \"none\"]]\n"
+      ]
+    ]
   }
 ]

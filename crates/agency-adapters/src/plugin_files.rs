@@ -3,6 +3,7 @@
 //! as `docs/data.md` lists them: business data of the owner's and what it leads to, so the directories are the
 //! account's alone (`0700`) and so are the files (`0600`).
 use crate::files::{io_error, temp_path, DataDir};
+use crate::strict_read::read_one_strict;
 use agency_core::error::Result;
 use agency_core::plugins::breakings::RuleBreakings;
 use agency_core::plugins::{AttachmentOf, KeptAnswer, PluginState};
@@ -109,8 +110,9 @@ impl PluginStore for DataDir {
 
     fn rule_breakings(&self) -> Result<RuleBreakings> {
         let path = self.root().join(RULE_BREAKINGS);
-        // A time the clock cannot read does not parse as a `Timestamp`, so such a record is an error here too.
-        Ok(read_json(&path)?.unwrap_or_default())
+        // A time the clock cannot read does not parse as a `Timestamp`, so such a record is an error here too. The error
+        // names the file, never its path or what it holds: `agency status` says it.
+        Ok(read_one_strict(&path)?.unwrap_or_default())
     }
 
     fn save_rule_breakings(&self, record: &RuleBreakings) -> Result<()> {

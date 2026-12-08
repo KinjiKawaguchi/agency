@@ -48,7 +48,7 @@ fn attach(body: Value) -> Result<PluginAttachInput, serde_json::Error> {
 }
 
 #[test]
-fn an_attachment_refuses_an_unknown_member_and_the_reserved_on_broken_words() {
+fn an_attachment_refuses_an_unknown_member_and_an_unknown_on_broken_word() {
     let full = json!({
         "settings": { "url": "https://status.example.com", "tries": 3, "repos": ["acme/app"] },
         "limits": [{ "rule": "slow", "limit": "2.5" }],
@@ -64,8 +64,7 @@ fn an_attachment_refuses_an_unknown_member_and_the_reserved_on_broken_words() {
     let refused = [
         json!({ "command": ["sh", "-c", "id"] }),
         json!({ "env": { "PATH": "/tmp" } }),
-        json!({ "onBroken": ["notify"] }),
-        json!({ "onBroken": ["request"] }),
+        json!({ "onBroken": ["page"] }),
         json!({ "limits": [{ "rule": "slow", "limit": 2.5 }] }),
         json!({ "limits": [{ "rule": "slow", "limit": "2.5", "by": "plugin" }] }),
         json!({ "settings": { "url": 1.5 } }),
@@ -73,6 +72,8 @@ fn an_attachment_refuses_an_unknown_member_and_the_reserved_on_broken_words() {
     for body in refused {
         assert!(attach(body.clone()).is_err(), "{body}");
     }
+    // The words of the protocol read; a node that does not list `ruleActions` refuses them itself (400).
+    assert!(attach(json!({ "onBroken": ["mark", "notify", "request"] })).is_ok());
 }
 
 #[test]
