@@ -41,13 +41,29 @@ fn a_message_the_node_took_is_queued_or_delivered_as_the_status_and_the_outcome_
     );
 }
 
+/// A node that adds a field to a success is still a node that took the message: reading it as "no answer" would send
+/// the same message again for an hour. What the status and the outcome say together still decides.
+#[test]
+fn a_success_with_more_fields_than_the_app_reads_is_still_what_it_says() {
+    let queued = answering(202, r#"{"outcome":"queued","more":1,"nested":{"a":[1]}}"#);
+    assert_eq!(
+        sent(&queued),
+        Ok(MessageAnswer::Taken(MessageTaken::Queued))
+    );
+    let disagreeing = answering(202, r#"{"outcome":"delivered","more":1}"#);
+    assert_eq!(sent(&disagreeing), Ok(MessageAnswer::NotAnswering));
+    let node = FixtureTransport::new().with(MARK, 200, r#"{"unread":2,"x":1}"#);
+    assert_eq!(marked(&node), Ok(ReadMarkAnswer::Marked { unread: 2 }));
+    let wrong = FixtureTransport::new().with(MARK, 200, r#"{"unread":"2","x":1}"#);
+    assert_eq!(marked(&wrong), Ok(ReadMarkAnswer::Failed));
+}
+
 #[test]
 fn a_success_that_does_not_say_what_became_of_the_message_leaves_it_unsaid() {
     for (status, body) in [
         (202, r#"{"outcome":"delivered"}"#),
         (200, r#"{"outcome":"queued"}"#),
         (200, r#"{"outcome":"taken"}"#),
-        (202, r#"{"outcome":"queued","more":1}"#),
         (202, "{}"),
         (200, ""),
         (202, "queued"),
@@ -265,13 +281,7 @@ fn a_read_mark_is_what_the_node_moved_it_to() {
     assert_eq!(marked(&node), Ok(ReadMarkAnswer::Marked { unread: 2 }));
     let zero = FixtureTransport::new().with(MARK, 200, r#"{"unread":0}"#);
     assert_eq!(marked(&zero), Ok(ReadMarkAnswer::Marked { unread: 0 }));
-    for body in [
-        "{}",
-        r#"{"unread":-1}"#,
-        r#"{"unread":"2"}"#,
-        r#"{"unread":2,"x":1}"#,
-        "",
-    ] {
+    for body in ["{}", r#"{"unread":-1}"#, r#"{"unread":"2"}"#, ""] {
         let node = FixtureTransport::new().with(MARK, 200, body);
         assert_eq!(marked(&node), Ok(ReadMarkAnswer::Failed), "{body}");
     }

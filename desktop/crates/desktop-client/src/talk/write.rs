@@ -59,13 +59,12 @@ pub enum ReadMarkAnswer {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 struct Outcome {
     outcome: String,
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Marked {
     unread: u32,
 }

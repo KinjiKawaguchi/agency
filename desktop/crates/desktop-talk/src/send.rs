@@ -15,14 +15,18 @@ pub enum Unsigned {
 /// Why the node did not take a signed message.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Unposted {
-    /// The sign-in is gone (401): the sign-in is mended first.
+    /// The sign-in is gone: the sign-in is mended first. The message was not taken and may be sent again after it.
     SignInGone,
+    /// The node does not take the message as signed by one of the account's devices (a device that was removed from
+    /// the account, or a key it does not list): a new sign-in does not mend it, and the same message is not sent again.
+    DeviceNotAccepted,
     /// The node does not take this account's messages (403).
     NotAccount,
     /// The node refused the message, with its reason (409): the message is dead, whatever its id.
     Refused(Option<String>),
-    /// The node is full for the team (503): later, with the same message.
-    Busy,
+    /// The node is full, or asks to wait (503, 429): later, with the same message. `retry_after_seconds` is the wait the
+    /// node asked for, when it gave one.
+    Busy { retry_after_seconds: Option<u32> },
     /// The node did not answer, or answered with a server error: the same message may have been kept.
     NotAnswering,
     /// The message is over an hour old, so no node takes it.
@@ -133,11 +137,22 @@ impl Sending {
     }
 
     /// The provider gave a signature that verifies, and `body` is the signed message made from it: kept, and every
-    /// post of this send is these bytes.
-    pub fn signed(&self, body: Vec<u8>) -> (Self, Effect) {
+    /// post of this send is these bytes. `age_seconds` is how long ago `at` was: a signature that comes back past the
+    /// hour is of a message no node takes, so nothing is posted and the person writes again.
+    pub fn signed(&self, body: Vec<u8>, age_seconds: i64) -> (Self, Effect) {
         let Self::Signing { id, at, draft } = self else {
             return (self.clone(), Effect::Nothing);
         };
+        if age_seconds > MAX_AGE_SECONDS {
+            let next = Self::Failed {
+                id: id.clone(),
+                at: at.clone(),
+                draft: draft.clone(),
+                body: Some(body),
+                why: Failure::Unposted(Unposted::Expired),
+            };
+            return (next, Effect::Nothing);
+        }
         let effect = Effect::Post {
             id: id.clone(),
             body: body.clone(),
@@ -199,7 +214,7 @@ impl Sending {
             at,
             draft,
             body: Some(body),
-            why: Failure::Unposted(Unposted::Busy | Unposted::NotAnswering),
+            why: Failure::Unposted(Unposted::Busy { .. } | Unposted::NotAnswering),
         } = self
         else {
             return (self.clone(), Effect::Nothing);
