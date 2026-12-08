@@ -59,6 +59,34 @@ struct KeyAccessControlGuardTests {
         #expect(text.contains("#else .of(.passcode, biometry: .device) #endif"))
     }
 
+    /// The one confirmation that signs several texts (`signEach`) is for one change of the person's devices across their orgs, and its sheet says how many. Each of these
+    /// calls it once; a third caller (a batch of decisions, say) would have one passcode sign many decisions without the count shown.
+    private static let signEachCallers = [
+        "AgencyKit/Sources/AgencyModel/Devices/DeviceChangeSender+Rename.swift",
+        "AgencyKit/Sources/AgencyModel/Devices/DeviceChangeSender.swift",
+    ]
+
+    /// The paths (relative to the apple directory) of the sources that call `signEach`, once for each call; tests and build products are not the app.
+    private static func signEachCalls() throws -> [String] {
+        let base = root()
+        let files = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
+        return try files.filter { $0.pathExtension == "swift" && !$0.path.contains("/Tests/") && !$0.path.contains("/.build/") }.flatMap { file -> [String] in
+            let relative = String(file.path.dropFirst(base.path.count + 1))
+            return Array(repeating: relative, count: count(of: ".signEach(", in: try collapsed(relative)))
+        }.sorted()
+    }
+
+    @Test("one confirmation signs several texts only for the removal of a device and the rename of one, each across the person's orgs")
+    func signEachHasTwoCallers() throws {
+        #expect(try Self.signEachCalls() == Self.signEachCallers)
+    }
+
+    @Test("the scan of the callers of signEach sees a call and not a definition or a comment")
+    func signEachScan() {
+        #expect(Self.count(of: ".signEach(", in: "let a = try await signer.signEach(texts, reason: r)") == 1)
+        #expect(Self.count(of: ".signEach(", in: "public func signEach(_ texts: [Data], reason: String)") == 0)
+    }
+
     @Test("the scan counts a flag once for each time it is written, and sees a wrapped line")
     func scanCounts() {
         #expect(Self.count(of: ".a", in: "x .a y .a") == 2)
