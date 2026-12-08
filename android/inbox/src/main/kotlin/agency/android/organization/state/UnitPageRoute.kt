@@ -7,7 +7,9 @@ import agency.android.organization.tasks.*
 import agency.android.organization.budget.*
 import agency.android.organization.goal.UnitGoalPanel
 import agency.android.organization.outcomes.*
+import agency.android.organization.plugins.rememberPluginControls
 import agency.android.organization.plugins.rememberPluginsReading
+import agency.android.organization.plugins.rememberSpecsReading
 import agency.android.client.organization.tasks.TasksRead
 import agency.android.client.organization.state.*
 import agency.android.client.reading.Reading
@@ -44,7 +46,10 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
     var outcomesAttempt by remember(outcomes, chart.org) { mutableIntStateOf(0) }
     val outcomesRead = rememberOutcomesReading(outcomes, chart.org, outcomesAttempt, reads)
     val language = if (LocalConfiguration.current.locales[0].language == "ja") "ja" else "en"
-    val pluginsRead = rememberPluginsReading(plugins, chart.org, unit, language, tab == "state", reads)
+    var pluginAttempt by remember(plugins, chart.org, unit) { mutableIntStateOf(0) }
+    val pluginsRead = rememberPluginsReading(plugins, chart.org, unit, language, tab == "state", reads, pluginAttempt)
+    val specsRead = rememberSpecsReading(page.pluginSpecs, chart.org, unit, tab == "state", pluginAttempt, reads)
+    val pluginControls = rememberPluginControls(page, chart.org, unit, language, pluginsRead, specsRead, reads) { pluginAttempt++ }
     // A page opened onto the tasks keeps that tab while the tasks are read, and leaves it as any tab that goes away if they turn out not to be shown.
     val tasksVisible = (taskRead is Reading.Complete && taskRead.value != TasksRead.Denied) || (tab == "tasks" && taskRead == Reading.Loading)
     val tabs = listOfNotNull("state", "tasks".takeIf { tasksVisible }, "budget".takeIf { budgetTabShown(chart, unit, budgetRead) }, "goal",
@@ -86,7 +91,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
             "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
             "goal" -> UnitGoalPanel(chart, unit)
             "results" -> UnitOutcomesPanel(outcomesRead) { outcomesAttempt++ }
-            else -> UnitStatePanel(chart, unit, agents, flows, links, pluginsRead, onOpenMember)
+            else -> UnitStatePanel(chart, unit, agents, flows, links, pluginsRead, pluginControls, onOpenMember)
         }
     }
 }

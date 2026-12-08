@@ -6,12 +6,14 @@ import agency.android.client.text.shownLabel
 import java.util.concurrent.atomic.AtomicReference
 
 /** Blocking reads for one admitted session. Recreate when admission changes; never contacts team nodes. */
-class OrganizationClient internal constructor(capabilities: Set<String>, viewer: Me,
+class OrganizationClient internal constructor(capabilities: Set<String>, viewer: Me, write: WriteChannel? = null,
     private val get: (String) -> NodeResponse) : Organizations {
     override val unitPage = UnitPageReads(
         states = agency.android.client.organization.state.UnitStateClient(capabilities, viewer, get),
         tasks = agency.android.client.organization.tasks.UnitTasksClient(capabilities, viewer, get),
         plugins = agency.android.client.organization.plugins.UnitPluginsClient(viewer, get),
+        pluginSpecs = agency.android.client.organization.plugins.UnitPluginSpecsClient(viewer, get),
+        pluginWrites = write?.let { agency.android.client.organization.plugins.PluginWriteClient(viewer, it) },
         progress = agency.android.client.organization.progress.ProjectProgressClient(capabilities, viewer, get),
         budgets = agency.android.client.organization.budget.BudgetClient(capabilities, viewer, get),
         funding = agency.android.client.organization.budget.FundingClient(capabilities, viewer, get),

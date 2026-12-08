@@ -25,8 +25,14 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     fun about(): About = decode<About>(get("/api/about")).also { it.check(release) }
 
     /** Recreate after admission changes; all reads remain on this home's transport. */
-    fun organizations(): OrganizationClient = OrganizationClient(about().capabilities.toSet(), me()) {
+    fun organizations(): OrganizationClient = OrganizationClient(about().capabilities.toSet(), me(), writeChannel()) {
         path -> transport.exchange(path, headers, null)
+    }
+
+    private fun writeChannel() = object : WriteChannel {
+        override fun session(): NodeResponse = transport.exchange("/api/session", headers, null)
+        override fun send(method: HttpMethod, path: String, token: String, body: String?): NodeResponse =
+            transport.send(method, path, headers + ("x-agency-token" to token), body)
     }
 
     fun inbox(): InboxSnapshot {

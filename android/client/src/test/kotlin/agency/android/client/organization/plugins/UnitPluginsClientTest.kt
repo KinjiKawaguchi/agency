@@ -114,6 +114,36 @@ class UnitPluginsClientTest {
         }
     }
 
+    private val onBroken = ",\"onBroken\":[\"mark\",\"notify\"]"
+    private val limitsMember = ",\"limits\":[{\"rule\":\"alerts\",\"limit\":\"0\"}]"
+    private val settingsMember = ",\"settings\":{\"window\":7,\"host\":\"git.example\",\"lines\":[\"a\",\"b\"]}"
+    private val ownHeld = onBroken + limitsMember + settingsMember
+
+    private fun ownPanel(extra: String, unit: String = "app") = panel("p").replace("\"unit\":\"app\"", "\"unit\":\"$unit\"").dropLast(1) + extra + "}"
+
+    @Test fun theOwnPanelHoldsWhatTheAttachmentHoldsWhenTheNodeGaveAllThreeMembersAndNoOtherPanelDoes() {
+        val f = PluginsFixture()
+        f.body = pluginsBody(panels = ownPanel(ownHeld) + "," + ownPanel(ownHeld, unit = "product").replace("\"plugin\":\"p\"", "\"plugin\":\"q\""))
+        val panels = (f.reader.read("acme", "app", "ja") as PluginsRead.Ready).answer.panels
+        val held = panels.single { it.plugin == "p" }.held!!
+        assertEquals(HeldAttachment(3600, listOf("mark", "notify"), listOf(PluginLimit("alerts", "0")), held.settings), held)
+        assertEquals("""{"window":7,"host":"git.example","lines":["a","b"]}""", held.settings.toString())
+        assertNull(panels.single { it.plugin == "q" }.held)
+    }
+
+    @Test fun aPanelMissingAnyOfTheThreeMembersOrHoldingAMalformedOneHasNoneAndIsStillAPanel() {
+        val f = PluginsFixture()
+        val missing = listOf(limitsMember + settingsMember, onBroken + settingsMember, onBroken + limitsMember)
+        val malformed = listOf(ownHeld.replace("\"mark\"", "\"Mark\""), ownHeld.replace("\"limit\":\"0\"", "\"limit\":0"), ownHeld.replace("\"window\":7", "\"window\":{\"a\":1}"),
+            ownHeld.replace("\"window\":7", "\"window\":7.5"), ownHeld.replace("[\"mark\",\"notify\"]", "[\"a\",\"b\",\"c\",\"d\"]"), onBroken + limitsMember + ",\"settings\":[]")
+        for (extra in missing + malformed) {
+            f.body = pluginsBody(panels = ownPanel(extra))
+            val panel = (f.reader.read("acme", "app", "ja") as PluginsRead.Ready).answer.panels.single()
+            assertNull(extra, panel.held)
+            assertEquals("Maintenance", panel.label)
+        }
+    }
+
     @Test fun aPartOfATypeTheClientDoesNotKnowIsLeftOutAndTheOthersStay() {
         val f = PluginsFixture()
         f.body = pluginsBody(panels = panel("p", state = "ok", parts = """[{"type":"hologram","x":1},$TEXT_PART]"""))
