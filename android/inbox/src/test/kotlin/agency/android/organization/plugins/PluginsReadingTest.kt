@@ -38,9 +38,12 @@ class PluginsReadingTest {
     private fun ready(label: String) = PluginsRead.Ready(UnitPanels("acme", "App", listOf(
         PluginPanel("maintenance", label, "alerts", "App", 3600, PanelState.OK, emptyList(), emptyList()))))
 
+    /** The reading is made inside the lifecycle `owner` gives, so that what its stages do to the reads is what the test moves. */
     private fun show(source: Source?, selected: () -> Boolean = { true }, owner: LifecycleOwner? = null) = compose.setContent {
-        val reading = rememberPluginsReading(source, "acme", "App", "ja", selected(), EmptyCoroutineContext)
-        val content = @androidx.compose.runtime.Composable { InboxTheme { PluginPanels(chart, "App", reading, OrganizationWords.forLanguage("en")) } }
+        val content = @androidx.compose.runtime.Composable {
+            val reading = rememberPluginsReading(source, "acme", "App", "ja", selected(), EmptyCoroutineContext)
+            InboxTheme { PluginPanels(chart, "App", reading, OrganizationWords.forLanguage("en")) }
+        }
         if (owner == null) content() else CompositionLocalProvider(LocalLifecycleOwner provides owner) { content() }
     }
 
