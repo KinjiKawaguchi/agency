@@ -296,6 +296,7 @@ pub fn evaluate(team: Id, input: &Input) -> TeamEvaluation {
         until: period.last(),
         summary,
         by_day,
+        is_usage_known: is_cost_known,
         participants: vec![],
         unattributed_merged: 0,
         by_repository,

@@ -38,8 +38,10 @@ pub struct OrgProgress {
     /// How many members had any busy time in the period.
     pub members_busy: u32,
     /// The period's cost: the token costs of the teams whose cost is known (`byTeam[].costUsd`), added up. A team
-    /// whose cost is not known is not in it, and is named in `effortUnavailable`.
-    pub cost_usd: f64,
+    /// whose cost is not known is not in it: the figure is low by what it spent, and a reader says so. Left out
+    /// when no team's cost is known, which is not a cost of 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_usd: Option<f64>,
     pub ratios: Ratios,
     /// The funding of every node the account works on, as `GET /api/funding` gives it.
     pub funding: FundingOverview,
@@ -75,7 +77,11 @@ pub struct DayProgress {
     pub date: Date,
     pub merged: MergedCounts,
     pub reverts: u32,
-    pub cost_usd: f64,
+    /// What the teams whose cost is known spent that day, added up (a team with no entry that day spent nothing);
+    /// left out exactly when the period's `costUsd` is, and not a cost of 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cost_usd: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]

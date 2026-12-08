@@ -72,6 +72,7 @@ async fn a_team_whose_runtime_reports_no_usage_has_no_cost_not_a_cost_of_zero() 
     let days = team["byDay"].as_array().unwrap();
     assert!(!days.is_empty());
     assert!(days.iter().all(|day| day.get("costUsd").is_none()), "{team}");
+    assert!(team.get("usageKnown").is_none(), "{team}");
 }
 
 #[tokio::test]
@@ -84,6 +85,7 @@ async fn a_team_whose_usage_is_known_and_cost_nothing_has_a_cost_of_zero() {
     let days = team["byDay"].as_array().unwrap();
     assert!(!days.is_empty());
     assert!(days.iter().all(|day| day["costUsd"] == 0.0), "{team}");
+    assert_eq!(team["usageKnown"], true, "{team}");
 }
 
 #[tokio::test]

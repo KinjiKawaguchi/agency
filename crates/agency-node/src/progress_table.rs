@@ -9,6 +9,24 @@ fn hours(seconds: u64) -> String {
     format!("{:.1}h", seconds as f64 / 3600.0)
 }
 
+/// The period's cost, with what it leaves out: a team whose token usage is not known has no cost in it, so the
+/// figure is low by what that team spent, and an org where no team knows its cost has none.
+fn cost_text(progress: &OrgProgress) -> String {
+    let unknown = progress
+        .by_team
+        .iter()
+        .filter(|team| team.cost_usd.is_none())
+        .count();
+    match progress.cost_usd {
+        None => "not known (no team reports token usage)".to_owned(),
+        Some(cost) if unknown == 0 => format!("${cost:.2}"),
+        Some(cost) => format!(
+            "${cost:.2} ({unknown} of {} teams report no token usage; the figure leaves them out)",
+            progress.by_team.len()
+        ),
+    }
+}
+
 /// The progress as a short table for a person.
 pub fn render(progress: &OrgProgress) -> String {
     let mut out = String::new();
@@ -34,7 +52,7 @@ pub fn render(progress: &OrgProgress) -> String {
         merged.other,
         progress.reverts
     );
-    let _ = writeln!(out, "Cost: ${:.2}", progress.cost_usd);
+    let _ = writeln!(out, "Cost: {}", cost_text(progress));
     let ratio =
         |value: Option<f64>, text: fn(f64) -> String| value.map_or_else(|| "-".to_owned(), text);
     let _ = writeln!(
@@ -56,11 +74,12 @@ pub fn render(progress: &OrgProgress) -> String {
     for day in &progress.by_day {
         let _ = writeln!(
             out,
-            "{}  {:>6}  {:>7}  ${:.2}",
+            "{}  {:>6}  {:>7}  {}",
             day.date.as_str(),
             day.merged.total(),
             day.reverts,
             day.cost_usd
+                .map_or_else(|| "-".to_owned(), |cost| format!("${cost:.2}"))
         );
     }
     let _ = writeln!(
@@ -431,5 +450,70 @@ mod tests {
         assert!(!render(&progress).contains("GitHub\n"));
         progress.github = Some(github());
         assert!(render(&progress).contains("\nGitHub\n"));
+    }
+}
+
+#[cfg(test)]
+mod cost_tests {
+    use super::*;
+    use agency_proto::progress::{DayProgress, TeamProgress};
+
+    fn progress(cost: Option<f64>, team_costs: &[Option<f64>]) -> OrgProgress {
+        let mut progress: OrgProgress = serde_json::from_value(serde_json::json!({
+            "org": "acme", "days": 7, "from": "2026-11-18", "until": "2026-11-24",
+            "generatedAt": "2026-11-24T12:00:00Z", "merged": {"feat": 0, "fix": 0, "refactor": 0, "docs": 0, "test": 0, "chore": 0, "other": 0}, "reverts": 0, "byDay": [], "byTeam": [],
+            "members": [], "membersBusy": 0, "ratios": {}, "funding": {"nodes": []}, "thresholds": [],
+            "unavailable": []
+        }))
+        .unwrap();
+        progress.cost_usd = cost;
+        progress.by_team = team_costs
+            .iter()
+            .enumerate()
+            .map(|(index, team_cost)| {
+                let mut team: TeamProgress = serde_json::from_value(serde_json::json!({
+                    "team": format!("t{index}"), "merged": {"feat": 0, "fix": 0, "refactor": 0, "docs": 0, "test": 0, "chore": 0, "other": 0}, "reverts": 0
+                }))
+                .unwrap();
+                team.cost_usd = *team_cost;
+                team
+            })
+            .collect();
+        progress
+    }
+
+    #[test]
+    fn a_cost_that_is_not_known_is_not_told_as_0_and_what_it_leaves_out_is_named() {
+        assert_eq!(
+            cost_text(&progress(None, &[None, None])),
+            "not known (no team reports token usage)"
+        );
+        assert_eq!(
+            cost_text(&progress(Some(0.0), &[Some(0.0)])),
+            "$0.00",
+            "a known cost of 0 is 0"
+        );
+        assert_eq!(
+            cost_text(&progress(Some(12.5), &[Some(12.5), None, None])),
+            "$12.50 (2 of 3 teams report no token usage; the figure leaves them out)"
+        );
+    }
+
+    #[test]
+    fn a_day_with_no_cost_has_a_dash_and_not_a_cost_of_0() {
+        let mut one = progress(None, &[None]);
+        let date = serde_json::from_value(serde_json::json!("2026-11-24")).unwrap();
+        one.by_day = vec![DayProgress {
+            date,
+            merged: Default::default(),
+            reverts: 0,
+            cost_usd: None,
+        }];
+        let table = render(&one);
+        assert!(
+            table.contains("2026-11-24       0        0  -\n"),
+            "{table}"
+        );
+        assert!(table.contains("Cost: not known"), "{table}");
     }
 }
