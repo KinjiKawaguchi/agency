@@ -140,7 +140,11 @@ public enum UnitSubscriptions {
         if let threshold, let at = forecast.reaches(percent: Double(threshold)) { return .reachesThreshold(percent: threshold, at: at) }
         if used >= 100 { return .none }
         if let hitAt = forecast.hitAt { return .reachesLimit(at: hitAt) }
-        return forecast.hasPace ? .expected(percent: forecast.projectedAtReset) : .noPace
+        switch forecast.hasPace {
+        case true?: return .expected(percent: forecast.projectedAtReset)
+        case false?: return .noPace
+        case nil: return .none
+        }
     }
 }
 

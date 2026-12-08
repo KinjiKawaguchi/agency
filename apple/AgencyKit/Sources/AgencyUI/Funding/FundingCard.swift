@@ -40,8 +40,19 @@ private struct WindowBlock: View {
             Text(Ja.Funding.notStarted(label)).font(.subheadline).foregroundStyle(.secondary).wrapping()
         case .stale:
             Text(Ja.Funding.stale(label)).font(.subheadline).foregroundStyle(.secondary).wrapping()
+        case .unforecast(_, let used, let resetsAt):
+            unforecast(used: used, resetsAt: resetsAt)
         case .projected(_, let forecast):
             projected(forecast)
+        }
+    }
+
+    /// The use the node gave and when the window resets, with no projection: the node gave none.
+    private func unforecast(used: Int, resetsAt: Date) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.subheadline.weight(.semibold)).wrapping()
+            Text("\(JaFormat.percent(Double(used))) · \(Ja.Funding.left(JaFormat.percent(max(0, 100 - Double(used)))))").font(.subheadline).wrapping()
+            Text("\(Ja.Funding.resetsIn(JaFormat.dateTime(resetsAt), Ago.text(from: resetsAt, now: now))) \(Ja.Funding.noForecast)").font(.footnote).foregroundStyle(.secondary).wrapping()
         }
     }
 

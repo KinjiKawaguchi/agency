@@ -1,5 +1,6 @@
 @testable import AgencyAPI
 @testable import AgencyModel
+import AgencyProtocol
 import Foundation
 import Testing
 
@@ -13,15 +14,26 @@ struct FundingSummaryTests {
         return try! JSONDecoder().decode(Funding.self, from: Data(json.utf8))
     }
 
-    @Test("lists the weekly window first and projects each one")
+    @Test("lists the weekly window first and projects each one with the forecast the node gave it")
     func weeklyFirst() {
-        let five = #"{"name":"fiveHour","lengthHours":5,"utilization":40,"resetsAt":"2026-11-24T14:00:00Z"}"#
-        let seven = #"{"name":"sevenDay","lengthHours":168,"utilization":10,"resetsAt":"2026-11-27T12:00:00Z"}"#
+        let five = #"{"name":"fiveHour","lengthHours":5,"utilization":40,"resetsAt":"2026-11-24T14:00:00Z","forecast":{"projectedAtReset":95,"hasPace":true,"status":"onPace"}}"#
+        let seven = #"{"name":"sevenDay","lengthHours":168,"utilization":10,"resetsAt":"2026-11-27T12:00:00Z","forecast":{"projectedAtReset":30,"hasPace":true,"status":"unused"}}"#
         let summary = FundingSummary(funding: funding("\(five),\(seven)"), now: now)
         #expect(summary.windows.map(\.name) == [.sevenDay, .fiveHour])
+        var statuses: [WindowStatus] = []
         for window in summary.windows {
-            guard case .projected = window else { Issue.record("expected a projection for \(window.name)"); return }
+            guard case .projected(_, let forecast) = window else { Issue.record("expected a projection for \(window.name)"); return }
+            statuses.append(forecast.status)
         }
+        #expect(statuses == [.waste, .ok], "the statuses are the node's")
+    }
+
+    @Test("a window read before its reset that the node gave no forecast of says its use and that there is no forecast, with no figure of the app's own")
+    func unforecast() {
+        let five = #"{"name":"fiveHour","lengthHours":5,"utilization":40,"resetsAt":"2026-11-24T14:00:00Z"}"#
+        let unknown = #"{"name":"sevenDay","lengthHours":168,"utilization":10,"resetsAt":"2026-11-27T12:00:00Z","forecast":{"projectedAtReset":30,"status":"somethingNew"}}"#
+        let summary = FundingSummary(funding: funding("\(five),\(unknown)"), now: now)
+        #expect(summary.windows == [.unforecast(.sevenDay, used: 10, resetsAt: Timestamp.date(from: "2026-11-27T12:00:00Z")!), .unforecast(.fiveHour, used: 40, resetsAt: Timestamp.date(from: "2026-11-24T14:00:00Z")!)])
     }
 
     @Test("a window the node has no reading of is not started, and one read before its reset has no forecast")

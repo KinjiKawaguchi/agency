@@ -53,6 +53,7 @@ extension Ja {
 
         public static func notStarted(_ window: String) -> String { "\(window)はまだ始まっていません。" }
         public static func stale(_ window: String) -> String { "\(window): 最後の読み取りがリセットより前のため、見込みはまだありません。" }
+        public static let noForecast = "ノードは、この枠の見込みをまだ答えていません。"
         public static func left(_ percent: String) -> String { "残り \(percent)" }
         public static func readAt(_ when: String) -> String { "\(when) に読み取り" }
         public static func hitLine(_ when: String) -> String { "\(when) ごろに上限に届きます。" }
