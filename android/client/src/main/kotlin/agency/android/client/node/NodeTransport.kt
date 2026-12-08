@@ -51,8 +51,9 @@ internal class HttpNodeTransport(private val address: NodeAddress) : NodeTranspo
             return NodeResponse(status, stream?.use(::readBounded) ?: "", retryAfter(connection.getHeaderField("Retry-After")))
         } catch (failure: NodeFailure) {
             throw failure
-        } catch (_: Exception) {
-            throw NodeFailure(Failure.TRANSPORT)
+        } catch (error: Exception) {
+            // The failure says only that the transport failed; what failed stays on it for whoever reads a log or a test report, and is never shown.
+            throw NodeFailure(Failure.TRANSPORT).also { it.initCause(error) }
         } finally {
             connection.disconnect()
         }
