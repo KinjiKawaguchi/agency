@@ -6,9 +6,11 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+agency-proto = { path = "../../../crates/agency-proto" }
 desktop-client = { path = "../desktop-client" }
 desktop-inbox = { path = "../desktop-inbox" }
 desktop-words = { path = "../desktop-words" }
 
 [dev-dependencies]
+serde_json = "1"
 proptest = { version = "1", default-features = false, features = ["std"] }

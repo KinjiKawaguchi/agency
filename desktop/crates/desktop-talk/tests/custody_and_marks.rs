@@ -152,3 +152,23 @@ fn a_refusal_stops_every_conversation_for_good() {
         "a reopening does not lift a refusal"
     );
 }
+
+#[test]
+fn only_a_refusal_of_the_account_ends_the_marks_and_a_gone_sign_in_is_a_failure_to_mend_elsewhere()
+{
+    use desktop_client::Error;
+    use desktop_talk::{Outcome, mark_outcome};
+    assert_eq!(mark_outcome(&Ok(())), Outcome::Marked);
+    assert_eq!(mark_outcome(&Err(Error::NotAdmitted)), Outcome::Refused);
+    assert_eq!(mark_outcome(&Err(Error::Rejected(404))), Outcome::NotHeld);
+    assert_eq!(mark_outcome(&Err(Error::SignInNotTaken)), Outcome::Failed);
+    for error in [
+        Error::Redirect,
+        Error::Transport,
+        Error::Rejected(500),
+        Error::Rejected(429),
+        Error::WrongAccount,
+    ] {
+        assert_eq!(mark_outcome(&Err(error)), Outcome::Failed, "{error:?}");
+    }
+}
