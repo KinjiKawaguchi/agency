@@ -11,5 +11,6 @@ interface Organizations {
     val projectProgress: agency.android.client.organization.progress.ProjectProgressReads? get() = null
     val budgets: agency.android.client.organization.budget.BudgetReads? get() = null
     val funding: agency.android.client.organization.budget.FundingReads? get() = null
+    val outcomes: agency.android.client.organization.outcomes.OutcomesReads? get() = null
     fun chart(org: String): ChartRead
 }

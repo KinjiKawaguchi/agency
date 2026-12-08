@@ -20,12 +20,20 @@ for (const language of ['en', 'ja']) {
   const { durationUnits } = await import(new URL(`../../web/src/i18n/${language}/durationUnits.ts`, import.meta.url))
   const { unitBudget: budget } = await import(new URL(`../../web/src/i18n/${language}/unitBudget.ts`, import.meta.url))
   const { unitGoal: goal } = await import(new URL(`../../web/src/i18n/${language}/unitGoal.ts`, import.meta.url))
+  const { unitResults: results } = await import(new URL(`../../web/src/i18n/${language}/unitResults.ts`, import.meta.url))
+  const { outcomes } = await import(new URL(`../../web/src/i18n/${language}/outcomes.ts`, import.meta.url))
   const { funding } = await import(new URL(`../../web/src/i18n/${language}/funding.ts`, import.meta.url))
   const { costs } = await import(new URL(`../../web/src/i18n/${language}/costs.ts`, import.meta.url))
   // A word with a count is given twice, for 1 (`.one`) and for any other count (`.many`), as `moreAbove` is: the app picks by the count.
   const counted = (key, word) => ({ [`${key}.one`]: word(1), [`${key}.many`]: word('{count}') })
   const expected = {
-    'page.tabs.tasks': words.page.tabs.tasks, 'page.tabs.budget': words.page.tabs.budget, 'page.tabs.goal': words.page.tabs.goal,
+    'page.tabs.tasks': words.page.tabs.tasks, 'page.tabs.budget': words.page.tabs.budget, 'page.tabs.goal': words.page.tabs.goal, 'page.tabs.results': words.page.tabs.results,
+    ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noNumber'].map(key => [`results.${key}`, lookup(results, key)])),
+    ...Object.fromEntries(['higher', 'lower', 'noNumbers', 'chartNoData', 'listed'].map(key => [`outcomes.${key}`, outcomes[key]])),
+    ...Object.fromEntries(['rose', 'fell', 'unchanged', 'better', 'worse'].map(key => [`outcomes.movement.${key}`, outcomes.movement[key]])),
+    'outcomes.lastNumber': outcomes.lastNumber('{value}', '{date}'), 'outcomes.lastNumberIn': outcomes.lastNumberIn('{date}'),
+    'outcomes.trend': outcomes.trend('{label}'), 'outcomes.movement.from': outcomes.movement.from('{word}', '{change}', '{base}', '{date}'),
+    'outcomes.movement.same': outcomes.movement.same('{base}', '{date}'),
     ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noTarget', 'aboutAbove'].map(key => [`goal.${key}`, lookup(goal, key)])),
     'goal.target': goal.target('{value}', '{date}'), 'goal.above': goal.above('{unit}', '{value}', '{date}'),
     ...Object.fromEntries(['weekly', 'allocation', 'notSet', 'allocationEmpty', 'allocationUncapped', 'overAllocation', 'overSpend', 'noBudget',

@@ -1,0 +1,134 @@
+package agency.android.organization.outcomes
+
+import agency.android.client.organization.outcomes.*
+import agency.android.client.reading.Reading
+import agency.android.inbox.LocalInboxWarningColor
+import agency.android.organization.OrganizationWords
+import agency.android.organization.budget.Muted
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+
+/** The words and the writing of a figure that every part of the tab shares. */
+internal data class OutcomeUi(val words: OrganizationWords, val format: OutcomeFormat, val onRetry: () -> Unit)
+
+/**
+ * The org's KPIs and how they stand: the numbers are the org's, not the unit's. Each KPI says which way is better, its latest number, how it
+ * moved from the number before the period and its trend. Loading and failure are the tab's own; the owner alone reads the numbers, so a node
+ * that refuses them takes the tab away before this is drawn.
+ */
+@Composable
+internal fun UnitOutcomesPanel(reading: OutcomesReading, onRetry: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val words = remember(locale) { OrganizationWords.forLanguage(locale.language) }
+    val ui = OutcomeUi(words, remember(locale, words) { OutcomeFormat(locale, words) }, onRetry)
+    Column(Modifier.testTag("outcomes-panel"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val answer = (reading as? Reading.Complete)?.value
+        when {
+            answer is OutcomesRead.Ready && answer.outcomes.series.isEmpty() -> NoKpis(words)
+            else -> {
+                Text(words.text("results.title"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Muted(words.text("results.scope"))
+                when (answer) {
+                    null -> OutcomesLoading()
+                    is OutcomesRead.Ready -> answer.outcomes.let { outcomes ->
+                        outcomes.series.forEach { KpiCard(it, LocalDate.parse(outcomes.until), outcomes.days, ui) }
+                    }
+                    is OutcomesRead.Failed -> OutcomesFailed(ui)
+                    OutcomesRead.Denied -> Unit
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoKpis(words: OrganizationWords) = Column(Modifier.testTag("outcomes-empty"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(words.text("results.empty.title"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+    Muted(words.text("results.empty.text"))
+}
+
+/** Places for what the node has not answered yet, with no number in them. */
+@Composable
+private fun OutcomesLoading() = Column(Modifier.testTag("outcomes-loading"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    listOf(0.3f, 0.5f, 1f).forEach {
+        Box(Modifier.fillMaxWidth(it).height(if (it == 1f) 96.dp else 14.dp).background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraSmall))
+    }
+}
+
+@Composable
+private fun OutcomesFailed(ui: OutcomeUi) = Column(Modifier.testTag("outcomes-failed")) {
+    Text(ui.words.text("readFailed"))
+    TextButton(ui.onRetry, Modifier.testTag("outcomes-retry")) { Text(ui.words.text("retry")) }
+}
+
+/** One KPI of the org: which way is better, its latest number, how it moved from the number before the period (the baseline), and its trend. */
+@Composable
+private fun KpiCard(series: KpiSeries, until: LocalDate, days: Int, ui: OutcomeUi) {
+    val kpi = series.kpi
+    val latest = series.points.lastOrNull()
+    Column(Modifier.fillMaxWidth().testTag("outcome-${kpi.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        HorizontalDivider()
+        Spacer(Modifier.height(8.dp))
+        Text(kpi.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        kpi.goodWhen?.let { Muted(ui.words.text(if (it == GoodWhen.HIGHER) "outcomes.higher" else "outcomes.lower")) }
+        if (latest == null) NoNumber(series, ui) else {
+            Text(ui.format.value(kpi, latest.value), Modifier.testTag("outcome-value-${kpi.id}"), fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.headlineSmall)
+            Muted(ui.words.text("outcomes.lastNumberIn", "date" to ui.format.day(LocalDate.parse(latest.date))))
+            series.before?.let { MovementLine(series, it, latest.value, ui) }
+        }
+        if (series.points.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            OutcomeTrend(series, until, days, ui)
+        }
+    }
+}
+
+@Composable
+private fun NoNumber(series: KpiSeries, ui: OutcomeUi) {
+    val before = series.before
+    Muted(ui.words.text(if (before == null) "results.noNumber" else "outcomes.noNumbers"))
+    if (before != null) Muted(ui.words.text("outcomes.lastNumber", "value" to ui.format.value(series.kpi, before.value),
+        "date" to ui.format.day(LocalDate.parse(before.date))))
+}
+
+/** The movement from the baseline to the latest number; coloured only when the node says which way is better. */
+@Composable
+private fun MovementLine(series: KpiSeries, from: NumberOnDay, to: Double, ui: OutcomeUi) {
+    val kpi = series.kpi
+    val words = ui.words
+    val change = to - from.value
+    val movement = movementOf(from.value, to, kpi.goodWhen, ui.format.isNoChange(kpi, change))
+    val base = ui.format.value(kpi, from.value)
+    val date = ui.format.day(LocalDate.parse(from.date))
+    val text = if (movement.direction == Direction.UNCHANGED) words.text("outcomes.movement.same", "base" to base, "date" to date)
+        else words.text("outcomes.movement.from", "word" to words.text("outcomes.movement.${movement.direction.name.lowercase()}"),
+            "change" to ui.format.change(kpi, change), "base" to base, "date" to date)
+    val color = when (movement.quality) {
+        Quality.BETTER -> MaterialTheme.colorScheme.primary
+        Quality.WORSE -> LocalInboxWarningColor.current
+        null -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    // The quality follows the sentence in the same line, in bold.
+    val line = buildAnnotatedString {
+        append(text)
+        movement.quality?.let {
+            append(" ")
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(words.text("outcomes.movement.${it.name.lowercase()}")) }
+        }
+    }
+    Text(line, Modifier.testTag("outcome-move-${kpi.id}"), color = color, style = MaterialTheme.typography.bodyMedium)
+}
