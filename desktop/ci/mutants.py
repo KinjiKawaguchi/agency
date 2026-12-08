@@ -76,6 +76,23 @@ run_case(("root-value-order", "templates.rs",
           'format!("{member} のブラウザやアプリ「{label}」の追加")',
           'format!("{label} のブラウザやアプリ「{member}」の追加")',
           "root_changes_put_each_value_where_each_language_puts_it"), "desktop-words")
+for name, file, deciding, replacement, test in [
+    ("composer-wait-singular", "composer.rs", "Self::English if seconds == 1 =>", "Self::English if seconds == 7 =>",
+     "a_wait_is_whole_seconds_with_a_singular_in_english_and_digits_in_both"),
+    ("composer-wait-digits", "composer.rs", 'Self::Japanese => format!("{} 秒後にもう一度試せます。", crate::integer(seconds)),',
+     'Self::Japanese => format!("{} 秒後にもう一度試せます。", seconds),',
+     "a_wait_is_whole_seconds_with_a_singular_in_english_and_digits_in_both"),
+    ("composer-custody-join", "composer.rs", 'taken.join("または")', 'taken.join("、")',
+     "the_custody_a_team_takes_is_named_in_each_languages_joining"),
+    ("composer-expired-next-step", "composer.rs", 'Self::English => "This message is over an hour old, so no node takes it. Write again.",',
+     'Self::English => "This message is over an hour old, so no node takes it.",',
+     "the_failures_that_keep_the_words_say_so"),
+    ("composer-kept", "composer.rs", 'Self::English => "Not signed. What you wrote is kept.",',
+     'Self::English => "Not signed.",', "the_failures_that_keep_the_words_say_so"),
+    ("composer-web-field", "talk.rs", 'Self::Japanese => format!("{label}へのメッセージ"),', 'Self::Japanese => format!("{label}への手紙"),',
+     "the_web_words_the_composer_uses_are_the_webs"),
+]:
+    run_case((name, file, deciding, replacement, test), "desktop-words")
 for name, deciding, replacement, test in [
     ("ago-future", "if elapsed < MINUTE {", "if (0..MINUTE).contains(&elapsed) {",
      "each_span_is_said_in_its_own_unit_at_the_webs_bounds"),

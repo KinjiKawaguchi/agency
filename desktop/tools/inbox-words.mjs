@@ -71,8 +71,8 @@ const counts = { posts: 'card.posts', new_replies: 'card.newReplies', blocked: '
 // How long ago, in the browser's words: the web says these with Intl.RelativeTimeFormat
 // (`fmt.relative` in web/src/i18n/format.ts), and the desktop has no browser to ask.
 const relatives = { minutes_ago: 'minute', hours_ago: 'hour', days_ago: 'day' }
-// The talk list and the reading of a conversation, as the web says them. What the composer says is a later step, and what names
-// the browser or its profile is not copied: the desktop says it of this app.
+// The talk list, the reading of a conversation and the composer, as the web says them. What names the browser or its profile is not
+// copied: the desktop says it of this app (`composer.rs` holds what the web has no counterpart for).
 const talkLabels = {
   nav_label: 'nav.label', nav_inbox: 'nav.desk', nav_talk: 'nav.talk',
   app_unreachable: 'app.unreachable', app_refused: 'app.refused', app_could_not_answer: 'app.couldNotAnswer',
@@ -90,6 +90,10 @@ const talkLabels = {
   refusal_runtime: 'talkRefusal.lines.runtime', refusal_node: 'talkRefusal.lines.node',
   refusal_signature: 'talkRefusal.runtimeReasons.signature', refusal_definition: 'talkRefusal.runtimeReasons.definition',
   refusal_malformed: 'talkRefusal.runtimeReasons.malformed',
+  composer_hidden: 'talk.composer.hidden', composer_not_sent: 'talk.composer.notSent', composer_signing: 'talk.composer.sending',
+  composer_custody_off: 'talk.composer.custodyOff', composer_write_again: 'talkRefusal.writeAgain',
+  custody_hardware: 'talk.composer.custodyNames.hardware', custody_browser: 'talk.composer.custodyNames.browser',
+  custody_file: 'talk.composer.custodyNames.file',
 }
 const talkChanged = {
   refusal_custody: ['talkRefusal.lines.custody', [[['This browser’s key', 'This app’s key']], [['このブラウザの鍵', 'このアプリの鍵']]]],
@@ -103,6 +107,9 @@ const talkTemplates = {
   talk_queued: ['talk.message.queued', ['label', '&str']], talk_queued_away: ['talk.message.queuedAway', ['label', '&str']],
   talk_query: ['talk.head.query', ['words', '&str']], talk_remove_query: ['talk.head.removeQuery', ['words', '&str']],
   talk_remove_team: ['talk.head.removeTeam', ['label', '&str']], refusal_runtime_because: ['talkRefusal.runtimeBecause', ['reason', '&str']],
+  composer_field: ['talk.composer.field', ['label', '&str']], composer_placeholder: ['talk.composer.placeholder', ['label', '&str']],
+  composer_send_with: ['talk.composer.sendWith', ['key', '&str']], composer_count: ['talk.composer.count', ['used', '&str'], ['most', '&str']],
+  composer_too_long: ['talk.composer.tooLong', ['most', '&str']], composer_cannot_add_in: ['talk.composer.cannotAddIn', ['org', '&str']],
 }
 // A web function that says one of several things by its first value: each thing is its own method, with that value fixed.
 const talkFixed = {
