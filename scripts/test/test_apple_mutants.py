@@ -285,6 +285,56 @@ class Views(unittest.TestCase):
         text, _ = AM.fence_views(source)
         self.assertEqual((text.count('// muter:disable'), text.count('// muter:enable')), (1, 1))
 
+    def test_find_or_end_gives_the_length_of_the_text_when_there_is_none(self) -> None:
+        self.assertEqual((AM.find_or_end('\nx', '\n', 0), AM.find_or_end('ab\n', '\n', 0), AM.find_or_end('ab', '\n', 0)), (0, 2, 2))
+
+    def test_a_line_ends_after_its_newline_or_with_the_text(self) -> None:
+        self.assertEqual((AM.line_end('a\nb', 0), AM.line_end('a\nb', 2), AM.line_end('a\n', 1), AM.line_end('ab', 0)), (2, 3, 2, 2))
+
+    def test_a_string_ends_at_its_closing_quote_and_an_escape_does_not_close_it(self) -> None:
+        self.assertEqual(AM.skip_string('abc', 0, '"'), 3, 'an unterminated one ends with the text')
+        self.assertEqual(AM.skip_string('ab" tail', 0, '"'), 3)
+        self.assertEqual(AM.skip_string('\\n" tail', 0, '"'), 3, 'an escape takes the character after it')
+        self.assertEqual(AM.skip_string('\\"x" tail', 0, '"'), 4)
+        self.assertEqual(AM.skip_string('a"""b', 0, '"""'), 4, 'a triple quote closes a multi-line one')
+
+    def test_an_interpolation_in_a_string_is_code(self) -> None:
+        self.assertEqual(AM.skip_string('\\()" tail', 0, '"'), 4, 'an empty one')
+        self.assertEqual(AM.skip_string('\\(["}"].count)" tail', 0, '"'), 15, 'a string in it with a brace')
+        self.assertEqual(AM.skip_string('\\(f(")"))" tail', 0, '"'), 10, 'a bracket in a string in it')
+
+    def test_a_scan_stops_at_the_first_character_of_the_stop_set_outside_brackets_comments_and_strings(self) -> None:
+        self.assertEqual(AM.scan('abc', 0, ')'), 3, 'none: the length of the text')
+        self.assertEqual(AM.scan('a)b', 0, ')'), 1)
+        self.assertEqual(AM.scan('(a)b)', 0, ')'), 4, 'a bracket opened and closed is passed over')
+        self.assertEqual(AM.scan('{)}x)', 0, ')'), 4, 'a bracket of another kind opens too')
+        self.assertEqual(AM.scan('x, y', 0, ',;'), 1, 'any character of the set')
+        self.assertEqual(AM.scan(')))', 0, ')'), 0, 'depth never goes below nought')
+        self.assertEqual(AM.scan('} )', 1, ')'), 2, 'from the index given')
+
+    def test_a_scan_passes_over_comments_and_strings(self) -> None:
+        self.assertEqual(AM.scan('// )\n)', 0, ')'), 5, 'a line comment ends at its line')
+        self.assertEqual(AM.scan('// )', 0, ')'), 4, 'or with the text')
+        self.assertEqual(AM.scan('/* ) */)', 0, ')'), 7, 'a block comment')
+        self.assertEqual(AM.scan('/**/)', 0, ')'), 4, 'one with nothing in it')
+        self.assertEqual(AM.scan('/*/ ) */ )', 0, ')'), 9, 'the slash after the star does not close it')
+        self.assertEqual(AM.scan('/* )', 0, ')'), 4, 'an unterminated one ends with the text')
+        self.assertEqual(AM.scan('")" )', 0, ')'), 4, 'a string')
+        self.assertEqual(AM.scan('"" )', 0, ')'), 3, 'an empty one')
+        self.assertEqual(AM.scan('""")""" )', 0, ')'), 8, 'a multi-line one')
+        self.assertEqual(AM.scan('"""""" )', 0, ')'), 7, 'an empty multi-line one')
+
+    def test_the_span_of_a_view_ends_after_its_closing_brace(self) -> None:
+        source = 'struct A {\n    var a: some View { Text("a") }\n}\n'
+        (start, end), = AM.view_spans(source)
+        self.assertEqual((source[start:end], start), ('    var a: some View { Text("a") }', source.index('    var a')))
+        self.assertEqual(AM.view_spans('var a: some View {}'), [(0, 19)], 'a body that ends the text')
+
+    def test_a_view_with_an_empty_body_is_fenced_and_one_with_no_body_is_not(self) -> None:
+        self.assertEqual(AM.fence_views('struct A {\n    var a: some View {}\n}\n'), ('struct A {\n    // muter:disable\n    var a: some View {}\n    // muter:enable\n}\n', 1))
+        self.assertEqual(AM.fence_views('var a: some View'), ('var a: some View', 0))
+        self.assertEqual(AM.fence_views('var a: some View {}'), ('// muter:disable\nvar a: some View {}// muter:enable\n', 1))
+
     def test_a_brace_in_a_string_or_a_comment_does_not_end_the_body(self) -> None:
         text, _ = AM.fence_views(VIEWS)
         body = text[text.index('private func row'):text.index('// muter:enable')]

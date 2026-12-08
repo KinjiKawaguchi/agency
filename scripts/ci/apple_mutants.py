@@ -117,11 +117,17 @@ def plan_of(changed: list[str], declared: dict[str, list[str]], exercising: dict
     return Plan(files, sorted(suites), not_judged)
 
 
+def find_or_end(text: str, needle: str, start: int) -> int:
+    """The index of the first `needle` from `start`; the length of the text when there is none."""
+    position = text.find(needle, start)
+    return len(text) if position < 0 else position
+
+
 def skip_string(text: str, index: int, quote: str) -> int:
     """The index after a string literal whose opening quote ends just before `index`; an interpolation is read as code."""
     while index < len(text):
         if text.startswith('\\(', index):
-            index = skip_code(text, index + 2, ')')
+            index = scan(text, index + 2, ')') + 1
         elif text[index] == '\\':
             index += 2
         elif text.startswith(quote, index):
@@ -131,28 +137,23 @@ def skip_string(text: str, index: int, quote: str) -> int:
     return len(text)
 
 
-def skip_code(text: str, index: int, closer: str) -> int:
-    """The index after the bracket `closer` that closes what was opened just before `index`, passing over comments and strings."""
+def scan(text: str, index: int, stop: str) -> int:
+    """The index of the first character of `stop` from `index` that is outside brackets, comments and strings; the length of the text when there is none."""
     depth = 0
     while index < len(text):
         character = text[index]
         if text.startswith('//', index):
-            end = text.find('\n', index)
-            index = len(text) if end < 0 else end
+            index = find_or_end(text, '\n', index)
         elif text.startswith('/*', index):
-            end = text.find('*/', index + 2)
-            index = len(text) if end < 0 else end + 2
+            index = find_or_end(text, '*/', index + 2) + 2
         elif text.startswith('"""', index):
             index = skip_string(text, index + 3, '"""')
         elif character == '"':
             index = skip_string(text, index + 1, '"')
+        elif character in stop and depth == 0:
+            return index
         else:
-            if character in '({[':
-                depth += 1
-            elif character in ')}]':
-                if depth == 0 and character == closer:
-                    return index + 1
-                depth = max(depth - 1, 0)
+            depth = max(depth + (character in '({[') - (character in ')}]'), 0)
             index += 1
     return len(text)
 
@@ -162,39 +163,19 @@ def view_spans(text: str) -> list[tuple[int, int]]:
     one inside another is not named."""
     spans: list[tuple[int, int]] = []
     for found in VIEW_DECLARATION.finditer(text):
-        if spans and found.start() < spans[-1][1]:
+        if spans and found.start() in range(*spans[-1]):
             continue
-        opening = skip_code_to(text, found.end(), '{')
+        opening = scan(text, found.end(), '{')
         signature = text[found.start():opening]
         if opening >= len(text) or not VIEW_RETURN[found.group(1)].search(signature) or NEXT_DECLARATION.search(signature):
             continue
-        start = found.start()
-        spans.append((start, skip_code(text, opening + 1, '}')))
+        spans.append((found.start(), min(scan(text, opening + 1, '}') + 1, len(text))))
     return spans
 
 
-def skip_code_to(text: str, index: int, target: str) -> int:
-    """The index of the first `target` outside brackets, comments and strings, from `index`; the end of the text when there is none."""
-    depth = 0
-    while index < len(text):
-        character = text[index]
-        if text.startswith('//', index):
-            end = text.find('\n', index)
-            index = len(text) if end < 0 else end
-        elif character == '"':
-            index = skip_string(text, index + 1, '"')
-        else:
-            if character == target and depth == 0:
-                return index
-            depth += 1 if character in '([' else -1 if character in ')]' else 0
-            index += 1
-    return len(text)
-
-
 def line_end(text: str, index: int) -> int:
-    """The index after the line that holds `index`, and its newline."""
-    end = text.find('\n', index)
-    return len(text) if end < 0 else end + 1
+    """The index after the line that holds `index`, and its newline; the length of the text for a last line with none."""
+    return min(find_or_end(text, '\n', index) + 1, len(text))
 
 
 def fence_views(text: str) -> tuple[str, int]:
@@ -202,7 +183,7 @@ def fence_views(text: str) -> tuple[str, int]:
 
     Views with nothing but blank lines and comments between them share one fence: an `enable` and a `disable` in the same leading trivia are read one after the other by every
     node that holds it, so each flips what the one before it set, and the code under them is then mutated or not by the depth of its node."""
-    spans = [(start, line_end(text, end - 1)) for start, end in view_spans(text)]
+    spans = [(start, line_end(text, end)) for start, end in view_spans(text)]
     fences: list[tuple[int, int]] = []
     for start, end in spans:
         between = text[fences[-1][1]:start] if fences else None
