@@ -6,11 +6,9 @@ use desktop_client::{
 };
 use desktop_talk::{PostAnswer, Taken, Unposted, post_answer};
 
-fn failed(answer: Result<MessageAnswer, Error>) -> Unposted {
-    match post_answer(&answer) {
-        PostAnswer::Failed(why) => why,
-        PostAnswer::Taken(how) => panic!("taken as {how:?}"),
-    }
+/// The answer is a failure, and this one.
+fn assert_failed(answer: Result<MessageAnswer, Error>, why: Unposted) {
+    assert_eq!(post_answer(&answer), PostAnswer::Failed(why));
 }
 
 #[test]
@@ -23,35 +21,32 @@ fn the_nodes_answers_keep_their_meaning() {
         post_answer(&Ok(MessageAnswer::Taken(MessageTaken::Delivered))),
         PostAnswer::Taken(Taken::Delivered)
     );
-    assert_eq!(failed(Ok(MessageAnswer::SignInGone)), Unposted::SignInGone);
-    assert_eq!(
-        failed(Ok(MessageAnswer::DeviceNotAccepted)),
-        Unposted::DeviceNotAccepted
+    assert_failed(Ok(MessageAnswer::SignInGone), Unposted::SignInGone);
+    assert_failed(
+        Ok(MessageAnswer::DeviceNotAccepted),
+        Unposted::DeviceNotAccepted,
     );
-    assert_eq!(failed(Ok(MessageAnswer::NotAccount)), Unposted::NotAccount);
-    assert_eq!(
-        failed(Ok(MessageAnswer::NotAnswering)),
-        Unposted::NotAnswering
+    assert_failed(Ok(MessageAnswer::NotAccount), Unposted::NotAccount);
+    assert_failed(Ok(MessageAnswer::NotAnswering), Unposted::NotAnswering);
+    assert_failed(
+        Ok(MessageAnswer::Refused(Some("a reason".into()))),
+        Unposted::Refused(Some("a reason".into())),
     );
-    assert_eq!(
-        failed(Ok(MessageAnswer::Refused(Some("a reason".into())))),
-        Unposted::Refused(Some("a reason".into()))
-    );
-    assert_eq!(
-        failed(Ok(MessageAnswer::Busy {
-            retry_after_seconds: Some(7)
-        })),
+    assert_failed(
+        Ok(MessageAnswer::Busy {
+            retry_after_seconds: Some(7),
+        }),
         Unposted::Busy {
-            retry_after_seconds: Some(7)
-        }
+            retry_after_seconds: Some(7),
+        },
     );
-    assert_eq!(
-        failed(Ok(MessageAnswer::Busy {
-            retry_after_seconds: None
-        })),
+    assert_failed(
+        Ok(MessageAnswer::Busy {
+            retry_after_seconds: None,
+        }),
         Unposted::Busy {
-            retry_after_seconds: None
-        }
+            retry_after_seconds: None,
+        },
     );
 }
 
@@ -71,6 +66,10 @@ fn any_error_that_is_not_an_answer_may_have_kept_the_message() {
         Error::InvalidIdentity,
         Error::InvalidResponse,
     ] {
-        assert_eq!(failed(Err(error)), Unposted::NotAnswering, "{error:?}");
+        assert_eq!(
+            post_answer(&Err(error)),
+            PostAnswer::Failed(Unposted::NotAnswering),
+            "{error:?}"
+        );
     }
 }
