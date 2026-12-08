@@ -6,7 +6,8 @@ import Foundation
 /// `{ "agency": { "type": "device" } }`, `{ "agency": { "type": "decision", "org", "team", "id" } }` and
 /// `{ "agency": { "type": "recovery", "org" } }`, `{ "agency": { "type": "root", "org", "id" } }` and
 /// `{ "agency": { "type": "teamNode", "org", "team", "teams", "state" } }`, a version an agent's unit key signed,
-/// `{ "agency": { "type": "unit", "org", "unit", "agent", "isRemoval" } }`, and a reply of an AI agent,
+/// `{ "agency": { "type": "unit", "org", "unit", "agent", "isRemoval" } }`, a rule that is broken, `{ "agency": { "type": "rule", "org", "unit", "plugin", "node" } }`,
+/// and a reply of an AI agent,
 /// `{ "agency": { "type": "reply", "org", "team", "talkWith" } }`: it names a conversation by plain identifiers and never carries the reply's
 /// text, which the conversation reads from the node.
 public enum NotificationLink: Equatable, Sendable {
@@ -25,6 +26,9 @@ public enum NotificationLink: Equatable, Sendable {
     /// An agent's unit key signed a version of an org the owner is the root of: the desk, as the web's notice leads. What changed is in the notice's own words, and the
     /// unit and the agent it names are for the history, which the owner reads with `agency audit`.
     case unit(org: String)
+    /// A rule of a unit's plugin is broken: the unit's page, which reads what is broken and by how much from the node. Only the org and the unit are read from the
+    /// payload; the node's own words for the alert carry nothing else.
+    case rule(org: String, unit: String)
     /// An AI agent replied: the conversation with it, by the org, the team and the route key of the agent (`talkWith`).
     case reply(org: String, team: String, talkWith: String)
     /// A reply whose conversation the payload does not name by identifiers this app takes: the list of conversations.
@@ -42,6 +46,7 @@ public enum NotificationLink: Equatable, Sendable {
         case .root(let org): org
         case .teamNode(let org): org
         case .unit(let org): org
+        case .rule(let org, _): org
         case .reply(let org, _, _): org
         case .devices, .replies, .inbox: nil
         }
@@ -78,6 +83,10 @@ public enum NotificationLink: Equatable, Sendable {
             // The unit, the agent and whether something was removed are for the notice's words, which the node writes; where it leads is the org's desk.
             guard let org = RequestLink.identifier(keys["org"]) else { return nil }
             self = .unit(org: org)
+        case let type as String where type == "rule":
+            // The page of the unit says what is broken; the plugin, the node and anything else the payload carries are not read.
+            guard let org = RequestLink.identifier(keys["org"]), let unit = RequestLink.identifier(keys["unit"]) else { return nil }
+            self = .rule(org: org, unit: unit)
         case let type as String where type == "reply":
             // A reply names its conversation by plain identifiers; a payload that names none of them, or an odd one, opens the list, which is
             // one screen whatever the payload says.
