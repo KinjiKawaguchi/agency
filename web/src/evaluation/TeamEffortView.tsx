@@ -5,7 +5,7 @@ import { AllocationRows } from './AllocationRows'
 import { TeamBudget } from './TeamBudget'
 import { Columns } from './Columns'
 import { EFFORT_COLORS, EFFORT_TYPES, pointsFromPlan, sharesOf, shownShare, totalCost } from './effort'
-import { daysEnding, niceMax } from './series'
+import { daysEnding, niceMax } from '../trends/series'
 import '../i18n/areas/evaluation'
 import { ChartLegend } from '../shared/ChartLegend'
 

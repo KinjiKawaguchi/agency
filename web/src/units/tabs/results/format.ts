@@ -1,4 +1,4 @@
-import { formatDuration, type DurationUnits } from '../../../evaluation/duration'
+import { formatDuration, type DurationUnits } from '../../../trends/duration'
 import type { KpiInfo } from '../../../api/outcomesApi'
 import type { Locale } from '../../../i18n/locale'
 
