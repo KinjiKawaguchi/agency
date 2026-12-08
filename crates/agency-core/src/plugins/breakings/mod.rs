@@ -170,6 +170,10 @@ pub struct RuleBreakings {
     pub notices: Vec<Timestamp>,
     #[serde(default)]
     pub requests: Vec<FiledRequest>,
+    /// When a request the node filed stopped waiting while its breaking was open and the owner had not decided it through
+    /// the node: the team closed it (`closed by the team`), counted by `agency status` for 24 hours.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closed_by_team: Vec<Timestamp>,
 }
 
 impl RuleBreakings {
@@ -187,4 +191,18 @@ fn time(at: &Timestamp, now: OffsetDateTime) -> OffsetDateTime {
 /// `at` as the record writes a time.
 fn stamp(at: OffsetDateTime) -> Timestamp {
     Timestamp::parse(&clock::format(at)).expect("the clock writes a timestamp")
+}
+
+/// The line `agency status` says of the node's requests that their team closed in the last 24 hours (see "What this does
+/// not protect" in docs/protocol.md), or `None` when there were none or the record cannot be read (a line of its own
+/// says that).
+pub fn closed_by_team_line(node: &crate::node::Node) -> Option<String> {
+    let record = node.store().rule_breakings().ok()?.pruned(node.now());
+    let count = record.closed_by_team.len();
+    (count > 0).then(|| {
+        format!(
+            "Requests the node filed for broken rules that their team closed in the last 24 hours: {count} (the log \
+             says which: closed by the team)"
+        )
+    })
 }
