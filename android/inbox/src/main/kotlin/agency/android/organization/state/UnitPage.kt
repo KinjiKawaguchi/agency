@@ -70,10 +70,7 @@ internal fun UnitPageFrame(chart: OrganizationChart, unit: String, showBack: Boo
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                 .semantics { contentDescription = words.text("page.tabsLabel", "name" to shownLabel(found.label)) }) {
-                tabs.forEach { tab -> Column(Modifier.widthIn(min = 72.dp).width(IntrinsicSize.Max)) {
-                    Tab(selected = selectedTab == tab, onClick = { onTab(tab) }, text = { Text(words.text("page.tabs.$tab")) })
-                    if (selectedTab == tab) HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.onSurface)
-                } }
+                tabs.forEach { tab -> PageTab(words.text("page.tabs.$tab"), selectedTab == tab) { onTab(tab) } }
             }
             HorizontalDivider()
             content()

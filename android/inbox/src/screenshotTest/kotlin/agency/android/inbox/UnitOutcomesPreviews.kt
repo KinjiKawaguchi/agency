@@ -17,10 +17,12 @@ private val tabs = listOf("state", "tasks", "budget", "goal", "results")
 
 private fun day(date: String, value: Double) = NumberOnDay(date, value, null)
 
-// Revenue rose past its baseline, activation fell, the lead time has no number yet, and the cash balance went below zero (so it is listed).
+// Revenue has runs of days with gaps between them and rose past its baseline, activation fell, the lead time has no number yet, and the cash balance went below zero (so it is listed).
 private val demoSeries = listOf(
     KpiSeries(OutcomeKpi("revenue", "月次売上", KpiUnit.MONEY, "JPY", GoodWhen.HIGHER),
-        listOf(day("2026-11-12", 1_240_000.0), day("2026-11-16", 1_290_000.0), day("2026-11-20", 1_350_000.0), day("2026-11-23", 1_410_000.0)),
+        // A run of three days, a gap, a run of two, a gap, and one day: the line, its breaks and a lone mark.
+        listOf(day("2026-11-12", 1_240_000.0), day("2026-11-13", 1_255_000.0), day("2026-11-14", 1_270_000.0), day("2026-11-18", 1_310_000.0),
+            day("2026-11-19", 1_330_000.0), day("2026-11-23", 1_410_000.0)),
         day("2026-10-31", 1_200_000.0)),
     KpiSeries(OutcomeKpi("activation", "利用開始率", KpiUnit.PERCENT, null, GoodWhen.HIGHER),
         listOf(day("2026-11-11", 45.0), day("2026-11-14", 44.1), day("2026-11-17", 43.2), day("2026-11-24", 41.5)), day("2026-11-10", 45.0)),

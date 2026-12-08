@@ -90,7 +90,10 @@ private fun KpiCard(series: KpiSeries, until: LocalDate, days: Int, ui: OutcomeU
             Muted(ui.words.text("outcomes.lastNumberIn", "date" to ui.format.day(LocalDate.parse(latest.date))))
             series.before?.let { MovementLine(series, it, latest.value, ui) }
         }
-        if (series.points.isNotEmpty()) OutcomeTrend(series, until, days, ui)
+        if (series.points.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            OutcomeTrend(series, until, days, ui)
+        }
     }
 }
 

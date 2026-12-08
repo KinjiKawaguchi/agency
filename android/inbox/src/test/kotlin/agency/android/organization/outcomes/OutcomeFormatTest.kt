@@ -43,9 +43,17 @@ class OutcomeFormatTest {
 
     @Test fun aChangeHasASignAndAPercentChangesIsInPoints() {
         assertEquals("+¥150,000", plainOf(en.change(revenue, 150_000.0)))
-        assertEquals("−1.7 points", en.change(activation, -1.7))
+        assertEquals("\u22121.7 points", en.change(activation, -1.7))
+        assertEquals("\u22123.5ポイント", ja.change(activation, -3.5))
         assertEquals("+4ポイント", ja.change(activation, 4.0))
         assertEquals("+1.2×", en.change(kpi(KpiUnit.RATIO), 1.2))
+    }
+
+    /** The web's `formatKpiChange` writes a fall with U+2212, not a hyphen. */
+    @Test fun aFallIsWrittenWithTheMinusSignNotAHyphen() {
+        assertTrue(en.change(revenue, -150_000.0).startsWith("\u2212"))
+        assertTrue(ja.change(activation, -1.0).startsWith("\u2212"))
+        assertTrue(en.change(activation, -1.0).none { it == '-' })
     }
 
     @Test fun aChangeThatIsWrittenAsZeroHasNoSignAndIsNoChange() {
