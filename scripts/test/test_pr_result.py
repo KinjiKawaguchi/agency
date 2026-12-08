@@ -293,7 +293,8 @@ class PrYml(unittest.TestCase):
         back = next(step for step in steps if step.get('run') == 'git checkout -q --detach HEAD^1')
         self.assertEqual(back['if'], "github.event_name == 'pull_request'")
         self.assertEqual(steps.index(checkouts[0]) + 1, steps.index(back), 'a step between the checkout and the move to the parent')
-        default_branch_scripts = ('scripts/ci/check-pr-title.sh', 'scripts/ci/check-pr-owner.sh', 'python3 -I -B scripts/ci/check_case_twins.py "$GITHUB_SHA"')
+        default_branch_scripts = ('scripts/ci/check-pr-title.sh', 'scripts/ci/check-pr-owner.sh', 'python3 -I -B scripts/ci/check_case_twins.py "$GITHUB_SHA"',
+                                 'python3 -I -B scripts/ci/check_put_back.py "$GITHUB_SHA"')
         self.assertTrue(all('scripts/ci/pr_result.py' in step['run'] or step['run'] in default_branch_scripts for step in steps if 'run' in step and step is not back))
         for step in steps[steps.index(back) + 1:]:
             self.assertNotIn('refs/', str(step.get('run', '')))

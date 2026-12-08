@@ -72,6 +72,7 @@ trap 'rm -f "$temporary"' EXIT
   echo "Restart=always"
   echo "RestartSec=10"
   echo "TasksMax=4096"
+  echo "KillMode=control-group"
   echo "StandardOutput=append:$(specifiers "$log")"
   echo "StandardError=append:$(specifiers "$log")"
   echo

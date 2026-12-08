@@ -6,7 +6,7 @@ This unpublished crate holds what the app keeps of the agents its account may ta
 
 `Talk` is the state for the selected account. `begin_refresh` gives a handle that only the current attempt can complete, and only once; `finish_refresh` takes what `ReadClient::conversations` returned. `access()` says one of four things: loading (not known, which is not "no"), none (the node lists no `agentMessages`, or answered 404: nothing is shown, not even that talk exists), unknown (the first read failed, told by its kind), or the list that was read. A refresh or a later failure keeps the list that was read, with the status saying so. A guest is never asked: the shell starts no read for one. Call `switch_account` on every account or admission change.
 
-`with_unread` puts the count a read mark answered into one agent's row. The app never counts replies itself, and a count the node did not give stays missing.
+`with_unread` puts the count a read mark answered into one agent's row, unless a list has been read since the mark was sent (`list_version`): that list's own count is newer. The app never counts replies itself, and a count the node did not give stays missing.
 
 ## The list
 
@@ -14,7 +14,7 @@ This unpublished crate holds what the app keeps of the agents its account may ta
 
 ## The read mark
 
-`ReadMarks` decides when the account's read mark of a conversation moves: to its newest entry, once that entry has been on the screen, and once for each newest entry. A refusal (403) stops every conversation for good, an entry the node does not hold (404) is let go, and any other failure is tried again for the next newest entry. Keep one for each account.
+`ReadMarks` decides when the account's read mark of a conversation moves: to its newest entry, once that entry has been on the screen, and once for each newest entry. A refusal (403) stops every conversation for good, an entry the node does not hold (404) is let go, and any other failure leaves the entry as sent: it is tried again only for a newer entry, or when the conversation is opened again (`reopened`), never at the next start. Keep one for each account.
 
 ## The custody note
 

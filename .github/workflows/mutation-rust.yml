@@ -131,16 +131,16 @@ jobs:
 
   # crates/agency-client-protocol has a [workspace] and a Cargo.lock of its own, so the run above never builds it and `--in-diff` finds none of its
   # lines. This job runs cargo-mutants in that directory on the lines of its files (MUTANTS_ROOT), in one share: the crate is small, and one that
-  # needs more than the limit says so in the summary. The name is covered by the advisory `mutation-rust` the merge daemon lists.
+  # needs more than the limit says so in the summary. The name is covered by the advisory `mutation-rust` the merge daemon lists. It runs on a hosted
+  # runner, whatever LINUX_RUNNER says: the three runners of `agency-mutants` belong to the nightly run (agency#1736), and a hosted one starts in seconds.
   client-protocol:
     name: mutation-rust / client-protocol
     if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      # The three runners of the mutation jobs are shared by every pull request's shards, and on the day of a big change a shard waits in the queue for an hour or more:
-      # one that starts for a pull request that has been closed or merged meanwhile, or whose head has moved on, ends here in seconds, and the steps below, which
-      # read `go`, do not run. An answer that cannot be read runs the job (tests: test_mutants_wanted.py).
+      # A job that starts late (a queue of runners) for a pull request that has been closed or merged meanwhile, or whose head has moved on, ends here in seconds,
+      # and the steps below, which read `go`, do not run. An answer that cannot be read runs the job (tests: test_mutants_wanted.py).
       - name: Is the pull request still open on this commit
         id: wanted
         env:

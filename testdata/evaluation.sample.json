@@ -27,6 +27,7 @@
           "issueLeadP90Seconds": 21600
         }
       },
+      "usageKnown": true,
       "byDay": [
         {
           "date": "2026-11-23",

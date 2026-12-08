@@ -6,9 +6,8 @@ const DIRECTORY = 'e2e-screenshots'
 
 test('draws nothing of the node’s response time for anyone but the owner', async ({ page, request }) => {
   await resetNode(request, { evaluation: true })
-  await page.goto('/evaluation')
-  await expect(page.getByRole('heading', { level: 1, name: 'Evaluation' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'App team' })).toBeVisible()
+  await page.goto('/settings?item=speed')
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await expect(page.getByText('Response time of this node')).toHaveCount(0)
 })
 
@@ -17,8 +16,8 @@ for (const [variant, theme, width, height] of [['usual', 'light', 1280, 900], ['
     mkdirSync(DIRECTORY, { recursive: true })
     await resetNode(request, { evaluation: true, metrics: variant })
     await page.setViewportSize({ width, height })
-    await page.goto(`/evaluation?theme=${theme}`)
-    const heading = page.getByRole('heading', { level: 2, name: 'Response time of this node' })
+    await page.goto(`/settings?item=speed&theme=${theme}`)
+    const heading = page.getByRole('region', { name: 'Response time of this node' })
     await expect(heading).toBeVisible()
     await expect(page.getByText(variant === 'usual' ? /Within the budget/ : /Over the budget/)).toBeVisible()
     await expect(page.getByRole('rowheader', { name: 'Teams', exact: true })).toBeVisible()
@@ -32,7 +31,7 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 375, 812]] 
     mkdirSync(DIRECTORY, { recursive: true })
     await resetNode(request, { evaluation: true, metrics: 'usual' })
     await page.setViewportSize({ width, height })
-    await page.goto(`/evaluation?theme=${theme}`)
+    await page.goto(`/settings?item=speed&theme=${theme}`)
     const heading = page.getByRole('heading', { level: 3, name: 'Hour by hour' })
     await expect(heading).toBeVisible()
     await expect(page.locator('.mt-budget').first()).toContainText('Budget 100 ms')
@@ -48,7 +47,7 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 1280, 900],
     mkdirSync(DIRECTORY, { recursive: true })
     await resetNode(request, { evaluation: true, metrics: 'clients' })
     await page.setViewportSize({ width, height })
-    await page.goto(`/evaluation?theme=${theme}`)
+    await page.goto(`/settings?item=speed&theme=${theme}`)
     await expect(page.getByRole('heading', { level: 3, name: 'What the web client waited for' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 3, name: 'What the iPhone app waited for' })).toBeVisible()
     // The node's own read of `GET /api/me` is tagged; what a client waited for the same route is not.

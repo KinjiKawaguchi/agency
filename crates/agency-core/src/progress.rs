@@ -7,7 +7,7 @@ use crate::evaluation::org_evaluation;
 use crate::funding_overview::funding_overview;
 use crate::node::Node;
 use crate::progress_github::github_progress;
-use agency_proto::evaluation::{Evaluation, MergedCounts};
+use agency_proto::evaluation::{Evaluation, MergedCounts, TeamEvaluation};
 use agency_proto::funding_overview::FundingOverview;
 use agency_proto::progress::{
     DayProgress, MemberProgress, OrgProgress, Ratios, SourceThreshold, TeamProgress,
@@ -64,6 +64,13 @@ fn thousandths(ratio: f64) -> f64 {
     (ratio * 1000.0).round() / 1000.0
 }
 
+/// A team's cost over the period, when its token usage is known: the team says so (also when it spent nothing, with no
+/// day to carry a cost), or a day of it has a cost (a node of an earlier release does not say).
+fn team_cost_of(team: &TeamEvaluation) -> Option<f64> {
+    let is_known = team.is_usage_known || team.by_day.iter().any(|day| day.cost_usd.is_some());
+    is_known.then(|| team.by_day.iter().filter_map(|day| day.cost_usd).sum())
+}
+
 /// The progress an evaluation, the funding and the thresholds add up to.
 pub fn progress_of(
     evaluation: &Evaluation,
@@ -73,14 +80,15 @@ pub fn progress_of(
     let mut merged = MergedCounts::default();
     let mut reverts = 0;
     // The cost and its ratios add up the teams whose token usage is known: a team whose runtime reports none has no
-    // cost, and its pull requests are not shared a cost they do not have.
+    // cost, and its pull requests are not shared a cost they do not have. With no such team there is no cost at all.
     let (mut cost, mut costed) = (0.0, MergedCounts::default());
+    let mut is_any_cost_known = false;
     let mut costed_reverts = 0;
     let mut days: BTreeMap<String, DayProgress> = BTreeMap::new();
     let mut by_team = vec![];
     let mut members = vec![];
     for team in &evaluation.teams {
-        let team_cost: Option<f64> = team.by_day.iter().map(|day| day.cost_usd).sum();
+        let team_cost = team_cost_of(team);
         for day in &team.by_day {
             let one = days
                 .entry(day.date.as_str().to_owned())
@@ -88,15 +96,18 @@ pub fn progress_of(
                     date: day.date.clone(),
                     merged: MergedCounts::default(),
                     reverts: 0,
-                    cost_usd: 0.0,
+                    cost_usd: None,
                 });
             one.merged.add(&day.merged);
             one.reverts += day.reverts;
-            one.cost_usd += day.cost_usd.unwrap_or_default();
+            if let Some(known) = day.cost_usd {
+                one.cost_usd = Some(one.cost_usd.unwrap_or_default() + known);
+            }
         }
         merged.add(&team.summary.merged);
         reverts += team.summary.reverts;
         if let Some(known) = team_cost {
+            is_any_cost_known = true;
             cost += known;
             costed.add(&team.summary.merged);
             costed_reverts += team.summary.reverts;
@@ -142,14 +153,14 @@ pub fn progress_of(
         by_day: days
             .into_values()
             .map(|one| DayProgress {
-                cost_usd: cents(one.cost_usd),
+                cost_usd: is_any_cost_known.then(|| cents(one.cost_usd.unwrap_or_default())),
                 ..one
             })
             .collect(),
         by_team,
         members_busy: members.iter().filter(|one| one.busy_seconds > 0).count() as u32,
         members,
-        cost_usd: cents(cost),
+        cost_usd: is_any_cost_known.then(|| cents(cost)),
         ratios,
         funding,
         thresholds,
@@ -236,7 +247,11 @@ mod tests {
         let progress = two_teams();
         assert_eq!((progress.merged.feat, progress.merged.fix), (4, 1));
         assert_eq!(progress.reverts, 1);
-        assert_eq!(progress.cost_usd, 15.31, "9.555 + 3.75 + 2.0 to cents");
+        assert_eq!(
+            progress.cost_usd,
+            Some(15.31),
+            "9.555 + 3.75 + 2.0 to cents"
+        );
         let days: Vec<_> = progress
             .by_day
             .iter()
@@ -251,7 +266,10 @@ mod tests {
             .collect();
         assert_eq!(
             days,
-            [("2026-11-23", 2, 0, 9.56), ("2026-11-24", 2, 1, 5.75)],
+            [
+                ("2026-11-23", 2, 0, Some(9.56)),
+                ("2026-11-24", 2, 1, Some(5.75))
+            ],
             "a day adds up the teams that have it, oldest first"
         );
         let teams: Vec<_> = progress
@@ -358,12 +376,118 @@ mod tests {
         assert_eq!(cost_of("app"), None, "not known is not 0");
         assert_eq!(cost_of("web"), Some(2.0));
         assert_eq!(
-            progress.cost_usd, 2.0,
+            progress.cost_usd,
+            Some(2.0),
             "the cost of the teams that know theirs"
         );
         // The one pull request of the team with a cost, not the six of the other.
         assert_eq!(progress.ratios.cost_per_merged_pr_usd, Some(2.0));
         assert_eq!(progress.ratios.cost_per_merged_feat_usd, Some(2.0));
+    }
+
+    /// `team` with the usage it says it reports (a node of an earlier release says nothing).
+    fn saying_usage(mut team: serde_json::Value, is_usage_known: bool) -> serde_json::Value {
+        team.as_object_mut()
+            .unwrap()
+            .insert("usageKnown".into(), json!(is_usage_known));
+        team
+    }
+
+    fn without_costs(mut team: serde_json::Value) -> serde_json::Value {
+        for day in team["byDay"].as_array_mut().unwrap() {
+            day.as_object_mut().unwrap().remove("costUsd");
+        }
+        team
+    }
+
+    #[test]
+    fn an_org_where_no_team_knows_its_cost_has_no_cost_and_no_cost_on_a_day() {
+        let app = without_costs(team(
+            "app",
+            1,
+            0,
+            0,
+            vec![day("2026-11-24", 1, 0, 0, 0.0)],
+            vec![],
+        ));
+        let progress = progress_of(&evaluation(vec![app]), nobody(), vec![]);
+        assert_eq!(progress.cost_usd, None, "not known is not 0");
+        assert!(progress.by_day.iter().all(|one| one.cost_usd.is_none()));
+        assert_eq!(progress.by_team[0].cost_usd, None);
+        assert_eq!(progress.ratios.cost_per_merged_pr_usd, None);
+    }
+
+    #[test]
+    fn a_team_that_says_its_usage_is_known_has_a_cost_of_0_though_it_has_no_day() {
+        let quiet = saying_usage(team("app", 0, 0, 0, vec![], vec![]), true);
+        let progress = progress_of(&evaluation(vec![quiet]), nobody(), vec![]);
+        assert_eq!(
+            progress.by_team[0].cost_usd,
+            Some(0.0),
+            "known, and it spent nothing"
+        );
+        assert_eq!(progress.cost_usd, Some(0.0));
+        let unknown = saying_usage(team("app", 0, 0, 0, vec![], vec![]), false);
+        let progress = progress_of(&evaluation(vec![unknown]), nobody(), vec![]);
+        assert_eq!(
+            progress.by_team[0].cost_usd, None,
+            "no activity does not make a cost known"
+        );
+        assert_eq!(progress.cost_usd, None);
+    }
+
+    #[test]
+    fn a_node_of_an_earlier_release_is_known_by_a_day_with_a_cost() {
+        let old = team(
+            "app",
+            1,
+            0,
+            0,
+            vec![day("2026-11-24", 1, 0, 0, 3.0)],
+            vec![],
+        );
+        let progress = progress_of(&evaluation(vec![old]), nobody(), vec![]);
+        assert_eq!(progress.by_team[0].cost_usd, Some(3.0));
+        assert_eq!(progress.cost_usd, Some(3.0));
+    }
+
+    #[test]
+    fn a_day_has_a_cost_where_the_org_has_one_and_adds_only_the_teams_that_know_theirs() {
+        let known = saying_usage(
+            team(
+                "app",
+                1,
+                0,
+                0,
+                vec![day("2026-11-24", 1, 0, 0, 2.5)],
+                vec![],
+            ),
+            true,
+        );
+        let unknown = without_costs(team(
+            "web",
+            2,
+            0,
+            0,
+            vec![day("2026-11-23", 2, 0, 0, 0.0)],
+            vec![],
+        ));
+        let progress = progress_of(&evaluation(vec![known, unknown]), nobody(), vec![]);
+        assert_eq!(
+            progress.cost_usd,
+            Some(2.5),
+            "low by what the unknown team spent: a reader says so"
+        );
+        let costs: Vec<_> = progress
+            .by_day
+            .iter()
+            .map(|one| (one.date.as_str(), one.cost_usd))
+            .collect();
+        assert_eq!(
+            costs,
+            [("2026-11-23", Some(0.0)), ("2026-11-24", Some(2.5))],
+            "the day only the unknown team had is a day of the known team's nothing, not a day with no cost"
+        );
     }
 
     #[test]
@@ -388,7 +512,11 @@ mod tests {
             "waiting alone is no utilization, and nothing merged has no cost per pull request"
         );
         let none = progress_of(&evaluation(vec![]), nobody(), vec![]);
-        assert_eq!((none.cost_usd, none.members_busy), (0.0, 0));
+        assert_eq!(
+            (none.cost_usd, none.members_busy),
+            (None, 0),
+            "no team, no cost known"
+        );
         assert!(none.by_day.is_empty() && none.members.is_empty());
     }
 
