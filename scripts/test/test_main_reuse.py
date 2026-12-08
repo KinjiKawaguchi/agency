@@ -28,6 +28,11 @@ def job(area: str, conclusion: str = 'success', name: str = 'test') -> dict:
     return {'name': f'area-{area} / {name}', 'conclusion': conclusion}
 
 
+def area_jobs(area: str, conclusion: str = 'success') -> list[dict]:
+    """The jobs of pr.yml a run of a train has for an area of main: the models of main are two areas of a pull request (agency#3713)."""
+    return [job(name, conclusion) for name in mr.PR_AREAS_OF.get(area, (area,))]
+
+
 def train(run_id: int, head: str, conclusion: str | None = 'success', status: str = 'completed', branch: str = 'train/1207-100000-1', event: str = 'pull_request',
           head_repo: str = REPO, created: str = '2026-12-07T14:00:00Z') -> dict:
     return {'id': run_id, 'head_sha': head, 'conclusion': conclusion, 'status': status, 'head_branch': branch, 'event': event, 'head_repository': {'full_name': head_repo}, 'created_at': created}
@@ -43,7 +48,7 @@ class World:
         return mr.decide(tree, runs, self.trees.__getitem__, self.jobs.__getitem__)
 
 
-ALL_PASSED = [job(area) for area in mr.SKIPPABLE]
+ALL_PASSED = [one for area in mr.SKIPPABLE for one in area_jobs(area)]
 TREES = {'h1': 'T', 'h2': 'T', 'h3': 'OTHER'}
 
 
@@ -54,7 +59,7 @@ class WhatIsLeftOut(unittest.TestCase):
         self.assertEqual(decision.runs, (1,))
 
     def test_an_area_the_train_did_not_run_is_run(self) -> None:
-        jobs = [job(area) for area in mr.SKIPPABLE if area != 'e2e']
+        jobs = [one for area in mr.SKIPPABLE if area != 'e2e' for one in area_jobs(area)]
         self.assertNotIn('e2e', World(TREES, {1: jobs}).decide([train(1, 'h1')]).skip)
 
     def test_an_area_with_a_skipped_or_failed_or_cancelled_job_is_run(self) -> None:
@@ -92,14 +97,14 @@ class WhichTrainRunsCount(unittest.TestCase):
         self.assertEqual(World(TREES, {1: ALL_PASSED}).decide([train(1, 'h1', conclusion='cancelled')]).skip, ())
 
     def test_two_runs_of_the_tree_that_disagree_on_an_area_leave_that_area_in(self) -> None:
-        failed = [job(area, 'failure' if area == 'web' else 'success') for area in mr.SKIPPABLE]
+        failed = [one for area in mr.SKIPPABLE for one in area_jobs(area, 'failure' if area == 'web' else 'success')]
         decision = World(TREES, {1: ALL_PASSED, 2: failed}).decide([train(1, 'h1'), train(2, 'h2', conclusion='failure')])
         self.assertEqual(decision.skip, tuple(area for area in mr.SKIPPABLE if area != 'web'))
 
     def test_a_failed_or_cancelled_or_timed_out_job_of_another_run_of_the_tree_vetoes_the_area(self) -> None:
         for bad in ('failure', 'cancelled', 'timed_out', 'startup_failure', 'action_required', 'stale'):
             with self.subTest(bad=bad):
-                other = [job(area, bad if area == 'web' else 'success') for area in mr.SKIPPABLE]
+                other = [one for area in mr.SKIPPABLE for one in area_jobs(area, bad if area == 'web' else 'success')]
                 decision = World(TREES, {1: ALL_PASSED, 2: other}).decide([train(1, 'h1'), train(2, 'h2', conclusion='failure')])
                 self.assertNotIn('web', decision.skip)
                 self.assertIn('rust', decision.skip)
@@ -109,7 +114,7 @@ class WhichTrainRunsCount(unittest.TestCase):
         self.assertEqual((decision.skip, decision.runs), (mr.SKIPPABLE, (1, 2)))
 
     def test_a_run_the_tree_failed_in_leaves_in_only_what_failed(self) -> None:
-        passed_all_but_rust = [job(area) for area in mr.SKIPPABLE if area != 'rust']
+        passed_all_but_rust = [one for area in mr.SKIPPABLE if area != 'rust' for one in area_jobs(area)]
         decision = World(TREES, {1: ALL_PASSED, 2: passed_all_but_rust}).decide([train(1, 'h1'), train(2, 'h2', conclusion='success')])
         self.assertEqual(decision.skip, mr.SKIPPABLE, 'a run that did not run an area says nothing against it')
 
@@ -138,6 +143,16 @@ class TheStatesOfAnArea(unittest.TestCase):
         self.assertEqual(mr.area_state([job('rust'), job('rust', 'failure', 'lint')], 'rust'), 'failed')
         self.assertEqual(mr.area_state([job('rust'), job('rust', 'skipped', 'lint')], 'rust'), 'none')
         self.assertEqual(mr.area_state([job('web')], 'rust'), 'none')
+
+    def test_the_models_of_main_are_two_areas_of_a_pull_request_and_both_must_have_passed(self) -> None:
+        # agency#3713: main's proofs-tla runs the rule model's legs too, which a pull request runs as `area-proofs-tla-rules`.
+        others, rules = job('proofs-tla', name='held-owner-change (others)'), job('proofs-tla-rules', name='held-owner-change (rule-breakings)')
+        self.assertEqual(mr.area_state([others, rules], 'proofs-tla'), 'success')
+        self.assertEqual(mr.area_state([others], 'proofs-tla'), 'none', 'the legs of the rule model did not run: main runs them')
+        self.assertEqual(mr.area_state([rules], 'proofs-tla'), 'none')
+        self.assertEqual(mr.area_state([others, job('proofs-tla-rules', 'failure', 'held-owner-change (rule-breakings)')], 'proofs-tla'), 'failed')
+        self.assertEqual(mr.area_state([job('proofs-tla', 'failure', 'held-owner-change (others)'), rules], 'proofs-tla'), 'failed')
+        self.assertEqual(mr.area_state([others, job('proofs-tla-rules', 'skipped', 'x')], 'proofs-tla'), 'none')
 
 
 class Gh:

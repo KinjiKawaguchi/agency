@@ -47,6 +47,9 @@ WEEKLY_CACHES = {
     'e2e': ('playwright-debs-Linux-X64-engines-', 'playwright-debs-Linux-X64-shell-'),
 }
 TREE_CACHES = {'apple-package-': 'apple/AgencyKit'}
+# The jobs of pr.yml an area of main is made of when they are more than `area-<area> / ...`: main's `proofs-tla` runs every shard of the TLA+ models, which a pull request
+# runs as two areas (agency#3713). The area counts as passed only when both ran and passed.
+PR_AREAS_OF = {'proofs-tla': ('proofs-tla', 'proofs-tla-rules')}
 TRAIN_PREFIX = 'train/'
 LOOKBACK_HOURS = 6
 MAX_CANDIDATES = 30
@@ -72,10 +75,11 @@ def is_train_run(run: dict, repo: str) -> bool:
 
 def area_state(jobs: list[dict], area: str) -> str:
     """`success` when the area has jobs and every one succeeded, `failed` when one failed or was cancelled, `none` otherwise (not run, skipped, or not ended)."""
-    mine = [job for job in jobs if str(job.get('name', '')).startswith(f'area-{area} / ')]
+    parts = [[job for job in jobs if str(job.get('name', '')).startswith(f'area-{name} / ')] for name in PR_AREAS_OF.get(area, (area,))]
+    mine = [job for part in parts for job in part]
     if any(job.get('conclusion') in FAILED for job in mine):
         return 'failed'
-    return 'success' if mine and all(job.get('conclusion') == 'success' for job in mine) else 'none'
+    return 'success' if all(parts) and all(job.get('conclusion') == 'success' for job in mine) else 'none'
 
 
 def decide(tree: str, candidates: list[dict], tree_of: Callable[[str], str], jobs_of: Callable[[int], list[dict]], week_is_cached: Callable[[str], bool] = lambda prefix: True) -> Decision:
