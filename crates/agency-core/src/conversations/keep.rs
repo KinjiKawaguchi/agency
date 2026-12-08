@@ -119,7 +119,8 @@ enum Found {
 }
 
 /// Where a message that was kept before is now. A refusal and an expiry are answered as a conflict with this node's
-/// own words.
+/// own words, and so is whatever else this node holds under the id (another message, or an envelope, a device change or an
+/// org version in its outbox): only this message itself is answered as where it is.
 fn already_kept(
     node: &Node,
     org: &Id,
@@ -129,11 +130,11 @@ fn already_kept(
 ) -> Result<Found> {
     let message = &signed.body;
     let id = message.id.as_str();
-    let is_other = |parcel: &Parcel| matches!(&parcel.body, ParcelBody::Message(kept) if kept.body != *message);
+    let is_other = |parcel: &Parcel| !matches!(&parcel.body, ParcelBody::Message(kept) if kept.body == *message);
     let conflict = || {
         Error::new(
             ErrorKind::Conflict,
-            "a different message was already kept under this id",
+            "something else was already kept under this id",
         )
     };
     let pending = node
