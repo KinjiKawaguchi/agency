@@ -40,6 +40,12 @@ class AdmittedOutcomesTest {
         }
     }
 
+    @Test fun theAskReachesTheSourceAsItWasMade() {
+        val f = Fixture()
+        f.active.organizations().outcomes!!.org("acme", 30)
+        assertEquals(listOf("acme" to 30), f.asked)
+    }
+
     @Test fun aRefusalOfTheNumbersIsTheReadsOwnAnswerAndExpiresNothing() {
         val f = Fixture(); f.denied = true
         assertEquals(OutcomesRead.Denied, f.active.organizations().outcomes!!.org("acme", 90))
@@ -54,6 +60,7 @@ class AdmittedOutcomesTest {
         var during: () -> Unit = {}
         var reason: Failure? = null
         var denied = false
+        val asked = mutableListOf<Pair<String, Int>>()
         init { active.install(node(), KeptCredential(address, "alice", "fixture.token")) }
         fun node(): HomeNode = object : HomeNode by FakeNode(), OrganizationHomeNode {
             override val organizationSession = MutableStateFlow<Any>(Any())
@@ -63,7 +70,7 @@ class AdmittedOutcomesTest {
                 override val organizations = listOf(OrganizationRef("acme", "Acme"))
                 override fun chart(org: String) = ChartRead.Unsupported
                 override val outcomes = OutcomesReads { org, days ->
-                    calls++; during()
+                    calls++; asked += org to days; during()
                     when {
                         reason != null -> OutcomesRead.Failed(reason!!)
                         denied -> OutcomesRead.Denied

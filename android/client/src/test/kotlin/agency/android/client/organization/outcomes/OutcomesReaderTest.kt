@@ -50,6 +50,11 @@ class OutcomesReaderTest {
         for (days in listOf("1", "14", "90", "30.0")) assertTrue(days, readOutcomes(change { it + ("days" to Json.parseToJsonElement(days)) }).days in 1..90)
     }
 
+    @Test fun aNumberThatIsNotFiniteIsRefused() {
+        invalid(outcomesSample().replace("1350000.0", "1e999"))
+        invalid(outcomesSample().replace("1350000.0", "-1e999"))
+    }
+
     @Test fun aDayIsADayOfTheCalendar() {
         for (day in listOf("2026-02-30", "2026-13-01", "2026-2-3", "26-02-03", "2026-02-03T00:00", "")) {
             invalid(change { it + ("from" to JsonPrimitive(day)) })
