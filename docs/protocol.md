@@ -1682,9 +1682,9 @@ Each window of `Me.funding` (`fiveHour` and `sevenDay`) carries `forecast: { pro
 
 ### Refusals
 
-A 400 or a 409 of the Client API is `Refusal { error, code }`: the node's sentence, which is English, and `code`, the reason in a closed list, so that a client says the reason in the viewer's language. The list starts from the reasons the clients' screens show today; `testdata/refusal-codes.json` holds it with each code's status, and the generated `RefusalCode` holds the names.
+A 400, a 401 or a 409 of the Client API is `Refusal { error, code }`: the node's sentence, which is English, and `code`, the reason in a closed list, so that a client says the reason in the viewer's language. The list starts from the reasons the clients' screens show today; `testdata/refusal-codes.json` holds it with each code's status, and the generated `RefusalCode` holds the names.
 
-- Every 400 and 409 of the Client API carries a code of its own status. A refusal that has no reason of its own in the list carries `invalid` (400) or `conflict` (409). A code of one status is never sent with the other. Any other status carries no `code`, and neither does an answer of the federation API.
+- Every 400 and 409 of the Client API carries a code of its own status. A refusal that has no reason of its own in the list carries `invalid` (400) or `conflict` (409). A code of one status is never sent with another. Every 401 of the Client API carries one of the three 401 codes, so that a client tells a sign-in that is gone (`signInAgain`, the only one after which signing in again helps) from a signed body the node cannot take (`deviceNotListed`, `signatureDoesNotMatch`); a 401 with no `code` is an older node's. Any other status carries no `code`, and neither does an answer of the federation API.
 - A code is a name for one reason, and a node that adds a reason adds a code: a name is never reused for another reason, and its status never changes. The sentence is not protocol and may change.
 - A client with words for a code says them. A client that has none for a code, does not know it (a newer node's), or reads an answer with no `code` (an older node's) shows the node's sentence. `code` is therefore a text in `Refusal`, and a client takes it as `RefusalCode` only when it is one it knows.
 
@@ -1697,6 +1697,9 @@ A 400 or a 409 of the Client API is `Refusal { error, code }`: the node's senten
 | `newerDecisionApplied` | 400 | A later decision for the ticket was already applied (see "Setting a ticket's priority") |
 | `numberDateOutOfRange` | 400 | A number's date is more than a day ahead or more than ten years back |
 | `budgetAboveLimit` | 400 | A weekly budget is above the most the node takes (`MAX_WEEKLY_BUDGET_USD`) |
+| `signInAgain` | 401 | The sign-in was made with a key the sign-in provider does not publish: the person signs in again |
+| `deviceNotListed` | 401 | A signed body (a decision envelope, a message to an agent) names as its `signer` no device the definition lists for its `account` |
+| `signatureDoesNotMatch` | 401 | A signed body's signature does not verify with the key of the device it names |
 | `conflict` | 409 | Any 409 with no reason of its own below |
 | `observationsFull` | 409 | A KPI already keeps as many numbers as it may |
 | `budgetAlreadySet` | 409 | The unit already has the weekly budget that was asked for |

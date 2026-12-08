@@ -58,7 +58,8 @@ fn the_list_holds_each_code_once_and_all_of_them() {
 }
 
 #[test]
-fn a_code_of_400_is_for_a_malformed_input_and_a_code_of_409_for_a_state() {
+fn a_code_of_400_is_for_a_malformed_input_a_code_of_401_for_a_sign_in_or_a_signature_and_a_code_of_409_for_a_state(
+) {
     assert_eq!(RefusalCode::Invalid.status(), 400);
     assert_eq!(RefusalCode::Conflict.status(), 409);
     assert_eq!(RefusalCode::for_status(400), Some(RefusalCode::Invalid));
@@ -67,8 +68,20 @@ fn a_code_of_400_is_for_a_malformed_input_and_a_code_of_409_for_a_state() {
         assert_eq!(RefusalCode::for_status(status), None, "{status}");
     }
     for &code in RefusalCode::ALL {
-        assert!([400, 409].contains(&code.status()), "{code:?}");
+        assert!([400, 401, 409].contains(&code.status()), "{code:?}");
     }
+    let of_401: Vec<_> = RefusalCode::ALL
+        .iter()
+        .filter(|code| code.status() == 401)
+        .collect();
+    assert_eq!(
+        of_401,
+        [
+            &RefusalCode::SignInAgain,
+            &RefusalCode::DeviceNotListed,
+            &RefusalCode::SignatureDoesNotMatch
+        ]
+    );
 }
 
 #[test]
@@ -95,6 +108,17 @@ fn a_refusal_has_the_code_of_its_status_or_a_reason_of_that_status() {
     );
     assert_eq!(of(404, Some(RefusalCode::KpiExists)).code, None);
     assert_eq!(of(403, None).code, None);
+    // A 401 has a reason of its own or none: never a 400's or a 409's, and never another 401's in its place.
+    assert_eq!(of(401, None).code, None);
+    assert_eq!(
+        of(401, Some(RefusalCode::DeviceNotListed)).code.as_deref(),
+        Some("deviceNotListed")
+    );
+    assert_eq!(of(401, Some(RefusalCode::KpiExists)).code, None);
+    assert_eq!(
+        of(400, Some(RefusalCode::SignInAgain)).code.as_deref(),
+        Some("invalid")
+    );
     assert_eq!(of(400, None).error, "the sentence");
 }
 
