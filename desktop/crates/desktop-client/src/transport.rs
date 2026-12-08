@@ -70,6 +70,57 @@ pub struct ReadResponse {
     pub body: Vec<u8>,
 }
 
+/// The two writes of talk: a signed message to an agent, and the read mark of a conversation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum WriteRoute {
+    /// Where a team takes the signed messages to its agents.
+    Message { org: String, team: String },
+    /// The newest entry of a conversation that has been on the screen.
+    ReadMark {
+        org: String,
+        team: String,
+        target: TalkWith,
+    },
+}
+
+impl WriteRoute {
+    pub fn path(&self) -> Result<String> {
+        match self {
+            Self::Message { org, team } => {
+                path_id(org)?;
+                path_id(team)?;
+                Ok(format!("/api/orgs/{org}/teams/{team}/messages"))
+            }
+            Self::ReadMark { org, team, target } => {
+                path_id(org)?;
+                path_id(team)?;
+                Ok(format!(
+                    "/api/orgs/{org}/teams/{team}/conversations/{}/read",
+                    target.as_str()
+                ))
+            }
+        }
+    }
+}
+
+/// What the node answered to a write: its status and body, and the `Retry-After` it gave as it was written.
+pub struct WriteResponse {
+    pub status: u16,
+    pub body: Vec<u8>,
+    pub retry_after: Option<String>,
+}
+
+/// Posts a JSON body to the node a read transport reads, with the same admission. A body is sent as it is given,
+/// byte for byte: the node takes a copy of a signed message as the same one only when it is the same bytes.
+pub trait WriteTransport: Send + Sync {
+    fn post(
+        &self,
+        route: &WriteRoute,
+        body: &[u8],
+        identity: &ClientIdentity,
+    ) -> Result<WriteResponse>;
+}
+
 /// A signed-in adapter can replace development admission without changing inbox reads.
 pub trait ReadTransport: Send + Sync {
     fn get(&self, route: &ReadRoute, identity: &ClientIdentity) -> Result<ReadResponse>;
@@ -148,6 +199,21 @@ impl DevelopmentTransport {
     }
 }
 
+impl WriteTransport for DevelopmentTransport {
+    fn post(
+        &self,
+        route: &WriteRoute,
+        body: &[u8],
+        identity: &ClientIdentity,
+    ) -> Result<WriteResponse> {
+        let url = self
+            .origin
+            .join(&route.path()?)
+            .map_err(|_| Error::InvalidPath)?;
+        write(self.client.post(url), body, self.timeout, identity)
+    }
+}
+
 impl ReadTransport for DevelopmentTransport {
     fn get(&self, route: &ReadRoute, identity: &ClientIdentity) -> Result<ReadResponse> {
         let url = self
@@ -165,6 +231,34 @@ pub(crate) fn read(
     deadline: Duration,
     identity: &ClientIdentity,
 ) -> Result<ReadResponse> {
+    let (response, _) = exchange(request, deadline, identity)?;
+    Ok(response)
+}
+
+/// Sends one Client API write: a JSON body, as it is given, with the identity headers, under the same deadline, the
+/// same refusal of a redirect and the same limit on the answer as a read.
+pub(crate) fn write(
+    request: RequestBuilder,
+    body: &[u8],
+    deadline: Duration,
+    identity: &ClientIdentity,
+) -> Result<WriteResponse> {
+    let request = request
+        .header("Content-Type", "application/json")
+        .body(body.to_vec());
+    let (response, retry_after) = exchange(request, deadline, identity)?;
+    Ok(WriteResponse {
+        status: response.status,
+        body: response.body,
+        retry_after,
+    })
+}
+
+fn exchange(
+    request: RequestBuilder,
+    deadline: Duration,
+    identity: &ClientIdentity,
+) -> Result<(ReadResponse, Option<String>)> {
     let response = request
         .timeout(deadline)
         .header("Accept", "application/json")
@@ -176,6 +270,11 @@ pub(crate) fn read(
         return Err(Error::Redirect);
     }
     let status = response.status().as_u16();
+    let retry_after = response
+        .headers()
+        .get("retry-after")
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
     let mut body = Vec::new();
     response
         .take(MAX_RESPONSE_BYTES as u64 + 1)
@@ -184,7 +283,7 @@ pub(crate) fn read(
     if body.len() > MAX_RESPONSE_BYTES {
         return Err(Error::ResponseTooLarge);
     }
-    Ok(ReadResponse { status, body })
+    Ok((ReadResponse { status, body }, retry_after))
 }
 
 #[cfg(test)]
