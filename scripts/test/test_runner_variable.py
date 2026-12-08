@@ -28,7 +28,7 @@ MOVED = 'freccia-linux'
 # never queue behind a Gradle or Rust job.
 SMALL_LABEL = 'freccia-small'
 SMALL = {
-    ('apple.yml', 'apple-scripts'), ('criteria.yml', 'criteria-held'), ('pr-advisory.yml', 'pick-advisory'), ('pr-changes.yml', 'pr-changes'), ('pr.yml', 'changes'), ('pr.yml', 'pr-result'),
+    ('apple.yml', 'apple-scripts'), ('criteria.yml', 'criteria-held'), ('pr-advisory.yml', 'pick-advisory'), ('pr-changes.yml', 'pr-changes'), ('pr.yml', 'changes'), ('pr.yml', 'cross-area-reads'), ('pr.yml', 'pr-result'),
     ('repo.yml', 'conflict-markers'), ('repo.yml', 'doc-translations'), ('repo.yml', 'linux-packaging-scripts'), ('repo.yml', 'linux-release-scripts'), ('repo.yml', 'linux-scripts'),
     ('repo.yml', 'vectors-append-only'), ('repo.yml', 'words'), ('workflows.yml', 'workflow-lint'),
 }
@@ -45,7 +45,7 @@ CARRIERS = {
     ('apple.yml', 'apple-scripts'): 'ubuntu-latest',
     ('criteria.yml', 'criteria-held'): 'ubuntu-latest', ('mutation-rust.yml', 'plan'): 'ubuntu-latest', ('mutation-rust.yml', 'mutation-rust'): 'ubuntu-latest',
     ('pr-advisory.yml', 'pick-advisory'): 'ubuntu-latest', ('pr-changes.yml', 'pr-changes'): 'ubuntu-latest',
-    ('pr.yml', 'changes'): 'ubuntu-latest', ('pr.yml', 'pr-result'): 'ubuntu-latest',
+    ('pr.yml', 'changes'): 'ubuntu-latest', ('pr.yml', 'cross-area-reads'): 'ubuntu-latest', ('pr.yml', 'pr-result'): 'ubuntu-latest',
     ('repo.yml', 'conflict-markers'): 'ubuntu-latest', ('repo.yml', 'words'): 'ubuntu-latest', ('repo.yml', 'vectors-append-only'): 'ubuntu-latest',
     ('repo.yml', 'doc-translations'): 'ubuntu-latest', ('repo.yml', 'linux-packaging-scripts'): 'ubuntu-latest', ('repo.yml', 'linux-release-scripts'): 'ubuntu-latest',
     ('repo.yml', 'linux-scripts'): 'ubuntu-latest', ('rust.yml', 'lint'): 'ubuntu-latest', ('rust.yml', 'test'): 'ubuntu-latest', ('tla-model.yml', 'held-owner-change'): 'ubuntu-latest',
