@@ -71,6 +71,7 @@ jobs:
       desktop: ${{ steps.pick.outputs.desktop }}
       desktop-words: ${{ steps.pick.outputs.desktop-words }}
       proofs: ${{ steps.pick.outputs.proofs }}
+      proofs-rules: ${{ steps.pick.outputs.proofs-rules }}
       kani: ${{ steps.pick.outputs.kani }}
       apple-build: ${{ steps.pick.outputs.apple-build }}
       mutation-python: ${{ steps.pick.outputs.mutation-python }}
@@ -176,10 +177,21 @@ jobs:
     if: needs.changes.outputs.kani == 'true'
     uses: ./.github/workflows/proto-kani.yml
 
+  # The rule model's two legs take 5 to 8 minutes and check spec/rule-breakings only, so they are an area of their own: picked by the code and the spec of that model, and by
+  # whatever picks every model (agency#3713). The other shards are the area before.
   area-proofs-tla:
     needs: changes
     if: needs.changes.outputs.proofs == 'true'
     uses: ./.github/workflows/tla-model.yml
+    with:
+      shards: '["others"]'
+
+  area-proofs-tla-rules:
+    needs: changes
+    if: needs.changes.outputs.proofs-rules == 'true'
+    uses: ./.github/workflows/tla-model.yml
+    with:
+      shards: '["rule-breakings", "rule-breakings-node"]'
 
   # The Mac app and the iPhone app built with Xcode (apple-build.yml), judged by pr-result (agency#2668).
   area-apple-build:
@@ -201,7 +213,7 @@ jobs:
   # for, not the tip now: this file and the scripts are then always of one moment, however many changes to either landed since the run began, and
   # a run that is run again judges as it did.
   pr-result:
-    needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla, area-mutation-python]
+    needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla, area-proofs-tla-rules, area-mutation-python]
     if: always()
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     # An edit waits up to 15 minutes for the run it follows (pr_result.py mirror); a run that judges takes seconds.
