@@ -23,13 +23,18 @@ the configuration is not the module's own):
 
 The TLA+ tools are fetched once, at a pinned release, and checked against their SHA-256 before they run.
 
+The size of each large run of TLC (one million distinct states or more) goes to the step summary of the job, and a run that finds more than 25 million
+distinct states is a warning, never a failure: the model has grown towards the minutes a shard may take.
+
     scripts/ci/check_tla.py [--jar PATH] [--workers N] [--jobs N] [--shard NAME]
 """
 import argparse
 import concurrent.futures
 import hashlib
 import json
+import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -80,6 +85,13 @@ SECTIONS = ("INVARIANTS", "PROPERTY")
 SEPARATE = {"rule-breakings": "RuleBreakings", "rule-breakings-node": "RuleBreakingsNode"}
 OTHERS = "others"
 SHARD_NAMES = (*SEPARATE, OTHERS)
+
+# The runs of TLC worth a line in the summary, and the size from which a run is a warning. A shard stays under ten minutes while its large run stays under about 33 million
+# distinct states (about 3.3 million a minute on the four CPUs of a hosted runner, agency#3692).
+LISTED_DISTINCT_STATES = 1_000_000
+WARNED_DISTINCT_STATES = 25_000_000
+# TLC's closing line; its progress lines carry thousands separators and a rate, so they do not match.
+STATES_FOUND = re.compile(r"^(\d+) states generated, (\d+) distinct states found", re.MULTILINE)
 
 
 def shard_models(shard: str | None) -> tuple[tuple[str, str, str], ...]:
@@ -155,6 +167,38 @@ def summary(output: str) -> str:
     """The lines of TLC's output that say what it found."""
     wanted = ("Model checking completed", "is violated", "were violated", "distinct states found", "Error:", "Finished in")
     return "\n".join(line for line in output.splitlines() if any(word in line for word in wanted))
+
+
+class Size(NamedTuple):
+    label: str
+    generated: int
+    distinct: int
+
+
+def size_of(label: str, output: str) -> Size | None:
+    """The states TLC counted in a run (its last closing line), or None when it counted none."""
+    found = STATES_FOUND.findall(output)
+    return Size(label, int(found[-1][0]), int(found[-1][1])) if found else None
+
+
+def size_report(sizes: list[Size]) -> tuple[str, list[str]]:
+    """The table of the large runs, the largest first, and a warning for each run over the limit."""
+    listed = sorted((size for size in sizes if size.distinct >= LISTED_DISTINCT_STATES), key=lambda size: size.distinct, reverse=True)
+    table = "\n".join(["| run | distinct states | states generated |", "| --- | ---: | ---: |"]
+                      + [f"| {size.label} | {size.distinct:,} | {size.generated:,} |" for size in listed])
+    warnings = [f"{size.label} found {size.distinct:,} distinct states, more than {WARNED_DISTINCT_STATES:,}: the model is growing towards the minutes its shard may take"
+                for size in listed if size.distinct > WARNED_DISTINCT_STATES]
+    return (table if listed else ""), warnings
+
+
+def report_sizes(sizes: list[Size]) -> None:
+    """Prints the warnings as annotations and adds the table to the step summary of the job, when there is one."""
+    table, warnings = size_report(sizes)
+    for warning in warnings:
+        print(f"::warning title=TLC model size::{warning}")
+    if table and os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary_file:
+            summary_file.write(f"### Size of the large runs of TLC\n\n{table}\n")
 
 
 def named(one: dict) -> str:
@@ -274,14 +318,18 @@ def verdict(check: Check, output: str) -> list[str]:
     return [f"{check.config}: break '{check.one['break']}': TLC found no counterexample to {named(check.one)}"]
 
 
-def run_checks(jar: pathlib.Path, workers: int, jobs: int, checks: list[Check]) -> list[list[str]]:
-    """The verdict of each run, in the order of `checks`, with `jobs` runs of TLC at a time. The models go first: they are
+def run_checks(jar: pathlib.Path, workers: int, jobs: int, checks: list[Check]) -> list[tuple[list[str], Size | None]]:
+    """The verdict and the size of each run, in the order of `checks`, with `jobs` runs of TLC at a time. The models go first: they are
     the longest, and the breaks fill in what is left of the cores."""
     order = sorted(range(len(checks)), key=lambda index: checks[index].one is not None)
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = {index: pool.submit(tlc, jar, workers, checks[index].module_name, checks[index].module,
                                       checks[index].config_text) for index in order}
-        return [verdict(check, futures[index].result()) for index, check in enumerate(checks)]
+        results = []
+        for index, check in enumerate(checks):
+            output = futures[index].result()
+            results.append((verdict(check, output), size_of(check.label, output)))
+        return results
 
 
 def vendored_problems(home: pathlib.Path) -> list[str]:
@@ -308,7 +356,9 @@ def main() -> int:
     failed = [problem for problems, _ in planned for problem in problems]
     failed += vendored_problems(args.quint_home)
     checks = [check for _, runs in planned for check in runs]
-    failed += [problem for problems in run_checks(jar, args.workers, args.jobs, checks) for problem in problems]
+    results = run_checks(jar, args.workers, args.jobs, checks)
+    failed += [problem for problems, _ in results for problem in problems]
+    report_sizes([size for _, size in results if size is not None])
     for one in failed:
         print(f"FAILED: {one}")
     return 1 if failed else 0
