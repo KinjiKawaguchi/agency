@@ -336,6 +336,7 @@ fn refuses_a_malformed_report() {
     );
     assert!(refused(&|r| r.teams[0].by_day[0].cost_usd = None).contains("some days"));
     assert!(refused(&|r| {
+        r.teams[0].is_usage_known = false;
         for day in &mut r.teams[0].by_day {
             day.cost_usd = None;
         }
@@ -468,6 +469,7 @@ fn the_median_and_the_p90_are_worked_out_as_the_spec_says() {
 #[test]
 fn a_team_with_no_usage_known_has_no_cost_and_one_with_usage_has_every_cost() {
     let mut unknown = sample();
+    unknown.teams[0].is_usage_known = false;
     unknown.teams[0].summary.cost_per_merged_pr_usd = None;
     for day in &mut unknown.teams[0].by_day {
         day.cost_usd = None;
@@ -488,4 +490,54 @@ fn a_team_with_no_usage_known_has_no_cost_and_one_with_usage_has_every_cost() {
     }
     zero.teams[0].summary.cost_per_merged_pr_usd = Some(0.0);
     assert_eq!(zero.check(&acme(), 14), Ok(()), "a known cost of 0 is 0");
+}
+
+#[test]
+fn a_team_says_whether_its_usage_is_known_and_the_days_agree() {
+    let mut known = sample();
+    known.teams[0].is_usage_known = true;
+    for day in &mut known.teams[0].by_day {
+        day.cost_usd = Some(1.0);
+    }
+    assert_eq!(known.check(&acme(), 14), Ok(()));
+    let json = serde_json::to_value(&known).unwrap();
+    assert_eq!(json["teams"][0]["usageKnown"], true);
+    let back: Evaluation = serde_json::from_value(json).unwrap();
+    assert!(back.teams[0].is_usage_known);
+
+    let mut unknown = known.clone();
+    unknown.teams[0].is_usage_known = false;
+    for day in &mut unknown.teams[0].by_day {
+        day.cost_usd = None;
+    }
+    unknown.teams[0].summary.cost_per_merged_pr_usd = None;
+    assert_eq!(unknown.check(&acme(), 14), Ok(()));
+    let json = serde_json::to_value(&unknown).unwrap();
+    assert!(
+        json["teams"][0].get("usageKnown").is_none(),
+        "left out, not false"
+    );
+    let back: Evaluation = serde_json::from_value(json).unwrap();
+    assert!(
+        !back.teams[0].is_usage_known,
+        "an answer of an earlier release has none"
+    );
+
+    let mut some_missing = known.clone();
+    some_missing.teams[0].by_day[0].cost_usd = None;
+    assert!(
+        some_missing.check(&acme(), 14).is_err(),
+        "a cost on some days and not on the others"
+    );
+
+    // No day has a cost, the summary has none: only the team's word says it is known, and the days do not agree.
+    let mut disagrees = known;
+    for day in &mut disagrees.teams[0].by_day {
+        day.cost_usd = None;
+    }
+    disagrees.teams[0].summary.cost_per_merged_pr_usd = None;
+    assert!(
+        disagrees.check(&acme(), 14).is_err(),
+        "a team that says its usage is known has a cost on every day"
+    );
 }

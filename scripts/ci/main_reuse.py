@@ -9,7 +9,8 @@ left out only when every one of these holds, and anything else runs everything:
   - a run of `pr.yml` on a branch `train/...` of this repository, a pull request event, has a head with exactly the tree of the pushed commit, and finished with success;
   - every job of the area in that run (`area-<area> / ...`) succeeded, and none of them failed or was cancelled in another run of the same tree; no run of that tree is still going;
   - the area is in SKIPPABLE: the others are run because main has a reason of its own (NEVER_SKIPPED).
-  - an area whose cache has a key for each week (WEEKLY_CACHES) is run while main has no entry of the current week, so that this run saves it.
+  - an area whose cache has a key for each week (WEEKLY_CACHES) is run while main has no entry of the current week, so that this run saves it, and `apple`, whose key ends with the tree
+    of apple/AgencyKit (TREE_CACHES), while main has no entry of the pushed commit's tree.
 An API error, a run that cannot be read, or no match leaves nothing out.
 """
 from __future__ import annotations
@@ -38,11 +39,14 @@ NEVER_SKIPPED = {
 # The areas whose cache has a key for each week, saved by the first run of main in that week: with no entry of the current week the area runs, whatever a train passed, so that
 # the run saves it and a pull request does not build from nothing until the nightly run (the prefixes of the keys, one for each entry the area saves, and the area). An area
 # that saves two entries runs until both are there: a run that saved one of them (the other job was cancelled) is not the week's.
+# The key of the Apple package's build ends with the tree of apple/AgencyKit instead (TREE_CACHES), so that each change of the package is saved and a pull request restores a build
+# that is a few commits old, not the week's first (agency#2400); the area runs on main until the entry of the pushed commit's tree is there.
 WEEKLY_CACHES = {
     'proofs-kani': ('kani-build-',),
     'apple': ('apple-package-',),
     'e2e': ('playwright-debs-Linux-X64-engines-', 'playwright-debs-Linux-X64-shell-'),
 }
+TREE_CACHES = {'apple-package-': 'apple/AgencyKit'}
 TRAIN_PREFIX = 'train/'
 LOOKBACK_HOURS = 6
 MAX_CANDIDATES = 30
@@ -88,7 +92,7 @@ def decide(tree: str, candidates: list[dict], tree_of: Callable[[str], str], job
     weekly = tuple(area for area in skip if area in WEEKLY_CACHES and not all(week_is_cached(prefix) for prefix in WEEKLY_CACHES[area]))
     skip = tuple(area for area in skip if area not in weekly)
     proof = tuple(run['id'] for run in same if run.get('conclusion') == 'success' and any(dict(states[run['id']])[area] == 'success' for area in skip))
-    return Decision(skip=skip, runs=proof, notes=tuple(f'{area} runs: its cache of this week is not saved yet' for area in weekly))
+    return Decision(skip=skip, runs=proof, notes=tuple(f'{area} runs: its cache of this week or of this tree is not saved yet' for area in weekly))
 
 
 def candidates_of(gh: Gh, repo: str, now: datetime) -> list[dict]:
@@ -112,10 +116,16 @@ def run(gh: Gh, environment: dict[str, str], now: datetime | None = None) -> Dec
 
     moment = now or datetime.now(timezone.utc)
 
+    def package_tree(path: str) -> str:
+        """The tree of a directory of the pushed commit: the entry of its parent's listing (`git rev-parse <commit>:<path>`)."""
+        parent, name = path.rsplit('/', 1)
+        return next(entry['sha'] for entry in gh.get(f'repos/{repo}/contents/{parent}?ref={sha}') if entry['name'] == name)
+
     def week_is_cached(prefix: str) -> bool:
-        week = moment.astimezone(timezone.utc).strftime('%G-W%V')
+        """Whether main has the entry of the current week, or for a cache that has the tree of a directory in its key, of the pushed commit's tree."""
+        ending = package_tree(TREE_CACHES[prefix]) if prefix in TREE_CACHES else moment.astimezone(timezone.utc).strftime('%G-W%V')
         keys = [cache['key'] for cache in gh.pages(f'repos/{repo}/actions/caches?key={prefix}&ref=refs/heads/main&per_page=100', 'actions_caches')]
-        return any(key.endswith(f'-{week}') for key in keys)
+        return any(key.endswith(f'-{ending}') for key in keys)
 
     try:
         return decide(tree_of(sha), candidates_of(gh, repo, moment), tree_of,

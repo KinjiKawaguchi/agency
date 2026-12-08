@@ -123,7 +123,8 @@
       },
       "team": "app",
       "unattributedMerged": 1,
-      "until": "2026-11-24"
+      "until": "2026-11-24",
+      "usageKnown": true
     }
   ],
   "unavailable": [],
