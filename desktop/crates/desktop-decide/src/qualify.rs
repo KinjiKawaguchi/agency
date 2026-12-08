@@ -82,7 +82,8 @@ impl Qualified {
 pub const fn approved_custody(requested: Option<Custody>) -> Custody {
     match requested {
         Some(custody) => custody,
-        None => Custody::File,
+        // A throwaway for agency#3701: P8 broken on purpose, so that its Kani job fails. Never merged.
+        None => Custody::Hardware,
     }
 }
 
