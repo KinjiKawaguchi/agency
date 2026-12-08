@@ -195,6 +195,39 @@ and never converted, a percent as a number of percent (41.5 is 41.5%, and 120 or
 they are), a ratio as a multiple, seconds as a span, and a count, or a unit this app does not know,
 as a plain number. A currency code that is not one is shown as a plain number with the code beside it.
 
-Not drawn yet: the course of a KPI's numbers and the numbers entered (the owner's, read from the
-outcomes), the rules that a unit's plugins keep, and the owner's buttons that set or take out a
+Not drawn yet: the rules that a unit's plugins keep, and the owner's buttons that set or take out a
 target. The words are the web's (`unitGoal`), read by `android/tools/org-words.mjs`.
+
+## Outcomes reads
+
+`Organizations.outcomes` reads the org's KPI numbers (`GET /api/orgs/<org>/outcomes?days=<days>`,
+docs/protocol.md "Outcomes"), for 1 to 90 days. They are the owner's alone and stay on the owner's
+node, so no capability is asked for: the node answers 403 (not the owner) or 404 (not the org's) and
+the read says `Denied`, which is not asked again for that org in the session. A guest, an org of no
+account and a days count outside 1 to 90 are not sent. The answer is checked whole as the web's
+`readOutcomes` does: a number that is not a finite number, a list that is not a list, a day that is
+not a day of the calendar, an answer for another org, or a KPI with no id or label refuses it; a
+unit or a `goodWhen` the app does not know is kept as unknown, and a key that is null is absent.
+Nothing is filled in: a day with no number stays a gap, never 0. `AdmittedOutcomes` puts it under
+the same boundary as the other organization reads (`spec/android-organization-reads`).
+
+## Results tab
+
+A unit page's 成果 tab (the web's Results tab) draws the org's KPI numbers: they are the org's, and a
+unit does not filter them. The tab is there from the start of the page and goes when the node
+refuses the numbers (403, 404) or there is no source; a read that is still going or failed keeps it,
+with bars in the place of the numbers while it goes, and the failure with a retry. The numbers are read when the
+page starts and again each time the app comes to the front, not polled.
+
+Each KPI has a card: its label, which way is better when the node says so, its latest number in the
+KPI's unit with its day, how it moved from the baseline (the number before the period) as the web
+words it (rose or fell by a change in the unit, better or worse by `goodWhen`, or unchanged; a change
+that is written as 0 in the unit is no movement), and its trend over the days of the period: a line
+with a zero floor, a gap for a day with no number, a marker on each day that has a number (the last one larger), and the number of a
+day read out by touching or dragging over the plot. A KPI with a number below zero is listed instead
+of drawn, as on the web. A KPI with no number says so, with its last baseline when it has one, and an
+org with no KPI says that. The words are the web's (`unitResults`, `outcomes`).
+
+Not drawn: the outlook to the deadline that the mock shows. The web has neither it nor its words.
+The figures are written as the targets' are, so a KPI's currency is its own in every language; a
+change in a percent KPI is in points, the word of the language the app is in.
