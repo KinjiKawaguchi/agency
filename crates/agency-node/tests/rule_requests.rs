@@ -83,7 +83,10 @@ async fn a_due_request_is_described_right_before_it_is_asked_and_filed_from_rule
     assert_eq!(made.len(), 1, "{made:?}");
     assert_eq!(made[0].from, FROM);
     assert!(made[0].write_id.is_some(), "the runtime lists writeId");
-    assert!(matches!(made[0].sent, NodeWriteSent::Ask(_)));
+    let NodeWriteSent::Ask(ask) = &made[0].sent else {
+        panic!("{made:?}");
+    };
+    assert_eq!(ask.to.as_deref(), Some("owner"), "asked of the account by its runtime name");
     assert_eq!(described_now(&runtime), 1, "described afresh for the call");
     assert_eq!(request_step(&alice), json!({ "step": "done" }));
     assert_eq!(record(&alice)["requests"][0]["id"], "n-1");
@@ -202,4 +205,38 @@ async fn a_request_is_let_go_by_its_own_teams_view_whatever_another_team_of_the_
         .map(|one| one["id"].clone())
         .collect();
     assert_eq!(ids, vec![json!("n-9")]);
+}
+
+/// A runtime whose fresh description does not list both `ask` and `close` is never asked: the request is given up for
+/// this breaking, and a later read does not ask either.
+#[tokio::test]
+async fn a_runtime_that_does_not_list_both_ask_and_close_is_never_asked() {
+    for ops in [["describe", "ask"], ["describe", "close"]] {
+        let (alice, _dir, runtime) = asking(true).await;
+        let mut lacking = description(true);
+        lacking.ops = ops.iter().map(|op| op.to_string()).collect();
+        runtime.lock().unwrap().node_writes.description = Some(Ok(lacking));
+        alice.read_plugins().await;
+        assert!(calls(&runtime).is_empty(), "{ops:?}: {:?}", calls(&runtime));
+        assert_ne!(request_step(&alice), json!({ "step": "waiting" }), "{ops:?}: given up");
+        later(&alice, 300);
+        alice.read_plugins().await;
+        assert!(calls(&runtime).is_empty(), "{ops:?}");
+    }
+}
+
+/// A definition that gives a member the id `rules` takes the name from the node: nothing is filed under it.
+#[tokio::test]
+async fn an_org_with_a_member_named_rules_is_not_asked() {
+    let (alice, _dir, runtime) = asking(true).await;
+    let path = alice.data_dir().join("orgs/acme.json");
+    let mut definition: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let people = definition["body"]["people"].as_array_mut().expect("the definition's people");
+    let mut named = people[0].clone();
+    named["account"] = json!(FROM);
+    people.push(named);
+    std::fs::write(&path, definition.to_string()).unwrap();
+    alice.read_plugins().await;
+    assert!(calls(&runtime).is_empty(), "{:?}", calls(&runtime));
+    assert_ne!(request_step(&alice), json!({ "step": "waiting" }), "given up");
 }
