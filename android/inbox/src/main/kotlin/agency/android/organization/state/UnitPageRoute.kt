@@ -86,7 +86,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
             "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
             "goal" -> UnitGoalPanel(chart, unit)
             "results" -> UnitOutcomesPanel(outcomesRead) { outcomesAttempt++ }
-            else -> UnitStatePanel(chart, unit, agents, flows, links, onOpenMember, pluginsRead)
+            else -> UnitStatePanel(chart, unit, agents, flows, links, pluginsRead, onOpenMember)
         }
     }
 }

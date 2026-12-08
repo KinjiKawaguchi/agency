@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun UnitStatePanel(chart: OrganizationChart, unit: String,
     agents: Map<String, UnitRead<List<AgentState>>>, flows: Map<String, FlowReading>, links: UnitTalkLinks? = null,
-    onOpenMember: ((String) -> Unit)? = null, plugins: PluginsReading? = null) {
+    plugins: PluginsReading? = null, onOpenMember: ((String) -> Unit)? = null) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
