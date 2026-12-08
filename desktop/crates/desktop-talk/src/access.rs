@@ -51,13 +51,21 @@ impl Place {
 pub enum Access<'a> {
     /// Not read yet: not known, which is not "no".
     Loading,
-    /// The node does not list `agentMessages`, or answers 404: nothing is shown, not even that talk exists. A refusal
-    /// (403) is not this: it is `Unknown` while there is no earlier list, and the earlier list is kept otherwise.
+    /// The node does not list `agentMessages`, answers 404, or refuses the account (403): nothing is shown, not even
+    /// that talk exists, and an earlier list is not kept. Talk is the owner's alone, so a refusal says the account has
+    /// none, and no sign-in mends it. A sign-in the node does not take (401) is not this: it is `Unknown` while there
+    /// is no list (the app starts the sign-in again, and talk is asked again after it), and the earlier list is kept.
     None,
     /// The read failed and there is no earlier answer: a node that is down does not take the page from the owner.
     Unknown(Failure),
     /// The list that was read: a screen draws the agents from it and from nothing else.
     Available(&'a ConversationList),
+}
+
+/// The failures that say the account has no talk: 404, and a refusal of the account. A sign-in the node did not take
+/// (401) is not one.
+fn is_none_for_the_account(error: Error) -> bool {
+    matches!(error, Error::Rejected(404) | Error::NotAdmitted)
 }
 
 /// What a complete read said: the node has talk or it has none.
@@ -140,6 +148,13 @@ impl Talk {
                 ..self.clone()
             },
             Err(error) => Self {
+                // A refusal of the account (403) or a node without the route (404) says there is no talk for it: the
+                // list read before is gone, not hidden, so that a later read that fails otherwise cannot bring it back.
+                answer: if is_none_for_the_account(error) {
+                    Some(Arc::new(Answer::NotOffered))
+                } else {
+                    self.answer.clone()
+                },
                 status: ReadStatus::Failed(error),
                 pending: None,
                 ..self.clone()
@@ -147,12 +162,11 @@ impl Talk {
         }
     }
 
-    /// What the account has to show. A node that answers 404 or does not list the capability has no talk for the
-    /// account; a refused or failed read after an earlier answer keeps that answer, with the status saying so.
+    /// What the account has to show. A node that answers 404, refuses the account (403) or does not list the capability
+    /// has no talk for the account (talk is the owner's alone: a guest is refused). A read that failed any other way
+    /// after an earlier answer keeps that answer, with the status saying so; that includes a sign-in the node did not
+    /// take (401), which the page that read it tells the app to mend.
     pub fn access(&self) -> Access<'_> {
-        if matches!(self.status, ReadStatus::Failed(Error::Rejected(404))) {
-            return Access::None;
-        }
         match (self.answer.as_deref(), self.status) {
             (Some(Answer::NotOffered), _) => Access::None,
             (Some(Answer::Offered(list)), _) => Access::Available(list),

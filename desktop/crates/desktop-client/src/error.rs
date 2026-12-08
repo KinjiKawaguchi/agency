@@ -8,7 +8,11 @@ pub enum Error {
     InvalidPath,
     InvalidResponse,
     ResponseTooLarge,
+    /// The node refused the account (403): what it asked is not the account's.
     NotAdmitted,
+    /// The node did not take the sign-in the read carried (401): it ended or was made with a key the node does not
+    /// know, which a new sign-in mends. It is not a refusal of the account.
+    SignInNotTaken,
     Redirect,
     Transport,
     Rejected(u16),
@@ -27,6 +31,7 @@ impl fmt::Display for Error {
             Self::InvalidResponse => "The node answer could not be read.",
             Self::ResponseTooLarge => "The node answer is too large.",
             Self::NotAdmitted => "The node did not admit the app.",
+            Self::SignInNotTaken => "The node did not take the sign-in.",
             Self::Redirect => "The node redirected a Client API read.",
             Self::Transport => "The node could not be reached.",
             Self::Rejected(_) => "The node refused the read.",

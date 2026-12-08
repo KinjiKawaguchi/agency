@@ -9,6 +9,7 @@
 mod app;
 #[cfg(feature = "capture-fixtures")]
 mod capture_fixtures;
+mod frame;
 mod inbox;
 mod launch;
 mod preferences;
@@ -17,6 +18,7 @@ mod signin;
 mod smoke;
 mod standard_error;
 mod startup;
+mod talk;
 #[cfg(test)]
 mod wrapping_tests;
 

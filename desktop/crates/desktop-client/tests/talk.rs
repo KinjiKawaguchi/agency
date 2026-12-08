@@ -214,7 +214,7 @@ fn a_talk_read_waits_for_discovery_and_stops_where_an_update_is_needed() {
 #[test]
 fn a_refusal_or_failure_of_the_node_is_told_as_such() {
     for (status, error) in [
-        (401, Error::NotAdmitted),
+        (401, Error::SignInNotTaken),
         (403, Error::NotAdmitted),
         (302, Error::Redirect),
         (500, Error::Rejected(500)),
