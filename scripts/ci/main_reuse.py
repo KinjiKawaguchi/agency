@@ -25,17 +25,24 @@ from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import main_areas  # noqa: E402
 from github_api import Gh  # noqa: E402
 
-# The areas of main.yml that may be left out, and the ones that never are, each with its reason. A test holds that every area of main.yml is in exactly one of them.
-SKIPPABLE = ('android-client', 'android-inbox', 'apple', 'desktop-words', 'e2e', 'proofs-kani', 'proofs-tla', 'rust', 'web')
-NEVER_SKIPPED = {
+# The areas of main.yml that may be left out, and the ones that never are, are read from main.yml (main_areas.py); what stays here is the reason each of the others runs
+# whatever a train passed. A test holds that every area of main.yml that is not left out has a reason below and no reason is left over. The jobs of pr.yml an area of main
+# stands for are read from pr.yml too (the models of main are two of them).
+AREAS = main_areas.read_main_areas()
+SKIPPABLE = AREAS.skippable
+NEVER_SKIPPED_REASONS = {
     'android-protocol': 'it saves the native outputs under a key for each change of the crates, and only a run of main saves them',
     'apple-build': 'the Xcode jobs it runs on a push are not the ones it runs on a pull request',
     'desktop-prototype': 'warm-mutants runs only on main, and it warms the cache of the mutants',
     'repo': 'release-snapshot runs only on main',
     'workflows': 'the build of the linters is a cache that only a run of main saves',
 }
+NEVER_SKIPPED = {area: NEVER_SKIPPED_REASONS[area] for area in AREAS.always if area in NEVER_SKIPPED_REASONS}
+PR_JOBS_OF = AREAS.pr_jobs
+
 # The areas whose cache has a key for each week, saved by the first run of main in that week: with no entry of the current week the area runs, whatever a train passed, so that
 # the run saves it and a pull request does not build from nothing until the nightly run (the prefixes of the keys, one for each entry the area saves, and the area). An area
 # that saves two entries runs until both are there: a run that saved one of them (the other job was cancelled) is not the week's.
@@ -47,9 +54,6 @@ WEEKLY_CACHES = {
     'e2e': ('playwright-debs-Linux-X64-engines-', 'playwright-debs-Linux-X64-shell-'),
 }
 TREE_CACHES = {'apple-package-': 'apple/AgencyKit'}
-# The jobs of pr.yml an area of main is made of when they are more than `area-<area> / ...`: main's `proofs-tla` runs every shard of the TLA+ models, which a pull request
-# runs as two areas (agency#3713). The area counts as passed only when both ran and passed.
-PR_AREAS_OF = {'proofs-tla': ('proofs-tla', 'proofs-tla-rules')}
 TRAIN_PREFIX = 'train/'
 LOOKBACK_HOURS = 6
 MAX_CANDIDATES = 30
@@ -75,7 +79,7 @@ def is_train_run(run: dict, repo: str) -> bool:
 
 def area_state(jobs: list[dict], area: str) -> str:
     """`success` when the area has jobs and every one succeeded, `failed` when one failed or was cancelled, `none` otherwise (not run, skipped, or not ended)."""
-    parts = [[job for job in jobs if str(job.get('name', '')).startswith(f'area-{name} / ')] for name in PR_AREAS_OF.get(area, (area,))]
+    parts = [[job for job in jobs if str(job.get('name', '')).startswith(f'{pr_job} / ')] for pr_job in PR_JOBS_OF[area]]
     mine = [job for part in parts for job in part]
     if any(job.get('conclusion') in FAILED for job in mine):
         return 'failed'
