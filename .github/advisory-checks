@@ -13,5 +13,6 @@ area-mutation-rust / mutation-rust
 area-mutation-kotlin / mutation-kotlin
 area-macos / test
 area-desktop-mutants / mutants
+area-apple-mutants / mutants
 renovate-go
 renovate-stop
