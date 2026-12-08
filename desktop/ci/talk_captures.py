@@ -138,6 +138,17 @@ def node_without_talk(address, locale, browser, with_rail):
     say(f"{locale}: a node without talk has no rail")
 
 
+def forget_token(address, locale, browser):
+    """The node sends the token back, which the app forgets: the next language starts at the invitation."""
+    SignInNode.token_is_revoked = True
+    reads = len(SignInNode.reads)
+    app = Window(address, locale, browser, "forgotten")
+    sign.until(lambda: len(SignInNode.reads) > reads, what="the read with the revoked token")
+    time.sleep(1.5)
+    app.stop()
+    say(f"{locale}: the token is forgotten")
+
+
 def main():
     base.OUTPUT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as runtime:
@@ -158,6 +169,7 @@ def run():
                 rail_and_list(address, locale, browser)
                 node_that_is_down(address, locale, browser)
                 node_without_talk(address, locale, browser, base.OUTPUT / f"talk-rail-inbox-{locale}.png")
+                forget_token(address, locale, browser)
         finally:
             server.shutdown()
             server.server_close()
