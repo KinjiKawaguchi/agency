@@ -76,6 +76,16 @@ pub enum NoticeKind {
         what: Option<String>,
         is_removal: bool,
     },
+    /// A unit broke a rule of a plugin whose attachment names `notify`: the org, the unit and the plugin by id, and the
+    /// unit's label from the definition (absent when the node hides titles). `rule` makes the notice's collapse id and
+    /// is never in a payload: no notice names the rule, a measure, a limit or a part of a read.
+    Rule {
+        org: Id,
+        unit: Id,
+        plugin: Id,
+        rule: Id,
+        label: Option<String>,
+    },
 }
 
 /// One notification, and the badge: how many requests are the owner's to decide across all their teams
@@ -174,6 +184,19 @@ impl Notice {
                 what: shown(what),
                 is_removal: *is_removal,
             },
+            NoticeKind::Rule {
+                org,
+                unit,
+                plugin,
+                rule,
+                label,
+            } => NoticeKind::Rule {
+                org: org.clone(),
+                unit: unit.clone(),
+                plugin: plugin.clone(),
+                rule: rule.clone(),
+                label: shown(label),
+            },
             recovery @ NoticeKind::Recovery { .. } => recovery.clone(),
         };
         Notice {
@@ -192,6 +215,7 @@ impl Notice {
             NoticeKind::Reply { .. } => PushEvent::Reply,
             NoticeKind::TeamNode { .. } => PushEvent::TeamNode,
             NoticeKind::Unit { .. } => PushEvent::Unit,
+            NoticeKind::Rule { .. } => PushEvent::Rule,
         }
     }
 
@@ -224,6 +248,7 @@ impl Notice {
             } => format!("reply/{org}/{team}/{talk_with}"),
             NoticeKind::TeamNode { org, .. } => format!("team-node/{org}"),
             NoticeKind::Unit { org, unit, .. } => format!("unit/{org}/{unit}"),
+            NoticeKind::Rule { org, unit, .. } => format!("rule/{org}/{unit}"),
         }
     }
 
@@ -253,6 +278,16 @@ impl Notice {
                 ..
             } => agency_proto::digest::sha256_hex(
                 format!("unit/{org}/{unit}/{is_removal}").as_bytes(),
+            )[..32]
+                .to_owned(),
+            NoticeKind::Rule {
+                org,
+                unit,
+                plugin,
+                rule,
+                ..
+            } => agency_proto::digest::sha256_hex(
+                format!("rule/{org}/{unit}/{plugin}/{rule}").as_bytes(),
             )[..32]
                 .to_owned(),
         }

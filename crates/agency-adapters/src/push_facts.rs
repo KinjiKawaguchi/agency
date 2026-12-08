@@ -23,6 +23,12 @@ pub(crate) fn unit_facts(org: &Id, unit: &Id, agent: &Id, is_removal: bool) -> V
     json!({ "type": "unit", "org": org, "unit": unit, "agent": agent, "isRemoval": is_removal })
 }
 
+/// What an app or a browser opens a broken rule's notice with: the org, the unit and the plugin by id. The rule is not
+/// named: the app reads it from the unit's plugin panel after the tap.
+pub(crate) fn rule_facts(org: &Id, unit: &Id, plugin: &Id) -> Value {
+    json!({ "type": "rule", "org": org, "unit": unit, "plugin": plugin })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

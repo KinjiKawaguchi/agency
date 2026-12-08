@@ -14,7 +14,7 @@ pub mod development;
 mod panels;
 mod readings;
 mod reads;
-mod rule_requests;
+pub(crate) mod rule_requests;
 mod specs;
 
 pub use described::{describe_all, Descriptions};
@@ -256,12 +256,6 @@ fn attachment(
         None => {}
     }
     let on_broken = input.on_broken.unwrap_or_default();
-    if let Some(action) = broken::actions_of(&on_broken).first() {
-        return Err(Error::bad_request(format!(
-            "onBroken {} is not taken by this node yet",
-            action.word()
-        )));
-    }
     let every_seconds = input.every_seconds.unwrap_or(DEFAULT_EVERY_SECONDS);
     if !(MIN_EVERY_SECONDS..=MAX_EVERY_SECONDS).contains(&every_seconds) {
         return Err(Error::bad_request(format!(
@@ -293,6 +287,12 @@ pub async fn attach(
     check_unit(node, org, unit)?;
     let described = node.plugin_descriptions().of(available);
     let made = attachment(org, unit, available, described.as_ref(), input)?;
+    if made
+        .on_broken
+        .contains(&agency_proto::plugin::OnBroken::Request)
+    {
+        rule_requests::check_attachment(node, org, unit).await?;
+    }
     let _guard = node.write_lock().lock().await;
     let rest = node.store().plugin_state()?.without(org, unit, plugin);
     let in_org = rest
