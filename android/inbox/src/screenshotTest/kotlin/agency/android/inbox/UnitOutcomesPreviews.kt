@@ -36,7 +36,8 @@ private fun outcomesOf(series: List<KpiSeries>) = Reading.Complete(OutcomesRead.
     }
 }
 
-@PreviewTest @PhonePreviews @Composable fun UnitOutcomesKpis() = ShowOutcomes(outcomesOf(demoSeries))
+@PreviewTest @PhonePreviews @Composable fun UnitOutcomesKpis() = ShowOutcomes(outcomesOf(demoSeries.take(2)))
+@PreviewTest @PhonePreviews @Composable fun UnitOutcomesListedAndEmpty() = ShowOutcomes(outcomesOf(demoSeries.drop(2)))
 @PreviewTest @PhonePreviews @Composable fun UnitOutcomesNone() = ShowOutcomes(outcomesOf(emptyList()))
 @PreviewTest @PhonePreviews @Composable fun UnitOutcomesLoading() = ShowOutcomes(Reading.Loading)
 @PreviewTest @PhonePreviews @Composable fun UnitOutcomesFailed() = ShowOutcomes(Reading.Complete(OutcomesRead.Failed(Failure.REJECTED)))

@@ -14,7 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
@@ -116,9 +119,13 @@ private fun MovementLine(series: KpiSeries, from: NumberOnDay, to: Double, ui: O
         Quality.WORSE -> LocalInboxWarningColor.current
         null -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Row(Modifier.testTag("outcome-move-${kpi.id}").semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text, Modifier.weight(1f, fill = false), color = color, style = MaterialTheme.typography.bodyMedium)
-        movement.quality?.let { Text(words.text("outcomes.movement.${it.name.lowercase()}"), color = color, fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.bodyMedium) }
+    // The quality follows the sentence in the same line, in bold.
+    val line = buildAnnotatedString {
+        append(text)
+        movement.quality?.let {
+            append(" ")
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(words.text("outcomes.movement.${it.name.lowercase()}")) }
+        }
     }
+    Text(line, Modifier.testTag("outcome-move-${kpi.id}"), color = color, style = MaterialTheme.typography.bodyMedium)
 }

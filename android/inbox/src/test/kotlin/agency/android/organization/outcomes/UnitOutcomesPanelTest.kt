@@ -46,7 +46,7 @@ class UnitOutcomesPanelTest {
 
     @Test fun aNumberIsReadAsMovedFromItsBaselineAndCalledBetterOrWorse() {
         show(ready(*sampleSeries))
-        assertEquals("rose +¥150,000 since Oct 31 (¥1,200,000).", textOf("outcome-move-revenue").removeSuffix("better"))
+        assertEquals("rose +¥150,000 since Oct 31 (¥1,200,000).", textOf("outcome-move-revenue").removeSuffix(" better"))
         assertTrue(textOf("outcome-move-revenue").endsWith("better"))
         assertTrue(textOf("outcome-move-activation").startsWith("fell −3.5 points since Nov 10 (45%)."))
         assertTrue(textOf("outcome-move-activation").endsWith("worse"))

@@ -223,7 +223,7 @@ Each KPI has a card: its label, which way is better when the node says so, its l
 KPI's unit with its day, how it moved from the baseline (the number before the period) as the web
 words it (rose or fell by a change in the unit, better or worse by `goodWhen`, or unchanged; a change
 that is written as 0 in the unit is no movement), and its trend over the days of the period: a line
-with a zero floor, a gap for a day with no number, a marker on the last number, and the number of a
+with a zero floor, a gap for a day with no number, a marker on each day that has a number (the last one larger), and the number of a
 day read out by touching or dragging over the plot. A KPI with a number below zero is listed instead
 of drawn, as on the web. A KPI with no number says so, with its last baseline when it has one, and an
 org with no KPI says that. The words are the web's (`unitResults`, `outcomes`).

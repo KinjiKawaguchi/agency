@@ -27,7 +27,7 @@ private val PLOT_HEIGHT = 120.dp
 
 /**
  * The trend of one KPI over the period, a line over its days with a zero floor: a day with no number breaks the line, and the last number
- * has a marker. Touching or dragging over the plot says the day's number. A KPI with a negative number is listed instead, as the web does:
+ * has a larger marker, and every day with a number is marked, for the line does not reach a day alone. Touching or dragging over the plot says the day's number. A KPI with a negative number is listed instead, as the web does:
  * the chart has no room below zero.
  */
 @Composable
@@ -82,6 +82,8 @@ private fun TrendChart(series: KpiSeries, dates: List<LocalDate>, ui: OutcomeUi)
                     isBroken = false
                 }
                 drawPath(path, line, style = Stroke(2.dp.toPx()))
+                // A day with a number between days with none has no line to it: each such day is marked, the last one larger.
+                values.forEachIndexed { index, value -> value?.let { drawCircle(line, 2.5.dp.toPx(), at(index, it)) } }
                 values.indexOfLast { it != null }.takeIf { it >= 0 }?.let { last -> values[last]?.let { drawCircle(line, 4.dp.toPx(), at(last, it)) } }
                 picked?.let { index ->
                     val x = size.width * centreOf(index, dates.size)
