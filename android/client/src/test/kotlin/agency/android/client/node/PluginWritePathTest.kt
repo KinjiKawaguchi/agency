@@ -58,10 +58,8 @@ class PluginWritePathTest {
         }
         server.start()
         val path = "/api/orgs/acme/units/app/plugins/p"
-        val put = runCatching { transport.send(HttpMethod.PUT, path, mapOf("x-agency-token" to "t1"), """{"everySeconds":3600}""") }
-        assertEquals("the PUT: ${(put.exceptionOrNull() as? NodeFailure)?.reason} ${put.exceptionOrNull()?.cause}", 200, put.getOrNull()?.status)
-        val delete = runCatching { transport.send(HttpMethod.DELETE, path, mapOf("x-agency-token" to "t2"), null) }
-        assertEquals("the DELETE: ${(delete.exceptionOrNull() as? NodeFailure)?.reason}", 204, delete.getOrNull()?.status)
+        assertEquals(200, transport.send(HttpMethod.PUT, path, mapOf("x-agency-token" to "t1"), """{"everySeconds":3600}""").status)
+        assertEquals(204, transport.send(HttpMethod.DELETE, path, mapOf("x-agency-token" to "t2"), null).status)
         assertEquals(listOf("""PUT {"everySeconds":3600} t1""", "DELETE  t2"), seen)
     }
 
@@ -101,7 +99,8 @@ class PluginWritePathTest {
 }
 
 private fun withServer(test: (HttpServer, HttpNodeTransport) -> Unit) {
-    val server = (4800..4899).firstNotNullOfOrNull { port -> runCatching { HttpServer.create(InetSocketAddress("127.0.0.1", port), 0) }.getOrNull() } ?: error("No disposable test port available")
+    // A port of its own each time: the JDK keeps a connection to a host and port alive, and the next server on the same port would be sent the first request over a connection that is dead.
+    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     try { test(server, HttpNodeTransport(NodeAddress.parse("http://127.0.0.1:${server.address.port}"))) } finally { server.stop(0) }
 }
 
@@ -110,23 +109,4 @@ private fun HttpExchange.reply(status: Int, body: String) {
     responseHeaders.add("Content-Type", "application/json")
     if (status == 204) sendResponseHeaders(status, -1) else sendResponseHeaders(status, bytes.size.toLong())
     if (status != 204) responseBody.use { it.write(bytes) } else close()
-}
-
-class PluginWriteProbeTest {
-    @Test fun probe() = withServer { server, transport ->
-        server.createContext("/api/orgs/acme/units/app/plugins/a") { call -> call.requestBody.readBytes(); call.reply(200, "{}") }
-        server.createContext("/api/orgs/acme/units/app/plugins/b") { call -> call.reply(200, "{}") }
-        server.createContext("/api/orgs/acme/units/app/plugins/c") { call -> call.requestBody.readBytes(); call.sendResponseHeaders(200, -1); call.close() }
-        server.start()
-        val results = mutableListOf<String>()
-        fun probe(name: String, call: () -> NodeResponse) { results += name + "=" + (runCatching(call).let { it.getOrNull()?.status ?: it.exceptionOrNull()?.cause?.message }) }
-        val base = "/api/orgs/acme/units/app/plugins/"
-        probe("PUT a") { transport.send(HttpMethod.PUT, base + "a", emptyMap(), "{}") }
-        probe("PUT b") { transport.send(HttpMethod.PUT, base + "b", emptyMap(), "{}") }
-        probe("PUT c") { transport.send(HttpMethod.PUT, base + "c", emptyMap(), "{}") }
-        probe("POST a") { transport.exchange(base + "a", emptyMap(), "{}") }
-        probe("DELETE a") { transport.send(HttpMethod.DELETE, base + "a", emptyMap(), null) }
-        probe("PUT a again") { transport.send(HttpMethod.PUT, base + "a", emptyMap(), "{}") }
-        fail(results.joinToString("; "))
-    }
 }
