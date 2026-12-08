@@ -197,14 +197,21 @@ fn name_of_account(node: &Node, team: &HostedTeam) -> Option<String> {
         .map(|(name, _)| name.clone())
 }
 
-/// Whether the org's definition gives a member the id `rules`; a definition that cannot be read is taken to, so that
-/// nothing is filed under a name someone may hold.
+/// Whether the org's definition gives a member (as its id or its account), a seat or an external party the name
+/// `rules`; a definition that cannot be read is taken to, so that nothing is filed under a name someone may hold.
 fn names_rules(node: &Node, org: &Id) -> bool {
     let Ok(rules) = Id::parse(FROM) else {
         return true;
     };
     match node.store().load_org_shared(org) {
-        Ok(Some(current)) => current.body.member(&rules).is_some(),
+        Ok(Some(current)) => {
+            let body = &current.body;
+            // A member's account is a name a runtime can read too (as `by`), so it counts as well as its id.
+            let people = body.people.iter().flat_map(|one| [&one.id, &one.account]);
+            let seats = body.seats.iter().map(|one| &one.id);
+            let externals = body.externals.iter().map(|one| &one.id);
+            people.chain(seats).chain(externals).any(|id| *id == rules)
+        }
         Ok(None) | Err(_) => true,
     }
 }
