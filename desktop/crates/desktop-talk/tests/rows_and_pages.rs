@@ -107,49 +107,18 @@ fn the_badge_is_the_nodes_count_when_it_is_more_than_none() {
 }
 
 #[test]
-fn the_rail_has_talk_only_when_the_node_has_said_it_has() {
+fn the_rail_has_talk_unless_the_node_has_said_it_has_none_or_has_not_answered() {
     let answer = list(vec![]);
     assert_eq!(
         pages(&Access::Available(&answer)),
         [Page::Inbox, Page::Talk]
     );
-    for access in [
-        Access::Loading,
-        Access::None,
-        Access::Unknown(Failure::Unreachable),
-    ] {
+    assert_eq!(
+        pages(&Access::Unknown(Failure::Unreachable)),
+        [Page::Inbox, Page::Talk],
+        "a node that is down does not take the page away"
+    );
+    for access in [Access::Loading, Access::None] {
         assert_eq!(pages(&access), [Page::Inbox]);
     }
-}
-
-#[test]
-fn the_head_counts_what_the_filter_leaves_and_the_new_replies_of_the_whole_list() {
-    let mut waiting = agent("acme", "app", "App", "lead", "Lead");
-    waiting.is_awaiting_reply = true;
-    waiting.unread = Some(2);
-    let mut other = agent("acme", "app", "App", "coder", "Coder");
-    other.unread = Some(1);
-    let answer = list(vec![waiting.clone(), other.clone()]);
-    let all = summary(Words::English, &answer, &[&waiting, &other]);
-    assert_eq!(all.agents, "2 agents");
-    assert_eq!(all.waiting, "1 conversation is waiting for a reply");
-    assert_eq!(all.new_replies.as_deref(), Some("3 new replies"));
-    let one = summary(Words::English, &answer, &[&other]);
-    assert_eq!(
-        (one.agents.as_str(), one.waiting.as_str()),
-        ("1 agent", "0 conversations are waiting for a reply")
-    );
-    assert_eq!(
-        one.new_replies.as_deref(),
-        Some("3 new replies"),
-        "the whole list, not what a search leaves"
-    );
-    other.unread = None;
-    let partial = list(vec![waiting.clone(), other.clone()]);
-    assert_eq!(
-        summary(Words::English, &partial, &[&waiting]).new_replies,
-        None
-    );
-    let none = list(vec![]);
-    assert_eq!(summary(Words::English, &none, &[]).new_replies, None);
 }

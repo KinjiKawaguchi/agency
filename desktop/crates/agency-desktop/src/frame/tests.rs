@@ -109,11 +109,18 @@ fn a_node_with_no_talk_shows_the_inbox_and_no_rail(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_talk_read_that_failed_or_was_refused_puts_talk_nowhere(cx: &mut TestAppContext) {
-    for error in [Error::Transport, Error::NotAdmitted, Error::Rejected(404)] {
+fn a_node_that_does_not_answer_keeps_talk_in_the_rail_and_one_that_refuses_takes_it_out(
+    cx: &mut TestAppContext,
+) {
+    for error in [Error::NotAdmitted, Error::Rejected(404)] {
         let mut frame = open(cx, move || Err(error));
         assert!(!frame.is_drawn("rail"), "{error:?}");
     }
+    let mut frame = open(cx, || Err(Error::Transport));
+    assert!(frame.is_drawn("rail-talk"));
+    frame.click("rail-talk");
+    assert_eq!(frame.page(), Page::Talk);
+    assert!(frame.is_drawn("talk-failed"));
 }
 
 #[gpui::test]
