@@ -6,6 +6,11 @@ import agency.android.client.node.Failure
 interface UnitStates {
     fun agents(org: String, team: String): UnitRead<List<AgentState>>
     fun activity(org: String, team: String, since: String): UnitRead<ActivityPage>
+    /**
+     * The state a team's view gives the people of the org it names, from the same view as [agents]: [AgentState.id] is the org person's id and
+     * [AgentState.name] the team's name for them. `viewer` is the viewer's own org person id, for the one participant the team addresses as the viewer.
+     */
+    fun people(org: String, team: String, viewer: String?): UnitRead<List<AgentState>>
 }
 
 sealed interface UnitRead<out T> {

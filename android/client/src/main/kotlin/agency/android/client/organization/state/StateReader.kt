@@ -27,11 +27,14 @@ internal fun readAgents(body: String, org: String, team: String): List<AgentStat
     val byName = people.associateBy { it.string("id") }
     return parties.map { party ->
         val name = party.string("name")
-        val person = byName[name] ?: throw NodeFailure(Failure.INVALID_RESPONSE)
-        val state = person.string("state").takeIf { it in setOf("working", "idle", "away") } ?: "unknown"
-        AgentState(pathId(party.string("id")), shownLabel(name), state,
-            person.optionalString("since"), shownLabel(person.string("status")))
+        agentState(pathId(party.string("id")), name, byName[name] ?: throw NodeFailure(Failure.INVALID_RESPONSE))
     }
+}
+
+/** The state a participant of a team's view has, under the org id the node says the participant is. */
+internal fun agentState(id: String, name: String, participant: JsonObject): AgentState {
+    val state = participant.string("state").takeIf { it in setOf("working", "idle", "away") } ?: "unknown"
+    return AgentState(id, shownLabel(name), state, participant.optionalString("since"), shownLabel(participant.string("status")))
 }
 
 internal fun JsonElement?.objectValue(): JsonObject = this as? JsonObject ?: throw NodeFailure(Failure.INVALID_RESPONSE)

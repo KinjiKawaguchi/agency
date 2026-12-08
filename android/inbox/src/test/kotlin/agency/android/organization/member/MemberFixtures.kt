@@ -11,8 +11,8 @@ internal fun memberChart(): OrganizationChart = chart().copy(
     viewer = "alice",
     units = listOf(unit("Product").copy(head = "alice"), unit("App", "Product")),
     members = listOf(
-        ChartMember("alice", "Alice", ChartMemberKind.PERSON, "member", "App", null, listOf("Product"), null),
+        ChartMember("alice", "Alice", ChartMemberKind.PERSON, "member", "App", null, listOf("Product"), "App"),
         ChartMember("builder", "Builder", ChartMemberKind.AGENT, null, "App", "alice", emptyList(), "App"),
-        ChartMember("bob", "Bob", ChartMemberKind.PERSON, "member", "App", "alice", emptyList(), null),
+        ChartMember("bob", "Bob", ChartMemberKind.PERSON, "member", "App", "alice", emptyList(), "App"),
     ),
 )

@@ -49,10 +49,10 @@ internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?
         }
         Text(shownLabel(member.label), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         val isAgent = member.kind == ChartMemberKind.AGENT
-        val now = rememberNowReads(states.takeIf { isAgent }, chart.org, member, reads, clock)
+        val now = rememberNowReads(states, chart.org, member, chart.viewer, reads, clock)
         val reading = nowReadingOf(member, now.agents)
         Text(kindLine(member, reading, words), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (isAgent && states != null) MemberNow(member, chart.units.find { it.id == member.team }?.label, reading, now.flow, words, clock)
+        if (states != null) MemberNow(member, chart.viewer == member.id, chart.units.find { it.id == member.team }?.label, reading, now.flow, words, clock)
         Places(chart, member, words, onOpenUnit)
         Permissions(chart, member, isRootNode, words)
     }

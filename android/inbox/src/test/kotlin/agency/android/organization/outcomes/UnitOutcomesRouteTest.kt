@@ -23,6 +23,7 @@ import org.robolectric.annotation.Config
 class UnitOutcomesRouteTest {
     @get:Rule val compose = createComposeRule()
     private val states = object : UnitStates {
+        override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
         override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
         override fun activity(org: String, team: String, since: String) = UnitRead.Unavailable
     }

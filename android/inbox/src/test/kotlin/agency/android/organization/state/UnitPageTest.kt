@@ -102,6 +102,7 @@ class UnitPageTest {
         val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT, null, "App", null, emptyList(), "App")))
         val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
         val states = object : UnitStates {
+            override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
             override fun agents(org: String, team: String): UnitRead<List<AgentState>> { asked += "agents $org/$team"; return UnitRead.Ready(emptyList()) }
             override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> { asked += "activity $org/$team $since"; return UnitRead.Ready(emptyPage) }
         }
@@ -117,6 +118,28 @@ class UnitPageTest {
         assertTrue(synchronized(asked) { asked.all { it.startsWith("agents acme/App") || it.startsWith("activity acme/App ") } })
     }
 
+    @Test fun aPersonsPageReadsThePeopleOfItsTeamThroughTheCarrierWithTheViewerOfItsOwnOrg() {
+        val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val states = object : UnitStates {
+            override fun agents(org: String, team: String): UnitRead<List<AgentState>> { asked += "agents $org/$team"; return UnitRead.Ready(emptyList()) }
+            override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> = UnitRead.Ready(emptyPage)
+            override fun people(org: String, team: String, viewer: String?): UnitRead<List<AgentState>> {
+                asked += "people $org/$team/$viewer"; return UnitRead.Ready(emptyList())
+            }
+        }
+        fun branch(org: String, unitId: String, person: String, viewer: String) = OrganizationBranch(OrganizationRef(org, org),
+            Reading.Complete(ChartRead.Ready(chart(org, listOf(unit(unitId).copy(head = person, team = ChartTeam("node")))).copy(viewer = viewer,
+                members = listOf(ChartMember(person, person, ChartMemberKind.PERSON, "member", unitId, null, listOf(unitId), unitId))))))
+        val read = Reading.Complete(listOf(branch("acme", "Product", "boss", "boss"), branch("lab", "Platform", "dana", "lab-boss")))
+        compose.setContent { InboxTheme { OrganizationBrowser(read, {}, UnitPageReads(states), EmptyCoroutineContext) } }
+        compose.onNodeWithText("Platform").performClick()
+        compose.onNodeWithText("Head: dana").performClick()
+        compose.onNodeWithTag("member-page").assertExists()
+        compose.waitUntil(5_000) { synchronized(asked) { asked.any { it.startsWith("people") } } }
+        // The viewer is the one of the chart of the page's org; the unit page's own read (of its agents) happened before and is not the person page's.
+        assertEquals(setOf("people lab/Platform/lab-boss"), synchronized(asked) { asked.filter { it.startsWith("people") }.toSet() })
+    }
+
     @Test fun anAgentRowOpensItsPage() {
         val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT, null, "App", null, emptyList(), "App")))
         val reads = mapOf("App" to UnitRead.Ready(listOf(AgentState("a", "Reviewer", "working", null, ""))))
@@ -129,6 +152,7 @@ class UnitPageTest {
         Reading.Complete(ChartRead.Ready(sample())))))
     private fun sample() = chart().copy(units = listOf(unit("Product"), unit("App", "Product").copy(team = ChartTeam("node"))))
     private object EmptyStates : UnitStates {
+        override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
         override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
         override fun activity(org: String, team: String, since: String) = UnitRead.Ready(emptyPage)
     }
