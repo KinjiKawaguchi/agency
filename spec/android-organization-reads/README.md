@@ -64,3 +64,9 @@ reads, and `AdmittedBudgetsTest` checks both the same three ways.
 `AdmittedFunding` applies the same boundary to the owner's org-funding read, and
 `AdmittedBudgetsTest` checks it the same three ways. `FundingClientTest` pins its
 member, capability, org and refusal gates.
+
+`AdmittedOutcomes` applies the same boundary to the owner's org-numbers read
+(`GET /api/orgs/<org>/outcomes`), and `AdmittedOutcomesTest` checks it the same
+three ways, with the node's refusal of the numbers as the read's own answer that
+expires nothing. `OutcomesClientTest` pins its member, org, days and refusal gates:
+no capability is asked for, since the node answers 403 to anyone but the owner.

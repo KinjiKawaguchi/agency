@@ -13,7 +13,7 @@ import java.util.Currency
 import java.util.Locale
 
 /**
- * A target's figure in its KPI's unit, as the web's `formatKpiValue`: money in its own currency with that currency's decimals (and never
+ * A KPI's figure in its unit, as the web's `formatKpiValue`: money in its own currency with that currency's decimals (and never
  * converted), a percent as a number of percent, a ratio as a multiple, seconds as a span, a count (or a unit this app does not know) as a
  * plain number. A currency code that is not one is shown as a plain number with the code beside it. The definition holds the figure as a
  * decimal text of at most 21 digits; it is shown as a number, which is exact to about 15 significant digits.
@@ -22,10 +22,12 @@ internal class GoalFormat(private val locale: Locale, private val words: Organiz
     private val plain = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 2 }
     private val days = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "yMMMd"), locale)
 
-    fun value(kpi: ChartKpi, text: String): String {
-        val number = BigDecimal(text).toDouble()
-        return when (kpi.unit) {
-            KpiUnit.MONEY -> money(number, kpi.currency)
+    fun value(kpi: ChartKpi, text: String): String = figure(kpi.unit, kpi.currency, BigDecimal(text).toDouble())
+
+    /** A number in a KPI's unit: the one writing of a KPI's figure, whether it is a target or a number the org has. */
+    fun figure(unit: KpiUnit, currency: String?, number: Double): String {
+        return when (unit) {
+            KpiUnit.MONEY -> money(number, currency)
             KpiUnit.PERCENT -> plain.format(number) + "%"
             KpiUnit.RATIO -> plain.format(number) + "×"
             KpiUnit.SECONDS -> if (number < 0) "−" + formatDuration(Math.round(-number), words) else formatDuration(Math.round(number), words)

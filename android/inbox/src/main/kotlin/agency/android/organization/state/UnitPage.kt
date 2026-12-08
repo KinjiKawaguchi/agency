@@ -27,7 +27,8 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
     reads: CoroutineContext = Dispatchers.IO, talk: OrganizationTalk? = null, tasks: agency.android.client.organization.tasks.UnitTasks? = null,
     progress: agency.android.client.organization.progress.ProjectProgressReads? = null,
     budgets: agency.android.client.organization.budget.BudgetReads? = null,
-    funding: agency.android.client.organization.budget.FundingReads? = null) {
+    funding: agency.android.client.organization.budget.FundingReads? = null,
+    outcomes: agency.android.client.organization.outcomes.OutcomesReads? = null) {
     val links = rememberUnitTalkLinks(talk, reads)
     var selection by remember { mutableStateOf<TreePosition?>(null) }
     BackHandler(enabled = selection != null) { selection = null }
@@ -41,7 +42,7 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
                 { org, unit -> selection = TreePosition(org, unit) },
                 Modifier.then(if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()), scroll)
             if (selection != null && chart != null) {
-                key(selection) { UnitPageRoute(chart, selection!!.unit, source, !wide, reads, links, tasks = tasks, progress = progress, budgets = budgets, funding = funding, onBack = { selection = null }) }
+                key(selection) { UnitPageRoute(chart, selection!!.unit, source, !wide, reads, links, tasks = tasks, progress = progress, budgets = budgets, funding = funding, outcomes = outcomes, onBack = { selection = null }) }
             } else if (wide) {
                 val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
                 Text(words.text("page.choose"), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)

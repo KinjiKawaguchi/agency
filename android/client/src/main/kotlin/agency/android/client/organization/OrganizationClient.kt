@@ -15,6 +15,8 @@ class OrganizationClient internal constructor(capabilities: Set<String>, viewer:
         agency.android.client.organization.budget.BudgetClient(capabilities, viewer, get)
     override val funding: agency.android.client.organization.budget.FundingReads =
         agency.android.client.organization.budget.FundingClient(capabilities, viewer, get)
+    override val outcomes: agency.android.client.organization.outcomes.OutcomesReads =
+        agency.android.client.organization.outcomes.OutcomesClient(viewer, get)
     override val unitStates: agency.android.client.organization.state.UnitStates = agency.android.client.organization.state.UnitStateClient(capabilities, viewer, get)
     override val account = viewer.account.id
     override val isGuest = viewer.isGuest
