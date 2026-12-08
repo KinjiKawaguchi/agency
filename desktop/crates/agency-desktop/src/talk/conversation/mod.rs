@@ -21,10 +21,12 @@ pub type ConversationRead = Arc<dyn Fn() -> Result<Option<Conversation>> + Send 
 /// The person asked to go back to the list.
 pub struct Back;
 
-/// What the page knows of the conversation: nothing yet, what was read, or that there is none.
+/// What the page knows of the conversation: nothing yet, what was read, that there is none, or that the node refused
+/// the account the read (nothing of an earlier read is kept then).
 enum Known {
     Nothing,
     Missing,
+    Refused,
     Read(Conversation),
 }
 
@@ -37,6 +39,9 @@ pub struct ConversationView {
     /// The last read failed: what was read stays on the page, and says so.
     failure: Option<Failure>,
     is_all_shown: bool,
+    /// The node refused the read or the sign-in is gone: asking again would only be refused again, so the reads stop
+    /// until the person asks for one.
+    has_stopped: bool,
     scroll: ScrollHandle,
     /// How many entries the thread had when it was last drawn: more at the bottom takes the person there.
     drawn_entries: Cell<usize>,
@@ -61,6 +66,7 @@ impl ConversationView {
             known: Known::Nothing,
             failure: None,
             is_all_shown: false,
+            has_stopped: false,
             scroll: ScrollHandle::new(),
             drawn_entries: Cell::new(0),
             task: None,
@@ -85,17 +91,24 @@ impl ConversationView {
                 }) else {
                     return;
                 };
+                let Some(wait) = wait else {
+                    return;
+                };
                 cx.background_executor().timer(wait).await;
             }
         }));
         cx.notify();
     }
 
-    fn next_read(&self) -> std::time::Duration {
-        read_interval(match &self.known {
+    /// How long to wait for the next read; none once the reads have stopped.
+    fn next_read(&self) -> Option<std::time::Duration> {
+        if self.has_stopped {
+            return None;
+        }
+        Some(read_interval(match &self.known {
             Known::Read(conversation) => Some(conversation.is_awaiting_reply),
-            Known::Nothing | Known::Missing => None,
-        })
+            Known::Nothing | Known::Missing | Known::Refused => None,
+        }))
     }
 
     fn apply(&mut self, answer: Result<Option<Conversation>>, cx: &mut Context<Self>) {
@@ -103,27 +116,54 @@ impl ConversationView {
             Ok(Some(conversation)) => {
                 self.known = Known::Read(conversation);
                 self.failure = None;
+                self.has_stopped = false;
             }
-            // A node that stops listing talk, or has no such conversation, has none to show.
+            // A node that stops listing talk, or has no such conversation, has none to show; it may have one later.
             Ok(None) | Err(Error::Rejected(404)) => {
                 self.known = Known::Missing;
                 self.failure = None;
+                self.has_stopped = false;
             }
-            Err(error) => {
-                if SignInScreen::from_read(error).is_some() {
-                    cx.emit(SignInGone);
-                }
-                self.failure = Some(Failure::from(error));
-            }
+            Err(error) => self.apply_failure(error, cx),
         }
         cx.notify();
+    }
+}
+
+impl ConversationView {
+    /// A refusal ends the reads and takes what was read off the page; a sign-in that is gone ends them and tells the
+    /// app; any other failure (the node did not answer, or answered with a server error) keeps what was read and is
+    /// read again.
+    fn apply_failure(&mut self, error: Error, cx: &mut Context<Self>) {
+        let is_sign_in_gone = SignInScreen::from_read(error).is_some();
+        if is_sign_in_gone {
+            cx.emit(SignInGone);
+        }
+        let is_refused = matches!(error, Error::NotAdmitted | Error::Rejected(400..=499));
+        if is_refused {
+            self.known = Known::Refused;
+        }
+        self.has_stopped = is_sign_in_gone || is_refused;
+        self.failure = Some(Failure::from(error));
+    }
+
+    /// Stops reading while the page is not the one the person is on; the conversation stays as it is.
+    pub fn pause(&mut self) {
+        self.task = None;
+    }
+
+    /// Reads again after a pause, unless the reads had ended.
+    pub fn resume(&mut self, cx: &mut Context<Self>) {
+        if !self.has_stopped {
+            self.start_reading(cx);
+        }
     }
 }
 
 impl Render for ConversationView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match &self.known {
-            Known::Nothing => match self.failure {
+            Known::Nothing | Known::Refused => match self.failure {
                 Some(failure) => self.failed(failure, cx),
                 None => self.loading(cx),
             },
@@ -148,7 +188,7 @@ impl ConversationView {
     fn head(&self, cx: &mut Context<Self>) -> Div {
         let label = match &self.known {
             Known::Read(conversation) => conversation.label.clone(),
-            Known::Nothing | Known::Missing => self.label.clone(),
+            Known::Nothing | Known::Missing | Known::Refused => self.label.clone(),
         };
         div()
             .flex()

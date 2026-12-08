@@ -138,6 +138,25 @@ impl TalkView {
         cx.notify();
     }
 
+    #[cfg(test)]
+    pub(crate) fn is_conversation_open(&self) -> bool {
+        self.open.is_some()
+    }
+
+    /// Stops the reads of the open conversation while the person is on another page; it stays open.
+    pub(crate) fn pause_conversation(&mut self, cx: &mut Context<Self>) {
+        if let Some((view, _)) = &self.open {
+            view.update(cx, |view, _| view.pause());
+        }
+    }
+
+    /// Reads the open conversation again when the person comes back to talk.
+    pub(crate) fn resume_conversation(&mut self, cx: &mut Context<Self>) {
+        if let Some((view, _)) = &self.open {
+            view.update(cx, |view, cx| view.resume(cx));
+        }
+    }
+
     pub fn access(&self) -> Access<'_> {
         self.talk.access()
     }

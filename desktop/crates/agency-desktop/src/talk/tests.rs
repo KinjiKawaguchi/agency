@@ -471,6 +471,32 @@ fn a_conversation_is_closed_when_the_node_stops_having_talk_for_the_account(
     assert!(talk.read_with(visual, |talk, _| talk.open.is_none()));
 }
 
+/// Leaving the conversation ends its reads: back, or another page of the rail.
+#[gpui::test]
+fn a_conversation_left_is_not_read_again(cx: &mut TestAppContext) {
+    let opened = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let list_reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let reads = opened.clone();
+    let (_talk, visual) = open_opening(
+        cx,
+        list(vec![agent("app", "Lead", Some(2), false)], &[]),
+        (opened, list_reads),
+        Ok(Some(conversation_of("Lead"))),
+    );
+    click(visual, "talk-row-0");
+    assert_eq!(reads.load(std::sync::atomic::Ordering::SeqCst), 1);
+    click(visual, "conversation-back");
+    visual
+        .executor()
+        .advance_clock(std::time::Duration::from_secs(60));
+    visual.run_until_parked();
+    assert_eq!(
+        reads.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "no read after back"
+    );
+}
+
 fn conversation_of(label: &str) -> desktop_client::talk::Conversation {
     desktop_client::talk::Conversation {
         org: "acme".into(),

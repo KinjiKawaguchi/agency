@@ -348,3 +348,88 @@ fn going_back_says_so_once(cx: &mut TestAppContext) {
     page.click("conversation-back");
     assert_eq!(page.backs.load(Ordering::SeqCst), 1);
 }
+
+#[gpui::test]
+fn a_refusal_or_a_gone_sign_in_is_not_read_again_until_asked(cx: &mut TestAppContext) {
+    for answer in [
+        Err(Error::NotAdmitted),
+        Err(Error::Rejected(400)),
+        Err(Error::Rejected(410)),
+        Err(Error::Rejected(429)),
+        Err(Error::Rejected(499)),
+        Err(Error::SignInNotTaken),
+    ] {
+        let mut page = open(cx, answer.clone());
+        assert_eq!(page.reads(), 1);
+        page.wait(120);
+        assert_eq!(page.reads(), 1, "{answer:?}");
+    }
+}
+
+#[gpui::test]
+fn a_failure_that_may_pass_and_a_conversation_not_there_yet_are_read_again(
+    cx: &mut TestAppContext,
+) {
+    for answer in [
+        Err(Error::Transport),
+        Err(Error::Rejected(500)),
+        Err(Error::Rejected(500)),
+        Err(Error::Rejected(503)),
+        Err(Error::Rejected(399)),
+        Err(Error::Rejected(404)),
+        Ok(None),
+    ] {
+        let mut page = open(cx, answer.clone());
+        page.wait(15);
+        assert_eq!(page.reads(), 2, "{answer:?}");
+    }
+}
+
+#[gpui::test]
+fn a_failure_that_may_pass_is_read_again_and_a_good_answer_after_a_refusal_resumes_the_reads(
+    cx: &mut TestAppContext,
+) {
+    let mut page = open(cx, Err(Error::NotAdmitted));
+    page.wait(120);
+    assert_eq!(page.reads(), 1);
+    *page.answer.lock().unwrap() = Ok(Some(conversation(vec![reply("r-1", false)])));
+    page.click("conversation-read-again");
+    assert_eq!(page.reads(), 2);
+    page.wait(15);
+    assert_eq!(page.reads(), 3, "reading again once a read worked");
+}
+
+/// A refusal (403, the account is not the team's owner) ends the reads: no read follows it, even while the last read
+/// awaited a reply, and the earlier conversation is not drawn under the refusal.
+#[gpui::test]
+fn a_refused_read_is_not_read_again_and_drops_what_was_read(cx: &mut TestAppContext) {
+    let mut awaiting = conversation(vec![message("m-1", MessageState::Queued, None)]);
+    awaiting.is_awaiting_reply = true;
+    let mut page = open(cx, Ok(Some(awaiting)));
+    *page.answer.lock().unwrap() = Err(Error::NotAdmitted);
+    page.wait(3);
+    assert_eq!(page.reads(), 2, "the refused read");
+    page.wait(60);
+    assert_eq!(page.reads(), 2, "no read after a refusal");
+    assert!(
+        !page.is_drawn("entry-0-text"),
+        "the refused account's conversation stays on the page"
+    );
+}
+
+#[gpui::test]
+fn reads_stop_while_paused_and_go_on_when_resumed_unless_they_had_ended(cx: &mut TestAppContext) {
+    let mut page = open(cx, Ok(Some(conversation(vec![reply("r-1", false)]))));
+    page.view.update(page.visual, |view, _| view.pause());
+    page.wait(120);
+    assert_eq!(page.reads(), 1, "no read while paused");
+    assert!(page.is_drawn("entry-0-text"), "what was read stays");
+    page.view.update(page.visual, |view, cx| view.resume(cx));
+    page.visual.run_until_parked();
+    assert_eq!(page.reads(), 2, "read at once when resumed");
+    *page.answer.lock().unwrap() = Err(Error::NotAdmitted);
+    page.wait(15);
+    page.view.update(page.visual, |view, cx| view.resume(cx));
+    page.wait(120);
+    assert_eq!(page.reads(), 3, "a refused conversation is not resumed");
+}
