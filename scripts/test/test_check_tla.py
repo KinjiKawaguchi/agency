@@ -372,14 +372,14 @@ class TheSizeOfTheLargeRuns(unittest.TestCase):
         self.assertIsNone(check_tla.size_of("RuleBreakings", "Error: Parsing or semantic analysis failed.\n"))
 
     def test_a_run_over_the_limit_is_a_warning_and_a_run_at_the_limit_is_not(self):
-        _, at_limit = check_tla.size_report([self.sized(check_tla.WARNED_DISTINCT_STATES)])
+        _, at_limit = check_tla.size_report([self.sized(25_000_000)])
         self.assertEqual(at_limit, [])
-        _, over = check_tla.size_report([self.sized(check_tla.WARNED_DISTINCT_STATES + 1)])
+        _, over = check_tla.size_report([self.sized(25_000_001)])
         self.assertEqual(len(over), 1)
         self.assertIn("RuleBreakings found 25,000,001 distinct states", over[0])
 
     def test_a_run_is_listed_from_one_million_distinct_states_largest_first(self):
-        table, _ = check_tla.size_report([self.sized(check_tla.LISTED_DISTINCT_STATES - 1, "Small"), self.sized(check_tla.LISTED_DISTINCT_STATES, "Edge"),
+        table, _ = check_tla.size_report([self.sized(999_999, "Small"), self.sized(1_000_000, "Edge"),
                                           self.sized(20_543_026, "Large")])
         rows = [line for line in table.splitlines() if line.startswith("| ") and "---" not in line][1:]
         self.assertEqual([row.split("|")[1].strip() for row in rows], ["Large", "Edge"])
