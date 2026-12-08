@@ -12,9 +12,12 @@ sealed interface PluginsRead {
 }
 data class UnitPanels(val org: String, val unit: String, val panels: List<PluginPanel>)
 
-/** A plugin's panel on a unit: attached to it (`unit` is that unit) or to a unit above it. A state this client does not know is [PanelState.UNREADABLE]. */
+/**
+ * A plugin's panel on a unit: attached to it (`unit` is that unit) or to a unit above it. A state this client does not know is [PanelState.UNREADABLE]. `held` is what the
+ * attachment holds, only on the unit's own panel and only when the node gave all of it: a panel without it can be neither set nor saved over.
+ */
 data class PluginPanel(val plugin: String, val label: String, val reads: String, val unit: String, val everySeconds: Long, val state: PanelState,
-    val parts: List<Part>, val rules: List<PanelRule>)
+    val parts: List<Part>, val rules: List<PanelRule>, val held: HeldAttachment? = null)
 data class PanelRule(val rule: String, val label: String, val state: RuleState)
 enum class PanelState { WAITING, OK, STALE, UNREADABLE }
 enum class RuleState { KEPT, BROKEN, OFF, UNKNOWN }

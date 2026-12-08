@@ -13,4 +13,6 @@ internal fun UnitPageReads.admitted(boundary: OrganizationReadBoundary) = UnitPa
     budgets = budgets?.let { AdmittedBudgets(it, boundary) },
     funding = funding?.let { AdmittedFunding(it, boundary) },
     outcomes = outcomes?.let { AdmittedOutcomes(it, boundary) },
-    plugins = plugins?.let { AdmittedUnitPlugins(it, boundary) })
+    plugins = plugins?.let { AdmittedUnitPlugins(it, boundary) },
+    pluginSpecs = pluginSpecs?.let { AdmittedUnitPluginSpecs(it, boundary) },
+    pluginWrites = pluginWrites?.let { AdmittedUnitPluginWrites(it, boundary) })

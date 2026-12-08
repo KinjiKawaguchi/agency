@@ -302,4 +302,19 @@ a viewer who has none, as on the web; a read that failed says it cannot be read,
 shown and every 30 seconds while it is (the web's query polls every 30 seconds, `POLL_MS`), never in the background, and not again once the node says the sign-in
 ended.
 
-Not here yet: attaching, setting and detaching a plugin (「設定」, 「外す」, 「＋ プラグインを足す」), the rules on the 目標 tab and the mark in the tree.
+Not here yet: the plugin's own typed settings, the rules on the 目標 tab and the mark in the tree.
+
+### Adding, setting and detaching a plugin
+
+The owner has 「＋ プラグインを足す」 under the panels (the plugins the node lists that are on and need no typed setting, `GET /api/plugins`; one attached to the unit already cannot be
+chosen), and on a panel attached to the unit itself 「設定」 (how often it is read, one hour or one day or the current value, and whether a broken rule marks the unit in the tree) and
+「外す」. A panel attached above, and one whose attachment the node did not give back whole (`onBroken`, `limits` and `settings`), has neither.
+
+These are the first PUT and DELETE of the Android client: `PUT|DELETE /api/orgs/{org}/units/{unit}/plugins/{plugin}`, plain writes of the account session (the write token of
+`/api/session`, asked for again once for the node's own refusal of a stale one, and for no other 403), not signed envelopes. The transport sends a PUT or a DELETE to that one path
+form only (three ids that are path parts, no query, no extra segment, no escape), a PUT with a body and a DELETE with none, to the admitted origin, and follows no redirect: a 3xx is the
+sign-in ending. A PUT attaches again, so what it does not send goes back to its default: an add sends `{}` and only for a plugin that is not attached to the unit, by the panels shown, by
+the panels read again just before sending and by the node's list; a save sends the interval and the mark with the rest of the attachment exactly as the panel gave it, and only if a read
+just before sending still has all of that as the sheet was opened on it. A write is one at a time, and a write whose answer did not come (a cut connection, a timeout, an admission that
+changed while it was out, a 5xx, a DELETE answered by anything but 204) is said to be not known, never failed and never done, and the panels are read again at once. A failure says the
+screen's sentence and then, in the web's words, what the node answered; the node's reason is quoted with its quotation marks taken out and cut at 200 characters.
