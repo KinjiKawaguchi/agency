@@ -804,6 +804,26 @@ mod tests {
         );
     }
 
+    /// A breaking's key is kept while its breaking is open: were it pushed out, the breaking would be told again.
+    #[test]
+    fn a_burst_of_requests_and_a_burst_of_broken_rules_keep_each_others_keys() {
+        let rule = "rule/acme/app/deps/critical/2026-11-24T12:00:00Z".to_owned();
+        let mut keys = vec![rule.clone()];
+        keys.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("acme/app/r-{n}")));
+        assert!(trimmed(keys).contains(&rule), "a breaking still open");
+        let mut rules = vec!["acme/app/r-1".to_owned()];
+        rules.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("rule/acme/app/deps/critical/{n}")));
+        let kept = trimmed(rules);
+        assert!(
+            kept.contains(&"acme/app/r-1".to_owned()),
+            "a request still waiting"
+        );
+        assert_eq!(
+            kept.iter().filter(|key| key.starts_with("rule/")).count(),
+            NOTIFIED_KEPT
+        );
+    }
+
     #[test]
     fn a_burst_of_replies_does_not_push_out_a_waiting_requests_key() {
         let mut keys = vec!["acme/app/r-1".to_owned(), REPLY_MARKER.to_owned()];
