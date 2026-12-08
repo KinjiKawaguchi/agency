@@ -22,6 +22,7 @@ PACKAGES = (
     "desktop-inbox",
     "desktop-client",
     "desktop-decide",
+    "desktop-talk",
 )
 
 

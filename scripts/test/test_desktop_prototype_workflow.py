@@ -76,7 +76,7 @@ class WhatEachWorkflowRuns(unittest.TestCase):
         legs: dict[str, list[str]] = {}
         for leg in job['strategy']['matrix']['include']:
             legs.setdefault(leg['script'], []).append(leg['shard'])
-        self.assertEqual(list(legs), ['mutants', 'client_mutants', 'inbox_mutants', 'decide_mutants'])
+        self.assertEqual(list(legs), ['mutants', 'client_mutants', 'inbox_mutants', 'decide_mutants', 'talk_mutants'])
         for script, shards in legs.items():
             # Every leg of a script, once: together they run each of its cases (ci/mutant_legs.py, agency#2578).
             self.assertEqual(shards, [f'{leg}/{len(shards)}' for leg in range(1, len(shards) + 1)], script)
