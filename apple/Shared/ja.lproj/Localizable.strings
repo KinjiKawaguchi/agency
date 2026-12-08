@@ -10,3 +10,5 @@
 "PUSH_TEAM_NODE_GONE_MORE" = "チーム %@ のノード（計 %@ チーム）が 24 時間応答していません";
 "PUSH_TEAM_NODE_BACK" = "チーム %@ のノードがまた応答しています";
 "PUSH_TEAM_NODE_BACK_MORE" = "チーム %@ のノード（計 %@ チーム）がまた応答しています";
+"PUSH_RULE_BROKEN" = "%@ が決まりを守れていません";
+"PUSH_RULE_BROKEN_HIDDEN" = "決まりを守れていません";

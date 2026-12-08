@@ -10,3 +10,5 @@
 "PUSH_TEAM_NODE_GONE_MORE" = "The node of team %@ (%@ teams in all) has not answered for 24 hours";
 "PUSH_TEAM_NODE_BACK" = "The node of team %@ answers again";
 "PUSH_TEAM_NODE_BACK_MORE" = "The node of team %@ (%@ teams in all) answers again";
+"PUSH_RULE_BROKEN" = "%@ is not keeping a rule";
+"PUSH_RULE_BROKEN_HIDDEN" = "A rule is not kept";
