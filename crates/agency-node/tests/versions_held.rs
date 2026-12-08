@@ -13,7 +13,7 @@ use agency_proto::org::{Role, TeamPlace};
 use agency_proto::root_change::RootAnswer;
 use agency_proto::signed::{Kind, Signed};
 use agency_proto::Id;
-use common::{alice, id, memory_runtime, node, Running};
+use common::{alice, alice_trying_the_versions_for, id, memory_runtime, node, Running};
 use std::time::{Duration, Instant};
 
 fn acme() -> Id {
@@ -93,11 +93,17 @@ async fn a_version_another_node_sends_while_a_command_holds_the_versions_is_answ
     drop(held);
 }
 
-// A writer of a version tries the versions lock before it takes the node's write lock, so a join that waits on a
-// command keeps no decision waiting.
+// A writer of a version tries the versions lock before it takes the node's write lock, so a join or a version that
+// waits on a command keeps no decision waiting. The tests do not time it: the node's try lasts as long as the test
+// likes (`alice_trying_the_versions_for`), the command holds the lock all the while, and the decision is answered
+// with the join or the version still waiting. The short sleep only lets the waiter reach the lock first: on a slow
+// machine it makes the test weaker, never red. `HANG` ends a node that never answers.
+const TRY: Duration = Duration::from_secs(120);
+const HANG: Duration = Duration::from_secs(30);
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_decision_is_answered_at_once_while_a_join_waits_on_a_command() {
-    let (alice, _) = alice().await;
+async fn a_decision_is_answered_while_a_join_waits_on_a_command() {
+    let (alice, _) = alice_trying_the_versions_for(TRY).await;
     let key = common::device(&alice).await;
     let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
     let bob = node("bob", memory_runtime().0).await;
@@ -107,32 +113,30 @@ async fn a_decision_is_answered_at_once_while_a_join_waits_on_a_command() {
     });
     tokio::time::sleep(Duration::from_millis(300)).await;
 
-    let started = Instant::now();
     let decided = tokio::time::timeout(
-        Duration::from_secs(1),
+        HANG,
         common::decide_as(&alice, &key, "r-1", common::answer("yes")),
     )
     .await
     .expect("the decision is answered while the join waits");
     assert!(decided.is_ok(), "{decided:?}");
     assert!(
-        started.elapsed() < Duration::from_secs(1),
-        "{:?}",
-        started.elapsed()
+        !joining.is_finished(),
+        "the join still waits on the command when the decision is answered"
     );
 
-    let refused = joining.await.unwrap();
-    assert!(
-        refused.is_err(),
-        "the join is refused after its try: {refused:?}"
-    );
     drop(held);
+    let joined = tokio::time::timeout(HANG, joining)
+        .await
+        .expect("the join goes on once the command lets go")
+        .unwrap();
+    assert!(matches!(joined, Ok(Joined::Member(_))), "{joined:?}");
 }
 
 // The same for a version another node sends: it tries the lock before the write lock.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_decision_is_answered_at_once_while_a_received_version_waits_on_a_command() {
-    let (alice, _) = alice().await;
+async fn a_decision_is_answered_while_a_received_version_waits_on_a_command() {
+    let (alice, _) = alice_trying_the_versions_for(TRY).await;
     let key = common::device(&alice).await;
     let current = alice.node.store().load_org(&acme()).unwrap().unwrap();
     let held = held_by_a_command(&alice);
@@ -140,26 +144,30 @@ async fn a_decision_is_answered_at_once_while_a_received_version_waits_on_a_comm
     let receiving = tokio::spawn(async move { agency_core::orgs::receive(&node, current).await });
     tokio::time::sleep(Duration::from_millis(300)).await;
 
-    let started = Instant::now();
     let decided = tokio::time::timeout(
-        Duration::from_secs(1),
+        HANG,
         common::decide_as(&alice, &key, "r-1", common::answer("yes")),
     )
     .await
     .expect("the decision is answered while the version waits");
     assert!(decided.is_ok(), "{decided:?}");
     assert!(
-        started.elapsed() < Duration::from_secs(1),
-        "{:?}",
-        started.elapsed()
+        !receiving.is_finished(),
+        "the version still waits on the command when the decision is answered"
     );
 
-    let refused = receiving.await.unwrap();
-    assert!(
-        refused.is_err(),
-        "the version is refused after its try: {refused:?}"
-    );
     drop(held);
+    let received = tokio::time::timeout(HANG, receiving)
+        .await
+        .expect("the version goes on once the command lets go")
+        .unwrap();
+    assert!(
+        received
+            .as_ref()
+            .err()
+            .is_none_or(|error| error.kind != agency_core::ErrorKind::Unavailable),
+        "no longer busy once the command let go: {received:?}"
+    );
 }
 
 // A holder that lets go in a moment (another request, or a child process forked while the lock was held, which keeps

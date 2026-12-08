@@ -36,19 +36,27 @@ fn remove(path: &Path) -> Result<()> {
     }
 }
 
-/// A node's data directory, with the org definitions it read kept parsed (`OrgCache`), shared by its clones.
+/// A node's data directory, with the org definitions it read kept parsed (`OrgCache`), shared by its clones, and how
+/// long the node that serves tries for the lock of an org's versions.
 #[derive(Clone, Debug)]
-pub struct DataDir(PathBuf, Arc<OrgCache>);
+pub struct DataDir(PathBuf, Arc<OrgCache>, std::time::Duration);
 
 impl DataDir {
     pub fn new(root: PathBuf) -> Self {
-        Self(root, Arc::default())
+        Self(root, Arc::default(), crate::org_versions::LOCK_TRY)
+    }
+
+    /// The same directory, whose lock of an org's versions is tried for `limit` before it is called busy (two seconds
+    /// otherwise). For code that holds the lock from outside for as long as it needs: no file, variable or request
+    /// sets it.
+    pub fn with_versions_try(self, limit: std::time::Duration) -> Self {
+        Self(self.0, self.1, limit)
     }
 
     /// A data directory whose org definitions are kept by `cache`, for a test to choose how files are told apart.
     #[cfg(test)]
     pub(crate) fn with_org_cache(root: PathBuf, cache: OrgCache) -> Self {
-        Self(root, Arc::new(cache))
+        Self(root, Arc::new(cache), crate::org_versions::LOCK_TRY)
     }
 
     pub fn root(&self) -> &Path {
@@ -132,3 +140,40 @@ mod outcomes;
 mod pending_roots;
 mod push;
 mod replicas;
+
+#[cfg(test)]
+mod versions_try_tests {
+    use super::DataDir;
+    use agency_proto::Id;
+    use std::time::{Duration, Instant};
+
+    fn acme() -> Id {
+        Id::parse("acme").unwrap()
+    }
+
+    #[test]
+    fn the_lock_of_the_versions_is_tried_for_two_seconds_unless_code_says_otherwise() {
+        assert_eq!(crate::org_versions::LOCK_TRY, Duration::from_secs(2));
+        assert_eq!(
+            DataDir::new(std::path::PathBuf::new()).2,
+            crate::org_versions::LOCK_TRY
+        );
+    }
+
+    #[test]
+    fn a_shorter_try_is_the_one_the_lock_gives_up_after() {
+        use agency_core::ports::OrgStore;
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path().to_owned()).with_versions_try(Duration::from_millis(1));
+        let held = data.lock_versions(&acme(), true).unwrap().expect("taken");
+        let started = Instant::now();
+        let busy = data.lock_versions(&acme(), false).unwrap();
+        assert!(busy.is_none(), "another still holds it");
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "given up after the try that was set, not after the default: {:?}",
+            started.elapsed()
+        );
+        drop(held);
+    }
+}
