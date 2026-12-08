@@ -16,14 +16,18 @@
 //!
 //! The node holds more than the harness, and these hold once it does too (AgencyRed's classes for agency#2006): every
 //! reading is also made of the text in NFKC with the characters that show nothing taken out and the letters that
-//! look Latin read as Latin ([`lookalikes`]), and of the text with its escapes undone ([`unhide`]); the marker tokens
+//! look Latin read as Latin ([`lookalikes`]), and of the text with its escapes undone ([`unhide`]), once with each escape
+//! that stands for no character kept as written and once with it taken out; the marker tokens
 //! are also read with the punctuation between their groups taken out, and with any sign between their groups
 //! skipped ([`markers`]); a Basic authorization and a URL's user and password are held ([`named`]); and so is a value that looks like a
 //! credential right after a name of one, such as `password:` or `SERVICE_TOKEN=` ([`generic`]), and a marker token written in hex, base32 or base64
 //! ([`encoded`]).
 //!
 //! The rule is a tripwire, not the gate: a secret written backwards, encoded with no marker in it, far from its name, or split over two
-//! messages passes it. The gate is that an agent message is held and refused whole, and that the agent's frame tells it
+//! messages passes it. A letter with a mark on it (an accent, a line under it) is not read as the plain letter, and an
+//! escape of a kind not named here (`\U0000XXXX`, `\x{…}`, an octal one, `%uXXXX`), or one cut in two by another
+//! put inside it, is not read as what it stands for.
+//! The gate is that an agent message is held and refused whole, and that the agent's frame tells it
 //! that what it writes leaves the team.
 //!
 //! A word character is an ASCII letter, digit or `_`, as `\b` is without Unicode; white space and the ends of a line
@@ -38,12 +42,14 @@ mod named;
 mod runs;
 mod unhide;
 
-/// Whether `text` looks as if it holds a secret: as it was written or with its escapes undone, and each of those as
-/// written or once what hides a secret is undone ([`unhide`]). Every further reading only adds what the first holds,
-/// so the rule is never looser than the harness's.
+/// Whether `text` looks as if it holds a secret: as it was written or with its escapes undone (an escape that stands
+/// for no character kept as written, and taken out), and each of those as written or once what hides a secret is
+/// undone ([`unhide`]). Every further reading only adds what the first holds, so the rule is never looser than the
+/// harness's.
 pub fn looks_secret(text: &str) -> bool {
     let decoded = unhide::unescaped(text);
-    [text, decoded.as_str()]
+    let dropped = unhide::unescaped_dropping(text);
+    [text, decoded.as_str(), dropped.as_str()]
         .iter()
         .any(|reading| holds_secret(reading) || holds_secret(&unhide::shown(reading)))
 }
@@ -65,18 +71,20 @@ fn holds_secret(text: &str) -> bool {
         || runs::is_long_token(text)
 }
 
-/// The text with its whitespace and the characters that show nothing (zero-width, joiners, bidirectional marks, the
-/// soft hyphen) taken out.
+/// The text with its whitespace and the characters that show nothing (control characters, zero-width, joiners,
+/// bidirectional marks, the soft hyphen) taken out.
 fn without_breaks(text: &str) -> String {
     text.chars().filter(|char| !is_break(*char)).collect()
 }
 
-/// White space as JavaScript's `\s` reads it, or a character that shows nothing.
+/// White space as JavaScript's `\s` reads it, or a character that shows nothing: a control character (`Cc`) among them.
 fn is_break(char: char) -> bool {
     is_space(char)
         || matches!(
             char,
-            '\u{ad}'
+            '\u{0}'..='\u{1f}'
+                | '\u{7f}'..='\u{9f}'
+                | '\u{ad}'
                 | '\u{34f}'
                 | '\u{180e}'
                 | '\u{200b}'..='\u{200f}'
