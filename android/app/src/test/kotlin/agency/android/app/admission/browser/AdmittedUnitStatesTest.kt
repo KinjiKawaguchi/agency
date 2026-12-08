@@ -68,8 +68,10 @@ class AdmittedUnitStatesTest {
         val states = f.active.organizations().unitPage!!.states
         assertEquals(UnitRead.Ready(3), states.waiting("acme", "app"))
         assertEquals(UnitRead.Ready(3), states.waiting("acme", "site"))
-        assertEquals(listOf("waiting acme/app", "waiting acme/site"), f.asked)
-        assertEquals(2, f.calls)
+        // An org other than the one the other reads use, so that a read of another org's would show.
+        assertEquals(UnitRead.Ready(3), states.waiting("globex", "app"))
+        assertEquals(listOf("waiting acme/app", "waiting acme/site", "waiting globex/app"), f.asked)
+        assertEquals(3, f.calls)
     }
     @Test fun thePeopleReadReachesItsSourceWithTheOrgTeamAndViewerItWasAskedForAndNothingElse() {
         val f = Fixture()
