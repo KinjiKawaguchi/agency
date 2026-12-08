@@ -54,6 +54,8 @@ public final class ActivityStreamStore {
 
     @ObservationIgnored private let source: any ActivitySource
     @ObservationIgnored private let now: @Sendable () -> Date
+    /// Waits for the time a read may take; a test gives one that does not wait.
+    @ObservationIgnored private let sleep: @Sendable (TimeInterval) async throws -> Void
     @ObservationIgnored let options: Options
     @ObservationIgnored private var feeds: [String: ActivityFeed] = [:]
     @ObservationIgnored private var failingKeys: Set<String> = []
@@ -64,10 +66,14 @@ public final class ActivityStreamStore {
     @ObservationIgnored private var readKeys: Set<String> = []
     @ObservationIgnored private var arrivals: [(tagged: TaggedActivity, at: Date)] = []
 
-    public init(source: any ActivitySource, options: Options = Options(), now: @escaping @Sendable () -> Date = { Date() }) {
+    public init(
+        source: any ActivitySource, options: Options = Options(), now: @escaping @Sendable () -> Date = { Date() },
+        sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
+    ) {
         self.source = source
         self.options = options
         self.now = now
+        self.sleep = sleep
     }
 
     /// How many ids of events are remembered, for a test: the ones of the events kept, once there are many more than that.
@@ -155,10 +161,11 @@ public final class ActivityStreamStore {
     private func readOnce(_ team: StreamTeam, since: Date) async throws -> Activity {
         let source = source
         let timeout = options.timeout
+        let sleep = sleep
         return try await withThrowingTaskGroup(of: Activity.self) { group in
             group.addTask { try await source.activity(org: team.org, team: team.team, since: since, limit: nil) }
             group.addTask {
-                try await Task.sleep(for: .seconds(timeout))
+                try await sleep(timeout)
                 throw NodeError.http(status: 504, message: "The activity did not answer in time.")
             }
             defer { group.cancelAll() }

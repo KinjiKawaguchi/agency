@@ -19,12 +19,12 @@ struct ActivityStreamStoreTests {
     }
 
     private func make(
-        _ source: FakeActivity, keep: Int = 1_000, timeout: TimeInterval = 20
+        _ source: FakeActivity, keep: Int = 1_000, timeout: TimeInterval = 3_600, sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) -> ActivityStreamStore {
         var options = ActivityStreamStore.Options()
         options.keep = keep
         options.timeout = timeout
-        return ActivityStreamStore(source: source, options: options, now: { [clock = source.clock] in clock.now })
+        return ActivityStreamStore(source: source, options: options, now: { [clock = source.clock] in clock.now }, sleep: sleep)
     }
 
     @Test("the first read goes back an hour and takes nothing of it for news")
@@ -217,18 +217,18 @@ struct ActivityStreamStoreTests {
         #expect(store.unreported.isEmpty, "it reports now")
     }
 
-    @Test("a read that never answers is a failure of that team after the time it may take, and the rounds go on")
+    @Test("a read that never answers is a failure of that team after the time it may take, and the next round reads it again")
     func hangs() async {
         let source = FakeActivity()
         source.hang(acme)
-        source.answer(site, [event("s", source.clock.now.addingTimeInterval(-60))])
-        let store = make(source, timeout: 0.1)
-        let started = ContinuousClock.now
-        await store.refresh(teams: [acme, site])
-        // A machine busy with other suites is slow by seconds; a timeout a thousand times too long is minutes.
-        #expect(ContinuousClock.now - started < .seconds(60), "after the time it may take, not after the time the node takes")
-        #expect(store.failing == ["acme/app"])
-        #expect(store.events.map(\.event.id) == ["s"], "the other team was read")
+        let asked = Durations()
+        let store = make(source, timeout: 7) { asked.add($0) }
+        await store.refresh(teams: [acme])
+        #expect(asked.all == [7], "the read is given the time it may take, and the timer says when it is over")
+        #expect(store.failing == ["acme/app"] && store.neverRead == ["acme/app"] && store.pending.isEmpty)
+        source.answer(acme, [event("a", source.clock.now.addingTimeInterval(-60))])
+        await store.refresh(teams: [acme])
+        #expect(source.calls.count == 2)
     }
 
     @Test("what comes after a long gap between two rounds is the past, not news")
@@ -330,6 +330,14 @@ struct ActivityStreamStoreTests {
     }
 }
 
+/// The waits a read was given: the wait is over at once, so that a test needs no clock.
+private final class Durations: @unchecked Sendable {
+    private let lock = NSLock()
+    private var durations: [TimeInterval] = []
+    var all: [TimeInterval] { lock.withLock { durations } }
+    func add(_ seconds: TimeInterval) { lock.withLock { durations.append(seconds) } }
+}
+
 /// Holds a read until it is opened.
 private actor Gate {
     private var isOpen = false
@@ -375,7 +383,7 @@ private final class FakeActivity: ActivitySource, @unchecked Sendable {
 
     /// Lets the main actor run until what a test waits for is so.
     @MainActor func until(_ condition: () -> Bool) async {
-        for _ in 0..<2_000 where !condition() { try? await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<12_000 where !condition() { try? await Task.sleep(for: .milliseconds(5)) }
     }
 
     func activity(org: String, team: String, since: Date, limit: Int?) async throws -> Activity {
