@@ -2,9 +2,11 @@
 //! frame asks it whether talk is there and how many replies wait, and draws it when the person is on talk.
 mod conversation;
 mod list;
+mod send;
 mod status;
 #[cfg(test)]
 mod tests;
+mod writes;
 
 use crate::inbox::SignInGone;
 use desktop_client::{Result, talk::ConversationList};
@@ -16,10 +18,12 @@ use gpui_component::{
     ActiveTheme,
     input::{InputEvent, InputState},
 };
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use conversation::Back;
 pub use conversation::{ConversationRead, ConversationView};
+pub use send::{ComposerView, Drafts, PostMessage};
+pub use writes::{PostOpener, Writes};
 
 /// One read of the agents the account may talk to; `None` is a node that has no talk.
 pub type TalkRead = Arc<dyn Fn() -> Result<Option<ConversationList>> + Send + Sync>;
@@ -39,6 +43,10 @@ pub struct TalkView {
     opener: ConversationOpener,
     /// The conversation the person opened, drawn in place of the list until they go back.
     open: Option<(Entity<ConversationView>, [Subscription; 2])>,
+    /// The boxes the person wrote in, for each conversation opened: kept while the page lives, so that what was written
+    /// and a send under way stay with their conversation.
+    composers: HashMap<Place, Entity<ComposerView>>,
+    writes: Writes,
     words: Words,
     task: Option<Task<()>>,
     /// What narrows the agents shown, kept while the list is read again.
@@ -51,6 +59,11 @@ pub struct TalkView {
 impl EventEmitter<SignInGone> for TalkView {}
 
 impl TalkView {
+    #[cfg(test)]
+    pub(crate) fn drafts(&self) -> Drafts {
+        self.writes.drafts.clone()
+    }
+
     /// Talk for `account`, with the first read started: its answer decides whether talk is offered at all.
     pub fn new(
         account: AccountKey,
@@ -79,6 +92,11 @@ impl TalkView {
             read,
             opener,
             open: None,
+            composers: HashMap::new(),
+            writes: Writes::unavailable(
+                Arc::new(|_| Arc::new(|_| Err(desktop_client::Error::Transport))),
+                Drafts::default(),
+            ),
             words,
             task: None,
             filter: AgentFilter::default(),
@@ -88,6 +106,12 @@ impl TalkView {
         };
         view.refresh(cx);
         view
+    }
+
+    /// The page that writes with `writes`: the key that signs and the post that takes a message to the home node.
+    pub fn with_writes(mut self, writes: Writes) -> Self {
+        self.writes = writes;
+        self
     }
 
     /// Starts a read that supersedes any read under way. The answer is applied to the state as it is then.
@@ -124,10 +148,14 @@ impl TalkView {
         &mut self,
         place: Place,
         label: String,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let composer = self.composer_for(&place, &label, window, cx);
         let read = (self.opener)(place);
-        let view = cx.new(|cx| ConversationView::new(label, read, self.words, cx));
+        let words = self.words;
+        let view =
+            cx.new(|cx| ConversationView::new(label, read, words, cx).with_composer(composer, cx));
         let back = cx.subscribe(&view, |this, _, _: &Back, cx| {
             this.open = None;
             // The list is read again: what was read in the conversation is counted by the node.

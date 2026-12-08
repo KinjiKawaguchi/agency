@@ -1,9 +1,11 @@
 use super::{Back, ConversationRead, ConversationView};
 use crate::inbox::SignInGone;
+use crate::talk::send::{ComposerView, Drafts, Parts, Sent, Sources, TalkSigning};
 use desktop_client::{
     Error,
     talk::{AgentState, Conversation, Entry, MessageState, TalkWith},
 };
+use desktop_talk::Place;
 use desktop_words::Words;
 use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::Root;
@@ -432,4 +434,86 @@ fn reads_stop_while_paused_and_go_on_when_resumed_unless_they_had_ended(cx: &mut
     page.view.update(page.visual, |view, cx| view.resume(cx));
     page.wait(120);
     assert_eq!(page.reads(), 3, "a refused conversation is not resumed");
+}
+
+/// A page with a box under its thread, which cannot sign (only what the box tells the page is tried).
+fn open_with_box(cx: &mut TestAppContext, first: Answer) -> (Harness<'_>, Entity<ComposerView>) {
+    cx.update(gpui_component::init);
+    let answer = Arc::new(Mutex::new(first));
+    let reads = Arc::new(AtomicUsize::new(0));
+    let (shared, counted) = (answer.clone(), reads.clone());
+    let read: ConversationRead = Arc::new(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+        shared.lock().unwrap().clone()
+    });
+    let gone = Arc::new(AtomicUsize::new(0));
+    let counted_gone = gone.clone();
+    let (mut view, mut composer) = (None, None);
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let parts = Parts {
+            place: Place {
+                org: "acme".into(),
+                team: "app".into(),
+                talk_with: TalkWith::new("lead").unwrap(),
+            },
+            label: "Lead".into(),
+            signing: TalkSigning::Unavailable,
+            post: Arc::new(|_| Err(Error::Transport)),
+            custody: None,
+            sources: Sources::system(),
+            drafts: Drafts::default(),
+        };
+        let box_ = cx.new(|cx| ComposerView::new(parts, Words::English, window, cx));
+        let page = cx.new(|cx| {
+            ConversationView::new("Lead".into(), read, Words::English, cx)
+                .with_composer(box_.clone(), cx)
+        });
+        cx.subscribe(&page, move |_, _, _: &SignInGone, _| {
+            counted_gone.fetch_add(1, Ordering::SeqCst);
+        })
+        .detach();
+        (view, composer) = (Some(page.clone()), Some(box_));
+        Root::new(page, window, cx)
+    });
+    visual.run_until_parked();
+    let harness = Harness {
+        view: view.unwrap(),
+        visual,
+        answer,
+        reads,
+        backs: Arc::new(AtomicUsize::new(0)),
+        gone,
+    };
+    (harness, composer.unwrap())
+}
+
+#[gpui::test]
+fn the_box_is_under_a_conversation_that_was_read_and_a_message_it_sent_makes_a_read(
+    cx: &mut TestAppContext,
+) {
+    let (mut page, composer) = open_with_box(cx, Ok(Some(conversation(many(1)))));
+    assert!(page.is_drawn("composer"));
+    let before = page.reads();
+    composer.update(page.visual, |_, cx| cx.emit(Sent));
+    page.visual.run_until_parked();
+    assert_eq!(
+        page.reads(),
+        before + 1,
+        "the conversation is read again at once"
+    );
+}
+
+#[gpui::test]
+fn a_sign_in_the_box_finds_gone_is_told_to_the_app(cx: &mut TestAppContext) {
+    let (page, composer) = open_with_box(cx, Ok(Some(conversation(many(1)))));
+    composer.update(page.visual, |_, cx| cx.emit(SignInGone));
+    page.visual.run_until_parked();
+    assert_eq!(page.gone.load(Ordering::SeqCst), 1);
+}
+
+#[gpui::test]
+fn no_box_is_drawn_for_a_conversation_the_node_does_not_have(cx: &mut TestAppContext) {
+    let (mut page, _) = open_with_box(cx, Ok(None));
+    assert!(page.is_drawn("conversation-missing"));
+    assert!(!page.is_drawn("composer"));
 }

@@ -201,8 +201,8 @@ impl TalkView {
             .id(("talk-row", index))
             .debug_selector(move || format!("talk-row-{index}"))
             .cursor_pointer()
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.open_conversation(place.clone(), label.clone(), cx);
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_conversation(place.clone(), label.clone(), window, cx);
             }))
             .flex()
             .flex_col()

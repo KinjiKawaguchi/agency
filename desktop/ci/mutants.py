@@ -330,3 +330,39 @@ for name, deciding, replacement in [
 ]:
     run_case((name, "ui/filter_bar.rs", deciding, replacement,
               "filter_controls_keep_the_search_entity_and_dispatch_actions"), "inbox-prototype")
+
+SEND_CASES = [
+    ('send-signed-age', 'talk/send/flow.rs', '.signed(message_body(signed), self.age_seconds());', '.signed(message_body(signed), 0);', 'a_signature_that_comes_back_past_the_hour_posts_nothing_and_says_it_expired'),
+    ('send-retry-age', 'talk/send/flow.rs', 'self.sending.retry(self.age_seconds())', 'self.sending.retry(0)', 'a_resend_past_the_hour_is_no_post_and_says_it_expired'),
+    ('send-age-unit', 'talk/send/flow.rs', '((self.sources.millis)() - self.started) / 1000', '((self.sources.millis)() - self.started) / 1', 'a_resend_within_the_hour_is_posted_whatever_time_has_gone'),
+    ('send-clears', 'talk/send/flow.rs', 'input.set_value("", window, cx)', 'input.set_value("kept", window, cx)', 'a_send_asks_the_key_once_posts_what_it_signed_and_empties_the_field_when_the_node_took_it'),
+    ('send-tells-sent', 'talk/send/flow.rs', 'cx.emit(Sent);', '', 'a_send_asks_the_key_once_posts_what_it_signed_and_empties_the_field_when_the_node_took_it'),
+    ('send-tells-gone', 'talk/send/flow.rs', 'PostAnswer::Failed(Unposted::SignInGone) => cx.emit(SignInGone),', 'PostAnswer::Failed(Unposted::SignInGone) => {}', 'a_gone_sign_in_is_told_to_the_app_and_the_words_stay'),
+    ('send-finishes', 'talk/send/flow.rs', 'self.sending = self.sending.finished();', '', 'a_second_message_goes_after_the_first_was_taken_with_a_new_id_and_a_new_ask'),
+    ('send-key-break', 'talk/send/flow.rs', '.filter(|at| text.get(*at..cursor) == Some("\\n"))', '.filter(|_| false)', 'ctrl_and_enter_send_and_a_plain_enter_does_not'),
+    ('send-count-from', 'talk/send/mod.rs', 'const COUNT_FROM: usize = 3_600;', 'const COUNT_FROM: usize = 3_601;', 'the_count_comes_only_near_the_most'),
+    ('send-again-button', 'talk/send/mod.rs', 'if self.sending.can_retry() {\n            return row', 'if false {\n            return row', 'a_busy_node_is_asked_again_with_the_very_bytes_and_the_key_is_not_asked_again'),
+    ('send-write-again-button', 'talk/send/mod.rs', 'if self.sending.failure().is_some() {\n            return row', 'if false {\n            return row', 'a_message_the_node_refused_is_dead_and_the_words_come_back_for_a_new_message'),
+    ('send-signer-pin', 'talk/send/signing.rs', 'if device != key.device_id() {', 'if false {', 'a_signer_is_the_device_its_key_names_and_no_other'),
+    ('send-line-device', 'talk/send/lines.rs', 'Unposted::DeviceNotAccepted => words.composer_cannot_add_in(org),', 'Unposted::DeviceNotAccepted => words.composer_not_sent().to_owned(),', 'each_way_a_send_ends_is_said_in_its_own_words'),
+    ('send-line-silent', 'talk/send/lines.rs', 'Unposted::NotAnswering => words.composer_not_answering().to_owned(),', 'Unposted::NotAnswering => words.composer_busy().to_owned(),', 'each_way_a_send_ends_is_said_in_its_own_words'),
+    ('send-line-refused', 'talk/send/lines.rs', 'refusal_sentence(refusal_of(reason.as_deref()), words)', 'refusal_sentence(refusal_of(None), words)', 'a_refusal_is_told_in_the_apps_words_and_never_the_nodes'),
+    ('send-line-empty', 'talk/send/lines.rs', 'DraftRefusal::Empty => None,', 'DraftRefusal::Empty => Some(words.composer_hidden().to_owned()),', 'what_is_wrong_with_the_words_is_said_and_an_empty_field_says_nothing'),
+    ('send-line-wait', 'talk/send/lines.rs', '} => words.write_failure(\n            words.composer_busy(),', '} => words.write_failure(\n            words.composer_not_sent(),', 'a_busy_node_says_how_long_it_asked_to_wait_only_when_it_did'),
+    ('send-box-kept', 'talk/writes.rs', 'if let Some(composer) = self.composers.get(place) {', 'if let Some(composer) = None::<&Entity<ComposerView>> {', 'what_was_written_in_a_conversation_is_there_when_it_is_opened_again_and_no_second_box_is_made'),
+    ('send-page-box', 'talk/conversation/mod.rs', '.children(self.composer.clone())', '', 'the_box_is_under_a_conversation_that_was_read_and_a_message_it_sent_makes_a_read'),
+    ('send-page-reads', 'talk/conversation/mod.rs', 'cx.subscribe(&composer, |this, _, _: &Sent, cx| this.start_reading(cx)),', 'cx.subscribe(&composer, |_, _, _: &Sent, _| {}),', 'the_box_is_under_a_conversation_that_was_read_and_a_message_it_sent_makes_a_read'),
+    ('send-page-gone', 'talk/conversation/mod.rs', 'cx.subscribe(&composer, |_, _, _: &SignInGone, cx| cx.emit(SignInGone)),', 'cx.subscribe(&composer, |_, _, _: &SignInGone, _| {}),', 'a_sign_in_the_box_finds_gone_is_told_to_the_app'),
+    ('send-draft-kept', 'talk/send/mod.rs', '.keep(&this.place, input.read(cx).value().as_ref());', '.keep(&this.place, "");', 'words_written_before_a_sign_in_ended_are_in_the_box_of_that_conversation_after_signing_in_and_no_other'),
+    ('send-draft-restored', 'talk/send/mod.rs', '.default_value(kept)', '.default_value("")', 'words_written_before_a_sign_in_ended_are_in_the_box_of_that_conversation_after_signing_in_and_no_other'),
+    ('send-draft-emptied', 'talk/send/drafts.rs', 'self.0.borrow_mut().insert(place.clone(), text.to_owned());', 'self.0.borrow_mut().entry(place.clone()).or_insert_with(|| text.to_owned());', 'a_box_that_was_emptied_keeps_nothing_for_the_next_page'),
+    ('send-draft-above', 'app.rs', 'let drafts = self.drafts.clone();', 'let drafts = Drafts::default();', 'the_words_in_a_talk_box_are_still_there_after_the_sign_in_ended_and_came_back'),
+    ('send-lock-gate', 'talk/send/mod.rs', '.disabled(self.holds_signed_message())', '.disabled(false)', 'the_field_takes_no_typing_while_a_signed_message_is_held_and_takes_it_again_after_write_again'),
+    ('send-lock-retry', 'talk/send/flow.rs', ' || self.sending.can_retry()', '', 'the_field_takes_no_typing_while_a_signed_message_is_held_and_takes_it_again_after_write_again'),
+    ('send-taken-clear', 'talk/send/flow.rs', 'if self.text(cx) == self.sent_words {', 'if true {', 'words_edited_after_a_failure_are_neither_replaced_by_the_old_message_nor_lost'),
+    ('send-begin-only', 'talk/send/flow.rs', 'if !matches!(effect, Effect::Ask { .. }) {', 'if false {', 'a_press_while_a_send_is_under_way_moves_neither_its_time_nor_its_words'),
+    ('send-account-clear', 'app.rs', 'if self.drafts_account.as_deref() != Some(key.account()) {', 'if false {', 'words_in_a_box_are_not_shown_to_another_account_that_signs_in'),
+    ('send-account-same', 'app.rs', 'if self.drafts_account.as_deref() != Some(key.account()) {', 'if true {', 'the_words_in_a_talk_box_are_still_there_after_the_sign_in_ended_and_came_back'),
+]
+for case in SEND_CASES:
+    run_case(case, "agency-desktop")
