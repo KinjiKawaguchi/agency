@@ -43,12 +43,14 @@ class PersonStateClientTest {
             "another participant names the viewer's person" to body(parties = """[{"name":"bob-rt","id":"alice"}]""", viewer = "ann-rt"),
             "the answer has no viewer" to body(parties = parties),
             "the viewer is empty" to body(parties = parties, viewer = ""),
+            "the viewer is empty and a participant has an empty name" to body(people = withParticipant("", "No name"), parties = parties, viewer = ""),
             "the viewer is no participant of the team" to body(parties = parties, viewer = "nobody-rt"),
             "the viewer differs by case" to body(parties = parties, viewer = "ANN-RT"),
             "the viewer differs by a space" to body(parties = parties, viewer = "ann-rt "))
         for ((why, text) in cases) {
             val people = ready(Fixture(text).client.people("acme", "app", "alice"))
-            assertTrue(why, people.none { it.id == "alice" && it.name == "ann-rt" })
+            // The only way to be `alice` is a join entry that names a participant so (`bob-rt` in the second case), never the viewer exception.
+            assertTrue(why, people.none { it.id == "alice" && it.name != "bob-rt" })
         }
         // Not asked on behalf of anyone: there is no viewer person to give the participant to.
         assertTrue(ready(Fixture(body(parties = parties, viewer = "ann-rt")).client.people("acme", "app", null)).none { it.id == "alice" || it.name == "ann-rt" })
@@ -76,6 +78,11 @@ class PersonStateClientTest {
             f.body = text
             assertEquals(UnitRead.Failed(Failure.INVALID_RESPONSE), f.client.people("acme", "app", "alice"))
         }
+    }
+
+    @Test fun anIdThatIsNotAPathPartIsNotTakenAsAPerson() {
+        val read = Fixture(body(parties = """[{"name":"ann-rt","id":"../ann"}]""")).client.people("acme", "app", "alice")
+        assertTrue(read.toString(), read is UnitRead.Failed)
     }
 
     @Test fun anAnswerForAnotherOrgOrTeamIsNotTaken() {

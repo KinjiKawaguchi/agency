@@ -49,9 +49,9 @@ private val busyFlow = FlowReading(UnitRead.Ready(ActivityPage("2026-12-08T12:00
     UnitEvent.Message("1", "2026-12-08T11:30:00Z", "builder-1", "アリス", "レビューが終わりました"),
     UnitEvent.Item("2", "2026-12-08T11:10:00Z", "itemAdded", "T-12", "ログイン画面の修正", "builder-1", null, null)))
 
-@Composable private fun ShowNow(reading: NowReading, flow: FlowReading) = InboxTheme {
+@Composable private fun ShowNow(reading: NowReading, flow: FlowReading, member: ChartMember = builder, isViewer: Boolean = false) = InboxTheme {
     androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
-        MemberNow(builder, false, "開発", reading, flow, OrganizationWords.forLanguage("ja"), Clock.fixed(Instant.parse("2026-12-08T12:00:00Z"), ZoneOffset.UTC))
+        MemberNow(member, isViewer, "開発", reading, flow, OrganizationWords.forLanguage("ja"), Clock.fixed(Instant.parse("2026-12-08T12:00:00Z"), ZoneOffset.UTC))
     }
 }
 
@@ -61,3 +61,10 @@ private val busyFlow = FlowReading(UnitRead.Ready(ActivityPage("2026-12-08T12:00
 @PreviewTest @PhonePreviews @Composable fun MemberNowTeamFailed() =
     ShowNow(NowReading.TeamFailed, FlowReading(UnitRead.Failed(Failure.TRANSPORT), emptyList()))
 // No preview of the loading state: its bars are indeterminate, an animation that never goes idle for a screenshot.
+
+private val alice = memberChart.members.first { it.id == "alice" }.copy(team = "dev")
+
+// A person's page: the state the team gives them (the viewer's own page says it in the second person), and a person no team names.
+@PreviewTest @PhonePreviews @Composable fun MemberNowViewer() =
+    ShowNow(NowReading.Known(AgentState("alice", "alice-1", "working", "2026-12-08T11:00:00Z", "計画を書いています")), busyFlow, alice, isViewer = true)
+@PreviewTest @PhonePreviews @Composable fun MemberNowPersonNotNamed() = ShowNow(NowReading.NotReported, FlowReading(busyFlow.answer, emptyList()), alice)
