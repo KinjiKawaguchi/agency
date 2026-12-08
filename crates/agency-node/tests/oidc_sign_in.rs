@@ -211,43 +211,51 @@ async fn the_owner_is_its_subject_and_a_guest_its_verified_email() {
 #[tokio::test]
 async fn a_token_that_fails_any_check_is_refused() {
     let running = behind_oidc(setting().with_keys_url(KEYS), provider(KEYS)).await;
-    let cases: [(&str, String); 9] = [
+    // A token that verifies but names nobody the node knows is a refusal of who signed in (403); any other is no sign-in
+    // the node can verify (401).
+    let cases: [(&str, String, u16); 9] = [
         (
             "another subject and email",
             token("sub-mallory", "mallory@example.com", |c| {
                 c["email_verified"] = json!(true)
             }),
+            403,
         ),
         (
             "no subject",
             owner(|c| {
                 c.as_object_mut().unwrap().remove("sub");
             }),
+            403,
         ),
-        ("a subject that is not text", owner(|c| c["sub"] = json!(1))),
-        ("a wrong audience", owner(|c| c["aud"] = json!("other"))),
+        ("a subject that is not text", owner(|c| c["sub"] = json!(1)), 403),
+        ("a wrong audience", owner(|c| c["aud"] = json!("other")), 401),
         (
             "a wrong issuer",
             owner(|c| c["iss"] = json!("https://login.example.com/other")),
+            401,
         ),
-        ("an expired token", owner(|c| c["exp"] = json!(T0 - 61))),
+        ("an expired token", owner(|c| c["exp"] = json!(T0 - 61)), 401),
         (
             "a token not valid yet",
             owner(|c| c["nbf"] = json!(T0 + 61)),
+            401,
         ),
         (
             "no expiry",
             owner(|c| {
                 c.as_object_mut().unwrap().remove("exp");
             }),
+            401,
         ),
         (
             "an expiry that is a string",
             owner(|c| c["exp"] = json!((T0 + 600).to_string())),
+            401,
         ),
     ];
-    for (case, token) in cases {
-        assert_eq!(me(&running, token).await, 403, "{case}");
+    for (case, token, expected) in cases {
+        assert_eq!(me(&running, token).await, expected, "{case}");
     }
     let unknown_key = sign(
         &json!({ "aud": AUDIENCE, "iss": ISSUER, "exp": T0 + 600, "sub": OWNER_SUBJECT }),
@@ -267,20 +275,20 @@ async fn a_token_that_fails_any_check_is_refused() {
         &jsonwebtoken::EncodingKey::from_secret(TEST_KEY_N.as_bytes()).unwrap(),
     )
     .unwrap();
-    assert_eq!(me(&running, hs256).await, 403, "a token that is not RS256");
-    assert_eq!(me_with(&running, None).await, 403, "no token");
+    assert_eq!(me(&running, hs256).await, 401, "a token that is not RS256");
+    assert_eq!(me_with(&running, None).await, 401, "no token");
     assert_eq!(
         me_with(
             &running,
             Some(("authorization", format!("Basic {}", owner(|_| {}))))
         )
         .await,
-        403,
+        401,
         "another scheme"
     );
     assert_eq!(
         me_with(&running, Some(("cf-access-jwt-assertion", owner(|_| {})))).await,
-        403,
+        401,
         "the token in Access's header"
     );
 }
@@ -312,7 +320,7 @@ async fn the_guest_email_and_the_token_come_from_where_the_setting_says() {
             Some(("authorization", format!("Bearer {as_upn}")))
         )
         .await,
-        403,
+        401,
         "the token in another header"
     );
 }

@@ -455,7 +455,7 @@ async fn through_access_only_valid_tokens_of_a_known_identity_read_and_only_the_
                 .await
                 .unwrap()
                 .status(),
-            403,
+            401,
             "{label}"
         );
     }
@@ -469,7 +469,7 @@ async fn through_access_only_valid_tokens_of_a_known_identity_read_and_only_the_
     .unwrap();
     assert_eq!(
         via_access(hs256).send().await.unwrap().status(),
-        403,
+        401,
         "HS256 keyed with the public key"
     );
     let unknown_crit = access_token_with_header(
@@ -481,14 +481,14 @@ async fn through_access_only_valid_tokens_of_a_known_identity_read_and_only_the_
     );
     assert_eq!(
         via_access(unknown_crit).send().await.unwrap().status(),
-        403,
+        401,
         "a critical header extension the node does not know"
     );
     let mut forged = access_token("alice@example.com", |_| {});
     forged.replace_range(forged.len() - 4.., "AAAA");
     assert_eq!(
         via_access(forged).send().await.unwrap().status(),
-        403,
+        401,
         "bad signature"
     );
     assert_eq!(
@@ -498,7 +498,7 @@ async fn through_access_only_valid_tokens_of_a_known_identity_read_and_only_the_
             .await
             .unwrap()
             .status(),
-        403,
+        401,
         "no token"
     );
 
@@ -635,7 +635,7 @@ async fn through_access_the_session_needs_a_sign_in_and_its_token_writes_only_fo
             None => request,
         }
     };
-    assert_eq!(session(None).send().await.unwrap().status(), 403);
+    assert_eq!(session(None).send().await.unwrap().status(), 401);
     let carol = access_token("carol@example.com", |_| {});
     let (status, _) = body(session(Some(carol.clone())).send().await.unwrap()).await;
     assert_eq!(

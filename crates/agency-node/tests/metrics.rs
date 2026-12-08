@@ -180,7 +180,7 @@ async fn through_cloudflare_only_the_owner_reads_the_measurements_and_nobody_rea
     let nobody = get(&running, "/api/metrics")
         .header("host", PUBLIC_HOST)
         .header("cf-ray", "1");
-    assert_eq!(nobody.send().await.unwrap().status(), 403);
+    assert_eq!(nobody.send().await.unwrap().status(), 401);
     // The machine itself, directly, reads both.
     assert_eq!(
         get(&running, "/api/metrics").send().await.unwrap().status(),

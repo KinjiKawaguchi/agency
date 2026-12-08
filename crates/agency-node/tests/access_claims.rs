@@ -57,6 +57,6 @@ async fn time_claims_of_the_wrong_type_are_refused() {
         ("nbf as an array", Box::new(|c| c["nbf"] = json!([0]))),
     ];
     for (case, edit) in cases {
-        assert_eq!(status_with(edit).await, 403, "{case}");
+        assert_eq!(status_with(edit).await, 401, "{case}");
     }
 }
