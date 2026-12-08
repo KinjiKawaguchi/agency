@@ -27,6 +27,12 @@ const cases = [
     'a changed sentence is the web\'s with one word replaced, and the web\'s word is found once'],
   ['braces', "source.replaceAll('{', '{{').replaceAll('}', '}}')", 'source',
     'braces in a wording stay literal text in the format string'],
+  ['shown-branch', "assert.equal(fn(count, slot('shown')), many(slot('shown')), `the wording branches on ${count}`)", 'void count',
+    'a count written in digits that branches on its count is refused'],
+  ['shown-singular', 'if count == 1 { ${rustFormat(one, parameters)} }', 'if count == 7 { ${rustFormat(one, parameters)} }',
+    'a count written in digits keeps its singular apart from the plural'],
+  ['fixed-first', 'rustFormat((...values) => fn(first, ...values), parameters)', 'rustFormat((...values) => fn(\'message\', ...values), parameters)',
+    'a web wording that says one of several things by its first value is one method for each'],
 ]
 
 mkdirSync(output, { recursive: true })

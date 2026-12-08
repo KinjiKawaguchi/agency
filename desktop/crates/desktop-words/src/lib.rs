@@ -6,6 +6,7 @@ mod relative;
 mod signin;
 mod signing;
 mod startup;
+mod talk;
 mod templates;
 
 pub use ago::integer;
@@ -30,6 +31,19 @@ mod tests {
         );
         assert_eq!(Words::Japanese.empty_title(), "リクエストはありません");
         assert_eq!(Words::English.no_match_title(), "No request matches");
+    }
+
+    #[test]
+    fn talk_words_say_who_wrote_and_write_a_count_in_digits() {
+        assert_eq!(Words::English.talk_last_message("today"), "You wrote today");
+        assert_eq!(Words::English.talk_last_reply("today"), "It replied today");
+        assert_eq!(Words::English.talk_agents(1), "1 agent");
+        assert_eq!(Words::English.talk_agents(1234), "1,234 agents");
+        assert_eq!(Words::Japanese.talk_waiting(2), "返信を待っている会話 2 件");
+        assert_eq!(
+            Words::English.refusal_custody(),
+            "This app’s key is not kept where this team takes it."
+        );
     }
 
     #[test]
