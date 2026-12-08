@@ -449,3 +449,22 @@ async fn each_state_of_a_message_is_read_as_it_is_kept_and_only_a_refused_one_ha
         "{conversation}"
     );
 }
+
+/// A held reply's words are never kept: a runtime that names a held reply and gives words with it has nothing of them
+/// written, and no client reads them.
+#[tokio::test]
+async fn a_held_reply_that_comes_with_words_keeps_none_of_them() {
+    let (alice, memory, phone) = ready().await;
+    let signed = written(&alice, &phone, "app", "What is the key?");
+    assert_eq!(send(&alice, MESSAGES, &signed).await.0, StatusCode::ACCEPTED);
+    deliver_due(&alice.node).await.unwrap();
+    let secret = "AKIAIOSFODNN7EXAMPLQ";
+    let mut with_words = held(&alice, 1, &signed.body.id);
+    with_words.text = Some(secret.into());
+    memory.lock().unwrap().conversation = vec![delivered(&alice, &signed.body.id), with_words];
+    read_runtime(&alice.node, &id("acme"), &id("app"), 0).await.unwrap();
+    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
+    assert!(!format!("{kept:?}").contains(secret), "{kept:?}");
+    let (_, conversation) = read(&alice, "/api/orgs/acme/teams/app/conversations/lead").await;
+    assert!(!conversation.to_string().contains(secret), "{conversation}");
+}

@@ -531,3 +531,24 @@ async fn what_a_team_node_answers_is_not_written_into_a_conversation_this_node_c
 
     assert_eq!(std::fs::read_to_string(&path).unwrap(), BROKEN_CONVERSATION);
 }
+
+/// The home node refuses a text the protocol does not take before it keeps anything: over 4,000 characters, a control
+/// character other than a line feed or a tab, or a character that reorders how a line reads. 4,000 is taken.
+#[tokio::test]
+async fn a_text_over_the_limit_or_with_a_control_character_is_refused_and_nothing_is_kept() {
+    let (alice, memory, phone) = ready().await;
+    for text in [
+        "a".repeat(4001),
+        "stop\u{1b}[2J".to_owned(),
+        "a\u{202e}b".to_owned(),
+    ] {
+        let signed = written(&alice, &phone, "app", &text);
+        let (status, answer) = send(&alice, MESSAGES, &signed).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{text:?}: {answer}");
+    }
+    assert!(alice.node.store().pending_parcels().unwrap().is_empty());
+    deliver_due(&alice.node).await.unwrap();
+    assert!(memory.lock().unwrap().messages.is_empty());
+    let longest = written(&alice, &phone, "app", &"あ".repeat(4000));
+    assert_eq!(send(&alice, MESSAGES, &longest).await.0, StatusCode::ACCEPTED);
+}

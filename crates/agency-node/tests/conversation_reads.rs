@@ -376,3 +376,22 @@ fn a_node_with_no_read_marks_opens_and_begins_them() {
     assert_eq!(begun["marks"], json!({}));
     assert!(begun["since"].is_string(), "{begun}");
 }
+
+/// A mark goes only through an entry of the account's own conversation: another member's entry with the same agent of
+/// the same team is not found, and moves nothing.
+#[tokio::test]
+async fn an_entry_of_another_members_conversation_is_not_found_and_moves_no_mark() {
+    let (alice, _, _) = ready().await;
+    let records = vec![
+        record("2026-11-24T12:00:01Z", reply("r-1")),
+        ConversationRecord {
+            member: id("bob"),
+            ..record("2026-11-24T12:00:02Z", reply("r-bob"))
+        },
+    ];
+    store(&alice.node, &id("acme"), &id("app"), records).unwrap();
+    assert_eq!(mark(&alice, "r-bob").await.0, StatusCode::NOT_FOUND);
+    let reads = alice.node.store().conversation_reads().unwrap().unwrap();
+    assert!(reads.marks.is_empty(), "nothing moved: {:?}", reads.marks);
+    assert_eq!(unread(&alice).await, 1, "bob's reply is not alice's");
+}
