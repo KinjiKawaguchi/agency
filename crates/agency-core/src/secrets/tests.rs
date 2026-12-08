@@ -69,6 +69,33 @@ fn an_escape_is_read_whole_with_its_end_or_without_it_and_one_in_another_to_thre
     assert_eq!(unescaped("a&lt;b&lowbar;c&UnderBar;d&gt"), "a<b_c_d&gt");
 }
 
+#[test]
+fn an_escape_that_stands_for_no_character_is_kept_in_one_reading_and_taken_out_in_the_other() {
+    let text = "a%FFb%C3c\\uD800d\\uDFFFe\\u{110000}f&#xD800;g&#1114112;h";
+    assert_eq!(super::unhide::unescaped(text), text);
+    assert_eq!(super::unhide::unescaped_dropping(text), "abcdefgh");
+    // A high surrogate with no low one after it is six characters long; what follows it is read on.
+    assert_eq!(super::unhide::unescaped_dropping("\\uD835\\u0067"), "g");
+    assert_eq!(super::unhide::unescaped("\\uD835\\u0067"), "\\uD835g");
+    // What is no escape at all stays in both: no digits, too many, a name no reference has.
+    for kept in ["\\u{}", "&#99999999;", "&#;", "&nosuch;", "\\u12", "%G0"] {
+        assert_eq!(super::unhide::unescaped_dropping(kept), kept, "{kept}");
+    }
+    assert_eq!(
+        super::unhide::unescaped_dropping("%e6%97%a5%e6"),
+        "\u{65e5}"
+    );
+}
+
+#[test]
+fn a_control_character_is_one_that_shows_nothing() {
+    assert_eq!(
+        super::without_breaks("a\u{0}\u{7}\u{1b}\u{1f}\u{7f}\u{85}\u{9f}b"),
+        "ab"
+    );
+    assert_eq!(super::without_breaks("a\u{a0}\u{a1}b"), "a\u{a1}b");
+}
+
 /// Each reading of an encoded run on its own: the texts of the cases that are encoded are held by other rules too, so a
 /// wrong value of one character, or bits carried wrong from one byte to the next, would pass there unseen.
 #[test]

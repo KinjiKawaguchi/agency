@@ -19,10 +19,22 @@ pub(super) fn shown(text: &str) -> String {
 
 /// The text with its escapes undone, in at most three rounds: each round percent-decodes once, then reads `\uXXXX`,
 /// `\u{…}`, `\xXX` and an HTML character reference once each. So an escape written in escapes, of the same kind
-/// (`%255F` is `_`) or of another (`&#37;5F`, `\u00255F`), is read as what it stands for, to three levels.
+/// (`%255F` is `_`) or of another (`&#37;5F`, `\u00255F`), is read as what it stands for, to three levels. An escape
+/// that stands for no character stays as written.
 pub(super) fn unescaped(text: &str) -> String {
+    unescaped_as(text, false)
+}
+
+/// [`unescaped`], with each escape that stands for no character (a byte that is no part of a character, a lone
+/// surrogate, a point past U+10FFFF) taken out, so that one put among a token's escapes (`%FF`, `\uD800`,
+/// `&#xD800;`) does not keep the token from being read whole.
+pub(super) fn unescaped_dropping(text: &str) -> String {
+    unescaped_as(text, true)
+}
+
+fn unescaped_as(text: &str, is_dropping: bool) -> String {
     (0..3).fold(text.to_owned(), |text, _| {
-        escapes_decoded(&percent_decoded(&text))
+        escapes_decoded(&percent_decoded_as(&text, is_dropping), is_dropping)
     })
 }
 
@@ -52,26 +64,37 @@ const ENTITIES: [(&str, char); 21] = [
 ];
 
 /// The text with each `\uXXXX` (a pair of them for a character outside the Basic Multilingual Plane), `\u{…}`, `\xXX`
-/// and HTML character reference read as the character it stands for. An escape that stands for no character stays as written.
-/// Each step moves on by its first character at least, so the reading ends whatever length an escape is given.
-fn escapes_decoded(text: &str) -> String {
+/// and HTML character reference read as the character it stands for. An escape that stands for no character stays as
+/// written, or is taken out when `is_dropping`. Each step moves on by its first character at least, so the reading ends
+/// whatever length an escape is given.
+fn escapes_decoded(text: &str, is_dropping: bool) -> String {
     let mut decoded = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(first) = rest.chars().next() {
-        let (char, length) = escape_at(rest).unwrap_or((first, first.len_utf8()));
-        decoded.push(char);
+        let length = match escape_at(rest) {
+            Some((Some(char), length)) => {
+                decoded.push(char);
+                length
+            }
+            Some((None, length)) if is_dropping => length,
+            _ => {
+                decoded.push(first);
+                first.len_utf8()
+            }
+        };
         rest = &rest[length.max(first.len_utf8())..];
     }
     decoded
 }
 
-/// The character the escape that `rest` starts with stands for, and how long the escape is.
-fn escape_at(rest: &str) -> Option<(char, usize)> {
+/// The escape that `rest` starts with, when it is one: the character it stands for, or none when its value is no
+/// character (a surrogate, a point past U+10FFFF), and how long the escape is.
+fn escape_at(rest: &str) -> Option<(Option<char>, usize)> {
     if rest.starts_with("\\u") {
         return unicode_escape(rest);
     }
     if let Some(hex) = rest.strip_prefix("\\x") {
-        return Some((char::from(hex_value(hex.get(..2)?)? as u8), 4));
+        return Some((Some(char::from(hex_value(hex.get(..2)?)? as u8)), 4));
     }
     if let Some(number) = rest.strip_prefix("&#") {
         return numeric_reference(number);
@@ -81,29 +104,36 @@ fn escape_at(rest: &str) -> Option<(char, usize)> {
     let (_, char) = ENTITIES
         .iter()
         .find(|(entity, _)| *entity == &name[..end])?;
-    Some((*char, end + 2))
+    Some((Some(*char), end + 2))
 }
 
-/// `\uXXXX`, two of them for a surrogate pair, or `\u{` and 1 to 6 hex digits and `}`.
-fn unicode_escape(rest: &str) -> Option<(char, usize)> {
+/// `\uXXXX`, two of them for a surrogate pair, or `\u{` and 1 to 6 hex digits and `}`. A high surrogate with no low one
+/// after it is an escape of no character, six characters long.
+fn unicode_escape(rest: &str) -> Option<(Option<char>, usize)> {
     if let Some(braced) = rest.strip_prefix("\\u{") {
         let end = braced.find('}')?;
-        return Some((char::from_u32(hex_value(&braced[..end])?)?, end + 4));
+        return Some((char::from_u32(hex_value(&braced[..end])?), end + 4));
     }
     let unit = hex_value(rest.get(2..6)?)?;
     if !(0xd800..0xdc00).contains(&unit) {
-        return Some((char::from_u32(unit)?, 6));
+        return Some((char::from_u32(unit), 6));
     }
-    let low = hex_value(rest.get(6..12)?.strip_prefix("\\u")?)?;
-    let pair = (0xdc00..0xe000)
-        .contains(&low)
-        .then(|| 0x10000 + ((unit - 0xd800) << 10) + (low - 0xdc00))?;
-    Some((char::from_u32(pair)?, 12))
+    let pair = rest
+        .get(6..12)
+        .and_then(|next| next.strip_prefix("\\u"))
+        .and_then(hex_value)
+        .filter(|low| (0xdc00..0xe000).contains(low))
+        .and_then(|low| char::from_u32(0x10000 + ((unit - 0xd800) << 10) + (low - 0xdc00)));
+    Some(match pair {
+        Some(char) => (Some(char), 12),
+        None => (None, 6),
+    })
 }
 
 /// A numeric character reference after its `&#`: decimal digits, or `x` and hex digits, then a `;` or not, as HTML
-/// reads one with no `;`. The character it numbers, and how long the reference is with its `&#`.
-fn numeric_reference(number: &str) -> Option<(char, usize)> {
+/// reads one with no `;`. The character it numbers (none when the number is no character), and how long the reference
+/// is with its `&#`.
+fn numeric_reference(number: &str) -> Option<(Option<char>, usize)> {
     let is_hex = number.starts_with(['x', 'X']);
     let digits = number[usize::from(is_hex)..]
         .bytes()
@@ -113,24 +143,23 @@ fn numeric_reference(number: &str) -> Option<(char, usize)> {
         })
         .count();
     let end = usize::from(is_hex) + digits;
-    let char = character_reference(&number[..end])?;
+    let value = reference_value(&number[..end])?;
     let closing = usize::from(number[end..].starts_with(';'));
-    Some((char, end + closing + 2))
+    Some((char::from_u32(value), end + closing + 2))
 }
 
-/// Decimal digits, or `x` and hex digits, as the character they number.
-fn character_reference(number: &str) -> Option<char> {
-    let value = match number.strip_prefix(['x', 'X']) {
-        Some(hex) => hex_value(hex)?,
+/// Decimal digits (1 to 7), or `x` and hex digits (1 to 6), as the number they write.
+fn reference_value(number: &str) -> Option<u32> {
+    match number.strip_prefix(['x', 'X']) {
+        Some(hex) => hex_value(hex),
         None if !number.is_empty()
             && number.len() <= 7
             && number.bytes().all(|byte| byte.is_ascii_digit()) =>
         {
-            number.parse().ok()?
+            number.parse().ok()
         }
-        None => return None,
-    };
-    char::from_u32(value)
+        None => None,
+    }
 }
 
 /// The value of 1 to 6 hex digits.
@@ -182,12 +211,17 @@ fn is_ignorable(char: char) -> bool {
 /// round ([`unescaped`] makes three). An escape starts only at `%` itself: a `%` of another width (U+FF05) starts none,
 /// in any round. Each step moves on by its first character at least, so the reading ends.
 pub(super) fn percent_decoded(text: &str) -> String {
+    percent_decoded_as(text, false)
+}
+
+/// [`percent_decoded`], with an escape that is not part of a character taken out when `is_dropping`.
+fn percent_decoded_as(text: &str, is_dropping: bool) -> String {
     let mut decoded = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(first) = rest.chars().next() {
         let end = escapes_end(rest.as_bytes(), 0);
         if end > 0 {
-            decoded.push_str(&run_decoded(&rest[..end]));
+            decoded.push_str(&run_decoded(&rest[..end], is_dropping));
         } else {
             decoded.push(first);
         }
@@ -197,8 +231,8 @@ pub(super) fn percent_decoded(text: &str) -> String {
 }
 
 /// A run of escapes read as the bytes they stand for: each stretch that is UTF-8 as its characters, and each escape of
-/// a byte that is not part of a character as it was written.
-fn run_decoded(run: &str) -> String {
+/// a byte that is not part of a character as it was written, or taken out when `is_dropping`.
+fn run_decoded(run: &str, is_dropping: bool) -> String {
     let escapes = run.as_bytes();
     let run_bytes: Vec<u8> = (0..escapes.len())
         .step_by(3)
@@ -210,7 +244,9 @@ fn run_decoded(run: &str) -> String {
         decoded.push_str(chunk.valid());
         byte_at += chunk.valid().len();
         let invalid = chunk.invalid().len();
-        decoded.push_str(&run[byte_at * 3..(byte_at + invalid) * 3]);
+        if !is_dropping {
+            decoded.push_str(&run[byte_at * 3..(byte_at + invalid) * 3]);
+        }
         byte_at += invalid;
     }
     decoded
