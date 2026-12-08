@@ -673,3 +673,85 @@ fn a_resend_within_the_hour_is_posted_whatever_time_has_gone(cx: &mut TestAppCon
     assert_eq!(box_.posted().len(), 2);
     assert_eq!(box_.field(), "");
 }
+/// What is posted is what the box showed when the person pressed, and words that were not sent never leave the box: the
+/// person edits after a busy node, and presses send (again) with the new words in the field.
+#[gpui::test]
+fn words_edited_after_a_failure_are_neither_replaced_by_the_old_message_nor_lost(
+    cx: &mut TestAppContext,
+) {
+    let busy = Ok(MessageAnswer::Busy {
+        retry_after_seconds: None,
+    });
+    let mut box_ = rig(cx, vec![busy, QUEUED, QUEUED], true, None);
+    box_.write("ship it");
+    box_.click("composer-send");
+    assert!(box_.sending().can_retry());
+    box_.write("do not ship it");
+    if box_.is_drawn("composer-send-again") {
+        box_.click("composer-send-again");
+    } else {
+        box_.click("composer-send");
+    }
+    let posted = box_.posted();
+    let last = input_of(posted.last().unwrap()).message.body.text;
+    // Sending again is the message as it was signed; the words written since were not sent, so they stay.
+    assert_eq!(last, "ship it");
+    assert_eq!(box_.field(), "do not ship it");
+}
+
+impl Rig<'_> {
+    /// The person types `typed` into the field, which they have clicked into.
+    fn type_in_field(&mut self, typed: &str) {
+        self.view.update_in(self.visual, |view, window, cx| {
+            let focus = view.input.read(cx).focus_handle(cx);
+            window.focus(&focus);
+        });
+        self.visual.simulate_input(typed);
+        self.visual.run_until_parked();
+    }
+}
+
+#[gpui::test]
+fn the_field_takes_no_typing_while_a_signed_message_is_held_and_takes_it_again_after_write_again(
+    cx: &mut TestAppContext,
+) {
+    let busy = Ok(MessageAnswer::Busy {
+        retry_after_seconds: None,
+    });
+    let mut box_ = rig(cx, vec![busy], true, None);
+    box_.write("hello");
+    box_.type_in_field("!");
+    assert_eq!(box_.field(), "!hello", "an idle field takes typing");
+    box_.click("composer-send");
+    assert!(box_.sending().can_retry());
+    box_.type_in_field("?");
+    assert_eq!(
+        box_.field(),
+        "!hello",
+        "a field that holds the signed message is not changed by typing"
+    );
+    box_.click("composer-write-again");
+    box_.type_in_field("?");
+    assert_eq!(box_.field(), "!?hello");
+}
+
+#[gpui::test]
+fn a_press_while_a_send_is_under_way_moves_neither_its_time_nor_its_words(cx: &mut TestAppContext) {
+    let mut box_ = rig(cx, vec![QUEUED], true, None);
+    box_.write("first words");
+    box_.view.update_in(box_.visual, |view, window, cx| {
+        view.press_send(window, cx);
+        advance(3000);
+        view.input
+            .update(cx, |input, cx| input.set_value("other words", window, cx));
+        view.press_send(window, cx);
+    });
+    let (started, sent) = box_.view.read_with(box_.visual, |view, _| {
+        (view.started, view.sent_words.clone())
+    });
+    assert_eq!(
+        started, START,
+        "the hour is counted from the send that began"
+    );
+    assert_eq!(sent, "first words");
+}

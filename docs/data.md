@@ -130,8 +130,13 @@ message to the home node.
 ## Desktop message drafts
 
 The desktop app keeps the words written in a conversation's box in memory, per conversation, for as long as the app
-runs, so that a sign-in that ends and is made again finds them. They are never written to disk, and they are gone when
-the app is closed. Only a message the person sends leaves the machine, signed by the device's key, to the home node.
+runs, so that a sign-in that ends and is made again by the same account finds them. A sign-in of another account clears
+them. They are never written to disk, and they are gone when the app is closed. Only a message the person sends leaves
+the machine, signed by the device's key, to the home node.
+
+A send holds its signed message in memory too, so that sending again is the same message under the same id. A sign-in
+that ends builds the page again and drops it: a message the node may have kept (the node did not answer) that is sent
+again after signing in is a new message under a new id, and may reach the agent twice.
 
 ## Android message drafts
 

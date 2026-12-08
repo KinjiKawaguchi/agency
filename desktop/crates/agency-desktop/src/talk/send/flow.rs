@@ -59,8 +59,8 @@ impl ComposerView {
             return;
         };
         let id = EnvelopeId::from_bytes(bytes);
-        self.started = (self.sources.millis)();
-        let at = utc_text(self.started);
+        let started = (self.sources.millis)();
+        let at = utc_text(started);
         let (sending, effect) =
             self.sending
                 .begin(draft.clone(), id.as_str().to_owned(), at.clone());
@@ -69,6 +69,9 @@ impl ComposerView {
         if !matches!(effect, Effect::Ask { .. }) {
             return;
         }
+        // Only a send that begins has a time and words of its own: a press while another is under way changes neither.
+        self.started = started;
+        self.sent_words = draft.text().to_owned();
         match prepare_message(&target, draft.text(), &ready.signer, (id, at)) {
             Ok(prepared) => self.ask(&ready, prepared, window, cx),
             Err(_) => self.sending = self.sending.unsigned(Unsigned::ProviderFailed),
@@ -135,6 +138,12 @@ impl ComposerView {
         cx.notify();
     }
 
+    /// A send holds a message that was or is to be signed from the words as they were: the field is not changed until
+    /// the send ends or is given up, so that sending again is the same message and no words are sent unseen.
+    pub(super) fn holds_signed_message(&self) -> bool {
+        self.sending.is_signing() || self.sending.is_posting() || self.sending.can_retry()
+    }
+
     /// How long ago the message of this send was made.
     fn age_seconds(&self) -> i64 {
         ((self.sources.millis)() - self.started) / 1000
@@ -164,8 +173,11 @@ impl ComposerView {
         self.sending = self.sending.posted(answer.clone());
         match answer {
             PostAnswer::Taken(_) => {
-                self.input
-                    .update(cx, |input, cx| input.set_value("", window, cx));
+                // Words written since the send began were never sent: they stay.
+                if self.text(cx) == self.sent_words {
+                    self.input
+                        .update(cx, |input, cx| input.set_value("", window, cx));
+                }
                 self.sending = self.sending.finished();
                 cx.emit(Sent);
             }

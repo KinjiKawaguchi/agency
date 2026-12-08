@@ -183,3 +183,38 @@ fn the_words_in_a_talk_box_are_still_there_after_the_sign_in_ended_and_came_back
     };
     assert_eq!(after.of(&other), "");
 }
+/// The words one account wrote are not shown to another account that signs in on the same app after the sign-in ended.
+#[gpui::test]
+fn words_in_a_box_are_not_shown_to_another_account_that_signs_in(cx: &mut TestAppContext) {
+    let (app, visual) = setup_within(
+        cx,
+        Fake::keeping(ORIGIN, "alice", TOKEN),
+        Duration::from_millis(100),
+    );
+    assert!(until(visual, |visual| app
+        .read_with(visual, |app, _| app.shown.is_some())));
+    let talk_of = |app: &Entity<AppView>, visual: &mut VisualTestContext| {
+        let shown = app.read_with(visual, |app, _| app.shown.clone()).unwrap();
+        let Ok(frame) = shown.downcast::<FrameView>() else {
+            panic!("the signed-in frame");
+        };
+        frame.read_with(visual, |frame, _| frame.talk().clone())
+    };
+    let place = Place {
+        org: "acme".into(),
+        team: "app".into(),
+        talk_with: desktop_client::talk::TalkWith::new("lead").unwrap(),
+    };
+    talk_of(&app, visual)
+        .read_with(visual, |talk, _| talk.drafts())
+        .keep(&place, "alice's words, not sent");
+    let bob = TokenKey::new(&NodeOrigin::new(ORIGIN).unwrap(), "bob").unwrap();
+    visual.update(|window, cx| {
+        app.update(cx, |app, cx| {
+            app.show_sign_in(SignInScreen::Expired, window, cx);
+            app.show_inbox(&bob, window, cx);
+        })
+    });
+    let after = talk_of(&app, visual).read_with(visual, |talk, _| talk.drafts());
+    assert_eq!(after.of(&place), "", "bob's box shows what alice wrote");
+}

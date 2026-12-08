@@ -25,6 +25,8 @@ pub struct AppView {
     shown: Option<AnyView>,
     /// The words in the talk boxes, which outlive the page: a sign-in that ends builds the page again.
     drafts: Drafts,
+    /// The account the talk boxes were last built for: another account's sign-in starts with no words in them.
+    drafts_account: Option<String>,
     task: Option<Task<()>>,
     subscriptions: Vec<Subscription>,
 }
@@ -46,6 +48,7 @@ impl AppView {
             store: store.clone(),
             shown: None,
             drafts: Drafts::default(),
+            drafts_account: None,
             task: None,
             subscriptions: Vec::new(),
         };
@@ -104,6 +107,10 @@ impl AppView {
                 this.show_sign_in(SignInScreen::Expired, window, cx);
             }
         };
+        if self.drafts_account.as_deref() != Some(key.account()) {
+            self.drafts = Drafts::default();
+            self.drafts_account = Some(key.account().to_owned());
+        }
         let drafts = self.drafts.clone();
         let talk = cx.new(|cx| {
             TalkView::new(account, reads.talk, reads.opener, words, window, cx)

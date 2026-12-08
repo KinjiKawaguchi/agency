@@ -63,6 +63,8 @@ pub struct ComposerView {
     sending: Sending,
     /// When the message of the send under way was made, in the clock's milliseconds.
     started: i64,
+    /// The words of the send under way, as they were when it began: what leaves the field when the node takes it.
+    sent_words: String,
     sources: Sources,
     task: Option<Task<()>>,
     drafts: Drafts,
@@ -118,6 +120,7 @@ impl ComposerView {
             custody: parts.custody,
             sending: Sending::new(),
             started: 0,
+            sent_words: String::new(),
             sources: parts.sources,
             task: None,
             drafts: parts.drafts,
@@ -173,7 +176,7 @@ impl Render for ComposerView {
                     .text_color(muted)
                     .child(Prose::new(custody_line(words, note)))
             }))
-            .child(Input::new(&self.input))
+            .child(Input::new(&self.input).disabled(self.holds_signed_message()))
             .children(
                 refusal
                     .and_then(|refusal| draft_line(words, refusal))

@@ -357,6 +357,12 @@ SEND_CASES = [
     ('send-draft-restored', 'talk/send/mod.rs', '.default_value(kept)', '.default_value("")', 'words_written_before_a_sign_in_ended_are_in_the_box_of_that_conversation_after_signing_in_and_no_other'),
     ('send-draft-emptied', 'talk/send/drafts.rs', 'self.0.borrow_mut().insert(place.clone(), text.to_owned());', 'self.0.borrow_mut().entry(place.clone()).or_insert_with(|| text.to_owned());', 'a_box_that_was_emptied_keeps_nothing_for_the_next_page'),
     ('send-draft-above', 'app.rs', 'let drafts = self.drafts.clone();', 'let drafts = Drafts::default();', 'the_words_in_a_talk_box_are_still_there_after_the_sign_in_ended_and_came_back'),
+    ('send-lock-gate', 'talk/send/mod.rs', '.disabled(self.holds_signed_message())', '.disabled(false)', 'the_field_takes_no_typing_while_a_signed_message_is_held_and_takes_it_again_after_write_again'),
+    ('send-lock-retry', 'talk/send/flow.rs', ' || self.sending.can_retry()', '', 'the_field_takes_no_typing_while_a_signed_message_is_held_and_takes_it_again_after_write_again'),
+    ('send-taken-clear', 'talk/send/flow.rs', 'if self.text(cx) == self.sent_words {', 'if true {', 'words_edited_after_a_failure_are_neither_replaced_by_the_old_message_nor_lost'),
+    ('send-begin-only', 'talk/send/flow.rs', 'if !matches!(effect, Effect::Ask { .. }) {', 'if false {', 'a_press_while_a_send_is_under_way_moves_neither_its_time_nor_its_words'),
+    ('send-account-clear', 'app.rs', 'if self.drafts_account.as_deref() != Some(key.account()) {', 'if false {', 'words_in_a_box_are_not_shown_to_another_account_that_signs_in'),
+    ('send-account-same', 'app.rs', 'if self.drafts_account.as_deref() != Some(key.account()) {', 'if true {', 'the_words_in_a_talk_box_are_still_there_after_the_sign_in_ended_and_came_back'),
 ]
 for case in SEND_CASES:
     run_case(case, "agency-desktop")
