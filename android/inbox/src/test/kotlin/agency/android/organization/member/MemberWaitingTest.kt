@@ -7,8 +7,13 @@ import agency.android.client.organization.state.AgentState
 import agency.android.client.organization.state.UnitRead
 import agency.android.client.organization.state.UnitStates
 import agency.android.inbox.InboxTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -90,6 +95,39 @@ class MemberWaitingTest {
         compose.onNodeWithText("Requests for you").assertDoesNotExist()
         compose.waitForIdle()
         assertEquals(emptyList<String>(), team.asked)
+    }
+
+    @Test fun aTeamTheNodeRefusedIsNotAskedAgainAndTheOthersAre() {
+        val team = Team(mapOf("Product" to UnitRead.Denied, "App" to UnitRead.Ready(1)))
+        show(team)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(31_000)
+        compose.waitForIdle()
+        assertEquals(1, team.asked.count { it == "acme/Product" })
+        assertEquals(2, team.asked.count { it == "acme/App" })
+    }
+
+    @Test fun aSignInEndStopsTheReadsForGoodAlsoWhenThePageGoesToTheBackgroundAndComesBack() {
+        val owner = object : LifecycleOwner {
+            val registry = LifecycleRegistry(this)
+            override val lifecycle: Lifecycle get() = registry
+        }
+        owner.registry.currentState = Lifecycle.State.RESUMED
+        val team = Team(mapOf("Product" to UnitRead.Failed(Failure.NOT_ADMITTED), "App" to UnitRead.Ready(1)))
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                InboxTheme { MemberPage(chart, "alice", "Product", false, {}, {}, team, EmptyCoroutineContext, clock) }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(2, team.asked.size)
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.waitForIdle()
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(31_000)
+        compose.waitForIdle()
+        assertEquals(2, team.asked.size)
     }
 
     @Test fun aPageWithoutReadsHasNoSuchSection() {
