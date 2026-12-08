@@ -25,7 +25,8 @@
 //!
 //! The rule is a tripwire, not the gate: a secret written backwards, encoded with no marker in it, far from its name, or split over two
 //! messages passes it. A letter with a mark on it (an accent, a line under it) is not read as the plain letter, and an
-//! escape of a kind not named here (`\U0000XXXX`, `\x{…}`, an octal one, `%uXXXX`) is not read as what it stands for.
+//! escape of a kind not named here (`\U0000XXXX`, `\x{…}`, an octal one, `%uXXXX`), or one cut in two by another
+//! put inside it, is not read as what it stands for.
 //! The gate is that an agent message is held and refused whole, and that the agent's frame tells it
 //! that what it writes leaves the team.
 //!
