@@ -420,8 +420,16 @@ private final class FakeSource: DevicesSource, @unchecked Sendable {
     var result: Result<DeviceList, Error>
     var held: Result<[RootChangeRef], Error> = .success([])
     var capabilities: [String] = []
+    /// Whether the node cannot say what it lists, and how many times it was asked.
+    var aboutFails = false
+    private var _aboutReads = 0
+    var aboutReads: Int { lock.withLock { _aboutReads } }
     init(_ result: Result<DeviceList, Error>) { self.result = result }
-    func about() async throws -> About { About(capabilities: capabilities) }
+    func about() async throws -> About {
+        lock.withLock { _aboutReads += 1 }
+        if aboutFails { throw NodeError.http(status: 502, message: nil) }
+        return About(capabilities: capabilities)
+    }
 
     /// Whether the next read waits, after it has taken its answer, until `releaseRead()`: an older read that ends after a newer one.
     private var holdsNext = false
@@ -498,6 +506,95 @@ struct DevicesStoreTests {
         let plain = DevicesStore(source: FakeSource(.success(both)), adder: FakeAdder(), ownKey: own)
         await plain.refresh()
         #expect(plain.rows.allSatisfy { !$0.isEarlierKey })
+    }
+
+    /// The plan of the screen for the new key when `acme` lists this device and `beta` lists none of the account's: the one place a first device may be added.
+    private func planOfFirstDevice(capabilities: [String], inHardware: Bool, aboutFails: Bool = false) async -> DeviceFacts.AddPlan? {
+        let devices = list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string))]},{"org":"beta","devices":[]}],"requests":[\#(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey))]}"#)
+        let source = FakeSource(.success(devices))
+        source.capabilities = capabilities
+        source.aboutFails = aboutFails
+        let store = DevicesStore(source: source, adder: FakeAdder(), ownKey: own, isKeyInHardware: inHardware)
+        await store.refresh()
+        return store.plans[newKey.publicKey]
+    }
+
+    @Test("what the node lists is asked once for the screen, and again only while it could not say")
+    func aboutIsReadOnce() async {
+        let source = FakeSource(.success(waiting))
+        let once = store(source, FakeAdder())
+        await once.refresh()
+        await once.refresh()
+        #expect(source.aboutReads == 1)
+        let unsaid = FakeSource(.success(waiting))
+        unsaid.aboutFails = true
+        let later = store(unsaid, FakeAdder())
+        await later.refresh()
+        await later.refresh()
+        #expect(unsaid.aboutReads == 2, "a node that could not say is asked again with the next read")
+        unsaid.aboutFails = false
+        await later.refresh()
+        await later.refresh()
+        #expect(unsaid.aboutReads == 3, "and not again once it has said")
+    }
+
+    @Test("the first device of an org is offered only when the node lists it and this device's key is in hardware")
+    func firstDeviceIsOffered() async throws {
+        let offered = try #require(await planOfFirstDevice(capabilities: ["firstDeviceApproval"], inHardware: true))
+        #expect(offered.addsFirst == ["beta"] && offered.waits.isEmpty)
+        let notListed = try #require(await planOfFirstDevice(capabilities: [], inHardware: true))
+        #expect(notListed.addsFirst.isEmpty && notListed.waits == ["beta"])
+        let software = try #require(await planOfFirstDevice(capabilities: ["firstDeviceApproval"], inHardware: false))
+        #expect(software.addsFirst.isEmpty && software.waits == ["beta"])
+        let unsaid = try #require(await planOfFirstDevice(capabilities: ["firstDeviceApproval"], inHardware: true, aboutFails: true))
+        #expect(unsaid.addsFirst.isEmpty && unsaid.waits == ["beta"], "a node that could not say is not taken for one that lists it")
+    }
+
+    private func held(_ kind: String, device: String?) -> RootChangeRef {
+        RootChangeRef(id: "c1", org: "acme", what: "x", receivedAt: "2026-11-26T09:00:00Z", kind: kind, member: "alice", label: "iPhone", device: device)
+    }
+
+    private func refreshed(held changes: [RootChangeRef], adder: FakeAdder = FakeAdder(), approving: [DeviceChangeResult]? = nil) async -> DevicesStore {
+        let source = FakeSource(.success(waiting))
+        source.held = .success(changes)
+        let store = DevicesStore(source: source, adder: adder, ownKey: own)
+        await store.refresh()
+        if let approving {
+            adder.result = .success(approving)
+            await store.confirm(newKey, shown: shown(store, newKey))
+            await store.refresh()
+        }
+        return store
+    }
+
+    @Test("a request the node holds an add of for that device is held, in the app's words, and one it holds nothing for is not")
+    func heldWordsComeFromTheNodeOnlyWhenItHoldsTheAdd() async {
+        #expect(await refreshed(held: [held("addDevice", device: newKey.deviceId)]).held == [newKey.publicKey: RootChangeNotice.approvedHere])
+        #expect(await refreshed(held: []).held.isEmpty)
+    }
+
+    @Test("a request this phone approved keeps the words it was told, and the node holding the add does not put the app's words over them")
+    func wordsKnownForTheKeyAreKept() async {
+        let said = DeviceChangeResult(outcome: .unknown("later"), message: "It will take a while.")
+        let store = await refreshed(held: [held("addDevice", device: newKey.deviceId)], approving: [said])
+        #expect(store.held == [newKey.publicKey: "It will take a while."])
+    }
+
+    @Test("only the add of that device is an add held at the node: another device's, another kind's, and a held change with no device are not")
+    func onlyTheAddOfThatDeviceCounts() async {
+        let others = [held("addDevice", device: "d-other"), held("removeDevice", device: newKey.deviceId), held("addMember", device: nil)]
+        #expect(await refreshed(held: others).held.isEmpty)
+        #expect(await refreshed(held: others + [held("addDevice", device: newKey.deviceId)]).held.keys.contains(newKey.publicKey))
+    }
+
+    @Test("the words of the orgs that held the add and of the node that was asleep are each said once")
+    func heldWordsAreNotRepeated() async {
+        let adder = FakeAdder()
+        let results = [DeviceChangeResult(outcome: .pending, message: nil), DeviceChangeResult(outcome: .applied, message: nil), DeviceChangeResult(outcome: .pending, message: nil),
+                       DeviceChangeResult(outcome: .queued, message: "asleep"), DeviceChangeResult(outcome: .queued, message: "asleep")]
+        let store = await refreshed(held: [], adder: adder, approving: results)
+        #expect(store.held[newKey.publicKey] == RootChangeNotice.approvedHere + "\n" + Ja.Devices.queued("asleep"))
+        #expect(store.confirmed.isEmpty)
     }
 
     @Test("the open screen asks again every few seconds, so a new request needs no reload")
