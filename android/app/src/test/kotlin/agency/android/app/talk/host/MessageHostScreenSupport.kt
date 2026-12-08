@@ -44,29 +44,29 @@ import org.robolectric.annotation.GraphicsMode
 abstract class MessageHostScreenSupport {
     @get:Rule val compose = createComposeRule()
     @get:Rule val temporary = TemporaryFolder()
-    protected val f = MessageStoreFixture()
-    protected val key = ConversationKey("acme", "app", "worker-7")
-    protected val jobs = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    protected var host: HostMessages? = null
-    protected var voiceVisible = true
-    protected var stopForNavigation: () -> Unit = {}
-    protected var registry: ActivityResultRegistry? = null
-    protected var broken = false
-    protected var failDraft = false
-    protected var posts = 0
-    protected var signs = 0
-    protected var beforeSign: () -> Unit = {}
-    protected var reads = 0
-    protected var authorized = true
-    protected var signIn = false
-    protected val store get() = FileMessageStore(File(temporary.root, "messages"), syncDirectory = {})
-    protected val drafts get() = FileMessageDraftStore(File(temporary.root, "drafts"), syncDirectory = {})
-    protected var conversation = Conversation("acme", "app", "App", "worker-7", "Research agent", false,
+    internal val f = MessageStoreFixture()
+    internal val key = ConversationKey("acme", "app", "worker-7")
+    internal val jobs = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal var host: HostMessages? = null
+    internal var voiceVisible = true
+    internal var stopForNavigation: () -> Unit = {}
+    internal var registry: ActivityResultRegistry? = null
+    internal var broken = false
+    internal var failDraft = false
+    internal var posts = 0
+    internal var signs = 0
+    internal var beforeSign: () -> Unit = {}
+    internal var reads = 0
+    internal var authorized = true
+    internal var signIn = false
+    internal val store get() = FileMessageStore(File(temporary.root, "messages"), syncDirectory = {})
+    internal val drafts get() = FileMessageDraftStore(File(temporary.root, "drafts"), syncDirectory = {})
+    internal var conversation = Conversation("acme", "app", "App", "worker-7", "Research agent", false,
         emptyList(), readAt = "2026-12-04T00:00:01Z")
 
     @After fun close() { compose.runOnIdle { host?.close(); jobs.cancel() } }
 
-    protected fun show(phase: MessagePhase?) {
+    internal fun show(phase: MessagePhase?) {
         if (phase != null) store.write(store.read(f.scope), listOf(f.entry(phase = phase)))
         val storage = HostTalkStorage(object : MessageStore by store {
             override fun read(scope: agency.android.app.enrollment.KeyScope): MessageSnapshot {
@@ -104,7 +104,7 @@ abstract class MessageHostScreenSupport {
         } }
     }
 
-    protected fun capture(name: String) {
+    internal fun capture(name: String) {
         val directory = File(System.getProperty("agency.captures"), "sending-host").apply { mkdirs() }
         compose.runOnIdle {
             val view = WindowInspector.getGlobalWindowViews().last { it.isShown }
