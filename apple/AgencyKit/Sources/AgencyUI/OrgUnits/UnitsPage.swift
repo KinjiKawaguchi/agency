@@ -66,6 +66,7 @@ struct UnitsPage: View {
     private var outcomes: OutcomesStore? { unitPage.outcomes }
     private var budgets: UnitBudgetKit? { unitPage.budgets }
     private var plugins: UnitPluginsStore? { unitPage.plugins }
+    private var activity: ActivityStreamStore? { unitPage.activity }
 
     /// What the tasks tab of a team opens on when it is entered from a member's page.
     private struct HeldStart: Equatable {
@@ -304,6 +305,10 @@ struct UnitsPage: View {
                 answer: read?.answer, failure: read?.failure ?? tickets.failureReason
             )
         } ?? .hidden
+        let streamTeams = MemberRecent.teams(of: page, org: org, tree: tree)
+        let recent = MemberRecent.section(
+            of: page, org: org, tree: tree, activity: activity, access: tickets.access(of: org), answer: read?.answer, hasFailed: (read?.failure ?? tickets.failureReason) != nil, now: Date()
+        )
         return MemberPageView(
             page: page, backUnit: from, talk: member.flatMap { found in talk?.agents.first { $0.org == org && $0.orgAgent == found.id } },
             onBack: {
@@ -317,11 +322,13 @@ struct UnitsPage: View {
             onOpenBacklog: { openHeld(team: $0.team, task: nil, filters: TaskFilters(assignee: .only($0.name)), tree: tree) },
             onRetryHeld: { Task { await tickets.refresh() } },
             permissions: member.map { MemberPermissions.of($0, isViewer: chart.viewer == $0.id, isRootNode: store.orgs.first { $0.id == org }?.isRoot == true) },
-            places: member.map { MemberPlaces.of($0, in: chart) }, onOpenUnit: choose
+            places: member.map { MemberPlaces.of($0, in: chart) }, onOpenUnit: choose, recent: recent
         )
         .navigationTitle(member?.label ?? Ja.OrgUnits.Page.back)
         // The tasks they hold are the owner's tickets, which are asked again as the tasks tab asks them, for as long as the page says they could not be read.
         .polling { if held != .hidden { await tickets.refresh() } }
+        // What moved under their name is asked of the teams the page reads, as often as the rest of the page.
+        .polling { await activity?.refresh(teams: streamTeams.map { StreamTeam(org: $0.org, team: $0.team) }) }
     }
 
     private func head(of unit: ChartUnit?, in chart: OrgChartAnswer) -> ChartMember? {

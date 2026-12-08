@@ -12,8 +12,13 @@ public struct UnitPageKit {
     public let budgets: UnitBudgetKit?
     /// The owner's plugins, which the 状態 and 目標 tabs and the tree's "!" draw; `nil` offers none.
     public let plugins: UnitPluginsStore?
+    /// What the teams report of what moved, which the page of a member draws as their recent activity; `nil` offers none.
+    public let activity: ActivityStreamStore?
 
-    public init(tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetKit? = nil, plugins: UnitPluginsStore? = nil) {
+    public init(
+        tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetKit? = nil, plugins: UnitPluginsStore? = nil, activity: ActivityStreamStore? = nil
+    ) {
+        self.activity = activity
         self.tickets = tickets
         self.outcomes = outcomes
         self.budgets = budgets
