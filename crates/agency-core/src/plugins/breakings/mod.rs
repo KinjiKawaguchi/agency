@@ -145,6 +145,13 @@ pub struct FiledRequest {
     pub close_failures: u8,
 }
 
+impl FiledRequest {
+    /// Whether it was filed before `at`: a view read at `at` can say it no longer waits.
+    pub fn filed_at_before(&self, at: OffsetDateTime) -> bool {
+        time(&self.filed_at, at) < at
+    }
+}
+
 fn is_zero(count: &u8) -> bool {
     *count == 0
 }
