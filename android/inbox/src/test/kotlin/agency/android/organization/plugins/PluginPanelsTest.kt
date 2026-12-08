@@ -52,6 +52,11 @@ class PluginPanelsTest {
         compose.onNodeWithTag("plugin-rules-own").assertDoesNotExist()
     }
 
+    @Test fun aUnitTheChartDoesNotHaveIsSaidByItsIdWithItsHiddenCharactersMadeVisible() {
+        show(ready(panel(id = "above", label = "Above", unit = "Pro\u202Educt")))
+        compose.onNodeWithText("Plugin · alerts · every hour · Attached to Pro?duct").assertExists()
+    }
+
     @Test fun theIntervalIsSaidInTheRightUnitAndNumber() {
         show(ready(panel(id = "a", every = 86_400), panel(id = "b", every = 172_800), panel(id = "c", every = 90), panel(id = "d", every = 45)))
         for (said in listOf("every day", "every 2 days", "every 90 s", "every 45 s")) compose.onNodeWithText("Plugin · alerts · $said", substring = false).assertExists()

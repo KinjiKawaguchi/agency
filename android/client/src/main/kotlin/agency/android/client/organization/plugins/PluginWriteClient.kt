@@ -54,7 +54,7 @@ internal class PluginWriteClient(viewer: Me, private val channel: WriteChannel) 
         }
     }
 
-    private fun isStaleToken(response: NodeResponse): Boolean = response.status == 403 && reasonOf(response.body) == STALE_TOKEN
+    private fun isStaleToken(response: NodeResponse): Boolean = response.status == 403 && reasonOf(response.body) == STALE_WRITE_TOKEN
 
     private fun reasonOf(body: String): String = try {
         val text = ((decode<JsonObject>(body)["error"] as? JsonPrimitive)?.takeIf { it.isString }?.content).orEmpty()
@@ -62,7 +62,6 @@ internal class PluginWriteClient(viewer: Me, private val channel: WriteChannel) 
     } catch (_: NodeFailure) { "" }
 
     private companion object {
-        const val STALE_TOKEN = "missing or wrong write token"
         const val MAX_REASON = 200
     }
 }
