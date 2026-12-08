@@ -21,8 +21,12 @@ and the node's references; it does not infer membership, permissions or totals.
 Missing optional values stay absent. Malformed tree fields or unresolved references
 reject the entire chart. Counts must be exact nonnegative signed 64-bit integers;
 version and shape must be positive. Display labels use the shared printable-label
-boundary. Unknown fields are ignored. Goals, KPI data, unit tabs, screen loading
-states and navigation belong to their own slices.
+boundary. Unknown fields are ignored. The chart also carries the KPIs that a target
+names (`kpis`) and each unit's own targets (`units[].targets`): a target is a decimal text in
+its one form and a real calendar day, it names a KPI the chart lists, and a unit has one per
+KPI, or the whole chart is rejected. Both are absent when there is none, and a node older
+than the fields says none. The KPIs' numbers are not in the chart. KPI numbers, unit tabs, screen
+loading states and navigation belong to their own slices.
 
 ## Organization tree pane
 
@@ -174,3 +178,23 @@ the first answer the project names wait above a bar's place; a failed first read
 offers to read again, and is not read again until asked. A later failure keeps the bars the node
 gave. A project of a team the node could not read says so instead of a bar, and the cut note
 appears only when a cut team is one of the unit's.
+
+## Goal tab
+
+A unit page's 目標 tab (the web's Targets tab) draws the targets the chart carries, so it needs no
+read of its own: it has no loading place and no failure, and it is a tab of every unit page. For
+each KPI that the unit or a unit above it has a target for, in the order the chart lists the KPIs,
+a card gives the KPI's label, the unit's own target (the value in the KPI's unit and the deadline
+as a day with its year) or that it has none, and, as a reference, the nearest target for that KPI
+among the units above, with that unit's name. A unit does not inherit a target: a KPI that only a
+unit above states a target for is listed with none of its own. A unit with no target of its own and
+none above says it has none.
+
+A value is written as the web writes it: money in its own currency with that currency's decimals
+and never converted, a percent as a number of percent (41.5 is 41.5%, and 120 or -3 are shown as
+they are), a ratio as a multiple, seconds as a span, and a count, or a unit this app does not know,
+as a plain number. A currency code that is not one is shown as a plain number with the code beside it.
+
+Not drawn yet: the course of a KPI's numbers and the numbers entered (the owner's, read from the
+outcomes), the rules that a unit's plugins keep, and the owner's buttons that set or take out a
+target. The words are the web's (`unitGoal`), read by `android/tools/org-words.mjs`.

@@ -48,8 +48,12 @@ and the node's references; it does not infer membership, permissions or totals.
 Missing optional values stay absent. Malformed tree fields or unresolved references
 reject the entire chart. Counts must be exact nonnegative signed 64-bit integers;
 version and shape must be positive. Display labels use the shared printable-label
-boundary. Unknown fields are ignored. Goals, KPI data, unit tabs, screen loading
-states and navigation belong to their own slices.
+boundary. Unknown fields are ignored. The chart also carries the KPIs that a target
+names (`kpis`) and each unit's own targets (`units[].targets`): a target is a decimal text in
+its one form and a real calendar day, it names a KPI the chart lists, and a unit has one per
+KPI, or the whole chart is rejected. Both are absent when there is none, and a node older
+than the fields says none. The KPIs' numbers are not in the chart. KPI numbers, unit tabs, screen
+loading states and navigation belong to their own slices.
 
 ## Conversation reads, search and read marks
 
