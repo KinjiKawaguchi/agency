@@ -23,7 +23,7 @@ class AdmittedUnitPageTest {
     @Test fun everyReadOfTheCarrierIsAnAdmittedOne() {
         val page = Fixture().active.organizations().unitPage!!
         val members = UnitPageReads::class.java.declaredFields.filter { !it.isSynthetic }
-        assertEquals(7, members.size)
+        assertEquals(9, members.size)
         for (member in members) {
             member.isAccessible = true
             val read = member.get(page)
@@ -79,7 +79,10 @@ class AdmittedUnitPageTest {
         "budgets.units" to { page.budgets!!.units("acme") },
         "funding" to { page.funding!!.org("acme") },
         "outcomes" to { page.outcomes!!.org("acme", 90) },
-        "plugins" to { page.plugins!!.read("acme", "app", "ja") })
+        "plugins" to { page.plugins!!.read("acme", "app", "ja") },
+        "pluginSpecs" to { page.pluginSpecs!!.read() },
+        "pluginWrites.attach" to { page.pluginWrites!!.attach("acme", "app", "maintenance", AttachInput()) },
+        "pluginWrites.detach" to { page.pluginWrites!!.detach("acme", "app", "maintenance") })
 
     private fun reasonOf(answer: Any): Failure? = when (answer) {
         is UnitRead.Failed -> answer.reason
@@ -88,6 +91,8 @@ class AdmittedUnitPageTest {
         is BudgetRead.Failed -> answer.reason
         is OutcomesRead.Failed -> answer.reason
         is PluginsRead.Failed -> answer.reason
+        is SpecsRead.Failed -> answer.reason
+        is PluginWrite.Failed -> answer.reason
         else -> null
     }
 
@@ -120,7 +125,13 @@ class AdmittedUnitPageTest {
                     },
                     funding = FundingReads { budget<BudgetFunding>(it) },
                     outcomes = OutcomesReads { org, days -> asked(org); assertEquals(90, days); reason?.let { OutcomesRead.Failed(it) } ?: OutcomesRead.Denied },
-                    plugins = UnitPlugins { org, unit, lang -> asked(org, unit); assertEquals("ja", lang); reason?.let { PluginsRead.Failed(it) } ?: PluginsRead.Denied })
+                    plugins = UnitPlugins { org, unit, lang -> asked(org, unit); assertEquals("ja", lang); reason?.let { PluginsRead.Failed(it) } ?: PluginsRead.Denied },
+                    pluginSpecs = UnitPluginSpecs { calls++; reason?.let { SpecsRead.Failed(it) } ?: SpecsRead.Denied },
+                    pluginWrites = object : UnitPluginWrites {
+                        override fun attach(org: String, unit: String, plugin: String, input: AttachInput): PluginWrite { asked(org, unit); return written() }
+                        override fun detach(org: String, unit: String, plugin: String): PluginWrite { asked(org, unit); return written() }
+                        private fun written(): PluginWrite = reason?.let { PluginWrite.Failed(it) } ?: PluginWrite.Done(null)
+                    })
 
                 /** A read reaches its source with the org (and team) it was asked for. */
                 private fun asked(org: String, team: String? = null) { calls++; assertEquals("acme", org); team?.let { assertEquals("app", it) } }
