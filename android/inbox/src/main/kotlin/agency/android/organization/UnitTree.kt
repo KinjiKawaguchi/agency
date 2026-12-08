@@ -3,7 +3,8 @@ package agency.android.organization
 import agency.android.client.organization.ChartUnit
 
 internal const val CHILD_PAGE = 20
-internal data class TreePosition(val org: String, val unit: String)
+/** A place in the tree; `tasksOf` is the name a unit's tasks open narrowed to, when the page was opened from the tasks a member holds. */
+internal data class TreePosition(val org: String, val unit: String, val tasksOf: String? = null)
 internal sealed interface UnitRow {
     val depth: Int
     data class Unit(val id: String, override val depth: Int, val hasChildren: Boolean, val open: Boolean) : UnitRow

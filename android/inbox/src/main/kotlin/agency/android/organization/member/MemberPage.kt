@@ -4,9 +4,11 @@ import agency.android.client.organization.ChartMember
 import agency.android.client.organization.ChartMemberKind
 import agency.android.client.organization.OrganizationChart
 import agency.android.client.organization.state.UnitStates
+import agency.android.client.organization.tasks.UnitTasks
 import agency.android.client.text.shownLabel
 import agency.android.organization.OrganizationWords
 import agency.android.organization.state.unitTime
+import agency.android.organization.tasks.rememberTasksReading
 import agency.android.talk.TalkWords
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,6 +16,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -33,7 +39,7 @@ import kotlinx.coroutines.Dispatchers
 @Composable
 internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?, isRootNode: Boolean?,
     onBack: () -> Unit, onOpenUnit: (String) -> Unit, states: UnitStates? = null, reads: CoroutineContext = Dispatchers.IO,
-    clock: Clock = Clock.systemUTC()) {
+    clock: Clock = Clock.systemUTC(), tasks: UnitTasks? = null, onOpenTasks: (String, String) -> Unit = { _, _ -> }) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val member = chart.members.find { it.id == memberId }
     val from = chart.units.find { it.id == via }?.let { shownLabel(it.label) } ?: words.text("page.back")
@@ -49,10 +55,13 @@ internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?
         }
         Text(shownLabel(member.label), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         val isAgent = member.kind == ChartMemberKind.AGENT
+        var taskAttempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
         val now = rememberNowReads(states, chart.org, member, chart.viewer, reads, clock)
         val reading = nowReadingOf(member, now.agents)
         Text(kindLine(member, reading, words), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (states != null) MemberNow(member, chart.viewer == member.id, chart.units.find { it.id == member.team }?.label, reading, now.flow, words, clock)
+        val held = heldReadingOf(member, reading, rememberTasksReading(tasks, chart.org, true, taskAttempt, reads))
+        if (states != null && held != null) HeldTasks(chart, member, held, words, { taskAttempt++ }, onOpenTasks)
         Places(chart, member, words, onOpenUnit)
         Permissions(chart, member, isRootNode, words)
     }
@@ -97,7 +106,7 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
 }
 
 /** A tap target of the minimum height whose content starts at the page's edge, whatever the width of its text. */
-private fun Modifier.tappable(onClick: () -> Unit): Modifier = heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
+internal fun Modifier.tappable(onClick: () -> Unit): Modifier = heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
 
 /** The kind of the member and, when their team knows it, their state and since when. */
 @Composable

@@ -4,6 +4,8 @@ import kotlin.coroutines.EmptyCoroutineContext
 import agency.android.client.node.Failure
 import agency.android.client.organization.*
 import agency.android.client.organization.state.*
+import agency.android.client.organization.tasks.TaskItem
+import agency.android.client.organization.tasks.TeamTasks
 import agency.android.client.reading.Reading
 import agency.android.inbox.InboxTheme
 import agency.android.organization.*
@@ -138,6 +140,29 @@ class UnitPageTest {
         compose.waitUntil(5_000) { synchronized(asked) { asked.any { it.startsWith("people") } } }
         // The viewer is the one of the chart of the page's org; the unit page's own read (of its agents) happened before and is not the person page's.
         assertEquals(setOf("people lab/Platform/lab-boss"), synchronized(asked) { asked.filter { it.startsWith("people") }.toSet() })
+    }
+
+    @Test fun aTaskAMemberHoldsOpensTheTasksOfItsTeamNarrowedToTheNameTheTeamGivesThem() {
+        val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT, null, "App", null, emptyList(), "App")))
+        val states = object : UnitStates {
+            override fun people(org: String, team: String, viewer: String?) = UnitRead.Denied
+            override fun agents(org: String, team: String) = UnitRead.Ready(listOf(AgentState("a", "reviewer-rt", "working", null, "")))
+            override fun activity(org: String, team: String, since: String) = UnitRead.Ready(emptyPage)
+        }
+        val board = TeamTasks("App", emptyList(), listOf(TaskItem("t1", "Do one", "next", null, "reviewer-rt", emptyList()),
+            TaskItem("t2", "Do two", "next", null, "someone", emptyList())))
+        val tasks = agency.android.client.organization.tasks.UnitTasks { agency.android.client.organization.tasks.TasksRead.Ready(
+            agency.android.client.organization.tasks.OrgTasks("acme", listOf(board), emptySet())) }
+        val read = Reading.Complete(listOf(OrganizationBranch(OrganizationRef("acme", "Acme"), Reading.Complete(ChartRead.Ready(chart)))))
+        compose.setContent { InboxTheme { OrganizationBrowser(read, {}, UnitPageReads(states, tasks = tasks), EmptyCoroutineContext) } }
+        compose.onNodeWithText("Product").performClick()
+        compose.onNodeWithText("Reviewer").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Do one").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Do one").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("member-page").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Do one").assertExists()
+        compose.onNodeWithText("Do two").assertDoesNotExist()
+        assertTrue(compose.onAllNodesWithText("reviewer-rt").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test fun anAgentRowOpensItsPage() {

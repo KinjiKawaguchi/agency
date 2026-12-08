@@ -8,6 +8,11 @@ import agency.android.client.organization.state.AgentState
 import agency.android.client.organization.state.UnitEvent
 import agency.android.client.organization.state.UnitRead
 import agency.android.organization.OrganizationWords
+import agency.android.client.organization.tasks.TaskItem
+import agency.android.organization.member.Held
+import agency.android.organization.member.HeldGroup
+import agency.android.organization.member.HeldReading
+import agency.android.organization.member.HeldTasks
 import agency.android.organization.member.MemberNow
 import agency.android.organization.member.MemberPage
 import agency.android.organization.member.NowReading
@@ -68,3 +73,16 @@ private val alice = memberChart.members.first { it.id == "alice" }.copy(team = "
 @PreviewTest @PhonePreviews @Composable fun MemberNowViewer() =
     ShowNow(NowReading.Known(AgentState("alice", "alice-1", "working", "2026-12-08T11:00:00Z", "計画を書いています")), busyFlow, alice, isViewer = true)
 @PreviewTest @PhonePreviews @Composable fun MemberNowPersonNotNamed() = ShowNow(NowReading.NotReported, FlowReading(busyFlow.answer, emptyList()), alice)
+
+// The tasks a member holds, by project and by state, with the backlog as one line; and a member no team names. (No preview of the bar of the loading state.)
+private fun task(ref: String, title: String, status: String) = TaskItem(ref, title, status, null, "builder-1", emptyList())
+@Composable private fun ShowHeld(reading: HeldReading) = InboxTheme {
+    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
+        HeldTasks(memberChart, builder, reading, OrganizationWords.forLanguage("ja"), {}, { _, _ -> })
+    }
+}
+
+@PreviewTest @PhonePreviews @Composable fun MemberHeldTasks() = ShowHeld(HeldReading.Known("dev", "builder-1", Held(listOf(
+    HeldGroup("ログインの作り直し", listOf(task("T-12", "ログイン画面の修正", "inProgress"), task("T-14", "セッションの期限", "release"), task("T-15", "エラー文言の見直し", "next"))),
+    HeldGroup(null, listOf(task("T-20", "依存の更新", "next")))), 3)))
+@PreviewTest @PhonePreviews @Composable fun MemberHeldUnnamed() = ShowHeld(HeldReading.Unnamed)
