@@ -272,6 +272,11 @@ public actor NodeClient {
         return try await get("/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/conversations/\(Self.segment(talkWith))")
     }
 
+    /// The org's people and the accounts that only run teams: the owner's alone (403 for anyone else, 404 from a node that does not serve it).
+    public func orgPeople(org: String) async throws -> OrgPeopleAnswer {
+        try await get("/api/orgs/\(Self.segment(org))/members")
+    }
+
     /// The org's definition: its departments, members and the teams placed in them.
     public func orgDefinition(org: String) async throws -> OrgDefinition {
         try await get("/api/orgs/\(Self.segment(org))")
