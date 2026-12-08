@@ -24,7 +24,7 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'kani', 'macos', 'apple-build', 'mutation-python')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'kani', 'macos', 'apple-build', 'mutation-python', 'mutation-kotlin')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
@@ -36,6 +36,11 @@ IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 ALSO_RULES = (
     (('scripts/ci/*.py', 'scripts/ci/check-clean-tree.sh'), ('mutation-python',),
      'a Python script of the checks, or the step that looks at the tree the mutants left: the mutants of the changed Python lines run (advisory)'),
+    # The main sources of the JVM modules of the Android build (JVM_MODULES of scripts/ci/mutants_kotlin.py, which test_mutants_kotlin.py holds to this rule).
+    (('android/client/src/main/kotlin/**',), ('mutation-kotlin',),
+     'the Kotlin code of a JVM module of the Android build: the mutants of the changed Kotlin lines run (advisory)'),
+    (('scripts/ci/mutants_kotlin.py', 'android/tools/gradle_retry.py'), ('mutation-kotlin',),
+     'a script the Kotlin mutants run: their workflow runs (advisory)'),
     (tuple(f'{client}**{word}**' for client in ('web/src/', 'apple/', 'android/', 'desktop/') for word in ('unding', 'orecast', 'ubscription', 'sageWindow', 'sagewindow')),
      ('repo',), "a client's funding code: the check that no client holds the funding cut runs (scripts/ci/check_funding_cut.py reads the same files)"),
 )
@@ -130,6 +135,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/desktop-mutants.yml',), ('desktop-mutants', 'workflows', 'repo'), "the desktop's mutants workflow: it runs, and is linted"),
     (('.github/workflows/mutation-rust.yml',), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
     (('.github/workflows/mutation-python.yml',), ('mutation-python', 'workflows', 'repo'), "the Python mutants' workflow: it runs, and is linted"),
+    (('.github/workflows/mutation-kotlin.yml',), ('mutation-kotlin', 'workflows', 'repo'), "the Kotlin mutants' workflow: it runs, and is linted"),
     (('.github/workflows/proto-kani.yml',), ('kani', 'workflows', 'repo'), "the Kani proofs' workflow: it runs, and is linted"),
     (('.github/workflows/tla-model.yml',), ('proofs', 'workflows', 'repo'), "the TLA+ models' workflow: it runs, and is linted"),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
@@ -181,8 +187,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'kani', 'desktop', 'android', 'android-protocol'), 'Cargo settings, which Cargo merges into the desktop workspace, the Android build and the build of the Kani proofs'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
     (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'rule-breakings', 'rule-requests', 'request-let-go', 'seat-links'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
-    (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web', 'apple'),
-     'the refusals the web page and the Apple apps name word for word: a web test and an Apple test read the file'),
+    (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web', 'apple', 'desktop'),
+     'the refusals the web page, the Apple apps and the desktop app name word for word: a web test, an Apple test and a desktop test read the file'),
     (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 

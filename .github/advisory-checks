@@ -10,6 +10,7 @@
 pr-changes
 pick-advisory
 area-mutation-rust / mutation-rust
+area-mutation-kotlin / mutation-kotlin
 area-macos / test
 area-desktop-mutants / mutants
 renovate-go
