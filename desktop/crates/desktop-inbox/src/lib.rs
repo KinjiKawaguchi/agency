@@ -27,7 +27,7 @@ pub use filters::{Excerpt, Filters, Scope, highlights};
 pub use identity::{AccountKey, AuthorKey, ItemKey, OrgKey, TeamKey};
 pub use list::{Failure, List, Nothing, Summary};
 pub use signin::{Control, SignInFailure, SignInScreen};
-pub use start::{Start, read as read_signed_in, start};
+pub use start::{Start, read as read_signed_in, read_talk as read_talk_signed_in, start};
 pub use state::{Inbox, ReadStatus, Refresh};
 pub use steps::Step;
 pub use time::{utc_millis, utc_text};

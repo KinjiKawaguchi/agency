@@ -5,6 +5,7 @@ use desktop_client::{
     ClientIdentity, Error, NodeOrigin, ReadClient, Result,
     inbox::InboxSnapshot,
     signin::{StoredTransport, TokenKey, TokenStore},
+    talk::ConversationList,
 };
 use std::sync::Arc;
 
@@ -40,18 +41,41 @@ pub fn start(store: &dyn TokenStore, origin: &NodeOrigin) -> Start {
     }
 }
 
-/// One read of the signed-in account's inbox. A token that is gone reads as the node's redirect to sign in does,
-/// and a store that cannot give it is a read that cannot be made (`Error::InvalidIdentity`, told as any other
+/// One read of the signed-in account's node with `read`. A token that is gone reads as the node's redirect to sign in
+/// does, and a store that cannot give it is a read that cannot be made (`Error::InvalidIdentity`, told as any other
 /// failure), never an unreachable node.
+fn with_client<T>(
+    origin: &NodeOrigin,
+    store: Arc<dyn TokenStore>,
+    key: &TokenKey,
+    identity: ClientIdentity,
+    read: impl FnOnce(ReadClient<StoredTransport>) -> Result<T>,
+) -> Result<T> {
+    match StoredTransport::open(origin, store, key.clone()) {
+        Ok(Some(transport)) => read(ReadClient::new(transport, identity)),
+        Ok(None) => Err(Error::Redirect),
+        Err(_) => Err(Error::InvalidIdentity),
+    }
+}
+
+/// One read of the signed-in account's inbox.
 pub fn read(
     origin: &NodeOrigin,
     store: Arc<dyn TokenStore>,
     key: &TokenKey,
     identity: ClientIdentity,
 ) -> Result<InboxSnapshot> {
-    match StoredTransport::open(origin, store, key.clone()) {
-        Ok(Some(transport)) => ReadClient::new(transport, identity).inbox(),
-        Ok(None) => Err(Error::Redirect),
-        Err(_) => Err(Error::InvalidIdentity),
-    }
+    with_client(origin, store, key, identity, |client| client.inbox())
+}
+
+/// One read of the agents the signed-in account may talk to; `None` is a node that has no talk.
+pub fn read_talk(
+    origin: &NodeOrigin,
+    store: Arc<dyn TokenStore>,
+    key: &TokenKey,
+    identity: ClientIdentity,
+) -> Result<Option<ConversationList>> {
+    with_client(origin, store, key, identity, |client| {
+        client.conversations()
+    })
 }

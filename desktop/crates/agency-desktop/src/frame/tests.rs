@@ -1,0 +1,206 @@
+use super::FrameView;
+use crate::inbox::{InboxView, Read};
+use crate::talk::{TalkRead, TalkView};
+use desktop_client::{
+    Error,
+    talk::{Agent, ConversationList, Custody, TalkWith},
+};
+use desktop_inbox::AccountKey;
+use desktop_talk::Page;
+use desktop_words::Words;
+use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
+use gpui_component::Root;
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
+
+fn agent(unread: Option<u32>) -> Agent {
+    Agent {
+        org: "acme".into(),
+        team: "app".into(),
+        team_label: "App".into(),
+        talk_with: TalkWith::new("lead").unwrap(),
+        label: "Lead".into(),
+        state: None,
+        org_agent: None,
+        last: None,
+        is_awaiting_reply: false,
+        unread,
+        takes_custody: vec![Custody::Hardware],
+    }
+}
+
+fn answer(unread: Vec<Option<u32>>) -> ConversationList {
+    ConversationList {
+        agents: unread.into_iter().map(agent).collect(),
+        unavailable: vec![],
+    }
+}
+
+struct Harness<'a> {
+    talk: Entity<TalkView>,
+    frame: Entity<FrameView>,
+    visual: &'a mut VisualTestContext,
+    reads: Arc<AtomicUsize>,
+}
+
+impl Harness<'_> {
+    fn is_drawn(&mut self, selector: &'static str) -> bool {
+        self.visual.run_until_parked();
+        self.visual.debug_bounds(selector).is_some()
+    }
+
+    /// The page the frame shows now: a selector drawn once stays in the test's bounds, so what is drawn cannot say it.
+    fn page(&mut self) -> Page {
+        self.visual.run_until_parked();
+        self.frame
+            .read_with(self.visual, |frame, cx| frame.shown_page(cx))
+    }
+
+    fn click(&mut self, selector: &'static str) {
+        self.visual.run_until_parked();
+        let bounds = self.visual.debug_bounds(selector).expect(selector);
+        self.visual
+            .simulate_click(bounds.center(), Modifiers::default());
+        self.visual.run_until_parked();
+    }
+}
+
+/// A frame whose talk read gives `result` each time; the inbox in it never reads.
+fn open(
+    cx: &mut TestAppContext,
+    result: impl Fn() -> Result<Option<ConversationList>, Error> + Send + Sync + 'static,
+) -> Harness<'_> {
+    cx.update(gpui_component::init);
+    let reads = Arc::new(AtomicUsize::new(0));
+    let counted = reads.clone();
+    let read_talk: TalkRead = Arc::new(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+        result()
+    });
+    let account = AccountKey::new("http://127.0.0.1:4711", "alice").unwrap();
+    let mut shown = None;
+    let mut talk_view = None;
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let read: Read = Arc::new(|| Err(Error::Transport));
+        let inbox = cx.new(|cx| InboxView::new(account.clone(), read, Words::English, window, cx));
+        let talk = cx.new(|cx| TalkView::new(account, read_talk, Words::English, cx));
+        let frame = cx.new(|cx| FrameView::new(inbox, talk.clone(), Words::English, cx));
+        shown = Some(frame.clone());
+        talk_view = Some(talk);
+        Root::new(frame, window, cx)
+    });
+    visual.run_until_parked();
+    Harness {
+        talk: talk_view.unwrap(),
+        frame: shown.unwrap(),
+        visual,
+        reads,
+    }
+}
+
+#[gpui::test]
+fn a_node_with_no_talk_shows_the_inbox_and_no_rail(cx: &mut TestAppContext) {
+    let mut frame = open(cx, || Ok(None));
+    assert!(frame.is_drawn("inbox-loading"));
+    assert!(!frame.is_drawn("rail"));
+    assert!(!frame.is_drawn("rail-talk"));
+}
+
+#[gpui::test]
+fn a_node_that_does_not_answer_keeps_talk_in_the_rail_and_one_that_refuses_takes_it_out(
+    cx: &mut TestAppContext,
+) {
+    for error in [Error::NotAdmitted, Error::Rejected(404)] {
+        let mut frame = open(cx, move || Err(error));
+        assert!(!frame.is_drawn("rail"), "{error:?}");
+    }
+    let mut frame = open(cx, || Err(Error::Transport));
+    assert!(frame.is_drawn("rail-talk"));
+    frame.click("rail-talk");
+    assert_eq!(frame.page(), Page::Talk);
+}
+
+#[gpui::test]
+fn a_node_with_talk_has_a_rail_that_leads_to_talk_and_back(cx: &mut TestAppContext) {
+    let mut frame = open(cx, || Ok(Some(answer(vec![None]))));
+    assert!(frame.is_drawn("rail-inbox") && frame.is_drawn("rail-talk"));
+    assert!(!frame.is_drawn("talk-page"));
+    assert_eq!(frame.page(), Page::Inbox);
+    frame.click("rail-talk");
+    assert_eq!(frame.page(), Page::Talk);
+    assert!(frame.is_drawn("talk-page"));
+    frame.click("rail-inbox");
+    assert_eq!(frame.page(), Page::Inbox);
+}
+
+#[gpui::test]
+fn a_node_that_stops_offering_talk_takes_the_person_back_to_the_inbox(cx: &mut TestAppContext) {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let mut frame = open(cx, move || match calls.fetch_add(1, Ordering::SeqCst) {
+        0 => Ok(Some(answer(vec![None]))),
+        _ => Ok(None),
+    });
+    frame.click("rail-talk");
+    assert_eq!(frame.page(), Page::Inbox, "the second read says no talk");
+    assert!(!frame.is_drawn("rail-talk-unread"));
+}
+
+#[gpui::test]
+fn talk_is_read_again_each_time_it_is_opened_and_not_for_the_inbox(cx: &mut TestAppContext) {
+    let mut frame = open(cx, || Ok(Some(answer(vec![None]))));
+    assert_eq!(frame.reads.load(Ordering::SeqCst), 1);
+    frame.click("rail-talk");
+    assert_eq!(frame.reads.load(Ordering::SeqCst), 2);
+    frame.click("rail-talk");
+    assert_eq!(frame.reads.load(Ordering::SeqCst), 2, "already there");
+    frame.click("rail-inbox");
+    assert_eq!(frame.reads.load(Ordering::SeqCst), 2);
+}
+
+#[gpui::test]
+fn the_rail_says_the_nodes_count_only_when_it_is_whole_and_more_than_none(cx: &mut TestAppContext) {
+    for (unread, drawn) in [
+        (vec![Some(2), Some(1)], true),
+        (vec![Some(0)], false),
+        (vec![Some(2), None], false),
+        (vec![None], false),
+    ] {
+        let mut frame = open(cx, move || Ok(Some(answer(unread.clone()))));
+        assert_eq!(frame.is_drawn("rail-talk-unread"), drawn);
+        assert!(
+            !frame.is_drawn("rail-inbox-unread"),
+            "the count belongs to talk"
+        );
+    }
+}
+
+#[gpui::test]
+fn a_narrow_window_has_the_rail_below_the_page(cx: &mut TestAppContext) {
+    let frame = open(cx, || Ok(Some(answer(vec![None]))));
+    frame.visual.simulate_resize(size(px(480.), px(800.)));
+    frame.visual.run_until_parked();
+    let rail = frame.visual.debug_bounds("rail").unwrap();
+    assert!(
+        rail.top() > px(400.),
+        "below the page, in a window 800 high"
+    );
+    assert!(rail.size.width > rail.size.height, "a bar, not a column");
+    frame.visual.simulate_resize(size(px(1000.), px(800.)));
+    frame.visual.run_until_parked();
+    let rail = frame.visual.debug_bounds("rail").unwrap();
+    assert!(rail.size.height > rail.size.width, "a column, not a bar");
+}
+
+#[gpui::test]
+fn talk_has_no_count_where_the_node_has_no_talk_or_was_not_read(cx: &mut TestAppContext) {
+    for result in [Ok(None), Err(Error::Transport)] {
+        let frame = open(cx, move || result.clone());
+        let unread = frame.talk.read_with(frame.visual, |talk, _| talk.unread());
+        assert_eq!(unread, None);
+    }
+    let frame = open(cx, || Ok(Some(answer(vec![Some(1), Some(1_234)]))));
+    let unread = frame.talk.read_with(frame.visual, |talk, _| talk.unread());
+    assert_eq!(unread.as_deref(), Some("1,235"));
+}

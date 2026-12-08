@@ -3,7 +3,7 @@ use desktop_client::{
     ClientIdentity, Error, NodeOrigin, Token,
     signin::{StoreError, TokenKey, TokenStore},
 };
-use desktop_inbox::{SignInScreen, Start, read_signed_in, start};
+use desktop_inbox::{SignInScreen, Start, read_signed_in, read_talk_signed_in, start};
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -168,6 +168,21 @@ fn a_read_without_a_token_is_the_nodes_redirect_and_one_the_store_cannot_give_is
     );
     let broken: Arc<dyn TokenStore> = Arc::new(Store::failing("load", StoreError::Failed));
     let error = read_signed_in(&origin(), broken, &key("alice"), identity).unwrap_err();
+    assert_ne!(error, Error::Transport);
+    assert_ne!(error, Error::Redirect);
+}
+
+#[test]
+fn a_talk_read_without_a_token_is_the_nodes_redirect_and_one_the_store_cannot_give_is_no_unreachable_node()
+ {
+    let identity = ClientIdentity::current("0.1.0", None).unwrap();
+    let empty: Arc<dyn TokenStore> = Arc::new(Store::default());
+    assert_eq!(
+        read_talk_signed_in(&origin(), empty, &key("alice"), identity.clone()).unwrap_err(),
+        Error::Redirect
+    );
+    let broken: Arc<dyn TokenStore> = Arc::new(Store::failing("load", StoreError::Failed));
+    let error = read_talk_signed_in(&origin(), broken, &key("alice"), identity).unwrap_err();
     assert_ne!(error, Error::Transport);
     assert_ne!(error, Error::Redirect);
 }

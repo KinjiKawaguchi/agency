@@ -1,14 +1,16 @@
 //! The app for a node the person signs in to: what the store says decides the first screen, a sign-in leads to the
 //! inbox, and a read that finds the sign-in gone leads back to the sign-in.
 use crate::{
+    frame::FrameView,
     inbox::{InboxView, Read, SignInGone},
     signin::{Bridge, SignInView, SignedIn},
+    talk::{TalkRead, TalkView},
 };
 use desktop_client::{
     ClientIdentity, NodeOrigin,
     signin::{CredentialStore, TokenKey, TokenStore},
 };
-use desktop_inbox::{AccountKey, SignInScreen, Start, read_signed_in, start};
+use desktop_inbox::{AccountKey, SignInScreen, Start, read_signed_in, read_talk_signed_in, start};
 use desktop_words::Words;
 use gpui::{AnyView, Context, FontWeight, Subscription, Task, Window, div, prelude::*};
 use gpui_component::ActiveTheme;
@@ -93,16 +95,25 @@ impl AppView {
                 read_signed_in(&origin, store.clone(), &key, identity)
             })
         };
+        let read_talk: TalkRead = {
+            let (origin, key) = (self.origin.clone(), key.clone());
+            Arc::new(move || {
+                let identity = ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?;
+                read_talk_signed_in(&origin, store.clone(), &key, identity)
+            })
+        };
         let words = self.words;
-        let view = cx.new(|cx| InboxView::signed_in(account, read, words, window, cx));
+        let inbox = cx.new(|cx| InboxView::signed_in(account.clone(), read, words, window, cx));
         self.subscription =
             Some(
-                cx.subscribe_in(&view, window, move |this, _, SignInGone, window, cx| {
+                cx.subscribe_in(&inbox, window, move |this, _, SignInGone, window, cx| {
                     this.forget(key.clone());
                     this.show_sign_in(SignInScreen::Expired, window, cx);
                 }),
             );
-        self.shown = Some(view.into());
+        let talk = cx.new(|cx| TalkView::new(account, read_talk, words, cx));
+        let frame = cx.new(|cx| FrameView::new(inbox, talk, words, cx));
+        self.shown = Some(frame.into());
         cx.notify();
     }
 
