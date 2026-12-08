@@ -20,6 +20,16 @@
     ]
   },
   {
+    "invariant": "OncePerRuleBound",
+    "break": "the rule's bound lets an action be taken again one tick early",
+    "edits": [
+      [
+        "IsPastRuleBound(r, a) == last[r][a] = NoTime \\/ last[r][a] + PerRule <= now",
+        "IsPastRuleBound(r, a) == last[r][a] = NoTime \\/ last[r][a] + PerRule <= now + 1"
+      ]
+    ]
+  },
+  {
     "invariant": "TeamBound",
     "break": "the team's bound counts the requests that wait and not those claimed",
     "edits": [
