@@ -61,6 +61,19 @@ struct NotificationLinkTests {
         #expect(NotificationTap(userInfo: ["agency": keys])?.org == "acme")
     }
 
+    @Test("a broken rule names the org and the unit, and a missing or odd one gives no link; the plugin, the node and every other key are not read")
+    func rule() {
+        let keys: [String: Any] = ["type": "rule", "org": "acme", "unit": "dev", "plugin": "spend", "node": "n1"]
+        #expect(NotificationLink(userInfo: payload(keys)) == .rule(org: "acme", unit: "dev"))
+        #expect(NotificationLink(userInfo: payload(keys.merging(["rule": "r-1", "limit": 9, "value": 12, "plugin": "a b"]) { $1 })) == .rule(org: "acme", unit: "dev"))
+        #expect(NotificationLink.rule(org: "acme", unit: "dev").org == "acme")
+        #expect(NotificationTap(userInfo: ["agency": keys])?.org == "acme")
+        for odd: [String: Any] in [["org": "acme"], ["unit": "dev"], ["org": "acme", "unit": ""], ["org": "acme", "unit": "a/b"], ["org": "acme", "unit": 7],
+                                   ["org": "a b", "unit": "dev"], ["org": "", "unit": "dev"], ["org": "acme", "unit": "dev x"]] {
+            #expect(NotificationLink(userInfo: payload(odd.merging(["type": "rule"]) { $1 })) == nil, Comment(rawValue: "\(odd)"))
+        }
+    }
+
     @Test("a team's node payload names the org, and a missing or odd one gives no link; the team and the count are not read")
     func teamNode() {
         let keys: [String: Any] = ["type": "teamNode", "org": "acme", "team": "app", "teams": 3, "state": "gone"]
