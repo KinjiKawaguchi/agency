@@ -88,14 +88,18 @@ class PluginWriteClientTest {
 
     @Test fun aStaleWriteTokenIsAskedForAgainOnceAndOnlyForTheNodesWordsOfIt() {
         val f = WriteFixture()
-        f.scripted = ArrayDeque(listOf(NodeResponse(403, """{"error":"missing or wrong write token"}"""), NodeResponse(200, attachedBody())))
+        f.scripted = ArrayDeque(listOf(NodeResponse(403, """{"error":"$STALE_WRITE_TOKEN"}"""), NodeResponse(200, attachedBody())))
         f.tokens = ArrayDeque(listOf("old-token", "new-token"))
         assertEquals(PluginWrite.Done(Attached("p", 3600)), f.client.attach("acme", "app", "p", AttachInput()))
         assertEquals(listOf("session", "PUT /api/orgs/acme/units/app/plugins/p {} old-token", "session", "PUT /api/orgs/acme/units/app/plugins/p {} new-token"), f.calls)
         val twice = WriteFixture()
-        twice.scripted = ArrayDeque(List(3) { NodeResponse(403, """{"error":"missing or wrong write token"}""") })
-        assertEquals(PluginWrite.Refused(403, "missing or wrong write token"), twice.client.detach("acme", "app", "p"))
+        twice.scripted = ArrayDeque(List(3) { NodeResponse(403, """{"error":"$STALE_WRITE_TOKEN"}""") })
+        assertEquals(PluginWrite.Refused(403, STALE_WRITE_TOKEN), twice.client.detach("acme", "app", "p"))
         assertEquals("one retry and no more", 4, twice.calls.size)
+    }
+
+    @Test fun theStaleTokenIsTheNodesOwnWordsAndTheDecisionsAndThePluginWritesAskForItAsOne() {
+        assertEquals("missing or wrong write token", STALE_WRITE_TOKEN)
     }
 
     @Test fun aFailureBeforeTheWriteIsAFailureAndOneAfterItIsNotKnown() {

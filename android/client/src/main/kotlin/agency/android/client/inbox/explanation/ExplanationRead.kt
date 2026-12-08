@@ -109,10 +109,11 @@ private fun toneOf(word: String): Tone = when (word) {
 private fun JsonObject.cellTones(rows: Int, columns: Int): List<CellTone> {
     val tones = optional("tones")?.jsonArray.orEmpty().map { element ->
         val one = element.jsonObject
-        val row = one.getValue("row").count().toInt()
-        val column = one.getValue("column").count().toInt()
-        require(row < rows && column < columns)
-        CellTone(row, column, toneOf(one.getValue("tone").checkedText(10)))
+        // Compared as numbers of the wire's own size before they are made small: a row of 4294967296 is not row 0.
+        val row = one.getValue("row").count()
+        val column = one.getValue("column").count()
+        require(row < rows.toULong() && column < columns.toULong())
+        CellTone(row.toInt(), column.toInt(), toneOf(one.getValue("tone").checkedText(10)))
     }
     require(tones.map { it.row to it.column }.distinct().size == tones.size)
     return tones
