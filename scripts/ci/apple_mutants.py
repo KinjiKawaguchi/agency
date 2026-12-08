@@ -36,7 +36,7 @@ SUITE = re.compile(r'^[ \t]*(?:(?:public|internal|fileprivate|private|final)\s+)
 MAX_FILES = 12
 MAX_SUITES = 30
 TYPE = re.compile(r'^[ \t]*(?:(?:public|internal|fileprivate|private|final|open)\s+)*(struct|class|enum|actor|protocol|extension)\s+(\w+)', re.MULTILINE)
-LIMIT_SECONDS = 900
+LIMIT_SECONDS = 1500
 CAUGHT = 'failed'  # Muter's word for a mutant that made the suite fail
 SURVIVED = 'passed'
 

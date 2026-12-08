@@ -447,8 +447,8 @@ class Commands(Repository):
         self.assertEqual((result['limitReached'], result['judged'], result['notJudged']), (True, [], [{'file': 'Sources/A.swift', 'reason': 'the time limit was reached'}]))
         self.assertIn('The run did not end: the time limit was reached', text)
 
-    def test_the_limit_is_fifteen_minutes_and_the_cap_twelve_files(self) -> None:
-        self.assertEqual((AM.LIMIT_SECONDS, AM.MAX_FILES), (900, 12))
+    def test_the_limit_is_twenty_five_minutes_and_the_cap_twelve_files(self) -> None:
+        self.assertEqual((AM.LIMIT_SECONDS, AM.MAX_FILES), (1500, 12))
 
     def test_the_seconds_of_a_run_are_the_time_it_took(self) -> None:
         muter = self.fake_muter(REPORT)
