@@ -36,6 +36,8 @@ IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 ALSO_RULES = (
     (('scripts/ci/*.py', 'scripts/ci/check-clean-tree.sh'), ('mutation-python',),
      'a Python script of the checks, or the step that looks at the tree the mutants left: the mutants of the changed Python lines run (advisory)'),
+    (tuple(f'{client}**{word}**' for client in ('web/src/', 'apple/', 'android/', 'desktop/') for word in ('unding', 'orecast', 'ubscription', 'sageWindow', 'sagewindow')),
+     ('repo',), "a client's funding code: the check that no client holds the funding cut runs (scripts/ci/check_funding_cut.py reads the same files)"),
 )
 
 # What marks a line of code that only macOS compiles. The sources are held to MACOS_CODE below by test_pick_checks.py, which reads them for this.
@@ -72,7 +74,7 @@ DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'j
 
 # The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
-ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'funding', 'costs')
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'unitGoal', 'funding', 'costs')
 
 # The code each model of spec/ stands for, by the folder of the model: a change to that code checks the models, so that a model counts in pr-result for a
 # change to what it models and not only for a change to the model (agency#2013). The rules below that select `proofs` for code read their paths from here, and
@@ -243,7 +245,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('desktop/tools/**',), ('desktop', 'desktop-words', 'repo'), "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads"),
     (code_of('desktop-deciding'), ('desktop', 'desktop-mutants', 'proofs'), 'the desktop code a model of spec/ stands for (MODEL_CODE)'),
     (('desktop/crates/**', 'desktop/ci/mutants.py', 'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py', 'desktop/ci/decide_mutants.py',
-      'desktop/ci/mutant_legs.py'),
+      'desktop/ci/talk_mutants.py', 'desktop/ci/mutant_legs.py'),
      ('desktop', 'desktop-mutants'),
      "the desktop client's code and its deciding-line mutants (advisory)"),
     (('desktop/**',), ('desktop',), 'the desktop client'),

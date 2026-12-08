@@ -4,6 +4,7 @@ import agency.android.client.organization.OrganizationChart
 import agency.android.organization.teamsUnder
 import agency.android.organization.tasks.*
 import agency.android.organization.budget.*
+import agency.android.organization.goal.UnitGoalPanel
 import agency.android.client.organization.tasks.TasksRead
 import agency.android.client.organization.state.*
 import agency.android.client.reading.Reading
@@ -32,7 +33,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitS
     var budgetAttempt by remember(budgets, chart.org, unit) { mutableIntStateOf(0) }
     val budgetRead = rememberBudgetReadings(budgets, chart, unit, tab == "budget", budgetAttempt, reads, funding)
     val tasksVisible = taskRead is Reading.Complete && taskRead.value != TasksRead.Denied
-    val tabs = listOfNotNull("state", "tasks".takeIf { tasksVisible }, "budget".takeIf { budgetTabShown(chart, unit, budgetRead) })
+    val tabs = listOfNotNull("state", "tasks".takeIf { tasksVisible }, "budget".takeIf { budgetTabShown(chart, unit, budgetRead) }, "goal")
     val selected = if (tab in tabs) tab else "state"
     // A tab that goes away is left for good: the page shows State and the reads that only that tab polls stop.
     LaunchedEffect(selected) { tab = selected }
@@ -68,6 +69,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitS
         when (selected) {
             "tasks" -> UnitTasksPanel(chart, unit, taskRead, progress, reads) { attempt++ }
             "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
+            "goal" -> UnitGoalPanel(chart, unit)
             else -> UnitStatePanel(chart, unit, agents, flows, links)
         }
     }

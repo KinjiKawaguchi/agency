@@ -8,6 +8,7 @@ import agency.android.organization.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -66,8 +67,9 @@ internal fun UnitPageFrame(chart: OrganizationChart, unit: String, showBack: Boo
             chart.members.find { it.id == found.head }?.let {
                 Text(words.text("page.head", "name" to shownLabel(it.label)), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(Modifier.fillMaxWidth().semantics { contentDescription = words.text("page.tabsLabel", "name" to shownLabel(found.label)) }) {
-                tabs.forEach { tab -> Column(Modifier.width(96.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .semantics { contentDescription = words.text("page.tabsLabel", "name" to shownLabel(found.label)) }) {
+                tabs.forEach { tab -> Column(Modifier.widthIn(min = 72.dp).width(IntrinsicSize.Max)) {
                     Tab(selected = selectedTab == tab, onClick = { onTab(tab) }, text = { Text(words.text("page.tabs.$tab")) })
                     if (selectedTab == tab) HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.onSurface)
                 } }

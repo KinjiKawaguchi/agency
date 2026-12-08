@@ -72,7 +72,45 @@ class ChangesTest(unittest.TestCase):
                 self.assertFalse(report.failed)
                 self.assertTrue(report.reversals)
                 self.assertIn('missing area:web', report.warnings[0])
+                self.assertIn('The revert title exempts these findings from failure.', REPORT.render(report))
         self.assertTrue(self.report(head, title='fix: do not revert this').failed)
+
+    def test_the_intended_label_exempts_failure_but_keeps_findings_and_names_who_added_it(self):
+        head = self.commit({'web/value.txt': self.old})
+        report = REPORT.analyse(self.repo, self.base, head, 'fix(web): bring the value back', ('area:web', 'reversal:intended'), marked_by='alice')
+        self.assertFalse(report.failed)
+        self.assertTrue(report.reversals)
+        text = REPORT.render(report)
+        self.assertIn('## PR change report: PASS', text)
+        self.assertIn('Intended: the label <code>&quot;reversal:intended&quot;</code>, added by <code>&quot;alice&quot;</code>', text)
+        self.assertIn('web/value.txt', text)
+        self.assertNotIn('If a line is brought back on purpose', text)
+
+    def test_the_mark_holds_without_a_name_and_says_it_could_not_name_anyone(self):
+        head = self.commit({'web/value.txt': self.old})
+        report = self.report(head, labels=('area:web', 'reversal:intended'))
+        self.assertFalse(report.failed)
+        self.assertIn('added by someone this report could not name', REPORT.render(report))
+
+    def test_an_unmarked_reversal_fails_and_says_how_to_mark_one(self):
+        head = self.commit({'web/value.txt': self.old})
+        for labels in (('area:web',), ('area:web', 'reversal:intended-not'), ('area:web', 'reversal'), ('area:web', 'merge-ready')):
+            with self.subTest(labels=labels):
+                report = self.report(head, labels=labels)
+                self.assertTrue(report.failed)
+                text = REPORT.render(report)
+                self.assertIn('## PR change report: FAIL', text)
+                self.assertIn('If a line is brought back on purpose, add the label <code>&quot;reversal:intended&quot;</code> to the pull request', text)
+                self.assertNotIn('Intended:', text)
+
+    def test_a_name_that_is_not_plain_cannot_inject_the_summary(self):
+        head = self.commit({'web/value.txt': self.old})
+        text = REPORT.render(self.report_marked_by(head, '<b>x</b>\n::error::y'))
+        self.assertNotIn('<b>', text)
+        self.assertNotIn('\n::error::', text)
+
+    def report_marked_by(self, head, name):
+        return REPORT.analyse(self.repo, self.base, head, 'fix: value', ('area:web', 'reversal:intended'), marked_by=name)
 
     def test_old_branch_does_not_revert_main_just_by_being_behind(self):
         self.git('checkout', '-q', self.initial)
@@ -84,6 +122,13 @@ class ChangesTest(unittest.TestCase):
         base = self.commit({'docs/note.md': b'note\n'}, '2026-12-07T12:00:00Z')
         head = self.commit({'web/value.txt': self.old}, '2026-12-07T13:00:00Z')
         self.assertFalse(self.report(head, base=base).failed)
+
+    def test_the_window_is_three_days_by_default(self):
+        # The edit brought back was made 3.5 days before the base: outside three days, inside four.
+        base = self.commit({'docs/note.md': b'note\n'}, '2026-12-06T00:00:00Z')
+        head = self.commit({'web/value.txt': self.old}, '2026-12-06T01:00:00Z')
+        self.assertFalse(self.report(head, base=base).reversals)
+        self.assertTrue(REPORT.analyse(self.repo, base, head, 'fix: value', ('area:web',), days=4).reversals)
 
     def test_recent_merge_compares_its_first_parent(self):
         self.git('checkout', '-qb', 'topic')
@@ -177,7 +222,19 @@ class ChangesTest(unittest.TestCase):
         self.assertIn('FAIL', summary.read_text())
         self.assertIn('web/value.txt', summary.read_text())
 
-    def workflow_report(self, head, base=None):
+    def test_event_with_the_label_and_a_name_passes_and_names_them(self):
+        head = self.commit({'web/value.txt': self.old})
+        event = self.repo / 'event.json'
+        event.write_text(json.dumps({'pull_request': {
+            'base': {'sha': self.base}, 'head': {'sha': head},
+            'title': 'fix: value', 'labels': [{'name': 'area:web'}, {'name': 'reversal:intended'}]}}))
+        summary = self.repo / 'summary.md'
+        result = subprocess.run([sys.executable, str(SCRIPT), '--repo', str(self.repo), '--event', str(event),
+                                 '--marked-by', 'alice', '--summary', str(summary)], capture_output=True)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn('added by <code>&quot;alice&quot;</code>', summary.read_text())
+
+    def workflow_report(self, head, base=None, labels=('area:web',), env=None):
         workflow = SCRIPT.parents[2] / '.github/workflows/pr-changes.yml'
         self.assertIn('jobs:\n  pr-changes:\n', workflow.read_text())
         step = workflow.read_text().split('      - name: Report recent reversals and unlabelled areas\n')[1]
@@ -189,11 +246,53 @@ class ChangesTest(unittest.TestCase):
         event, summary = self.repo / 'event.json', self.repo / 'summary.md'
         event.write_text(json.dumps({'pull_request': {
             'base': {'sha': base or self.base}, 'head': {'sha': head},
-            'title': 'fix: value', 'labels': [{'name': 'area:web'}]}}))
-        result = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', command],
-                                cwd=self.repo, capture_output=True, env={**os.environ,
-                                'GITHUB_EVENT_PATH': str(event), 'GITHUB_STEP_SUMMARY': str(summary)})
+            'title': 'fix: value', 'labels': [{'name': name} for name in labels]}}))
+        # The step reaches only the stand-ins: no home of the caller's, no stdin of the caller's (a socket makes bash read ~/.bashrc).
+        environment = {**os.environ, 'HOME': str(self.repo), 'GITHUB_EVENT_PATH': str(event), 'GITHUB_STEP_SUMMARY': str(summary), **(env or {})}
+        result = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', command], cwd=self.repo, capture_output=True,
+                                stdin=subprocess.DEVNULL, env=environment)
         return result, summary.read_text()
+
+    def stand_in_gh(self, output, status=0):
+        """A `gh` first on PATH that prints `output` (the logins its --jq would give) and records what it was asked."""
+        folder = self.repo / 'bin'
+        folder.mkdir(exist_ok=True)
+        log = self.repo / 'gh.log'
+        (self.repo / 'gh.out').write_text(output)
+        (folder / 'gh').write_text(f'#!/bin/bash\necho "$*" >> "{log}"\ncat "{self.repo / 'gh.out'}"\nexit {status}\n')
+        (folder / 'gh').chmod(0o755)
+        return {'PATH': f'{folder}:{os.environ["PATH"]}', 'GH_TOKEN': 't', 'REPO': 'acme/app', 'PULL': '7'}, log
+
+    def test_workflow_names_the_sender_of_the_label_without_asking_github(self):
+        env, log = self.stand_in_gh('bob\n')
+        result, summary = self.workflow_report(self.commit({'web/value.txt': self.old}), labels=('area:web', 'reversal:intended'),
+                                               env={**env, 'IS_MARKED': 'true', 'SENDER': 'alice'})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('added by <code>&quot;alice&quot;</code>', summary)
+        self.assertFalse(log.exists())
+
+    def test_workflow_names_the_last_one_who_added_the_label_on_another_event(self):
+        env, log = self.stand_in_gh('alice\nbob\n')
+        result, summary = self.workflow_report(self.commit({'web/value.txt': self.old}), labels=('area:web', 'reversal:intended'),
+                                               env={**env, 'IS_MARKED': 'true', 'SENDER': ''})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('added by <code>&quot;bob&quot;</code>', summary)
+        self.assertIn('api --paginate repos/acme/app/issues/7/events', log.read_text())
+
+    def test_workflow_keeps_the_mark_when_the_name_cannot_be_read(self):
+        env, _ = self.stand_in_gh('', status=1)
+        result, summary = self.workflow_report(self.commit({'web/value.txt': self.old}), labels=('area:web', 'reversal:intended'),
+                                               env={**env, 'IS_MARKED': 'true', 'SENDER': ''})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('PASS', summary)
+        self.assertIn('could not name', summary)
+
+    def test_workflow_asks_nothing_and_fails_a_reversal_without_the_label(self):
+        env, log = self.stand_in_gh('alice\n')
+        result, summary = self.workflow_report(self.commit({'web/value.txt': self.old}), env={**env, 'IS_MARKED': 'false', 'SENDER': ''})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('FAIL', summary)
+        self.assertFalse(log.exists())
 
     def test_workflow_makes_reversal_red(self):
         result, summary = self.workflow_report(self.commit({'web/value.txt': self.old}))

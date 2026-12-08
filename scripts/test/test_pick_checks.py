@@ -208,6 +208,25 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected('scripts/ci/rust_test_parts.py'), {'rust', 'e2e', 'repo', 'mutation-python'})
         self.assertEqual(selected('scripts/ci/check-clean-tree.sh'), {'rust', 'web', 'e2e', 'repo', 'mutation-python'})
 
+    def test_a_clients_funding_code_runs_the_check_that_no_client_holds_the_funding_cut(self):
+        for path in ('web/src/funding/projection.ts', 'web/src/units/tabs/budget/Subscriptions.tsx', 'apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift',
+                     'android/inbox/src/main/kotlin/agency/android/organization/budget/FundingModel.kt', 'desktop/crates/app/src/usagewindow.rs',
+                     'web/src/units/Forecast.tsx'):
+            with self.subTest(path):
+                self.assertIn('repo', selected(path))
+        self.assertEqual(selected('web/src/funding/forecast.ts'), {'web', 'e2e', 'mutation', 'repo'})
+
+    def test_every_file_the_funding_check_reads_selects_it(self):
+        spec = importlib.util.spec_from_file_location('check_funding_cut', ROOT / 'scripts' / 'ci' / 'check_funding_cut.py')
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        tracked = subprocess.run(['git', 'ls-files', *guard.CLIENTS], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+        read = [path for path in tracked if guard.is_checked(path)]
+        self.assertTrue(read, 'the check reads no file')
+        for path in read:
+            with self.subTest(path):
+                self.assertIn('repo', selected(path))
+
     def test_the_python_mutants_run_for_no_test_no_shell_script_and_no_script_outside_the_checks(self):
         for path in ('scripts/test/test_pr_result.py', 'scripts/test/ci-scripts.sh', 'scripts/ci/pick-checks.sh', 'scripts/check-bindings.sh', 'scripts/ci/rust-items/src/main.rs',
                      'scripts/ci/sub/other.py', 'web/scripts/mutate-diff.ts', 'desktop/ci/mutants.py'):
@@ -321,7 +340,7 @@ class RulesTest(unittest.TestCase):
 
     def test_the_deciding_line_mutants_run_only_for_the_desktops_code_and_their_scripts(self):
         for path in ('desktop/crates/agency-desktop/src/main.rs', 'desktop/crates/desktop-inbox/tests/explanation.rs', 'desktop/ci/mutants.py',
-                     'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py', 'desktop/ci/decide_mutants.py', 'desktop/ci/mutant_legs.py',
+                     'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py', 'desktop/ci/decide_mutants.py', 'desktop/ci/talk_mutants.py', 'desktop/ci/mutant_legs.py',
                      '.github/workflows/desktop-mutants.yml'):
             with self.subTest(path):
                 self.assertIn('desktop-mutants', selected(path))
