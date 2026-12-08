@@ -85,7 +85,7 @@ fn open(
     let (_, visual) = cx.add_window_view(|window, cx| {
         let read: Read = Arc::new(|| Err(Error::Transport));
         let inbox = cx.new(|cx| InboxView::new(account.clone(), read, Words::English, window, cx));
-        let talk = cx.new(|cx| TalkView::new(account, read_talk, Words::English, cx));
+        let talk = cx.new(|cx| TalkView::new(account, read_talk, Words::English, window, cx));
         let frame = cx.new(|cx| FrameView::new(inbox, talk.clone(), Words::English, cx));
         shown = Some(frame.clone());
         talk_view = Some(talk);

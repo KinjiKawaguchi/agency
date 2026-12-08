@@ -111,7 +111,7 @@ impl AppView {
                     this.show_sign_in(SignInScreen::Expired, window, cx);
                 }),
             );
-        let talk = cx.new(|cx| TalkView::new(account, read_talk, words, cx));
+        let talk = cx.new(|cx| TalkView::new(account, read_talk, words, window, cx));
         let frame = cx.new(|cx| FrameView::new(inbox, talk, words, cx));
         self.shown = Some(frame.into());
         cx.notify();

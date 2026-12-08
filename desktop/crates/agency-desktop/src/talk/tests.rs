@@ -1,0 +1,229 @@
+use super::{TalkRead, TalkView};
+use desktop_client::{
+    Error,
+    talk::{Agent, ConversationList, Custody, TalkWith, UnreadTeam},
+};
+use desktop_inbox::AccountKey;
+use desktop_words::Words;
+use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext, point, px, size};
+use gpui_component::Root;
+use std::sync::{Arc, Mutex};
+
+type Answer = Result<Option<ConversationList>, Error>;
+
+fn agent(team: &str, label: &str, unread: Option<u32>, is_awaiting_reply: bool) -> Agent {
+    Agent {
+        org: "acme".into(),
+        team: team.into(),
+        team_label: team.to_uppercase(),
+        talk_with: TalkWith::new(&label.to_lowercase()).unwrap(),
+        label: label.into(),
+        state: None,
+        org_agent: None,
+        last: None,
+        is_awaiting_reply,
+        unread,
+        takes_custody: vec![Custody::Hardware],
+    }
+}
+
+fn list(agents: Vec<Agent>, unavailable: &[(&str, &str)]) -> Answer {
+    Ok(Some(ConversationList {
+        agents,
+        unavailable: unavailable
+            .iter()
+            .map(|(org, team)| UnreadTeam {
+                org: (*org).into(),
+                team: (*team).into(),
+            })
+            .collect(),
+    }))
+}
+
+struct Harness<'a> {
+    view: Entity<TalkView>,
+    visual: &'a mut VisualTestContext,
+    answer: Arc<Mutex<Answer>>,
+}
+
+impl Harness<'_> {
+    fn is_drawn(&mut self, selector: &'static str) -> bool {
+        self.visual.run_until_parked();
+        self.visual.debug_bounds(selector).is_some()
+    }
+
+    fn click(&mut self, selector: &'static str) {
+        self.visual.run_until_parked();
+        let bounds = self.visual.debug_bounds(selector).expect(selector);
+        self.visual
+            .simulate_click(bounds.center(), Modifiers::default());
+        self.visual.run_until_parked();
+    }
+
+    fn type_in_search(&mut self, text: &'static str) {
+        let search = self
+            .view
+            .read_with(self.visual, |view, _| view.search.clone());
+        self.visual.update(|window, cx| {
+            search.update(cx, |input, cx| input.set_value(text, window, cx));
+        });
+        self.visual.run_until_parked();
+    }
+
+    fn height_of(&mut self, selector: &'static str) -> f32 {
+        self.visual.run_until_parked();
+        self.visual
+            .debug_bounds(selector)
+            .expect(selector)
+            .size
+            .height
+            .into()
+    }
+}
+
+fn open(cx: &mut TestAppContext, first: Answer) -> Harness<'_> {
+    open_with(cx, first, false)
+}
+
+/// `is_unanswered`: the read is cancelled, so that the page is seen as it is while the node has not answered.
+fn open_with(cx: &mut TestAppContext, first: Answer, is_unanswered: bool) -> Harness<'_> {
+    cx.update(gpui_component::init);
+    let answer = Arc::new(Mutex::new(first));
+    let shared = answer.clone();
+    let read: TalkRead = Arc::new(move || shared.lock().unwrap().clone());
+    let account = AccountKey::new("http://127.0.0.1:4711", "alice").unwrap();
+    let mut view = None;
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let talk = cx.new(|cx| TalkView::new(account, read, Words::English, window, cx));
+        if is_unanswered {
+            // The read is dropped before it can answer: the page is seen as it is while the node has not.
+            talk.update(cx, |talk, _| talk.task = None);
+        }
+        view = Some(talk.clone());
+        Root::new(talk, window, cx)
+    });
+    let view = view.unwrap();
+    visual.run_until_parked();
+    Harness {
+        view,
+        visual,
+        answer,
+    }
+}
+
+fn three() -> Answer {
+    list(
+        vec![
+            agent("app", "Lead", Some(2), true),
+            agent("app", "Coder", Some(0), false),
+            agent("web", "Writer", None, false),
+        ],
+        &[],
+    )
+}
+
+#[gpui::test]
+fn a_row_is_drawn_for_each_agent_and_a_badge_only_for_a_count_above_none(cx: &mut TestAppContext) {
+    let mut talk = open(cx, three());
+    assert!(
+        talk.is_drawn("talk-row-0") && talk.is_drawn("talk-row-1") && talk.is_drawn("talk-row-2")
+    );
+    assert!(!talk.is_drawn("talk-row-3"));
+    assert!(talk.is_drawn("talk-row-0-unread"));
+    assert!(!talk.is_drawn("talk-row-1-unread"), "0 is no badge");
+    assert!(!talk.is_drawn("talk-row-2-unread"), "no count is no badge");
+    assert!(talk.is_drawn("talk-counts"));
+    assert!(
+        !talk.is_drawn("talk-unread-total"),
+        "a count the node did not give for every agent"
+    );
+}
+
+#[gpui::test]
+fn the_total_of_new_replies_is_said_when_every_agent_gave_a_count(cx: &mut TestAppContext) {
+    let mut talk = open(
+        cx,
+        list(
+            vec![
+                agent("app", "Lead", Some(2), false),
+                agent("app", "Coder", Some(0), false),
+            ],
+            &[],
+        ),
+    );
+    assert!(talk.is_drawn("talk-unread-total"));
+}
+
+#[gpui::test]
+fn a_node_that_has_no_agent_says_so_only_when_every_team_was_read(cx: &mut TestAppContext) {
+    let mut talk = open(cx, list(vec![], &[]));
+    assert!(talk.is_drawn("talk-empty"));
+    assert!(!talk.is_drawn("talk-missing"));
+    let mut talk = open(cx, list(vec![], &[("acme", "app")]));
+    assert!(talk.is_drawn("talk-missing"));
+    assert!(
+        !talk.is_drawn("talk-empty"),
+        "a team that could not be read is not one with no agent"
+    );
+}
+
+#[gpui::test]
+fn a_failed_read_is_a_failure_with_reading_again_and_no_agent(cx: &mut TestAppContext) {
+    let mut talk = open(cx, Err(Error::Transport));
+    assert!(talk.is_drawn("talk-failed") && talk.is_drawn("talk-read-again"));
+    assert!(!talk.is_drawn("talk-rows"));
+    *talk.answer.lock().unwrap() = three();
+    talk.click("talk-read-again");
+    assert!(talk.is_drawn("talk-rows"));
+}
+
+#[gpui::test]
+fn the_words_typed_narrow_the_rows_and_a_match_of_none_says_so(cx: &mut TestAppContext) {
+    let mut talk = open(cx, three());
+    let all = talk.height_of("talk-rows");
+    talk.type_in_search("lead");
+    assert!(talk.height_of("talk-rows") < all, "one row of three");
+    assert!(talk.is_drawn("talk-remove-query"));
+    assert!(!talk.is_drawn("talk-no-match"));
+    talk.type_in_search("nobody");
+    assert!(talk.is_drawn("talk-no-match"));
+}
+
+#[gpui::test]
+fn a_chosen_team_narrows_the_rows_and_comes_off_by_its_chip(cx: &mut TestAppContext) {
+    let mut talk = open(cx, three());
+    let all = talk.height_of("talk-rows");
+    talk.click("talk-teams-trigger");
+    assert!(talk.is_drawn("talk-choices"));
+    talk.click("talk-team-1");
+    assert!(
+        talk.height_of("talk-rows") < all,
+        "the web team has one agent"
+    );
+    assert!(talk.is_drawn("talk-remove-team-0"));
+    talk.click("talk-remove-team-0");
+    assert_eq!(talk.height_of("talk-rows"), all);
+}
+
+#[gpui::test]
+fn the_filter_is_kept_while_the_list_is_read_again(cx: &mut TestAppContext) {
+    let mut talk = open(cx, three());
+    let all = talk.height_of("talk-rows");
+    talk.type_in_search("lead");
+    talk.view.update(talk.visual, |view, cx| view.refresh(cx));
+    talk.visual.run_until_parked();
+    assert!(talk.height_of("talk-rows") < all);
+}
+
+#[gpui::test]
+fn nothing_is_drawn_of_the_agents_before_the_node_has_answered(cx: &mut TestAppContext) {
+    let mut talk = open_with(cx, three(), true);
+    assert!(talk.visual.debug_bounds("talk-loading").is_some());
+    assert!(talk.visual.debug_bounds("talk-rows").is_none());
+    assert!(talk.visual.debug_bounds("talk-counts").is_none());
+    talk.view.update(talk.visual, |view, cx| view.refresh(cx));
+    assert!(
+        talk.is_drawn("talk-rows"),
+        "and the agents come with the answer"
+    );
+}
