@@ -127,6 +127,9 @@ The checks are `policy-accepted` (the policy facts above, through `qualify`), `p
 A provider is reported as qualified on a machine only when every check passed; a record with a failed or `not-run` check qualifies nothing.
 The record never holds a private scalar, a PIN or an authentication secret, because the run never receives one.
 
+On Windows the run is `cargo run -p desktop-cng --bin qualify -- record.json` (from the `desktop` folder), which makes a key in the platform crypto provider of CNG, reads its implementation type, export policy and UI policy from the key, and asks the person at the keyboard to cancel one prompt and to say, after each signature, whether Windows asked them to confirm it: CNG does not report that itself.
+The key is made with no export or archiving and with the UI policy that forces the highest protection; neither is taken on trust, the run reads both back.
+
 No hardware test or mutant has been run for this documentation change.
 Review must settle the hardware-only choice and the per-operation presence contract; platform qualification then determines which signing adapters can ship.
 The production inbox and dependency migration do not claim those adapters are ready.
