@@ -15,28 +15,32 @@ public enum PushKind: String, CaseIterable, Comparable, Sendable {
     /// An agent's unit key signed a version of an org the owner is the root of (an agent-held delegation): sent only by a node that lists `unitNotices`,
     /// with the node's own words, written from the difference and never from the agent's.
     case unit
+    /// A rule of a unit's plugin is broken: sent only by a node that lists `ruleActions`, in the node's fixed words, which carry the unit's label and never the rule, a
+    /// measure or a limit.
+    case rule
 
     public static func < (left: PushKind, right: PushKind) -> Bool { left.sortOrder < right.sortOrder }
 
     private var sortOrder: Int { Self.allCases.firstIndex(of: self) ?? 0 }
 
-    /// The kind of news this is the push for; none for a reply, a team's node or an agent's change of a unit, which make no banner of their own yet.
+    /// The kind of news this is the push for; none for a reply, a team's node, an agent's change of a unit or a broken rule, which make no banner of their own yet.
     public var eventKind: EventKind? {
         switch self {
         case .request: .request
         case .device: .device
         case .decision: .decision
-        case .reply, .teamNode, .unit: nil
+        case .reply, .teamNode, .unit, .rule: nil
         }
     }
 
     /// Whether the node sends this kind: a reply only when it lists `agentMessages`, a team's node only when it lists `teamNodeNotices`, an agent's change of a
-    /// unit only when it lists `unitNotices`, since an older node refuses a kind it does not know (400) and a registration is never made for what the node cannot send.
+    /// unit only when it lists `unitNotices`, a broken rule only when it lists `ruleActions`, since an older node refuses a kind it does not know (400) and a registration is never made for what the node cannot send.
     public func isOffered(by about: About?) -> Bool {
         switch self {
         case .reply: about?.has(.agentMessages) == true
         case .teamNode: about?.has(.teamNodeNotices) == true
         case .unit: about?.has(.unitNotices) == true
+        case .rule: about?.has(.ruleActions) == true
         case .request, .device, .decision: true
         }
     }

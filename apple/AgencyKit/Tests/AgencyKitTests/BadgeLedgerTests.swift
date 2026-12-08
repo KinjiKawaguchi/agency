@@ -95,3 +95,49 @@ struct BadgeLedgerTests {
         #expect(BadgeFromPush.badge(userInfo: payload(node: a), pushBadge: 2, file: BadgeLedgerFile(directory: directory)) == nil)
     }
 }
+
+@Suite("A push of a broken rule leaves the alert to the system and keeps nothing but the badge")
+struct RulePushLeftAloneTests {
+    private let node = "02ae509c6b20999646d3c600687ee1bf"
+    private let rulePayload: [AnyHashable: Any] = [
+        "aps": ["badge": 4, "alert": ["loc-key": "PUSH_RULE_BROKEN_HIDDEN"]],
+        "agency": ["type": "rule", "org": "acme", "unit": "dev", "plugin": "spend", "node": "02ae509c6b20999646d3c600687ee1bf"],
+    ]
+
+    @Test("the extension's decision for it is the badge alone: the ledger holds the node's count and nothing else is written")
+    func onlyTheBadge() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("rule-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = BadgeLedgerFile(directory: directory)
+        file.update { $0.activating([node]) }
+        let before = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(PushNotice.body(userInfo: rulePayload, language: "ja", timeZone: .current) == nil, "the system words the alert from loc-key and loc-args")
+        #expect(BadgeFromPush.badge(userInfo: rulePayload, pushBadge: 4, file: file) == 4)
+        #expect(file.load().counts == [node: 4])
+        let after = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(Set(after) == Set(before), "no file of a title, a label or a history is made")
+    }
+
+    @Test("the extension writes no log and keeps nothing but the ledger")
+    func noLogNoCache() throws {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        let text = try String(contentsOf: url.appendingPathComponent("NotificationService/NotificationService.swift"), encoding: .utf8)
+        let code = text.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
+        for word in ["UserDefaults", "NSLog", "print(", "Logger", "os_log", "FileManager", "userInfo["] {
+            #expect(!code.contains(word), Comment(rawValue: "the extension names \(word)"))
+        }
+    }
+
+    @Test("the arm of the link for a rule reads the org and the unit and no other key")
+    func theArmReadsTwoKeys() throws {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        let text = try String(contentsOf: url.appendingPathComponent("AgencyKit/Sources/AgencyKit/Push/NotificationLink.swift"), encoding: .utf8)
+        let start = try #require(text.range(of: #"type == "rule""#)), end = try #require(text.range(of: #"type == "reply""#))
+        let arm = String(text[start.upperBound..<end.lowerBound]).split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
+        #expect(arm.components(separatedBy: #"keys[""#).count - 1 == 2)
+        #expect(arm.contains(#"keys["org"]"#) && arm.contains(#"keys["unit"]"#))
+    }
+}
