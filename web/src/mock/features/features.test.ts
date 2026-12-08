@@ -178,6 +178,12 @@ describe('the push features of the mock node', () => {
     expect((await subscribe({ webPush: true, unitNotices: true }, body)).answer?.status).toBe(200)
   })
 
+  it('takes the kind rule only for a node with ruleActions', async () => {
+    const body = input({ events: ['request', 'rule'] })
+    expect((await subscribe({ webPush: true, unitNotices: true }, body)).answer?.status).toBe(400)
+    expect((await subscribe({ webPush: true, ruleActions: true }, body)).answer?.status).toBe(200)
+  })
+
   it('says every registration was refused by its push service when it is asked to, and not otherwise', async () => {
     expect(((await (await subscribe({ webPush: true, webPushFailing: true }, input())).answer?.json()) as { lastFailure?: unknown }).lastFailure).toBeDefined()
     expect(((await (await subscribe({ webPush: true }, input())).answer?.json()) as { lastFailure?: unknown }).lastFailure).toBeUndefined()
