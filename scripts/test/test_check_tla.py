@@ -72,10 +72,12 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
                 result = check_tla.main()
             return result, failures(printed.getvalue())
 
-    def test_every_android_configuration_is_checked(self):
-        # A model left out of MODELS is never run, and its absence reads as a pass.
+    def test_every_configuration_of_spec_is_checked(self):
+        # A model left out of MODELS is never run, and its absence reads as a pass (spec/desktop-deciding was one for months).
         listed = {check_tla.SPEC_ROOT / directory / f"{config}.cfg" for directory, _, config in check_tla.MODELS}
-        self.assertEqual(set(check_tla.SPEC_ROOT.glob("android-*/**/*.cfg")) - listed, set())
+        found = set(check_tla.SPEC_ROOT.glob("**/*.cfg"))
+        self.assertEqual(found - listed, set(), "a configuration under spec/ that check_tla.py MODELS does not list")
+        self.assertEqual(listed - found, set(), "a line of MODELS that names no configuration under spec/")
 
     def test_the_configs_as_they_are_pass(self):
         self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text), (0, []))
