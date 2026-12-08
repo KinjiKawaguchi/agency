@@ -3,6 +3,27 @@ use crate::Words;
 
 #[rustfmt::skip]
 impl Words {
+    pub const fn nav_label(self) -> &'static str {
+        match self {
+            Self::English => "Main menu",
+            Self::Japanese => "メインメニュー",
+        }
+    }
+
+    pub const fn nav_inbox(self) -> &'static str {
+        match self {
+            Self::English => "Inbox",
+            Self::Japanese => "インボックス",
+        }
+    }
+
+    pub const fn nav_talk(self) -> &'static str {
+        match self {
+            Self::English => "Talk",
+            Self::Japanese => "会話",
+        }
+    }
+
     pub const fn talk_title(self) -> &'static str {
         match self {
             Self::English => "Agents you can talk to",

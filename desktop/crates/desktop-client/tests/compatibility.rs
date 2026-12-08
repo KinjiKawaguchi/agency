@@ -150,7 +150,7 @@ fn absent_and_unknown_discovery_fields_never_invent_an_update_requirement() {
 #[test]
 fn failed_admission_invalid_json_and_server_errors_are_not_missing_discovery() {
     for (status, body, expected) in [
-        (401, "private response", Error::NotAdmitted),
+        (401, "private response", Error::SignInNotTaken),
         (403, "private response", Error::NotAdmitted),
         (302, "", Error::Redirect),
         (500, "private response", Error::Rejected(500)),
