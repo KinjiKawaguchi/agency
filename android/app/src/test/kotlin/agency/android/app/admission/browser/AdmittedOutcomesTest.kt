@@ -40,6 +40,16 @@ class AdmittedOutcomesTest {
         }
     }
 
+    @Test fun aReaderTakenBeforeAReplacementOrADisconnectHandsOutNoReaderOfTheNumbers() {
+        for (disconnect in listOf(true, false)) {
+            val f = Fixture()
+            val stale = f.active.organizations()
+            if (disconnect) f.lifecycle.forget(f.address) else f.active.restore(f.node())
+            assertEquals(Failure.NOT_ADMITTED, assertThrows(NodeFailure::class.java) { stale.outcomes }.reason)
+            assertEquals(0, f.calls)
+        }
+    }
+
     @Test fun theAskReachesTheSourceAsItWasMade() {
         val f = Fixture()
         f.active.organizations().outcomes!!.org("acme", 30)
