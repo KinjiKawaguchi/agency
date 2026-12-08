@@ -8,7 +8,7 @@ use desktop_client::{
 use desktop_inbox::AccountKey;
 use desktop_inbox::Failure;
 use desktop_words::Words;
-use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{AppContext, Entity, Focusable, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::Root;
 use std::sync::{Arc, Mutex};
 
@@ -322,4 +322,20 @@ fn each_failure_has_its_own_words_in_each_language() {
         failure_line(Words::English, Failure::Refused),
         "The node did not give the answer."
     );
+}
+
+#[gpui::test]
+fn the_search_takes_no_more_than_160_characters(cx: &mut TestAppContext) {
+    let mut talk = open(cx, three());
+    let search = talk
+        .view
+        .read_with(talk.visual, |view, _| view.search.clone());
+    talk.visual
+        .update(|window, cx| window.focus(&search.read(cx).focus_handle(cx)));
+    talk.visual.simulate_input(&"a".repeat(159));
+    assert_eq!(talk.query().chars().count(), 159);
+    talk.visual.simulate_input("a");
+    assert_eq!(talk.query().chars().count(), 160, "the last one it takes");
+    talk.visual.simulate_input("a");
+    assert_eq!(talk.query().chars().count(), 160, "one more is not taken");
 }
