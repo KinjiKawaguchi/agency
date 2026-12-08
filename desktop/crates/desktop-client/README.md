@@ -1,6 +1,6 @@
 # Desktop Client API reads
 
-This unpublished crate prepares the production inbox's read boundary. It has no GPUI dependency, device key, signing code or write route; of the sign-in, it holds the whole flow up to a kept token (below), with the browser and the secret store behind ports. The app does not call it yet: the operating system's secret store and the screens are the next parts of #2139.
+This unpublished crate prepares the production inbox's read boundary. It has no GPUI dependency, device key or signing code, and two write routes, both of talk (below); of the sign-in, it holds the whole flow up to a kept token (below), with the browser and the secret store behind ports. The app does not call it yet: the operating system's secret store and the screens are the next parts of #2139.
 
 `ReadClient::inbox` reads `/api/about`, checks the Client API range and the matching Windows or Linux `oldestApp` floor, and then reads `/api/me` and each listed team's view. An understood incompatibility returns `UpdateApp` or `UpdateNode` before any inbox read. A request keeps its `explanation` only when `/api/about` lists `richRequests`, as the web draws it only then; from any other node, or one without `/api/about`, the request is its `context`. The app maps these outcomes to the update notice from the glossary, before showing the inbox. Diagnostic error text is not a translation catalog.
 
@@ -43,3 +43,27 @@ Any presence of `guest`, including null or an unknown shape, removes owner-only 
 Build and test this desktop workspace only in hosted Linux and Windows CI. Tests read `testdata/client` and `testdata/about.sample.json`, exercise every header and startup gate, and use owned loopback fixture servers in the test port range. Servers stop when their tests finish; no data directory or credentials are needed.
 
 `ci/client_mutants.py` removes or changes the startup gate, API/floor checks, identity headers, redirect/deadline/size/port limits, team identity, viewer filtering, guest suppression, required arrays and replica metadata, and the sign-in's random values, challenge, hidden `Debug`, bound address, callback path, method, state and code checks and its bounded wait. CI requires the corresponding named test assertion to fail and retains each log. These checks establish the read boundary, not a completed inbox screen or native IME/accessibility qualification.
+
+## Writes of talk
+
+`ReadClient::post_message` posts a signed message and `ReadClient::mark_read` moves a conversation's read mark. Both go through `WriteTransport`, which every read transport also is: the same token, identity headers, deadline, refusal of a redirect and limit on the answer as a read. The body of a message is the bytes the caller gives, sent as they are: a node takes a copy as the same message only when it is the same bytes. Each answer is one case of its type, and an answer carries only the node's own words (made printable, cut to 300 characters), never a token, a key or the request's text.
+
+| Status of a message's post | Answer |
+| --- | --- |
+| 202 `{"outcome":"queued"}`, 200 `{"outcome":"delivered"}` | `Taken`. Neither says the agent has read it. A success whose body does not agree with its status is `NotAnswering`: the message may have been kept. |
+| 401 | Told apart by a read of `/api/me` with the same sign-in: it reads, so the node does not take the message as signed by a device of the account (`DeviceNotAccepted`: a removed device, or a key the account does not list); it does not, so the sign-in is gone (`SignInGone`). A read that cannot say is `NotAnswering`. No other status costs a read. |
+| a redirect | `SignInGone` (the access in front of the node asks to sign in). |
+| 403 | `NotAccount`. |
+| 503, 429 | `Busy`, with the whole seconds of `Retry-After` (at most an hour; a date is no wait). |
+| 400, 404, 409, any other 4xx | `Refused`, with the node's reason when it gave one: that message is dead, whatever its id. |
+| 5xx, no answer | `NotAnswering`. |
+
+| Status of a read mark's post | Answer |
+| --- | --- |
+| 200 `{"unread":n}` | `Marked`; any other body is `Failed`. |
+| 403 | `Refused`: the account's marks end. Only a 403. |
+| 404 | `NotHeld`. |
+| 401, a redirect | `SignInGone`: the sign-in only, nothing is refused. |
+| anything else, no answer | `Failed`. |
+
+The entry of a mark is one to 200 characters with no control character (what the node takes); another is `InvalidRequest` and nothing is posted.

@@ -6,6 +6,8 @@ pub enum Error {
     InvalidAddress,
     InvalidIdentity,
     InvalidPath,
+    /// A write the app was asked to make that the node would not take as written (a read mark of an entry that cannot be one).
+    InvalidRequest,
     InvalidResponse,
     ResponseTooLarge,
     /// The node refused the account (403): what it asked is not the account's.
@@ -28,6 +30,7 @@ impl fmt::Display for Error {
             Self::InvalidAddress => "The node address is not valid.",
             Self::InvalidIdentity => "The app release identity is not valid.",
             Self::InvalidPath => "The node identifier is not valid.",
+            Self::InvalidRequest => "The request is not valid.",
             Self::InvalidResponse => "The node answer could not be read.",
             Self::ResponseTooLarge => "The node answer is too large.",
             Self::NotAdmitted => "The node did not admit the app.",

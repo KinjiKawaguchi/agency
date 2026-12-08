@@ -3,7 +3,10 @@
 //! no longer accepted, which the app reads as signed out.
 use crate::{
     ClientIdentity, Error, NodeOrigin, Result,
-    transport::{ReadResponse, ReadRoute, ReadTransport, read},
+    transport::{
+        ReadResponse, ReadRoute, ReadTransport, WriteResponse, WriteRoute, WriteTransport, read,
+        write,
+    },
 };
 use reqwest::{blocking::Client, header::HeaderValue, redirect::Policy};
 use std::{fmt, time::Duration};
@@ -97,6 +100,26 @@ impl ReadTransport for SignedInTransport {
             .get(url)
             .header(TOKEN_HEADER, self.token.0.clone());
         read(request, self.timeout, identity)
+    }
+}
+
+impl WriteTransport for SignedInTransport {
+    fn post(
+        &self,
+        route: &WriteRoute,
+        body: &[u8],
+        identity: &ClientIdentity,
+    ) -> Result<WriteResponse> {
+        let url = self
+            .origin
+            .url()
+            .join(&route.path()?)
+            .map_err(|_| Error::InvalidPath)?;
+        let request = self
+            .client
+            .post(url)
+            .header(TOKEN_HEADER, self.token.0.clone());
+        write(request, body, self.timeout, identity)
     }
 }
 

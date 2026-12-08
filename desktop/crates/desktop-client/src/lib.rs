@@ -1,4 +1,4 @@
-//! Read-only desktop Client API boundary. No device keys, signing or sign-in flow.
+//! The desktop Client API boundary: reads, and the two writes of talk (a signed message and a read mark). No device keys, signing or sign-in flow.
 mod about;
 mod error;
 mod identity;
@@ -18,11 +18,15 @@ pub use printable::{printable, printable_text};
 pub use signed_in::{MAX_TOKEN_BYTES, SignedInTransport, TOKEN_HEADER, Token};
 pub use transport::{
     DevelopmentTransport, MAX_RESPONSE_BYTES, ReadResponse, ReadRoute, ReadTransport,
+    WriteResponse, WriteRoute, WriteTransport,
 };
 
 use inbox::{FailedTeam, InboxSnapshot, Me, TeamSnapshot};
 use printable::made_printable;
-use talk::{Conversation, ConversationList, TalkWith};
+use talk::{
+    Conversation, ConversationList, MessageAnswer, ReadMarkAnswer, TalkWith, message_answer,
+    read_mark_answer, read_mark_body,
+};
 
 /// The capability under which a node gives requests their explanation (protocol.md, "Rich requests").
 const RICH_REQUESTS: &str = "richRequests";
@@ -183,5 +187,68 @@ fn accepted(response: ReadResponse) -> Result<Vec<u8>> {
         401 => Err(Error::SignInNotTaken),
         403 => Err(Error::NotAdmitted),
         status => Err(Error::Rejected(status)),
+    }
+}
+
+/// The two writes of talk. They go to the home node with the sign-in the reads carry, and each answer is one of the
+/// cases of its type: what the app does next is chosen from them, never from a status.
+impl<T: ReadTransport + WriteTransport> ReadClient<T> {
+    /// Posts the signed message `body` (`SignedMessageInput` as JSON), byte for byte, to the team's messages. A 401 is
+    /// told apart by a read of `/api/me` with the same sign-in: it reads, so the node does not take the message as
+    /// signed by a device of the account (`DeviceNotAccepted`); it does not, so the sign-in is gone. A transport that
+    /// fails is an answer that did not come (`NotAnswering`), and so is a read that cannot say.
+    pub fn post_message(&self, org: &str, team: &str, body: &[u8]) -> Result<MessageAnswer> {
+        let route = WriteRoute::Message {
+            org: org.to_owned(),
+            team: team.to_owned(),
+        };
+        let response = match self.post(&route, body) {
+            Ok(response) => response,
+            Err(Error::Transport) => return Ok(MessageAnswer::NotAnswering),
+            Err(Error::Redirect) => return Ok(MessageAnswer::SignInGone),
+            Err(error) => return Err(error),
+        };
+        Ok(message_answer(
+            response.status,
+            &response.body,
+            response.retry_after.as_deref(),
+            || match self.me() {
+                Ok(_) => Some(true),
+                Err(Error::SignInNotTaken | Error::Redirect) => Some(false),
+                Err(_) => None,
+            },
+        ))
+    }
+
+    /// Tells the node that the conversation was shown through the entry `through` (an entry of the conversation the
+    /// screen drew). The node moves the mark forward only.
+    pub fn mark_read(
+        &self,
+        org: &str,
+        team: &str,
+        talk_with: &TalkWith,
+        through: &str,
+    ) -> Result<ReadMarkAnswer> {
+        let route = WriteRoute::ReadMark {
+            org: org.to_owned(),
+            team: team.to_owned(),
+            target: talk_with.clone(),
+        };
+        let body = read_mark_body(through)?;
+        match self.post(&route, &body) {
+            Ok(response) => Ok(read_mark_answer(response.status, &response.body)),
+            Err(Error::Transport) => Ok(ReadMarkAnswer::Failed),
+            Err(Error::Redirect) => Ok(ReadMarkAnswer::SignInGone),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn post(&self, route: &WriteRoute, body: &[u8]) -> Result<WriteResponse> {
+        route.path()?;
+        let response = self.transport.post(route, body, &self.identity)?;
+        if response.body.len() > MAX_RESPONSE_BYTES {
+            return Err(Error::ResponseTooLarge);
+        }
+        Ok(response)
     }
 }

@@ -5,6 +5,7 @@ pub mod server;
 
 use desktop_client::{
     ClientIdentity, Error, ReadClient, ReadResponse, ReadRoute, ReadTransport, Result,
+    WriteResponse, WriteRoute, WriteTransport,
 };
 use std::{
     collections::BTreeMap,
@@ -38,11 +39,15 @@ pub const REPLICA: &str = include_str!(concat!(
 pub const TEAM_PATH: &str = "/api/orgs/acme/teams/app/view";
 
 type Calls = Arc<Mutex<Vec<(String, String)>>>;
+type Posts = Arc<Mutex<Vec<(String, Vec<u8>)>>>;
 
 #[derive(Clone)]
 pub struct FixtureTransport {
     responses: BTreeMap<String, (u16, Vec<u8>)>,
+    waits: BTreeMap<String, String>,
+    errors: BTreeMap<String, Error>,
     calls: Calls,
+    posts: Posts,
 }
 
 impl FixtureTransport {
@@ -52,7 +57,10 @@ impl FixtureTransport {
                 .into_iter()
                 .map(|(path, body)| (path.to_owned(), (200, body.as_bytes().to_vec())))
                 .collect(),
+            waits: BTreeMap::new(),
+            errors: BTreeMap::new(),
             calls: Arc::new(Mutex::new(Vec::new())),
+            posts: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -63,8 +71,40 @@ impl FixtureTransport {
                 .into_iter()
                 .chain([(path.to_owned(), (status, body.as_ref().to_vec()))])
                 .collect(),
+            waits: self.waits,
+            errors: self.errors,
             calls: self.calls,
+            posts: self.posts,
         }
+    }
+
+    /// The `Retry-After` the node gives with its answer to `path`, as it is written.
+    pub fn waiting(self, path: &str, retry_after: &str) -> Self {
+        Self {
+            waits: self
+                .waits
+                .into_iter()
+                .chain([(path.to_owned(), retry_after.to_owned())])
+                .collect(),
+            ..self
+        }
+    }
+
+    /// The transport fails with `error` for `path`, before the node answers.
+    pub fn failing(self, path: &str, error: Error) -> Self {
+        Self {
+            errors: self
+                .errors
+                .into_iter()
+                .chain([(path.to_owned(), error)])
+                .collect(),
+            ..self
+        }
+    }
+
+    /// What was posted, in order: the path and the bytes.
+    pub fn posts(&self) -> Vec<(String, Vec<u8>)> {
+        self.posts.lock().unwrap().clone()
     }
 
     pub fn client(&self) -> ReadClient<Self> {
@@ -86,10 +126,41 @@ impl ReadTransport for FixtureTransport {
             .lock()
             .unwrap()
             .push((path.clone(), identity.header()));
+        if let Some(error) = self.errors.get(&path) {
+            return Err(*error);
+        }
         let (status, body) = self.responses.get(&path).ok_or(Error::Transport)?;
         Ok(ReadResponse {
             status: *status,
             body: body.clone(),
+        })
+    }
+}
+
+impl WriteTransport for FixtureTransport {
+    fn post(
+        &self,
+        route: &WriteRoute,
+        body: &[u8],
+        identity: &ClientIdentity,
+    ) -> Result<WriteResponse> {
+        let path = route.path()?;
+        self.calls
+            .lock()
+            .unwrap()
+            .push((path.clone(), identity.header()));
+        self.posts
+            .lock()
+            .unwrap()
+            .push((path.clone(), body.to_vec()));
+        if let Some(error) = self.errors.get(&path) {
+            return Err(*error);
+        }
+        let (status, answer) = self.responses.get(&path).ok_or(Error::Transport)?;
+        Ok(WriteResponse {
+            status: *status,
+            body: answer.clone(),
+            retry_after: self.waits.get(&path).cloned(),
         })
     }
 }
