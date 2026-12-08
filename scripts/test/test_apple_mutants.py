@@ -141,6 +141,10 @@ class Exercising(unittest.TestCase):
         text = 'struct ATests {}\nstruct BTests {}\nstruct CTests { let s = DevicesStore() }\nstruct DTests {}\n'
         self.assertEqual(AM.suites_exercising(STORE, {f'{TESTS}/X.swift': text}), ['CTests'])
 
+    def test_the_one_before_the_last_suite_does_not_take_the_mention_of_the_last(self) -> None:
+        text = 'struct ATests {}\nstruct BTests { let s = DevicesStore() }\n'
+        self.assertEqual(AM.suites_exercising(STORE, {f'{TESTS}/X.swift': text}), ['BTests'])
+
     def test_no_more_than_the_cap_is_kept(self) -> None:
         text = ''.join(f'struct S{index:02d}Tests {{ let s = DevicesStore() }}\n' for index in range(AM.MAX_SUITES + 5))
         self.assertEqual(len(AM.suites_exercising(STORE, {f'{TESTS}/X.swift': text})), AM.MAX_SUITES)
