@@ -1,0 +1,417 @@
+"""scripts/ci/apple_mutants.py: which Swift files of the Apple package a change judges and by which suites, what Muter's report becomes, and the run (agency#3670)."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts' / 'ci'))
+
+import apple_mutants as AM  # noqa: E402
+
+SRC = 'apple/AgencyKit/Sources/AgencyModel'
+TESTS = 'apple/AgencyKit/Tests/AgencyModelTests'
+
+
+def declared(*names: str) -> dict[str, list[str]]:
+    return {f'{TESTS}/{name}Tests.swift': [f'{name}Tests'] for name in names}
+
+
+def operator(path: str, line: int, outcome: str, what: str = 'changed > to <') -> dict:
+    return {'mutationSnapshot': {'description': what}, 'mutationPoint': {'filePath': path, 'position': {'line': line}}, 'testSuiteOutcome': outcome}
+
+
+COPY = '/work/AgencyKit_mutated/Sources/AgencyModel/Funding/WindowForecast.swift'
+REPORT = {'fileReports': [
+    {'fileName': 'WindowForecast.swift', 'appliedOperators': [
+        operator(COPY, 41, 'failed'), operator(COPY, 55, 'passed', 'changed == to !='), operator(COPY, 56, 'buildError'), operator(COPY, 57, 'buildError'),
+        operator(COPY, 58, 'timeout')]},
+    {'fileName': 'NodeClient.swift', 'appliedOperators': [operator('', 0, 'noCoverage')]},
+]}
+
+
+class Suites(unittest.TestCase):
+    def test_each_declaration_of_a_type_named_tests_is_a_suite(self) -> None:
+        text = ('import Testing\n\n@Suite("x")\nstruct WindowForecastTests {\n}\n\nfinal class StoreTests: XCTestCase {}\n'
+                'private enum ParseTests {}\n    public struct NestedTests {}\nclass PlainTests {}\ninternal final class OtherTests {}\n')
+        self.assertEqual(AM.declared_suites(text), ['WindowForecastTests', 'StoreTests', 'ParseTests', 'NestedTests', 'PlainTests', 'OtherTests'])
+
+    def test_a_type_whose_name_does_not_end_in_tests_is_not_a_suite(self) -> None:
+        self.assertEqual(AM.declared_suites('struct Helper {}\nstruct TestsOfThat {}\nlet x = "struct FakeTests"\nextension Foo { struct InnerThings {} }\n'), [])
+
+    def test_a_suite_declared_twice_is_named_once_in_the_order_of_the_file(self) -> None:
+        self.assertEqual(AM.declared_suites('struct BTests {}\nstruct ATests {}\nstruct BTests {}\n'), ['BTests', 'ATests'])
+
+
+class Plan(unittest.TestCase):
+    def test_a_changed_source_is_judged_by_the_suite_that_carries_its_name(self) -> None:
+        plan = AM.plan_of([f'{SRC}/Funding/WindowForecast.swift'], declared('WindowForecast', 'Other'))
+        self.assertEqual(plan, AM.Plan(['Sources/AgencyModel/Funding/WindowForecast.swift'], ['WindowForecastTests'], []))
+
+    def test_a_source_with_no_suite_of_its_name_is_not_judged_and_says_why(self) -> None:
+        plan = AM.plan_of([f'{SRC}/Funding/WindowForecast.swift', f'{SRC}/Funding/Lonely.swift'], declared('WindowForecast'))
+        self.assertEqual(plan.files, ['Sources/AgencyModel/Funding/WindowForecast.swift'])
+        self.assertEqual(plan.not_judged, [{'file': 'Sources/AgencyModel/Funding/Lonely.swift', 'reason': 'no suite named LonelyTests, and no test file changed'}])
+
+    def test_the_suite_must_be_declared_by_a_test_file_of_the_package(self) -> None:
+        plan = AM.plan_of([f'{SRC}/Foo.swift'], {'apple/AgencyKit/Sources/AgencyModel/FooTests.swift': ['FooTests']})
+        self.assertEqual(plan.files, ['Sources/AgencyModel/Foo.swift'])
+        self.assertEqual(AM.plan_of([f'{SRC}/Foo.swift'], {}).files, [])
+
+    def test_only_swift_sources_of_the_package_are_judged(self) -> None:
+        changed = [f'{TESTS}/FooTests.swift', 'apple/App/Foo.swift', f'{SRC}/Foo.m', 'web/src/Foo.swift', 'apple/AgencyKitX/Sources/Foo.swift', 'docs/apple.md',
+                   'apple/AgencyKit/Package.swift', 'x/apple/AgencyKit/Sources/Foo.swift']
+        self.assertEqual(AM.plan_of(changed, declared('Foo')), AM.Plan([], ['FooTests'], []))
+
+    def test_a_source_directly_under_sources_is_judged(self) -> None:
+        self.assertEqual(AM.plan_of(['apple/AgencyKit/Sources/Foo.swift'], declared('Foo')).files, ['Sources/Foo.swift'])
+
+    def test_a_source_with_no_suite_of_its_name_is_judged_by_the_suites_of_the_test_files_the_change_touches(self) -> None:
+        declared_by_file = {**declared('Foo'), f'{TESTS}/Extra.swift': ['ExtraTests']}
+        plan = AM.plan_of([f'{SRC}/Lonely.swift', f'{SRC}/Foo.swift', f'{TESTS}/Extra.swift'], declared_by_file)
+        self.assertEqual(plan, AM.Plan(['Sources/AgencyModel/Foo.swift', 'Sources/AgencyModel/Lonely.swift'], ['ExtraTests', 'FooTests'], []))
+
+    def test_a_changed_test_file_that_declares_no_suite_leaves_a_source_with_no_suite_not_judged(self) -> None:
+        plan = AM.plan_of([f'{SRC}/Lonely.swift', f'{TESTS}/Helper.swift'], {f'{TESTS}/Helper.swift': []})
+        self.assertEqual(plan, AM.Plan([], [], [{'file': 'Sources/AgencyModel/Lonely.swift', 'reason': 'no suite named LonelyTests, and no test file changed'}]))
+
+    def test_the_cap_applies_to_a_source_judged_by_the_touched_suites(self) -> None:
+        names = [f'F{index:02d}' for index in range(AM.MAX_FILES + 1)]
+        plan = AM.plan_of([f'{SRC}/{name}.swift' for name in names] + [f'{TESTS}/Extra.swift'], {f'{TESTS}/Extra.swift': ['ExtraTests']})
+        self.assertEqual(len(plan.files), AM.MAX_FILES)
+        self.assertEqual(plan.not_judged, [{'file': f'Sources/AgencyModel/{names[-1]}.swift', 'reason': f'over the {AM.MAX_FILES} files a run judges'}])
+        self.assertEqual(plan.suites, ['ExtraTests'])
+
+    def test_the_suites_a_changed_test_file_declares_are_added(self) -> None:
+        declared_by_file = {**declared('Foo'), f'{TESTS}/Extra.swift': ['ExtraTests', 'MoreTests'], f'{TESTS}/Unchanged.swift': ['UnchangedTests']}
+        plan = AM.plan_of([f'{SRC}/Foo.swift', f'{TESTS}/Extra.swift'], declared_by_file)
+        self.assertEqual(plan.suites, ['ExtraTests', 'FooTests', 'MoreTests'])
+
+    def test_a_changed_test_file_the_package_does_not_hold_adds_nothing(self) -> None:
+        self.assertEqual(AM.plan_of([f'{TESTS}/Gone.swift'], {}), AM.Plan([], [], []))
+
+    def test_the_files_are_taken_in_order_and_the_ones_over_the_cap_are_named(self) -> None:
+        names = [f'F{index:02d}' for index in range(AM.MAX_FILES + 2)]
+        plan = AM.plan_of([f'{SRC}/{name}.swift' for name in reversed(names)], declared(*names))
+        self.assertEqual(plan.files, [f'Sources/AgencyModel/{name}.swift' for name in names[:AM.MAX_FILES]])
+        self.assertEqual([one['file'] for one in plan.not_judged], [f'Sources/AgencyModel/{name}.swift' for name in names[AM.MAX_FILES:]])
+        self.assertEqual({one['reason'] for one in plan.not_judged}, {f'over the {AM.MAX_FILES} files a run judges'})
+        self.assertEqual(plan.suites, sorted(f'{name}Tests' for name in names[:AM.MAX_FILES]))
+
+    def test_exactly_the_cap_is_judged_whole(self) -> None:
+        names = [f'F{index:02d}' for index in range(AM.MAX_FILES)]
+        plan = AM.plan_of([f'{SRC}/{name}.swift' for name in names], declared(*names))
+        self.assertEqual((len(plan.files), plan.not_judged), (AM.MAX_FILES, []))
+
+
+class Report(unittest.TestCase):
+    def test_the_counts_and_the_survivors_of_a_report(self) -> None:
+        self.assertEqual(AM.summarize(REPORT), {
+            'mutants': 5, 'caught': 1, 'survived': 1, 'otherOutcomes': {'buildError': 2, 'timeout': 1},
+            'survivors': [{'file': 'Sources/AgencyModel/Funding/WindowForecast.swift', 'line': 55, 'mutant': 'changed == to !='}]})
+
+    def test_an_entry_with_no_file_path_is_no_mutant(self) -> None:
+        counts = AM.summarize({'fileReports': [{'appliedOperators': [operator('', 0, 'noCoverage'), operator('', 0, 'passed')]}]})
+        self.assertEqual((counts['mutants'], counts['survived'], counts['otherOutcomes']), (0, 0, {}))
+
+    def test_an_empty_report_has_no_mutants(self) -> None:
+        self.assertEqual(AM.summarize({}), {'mutants': 0, 'caught': 0, 'survived': 0, 'otherOutcomes': {}, 'survivors': []})
+        self.assertEqual(AM.summarize({'fileReports': [{'fileName': 'A.swift'}]})['mutants'], 0)
+
+    def test_a_path_is_cut_at_the_first_copy_directory(self) -> None:
+        self.assertEqual(AM.source_of('/a_mutated/Sources/b_mutated/C.swift'), 'Sources/b_mutated/C.swift')
+
+    def test_a_path_is_given_in_the_package_and_one_without_the_copy_is_left_as_it_is(self) -> None:
+        self.assertEqual(AM.source_of('/a/b/AgencyKit_mutated/Sources/X/Y.swift'), 'Sources/X/Y.swift')
+        self.assertEqual(AM.source_of('Sources/X/Y.swift'), 'Sources/X/Y.swift')
+
+
+class Result(unittest.TestCase):
+    PLAN = AM.Plan(['Sources/A.swift', 'Sources/B.swift'], ['ATests', 'BTests'], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'}])
+
+    def test_a_run_that_ended_names_its_files_and_counts(self) -> None:
+        result = AM.result_of(self.PLAN, REPORT, 150, False, None)
+        self.assertEqual(result['judged'], ['Sources/A.swift', 'Sources/B.swift'])
+        self.assertEqual(result['suites'], ['ATests', 'BTests'])
+        self.assertEqual(result['notJudged'], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'}])
+        self.assertEqual((result['mutants'], result['caught'], result['survived'], result['seconds'], result['limitReached'], result['error']), (5, 1, 1, 150, False, None))
+        self.assertEqual(result['survivors'][0]['line'], 55)
+
+    def test_a_run_that_hit_the_limit_names_every_judged_file_as_not_judged(self) -> None:
+        result = AM.result_of(self.PLAN, None, 900, True, 'the time limit was reached')
+        self.assertEqual(result['judged'], [])
+        self.assertEqual(result['notJudged'], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'},
+                                               {'file': 'Sources/A.swift', 'reason': 'the time limit was reached'}, {'file': 'Sources/B.swift', 'reason': 'the time limit was reached'}])
+        self.assertEqual((result['mutants'], result['caught'], result['survived'], result['otherOutcomes'], result['survivors'], result['limitReached']), (0, 0, 0, {}, [], True))
+
+    def test_a_run_with_no_report_that_did_not_hit_the_limit_does_not_name_the_limit(self) -> None:
+        result = AM.result_of(self.PLAN, None, 12, False, 'Muter exited with 3 and wrote no report')
+        self.assertEqual(result['judged'], [])
+        self.assertEqual([one['file'] for one in result['notJudged']], ['Sources/C.swift'])
+        self.assertEqual((result['limitReached'], result['error']), (False, 'Muter exited with 3 and wrote no report'))
+
+    def test_the_input_plan_is_not_changed(self) -> None:
+        AM.result_of(self.PLAN, None, 1, True, 'x')
+        self.assertEqual(len(self.PLAN.not_judged), 1)
+
+
+class Summary(unittest.TestCase):
+    def test_the_summary_says_the_counts_the_survivors_and_what_was_left_out(self) -> None:
+        text = AM.render(AM.result_of(Result.PLAN, REPORT, 150, False, None))
+        self.assertIn('2 files judged by `ATests|BTests`: 5 mutants, 1 caught, 1 survived, 2 buildError, 1 timeout, in 150 s.', text)
+        self.assertIn('Mutants no test caught:', text)
+        self.assertIn('- `Sources/AgencyModel/Funding/WindowForecast.swift:55` changed == to !=', text)
+        self.assertIn('Not judged:', text)
+        self.assertIn('- `Sources/C.swift`: no suite named CTests', text)
+        self.assertNotIn('did not end', text)
+        self.assertIn('does not change a constant or the edge of a range', text)
+
+    def test_a_run_with_no_survivor_and_nothing_left_out_has_neither_list(self) -> None:
+        result = AM.result_of(AM.Plan(['Sources/A.swift'], ['ATests'], []), {'fileReports': [{'appliedOperators': [operator(COPY, 1, 'failed')]}]}, 9, False, None)
+        text = AM.render(result)
+        self.assertIn('1 files judged by `ATests`: 1 mutants, 1 caught, 0 survived, in 9 s.', text)
+        self.assertNotIn('Mutants no test caught', text)
+        self.assertNotIn('Not judged', text)
+
+    def test_a_run_that_did_not_end_says_so_and_has_no_counts_line(self) -> None:
+        text = AM.render(AM.result_of(Result.PLAN, None, 900, True, 'the time limit was reached'))
+        self.assertIn('The run did not end: the time limit was reached', text)
+        self.assertNotIn('files judged by', text)
+        self.assertIn('- `Sources/A.swift`: the time limit was reached', text)
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', *args], check=True, capture_output=True)
+
+
+class Repository(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.repo = Path(self.directory.name)
+        git(self.repo, 'init', '-q', '-b', 'main')
+
+    def write(self, name: str, text: str = 'x\n') -> None:
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def commit(self, message: str) -> str:
+        git(self.repo, 'add', '-A')
+        git(self.repo, 'commit', '-q', '-m', message)
+        return subprocess.run(['git', '-C', str(self.repo), 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True).stdout.strip()
+
+
+class Changes(Repository):
+    def test_the_files_a_change_adds_or_modifies_are_the_changed_ones(self) -> None:
+        self.write('keep.swift')
+        self.write('edit.swift')
+        self.write('delete.swift')
+        self.write('rename-from.swift', 'one two three four five six seven\n')
+        base = self.commit('base')
+        self.write('edit.swift', 'changed\n')
+        self.write('new.swift')
+        (self.repo / 'delete.swift').unlink()
+        (self.repo / 'rename-from.swift').rename(self.repo / 'rename-to.swift')
+        head = self.commit('change')
+        self.assertEqual(sorted(AM.git_changed(str(self.repo), base, head)), ['edit.swift', 'new.swift', 'rename-to.swift'])
+
+    def test_the_change_is_read_from_the_merge_base(self) -> None:
+        self.write('a.swift')
+        base = self.commit('base')
+        git(self.repo, 'checkout', '-q', '-b', 'topic')
+        self.write('topic.swift')
+        head = self.commit('topic')
+        git(self.repo, 'checkout', '-q', 'main')
+        self.write('main-only.swift')
+        main = self.commit('main moves')
+        self.assertEqual(AM.git_changed(str(self.repo), main, head), ['topic.swift'])
+        self.assertEqual(AM.git_changed(str(self.repo), base, head), ['topic.swift'])
+
+    def test_a_change_that_cannot_be_read_is_an_error(self) -> None:
+        self.write('a')
+        self.commit('base')
+        with self.assertRaises(subprocess.CalledProcessError):
+            AM.git_changed(str(self.repo), 'no-such-commit', 'HEAD')
+
+    def test_a_name_with_a_non_ascii_letter_is_given_as_it_is(self) -> None:
+        self.write('a')
+        base = self.commit('empty')
+        self.write('Café.swift')
+        head = self.commit('add')
+        self.assertEqual(AM.git_changed(str(self.repo), base, head), ['Café.swift'])
+
+    def test_the_suites_of_the_test_files_of_the_package_are_read(self) -> None:
+        self.write(f'{TESTS}/FooTests.swift', '@Suite("x")\nstruct FooTests {}\nstruct BarTests {}\n')
+        self.write(f'{TESTS}/Sub/Plain.swift', 'struct Helper {}\n')
+        self.write('apple/AgencyKit/Sources/AgencyModel/StoreTests.swift', 'struct StoreTests {}\n')
+        self.write(f'{TESTS}/notes.md', 'struct DocTests {}\n')
+        self.assertEqual(AM.declared_in(str(self.repo)), {f'{TESTS}/FooTests.swift': ['FooTests', 'BarTests'], f'{TESTS}/Sub/Plain.swift': []})
+
+
+class Running(unittest.TestCase):
+    def test_the_exit_code_of_a_process_that_ends_is_given(self) -> None:
+        self.assertEqual(AM.run_muter(['sh', '-c', 'exit 3'], '.', 30), (3, False))
+        self.assertEqual(AM.run_muter(['true'], '.', 30), (0, False))
+
+    def test_a_process_that_outlives_the_limit_is_killed_with_what_it_started(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / 'grandchild-lived'
+            script = f'(sleep 3; touch {marker}) & wait'
+            self.assertEqual(AM.run_muter(['sh', '-c', script], directory, 1), (None, True))
+            subprocess.run(['sleep', '3.5'], check=True)
+            self.assertFalse(marker.exists())
+
+    def test_the_process_runs_in_the_directory_given(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(AM.run_muter(['sh', '-c', 'pwd -P > where'], directory, 30), (0, False))
+            self.assertEqual((Path(directory) / 'where').read_text().strip(), str(Path(directory).resolve()))
+
+
+FAKE = """#!/bin/sh
+# a stand-in for Muter: it records its arguments and the configuration it was given, and writes the report it is told to
+printf '%s\\n' "$@" > "$(dirname "$0")/arguments"
+while [ $# -gt 0 ]; do case "$1" in -c) cat "$2" > "$(dirname "$0")/configuration";; --output) cp "$(dirname "$0")/report.json" "$2" 2>/dev/null;; esac; shift; done
+exit "$(cat "$(dirname "$0")/exit-code" 2>/dev/null || echo 0)"
+"""
+
+
+class Commands(Repository):
+    def fake_muter(self, report: dict | None, code: int = 0, script: str = FAKE) -> Path:
+        bin_dir = self.repo / 'bin'
+        bin_dir.mkdir(exist_ok=True)
+        muter = bin_dir / 'muter'
+        muter.write_text(script)
+        muter.chmod(muter.stat().st_mode | stat.S_IEXEC)
+        if report is not None:
+            (bin_dir / 'report.json').write_text(json.dumps(report))
+        (bin_dir / 'exit-code').write_text(str(code))
+        return muter
+
+    def call(self, *args: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = AM.main(list(args))
+        return code, out.getvalue()
+
+    def plan_file(self, files: list[str], suites: list[str], not_judged: list[dict[str, str]] | None = None) -> Path:
+        path = self.repo / 'plan.json'
+        path.write_text(json.dumps(AM.Plan(files, suites, not_judged or [])._asdict()))
+        (self.repo / AM.PACKAGE).mkdir(parents=True, exist_ok=True)
+        return path
+
+    def test_the_plan_of_named_files_says_that_something_is_judged(self) -> None:
+        self.write(f'{TESTS}/WindowForecastTests.swift', 'struct WindowForecastTests {}\n')
+        code, out = self.call('plan', '--repo', str(self.repo), '--source', 'Sources/AgencyModel/WindowForecast.swift', '--out', str(self.repo / 'plan.json'))
+        self.assertEqual((code, out), (0, 'judged=true\n'))
+        plan = json.loads((self.repo / 'plan.json').read_text())
+        self.assertEqual(plan, {'files': ['Sources/AgencyModel/WindowForecast.swift'], 'suites': ['WindowForecastTests'], 'not_judged': []})
+
+    def test_the_plan_of_a_change_with_no_file_to_judge_says_so(self) -> None:
+        self.write(f'{TESTS}/FooTests.swift', 'struct FooTests {}\n')
+        base = self.commit('base')
+        self.write('docs/apple.md')
+        head = self.commit('docs')
+        code, out = self.call('plan', '--repo', str(self.repo), '--base', base, '--head', head, '--out', str(self.repo / 'plan.json'))
+        self.assertEqual((code, out), (0, 'judged=false\n'))
+        self.assertEqual(json.loads((self.repo / 'plan.json').read_text()), {'files': [], 'suites': [], 'not_judged': []})
+
+    def test_the_plan_of_a_change_reads_the_files_it_changed(self) -> None:
+        self.write(f'{TESTS}/FooTests.swift', 'struct FooTests {}\n')
+        base = self.commit('base')
+        self.write(f'{SRC}/Foo.swift')
+        self.write(f'{SRC}/Lonely.swift')
+        head = self.commit('change')
+        code, out = self.call('plan', '--repo', str(self.repo), '--base', base, '--head', head, '--out', str(self.repo / 'plan.json'))
+        self.assertEqual((code, out), (0, 'judged=true\n'))
+        plan = json.loads((self.repo / 'plan.json').read_text())
+        self.assertEqual((plan['files'], plan['suites'], plan['not_judged'][0]['reason']), (['Sources/AgencyModel/Foo.swift'], ['FooTests'], 'no suite named LonelyTests, and no test file changed'))
+
+    def test_a_plan_with_neither_a_change_nor_files_is_refused(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.call('plan', '--repo', str(self.repo), '--base', 'a', '--out', str(self.repo / 'plan.json'))
+
+    def test_a_run_gives_muter_the_files_the_filter_and_the_report_to_write(self) -> None:
+        muter = self.fake_muter(REPORT)
+        plan = self.plan_file(['Sources/A.swift', 'Sources/B.swift'], ['ATests', 'BTests'])
+        out_file = self.repo / 'out' / 'result.json'
+        out_file.parent.mkdir()
+        code, text = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(out_file))
+        self.assertEqual(code, 0)
+        arguments = (muter.parent / 'arguments').read_text().split('\n')
+        self.assertEqual(arguments[:5], ['run', '--skip-update-check', '--skip-coverage', '-c', str(out_file.parent.resolve() / 'muter.conf.yml')])
+        self.assertEqual(arguments[5:8], ['--files-to-mutate', 'Sources/A.swift', 'Sources/B.swift'])
+        self.assertEqual(arguments[8:12], ['--format', 'json', '--output', str(out_file.parent.resolve() / 'muter-report.json')])
+        self.assertEqual((muter.parent / 'configuration').read_text(), AM.muter_config(['ATests', 'BTests']))
+        result = json.loads(out_file.read_text())
+        self.assertEqual((result['mutants'], result['caught'], result['survived'], result['error']), (5, 1, 1, None))
+        self.assertIn('1 survived', text)
+
+    def test_a_run_with_no_file_to_judge_does_not_start_muter_and_names_what_was_left_out(self) -> None:
+        plan = self.plan_file([], [], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'}])
+        code, text = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(self.repo / 'no-such-muter'), '--out', str(self.repo / 'result.json'))
+        self.assertEqual(code, 0)
+        result = json.loads((self.repo / 'result.json').read_text())
+        self.assertEqual((result['judged'], result['mutants'], result['seconds'], result['error'], result['limitReached']), ([], 0, 0, None, False))
+        self.assertEqual(result['notJudged'], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'}])
+        self.assertIn('- `Sources/C.swift`: no suite named CTests', text)
+        self.assertFalse((self.repo / 'muter.conf.yml').exists())
+
+    def test_a_run_of_muter_that_writes_no_report_fails(self) -> None:
+        muter = self.fake_muter(None, code=3)
+        plan = self.plan_file(['Sources/A.swift'], ['ATests'])
+        code, text = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(self.repo / 'result.json'))
+        self.assertEqual(code, 1)
+        self.assertIn('Muter exited with 3 and wrote no report', text)
+        self.assertEqual(json.loads((self.repo / 'result.json').read_text())['error'], 'Muter exited with 3 and wrote no report')
+
+    def test_a_run_that_hits_the_limit_ends_with_a_summary_that_names_the_files(self) -> None:
+        muter = self.fake_muter(None, script='#!/bin/sh\nsleep 30\n')
+        plan = self.plan_file(['Sources/A.swift'], ['ATests'])
+        code, text = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--limit', '1', '--out', str(self.repo / 'result.json'))
+        self.assertEqual(code, 0)
+        result = json.loads((self.repo / 'result.json').read_text())
+        self.assertEqual((result['limitReached'], result['judged'], result['notJudged']), (True, [], [{'file': 'Sources/A.swift', 'reason': 'the time limit was reached'}]))
+        self.assertIn('The run did not end: the time limit was reached', text)
+
+    def test_the_limit_is_fifteen_minutes_and_the_cap_twelve_files(self) -> None:
+        self.assertEqual((AM.LIMIT_SECONDS, AM.MAX_FILES), (900, 12))
+
+    def test_the_seconds_of_a_run_are_the_time_it_took(self) -> None:
+        muter = self.fake_muter(REPORT)
+        plan = self.plan_file(['Sources/A.swift'], ['ATests'])
+        self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(self.repo / 'result.json'))
+        self.assertIn(json.loads((self.repo / 'result.json').read_text())['seconds'], range(0, 30))
+        slow = self.fake_muter(None, script='#!/bin/sh\nsleep 30\n')
+        self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(slow), '--limit', '1', '--out', str(self.repo / 'slow.json'))
+        self.assertIn(json.loads((self.repo / 'slow.json').read_text())['seconds'], range(1, 10))
+
+    def test_each_argument_a_command_needs_is_required(self) -> None:
+        source = ['--source', 'Sources/A.swift']
+        calls = [[], ['plan', *source], ['run', '--muter', 'm', '--out', 'o'], ['run', '--plan', 'p', '--out', 'o'], ['run', '--plan', 'p', '--muter', 'm']]
+        for arguments in calls:
+            with self.subTest(arguments=arguments), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.call(*arguments)
+
+    def test_the_script_ends_with_the_code_of_its_command(self) -> None:
+        script = str(ROOT / 'scripts' / 'ci' / 'apple_mutants.py')
+        self.write(f'{TESTS}/FooTests.swift', 'struct FooTests {}\n')
+        done = subprocess.run([sys.executable, '-I', '-B', script, 'plan', '--repo', str(self.repo), '--source', 'Sources/AgencyModel/Foo.swift', '--out', str(self.repo / 'plan.json')],
+                              capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout), (0, 'judged=true\n'))
+        muter = self.fake_muter(None, code=3)
+        self.plan_file(['Sources/A.swift'], ['ATests'])
+        failed = subprocess.run([sys.executable, '-I', '-B', script, 'run', '--repo', str(self.repo), '--plan', str(self.repo / 'plan.json'), '--muter', str(muter),
+                                 '--out', str(self.repo / 'result.json')], capture_output=True, text=True)
+        self.assertEqual(failed.returncode, 1)
+
+
+if __name__ == '__main__':
+    unittest.main()
