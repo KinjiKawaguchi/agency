@@ -149,6 +149,9 @@ struct UnitTasksView: View {
     @State private var focusRequest: String?
     /// Where the open detail was entered from, until its way back has been taken.
     @State private var start: TaskStart?
+    /// The project whose detail is open, as it was last read, and the one that was opened last, kept after the way back (marked in the list). A task opened from the project goes back to it.
+    @State private var openedProject: UnitProject?
+    @State private var selectedProject: String?
 
     /// - Parameters:
     ///   - shown: the list the switch starts at.
@@ -185,17 +188,52 @@ struct UnitTasksView: View {
             switch opened.map(resolution) {
             case .shown(let task)?:
                 UnitTabScroll {
-                    UnitTaskDetailView(task: task, teamName: JaFormat.list(task.teams.map(label(of:))), unanswered: scoped.unavailable.first { task.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: close, backName: start?.backName ?? Ja.UnitTasks.Detail.back)
+                    UnitTaskDetailView(task: task, teamName: JaFormat.list(task.teams.map(label(of:))), unanswered: scoped.unavailable.first { task.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: close, backName: start?.backName ?? (openedProject == nil ? Ja.UnitTasks.Detail.back : Ja.UnitTasks.Detail.project))
                         .onChange(of: task) { _, now in opened = now }
                 }
             case .closed?:
-                listing.onAppear(perform: close)
+                projectScreen.onAppear(perform: close)
             case nil:
-                listing
+                projectScreen
             }
         }
         .environment(\.taskOpening, TaskOpening(selected: selected, focusRequest: focusRequest, open: open))
+        .environment(\.projectOpening, ProjectOpening(selected: selectedProject, open: openProject))
     }
+
+    /// The detail of the open project over the list, or the list.
+    @ViewBuilder
+    private var projectScreen: some View {
+        switch openedProject.map(projectResolution) {
+        case .shown(let project)?:
+            UnitTabScroll {
+                ProjectDetailView(
+                    project: project, tasks: items.tasks, teamName: JaFormat.list(project.teams.map(label(of:))), teamNameOf: scoped.teams.count > 1 ? { label(of: $0) } : nil,
+                    unanswered: scoped.unavailable.first { project.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: closeProject
+                )
+                .onChange(of: project) { _, now in openedProject = now }
+            }
+        case .closed?:
+            listing.onAppear(perform: closeProject)
+        case nil:
+            listing
+        }
+    }
+
+    /// Whether the project that is open is still there: one that the whole answer for its team no longer has is gone, and one whose team did not answer stays as it was last read.
+    private func projectResolution(of project: UnitProject) -> UnitProjectDetail.Resolution {
+        let answered = project.teams.contains { team in !scoped.unavailable.contains { $0.team == team } }
+        return UnitProjectDetail.resolve(key: project.key, in: items.projects, lastRead: project, isWhole: isWhole && answered)
+    }
+
+    private func openProject(key: String) {
+        guard let project = items.projects.first(where: { $0.key == key }) else { return }
+        selectedProject = project.key
+        openedProject = project
+    }
+
+    /// The way back from a project: to the list, with the project marked.
+    private func closeProject() { openedProject = nil }
 
     /// Whether the detail that is open is still there: a task that the whole answer for its team no longer has is gone, and one whose team did not answer stays as it was last read.
     private func resolution(of task: UnitTask) -> UnitTaskDetail.Resolution {

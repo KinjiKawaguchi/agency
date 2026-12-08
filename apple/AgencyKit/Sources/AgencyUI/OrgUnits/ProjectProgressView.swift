@@ -155,6 +155,7 @@ private struct ProjectProgressRowView: View {
     let names: [String]
     let reach: String
     @Binding var picked: ProjectProgressPick?
+    @Environment(\.projectOpening) private var opening
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -163,6 +164,7 @@ private struct ProjectProgressRowView: View {
                 Text(row.title).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                 Text(row.ref).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 0)
+                opener
                 if row.counts != nil { Text(JaFormat.integer(row.total)).font(.subheadline.weight(.semibold)).monospacedDigit() }
             }
             if let counts = row.counts {
@@ -200,6 +202,22 @@ private struct ProjectProgressRowView: View {
             .accessibilityLabel(Ja.ProjectProgress.stalled(JaFormat.integer(ProjectProgressRows.stalledHours)))
         } else {
             Color.clear.frame(width: 12, height: 12)
+        }
+    }
+
+    /// The way into the project's detail, where the tab has one.
+    @ViewBuilder
+    private var opener: some View {
+        if let open = opening.open {
+            Button { open(row.key) } label: {
+                Image(systemName: "arrow.up.right.square")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .background(opening.selected == row.key ? Theme.selectedFill : Color.clear)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.accentColor)
+            .accessibilityLabel(Ja.ProjectProgress.open(row.title))
+            .accessibilityAddTraits(opening.selected == row.key ? .isSelected : [])
         }
     }
 
