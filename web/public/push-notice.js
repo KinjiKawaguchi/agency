@@ -8,7 +8,8 @@
 // started (`type: "recovery"`, `org`, and `startedAt`, `finishesAt` when the node gives them) and a held root change (`type:
 // "root"`, `org`, `id`, `waiting`) are worded here, in the viewer's language, and lead to the desk. An agent's reply (`type: "reply"`,
 // `org`, `team`, `talkWith`, and the agent's label as `detail` when the node allows it) is worded here too and leads to its conversation:
-// the payload never carries the reply's text, and nothing here reads one. A version of an agent's unit key (`type: "unit"`) shows the node's own `title` and `body`: the facts carry no label and no change.
+// the payload never carries the reply's text, and nothing here reads one. A version of an agent's unit key (`type: "unit"`) shows the node's own `title` and `body`: the facts carry no label and no change. A broken rule (`type: "rule"`, `org`, `unit`, `plugin`, and the unit's label as `detail`
+// when the node allows it) is worded here and leads to the unit's page, whose panels say which rule: the payload never names the rule.
 ;(function (scope) {
   /** A plain identifier: letters, digits, `.`, `_`, `-`. Anything else is never used to make an address or a tag. */
   const PLAIN = /^[A-Za-z0-9._-]{1,200}$/
@@ -32,6 +33,7 @@
         (org === undefined ? 'A recovery of an org was started' : 'A recovery of ' + org + ' was started') + (at.started ? ' at ' + at.started : '') + '. ' + (at.finishes ? 'It takes effect at ' + at.finishes + '. ' : '') + 'Open the desk to see it.',
       teamNode: (name, teams, isBack) => 'The node of team ' + name + (teams > 1 ? ' (' + teams + ' teams in all)' : '') + (isBack ? ' answers again' : ' has not answered for 24 hours'),
       root: (org, n) => (n > 1 ? n + ' changes' : 'A change') + (org === undefined ? '' : ' to ' + org) + (n > 1 ? ' wait' : ' waits') + ' for the root key\u2019s signature. Open the desk to see ' + (n > 1 ? 'them' : 'it') + '.',
+      rule: (label) => (label === undefined ? 'A unit is not keeping a rule' : label + ' is not keeping a rule'),
     },
     ja: {
       app: 'Agency',
@@ -45,6 +47,7 @@
         (org === undefined ? '組織の鍵の復旧が始まりました' : org + ' の組織の鍵の復旧が始まりました') + (at.started ? '（' + at.started + '）' : '') + '。' + (at.finishes ? at.finishes + ' に有効になります。' : '') + 'インボックスで確認してください。',
       teamNode: (name, teams, isBack) => 'チーム ' + name + ' のノード' + (teams > 1 ? '（計 ' + teams + ' チーム）' : '') + (isBack ? 'がまた応答しています' : 'が 24 時間応答していません'),
       root: (org, n) => (org === undefined ? '' : org + ' の') + '変更' + (n > 1 ? ' ' + n + ' 件が' : 'が') + '、組織の鍵の署名を待っています。インボックスで確認してください。',
+      rule: (label) => (label === undefined ? '決まりを守れていない単位があります' : label + ' が決まりを守れていません'),
     },
   }
 
@@ -91,12 +94,12 @@
     return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : undefined
   }
 
-  /** `request` unless the payload says `device`, `decision`, `recovery`, `root`, `reply`, `teamNode` or `unit`; a type it does not know gives nothing. */
+  /** `request` unless the payload says `device`, `decision`, `recovery`, `root`, `reply`, `teamNode`, `unit` or `rule`; a type it does not know gives nothing. */
   function kindOf(payload) {
     const agency = payload.agency
     if (typeof agency !== 'object' || agency === null) return undefined
     if (agency.type === undefined) return 'request'
-    const known = ['device', 'decision', 'recovery', 'root', 'reply', 'teamNode', 'unit']
+    const known = ['device', 'decision', 'recovery', 'root', 'reply', 'teamNode', 'unit', 'rule']
     return known.includes(agency.type) ? agency.type : undefined
   }
 
@@ -122,6 +125,8 @@
         return isPlain(agency.org) && isPlain(agency.team) ? 'team-node/' + agency.org + '/' + agency.team : undefined
       case 'unit':
         return isPlain(agency.org) && isPlain(agency.unit) ? 'unit/' + agency.org + '/' + agency.unit + (agency.isRemoval === true ? '/remove' : '/change') : undefined
+      case 'rule':
+        return isPlain(agency.org) && isPlain(agency.unit) && isPlain(agency.plugin) ? 'rule/' + agency.org + '/' + agency.unit + '/' + agency.plugin : undefined
       case 'request':
         return isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.request) ? 'request/' + agency.org + '/' + agency.team + '/' + agency.request : undefined
       default:
@@ -140,6 +145,8 @@
     const agency = payload.agency
     // A reply opens its conversation, by the target the node names the agent by; without a plain one the Talk list.
     if (kind === 'reply') return isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.talkWith) ? '/talk/' + encodeURIComponent(agency.org) + '/' + encodeURIComponent(agency.team) + '/' + encodeURIComponent(agency.talkWith) : '/talk'
+    // A broken rule opens its unit's page, whose plugin panels say which rule broke.
+    if (kind === 'rule') return isPlain(agency.org) && isPlain(agency.unit) ? '/org/' + encodeURIComponent(agency.org) + '/' + encodeURIComponent(agency.unit) : '/desk'
     if (kind === 'request' && isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.request)) {
       return '/desk?item=' + encodeURIComponent(agency.org + ':' + agency.team + ':' + agency.request)
     }
@@ -180,6 +187,8 @@
       const teams = Number.isInteger(payload.agency.teams) && payload.agency.teams >= 2 && payload.agency.teams <= 9999 ? payload.agency.teams : 1
       return name === undefined ? { title: words.app, body: '', tag, url } : { title: words.app, body: words.teamNode(name, teams, payload.agency.state === 'back'), tag, url }
     }
+    // A broken rule's tag is of its plugin (`tagOf`), as the node's collapse id is: two rules of one plugin say the same, so one replaces the other.
+    if (kind === 'rule') return { title: words.app, body: words.rule(cut(payload.detail, BODY_CHARS)), tag, url }
     if (kind === 'unit') {
       const title = cut(payload.title, TITLE_CHARS)
       const body = cut(payload.body, BODY_CHARS)

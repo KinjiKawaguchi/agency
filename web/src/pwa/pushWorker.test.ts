@@ -189,6 +189,24 @@ describe('a notice pushed by the node', () => {
     expect([odd?.title, Array.from(odd?.options.body ?? '').length]).toEqual(['Scout?gnp.exe', 240])
   })
 
+  it('words a broken rule by its unit’s label, opens the unit’s page, and tags it by its plugin, as the node collapses it', async () => {
+    const rule = { type: 'rule', org: 'acme', unit: 'app', plugin: 'deps' }
+    expect((await pushed(payload({ agency: rule, detail: 'App' }))).shown[0]).toEqual({
+      title: 'Agency',
+      options: { body: 'App is not keeping a rule', icon: '/icons/icon-192.png', tag: 'rule/acme/app/deps', data: { url: '/org/acme/app' } },
+    })
+    expect((await pushed(payload({ agency: { ...rule, plugin: 'a/b' }, detail: 'App' }))).shown[0]?.options.tag).toBeUndefined()
+    expect((await pushed(payload({ agency: rule, detail: 'App' }), [], 'ja-JP')).shown[0]?.options.body).toBe('App が決まりを守れていません')
+    // A node that hides titles sends no label: the notice says only what happened.
+    expect((await pushed(payload({ agency: rule }))).shown[0]?.options.body).toBe('A unit is not keeping a rule')
+    expect((await pushed(payload({ agency: rule }), [], 'ja-JP')).shown[0]?.options.body).toBe('決まりを守れていない単位があります')
+    // Identifiers that are not plain lead to the desk; a label that hides how it reads becomes `?`, and a long one is cut.
+    expect((await pushed(payload({ agency: { ...rule, unit: 'a/b' }, detail: 'App' }))).shown[0]?.options.data.url).toBe('/desk')
+    expect((await pushed(payload({ agency: rule, detail: 'Ap\u202Ep' }))).shown[0]?.options.body).toBe('Ap?p is not keeping a rule')
+    const long = (await pushed(payload({ agency: rule, detail: 'L'.repeat(500) }))).shown[0]?.options.body ?? ''
+    expect(long).toBe('L'.repeat(240) + ' is not keeping a rule')
+  })
+
   it('cuts a long title and body', async () => {
     const shown = (await pushed(payload({ ...request, label: 'T'.repeat(500), detail: 'B'.repeat(500) }))).shown[0]
     expect(shown?.title).toBe('A request for you')

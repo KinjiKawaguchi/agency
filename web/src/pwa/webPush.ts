@@ -65,11 +65,11 @@ export function browserLabel(userAgent: string): string {
 // `events` is what this browser asks the node to tell it: a request that waits, and a change that waits for the root key's
 // signature (a recovery is told to everyone). Without it the node tells a request only, and the owner would not hear of a held change.
 // A kind that a node may not know is asked for only of a node that lists what takes it, as an older node refuses a kind it does not know (400): an agent's
-// reply (`reply`) of one that lists `agentMessages` (`hearsReplies`), and a team's node that is gone or back (`teamNode`) of one that lists `teamNodeNotices`, and an agent's unit key signing a version (`unit`) of one that lists `unitNotices` (`hearsUnits`).
+// reply (`reply`) of one that lists `agentMessages` (`hearsReplies`), and a team's node that is gone or back (`teamNode`) of one that lists `teamNodeNotices`, an agent's unit key signing a version (`unit`) of one that lists `unitNotices` (`hearsUnits`), and a broken rule (`rule`) of one that lists `ruleActions` (`hearsRules`).
 export function subscriptionInput(subscription: PushSubscriptionJSON, label: string, takes: NodeTakes = {}): PushSubscriptionInput | undefined {
   const { endpoint, keys } = subscription
   if (endpoint === undefined || keys?.p256dh === undefined || keys.auth === undefined) return undefined
-  const events: PushEvent[] = ['request', 'root', ...(takes.hearsReplies === true ? (['reply'] as const) : []), ...(takes.hearsTeamNodes === true ? (['teamNode'] as const) : []), ...(takes.hearsUnits === true ? (['unit'] as const) : [])]
+  const events: PushEvent[] = ['request', 'root', ...(takes.hearsReplies === true ? (['reply'] as const) : []), ...(takes.hearsTeamNodes === true ? (['teamNode'] as const) : []), ...(takes.hearsUnits === true ? (['unit'] as const) : []), ...(takes.hearsRules === true ? (['rule'] as const) : [])]
   return { endpoint, p256dh: keys.p256dh, auth: keys.auth, label, events, ...(takes.device === undefined ? {} : { device: takes.device }) }
 }
 
@@ -83,6 +83,8 @@ export interface NodeTakes {
   hearsTeamNodes?: boolean
   /** The node takes the kind `unit` (it lists `unitNotices`). */
   hearsUnits?: boolean
+  /** The node takes the kind `rule` (it lists `ruleActions`). */
+  hearsRules?: boolean
 }
 
 /**
