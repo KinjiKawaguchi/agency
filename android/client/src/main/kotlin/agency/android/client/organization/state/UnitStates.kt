@@ -11,6 +11,11 @@ interface UnitStates {
      * [AgentState.name] the team's name for them. `viewer` is the viewer's own org person id, for the one participant the team addresses as the viewer.
      */
     fun people(org: String, team: String, viewer: String?): UnitRead<List<AgentState>>
+    /**
+     * How many requests of the team wait for the viewer's answer, from the same view as [agents]: the ones the node lists as the viewer's to decide
+     * (`mine`) whose turn is the viewer's, the rule the inbox lists them by.
+     */
+    fun waiting(org: String, team: String): UnitRead<Int>
 }
 
 sealed interface UnitRead<out T> {
