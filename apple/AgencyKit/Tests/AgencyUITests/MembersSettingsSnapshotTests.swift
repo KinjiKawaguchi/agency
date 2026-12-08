@@ -30,7 +30,7 @@ struct MembersSettingsSnapshotTests {
     @Test("the people with the viewer marked, the count of agents and the accounts that only run teams, then a long name, an org with no count of agents, and two orgs")
     func drawn() {
         let states: [(String, [OrgPeopleReading])] = [
-            ("members-sample", [people("acme", label: "Acme", names: ["Alice", "Bob"], agents: 9, hosting: ["freccia"], viewer: "p0")]),
+            ("members-sample", [people("acme", label: "Acme", names: ["Alice", "Bob"], agents: 9, hosting: ["build-1"], viewer: "p0")]),
             ("members-long-name", [people("acme", label: "Acme", names: [UIFixtures.unbrokenID, "Bob"], agents: 9, hosting: [UIFixtures.unbrokenID])]),
             ("members-no-agent-count", [people("acme", label: "Acme", names: ["Alice"], agents: nil)]),
             ("members-no-people", [people("acme", label: "Acme", names: [], agents: 0)]),
