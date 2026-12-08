@@ -1558,6 +1558,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "desktop-cng"
+version = "0.0.0"
+dependencies = [
+ "agency-proto",
+ "base64 0.23.1",
+ "desktop-decide",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
 name = "desktop-components"
 version = "0.0.0"
 dependencies = [
