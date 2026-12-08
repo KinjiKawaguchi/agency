@@ -187,6 +187,9 @@ pub async fn status(node: &Node, data: &DataDir) {
             );
         }
     }
+    if let Some(line) = agency_core::plugins::breakings::closed_by_team_line(node) {
+        println!("{line}");
+    }
     for line in agency_node::store_files::unreadable_lines(node) {
         println!("{line}");
     }

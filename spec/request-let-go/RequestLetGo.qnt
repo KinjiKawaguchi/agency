@@ -13,7 +13,9 @@
 //   readAt   `act`: `read_at = node.now()`, at the clock's full precision
 //   view     `waiting`: the view of each team of the snapshot, read or not (a team this node no longer runs, a view
 //            that cannot be read)
-//   letGo    `act` under the lock: `let_go` with FiledRequest::filed_at_before and Waiting::waits
+//   letGo    `act` under the lock: `stopped_waiting` with FiledRequest::filed_at_before and Waiting::waits; a
+//            request that stopped waiting leaves the record either way, counted as closed by the team while its
+//            breaking is open
 //   tick     the clock moves on by a tenth of a second
 //
 // Proved, for every interleaving within the bounds below: KeptWhileListed, a request the node filed stays in its record

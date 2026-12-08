@@ -325,16 +325,17 @@ impl RuleBreakings {
         }
     }
 
-    /// The node's requests for which `is_gone` holds (the team's view no longer lists them on the owner's turn) are no
-    /// longer kept.
-    pub fn let_go(self, is_gone: impl Fn(&FiledRequest) -> bool) -> Self {
+    /// The node's request `id` stopped waiting while its breaking is open, and the owner did not decide it through the
+    /// node: it is no longer kept, and the time is counted.
+    pub fn closed_by_team(self, id: &str, now: OffsetDateTime) -> Self {
+        let next = self.without_request(id);
         Self {
-            requests: self
-                .requests
+            closed_by_team: next
+                .closed_by_team
                 .into_iter()
-                .filter(|one| !is_gone(one))
+                .chain([stamp(now)])
                 .collect(),
-            ..self
+            ..next
         }
     }
 
@@ -380,6 +381,11 @@ impl RuleBreakings {
                 .filter(|one| counts(&one.at))
                 .collect(),
             notices: self.notices.into_iter().filter(|at| counts(at)).collect(),
+            closed_by_team: self
+                .closed_by_team
+                .into_iter()
+                .filter(|at| counts(at))
+                .collect(),
             ..self
         }
     }

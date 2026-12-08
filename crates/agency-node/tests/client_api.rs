@@ -678,3 +678,33 @@ async fn me_gives_the_id_the_node_names_itself_by_in_a_push_and_leaves_it_out_wh
     let (_, me) = body(get(&alice, "/api/me").send().await.unwrap()).await;
     assert!(me.get("nodeId").is_none(), "{me}");
 }
+
+/// A node's rule requests never cross nodes: a reader's snapshot of a team on another node lists none, whatever the
+/// team's node or the reader's own record holds for that team.
+#[tokio::test]
+async fn a_remote_teams_snapshot_lists_no_rule_requests_from_either_node() {
+    let (alice, _memory) = alice().await;
+    alice
+        .node
+        .update_config(|config| {
+            config.teams[0].people.insert("reviewer".into(), id("bob"));
+        })
+        .unwrap();
+    let bob = joined_bob(&alice).await;
+    let filed = json!({
+        "requests": [{
+            "rule": { "org": "acme", "unit": "app", "plugin": "deps", "rule": "critical" },
+            "id": "r-9",
+            "filedAt": "2026-11-24T11:59:00Z"
+        }]
+    });
+    for running in [&alice, &bob] {
+        std::fs::write(running.data_dir().join("rule-breakings.json"), filed.to_string()).unwrap();
+    }
+    let (_, own) = body(get(&alice, "/api/orgs/acme/teams/app/view").send().await.unwrap()).await;
+    assert_eq!(own["ruleRequests"], json!(["r-9"]), "the record is read on the team's node");
+    refresh(&bob.node).await.unwrap();
+    let (status, snapshot) = body(get(&bob, "/api/orgs/acme/teams/app/view").send().await.unwrap()).await;
+    assert_eq!((status, snapshot["source"]["kind"].as_str()), (StatusCode::OK, Some("replica")), "{snapshot}");
+    assert_eq!(snapshot.get("ruleRequests"), None, "{snapshot}");
+}

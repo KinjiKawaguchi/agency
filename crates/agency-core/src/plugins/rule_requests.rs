@@ -38,11 +38,14 @@ pub(super) async fn act(node: &Node) -> Result<()> {
         let Ok(record) = node.store().rule_breakings() else {
             return Ok(());
         };
-        let kept = record
-            .clone()
-            .let_go(|one| one.filed_at_before(read_at) && !waiting.waits(one));
+        let now = node.now();
+        let is_gone = |one: &FiledRequest| one.filed_at_before(read_at) && !waiting.waits(one);
+        let (kept, closed) = stopped_waiting(node, record.clone(), is_gone, now);
+        closed
+            .iter()
+            .for_each(|rule| log_word(node, rule, "closed by the team"));
         save_changed(node, &record, &kept)?;
-        let due = due(&kept, node.now(), |one| waiting.waits(one), BOUNDS);
+        let due = due(&kept, now, |one| waiting.waits(one), BOUNDS);
         due.into_iter()
             .filter(|one| one.action == Action::Request)
             .map(|one| one.rule)
@@ -52,6 +55,47 @@ pub(super) async fn act(node: &Node) -> Result<()> {
         request(node, &rule).await?;
     }
     close_ended(node).await
+}
+
+/// The record without the node's requests that stopped waiting (`is_gone`), and the rules of those the team closed: a
+/// request whose breaking is still open and that the owner did not decide through the node (no decision of the owner's
+/// on it in the decision log) counts as closed by the team. A decision log that cannot be read counts as the owner's
+/// decision, so that nothing is said of the team on a guess.
+fn stopped_waiting(
+    node: &Node,
+    record: RuleBreakings,
+    is_gone: impl Fn(&FiledRequest) -> bool,
+    now: agency_proto::clock::OffsetDateTime,
+) -> (RuleBreakings, Vec<RuleOf>) {
+    let gone: Vec<FiledRequest> = record
+        .requests
+        .iter()
+        .filter(|one| is_gone(one))
+        .cloned()
+        .collect();
+    if gone.is_empty() {
+        return (record, Vec::new());
+    }
+    let decided = node.store().recent_decisions(usize::MAX);
+    let is_decided = |one: &FiledRequest| match &decided {
+        Ok(records) => records.iter().any(|record| {
+            record.org == one.rule.org && record.team == one.rule.unit && record.target == one.id
+        }),
+        Err(_) => true,
+    };
+    gone.into_iter()
+        .fold((record, Vec::new()), |(record, closed), one| {
+            let is_open = record
+                .breaking(&one.rule)
+                .is_some_and(|breaking| !breaking.is_ended);
+            match is_open && !is_decided(&one) {
+                true => (
+                    record.closed_by_team(&one.id, now),
+                    closed.into_iter().chain([one.rule]).collect(),
+                ),
+                false => (record.without_request(&one.id), closed),
+            }
+        })
 }
 
 /// What the views of the node's teams said in one act: the teams whose view was read, and the requests each listed. A

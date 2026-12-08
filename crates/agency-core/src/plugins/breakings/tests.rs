@@ -97,6 +97,31 @@ fn a_request_filed_after_its_breaking_ended_is_still_the_nodes_and_to_close() {
     assert!(record.requests[0].to_close, "the node closes it");
 }
 
+/// A request filed for a breaking whose attachment still names `request` stays the owner's to answer: following the
+/// attachment marks for closing only the requests of a breaking that no longer names it.
+#[test]
+fn a_filed_request_of_a_breaking_that_still_names_request_is_not_marked_to_close() {
+    let (app, web) = (rule("app", "outdated"), rule("web", "outdated"));
+    let filed = |record: RuleBreakings, rule: &RuleOf, id: &str| {
+        record
+            .observed(rule, RuleState::Broken, &BOTH, at(0))
+            .claimed(rule, Action::Request, call(Some("w1")), at(0))
+            .settled(rule, Action::Request, Outcome::Filed(id.into()), at(1))
+    };
+    let record = filed(filed(RuleBreakings::default(), &app, "r1"), &web, "r2").followed(|one| {
+        match one.unit.as_str() {
+            "app" => Some(BOTH.to_vec()),
+            _ => Some(vec![Action::Notify]),
+        }
+    });
+    let marked: Vec<(&str, bool)> = record
+        .requests
+        .iter()
+        .map(|one| (one.id.as_str(), one.to_close))
+        .collect();
+    assert_eq!(marked, vec![("r1", false), ("r2", true)]);
+}
+
 #[test]
 fn a_request_filed_for_a_claim_the_record_no_longer_holds_is_kept_to_be_closed() {
     let app = rule("app", "outdated");

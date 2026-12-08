@@ -283,6 +283,12 @@ pub struct TeamSnapshot {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<crate::view::PersonParty>>", optional)]
     pub person_parties: Vec<crate::view::PersonParty>,
+    /// The ids of the requests this node filed for broken rules in the team, by its record (see "When a rule breaks" in
+    /// docs/protocol.md): a client shows a request as the node's rule request only when its id is here, never by its
+    /// `from`. Only for a team on the reader's own node; it never crosses nodes. Left out when there is none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub rule_requests: Vec<String>,
     pub source: SnapshotSource,
 }
 
