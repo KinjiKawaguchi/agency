@@ -71,15 +71,6 @@ describe('a screen before the node has answered', () => {
     expect(await screen.findByRole('region', { name: /Recent decisions/ })).toBeInTheDocument()
   })
 
-  it('does not say the org has no plan for a team while its definition is read', async () => {
-    const { release } = await held('/evaluation', [/^\/api\/orgs\/acme$/], { evaluation: true })
-    await screen.findByText(/Where does the effort go|effort/i)
-    await waitFor(() => expect(document.querySelector('.ev-team .card .skeleton')).not.toBeNull())
-    expect(screen.queryByText(/stated no plan/)).not.toBeInTheDocument()
-    await release()
-    await waitFor(() => expect(document.querySelector('.ev-team .card .skeleton')).toBeNull())
-  })
-
   it('draws no head of counts, so no 0 agents and no 0 waiting, on the talk list until the node has given the list, then the numbers', async () => {
     const { release } = await held('/talk', [/\/api\/conversations$/], { conversations: true })
     await waitFor(() => expect(document.querySelector('.talk-list-pane [aria-busy="true"] .skeleton')).not.toBeNull())

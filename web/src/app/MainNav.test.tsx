@@ -48,14 +48,6 @@ describe('the menus', () => {
     expect(screen.queryByRole('navigation', { name: /pages$/ })).not.toBeInTheDocument()
   })
 
-  it('keeps the organization current on the evaluation page, which has no menu item, and draws no menu of its pages', async () => {
-    renderApp({ path: '/evaluation' })
-    const main = await screen.findByRole('navigation', { name: 'Main menu' })
-    expect(within(main).getByRole('link', { name: 'Organization' })).toHaveAttribute('aria-current', 'page')
-    expect(within(main).getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current')
-    expect(screen.queryByRole('navigation', { name: /pages$/ })).not.toBeInTheDocument()
-  })
-
   it('has no menu of its own on an entry that is one page', async () => {
     renderApp({ path: '/settings' })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })

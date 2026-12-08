@@ -1,6 +1,5 @@
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
 import { stateOfStep, useSteps, type StepOptions } from './steps'
-import { PERIODS } from '../evaluation/periods'
 import { DeskPage } from '../desk/DeskPage'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
@@ -15,7 +14,6 @@ import { lazyPage } from './lazyPage'
 
 // The desk is what a person opens first, and what a hosted member has; the other pages, the devices included, are fetched when they are opened.
 const SettingsPage = lazyPage(() => import('../settings/SettingsPage').then((page) => ({ default: page.SettingsPage })))
-const EvaluationPage = lazyPage(() => import('../evaluation/EvaluationPage').then((page) => ({ default: page.EvaluationPage })))
 const OrgPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
 const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
 const ConversationPage = lazyPage(() => import('../talk/ConversationPage').then((page) => ({ default: page.ConversationPage })))
@@ -137,25 +135,11 @@ const unitsRoute = createRoute({
   },
 })
 
-const evaluationRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/evaluation',
-  validateSearch: (search: Record<string, unknown>): { org?: string; days?: number } => ({
-    ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
-    ...(PERIODS.find((one) => one === Number(search.days)) === undefined ? {} : { days: Number(search.days) }),
-  }),
-  component: function EvaluationRoute() {
-    const { org, days } = evaluationRoute.useSearch()
-    const navigate = evaluationRoute.useNavigate()
-    return <EvaluationPage org={org} days={days} onChange={(next) => void navigate({ search: next, replace: true })} />
-  },
-})
-
 /**
  * The pages the unit page took over (#2168, #2169): each old address opens the tab of the org's top unit that has what the page had. `?org=` keeps its org; the rest of an old
  * address (the results page's `days`) names nothing the tab has.
  */
-const oldPage = (path: '/overview' | '/people' | '/live' | '/tickets' | '/outcomes' | '/costs', tab: 'state' | 'tasks' | 'results' | 'budget') => {
+const oldPage = (path: '/overview' | '/people' | '/live' | '/tickets' | '/outcomes' | '/costs' | '/evaluation', tab: 'state' | 'tasks' | 'results' | 'budget') => {
   const route = createRoute({
     getParentRoute: () => rootRoute,
     path,
@@ -173,6 +157,7 @@ const liveRoute = oldPage('/live', 'state')
 const ticketsRoute = oldPage('/tickets', 'tasks')
 const outcomesRoute = oldPage('/outcomes', 'results')
 const costsRoute = oldPage('/costs', 'budget')
+const evaluationRoute = oldPage('/evaluation', 'state')
 
 const talkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/talk', component: TalkPage })
 /** The list alone: what stands beside it is chosen by the conversation route below, so the list keeps what was typed in its search as a conversation is opened. */
