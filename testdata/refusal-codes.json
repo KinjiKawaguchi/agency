@@ -29,6 +29,18 @@
       "status": 400
     },
     {
+      "code": "signInAgain",
+      "status": 401
+    },
+    {
+      "code": "deviceNotListed",
+      "status": 401
+    },
+    {
+      "code": "signatureDoesNotMatch",
+      "status": 401
+    },
+    {
       "code": "conflict",
       "status": 409
     },

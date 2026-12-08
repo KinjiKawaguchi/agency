@@ -138,6 +138,7 @@ async fn a_key_that_stays_unknown_asks_the_browser_to_sign_in_again_and_is_logge
             .collect();
         let body: Value = response.json().await.unwrap();
         assert_eq!(body["error"], SIGN_IN_AGAIN);
+        assert_eq!(body["code"], "signInAgain", "the one 401 that asks for a sign-in");
         assert_eq!(cookies.len(), 2, "{cookies:?}");
         assert!(
             cookies

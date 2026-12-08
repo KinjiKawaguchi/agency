@@ -266,7 +266,14 @@ pub(crate) fn is_owner(api: &ClientApi, identity: &Identity) -> bool {
 /// host-only cookie and as one set for the domain, so the browser's next request goes to Access's sign-in instead
 /// of carrying the same token again.
 fn sign_in_again(api: &ClientApi, message: &str) -> Response {
-    let mut response = refuse(StatusCode::UNAUTHORIZED, message);
+    let mut response = super::json_response(
+        StatusCode::UNAUTHORIZED,
+        &agency_proto::refusal::Refusal::of(
+            StatusCode::UNAUTHORIZED.as_u16(),
+            message,
+            Some(agency_proto::refusal::RefusalCode::SignInAgain),
+        ),
+    );
     let Some(config) = api
         .access
         .as_ref()
