@@ -16,6 +16,16 @@ This unpublished crate holds what the app keeps of the agents its account may ta
 
 `ReadMarks` decides when the account's read mark of a conversation moves: to its newest entry, once that entry has been on the screen, and once for each newest entry. A refusal (403) stops every conversation for good, an entry the node does not hold (404) is let go, and any other failure leaves the entry as sent: it is tried again only for a newer entry, or when the conversation is opened again (`reopened`), never at the next start. Keep one for each account.
 
+## The mark's answer
+
+`mark_outcome` reads the node's answer to a read mark: a 403 is a refusal (the marks end), a 404 lets the entry go, and everything else is a failure that changes nothing here, a 401 included. A sign-in that is gone is the page's to mend, not this state's.
+
+## Writing
+
+`Draft::check` is the text of a message: `agency-proto`'s own rule (`is_conversation_text`, 1 to 4,000 characters, no control character but a line feed and a tab, none that hides or reorders a line) decides, and the error only says which way a refused text failed, for the words the person reads. Nothing is cleaned up: what is sent is what was written. `Composer` keeps what was written and not sent for each conversation, for one account.
+
+`Sending` is one send, from the press to the node's answer, and nothing in it signs, posts or reads a clock: each step says what the caller does next (`Effect`), and the caller says what came of it. The provider is asked once, by the `Ask` that `begin` gives, with an id and a time made for this send; a signed message is kept as the bytes that were signed. A busy node (503) or no answer (or a server error) is posted again as the very same message (same id, same bytes, no new ask) while it is not over an hour old, since the node answers a copy where it is and hands it over once and a copy signed again under the old id is a conflict. A refusal, an expiry or a declined signature ends the send: the person writes again, which is a new send with a new id, a new time and a new ask, and the words go back to the composer. A message the node took (`Taken`) is queued or delivered, never "read by the agent": a team may still refuse it later, and that shows in the conversation as the message's state.
+
 ## The custody note
 
 `custody_note` says before anything is typed whether the team's node takes a message from a key kept here: nothing, that the team takes none, or the custodies it takes.

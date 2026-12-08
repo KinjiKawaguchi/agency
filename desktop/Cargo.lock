@@ -1593,10 +1593,12 @@ dependencies = [
 name = "desktop-talk"
 version = "0.0.0"
 dependencies = [
+ "agency-proto",
  "desktop-client",
  "desktop-inbox",
  "desktop-words",
  "proptest",
+ "serde_json",
 ]
 
 [[package]]

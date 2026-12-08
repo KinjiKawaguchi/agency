@@ -58,7 +58,7 @@ impl FrameView {
         if self.shown_page(cx) == page {
             return;
         }
-        // An open conversation is not read in the background, and so is not marked read while it is not seen.
+        // An open conversation is not read while the person is on another page: the page they are on is the one drawn.
         self.talk.update(cx, |talk, cx| talk.pause_conversation(cx));
         self.page = page;
         if page == Page::Talk {
