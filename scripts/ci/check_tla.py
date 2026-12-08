@@ -22,7 +22,7 @@ the configuration is not the module's own):
 
 The TLA+ tools are fetched once, at a pinned release, and checked against their SHA-256 before they run.
 
-    scripts/ci/check_tla.py [--jar PATH] [--workers N] [--jobs N]
+    scripts/ci/check_tla.py [--jar PATH] [--workers N] [--jobs N] [--shard NAME]
 """
 import argparse
 import concurrent.futures
@@ -70,6 +70,22 @@ MODELS = (
     ("seat-links", "SeatLinks", "SeatLinks"),
 )
 SECTIONS = ("INVARIANTS", "PROPERTY")
+
+# The shards of a run in CI (`--shard`): each has a runner of its own. The two configurations of the rule model are 94 and 108 million
+# states, and took 11 minutes each on the four CPUs they shared with each other and with every other run; each has a shard of its own,
+# and every other configuration is in `others`, so that a model added to MODELS is checked without being named here (agency#2400).
+SEPARATE = {"rule-breakings": "RuleBreakings", "rule-breakings-node": "RuleBreakingsNode"}
+OTHERS = "others"
+SHARD_NAMES = (*SEPARATE, OTHERS)
+
+
+def shard_models(shard: str | None) -> tuple[tuple[str, str, str], ...]:
+    """The configurations of `MODELS` that `shard` checks: all of them when there is none."""
+    if shard is None:
+        return MODELS
+    if shard == OTHERS:
+        return tuple(model for model in MODELS if model[2] not in SEPARATE.values())
+    return tuple(model for model in MODELS if model[2] == SEPARATE[shard])
 
 
 def tools(path: pathlib.Path) -> pathlib.Path:
@@ -280,11 +296,12 @@ def main() -> int:
     parser.add_argument("--jar", type=pathlib.Path, default=pathlib.Path.home() / ".cache" / "tla" / "tla2tools-1.7.4.jar")
     parser.add_argument("--workers", type=int, default=4, help="the threads of each run of TLC")
     parser.add_argument("--jobs", type=int, default=4, help="the runs of TLC that go on at the same time")
+    parser.add_argument("--shard", choices=SHARD_NAMES, help="only the configurations of this shard (all of them without it)")
     parser.add_argument("--quint-home", type=pathlib.Path, default=pathlib.Path.home() / ".cache" / "quint",
                         help="where the pinned Apalache distribution is kept for Quint (its QUINT_HOME)")
     args = parser.parse_args()
     jar = tools(args.jar)
-    planned = [plan_model(SPEC_ROOT / directory, module, config, args.quint_home) for directory, module, config in MODELS]
+    planned = [plan_model(SPEC_ROOT / directory, module, config, args.quint_home) for directory, module, config in shard_models(args.shard)]
     failed = [problem for problems, _ in planned for problem in problems]
     failed += vendored_problems(args.quint_home)
     checks = [check for _, runs in planned for check in runs]
