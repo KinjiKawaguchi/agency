@@ -46,7 +46,7 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
                     if (opened == null) UnitPageRoute(chart, selection!!.unit, page, !wide, reads, links, onOpenMember = { member = it },
                         onBack = { selection = null })
                     else MemberPage(chart, opened, selection!!.unit, branch?.org?.isRoot, onBack = { member = null },
-                        onOpenUnit = { unit -> selection = TreePosition(selection!!.org, unit) })
+                        onOpenUnit = { unit -> selection = TreePosition(selection!!.org, unit) }, states = page.states, reads = reads)
                 }
             } else if (wide) {
                 val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)

@@ -85,11 +85,12 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
     }
 }
 
-private suspend fun readActivityRound(source: UnitStates, org: String, team: String, previous: FlowReading,
-    reads: CoroutineContext, clock: Clock): FlowReading {
+/** One round of the activity read of a team: from the cursor of the earlier rounds, or from `window` before now at the first. */
+internal suspend fun readActivityRound(source: UnitStates, org: String, team: String, previous: FlowReading,
+    reads: CoroutineContext, clock: Clock, window: java.time.Duration = java.time.Duration.ofHours(1)): FlowReading {
     var reading = previous
     var cursor = (previous.answer as? UnitRead.Ready)?.value?.through?.let(::wireInstant)
-        ?: previous.events.lastOrNull()?.at?.let(::wireInstant) ?: Instant.now(clock).minusSeconds(3600)
+        ?: previous.events.lastOrNull()?.at?.let(::wireInstant) ?: Instant.now(clock).minus(window)
     repeat(5) {
         val answer = withContext(reads) { source.activity(org, team, cursor.minusSeconds(1).toString()) }
         reading = reading.answered(answer)

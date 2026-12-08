@@ -2,7 +2,21 @@ package agency.android.inbox
 
 import android.content.res.Configuration
 import agency.android.client.organization.*
+import agency.android.client.node.Failure
+import agency.android.client.organization.state.ActivityPage
+import agency.android.client.organization.state.AgentState
+import agency.android.client.organization.state.UnitEvent
+import agency.android.client.organization.state.UnitRead
+import agency.android.organization.OrganizationWords
+import agency.android.organization.member.MemberNow
 import agency.android.organization.member.MemberPage
+import agency.android.organization.member.NowReading
+import agency.android.organization.state.FlowReading
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
@@ -28,3 +42,22 @@ private val memberChart = OrganizationChart("acme", "Acme", 1, 2, null, "alice",
 
 @PreviewTest @Preview(name = "phone-en", widthDp = 390, heightDp = 844, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable fun MemberPageEnglish() = ShowMember("alice", true)
+
+private val builderState = AgentState("builder", "builder-1", "working", "2026-12-08T11:00:00Z", "レビューの返事を書いています")
+private val builder = memberChart.members.first { it.id == "builder" }.let { it.copy(team = "dev") }
+private val busyFlow = FlowReading(UnitRead.Ready(ActivityPage("2026-12-08T12:00:00Z", emptyList(), false, "2026-12-08T12:00:00Z")), listOf(
+    UnitEvent.Message("1", "2026-12-08T11:30:00Z", "builder-1", "アリス", "レビューが終わりました"),
+    UnitEvent.Item("2", "2026-12-08T11:10:00Z", "itemAdded", "T-12", "ログイン画面の修正", "builder-1", null, null)))
+
+@Composable private fun ShowNow(reading: NowReading, flow: FlowReading) = InboxTheme {
+    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
+        MemberNow(builder, "開発", reading, flow, OrganizationWords.forLanguage("ja"), Clock.fixed(Instant.parse("2026-12-08T12:00:00Z"), ZoneOffset.UTC))
+    }
+}
+
+@PreviewTest @PhonePreviews @Composable fun MemberNowKnown() = ShowNow(NowReading.Known(builderState), busyFlow)
+@PreviewTest @PhonePreviews @Composable fun MemberNowNothingRecently() =
+    ShowNow(NowReading.Known(builderState), FlowReading(busyFlow.answer, emptyList()))
+@PreviewTest @PhonePreviews @Composable fun MemberNowTeamFailed() =
+    ShowNow(NowReading.TeamFailed, FlowReading(UnitRead.Failed(Failure.TRANSPORT), emptyList()))
+// No preview of the loading state: its bars are indeterminate, an animation that never goes idle for a screenshot.

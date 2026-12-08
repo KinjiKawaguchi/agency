@@ -48,7 +48,7 @@ internal fun UnitFlow(chart: OrganizationChart, unit: String, flows: Map<String,
 }
 
 @Composable
-private fun EventLine(event: UnitEvent, words: OrganizationWords) {
+internal fun EventLine(event: UnitEvent, words: OrganizationWords) {
     when (event) {
         is UnitEvent.Message -> {
             Text(words.text("state.flow.from", "from" to event.from, "to" to event.to), fontWeight = FontWeight.Bold)
