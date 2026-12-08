@@ -106,7 +106,10 @@ class UnitPluginsClientTest {
         val bad = listOf("""[{"type":"mock","title":"t","html":"<p>x</p>","fallback":"f"}]""", """[{"type":"text"}]""", """[{"type":"table","columns":["a"],"rows":[["x","y"]]}]""",
             """[{"type":"text","text":"x","tone":"loud"}]""", "{}", "[" + List(21) { TEXT_PART }.joinToString(",") + "]",
             """[{"type":"table","columns":["a"],"rows":[["x"]],"tones":[{"row":1,"column":0,"tone":"warn"}]}]""",
-            """[{"type":"table","columns":["a"],"rows":[["x"]],"tones":[{"row":0,"column":0,"tone":"warn"},{"row":0,"column":0,"tone":"good"}]}]""")
+            """[{"type":"table","columns":["a"],"rows":[["x"]],"tones":[{"row":0,"column":0,"tone":"warn"},{"row":0,"column":0,"tone":"good"}]}]""",
+            """[{"type":"table","columns":["a"],"rows":[["x"]],"tones":[{"row":4294967296,"column":0,"tone":"warn"}]}]""",
+            """[{"type":"table","columns":["a"],"rows":[["x"]],"tones":[{"row":0,"column":4294967296,"tone":"warn"}]}]""",
+            """[{"type":"table","columns":["a"],"rows":[["x"]],"tones":[{"row":18446744073709551616,"column":0,"tone":"warn"}]}]""")
         for (parts in bad) {
             f.body = pluginsBody(panels = panel("p", state = "ok", parts = parts))
             val panel = (f.reader.read("acme", "app", "ja") as PluginsRead.Ready).answer.panels.single()

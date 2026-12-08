@@ -39,7 +39,7 @@ internal fun PluginPanels(chart: OrganizationChart, unit: String, reading: Plugi
 @Composable
 private fun PluginPanelView(chart: OrganizationChart, unit: String, panel: PluginPanel, words: OrganizationWords) {
     val every = everyOf(panel.everySeconds)
-    val attachedTo = chart.units.find { it.id == panel.unit }?.label?.let(::shownLabel) ?: panel.unit
+    val attachedTo = chart.units.find { it.id == panel.unit }?.label?.let(::shownLabel) ?: shownLabel(panel.unit)
     val meta = listOf(words.text("plugins.kind"), panel.reads, words.text("plugins.every.${every.unit.name.lowercase()}.${if (every.count == 1L) "one" else "many"}", "count" to every.count.toString())) +
         listOfNotNull(words.text("plugins.from", "unit" to attachedTo).takeIf { isReference(panel, unit) })
     Column(Modifier.fillMaxWidth().testTag("plugin-panel-${panel.plugin}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
