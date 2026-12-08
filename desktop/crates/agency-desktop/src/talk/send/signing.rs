@@ -15,9 +15,9 @@ pub enum TalkSigning {
     /// No key provider that is qualified to sign is here, so the app shows no send button that cannot work and says why.
     Unavailable,
     /// The device whose key signs, and the provider that asks the person for each signature (#2138; until it exists only
-    /// tests and the capture build have one).
+    /// tests have one).
     #[cfg_attr(
-        not(any(test, feature = "capture-fixtures")),
+        not(test),
         expect(dead_code, reason = "made by the platform's key provider (#2138)")
     )]
     Ready(Box<TalkReady>),
@@ -35,7 +35,7 @@ impl TalkReady {
     /// the key names: a signer whose device and key were two independent things could ask for the signature of one
     /// device's key and name another device as the signer, which no node takes.
     #[cfg_attr(
-        not(any(test, feature = "capture-fixtures")),
+        not(test),
         expect(dead_code, reason = "made by the platform's key provider (#2138)")
     )]
     pub fn new(
