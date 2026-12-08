@@ -240,3 +240,97 @@ async fn an_org_with_a_member_named_rules_is_not_asked() {
     assert!(calls(&runtime).is_empty(), "{:?}", calls(&runtime));
     assert_ne!(request_step(&alice), json!({ "step": "waiting" }), "given up");
 }
+
+/// The node's log lines of this rule's request.
+fn request_lines(alice: &Running) -> Vec<String> {
+    let log = std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl")).unwrap_or_default();
+    log.lines()
+        .filter(|line| line.contains("rule acme/app/") && line.contains(": request "))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// What happens to a request is logged: filed, and given up with the refusal the checks stand for.
+#[tokio::test]
+async fn a_filed_request_and_one_given_up_are_logged() {
+    let (alice, _dir, _runtime) = asking(true).await;
+    alice.read_plugins().await;
+    let lines = request_lines(&alice);
+    assert!(lines.iter().any(|line| line.contains(": request filed")), "{lines:?}");
+    let (bob, _dir, runtime) = asking(true).await;
+    let mut lacking = description(true);
+    lacking.ops = vec!["describe".into(), "ask".into()];
+    runtime.lock().unwrap().node_writes.description = Some(Ok(lacking));
+    bob.read_plugins().await;
+    let lines = request_lines(&bob);
+    assert!(lines.iter().any(|line| line.contains(": request refused: 404")), "{lines:?}");
+}
+
+/// A request's words name the unit by its label in the org's definition, not by its id.
+#[tokio::test]
+async fn the_words_name_the_unit_by_its_label_in_the_definition() {
+    let (alice, _dir, runtime) = asking(true).await;
+    let path = alice.data_dir().join("orgs/acme.json");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let mut definition: Value = serde_json::from_str(&text).unwrap();
+    let mut labelled = false;
+    relabel(&mut definition, &mut labelled);
+    assert!(labelled, "the definition has the unit app: {text}");
+    std::fs::write(&path, definition.to_string()).unwrap();
+    alice.read_plugins().await;
+    let made = calls(&runtime);
+    let NodeWriteSent::Ask(ask) = &made.first().expect("asked").sent else {
+        panic!("{made:?}");
+    };
+    let sent = serde_json::to_string(ask).unwrap();
+    assert!(sent.contains("Storefront"), "{sent}");
+}
+
+/// Gives the unit `app` the label `Storefront`, wherever the definition keeps its units.
+fn relabel(value: &mut Value, labelled: &mut bool) {
+    match value {
+        Value::Object(map) => {
+            if map.get("id") == Some(&json!("app")) && map.contains_key("label") {
+                map.insert("label".into(), json!("Storefront"));
+                *labelled = true;
+            }
+            map.values_mut().for_each(|one| relabel(one, labelled));
+        }
+        Value::Array(list) => list.iter_mut().for_each(|one| relabel(one, labelled)),
+        _ => {}
+    }
+}
+
+/// A call that got no answer is not made again to a runtime that, described afresh, no longer lists `writeId`: the
+/// attempt is taken, and the log says it was lost.
+#[tokio::test]
+async fn a_resend_to_a_runtime_that_no_longer_lists_write_id_is_not_made_and_is_logged_lost() {
+    let (alice, _dir, runtime) = asking(true).await;
+    script(&runtime, Err(NodeWriteError::NoAnswer));
+    alice.read_plugins().await;
+    assert_eq!(request_step(&alice)["step"], "claimed");
+    runtime.lock().unwrap().node_writes.description = Some(Ok(description(false)));
+    later(&alice, 16 * 60);
+    alice.read_plugins().await;
+    assert_eq!(calls(&runtime).len(), 1, "{:?}", calls(&runtime));
+    assert_ne!(request_step(&alice)["step"], "claimed", "{}", request_step(&alice));
+    let lines = request_lines(&alice);
+    assert!(lines.iter().any(|line| line.contains(": request lost")), "{lines:?}");
+}
+
+/// A claimed request whose runtime can no longer be asked ends with its claim: it is not left claimed, which would
+/// hold it as a call in flight.
+#[tokio::test]
+async fn a_claimed_request_whose_runtime_can_no_longer_be_asked_ends() {
+    let (alice, _dir, runtime) = asking(true).await;
+    script(&runtime, Err(NodeWriteError::NoAnswer));
+    alice.read_plugins().await;
+    assert_eq!(request_step(&alice)["step"], "claimed");
+    let mut lacking = description(true);
+    lacking.ops = vec!["describe".into(), "ask".into()];
+    runtime.lock().unwrap().node_writes.description = Some(Ok(lacking));
+    later(&alice, 16 * 60);
+    alice.read_plugins().await;
+    assert_eq!(calls(&runtime).len(), 1);
+    assert_ne!(request_step(&alice)["step"], "claimed", "{}", request_step(&alice));
+}
