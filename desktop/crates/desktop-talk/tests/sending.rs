@@ -16,7 +16,7 @@ fn begun(id: &str) -> Sending {
 }
 
 fn posting(id: &str) -> Sending {
-    begun(id).signed(BODY.to_vec()).0
+    begun(id).signed(BODY.to_vec(), 5).0
 }
 
 fn failed(id: &str, why: Unposted) -> Sending {
@@ -33,7 +33,7 @@ fn a_send_asks_for_one_signature_with_the_id_and_time_it_was_made_with() {
             at: AT.into()
         }
     );
-    let (posting, effect) = sending.signed(BODY.to_vec());
+    let (posting, effect) = sending.signed(BODY.to_vec(), 5);
     assert_eq!(
         effect,
         Effect::Post {
@@ -118,6 +118,7 @@ fn a_refusal_a_gone_sign_in_a_wrong_account_and_a_declined_signature_are_not_pos
     for why in [
         Unposted::Refused(Some("a reason".into())),
         Unposted::SignInGone,
+        Unposted::DeviceNotAccepted,
         Unposted::NotAccount,
         Unposted::Expired,
     ] {
@@ -126,6 +127,39 @@ fn a_refusal_a_gone_sign_in_a_wrong_account_and_a_declined_signature_are_not_pos
     }
     let unsigned = begun("id-1").unsigned(Unsigned::Declined);
     assert_eq!(unsigned.retry(10), (unsigned.clone(), Effect::Nothing));
+}
+
+#[test]
+fn a_signature_that_comes_back_past_the_hour_posts_nothing_and_says_it_expired() {
+    let (on_time, effect) = begun("id-1").signed(BODY.to_vec(), MAX_AGE_SECONDS);
+    assert_eq!(
+        effect,
+        Effect::Post {
+            id: "id-1".into(),
+            body: BODY.to_vec()
+        },
+        "an hour exactly is still taken"
+    );
+    assert_eq!(on_time, posting("id-1"));
+    let (late, effect) = begun("id-1").signed(BODY.to_vec(), MAX_AGE_SECONDS + 1);
+    assert_eq!(effect, Effect::Nothing);
+    assert!(matches!(
+        &late,
+        Sending::Failed {
+            why: Failure::Unposted(Unposted::Expired),
+            draft: kept,
+            ..
+        } if *kept == draft()
+    ));
+    assert_eq!(late.retry(10), (late.clone(), Effect::Nothing));
+    let (again, kept) = late.write_again();
+    assert_eq!(kept, Some(draft()));
+    assert_eq!(
+        again,
+        Sending::Idle {
+            spent: Some("id-1".into())
+        }
+    );
 }
 
 #[test]
@@ -210,6 +244,7 @@ fn answer(kind: u8) -> PostAnswer {
         3 => PostAnswer::Failed(Unposted::NotAnswering),
         4 => PostAnswer::Failed(Unposted::Refused(None)),
         5 => PostAnswer::Failed(Unposted::SignInGone),
+        6 => PostAnswer::Failed(Unposted::DeviceNotAccepted),
         _ => PostAnswer::Failed(Unposted::NotAccount),
     }
 }
@@ -224,7 +259,7 @@ proptest! {
         for step in steps {
             let (next, effect) = match step {
                 Step::Begin(n) => state.begin(draft(), format!("id-{n}"), AT.into()),
-                Step::Signed => state.signed(format!("signed-{}", asked.len()).into_bytes()),
+                Step::Signed => state.signed(format!("signed-{}", asked.len()).into_bytes(), 5),
                 Step::Unsigned => (state.unsigned(Unsigned::Declined), Effect::Nothing),
                 Step::Answer(kind) => (state.posted(answer(kind)), Effect::Nothing),
                 Step::Retry(is_old) => state.retry(if is_old { MAX_AGE_SECONDS + 1 } else { 5 }),
