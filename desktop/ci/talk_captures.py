@@ -20,6 +20,10 @@ from signin_node import SignInNode, TOKEN
 
 SAMPLE = base.ROOT.parent / "testdata" / "conversation-list.sample.json"
 ABOUT = base.ROOT.parent / "testdata" / "about.sample.json"
+CONVERSATION = base.ROOT.parent / "testdata" / "conversation.client.sample.json"
+CONVERSATION_PATH = "/api/orgs/acme/teams/app/conversations/lead"
+# Where the first row of the list is in the window: clicking it opens its conversation.
+FIRST_ROW = (300, 215)
 RAIL_COLUMN = 48
 
 
@@ -39,6 +43,7 @@ class TalkNode(SignInNode):
     has_talk = True
     is_down = False
     list_reads = []
+    conversation_reads = []
 
     def do_GET(self):
         path = urllib.parse.urlsplit(self.path).path
@@ -52,6 +57,11 @@ class TalkNode(SignInNode):
             if self.headers.get("cf-access-token") != TOKEN:
                 return self.respond(302, {}, [("Location", "/cdn-cgi/access/login")])
             return self.respond(503 if self.is_down else 200, {"error": "down"} if self.is_down else agents())
+        if path == CONVERSATION_PATH:
+            self.conversation_reads.append(self.headers.get("cf-access-token"))
+            if self.headers.get("cf-access-token") != TOKEN:
+                return self.respond(302, {}, [("Location", "/cdn-cgi/access/login")])
+            return self.respond(200, json.loads(CONVERSATION.read_text()))
         super().do_GET()
 
 
@@ -92,6 +102,7 @@ def reset(browser):
     sign.reset(browser)
     TalkNode.has_talk, TalkNode.is_down = True, False
     TalkNode.list_reads.clear()
+    TalkNode.conversation_reads.clear()
 
 
 def sign_in(address, locale, browser):
@@ -115,6 +126,24 @@ def rail_and_list(address, locale, browser):
     assert set(TalkNode.list_reads) == {TOKEN}, "a read of the list without the token"
     app.stop()
     say(f"{locale}: the rail, and the list of agents")
+
+
+def open_conversation(address, locale, browser):
+    """A row of the list opens its conversation, read with the token, in place of the list."""
+    reads = len(TalkNode.list_reads)
+    app = Window(address, locale, browser, "conversation")
+    sign.until(lambda: len(TalkNode.list_reads) > reads, what="the list of agents being read")
+    inbox = app.settled("inbox")
+    app.open_talk(inbox)
+    listed = app.settled("list")
+    base.command("xdotool", "mousemove", "--window", app.window, str(FIRST_ROW[0]), str(FIRST_ROW[1]), "click", "1")
+    app.away()
+    sign.until(lambda: TalkNode.conversation_reads, what="the conversation being read")
+    opened = app.settled("thread")
+    assert not sign.same_picture(listed, opened), "the click on the first row did not open its conversation"
+    assert set(TalkNode.conversation_reads) == {TOKEN}, "a read of the conversation without the token"
+    app.stop()
+    say(f"{locale}: a row opens its conversation")
 
 
 def node_that_is_down(address, locale, browser):
@@ -174,6 +203,7 @@ def run():
                 reset(browser)
                 sign_in(address, locale, browser)
                 rail_and_list(address, locale, browser)
+                open_conversation(address, locale, browser)
                 node_that_is_down(address, locale, browser)
                 node_without_talk(address, locale, browser, base.OUTPUT / f"talk-rail-inbox-{locale}.png")
                 forget_token(address, locale, browser)
