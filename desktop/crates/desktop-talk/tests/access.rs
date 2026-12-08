@@ -120,22 +120,84 @@ fn a_count_the_node_gave_goes_in_one_row_and_no_other() {
             agent("acme", "app", "App", "swe-1", "SWE 1"),
         ],
     );
-    let after = talk.with_unread(&Place::of(&lead), 7);
+    let after = talk.with_unread(&Place::of(&lead), 7, talk.list_version());
     let Access::Available(list) = after.access() else {
         panic!("a list")
     };
     let unread: Vec<_> = list.agents.iter().map(|agent| agent.unread).collect();
     assert_eq!(unread, [Some(7), Some(1), Some(2), None]);
-    let none = Talk::new(account()).with_unread(&Place::of(&lead), 3);
+    let none = {
+        let empty = Talk::new(account());
+        empty.with_unread(&Place::of(&lead), 3, empty.list_version())
+    };
     assert!(matches!(none.access(), Access::Loading));
     let named = Place {
         org: "acme".into(),
         team: "app".into(),
         talk_with: TalkWith::new("nobody").unwrap(),
     };
-    let same = talk.with_unread(&named, 9);
+    let same = talk.with_unread(&named, 9, talk.list_version());
     let Access::Available(list) = same.access() else {
         panic!("a list")
     };
     assert_eq!(list.agents[0].unread, Some(4));
+}
+
+#[test]
+fn a_count_that_a_mark_answered_does_not_go_over_a_list_read_after_the_mark_was_sent() {
+    let mut lead = agent("acme", "app", "App", "lead", "Lead");
+    lead.unread = Some(4);
+    let talk = offered(&Talk::new(account()), vec![lead.clone()]);
+    let sent_at = talk.list_version();
+    let mut newer = lead.clone();
+    newer.unread = Some(5);
+    let (talk, refresh) = talk.begin_refresh();
+    assert_eq!(
+        talk.list_version(),
+        sent_at,
+        "a read under way has not changed the list"
+    );
+    let talk = talk.finish_refresh(&refresh, Ok(Some(list(vec![newer]))));
+    assert_ne!(talk.list_version(), sent_at);
+    let late = talk.with_unread(&Place::of(&lead), 3, sent_at);
+    let Access::Available(list) = late.access() else {
+        panic!("a list")
+    };
+    assert_eq!(
+        list.agents[0].unread,
+        Some(5),
+        "the newer list's own count stays"
+    );
+    let now = talk.with_unread(&Place::of(&lead), 3, talk.list_version());
+    let Access::Available(list) = now.access() else {
+        panic!("a list")
+    };
+    assert_eq!(list.agents[0].unread, Some(3));
+}
+
+#[test]
+fn a_count_sent_for_one_account_is_never_put_into_another_accounts_list() {
+    let mut lead = agent("acme", "app", "App", "lead", "Lead");
+    lead.unread = Some(4);
+    let alice = offered(&Talk::new(account()), vec![lead.clone()]);
+    let sent_by_alice = alice.list_version();
+    let bob_key = desktop_inbox::AccountKey::new("https://node.example", "bob").unwrap();
+    let bob = offered(&alice.switch_account(bob_key), vec![lead.clone()]);
+    // The first list of each is its first read, and the versions must still differ.
+    assert_ne!(bob.list_version(), sent_by_alice);
+    let late = bob.with_unread(&Place::of(&lead), 42, sent_by_alice);
+    let Access::Available(list) = late.access() else {
+        panic!("a list")
+    };
+    assert_eq!(
+        list.agents[0].unread,
+        Some(4),
+        "alice's late answer is not bob's count"
+    );
+    let alike = offered(&Talk::new(account()), vec![lead.clone()]);
+    assert_ne!(
+        alike.list_version(),
+        sent_by_alice,
+        "a Talk started again for the same account is another"
+    );
 }
