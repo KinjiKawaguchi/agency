@@ -5,6 +5,7 @@ import agency.android.client.organization.ChartMemberKind
 import agency.android.client.organization.OrganizationChart
 import agency.android.client.text.shownLabel
 import agency.android.organization.OrganizationWords
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -30,7 +32,9 @@ internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?
     val from = chart.units.find { it.id == via }?.let { shownLabel(it.label) } ?: words.text("page.back")
     Column(Modifier.fillMaxSize().testTag("member-page").verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        TextButton(onBack, contentPadding = PaddingValues(0.dp)) { Text(words.text("person.back", "unit" to from)) }
+        Row(Modifier.tappable(onBack), verticalAlignment = Alignment.CenterVertically) {
+            Text(words.text("person.back", "unit" to from), color = MaterialTheme.colorScheme.primary)
+        }
         if (member == null) {
             Text(words.text("person.notFound.title"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             Text(words.text("person.notFound.text"))
@@ -54,8 +58,9 @@ private fun Places(chart: OrganizationChart, member: ChartMember, words: Organiz
                 if (places.size > 1) words.text(if (place.isMain) "person.where.main" else "person.where.also") else "",
                 if (place.isHead) words.text("person.where.head") else "",
             ).filter { it.isNotEmpty() }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton({ onOpenUnit(place.unit.id) }, contentPadding = PaddingValues(0.dp)) { Text(shownLabel(place.unit.label)) }
+            Row(Modifier.fillMaxWidth().tappable { onOpenUnit(place.unit.id) }, verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(shownLabel(place.unit.label), color = MaterialTheme.colorScheme.primary)
                 Text(tags.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -80,3 +85,6 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
         content()
     }
 }
+
+/** A tap target of the minimum height whose content starts at the page's edge, whatever the width of its text. */
+private fun Modifier.tappable(onClick: () -> Unit): Modifier = heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
