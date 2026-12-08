@@ -40,7 +40,7 @@ python3 -I scripts/ci/check_tla.py   # every model of MODELS, this one included
 ```
 
 The operation is nondeterministically a chart, agent-state, activity, tickets,
-project-progress, team-budget, units'-budget or org-funding read. All eight kinds use the same before/after boundary; the model checks every kind
+project-progress, team-budget, units'-budget, org-funding or org-numbers read. All nine kinds use the same before/after boundary; the model checks every kind
 under the same interleavings. `AdmittedUnitStates.guarded` maps `Dispatch`,
 `Complete` and `FailSignIn` to `OrganizationReadBoundary.read`, just as
 `AdmittedOrganizations.chart` does. `AdmittedUnitStatesTest` breaks the production
