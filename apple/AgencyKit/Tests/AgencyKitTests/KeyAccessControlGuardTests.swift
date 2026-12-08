@@ -59,11 +59,13 @@ struct KeyAccessControlGuardTests {
         #expect(text.contains("#else .of(.passcode, biometry: .device) #endif"))
     }
 
-    /// The one confirmation that signs several texts (`signEach`) is for one change of the person's devices across their orgs, and its sheet says how many. Each of these
-    /// calls it once; a third caller (a batch of decisions, say) would have one passcode sign many decisions without the count shown.
+    /// The one confirmation that signs several texts (`signEach`) is for one change of the person's devices across their orgs, and its sheet says how many. The first two
+    /// call it with the texts of every org; the signer's own `sign` forwards its one text, which is one text and one confirmation. A fourth caller (a batch of decisions, say)
+    /// would have one passcode sign many decisions without the count shown. A call is counted whatever its receiver is: `signer.signEach(`, or a bare `signEach(` in an extension.
     private static let signEachCallers = [
         "AgencyKit/Sources/AgencyModel/Devices/DeviceChangeSender+Rename.swift",
         "AgencyKit/Sources/AgencyModel/Devices/DeviceChangeSender.swift",
+        "Shared/Native/SecureEnclaveSigner.swift",
     ]
 
     /// The source directories of every target of the app, as `project.yml` lists them under each target's `sources`, and the package's own sources: a caller added to any of
@@ -81,14 +83,14 @@ struct KeyAccessControlGuardTests {
         return Array(Set(directories)).sorted()
     }
 
-    /// The paths (relative to the apple directory) of the sources of the app that call `signEach`, once for each call. Muter's copy of the package (`..._mutated`) is not the app.
+    /// The paths (relative to the apple directory) of the sources of the app that call `signEach`, once for each call (a declaration is not a call). Muter's copy of the package (`..._mutated`) is not the app.
     private static func signEachCalls() throws -> [String] {
         var calls: [String] = []
         for directory in try appCode() {
             let entries = FileManager.default.enumerator(atPath: root().appendingPathComponent(directory).path)?.compactMap { $0 as? String } ?? []
             for entry in entries where entry.hasSuffix(".swift") && !entry.contains("_mutated/") {
                 let relative = directory + "/" + entry
-                calls += Array(repeating: relative, count: Self.count(of: ".signEach(", in: try collapsed(relative)))
+                calls += Array(repeating: relative, count: Self.signEachCallCount(in: try collapsed(relative)))
             }
         }
         return calls.sorted()
@@ -99,16 +101,23 @@ struct KeyAccessControlGuardTests {
         #expect(try Self.appCode() == ["AgencyKit/Sources", "App", "Mac", "NotificationService", "Shared", "Widgets"])
     }
 
-    @Test("one confirmation signs several texts only for the removal of a device and the rename of one, each across the person's orgs")
+    @Test("one confirmation signs several texts only for the removal of a device and the rename of one, each across the person's orgs, and the signer's own sign forwards one text")
     func signEachHasTwoCallers() throws {
         let calls = try Self.signEachCalls()
         #expect(calls == Self.signEachCallers, Comment(rawValue: "the calls are in \(calls)"))
     }
 
-    @Test("the scan of the callers of signEach sees a call and not a definition or a comment")
+    /// The calls of `signEach` in code: every mention with its parenthesis, less the declarations.
+    private static func signEachCallCount(in code: String) -> Int {
+        count(of: "signEach(", in: code) - count(of: "func signEach(", in: code)
+    }
+
+    @Test("the scan of the callers of signEach sees a call through a receiver and through implicit self, and not a declaration")
     func signEachScan() {
-        #expect(Self.count(of: ".signEach(", in: "let a = try await signer.signEach(texts, reason: r)") == 1)
-        #expect(Self.count(of: ".signEach(", in: "public func signEach(_ texts: [Data], reason: String)") == 0)
+        #expect(Self.signEachCallCount(in: "let a = try await signer.signEach(texts, reason: r)") == 1)
+        #expect(Self.signEachCallCount(in: "extension DeviceSigner { func f() async throws { _ = try await signEach(texts, reason: r) } }") == 1)
+        #expect(Self.signEachCallCount(in: "public func signEach(_ texts: [Data], reason: String) async throws -> [Data] { }") == 0)
+        #expect(Self.signEachCallCount(in: "func signEach(_ a: [Data]) {} func g() { signEach([]); x.signEach([]) }") == 2)
     }
 
     @Test("the scan counts a flag once for each time it is written, and sees a wrapped line")
