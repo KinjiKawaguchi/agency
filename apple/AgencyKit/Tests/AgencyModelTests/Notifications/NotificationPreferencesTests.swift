@@ -73,7 +73,7 @@ struct NotificationPreferencesTests {
         #expect(PushKind.offered(by: About(capabilities: ["ruleActions"])) == [.request, .device, .decision, .rule])
         #expect(About.Capability.ruleActions.rawValue == "ruleActions")
         #expect(PushKind.rule.rawValue == "rule", "the node's name for the kind")
-        #expect(Ja.NotificationSettings.title(of: PushKind.rule) == "決まりが守れていないとき")
+        #expect(Ja.NotificationSettings.title(of: PushKind.rule) == "決まりを守れていないとき")
     }
 
     @Test("a value stored before the kind rule existed turns it on, and a value that offered it and holds it off keeps it off")
