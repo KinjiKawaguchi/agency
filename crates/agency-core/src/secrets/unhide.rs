@@ -34,7 +34,7 @@ pub(super) fn unescaped_dropping(text: &str) -> String {
 
 fn unescaped_as(text: &str, is_dropping: bool) -> String {
     (0..3).fold(text.to_owned(), |text, _| {
-        escapes_decoded(&percent_decoded_as(&text, is_dropping), is_dropping)
+        escapes_decoded(&percent_decoded(&text, is_dropping), is_dropping)
     })
 }
 
@@ -209,13 +209,9 @@ fn is_ignorable(char: char) -> bool {
 /// stand for UTF-8. An escape that is not part of a character (`%FF`, or `%C3` with no byte after it) stays as it was
 /// written, as JavaScript's `decodeURIComponent` refuses it; the escapes before and after it are still read. This is one
 /// round ([`unescaped`] makes three). An escape starts only at `%` itself: a `%` of another width (U+FF05) starts none,
-/// in any round. Each step moves on by its first character at least, so the reading ends.
-pub(super) fn percent_decoded(text: &str) -> String {
-    percent_decoded_as(text, false)
-}
-
-/// [`percent_decoded`], with an escape that is not part of a character taken out when `is_dropping`.
-fn percent_decoded_as(text: &str, is_dropping: bool) -> String {
+/// in any round. Each step moves on by its first character at least, so the reading ends. With `is_dropping`, an escape
+/// that is not part of a character is taken out instead.
+pub(super) fn percent_decoded(text: &str, is_dropping: bool) -> String {
     let mut decoded = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(first) = rest.chars().next() {

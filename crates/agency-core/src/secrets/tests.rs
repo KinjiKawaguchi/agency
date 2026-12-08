@@ -44,7 +44,7 @@ fn the_text_without_breaks_has_no_white_space_and_none_of_the_characters_that_sh
 
 #[test]
 fn only_the_escapes_that_are_not_part_of_a_character_stay_as_they_were_written() {
-    let decoded = super::unhide::percent_decoded;
+    let decoded = |text| super::unhide::percent_decoded(text, false);
     assert_eq!(decoded("ghp%5F%FFx 100%"), "ghp_%FFx 100%");
     assert_eq!(decoded("%FF%67%68%70%5F"), "%FFghp_");
     assert_eq!(decoded("%C3%67%E6%97"), "%C3g%E6%97");
