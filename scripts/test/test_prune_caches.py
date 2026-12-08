@@ -322,8 +322,10 @@ class TheLoop(unittest.TestCase):
             (bin_dir / 'sleep').write_text(f'#!/bin/bash\necho "sleep $*" >> "{log}"\n')
             for name in ('gh', 'python3', 'sleep'):
                 (bin_dir / name).chmod(0o755)
-            env = {'PATH': f'{bin_dir}:{os.environ["PATH"]}', 'REPO': 'o/r', 'COMMIT': 'abc'}
-            done = subprocess.run(['bash', '-e', '-c', self.script], env=env, capture_output=True, text=True, timeout=30)
+            # The step must reach only the stand-ins: a home of its own, so that no ~/.bashrc puts the real `gh` before them on PATH (bash reads
+            # it when its stdin is a socket, as an agent's tool gives) and no `gh` writes its state there, and no stdin of the caller's.
+            env = {'PATH': f'{bin_dir}:{os.environ["PATH"]}', 'HOME': str(bin_dir), 'REPO': 'o/r', 'COMMIT': 'abc'}
+            done = subprocess.run(['bash', '-e', '-c', self.script], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
             self.assertTrue(log.exists(), f'the step ran no stand-in: exit {done.returncode}, stderr: {done.stderr}')
             return done.returncode, done.stdout, log.read_text().splitlines()
 
