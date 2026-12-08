@@ -2,6 +2,7 @@ package agency.android.organization.goal
 
 import agency.android.client.organization.*
 import agency.android.organization.OrganizationWords
+import java.text.Normalizer
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,6 +25,18 @@ class GoalFormatTest {
         assertEquals("1,200,000", en.value(kpi(KpiUnit.MONEY, "JPY"), "1200000").filter { it.isDigit() || it == ',' || it == '.' })
         assertEquals("$1,200.50", en.value(kpi(KpiUnit.MONEY, "USD"), "1200.5"))
         assertEquals("€10.00", en.value(kpi(KpiUnit.MONEY, "EUR"), "10"))
+    }
+
+    /** The KPI says the currency and the node the amount: the language changes how they are written (a yen sign's width, the separators), never which. */
+    @Test fun theSameKpiShowsTheSameCurrencyAndAmountInEveryLanguage() {
+        fun inBoth(kpi: ChartKpi, text: String, symbol: String, amount: String) = listOf(en, ja).forEach { format ->
+            val shown = Normalizer.normalize(format.value(kpi, text), Normalizer.Form.NFKC)
+            assertTrue("$shown has no $symbol", shown.contains(symbol))
+            assertEquals(shown, amount, shown.filter { it.isDigit() || it == ',' || it == '.' })
+        }
+        inBoth(kpi(KpiUnit.MONEY, "JPY"), "1200000", "¥", "1,200,000")
+        inBoth(kpi(KpiUnit.MONEY, "USD"), "1200.5", "$", "1,200.50")
+        inBoth(kpi(KpiUnit.MONEY, "EUR"), "10", "€", "10.00")
     }
 
     @Test fun moneyWithNoUsableCurrencyIsAPlainNumberWithTheCodeBesideIt() {

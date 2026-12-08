@@ -32,6 +32,8 @@ private val goalChart = OrganizationChart("acme", "Acme", 1, 2, null, null, list
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNone() = ShowGoal(goalChart, "lab")
 
 @PreviewTest @Preview(name = "phone-en", widthDp = 390, heightDp = 844, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_NO)
+// The same targets as the Japanese ones, with the labels in English: the language changes how a figure is written, never its currency or amount.
 @Composable fun UnitGoalEnglish() = ShowGoal(OrganizationChart("acme", "Acme", 1, 2, null, null, listOf(
-    goalUnit("product", "Product", null, ChartTarget("revenue", "120000", "2027-03-31")),
-    goalUnit("dev", "Development", "product")), emptyList(), listOf(ChartKpi("revenue", "Revenue", KpiUnit.MONEY, "USD"))), "dev")
+    goalUnit("product", "Product", null, ChartTarget("revenue", "1200000", "2027-03-31"), ChartTarget("activation", "41.5", "2027-03-31")),
+    goalUnit("dev", "Development", "product", ChartTarget("activation", "45", "2027-01-31"))), emptyList(), listOf(
+    ChartKpi("revenue", "Revenue", KpiUnit.MONEY, "JPY"), ChartKpi("activation", "Activation", KpiUnit.PERCENT, null))), "dev")
