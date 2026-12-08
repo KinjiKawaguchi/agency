@@ -21,13 +21,17 @@
 // Proved, for every interleaving within the bounds below: KeptWhileListed, a request the node filed stays in its record
 // for as long as the runtime lists it. One team stands for each team (a team's requests are let go only by its own
 // view); two requests, so that one puts the team in a snapshot while the other is filed; two acts; the clock runs over
-// one second boundary. Assumed: each step under the lock is atomic; a view lists every request asked of the runtime
-// and not answered by the time it is read; the clock does not go back.
+// one second boundary, from 0.9 s to 1.0 s. The model reads the clock only through its second (the record's
+// `second(now)`, and `filedBefore` on the second of `readAt`), so a behaviour with more tenths in a second is one of
+// these with the same requests, records and views, its ticks within a second left out: more tenths add states and no
+// behaviour (from 0.5 s to 1.5 s it was 11,770,629 distinct states, with the same coverage; agency#3759). Assumed: each
+// step under the lock is atomic; a view lists every request asked of the runtime and not answered by the time it is
+// read; the clock does not go back.
 module RequestLetGo {
   pure val REQUESTS = Set("r1", "r2")
   pure val ACTS = Set("a1", "a2")
-  pure val START = 5
-  pure val MAX_TIME = 15
+  pure val START = 9
+  pure val MAX_TIME = 10
 
   // The record writes a time in whole seconds.
   pure def second(tenths: int): int = tenths / 10
