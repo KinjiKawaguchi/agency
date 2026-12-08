@@ -10,7 +10,7 @@ class OrganizationReaderTest {
     @Test fun readsTheNodesUnitsAndPreservesOrderAndUnknowns() {
         val fixture = ChartFixture()
         val reader = fixture.client.organizations()
-        assertEquals(listOf(OrganizationRef("acme", "Acme")), reader.organizations)
+        assertEquals(listOf(OrganizationRef("acme", "Acme", isRoot = true)), reader.organizations)
         val chart = (reader.chart("acme") as ChartRead.Ready).chart
         assertEquals("acme", chart.org)
         assertEquals(listOf("product", "app", "studio"), chart.units.map { it.id })

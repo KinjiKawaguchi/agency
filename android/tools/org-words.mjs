@@ -24,6 +24,7 @@ for (const language of ['en', 'ja']) {
   const { outcomes } = await import(new URL(`../../web/src/i18n/${language}/outcomes.ts`, import.meta.url))
   const { funding } = await import(new URL(`../../web/src/i18n/${language}/funding.ts`, import.meta.url))
   const { costs } = await import(new URL(`../../web/src/i18n/${language}/costs.ts`, import.meta.url))
+  const { unitPerson: person } = await import(new URL(`../../web/src/i18n/${language}/unitPerson.ts`, import.meta.url))
   // A word with a count is given twice, for 1 (`.one`) and for any other count (`.many`), as `moreAbove` is: the app picks by the count.
   const counted = (key, word) => ({ [`${key}.one`]: word(1), [`${key}.many`]: word('{count}') })
   const expected = {
@@ -48,6 +49,12 @@ for (const language of ['en', 'ja']) {
     'funding.reachesThreshold': funding.reachesThreshold('{percent}', '{time}'), 'funding.expected': funding.expected('{percent}'),
     'funding.over': funding.over('{percent}'), 'funding.resets': funding.resets('{when}'), 'funding.resetsIn': funding.resetsIn('{when}', '{left}'),
     'funding.same': funding.same('{source}', '{node}'),
+    'person.back': person.back('{unit}'), 'person.notFound.title': person.notFound.title, 'person.notFound.text': person.notFound.text,
+    'person.kinds.agent': person.kinds.agent, 'person.kinds.person': person.kinds.person,
+    ...Object.fromEntries(['title', 'decides', 'signs', 'reads', 'orgChanges', 'none', 'holdsNoKey', 'ownTeam', 'addressedToThem', 'rootKeyHere']
+      .map(key => [`person.permissions.${key}`, person.permissions[key]])),
+    'person.permissions.line': person.permissions.line('{label}', '{value}'),
+    ...Object.fromEntries(['title', 'main', 'also', 'head'].map(key => [`person.where.${key}`, person.where[key]])),
     'costs.kind.subscription': costs.kinds.subscription, 'costs.kind.apiKey': costs.kinds.apiKey,
     'costs.window.sevenDay': costs.windows.sevenDay, 'costs.window.fiveHour': costs.windows.fiveHour,
     'costs.unknownUsage': costs.unknownUsage, 'costs.stale': costs.stale('{window}'),

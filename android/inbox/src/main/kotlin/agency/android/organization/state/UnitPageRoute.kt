@@ -25,7 +25,8 @@ import kotlinx.coroutines.*
  */
 @Composable
 internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPageReads, showBack: Boolean,
-    reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, clock: Clock = Clock.systemUTC(), onBack: () -> Unit) {
+    reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, clock: Clock = Clock.systemUTC(),
+    onOpenMember: ((String) -> Unit)? = null, onBack: () -> Unit) {
     val source = page.states
     val tasks = page.tasks
     val progress = page.progress
@@ -73,13 +74,13 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
             }
         }
     }
-    UnitPageFrame(chart, unit, showBack, onBack, selected, tabs, { tab = it }) {
+    UnitPageFrame(chart, unit, showBack, onBack, selected, tabs, { tab = it }, onOpenMember) {
         when (selected) {
             "tasks" -> UnitTasksPanel(chart, unit, taskRead, progress, reads) { attempt++ }
             "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
             "goal" -> UnitGoalPanel(chart, unit)
             "results" -> UnitOutcomesPanel(outcomesRead) { outcomesAttempt++ }
-            else -> UnitStatePanel(chart, unit, agents, flows, links)
+            else -> UnitStatePanel(chart, unit, agents, flows, links, onOpenMember)
         }
     }
 }
