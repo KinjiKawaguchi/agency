@@ -65,6 +65,29 @@ class UnitPageTest {
         compose.onNodeWithText("Its state cannot be read").assertExists()
         compose.onNodeWithText("No agent gives a state.").assertDoesNotExist()
     }
+    @Test fun theHeadRowOpensTheirPageAndBackReturnsToTheUnitPage() {
+        val chart = sample().copy(units = listOf(unit("Product").copy(head = "boss"), unit("App", "Product").copy(team = ChartTeam("node"))),
+            members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT, null, "App", "boss", emptyList(), "App"),
+                ChartMember("boss", "Boss", ChartMemberKind.PERSON, "member", "Product", null, listOf("Product"), null)))
+        val read = Reading.Complete(listOf(OrganizationBranch(OrganizationRef("acme", "Acme", isRoot = true), Reading.Complete(ChartRead.Ready(chart)))))
+        compose.setContent { InboxTheme { OrganizationBrowser(read, {}, UnitPageReads(EmptyStates), EmptyCoroutineContext) } }
+        compose.onNodeWithText("Product").performClick()
+        compose.onNodeWithText("Head: Boss").performClick()
+        compose.onNodeWithTag("member-page").assertExists()
+        compose.onNodeWithTag("unit-page").assertDoesNotExist()
+        compose.onNodeWithText("Org changes", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("‹ Product").performClick()
+        compose.onNodeWithTag("unit-page").assertExists()
+        compose.onNodeWithTag("member-page").assertDoesNotExist()
+    }
+    @Test fun anAgentRowOpensItsPage() {
+        val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT, null, "App", null, emptyList(), "App")))
+        val reads = mapOf("App" to UnitRead.Ready(listOf(AgentState("a", "Reviewer", "working", null, ""))))
+        val opened = mutableListOf<String>()
+        compose.setContent { InboxTheme { UnitStatePanel(chart, "Product", reads, emptyMap(), null) { opened += it } } }
+        compose.onNodeWithText("Reviewer").performClick()
+        assertEquals(listOf("a"), opened)
+    }
     private fun ready() = Reading.Complete(listOf(OrganizationBranch(OrganizationRef("acme", "Acme"),
         Reading.Complete(ChartRead.Ready(sample())))))
     private fun sample() = chart().copy(units = listOf(unit("Product"), unit("App", "Product").copy(team = ChartTeam("node"))))
