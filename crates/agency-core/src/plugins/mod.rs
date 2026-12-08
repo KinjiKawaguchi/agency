@@ -14,6 +14,7 @@ pub mod development;
 mod panels;
 mod readings;
 mod reads;
+mod rule_requests;
 mod specs;
 
 pub use described::{describe_all, Descriptions};

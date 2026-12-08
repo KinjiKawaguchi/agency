@@ -191,7 +191,8 @@ async fn read(node: &Node, runner: &dyn PluginRunner, due: &Due) -> Result<()> {
     if has_failed && !outcome.has_described {
         let _ = describe_again(node, runner, &due.plugin).await;
     }
-    keep_ended(node, due, outcome).await
+    keep_ended(node, due, outcome).await?;
+    super::rule_requests::act(node).await
 }
 
 /// Notes that the plugin ran, whatever follows, and then, if the attachment is still the one that was read, how the

@@ -76,6 +76,15 @@ impl RuleBreakings {
         }
     }
 
+    /// A waiting action that cannot be taken in this breaking (its team no longer passes the checks): done, without a
+    /// claim, so that it neither counts for the bounds nor is tried again until the rule breaks again.
+    pub fn given_up(self, rule: &RuleOf, action: Action) -> Self {
+        match self.breaking(rule).and_then(|one| one.step(action)) {
+            Some(Step::Waiting) => self.with_step(rule, action, Step::Done),
+            Some(Step::Claimed { .. } | Step::Done) | None => self,
+        }
+    }
+
     /// Ends the open breaking of `rule`, if any: a request the node filed for it and that still waits is to be closed,
     /// and one it claimed and has not settled is kept to be settled (`isEnded`).
     pub fn ended(self, rule: &RuleOf) -> Self {
@@ -312,6 +321,19 @@ impl RuleBreakings {
         };
         Self {
             requests: self.requests.into_iter().chain([filed]).collect(),
+            ..self
+        }
+    }
+
+    /// The node's requests for which `is_gone` holds (the team's view no longer lists them on the owner's turn) are no
+    /// longer kept.
+    pub fn let_go(self, is_gone: impl Fn(&FiledRequest) -> bool) -> Self {
+        Self {
+            requests: self
+                .requests
+                .into_iter()
+                .filter(|one| !is_gone(one))
+                .collect(),
             ..self
         }
     }

@@ -271,3 +271,71 @@ fn a_resend_that_was_not_run_leaves_the_first_call_as_it_was() {
         "counted from the first call, not the resend"
     );
 }
+
+#[test]
+fn a_request_given_up_before_its_claim_is_done_and_counts_for_no_bound() {
+    let record = RuleBreakings::default()
+        .observed(&rule(), RuleState::Broken, &[Action::Request], at(0))
+        .given_up(&rule(), Action::Request);
+    assert_eq!(step(&record), Step::Done);
+    assert_eq!((record.last.len(), record.notices.len()), (0, 0));
+    let claimed = claimed(Some("w1"));
+    assert_eq!(
+        claimed.clone().given_up(&rule(), Action::Request),
+        claimed,
+        "a claim is settled, never given up"
+    );
+}
+
+/// A request the node filed at minute 5, under the id `r-1`.
+fn filed() -> RuleBreakings {
+    claimed(Some("w1")).settled(
+        &rule(),
+        Action::Request,
+        Outcome::Filed("r-1".into()),
+        at(5),
+    )
+}
+
+/// A view read at a time says a request no longer waits only if the request was filed before it: one filed while the
+/// view was being read is kept, and counts as waiting.
+#[test]
+fn a_request_is_let_go_only_when_a_view_read_after_its_filing_no_longer_lists_it() {
+    let one = filed().requests[0].clone();
+    assert!(!one.filed_at_before(at(5)), "filed at the read's own time");
+    assert!(one.filed_at_before(at(6)));
+    let listed = |_: &FiledRequest| false;
+    let gone = |_: &FiledRequest| true;
+    let read_at = at(5);
+    let kept = filed().let_go(|one| one.filed_at_before(read_at) && gone(one));
+    assert_eq!(kept.requests.len(), 1, "filed while the view was read");
+    let read_at = at(6);
+    let kept = filed().let_go(|one| one.filed_at_before(read_at) && listed(one));
+    assert_eq!(kept.requests.len(), 1, "still listed");
+    let dropped = filed().let_go(|one| one.filed_at_before(read_at) && gone(one));
+    assert!(dropped.requests.is_empty());
+}
+
+/// The record writes a filing time in whole seconds, and a view's read time has its fraction. A request filed 400 ms after
+/// the view was read, in the same second, was not in that view; it still waits and is kept.
+#[test]
+fn a_request_filed_after_the_view_was_read_in_the_same_second_is_kept() {
+    let read_at = at(5) + Duration::milliseconds(500);
+    let filed_late = claimed(Some("w1")).settled(
+        &rule(),
+        Action::Request,
+        Outcome::Filed("r-1".into()),
+        at(5) + Duration::milliseconds(900),
+    );
+    assert!(
+        !filed_late.requests[0].filed_at_before(read_at),
+        "filed after the read"
+    );
+    let gone = |_: &FiledRequest| true;
+    let kept = filed_late.let_go(|one| one.filed_at_before(read_at) && gone(one));
+    assert_eq!(
+        kept.requests.len(),
+        1,
+        "a request filed after the view's read is kept"
+    );
+}

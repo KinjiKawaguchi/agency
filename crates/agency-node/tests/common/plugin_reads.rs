@@ -1,6 +1,6 @@
 //! A plugin with real commands for the tests of its reads and panels: `deps`, a `/bin/sh` script that answers a
 //! describe and a read as files beside it say, and notes each call.
-use super::guests::with_guest;
+use super::guests::{with_guest, with_guest_and_runtime, Runtime};
 use super::plugins::{in_units, owner};
 use super::{id, Running};
 use agency_core::config::PluginConfig;
@@ -84,6 +84,15 @@ pub async fn with_plugin(entry: impl Fn(&Path) -> PluginConfig) -> (Running, Tem
     let (alice, _) = with_guest().await;
     let dir = plugin_on(&alice, entry).await;
     (alice, dir)
+}
+
+/// `with_plugin`, with the state of the team's runtime: the node's own writes to it are scripted and read there.
+pub async fn with_plugin_and_runtime(
+    entry: impl Fn(&Path) -> PluginConfig,
+) -> (Running, TempDir, Runtime) {
+    let (alice, _, runtime) = with_guest_and_runtime().await;
+    let dir = plugin_on(&alice, entry).await;
+    (alice, dir, runtime)
 }
 
 /// `alice`'s org moved to units, and `entry` available, described and on, as `with_plugin` says.

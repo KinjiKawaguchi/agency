@@ -1,0 +1,22 @@
+[
+  {
+    "invariant": "KeptWhileListed",
+    "break": "a request filed within the second of the read counts as filed before it (the read's fraction against the record's whole second)",
+    "edits": [
+      [
+        "pure def filedBefore(filedSecond: int, readAt: int): bool = filedSecond < second(readAt)",
+        "pure def filedBefore(filedSecond: int, readAt: int): bool = filedSecond * 10 < readAt"
+      ]
+    ]
+  },
+  {
+    "invariant": "KeptWhileListed",
+    "break": "a request whose team this act did not read is let go: it waits only when listed, or when it was in the snapshot of a team whose view failed",
+    "edits": [
+      [
+        "def waits(a, r) = not(teamRead.get(a)) or viewIds.get(a).contains(r)",
+        "def waits(a, r) = viewIds.get(a).contains(r) or (not(teamRead.get(a)) and snapIds.get(a).contains(r))"
+      ]
+    ]
+  }
+]
