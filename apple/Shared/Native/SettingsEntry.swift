@@ -15,6 +15,7 @@ struct SettingsEntry: View {
     let devices: DevicesStore?
     let nodeSpeed: NodeSpeedStore?
     let orgPeople: OrgPeopleStore?
+    let orgHistory: OrgHistoryStore?
     /// The subscriptions the home node runs on, which the home node's page draws.
     let subscriptions: NodeSubscriptionsStore
     /// What the owner chose about voice input, which the composer's microphone reads.
@@ -34,13 +35,15 @@ struct SettingsEntry: View {
     @State private var cannotStopPush = false
 
     var body: some View {
-        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed, people: orgPeople), values: values, open: $open) { row in
+        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed, people: orgPeople, history: orgHistory), values: values, open: $open) { row in
             detail(row)
         }
         // The speed row says the median of the last day, as the web's does: the node is asked once the settings open.
         .task { await readSpeed() }
         // The people row is the owner's: it is offered once the node has given the people of an org the viewer holds the root of.
         .task { await orgPeople?.refresh() }
+        // The history row is the owner's too, and is offered the same way.
+        .task { await orgHistory?.refresh() }
         .task { await subscriptions.refresh() }
         .alert(Ja.HomeNodes.stopFailedTitle, isPresented: $cannotStopPush) {
             Button(Ja.HomeNodes.leaveAnyway, role: .destructive, action: onChangeHomeNode)
@@ -59,7 +62,7 @@ struct SettingsEntry: View {
         SettingsValues(
             deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
             isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading), voice: voice.summary,
-            people: SettingsPeople(orgPeople)
+            people: SettingsPeople(orgPeople), history: SettingsHistory(orgHistory)
         )
     }
 
@@ -73,6 +76,7 @@ struct SettingsEntry: View {
         case .node: nodeScreen
         case .speed: SpeedSettingsPage(store: nodeSpeed)
         case .members: MembersSettingsPage(store: orgPeople, onOpenOrganization: onOpenOrganization)
+        case .history: HistorySettingsPage(store: orgHistory)
         case .notice: NoticeSettingsPage(notifications: notifications, widgets: widgets, nodeSendsPushKinds: nodeSendsPushKinds, pushKinds: pushKinds)
         case .voice: VoiceSettingsPage(voice: voice)
         }

@@ -180,6 +180,8 @@ struct ShownLabelsGuardTests {
             "the id of a source of the home node, matched with the source's id, never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Decisions.swift:DecisionEntry.public let choice: String?":
             "the key of the option the owner chose, which the app sent: never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/OrgHistoryAnswer.swift:HistoryEntry.public let at: String?":
+            "when the root signed a version, as the node wrote it: read as a time (`Timestamp.date(from:)`) and drawn only as the time it reads as",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:AimReading.public let epic: String":
             "the epic's item reference as the aim names it: its reader shows it with `NodeLabel.shown` (`AimReading.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:AimReading.public let overlapping: [String]":

@@ -277,6 +277,12 @@ public actor NodeClient {
         try await get("/api/orgs/\(Self.segment(org))/members")
     }
 
+    /// The versions of the org this node keeps, oldest first, after the version `after` (none: from the first), as many as the node's own limit allows: the owner's alone (403 for anyone
+    /// else, 404 from a node that does not serve it).
+    public func orgHistory(org: String, after: Int? = nil) async throws -> OrgHistoryAnswer {
+        try await get("/api/orgs/\(Self.segment(org))/history" + (after.map { "?after=\($0)" } ?? ""))
+    }
+
     /// The org's definition: its departments, members and the teams placed in them.
     public func orgDefinition(org: String) async throws -> OrgDefinition {
         try await get("/api/orgs/\(Self.segment(org))")
