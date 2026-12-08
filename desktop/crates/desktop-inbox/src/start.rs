@@ -5,7 +5,7 @@ use desktop_client::{
     ClientIdentity, Error, NodeOrigin, ReadClient, Result,
     inbox::InboxSnapshot,
     signin::{StoredTransport, TokenKey, TokenStore},
-    talk::{Conversation, ConversationList, TalkWith},
+    talk::{Conversation, ConversationList, MessageAnswer, TalkWith},
 };
 use std::sync::Arc;
 
@@ -92,4 +92,21 @@ pub fn read_conversation(
     with_client(origin, store, key, identity, |client| {
         client.conversation(org, team, talk_with)
     })
+}
+
+/// The post of a signed message by the signed-in account, from the very bytes that were signed. A token that is gone is
+/// a sign-in that is gone (the message was not taken), which is not an error of the read: nothing was sent.
+pub fn post_message(
+    origin: &NodeOrigin,
+    store: Arc<dyn TokenStore>,
+    key: &TokenKey,
+    identity: ClientIdentity,
+    (org, team): (&str, &str),
+    body: &[u8],
+) -> Result<MessageAnswer> {
+    match StoredTransport::open(origin, store, key.clone()) {
+        Ok(Some(transport)) => ReadClient::new(transport, identity).post_message(org, team, body),
+        Ok(None) => Ok(MessageAnswer::SignInGone),
+        Err(_) => Err(Error::InvalidIdentity),
+    }
 }

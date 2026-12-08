@@ -120,6 +120,24 @@ impl Sending {
         Self::default()
     }
 
+    /// Why the send ended without the node having taken the message, while it stands so.
+    pub fn failure(&self) -> Option<&Failure> {
+        match self {
+            Self::Failed { why, .. } => Some(why),
+            _ => None,
+        }
+    }
+
+    /// The provider is being asked for the signature.
+    pub fn is_signing(&self) -> bool {
+        matches!(self, Self::Signing { .. })
+    }
+
+    /// The signed message is on its way to the node, and its answer has not come.
+    pub fn is_posting(&self) -> bool {
+        matches!(self, Self::Posting { .. })
+    }
+
     /// Starts a send of `draft` under a new `id` made for it and the time `at` it was written. Nothing starts while
     /// another send is under way, and an `id` the last send had is not a new one.
     pub fn begin(&self, draft: Draft, id: String, at: String) -> (Self, Effect) {
@@ -206,6 +224,19 @@ impl Sending {
         }
     }
 
+    /// Whether the message may be posted again as it was signed: the node was busy or did not answer, so it may not have
+    /// it. The one place that says so; a button offers a new post only when it is true.
+    pub fn can_retry(&self) -> bool {
+        matches!(
+            self,
+            Self::Failed {
+                body: Some(_),
+                why: Failure::Unposted(Unposted::Busy { .. } | Unposted::NotAnswering),
+                ..
+            }
+        )
+    }
+
     /// The person asks for the same message to be posted again: only after the node was busy or did not answer, with the
     /// same id and the same signed bytes, and not once it is over an hour old (`age_seconds` is how long ago `at` was).
     pub fn retry(&self, age_seconds: i64) -> (Self, Effect) {
@@ -214,11 +245,14 @@ impl Sending {
             at,
             draft,
             body: Some(body),
-            why: Failure::Unposted(Unposted::Busy { .. } | Unposted::NotAnswering),
+            ..
         } = self
         else {
             return (self.clone(), Effect::Nothing);
         };
+        if !self.can_retry() {
+            return (self.clone(), Effect::Nothing);
+        }
         if age_seconds > MAX_AGE_SECONDS {
             let next = Self::Failed {
                 id: id.clone(),

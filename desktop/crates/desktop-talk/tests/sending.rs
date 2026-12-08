@@ -284,3 +284,48 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn only_a_failure_the_node_may_not_have_kept_can_be_sent_again() {
+    for why in [BUSY, Unposted::NotAnswering] {
+        assert!(failed("id-1", why).can_retry());
+    }
+    for why in [
+        Unposted::Refused(None),
+        Unposted::SignInGone,
+        Unposted::DeviceNotAccepted,
+        Unposted::NotAccount,
+        Unposted::Expired,
+    ] {
+        assert!(!failed("id-1", why.clone()).can_retry(), "{why:?}");
+    }
+    for state in [
+        Sending::new(),
+        begun("id-1"),
+        posting("id-1"),
+        begun("id-1").unsigned(Unsigned::Declined),
+        posting("id-1").posted(PostAnswer::Taken(Taken::Queued)),
+    ] {
+        assert!(!state.can_retry(), "{state:?}");
+    }
+}
+
+#[test]
+fn what_a_send_is_doing_and_why_it_failed_can_be_asked() {
+    let idle = Sending::new();
+    assert!(!idle.is_signing() && !idle.is_posting() && idle.failure().is_none());
+    let signing = begun("id-1");
+    assert!(signing.is_signing() && !signing.is_posting() && signing.failure().is_none());
+    let posting = posting("id-1");
+    assert!(posting.is_posting() && !posting.is_signing() && posting.failure().is_none());
+    let taken = posting.posted(PostAnswer::Taken(Taken::Queued));
+    assert!(!taken.is_signing() && !taken.is_posting() && taken.failure().is_none());
+    assert_eq!(
+        failed("id-1", Unposted::NotAccount).failure(),
+        Some(&Failure::Unposted(Unposted::NotAccount))
+    );
+    assert_eq!(
+        begun("id-1").unsigned(Unsigned::Declined).failure(),
+        Some(&Failure::Unsigned(Unsigned::Declined))
+    );
+}
