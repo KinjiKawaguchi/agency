@@ -68,6 +68,9 @@ android {
         // The pinned runtime comes from -ProbolectricSdkDir (CI keeps it in a cache keyed by its version, so a run makes no request to Maven Central
         // for it), or is resolved through Gradle when the property is not given.
         test.systemProperty("robolectric.offline", "true")
+        // The app's tests are the last task of a build (they wait for the app to compile, and the inbox's tests are done by then): one test JVM left three of the four
+        // CPUs of a hosted runner idle for the last 85 s. A class runs whole in one JVM, and the classes share no file but write each its own captures.
+        test.maxParallelForks = 3
         val sdkDirectory = providers.gradleProperty("robolectricSdkDir")
         if (sdkDirectory.isPresent) {
             test.systemProperty("robolectric.dependency.dir", sdkDirectory.get())
