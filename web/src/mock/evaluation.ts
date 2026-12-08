@@ -123,6 +123,12 @@ function withoutCosts(numbers: TeamEvaluation): TeamEvaluation {
   return { ...numbers, summary, byDay: numbers.byDay.map(({ costUsd: _day, ...day }) => day) }
 }
 
+/** What an org's owner reads of a team's cost: its sum over the period when the team says its usage is known, and nothing when it is not. */
+export function costOfTeam(numbers: TeamEvaluation): number | undefined {
+  const isKnown = numbers.usageKnown === true || numbers.byDay.some((day) => day.costUsd !== undefined)
+  return isKnown ? numbers.byDay.reduce((sum, day) => sum + costOf(day), 0) : undefined
+}
+
 export function teamEvaluation(team: string, days: number, now: Date, isUsageKnown = true): TeamEvaluation {
   const dates = Array.from({ length: days }, (_, index) => new Date(now.getTime() - (days - 1 - index) * DAY_MS).toISOString().slice(0, 10))
   // A day with nothing in it is left out, as the node may do.
@@ -130,7 +136,7 @@ export function teamEvaluation(team: string, days: number, now: Date, isUsageKno
   // The node says when it read GitHub for a team's numbers; the mock does for the `app` team (twelve minutes ago) and leaves it out for the others, so that a screen draws both.
   const readAt = team === 'app' ? { readAt: new Date(now.getTime() - 12 * 60_000).toISOString() } : {}
   const numbers = { team, from: dates[0] ?? '', until: dates.at(-1) ?? '', summary: summaryOf(byDay), byDay, ...readAt }
-  return isUsageKnown ? numbers : withoutCosts(numbers)
+  return isUsageKnown ? { ...numbers, usageKnown: true } : withoutCosts(numbers)
 }
 
 /** What the team's owner reads besides the team's numbers: how each participant spent the period, and what it cost. */
@@ -152,8 +158,8 @@ function withParticipants(numbers: TeamEvaluation, days: number): TeamEvaluation
   return { ...numbers, participants: [person('backend', 8.5, 0.7, 1.3, 8.45 * Math.max(1, days / 14), backend), person('lead', 5, 2.4, 3.1, 4.1 * Math.max(1, days / 14), lead), person('reviewer', 2, 0.5, 6, 1.6 * Math.max(1, days / 14), 0)], unattributedMerged: Math.max(0, merged - backend - lead) }
 }
 
-/** `noUsageTeam`: the team whose runtime reports no token usage, which the answer gives no cost. */
-export function evaluationReport(org: string, teams: readonly string[], days: number, now: Date, isOwner = false, noUsageTeam?: string): Evaluation {
+/** `noUsageTeams`: the teams whose runtime reports no token usage, which the answer gives no cost. */
+export function evaluationReport(org: string, teams: readonly string[], days: number, now: Date, isOwner = false, noUsageTeams: readonly string[] = []): Evaluation {
   const date = (daysAgo: number): string => new Date(now.getTime() - daysAgo * DAY_MS).toISOString().slice(0, 10)
-  return { org, days, generatedAt: now.toISOString(), from: date(days - 1), until: date(0), teams: teams.map((team) => (isOwner ? withParticipants(teamEvaluation(team, days, now, team !== noUsageTeam), days) : teamEvaluation(team, days, now, team !== noUsageTeam))), unavailable: [] }
+  return { org, days, generatedAt: now.toISOString(), from: date(days - 1), until: date(0), teams: teams.map((team) => (isOwner ? withParticipants(teamEvaluation(team, days, now, !noUsageTeams.includes(team)), days) : teamEvaluation(team, days, now, !noUsageTeams.includes(team)))), unavailable: [] }
 }

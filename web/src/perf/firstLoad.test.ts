@@ -60,7 +60,6 @@ describe('what the script every page loads holds', () => {
       'api/activityAnswers.ts',
       'api/budgetAnswers.ts',
       'api/conversationAnswers.ts',
-      'api/evaluationAnswers.ts',
       'api/historyAnswers.ts',
       'api/membersAnswers.ts',
       'api/metricsAnswers.ts',
