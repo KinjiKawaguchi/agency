@@ -24,10 +24,12 @@ RAIL_COLUMN = 48
 
 
 def agents():
-    """The sample list with the node's own counts of the replies not read: two for the lead, none for the second
-    agent, one for the designer."""
+    """The sample list with the node's own counts of the replies not read. A count is of the agent's replies after the
+    read mark, so an agent whose conversation has no entry (the designer) has none: two for the lead, none for the other
+    two."""
     answer = json.loads(SAMPLE.read_text())
-    for agent, unread in zip(answer["agents"], [2, 0, 1]):
+    for agent, unread in zip(answer["agents"], [2, 0, 0]):
+        assert unread == 0 or "last" in agent, "a count of replies needs a conversation with entries"
         agent["unread"] = unread
     return answer
 
