@@ -34,6 +34,7 @@ struct ShellScreen: View {
                 widgets: session.widgets.preferences,
                 devices: session.devices,
                 nodeSpeed: session.nodeSpeed,
+                orgPeople: session.orgPeople,
                 subscriptions: session.nodeSubscriptions,
                 voice: session.voice,
                 nodeSendsPushKinds: session.nodeSendsPushKinds,
@@ -41,6 +42,7 @@ struct ShellScreen: View {
                 onSwitchHomeNode: model.switchHomeNode(to:),
                 onStopPush: model.stopPush(at:),
                 onChangeHomeNode: model.leave,
+                onOpenOrganization: { model.router.openOrganization() },
                 devicesRow: AnyView(DevicesRow(model: model, session: session)),
                 open: Binding(get: { model.router.settings ?? SettingsOpen() }, set: { model.router.settings = $0 })
             )

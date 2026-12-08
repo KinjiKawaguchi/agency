@@ -98,5 +98,15 @@
         "    /\\ step' = [step EXCEPT ![r] = [a \\in Actions |-> \"none\"]]\n"
       ]
     ]
+  },
+  {
+    "property": "NoEscape",
+    "break": "an attachment that stops naming request drops its claimed request, and what the runtime filed for it with it",
+    "edits": [
+      [
+        "![r][a] = IF a = \"request\" /\\ step[r][a] = \"claimed\" THEN \"claimed\" ELSE \"none\"]",
+        "![r][a] = \"none\"]"
+      ]
+    ]
   }
 ]

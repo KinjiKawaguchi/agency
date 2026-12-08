@@ -194,7 +194,7 @@ fn panel_rule(
     answer: Option<&ReadAnswer>,
 ) -> PanelRule {
     let limit = limit_of(attachment, &rule.id).or(rule.default.as_ref());
-    let state = evaluate(rule, limit, answer);
+    let state = rule_state(rule, attachment, answer);
     // A rule is `unknown` exactly when there is no such measure, so it never carries one.
     let measure = answer.and_then(|answer| answer.measure(&rule.measure));
     // Only a broken rule names items, and only those of the measure it is broken by.
@@ -211,6 +211,16 @@ fn panel_rule(
         limit: limit.cloned(),
         beyond,
     }
+}
+
+/// The state of `rule` with the owner's limit in `attachment` (else its default) against `answer`: what a panel shows, and
+/// what the record of broken rules is told after a read.
+pub(super) fn rule_state(
+    rule: &RuleSpec,
+    attachment: &PluginAttachment,
+    answer: Option<&ReadAnswer>,
+) -> RuleState {
+    evaluate(rule, limit_of(attachment, &rule.id), answer)
 }
 
 /// The owner's limit of `rule` in `attachment`, if any.

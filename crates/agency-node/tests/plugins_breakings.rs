@@ -1,0 +1,234 @@
+//! What the reads and the attachments change in the record of broken rules ("When a rule breaks" in docs/protocol.md),
+//! from real reads: a broken rule of an attachment that names an action opens a breaking, which a read that finds the
+//! rule kept ends and an `unknown` read does not; taking the attachment away ends it; an attachment that names only
+//! `mark` opens none; the record holds ids and times only; a record that cannot be read is left as it is and `agency
+//! status` says so; and a node
+//! that does not take `notify` and `request` yet refuses them (400). `PUT` refuses them, so an attachment that names
+//! them is written to the plugin state as a node that takes them would keep it.
+mod common;
+
+use common::plugin_reads::*;
+use common::plugins::owner;
+use reqwest::Method;
+use serde_json::{json, Value};
+
+/// The plugin state of `alice` with `on_broken` as every attachment's `onBroken`.
+fn name_actions(alice: &common::Running, on_broken: Value) {
+    let path = alice.data_dir().join("plugins/state.json");
+    let mut state: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    for one in state["attachments"].as_array_mut().unwrap() {
+        one["onBroken"] = on_broken.clone();
+    }
+    std::fs::write(&path, state.to_string()).unwrap();
+}
+
+/// The units of the open breakings.
+fn open_units(alice: &common::Running) -> Vec<String> {
+    let mut units: Vec<String> = open(alice)
+        .iter()
+        .map(|one| one["rule"]["unit"].as_str().unwrap().to_owned())
+        .collect();
+    units.sort();
+    units
+}
+
+/// `deps` attached to `app` and to `product`, each naming `request`, and read once: both rules broken.
+async fn broken_in_two() -> (common::Running, tempfile::TempDir) {
+    let (alice, dir) = attached().await;
+    let body = json!({ "settings": { "repos": ["acme/app"] }, "limits": [{ "rule": "critical", "limit": "0" }], "everySeconds": 300 });
+    let (status, made) = owner(&alice, Method::PUT, "/api/orgs/acme/units/product/plugins/deps", Some(body)).await;
+    assert_eq!(status, 200, "{made}");
+    name_actions(&alice, json!(["request"]));
+    alice.read_plugins().await;
+    assert_eq!(open_units(&alice), ["app", "product"]);
+    (alice, dir)
+}
+
+fn record_path(alice: &common::Running) -> std::path::PathBuf {
+    alice.data_dir().join("rule-breakings.json")
+}
+
+/// The record as the node wrote it; `null` when it wrote none.
+fn record(alice: &common::Running) -> Value {
+    std::fs::read_to_string(record_path(alice))
+        .map(|text| serde_json::from_str(&text).unwrap())
+        .unwrap_or(Value::Null)
+}
+
+/// The open breakings of the record.
+fn open(alice: &common::Running) -> Vec<Value> {
+    record(alice)["open"].as_array().cloned().unwrap_or_default()
+}
+
+/// The answer the plugin gives from now on.
+fn answer_with(dir: &std::path::Path, measures: Value) {
+    let answer = json!({ "parts": [{ "type": "text", "text": "read" }], "measures": measures });
+    std::fs::write(dir.join("answer.json"), answer.to_string()).unwrap();
+}
+
+/// `attached`, its attachment naming `request` too, and read once: the answer's 2 critical break the limit 0.
+async fn broken() -> (common::Running, tempfile::TempDir) {
+    let (alice, dir) = attached().await;
+    name_actions(&alice, json!(["mark", "request"]));
+    alice.read_plugins().await;
+    (alice, dir)
+}
+
+#[tokio::test]
+async fn a_broken_rule_whose_attachment_names_an_action_opens_a_breaking_that_a_kept_read_ends() {
+    let (alice, dir) = broken().await;
+    let breakings = open(&alice);
+    assert_eq!(breakings.len(), 1, "{breakings:?}");
+    assert_eq!(
+        breakings[0]["rule"],
+        json!({ "org": "acme", "unit": "app", "plugin": "deps", "rule": "critical" })
+    );
+    assert_eq!(breakings[0]["request"], json!({ "step": "waiting" }));
+    assert!(breakings[0].get("notify").is_none(), "{breakings:?}");
+    // Read again while still broken: the same breaking, from the same time.
+    let started = breakings[0]["started"].clone();
+    later(&alice, 300);
+    alice.read_plugins().await;
+    assert_eq!(open(&alice)[0]["started"], started);
+    answer_with(dir.path(), json!([{ "id": "critical", "value": "0" }]));
+    later(&alice, 300);
+    alice.read_plugins().await;
+    assert_eq!(open(&alice), Vec::<Value>::new(), "kept again, it ends");
+}
+
+#[tokio::test]
+async fn a_read_with_no_measure_for_the_rule_ends_nothing_and_taking_the_attachment_away_ends_it() {
+    let (alice, dir) = broken().await;
+    answer_with(dir.path(), json!([]));
+    later(&alice, 300);
+    alice.read_plugins().await;
+    assert_eq!(open(&alice).len(), 1, "unknown is never ok");
+    let (status, answer) = owner(&alice, Method::DELETE, ATTACHED, None).await;
+    assert_eq!(status, 204, "{answer}");
+    assert_eq!(open(&alice), Vec::<Value>::new());
+}
+
+#[tokio::test]
+async fn an_attachment_that_names_only_mark_opens_no_breaking() {
+    let (alice, _dir) = attached().await;
+    alice.read_plugins().await;
+    assert_eq!(record(&alice), Value::Null, "nothing changed, nothing written");
+}
+
+#[tokio::test]
+async fn the_record_holds_ids_and_times_and_no_word_or_figure_of_the_read() {
+    let (alice, _dir) = broken().await;
+    let text = std::fs::read_to_string(record_path(&alice)).unwrap();
+    for word in ["Critical", "Deps", "Dependencies", "2 critical", "\"2\"", "acme/app", "count"] {
+        assert!(!text.contains(word), "{word} in {text}");
+    }
+}
+
+#[tokio::test]
+async fn a_record_that_cannot_be_read_is_left_as_it_is() {
+    let (alice, _dir) = attached().await;
+    name_actions(&alice, json!(["request"]));
+    assert!(agency_node::store_files::unreadable_lines(&alice.node).is_empty());
+    std::fs::write(record_path(&alice), "{ not json").unwrap();
+    let lines = agency_node::store_files::unreadable_lines(&alice.node);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("record of broken rules") && lines[0].contains("rule-breakings.json"), "{lines:?}");
+    let path = record_path(&alice);
+    assert!(!lines[0].contains(path.to_str().unwrap()), "{lines:?}");
+    alice.read_plugins().await;
+    let (status, answer) = owner(&alice, Method::DELETE, ATTACHED, None).await;
+    assert_eq!(status, 204, "{answer}");
+    assert_eq!(
+        std::fs::read_to_string(record_path(&alice)).unwrap(),
+        "{ not json"
+    );
+}
+
+#[tokio::test]
+async fn a_node_that_does_not_take_notify_and_request_yet_refuses_them() {
+    let (alice, _dir) = with_plugin(deps).await;
+    for action in ["notify", "request"] {
+        let body = json!({ "settings": { "repos": ["acme/app"] }, "onBroken": ["mark", action] });
+        let (status, answer) = owner(&alice, Method::PUT, ATTACHED, Some(body)).await;
+        assert_eq!(status, 400, "{answer}");
+        assert!(answer.to_string().contains(action), "{answer}");
+    }
+}
+
+#[tokio::test]
+async fn taking_one_attachment_away_ends_its_breaking_and_no_other() {
+    let (alice, _dir) = broken_in_two().await;
+    let (status, answer) = owner(&alice, Method::DELETE, ATTACHED, None).await;
+    assert_eq!(status, 204, "{answer}");
+    assert_eq!(open_units(&alice), ["product"]);
+}
+
+#[tokio::test]
+async fn a_unit_the_definition_no_longer_names_ends_its_breaking_at_the_next_read() {
+    let (alice, _dir) = broken_in_two().await;
+    common::plugins::in_units(&alice, &[]);
+    later(&alice, 300);
+    alice.read_plugins().await;
+    assert_eq!(open_units(&alice), ["product"]);
+}
+
+#[tokio::test]
+async fn attaching_again_with_no_action_ends_the_breaking_at_the_attach() {
+    let (alice, _dir) = broken().await;
+    assert_eq!(open(&alice).len(), 1);
+    let body = json!({ "settings": { "repos": ["acme/app"] }, "onBroken": ["mark"] });
+    let (status, answer) = owner(&alice, Method::PUT, ATTACHED, Some(body)).await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(open(&alice), Vec::<Value>::new(), "ended by the attach, before any read");
+}
+
+/// `broken`, and `deps` attached in a second org, `beta`, with a breaking open there too, as a node that had both
+/// would keep them; beta's definition is `definition`, or none. A read of acme's attachment then follows them both.
+fn with_beta(alice: &common::Running, definition: Option<&str>) {
+    let path = alice.data_dir().join("plugins/state.json");
+    let mut state: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut attachment = state["attachments"][0].clone();
+    attachment["org"] = json!("beta");
+    state["attachments"].as_array_mut().unwrap().push(attachment);
+    std::fs::write(&path, state.to_string()).unwrap();
+    let mut written = record(alice);
+    let mut breaking = written["open"][0].clone();
+    breaking["rule"]["org"] = json!("beta");
+    written["open"].as_array_mut().unwrap().push(breaking);
+    std::fs::write(record_path(alice), written.to_string()).unwrap();
+    if let Some(text) = definition {
+        std::fs::write(alice.data_dir().join("orgs/beta.json"), text).unwrap();
+    }
+}
+
+/// The orgs of the open breakings.
+fn open_orgs(alice: &common::Running) -> Vec<String> {
+    let mut orgs: Vec<String> = open(alice)
+        .iter()
+        .map(|one| one["rule"]["org"].as_str().unwrap().to_owned())
+        .collect();
+    orgs.sort();
+    orgs
+}
+
+#[tokio::test]
+async fn a_definition_that_cannot_be_read_ends_no_breaking() {
+    let (alice, _dir) = broken().await;
+    with_beta(&alice, Some("not a definition"));
+    later(&alice, 300);
+    alice.read_plugins().await;
+    assert_eq!(
+        open_orgs(&alice),
+        ["acme", "beta"],
+        "whether beta still names the unit is not known"
+    );
+}
+
+#[tokio::test]
+async fn an_org_whose_definition_is_gone_names_no_unit_and_its_breakings_end() {
+    let (alice, _dir) = broken().await;
+    with_beta(&alice, None);
+    later(&alice, 300);
+    alice.read_plugins().await;
+    assert_eq!(open_orgs(&alice), ["acme"]);
+}

@@ -10,6 +10,9 @@ const WHAT_TO_DO: &str = "move that file out of the data directory, or put a goo
 /// What to do with a file the node cannot read that a sign-in or a change of keys needs.
 const WHAT_TO_DO_FOR_CHANGES: &str = "move that file out of the data directory, or put a good copy back; the node never writes over it, so until then what needs it fails";
 
+/// What to do with the record of broken rules when the node cannot read it.
+const WHAT_TO_DO_FOR_RULES: &str = "move that file out of the data directory, or put a good copy back; the node never writes over it, so until then no broken rule notifies or files a request";
+
 /// One line for a store file that cannot be read.
 fn unreadable_line(what: &str, error: &agency_core::Error) -> String {
     format!("The {what} could not be read: {error}; {WHAT_TO_DO}")
@@ -88,6 +91,11 @@ pub fn unreadable_lines(node: &Node) -> Vec<String> {
                 .last_prioritized(&ticket, &ticket, "probe")
                 .map(|_| ()),
         );
+    }
+    if let Err(error) = store.rule_breakings() {
+        lines.push(format!(
+            "The record of broken rules could not be read: {error}; {WHAT_TO_DO_FOR_RULES}"
+        ));
     }
     lines.extend(unreadable_key_files(node));
     lines.extend(unreadable_sign_in_files(node));
