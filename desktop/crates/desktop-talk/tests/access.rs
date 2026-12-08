@@ -5,6 +5,16 @@ use desktop_inbox::{Failure, ReadStatus};
 use desktop_talk::{Access, Place, Talk};
 use support::{account, agent, list};
 
+/// What the account is shown, as a word a failed assertion can print.
+fn shown(talk: &Talk) -> &'static str {
+    match talk.access() {
+        Access::Loading => "loading",
+        Access::None => "none",
+        Access::Unknown(_) => "unknown",
+        Access::Available(_) => "available",
+    }
+}
+
 fn offered(talk: &Talk, agents: Vec<desktop_client::talk::Agent>) -> Talk {
     let (talk, refresh) = talk.begin_refresh();
     talk.finish_refresh(&refresh, Ok(Some(list(agents))))
@@ -48,7 +58,7 @@ fn a_failed_first_read_is_unknown_told_by_its_kind_and_a_404_or_a_refusal_is_non
     for error in [Error::Rejected(404), Error::NotAdmitted] {
         let (talk, refresh) = Talk::new(account()).begin_refresh();
         let talk = talk.finish_refresh(&refresh, Err(error));
-        assert!(matches!(talk.access(), Access::None), "{error:?}");
+        assert_eq!(shown(&talk), "none", "{error:?}");
     }
 }
 
@@ -81,7 +91,7 @@ fn a_node_that_stops_taking_the_account_takes_the_page_away() {
     for error in [Error::Rejected(404), Error::NotAdmitted] {
         let (refreshing, refresh) = talk.begin_refresh();
         let refused = refreshing.finish_refresh(&refresh, Err(error));
-        assert!(matches!(refused.access(), Access::None), "{error:?}");
+        assert_eq!(shown(&refused), "none", "{error:?}");
     }
 }
 
@@ -220,15 +230,17 @@ fn a_list_the_account_was_refused_is_gone_and_no_later_read_brings_it_back() {
         );
         let (talk, refresh) = talk.begin_refresh();
         let talk = talk.finish_refresh(&refresh, Err(error));
-        assert!(matches!(talk.access(), Access::None), "{error:?}");
+        assert_eq!(shown(&talk), "none", "{error:?}");
         let (reading, refresh) = talk.begin_refresh();
-        assert!(
-            matches!(reading.access(), Access::None),
+        assert_eq!(
+            shown(&reading),
+            "none",
             "{error:?}: a read under way does not show the list again"
         );
         let failed = reading.finish_refresh(&refresh, Err(Error::Transport));
-        assert!(
-            matches!(failed.access(), Access::None),
+        assert_eq!(
+            shown(&failed),
+            "none",
             "{error:?}: a later failure of another kind does not either"
         );
         let (reading, refresh) = failed.begin_refresh();

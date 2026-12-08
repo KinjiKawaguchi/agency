@@ -167,9 +167,6 @@ impl Talk {
     /// after an earlier answer keeps that answer, with the status saying so; that includes a sign-in the node did not
     /// take (401), which the page that read it tells the app to mend.
     pub fn access(&self) -> Access<'_> {
-        if matches!(self.status, ReadStatus::Failed(error) if is_none_for_the_account(error)) {
-            return Access::None;
-        }
         match (self.answer.as_deref(), self.status) {
             (Some(Answer::NotOffered), _) => Access::None,
             (Some(Answer::Offered(list)), _) => Access::Available(list),
