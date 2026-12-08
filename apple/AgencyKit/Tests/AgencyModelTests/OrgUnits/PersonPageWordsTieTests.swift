@@ -27,6 +27,7 @@ struct PersonPageWordsTieTests {
             ("now.waiting.unread", [], W.Now.Waiting.unread),
             ("now.waiting.partial", ["App 2 件、Docs 1 件"], W.Now.Waiting.partial(["App 2 件", "Docs 1 件"])),
             ("now.waiting.teamsUnread", ["App、Docs"], W.Now.Waiting.teamsUnread(["App", "Docs"])),
+            ("where.title", [], W.Where.title), ("where.main", [], W.Where.main), ("where.also", [], W.Where.also), ("where.head", [], W.Where.head),
             ("held.title", [], W.Held.title),
             ("held.empty", [], W.Held.empty),
             ("held.noProject", [], W.Held.noProject),
@@ -48,13 +49,12 @@ struct PersonPageWordsTieTests {
         ]
     }
 
-    /// What the web's page says that this app's page does not draw yet: the live mark of the section of what they are doing now (it comes with the stream of their recent activity), their recent activity, the tasks they hold, their permissions and their places.
+    /// What the web's page says that this app's page does not draw yet: the live mark of the section of what they are doing now (it comes with the stream of their recent activity), their recent activity and their permissions.
     private static let notBuilt: Set<String> = [
         "now.live",
         "recent.title", "recent.empty", "recent.noTeam", "recent.unread",
         "permissions.title", "permissions.decides", "permissions.signs", "permissions.reads", "permissions.orgChanges", "permissions.none", "permissions.holdsNoKey",
         "permissions.ownTeam", "permissions.addressedToThem", "permissions.rootKeyHere", "permissions.line",
-        "where.title", "where.main", "where.also", "where.head",
     ]
 
     @Test("each word the member's page draws is the web's, read from the web's files")

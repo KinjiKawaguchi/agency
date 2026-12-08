@@ -30,6 +30,9 @@ struct MemberPageView: View {
     var onOpenBacklog: (HeldTasks.Backlog) -> Void = { _ in }
     /// Asks for the tickets again after a read that failed.
     var onRetryHeld: () -> Void = {}
+    /// The units they are in, each opening that unit's page; `nil` for a member the chart does not have.
+    var places: [MemberPlace]?
+    var onOpenUnit: (String) -> Void = { _ in }
 
     var body: some View {
         ScrollView {
@@ -38,6 +41,7 @@ struct MemberPageView: View {
                 if let page { head(of: page) } else { missing }
                 if let now { nowSections(now) }
                 heldSection
+                placesSection
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, Theme.spacing)
@@ -94,6 +98,26 @@ struct MemberPageView: View {
                     Button(Ja.UnitPerson.Held.backlog(backlog.count, teamLabel(backlog.team))) { onOpenBacklog(backlog) }.font(.subheadline)
                 }
                 if !unread.isEmpty { Text(Ja.UnitPerson.Held.unread(unread)).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+            }
+        }
+    }
+
+    /// The units they are in: their main unit, the ones they also serve and the ones they head, each a way into that unit's page.
+    @ViewBuilder
+    private var placesSection: some View {
+        if let places, !places.isEmpty {
+            section(Ja.UnitPerson.Where.title) {
+                ForEach(places) { place in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Button { onOpenUnit(place.unit) } label: {
+                            Text(place.label).font(.subheadline).multilineTextAlignment(.leading).frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityAddTraits(.isLink)
+                        if !place.tagLine.isEmpty { Text(place.tagLine).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+                    }
+                }
             }
         }
     }

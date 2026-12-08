@@ -39,6 +39,14 @@ extension Ja {
             public static func unread(_ teams: [String]) -> String { "\(teams.joined(separator: "、")) を読めませんでした。そこで抱えているものは分かりません。" }
         }
 
+        /// `where` of the web's `unitPerson`: the units a member is in.
+        public enum Where {
+            public static let title = "所属"
+            public static let main = "主務"
+            public static let also = "兼務"
+            public static let head = "責任者"
+        }
+
         /// `now` of the web's `unitPerson`: what a member is doing now, and for the viewer's own page what waits for their answer.
         public enum Now {
             public static let title = "いまやっていること"
