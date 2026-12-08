@@ -66,19 +66,26 @@ struct KeyAccessControlGuardTests {
         "AgencyKit/Sources/AgencyModel/Devices/DeviceChangeSender.swift",
     ]
 
-    /// The paths (relative to the apple directory) of the sources that call `signEach`, once for each call; tests and build products are not the app.
+    /// The directories of the app's own code that are scanned: the package's sources and the app's shared code.
+    private static let appCode = ["AgencyKit/Sources", "Shared"]
+
+    /// The paths (relative to the apple directory) of the sources of the app that call `signEach`, once for each call.
     private static func signEachCalls() throws -> [String] {
-        let base = root()
-        let files = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
-        return try files.filter { $0.pathExtension == "swift" && !$0.path.contains("/Tests/") && !$0.path.contains("/.build/") }.flatMap { file -> [String] in
-            let relative = String(file.path.dropFirst(base.path.count + 1))
-            return Array(repeating: relative, count: count(of: ".signEach(", in: try collapsed(relative)))
-        }.sorted()
+        let manager = FileManager.default
+        var calls: [String] = []
+        for directory in appCode {
+            for entry in manager.enumerator(atPath: root().appendingPathComponent(directory).path)?.compactMap({ $0 as? String }) ?? [] where entry.hasSuffix(".swift") {
+                let relative = directory + "/" + entry
+                calls += Array(repeating: relative, count: count(of: ".signEach(", in: try collapsed(relative)))
+            }
+        }
+        return calls.sorted()
     }
 
     @Test("one confirmation signs several texts only for the removal of a device and the rename of one, each across the person's orgs")
     func signEachHasTwoCallers() throws {
-        #expect(try Self.signEachCalls() == Self.signEachCallers)
+        let calls = try Self.signEachCalls()
+        #expect(calls == Self.signEachCallers, Comment(rawValue: "the calls are in \(calls)"))
     }
 
     @Test("the scan of the callers of signEach sees a call and not a definition or a comment")
