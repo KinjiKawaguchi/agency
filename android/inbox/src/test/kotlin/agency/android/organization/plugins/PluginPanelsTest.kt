@@ -49,6 +49,7 @@ class PluginPanelsTest {
         show(ready(panel(id = "above", label = "Above", unit = "Product"), panel(id = "own", label = "Own", unit = "App")))
         compose.onNodeWithText("Plugin · alerts · every hour · Attached to Product").assertExists()
         compose.onNodeWithText("Plugin · alerts · every hour").assertExists()
+        compose.onNodeWithTag("plugin-rules-own").assertDoesNotExist()
     }
 
     @Test fun theIntervalIsSaidInTheRightUnitAndNumber() {
