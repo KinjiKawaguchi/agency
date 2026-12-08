@@ -26,9 +26,9 @@ class UnitGoalRouteTest {
     @Test fun theTabOpensTheUnitsTargetsAndStateComesBack() {
         compose.setContent { InboxTheme { UnitPageRoute(goalChart(), "dev", states, true, EmptyCoroutineContext, onBack = {}) } }
         compose.onNodeWithTag("goal-panel").assertDoesNotExist()
-        compose.onNodeWithText("Targets").assertIsNotSelected()
-        compose.onNodeWithText("Targets").performClick()
-        compose.onNodeWithText("Targets").assertIsSelected()
+        compose.onNode(hasText("Targets") and hasClickAction()).assertIsNotSelected()
+        compose.onNode(hasText("Targets") and hasClickAction()).performClick()
+        compose.onNode(hasText("Targets") and hasClickAction()).assertIsSelected()
         compose.onNodeWithTag("goal-panel").assertExists()
         compose.onNodeWithText("Target 45%, by Jan 31, 2027").assertExists()
         compose.onNodeWithText("State").performClick()

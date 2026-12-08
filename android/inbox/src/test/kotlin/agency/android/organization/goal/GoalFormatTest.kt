@@ -21,6 +21,7 @@ class GoalFormatTest {
     @Test fun moneyIsInItsOwnCurrencyWithThatCurrencysDecimals() {
         // Yen has no decimals; which sign the language puts before it is the platform's.
         assertTrue(en.value(kpi(KpiUnit.MONEY, "JPY"), "1200000").endsWith("1,200,000"))
+        assertEquals("1,200,000", en.value(kpi(KpiUnit.MONEY, "JPY"), "1200000").filter { it.isDigit() || it == ',' || it == '.' })
         assertEquals("$1,200.50", en.value(kpi(KpiUnit.MONEY, "USD"), "1200.5"))
         assertEquals("€10.00", en.value(kpi(KpiUnit.MONEY, "EUR"), "10"))
     }

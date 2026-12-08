@@ -39,6 +39,12 @@ internal class GoalFormat(private val locale: Locale, private val words: Organiz
     private fun money(number: Double, code: String?): String {
         if (code == null) return plain.format(number)
         val currency = try { Currency.getInstance(code) } catch (_: IllegalArgumentException) { return "${plain.format(number)} $code" }
-        return NumberFormat.getCurrencyInstance(locale).apply { this.currency = currency }.format(number)
+        // The currency's own decimals (yen has none), whatever the language's currency format starts from.
+        val decimals = currency.defaultFractionDigits.takeIf { it >= 0 } ?: 2
+        return NumberFormat.getCurrencyInstance(locale).apply {
+            this.currency = currency
+            minimumFractionDigits = decimals
+            maximumFractionDigits = decimals
+        }.format(number)
     }
 }
