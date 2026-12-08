@@ -10,7 +10,9 @@ pub enum Outcome {
     Refused,
     /// The conversation does not hold the entry (404): let go.
     NotHeld,
-    /// Any other failure: silent, and tried again for the next newest entry or when the conversation is opened again.
+    /// Any other failure: silent. The entry stays as sent: it is tried again only for a newer entry, or once the
+    /// conversation is opened again (`reopened`), never at the next start, so a node that always fails is asked once
+    /// for each entry and each opening.
     Failed,
 }
 
@@ -58,19 +60,22 @@ impl ReadMarks {
         ))
     }
 
-    /// What became of the send of `newest` for `place`.
-    pub fn settled(&self, place: &Place, newest: &str, outcome: Outcome) -> Self {
-        let mut sent = self.sent.clone();
-        let mut is_refused = self.is_refused;
-        match outcome {
-            Outcome::Marked | Outcome::NotHeld => {}
-            Outcome::Refused => is_refused = true,
-            Outcome::Failed => {
-                if sent.get(place).map(String::as_str) == Some(newest) {
-                    sent.remove(place);
-                }
-            }
+    /// What became of the send of `newest` for `place`. A failure changes nothing: the entry stays as sent.
+    pub fn settled(&self, outcome: Outcome) -> Self {
+        Self {
+            is_refused: self.is_refused || outcome == Outcome::Refused,
+            ..self.clone()
         }
-        Self { sent, is_refused }
+    }
+
+    /// The conversation is opened again: its newest entry is sent once more, whatever became of it before (one request
+    /// for each opening, which the node answers with the same count).
+    pub fn reopened(&self, place: &Place) -> Self {
+        let mut sent = self.sent.clone();
+        sent.remove(place);
+        Self {
+            sent,
+            ..self.clone()
+        }
     }
 }
