@@ -111,3 +111,22 @@ private fun HttpExchange.reply(status: Int, body: String) {
     if (status == 204) sendResponseHeaders(status, -1) else sendResponseHeaders(status, bytes.size.toLong())
     if (status != 204) responseBody.use { it.write(bytes) } else close()
 }
+
+class PluginWriteProbeTest {
+    @Test fun probe() = withServer { server, transport ->
+        server.createContext("/api/orgs/acme/units/app/plugins/a") { call -> call.requestBody.readBytes(); call.reply(200, "{}") }
+        server.createContext("/api/orgs/acme/units/app/plugins/b") { call -> call.reply(200, "{}") }
+        server.createContext("/api/orgs/acme/units/app/plugins/c") { call -> call.requestBody.readBytes(); call.sendResponseHeaders(200, -1); call.close() }
+        server.start()
+        val results = mutableListOf<String>()
+        fun probe(name: String, call: () -> NodeResponse) { results += name + "=" + (runCatching(call).let { it.getOrNull()?.status ?: it.exceptionOrNull()?.cause?.message }) }
+        val base = "/api/orgs/acme/units/app/plugins/"
+        probe("PUT a") { transport.send(HttpMethod.PUT, base + "a", emptyMap(), "{}") }
+        probe("PUT b") { transport.send(HttpMethod.PUT, base + "b", emptyMap(), "{}") }
+        probe("PUT c") { transport.send(HttpMethod.PUT, base + "c", emptyMap(), "{}") }
+        probe("POST a") { transport.exchange(base + "a", emptyMap(), "{}") }
+        probe("DELETE a") { transport.send(HttpMethod.DELETE, base + "a", emptyMap(), null) }
+        probe("PUT a again") { transport.send(HttpMethod.PUT, base + "a", emptyMap(), "{}") }
+        fail(results.joinToString("; "))
+    }
+}
