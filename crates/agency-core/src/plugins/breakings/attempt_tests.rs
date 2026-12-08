@@ -298,22 +298,29 @@ fn filed() -> RuleBreakings {
 }
 
 /// A view read at a time says a request no longer waits only if the request was filed before it: one filed while the
-/// view was being read is kept, and counts as waiting.
+/// view was being read counts as waiting.
 #[test]
-fn a_request_is_let_go_only_when_a_view_read_after_its_filing_no_longer_lists_it() {
+fn a_request_is_gone_only_by_a_view_read_after_its_filing() {
     let one = filed().requests[0].clone();
     assert!(!one.filed_at_before(at(5)), "filed at the read's own time");
     assert!(one.filed_at_before(at(6)));
-    let listed = |_: &FiledRequest| false;
-    let gone = |_: &FiledRequest| true;
-    let read_at = at(5);
-    let kept = filed().let_go(|one| one.filed_at_before(read_at) && gone(one));
-    assert_eq!(kept.requests.len(), 1, "filed while the view was read");
-    let read_at = at(6);
-    let kept = filed().let_go(|one| one.filed_at_before(read_at) && listed(one));
-    assert_eq!(kept.requests.len(), 1, "still listed");
-    let dropped = filed().let_go(|one| one.filed_at_before(read_at) && gone(one));
-    assert!(dropped.requests.is_empty());
+}
+
+/// A request the team closed is no longer kept, and its time is counted for 24 hours.
+#[test]
+fn a_request_closed_by_the_team_is_dropped_and_counted_for_a_day() {
+    let closed = filed().closed_by_team("r-1", at(6));
+    assert!(closed.requests.is_empty());
+    assert_eq!(closed.closed_by_team, vec![stamp(at(6))]);
+    assert_eq!(
+        closed
+            .clone()
+            .pruned(at(6 + 24 * 60 - 1))
+            .closed_by_team
+            .len(),
+        1
+    );
+    assert!(closed.pruned(at(6 + 24 * 60)).closed_by_team.is_empty());
 }
 
 /// The record writes a filing time in whole seconds, and a view's read time has its fraction. A request filed 400 ms after
@@ -332,9 +339,14 @@ fn a_request_filed_after_the_view_was_read_in_the_same_second_is_kept() {
         "filed after the read"
     );
     let gone = |_: &FiledRequest| true;
-    let kept = filed_late.let_go(|one| one.filed_at_before(read_at) && gone(one));
+    let is_gone = |one: &FiledRequest| one.filed_at_before(read_at) && gone(one);
+    let kept: Vec<&FiledRequest> = filed_late
+        .requests
+        .iter()
+        .filter(|one| !is_gone(one))
+        .collect();
     assert_eq!(
-        kept.requests.len(),
+        kept.len(),
         1,
         "a request filed after the view's read is kept"
     );

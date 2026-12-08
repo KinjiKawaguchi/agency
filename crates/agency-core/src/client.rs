@@ -212,6 +212,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
             person_parties: crate::views::unshared_persons(crate::views::person_parties(
                 &doc.body, &hosted,
             )),
+            rule_requests: rule_request_ids(node, org, &place.id),
             view,
             viewer,
             source: SnapshotSource::Local,
@@ -272,11 +273,29 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
             team,
             &person_parties,
         )),
+        // Never from the team's node: a replica has no place for it, so a node's rule requests never cross nodes.
+        rule_requests: Vec::new(),
         mine,
         view,
         viewer,
         source,
     })
+}
+
+/// The ids of the requests this node filed for broken rules in `team`, by its record; none when the record cannot be
+/// read (`agency status` says so), and a client then shows them as any request.
+fn rule_request_ids(node: &Node, org: &Id, team: &Id) -> Vec<String> {
+    node.store()
+        .rule_breakings()
+        .map(|record| {
+            record
+                .requests
+                .into_iter()
+                .filter(|one| &one.rule.org == org && &one.rule.unit == team)
+                .map(|one| one.id)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// For each of the reader's requests that is addressed to a seat or an external party: whom it is for.
