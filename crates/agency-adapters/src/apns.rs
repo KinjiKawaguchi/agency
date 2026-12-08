@@ -266,6 +266,20 @@ pub fn payload(notice: &Notice, node: Option<&str>) -> Value {
                 unit_facts(org, unit, agent, *is_removal),
             )
         }
+        NoticeKind::Rule {
+            org,
+            unit,
+            plugin,
+            label,
+            ..
+        } => (
+            localized(
+                "PUSH_RULE_BROKEN",
+                "PUSH_RULE_BROKEN_HIDDEN",
+                label.as_ref(),
+            ),
+            crate::push_facts::rule_facts(org, unit, plugin),
+        ),
         NoticeKind::TeamNode {
             org,
             team,

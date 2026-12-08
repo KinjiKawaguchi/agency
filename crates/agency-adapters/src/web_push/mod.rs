@@ -211,6 +211,16 @@ pub fn payload(notice: &Notice) -> Value {
             ),
             json!({ "detail": label.as_deref().map(cut) }),
         ),
+        NoticeKind::Rule {
+            org,
+            unit,
+            plugin,
+            label,
+            ..
+        } => (
+            crate::push_facts::rule_facts(org, unit, plugin),
+            json!({ "detail": label.as_deref().map(cut) }),
+        ),
         NoticeKind::Unit {
             org,
             unit,

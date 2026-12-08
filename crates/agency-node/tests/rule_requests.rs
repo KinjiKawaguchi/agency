@@ -392,3 +392,20 @@ async fn an_owner_the_team_also_names_in_people_is_asked_by_that_name() {
     };
     assert_eq!(ask.to.as_deref(), Some("lead"), "{made:?}");
 }
+
+/// An attachment that names `request` is checked against the runtime it would file in: one that does not list `ask`
+/// and `close` is refused naming it, and one that lists both takes it.
+#[tokio::test]
+async fn an_attachment_that_names_request_is_taken_only_where_the_runtime_lists_ask_and_close() {
+    let (alice, _dir, runtime) = with_plugin_and_runtime(deps).await;
+    let body = json!({ "settings": { "repos": ["acme/app"] }, "onBroken": ["mark", "request"] });
+    let mut lacking = description(true);
+    lacking.ops = vec!["describe".into(), "ask".into()];
+    runtime.lock().unwrap().node_writes.description = Some(Ok(lacking));
+    let (status, answer) = common::plugins::owner(&alice, reqwest::Method::PUT, ATTACHED, Some(body.clone())).await;
+    assert_eq!(status, 400, "{answer}");
+    assert!(answer.to_string().contains("does not list ask and close"), "{answer}");
+    runtime.lock().unwrap().node_writes.description = Some(Ok(description(true)));
+    let (status, answer) = common::plugins::owner(&alice, reqwest::Method::PUT, ATTACHED, Some(body)).await;
+    assert_eq!(status, 200, "{answer}");
+}

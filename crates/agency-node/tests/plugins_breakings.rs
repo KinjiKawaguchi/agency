@@ -2,8 +2,8 @@
 //! from real reads: a broken rule of an attachment that names an action opens a breaking, which a read that finds the
 //! rule kept ends and an `unknown` read does not; taking the attachment away ends it; an attachment that names only
 //! `mark` opens none; the record holds no word or figure of a read; a record that cannot be read is left as it is and
-//! `agency status` says so; and a node that does not take `notify` and `request` yet refuses them (400). `PUT` refuses
-//! them, so an attachment that names them is written to the plugin state as a node that takes them would keep it.
+//! `agency status` says so. An attachment that names `request` is written to the plugin state as the node keeps it, since
+//! `PUT` takes one only for a team whose runtime lists `ask` and `close`, which the memory runtime does not.
 mod common;
 
 use common::plugin_reads::*;
@@ -141,17 +141,6 @@ async fn a_record_that_cannot_be_read_is_left_as_it_is() {
         std::fs::read_to_string(record_path(&alice)).unwrap(),
         "{ not json"
     );
-}
-
-#[tokio::test]
-async fn a_node_that_does_not_take_notify_and_request_yet_refuses_them() {
-    let (alice, _dir) = with_plugin(deps).await;
-    for action in ["notify", "request"] {
-        let body = json!({ "settings": { "repos": ["acme/app"] }, "onBroken": ["mark", action] });
-        let (status, answer) = owner(&alice, Method::PUT, ATTACHED, Some(body)).await;
-        assert_eq!(status, 400, "{answer}");
-        assert!(answer.to_string().contains(action), "{answer}");
-    }
 }
 
 #[tokio::test]
@@ -303,6 +292,17 @@ async fn a_decision_on_the_same_id_in_another_team_or_org_does_not_stand_for_the
     assert_eq!(kept["closedByTeam"].as_array().map(Vec::len), Some(1), "{kept}");
 }
 
+/// A decision stands for the owner's only on its own request: one on another request of the team leaves this one
+/// counted as closed by the team.
+#[tokio::test]
+async fn a_decision_on_another_request_of_the_team_does_not_stand_for_the_owners() {
+    let (alice, _dir) = filed_and_gone().await;
+    alice.node.store().append_decision(&decided(7, "acme", "app", "r-8")).unwrap();
+    alice.read_plugins().await;
+    let kept = record(&alice);
+    assert_eq!(kept["closedByTeam"].as_array().map(Vec::len), Some(1), "{kept}");
+}
+
 #[tokio::test]
 async fn a_request_that_stops_waiting_once_its_rule_is_kept_again_is_not_counted_as_closed_by_the_team() {
     let (alice, dir) = filed_and_gone().await;
@@ -316,14 +316,18 @@ async fn a_request_that_stops_waiting_once_its_rule_is_kept_again_is_not_counted
 async fn a_teams_snapshot_names_the_requests_the_node_filed_in_it_and_no_other() {
     let (alice, _dir) = broken().await;
     let mut kept = record(&alice);
-    let filed = |unit: &str, id: &str| {
+    let filed = |org: &str, unit: &str, id: &str| {
         json!({
-            "rule": { "org": "acme", "unit": unit, "plugin": "deps", "rule": "critical" },
+            "rule": { "org": org, "unit": unit, "plugin": "deps", "rule": "critical" },
             "id": id,
             "filedAt": "2026-11-24T11:59:00Z"
         })
     };
-    kept["requests"] = json!([filed("app", "r-9"), filed("product", "r-3")]);
+    kept["requests"] = json!([
+        filed("acme", "app", "r-9"),
+        filed("acme", "product", "r-3"),
+        filed("beta", "app", "r-4")
+    ]);
     std::fs::write(record_path(&alice), kept.to_string()).unwrap();
     let (status, snapshot) = owner(&alice, Method::GET, "/api/orgs/acme/teams/app/view", None).await;
     assert_eq!(status, 200, "{snapshot}");

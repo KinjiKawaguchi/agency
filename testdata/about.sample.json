@@ -58,6 +58,7 @@
     "readAudience",
     "recoveryNode",
     "richRequests",
+    "ruleActions",
     "signOut",
     "talkCustodyChanges",
     "targetChanges",

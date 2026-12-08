@@ -12,6 +12,7 @@ use crate::push_events::{
     root_change_candidates,
 };
 use crate::push_retries::{failure_of, retry_failed, Destination, Retry};
+use crate::push_rules::{rule_candidates, told_rule_candidates};
 use crate::push_team_nodes::team_node_candidates;
 use crate::push_units::unit_candidates;
 use crate::views::{mine, runtime_view, Reader, Replica};
@@ -570,6 +571,7 @@ fn kind_of_key(key: &str) -> u8 {
         _ if key.starts_with("decision/") => 2,
         _ if key.starts_with("node/") => 5,
         _ if key.starts_with("unit/") => 6,
+        _ if key.starts_with("rule/") => 7,
         _ => 0,
     }
 }
@@ -577,7 +579,7 @@ fn kind_of_key(key: &str) -> u8 {
 /// The newest `NOTIFIED_KEPT` keys of each kind, in order, and the marker, so a burst of one kind never
 /// pushes out the keys of another (a request still waiting would be announced again).
 fn trimmed(keys: Vec<String>) -> Vec<String> {
-    let mut seen = [0usize; 7];
+    let mut seen = [0usize; 8];
     let mut kept: Vec<String> = keys
         .into_iter()
         .rev()
@@ -668,8 +670,11 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     others.extend(decision_candidates(node, is_hidden)?);
     let replies = reply_candidates(node, is_hidden).await?;
     let units = unit_candidates(node, is_hidden)?;
+    let rules = rule_candidates(node, is_hidden);
+    let told_rules = told_rule_candidates(node, is_hidden);
     let Some(mut notified) = node.store().notified()? else {
         let mut keys: Vec<String> = requests.into_iter().map(|one| one.key).collect();
+        keys.extend(rules.into_iter().map(|one| one.key));
         keys.extend(others.into_iter().map(|one| one.key));
         keys.extend(replies.into_iter().map(|one| one.key));
         keys.extend(units.into_iter().map(|one| one.key));
@@ -691,7 +696,9 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
         )
         .await?;
         node.store().save_push_retries(&told.failed)?;
-        node.store().save_notified(&trimmed(keys))?;
+        let keys = trimmed(keys);
+        node.store().save_notified(&keys)?;
+        crate::push_rules::told(node, &keys).await?;
         return Ok(pass);
     };
     // Read before anything is sent: a pass that fails after it sent would send the same notices again at the next.
@@ -720,6 +727,8 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
         notified.extend(units.into_iter().map(|one| one.key));
         notified.push(UNIT_MARKER.to_owned());
     }
+    // A breaking's notice is news by its claim, which the record makes only for a breaking it saw start: no marker.
+    candidates.extend(rules);
     let fresh: Vec<Candidate> = candidates
         .iter()
         .filter(|one| !notified.contains(&one.key))
@@ -728,7 +737,8 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
             notice: one.notice.clone(),
         })
         .collect();
-    let candidates_now = candidates;
+    // A told breaking's notice is no news, but a destination that failed to take it is sent it again while it is open.
+    let candidates_now: Vec<Candidate> = candidates.into_iter().chain(told_rules).collect();
     let sent = send_fresh(node, fresh, badge, &mut notified, &mut pass).await?;
     // The retries of earlier passes go before this pass's failures are added, so that nothing fails twice in a pass.
     let retried = retry_failed(
@@ -741,7 +751,9 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     )
     .await?;
     let was_woken = sent.was_woken || retried.reached_iphone;
-    node.store().save_notified(&trimmed(notified))?;
+    let notified = trimmed(notified);
+    node.store().save_notified(&notified)?;
+    crate::push_rules::told(node, &notified).await?;
     refresh_desks(node, waiting, was_woken, &mut pass).await?;
     Ok(pass)
 }
@@ -791,6 +803,26 @@ mod tests {
             kept.iter().filter(|key| key.starts_with("node/")).count(),
             NOTIFIED_KEPT,
             "the newest of the kind"
+        );
+    }
+
+    /// A breaking's key is kept while its breaking is open: were it pushed out, the breaking would be told again.
+    #[test]
+    fn a_burst_of_requests_and_a_burst_of_broken_rules_keep_each_others_keys() {
+        let rule = "rule/acme/app/deps/critical/2026-11-24T12:00:00Z".to_owned();
+        let mut keys = vec![rule.clone()];
+        keys.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("acme/app/r-{n}")));
+        assert!(trimmed(keys).contains(&rule), "a breaking still open");
+        let mut rules = vec!["acme/app/r-1".to_owned()];
+        rules.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("rule/acme/app/deps/critical/{n}")));
+        let kept = trimmed(rules);
+        assert!(
+            kept.contains(&"acme/app/r-1".to_owned()),
+            "a request still waiting"
+        );
+        assert_eq!(
+            kept.iter().filter(|key| key.starts_with("rule/")).count(),
+            NOTIFIED_KEPT
         );
     }
 
