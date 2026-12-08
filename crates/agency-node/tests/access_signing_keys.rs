@@ -252,11 +252,13 @@ async fn a_token_that_no_key_could_pass_is_refused_without_a_fetch() {
     .unwrap();
     for (what, token) in [("no key id", no_key_id), ("not RS256", other_algorithm)] {
         let response = me_with(&running, token).await;
-        assert_eq!(response.status(), 403, "{what}");
+        assert_eq!(response.status(), 401, "{what}: a sign-in to make again, not a refusal of who signed in");
         assert!(
             response.headers().get("set-cookie").is_none(),
             "{what}: the sign-in is not dropped"
         );
+        let body: Value = response.json().await.unwrap();
+        assert_eq!(body["code"], "signInAgain", "{what}: {body}");
     }
     assert_eq!(certs.fetches(), 0, "no keys could make either pass");
 }

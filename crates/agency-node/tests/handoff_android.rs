@@ -78,7 +78,7 @@ async fn only_the_exact_paths_of_the_two_files_are_outside_access() {
             .header("cf-ray", "1");
         assert_eq!(
             status(through_tunnel).await,
-            StatusCode::FORBIDDEN,
+            StatusCode::UNAUTHORIZED,
             "{path}: behind Access like every other path"
         );
     }

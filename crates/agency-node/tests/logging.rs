@@ -53,7 +53,7 @@ async fn a_refused_access_request_is_in_the_log_without_the_request() {
         .send()
         .await
         .unwrap();
-    assert_eq!(response.status(), 403);
+    assert_eq!(response.status(), 401);
     let text = std::fs::read_to_string(running.data_dir().join("logs/node.jsonl")).unwrap();
     let line: serde_json::Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
     assert_eq!(line["level"], "warn");
