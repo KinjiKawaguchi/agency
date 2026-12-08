@@ -231,3 +231,20 @@ org with no KPI says that. The words are the web's (`unitResults`, `outcomes`).
 Not drawn: the outlook to the deadline that the mock shows. The web has neither it nor its words.
 The figures are written as the targets' are, so a KPI's currency is its own in every language; a
 change in a percent KPI is in points, the word of the language the app is in.
+
+## Member page
+
+A person's or an agent's page (the web's `PersonPage`) opens from the unit page: from an agent's row
+on the 状態 tab and from the unit's head line. It has a way back to the unit it was opened from
+(the web's `‹ unit`), and a member the chart does not have says so. It says the kind (a person or an
+agent), the units they are in (their own, which is the main one when they are in more than one, and
+every unit they head, with 兼務 for the others and 責任者 for a head; each opens that unit's page),
+and what the protocol lets them do today, from the chart alone: an agent decides nothing, signs
+nothing (it holds no key) and reads its own team; a person decides the requests addressed to them,
+and the viewer's own page adds the org changes of the root key where the viewer's node holds it
+(`isRoot` of the org in `/api/me`; a node that does not say it is not taken to hold it). Nothing in
+the permissions is a setting. The words are the web's (`unitPerson`).
+
+Not here yet: what the member is doing now (their state, the tasks they hold, their recent activity,
+and what waits for the viewer's answer on the viewer's own page), and a row of a member in the
+tree.
