@@ -173,6 +173,8 @@ async fn only_a_claimed_notice_is_news() {
     alice.read_plugins().await;
     let path = alice.data_dir().join("rule-breakings.json");
     let mut record: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let claimed = record["open"][0]["notify"].clone();
+    assert_eq!(claimed["step"], "claimed", "{record}");
     record["open"][0]["notify"] = json!({ "step": "waiting" });
     std::fs::write(&path, record.to_string()).unwrap();
     notify_waiting(&alice.node).await.unwrap();
@@ -185,6 +187,11 @@ async fn only_a_claimed_notice_is_news() {
     std::fs::write(&notified, serde_json::to_string(&others).unwrap()).unwrap();
     notify_waiting(&alice.node).await.unwrap();
     assert!(rules_sent(&alice).is_empty(), "a notice that was told");
+    // The same record with the notice claimed again is read and told: the absences above are of a record that is read.
+    record["open"][0]["notify"] = claimed;
+    std::fs::write(&path, record.to_string()).unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(rules_sent(&alice).len(), 1, "a claimed notice");
 }
 
 /// The notice carries the unit's label from the definition, and none when the node hides titles.
