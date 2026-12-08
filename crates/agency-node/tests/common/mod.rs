@@ -327,6 +327,32 @@ async fn node_from(
     allows_local_origins: bool,
     built_in_plugins: Option<BuiltInPlugins>,
 ) -> Running {
+    node_trying_the_versions_for(
+        account,
+        runtime,
+        certs,
+        seeded,
+        through_the_cache,
+        allows_local_origins,
+        built_in_plugins,
+        None,
+    )
+    .await
+}
+
+/// `node_from`, whose try on the lock of an org's versions lasts `versions_try` (the node's own two seconds when
+/// none).
+#[allow(clippy::too_many_arguments)]
+async fn node_trying_the_versions_for(
+    account: &str,
+    runtime: Arc<dyn TeamRuntime>,
+    certs: Option<Arc<dyn CertSource>>,
+    seeded: Option<Seeded>,
+    through_the_cache: bool,
+    allows_local_origins: bool,
+    built_in_plugins: Option<BuiltInPlugins>,
+    versions_try: Option<std::time::Duration>,
+) -> Running {
     let dir = TempDir::new().unwrap();
     let held = port::HeldPort::take();
     let port = held.number();
@@ -338,6 +364,7 @@ async fn node_from(
         .flat_map(|seeded| seeded.reaching.iter().cloned())
         .collect();
     let data = DataDir::new(dir.path().join("node"));
+    let data = versions_try.map_or(data.clone(), |limit| data.with_versions_try(limit));
     data.create_key().unwrap();
     if let Some(seed) = seed {
         let key = agency_proto::AccountKey::from_seed([seed; 32]);
@@ -409,6 +436,26 @@ async fn node_from(
     };
     running.start().await;
     running
+}
+
+/// `alice`, whose node tries the lock of an org's versions for `versions_try`: a join or a version that waits on a
+/// command that holds the lock goes on waiting for as long as the command holds it.
+pub async fn alice_trying_the_versions_for(
+    versions_try: std::time::Duration,
+) -> (Running, Arc<Mutex<MemoryRuntimeState>>) {
+    let (runtime, memory) = memory_runtime();
+    let running = node_trying_the_versions_for(
+        "alice",
+        runtime,
+        None,
+        None,
+        false,
+        true,
+        None,
+        Some(versions_try),
+    )
+    .await;
+    (alice_on(running, &memory), memory)
 }
 
 /// alice's node: holds the root key of org acme and hosts team app, which has a waiting request r-1.

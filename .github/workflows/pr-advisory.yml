@@ -1,7 +1,7 @@
 name: pr-advisory
 
-# The checks that report beside pr-result and are not judged by it (agency#2400): the mutants of the Rust crates, of the web client and of the Python scripts, the desktop's deciding-line
-# mutants and the Rust tests on macOS. They take the longest, or wait for a macOS or an agency-mutants runner, and pr.yml ended only when they did: a run of
+# The checks that report beside pr-result and are not judged by it (agency#2400): the mutants of the Rust crates, the desktop's deciding-line
+# mutants and the Rust tests on macOS (the mutants of the Python scripts take seconds and are pr.yml's, judged: agency#1736). They take the longest, or wait for a macOS or an agency-mutants runner, and pr.yml ended only when they did: a run of
 # pr.yml that was still waiting for a mutation job held the concurrency group of the pull request, so that the run of the next push, or of an edit of the
 # title, stayed pending for the half hour the mutants take and its pr-result was "expected" all that time. These have a run and a group of their own, so that pr.yml
 # ends at pr-result. A push to the pull request cancels this run (the mutants of an older commit judge nothing); an edit of the title or body does not (it
@@ -29,7 +29,6 @@ jobs:
     outputs:
       desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}
       mutation: ${{ steps.pick.outputs.mutation }}
-      mutation-python: ${{ steps.pick.outputs.mutation-python }}
       macos: ${{ steps.pick.outputs.macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,12 +59,6 @@ jobs:
     uses: ./.github/workflows/mutation-rust.yml
     with:
       shards: false
-
-  # The mutants of the Python lines the pull request changes in scripts/ci (mutation-python.yml).
-  area-mutation-python:
-    needs: pick-advisory
-    if: needs.pick-advisory.outputs.mutation-python == 'true'
-    uses: ./.github/workflows/mutation-python.yml
 
   # The Rust tests on macOS, for the code that only macOS compiles (macos.yml).
   area-macos:
