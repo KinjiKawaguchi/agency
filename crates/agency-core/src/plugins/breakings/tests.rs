@@ -22,6 +22,21 @@ fn at(minutes: i64) -> OffsetDateTime {
 
 const BOTH: [Action; 2] = [Action::Notify, Action::Request];
 
+fn words(title: &str) -> RequestWords {
+    RequestWords {
+        title: title.into(),
+        context: "The context.".into(),
+    }
+}
+
+/// A request's first call under `key`, with the words "First".
+fn call(key: Option<&str>) -> Option<RequestCall> {
+    Some(RequestCall {
+        write_id: key.map(String::from),
+        words: words("First"),
+    })
+}
+
 fn due_now(record: &RuleBreakings, minutes: i64) -> Vec<(RuleOf, Action)> {
     due(record, at(minutes), |_| true, BOUNDS)
         .into_iter()
@@ -42,7 +57,7 @@ fn a_broken_rule_starts_a_breaking_whose_actions_are_due_once() {
     );
     let record = record
         .claimed(&app, Action::Notify, None, at(0))
-        .claimed(&app, Action::Request, Some("w1".into()), at(0))
+        .claimed(&app, Action::Request, call(Some("w1")), at(0))
         .settled(&app, Action::Notify, Outcome::Told, at(0))
         .settled(&app, Action::Request, Outcome::Filed("r1".into()), at(0));
     // Read broken again, it is the same breaking: nothing is due.
@@ -56,7 +71,7 @@ fn unknown_ends_nothing_and_ok_ends_the_breaking_and_closes_its_request() {
     let app = rule("app", "outdated");
     let record = RuleBreakings::default()
         .observed(&app, RuleState::Broken, &[Action::Request], at(0))
-        .claimed(&app, Action::Request, None, at(0))
+        .claimed(&app, Action::Request, call(None), at(0))
         .settled(&app, Action::Request, Outcome::Filed("r1".into()), at(0))
         .observed(&app, RuleState::Unknown, &[Action::Request], at(10));
     assert!(record.breaking(&app).is_some());
@@ -70,7 +85,7 @@ fn a_request_filed_after_its_breaking_ended_is_still_the_nodes_and_to_close() {
     let app = rule("app", "outdated");
     let record = RuleBreakings::default()
         .observed(&app, RuleState::Broken, &BOTH, at(0))
-        .claimed(&app, Action::Request, Some("w1".into()), at(0))
+        .claimed(&app, Action::Request, call(Some("w1")), at(0))
         // The rule is kept again while the runtime is asked: the claim stays, and the rule is not broken again yet.
         .observed(&app, RuleState::Ok, &BOTH, at(5))
         .observed(&app, RuleState::Broken, &BOTH, at(10));
@@ -95,7 +110,7 @@ fn a_request_filed_for_a_claim_the_record_no_longer_holds_is_kept_to_be_closed()
     let unnamed = |_: &RuleOf| Some(vec![Action::Notify]);
     let record = RuleBreakings::default()
         .observed(&app, RuleState::Broken, &BOTH, at(0))
-        .claimed(&app, Action::Request, Some("w1".into()), at(0))
+        .claimed(&app, Action::Request, call(Some("w1")), at(0))
         .followed(unnamed);
     assert!(matches!(
         record.breaking(&app).and_then(|one| one.step(Action::Request)),
@@ -143,12 +158,12 @@ fn a_failed_call_waits_and_is_made_again_with_its_first_write_id() {
     let app = rule("app", "outdated");
     let record = RuleBreakings::default()
         .observed(&app, RuleState::Broken, &[Action::Request], at(0))
-        .claimed(&app, Action::Request, Some("w1".into()), at(0))
+        .claimed(&app, Action::Request, call(Some("w1")), at(0))
         .settled(&app, Action::Request, Outcome::Retry, at(0));
     assert_eq!(due_now(&record, 14), vec![]);
     let again = due(&record, at(15), |_| true, BOUNDS);
     assert!(again[0].is_retry);
-    let record = record.claimed(&app, Action::Request, Some("w2".into()), at(15));
+    let record = record.claimed(&app, Action::Request, call(Some("w2")), at(15));
     let Some(Step::Claimed { write_id, .. }) = record
         .breaking(&app)
         .and_then(|one| one.step(Action::Request))
@@ -164,7 +179,7 @@ fn a_request_waits_while_the_rules_last_request_waits_and_a_close_that_fails_thr
     let app = rule("app", "outdated");
     let record = RuleBreakings::default()
         .observed(&app, RuleState::Broken, &[Action::Request], at(0))
-        .claimed(&app, Action::Request, None, at(0))
+        .claimed(&app, Action::Request, call(None), at(0))
         .settled(&app, Action::Request, Outcome::Filed("r1".into()), at(0))
         .observed(&app, RuleState::Ok, &[Action::Request], at(10))
         .observed(&app, RuleState::Broken, &[Action::Request], at(25 * 60));
@@ -222,14 +237,20 @@ fn a_claim_is_written_with_the_field_names_of_the_protocol_and_read_back() {
     let app = rule("app", "outdated");
     let record = RuleBreakings::default()
         .observed(&app, RuleState::Broken, &[Action::Request], at(0))
-        .claimed(&app, Action::Request, Some("w1".into()), at(0))
+        .claimed(&app, Action::Request, call(Some("w1")), at(0))
         .settled(&app, Action::Request, Outcome::Retry, at(0));
     let text = serde_json::to_string(&record).unwrap();
-    for field in ["\"step\":\"claimed\"", "\"writeId\":\"w1\"", "\"retryAt\""] {
+    for field in [
+        "\"step\":\"claimed\"",
+        "\"writeId\":\"w1\"",
+        "\"retryAt\"",
+        "\"firstCallAt\"",
+        "\"words\"",
+    ] {
         assert!(text.contains(field), "{field} in {text}");
     }
     assert!(
-        !text.contains("write_id") && !text.contains("retry_at"),
+        !text.contains("write_id") && !text.contains("retry_at") && !text.contains("first_call_at"),
         "{text}"
     );
     assert_eq!(
@@ -244,15 +265,24 @@ fn a_claim_is_written_before_the_call_and_counts_at_once() {
     let record = RuleBreakings::default()
         .observed(&app, RuleState::Broken, &BOTH, at(0))
         .claimed(&app, Action::Notify, None, at(3))
-        .claimed(&app, Action::Request, Some("w1".into()), at(3));
+        .claimed(&app, Action::Request, call(Some("w1")), at(3));
     let breaking = record.breaking(&app).expect("open");
-    let claim = |write_id: Option<&str>| Step::Claimed {
+    let notify = Step::Claimed {
         at: stamp(at(3)),
-        write_id: write_id.map(String::from),
+        write_id: None,
+        first_call_at: None,
+        words: None,
         retry_at: None,
     };
-    assert_eq!(breaking.step(Action::Notify), Some(&claim(None)));
-    assert_eq!(breaking.step(Action::Request), Some(&claim(Some("w1"))));
+    let request = Step::Claimed {
+        at: stamp(at(3)),
+        write_id: Some("w1".into()),
+        first_call_at: Some(stamp(at(3))),
+        words: Some(words("First")),
+        retry_at: None,
+    };
+    assert_eq!(breaking.step(Action::Notify), Some(&notify));
+    assert_eq!(breaking.step(Action::Request), Some(&request));
     assert_eq!(record.notices, vec![stamp(at(3))]);
     assert_eq!(record.last.len(), 2);
     assert!(record
@@ -295,7 +325,7 @@ fn an_unnamed_request_that_waited_is_gone_for_the_breaking_and_one_with_no_named
     );
     let claimed = RuleBreakings::default()
         .observed(&app, RuleState::Broken, &BOTH, at(0))
-        .claimed(&app, Action::Request, Some("w1".into()), at(0))
+        .claimed(&app, Action::Request, call(Some("w1")), at(0))
         .followed(notify_only);
     let ended = claimed.followed(|_| Some(vec![]));
     let breaking = ended.breaking(&app).expect("kept for its claim");
@@ -329,7 +359,7 @@ fn an_answered_request_is_no_longer_kept_and_the_others_are() {
     let filed = |record: RuleBreakings, rule: &RuleOf, id: &str| {
         record
             .observed(rule, RuleState::Broken, &[Action::Request], at(0))
-            .claimed(rule, Action::Request, None, at(0))
+            .claimed(rule, Action::Request, call(None), at(0))
             .settled(rule, Action::Request, Outcome::Filed(id.into()), at(0))
     };
     let record =
@@ -388,7 +418,7 @@ fn a_filed_request_writes_its_close_failures_only_once_there_are_some() {
     let app = rule("app", "outdated");
     let record = RuleBreakings::default()
         .observed(&app, RuleState::Broken, &[Action::Request], at(0))
-        .claimed(&app, Action::Request, None, at(0))
+        .claimed(&app, Action::Request, call(None), at(0))
         .settled(&app, Action::Request, Outcome::Filed("r1".into()), at(0));
     let text = serde_json::to_string(&record).expect("written");
     assert!(!text.contains("closeFailures"), "{text}");
@@ -415,7 +445,7 @@ fn event() -> impl Strategy<Value = Event> {
         (0..4usize, 0..4u8).prop_map(|(rule, state)| Event::Read { rule, state }),
         prop_oneof![1..30i64, 60..1_500i64].prop_map(|minutes| Event::Wait { minutes }),
         (0..4usize).prop_map(|rule| Event::Detach { rule }),
-        (0..4u8).prop_map(|outcome| Event::Settle { outcome }),
+        (0..5u8).prop_map(|outcome| Event::Settle { outcome }),
         Just(Event::Answered),
         Just(Event::CloseFailed),
     ]
@@ -505,12 +535,12 @@ fn run(events: &[Event]) -> (Vec<Claim>, Vec<Vec<FiledRequest>>) {
                 at: now,
                 is_retry: one.is_retry,
             });
-            record = record.claimed(
-                &one.rule,
-                one.action,
-                Some(format!("w{}", claims.len())),
-                now,
-            );
+            let key = format!("w{}", claims.len());
+            let call = (one.action == Action::Request).then(|| RequestCall {
+                write_id: Some(key),
+                words: words("First"),
+            });
+            record = record.claimed(&one.rule, one.action, call, now);
         }
         waiting.push(record.requests.clone());
     }
@@ -535,6 +565,7 @@ fn settle_oldest(record: RuleBreakings, outcome: u8, now: OffsetDateTime) -> Rul
     let outcome = match (action, outcome) {
         (_, 0) => Outcome::Retry,
         (_, 1) => Outcome::Ended,
+        (Action::Request, 2) => Outcome::Refused429,
         (Action::Notify, _) => Outcome::Told,
         (Action::Request, _) => Outcome::Filed(format!("r{}", now.unix_timestamp())),
     };
