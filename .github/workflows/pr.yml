@@ -2,7 +2,8 @@ name: pr
 
 # The entry for pull requests (agency#1823): `changes` picks the areas the change needs (scripts/ci/pick-checks.py), each picked area runs its
 # reusable workflow, and `pr-result` says whether every area that was picked passed, whether the title is one a release can be made from, whether the
-# body names the agent that owns the pull request, and whether two script files of one folder differ only by case (scripts/ci/check_case_twins.py).
+# body names the agent that owns the pull request, whether two script files of one folder differ only by case (scripts/ci/check_case_twins.py), and
+# whether the pull request puts files back to an older content of the default branch (scripts/ci/check_put_back.py).
 # pr-result is the one check the ruleset requires. This is the only workflow that runs the checks pr-result stands for on a pull request: the
 # others that listen to pull_request check other things (criteria.yml, pr-changes.yml, and the dry runs of the release builds), and
 # scripts/test/test_called_workflows.py lists them. The checks that report beside pr-result (the mutants, the macOS tests) are pr-advisory.yml's: this run
@@ -245,6 +246,21 @@ jobs:
       - name: No two script files of one folder differ only by case
         if: ${{ always() && github.event_name == 'pull_request' && !(github.event.action == 'edited' && !github.event.changes.base) && steps.base.outcome == 'success' && hashFiles('scripts/ci/check_case_twins.py') != '' }}
         run: python3 -I -B scripts/ci/check_case_twins.py "$GITHUB_SHA"
+      # A pull request made on a stale checkout (a reset or a squash on a main that had moved) carries an older tree: its diff removes what main gained
+      # since, and every check can pass, since that tree was green when it was main (agency#3592). This lists each file the pull request puts back to a
+      # content that file had on main before the version on the pull request's base, with the merged pull requests that changed it since
+      # (scripts/ci/check_put_back.py). It reads the git history only: the script deepens the run's checkout without any blob. A title that starts with
+      # `revert` puts files back on purpose and passes, and so do the files that a body line `Puts back on purpose: <file>, <file> (why)` names, each of
+      # them and no other. Whatever the verdict was, with the default branch's script as above, and again after an edit, since an edit can make the
+      # pull request a revert or add that line: the title and the body are read from the API as they are now, and only when something is listed. The
+      # guard lets the pull request that adds the script pass: the default branch has no copy of it yet.
+      - name: No file is put back to an older content of the default branch
+        if: ${{ always() && github.event_name == 'pull_request' && steps.base.outcome == 'success' && hashFiles('scripts/ci/check_put_back.py') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 -I -B scripts/ci/check_put_back.py "$GITHUB_SHA"
       - name: Write the wait and run time of each job to the summary
         if: ${{ always() && !(github.event.action == 'edited' && !github.event.changes.base) }}
         env:
