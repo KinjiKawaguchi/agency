@@ -40,8 +40,13 @@ WORKFLOW_OF = {
     'area-mutation-rust': 'mutation-rust.yml',
     'area-proofs-kani': 'proto-kani.yml',
     'area-proofs-tla': 'tla-model.yml',
+    'area-proofs-tla-rules': 'tla-model.yml',
     'area-macos': 'macos.yml',
 }
+
+
+# The shards of check_tla.py each job of pr.yml that calls the TLA+ workflow runs (agency#3713).
+SHARDS_OF = {'area-proofs-tla': ['others'], 'area-proofs-tla-rules': ['rule-breakings', 'rule-breakings-node']}
 
 
 # What a job of pr-advisory.yml gives the workflow it calls: the Rust mutants run no shards for a pull request (agency#3083).
@@ -264,7 +269,11 @@ class PrYml(unittest.TestCase):
                     self.assertEqual(self.jobs[job]['needs'], 'changes')
                     self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
                     self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
-                    self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
+                    if job in SHARDS_OF:
+                        self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses', 'with'})
+                        self.assertEqual(json.loads(self.jobs[job]['with']['shards']), SHARDS_OF[job])
+                    else:
+                        self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
 
     def test_no_area_job_is_missing_from_the_script_or_from_what_pr_result_waits_for(self) -> None:
         area_jobs = {name for name in self.jobs if name.startswith('area-')}
@@ -310,11 +319,27 @@ class PrYml(unittest.TestCase):
         # agency#2013: the proofs are judged, the mutants are not.
         self.assertEqual(RESULT.AREA_JOBS['kani'], ('area-proofs-kani',))
         self.assertEqual(RESULT.AREA_JOBS['proofs'], ('area-proofs-tla',))
-        for area in ('kani', 'proofs'):
+        self.assertEqual(RESULT.AREA_JOBS['proofs-rules'], ('area-proofs-tla-rules',))
+        for area in ('kani', 'proofs', 'proofs-rules'):
             self.assertNotIn(area, RESULT.ADVISORY_AREA_JOBS)
             for job in RESULT.AREA_JOBS[area]:
                 with self.subTest(job=job):
                     self.assertFalse(RESULT.verdict(run_needs({area}, {job: 'failure'}))[0])
+
+    def test_a_shard_that_is_not_picked_is_skipped_and_passes_and_one_that_is_picked_must_run(self) -> None:
+        # agency#3713: the rule model's two legs are an area of their own. Not picked, they are skipped and the pull request is not red for it; picked and skipped, or
+        # picked and not passed, they are red: a skip is never a pass for the models the shard holds.
+        self.assertTrue(RESULT.verdict(run_needs({'proofs'}))[0], 'the other models alone')
+        self.assertTrue(RESULT.verdict(run_needs({'proofs', 'proofs-rules'}))[0])
+        self.assertTrue(RESULT.verdict(run_needs(set()))[0])
+        ok, problems = RESULT.verdict(run_needs({'proofs', 'proofs-rules'}, {'area-proofs-tla-rules': 'skipped'}))
+        self.assertFalse(ok)
+        self.assertIn('proofs-rules: picked, so area-proofs-tla-rules should be success, it is skipped', problems)
+        for result in ('failure', 'cancelled'):
+            self.assertFalse(RESULT.verdict(run_needs({'proofs', 'proofs-rules'}, {'area-proofs-tla-rules': result}))[0], result)
+        ok, problems = RESULT.verdict(run_needs({'proofs'}, {'area-proofs-tla-rules': 'success'}))
+        self.assertFalse(ok, 'a shard that ran without being picked says the pick and the workflow disagree')
+        self.assertIn('proofs-rules: not picked, so area-proofs-tla-rules should be skipped, it is success', problems)
 
     def test_no_job_that_pr_result_judges_lets_itself_fail(self) -> None:
         # A job with continue-on-error reports a failure as a success to the workflow that calls it, so pr-result would pass a proof that failed.
