@@ -19,12 +19,15 @@ for (const language of ['en', 'ja']) {
   const { projectProgress: progress } = await import(new URL(`../../web/src/i18n/${language}/projectProgress.ts`, import.meta.url))
   const { durationUnits } = await import(new URL(`../../web/src/i18n/${language}/durationUnits.ts`, import.meta.url))
   const { unitBudget: budget } = await import(new URL(`../../web/src/i18n/${language}/unitBudget.ts`, import.meta.url))
+  const { unitGoal: goal } = await import(new URL(`../../web/src/i18n/${language}/unitGoal.ts`, import.meta.url))
   const { funding } = await import(new URL(`../../web/src/i18n/${language}/funding.ts`, import.meta.url))
   const { costs } = await import(new URL(`../../web/src/i18n/${language}/costs.ts`, import.meta.url))
   // A word with a count is given twice, for 1 (`.one`) and for any other count (`.many`), as `moreAbove` is: the app picks by the count.
   const counted = (key, word) => ({ [`${key}.one`]: word(1), [`${key}.many`]: word('{count}') })
   const expected = {
-    'page.tabs.tasks': words.page.tabs.tasks, 'page.tabs.budget': words.page.tabs.budget,
+    'page.tabs.tasks': words.page.tabs.tasks, 'page.tabs.budget': words.page.tabs.budget, 'page.tabs.goal': words.page.tabs.goal,
+    ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noTarget', 'aboutAbove'].map(key => [`goal.${key}`, lookup(goal, key)])),
+    'goal.target': goal.target('{value}', '{date}'), 'goal.above': goal.above('{unit}', '{value}', '{date}'),
     ...Object.fromEntries(['weekly', 'allocation', 'notSet', 'allocationEmpty', 'allocationUncapped', 'overAllocation', 'overSpend', 'noBudget',
       'noSpend', 'partial', 'breakdown', 'breakdownHint', 'self', 'couldNotRead'].map(key => [`budget.${key}`, budget[key]])),
     ...Object.fromEntries(['unitCapPercent', 'givenTotal', 'cap', 'capPercent', 'spentTotal', 'remaining', 'beyond', 'total']
