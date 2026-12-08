@@ -1,0 +1,252 @@
+//! The box under a conversation where the person writes to the agent: it checks the words, asks the key to sign the
+//! message once, posts the signed bytes, and says in the app's own words what became of it. The steps are the state
+//! machine's (`desktop-talk`'s `Sending`); this draws them and runs the two that wait, the key's answer and the node's,
+//! off the window's thread.
+mod flow;
+mod lines;
+mod signing;
+#[cfg(test)]
+mod tests;
+
+use agency_proto::Id;
+use desktop_components::Prose;
+use desktop_decide::MessageTarget;
+use desktop_talk::{CustodyNote, Draft, MOST_CHARACTERS, Place, Sending};
+use desktop_words::{Words, integer};
+use gpui::{App, Context, Entity, EventEmitter, Subscription, Task, Window, div, prelude::*};
+use gpui_component::{
+    ActiveTheme, Disableable,
+    button::*,
+    input::{Input, InputEvent, InputState},
+};
+use lines::{custody_line, draft_line, failure_line};
+pub use signing::{PostMessage, TalkReady, TalkSigning};
+
+use crate::inbox::SignInGone;
+
+/// From this many characters on, the box says how many it holds of the most a message may.
+const COUNT_FROM: usize = 3_600;
+
+/// The key that sends with Enter on these machines.
+const SEND_KEY: &str = "Ctrl";
+
+/// A message the node took: the conversation is read again to show where it stands.
+pub struct Sent;
+
+/// What the box needs from the app: the clock, and the source of a message's id.
+#[derive(Clone, Copy)]
+pub struct Sources {
+    pub millis: fn() -> i64,
+    pub random: fn() -> Option<[u8; 16]>,
+}
+
+impl Sources {
+    /// The system's clock and randomness.
+    pub fn system() -> Self {
+        Self {
+            millis: flow::system_millis,
+            random: flow::system_random,
+        }
+    }
+}
+
+pub struct ComposerView {
+    place: Place,
+    target: Option<MessageTarget>,
+    words: Words,
+    input: Entity<InputState>,
+    signing: TalkSigning,
+    post: PostMessage,
+    custody: Option<CustodyNote>,
+    sending: Sending,
+    /// When the message of the send under way was made, in the clock's milliseconds.
+    started: i64,
+    sources: Sources,
+    task: Option<Task<()>>,
+    _changes: Subscription,
+}
+
+impl EventEmitter<Sent> for ComposerView {}
+impl EventEmitter<SignInGone> for ComposerView {}
+
+/// What a box is made of: where it writes, how it signs and posts, and what the list said of the team's custody.
+pub struct Parts {
+    pub place: Place,
+    pub label: String,
+    pub signing: TalkSigning,
+    pub post: PostMessage,
+    pub custody: Option<CustodyNote>,
+    pub sources: Sources,
+}
+
+impl ComposerView {
+    pub fn new(parts: Parts, words: Words, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let target = target_of(&parts.place);
+        let placeholder = words.composer_placeholder(&parts.label);
+        let input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .multi_line(true)
+                .rows(2)
+                .placeholder(placeholder)
+        });
+        let changes = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
+            InputEvent::Change => cx.notify(),
+            InputEvent::PressEnter { secondary: true } => this.on_send_key(window, cx),
+            _ => {}
+        });
+        Self {
+            place: parts.place,
+            target,
+            words,
+            input,
+            signing: parts.signing,
+            post: parts.post,
+            custody: parts.custody,
+            sending: Sending::new(),
+            started: 0,
+            sources: parts.sources,
+            task: None,
+            _changes: changes,
+        }
+    }
+
+    /// The words in the field now.
+    pub(in crate::talk) fn text(&self, cx: &App) -> String {
+        self.input.read(cx).value().to_string()
+    }
+
+    #[cfg(test)]
+    pub(in crate::talk) fn write(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = text.to_owned();
+        self.input
+            .update(cx, |input, cx| input.set_value(text, window, cx));
+    }
+}
+
+/// Where a message to `place` goes, or nothing for a place the protocol does not take.
+fn target_of(place: &Place) -> Option<MessageTarget> {
+    Some(MessageTarget {
+        org: Id::parse(&place.org).ok()?,
+        team: Id::parse(&place.team).ok()?,
+        talk_with: place.talk_with.as_str().to_owned(),
+    })
+}
+
+impl Render for ComposerView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let words = self.words;
+        let text = self.text(cx);
+        let refusal = Draft::check(&text).err();
+        let muted = cx.theme().muted_foreground;
+        let used = text.chars().count();
+        div()
+            .debug_selector(|| "composer".into())
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_3()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .children(self.custody.as_ref().map(|note| {
+                div()
+                    .debug_selector(|| "composer-custody".into())
+                    .text_color(muted)
+                    .child(Prose::new(custody_line(words, note)))
+            }))
+            .child(Input::new(&self.input))
+            .children(
+                refusal
+                    .and_then(|refusal| draft_line(words, refusal))
+                    .map(|line| {
+                        div()
+                            .debug_selector(|| "composer-problem".into())
+                            .text_color(cx.theme().danger)
+                            .child(Prose::new(line))
+                    }),
+            )
+            .when(used >= COUNT_FROM, |el| {
+                el.child(
+                    div()
+                        .debug_selector(|| "composer-count".into())
+                        .text_color(muted)
+                        .child(Prose::new(
+                            words.composer_count(&integer(used), &integer(MOST_CHARACTERS)),
+                        )),
+                )
+            })
+            .children(self.failure_note(window))
+            .child(self.buttons(refusal.is_none(), cx))
+    }
+}
+
+impl ComposerView {
+    fn failure_note(&self, _: &Window) -> Option<gpui::Div> {
+        let failure = self.sending.failure()?;
+        Some(
+            div()
+                .debug_selector(|| "composer-failure".into())
+                .child(Prose::new(failure_line(
+                    self.words,
+                    failure,
+                    &self.place.org,
+                ))),
+        )
+    }
+
+    /// What can be pressed now: nothing while the key or the node is asked; to send again or to write again after a
+    /// failure; to send otherwise, when there is a key to sign with and words that can be sent.
+    fn buttons(&self, can_send: bool, cx: &mut Context<Self>) -> gpui::Div {
+        let words = self.words;
+        let row = div().flex().gap_2();
+        let TalkSigning::Ready(_) = &self.signing else {
+            return row.child(
+                div()
+                    .debug_selector(|| "composer-no-key".into())
+                    .text_color(cx.theme().muted_foreground)
+                    .child(Prose::new(words.composer_no_key())),
+            );
+        };
+        if self.sending.can_retry() {
+            return row
+                .child(
+                    Button::new("composer-send-again")
+                        .debug_selector(|| "composer-send-again".into())
+                        .primary()
+                        .label(words.composer_send_again())
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.press_send_again(window, cx)),
+                        ),
+                )
+                .child(self.write_again_button(cx));
+        }
+        if self.sending.failure().is_some() {
+            return row.child(self.write_again_button(cx));
+        }
+        let is_busy = self.sending.is_signing() || self.sending.is_posting();
+        let label = if self.sending.is_signing() {
+            words.composer_signing().to_owned()
+        } else {
+            words.composer_send_with(SEND_KEY)
+        };
+        row.child(
+            Button::new("composer-send")
+                .debug_selector(|| "composer-send".into())
+                .primary()
+                .label(label)
+                .disabled(!can_send || is_busy)
+                .on_click(cx.listener(|this, _, window, cx| this.press_send(window, cx))),
+        )
+    }
+
+    fn write_again_button(&self, cx: &mut Context<Self>) -> Button {
+        Button::new("composer-write-again")
+            .debug_selector(|| "composer-write-again".into())
+            .label(self.words.composer_write_again())
+            .on_click(cx.listener(|this, _, _, cx| this.write_again(cx)))
+    }
+}

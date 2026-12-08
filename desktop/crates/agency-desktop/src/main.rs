@@ -13,6 +13,7 @@ mod frame;
 mod inbox;
 mod launch;
 mod preferences;
+mod reads;
 mod shell;
 mod signin;
 mod smoke;

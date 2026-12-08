@@ -37,3 +37,4 @@ capture-fixtures = ["dep:base64", "dep:p256", "desktop-client/capture-fixtures"]
 gpui = { workspace = true, features = ["test-support"] }
 base64 = "0.23"
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
+sha2 = "0.11"

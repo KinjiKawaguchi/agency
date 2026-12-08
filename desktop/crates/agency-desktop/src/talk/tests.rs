@@ -511,3 +511,39 @@ fn conversation_of(label: &str) -> desktop_client::talk::Conversation {
         entries: vec![],
     }
 }
+
+#[gpui::test]
+fn what_was_written_in_a_conversation_is_there_when_it_is_opened_again_and_no_second_box_is_made(
+    cx: &mut TestAppContext,
+) {
+    let opened = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let list_reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let (talk, visual) = open_opening(
+        cx,
+        list(vec![agent("app", "Lead", Some(2), false)], &[]),
+        (opened, list_reads),
+        Ok(Some(conversation_of("Lead"))),
+    );
+    click(visual, "talk-row-0");
+    assert!(visual.debug_bounds("composer").is_some());
+    let composer = talk.read_with(visual, |talk, _| {
+        talk.composers.values().next().unwrap().clone()
+    });
+    composer.update_in(visual, |composer, window, cx| {
+        composer.write("half a thought", window, cx);
+    });
+    click(visual, "conversation-back");
+    click(visual, "talk-row-0");
+    assert_eq!(talk.read_with(visual, |talk, _| talk.composers.len()), 1);
+    let again = talk.read_with(visual, |talk, _| {
+        talk.composers.values().next().unwrap().clone()
+    });
+    assert_eq!(
+        again, composer,
+        "the box of the conversation is the one opened before"
+    );
+    assert_eq!(
+        again.read_with(visual, |composer, cx| composer.text(cx)),
+        "half a thought"
+    );
+}

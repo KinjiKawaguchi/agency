@@ -4,6 +4,7 @@ mod entries;
 #[cfg(test)]
 mod tests;
 
+use super::send::{ComposerView, Sent};
 use super::status::failure_line;
 use crate::inbox::SignInGone;
 use desktop_client::{Error, Result, talk::Conversation};
@@ -11,7 +12,9 @@ use desktop_components::{Prose, ReadMessage, skeleton_bar};
 use desktop_inbox::{Failure, SignInScreen};
 use desktop_talk::{read_interval, shown};
 use desktop_words::Words;
-use gpui::{Div, EventEmitter, ScrollHandle, Task, Window, div, prelude::*, px};
+use gpui::{
+    Div, Entity, EventEmitter, ScrollHandle, Subscription, Task, Window, div, prelude::*, px,
+};
 use gpui_component::{ActiveTheme, button::*};
 use std::{cell::Cell, sync::Arc};
 
@@ -43,6 +46,9 @@ pub struct ConversationView {
     /// until the person asks for one.
     has_stopped: bool,
     scroll: ScrollHandle,
+    /// Where the person writes to the agent, under the thread.
+    composer: Option<Entity<ComposerView>>,
+    _composer_events: Vec<Subscription>,
     /// How many entries the thread had when it was last drawn: more at the bottom takes the person there.
     drawn_entries: Cell<usize>,
     task: Option<Task<()>>,
@@ -68,11 +74,24 @@ impl ConversationView {
             is_all_shown: false,
             has_stopped: false,
             scroll: ScrollHandle::new(),
+            composer: None,
+            _composer_events: Vec::new(),
             drawn_entries: Cell::new(0),
             task: None,
         };
         view.start_reading(cx);
         view
+    }
+
+    /// The page with the box under the thread where the person writes to the agent: a message the node took is read
+    /// again at once, and a sign-in that is gone is the app's to mend.
+    pub fn with_composer(mut self, composer: Entity<ComposerView>, cx: &mut Context<Self>) -> Self {
+        self._composer_events = vec![
+            cx.subscribe(&composer, |this, _, _: &Sent, cx| this.start_reading(cx)),
+            cx.subscribe(&composer, |_, _, _: &SignInGone, cx| cx.emit(SignInGone)),
+        ];
+        self.composer = Some(composer);
+        self
     }
 
     /// Reads now, and again after each answer, as soon as `read_interval` says. A read that is started again drops the
@@ -277,5 +296,6 @@ impl ConversationView {
                         .child(Prose::new(words.talk_waiting_for(&conversation.label))),
                 )
             })
+            .children(self.composer.clone())
     }
 }

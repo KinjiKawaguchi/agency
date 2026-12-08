@@ -1,0 +1,70 @@
+//! What the talk page writes with: the key that signs a message, the post that takes it to the home node, and the boxes
+//! that were opened, which stay while the page lives so that a send under way ends where it was begun.
+use super::{
+    TalkView,
+    send::{ComposerView, Parts, PostMessage, Sources, TalkSigning},
+};
+use desktop_client::talk::Custody;
+use desktop_talk::{Access, Place, custody_note};
+use gpui::{AppContext, Context, Entity, Window};
+use std::sync::Arc;
+
+/// The post of one conversation's messages, made for its place.
+pub type PostOpener = Arc<dyn Fn(&Place) -> PostMessage + Send + Sync>;
+
+/// How the app writes to agents.
+#[derive(Clone)]
+pub struct Writes {
+    pub signing: TalkSigning,
+    pub post: PostOpener,
+    pub sources: Sources,
+}
+
+impl Writes {
+    /// No key to sign with: the page says so where the box would be.
+    pub fn unavailable(post: PostOpener) -> Self {
+        Self {
+            signing: TalkSigning::Unavailable,
+            post,
+            sources: Sources::system(),
+        }
+    }
+}
+
+/// Where this app's key is kept: in the hardware of the machine, as the provider the app signs with is qualified for.
+const OWN_CUSTODY: Custody = Custody::Hardware;
+
+impl TalkView {
+    /// The box for the conversation at `place`: the one opened before, or a new one with what the list says of the team's
+    /// custody.
+    pub(super) fn composer_for(
+        &mut self,
+        place: &Place,
+        label: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<ComposerView> {
+        if let Some(composer) = self.composers.get(place) {
+            return composer.clone();
+        }
+        let custody = match self.talk.access() {
+            Access::Available(list) => custody_note(
+                list.agents.iter().find(|agent| Place::of(agent) == *place),
+                OWN_CUSTODY,
+            ),
+            _ => None,
+        };
+        let parts = Parts {
+            place: place.clone(),
+            label: label.to_owned(),
+            signing: self.writes.signing.clone(),
+            post: (self.writes.post)(place),
+            custody,
+            sources: self.writes.sources,
+        };
+        let words = self.words;
+        let composer = cx.new(|cx| ComposerView::new(parts, words, window, cx));
+        self.composers.insert(place.clone(), composer.clone());
+        composer
+    }
+}
