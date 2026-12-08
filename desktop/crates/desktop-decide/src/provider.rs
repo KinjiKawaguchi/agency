@@ -15,9 +15,14 @@ pub struct SignRequest {
 
 impl SignRequest {
     pub(crate) fn of(prepared: &Prepared) -> Self {
+        Self::for_text(&prepared.signer().key, prepared.signing_text())
+    }
+
+    /// The request for `text`, the prepared signed text of a document made for `key`: always asking the person.
+    pub(crate) fn for_text(key: &PublicKey, text: &[u8]) -> Self {
         Self {
-            key: prepared.signer().key.clone(),
-            digest: Sha256::digest(prepared.signing_text()).into(),
+            key: key.clone(),
+            digest: Sha256::digest(text).into(),
             silent: false,
         }
     }
