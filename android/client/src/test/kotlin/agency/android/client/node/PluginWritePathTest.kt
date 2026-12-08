@@ -57,8 +57,10 @@ class PluginWritePathTest {
         }
         server.start()
         val path = "/api/orgs/acme/units/app/plugins/p"
-        assertEquals(200, transport.send(HttpMethod.PUT, path, mapOf("x-agency-token" to "t1"), """{"everySeconds":3600}""").status)
-        assertEquals(204, transport.send(HttpMethod.DELETE, path, mapOf("x-agency-token" to "t2"), null).status)
+        val put = runCatching { transport.send(HttpMethod.PUT, path, mapOf("x-agency-token" to "t1"), """{"everySeconds":3600}""") }
+        assertEquals("the PUT: ${(put.exceptionOrNull() as? NodeFailure)?.reason} ${put.exceptionOrNull()?.cause}", 200, put.getOrNull()?.status)
+        val delete = runCatching { transport.send(HttpMethod.DELETE, path, mapOf("x-agency-token" to "t2"), null) }
+        assertEquals("the DELETE: ${(delete.exceptionOrNull() as? NodeFailure)?.reason}", 204, delete.getOrNull()?.status)
         assertEquals(listOf("""PUT {"everySeconds":3600} t1""", "DELETE  t2"), seen)
     }
 
