@@ -80,6 +80,24 @@ class UnitPageTest {
         compose.onNodeWithTag("unit-page").assertExists()
         compose.onNodeWithTag("member-page").assertDoesNotExist()
     }
+    @Test fun theViewersOwnPageDrawsTheRootKeyOnlyWhereTheOrgsNodeSaysItHoldsIt() {
+        val chart = sample().copy(viewer = "boss", units = listOf(unit("Product").copy(head = "boss"), unit("App", "Product")),
+            members = listOf(ChartMember("boss", "Boss", ChartMemberKind.PERSON, "member", "Product", null, listOf("Product"), null)))
+        fun read(isRoot: Boolean?) = Reading.Complete(listOf(OrganizationBranch(OrganizationRef("acme", "Acme", isRoot),
+            Reading.Complete(ChartRead.Ready(chart)))))
+        var current by mutableStateOf(read(true))
+        compose.setContent { InboxTheme { OrganizationBrowser(current, {}, UnitPageReads(EmptyStates), EmptyCoroutineContext) } }
+        compose.onNodeWithText("Product").performClick()
+        compose.onNodeWithText("Head: Boss").performClick()
+        compose.onNodeWithText("Decides: Requests addressed to them").assertExists()
+        compose.onNodeWithText("Org changes: The root key (this node)").assertExists()
+        for (isRoot in listOf(false, null)) {
+            compose.runOnIdle { current = read(isRoot) }
+            compose.onNodeWithText("Decides: Requests addressed to them").assertExists()
+            compose.onNodeWithText("Org changes", substring = true).assertDoesNotExist()
+        }
+    }
+
     @Test fun anAgentRowOpensItsPage() {
         val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT, null, "App", null, emptyList(), "App")))
         val reads = mapOf("App" to UnitRead.Ready(listOf(AgentState("a", "Reviewer", "working", null, ""))))
