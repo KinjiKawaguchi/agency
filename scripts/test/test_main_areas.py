@@ -96,6 +96,20 @@ class TheShapes(unittest.TestCase):
         with self.assertRaisesRegex(WorkflowError, 'does not call a workflow of this repository'):
             read(main_text('  rust:\n    uses: octo/actions/x.yml@v1\n'), pr_text(pr_job('area-rust', 'rust')))
 
+    def test_an_error_names_the_line_of_the_job_it_is_about(self) -> None:
+        # pr.yml: `area-rust:` is line 7, its first line of content (`needs`) is 8. main.yml: the job `rust:` is line 5, its `needs` 6, its `if` 7, its `uses` 8.
+        pr = pr_text(pr_job('area-web', 'web'), "  area-rust:\n    needs: changes\n    if: needs.changes.outputs.x == 'true'\n")
+        with self.assertRaisesRegex(WorkflowError, 'pr.yml:8: area-rust does not call a workflow'):
+            read(main_text(skip('rust')), pr)
+        wrong_area = skip('rust').replace("'rust') }}", "'web') }}")
+        with self.assertRaisesRegex(WorkflowError, 'main.yml:7: rust has'):
+            read(main_text(wrong_area), pr_text(pr_job('area-rust', 'rust')))
+        only_a_need = always('rust').replace('    uses', '    needs: reuse\n    uses')
+        with self.assertRaisesRegex(WorkflowError, 'main.yml:6: rust has'):
+            read(main_text(only_a_need), pr_text(pr_job('area-rust', 'rust')))
+        with self.assertRaisesRegex(WorkflowError, 'main.yml:7: rust does not call a workflow'):
+            read(main_text('  rust:\n    runs-on: x\n    uses: octo/actions/x.yml@v1\n'), pr_text(pr_job('area-rust', 'rust')))
+
 
 class TheWorkflowsOfThisRepository(unittest.TestCase):
     areas = main_areas.read_main_areas()

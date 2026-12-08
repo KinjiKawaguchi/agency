@@ -12,13 +12,10 @@ error naming the file and the line, never an area left out.
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from pr_areas import JOB_PREFIX, WORKFLOWS, WorkflowError, job_blocks, keys_of  # noqa: E402
+from pr_areas import JOB_PREFIX, WORKFLOWS, WorkflowError, job_blocks, keys_of
 
 MAIN_WORKFLOW = 'main.yml'
 JUDGED_WORKFLOW = 'pr.yml'
@@ -34,8 +31,10 @@ class MainAreas(NamedTuple):
     pr_only: tuple[str, ...]  # the `area-` jobs of pr.yml that no area of main stands for
 
 
-def called_file(keys: dict[str, tuple[int, str]], name: str, where: str) -> str:
-    number, uses = keys.get('uses', (0, ''))
+def called_file(block: list[tuple[int, str]], name: str, where: str) -> str:
+    """The file of the workflow a job calls; a job that calls none (or one of another repository) is an error at its `uses` line, or at its first line without one."""
+    keys = keys_of(block)
+    number, uses = keys['uses'] if 'uses' in keys else (block[0][0], '')
     matched = USES.fullmatch(uses)
     if matched is None:
         raise WorkflowError(f'{where}:{number}: {name} does not call a workflow of this repository')
@@ -51,11 +50,12 @@ def main_areas(text: str) -> tuple[dict[str, str], tuple[str, ...]]:
         keys = keys_of(block)
         if 'uses' not in keys:
             continue
-        called[name] = called_file(keys, name, MAIN_WORKFLOW)
+        called[name] = called_file(block, name, MAIN_WORKFLOW)
         condition = SKIP_CONDITION.fullmatch(keys['if'][1]) if 'if' in keys else None
         if 'if' in keys or 'needs' in keys:
             number = (keys.get('if') or keys['needs'])[0]
-            if condition is None or condition['area'] != name or keys.get('needs', (0, ''))[1] != REUSE_JOB:
+            needs = keys['needs'][1] if 'needs' in keys else ''
+            if condition is None or condition['area'] != name or needs != REUSE_JOB:
                 raise WorkflowError(f'{MAIN_WORKFLOW}:{number}: {name} has a condition or a need that is not `needs: {REUSE_JOB}` with the condition that leaves it out when {REUSE_JOB} names it')
             skippable.append(name)
     return called, tuple(skippable)
@@ -63,7 +63,7 @@ def main_areas(text: str) -> tuple[dict[str, str], tuple[str, ...]]:
 
 def judged_jobs(text: str) -> dict[str, str]:
     """The `area-` jobs of pr.yml and the workflow each calls."""
-    return {name: called_file(keys_of(block), name, JUDGED_WORKFLOW) for name, block in job_blocks(text, JUDGED_WORKFLOW).items() if name.startswith(JOB_PREFIX)}
+    return {name: called_file(block, name, JUDGED_WORKFLOW) for name, block in job_blocks(text, JUDGED_WORKFLOW).items() if name.startswith(JOB_PREFIX)}
 
 
 def read_main_areas(directory: Path = WORKFLOWS) -> MainAreas:
