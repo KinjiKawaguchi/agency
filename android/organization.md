@@ -299,7 +299,7 @@ The 状態 tab draws, under the agents and the flow, one panel for each plugin, 
 attached above the unit where it is attached; the rules it keeps in one line; and its body (the parts of a current answer, drawn as text with no link, `warn` amber and bold
 and `good` green; a bar while the first read has not ended; "cannot be read" for any other state, a last good answer included). Nothing is drawn while the read is asked or for
 a viewer who has none, as on the web; a read that failed says it cannot be read, and an answer that cannot be refreshed is replaced by that. The page asks when the tab is
-shown and every 30 seconds while it is (the web's panel has no timer of its own: its query is read again as the page is), never in the background, and not again once the node
-says the sign-in ended.
+shown and every 30 seconds while it is (the web's query polls every 30 seconds, `POLL_MS`), never in the background, and not again once the node says the sign-in
+ended.
 
 Not here yet: attaching, setting and detaching a plugin (「設定」, 「外す」, 「＋ プラグインを足す」), the rules on the 目標 tab and the mark in the tree.
