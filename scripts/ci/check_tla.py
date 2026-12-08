@@ -5,7 +5,8 @@ plugin runner's slots (spec/plugin-slots) and of the place of a plugin built int
 (spec/rule-breakings), of its request's attempt with the runtime (spec/rule-requests) and of the let-go of its filed
 requests (spec/request-let-go), of the move of a device key (spec/key-move), of the Android app's organization reads
 (spec/android-organization-reads) and of its talk host (spec/android-*: drafts and their editor, signing,
-signed-message retention, delivery, admitted conversation calls, disconnect and voice capture) with TLC. A model is
+signed-message retention, delivery, admitted conversation calls, disconnect and voice capture) and of the desktop app's
+decisions and messages (spec/desktop-deciding, spec/desktop-sending) with TLC. A model is
 written in TLA+ (`<Module>.tla`) or, when it checks safety only, in Quint (`<Module>.qnt`, made into TLA+ by
 scripts/ci/check_tla_lower.py); a model that needs liveness, fairness or ENABLED stays in TLA+.
 
@@ -76,6 +77,8 @@ MODELS = (
     ("android-disconnect", "Disconnect", "Disconnect"),
     ("android-voice", "VoiceCapture", "VoiceCapture"),
     ("seat-links", "SeatLinks", "SeatLinks"),
+    ("desktop-deciding", "Deciding", "Deciding"),
+    ("desktop-sending", "Sending", "Sending"),
 )
 SECTIONS = ("INVARIANTS", "PROPERTY")
 
