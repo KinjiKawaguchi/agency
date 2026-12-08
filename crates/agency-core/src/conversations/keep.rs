@@ -9,6 +9,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::outbox::{Outcome, Parcel, ParcelBody};
 use agency_proto::conversation_answers::MessageOutcome;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::Id;
 use agency_proto::{Kind, Message, Signed};
 
@@ -96,10 +97,16 @@ fn checked(node: &Node, org: &Id, team: &Id, signed: &Signed<Message>) -> Result
         .body
         .device(&message.account, &signed.signer)
         .map(|(_, device)| device.public_key.clone())
-        .ok_or_else(|| Error::unauthorized("not signed by one of the account's devices"))?;
+        .ok_or_else(|| {
+            Error::unauthorized(
+                "not signed by one of the account's devices",
+                RefusalCode::DeviceNotListed,
+            )
+        })?;
     if !signed.verify(Kind::Message, &key) {
         return Err(Error::unauthorized(
             "the signature of the message does not match",
+            RefusalCode::SignatureDoesNotMatch,
         ));
     }
     let place = doc
