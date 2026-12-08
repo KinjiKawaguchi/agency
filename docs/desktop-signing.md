@@ -112,6 +112,21 @@ Membership, expiry, replay and custody admission remain the node's checks.
 - Deciding-line mutants: accept a software provider as hardware; reuse a presence authorization; substitute body or key after preparation; ignore cancellation; hash twice; accept an invalid returned signature. Each must fail an independent assertion before the signing PR is ready.
 - Qualified physical machines: record OS/provider versions and public policy results, prove private export is refused, exercise two successive signatures, cancellation, silent attempts, reopen/restart, and key loss. Do not record private material, PINs or authentication secrets.
 
+### The qualification record
+
+The qualification run (`desktop-decide`, `run_qualification`) asks a key provider for the steps above and writes one public record, a JSON file, for the review.
+The run takes a `KeyUnderTest`: the Windows adapter on a physical machine, or a fake in CI, where it checks only that the run fails each fault it is given and proves nothing about hardware.
+
+The record holds:
+
+- `versions`: the operating system and the provider, as the machine reports them.
+- `public_key`: the device key's public part, as the protocol writes it.
+- `checks`: one entry for each check, with its `check` name and a `result` of `passed`, `failed` (with a `detail` saying what the provider did) or `not-run` (an earlier check it depends on failed).
+
+The checks are `policy-accepted` (the policy facts above, through `qualify`), `private-export-refused`, `two-signatures-verify`, `each-signature-asked-presence`, `cancellation-makes-no-signature`, `silent-attempt-makes-no-signature`, `reopened-key-signs` and `key-loss-is-reported`.
+A provider is reported as qualified on a machine only when every check passed; a record with a failed or `not-run` check qualifies nothing.
+The record never holds a private scalar, a PIN or an authentication secret, because the run never receives one.
+
 No hardware test or mutant has been run for this documentation change.
 Review must settle the hardware-only choice and the per-operation presence contract; platform qualification then determines which signing adapters can ship.
 The production inbox and dependency migration do not claim those adapters are ready.
