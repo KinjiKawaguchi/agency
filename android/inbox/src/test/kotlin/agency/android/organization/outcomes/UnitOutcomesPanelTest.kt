@@ -86,7 +86,8 @@ class UnitOutcomesPanelTest {
         show(ready(*sampleSeries))
         compose.onNodeWithTag("outcome-list-balance").assertExists()
         compose.onNodeWithTag("outcome-trend-balance").assertDoesNotExist()
-        compose.onNodeWithText("-$300.50").assertExists()
+        // The latest number, and the same number among the listed ones.
+        compose.onAllNodesWithText("-$300.50").assertCountEquals(2)
         compose.onNodeWithText("$1,200.00").assertExists()
         compose.onNodeWithTag("outcome-trend-activation").assertExists()
     }
