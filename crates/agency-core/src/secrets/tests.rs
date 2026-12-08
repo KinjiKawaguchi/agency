@@ -44,7 +44,7 @@ fn the_text_without_breaks_has_no_white_space_and_none_of_the_characters_that_sh
 
 #[test]
 fn only_the_escapes_that_are_not_part_of_a_character_stay_as_they_were_written() {
-    let decoded = super::unhide::percent_decoded;
+    let decoded = |text| super::unhide::percent_decoded(text, false);
     assert_eq!(decoded("ghp%5F%FFx 100%"), "ghp_%FFx 100%");
     assert_eq!(decoded("%FF%67%68%70%5F"), "%FFghp_");
     assert_eq!(decoded("%C3%67%E6%97"), "%C3g%E6%97");
@@ -67,6 +67,33 @@ fn an_escape_is_read_whole_with_its_end_or_without_it_and_one_in_another_to_thre
     assert_eq!(unescaped("&#99999999;&#;"), "&#99999999;&#;");
     // A named reference is read with its `&` and `;`, whatever the length of its name.
     assert_eq!(unescaped("a&lt;b&lowbar;c&UnderBar;d&gt"), "a<b_c_d&gt");
+}
+
+#[test]
+fn an_escape_that_stands_for_no_character_is_kept_in_one_reading_and_taken_out_in_the_other() {
+    let text = "a%FFb%C3c\\uD800d\\uDFFFe\\u{110000}f&#xD800;g&#1114112;h";
+    assert_eq!(super::unhide::unescaped(text), text);
+    assert_eq!(super::unhide::unescaped_dropping(text), "abcdefgh");
+    // A high surrogate with no low one after it is six characters long; what follows it is read on.
+    assert_eq!(super::unhide::unescaped_dropping("\\uD835\\u0067"), "g");
+    assert_eq!(super::unhide::unescaped("\\uD835\\u0067"), "\\uD835g");
+    // What is no escape at all stays in both: no digits, too many, a name no reference has.
+    for kept in ["\\u{}", "&#99999999;", "&#;", "&nosuch;", "\\u12", "%G0"] {
+        assert_eq!(super::unhide::unescaped_dropping(kept), kept, "{kept}");
+    }
+    assert_eq!(
+        super::unhide::unescaped_dropping("%e6%97%a5%e6"),
+        "\u{65e5}"
+    );
+}
+
+#[test]
+fn a_control_character_is_one_that_shows_nothing() {
+    assert_eq!(
+        super::without_breaks("a\u{0}\u{7}\u{1b}\u{1f}\u{7f}\u{85}\u{9f}b"),
+        "ab"
+    );
+    assert_eq!(super::without_breaks("a\u{a0}\u{a1}b"), "a\u{a1}b");
 }
 
 /// Each reading of an encoded run on its own: the texts of the cases that are encoded are held by other rules too, so a
@@ -114,4 +141,53 @@ fn the_lookalike_table_holds_these_characters_and_no_other() {
         })
         .collect();
     assert_eq!(read, listed);
+}
+
+/// Property: a token written in escapes is held whatever escape that stands for no character is put among them, and
+/// wherever: a byte that starts no UTF-8 character, a lone surrogate, a point past U+10FFFF, in any of the escape kinds
+/// the rule reads. Bounds: four tokens of the shared cases, each in one escape kind; one such escape put in.
+mod escapes_of_no_character {
+    use proptest::prelude::*;
+
+    const TOKENS: [&str; 4] = [
+        "AKIAIOSFODNN7EXAMPLQ",
+        "ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8",
+        "xoxb-1234567890-abcdefABCDEF",
+        "sk-ant-api03-a1B2c3D4e5F6g7H8i9J0",
+    ];
+
+    fn escaped(kind: usize, char: char) -> String {
+        let point = u32::from(char);
+        match kind {
+            0 => format!("%{point:02X}"),
+            1 => format!("\\u{point:04x}"),
+            _ => format!("&#{point};"),
+        }
+    }
+
+    fn no_character() -> impl Strategy<Value = String> {
+        let point = || prop_oneof![0xd800u32..=0xdfff, 0x11_0000u32..=0xff_ffff];
+        prop_oneof![
+            (0x80u32..=0xff).prop_map(|byte| format!("%{byte:02X}")),
+            (0xd800u32..=0xdfff).prop_map(|unit| format!("\\u{unit:04X}")),
+            point().prop_map(|point| format!("\\u{{{point:x}}}")),
+            point().prop_map(|point| format!("&#x{point:X};")),
+            (1_114_112u32..=9_999_999).prop_map(|point| format!("&#{point};")),
+        ]
+    }
+
+    proptest! {
+        #[test]
+        fn a_token_in_escapes_is_held_with_an_escape_of_no_character_anywhere_among_them(
+            token in 0..TOKENS.len(),
+            kind in 0..3usize,
+            none in no_character(),
+            at in 0..=40usize,
+        ) {
+            let escapes: Vec<String> = TOKENS[token].chars().map(|char| escaped(kind, char)).collect();
+            let at = at.min(escapes.len());
+            let text = [&escapes[..at], std::slice::from_ref(&none), &escapes[at..]].concat().concat();
+            prop_assert!(super::super::looks_secret(&text), "{text}");
+        }
+    }
 }
