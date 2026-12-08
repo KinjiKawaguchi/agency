@@ -122,6 +122,18 @@ class TheRun(unittest.TestCase):
                 with self.subTest(job=name, script=script):
                     self.assertTrue((ROOT / script).is_file(), script)
 
+    def test_no_script_of_a_step_has_an_expression_in_its_text_and_takes_values_from_its_environment(self) -> None:
+        for workflow in (NIGHTLY, START):
+            for name, job in workflow['jobs'].items():
+                for step in job.get('steps', []):
+                    with self.subTest(job=name, step=step.get('name')):
+                        self.assertNotIn('${{', step.get('run', ''), 'a value goes in through env: and is read as a shell variable')
+
+    def test_the_report_keeps_the_head_the_plan_judged(self) -> None:
+        step = next(step for step in JOBS['report']['steps'] if step.get('name') == 'The files left for the next night')
+        self.assertEqual(step['env']['HEAD'], '${{ needs.plan.outputs.head }}')
+        self.assertIn('--head "${HEAD}"', step['run'])
+
     def test_a_third_party_action_is_pinned_to_a_commit(self) -> None:
         for job in JOBS.values():
             for step in job['steps']:
