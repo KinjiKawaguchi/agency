@@ -127,6 +127,12 @@ mode never falls back to that service. Agency ignores received audio buffers;
 only final text enters the draft, and only an explicit Send sends the signed
 message to the home node.
 
+## Desktop message drafts
+
+The desktop app keeps the words written in a conversation's box in memory, per conversation, for as long as the app
+runs, so that a sign-in that ends and is made again finds them. They are never written to disk, and they are gone when
+the app is closed. Only a message the person sends leaves the machine, signed by the device's key, to the home node.
+
 ## Android message drafts
 
 The Android draft-store component uses the app's private, backup-excluded
