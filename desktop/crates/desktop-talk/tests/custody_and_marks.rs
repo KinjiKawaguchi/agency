@@ -25,6 +25,19 @@ fn the_note_says_whether_the_teams_node_takes_a_key_kept_here() {
     assert_eq!(custody_note(None, Custody::Hardware), None);
 }
 
+/// The entry a mark would move through now, if one would move.
+fn sent(
+    marks: &ReadMarks,
+    place: &Place,
+    newest: Option<&str>,
+    is_on_screen: bool,
+    is_offered: bool,
+) -> Option<String> {
+    marks
+        .start(place, newest, is_on_screen, is_offered)
+        .map(|(_, through)| through)
+}
+
 fn lead() -> Place {
     Place {
         org: "acme".into(),
@@ -44,25 +57,29 @@ fn other() -> Place {
 #[test]
 fn the_mark_moves_once_for_each_newest_entry_once_it_has_been_on_the_screen() {
     let marks = ReadMarks::new();
-    assert!(
-        marks.start(&lead(), Some("c-1"), false, true).is_none(),
+    assert_eq!(
+        sent(&marks, &lead(), Some("c-1"), false, true),
+        None,
         "not on the screen"
     );
-    assert!(
-        marks.start(&lead(), Some("c-1"), true, false).is_none(),
+    assert_eq!(
+        sent(&marks, &lead(), Some("c-1"), true, false),
+        None,
         "the node keeps no marks"
     );
-    assert!(marks.start(&lead(), None, true, true).is_none(), "no entry");
+    assert_eq!(sent(&marks, &lead(), None, true, true), None, "no entry");
     let (marks, through) = marks.start(&lead(), Some("c-1"), true, true).unwrap();
     assert_eq!(through, "c-1");
-    assert!(
-        marks.start(&lead(), Some("c-1"), true, true).is_none(),
+    assert_eq!(
+        sent(&marks, &lead(), Some("c-1"), true, true),
+        None,
         "once for each entry"
     );
     let (marks, through) = marks.start(&lead(), Some("c-2"), true, true).unwrap();
     assert_eq!(through, "c-2");
-    assert!(
-        marks.start(&other(), Some("c-2"), true, true).is_some(),
+    assert_ne!(
+        sent(&marks, &other(), Some("c-2"), true, true),
+        None,
         "another conversation is its own"
     );
 }
@@ -73,20 +90,20 @@ fn a_failure_is_tried_again_and_a_marked_or_let_go_entry_is_not() {
         .start(&lead(), Some("c-1"), true, true)
         .unwrap();
     let failed = marks.settled(&lead(), "c-1", Outcome::Failed);
-    assert!(failed.start(&lead(), Some("c-1"), true, true).is_some());
+    assert_ne!(sent(&failed, &lead(), Some("c-1"), true, true), None);
     for outcome in [Outcome::Marked, Outcome::NotHeld] {
-        assert!(
-            marks
-                .settled(&lead(), "c-1", outcome)
-                .start(&lead(), Some("c-1"), true, true)
-                .is_none(),
+        let settled = marks.settled(&lead(), "c-1", outcome);
+        assert_eq!(
+            sent(&settled, &lead(), Some("c-1"), true, true),
+            None,
             "{outcome:?}"
         );
     }
     let (newer, _) = marks.start(&lead(), Some("c-2"), true, true).unwrap();
     let late = newer.settled(&lead(), "c-1", Outcome::Failed);
-    assert!(
-        late.start(&lead(), Some("c-2"), true, true).is_none(),
+    assert_eq!(
+        sent(&late, &lead(), Some("c-2"), true, true),
+        None,
         "an old entry's failure does not unsend the newer one"
     );
 }
@@ -97,8 +114,8 @@ fn a_refusal_stops_every_conversation_for_good() {
         .start(&lead(), Some("c-1"), true, true)
         .unwrap();
     let refused = marks.settled(&lead(), "c-1", Outcome::Refused);
-    assert!(refused.start(&lead(), Some("c-9"), true, true).is_none());
-    assert!(refused.start(&other(), Some("c-1"), true, true).is_none());
+    assert_eq!(sent(&refused, &lead(), Some("c-9"), true, true), None);
+    assert_eq!(sent(&refused, &other(), Some("c-1"), true, true), None);
     let still = refused.settled(&other(), "c-1", Outcome::Failed);
-    assert!(still.start(&other(), Some("c-1"), true, true).is_none());
+    assert_eq!(sent(&still, &other(), Some("c-1"), true, true), None);
 }
