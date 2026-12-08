@@ -1,5 +1,6 @@
 //! The talk page of the signed-in app: what the node says of talk for the account, and the page that shows it. The
 //! frame asks it whether talk is there and how many replies wait, and draws it when the person is on talk.
+mod conversation;
 mod list;
 mod status;
 #[cfg(test)]
@@ -8,7 +9,7 @@ mod tests;
 use crate::inbox::SignInGone;
 use desktop_client::{Result, talk::ConversationList};
 use desktop_inbox::{AccountKey, SignInScreen};
-use desktop_talk::{Access, AgentFilter, Talk, total_unread};
+use desktop_talk::{Access, AgentFilter, Place, Talk, total_unread};
 use desktop_words::{Words, integer};
 use gpui::{Entity, EventEmitter, Subscription, Task, Window, div, prelude::*};
 use gpui_component::{
@@ -17,12 +18,27 @@ use gpui_component::{
 };
 use std::sync::Arc;
 
+use conversation::Back;
+pub use conversation::{ConversationRead, ConversationView};
+
 /// One read of the agents the account may talk to; `None` is a node that has no talk.
 pub type TalkRead = Arc<dyn Fn() -> Result<Option<ConversationList>> + Send + Sync>;
+
+/// The read of one conversation, for the agent of a place.
+pub type ConversationOpener = Arc<dyn Fn(Place) -> ConversationRead + Send + Sync>;
+
+/// An opener whose conversations the node does not answer, for a test that opens none.
+#[cfg(test)]
+pub(crate) fn no_conversation() -> ConversationOpener {
+    Arc::new(|_| Arc::new(|| Err(desktop_client::Error::Transport)))
+}
 
 pub struct TalkView {
     talk: Talk,
     read: TalkRead,
+    opener: ConversationOpener,
+    /// The conversation the person opened, drawn in place of the list until they go back.
+    open: Option<(Entity<ConversationView>, [Subscription; 2])>,
     words: Words,
     task: Option<Task<()>>,
     /// What narrows the agents shown, kept while the list is read again.
@@ -39,6 +55,7 @@ impl TalkView {
     pub fn new(
         account: AccountKey,
         read: TalkRead,
+        opener: ConversationOpener,
         words: Words,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -60,6 +77,8 @@ impl TalkView {
         let mut view = Self {
             talk: Talk::new(account),
             read,
+            opener,
+            open: None,
             words,
             task: None,
             filter: AgentFilter::default(),
@@ -86,6 +105,10 @@ impl TalkView {
                     .and_then(|error| SignInScreen::from_read(*error))
                     .is_some();
                 this.talk = this.talk.finish_refresh(&refresh, result);
+                // A conversation is opened from the list: with no list to show there is none open.
+                if !matches!(this.talk.access(), Access::Available(_)) {
+                    this.open = None;
+                }
                 if is_sign_in_gone {
                     cx.emit(SignInGone);
                 }
@@ -93,6 +116,25 @@ impl TalkView {
             })
             .ok();
         }));
+        cx.notify();
+    }
+
+    /// Opens the conversation with the agent of `place`, which the list named `label`.
+    pub(crate) fn open_conversation(
+        &mut self,
+        place: Place,
+        label: String,
+        cx: &mut Context<Self>,
+    ) {
+        let read = (self.opener)(place);
+        let view = cx.new(|cx| ConversationView::new(label, read, self.words, cx));
+        let back = cx.subscribe(&view, |this, _, _: &Back, cx| {
+            this.open = None;
+            // The list is read again: what was read in the conversation is counted by the node.
+            this.refresh(cx);
+        });
+        let gone = cx.subscribe(&view, |_, _, _: &SignInGone, cx| cx.emit(SignInGone));
+        self.open = Some((view, [back, gone]));
         cx.notify();
     }
 
@@ -122,6 +164,9 @@ impl Render for TalkView {
         match self.talk.access() {
             Access::Loading => page.child(self.loading(cx)),
             Access::Unknown(failure) => page.child(self.failed(failure, cx)),
+            Access::Available(_) if self.open.is_some() => {
+                page.children(self.open.as_ref().map(|(view, _)| view.clone()))
+            }
             Access::Available(list) => page.child(self.list(list, cx)),
             // The frame does not draw talk for a node that has none.
             Access::None => page,

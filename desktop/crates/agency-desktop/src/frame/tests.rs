@@ -1,6 +1,6 @@
 use super::FrameView;
 use crate::inbox::{InboxView, Read, SignInGone};
-use crate::talk::{TalkRead, TalkView};
+use crate::talk::{TalkRead, TalkView, no_conversation};
 use desktop_client::{
     Error,
     talk::{Agent, ConversationList, Custody, TalkWith},
@@ -88,7 +88,16 @@ fn open(
     let (_, visual) = cx.add_window_view(|window, cx| {
         let read: Read = Arc::new(|| Err(Error::Transport));
         let inbox = cx.new(|cx| InboxView::new(account.clone(), read, Words::English, window, cx));
-        let talk = cx.new(|cx| TalkView::new(account, read_talk, Words::English, window, cx));
+        let talk = cx.new(|cx| {
+            TalkView::new(
+                account,
+                read_talk,
+                no_conversation(),
+                Words::English,
+                window,
+                cx,
+            )
+        });
         let counted = gone.clone();
         cx.subscribe(&talk, move |_, _, SignInGone, _| {
             counted.fetch_add(1, Ordering::SeqCst);

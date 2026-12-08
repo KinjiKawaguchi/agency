@@ -1,0 +1,241 @@
+//! One conversation with an agent, to read: the account's messages and where each stands, and the agent's replies,
+//! oldest first. It reads itself again while it is open, soon while a reply is awaited.
+mod entries;
+#[cfg(test)]
+mod tests;
+
+use super::status::failure_line;
+use crate::inbox::SignInGone;
+use desktop_client::{Error, Result, talk::Conversation};
+use desktop_components::{Prose, ReadMessage, skeleton_bar};
+use desktop_inbox::{Failure, SignInScreen};
+use desktop_talk::{read_interval, shown};
+use desktop_words::Words;
+use gpui::{Div, EventEmitter, ScrollHandle, Task, Window, div, prelude::*, px};
+use gpui_component::{ActiveTheme, button::*};
+use std::{cell::Cell, sync::Arc};
+
+/// One read of the conversation; `None` is a node that has no talk.
+pub type ConversationRead = Arc<dyn Fn() -> Result<Option<Conversation>> + Send + Sync>;
+
+/// The person asked to go back to the list.
+pub struct Back;
+
+/// What the page knows of the conversation: nothing yet, what was read, or that there is none.
+enum Known {
+    Nothing,
+    Missing,
+    Read(Conversation),
+}
+
+pub struct ConversationView {
+    /// What the list called the agent and its team, for the head until the conversation has been read.
+    label: String,
+    read: ConversationRead,
+    words: Words,
+    known: Known,
+    /// The last read failed: what was read stays on the page, and says so.
+    failure: Option<Failure>,
+    is_all_shown: bool,
+    scroll: ScrollHandle,
+    /// How many entries the thread had when it was last drawn: more at the bottom takes the person there.
+    drawn_entries: Cell<usize>,
+    task: Option<Task<()>>,
+}
+
+impl EventEmitter<Back> for ConversationView {}
+impl EventEmitter<SignInGone> for ConversationView {}
+
+impl ConversationView {
+    /// The conversation with `label`, with its first read started.
+    pub fn new(
+        label: String,
+        read: ConversationRead,
+        words: Words,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut view = Self {
+            label,
+            read,
+            words,
+            known: Known::Nothing,
+            failure: None,
+            is_all_shown: false,
+            scroll: ScrollHandle::new(),
+            drawn_entries: Cell::new(0),
+            task: None,
+        };
+        view.start_reading(cx);
+        view
+    }
+
+    /// Reads now, and again after each answer, as soon as `read_interval` says. A read that is started again drops the
+    /// one under way and its wait.
+    fn start_reading(&mut self, cx: &mut Context<Self>) {
+        let read = self.read.clone();
+        self.task = Some(cx.spawn(async move |this, cx| {
+            loop {
+                let answer = {
+                    let read = read.clone();
+                    cx.background_executor().spawn(async move { read() }).await
+                };
+                let Ok(wait) = this.update(cx, |this, cx| {
+                    this.apply(answer, cx);
+                    this.next_read()
+                }) else {
+                    return;
+                };
+                cx.background_executor().timer(wait).await;
+            }
+        }));
+        cx.notify();
+    }
+
+    fn next_read(&self) -> std::time::Duration {
+        read_interval(match &self.known {
+            Known::Read(conversation) => Some(conversation.is_awaiting_reply),
+            Known::Nothing | Known::Missing => None,
+        })
+    }
+
+    fn apply(&mut self, answer: Result<Option<Conversation>>, cx: &mut Context<Self>) {
+        match answer {
+            Ok(Some(conversation)) => {
+                self.known = Known::Read(conversation);
+                self.failure = None;
+            }
+            // A node that stops listing talk, or has no such conversation, has none to show.
+            Ok(None) | Err(Error::Rejected(404)) => {
+                self.known = Known::Missing;
+                self.failure = None;
+            }
+            Err(error) => {
+                if SignInScreen::from_read(error).is_some() {
+                    cx.emit(SignInGone);
+                }
+                self.failure = Some(Failure::from(error));
+            }
+        }
+        cx.notify();
+    }
+}
+
+impl Render for ConversationView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let body = match &self.known {
+            Known::Nothing => match self.failure {
+                Some(failure) => self.failed(failure, cx),
+                None => self.loading(cx),
+            },
+            Known::Missing => self.notice("conversation-missing", self.words.talk_not_found()),
+            Known::Read(conversation) => self.thread(conversation, cx),
+        };
+        div()
+            .debug_selector(|| "conversation-page".into())
+            .size_full()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .bg(cx.theme().background)
+            .text_color(cx.theme().foreground)
+            .text_sm()
+            .child(self.head(cx))
+            .child(body)
+    }
+}
+
+impl ConversationView {
+    fn head(&self, cx: &mut Context<Self>) -> Div {
+        let label = match &self.known {
+            Known::Read(conversation) => conversation.label.clone(),
+            Known::Nothing | Known::Missing => self.label.clone(),
+        };
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .p_3()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                Button::new("conversation-back")
+                    .debug_selector(|| "conversation-back".into())
+                    .ghost()
+                    .label(self.words.talk_back())
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(Back))),
+            )
+            .child(Prose::new(self.words.talk_conversation_with(&label)))
+    }
+
+    fn notice(&self, selector: &'static str, text: &'static str) -> Div {
+        div()
+            .debug_selector(move || selector.into())
+            .p_3()
+            .child(Prose::new(text))
+    }
+
+    fn loading(&self, cx: &Context<Self>) -> Div {
+        let bar = |width: f32| skeleton_bar(px(width), cx.theme().muted_foreground.opacity(0.3));
+        div()
+            .debug_selector(|| "conversation-loading".into())
+            .p_3()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(bar(140.))
+            .child(bar(260.))
+            .child(bar(200.))
+    }
+
+    fn failed(&self, failure: Failure, cx: &mut Context<Self>) -> Div {
+        div().debug_selector(|| "conversation-failed".into()).child(
+            ReadMessage::new(Prose::new(failure_line(self.words, failure))).action(
+                Button::new("conversation-read-again")
+                    .debug_selector(|| "conversation-read-again".into())
+                    .label(self.words.talk_read_again())
+                    .on_click(cx.listener(|this, _, _, cx| this.start_reading(cx))),
+            ),
+        )
+    }
+
+    /// The thread, with the notes above it and what it waits for below.
+    fn thread(&self, conversation: &Conversation, cx: &Context<Self>) -> Div {
+        let words = self.words;
+        let shown = shown(&conversation.entries, self.is_all_shown);
+        let total = conversation.entries.len();
+        // What comes at the bottom takes the person there: the first time the thread is drawn and each entry that
+        // arrives after.
+        if total != self.drawn_entries.get() && conversation.read_at.is_some() {
+            self.drawn_entries.set(total);
+            self.scroll.scroll_to_bottom();
+        }
+        div()
+            .flex_1()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .child(
+                div()
+                    .id("conversation-scroll")
+                    .debug_selector(|| "conversation-scroll".into())
+                    .flex_1()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .p_3()
+                    .children(self.notes(conversation, cx))
+                    .child(self.body(conversation, shown.hidden, shown.entries, cx)),
+            )
+            .when(conversation.is_awaiting_reply, |page| {
+                page.child(
+                    div()
+                        .debug_selector(|| "conversation-waiting".into())
+                        .p_3()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(Prose::new(words.talk_waiting_for(&conversation.label))),
+                )
+            })
+    }
+}
