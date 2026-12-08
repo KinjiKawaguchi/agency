@@ -30,6 +30,8 @@ struct MemberPageView: View {
     var onOpenBacklog: (HeldTasks.Backlog) -> Void = { _ in }
     /// Asks for the tickets again after a read that failed.
     var onRetryHeld: () -> Void = {}
+    /// What they may do; `nil` for a member the chart does not have.
+    var permissions: [MemberPermission]?
     /// The units they are in, each opening that unit's page; `nil` for a member the chart does not have.
     var places: [MemberPlace]?
     var onOpenUnit: (String) -> Void = { _ in }
@@ -41,6 +43,7 @@ struct MemberPageView: View {
                 if let page { head(of: page) } else { missing }
                 if let now { nowSections(now) }
                 heldSection
+                permissionsSection
                 placesSection
             }
             .padding(.horizontal, Theme.gutter)
@@ -98,6 +101,16 @@ struct MemberPageView: View {
                     Button(Ja.UnitPerson.Held.backlog(backlog.count, teamLabel(backlog.team))) { onOpenBacklog(backlog) }.font(.subheadline)
                 }
                 if !unread.isEmpty { Text(Ja.UnitPerson.Held.unread(unread)).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+            }
+        }
+    }
+
+    /// What they may do, as short lines: what they decide, sign and read.
+    @ViewBuilder
+    private var permissionsSection: some View {
+        if let permissions, !permissions.isEmpty {
+            section(Ja.UnitPerson.Permissions.title) {
+                ForEach(permissions) { permission in Text(permission.words).font(.subheadline).wrapping() }
             }
         }
     }
