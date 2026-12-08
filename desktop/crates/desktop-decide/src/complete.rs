@@ -1,9 +1,11 @@
 //! From the provider's answer to a signed document, or to nothing.
 use crate::prepare::{KIND, Prepared};
 use crate::provider::Outcome;
-use agency_proto::{Envelope, Signed};
+use crate::request::Signer;
+use agency_proto::{Envelope, Kind, Signed};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use serde::{Serialize, de::DeserializeOwned};
 
 /// Why an answer of the provider made no document. Nothing was signed that can be sent, and nothing is retried.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +24,18 @@ pub enum NoDocument {
 /// verifies over the prepared signed text with the kept public key of the device it was prepared for. Every other
 /// answer is no document.
 pub fn complete(prepared: Prepared, outcome: Outcome) -> Result<Signed<Envelope>, NoDocument> {
+    let (envelope, signer) = prepared.into_parts();
+    finish(KIND, envelope, &signer, outcome)
+}
+
+/// The document of `body` under the kind line `kind`, from `outcome`, for whatever the app signs: the same rule for
+/// every kind, so that no kind has a weaker one.
+pub(crate) fn finish<T: Serialize + DeserializeOwned>(
+    kind: Kind,
+    body: T,
+    signer: &Signer,
+    outcome: Outcome,
+) -> Result<Signed<T>, NoDocument> {
     let raw = match outcome {
         Outcome::Signed(raw) => raw,
         Outcome::Cancelled => return Err(NoDocument::Cancelled),
@@ -30,8 +44,7 @@ pub fn complete(prepared: Prepared, outcome: Outcome) -> Result<Signed<Envelope>
         Outcome::KeyInvalidated => return Err(NoDocument::KeyInvalidated),
     };
     let signature = low_s(&raw).ok_or(NoDocument::Malformed)?;
-    let (envelope, signer) = prepared.into_parts();
-    Signed::completed(KIND, envelope, signer.device, signature, &signer.key)
+    Signed::completed(kind, body, signer.device.clone(), signature, &signer.key)
         .map_err(|_| NoDocument::DoesNotVerify)
 }
 
