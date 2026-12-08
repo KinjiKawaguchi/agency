@@ -1,0 +1,16 @@
+[package]
+name = "desktop-cng"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The Windows key provider of the desktop app: the TPM-backed platform provider of CNG, behind the `Provider` port of
+# `desktop-decide`. The crate is empty on every other system.
+[dependencies]
+agency-proto = { path = "../../../crates/agency-proto" }
+base64 = "0.23"
+desktop-decide = { path = "../desktop-decide" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
