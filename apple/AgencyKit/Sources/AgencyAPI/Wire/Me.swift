@@ -116,6 +116,34 @@ public struct UsageWindow: Decodable, Equatable, Sendable {
     /// A rounded percent.
     public let utilization: Int
     public let resetsAt: Instant
+    /// Where the node says the window is going (`GET /api/me`'s `funding`, `GET /api/funding`): the node's own, with its cut, so that no client holds one. `nil` when the node leaves it out
+    /// (an earlier release, a window whose reset has passed, one with no length) and when what it says cannot be read.
+    public let forecast: UsageForecast?
+
+    private enum Keys: String, CodingKey { case name, lengthHours, utilization, resetsAt, forecast }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: Keys.self)
+        name = try container.decode(Name.self, forKey: .name)
+        lengthHours = try container.decode(Int.self, forKey: .lengthHours)
+        utilization = try container.decode(Int.self, forKey: .utilization)
+        resetsAt = try container.decode(Instant.self, forKey: .resetsAt)
+        // A forecast that cannot be read is no forecast: the window is still read.
+        forecast = (try? container.decodeIfPresent(UsageForecast.self, forKey: .forecast)) ?? nil
+    }
+}
+
+/// What the node says of a window's pace (`docs/protocol.md`, "Where a window is going").
+public struct UsageForecast: Decodable, Equatable, Sendable {
+    public enum Status: String, OpenWireEnum { case unused, onPace, willRunOut, unknown }
+
+    /// A rounded percent: where the window ends if the pace holds; it can pass 100. Only the use so far where `hasPace` is false.
+    public let projectedAtReset: Int
+    /// When the window is full at that pace; left out when it is full already or does not run out before its reset.
+    public let fullAt: Instant?
+    /// Whether `projectedAtReset` comes from a pace. `nil` when the node does not say, and then the client says neither.
+    public let hasPace: Bool?
+    public let status: Status
 }
 
 /// The member the node hosts that the viewer is, as the node says it (`Me.guest = { member, org }`). A field that is missing or is not

@@ -35,11 +35,10 @@ STATUS_NAME = re.compile(r"onPace|willRunOut|ON_PACE|WILL_RUN_OUT|['\"]unused['\
 READERS = (
     "web/src/units/tabs/budget/fundingAnswers.ts",
     "android/client/src/main/kotlin/agency/android/client/organization/budget/Funding.kt",
+    "apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift",
 )
 # A client that holds the cut still: its file, the issue that takes it out, and the last day it may stay (a pull request that removes the cut removes the line).
-EXCEPTIONS = {
-    "apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift": ("#3643", datetime.date(2026, 12, 22)),
-}
+EXCEPTIONS: dict[str, tuple[str, datetime.date]] = {}
 
 
 class Finding(NamedTuple):
