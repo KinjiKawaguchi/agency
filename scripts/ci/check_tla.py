@@ -176,9 +176,9 @@ class Size(NamedTuple):
 
 
 def size_of(label: str, output: str) -> Size | None:
-    """The states TLC counted in a run (its last closing line), or None when it counted none."""
-    found = STATES_FOUND.findall(output)
-    return Size(label, int(found[-1][0]), int(found[-1][1])) if found else None
+    """The states TLC counted in a run (its closing line), or None when it counted none."""
+    found = STATES_FOUND.search(output)
+    return Size(label, int(found.group(1)), int(found.group(2))) if found else None
 
 
 def size_report(sizes: list[Size]) -> tuple[str, list[str]]:

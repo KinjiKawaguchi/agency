@@ -394,6 +394,13 @@ class TheSizeOfTheLargeRuns(unittest.TestCase):
             self.assertIn("| RuleBreakings | 26,000,000 |", summary_file.read_text())
         self.assertIn("::warning title=TLC model size::RuleBreakings found 26,000,000 distinct states", printed.getvalue())
 
+    def test_a_summary_with_no_large_run_is_left_as_it_is(self):
+        with tempfile.TemporaryDirectory() as directory:
+            summary_file = pathlib.Path(directory) / "summary.md"
+            with mock.patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": str(summary_file)}), contextlib.redirect_stdout(io.StringIO()):
+                check_tla.report_sizes([self.sized(10)])
+            self.assertFalse(summary_file.exists())
+
     def test_without_a_summary_file_the_sizes_are_only_printed(self):
         with mock.patch.dict("os.environ", {}, clear=True), contextlib.redirect_stdout(io.StringIO()) as printed:
             check_tla.report_sizes([self.sized(2_000_000)])
