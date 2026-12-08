@@ -194,9 +194,10 @@ fn accepted(response: ReadResponse) -> Result<Vec<u8>> {
 /// cases of its type: what the app does next is chosen from them, never from a status.
 impl<T: ReadTransport + WriteTransport> ReadClient<T> {
     /// Posts the signed message `body` (`SignedMessageInput` as JSON), byte for byte, to the team's messages. A 401 is
-    /// told apart by a read of `/api/me` with the same sign-in: it reads, so the node does not take the message as
-    /// signed by a device of the account (`DeviceNotAccepted`); it does not, so the sign-in is gone. A transport that
-    /// fails is an answer that did not come (`NotAnswering`), and so is a read that cannot say.
+    /// told apart by the `code` the node gives it (`signInAgain`; `deviceNotListed` and `signatureDoesNotMatch` are
+    /// the device), and when it has none by a read of `/api/me` with the same sign-in: it reads, so the node does not
+    /// take the message as signed by a device of the account (`DeviceNotAccepted`); it does not, so the sign-in is
+    /// gone. A transport that fails is an answer that did not come (`NotAnswering`), and so is a read that cannot say.
     pub fn post_message(&self, org: &str, team: &str, body: &[u8]) -> Result<MessageAnswer> {
         let route = WriteRoute::Message {
             org: org.to_owned(),

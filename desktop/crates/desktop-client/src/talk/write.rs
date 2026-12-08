@@ -22,11 +22,13 @@ pub enum MessageTaken {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MessageAnswer {
     Taken(MessageTaken),
-    /// The sign-in is gone: the node does not take it (401) and a read with it is refused too, or the access in front
-    /// of the node sends it to sign in (a redirect).
+    /// The sign-in is gone: the node says to sign in again (401 `signInAgain`), or gives a 401 with no code and a read
+    /// with the same sign-in is refused too, or the access in front of the node sends it to sign in (a redirect).
     SignInGone,
-    /// The sign-in still reads, and the node did not take the message as signed by one of the account's devices
-    /// (401): this device was removed from the account, or its key is not the one the account lists.
+    /// The node did not take the message as signed by one of the account's devices: this device was removed from the
+    /// account or is not one it lists (401 `deviceNotListed`), or its key is not the one the account lists
+    /// (`signatureDoesNotMatch`), or a 401 with no code that a read with the same sign-in is not refused for. A new
+    /// sign-in does not mend it.
     DeviceNotAccepted,
     /// The node does not take this account's messages (403).
     NotAccount,
@@ -68,9 +70,10 @@ struct Marked {
     unread: u32,
 }
 
-/// The answer to a post of a message from its status, body and `Retry-After`, but for the 401 that a read of the
-/// same sign-in tells apart (`is_signed_in`, asked only then, and `None` when it could not say). A redirect never
-/// gets here: the transport refuses it.
+/// The answer to a post of a message from its status, body and `Retry-After`. A 401 is told by the `code` the node gives
+/// it; one with no code (an older node), or one the app does not know, is told by a read of the same sign-in
+/// (`is_signed_in`, asked only then, and `None` when it could not say). A redirect never gets here: the transport
+/// refuses it.
 pub(crate) fn message_answer(
     status: u16,
     body: &[u8],
@@ -79,10 +82,14 @@ pub(crate) fn message_answer(
 ) -> MessageAnswer {
     match status {
         200 | 202 => taken(status, body),
-        401 => match is_signed_in() {
-            Some(true) => MessageAnswer::DeviceNotAccepted,
-            Some(false) => MessageAnswer::SignInGone,
-            None => MessageAnswer::NotAnswering,
+        401 => match code(body).as_deref() {
+            Some("signInAgain") => MessageAnswer::SignInGone,
+            Some("deviceNotListed" | "signatureDoesNotMatch") => MessageAnswer::DeviceNotAccepted,
+            _ => match is_signed_in() {
+                Some(true) => MessageAnswer::DeviceNotAccepted,
+                Some(false) => MessageAnswer::SignInGone,
+                None => MessageAnswer::NotAnswering,
+            },
         },
         403 => MessageAnswer::NotAccount,
         429 | 503 => MessageAnswer::Busy {
@@ -131,6 +138,12 @@ fn taken(status: u16, body: &[u8]) -> MessageAnswer {
         (200, "delivered") => MessageAnswer::Taken(MessageTaken::Delivered),
         _ => MessageAnswer::NotAnswering,
     }
+}
+
+/// The `code` of a node's refusal: what it names the cause of a 401 by, whatever words it gives with it.
+fn code(body: &[u8]) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_slice(body).ok()?;
+    Some(value.get("code")?.as_str()?.to_owned())
 }
 
 /// The node's own words for a refusal, made printable and cut: its `error`, when the body has one.

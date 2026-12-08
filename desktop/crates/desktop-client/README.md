@@ -51,7 +51,7 @@ Build and test this desktop workspace only in hosted Linux and Windows CI. Tests
 | Status of a message's post | Answer |
 | --- | --- |
 | 202 `{"outcome":"queued"}`, 200 `{"outcome":"delivered"}` | `Taken`. Neither says the agent has read it. A success whose body does not agree with its status is `NotAnswering`: the message may have been kept. |
-| 401 | Told apart by a read of `/api/me` with the same sign-in: it reads, so the node does not take the message as signed by a device of the account (`DeviceNotAccepted`: a removed device, or a key the account does not list); it does not, so the sign-in is gone (`SignInGone`). A read that cannot say is `NotAnswering`. No other status costs a read. |
+| 401 | Told apart by the `code` of the node's answer: `signInAgain` is `SignInGone`; `deviceNotListed` (a removed device, or one the account does not list) and `signatureDoesNotMatch` are `DeviceNotAccepted`, which a new sign-in does not mend. A 401 with no code (an older node) or one the app does not know is told by one read of `/api/me` with the same sign-in: it reads, so the device; it is refused or redirected, so the sign-in is gone; it cannot say, so `NotAnswering`. No other status costs a read. |
 | a redirect | `SignInGone` (the access in front of the node asks to sign in). |
 | 403 | `NotAccount`. |
 | 503, 429 | `Busy`, with the whole seconds of `Retry-After` (at most an hour; a date is no wait). |

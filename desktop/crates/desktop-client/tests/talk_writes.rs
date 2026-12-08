@@ -146,15 +146,53 @@ fn a_server_error_or_no_answer_is_no_answer_and_the_message_may_have_been_kept()
 }
 
 #[test]
-fn a_401_is_the_device_when_the_same_sign_in_still_reads_and_the_sign_in_when_it_does_not() {
-    let device = answering(
-        401,
+fn a_401_is_the_sign_in_or_the_device_as_the_code_the_node_gave_it_says_and_costs_no_read() {
+    for (body, answer) in [
+        (
+            r#"{"error":"sign in again","code":"signInAgain"}"#,
+            MessageAnswer::SignInGone,
+        ),
+        (
+            r#"{"error":"not signed by a device","code":"deviceNotListed"}"#,
+            MessageAnswer::DeviceNotAccepted,
+        ),
+        (
+            r#"{"error":"does not match","code":"signatureDoesNotMatch"}"#,
+            MessageAnswer::DeviceNotAccepted,
+        ),
+    ] {
+        // A read of the same sign-in would say the opposite: the code is what counts.
+        let opposite = if answer == MessageAnswer::SignInGone {
+            FixtureTransport::new().with("/api/me", 200, ME)
+        } else {
+            FixtureTransport::new().with("/api/me", 401, "{}")
+        };
+        let node = opposite.with(MESSAGES, 401, body);
+        assert_eq!(sent(&node), Ok(answer), "{body}");
+        let paths: Vec<_> = node.calls().into_iter().map(|(path, _)| path).collect();
+        assert_eq!(paths, [MESSAGES], "{body}");
+    }
+}
+
+#[test]
+fn a_401_with_no_code_is_the_device_when_the_same_sign_in_still_reads_and_the_sign_in_when_it_does_not()
+ {
+    for body in [
         r#"{"error":"not signed by one of the account's devices"}"#,
-    )
-    .with("/api/me", 200, ME);
-    assert_eq!(sent(&device), Ok(MessageAnswer::DeviceNotAccepted));
-    let signed_out = answering(401, r#"{"error":"sign in again"}"#).with("/api/me", 401, "{}");
-    assert_eq!(sent(&signed_out), Ok(MessageAnswer::SignInGone));
+        r#"{"error":"x","code":"somethingNew"}"#,
+        r#"{"error":"x","code":7}"#,
+        "",
+        "not json",
+    ] {
+        let device = answering(401, body).with("/api/me", 200, ME);
+        assert_eq!(
+            sent(&device),
+            Ok(MessageAnswer::DeviceNotAccepted),
+            "{body}"
+        );
+        let signed_out = answering(401, body).with("/api/me", 401, "{}");
+        assert_eq!(sent(&signed_out), Ok(MessageAnswer::SignInGone), "{body}");
+    }
     let redirected = answering(401, "{}").failing("/api/me", Error::Redirect);
     assert_eq!(sent(&redirected), Ok(MessageAnswer::SignInGone));
     let unsaid = answering(401, "{}").failing("/api/me", Error::Transport);
@@ -164,7 +202,7 @@ fn a_401_is_the_device_when_the_same_sign_in_still_reads_and_the_sign_in_when_it
 }
 
 #[test]
-fn only_a_401_costs_a_read_and_the_read_carries_the_same_identity() {
+fn only_a_401_with_no_code_costs_a_read_and_the_read_carries_the_same_identity() {
     for status in [202, 403, 409, 503, 500] {
         let node = answering(status, "{}");
         let _ = sent(&node);
