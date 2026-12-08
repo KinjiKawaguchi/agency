@@ -40,6 +40,7 @@ EXAMPLES = {
     "the desktop's mutants workflow: it runs, and is linted": ('.github/workflows/desktop-mutants.yml', {'desktop-mutants', 'workflows', 'repo'}),
     'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-rust.yml', {'mutation', 'workflows', 'repo'}),
     "the Python mutants' workflow: it runs, and is linted": ('.github/workflows/mutation-python.yml', {'mutation-python', 'workflows', 'repo'}),
+    "the Kotlin mutants' workflow: it runs, and is linted": ('.github/workflows/mutation-kotlin.yml', {'mutation-kotlin', 'workflows', 'repo'}),
     'the macOS workflow: it runs, and is linted': ('.github/workflows/macos.yml', {'macos', 'workflows', 'repo'}),
     'the steps of the Apple build: it runs, and is linted': ('.github/actions/build-apple-app/action.yml', {'apple-build', 'workflows', 'repo'}),
     'the workflow that builds the Apple apps: it runs, and is linted': ('.github/workflows/apple-build.yml', {'apple-build', 'workflows', 'repo'}),
@@ -77,7 +78,7 @@ EXAMPLES = {
     'the Swift code a model of spec/ stands for (MODEL_CODE)': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift', {'apple', 'apple-build', 'proofs'}),
     'the desktop code a model of spec/ stands for (MODEL_CODE)': ('desktop/crates/desktop-decide/src/deciding.rs', {'desktop', 'desktop-mutants', 'proofs'}),
     'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
-    'the refusals the web page and the Apple apps name word for word: a web test and an Apple test read the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web', 'apple'}),
+    'the refusals the web page, the Apple apps and the desktop app name word for word: a web test, an Apple test and a desktop test read the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web', 'apple', 'desktop'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
     'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left': ('scripts/ci/check-clean-tree.sh', {'rust', 'web', 'e2e', 'repo', 'mutation-python'}),
@@ -208,6 +209,15 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected('scripts/ci/rust_test_parts.py'), {'rust', 'e2e', 'repo', 'mutation-python'})
         self.assertEqual(selected('scripts/ci/check-clean-tree.sh'), {'rust', 'web', 'e2e', 'repo', 'mutation-python'})
 
+    def test_the_kotlin_of_a_jvm_module_selects_its_mutants_and_an_android_module_or_a_test_does_not(self):
+        self.assertEqual(selected('android/client/src/main/kotlin/agency/android/client/Api.kt'), {'android', 'mutation-kotlin'})
+        for path in ('android/client/src/test/kotlin/agency/android/client/ApiTest.kt', 'android/inbox/src/main/kotlin/agency/android/Inbox.kt',
+                     'android/client/build.gradle.kts', 'android/app/src/main/kotlin/agency/android/Main.kt'):
+            with self.subTest(path):
+                self.assertNotIn('mutation-kotlin', selected(path))
+        self.assertEqual(selected('scripts/ci/mutants_kotlin.py'), {'repo', 'mutation-python', 'mutation-kotlin'})
+        self.assertIn('mutation-kotlin', selected('android/tools/gradle_retry.py'))
+
     def test_a_clients_funding_code_runs_the_check_that_no_client_holds_the_funding_cut(self):
         for path in ('web/src/funding/projection.ts', 'web/src/units/tabs/budget/Subscriptions.tsx', 'apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift',
                      'android/inbox/src/main/kotlin/agency/android/organization/budget/FundingModel.kt', 'desktop/crates/app/src/usagewindow.rs',
@@ -250,7 +260,7 @@ class RulesTest(unittest.TestCase):
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'mutation-python', 'proofs'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'mutation-python', 'mutation-kotlin', 'proofs'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
         self.assertNotIn('desktop', selected('crates/agency-client-protocol/src/lib.rs'), 'the desktop builds no other crate of the repository')
 
     def test_the_kani_proofs_run_for_what_they_read_and_for_nothing_else(self):
