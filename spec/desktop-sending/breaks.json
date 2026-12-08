@@ -4,8 +4,8 @@
     "break": "a message that was not signed goes back to the provider for another request (a retry of the ask)",
     "edits": [
       [
-        "Unsigned ==\n    /\\ stage = \"signing\"\n    /\\ stage' = \"failed\"\n    /\\ why' = \"unsigned\"\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures, posted, retriedAfter, resentAt>>\n",
-        "Unsigned ==\n    /\\ stage = \"signing\"\n    /\\ asks' = asks + 1\n    /\\ UNCHANGED <<stage, why, draft, sends, now, at, sig, signatures, posted, retriedAfter, resentAt>>\n"
+        "Unsigned ==\n    /\\ stage = \"signing\"\n    /\\ stage' = \"failed\"\n    /\\ why' = \"unsigned\"\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures, posted, retriedAfter, postedAt>>\n",
+        "Unsigned ==\n    /\\ stage = \"signing\"\n    /\\ asks' = asks + 1\n    /\\ UNCHANGED <<stage, why, draft, sends, now, at, sig, signatures, posted, retriedAfter, postedAt>>\n"
       ]
     ]
   },
@@ -14,8 +14,8 @@
     "break": "a message is posted when the send begins, before the provider signed anything",
     "edits": [
       [
-        "Begin ==\n    /\\ stage = \"idle\"\n    /\\ draft = \"written\"\n    /\\ sends < MaxSends\n    /\\ sends' = sends + 1\n    /\\ asks' = asks + 1\n    /\\ at' = now\n    /\\ sig' = 0\n    /\\ stage' = \"signing\"\n    /\\ UNCHANGED <<why, draft, now, signatures, posted, retriedAfter, resentAt>>\n",
-        "Begin ==\n    /\\ stage = \"idle\"\n    /\\ draft = \"written\"\n    /\\ sends < MaxSends\n    /\\ sends' = sends + 1\n    /\\ asks' = asks + 1\n    /\\ at' = now\n    /\\ sig' = 0\n    /\\ stage' = \"signing\"\n    /\\ posted' = posted \\cup {<<sends + 1, now, 0>>}\n    /\\ UNCHANGED <<why, draft, now, signatures, retriedAfter, resentAt>>\n"
+        "Begin ==\n    /\\ stage = \"idle\"\n    /\\ draft = \"written\"\n    /\\ sends < MaxSends\n    /\\ sends' = sends + 1\n    /\\ asks' = asks + 1\n    /\\ at' = now\n    /\\ sig' = 0\n    /\\ stage' = \"signing\"\n    /\\ UNCHANGED <<why, draft, now, signatures, posted, retriedAfter, postedAt>>\n",
+        "Begin ==\n    /\\ stage = \"idle\"\n    /\\ draft = \"written\"\n    /\\ sends < MaxSends\n    /\\ sends' = sends + 1\n    /\\ asks' = asks + 1\n    /\\ at' = now\n    /\\ sig' = 0\n    /\\ stage' = \"signing\"\n    /\\ posted' = posted \\cup {<<sends + 1, now, 0>>}\n    /\\ UNCHANGED <<why, draft, now, signatures, retriedAfter, postedAt>>\n"
       ]
     ]
   },
@@ -24,8 +24,8 @@
     "break": "a post again signs the message anew, so the bytes are not the first ones",
     "edits": [
       [
-        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, resentAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ resentAt' = resentAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n",
-        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, resentAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ signatures' = signatures + 1\n            /\\ sig' = signatures + 1\n            /\\ posted' = posted \\cup {<<sends, at, signatures + 1>>}\n            /\\ resentAt' = resentAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at>>\n"
+        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, postedAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ postedAt' = postedAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n",
+        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, postedAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ signatures' = signatures + 1\n            /\\ sig' = signatures + 1\n            /\\ posted' = posted \\cup {<<sends, at, signatures + 1>>}\n            /\\ postedAt' = postedAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at>>\n"
       ]
     ]
   },
@@ -34,18 +34,28 @@
     "break": "a post again is made with the time of the retry, not the time of the send",
     "edits": [
       [
-        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, resentAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ resentAt' = resentAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n",
-        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, resentAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ at' = now\n            /\\ posted' = posted \\cup {<<sends, now, sig>>}\n            /\\ resentAt' = resentAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, sig, signatures>>\n"
+        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, postedAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ postedAt' = postedAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n",
+        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, postedAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ at' = now\n            /\\ posted' = posted \\cup {<<sends, now, sig>>}\n            /\\ postedAt' = postedAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, sig, signatures>>\n"
       ]
     ]
   },
   {
-    "invariant": "NoResendAfterTheLimit",
+    "invariant": "NoPostAfterTheLimit",
     "break": "a post again does not look at the age of the message",
     "edits": [
       [
-        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, resentAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ resentAt' = resentAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n",
-        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF FALSE\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, resentAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ resentAt' = resentAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n"
+        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, postedAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ postedAt' = postedAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n",
+        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF FALSE\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, postedAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ postedAt' = postedAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "NoPostAfterTheLimit",
+    "break": "a signature that comes back past the limit is posted all the same",
+    "edits": [
+      [
+        "Signed ==\n    /\\ stage = \"signing\"\n    /\\ signatures' = signatures + 1\n    /\\ sig' = signatures + 1\n    /\\ IF now - at > Limit\n       THEN /\\ stage' = \"failed\"\n            /\\ why' = \"expired\"\n            /\\ UNCHANGED <<posted, postedAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ posted' = posted \\cup {<<sends, at, signatures + 1>>}\n            /\\ postedAt' = postedAt \\cup {now - at}\n            /\\ UNCHANGED why\n    /\\ UNCHANGED <<draft, sends, asks, now, at, retriedAfter>>\n",
+        "Signed ==\n    /\\ stage = \"signing\"\n    /\\ signatures' = signatures + 1\n    /\\ sig' = signatures + 1\n    /\\ IF FALSE\n       THEN /\\ stage' = \"failed\"\n            /\\ why' = \"expired\"\n            /\\ UNCHANGED <<posted, postedAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ posted' = posted \\cup {<<sends, at, signatures + 1>>}\n            /\\ postedAt' = postedAt \\cup {now - at}\n            /\\ UNCHANGED why\n    /\\ UNCHANGED <<draft, sends, asks, now, at, retriedAfter>>\n"
       ]
     ]
   },
@@ -54,8 +64,8 @@
     "break": "a message the node refused can be posted again",
     "edits": [
       [
-        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, resentAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ resentAt' = resentAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n",
-        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\", \"refused\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, resentAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ resentAt' = resentAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n"
+        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, postedAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ postedAt' = postedAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n",
+        "Retry ==\n    /\\ stage = \"failed\"\n    /\\ why \\in {\"busy\", \"silent\", \"refused\"}\n    /\\ retriedAfter' = retriedAfter \\cup {why}\n    /\\ IF now - at > Limit\n       THEN /\\ why' = \"expired\"\n            /\\ UNCHANGED <<stage, posted, postedAt>>\n       ELSE /\\ stage' = \"posting\"\n            /\\ why' = \"none\"\n            /\\ posted' = posted \\cup {<<sends, at, sig>>}\n            /\\ postedAt' = postedAt \\cup {now - at}\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures>>\n"
       ]
     ]
   },
@@ -64,8 +74,8 @@
     "break": "a message that was not signed empties the composer",
     "edits": [
       [
-        "Unsigned ==\n    /\\ stage = \"signing\"\n    /\\ stage' = \"failed\"\n    /\\ why' = \"unsigned\"\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures, posted, retriedAfter, resentAt>>\n",
-        "Unsigned ==\n    /\\ stage = \"signing\"\n    /\\ stage' = \"failed\"\n    /\\ why' = \"unsigned\"\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<sends, asks, now, at, sig, signatures, posted, retriedAfter, resentAt>>\n"
+        "Unsigned ==\n    /\\ stage = \"signing\"\n    /\\ stage' = \"failed\"\n    /\\ why' = \"unsigned\"\n    /\\ UNCHANGED <<draft, sends, asks, now, at, sig, signatures, posted, retriedAfter, postedAt>>\n",
+        "Unsigned ==\n    /\\ stage = \"signing\"\n    /\\ stage' = \"failed\"\n    /\\ why' = \"unsigned\"\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<sends, asks, now, at, sig, signatures, posted, retriedAfter, postedAt>>\n"
       ]
     ]
   }

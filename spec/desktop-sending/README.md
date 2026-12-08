@@ -9,7 +9,7 @@ What it keeps (each is an invariant of `Sending.cfg`, and each has a deliberate 
 | `OneAskPerSend` | The provider is asked once for each send; an answer with no signature asks nobody again. | `Sending::begin` is the only `Effect::Ask`; `unsigned` goes to `Failed`. |
 | `PostsAreSigned` | Nothing is posted before a signature. | `Sending::signed` is the first `Effect::Post`. |
 | `PostsAreTheFirstSignature` | Every post of an id has the time and the bytes of the id's first signature. | `signed` keeps the bytes; `retry` and `posted` copy them and the time. |
-| `NoResendAfterTheLimit` | A message is not posted again once it is over the hour. The first post follows the signature at once and looks at no clock: one signed after the hour is refused by the node. | `Sending::retry` and `MAX_AGE_SECONDS`. |
+| `NoPostAfterTheLimit` | A message is not posted once it is over the hour, the first time (a signature that comes back late) or again. | `Sending::signed`, `Sending::retry` and `MAX_AGE_SECONDS`. |
 | `ResendOnlyAfterBusyOrSilence` | A post again follows only a busy node or no answer; a refusal, a sign-in that is gone, an account the node does not take and an expiry end that message. | `Sending::retry`'s pattern. |
 | `DraftKept` | A cancel or a failure keeps what was written; only a taken message empties the composer. | `write_again` gives the draft back; `finished` is the only empty. |
 
