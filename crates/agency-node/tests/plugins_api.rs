@@ -268,9 +268,9 @@ async fn an_attachment_is_refused_what_the_text_refuses() {
         ),
         (
             at("app", "uptime"),
-            json!({ "onBroken": ["notify"] }),
+            json!({ "onBroken": ["request"] }),
             400,
-            "a reserved word",
+            "request where the team's runtime does not list ask and close",
         ),
         (
             at("app", "uptime"),

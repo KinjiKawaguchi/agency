@@ -659,6 +659,10 @@ pub enum PushEvent {
     /// An agent's key signed a version of the org that the root's node took (`GET /api/orgs/<org>/history?by=agent`
     /// lists them): the owner is told, in words the node wrote from the difference and never in the agent's.
     Unit,
+    /// A unit broke a rule of a plugin whose attachment names `notify` ("When a rule breaks"): the notice names the
+    /// unit and the plugin, never the rule, a measure, a limit or a part of a read. A node takes it as one of a
+    /// token's `events` only when it lists `ruleActions`.
+    Rule,
 }
 
 /// What a token gets when it names no kinds (what a token got before kinds existed).

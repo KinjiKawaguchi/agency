@@ -78,6 +78,7 @@ pub mod push;
 mod push_devices;
 mod push_events;
 pub mod push_retries;
+mod push_rules;
 mod push_team_nodes;
 mod push_units;
 pub mod read_auth;

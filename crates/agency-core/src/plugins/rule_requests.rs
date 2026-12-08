@@ -25,7 +25,8 @@ pub const CLOSE_NOTE: &str = "The rule is kept again.";
 /// How long a label in a request's words may be, in characters.
 const LABEL_MAX: usize = 80;
 
-/// After a read: the requests that no longer wait are let go, the due ones filed, and those whose breaking ended closed.
+/// After a read: the requests that no longer wait are let go, the due notices claimed (the push check tells them), the
+/// due requests filed, and those whose breaking ended closed.
 /// A record that cannot be read takes no action (`agency status` says so).
 pub(super) async fn act(node: &Node) -> Result<()> {
     let Ok(snapshot) = node.store().rule_breakings() else {
@@ -44,8 +45,15 @@ pub(super) async fn act(node: &Node) -> Result<()> {
         closed
             .iter()
             .for_each(|rule| log_word(node, rule, "closed by the team"));
-        save_changed(node, &record, &kept)?;
         let due = due(&kept, now, |one| waiting.waits(one), BOUNDS);
+        // A due notice is claimed here and told by the push check, which settles it once it recorded its key.
+        let claimed = due
+            .iter()
+            .filter(|one| one.action == Action::Notify)
+            .fold(kept, |next, one| {
+                next.claimed(&one.rule, Action::Notify, None, now)
+            });
+        save_changed(node, &record, &claimed)?;
         due.into_iter()
             .filter(|one| one.action == Action::Request)
             .map(|one| one.rule)
@@ -231,6 +239,36 @@ fn lists_ops(described: &Describe) -> bool {
         && described.supports(agency_proto::agent_tools::CLOSE_OP)
 }
 
+/// The check of an attachment that names `request`: where its requests would go, as before each call. A failure is the
+/// owner's to fix, so it is refused (400) naming which part fails.
+pub(crate) async fn check_attachment(node: &Node, org: &Id, unit: &Id) -> Result<()> {
+    let refused = |why: &str| {
+        Err(crate::error::Error::bad_request(format!(
+            "onBroken request: {why}"
+        )))
+    };
+    let Some(team) = node.hosted(org, unit) else {
+        return refused(&format!("unit {unit} is not a team that runs on this node"));
+    };
+    if viewer_name(&team, &node.account()).is_none() {
+        return refused(&format!(
+            "this node's account has no runtime name in team {unit}"
+        ));
+    }
+    if names_rules(node, org) {
+        return refused(&format!("org {org} gives someone the name rules"));
+    }
+    match node.runtime().described_now(&team).await {
+        Ok(described) if lists_ops(&described) => Ok(()),
+        Ok(_) => refused(&format!(
+            "the runtime of team {unit} does not list ask and close"
+        )),
+        Err(_) => refused(&format!(
+            "the runtime of team {unit} could not be described"
+        )),
+    }
+}
+
 /// Whether the org's definition gives a member (as its id or its account), a seat, an external party or an agent the
 /// name `rules`; a definition that cannot be read is taken to, so that nothing is filed under a name someone may hold.
 fn names_rules(node: &Node, org: &Id) -> bool {
@@ -371,21 +409,13 @@ async fn given_up(node: &Node, rule: &RuleOf, said: Said) -> Result<()> {
 /// The node's words for a request (see "The words"): the unit's label from the definition and the plugin's from its
 /// entry (the node's own for a plugin built in, `words_of`), made printable and cut; never a word a plugin gave.
 fn words(node: &Node, rule: &RuleOf) -> RequestWords {
-    let unit = match node.store().load_org_shared(&rule.org) {
-        Ok(Some(current)) => current
-            .body
-            .units()
-            .find(|one| one.id == rule.unit)
-            .map(|one| one.label.clone()),
-        Ok(None) | Err(_) => None,
-    }
-    .unwrap_or_else(|| rule.unit.to_string());
+    let unit = unit_label(node, rule);
     let plugin = node
         .config()
         .plugin(&rule.plugin)
         .map(|entry| super::words_of(node, entry).0)
         .unwrap_or_else(|| rule.plugin.to_string());
-    let (unit, plugin) = (cut(&unit), cut(&plugin));
+    let plugin = cut(&plugin);
     let since = node
         .store()
         .rule_breakings()
@@ -402,6 +432,19 @@ fn words(node: &Node, rule: &RuleOf) -> RequestWords {
             "A rule of the plugin \"{plugin}\" is broken in {unit} since {since}. Which rule, and its figures, are on the unit's plugin panel on the owner's node."
         ),
     }
+}
+
+/// The unit's label from the org's definition, made printable and cut; its id when the definition names no such unit.
+pub(crate) fn unit_label(node: &Node, rule: &RuleOf) -> String {
+    let label = match node.store().load_org_shared(&rule.org) {
+        Ok(Some(current)) => current
+            .body
+            .units()
+            .find(|one| one.id == rule.unit)
+            .map(|one| one.label.clone()),
+        Ok(None) | Err(_) => None,
+    };
+    cut(&label.unwrap_or_else(|| rule.unit.to_string()))
 }
 
 /// A label made printable and cut at `LABEL_MAX` characters, ending with `…` when it was longer.
