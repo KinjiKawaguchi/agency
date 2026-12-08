@@ -73,6 +73,10 @@ class TheShapes(unittest.TestCase):
         self.assertEqual(areas.pr_jobs, {'proofs-tla': ('area-proofs-tla', 'area-proofs-tla-rules'), 'desktop-words': ('area-desktop-words',)})
         self.assertEqual(areas.pr_only, ('area-proofs-tla-other', 'area-desktop-installer'))
 
+    def test_a_job_whose_name_only_begins_with_the_area_is_not_a_part_of_it(self) -> None:
+        areas = read(main_text(skip('rust')), pr_text(pr_job('area-rust', 'rust'), pr_job('area-rustic', 'rust')))
+        self.assertEqual((areas.pr_jobs['rust'], areas.pr_only), (('area-rust',), ('area-rustic',)))
+
     def test_an_area_of_main_that_no_job_of_pr_yml_stands_for_is_an_error(self) -> None:
         with self.assertRaisesRegex(WorkflowError, 'the area rust calls rust.yml, which no job area-rust'):
             read(main_text(skip('rust')), pr_text(pr_job('area-web', 'web')))
