@@ -315,7 +315,8 @@ struct UnitsPage: View {
             held: held, teamLabel: { id in chart.units.first { $0.id == id }?.label ?? id },
             onOpenTask: { openHeld(team: $0.team, task: $0, filters: .none, tree: tree) },
             onOpenBacklog: { openHeld(team: $0.team, task: nil, filters: TaskFilters(assignee: .only($0.name)), tree: tree) },
-            onRetryHeld: { Task { await tickets.refresh() } }
+            onRetryHeld: { Task { await tickets.refresh() } },
+            places: member.map { MemberPlaces.of($0, in: chart) }, onOpenUnit: choose
         )
         .navigationTitle(member?.label ?? Ja.OrgUnits.Page.back)
         // The tasks they hold are the owner's tickets, which are asked again as the tasks tab asks them, for as long as the page says they could not be read.
