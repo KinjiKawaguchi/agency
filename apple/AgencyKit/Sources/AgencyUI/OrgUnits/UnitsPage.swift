@@ -316,6 +316,7 @@ struct UnitsPage: View {
             onOpenTask: { openHeld(team: $0.team, task: $0, filters: .none, tree: tree) },
             onOpenBacklog: { openHeld(team: $0.team, task: nil, filters: TaskFilters(assignee: .only($0.name)), tree: tree) },
             onRetryHeld: { Task { await tickets.refresh() } },
+            permissions: member.map { MemberPermissions.of($0, isViewer: chart.viewer == $0.id, isRootNode: store.orgs.first { $0.id == org }?.isRoot == true) },
             places: member.map { MemberPlaces.of($0, in: chart) }, onOpenUnit: choose
         )
         .navigationTitle(member?.label ?? Ja.OrgUnits.Page.back)
