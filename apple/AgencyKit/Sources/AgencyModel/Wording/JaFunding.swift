@@ -53,6 +53,17 @@ extension Ja {
 
         public static func notStarted(_ window: String) -> String { "\(window)はまだ始まっていません。" }
         public static func stale(_ window: String) -> String { "\(window): 最後の読み取りがリセットより前のため、見込みはまだありません。" }
+        public static let noForecast = "ノードは、この枠の見込みをまだ答えていません。"
+
+        /// The sentences under a projected window, one after the other: Japanese sentences join with no space.
+        public static func forecastText(reset: String, hit: String?, verdict: String) -> String {
+            [reset, hit, verdict].compactMap { $0 }.joined()
+        }
+
+        /// What a window the node gave no forecast of says under its use: when it resets, then that there is no forecast.
+        public static func noForecastText(resetsAt: Date, now: Date) -> String {
+            "\(resetsIn(JaFormat.dateTime(resetsAt), JaFormat.remaining(until: resetsAt, now: now)))。\(noForecast)"
+        }
         public static func left(_ percent: String) -> String { "残り \(percent)" }
         public static func readAt(_ when: String) -> String { "\(when) に読み取り" }
         public static func hitLine(_ when: String) -> String { "\(when) ごろに上限に届きます。" }
@@ -62,7 +73,7 @@ extension Ja {
         }
 
         public static func resetLine(_ when: String, relative: String, projected: String) -> String {
-            "リセットは \(when) (\(relative))。このペースなら、そのとき約 \(projected) です。"
+            "リセットは \(when)（\(relative)）。このペースなら、そのとき約 \(projected) です。"
         }
 
         /// The one fact of the pace as a sentence, with the hint that says what it means; `nil` for a window that is full.
