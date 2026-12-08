@@ -9,7 +9,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.*
 
-internal typealias PluginsReading = Reading<PluginsRead>
+internal typealias PluginsReading = Reading<PluginsRead, Nothing>
 
 /**
  * A unit's plugin panels are read when the 状態 tab is shown and every 30 seconds while it is, never in the background. A refusal ends the reads for this session, and so does a

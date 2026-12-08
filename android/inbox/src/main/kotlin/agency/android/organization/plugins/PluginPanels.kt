@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 internal fun PluginPanels(chart: OrganizationChart, unit: String, reading: PluginsReading, words: OrganizationWords) {
-    val read = (reading as? Reading.Complete)?.value ?: return
+    val read = (reading as? Reading.Complete<PluginsRead>)?.value ?: return
     when (read) {
         PluginsRead.Denied -> Unit
         is PluginsRead.Failed -> Text(words.text("plugins.unread"), Modifier.testTag("plugins-unread"), color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -41,7 +41,7 @@ class UnitPluginsClientTest {
         assertEquals(PluginsRead.Denied, absent.reader.read("acme", "app", "ja"))
         assertEquals(PluginsRead.Denied, absent.reader.read("acme", "app", "ja"))
         assertEquals("a not found is asked again, for it is the answer for one unit", 2, absent.paths.size)
-        absent.status = 200
+        absent.status = 200; absent.body = pluginsBody(unit = "site")
         assertTrue(absent.reader.read("acme", "site", "ja") is PluginsRead.Ready)
     }
 
@@ -140,7 +140,7 @@ private fun rule(id: String, state: String = "ok", label: String = "No alert") =
 private fun panel(id: String, state: String = "ok", label: String = "Maintenance", reads: String = "alerts", rules: String = "", parts: String? = null) =
     """{"plugin":"$id","label":"$label","reads":"$reads","unit":"app","everySeconds":3600,"state":"$state","rules":[$rules]${parts?.let { ",\"parts\":$it" }.orEmpty()}}"""
 
-internal fun pluginsBody(org: String = "acme", panels: String = panel("maintenance")) = """{"org":"$org","unit":"app","panels":[$panels]}"""
+internal fun pluginsBody(org: String = "acme", unit: String = "app", panels: String = panel("maintenance")) = """{"org":"$org","unit":"$unit","panels":[$panels]}"""
 
 internal class PluginsFixture(guest: Boolean = false) {
     val paths = mutableListOf<String>()
