@@ -1,7 +1,7 @@
 name: apple-mutants
 
 # Mutation testing of the Swift files a pull request changes in the Apple package (agency#3670, the apple leg of agency#2405), with Muter: scripts/ci/apple_mutants.py picks the
-# changed files of apple/AgencyKit/Sources that something judges (the suite `FooTests` that a test file declares for `Foo.swift`, or the suites of the test files the change touches),
+# changed files of apple/AgencyKit/Sources that something judges (the suite `FooTests` that a test file declares for `Foo.swift`, the suites whose body names a type that `Foo.swift` declares, or the suites of the test files the change touches),
 # Muter puts each file wrong one mutant at a time, and those suites must fail. A file with neither is named in the summary and not judged. It runs on `macos-15`, as apple-build.yml does, with `--skip-coverage` (one build of the package). Advisory:
 # pr-advisory.yml (`area-apple-mutants`) calls it when a Swift file of the package changes, and pr-result does not wait for it. It has 15 minutes for Muter; at the limit the
 # summary names the files it did not judge. A run by hand (`files`) judges the files it is given; a push to main that changes this file builds Muter and saves it (cache-on-main).

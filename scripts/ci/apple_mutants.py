@@ -5,9 +5,10 @@
     apple_mutants.py plan --repo . --source Sources/AgencyModel/Funding/WindowForecast.swift --out plan.json   the same for files named by hand (a run by hand)
     apple_mutants.py run --plan plan.json --muter <binary> --out result.json   runs Muter on the judged files; prints the summary (markdown)
 
-A changed file `Sources/<module>/.../Foo.swift` of `apple/AgencyKit` is judged by the suite `FooTests` when a test file of the package declares one, and by the
-suites that the changed test files declare; Muter runs that one filter for every mutant of every judged file (so a mutant of one file may be caught by the suite of
-another that the same change names). A file with neither a suite of that name nor a changed test file to be judged by is not judged, and the summary says so. At most MAX_FILES files are judged; the rest are named.
+A changed file `Sources/<module>/.../Foo.swift` of `apple/AgencyKit` is judged by every suite that exercises it: the suite `FooTests` when a test file of the package
+declares one, each suite whose body names a type that the file declares (read from the code, not kept by hand; at most MAX_SUITES a file), and the suites that the changed
+test files declare; Muter runs that one filter for every mutant of every judged file (so a mutant of one file may be caught by the suite of
+another that the same change names). A file with no suite of that name, none that names a type of it, and no changed test file to be judged by is not judged, and the summary says so. At most MAX_FILES files are judged; the rest are named.
 The run stops at the time limit; the summary then names the files it did not judge. Muter is run with `--skip-coverage`, which leaves one build of the package.
 
 The result document (`result.json`) holds the counts and each survivor, so that the runs of many pull requests can be read by the API, not by eye: `judged`, `suites`,
@@ -33,6 +34,8 @@ SOURCE = re.compile(r'^apple/AgencyKit/(Sources/.+\.swift)$')
 TEST_FILE = re.compile(r'^apple/AgencyKit/Tests/.+\.swift$')
 SUITE = re.compile(r'^[ \t]*(?:(?:public|internal|fileprivate|private|final)\s+)*(?:struct|class|enum)\s+(\w+Tests)\b', re.MULTILINE)
 MAX_FILES = 12
+MAX_SUITES = 30
+TYPE = re.compile(r'^[ \t]*(?:(?:public|internal|fileprivate|private|final|open)\s+)*(struct|class|enum|actor|protocol|extension)\s+(\w+)', re.MULTILINE)
 LIMIT_SECONDS = 900
 CAUGHT = 'failed'  # Muter's word for a mutant that made the suite fail
 SURVIVED = 'passed'
@@ -49,10 +52,41 @@ def declared_suites(text: str) -> list[str]:
     return list(dict.fromkeys(SUITE.findall(text)))
 
 
-def plan_of(changed: list[str], declared: dict[str, list[str]]) -> Plan:
-    """What a change is judged by. `declared` maps each test file of the package (a path of the repository) to the suites it declares.
+def declared_types(text: str) -> list[str]:
+    """The types a Swift source declares, in order, each once; the types it extends when it declares none (a file of extensions is exercised by what exercises them).
+    A type that a file only extends is not named when it declares others, since the suites of that type are the ones of the file that declares it."""
+    found = TYPE.findall(text)
+    declared = [name for kind, name in found if kind != 'extension']
+    return list(dict.fromkeys(declared or [name for _, name in found]))
 
-    A changed source is judged by the suite that carries its name and by the suites of the test files the change touches: with neither it has nothing to be judged by."""
+
+def suites_exercising(source: str, tests: dict[str, str]) -> list[str]:
+    """The suites, among those the test files hold, that exercise a Swift source: the ones whose body names a type the source declares, as a whole word.
+
+    A suite's body runs from its declaration to the next suite of the file (or its end), so a helper type between two suites belongs to the first. At most MAX_SUITES
+    are kept, in the order of the paths and of the files, so that the run does not grow with how widely a type is used."""
+    names = declared_types(source)
+    if not names:
+        return []
+    word = re.compile(r'\b(?:' + '|'.join(re.escape(name) for name in names) + r')\b')
+    found: list[str] = []
+    for path in sorted(tests):
+        text = tests[path]
+        starts = list(SUITE.finditer(text))
+        for index, start in enumerate(starts):
+            end = starts[index + 1].start() if index + 1 < len(starts) else len(text)
+            if start.group(1) not in found and word.search(text[start.start():end]):
+                found.append(start.group(1))
+    return found[:MAX_SUITES]
+
+
+def plan_of(changed: list[str], declared: dict[str, list[str]], exercising: dict[str, list[str]] | None = None) -> Plan:
+    """What a change is judged by. `declared` maps each test file of the package (a path of the repository) to the suites it declares; `exercising` maps a source (as
+    in the package) to the suites that exercise it (`suites_exercising`).
+
+    A changed source is judged by the suite that carries its name, the suites that exercise it, and the suites of the test files the change touches: with none it has
+    nothing to be judged by."""
+    exercising = exercising or {}
     known = {suite for suites in declared.values() for suite in suites}
     touched = sorted({suite for path in changed if TEST_FILE.match(path) for suite in declared.get(path, [])})
     suites = set(touched)
@@ -64,13 +98,14 @@ def plan_of(changed: list[str], declared: dict[str, list[str]]) -> Plan:
             continue
         source = match.group(1)
         own = f'{Path(source).stem}Tests'
-        if own not in known and not touched:
-            not_judged.append({'file': source, 'reason': f'no suite named {own}, and no test file changed'})
+        if own not in known and not touched and not exercising.get(source):
+            not_judged.append({'file': source, 'reason': f'no suite named {own}, none that names a type of it, and no test file changed'})
         elif len(files) >= MAX_FILES:
             not_judged.append({'file': source, 'reason': f'over the {MAX_FILES} files a run judges'})
         else:
             files.append(source)
             suites.update([own] if own in known else [])
+            suites.update(exercising.get(source, []))
     return Plan(files, sorted(suites), not_judged)
 
 
@@ -147,9 +182,20 @@ def run_muter(command: list[str], cwd: str, limit: int) -> tuple[int | None, boo
         return None, True
 
 
+def exercising_in(repo: str, changed: list[str]) -> dict[str, list[str]]:
+    """For each changed source of the package that exists in `repo`, the suites of the package's tests that exercise it."""
+    tests = {str(path.relative_to(repo)): path.read_text(encoding='utf-8', errors='replace') for path in sorted((Path(repo) / PACKAGE / 'Tests').rglob('*.swift'))}
+    found: dict[str, list[str]] = {}
+    for path in changed:
+        match = SOURCE.match(path)
+        if match and (Path(repo) / path).is_file():
+            found[match.group(1)] = suites_exercising((Path(repo) / path).read_text(encoding='utf-8', errors='replace'), tests)
+    return found
+
+
 def command_plan(args: argparse.Namespace) -> int:
     changed = [f'{PACKAGE}/{name}' for name in args.source] if args.source else git_changed(args.repo, args.base, args.head)
-    plan = plan_of(changed, declared_in(args.repo))
+    plan = plan_of(changed, declared_in(args.repo), exercising_in(args.repo, changed))
     Path(args.out).write_text(json.dumps(plan._asdict()) + '\n')
     print(f'judged={"true" if plan.files else "false"}')
     return 0
