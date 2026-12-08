@@ -66,20 +66,37 @@ struct KeyAccessControlGuardTests {
         "AgencyKit/Sources/AgencyModel/Devices/DeviceChangeSender.swift",
     ]
 
-    /// The directories of the app's own code that are scanned: the package's sources and the app's shared code.
-    private static let appCode = ["AgencyKit/Sources", "Shared"]
+    /// The source directories of every target of the app, as `project.yml` lists them under each target's `sources`, and the package's own sources: a caller added to any of
+    /// them is seen. A directory that is not listed there is not the app's code.
+    private static func appCode() throws -> [String] {
+        let project = try String(contentsOf: root().appendingPathComponent("project.yml"), encoding: .utf8)
+        var directories = ["AgencyKit/Sources"]
+        var isInSources = false
+        for line in project.split(separator: "\n", omittingEmptySubsequences: false) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed == "sources:" { isInSources = true; continue }
+            guard isInSources, trimmed.hasPrefix("- ") else { isInSources = false; continue }
+            directories.append(String(trimmed.dropFirst(2)))
+        }
+        return Array(Set(directories)).sorted()
+    }
 
-    /// The paths (relative to the apple directory) of the sources of the app that call `signEach`, once for each call.
+    /// The paths (relative to the apple directory) of the sources of the app that call `signEach`, once for each call. Muter's copy of the package (`..._mutated`) is not the app.
     private static func signEachCalls() throws -> [String] {
-        let manager = FileManager.default
         var calls: [String] = []
-        for directory in appCode {
-            for entry in manager.enumerator(atPath: root().appendingPathComponent(directory).path)?.compactMap({ $0 as? String }) ?? [] where entry.hasSuffix(".swift") {
+        for directory in try appCode() {
+            let entries = FileManager.default.enumerator(atPath: root().appendingPathComponent(directory).path)?.compactMap { $0 as? String } ?? []
+            for entry in entries where entry.hasSuffix(".swift") && !entry.contains("_mutated/") {
                 let relative = directory + "/" + entry
-                calls += Array(repeating: relative, count: count(of: ".signEach(", in: try collapsed(relative)))
+                calls += Array(repeating: relative, count: Self.count(of: ".signEach(", in: try collapsed(relative)))
             }
         }
         return calls.sorted()
+    }
+
+    @Test("every target of the app is scanned for the callers of signEach")
+    func signEachScansEveryTarget() throws {
+        #expect(try Self.appCode() == ["AgencyKit/Sources", "App", "Mac", "NotificationService", "Shared", "Widgets"])
     }
 
     @Test("one confirmation signs several texts only for the removal of a device and the rename of one, each across the person's orgs")
