@@ -9,6 +9,7 @@ extension Ja {
         public static let security = "セキュリティ"
         public static let connections = "つながり"
         public static let notifications = "通知"
+        public static let organization = "組織"
         public static let display = "表示"
         public static let input = "入力"
 
@@ -19,6 +20,7 @@ extension Ja {
             case .confirm: Ja.InboxItem.confirmRow
             case .node: "ホームノード"
             case .speed: "ノードの応答速度"
+            case .members: "組織のメンバー"
             case .notice: "通知とウィジェット"
             case .voice: "声で入力"
             }
@@ -31,6 +33,7 @@ extension Ja {
             case .confirm: "決定に署名する前に、確認の画面を出すかどうかです。"
             case .node: "あなた専用の窓口です。チームとのやりとりは、すべてここを通ります。"
             case .speed: "ノードが測った速さと、この画面が測った速さです。"
+            case .members: "あなたが組織の鍵を持つ組織に、だれがいるかを見ます。読むだけです。"
             case .notice: "あなたを待っているリクエストを、知らせる方法です。"
             case .voice: "話した言葉を、入力欄に文字で書き込みます。送るまで、何も送られません。"
             }
