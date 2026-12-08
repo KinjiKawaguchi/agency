@@ -169,7 +169,9 @@ Claim(r, a) ==
     /\ last' = [last EXCEPT ![r][a] = now]
     /\ notices' = IF a = "notify" THEN notices \cup {<<r, now>>} ELSE notices
     /\ claims' = [claims EXCEPT ![r][a] = @ + 1]
-    /\ gapKept' = (gapKept /\ IsPastRuleBound(r, a))
+    \* Written from what the bound says, not through IsPastRuleBound, which guards this step: a change there is then
+    \* seen by OncePerRuleBound instead of being taken for the bound.
+    /\ gapKept' = (gapKept /\ (last[r][a] = NoTime \/ now - last[r][a] >= PerRule))
     /\ \E w \in BOOLEAN: writeId' = [writeId EXCEPT ![r] = IF a = "request" THEN w ELSE writeId[r]]
     /\ took' = [took EXCEPT ![r] = IF a = "request" THEN FALSE ELSE took[r]]
     /\ filings' = [filings EXCEPT ![r] = IF a = "request" THEN 0 ELSE filings[r]]
