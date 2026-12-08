@@ -30,7 +30,7 @@ def job(area: str, conclusion: str = 'success', name: str = 'test') -> dict:
 
 def area_jobs(area: str, conclusion: str = 'success') -> list[dict]:
     """The jobs of pr.yml a run of a train has for an area of main: the models of main are two areas of a pull request (agency#3713)."""
-    return [job(name, conclusion) for name in mr.PR_AREAS_OF.get(area, (area,))]
+    return [{'name': f'{pr_job} / test', 'conclusion': conclusion} for pr_job in mr.PR_JOBS_OF[area]]
 
 
 def train(run_id: int, head: str, conclusion: str | None = 'success', status: str = 'completed', branch: str = 'train/1207-100000-1', event: str = 'pull_request',
