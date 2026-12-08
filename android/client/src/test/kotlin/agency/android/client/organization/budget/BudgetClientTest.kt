@@ -98,7 +98,7 @@ class BudgetClientTest {
                 else -> error("Unexpected route")
             })
         }, release)
-        val budgets = client.organizations().budgets!!
+        val budgets = client.organizations().unitPage.budgets!!
         assertTrue(budgets.team("acme", "app") is BudgetRead.Ready)
         assertTrue(budgets.units("acme") is BudgetRead.Ready)
         assertEquals(listOf("/api/about", "/api/me", "/api/orgs/acme/teams/app/budget", "/api/orgs/acme/budget"), calls)

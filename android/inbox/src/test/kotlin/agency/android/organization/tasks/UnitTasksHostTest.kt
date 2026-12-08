@@ -29,11 +29,11 @@ class UnitTasksHostTest {
             override val organizations = listOf(OrganizationRef("acme", "Acme"))
             override fun chart(org: String) = ChartRead.Ready(agency.android.organization.tasks.chart().copy(units =
                 agency.android.organization.tasks.chart().units.filter { it.id == "app" }.map { it.copy(parent = null) }))
-            override val unitTasks = UnitTasks { org ->
+            private val tasks = UnitTasks { org ->
                 assertEquals("acme", org); reads.incrementAndGet()
                 TasksRead.Ready(emptyAnswer().copy(teams = listOf(TeamTasks("app", emptyList(), listOf(item("1"))))))
             }
-            override val unitStates = object : UnitStates {
+            private val states = object : UnitStates {
                 override fun agents(org: String, team: String): UnitRead<List<AgentState>> {
                     assertEquals("acme", org); assertEquals("app", team)
                     return UnitRead.Ready(emptyList())
@@ -43,6 +43,7 @@ class UnitTasksHostTest {
                     return UnitRead.Ready(ActivityPage("2026-12-04T10:00:00Z", emptyList(), false, "2026-12-04T10:00:00Z"))
                 }
             }
+            override val unitPage = UnitPageReads(states, tasks = tasks)
         }
         compose.setContent { InboxTheme { OrganizationTreeRoute("session", { source }, null, EmptyCoroutineContext) } }
         compose.waitUntil(5000) { compose.onAllNodesWithText("app").fetchSemanticsNodes().isNotEmpty() }
@@ -63,20 +64,21 @@ class UnitTasksHostTest {
             override val isGuest = false
             override val organizations = listOf(OrganizationRef("acme", "Acme"))
             override fun chart(org: String) = ChartRead.Ready(base.copy(units = base.units.filter { it.id == "app" }.map { it.copy(parent = null) }))
-            override val unitTasks = UnitTasks {
+            private val tasks = UnitTasks {
                 TasksRead.Ready(emptyAnswer().copy(teams = listOf(TeamTasks("app",
                     listOf(TaskProject(item("10", "inProgress").copy(title = "Readable screens"), emptyList())), emptyList()))))
             }
-            override val projectProgress = ProjectProgressReads { org ->
+            private val progress = ProjectProgressReads { org ->
                 assertEquals("acme", org); reads.incrementAndGet()
                 ProgressRead.Ready(ProjectsProgress("acme", "2026-11-24T12:00:00Z", listOf(1, 3, 5, 12, 24),
                     listOf(ProjectProgress("app", "10", listOf(1, 0, 2, 0, 0), "2026-11-24T11:00:00Z")), emptyList(), emptyList()))
             }
-            override val unitStates = object : UnitStates {
+            private val states = object : UnitStates {
                 override fun agents(org: String, team: String): UnitRead<List<AgentState>> = UnitRead.Ready(emptyList())
                 override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> =
                     UnitRead.Ready(ActivityPage("2026-12-04T10:00:00Z", emptyList(), false, "2026-12-04T10:00:00Z"))
             }
+            override val unitPage = UnitPageReads(states, tasks = tasks, progress = progress)
         }
         compose.setContent { InboxTheme { OrganizationTreeRoute("session", { source }, null, EmptyCoroutineContext) } }
         compose.waitUntil(5000) { compose.onAllNodesWithText("app").fetchSemanticsNodes().isNotEmpty() }

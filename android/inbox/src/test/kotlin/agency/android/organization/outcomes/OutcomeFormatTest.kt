@@ -23,6 +23,14 @@ class OutcomeFormatTest {
     private fun digitsOf(text: String) = text.filter { it.isDigit() || it == ',' || it == '.' }
     private fun kpi(unit: KpiUnit, currency: String? = null) = OutcomeKpi("k", "K", unit, currency, null)
 
+    @Test fun aCurrencyThatIsNotACodeIsShownWithoutCharactersThatDoNotPrint() {
+        val hidden = kpi(KpiUnit.MONEY, "U\u200BSD")
+        for (shown in listOf(en.value(hidden, 10.0), en.axis(hidden, 10.0), ja.value(hidden, 10.0))) {
+            assertTrue("$shown", shown.none { it == '\u200B' })
+            assertTrue("$shown", shown.contains("U?SD"))
+        }
+    }
+
     @Test fun aFigureIsInItsUnit() {
         assertEquals("¥1,350,000", plainOf(en.value(revenue, 1_350_000.0)))
         assertEquals("41.5%", en.value(activation, 41.5))

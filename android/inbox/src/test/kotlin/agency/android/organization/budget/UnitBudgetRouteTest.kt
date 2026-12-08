@@ -1,5 +1,6 @@
 package agency.android.organization.budget
 
+import agency.android.client.organization.UnitPageReads
 import agency.android.client.node.Failure
 import agency.android.client.organization.budget.*
 import agency.android.client.organization.state.*
@@ -31,7 +32,7 @@ class UnitBudgetRouteTest {
 
     // Reads on the test's own dispatcher, so that a read the clock starts has happened when the count is checked.
     private fun show(unit: String, source: BudgetReads, funding: FundingReads? = null) = compose.setContent {
-        InboxTheme { UnitPageRoute(budgetChart(), unit, states, true, EmptyCoroutineContext, budgets = source, funding = funding, onBack = {}) }
+        InboxTheme { UnitPageRoute(budgetChart(), unit, UnitPageReads(states, budgets = source, funding = funding), true, EmptyCoroutineContext, onBack = {}) }
     }
     private fun tick(millis: Long) { compose.mainClock.advanceTimeBy(millis); compose.waitForIdle() }
     // A click is drawn before the clock moves, so that the reads it starts or stops are the ones the clock then runs.

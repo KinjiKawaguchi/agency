@@ -1,0 +1,126 @@
+package agency.android.app.admission.browser
+
+import agency.android.app.FakeNode
+import agency.android.app.admission.*
+import agency.android.app.admission.credentials.*
+import agency.android.client.node.*
+import agency.android.client.organization.*
+import agency.android.client.organization.budget.*
+import agency.android.client.organization.outcomes.*
+import agency.android.client.organization.progress.*
+import agency.android.client.organization.state.*
+import agency.android.client.organization.tasks.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.*
+import org.junit.Test
+
+/**
+ * Every read a unit page asks of its home node goes through the one boundary of the admission it was taken from. A read added to
+ * [UnitPageReads] that the admission does not wrap fails here, whichever read it is.
+ */
+class AdmittedUnitPageTest {
+    @Test fun everyReadOfTheCarrierIsAnAdmittedOne() {
+        val page = Fixture().active.organizations().unitPage!!
+        val members = UnitPageReads::class.java.declaredFields.filter { !it.isSynthetic }
+        assertEquals(6, members.size)
+        for (member in members) {
+            member.isAccessible = true
+            val read = member.get(page)
+            assertNotNull("${member.name} is not given by the fixture", read)
+            assertTrue("${member.name} is ${read.javaClass.name}", read.javaClass.simpleName.startsWith("Admitted"))
+        }
+    }
+
+    @Test fun aReaderTakenBeforeAReplacementOrADisconnectHandsOutNoCarrier() {
+        for (disconnect in listOf(true, false)) {
+            val f = Fixture()
+            val stale = f.active.organizations()
+            if (disconnect) f.lifecycle.forget(f.address) else f.active.restore(f.node())
+            assertEquals(Failure.NOT_ADMITTED, assertThrows(NodeFailure::class.java) { stale.unitPage }.reason)
+            assertEquals(0, f.calls)
+        }
+    }
+
+    @Test fun everyReadStopsOnceItsDelegateIsReplacedAndNeverReachesItsSource() {
+        val f = Fixture()
+        val page = f.active.organizations().unitPage!!
+        f.active.restore(f.node())
+        for ((name, ask) in asks(page)) assertEquals(name, Failure.NOT_ADMITTED, reasonOf(ask()))
+        assertEquals(0, f.calls)
+    }
+
+    @Test fun everyReadReachesItsSourceUnderTheSameAdmission() {
+        val f = Fixture()
+        val page = f.active.organizations().unitPage!!
+        val asked = asks(page)
+        for ((name, ask) in asked) assertNull(name, reasonOf(ask()))
+        assertEquals(asked.size, f.calls)
+        assertFalse(f.active.needsSignIn())
+    }
+
+    @Test fun everyReadEndsTheAdmissionWhenItsSourceSaysTheSignInEnded() {
+        for (index in 0 until 8) {
+            val f = Fixture(); f.reason = Failure.NOT_ADMITTED
+            val (name, ask) = asks(f.active.organizations().unitPage!!)[index]
+            assertEquals(name, Failure.NOT_ADMITTED, reasonOf(ask()))
+            assertTrue(name, f.active.needsSignIn())
+        }
+    }
+
+    private fun asks(page: UnitPageReads): List<Pair<String, () -> Any>> = listOf(
+        "states.agents" to { page.states.agents("acme", "app") },
+        "states.activity" to { page.states.activity("acme", "app", "2026-12-04T10:00:00Z") },
+        "tasks" to { page.tasks!!.read("acme") },
+        "progress" to { page.progress!!.read("acme") },
+        "budgets.team" to { page.budgets!!.team("acme", "app") },
+        "budgets.units" to { page.budgets!!.units("acme") },
+        "funding" to { page.funding!!.org("acme") },
+        "outcomes" to { page.outcomes!!.org("acme", 90) })
+
+    private fun reasonOf(answer: Any): Failure? = when (answer) {
+        is UnitRead.Failed -> answer.reason
+        is TasksRead.Failed -> answer.reason
+        is ProgressRead.Failed -> answer.reason
+        is BudgetRead.Failed -> answer.reason
+        is OutcomesRead.Failed -> answer.reason
+        else -> null
+    }
+
+    private class Fixture {
+        val address = NodeAddress.parse("https://example.test")
+        val lifecycle = CredentialLifecycle(MemoryCredentials())
+        val active = AdmittedHomeNode(lifecycle.begin(address), lifecycle, "alice")
+        var calls = 0
+        var reason: Failure? = null
+        init { active.install(node(), KeptCredential(address, "alice", "fixture.token")) }
+        fun node(): HomeNode = object : HomeNode by FakeNode(), OrganizationHomeNode {
+            override val organizationSession = MutableStateFlow<Any>(Any())
+            override fun organizations() = object : Organizations {
+                override val account = "alice"
+                override val isGuest = false
+                override val organizations = listOf(OrganizationRef("acme", "Acme"))
+                override fun chart(org: String) = ChartRead.Unsupported
+                override val unitPage = UnitPageReads(
+                    states = object : UnitStates {
+                        override fun agents(org: String, team: String) = unit(org, team)
+                        override fun activity(org: String, team: String, since: String) = unit(org, team)
+                    },
+                    tasks = UnitTasks { asked(it); reason?.let { TasksRead.Failed(it) } ?: TasksRead.Denied },
+                    progress = ProjectProgressReads { asked(it); reason?.let { ProgressRead.Failed(it) } ?: ProgressRead.Denied },
+                    budgets = object : BudgetReads {
+                        override fun team(org: String, team: String) = budget<TeamBudget>(org, team)
+                        override fun units(org: String) = budget<UnitBudgets>(org)
+                    },
+                    funding = FundingReads { budget<BudgetFunding>(it) },
+                    outcomes = OutcomesReads { org, days -> asked(org); assertEquals(90, days); reason?.let { OutcomesRead.Failed(it) } ?: OutcomesRead.Denied })
+
+                /** A read reaches its source with the org (and team) it was asked for. */
+                private fun asked(org: String, team: String? = null) { calls++; assertEquals("acme", org); team?.let { assertEquals("app", it) } }
+                private fun unit(org: String, team: String): UnitRead<Nothing> { asked(org, team); return reason?.let { UnitRead.Failed(it) } ?: UnitRead.Denied }
+                private fun <T> budget(org: String, team: String? = null): BudgetRead<T> {
+                    asked(org, team); return reason?.let { BudgetRead.Failed(it) } ?: BudgetRead.Denied
+                }
+            }
+        }
+    }
+}
