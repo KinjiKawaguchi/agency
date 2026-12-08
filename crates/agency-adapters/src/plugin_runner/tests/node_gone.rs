@@ -6,19 +6,54 @@ use std::process::{Child, Command, Stdio};
 
 /// Set on the copy of the test binary that plays the node: where it writes what it started.
 const WRITES_TO: &str = "AGENCY_TEST_NODE_WRITES_TO";
-/// Set when the command stops its reaper once it has started.
-const STOPS_ITS_REAPER: &str = "AGENCY_TEST_COMMAND_STOPS_ITS_REAPER";
+/// Set when the command stops its reaper: `before` the node ends, or `after`.
+const STOPS: &str = "AGENCY_TEST_COMMAND_STOPS_ITS_REAPER";
 
-/// How long what the node started may outlive it: the reaper looks for its node once a second, then gives the
-/// command's group its grace; the rest is a margin for a loaded machine.
+/// How long what the node started may outlive it: the reaper looks for its node at least once a second, and with the
+/// node gone it ends the command's group at once, with no grace; the rest is a margin for a loaded machine.
 const GONE_WITHIN: Duration = Duration::from_secs(10);
 /// How long the node may take to start its command.
 const STARTS_WITHIN: Duration = Duration::from_secs(30);
 
-/// The command: a child in its group that ignores TERM, so that only the reaper's KILL after the grace ends it, then
-/// the numbers of the child, the command and the reaper (its parent).
-const STARTS: &str = "(trap '' TERM; exec sleep 300) </dev/null >/dev/null 2>&1 &\n\
-    echo \"$! $$ $PPID\" > started.tmp\nmv started.tmp started\n";
+/// The command's child, in its group: it ignores TERM, so that only a KILL ends it.
+const CHILD: &str = "trap '' TERM; exec sleep 300";
+/// A child as `CHILD` that stops the reaper a moment after the node is gone (the reaper's parent is then another). In
+/// the child, `$PPID` is the reaper's number, as in the command.
+const CHILD_STOPPING_LATE: &str = "trap '' TERM; read -r _ _ _ node _ < /proc/$PPID/stat; parent=$node; \
+    while [ \"$parent\" = \"$node\" ]; do sleep 0.01; read -r _ _ _ parent _ < /proc/$PPID/stat; done; \
+    sleep 0.3; kill -STOP $PPID; exec sleep 300";
+
+/// When the reaper is stopped, against the node's end.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Stop {
+    Never,
+    /// By the command, while the node is there.
+    Before,
+    /// By the test, just before it kills the node.
+    At,
+    /// By the command's child, a moment after the node is gone; the command and the child ignore TERM.
+    After,
+}
+
+impl Stop {
+    /// The value of `STOPS` for the node, where the command does the stopping.
+    fn word(self) -> Option<&'static str> {
+        match self {
+            Self::Before => Some("before"),
+            Self::After => Some("after"),
+            Self::Never | Self::At => None,
+        }
+    }
+}
+
+/// The command: starts `child`, writes the numbers of the child, the command and the reaper (its parent), then runs
+/// `then` and sleeps.
+fn command_script(child: &str, then: &str) -> String {
+    format!(
+        "({child}) </dev/null >/dev/null 2>&1 &\n\
+         echo \"$! $$ $PPID\" > started.tmp\nmv started.tmp started\n{then}exec sleep 300\n"
+    )
+}
 /// What each number written by the node stands for, in its order.
 const STARTED: [&str; 4] = [
     "the command's child",
@@ -46,6 +81,13 @@ impl Process {
     fn is_running(self) -> bool {
         stat_of(self.pid)
             .is_some_and(|(state, start)| start == self.start && state != 'Z' && state != 'X')
+    }
+
+    fn stopped(self) {
+        if self.is_running() {
+            // SAFETY: signals the process this one was, checked just above.
+            unsafe { libc::kill(self.pid, libc::SIGSTOP) };
+        }
     }
 
     /// Whether it is the same process, stopped by a signal.
@@ -89,13 +131,13 @@ fn this_binary(test: &str, variables: &[(&str, &Path)]) -> Command {
     command
 }
 
-/// Starts the node, kills it once its command runs, and gives the names of what it started
-/// that is still running `GONE_WITHIN` after; it kills those before it returns.
-fn left_after_the_node(stops_its_reaper: bool) -> Vec<&'static str> {
+/// Starts the node, has its reaper stopped as `stop` says, kills the node once its command runs, and gives the names
+/// of what it started that is still running `GONE_WITHIN` after; it kills those before it returns.
+fn left_after_the_node(stop: Stop) -> Vec<&'static str> {
     let place = tempfile::tempdir().unwrap();
     let mut variables = vec![(WRITES_TO, place.path()), ("TMPDIR", place.path())];
-    if stops_its_reaper {
-        variables.push((STOPS_ITS_REAPER, place.path()));
+    if let Some(word) = stop.word() {
+        variables.push((STOPS, Path::new(word)));
     }
     let mut first = this_binary(NODE_TEST, &variables).spawn().unwrap();
     let Some(processes) = started(&place.path().join("started"), &mut first) else {
@@ -103,10 +145,13 @@ fn left_after_the_node(stops_its_reaper: bool) -> Vec<&'static str> {
     };
     // The case is a reaper its command stopped while the node was there: the node ends only once the reaper is stopped,
     // however late the command gets to it after writing what it started.
-    if stops_its_reaper && !stopped_soon(processes[2]) {
+    if stop == Stop::Before && !stopped_soon(processes[2]) {
         processes.iter().for_each(|process| process.killed());
         ended_first(&mut first);
         panic!("the command did not stop its reaper within {STARTS_WITHIN:?}");
+    }
+    if stop == Stop::At {
+        processes[2].stopped();
     }
     processes[3].killed();
     let ended = Instant::now();
@@ -168,7 +213,7 @@ fn ended_first(first: &mut Child) {
 
 #[test]
 fn a_command_ends_with_its_child_and_its_reaper_when_the_node_is_gone() {
-    let left = left_after_the_node(false);
+    let left = left_after_the_node(Stop::Never);
     assert!(
         left.is_empty(),
         "running {GONE_WITHIN:?} after the node was gone: {left:?}"
@@ -178,11 +223,34 @@ fn a_command_ends_with_its_child_and_its_reaper_when_the_node_is_gone() {
 /// The kernel continues the reaper when its node ends (the reaper's parent-death signal is CONT).
 #[test]
 fn a_command_that_stopped_its_reaper_ends_with_it_when_the_node_is_gone() {
-    let left = left_after_the_node(true);
+    let left = left_after_the_node(Stop::Before);
     assert!(
         left.is_empty(),
         "running {GONE_WITHIN:?} after the node was gone: {left:?}"
     );
+}
+
+/// The reaper is stopped and the node killed one right after the other.
+#[test]
+fn a_reaper_stopped_as_the_node_ends_still_ends_the_command() {
+    let left = left_after_the_node(Stop::At);
+    assert!(
+        left.is_empty(),
+        "running {GONE_WITHIN:?} after the node was gone: {left:?}"
+    );
+}
+
+/// Ending what the command started does not wait for it once the node is gone, so a child that would stop the reaper a
+/// moment later is already gone. Three runs, since the reaper also looks for its node once a second by itself.
+#[test]
+fn a_child_that_would_stop_the_reaper_after_the_node_is_gone_ends_first() {
+    for run in 1..=3 {
+        let left = left_after_the_node(Stop::After);
+        assert!(
+            left.is_empty(),
+            "run {run}: running {GONE_WITHIN:?} after the node was gone: {left:?}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -191,10 +259,11 @@ async fn the_node_whose_command_outlives_it() {
     let out = std::env::var_os(WRITES_TO)
         .map(PathBuf::from)
         .expect("run it through the tests above");
-    let script = if std::env::var_os(STOPS_ITS_REAPER).is_some() {
-        format!("{STARTS}kill -STOP $PPID\nexec sleep 300\n")
-    } else {
-        format!("{STARTS}exec sleep 300\n")
+    let script = match std::env::var(STOPS).as_deref() {
+        Ok("before") => command_script(CHILD, "kill -STOP $PPID\n"),
+        // The command ignores TERM too, so that a grace given to it would last its whole length.
+        Ok("after") => command_script(CHILD_STOPPING_LATE, "trap '' TERM\n"),
+        _ => command_script(CHILD, ""),
     };
     let bench = bench();
     let plugin = bench
