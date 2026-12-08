@@ -65,12 +65,16 @@ pub struct PluginList {
     pub plugins: Vec<PluginEntry>,
 }
 
-/// What a broken rule does. Only `mark` is in this version: `notify` and `request` are reserved, and refused.
+/// What a broken rule does: `mark` marks its unit in the org tree, `notify` tells the owner and `request` files a
+/// request of the node's own (see "When a rule breaks"). A node takes `notify` and `request` only once it lists
+/// `ruleActions`, and refuses them (400) before.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum OnBroken {
     Mark,
+    Notify,
+    Request,
 }
 
 /// The owner's limit of a rule, in the rule's unit.
