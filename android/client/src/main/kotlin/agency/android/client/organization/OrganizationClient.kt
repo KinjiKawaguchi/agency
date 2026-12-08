@@ -17,7 +17,7 @@ class OrganizationClient internal constructor(capabilities: Set<String>, viewer:
         outcomes = agency.android.client.organization.outcomes.OutcomesClient(viewer, get))
     override val account = viewer.account.id
     override val isGuest = viewer.isGuest
-    override val organizations = viewer.orgs.map { OrganizationRef(pathId(it.id), shownLabel(it.label)) }
+    override val organizations = viewer.orgs.map { OrganizationRef(pathId(it.id), shownLabel(it.label), it.isRoot) }
     private val allowed = !viewer.isGuest
     private val supported = "orgChart" in capabilities
     private val refused = AtomicReference(emptySet<String>())
