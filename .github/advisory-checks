@@ -10,7 +10,6 @@
 pr-changes
 pick-advisory
 area-mutation-rust / mutation-rust
-area-mutation-python / mutation-python
 area-macos / test
 area-desktop-mutants / mutants
 renovate-go
