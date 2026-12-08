@@ -62,6 +62,12 @@ pub enum Access<'a> {
     Available(&'a ConversationList),
 }
 
+/// The failures that say the account has no talk: 404, and a refusal of the account. A sign-in the node did not take
+/// (401) is not one.
+fn is_none_for_the_account(error: Error) -> bool {
+    matches!(error, Error::Rejected(404) | Error::NotAdmitted)
+}
+
 /// What a complete read said: the node has talk or it has none.
 #[derive(Clone, Debug)]
 enum Answer {
@@ -142,6 +148,13 @@ impl Talk {
                 ..self.clone()
             },
             Err(error) => Self {
+                // A refusal of the account (403) or a node without the route (404) says there is no talk for it: the
+                // list read before is gone, not hidden, so that a later read that fails otherwise cannot bring it back.
+                answer: if is_none_for_the_account(error) {
+                    Some(Arc::new(Answer::NotOffered))
+                } else {
+                    self.answer.clone()
+                },
                 status: ReadStatus::Failed(error),
                 pending: None,
                 ..self.clone()
@@ -154,10 +167,7 @@ impl Talk {
     /// after an earlier answer keeps that answer, with the status saying so; that includes a sign-in the node did not
     /// take (401), which the page that read it tells the app to mend.
     pub fn access(&self) -> Access<'_> {
-        if matches!(
-            self.status,
-            ReadStatus::Failed(Error::Rejected(404) | Error::NotAdmitted)
-        ) {
+        if matches!(self.status, ReadStatus::Failed(error) if is_none_for_the_account(error)) {
             return Access::None;
         }
         match (self.answer.as_deref(), self.status) {

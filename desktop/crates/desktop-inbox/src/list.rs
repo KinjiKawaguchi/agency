@@ -11,7 +11,8 @@ pub enum Failure {
     Unreachable,
     /// The node answered and refused the read, including an app it does not admit.
     Refused,
-    /// Anything else: an answer that cannot be read or is too large, a redirect, a node error.
+    /// Anything else: an answer that cannot be read or is too large, a redirect or a sign-in the node did not take (the
+    /// app starts the sign-in again, and no word says "refused" of it), a node error.
     Other,
     /// The app or the node is too old: the startup notice says so, not the list.
     UpdateApp,
@@ -22,12 +23,13 @@ impl From<Error> for Failure {
     fn from(error: Error) -> Self {
         match error {
             Error::Transport => Self::Unreachable,
-            Error::NotAdmitted | Error::SignInNotTaken => Self::Refused,
+            Error::NotAdmitted => Self::Refused,
             Error::Rejected(status) if (400..500).contains(&status) => Self::Refused,
             Error::UpdateApp => Self::UpdateApp,
             Error::UpdateNode => Self::UpdateNode,
             Error::Rejected(_)
             | Error::Redirect
+            | Error::SignInNotTaken
             | Error::WrongAccount
             | Error::InvalidResponse
             | Error::ResponseTooLarge

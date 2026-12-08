@@ -34,7 +34,7 @@ fn a_failed_first_read_is_unknown_told_by_its_kind_and_a_404_or_a_refusal_is_non
     for (error, failure) in [
         (Error::Transport, Failure::Unreachable),
         (Error::Rejected(409), Failure::Refused),
-        (Error::SignInNotTaken, Failure::Refused),
+        (Error::SignInNotTaken, Failure::Other),
         (Error::InvalidResponse, Failure::Other),
     ] {
         let (talk, refresh) = Talk::new(account()).begin_refresh();
@@ -209,4 +209,33 @@ fn a_count_sent_for_one_account_is_never_put_into_another_accounts_list() {
         sent_by_alice,
         "a Talk started again for the same account is another"
     );
+}
+
+#[test]
+fn a_list_the_account_was_refused_is_gone_and_no_later_read_brings_it_back() {
+    for error in [Error::NotAdmitted, Error::Rejected(404)] {
+        let talk = offered(
+            &Talk::new(account()),
+            vec![agent("acme", "app", "App", "lead", "Lead")],
+        );
+        let (talk, refresh) = talk.begin_refresh();
+        let talk = talk.finish_refresh(&refresh, Err(error));
+        assert!(matches!(talk.access(), Access::None), "{error:?}");
+        let (reading, refresh) = talk.begin_refresh();
+        assert!(
+            matches!(reading.access(), Access::None),
+            "{error:?}: a read under way does not show the list again"
+        );
+        let failed = reading.finish_refresh(&refresh, Err(Error::Transport));
+        assert!(
+            matches!(failed.access(), Access::None),
+            "{error:?}: a later failure of another kind does not either"
+        );
+        let (reading, refresh) = failed.begin_refresh();
+        let back = reading.finish_refresh(&refresh, Ok(Some(list(vec![]))));
+        assert!(
+            matches!(back.access(), Access::Available(_)),
+            "{error:?}: a list read again is shown"
+        );
+    }
 }
