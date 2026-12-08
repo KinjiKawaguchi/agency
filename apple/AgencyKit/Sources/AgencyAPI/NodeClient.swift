@@ -435,7 +435,7 @@ public actor NodeClient {
         try decode(try await send(HTTPRequest(method: "GET", path: path)))
     }
 
-    func write<Answer: Decodable>(_ method: String, _ path: String, body: Data) async throws -> Answer {
+    func write<Answer: Decodable>(_ method: String, _ path: String, body: Data?) async throws -> Answer {
         try decode(try await writeResponse(method, path, body: body))
     }
 

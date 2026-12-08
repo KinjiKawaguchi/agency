@@ -48,6 +48,7 @@ final class NativeSession {
     let nodeSpeed: NodeSpeedStore
     let orgPeople: OrgPeopleStore
     let orgHistory: OrgHistoryStore
+    let pluginsSettings: PluginsSettingsStore
     /// The org chart: every org under the account, as the tree of units draws it, with what each team's view says its members are doing.
     let orgChart: OrgChartStore
     /// What the page of a unit draws its tabs from: the owner's tickets (read from the node at each refresh, and nothing of them kept on the device), the owner's numbers for what each
@@ -155,6 +156,7 @@ final class NativeSession {
         nodeSpeed = NodeSpeedStore(source: client)
         orgPeople = OrgPeopleStore(source: client)
         orgHistory = OrgHistoryStore(source: client)
+        pluginsSettings = PluginsSettingsStore(source: client)
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         unitPage = UnitPageKit(
             tickets: TicketsStore(source: client, signer: decisionSigner, outbox: outbox, progress: ProjectsProgressStore(source: client)),
