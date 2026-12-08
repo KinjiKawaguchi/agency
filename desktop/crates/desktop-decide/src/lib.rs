@@ -14,6 +14,7 @@ mod keys;
 mod message;
 mod prepare;
 mod provider;
+mod qualification;
 mod qualify;
 mod request;
 
@@ -25,5 +26,8 @@ pub use message::{
 };
 pub use prepare::{NotPrepared, Prepared, prepare};
 pub use provider::{Outcome, Provider, SignRequest};
+pub use qualification::{
+    Check, Finding, KeyUnderTest, Record, Verdict, Versions, run as run_qualification, write_record,
+};
 pub use qualify::{KeyPolicy, ProviderKind, Qualified, Refusal, approved_custody, qualify};
 pub use request::{Confirmation, Decidable, Draft, ExplanationKey, SendKind, Signer};
