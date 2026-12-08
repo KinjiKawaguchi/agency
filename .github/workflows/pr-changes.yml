@@ -26,6 +26,10 @@ jobs:
     timeout-minutes: 20
     # The report check is advisory in the ruleset and merge daemon; findings remain visible.
     continue-on-error: true
+    # Whether this event changes something the report reads: the one place the steps take it from. The concurrency group above cannot read a job's
+    # values and has the same condition, turned over, as its own text; scripts/test/test_edit_events.py holds the two the same.
+    env:
+      REPORT_READS_IT: ${{ !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !(startsWith(github.event.label.name, 'area:') || github.event.label.name == 'reversal:intended'))) }}
     steps:
       - continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,11 +37,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test the report
-        if: ${{ !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !(startsWith(github.event.label.name, 'area:') || github.event.label.name == 'reversal:intended'))) }}
+        if: ${{ env.REPORT_READS_IT == 'true' }}
         continue-on-error: true
         run: python3 -m unittest discover -s scripts/test -p 'test_pr_changes.py'
       - name: Nothing this report reads changed, and it is not run again; the result is the earlier one
-        if: ${{ (github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !(startsWith(github.event.label.name, 'area:') || github.event.label.name == 'reversal:intended')) }}
+        if: ${{ env.REPORT_READS_IT != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -46,7 +50,7 @@ jobs:
           CHECK: pr-changes
         run: python3 -I -B scripts/ci/pr_result.py mirror
       - name: Report recent reversals and unlabelled areas
-        if: ${{ always() && !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !(startsWith(github.event.label.name, 'area:') || github.event.label.name == 'reversal:intended'))) }}
+        if: ${{ always() && env.REPORT_READS_IT == 'true' }}
         # A reversal the pull request marks as intended is named with who marked it: the sender of this event when it is that label's, else the last one
         # who added it. An answer that cannot be read leaves the name out; the mark holds all the same.
         env:
