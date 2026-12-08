@@ -13,7 +13,7 @@ use gpui_component::{ActiveTheme, Selectable, button::*};
 #[cfg(test)]
 mod tests;
 
-const RAIL_WIDTH: f32 = 96.;
+const RAIL_WIDTH: f32 = 128.;
 
 pub struct FrameView {
     page: Page,
