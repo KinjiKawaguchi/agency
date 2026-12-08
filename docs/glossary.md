@@ -266,7 +266,7 @@ Members and people 人, agents 体, units つ, requests, conversations and progr
 | main が赤 | main の CI の失敗 | |
 | chat, DM, secretary, assistant (for an agent one talks to); チャット, 秘書 | conversation (会話), message (メッセージ), agent (エージェント) | Any agent is talked to the same way, and none has a role of its own for it; Agency carries the words and does not stand in between. |
 | 全体の状況; 成果の指標; 参加者と仕事 | チームの状況; KPI; メンバーの作業状況 | The menu names (see above). 決めること, 履歴 and あなた宛てのリクエスト as menu names are インボックス, 組織の変更履歴 and 費用; they are plain words, so the check leaves them to review. |
-| extension, add-on, integration, module; アドオン; 拡張; 拡張機能; app, アプリ, for a plugin | plugin (プラグイン) | One word for what the owner puts on and takes off the node (入れる, 外す) and attaches to a unit (足す) and detaches from it (外す too: the owner's mock says 外す for both, and the screen it stands on says which). An app is the program on a phone; a connector enters one number of a KPI. |
+| extension, add-on, integration, module; アドオン; 拡張; 拡張機能; app, アプリ, for a plugin | plugin (プラグイン) | One word for what the owner puts on the node (入れる), takes out of where it was put (外す: off the node in the settings, off a unit on the unit page; the screen says which), and attaches to a unit (足す). 止める is not used for plugins. An app is the program on a phone; a connector enters one number of a KPI. |
 | violation, failure, alert, for a broken rule; 違反, 失敗, 警告, アラート; ルール, for a plugin's rule | broken rule (守れていない決まり); 「決まりを守れていません」 | A rule is kept or not kept; nothing about it is an error of the unit or of the node. |
 
 "Host" is also fine as the verb of a node that runs a team's runtime (a *hosted team*), and in the `Host` header.
