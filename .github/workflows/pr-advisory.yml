@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}
+      apple-mutants: ${{ steps.pick.outputs.apple-mutants }}
       mutation: ${{ steps.pick.outputs.mutation }}
       mutation-kotlin: ${{ steps.pick.outputs.mutation-kotlin }}
       macos: ${{ steps.pick.outputs.macos }}
@@ -51,6 +52,12 @@ jobs:
     needs: pick-advisory
     if: needs.pick-advisory.outputs.desktop-mutants == 'true'
     uses: ./.github/workflows/desktop-mutants.yml
+
+  # The Swift files of the Apple package that the change touches, put wrong by Muter on a Mac (apple-mutants.yml).
+  area-apple-mutants:
+    needs: pick-advisory
+    if: needs.pick-advisory.outputs.apple-mutants == 'true'
+    uses: ./.github/workflows/apple-mutants.yml
 
   # The mutants a pull request runs are the ones that take minutes: the plan (how many mutants its Rust lines make), the protocol crate that has a workspace of its own, and the
   # Python scripts. The shards of the Rust crates and the web client's mutants are not run for a pull request any more (agency#3083): three runners cannot serve them in the time of a pull request. The workflows skip a train branch themselves, and a red one is read by whoever reads the checks.

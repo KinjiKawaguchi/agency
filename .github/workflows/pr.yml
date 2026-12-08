@@ -40,6 +40,21 @@ jobs:
   # run is for (GITHUB_SHA), which is also where this file comes from. The tip of the default branch now can be newer than the file, and a script
   # that reads outputs the file does not declare fails every run that was made before it. The base commit of the pull request is only where the
   # diff starts: it can predate the picker.
+  # A test of one area that reads a file of another runs when that file changes only if the file's rule in scripts/ci/pick-checks.py gives the test's
+  # area too (ReadsAcrossAreasTest of scripts/test/test_pick_checks.py). That check reads every test of the repository and takes seconds, so it runs for
+  # every pull request and not only when the scripts change: the pull request that adds such a read without the rule fails, not a later one (agency#3685).
+  # It is no area: pr-result judges it as one of its jobs, and the push to main runs it with the other tests of the scripts (area-repo).
+  cross-area-reads:
+    if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every test that reads a file of another area runs when that file changes
+        run: python3 -I -B -m unittest discover -s scripts/test -p test_pick_checks.py -k ReadsAcrossAreasTest
+
   changes:
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
@@ -186,7 +201,7 @@ jobs:
   # for, not the tip now: this file and the scripts are then always of one moment, however many changes to either landed since the run began, and
   # a run that is run again judges as it did.
   pr-result:
-    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla, area-mutation-python]
+    needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla, area-mutation-python]
     if: always()
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     # An edit waits up to 15 minutes for the run it follows (pr_result.py mirror); a run that judges takes seconds.

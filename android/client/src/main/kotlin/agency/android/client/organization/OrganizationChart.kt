@@ -20,7 +20,7 @@ data class ChartRuntimeLead(val name: String, val party: String?)
 data class ChartMember(val id: String, val label: String, val kind: ChartMemberKind, val role: String?,
     val unit: String?, val reportsTo: String?, val heads: List<String>, val team: String?)
 enum class ChartMemberKind { PERSON, AGENT }
-data class OrganizationRef(val id: String, val label: String)
+data class OrganizationRef(val id: String, val label: String, val isRoot: Boolean? = null)
 
 /** A response outcome, not a loading state. An empty chart exists only inside Ready. */
 sealed interface ChartRead {

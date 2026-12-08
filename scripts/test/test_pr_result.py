@@ -269,7 +269,8 @@ class PrYml(unittest.TestCase):
     def test_no_area_job_is_missing_from_the_script_or_from_what_pr_result_waits_for(self) -> None:
         area_jobs = {name for name in self.jobs if name.startswith('area-')}
         self.assertEqual(area_jobs, RESULT.JUDGED_JOBS, 'the areas that report beside it are not in this run: they would hold it open')
-        self.assertEqual(set(self.jobs['pr-result']['needs']), {'changes'} | RESULT.JUDGED_JOBS, 'it waits for what it judges and for nothing else')
+        # cross-area-reads is no area: it runs for every change, and the verdict fails it as a job the script does not know that did not pass (agency#3685).
+        self.assertEqual(set(self.jobs['pr-result']['needs']), {'changes', 'cross-area-reads'} | RESULT.JUDGED_JOBS, 'it waits for what it judges and for nothing else')
 
     def test_every_workflow_the_entry_calls_can_be_called(self) -> None:
         for name, job in self.jobs.items():
