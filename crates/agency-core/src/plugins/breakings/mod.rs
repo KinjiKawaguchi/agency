@@ -146,9 +146,10 @@ pub struct FiledRequest {
 }
 
 impl FiledRequest {
-    /// Whether it was filed before `at`: a view read at `at` can say it no longer waits.
+    /// Whether it was filed before the second of `at`, at the record's precision: only then can a view read at `at` say
+    /// it no longer waits. A request filed within that second may have been filed after the read, and is kept.
     pub fn filed_at_before(&self, at: OffsetDateTime) -> bool {
-        time(&self.filed_at, at) < at
+        time(&self.filed_at, at) < time(&stamp(at), at)
     }
 }
 

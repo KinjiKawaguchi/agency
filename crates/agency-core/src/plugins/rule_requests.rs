@@ -4,8 +4,8 @@
 //! settled under the lock again, so a runtime that takes 20 seconds holds up no read of another rule. What is decided
 //! at each step is a pure step of `breakings`; this module makes the calls and writes the log lines.
 use super::breakings::{
-    due, is_past_resend, kept_call, outcome_of, Action, CallMade, Outcome, RequestCall,
-    RequestWords, RuleBreakings, RuleOf, Said, Step, BOUNDS,
+    due, is_past_resend, kept_call, outcome_of, Action, CallMade, FiledRequest, Outcome,
+    RequestCall, RequestWords, RuleBreakings, RuleOf, Said, Step, BOUNDS,
 };
 use crate::config::HostedTeam;
 use crate::error::Result;
@@ -39,9 +39,9 @@ pub(super) async fn act(node: &Node) -> Result<()> {
         };
         let kept = record
             .clone()
-            .let_go(|one| one.filed_at_before(read_at) && !waiting.waits(&one.id));
+            .let_go(|one| one.filed_at_before(read_at) && !waiting.waits(one));
         save_changed(node, &record, &kept)?;
-        let due = due(&kept, node.now(), |one| waiting.waits(&one.id), BOUNDS);
+        let due = due(&kept, node.now(), |one| waiting.waits(one), BOUNDS);
         due.into_iter()
             .filter(|one| one.action == Action::Request)
             .map(|one| one.rule)
@@ -53,22 +53,25 @@ pub(super) async fn act(node: &Node) -> Result<()> {
     close_ended(node).await
 }
 
-/// The ids of the node's requests that still wait for the owner, by the views of their teams. A team whose view cannot be
-/// read, or that this node no longer runs, has its requests counted as waiting: a bound never takes an unknown for room.
+/// What the views of the node's teams said in one act: the teams whose view was read, and the requests each listed. A
+/// request waits unless its own team's view was read and does not list it: a team whose view cannot be read, that this
+/// node no longer runs, or that was not in the snapshot this act read (a request filed by another act meanwhile) keeps
+/// its requests waiting, since a bound never takes an unknown for room.
 struct Waiting {
-    unknown: BTreeSet<String>,
-    listed: BTreeSet<String>,
+    read: BTreeSet<(Id, Id)>,
+    listed: BTreeSet<(Id, Id, String)>,
 }
 
 impl Waiting {
-    fn waits(&self, id: &str) -> bool {
-        self.listed.contains(id) || self.unknown.contains(id)
+    fn waits(&self, one: &FiledRequest) -> bool {
+        let team = (one.rule.org.clone(), one.rule.unit.clone());
+        !self.read.contains(&team) || self.listed.contains(&(team.0, team.1, one.id.clone()))
     }
 }
 
 async fn waiting(node: &Node, record: &RuleBreakings) -> Waiting {
     let mut found = Waiting {
-        unknown: BTreeSet::new(),
+        read: BTreeSet::new(),
         listed: BTreeSet::new(),
     };
     let teams: BTreeSet<(Id, Id)> = record
@@ -77,21 +80,18 @@ async fn waiting(node: &Node, record: &RuleBreakings) -> Waiting {
         .map(|one| (one.rule.org.clone(), one.rule.unit.clone()))
         .collect();
     for (org, unit) in teams {
-        let ids = record
-            .requests
-            .iter()
-            .filter(|one| one.rule.org == org && one.rule.unit == unit)
-            .map(|one| one.id.clone());
-        let view = match node.hosted(&org, &unit) {
-            Some(team) => node.runtime().view(&team).await.ok(),
-            None => None,
+        let Some(team) = node.hosted(&org, &unit) else {
+            continue;
         };
-        match view {
-            Some(view) => found
-                .listed
-                .extend(view.requests.into_iter().map(|one| one.id)),
-            None => found.unknown.extend(ids),
-        }
+        let Ok(view) = node.runtime().view(&team).await else {
+            continue;
+        };
+        found.listed.extend(
+            view.requests
+                .into_iter()
+                .map(|one| (org.clone(), unit.clone(), one.id)),
+        );
+        found.read.insert((org, unit));
     }
     found
 }
@@ -476,5 +476,49 @@ mod tests {
         );
         assert!(!is_due(&claim(Some(15)), at(14)));
         assert!(is_due(&claim(Some(15)), at(15)));
+    }
+
+    fn filed(unit: &str, id: &str) -> FiledRequest {
+        let id_of = |text: &str| Id::parse(text).expect("an id");
+        FiledRequest {
+            rule: RuleOf {
+                org: id_of("acme"),
+                unit: id_of(unit),
+                plugin: id_of("deps"),
+                rule: id_of("outdated"),
+            },
+            id: id.into(),
+            filed_at: Timestamp::parse(&format(at(0))).expect("a time"),
+            to_close: false,
+            close_failures: 0,
+        }
+    }
+
+    /// A request is let go only by its own team's view, read in this act: a team that was not read waits whatever the
+    /// others list, and an id another team lists is not this team's.
+    #[test]
+    fn a_request_waits_unless_its_own_team_was_read_and_does_not_list_it() {
+        let acme = |unit: &str| (Id::parse("acme").unwrap(), Id::parse(unit).unwrap());
+        let waiting = Waiting {
+            read: BTreeSet::from([acme("app")]),
+            listed: BTreeSet::from([(acme("app").0, acme("app").1, "n-1".to_owned())]),
+        };
+        assert!(waiting.waits(&filed("app", "n-1")), "listed by its team");
+        assert!(
+            !waiting.waits(&filed("app", "n-2")),
+            "its team read, not listed"
+        );
+        assert!(
+            waiting.waits(&filed("web", "n-2")),
+            "its team not read in this act"
+        );
+        let web_lists_n2 = Waiting {
+            read: BTreeSet::from([acme("app"), acme("web")]),
+            listed: BTreeSet::from([(acme("web").0, acme("web").1, "n-2".to_owned())]),
+        };
+        assert!(
+            !web_lists_n2.waits(&filed("app", "n-2")),
+            "another team's id"
+        );
     }
 }

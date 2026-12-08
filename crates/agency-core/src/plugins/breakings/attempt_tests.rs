@@ -315,3 +315,27 @@ fn a_request_is_let_go_only_when_a_view_read_after_its_filing_no_longer_lists_it
     let dropped = filed().let_go(|one| one.filed_at_before(read_at) && gone(one));
     assert!(dropped.requests.is_empty());
 }
+
+/// The record writes a filing time in whole seconds, and a view's read time has its fraction. A request filed 400 ms after
+/// the view was read, in the same second, was not in that view; it still waits and is kept.
+#[test]
+fn a_request_filed_after_the_view_was_read_in_the_same_second_is_kept() {
+    let read_at = at(5) + Duration::milliseconds(500);
+    let filed_late = claimed(Some("w1")).settled(
+        &rule(),
+        Action::Request,
+        Outcome::Filed("r-1".into()),
+        at(5) + Duration::milliseconds(900),
+    );
+    assert!(
+        !filed_late.requests[0].filed_at_before(read_at),
+        "filed after the read"
+    );
+    let gone = |_: &FiledRequest| true;
+    let kept = filed_late.let_go(|one| one.filed_at_before(read_at) && gone(one));
+    assert_eq!(
+        kept.requests.len(),
+        1,
+        "a request filed after the view's read is kept"
+    );
+}
