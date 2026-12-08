@@ -112,7 +112,7 @@ impl AppView {
                 this.show_sign_in(SignInScreen::Expired, window, cx);
             }
         };
-        let talk = cx.new(|cx| TalkView::new(account, read_talk, words, cx));
+        let talk = cx.new(|cx| TalkView::new(account, read_talk, words, window, cx));
         // Either page finding the sign-in gone is the end of it for both: the next sign-in builds both again.
         self.subscriptions = vec![
             cx.subscribe_in(&inbox, window, {

@@ -156,3 +156,24 @@ fn the_wide_layout_holds_up_to_the_widest_capture(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[gpui::test]
+fn the_search_takes_no_more_than_160_characters(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, mixed());
+    app.visual.run_until_parked();
+    let search = app
+        .view
+        .read_with(&*app.visual, |view, _| view.search.clone());
+    app.visual
+        .update(|window, cx| window.focus(&search.read(cx).focus_handle(cx)));
+    // The words in the box itself: the filter takes no more than 160 of them whatever the box holds.
+    let typed = |app: &mut super::tests::Harness<'_>| {
+        search.read_with(&*app.visual, |input, _| input.value().chars().count())
+    };
+    app.visual.simulate_input(&"a".repeat(159));
+    assert_eq!(typed(&mut app), 159);
+    app.visual.simulate_input("a");
+    assert_eq!(typed(&mut app), 160, "the last one it takes");
+    app.visual.simulate_input("a");
+    assert_eq!(typed(&mut app), 160, "one more is not taken");
+}

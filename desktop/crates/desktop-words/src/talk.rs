@@ -24,6 +24,27 @@ impl Words {
         }
     }
 
+    pub const fn app_unreachable(self) -> &'static str {
+        match self {
+            Self::English => "The node cannot be reached. Try again in a moment.",
+            Self::Japanese => "ノードに接続できません。少し待って、もう一度試してください。",
+        }
+    }
+
+    pub const fn app_refused(self) -> &'static str {
+        match self {
+            Self::English => "The node did not give the answer.",
+            Self::Japanese => "ノードは、答えを渡しませんでした。",
+        }
+    }
+
+    pub const fn app_could_not_answer(self) -> &'static str {
+        match self {
+            Self::English => "The node could not answer just now. Try again in a moment.",
+            Self::Japanese => "ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。",
+        }
+    }
+
     pub const fn talk_title(self) -> &'static str {
         match self {
             Self::English => "Agents you can talk to",

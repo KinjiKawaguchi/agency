@@ -15,4 +15,4 @@ pub use agents::{
 pub use custody::{CustodyNote, custody_note};
 pub use pages::{Page, pages};
 pub use read_mark::{Outcome, ReadMarks};
-pub use rows::{LastLine, last_line, state_words, unread_badge};
+pub use rows::{LastLine, Summary, last_line, state_words, summary, unread_badge};
