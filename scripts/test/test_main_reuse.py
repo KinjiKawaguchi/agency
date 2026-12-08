@@ -280,8 +280,8 @@ class TheWorkflows(unittest.TestCase):
     def test_the_nightly_run_is_started_by_a_clock_that_starts_main_with_night_set(self) -> None:
         on = self.START.get(True) or self.START.get('on')
         self.assertEqual(on['schedule'], [{'cron': '0 20 * * *'}])
-        step = self.START['jobs']['start']['steps'][0]['run']
-        self.assertEqual(step, 'gh workflow run main.yml --repo "${REPO}" --ref main -f night=true')
+        step = self.START['jobs']['start']['steps'][-1]['run']
+        self.assertEqual(step, 'python3 -I -B scripts/ci/night_started.py || gh workflow run main.yml --repo "${REPO}" --ref main -f night=true')
         self.assertEqual(self.START['jobs']['start']['permissions'], {'actions': 'write'})
         self.assertEqual(self.START['jobs']['start']['if'], "github.ref == 'refs/heads/main'")
 
