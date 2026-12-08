@@ -1,5 +1,5 @@
 use super::FrameView;
-use crate::inbox::{InboxView, Read};
+use crate::inbox::{InboxView, Read, SignInGone};
 use crate::talk::{TalkRead, TalkView};
 use desktop_client::{
     Error,
@@ -43,6 +43,8 @@ struct Harness<'a> {
     frame: Entity<FrameView>,
     visual: &'a mut VisualTestContext,
     reads: Arc<AtomicUsize>,
+    /// How often the talk page said the sign-in is gone.
+    gone: Arc<AtomicUsize>,
 }
 
 impl Harness<'_> {
@@ -80,12 +82,18 @@ fn open(
         result()
     });
     let account = AccountKey::new("http://127.0.0.1:4711", "alice").unwrap();
+    let gone = Arc::new(AtomicUsize::new(0));
     let mut shown = None;
     let mut talk_view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
         let read: Read = Arc::new(|| Err(Error::Transport));
         let inbox = cx.new(|cx| InboxView::new(account.clone(), read, Words::English, window, cx));
         let talk = cx.new(|cx| TalkView::new(account, read_talk, Words::English, cx));
+        let counted = gone.clone();
+        cx.subscribe(&talk, move |_, _, SignInGone, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+        })
+        .detach();
         let frame = cx.new(|cx| FrameView::new(inbox, talk.clone(), Words::English, cx));
         shown = Some(frame.clone());
         talk_view = Some(talk);
@@ -97,6 +105,7 @@ fn open(
         frame: shown.unwrap(),
         visual,
         reads,
+        gone,
     }
 }
 
@@ -120,6 +129,44 @@ fn a_node_that_does_not_answer_keeps_talk_in_the_rail_and_one_that_refuses_takes
     assert!(frame.is_drawn("rail-talk"));
     frame.click("rail-talk");
     assert_eq!(frame.page(), Page::Talk);
+}
+
+#[gpui::test]
+fn a_sign_in_the_node_does_not_take_is_the_sign_ins_to_mend_and_a_refusal_is_the_accounts(
+    cx: &mut TestAppContext,
+) {
+    // 401: the sign-in ended or is not known to the node. The app is told to start the sign-in again, and talk stays
+    // in the rail (nothing says the account has none); the next sign-in builds the frame again and asks again.
+    for error in [Error::SignInNotTaken, Error::Redirect, Error::WrongAccount] {
+        let mut frame = open(cx, move || Err(error));
+        assert!(frame.is_drawn("rail-talk"), "{error:?}");
+        assert_eq!(frame.gone.load(Ordering::SeqCst), 1, "{error:?}");
+    }
+    // 403 and 404: talk is not the account's. It leaves the rail, and no sign-in mends that.
+    for error in [Error::NotAdmitted, Error::Rejected(404), Error::Transport] {
+        let frame = open(cx, move || Err(error));
+        assert_eq!(frame.gone.load(Ordering::SeqCst), 0, "{error:?}");
+    }
+}
+
+#[gpui::test]
+fn after_a_good_sign_in_talk_is_in_the_rail_again(cx: &mut TestAppContext) {
+    let is_signed_in = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let checked = is_signed_in.clone();
+    let mut frame = open(cx, move || {
+        if checked.load(Ordering::SeqCst) {
+            Ok(Some(answer(vec![None])))
+        } else {
+            Err(Error::SignInNotTaken)
+        }
+    });
+    assert!(frame.is_drawn("rail-talk"));
+    assert_eq!(frame.gone.load(Ordering::SeqCst), 1);
+    // The sign-in is made again: the app builds a frame whose first read the node now answers.
+    is_signed_in.store(true, Ordering::SeqCst);
+    let mut again = open(cx, move || Ok(Some(answer(vec![None]))));
+    assert!(again.is_drawn("rail-talk"));
+    assert_eq!(again.gone.load(Ordering::SeqCst), 0);
 }
 
 #[gpui::test]

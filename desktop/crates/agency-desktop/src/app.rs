@@ -23,7 +23,7 @@ pub struct AppView {
     store: Arc<dyn TokenStore>,
     shown: Option<AnyView>,
     task: Option<Task<()>>,
-    subscription: Option<Subscription>,
+    subscriptions: Vec<Subscription>,
 }
 
 impl AppView {
@@ -43,7 +43,7 @@ impl AppView {
             store: store.clone(),
             shown: None,
             task: None,
-            subscription: None,
+            subscriptions: Vec::new(),
         };
         // The store is asked through the bridge, which waits for the main thread: a thread of its own, not the
         // background executor, whose tasks a test runs on the main thread itself.
@@ -74,11 +74,12 @@ impl AppView {
                 self.store.clone(),
             )
         });
-        self.subscription = Some(cx.subscribe_in(
-            &view,
-            window,
-            |this, _, SignedIn(key), window, cx| this.show_inbox(key, window, cx),
-        ));
+        self.subscriptions =
+            vec![
+                cx.subscribe_in(&view, window, |this, _, SignedIn(key), window, cx| {
+                    this.show_inbox(key, window, cx)
+                }),
+            ];
         self.shown = Some(view.into());
         cx.notify();
     }
@@ -104,14 +105,24 @@ impl AppView {
         };
         let words = self.words;
         let inbox = cx.new(|cx| InboxView::signed_in(account.clone(), read, words, window, cx));
-        self.subscription =
-            Some(
-                cx.subscribe_in(&inbox, window, move |this, _, SignInGone, window, cx| {
-                    this.forget(key.clone());
-                    this.show_sign_in(SignInScreen::Expired, window, cx);
-                }),
-            );
+        let on_gone = {
+            let key = key.clone();
+            move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                this.forget(key.clone());
+                this.show_sign_in(SignInScreen::Expired, window, cx);
+            }
+        };
         let talk = cx.new(|cx| TalkView::new(account, read_talk, words, cx));
+        // Either page finding the sign-in gone is the end of it for both: the next sign-in builds both again.
+        self.subscriptions = vec![
+            cx.subscribe_in(&inbox, window, {
+                let on_gone = on_gone.clone();
+                move |this, _, SignInGone, window, cx| on_gone(this, window, cx)
+            }),
+            cx.subscribe_in(&talk, window, move |this, _, SignInGone, window, cx| {
+                on_gone(this, window, cx)
+            }),
+        ];
         let frame = cx.new(|cx| FrameView::new(inbox, talk, words, cx));
         self.shown = Some(frame.into());
         cx.notify();

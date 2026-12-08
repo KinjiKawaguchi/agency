@@ -22,7 +22,7 @@ impl From<Error> for Failure {
     fn from(error: Error) -> Self {
         match error {
             Error::Transport => Self::Unreachable,
-            Error::NotAdmitted => Self::Refused,
+            Error::NotAdmitted | Error::SignInNotTaken => Self::Refused,
             Error::Rejected(status) if (400..500).contains(&status) => Self::Refused,
             Error::UpdateApp => Self::UpdateApp,
             Error::UpdateNode => Self::UpdateNode,

@@ -1,10 +1,11 @@
 //! The talk page of the signed-in app: what the node says of talk for the account, and the page that shows it. The
 //! frame asks it whether talk is there and how many replies wait, and draws it when the person is on talk.
+use crate::inbox::SignInGone;
 use desktop_client::{Result, talk::ConversationList};
-use desktop_inbox::AccountKey;
+use desktop_inbox::{AccountKey, SignInScreen};
 use desktop_talk::{Access, Talk, total_unread};
 use desktop_words::{Words, integer};
-use gpui::{Task, Window, div, prelude::*};
+use gpui::{EventEmitter, Task, Window, div, prelude::*};
 use gpui_component::ActiveTheme;
 use std::sync::Arc;
 
@@ -17,6 +18,8 @@ pub struct TalkView {
     words: Words,
     task: Option<Task<()>>,
 }
+
+impl EventEmitter<SignInGone> for TalkView {}
 
 impl TalkView {
     /// Talk for `account`, with the first read started: its answer decides whether talk is offered at all.
@@ -40,7 +43,15 @@ impl TalkView {
         self.task = Some(cx.spawn(async move |this, cx| {
             let result = answer.await;
             this.update(cx, |this, cx| {
+                let is_sign_in_gone = result
+                    .as_ref()
+                    .err()
+                    .and_then(|error| SignInScreen::from_read(*error))
+                    .is_some();
                 this.talk = this.talk.finish_refresh(&refresh, result);
+                if is_sign_in_gone {
+                    cx.emit(SignInGone);
+                }
                 cx.notify();
             })
             .ok();

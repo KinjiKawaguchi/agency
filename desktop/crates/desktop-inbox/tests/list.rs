@@ -64,6 +64,7 @@ fn each_node_answer_is_told_as_one_kind() {
     for (error, kind) in [
         (Error::Transport, Failure::Unreachable),
         (Error::NotAdmitted, Failure::Refused),
+        (Error::SignInNotTaken, Failure::Refused),
         (Error::Rejected(400), Failure::Refused),
         (Error::Rejected(404), Failure::Refused),
         (Error::Rejected(499), Failure::Refused),

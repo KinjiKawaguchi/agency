@@ -30,10 +30,11 @@ fn a_node_without_talk_is_none_and_never_an_empty_list() {
 }
 
 #[test]
-fn a_failed_first_read_is_unknown_told_by_its_kind_and_a_404_is_none() {
+fn a_failed_first_read_is_unknown_told_by_its_kind_and_a_404_or_a_refusal_is_none() {
     for (error, failure) in [
         (Error::Transport, Failure::Unreachable),
         (Error::Rejected(409), Failure::Refused),
+        (Error::SignInNotTaken, Failure::Refused),
         (Error::InvalidResponse, Failure::Other),
     ] {
         let (talk, refresh) = Talk::new(account()).begin_refresh();
@@ -65,6 +66,10 @@ fn a_later_failure_keeps_the_list_that_was_read_and_says_so_in_the_status() {
     let talk = talk.finish_refresh(&refresh, Err(Error::Transport));
     assert!(matches!(talk.access(), Access::Available(list) if list.agents.len() == 1));
     assert_eq!(talk.status(), ReadStatus::Failed(Error::Transport));
+    // A sign-in the node did not take (401) is no refusal of the account: the list read before stays.
+    let (talk, refresh) = talk.begin_refresh();
+    let talk = talk.finish_refresh(&refresh, Err(Error::SignInNotTaken));
+    assert!(matches!(talk.access(), Access::Available(list) if list.agents.len() == 1));
 }
 
 #[test]

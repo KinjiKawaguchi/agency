@@ -51,9 +51,10 @@ impl Place {
 pub enum Access<'a> {
     /// Not read yet: not known, which is not "no".
     Loading,
-    /// The node does not list `agentMessages`, answers 404, or refuses the account (403, or a sign-in it does not
-    /// take): nothing is shown, not even that talk exists, and an earlier list is not kept. Talk is the owner's alone,
-    /// so a refusal says the account has none; the inbox tells an expired sign-in.
+    /// The node does not list `agentMessages`, answers 404, or refuses the account (403): nothing is shown, not even
+    /// that talk exists, and an earlier list is not kept. Talk is the owner's alone, so a refusal says the account has
+    /// none, and no sign-in mends it. A sign-in the node does not take (401) is not this: it is `Unknown` while there
+    /// is no list (the app starts the sign-in again, and talk is asked again after it), and the earlier list is kept.
     None,
     /// The read failed and there is no earlier answer: a node that is down does not take the page from the owner.
     Unknown(Failure),
@@ -148,9 +149,10 @@ impl Talk {
         }
     }
 
-    /// What the account has to show. A node that answers 404, refuses the account or does not list the capability has
-    /// no talk for the account (talk is the owner's alone: a guest is refused, and an expired sign-in is told by the
-    /// inbox). A read that failed any other way after an earlier answer keeps that answer, with the status saying so.
+    /// What the account has to show. A node that answers 404, refuses the account (403) or does not list the capability
+    /// has no talk for the account (talk is the owner's alone: a guest is refused). A read that failed any other way
+    /// after an earlier answer keeps that answer, with the status saying so; that includes a sign-in the node did not
+    /// take (401), which the page that read it tells the app to mend.
     pub fn access(&self) -> Access<'_> {
         if matches!(
             self.status,

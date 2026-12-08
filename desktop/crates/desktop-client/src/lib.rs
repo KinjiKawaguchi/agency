@@ -180,7 +180,8 @@ fn accepted(response: ReadResponse) -> Result<Vec<u8>> {
     match response.status {
         200 => Ok(response.body),
         300..=399 => Err(Error::Redirect),
-        401 | 403 => Err(Error::NotAdmitted),
+        401 => Err(Error::SignInNotTaken),
+        403 => Err(Error::NotAdmitted),
         status => Err(Error::Rejected(status)),
     }
 }
