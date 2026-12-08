@@ -3,7 +3,7 @@
 use super::{StoreError, TokenKey, TokenStore};
 use crate::{
     ClientIdentity, Error, NodeOrigin, ReadResponse, ReadRoute, ReadTransport, Result,
-    SignedInTransport,
+    SignedInTransport, WriteResponse, WriteRoute, WriteTransport,
 };
 use serde_json::Value;
 use std::sync::Arc;
@@ -49,5 +49,16 @@ impl ReadTransport for StoredTransport {
             return Err(Error::WrongAccount);
         }
         Ok(response)
+    }
+}
+
+impl WriteTransport for StoredTransport {
+    fn post(
+        &self,
+        route: &WriteRoute,
+        body: &[u8],
+        identity: &ClientIdentity,
+    ) -> Result<WriteResponse> {
+        self.inner.post(route, body, identity)
     }
 }

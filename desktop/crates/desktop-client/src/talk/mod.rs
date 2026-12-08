@@ -6,10 +6,13 @@ mod conversation;
 mod lenient;
 mod list;
 mod target;
+mod write;
 
 pub use conversation::{Conversation, Entry, MessageState};
 pub use list::{Agent, ConversationList, Custody, LastEntry, LastKind, UnreadTeam};
 pub use target::TalkWith;
+pub use write::{MessageAnswer, MessageTaken, ReadMarkAnswer};
+pub(crate) use write::{message_answer, read_mark_answer, read_mark_body};
 
 use serde::Deserialize;
 
