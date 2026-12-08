@@ -5,6 +5,11 @@ use desktop_client::{
 use desktop_inbox::{AccountKey, Failure, ReadStatus};
 use std::sync::Arc;
 
+/// Which read of the list an answer belongs to: a count that a read mark answered says what the node held when the mark
+/// was sent, and a list read after that is newer than it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ListVersion(u64);
+
 /// An opaque completion handle. Keep it with the read of the captured account's transport.
 #[derive(Clone, Debug)]
 pub struct Refresh(Arc<()>);
@@ -36,8 +41,8 @@ impl Place {
 pub enum Access<'a> {
     /// Not read yet: not known, which is not "no".
     Loading,
-    /// The node does not list `agentMessages`, or does not take the account as the owner: nothing is shown, not even
-    /// that talk exists.
+    /// The node does not list `agentMessages`, or answers 404: nothing is shown, not even that talk exists. A refusal
+    /// (403) is not this: it is `Unknown` while there is no earlier list, and the earlier list is kept otherwise.
     None,
     /// The read failed and there is no earlier answer: a node that is down does not take the page from the owner.
     Unknown(Failure),
@@ -58,6 +63,7 @@ pub struct Talk {
     answer: Option<Arc<Answer>>,
     status: ReadStatus,
     pending: Option<Refresh>,
+    list_version: u64,
 }
 
 impl Talk {
@@ -67,6 +73,7 @@ impl Talk {
             answer: None,
             status: ReadStatus::NotStarted,
             pending: None,
+            list_version: 0,
         }
     }
 
@@ -117,6 +124,7 @@ impl Talk {
                 })),
                 status: ReadStatus::Ready,
                 pending: None,
+                list_version: self.list_version + 1,
                 ..self.clone()
             },
             Err(error) => Self {
@@ -141,12 +149,21 @@ impl Talk {
         }
     }
 
+    /// The read of the list that the screen shows now. Keep it with a read mark that is sent, for `with_unread`.
+    pub fn list_version(&self) -> ListVersion {
+        ListVersion(self.list_version)
+    }
+
     /// The list with the node's count put in the row of one agent, and every other row as it was: the count a read
-    /// mark answered, never a count of the app's own.
-    pub fn with_unread(&self, place: &Place, unread: u32) -> Self {
+    /// mark answered, never a count of the app's own. `since` is the list's version when the mark was sent: if a list
+    /// has been read since, the count is older than the list's own and is not put over it.
+    pub fn with_unread(&self, place: &Place, unread: u32, since: ListVersion) -> Self {
         let Some(Answer::Offered(list)) = self.answer.as_deref() else {
             return self.clone();
         };
+        if since != self.list_version() {
+            return self.clone();
+        }
         let agents = list
             .agents
             .iter()

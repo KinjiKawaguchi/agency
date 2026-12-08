@@ -6,7 +6,7 @@ mod agents;
 mod custody;
 mod read_mark;
 
-pub use access::{Access, Place, Refresh, Talk};
+pub use access::{Access, ListVersion, Place, Refresh, Talk};
 pub use agents::{
     AgentFilter, Counts, TeamChoice, counts, filter_agents, team_choices, total_unread,
 };
