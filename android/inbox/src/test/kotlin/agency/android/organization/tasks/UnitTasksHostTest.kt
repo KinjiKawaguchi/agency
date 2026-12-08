@@ -34,6 +34,7 @@ class UnitTasksHostTest {
                 TasksRead.Ready(emptyAnswer().copy(teams = listOf(TeamTasks("app", emptyList(), listOf(item("1"))))))
             }
             private val states = object : UnitStates {
+                override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
                 override fun agents(org: String, team: String): UnitRead<List<AgentState>> {
                     assertEquals("acme", org); assertEquals("app", team)
                     return UnitRead.Ready(emptyList())
@@ -74,6 +75,7 @@ class UnitTasksHostTest {
                     listOf(ProjectProgress("app", "10", listOf(1, 0, 2, 0, 0), "2026-11-24T11:00:00Z")), emptyList(), emptyList()))
             }
             private val states = object : UnitStates {
+                override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
                 override fun agents(org: String, team: String): UnitRead<List<AgentState>> = UnitRead.Ready(emptyList())
                 override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> =
                     UnitRead.Ready(ActivityPage("2026-12-04T10:00:00Z", emptyList(), false, "2026-12-04T10:00:00Z"))

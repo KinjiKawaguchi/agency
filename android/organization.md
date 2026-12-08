@@ -254,6 +254,16 @@ seconds while the page is shown, and its activity from 6 hours back, and none of
 A team that has not answered shows a bar, never "nothing happened"; a team that cannot be read says so, for its state and for
 its activity; a team that does not name the agent gives no state and no claim of an empty feed. The words are the web's (`unitPerson`).
 
-Not here yet: what a person is doing now (it needs the team view's `personParties`, a new read), the tasks a member holds, the
+A person's page says the same of a person, from the team of the person's unit (`ChartMember.team`): `UnitStates.people` reads the same
+view as `agents` and joins a participant to a person only through the node's `personParties`, by exact name (a label, a lookalike name or a
+participant called like a person is never matched). The one exception is the viewer: the team addresses them by a name of its own (`viewer` of
+the answer), and that participant is the viewer's person when no entry names that participant and none names the viewer's person by another
+participant; an answer with no `viewer`, or a read with no viewer person, has no exception. The viewer's own page says 「いまやっていること」 in the
+second person. `personParties` and `viewer` are the node's word for a team it owns and the team node's word for a team on another node (the home
+node filters `personParties` to persons the definition places in the team's unit, and does not filter `viewer`): the page shows what the team's
+node says, not a fact the home node checked. A page of a person no team names says that the state is shown only when the team gives it, and a person under no
+team reads nothing.
+
+Not here yet: the tasks a member holds, the
 moves of those tasks and the pull requests of the member in the recent activity, what waits for the viewer's answer on the
 viewer's own page, and a row of a member in the tree.

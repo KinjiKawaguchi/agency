@@ -1,6 +1,7 @@
 package agency.android.organization.member
 
 import agency.android.client.organization.ChartMember
+import agency.android.client.organization.ChartMemberKind
 import agency.android.client.organization.state.UnitRead
 import agency.android.client.text.shownLabel
 import agency.android.organization.OrganizationWords
@@ -18,14 +19,15 @@ import java.time.Instant
 
 /** What an agent is doing now: the state its team gives (or why there is none), and its recent activity under the name the team gives it. */
 @Composable
-internal fun MemberNow(member: ChartMember, teamLabel: String?, reading: NowReading, flow: FlowReading, words: OrganizationWords, clock: Clock) {
-    Section(words.text("person.now.title")) {
+internal fun MemberNow(member: ChartMember, isViewer: Boolean, teamLabel: String?, reading: NowReading, flow: FlowReading, words: OrganizationWords,
+    clock: Clock) {
+    Section(words.text(if (isViewer) "person.now.titleYou" else "person.now.title")) {
         when (reading) {
             NowReading.Awaiting -> LinearProgressIndicator(Modifier.width(80.dp).height(3.dp).testTag("member-state-loading"))
             NowReading.TeamFailed -> Muted(words.text("person.now.teamFailed"))
-            NowReading.NotReported -> Muted(words.text("person.now.unreadable"))
+            NowReading.NotReported -> Muted(words.text(if (member.kind == ChartMemberKind.AGENT) "person.now.unreadable" else "person.now.human"))
             is NowReading.Known -> {
-                if (headStateOf(reading) == null) Muted(words.text("person.now.unreadable"))
+                if (headStateOf(reading) == null) Muted(words.text(if (member.kind == ChartMemberKind.AGENT) "person.now.unreadable" else "person.now.human"))
                 if (reading.state.note.isNotEmpty()) Muted(reading.state.note)
             }
         }

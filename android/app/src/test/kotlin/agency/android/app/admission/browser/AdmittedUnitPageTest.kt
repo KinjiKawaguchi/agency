@@ -59,7 +59,7 @@ class AdmittedUnitPageTest {
     }
 
     @Test fun everyReadEndsTheAdmissionWhenItsSourceSaysTheSignInEnded() {
-        for (index in 0 until 8) {
+        for (index in asks(Fixture().active.organizations().unitPage!!).indices) {
             val f = Fixture(); f.reason = Failure.NOT_ADMITTED
             val (name, ask) = asks(f.active.organizations().unitPage!!)[index]
             assertEquals(name, Failure.NOT_ADMITTED, reasonOf(ask()))
@@ -70,6 +70,7 @@ class AdmittedUnitPageTest {
     private fun asks(page: UnitPageReads): List<Pair<String, () -> Any>> = listOf(
         "states.agents" to { page.states.agents("acme", "app") },
         "states.activity" to { page.states.activity("acme", "app", "2026-12-04T10:00:00Z") },
+        "states.people" to { page.states.people("acme", "app", "alice") },
         "tasks" to { page.tasks!!.read("acme") },
         "progress" to { page.progress!!.read("acme") },
         "budgets.team" to { page.budgets!!.team("acme", "app") },
@@ -102,6 +103,7 @@ class AdmittedUnitPageTest {
                 override fun chart(org: String) = ChartRead.Unsupported
                 override val unitPage = UnitPageReads(
                     states = object : UnitStates {
+                        override fun people(org: String, team: String, viewer: String?) = unit(org, team).also { assertEquals("alice", viewer) }
                         override fun agents(org: String, team: String) = unit(org, team)
                         override fun activity(org: String, team: String, since: String) = unit(org, team)
                     },

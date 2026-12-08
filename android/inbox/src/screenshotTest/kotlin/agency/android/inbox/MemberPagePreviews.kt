@@ -51,7 +51,7 @@ private val busyFlow = FlowReading(UnitRead.Ready(ActivityPage("2026-12-08T12:00
 
 @Composable private fun ShowNow(reading: NowReading, flow: FlowReading) = InboxTheme {
     androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
-        MemberNow(builder, "開発", reading, flow, OrganizationWords.forLanguage("ja"), Clock.fixed(Instant.parse("2026-12-08T12:00:00Z"), ZoneOffset.UTC))
+        MemberNow(builder, false, "開発", reading, flow, OrganizationWords.forLanguage("ja"), Clock.fixed(Instant.parse("2026-12-08T12:00:00Z"), ZoneOffset.UTC))
     }
 }
 

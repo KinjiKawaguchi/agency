@@ -23,6 +23,7 @@ class UnitPageBackTest {
     @Test fun androidBackReturnsFromThePageToTheTree() {
         lateinit var back: OnBackPressedDispatcher
         val source = object : UnitStates {
+            override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
             override fun agents(org: String, team: String) = UnitRead.Denied
             override fun activity(org: String, team: String, since: String) = UnitRead.Denied
         }
