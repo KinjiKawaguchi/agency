@@ -50,10 +50,6 @@ AREAS = read_areas()
 AREA_JOBS = AREAS.judged
 ADVISORY_AREA_JOBS = AREAS.advisory
 JUDGED_JOBS = AREAS.judged_jobs
-# Jobs that pr.yml of the default branch still runs for an area and that the run being judged may no longer have, because the pull request under judgement
-# removes them: one the run does not have is not held against it. A run that has one is judged as for any other job. A pull request cannot remove a job
-# otherwise: the verdict is the default branch's and waits for every job the default branch names. The pull request that removes the job also removes the name.
-RETIRED_JOBS = frozenset({'area-desktop-installer'})
 ADVISORY_JOBS = AREAS.advisory_jobs
 PASSED = 'success'
 # A run by hand (workflow_dispatch) is accepted for the branch of a release snapshot. It is not the pull request's own run, so the ruleset does not count
@@ -85,7 +81,7 @@ def verdict(needs: dict) -> tuple[bool, list[str]]:
             problems.append(f'{area}: the pick says {printable(answer)}, not true or false')
             continue
         wanted = PASSED if answer == 'true' else LEFT_OUT
-        results = {job: (needs.get(job) or {}).get('result', 'not there') for job in jobs if job in needs or job not in RETIRED_JOBS}
+        results = {job: (needs.get(job) or {}).get('result', 'not there') for job in jobs}
         lines.append(f'{area}: picked={answer} ' + ' '.join(f'{job}={printable(result)}' for job, result in results.items()))
         problems.extend(
             f'{area}: {"picked" if answer == "true" else "not picked"}, so {job} should be {wanted}, it is {printable(result)}'

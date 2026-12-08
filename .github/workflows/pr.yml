@@ -157,13 +157,6 @@ jobs:
     if: needs.changes.outputs.desktop == 'true'
     uses: ./.github/workflows/desktop-prototype.yml
 
-  # A stand-in that exists only so that the pr_result.py of main before this job's pull request (agency#2342), which waits for a job of this name
-  # when the desktop is picked, accepts that pull request; it runs the words check. The follow-up pull request removes it.
-  area-desktop-installer:
-    needs: changes
-    if: needs.changes.outputs.desktop == 'true'
-    uses: ./.github/workflows/desktop-words.yml
-
   # The desktop's words against the web's (desktop-words.yml): Node only, picked by a change to the desktop or to the web's words it reads.
   area-desktop-words:
     needs: changes
@@ -213,7 +206,7 @@ jobs:
   # for, not the tip now: this file and the scripts are then always of one moment, however many changes to either landed since the run began, and
   # a run that is run again judges as it did.
   pr-result:
-    needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla, area-proofs-tla-rules, area-mutation-python]
+    needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-words, area-proofs-kani, area-proofs-tla, area-proofs-tla-rules, area-mutation-python]
     if: always()
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     # An edit waits up to 15 minutes for the run it follows (pr_result.py mirror); a run that judges takes seconds.

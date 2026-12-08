@@ -35,7 +35,6 @@ WORKFLOW_OF = {
     'area-android-inbox': 'android-inbox.yml',
     'area-android-protocol': 'android-protocol.yml',
     'area-desktop-prototype': 'desktop-prototype.yml',
-    'area-desktop-installer': 'desktop-words.yml',
     'area-desktop-words': 'desktop-words.yml',
     'area-mutation-rust': 'mutation-rust.yml',
     'area-proofs-kani': 'proto-kani.yml',
@@ -70,29 +69,11 @@ class Verdict(unittest.TestCase):
         ok, lines = RESULT.verdict(run_needs({'rust', 'e2e'}))
         self.assertTrue(ok, lines)
 
-    def test_the_desktop_stand_in_is_judged_with_the_desktop(self) -> None:
-        # pr.yml keeps a job named area-desktop-installer, which runs the words check, until the follow-up of agency#2342 removes it.
-        self.assertTrue(RESULT.verdict(run_needs({'desktop', 'desktop-words'}))[0])
-        ok, lines = RESULT.verdict(run_needs({'desktop', 'desktop-words'}, {'area-desktop-installer': 'skipped'}))
-        self.assertFalse(ok)
-        self.assertTrue(any('area-desktop-installer' in line for line in lines), lines)
-
-    def test_a_retired_job_may_be_absent_from_the_run_and_any_other_may_not(self) -> None:
+    def test_a_judged_job_that_the_run_lacks_fails(self) -> None:
         picked = {'desktop', 'desktop-words'}
-        gone = {job: result for job, result in run_needs(picked).items() if job != 'area-desktop-installer'}
-        self.assertTrue(RESULT.verdict(gone)[0], 'the run of a pull request that removes the stand-in')
         ok, lines = RESULT.verdict({job: result for job, result in run_needs(picked).items() if job != 'area-desktop-prototype'})
         self.assertFalse(ok)
         self.assertTrue(any('area-desktop-prototype' in line and 'not there' in line for line in lines), lines)
-
-    def test_a_retired_job_that_the_run_has_is_judged_like_any_other(self) -> None:
-        for result in ('failure', 'cancelled', 'skipped'):
-            ok, lines = RESULT.verdict(run_needs({'desktop', 'desktop-words'}, {'area-desktop-installer': result}))
-            self.assertFalse(ok, result)
-            self.assertTrue(any('area-desktop-installer' in line for line in lines), lines)
-
-    def test_every_retired_job_is_one_pr_yml_still_runs(self) -> None:
-        self.assertEqual(RESULT.RETIRED_JOBS - RESULT.JUDGED_JOBS, frozenset(), 'a name left in the list after its job was removed: remove the name')
 
     def test_a_change_that_picks_nothing_still_passes(self) -> None:
         ok, lines = RESULT.verdict(run_needs(set()))
