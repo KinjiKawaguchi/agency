@@ -7,6 +7,7 @@ import agency.android.client.node.*
 import agency.android.client.organization.*
 import agency.android.client.organization.budget.*
 import agency.android.client.organization.outcomes.*
+import agency.android.client.organization.plugins.*
 import agency.android.client.organization.progress.*
 import agency.android.client.organization.state.*
 import agency.android.client.organization.tasks.*
@@ -22,7 +23,7 @@ class AdmittedUnitPageTest {
     @Test fun everyReadOfTheCarrierIsAnAdmittedOne() {
         val page = Fixture().active.organizations().unitPage!!
         val members = UnitPageReads::class.java.declaredFields.filter { !it.isSynthetic }
-        assertEquals(6, members.size)
+        assertEquals(7, members.size)
         for (member in members) {
             member.isAccessible = true
             val read = member.get(page)
@@ -77,7 +78,8 @@ class AdmittedUnitPageTest {
         "budgets.team" to { page.budgets!!.team("acme", "app") },
         "budgets.units" to { page.budgets!!.units("acme") },
         "funding" to { page.funding!!.org("acme") },
-        "outcomes" to { page.outcomes!!.org("acme", 90) })
+        "outcomes" to { page.outcomes!!.org("acme", 90) },
+        "plugins" to { page.plugins!!.read("acme", "app", "ja") })
 
     private fun reasonOf(answer: Any): Failure? = when (answer) {
         is UnitRead.Failed -> answer.reason
@@ -85,6 +87,7 @@ class AdmittedUnitPageTest {
         is ProgressRead.Failed -> answer.reason
         is BudgetRead.Failed -> answer.reason
         is OutcomesRead.Failed -> answer.reason
+        is PluginsRead.Failed -> answer.reason
         else -> null
     }
 
@@ -116,7 +119,8 @@ class AdmittedUnitPageTest {
                         override fun units(org: String) = budget<UnitBudgets>(org)
                     },
                     funding = FundingReads { budget<BudgetFunding>(it) },
-                    outcomes = OutcomesReads { org, days -> asked(org); assertEquals(90, days); reason?.let { OutcomesRead.Failed(it) } ?: OutcomesRead.Denied })
+                    outcomes = OutcomesReads { org, days -> asked(org); assertEquals(90, days); reason?.let { OutcomesRead.Failed(it) } ?: OutcomesRead.Denied },
+                    plugins = UnitPlugins { org, unit, lang -> asked(org, unit); assertEquals("ja", lang); reason?.let { PluginsRead.Failed(it) } ?: PluginsRead.Denied })
 
                 /** A read reaches its source with the org (and team) it was asked for. */
                 private fun asked(org: String, team: String? = null) { calls++; assertEquals("acme", org); team?.let { assertEquals("app", it) } }

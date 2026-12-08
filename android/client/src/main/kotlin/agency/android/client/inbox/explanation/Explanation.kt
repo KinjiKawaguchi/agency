@@ -13,10 +13,16 @@ data class DeltaRow(val label: String, val from: String, val to: String, val eff
 data class CheckItem(val text: String, val done: Boolean)
 data class BarItem(val label: String, val value: ULong)
 
+/** How a plugin's panel asks a text or a cell to be drawn: two words the node checks, never a colour. An explanation of a request has none. */
+enum class Tone { GOOD, WARN }
+
+/** The tone of one cell of a table's body: `row` counts the rows from 0, `column` the columns from 0; the header is never toned. */
+data class CellTone(val row: Int, val column: Int, val tone: Tone)
+
 sealed interface Part {
-    data class Text(val title: String?, val text: String) : Part
+    data class Text(val title: String?, val text: String, val tone: Tone? = null) : Part
     data class Delta(val title: String?, val rows: List<DeltaRow>) : Part
-    data class Table(val title: String?, val columns: List<String>, val rows: List<List<String>>, val recommended: Int?) : Part
+    data class Table(val title: String?, val columns: List<String>, val rows: List<List<String>>, val recommended: Int?, val tones: List<CellTone> = emptyList()) : Part
     data class Bars(val title: String?, val items: List<BarItem>, val decimals: Int, val max: ULong?, val unit: String?) : Part {
         fun number(item: BarItem): String {
             if (decimals == 0) return item.value.toString()
