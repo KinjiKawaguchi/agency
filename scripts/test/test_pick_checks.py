@@ -20,6 +20,11 @@ PICK = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = PICK
 SPEC.loader.exec_module(PICK)
 
+CHECK_TLA_SCRIPT = Path(__file__).resolve().parents[1] / 'ci' / 'check_tla.py'
+CHECK_TLA_SPEC = importlib.util.spec_from_file_location('check_tla_for_picks', CHECK_TLA_SCRIPT)
+CHECK_TLA = importlib.util.module_from_spec(CHECK_TLA_SPEC)
+CHECK_TLA_SPEC.loader.exec_module(CHECK_TLA)
+
 CLIENTS = {'web', 'apple', 'android'}
 ALL = set(PICK.AREAS)
 # The files the native protocol outputs are built from (the key of android/tools/native_key.py reads them): a change of one runs the native protocol check.
@@ -47,7 +52,7 @@ EXAMPLES = {
     "the Apple mutants' workflow: it runs, and is linted": ('.github/workflows/apple-mutants.yml', {'apple-mutants', 'workflows', 'repo'}),
     'the script that picks the Swift files the Apple mutants judge, and runs Muter': ('scripts/ci/apple_mutants.py', {'apple-mutants', 'repo', 'mutation-python'}),
     "the Kani proofs' workflow: it runs, and is linted": ('.github/workflows/proto-kani.yml', {'kani', 'workflows', 'repo'}),
-    "the TLA+ models' workflow: it runs, and is linted": ('.github/workflows/tla-model.yml', {'proofs', 'workflows', 'repo'}),
+    "the TLA+ models' workflow: it runs, and is linted": ('.github/workflows/tla-model.yml', {'proofs', 'proofs-rules', 'workflows', 'repo'}),
     'a workflow: linted, and read by the release checks of the scripts': ('.github/workflows/release.yml', {'workflows', 'repo'}),
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
     'repository settings': ('.github/advisory-checks', {'repo'}),
@@ -77,6 +82,7 @@ EXAMPLES = {
     'Cargo settings, which Cargo merges into the desktop workspace, the Android build and the build of the Kani proofs': ('.cargo/config.toml', {'rust', 'mutation', 'kani', 'desktop', 'android', 'android-protocol'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
     'the Rust code a model of spec/ stands for (MODEL_CODE)': ('crates/agency-adapters/src/plugin_runner/slots.rs', {'rust', 'mutation', 'proofs'}),
+    'the Rust code of the rule model of spec/ (MODEL_CODE): its two legs run too': ('crates/agency-core/src/plugins/breakings/mod.rs', {'rust', 'mutation', 'proofs', 'proofs-rules'}),
     'the Swift code a model of spec/ stands for (MODEL_CODE)': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift', {'apple', 'apple-build', 'apple-mutants', 'proofs'}),
     'the desktop code a model of spec/ stands for (MODEL_CODE)': ('desktop/crates/desktop-decide/src/deciding.rs', {'desktop', 'desktop-mutants', 'proofs', 'kani'}),
     'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
@@ -133,15 +139,29 @@ EXAMPLES = {
     "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads": ('desktop/tools/inbox-words.mjs', {'desktop', 'desktop-words', 'repo'}),
     "the desktop client's code and its deciding-line mutants (advisory)": ('desktop/crates/desktop-client/src/lib.rs', {'desktop', 'desktop-mutants'}),
     'the desktop client': ('desktop/README.md', {'desktop'}),
-    'the models checked by the proofs': ('spec/owner-changes/HeldOwnerChange.tla', {'proofs', 'repo'}),
-    'what the proofs cover': ('docs/proto-proofs.md', {'proofs', 'repo'}),
+    'the models checked by the proofs': ('spec/owner-changes/HeldOwnerChange.tla', {'proofs', 'proofs-rules', 'repo'}),
+    'what the proofs cover': ('docs/proto-proofs.md', {'proofs', 'proofs-rules', 'repo'}),
     'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text': ('docs/protocol.md', {'rust', 'web', 'repo', 'apple'}),
     'read by Rust tests (the routes, the stored files, the earlier versions)': ('docs/data.md', {'rust', 'repo'}),
-    'checks the models of the proofs': ('scripts/ci/check_tla.py', {'proofs', 'repo', 'mutation-python'}),
+    'checks the models of the proofs': ('scripts/ci/check_tla.py', {'proofs', 'proofs-rules', 'repo', 'mutation-python'}),
     'documents: their translations and words are checked': ('docs/install.ja.md', {'repo'}),
     'release and dependency settings': ('renovate.json', {'repo'}),
     'only the check of conflict markers reads it': ('LICENSE-MIT', {'repo'}),
 }
+
+
+# Models of spec/ that scripts/ci/check_tla.py does not run yet (agency#3718): their code picks `proofs`, which checks nothing of them.
+NOT_IN_MODELS = frozenset({'desktop-deciding'})
+
+
+def proofs_areas_of(model):
+    """The areas that run the shards of check_tla.py the configurations of a model of spec/ are in: `proofs` for the shard `others`, `proofs-rules` for the two legs of the rule model."""
+    configs = [config for directory, _, config in CHECK_TLA.MODELS if directory.split('/')[0] == model]
+    if model in NOT_IN_MODELS:
+        assert not configs, f'{model} is in MODELS of check_tla.py now: take it out of NOT_IN_MODELS'
+        return set()
+    assert configs, f'{model} has no configuration in MODELS of check_tla.py'
+    return {'proofs-rules' if config in CHECK_TLA.SEPARATE.values() else 'proofs' for config in configs}
 
 
 def selected(*paths):
@@ -278,7 +298,7 @@ class RulesTest(unittest.TestCase):
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'apple-mutants', 'mutation-python', 'mutation-kotlin', 'proofs'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'apple-mutants', 'mutation-python', 'mutation-kotlin', 'proofs', 'proofs-rules'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
         self.assertNotIn('desktop', selected('crates/agency-client-protocol/src/lib.rs'), 'the desktop builds no other crate of the repository')
 
     def test_the_kani_proofs_run_for_what_they_read_and_for_nothing_else(self):
@@ -421,11 +441,42 @@ class RulesTest(unittest.TestCase):
     def test_no_changed_path_selects_nothing(self):
         self.assertEqual(selected(), set())
 
+    def test_only_the_rule_models_own_code_and_spec_run_its_two_legs(self):
+        for path in ('crates/agency-core/src/plugins/breakings/attempt.rs', 'crates/agency-core/src/plugins/breakings/mod.rs', 'crates/agency-core/src/plugins/breakings/rules.rs'):
+            with self.subTest(path):
+                self.assertTrue({'proofs', 'proofs-rules'} <= selected(path))
+        for path in ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/plugins/rule_requests.rs', 'crates/agency-core/src/seat_links.rs',
+                     'android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt', 'desktop/crates/desktop-decide/src/deciding.rs',
+                     'apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift'):
+            with self.subTest(path):
+                picked = selected(path)
+                self.assertIn('proofs', picked)
+                self.assertNotIn('proofs-rules', picked, 'the legs of the rule model check spec/rule-breakings only')
+        self.assertTrue({'proofs', 'proofs-rules'} <= selected('spec/rule-breakings/RuleBreakings.tla'))
+
+    def test_what_selects_everything_selects_every_shard_of_the_models(self):
+        for path in ('.github/workflows/pr.yml', '.github/workflows/main.yml', '.github/actions/setup-rust/action.yml', 'scripts/ci/pick-checks.py',
+                     'scripts/ci/pr_areas.py', 'a/file/no/rule/names.xyz'):
+            with self.subTest(path):
+                self.assertEqual(selected(path), ALL)
+        for path in ('scripts/ci/check_tla.py', '.github/workflows/tla-model.yml', 'spec/vendor/Anything.tla', 'docs/proto-proofs.md'):
+            with self.subTest(path):
+                self.assertTrue({'proofs', 'proofs-rules'} <= selected(path), 'the checker, its workflow and the shared modules run the models as a whole')
+
+    def test_a_merge_train_that_runs_the_models_runs_every_shard(self):
+        flags, why = PICK.pick(['crates/agency-core/src/owner_changes.rs'], train=True)
+        self.assertTrue(flags['proofs'] and flags['proofs-rules'])
+        self.assertIn('proofs-rules', why)
+        flags, _ = PICK.pick(['web/src/app/shell.ts'], train=True)
+        self.assertFalse(flags['proofs'] or flags['proofs-rules'], 'a train that picks no model runs none')
+        flags, _ = PICK.pick(['crates/agency-core/src/owner_changes.rs'])
+        self.assertFalse(flags['proofs-rules'], 'a pull request does not run the rule model for another model\'s code')
+
     def test_the_first_rule_a_path_matches_decides(self):
         self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo', 'rust', 'web', 'e2e', 'apple', 'android', 'desktop', 'desktop-words'})  # the desktop, which testdata/** does not pick
         self.assertEqual(selected('apple/CHANGELOG.md'), {'repo'})
         self.assertEqual(selected('web/src/i18n/ja/budget.ts'), {'web', 'e2e', 'mutation', 'repo', 'apple'})
-        self.assertEqual(selected('docs/proto-proofs.md'), {'proofs', 'repo'})
+        self.assertEqual(selected('docs/proto-proofs.md'), {'proofs', 'proofs-rules', 'repo'})
 
     def test_the_iphone_tests_read_the_japanese_words_of_the_web_client(self):
         for name in ('tickets', 'desk', 'icons', 'evaluation', 'inbox'):
@@ -455,7 +506,7 @@ class RulesTest(unittest.TestCase):
                      'crates/agency-core/src/plugins/reads.rs', 'crates/agency-core/src/plugins/reads/due.rs', 'crates/agency-core/src/seat_links.rs'):
             with self.subTest(path):
                 self.assertEqual(selected(path), {'rust', 'mutation', 'proofs', 'e2e'})
-        self.assertEqual(selected('scripts/test/test_check_tla.py'), {'proofs', 'repo'})
+        self.assertEqual(selected('scripts/test/test_check_tla.py'), {'proofs', 'proofs-rules', 'repo'})
         self.assertEqual(selected('crates/agency-core/src/units.rs'), {'rust', 'mutation', 'e2e'}, 'the rest of the crate does not run the model')
 
     def test_each_workflow_the_entry_calls_for_an_area_selects_that_area_when_it_changes(self):
@@ -470,7 +521,8 @@ class RulesTest(unittest.TestCase):
         }.items():
             for workflow in workflows:
                 with self.subTest(workflow=workflow):
-                    self.assertEqual(selected(f'.github/workflows/{workflow}.yml') - {PICK.IMPLIES.get(area)}, {area, 'workflows', 'repo'})
+                    also = {'proofs-rules'} if area == 'proofs' else set()
+                    self.assertEqual(selected(f'.github/workflows/{workflow}.yml') - {PICK.IMPLIES.get(area)}, {area, 'workflows', 'repo'} | also)
 
     def test_the_native_protocol_check_is_picked_by_the_files_that_build_its_outputs_and_by_no_other_android_change(self):
         for path in NATIVE_PROTOCOL_PATHS:
@@ -504,7 +556,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual([path for path in holding if 'macos' not in PICK.areas_of(path)[0]], [], 'it holds macOS code, and a change to it does not run the macOS tests')
 
     def test_the_proofs_script_selects_the_proofs(self):
-        self.assertEqual(selected('scripts/ci/check_tla.py', 'scripts/ci/check_tla_test.py'), {'proofs', 'repo', 'mutation-python'})
+        self.assertEqual(selected('scripts/ci/check_tla.py', 'scripts/ci/check_tla_test.py'), {'proofs', 'proofs-rules', 'repo', 'mutation-python'})
 
     def test_a_control_character_in_what_is_printed_is_written_out(self):
         self.assertEqual(PICK.printable('web/src/x\n::set-output name=rust::false'), 'web/src/x\\x0a::set-output name=rust::false')
@@ -577,7 +629,9 @@ class RepositoryTest(unittest.TestCase):
                 with self.subTest(model=model, pattern=pattern):
                     matched = [name for name in names if PICK.glob_regex(pattern).fullmatch(name)]
                     self.assertTrue(matched, f'{pattern} names no file of the repository')
-                    self.assertEqual([name for name in matched if 'proofs' not in PICK.areas_of(name)[0]], [], 'a rule above shadows the one that runs the models')
+                    required = proofs_areas_of(model)
+                    self.assertEqual([name for name in matched if not required <= PICK.areas_of(name)[0]], [],
+                                     f'a rule above shadows the one that runs the models, or the code does not pick {sorted(required)}, the shards of its configurations')
 
 
 TESTS = re.compile(r'(^|/)(tests?|[A-Za-z]*Tests?)/|\.test\.tsx?$|_tests?\.rs$|/tests\.rs$|Tests?\.(swift|kt)$|/(Fixtures?|WebWords)\.swift$')

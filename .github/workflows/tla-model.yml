@@ -6,6 +6,12 @@ name: tla-model
 # as the translator of `quint compile` and never checks a model. pr.yml calls it when a change picks the proofs area, and pr-result counts it (agency#2013).
 on:
   workflow_call:
+    inputs:
+      # The shards to run, as a JSON array of the names of scripts/ci/check_tla.py (agency#3713). pr.yml calls this workflow twice, the rule model's two legs and the
+      # others, each when what a change reaches is picked; main.yml runs them all.
+      shards:
+        type: string
+        default: '["rule-breakings", "rule-breakings-node", "others"]'
 
 permissions:
   contents: read
@@ -13,7 +19,7 @@ permissions:
 concurrency:
   # A new push to a pull request cancels its older run. A call by main.yml (the run after a push to main) is cancelled with that run, which a newer push cancels, and a merge
   # group is a verdict on its commit: each has the commit's group.
-  group: tla-model-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: tla-model-${{ github.workflow }}-${{ inputs.shards }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -24,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [rule-breakings, rule-breakings-node, others]
+        shard: ${{ fromJSON(inputs.shards) }}
     runs-on: ${{ vars.HEAVY_LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
