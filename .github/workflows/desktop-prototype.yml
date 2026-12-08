@@ -134,20 +134,12 @@ jobs:
       - name: Start the app once (--smoke)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python ci/smoke.py
-      # A step that fails before this one leaves the tests unwaited for (a wait takes no `if`): then the sources are not changed under them.
+      # A step that fails before this one leaves the tests unwaited for (a wait takes no `if`, and its outcome is that of the tests, which is not known then): the sources are changed only
+      # once the tests are known to have passed.
       - name: Wait for the tests
-        id: waited
         wait: tests
-      - name: Show the outcomes of the wait and the tests
-        if: ${{ !cancelled() }}
-        env:
-          WAITED: ${{ toJSON(steps.waited) }}
-          TESTS: ${{ toJSON(steps.tests) }}
-        run: |
-          echo "waited: $WAITED"
-          echo "tests: $TESTS"
       - name: Break the start test and the packaging checks
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.waited.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.tests.outcome == 'success' }}
         run: python ci/app_mutants.py
       - name: Upload review evidence
         if: always()

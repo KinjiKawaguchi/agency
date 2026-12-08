@@ -146,8 +146,8 @@ class WhatEachWorkflowRuns(unittest.TestCase):
     def test_the_sources_are_changed_only_after_the_wait_for_the_tests_and_only_when_it_ended_well(self) -> None:
         names = [candidate.get('name') for candidate in INBOX['steps']]
         self.assertLess(names.index('Wait for the tests'), names.index('Break the start test and the packaging checks'))
-        self.assertEqual(step('Wait for the tests')['id'], 'waited')
-        self.assertIn("steps.waited.outcome == 'success'", step('Break the start test and the packaging checks')['if'])
+        self.assertNotIn('id', step('Wait for the tests'), 'a wait has no outcome of its own: the tests step has it')
+        self.assertIn("steps.tests.outcome == 'success'", step('Break the start test and the packaging checks')['if'])
         for name in names[:names.index('Wait for the tests')]:
             self.assertNotIn('app_mutants', str(step(name).get('run', '')), 'the mutants rewrite the sources the tests read')
 
