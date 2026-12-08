@@ -1,5 +1,6 @@
 package agency.android.organization.tasks
 
+import agency.android.client.organization.UnitPageReads
 import agency.android.client.organization.state.*
 import agency.android.client.organization.tasks.*
 import agency.android.inbox.InboxTheme
@@ -24,7 +25,7 @@ class UnitTasksRouteTest {
     @get:Rule val compose = createComposeRule()
     @Test fun tasksTabComesWithItsContentAndRefusalRemovesOnlyTasks() {
         var source by mutableStateOf(UnitTasks { readyAnswer("Visible task") })
-        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", states, true, EmptyCoroutineContext, tasks = source, onBack = {}) } }
+        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", UnitPageReads(states, tasks = source), true, EmptyCoroutineContext, onBack = {}) } }
         compose.waitUntil(5000) { compose.onAllNodesWithText("Tasks", substring = false).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Tasks").performClick()
         compose.onNodeWithText("Visible task").assertExists()
@@ -38,7 +39,7 @@ class UnitTasksRouteTest {
     @Test fun refusedOrgIsNotPolledOrShownAsZero() {
         val calls = AtomicInteger()
         val source = UnitTasks { calls.incrementAndGet(); TasksRead.Denied }
-        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", states, true, EmptyCoroutineContext, tasks = source, onBack = {}) } }
+        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", UnitPageReads(states, tasks = source), true, EmptyCoroutineContext, onBack = {}) } }
         compose.waitUntil(5000) { calls.get() == 1 }
         compose.mainClock.advanceTimeBy(65_000)
         compose.waitForIdle()
@@ -50,7 +51,7 @@ class UnitTasksRouteTest {
         val calls = AtomicInteger()
         val source = UnitTasks { if (calls.incrementAndGet() == 1) readyAnswer("Visible task") else TasksRead.Denied }
         // Reads on the test's own dispatcher, so that a read the clock starts has happened when the count is checked.
-        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", states, true, EmptyCoroutineContext, tasks = source, onBack = {}) } }
+        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", UnitPageReads(states, tasks = source), true, EmptyCoroutineContext, onBack = {}) } }
         compose.waitUntil(5000) { compose.onAllNodesWithText("Tasks", substring = false).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Tasks").performClick()
         compose.onNodeWithText("Visible task").assertExists()
@@ -68,7 +69,7 @@ class UnitTasksRouteTest {
             try { check(release.await(10, TimeUnit.SECONDS)); readyAnswer("Old private text") }
             finally { finished.countDown() }
         })
-        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", states, true, kotlinx.coroutines.Dispatchers.IO, tasks = source, onBack = {}) } }
+        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", UnitPageReads(states, tasks = source), true, kotlinx.coroutines.Dispatchers.IO, onBack = {}) } }
         try {
             assertTrue(started.await(5, TimeUnit.SECONDS))
             compose.runOnIdle { source = UnitTasks { readyAnswer("New task text") } }

@@ -8,16 +8,13 @@ import java.util.concurrent.atomic.AtomicReference
 /** Blocking reads for one admitted session. Recreate when admission changes; never contacts team nodes. */
 class OrganizationClient internal constructor(capabilities: Set<String>, viewer: Me,
     private val get: (String) -> NodeResponse) : Organizations {
-    override val unitTasks: agency.android.client.organization.tasks.UnitTasks = agency.android.client.organization.tasks.UnitTasksClient(capabilities, viewer, get)
-    override val projectProgress: agency.android.client.organization.progress.ProjectProgressReads =
-        agency.android.client.organization.progress.ProjectProgressClient(capabilities, viewer, get)
-    override val budgets: agency.android.client.organization.budget.BudgetReads =
-        agency.android.client.organization.budget.BudgetClient(capabilities, viewer, get)
-    override val funding: agency.android.client.organization.budget.FundingReads =
-        agency.android.client.organization.budget.FundingClient(capabilities, viewer, get)
-    override val outcomes: agency.android.client.organization.outcomes.OutcomesReads =
-        agency.android.client.organization.outcomes.OutcomesClient(viewer, get)
-    override val unitStates: agency.android.client.organization.state.UnitStates = agency.android.client.organization.state.UnitStateClient(capabilities, viewer, get)
+    override val unitPage = UnitPageReads(
+        states = agency.android.client.organization.state.UnitStateClient(capabilities, viewer, get),
+        tasks = agency.android.client.organization.tasks.UnitTasksClient(capabilities, viewer, get),
+        progress = agency.android.client.organization.progress.ProjectProgressClient(capabilities, viewer, get),
+        budgets = agency.android.client.organization.budget.BudgetClient(capabilities, viewer, get),
+        funding = agency.android.client.organization.budget.FundingClient(capabilities, viewer, get),
+        outcomes = agency.android.client.organization.outcomes.OutcomesClient(viewer, get))
     override val account = viewer.account.id
     override val isGuest = viewer.isGuest
     override val organizations = viewer.orgs.map { OrganizationRef(pathId(it.id), shownLabel(it.label)) }

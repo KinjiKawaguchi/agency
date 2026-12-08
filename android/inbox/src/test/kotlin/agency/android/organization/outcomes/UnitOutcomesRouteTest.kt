@@ -1,5 +1,6 @@
 package agency.android.organization.outcomes
 
+import agency.android.client.organization.UnitPageReads
 import agency.android.client.node.Failure
 import agency.android.client.organization.outcomes.*
 import agency.android.client.organization.state.*
@@ -32,7 +33,7 @@ class UnitOutcomesRouteTest {
         answers.removeFirstOrNull() ?: given.last()
     }.also { answers = given.toMutableList() }
     private fun show(outcomes: OutcomesReads?) = compose.setContent {
-        InboxTheme { UnitPageRoute(goalChart(), "dev", states, true, EmptyCoroutineContext, outcomes = outcomes, onBack = {}) }
+        InboxTheme { UnitPageRoute(goalChart(), "dev", UnitPageReads(states, outcomes = outcomes), true, EmptyCoroutineContext, onBack = {}) }
     }
     private val results get() = hasText("Results") and hasClickAction()
 

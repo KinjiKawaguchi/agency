@@ -86,7 +86,7 @@ class OutcomesClientTest {
                 else -> error("Unexpected route")
             })
         }, release)
-        val outcomes = client.organizations().outcomes!!
+        val outcomes = client.organizations().unitPage.outcomes!!
         assertTrue(outcomes.org("acme", 90) is OutcomesRead.Ready)
         assertEquals(listOf("/api/about", "/api/me", "/api/orgs/acme/outcomes?days=90"), calls)
     }
