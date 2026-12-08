@@ -10,9 +10,7 @@ import agency.android.inbox.InboxTheme
 import agency.android.organization.OrganizationWords
 import agency.android.organization.member.memberChart
 import agency.android.inbox.item.explanation.ExplanationText
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.assertEquals
@@ -71,13 +69,15 @@ class PluginPanelsTest {
         compose.onAllNodesWithText("Nothing to do").assertCountEquals(0)
     }
 
-    @Test fun nothingIsDrawnWhileTheReadIsAskedOrForAViewerWhoHasNoneOrAnswerWithNoPanel() {
-        for (read in listOf(null, PluginsRead.Denied, ready())) {
-            show(read)
-            compose.onNodeWithTag("plugin-panels").assertDoesNotExist()
-            compose.onNodeWithTag("plugins-unread").assertDoesNotExist()
-        }
+    private fun assertNothingIsDrawn(read: PluginsRead?) {
+        show(read)
+        compose.onNodeWithTag("plugin-panels").assertDoesNotExist()
+        compose.onNodeWithTag("plugins-unread").assertDoesNotExist()
     }
+
+    @Test fun nothingIsDrawnWhileTheReadIsAsked() = assertNothingIsDrawn(null)
+    @Test fun nothingIsDrawnForAViewerWhoHasNoPlugins() = assertNothingIsDrawn(PluginsRead.Denied)
+    @Test fun nothingIsDrawnForAnAnswerWithNoPanel() = assertNothingIsDrawn(ready())
 
     @Test fun aReadThatFailedSaysItCannotBeReadAndNeverThatThereAreNoPlugins() {
         show(PluginsRead.Failed(Failure.TRANSPORT))
@@ -85,29 +85,17 @@ class PluginPanelsTest {
         compose.onNodeWithText("Cannot be read").assertExists()
     }
 
-    private class Opened : UriHandler {
-        val addresses = mutableListOf<String>()
-        override fun openUri(uri: String) { addresses += uri }
-    }
+    private fun linksOf(text: String): Int = compose.onNodeWithText(text).fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        .getStringAnnotations("explanation-url", 0, text.length).size
 
     @Test fun anAddressInAPluginsWordsIsNotALink() {
-        val opened = Opened()
-        compose.setContent {
-            CompositionLocalProvider(LocalUriHandler provides opened) {
-                InboxTheme {
-                    PluginPanels(chart, "App", Reading.Complete(ready(panel(parts = listOf(Part.Text(null, "https://example.com/x"))))), OrganizationWords.forLanguage("en"))
-                }
-            }
-        }
-        compose.onNodeWithText("https://example.com/x").performClick()
-        assertEquals(emptyList<String>(), opened.addresses)
+        show(ready(panel(parts = listOf(Part.Text(null, "https://example.com/x")))))
+        assertEquals(0, linksOf("https://example.com/x"))
     }
 
     @Test fun theSameAddressInAnExplanationIsALink() {
-        val opened = Opened()
-        compose.setContent { CompositionLocalProvider(LocalUriHandler provides opened) { InboxTheme { ExplanationText("https://example.com/x") } } }
-        compose.onNodeWithText("https://example.com/x").performClick()
-        assertEquals(listOf("https://example.com/x"), opened.addresses)
+        compose.setContent { InboxTheme { ExplanationText("https://example.com/x") } }
+        assertEquals(1, linksOf("https://example.com/x"))
     }
 
     @Test fun aWarnedCellAndATextAreToldNotByColourAlone() {

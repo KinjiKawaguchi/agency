@@ -114,6 +114,7 @@ class PluginsReadingTest {
         show(source, selected = { selected })
         compose.waitForIdle()
         compose.runOnIdle { selected = false }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(65_000)
         assertEquals(1, source.asked.size)
         compose.runOnIdle { selected = true }
