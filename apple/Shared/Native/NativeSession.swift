@@ -119,7 +119,7 @@ final class NativeSession {
         devices = signer.flatMap { signer in
             sender.map { sender in
                 DevicesStore(
-                    source: client, adder: sender, ownKey: signer.publicKey, isKeyInHardware: signer.ownCustody?.word == .hardware, earlierKey: earlierKey, remover: sender, renamer: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
+                    source: client, adder: sender, ownKey: signer.publicKey, isKeyInHardware: signer.ownCustody?.word == .hardware, earlierKey: earlierKey, forgetEarlierKey: { try SecureEnclaveSigner.deleteEarlier(host: homeNode.host) }, remover: sender, renamer: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
                 )
             }
         }

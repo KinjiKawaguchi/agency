@@ -187,7 +187,10 @@ private final class ListSource: DevicesSource, @unchecked Sendable {
     private var _list: DeviceList
     private var reads = 0
     private var failsFrom = Int.max
+    private var later: (list: DeviceList, from: Int)?
     init(_ list: DeviceList) { _list = list }
+    /// The node's list is `list` from the `read`th time on: what a removal that is taken changes, since it is read once before the removal is signed and once after.
+    func change(to list: DeviceList, from read: Int) { lock.withLock { later = (list, read) } }
     func set(_ list: DeviceList) { lock.withLock { _list = list } }
     /// The node cannot be asked from the `read`th time on (the first read is 1).
     func fail(from read: Int) { lock.withLock { failsFrom = read } }
@@ -195,6 +198,7 @@ private final class ListSource: DevicesSource, @unchecked Sendable {
         try lock.withLock {
             reads += 1
             if reads >= failsFrom { throw NodeError.http(status: 502, message: nil) }
+            if let later, reads >= later.from { return later.list }
             return _list
         }
     }
@@ -266,6 +270,52 @@ struct DeviceRemovalStoreTests {
         #expect(!store.rows.contains { $0.id == target.id })
         store.dismissRemovedNotice()
         #expect(store.removedNotice == nil)
+    }
+
+    @MainActor private final class Count { var value = 0 }
+
+    private func earlierKeyStore(_ source: ListSource, _ remover: ScriptedRemover, forgetting forget: @escaping @MainActor () throws -> Void) -> DevicesStore {
+        DevicesStore(source: source, adder: NoAdd(), ownKey: Keys.own.publicKey, earlierKey: Keys.phone.publicKey, forgetEarlierKey: forget, remover: remover)
+    }
+
+    @Test("the earlier key's handle is deleted once its removal is taken and the list read again holds it in none of its orgs; another device's removal deletes nothing")
+    func forgetsTheEarlierHandle() async throws {
+        let source = ListSource(list([("acme", both), ("beta", both)]))
+        let remover = ScriptedRemover()
+        let forgotten = Count()
+        let store = earlierKeyStore(source, remover) { forgotten.value += 1 }
+        await store.refresh()
+        source.change(to: list([("acme", [device(Keys.own, "This phone")]), ("beta", [device(Keys.own, "This phone")])]), from: 3)
+        await store.remove(try row(store, Keys.phone))
+        #expect(forgotten.value == 1 && remover.plans.count == 1)
+        let others = ListSource(list([("acme", both + [device(Keys.laptop, "Laptop")])]))
+        let other = earlierKeyStore(others, remover) { forgotten.value += 1 }
+        await other.refresh()
+        others.change(to: list([("acme", both)]), from: 3)
+        await other.remove(try row(other, Keys.laptop))
+        #expect(forgotten.value == 1 && remover.plans.count == 2, "a device that is not the earlier key is removed without touching the handle")
+    }
+
+    @Test("the earlier key's handle is kept while the list read after the removal still holds the key, leaves an org out, or cannot be read")
+    func keepsTheEarlierHandle() async throws {
+        let still = list([("acme", both), ("beta", both)])
+        let cases: [(name: String, after: DeviceList?)] = [
+            ("the node still lists it in an org", list([("acme", [device(Keys.own, "This phone")]), ("beta", both)])),
+            ("the node still lists it everywhere, as when the removal is held for the root", still),
+            ("the list leaves an org out", list([("acme", [device(Keys.own, "This phone")])])),
+            ("the list cannot be read", nil),
+        ]
+        for scenario in cases {
+            let source = ListSource(list([("acme", both), ("beta", both)]))
+            let remover = ScriptedRemover()
+            let forgotten = Count()
+            let store = earlierKeyStore(source, remover) { forgotten.value += 1 }
+            await store.refresh()
+            let target = try row(store, Keys.phone)
+            if let after = scenario.after { source.change(to: after, from: 3) } else { source.fail(from: 3) }
+            await store.remove(target)
+            #expect(remover.plans.count == 1 && forgotten.value == 0, Comment(rawValue: scenario.name))
+        }
     }
 
     @Test("a device stays on the list while the node still lists it, even when the list cannot be read again right after the removal")
