@@ -9,8 +9,8 @@ const WRITES_TO: &str = "AGENCY_TEST_NODE_WRITES_TO";
 /// Set when the command stops its reaper: `before` the node ends, or `after`.
 const STOPS: &str = "AGENCY_TEST_COMMAND_STOPS_ITS_REAPER";
 
-/// How long what the node started may outlive it: the reaper looks for its node once a second, then gives the
-/// command's group its grace; the rest is a margin for a loaded machine.
+/// How long what the node started may outlive it: the reaper looks for its node at least once a second, and with the
+/// node gone it ends the command's group at once, with no grace; the rest is a margin for a loaded machine.
 const GONE_WITHIN: Duration = Duration::from_secs(10);
 /// How long the node may take to start its command.
 const STARTS_WITHIN: Duration = Duration::from_secs(30);
