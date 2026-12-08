@@ -10,6 +10,9 @@ fn draft() -> Draft {
 
 const AT: &str = "2026-12-08T09:00:00Z";
 const BODY: &[u8] = b"the signed message";
+const BUSY: Unposted = Unposted::Busy {
+    retry_after_seconds: Some(5),
+};
 
 fn begun(id: &str) -> Sending {
     Sending::new().begin(draft(), id.into(), AT.into()).0
@@ -52,11 +55,7 @@ fn a_send_asks_for_one_signature_with_the_id_and_time_it_was_made_with() {
 
 #[test]
 fn a_send_under_way_is_never_begun_again() {
-    for under_way in [
-        begun("id-1"),
-        posting("id-1"),
-        failed("id-1", Unposted::Busy),
-    ] {
+    for under_way in [begun("id-1"), posting("id-1"), failed("id-1", BUSY)] {
         let (next, effect) = under_way.begin(draft(), "id-2".into(), AT.into());
         assert_eq!(next, under_way);
         assert_eq!(effect, Effect::Nothing);
@@ -97,7 +96,7 @@ fn the_id_of_the_send_before_is_not_a_new_one() {
 
 #[test]
 fn a_busy_node_or_no_answer_is_posted_again_with_the_same_message_and_no_new_ask() {
-    for why in [Unposted::Busy, Unposted::NotAnswering] {
+    for why in [BUSY, Unposted::NotAnswering] {
         let failed = failed("id-1", why);
         let (next, effect) = failed.retry(10);
         assert_eq!(
@@ -191,7 +190,7 @@ fn writing_again_gives_the_words_back_and_spends_the_id() {
     for failed in [
         failed("id-1", Unposted::Refused(None)),
         failed("id-1", Unposted::Expired),
-        failed("id-1", Unposted::Busy),
+        failed("id-1", BUSY),
         begun("id-1").unsigned(Unsigned::NoQualifiedKey),
     ] {
         let (next, words) = failed.write_again();
@@ -240,7 +239,7 @@ fn answer(kind: u8) -> PostAnswer {
     match kind {
         0 => PostAnswer::Taken(Taken::Queued),
         1 => PostAnswer::Taken(Taken::Delivered),
-        2 => PostAnswer::Failed(Unposted::Busy),
+        2 => PostAnswer::Failed(BUSY),
         3 => PostAnswer::Failed(Unposted::NotAnswering),
         4 => PostAnswer::Failed(Unposted::Refused(None)),
         5 => PostAnswer::Failed(Unposted::SignInGone),

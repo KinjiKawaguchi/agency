@@ -1,6 +1,6 @@
 use crate::Place;
-use desktop_client::Error;
-use std::collections::HashMap;
+use desktop_client::{Error, talk::ReadMarkAnswer};
+use std::collections::{HashMap, HashSet};
 
 /// What the node answered to a read mark.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -9,7 +9,8 @@ pub enum Outcome {
     Marked,
     /// The node refuses the account's read marks (403): no more are sent, and no count is drawn that it did not give.
     Refused,
-    /// The conversation does not hold the entry (404): let go.
+    /// The account holds no such conversation (404): no more marks of that conversation until it is opened again, and
+    /// no other conversation is touched.
     NotHeld,
     /// Any other failure: silent. The entry stays as sent: it is tried again only for a newer entry, or once the
     /// conversation is opened again (`reopened`), never at the next start, so a node that always fails is asked once
@@ -17,15 +18,15 @@ pub enum Outcome {
     Failed,
 }
 
-/// What the node's answer to a read mark is to the marks: only a 403 ends them (the account is not the owner), a 404 lets
-/// the entry go, and everything else, a sign-in that is gone (401) included, is a failure that changes nothing here;
-/// the sign-in flow is the page's to start, not this state's.
-pub fn mark_outcome(answer: &Result<(), Error>) -> Outcome {
+/// What the node's answer to a read mark is to the marks: only a 403 ends them all (the account is not the owner), a 404
+/// ends the one conversation's, and everything else, a sign-in that is gone (401) included, is a failure that changes
+/// nothing here; the sign-in flow is the page's to start, not this state's. An error that is not an answer is a failure.
+pub fn mark_outcome(answer: &Result<ReadMarkAnswer, Error>) -> Outcome {
     match answer {
-        Ok(()) => Outcome::Marked,
-        Err(Error::NotAdmitted) => Outcome::Refused,
-        Err(Error::Rejected(404)) => Outcome::NotHeld,
-        Err(_) => Outcome::Failed,
+        Ok(ReadMarkAnswer::Marked { .. }) => Outcome::Marked,
+        Ok(ReadMarkAnswer::Refused) => Outcome::Refused,
+        Ok(ReadMarkAnswer::NotHeld) => Outcome::NotHeld,
+        Ok(ReadMarkAnswer::SignInGone | ReadMarkAnswer::Failed) | Err(_) => Outcome::Failed,
     }
 }
 
@@ -35,6 +36,8 @@ pub fn mark_outcome(answer: &Result<(), Error>) -> Outcome {
 #[derive(Clone, Debug, Default)]
 pub struct ReadMarks {
     sent: HashMap<Place, String>,
+    /// The conversations the node says the account does not hold: none of their entries is sent.
+    not_held: HashSet<Place>,
     is_refused: bool,
 }
 
@@ -57,6 +60,7 @@ impl ReadMarks {
         let is_due = is_offered
             && is_on_screen
             && !self.is_refused
+            && !self.not_held.contains(place)
             && self.sent.get(place).map(String::as_str) != Some(newest);
         if !is_due {
             return None;
@@ -67,15 +71,22 @@ impl ReadMarks {
             // Only while the node has not refused: a refusal ends every start.
             Self {
                 sent,
+                not_held: self.not_held.clone(),
                 is_refused: false,
             },
             newest.to_owned(),
         ))
     }
 
-    /// What became of the send of `newest` for `place`. A failure changes nothing: the entry stays as sent.
-    pub fn settled(&self, outcome: Outcome) -> Self {
+    /// What became of the send of `newest` for `place`. A failure changes nothing: the entry stays as sent. A refusal ends
+    /// every conversation's marks; a conversation the node does not hold ends its own only.
+    pub fn settled(&self, place: &Place, outcome: Outcome) -> Self {
+        let mut not_held = self.not_held.clone();
+        if outcome == Outcome::NotHeld {
+            not_held.insert(place.clone());
+        }
         Self {
+            not_held,
             is_refused: self.is_refused || outcome == Outcome::Refused,
             ..self.clone()
         }
@@ -86,8 +97,11 @@ impl ReadMarks {
     pub fn reopened(&self, place: &Place) -> Self {
         let mut sent = self.sent.clone();
         sent.remove(place);
+        let mut not_held = self.not_held.clone();
+        not_held.remove(place);
         Self {
             sent,
+            not_held,
             ..self.clone()
         }
     }

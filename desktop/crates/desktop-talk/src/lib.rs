@@ -3,6 +3,7 @@
 //! and where a message is; this crate decides only what the app does with those answers, and works none of them out.
 mod access;
 mod agents;
+mod answers;
 mod composer;
 mod custody;
 mod draft;
@@ -17,6 +18,7 @@ pub use access::{Access, ListVersion, Place, Refresh, Talk};
 pub use agents::{
     AgentFilter, Counts, TeamChoice, counts, filter_agents, team_choices, total_unread,
 };
+pub use answers::post_answer;
 pub use composer::Composer;
 pub use custody::{CustodyNote, custody_note};
 pub use draft::{Draft, DraftRefusal, MOST_CHARACTERS};

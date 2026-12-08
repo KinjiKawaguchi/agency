@@ -24,8 +24,9 @@ pub enum Unposted {
     NotAccount,
     /// The node refused the message, with its reason (409): the message is dead, whatever its id.
     Refused(Option<String>),
-    /// The node is full for the team (503): later, with the same message.
-    Busy,
+    /// The node is full, or asks to wait (503, 429): later, with the same message. `retry_after_seconds` is the wait the
+    /// node asked for, when it gave one.
+    Busy { retry_after_seconds: Option<u32> },
     /// The node did not answer, or answered with a server error: the same message may have been kept.
     NotAnswering,
     /// The message is over an hour old, so no node takes it.
@@ -213,7 +214,7 @@ impl Sending {
             at,
             draft,
             body: Some(body),
-            why: Failure::Unposted(Unposted::Busy | Unposted::NotAnswering),
+            why: Failure::Unposted(Unposted::Busy { .. } | Unposted::NotAnswering),
         } = self
         else {
             return (self.clone(), Effect::Nothing);
