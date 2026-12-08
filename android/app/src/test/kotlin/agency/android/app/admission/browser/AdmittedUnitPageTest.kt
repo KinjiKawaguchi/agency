@@ -70,6 +70,7 @@ class AdmittedUnitPageTest {
     private fun asks(page: UnitPageReads): List<Pair<String, () -> Any>> = listOf(
         "states.agents" to { page.states.agents("acme", "app") },
         "states.activity" to { page.states.activity("acme", "app", "2026-12-04T10:00:00Z") },
+        "states.waiting" to { page.states.waiting("acme", "app") },
         "states.people" to { page.states.people("acme", "app", "alice") },
         "tasks" to { page.tasks!!.read("acme") },
         "progress" to { page.progress!!.read("acme") },
@@ -104,6 +105,7 @@ class AdmittedUnitPageTest {
                 override val unitPage = UnitPageReads(
                     states = object : UnitStates {
                         override fun people(org: String, team: String, viewer: String?) = unit(org, team).also { assertEquals("alice", viewer) }
+                        override fun waiting(org: String, team: String) = unit(org, team)
                         override fun agents(org: String, team: String) = unit(org, team)
                         override fun activity(org: String, team: String, since: String) = unit(org, team)
                     },
