@@ -66,24 +66,31 @@ fn no_payload_names_the_rule() {
     }
 }
 
+/// The collapse id is of the unit's plugin, as the payload is: two rules of one plugin replace each other's notice, and
+/// nothing in it is of the rule.
 #[test]
-fn the_collapse_id_is_of_the_rule_and_carries_no_id_of_it() {
+fn the_collapse_id_is_of_the_plugin_and_carries_nothing_of_the_rule() {
     let one = notice(Some("App")).collapse_id();
-    let expected = agency_proto::digest::sha256_hex(b"rule/acme/app/deps/critical-zx");
+    let expected = agency_proto::digest::sha256_hex(b"rule/acme/app/deps");
     assert_eq!(one, expected[..32]);
-    let other = Notice {
+    let of = |plugin: &str, rule: &str| Notice {
         kind: NoticeKind::Rule {
             org: id("acme"),
             unit: id("app"),
-            plugin: id("deps"),
-            rule: id("high"),
+            plugin: id(plugin),
+            rule: id(rule),
             label: None,
         },
         badge: 0,
     };
+    assert_eq!(
+        one,
+        of("deps", "high").collapse_id(),
+        "another rule of the plugin"
+    );
     assert_ne!(
         one,
-        other.collapse_id(),
-        "two rules of a unit never replace each other"
+        of("licenses", "critical-zx").collapse_id(),
+        "another plugin"
     );
 }

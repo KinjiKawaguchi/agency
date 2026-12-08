@@ -30,13 +30,30 @@ fn is_claimed(breaking: &Breaking) -> bool {
 /// A notice for each open breaking whose `notify` is claimed. A record that cannot be read tells nothing (`agency
 /// status` says so).
 pub(crate) fn rule_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> {
+    candidates_where(node, is_hidden, is_claimed)
+}
+
+/// The notices of the open breakings whose `notify` was told: no news, but a destination that failed to take one keeps
+/// its retry while its breaking is open (`retry_failed` sends again only what is among its candidates). A breaking that
+/// ended keeps no `notify` (`ended`), so its retries end with it.
+pub(crate) fn told_rule_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> {
+    candidates_where(node, is_hidden, |one| {
+        matches!(one.step(Action::Notify), Some(Step::Done))
+    })
+}
+
+fn candidates_where(
+    node: &Node,
+    is_hidden: bool,
+    is_wanted: impl Fn(&Breaking) -> bool,
+) -> Vec<Candidate> {
     let Ok(record) = node.store().rule_breakings() else {
         return Vec::new();
     };
     record
         .open
         .iter()
-        .filter(|one| is_claimed(one))
+        .filter(|one| is_wanted(one))
         .map(|one| Candidate {
             key: key_of(one),
             notice: Notice {

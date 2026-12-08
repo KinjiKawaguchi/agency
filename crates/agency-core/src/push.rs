@@ -12,7 +12,7 @@ use crate::push_events::{
     root_change_candidates,
 };
 use crate::push_retries::{failure_of, retry_failed, Destination, Retry};
-use crate::push_rules::rule_candidates;
+use crate::push_rules::{rule_candidates, told_rule_candidates};
 use crate::push_team_nodes::team_node_candidates;
 use crate::push_units::unit_candidates;
 use crate::views::{mine, runtime_view, Reader, Replica};
@@ -671,6 +671,7 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     let replies = reply_candidates(node, is_hidden).await?;
     let units = unit_candidates(node, is_hidden)?;
     let rules = rule_candidates(node, is_hidden);
+    let told_rules = told_rule_candidates(node, is_hidden);
     let Some(mut notified) = node.store().notified()? else {
         let mut keys: Vec<String> = requests.into_iter().map(|one| one.key).collect();
         keys.extend(rules.into_iter().map(|one| one.key));
@@ -736,7 +737,8 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
             notice: one.notice.clone(),
         })
         .collect();
-    let candidates_now = candidates;
+    // A told breaking's notice is no news, but a destination that failed to take it is sent it again while it is open.
+    let candidates_now: Vec<Candidate> = candidates.into_iter().chain(told_rules).collect();
     let sent = send_fresh(node, fresh, badge, &mut notified, &mut pass).await?;
     // The retries of earlier passes go before this pass's failures are added, so that nothing fails twice in a pass.
     let retried = retry_failed(

@@ -110,3 +110,57 @@ async fn an_attachment_that_names_request_is_refused_when_the_teams_runtime_does
     let (status, answer) = owner(&alice, Method::PUT, ATTACHED, Some(body)).await;
     assert_eq!(status, 200, "{answer}");
 }
+
+/// A rule's notice that a destination failed to take is sent to it again on a later pass while the rule stays broken,
+/// as a request's is: the notice is settled once its key is recorded, but a failed destination keeps its retry.
+#[tokio::test]
+async fn a_rule_notice_that_failed_is_tried_again_while_the_rule_stays_broken() {
+    let (alice, _dir) = told_of_rules().await;
+    alice.read_plugins().await;
+    alice.notifier.0.lock().unwrap().failing = true;
+    let failed = notify_waiting(&alice.node).await.unwrap();
+    assert_eq!((failed.sent, failed.failures.len()), (0, 1), "the token that names rule fails");
+    alice.notifier.0.lock().unwrap().failing = false;
+    let retried = notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(retried.sent, 1, "the failed notice is tried again on the next pass");
+}
+
+/// The collapse id goes to the push service beside a payload that names the org, the unit and the plugin: it must not
+/// let the rule be read back by trying the names a plugin's rules could have.
+#[test]
+fn the_collapse_id_does_not_give_the_rule_away() {
+    let id = |text: &str| agency_proto::Id::parse(text).unwrap();
+    let notice = Notice {
+        kind: NoticeKind::Rule {
+            org: id("acme"),
+            unit: id("app"),
+            plugin: id("deps"),
+            rule: id("critical"),
+            label: None,
+        },
+        badge: 0,
+    };
+    let collapse = notice.collapse_id();
+    let guesses = ["outdated", "license", "critical", "secrets", "stale"];
+    let found = guesses.iter().find(|guess| {
+        agency_proto::digest::sha256_hex(format!("rule/acme/app/deps/{guess}").as_bytes())[..32] == collapse
+    });
+    assert_eq!(found, None, "the rule is read back from the collapse id and the payload's org, unit and plugin");
+}
+
+/// A failed destination's retry ends with its breaking: once the rule is kept again, the notice is not sent again.
+#[tokio::test]
+async fn a_failed_rule_notice_is_not_sent_again_once_its_rule_is_kept_again() {
+    let (alice, dir) = told_of_rules().await;
+    alice.read_plugins().await;
+    alice.notifier.0.lock().unwrap().failing = true;
+    let failed = notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(failed.failures.len(), 1, "the token that names rule fails");
+    let kept = json!({ "parts": [{ "type": "text", "text": "0 critical" }], "measures": [{ "id": "critical", "value": "0" }] });
+    std::fs::write(dir.path().join("answer.json"), kept.to_string()).unwrap();
+    later(&alice, 300);
+    alice.read_plugins().await;
+    alice.notifier.0.lock().unwrap().failing = false;
+    let after = notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(after.sent, 0, "the breaking ended");
+}
