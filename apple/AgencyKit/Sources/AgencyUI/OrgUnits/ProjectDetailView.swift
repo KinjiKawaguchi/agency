@@ -63,6 +63,8 @@ struct ProjectDetailView: View {
     let unanswered: String?
     /// Where the priority is decided: `nil` where the app has no store of decisions, and the row only shows it.
     var priority: (org: String, store: TicketsStore)?
+    /// Where the aim is read from: `nil` where the app does not read it, and the line is not drawn.
+    var aim: AimSource?
     let onBack: () -> Void
     var backName: String = Ja.UnitTasks.Detail.back
     @AccessibilityFocusState private var isHeadingFocused: Bool
@@ -119,6 +121,7 @@ struct ProjectDetailView: View {
     private func properties(_ detail: UnitProjectDetail) -> some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             ForEach(Array(detail.properties.enumerated()), id: \.offset) { _, property in ProjectPropertyRow(property: property, project: project, priority: priority) }
+            if let aim { ProjectAimRow(project: project, teamName: teamName, source: aim) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Ja.UnitTasks.Detail.properties)

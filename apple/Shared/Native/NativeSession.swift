@@ -159,7 +159,7 @@ final class NativeSession {
         pluginsSettings = PluginsSettingsStore(source: client)
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         unitPage = UnitPageKit(
-            tickets: TicketsStore(source: client, signer: decisionSigner, outbox: outbox, progress: ProjectsProgressStore(source: client)),
+            tickets: TicketsStore(source: client, signer: decisionSigner, outbox: outbox, progress: ProjectsProgressStore(source: client), aims: ProjectAimsStore(source: client)),
             outcomes: OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client)),
             budgets: UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client), change: UnitBudgetChangeStore(source: client)),
             plugins: UnitPluginsStore(source: client)

@@ -143,6 +143,8 @@ struct UnitTasksView: View {
     private let store: TicketsStore?
     /// The org the answer is of: the node reads and decides by it.
     private let org: String
+    /// The unit whose page it is: a project's aim says "this unit" where the project's team is that unit.
+    private let unit: String
     /// The task whose detail is open, as it was last read; the one that was opened last, kept after the way back (marked in the list and the board); and the row the way back gives the screen reader's focus.
     @State private var opened: UnitTask?
     @State private var selected: String?
@@ -168,6 +170,7 @@ struct UnitTasksView: View {
         self.isWhole = isWhole
         self.store = store
         self.org = answer.org
+        self.unit = unit
         let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))
         self.scoped = scoped
         let made = UnitTaskItems.items(of: scoped.teams, nodes: UnitTaskItems.nodes(of: chart))
@@ -209,7 +212,8 @@ struct UnitTasksView: View {
             UnitTabScroll {
                 ProjectDetailView(
                     project: project, tasks: items.tasks, teamName: JaFormat.list(project.teams.map(label(of:))), teamNameOf: scoped.teams.count > 1 ? { label(of: $0) } : nil,
-                    unanswered: scoped.unavailable.first { project.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: closeProject
+                    unanswered: scoped.unavailable.first { project.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) },
+                    aim: store?.aims.map { AimSource(org: org, chart: chart, store: $0, isTeamsPage: unit == project.team) }, onBack: closeProject
                 )
                 .onChange(of: project) { _, now in openedProject = now }
             }
