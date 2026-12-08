@@ -66,7 +66,7 @@ class HeldModelTest {
     private fun ready(vararg teams: TeamTasks, unavailable: Set<String> = emptySet()): Reading<TasksRead, Nothing> =
         Reading.Complete(TasksRead.Ready(OrgTasks("acme", teams.toList(), unavailable)))
     private fun reading(now: NowReading, tasks: Reading<TasksRead, Nothing>, member: String = "builder") =
-        heldReadingOf(chart, chart.members.first { it.id == member }, now, tasks)
+        heldReadingOf(chart.members.first { it.id == member }, now, tasks)
     private val board = TeamTasks("App", emptyList(), listOf(TaskItem("t1", "T", "next", null, "builder-1", emptyList())))
 
     @Test fun whereTheNodeDoesNotGiveTheTicketsThereIsNoSectionWhateverTheTeamSays() {
@@ -86,7 +86,7 @@ class HeldModelTest {
         assertEquals(HeldReading.Unnamed, reading(NowReading.NotReported, ready(board)))
         assertEquals(HeldReading.Unnamed, reading(NowReading.NotReported, Reading.Complete(TasksRead.Failed(Failure.TRANSPORT))))
         val noTeam = chart.copy(members = chart.members.map { if (it.id == "builder") it.copy(team = null) else it })
-        assertEquals(HeldReading.Unnamed, heldReadingOf(noTeam, noTeam.members.first { it.id == "builder" }, known, ready(board)))
+        assertEquals(HeldReading.Unnamed, heldReadingOf(noTeam.members.first { it.id == "builder" }, known, ready(board)))
     }
 
     @Test fun aTeamThatCouldNotBeReadOrWhoseBoardTheTicketsLackIsNotSaidToHoldNothing() {

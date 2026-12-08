@@ -17,11 +17,12 @@ internal fun scopeTasks(chart: OrganizationChart, unit: String, answer: OrgTasks
     val teams = ids.mapNotNull { id -> answer.teams.find { it.team == id } }
     val missing = ids.filter { id -> teams.none { it.team == id } }.map { MissingTasks(it, it in answer.unavailable) }
     val projects = teams.flatMap { team -> team.projects.map { ListedProject(team.team, it.copy(item = it.item.copy(title = shortTitle(it.item.title)))) } }
-    val tasks = teams.flatMap { team -> team.projects.flatMap { project ->
-        project.children.map { ListedTask(team.team, it, TaskKey(team.team, project.item.ref), shortTitle(project.item.title)) }
-    } + team.withoutProject.map { ListedTask(team.team, it) } }
-    return ScopedTasks(ids.isNotEmpty(), ids, tasks, projects, missing)
+    return ScopedTasks(ids.isNotEmpty(), ids, teams.flatMap(::listedTasksOf), projects, missing)
 }
+/** The tasks of one team's board, those of a project first in the order the node gave the projects, then those in no project. */
+internal fun listedTasksOf(team: TeamTasks): List<ListedTask> = team.projects.flatMap { project ->
+    project.children.map { ListedTask(team.team, it, TaskKey(team.team, project.item.ref), shortTitle(project.item.title)) }
+} + team.withoutProject.map { ListedTask(team.team, it) }
 private fun matches(item: TaskItem, f: TaskFilters): Boolean =
     (f.priority == "all" || (item.priority?.takeUnless { it == "unknown" } ?: "none") == f.priority) &&
         (f.assignee == "all" || (item.assignee ?: "none") == f.assignee)

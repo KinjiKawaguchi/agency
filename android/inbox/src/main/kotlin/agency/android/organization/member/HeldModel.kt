@@ -1,13 +1,12 @@
 package agency.android.organization.member
 
 import agency.android.client.organization.ChartMember
-import agency.android.client.organization.OrganizationChart
 import agency.android.client.organization.tasks.TaskItem
 import agency.android.client.organization.tasks.TasksRead
 import agency.android.client.reading.Reading
 import agency.android.organization.tasks.ListedTask
 import agency.android.organization.tasks.TasksReading
-import agency.android.organization.tasks.scopeTasks
+import agency.android.organization.tasks.listedTasksOf
 
 /** The states a member's tasks are listed in, in this order. The backlog is only counted, and a task done is not held. */
 private val HELD_STATES = listOf("inProgress", "release", "next")
@@ -47,7 +46,7 @@ internal sealed interface HeldReading {
  * Until the tickets are read nothing is said, and where the node does not give them to the viewer there is no section. After that a member no team names is
  * unnamed, a team that could not be read is unread, and only a member the team names has their tasks looked for in its board.
  */
-internal fun heldReadingOf(chart: OrganizationChart, member: ChartMember, now: NowReading, tasks: TasksReading): HeldReading? {
+internal fun heldReadingOf(member: ChartMember, now: NowReading, tasks: TasksReading): HeldReading? {
     if (tasks == Reading.Loading) return HeldReading.Awaiting
     val result = (tasks as? Reading.Complete)?.value
     if (result == TasksRead.Denied) return null
@@ -58,6 +57,6 @@ internal fun heldReadingOf(chart: OrganizationChart, member: ChartMember, now: N
     val ready = result as? TasksRead.Ready
     val name = (now as? NowReading.Known)?.state?.name
     if (ready == null || name == null) return HeldReading.Failed
-    val scoped = scopeTasks(chart, team, ready.answer)
-    return if (scoped.missing.any { it.team == team }) HeldReading.Unread(team) else HeldReading.Known(team, name, heldOf(scoped.tasks, team, name))
+    val board = ready.answer.teams.find { it.team == team } ?: return HeldReading.Unread(team)
+    return HeldReading.Known(team, name, heldOf(listedTasksOf(board), team, name))
 }
