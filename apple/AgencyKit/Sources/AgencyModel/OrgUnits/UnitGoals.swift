@@ -34,7 +34,7 @@ public enum UnitGoals {
             guard own != nil || nearest != nil else { return nil }
             return Goal(
                 id: kpi.id, label: kpi.label,
-                target: own.map { Ja.UnitGoal.target(value($0, of: kpi), OutcomeFormat.day($0.by)) },
+                target: own.map { targetLine($0, of: kpi) },
                 above: nearest.map { Ja.UnitGoal.above($0.0.label, value($0.1, of: kpi), OutcomeFormat.day($0.1.by)) }
             )
         }
@@ -54,6 +54,9 @@ public enum UnitGoals {
         }
         return above
     }
+
+    /// A target in the words of the goal tab: its figure in the KPI's unit and its date.
+    static func targetLine(_ target: ChartTarget, of kpi: Kpi) -> String { Ja.UnitGoal.target(value(target, of: kpi), OutcomeFormat.day(target.by)) }
 
     /// A target's figure in its KPI's unit. The definition holds it as decimal text; one that is no number is said as it came.
     private static func value(_ target: ChartTarget, of kpi: Kpi) -> String {

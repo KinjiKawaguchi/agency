@@ -15,7 +15,7 @@ struct ProjectDetailCaptureTests {
         Ticket(ref: ref, title: title, status: status, assignee: assignee, priority: nil, effectivePriority: effective, pullRequests: [])
     }
 
-    private static let project = UnitProject(
+    static let project = UnitProject(
         key: "app/app#1", team: "app",
         epic: TicketEpic(
             ticket: ticket("app#1", "Epic: Sign in with a passkey", .inProgress, assignee: "alice", effective: .high),
@@ -27,7 +27,7 @@ struct ProjectDetailCaptureTests {
         project.epic.children.map { UnitTask(key: "app/\($0.ref)", team: "app", ticket: $0, project: ProjectRef(key: project.key, title: "Sign in with a passkey")) }
     }
 
-    private static func draw(_ content: some View, width: CGFloat, scheme: ColorScheme, name: String) -> NSBitmapImageRep {
+    static func draw(_ content: some View, width: CGFloat, scheme: ColorScheme, name: String) -> NSBitmapImageRep {
         let height: CGFloat = 900
         let root = content.padding(Theme.gutter).frame(width: width, height: height, alignment: .topLeading).background(scheme == .dark ? Color(white: 0.08) : Color.white)
         let host = NSHostingView(rootView: root)

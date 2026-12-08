@@ -97,13 +97,16 @@ public final class TicketsStore {
     ///     decision until the node has taken it, the screen only reads.
     /// How far each project moved, read beside the tickets for the tasks tab of a unit; `nil` where the app does not read it.
     public let progress: ProjectsProgressStore?
+    /// What the projects aim at, read from the org's definition for the detail of a project; `nil` where the app does not read it.
+    public let aims: ProjectAimsStore?
 
     public init(
-        source: any TicketsSource, signer: (any DeskSigner)? = nil, outbox: DecisionOutbox? = nil, progress: ProjectsProgressStore? = nil, retry: RetryPolicy = .standard,
-        now: @escaping @Sendable () -> Date = { Date() }
+        source: any TicketsSource, signer: (any DeskSigner)? = nil, outbox: DecisionOutbox? = nil, progress: ProjectsProgressStore? = nil, aims: ProjectAimsStore? = nil,
+        retry: RetryPolicy = .standard, now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.source = source
         self.progress = progress
+        self.aims = aims
         self.signer = signer
         self.outbox = outbox
         self.retry = retry
