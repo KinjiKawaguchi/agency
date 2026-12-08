@@ -40,6 +40,36 @@ class OutcomesClientTest {
         }
     }
 
+    @Test fun theDaysAskedAreWholeBetweenOneAndNinetyAtBothEdges() {
+        for (days in listOf(1, 2, 89, 90)) {
+            val f = OutcomesFixture()
+            assertTrue("$days", f.client.org("acme", days) is OutcomesRead.Ready)
+            assertEquals(listOf("/api/orgs/acme/outcomes?days=$days"), f.paths)
+        }
+        for (days in listOf(0, 91, Int.MIN_VALUE, Int.MAX_VALUE)) {
+            val f = OutcomesFixture()
+            assertEquals("$days", OutcomesRead.Failed(Failure.INVALID_INPUT), f.client.org("acme", days))
+            assertTrue(f.paths.isEmpty())
+        }
+    }
+
+    @Test fun eachStatusIsReadAtTheEdgesOfItsRange() {
+        val answers = mapOf<Int, (OutcomesRead) -> Boolean>(
+            199 to { it == OutcomesRead.Failed(Failure.REJECTED) }, 200 to { it is OutcomesRead.Ready }, 201 to { it is OutcomesRead.Ready },
+            298 to { it is OutcomesRead.Ready }, 299 to { it is OutcomesRead.Ready },
+            300 to { it == OutcomesRead.Failed(Failure.NOT_ADMITTED) }, 301 to { it == OutcomesRead.Failed(Failure.NOT_ADMITTED) },
+            398 to { it == OutcomesRead.Failed(Failure.NOT_ADMITTED) }, 399 to { it == OutcomesRead.Failed(Failure.NOT_ADMITTED) },
+            400 to { it == OutcomesRead.Failed(Failure.REJECTED) }, 401 to { it == OutcomesRead.Failed(Failure.NOT_ADMITTED) },
+            402 to { it == OutcomesRead.Failed(Failure.REJECTED) }, 403 to { it == OutcomesRead.Denied },
+            404 to { it == OutcomesRead.Denied }, 405 to { it == OutcomesRead.Failed(Failure.REJECTED) },
+            100 to { it == OutcomesRead.Failed(Failure.REJECTED) }, 600 to { it == OutcomesRead.Failed(Failure.REJECTED) })
+        for ((status, expected) in answers) {
+            val f = OutcomesFixture(); f.status = status
+            val read = f.client.org("acme", 90)
+            assertTrue("$status gave $read", expected(read))
+        }
+    }
+
     @Test fun failuresNeverExposeNodeTextAndCanBeReadAgain() {
         for (status in listOf(302, 401, 429, 500, 503)) {
             val f = OutcomesFixture(); f.status = status; f.body = "private node reason"
