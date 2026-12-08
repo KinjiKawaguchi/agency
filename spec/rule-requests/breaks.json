@@ -1,0 +1,52 @@
+[
+  {
+    "invariant": "NoRefusedKeyAgain",
+    "break": "a call refused with 429 is made again under the same writeId",
+    "edits": [
+      [
+        "              /\\ NewKey\n",
+        "              /\\ Keep(<<firstCall, rtKey, rtSince>>)\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneFilingPerAttempt",
+    "break": "the bound counts from the key's last call, not its first",
+    "edits": [
+      [
+        "    /\\ firstCall' = IF firstCall = NoTime THEN now ELSE firstCall\n",
+        "    /\\ firstCall' = now\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneFilingPerAttempt",
+    "break": "a key is resent past its bound",
+    "edits": [
+      [
+        "    /\\ IsResend => (now < firstCall + Bound /\\ lists)\n",
+        "    /\\ IsResend => lists\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneFilingPerAttempt",
+    "break": "a resend trusts the claim's describe, not a fresh one",
+    "edits": [
+      [
+        "    /\\ IsResend => (now < firstCall + Bound /\\ lists)\n",
+        "    /\\ IsResend => now < firstCall + Bound\n"
+      ]
+    ]
+  },
+  {
+    "property": "NoEscape",
+    "break": "a resend sends the words of now, not those kept in the claim",
+    "edits": [
+      [
+        "Sent == IF firstCall = NoTime THEN words ELSE kept\n",
+        "Sent == words\n"
+      ]
+    ]
+  }
+]
