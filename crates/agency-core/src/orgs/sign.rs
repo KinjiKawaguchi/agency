@@ -125,7 +125,7 @@ pub(crate) fn refuse_new_hidden_labels(node: &Node, body: &OrgDefinition) -> Res
 }
 
 /// The ids of the people, seats, external parties and agents of `body`, with what each names.
-pub(super) fn identities(body: &OrgDefinition) -> Vec<(&'static str, &Id)> {
+pub(crate) fn identities(body: &OrgDefinition) -> Vec<(&'static str, &Id)> {
     let people = body.people.iter().map(|one| ("a member", &one.id));
     let seats = body.seats.iter().map(|one| ("a seat", &one.id));
     let externals = body

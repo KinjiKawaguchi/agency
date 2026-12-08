@@ -225,20 +225,52 @@ async fn a_runtime_that_does_not_list_both_ask_and_close_is_never_asked() {
     }
 }
 
-/// A definition that gives a member the id `rules` takes the name from the node: nothing is filed under it.
+/// A definition that gives the name `rules` to a member (as its id or its account), a seat, an external party or an
+/// agent takes the name from the node: nothing is filed under it. Each case checks that the definition still loads,
+/// since one that does not is also taken to name it.
 #[tokio::test]
-async fn an_org_with_a_member_named_rules_is_not_asked() {
-    let (alice, _dir, runtime) = asking(true).await;
-    let path = alice.data_dir().join("orgs/acme.json");
-    let mut definition: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    let people = definition["body"]["people"].as_array_mut().expect("the definition's people");
-    let mut named = people[0].clone();
-    named["account"] = json!(FROM);
-    people.push(named);
-    std::fs::write(&path, definition.to_string()).unwrap();
-    alice.read_plugins().await;
-    assert!(calls(&runtime).is_empty(), "{:?}", calls(&runtime));
-    assert_ne!(request_step(&alice), json!({ "step": "waiting" }), "given up");
+async fn an_org_that_gives_the_name_rules_to_anyone_is_not_asked() {
+    // What each case gives the name to, in the definition's body.
+    type Give = fn(&mut Value);
+    let cases: [(&str, Give); 5] = [
+        ("a member's account", |body| {
+            let people = body["people"].as_array_mut().expect("the definition's people");
+            let mut named = people[0].clone();
+            named["account"] = json!(FROM);
+            people.push(named);
+        }),
+        ("a member's id", |body| {
+            let people = body["people"].as_array_mut().expect("the definition's people");
+            let mut named = people[0].clone();
+            named["id"] = json!(FROM);
+            people.push(named);
+        }),
+        ("a seat's id", |body| {
+            body["seats"] = json!([{ "id": FROM, "label": "Rules" }]);
+        }),
+        ("an external party's id", |body| {
+            body["externals"] = json!([{ "id": FROM, "label": "Rules", "relays": ["alice"] }]);
+        }),
+        ("an agent's id", |body| {
+            let agent = json!({ "id": FROM, "label": "Rules", "unit": "app" });
+            match body["agents"].as_array_mut() {
+                Some(agents) => agents.push(agent),
+                None => body["agents"] = json!([agent]),
+            }
+        }),
+    ];
+    for (case, give) in cases {
+        let (alice, _dir, runtime) = asking(true).await;
+        let path = alice.data_dir().join("orgs/acme.json");
+        let mut definition: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        give(&mut definition["body"]);
+        std::fs::write(&path, definition.to_string()).unwrap();
+        let loaded = alice.node.store().load_org_shared(&common::id("acme"));
+        assert!(matches!(loaded, Ok(Some(_))), "{case}: the definition loads");
+        alice.read_plugins().await;
+        assert!(calls(&runtime).is_empty(), "{case}: {:?}", calls(&runtime));
+        assert_ne!(request_step(&alice), json!({ "step": "waiting" }), "{case}: given up");
+    }
 }
 
 /// The node's log lines of this rule's request.
