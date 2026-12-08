@@ -74,6 +74,8 @@ const relatives = { minutes_ago: 'minute', hours_ago: 'hour', days_ago: 'day' }
 // The talk list and the reading of a conversation, as the web says them. What the composer says is a later step, and what names
 // the browser or its profile is not copied: the desktop says it of this app.
 const talkLabels = {
+  nav_label: 'nav.label', nav_inbox: 'nav.desk', nav_talk: 'nav.talk',
+  app_unreachable: 'app.unreachable', app_refused: 'app.refused', app_could_not_answer: 'app.couldNotAnswer',
   talk_title: 'talk.title', talk_lead: 'talk.lead', talk_unavailable: 'talk.unavailable', talk_empty: 'talk.empty',
   talk_teams_missing: 'talk.teamsMissing', talk_list: 'talk.list', talk_awaiting_reply: 'talk.awaitingReply',
   talk_search_hint: 'talk.head.searchHint', talk_teams: 'talk.head.teams', talk_no_match: 'talk.head.noMatch',

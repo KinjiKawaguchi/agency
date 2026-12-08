@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 const PLUGIN_STATE: &str = "plugins/state.json";
 /// The last good answers, one file for each attachment.
 const PLUGIN_ANSWERS: &str = "plugin-answers";
-/// The record of broken rules: ids and times only.
+/// The record of broken rules: ids and times, and the node's own words of a request until its attempt is settled.
 const RULE_BREAKINGS: &str = "rule-breakings.json";
 
 impl DataDir {

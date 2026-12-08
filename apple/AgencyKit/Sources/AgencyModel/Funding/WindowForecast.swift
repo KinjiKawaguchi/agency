@@ -2,61 +2,58 @@ import AgencyAPI
 import Foundation
 
 public enum WindowStatus: Equatable, Sendable {
-    /// Projected to end well short of full: the window will go partly unused.
+    /// The node says the window will go partly unused.
     case waste
     case ok
-    /// Projected to reach the limit before the reset.
+    /// The node says the limit is reached before the reset.
     case overrun
+
+    /// The node's word for it; `nil` for one this app does not know, which is no verdict.
+    init?(_ status: UsageForecast.Status) {
+        switch status {
+        case .unused: self = .waste
+        case .onPace: self = .ok
+        case .willRunOut: self = .overrun
+        case .unknown: return nil
+        }
+    }
 }
 
-/// A usage window projected to its reset from the pace so far.
+/// A usage window as the node says it is going: the projection, when it is full, whether there is a pace and the status are the node's (`UsageWindow.forecast`). The app holds no cut and
+/// works out none of them.
 public struct WindowForecast: Equatable, Sendable {
     public let utilization: Int
     public let resetsAt: Date
-    /// Percent expected at the reset if the pace so far holds.
+    /// Percent the node expects at the reset.
     public let projectedAtReset: Double
-    /// When the limit is reached, if that happens before the reset.
+    /// When the limit is reached, if the node says that happens before the reset.
     public let hitAt: Date?
     public let status: WindowStatus
-    /// Whether enough of the window has passed, with some use, to say a pace; without one the projection is only the use so far.
-    public let hasPace: Bool
+    /// Whether the projection comes from a pace; `nil` when the node does not say.
+    public let hasPace: Bool?
     private let lengthSeconds: TimeInterval
-    private let elapsedSeconds: TimeInterval
+    private let secondsLeft: TimeInterval
 
-    /// Below this share of the window there is too little to extrapolate from.
-    static let minimumElapsedShare = 0.02
-    /// A window projected to end below this percent counts as going unused.
-    public static let wasteBelowPercent = 85.0
-
-    /// Projects a window using its own length. `nil` when the reset has already passed, which means the
-    /// reading is out of date and says nothing about the current window, or when the length is not positive.
+    /// The window as the node's forecast says it. `nil` when the node gave none (an earlier release, or a reading it could not forecast), when its status is one this app does not know, and
+    /// when the reset has already passed, which means the reading is out of date and says nothing about the current window.
     public init?(reading: UsageWindow, now: Date) {
-        let length = TimeInterval(reading.lengthHours) * 3600
         let resetsAt = reading.resetsAt.date
-        let remaining = resetsAt.timeIntervalSince(now)
-        guard remaining > 0, length > 0 else { return nil }
-
-        let utilization = Double(reading.utilization)
-        let elapsed = min(length, max(0, length - remaining))
-        let hasEnoughElapsed = elapsed >= length * Self.minimumElapsedShare
-        let projected = hasEnoughElapsed && utilization > 0 ? utilization * length / elapsed : utilization
-        let isFull = utilization >= 100
-        let willRunOut = isFull || projected > 100
-
-        self.utilization = reading.utilization
+        guard let forecast = reading.forecast, let status = WindowStatus(forecast.status), resetsAt.timeIntervalSince(now) > 0 else { return nil }
+        utilization = reading.utilization
         self.resetsAt = resetsAt
-        projectedAtReset = projected
-        hitAt = !isFull && willRunOut ? resetsAt.addingTimeInterval(-length + elapsed * 100 / utilization) : nil
-        hasPace = hasEnoughElapsed && utilization > 0
-        lengthSeconds = length
-        elapsedSeconds = elapsed
-        status = willRunOut ? .overrun : (projected < Self.wasteBelowPercent && hasEnoughElapsed ? .waste : .ok)
+        projectedAtReset = Double(forecast.projectedAtReset)
+        hitAt = forecast.fullAt?.date
+        hasPace = forecast.hasPace
+        self.status = status
+        lengthSeconds = TimeInterval(reading.lengthHours) * 3600
+        secondsLeft = resetsAt.timeIntervalSince(now)
     }
 
-    /// When the pace so far reaches `percent` of the window, if that comes before the reset: `nil` when it is already reached, and when the pace (or, with none yet, the use so far)
-    /// stops short of it.
+    /// When the pace so far reaches `percent` of the window, if that comes before the reset: `nil` when it is already reached, when the node does not say there is a pace, and when the
+    /// projection the node gave stops short of it.
     public func reaches(percent: Double) -> Date? {
-        guard Double(utilization) < percent, projectedAtReset >= percent else { return nil }
-        return resetsAt.addingTimeInterval(-lengthSeconds + elapsedSeconds * percent / Double(utilization))
+        guard hasPace == true, Double(utilization) < percent, projectedAtReset >= percent else { return nil }
+        let elapsed = min(lengthSeconds, max(0, lengthSeconds - secondsLeft))
+        return resetsAt.addingTimeInterval(-lengthSeconds + elapsed * percent / Double(utilization))
     }
 }

@@ -8,6 +8,7 @@ pub(crate) mod confirm;
 mod confirm_tests;
 mod decide;
 pub(crate) use decide::bind_keys;
+pub(crate) use item::WIDE as WIDE_VIEWPORT;
 #[cfg(test)]
 mod decide_tests;
 mod element_ids;

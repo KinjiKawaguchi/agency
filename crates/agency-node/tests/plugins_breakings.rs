@@ -1,10 +1,9 @@
 //! What the reads and the attachments change in the record of broken rules ("When a rule breaks" in docs/protocol.md),
 //! from real reads: a broken rule of an attachment that names an action opens a breaking, which a read that finds the
 //! rule kept ends and an `unknown` read does not; taking the attachment away ends it; an attachment that names only
-//! `mark` opens none; the record holds ids and times only; a record that cannot be read is left as it is and `agency
-//! status` says so; and a node
-//! that does not take `notify` and `request` yet refuses them (400). `PUT` refuses them, so an attachment that names
-//! them is written to the plugin state as a node that takes them would keep it.
+//! `mark` opens none; the record holds no word or figure of a read; a record that cannot be read is left as it is and
+//! `agency status` says so; and a node that does not take `notify` and `request` yet refuses them (400). `PUT` refuses
+//! them, so an attachment that names them is written to the plugin state as a node that takes them would keep it.
 mod common;
 
 use common::plugin_reads::*;

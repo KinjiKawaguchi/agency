@@ -101,7 +101,7 @@ describe('the plugins row of the settings', () => {
     await waitFor(() => expect(section('入れてあるもの')).toHaveTextContent('Uptime'))
     expect(section('入れられるもの')).toHaveTextContent('使う鍵: Repository token（設定済み）')
     expect(section('入れられるもの')).toHaveTextContent('使う鍵を読めませんでした')
-    expect(screen.getByRole('button', { name: 'Uptimeを止める' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Uptimeを外す' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^プラグイン/ })).toHaveTextContent('入れてある 1 つ')
   })
 

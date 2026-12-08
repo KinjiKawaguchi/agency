@@ -40,6 +40,7 @@ dependencies = [
  "desktop-components",
  "desktop-decide",
  "desktop-inbox",
+ "desktop-talk",
  "desktop-words",
  "futures",
  "getrandom 0.4.3",
@@ -1594,6 +1595,7 @@ version = "0.0.0"
 dependencies = [
  "desktop-client",
  "desktop-inbox",
+ "desktop-words",
  "proptest",
 ]
 

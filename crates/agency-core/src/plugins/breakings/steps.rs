@@ -1,5 +1,8 @@
 //! The steps of the record: each takes a record and gives the next, and changes nothing else.
-use super::{stamp, time, Action, Breaking, FiledRequest, LastTaken, RuleBreakings, RuleOf, Step};
+use super::{
+    stamp, time, Action, Breaking, FiledRequest, LastTaken, RequestCall, RuleBreakings, RuleOf,
+    Step,
+};
 use agency_proto::clock::{Duration, OffsetDateTime};
 use agency_proto::plugin::RuleState;
 use agency_proto::Timestamp;
@@ -18,9 +21,12 @@ pub enum Outcome {
     Told,
     /// The runtime filed the request, with this id.
     Filed(String),
-    /// An answer that nothing was filed and to try later (503, 429), or no answer from a runtime that answers the same
-    /// `writeId` once: the same call, with the same `writeId`, waits `RETRY_AFTER`.
+    /// Nothing was filed and to try later (503, or the runtime could not be described), or no answer from a runtime that
+    /// answers the same `writeId` once: the same call, with the same `writeId` and words, waits `RETRY_AFTER`.
     Retry,
+    /// A 429: nothing was filed, and the runtime answers the same key with 429 again. The call waits `RETRY_AFTER` and is
+    /// then the first under a new key, with the words of then.
+    Refused429,
     /// Refused (400, 403, 404, 409); lost (no answer, or a restart before the answer was written, with a runtime that
     /// does not answer the same write once: it may have been filed, so it is never asked again); or its team can no
     /// longer take it (moved to another node): not taken again in this breaking.
@@ -67,6 +73,15 @@ impl RuleBreakings {
             }
             RuleState::Ok | RuleState::Off => self.ended(rule),
             RuleState::Broken | RuleState::Unknown => self,
+        }
+    }
+
+    /// A waiting action that cannot be taken in this breaking (its team no longer passes the checks): done, without a
+    /// claim, so that it neither counts for the bounds nor is tried again until the rule breaks again.
+    pub fn given_up(self, rule: &RuleOf, action: Action) -> Self {
+        match self.breaking(rule).and_then(|one| one.step(action)) {
+            Some(Step::Waiting) => self.with_step(rule, action, Step::Done),
+            Some(Step::Claimed { .. } | Step::Done) | None => self,
         }
     }
 
@@ -152,14 +167,16 @@ impl RuleBreakings {
         }
     }
 
-    /// Claims an action of an open breaking: its attempt is written, with the request's `write_id`, before the call is
-    /// made, and it counts at once for the bounds, so that a second read of the same rule finds it claimed. A call that
-    /// waits to be made again is the same claim: it keeps its first `write_id` and counts no more.
+    /// Claims an action of an open breaking: its attempt is written, with a request's `call` (its `writeId` and words),
+    /// before the call is made, and it counts at once for the bounds, so that a second read of the same rule finds it
+    /// claimed. A call that waits to be made again is the same claim and counts no more: it keeps the `writeId`, the
+    /// time of the first call and the words, unless the next call is the first under a key (after a 429), which takes
+    /// `call` and `now` as the first call did.
     pub fn claimed(
         self,
         rule: &RuleOf,
         action: Action,
-        write_id: Option<String>,
+        call: Option<RequestCall>,
         now: OffsetDateTime,
     ) -> Self {
         let Some(breaking) = self.breaking(rule) else {
@@ -167,16 +184,27 @@ impl RuleBreakings {
         };
         match breaking.step(action).cloned() {
             // An ended breaking keeps only its claimed request, so a waiting action is always of an open one.
-            Some(Step::Waiting) => self.first_claim(rule, action, write_id, now),
-            Some(Step::Claimed { at, write_id, .. }) => self.with_step(
-                rule,
-                action,
-                Step::Claimed {
+            Some(Step::Waiting) => self.first_claim(rule, action, call, now),
+            Some(Step::Claimed {
+                at,
+                write_id,
+                first_call_at: Some(first_call_at),
+                words,
+                ..
+            }) => {
+                let step = Step::Claimed {
                     at,
                     write_id,
+                    first_call_at: Some(first_call_at),
+                    words,
                     retry_at: None,
-                },
-            ),
+                };
+                self.with_step(rule, action, step)
+            }
+            Some(Step::Claimed { at, .. }) => {
+                let step = first_call(at, call, now);
+                self.with_step(rule, action, step)
+            }
             Some(Step::Done) | None => self,
         }
     }
@@ -185,14 +213,10 @@ impl RuleBreakings {
         self,
         rule: &RuleOf,
         action: Action,
-        write_id: Option<String>,
+        call: Option<RequestCall>,
         now: OffsetDateTime,
     ) -> Self {
-        let claim = Step::Claimed {
-            at: stamp(now),
-            write_id,
-            retry_at: None,
-        };
+        let claim = first_call(stamp(now), call, now);
         let last = self
             .last
             .into_iter()
@@ -226,23 +250,43 @@ impl RuleBreakings {
         now: OffsetDateTime,
     ) -> Self {
         let claim = self.breaking(rule).and_then(|one| match one.step(action) {
-            Some(Step::Claimed { at, write_id, .. }) => {
-                Some((one.is_ended, at.clone(), write_id.clone()))
-            }
+            Some(step @ Step::Claimed { .. }) => Some((one.is_ended, step.clone())),
             Some(Step::Waiting | Step::Done) | None => None,
         });
-        let Some((is_ended, at, write_id)) = claim else {
+        let Some((
+            is_ended,
+            Step::Claimed {
+                at,
+                write_id,
+                first_call_at,
+                words,
+                ..
+            },
+        )) = claim
+        else {
             return match outcome {
                 Outcome::Filed(id) => self.with_request(rule, id, true, now),
-                Outcome::Told | Outcome::Retry | Outcome::Ended => self,
+                Outcome::Told | Outcome::Retry | Outcome::Refused429 | Outcome::Ended => self,
             };
         };
+        let retry_at = Some(stamp(now + RETRY_AFTER));
         let (record, step) = match outcome {
             Outcome::Retry => {
-                let retry_at = Some(stamp(now + RETRY_AFTER));
                 let step = Step::Claimed {
                     at,
                     write_id,
+                    first_call_at,
+                    words,
+                    retry_at,
+                };
+                (self, step)
+            }
+            Outcome::Refused429 => {
+                let step = Step::Claimed {
+                    at,
+                    write_id: None,
+                    first_call_at: None,
+                    words: None,
                     retry_at,
                 };
                 (self, step)
@@ -277,6 +321,19 @@ impl RuleBreakings {
         };
         Self {
             requests: self.requests.into_iter().chain([filed]).collect(),
+            ..self
+        }
+    }
+
+    /// The node's requests for which `is_gone` holds (the team's view no longer lists them on the owner's turn) are no
+    /// longer kept.
+    pub fn let_go(self, is_gone: impl Fn(&FiledRequest) -> bool) -> Self {
+        Self {
+            requests: self
+                .requests
+                .into_iter()
+                .filter(|one| !is_gone(one))
+                .collect(),
             ..self
         }
     }
@@ -327,7 +384,7 @@ impl RuleBreakings {
         }
     }
 
-    fn with_step(self, rule: &RuleOf, action: Action, step: Step) -> Self {
+    pub(super) fn with_step(self, rule: &RuleOf, action: Action, step: Step) -> Self {
         let open = self
             .open
             .into_iter()
@@ -337,5 +394,20 @@ impl RuleBreakings {
             })
             .collect();
         Self { open, ..self }
+    }
+}
+
+/// A claim whose call `now` is the first under its key: a request's `writeId` and words as `call` gives them.
+fn first_call(at: Timestamp, call: Option<RequestCall>, now: OffsetDateTime) -> Step {
+    let (write_id, first_call_at, words) = match call {
+        Some(call) => (call.write_id, Some(stamp(now)), Some(call.words)),
+        None => (None, None, None),
+    };
+    Step::Claimed {
+        at,
+        write_id,
+        first_call_at,
+        words,
+        retry_at: None,
     }
 }

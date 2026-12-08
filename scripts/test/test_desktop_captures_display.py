@@ -32,7 +32,7 @@ def server_args(words: list[str]) -> list[str]:
 class CaptureDisplay(unittest.TestCase):
     def test_every_capture_display_keeps_its_server_generation(self):
         commands = xvfb_commands()
-        self.assertEqual(len(commands), 2, 'the rendering and the sign-in steps')
+        self.assertEqual(len(commands), 3, 'the rendering, the sign-in and the talk steps')
         for words in commands:
             self.assertIn('-noreset', server_args(words), shlex.join(words))
 

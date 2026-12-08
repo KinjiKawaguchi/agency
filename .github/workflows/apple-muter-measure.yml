@@ -1,0 +1,109 @@
+name: apple-muter-measure
+
+# A measure, run by hand: what Muter (a mutation testing tool for Swift) costs on a hosted Mac, for agency#3670 (the apple leg of agency#2405). It is not a check:
+# no pull request, no merge train and no night starts it, and nothing waits for it.
+# It builds Muter from a pinned commit, builds the package once on its own and runs its tests, then runs Muter on the files it is given with `--skip-coverage`
+# (without it Muter builds the package a second time, to skip the files no test reaches), and writes the three times and the outcome of each mutant to the run's summary.
+# What the summary says of Muter, which anyone who reads its numbers needs: its four operators change a comparison (`>` to `<`, `==` to `!=`), drop a call that has a
+# side effect, change `&&` and `||`, and swap a ternary. None changes a constant or the edge of a range, removes a `case` or a `guard`, or does arithmetic. So it would not
+# have found the kind of gap that mutating those lines by hand found on this package (the edge of a status range, in the plugins store of agency#3668), and a file with no
+# survivor here is not a file whose tests hold those lines. That weighs in the decision on a pull request leg as much as the minutes do.
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: Swift files of apple/AgencyKit to mutate, relative to it and separated by spaces (each under Sources/).
+        type: string
+        default: Sources/AgencyModel/Funding/WindowForecast.swift
+      suites:
+        description: The tests Muter runs for each mutant, as a `swift test --filter` expression (names of test suites joined with |).
+        type: string
+        default: WindowForecastTests|FundingSummaryTests
+
+permissions:
+  contents: read
+
+env:
+  # Muter 17, by its commit. SwiftPM builds it with the versions of its dependencies that its Package.resolved holds.
+  MUTER_COMMIT: 9e46bd62c69ab0c89651dc59d3bca4687ad88a77
+
+jobs:
+  measure:
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/select-xcode
+        with:
+          series: '26'
+      # The inputs reach the shell as environment variables, and only after they match what they should: a file name or a test name, nothing else.
+      - name: Check the inputs
+        env:
+          FILES: ${{ inputs.files }}
+          SUITES: ${{ inputs.suites }}
+        run: |
+          [[ "$SUITES" =~ ^[A-Za-z0-9_|]+$ ]] || { echo "suites: names of test suites joined with |" >&2; exit 1; }
+          for file in $FILES; do
+            [[ "$file" =~ ^Sources/[A-Za-z0-9_/+.-]+\.swift$ && "$file" != *..* ]] || { echo "not a file under Sources/: $file" >&2; exit 1; }
+            [ -f "apple/AgencyKit/$file" ] || { echo "no such file: $file" >&2; exit 1; }
+          done
+          [ -n "$FILES" ] || { echo "no file given" >&2; exit 1; }
+      - name: Build Muter
+        run: |
+          start=$(date +%s)
+          git init -q "$RUNNER_TEMP/muter"
+          git -C "$RUNNER_TEMP/muter" fetch -q --depth 1 https://github.com/muter-mutation-testing/muter.git "$MUTER_COMMIT"
+          git -C "$RUNNER_TEMP/muter" checkout -q FETCH_HEAD
+          (cd "$RUNNER_TEMP/muter" && swift build -c release --product muter)
+          echo "muter_build=$(( $(date +%s) - start ))" >> "$RUNNER_TEMP/times"
+      # The package as a run of `swift test` builds it from nothing, with the tests Muter will run: what Muter's copy of the package costs before the first mutant.
+      - name: Build the package and run its tests once
+        working-directory: apple/AgencyKit
+        env:
+          SUITES: ${{ inputs.suites }}
+        run: |
+          start=$(date +%s)
+          swift test --filter "$SUITES"
+          echo "package_build_and_tests=$(( $(date +%s) - start ))" >> "$RUNNER_TEMP/times"
+      - name: Run Muter
+        working-directory: apple/AgencyKit
+        env:
+          FILES: ${{ inputs.files }}
+          SUITES: ${{ inputs.suites }}
+        run: |
+          printf 'executable: /usr/bin/swift\narguments:\n- test\n- --filter\n- %s\nexclude: []\nexcludeCalls: []\n' "$SUITES" > "$RUNNER_TEMP/muter.conf.yml"
+          start=$(date +%s)
+          # shellcheck disable=SC2086 # the files are separated by spaces, and each matched a pattern with no space in it
+          "$RUNNER_TEMP/muter/.build/release/muter" run --skip-update-check --skip-coverage -c "$RUNNER_TEMP/muter.conf.yml" \
+            --files-to-mutate $FILES --format json --output "$RUNNER_TEMP/muter.json"
+          echo "muter_run=$(( $(date +%s) - start ))" >> "$RUNNER_TEMP/times"
+      - name: Write the summary
+        if: always()
+        run: |
+          {
+            echo "### Muter on a hosted Mac (agency#3670)"
+            echo
+            echo "$(xcodebuild -version | head -n 1), $(swift --version 2>&1 | head -n 1), $(sysctl -n hw.ncpu) cores, $(( $(sysctl -n hw.memsize) / 1073741824 )) GiB, runner image ${ImageVersion:-unknown}"
+            echo
+            echo "| step | seconds |"
+            echo "| --- | --- |"
+            sed -e 's/^muter_build=/| build of Muter | /' -e 's/^package_build_and_tests=/| build of the package from nothing and its tests once | /' \
+              -e 's/^muter_run=/| Muter run, with --skip-coverage | /' -e 's/$/ |/' "$RUNNER_TEMP/times"
+            if [ -f "$RUNNER_TEMP/muter.json" ]; then
+              echo
+              echo "Mutants by outcome (failed = a test caught it, passed = it survived):"
+              echo '```'
+              jq -r '[.fileReports[].appliedOperators[] | select(.mutationPoint.filePath != "") | .testSuiteOutcome] | group_by(.) | map("\(.[0]): \(length)") | .[]' "$RUNNER_TEMP/muter.json"
+              echo '```'
+              echo "Mutants no test caught (file, line, what it became):"
+              echo '```'
+              jq -r '.fileReports[] | .fileName as $file | .appliedOperators[] | select(.mutationPoint.filePath != "" and .testSuiteOutcome != "failed") | "\($file):\(.mutationPoint.position.line) \(.mutationSnapshot.description) [\(.testSuiteOutcome)]"' "$RUNNER_TEMP/muter.json"
+              echo '```'
+            fi
+            echo
+            echo "Muter's four operators change a comparison, drop a call with a side effect, change \`&&\` and \`||\`, and swap a ternary. None changes a constant or the edge of a range, removes a case or a guard, or does arithmetic: a file with no survivor here is not a file whose tests hold those lines."
+          } >> "$GITHUB_STEP_SUMMARY"

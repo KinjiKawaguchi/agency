@@ -1,14 +1,21 @@
-//! What the node keeps of its broken rules, and when a broken rule's `notify` and `request` act ("When a rule breaks" of
-//! "Plugins" in docs/protocol.md; agency#3449). The record holds ids and times only, never a measure, a limit, a label
-//! or a part of a read. Each change of it here is a pure step from one record to the next, so that the node takes and
-//! writes a step under one lock and calls no runtime while it holds it: a request is claimed (its attempt written), the
-//! lock let go, the runtime asked, and the answer written under the lock again. `spec/rule-breakings/RuleBreakings.tla`
-//! models these steps under the names of this module.
+//! What the node keeps of its broken rules, and when a broken rule's `notify` and `request` act ("When a rule breaks"
+//! of "Plugins" in docs/protocol.md; agency#3449). The record holds ids and times only, never a measure, a limit, a
+//! label or a part of a read, except the words a claimed request's calls send (`RequestWords`), until it is settled.
+//! Each change of it here is a pure step from one record to the next, so that the node takes and writes a step under
+//! one lock and calls no runtime while it holds it: a request is claimed (its attempt written), the lock let go, the
+//! runtime asked, and the answer written under the lock again. `spec/rule-breakings/RuleBreakings.tla` models these
+//! steps under the names of this module, and `spec/rule-requests/RuleRequestWrite.tla` a request's attempt (`attempt`).
+mod attempt;
+#[cfg(test)]
+mod attempt_tests;
 mod due;
 mod steps;
 #[cfg(test)]
 mod tests;
 
+pub use attempt::{
+    is_past_resend, kept_call, outcome_of, CallMade, RequestCall, RequestWords, Said, RESEND_WITHIN,
+};
 pub use due::{due, Bounds, Due, BOUNDS};
 pub use steps::{Outcome, CLOSE_TRIES, PER_RULE, RETRY_AFTER};
 
@@ -57,12 +64,18 @@ pub enum Step {
     /// Not taken yet: it is taken when it is due and a bound has room.
     Waiting,
     /// Claimed and not settled: the attempt is written, and the call it stands for may or may not have been made.
-    /// `writeId` is the key a request's `ask` is sent with, to a runtime that answers the same write once; a failed call
+    /// `writeId` is the key a request's `ask` is sent with, to a runtime that answers the same write once;
+    /// `firstCallAt` is when the first call under it was made, and `words` what that call sent, which every later call
+    /// under it sends again (none until the next call is the first under a key: after a 429, a new one). A failed call
     /// waits until `retryAt`.
     Claimed {
         at: Timestamp,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         write_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        first_call_at: Option<Timestamp>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        words: Option<RequestWords>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         retry_at: Option<Timestamp>,
     },
@@ -130,6 +143,14 @@ pub struct FiledRequest {
     pub to_close: bool,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub close_failures: u8,
+}
+
+impl FiledRequest {
+    /// Whether it was filed before the second of `at`, at the record's precision: only then can a view read at `at` say
+    /// it no longer waits. A request filed within that second may have been filed after the read, and is kept.
+    pub fn filed_at_before(&self, at: OffsetDateTime) -> bool {
+        time(&self.filed_at, at) < time(&stamp(at), at)
+    }
 }
 
 fn is_zero(count: &u8) -> bool {

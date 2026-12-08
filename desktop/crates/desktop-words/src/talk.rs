@@ -3,6 +3,48 @@ use crate::Words;
 
 #[rustfmt::skip]
 impl Words {
+    pub const fn nav_label(self) -> &'static str {
+        match self {
+            Self::English => "Main menu",
+            Self::Japanese => "メインメニュー",
+        }
+    }
+
+    pub const fn nav_inbox(self) -> &'static str {
+        match self {
+            Self::English => "Inbox",
+            Self::Japanese => "インボックス",
+        }
+    }
+
+    pub const fn nav_talk(self) -> &'static str {
+        match self {
+            Self::English => "Talk",
+            Self::Japanese => "会話",
+        }
+    }
+
+    pub const fn app_unreachable(self) -> &'static str {
+        match self {
+            Self::English => "The node cannot be reached. Try again in a moment.",
+            Self::Japanese => "ノードに接続できません。少し待って、もう一度試してください。",
+        }
+    }
+
+    pub const fn app_refused(self) -> &'static str {
+        match self {
+            Self::English => "The node did not give the answer.",
+            Self::Japanese => "ノードは、答えを渡しませんでした。",
+        }
+    }
+
+    pub const fn app_could_not_answer(self) -> &'static str {
+        match self {
+            Self::English => "The node could not answer just now. Try again in a moment.",
+            Self::Japanese => "ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。",
+        }
+    }
+
     pub const fn talk_title(self) -> &'static str {
         match self {
             Self::English => "Agents you can talk to",

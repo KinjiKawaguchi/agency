@@ -2,7 +2,8 @@
 """Checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the
 plugin runner's slots (spec/plugin-slots) and of the place of a plugin built into the node
 (spec/plugin-slots/built-in), of the reads of a plugin attachment (spec/plugin-reads), of what a broken rule does
-(spec/rule-breakings), of the move of a device key (spec/key-move), of the Android app's organization reads
+(spec/rule-breakings), of its request's attempt with the runtime (spec/rule-requests) and of the let-go of its filed
+requests (spec/request-let-go), of the move of a device key (spec/key-move), of the Android app's organization reads
 (spec/android-organization-reads) and of its talk host (spec/android-*: drafts and their editor, signing,
 signed-message retention, delivery, admitted conversation calls, disconnect and voice capture) with TLC. A model is
 written in TLA+ (`<Module>.tla`) or, when it checks safety only, in Quint (`<Module>.qnt`, made into TLA+ by
@@ -58,6 +59,8 @@ MODELS = (
     ("plugin-reads", "PluginReads", "PluginReads"),
     ("rule-breakings", "RuleBreakings", "RuleBreakings"),
     ("rule-breakings", "RuleBreakings", "RuleBreakingsNode"),
+    ("rule-requests", "RuleRequestWrite", "RuleRequestWrite"),
+    ("request-let-go", "RequestLetGo", "RequestLetGo"),
     ("android-organization-reads", "OrganizationReads", "OrganizationReads"),
     ("android-drafts", "MessageDrafts", "MessageDrafts"),
     ("android-drafts/editor", "DraftEditor", "DraftEditor"),

@@ -459,7 +459,7 @@ impl InboxView {
 }
 
 /// The width from which the list and the open item are side by side (the web's `WIDE`).
-pub(super) const WIDE: gpui::Pixels = px(720.);
+pub(crate) const WIDE: gpui::Pixels = px(720.);
 /// The width from which the box to decide stands in a column beside the posts, and the bar is not drawn (the web's
 /// `min-width: 1400px`).
 pub(super) const COLUMNED: gpui::Pixels = px(1400.);

@@ -194,9 +194,11 @@ jobs:
           path: web-answers
         continue-on-error: true
       - name: The files left for the next night
+        env:
+          HEAD: ${{ needs.plan.outputs.head }}
         run: |
           shards=(); for folder in answers/*/*; do [ -d "${folder}" ] && shards+=("${folder}"); done
-          python3 -I -B scripts/ci/mutants_nightly.py state --selection plan/selection.json --files plan/files.json --head "${{ needs.plan.outputs.head }}" --shards "${shards[@]}" --out state.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I -B scripts/ci/mutants_nightly.py state --selection plan/selection.json --files plan/files.json --head "${HEAD}" --shards "${shards[@]}" --out state.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: One issue for each pull request whose lines no test pins
         env:
           GH_TOKEN: ${{ github.token }}

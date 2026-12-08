@@ -118,6 +118,10 @@ fn only_a_gone_sign_in_sends_a_read_back_to_the_screen() {
         SignInScreen::from_read(Error::WrongAccount),
         Some(SignInScreen::Expired)
     );
+    assert_eq!(
+        SignInScreen::from_read(Error::SignInNotTaken),
+        Some(SignInScreen::Expired)
+    );
     for error in [
         Error::Transport,
         Error::NotAdmitted,

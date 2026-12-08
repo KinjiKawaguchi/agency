@@ -36,6 +36,8 @@ IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 ALSO_RULES = (
     (('scripts/ci/*.py', 'scripts/ci/check-clean-tree.sh'), ('mutation-python',),
      'a Python script of the checks, or the step that looks at the tree the mutants left: the mutants of the changed Python lines run (advisory)'),
+    (tuple(f'{client}**{word}**' for client in ('web/src/', 'apple/', 'android/', 'desktop/') for word in ('unding', 'orecast', 'ubscription', 'sageWindow', 'sagewindow')),
+     ('repo',), "a client's funding code: the check that no client holds the funding cut runs (scripts/ci/check_funding_cut.py reads the same files)"),
 )
 
 # What marks a line of code that only macOS compiles. The sources are held to MACOS_CODE below by test_pick_checks.py, which reads them for this.
@@ -87,6 +89,8 @@ MODEL_CODE: dict[str, tuple[str, ...]] = {
     'plugin-reads': ('crates/agency-core/src/plugins/mod.rs', 'crates/agency-core/src/plugins/reads.rs', 'crates/agency-core/src/plugins/reads/**',
                      'crates/agency-core/src/plugins/readings.rs'),
     'rule-breakings': ('crates/agency-core/src/plugins/breakings/**',),
+    'rule-requests': ('crates/agency-core/src/plugins/breakings/attempt.rs', 'crates/agency-adapters/src/runtime/node_ops.rs'),
+    'request-let-go': ('crates/agency-core/src/plugins/rule_requests.rs', 'crates/agency-core/src/plugins/breakings/mod.rs'),
     'seat-links': ('crates/agency-core/src/seat_links.rs',),
     'key-move': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift',),
     'desktop-deciding': ('desktop/crates/desktop-decide/src/deciding.rs',),
@@ -176,7 +180,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('Cargo.lock',), ('rust', 'mutation', 'kani', 'android', 'android-protocol'), 'the dependencies of the workspace, which the Kani proofs build'),
     (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'kani', 'desktop', 'android', 'android-protocol'), 'Cargo settings, which Cargo merges into the desktop workspace, the Android build and the build of the Kani proofs'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
-    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'rule-breakings', 'seat-links'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
+    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'rule-breakings', 'rule-requests', 'request-let-go', 'seat-links'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
     (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web', 'apple'),
      'the refusals the web page and the Apple apps name word for word: a web test and an Apple test read the file'),
     (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),

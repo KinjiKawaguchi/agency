@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 desktop-client = { path = "../desktop-client" }
 desktop-inbox = { path = "../desktop-inbox" }
+desktop-words = { path = "../desktop-words" }
 
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }

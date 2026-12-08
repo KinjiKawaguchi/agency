@@ -76,6 +76,8 @@ jobs:
       # that discovery would not find.
       - name: Test the Python scripts
         run: python3 -I -B -m unittest discover -s scripts/test
+      - name: Check that no client holds the funding cut
+        run: python3 -I -B scripts/ci/check_funding_cut.py
       - name: Check the scripts
         run: shellcheck -x scripts/ci/*.sh scripts/test/ci-scripts.sh scripts/test/ci-fakes/* scripts/systemd-unit.sh scripts/deploy-macos.sh scripts/sign-macos.sh scripts/test/systemd-unit.sh scripts/test/debian-package.sh scripts/test/glibc-floor.sh scripts/test/install-playwright.sh scripts/test/deploy-macos.sh scripts/test/sign-macos.sh scripts/test/package.sh scripts/test/deploy-fakes/* scripts/test/sign-fakes/* scripts/release/*.sh scripts/check-vectors-append-only.sh scripts/test/vectors-append-only.sh
       - name: Test the systemd unit script
