@@ -18,6 +18,13 @@ data class UnitPanels(val org: String, val unit: String, val panels: List<Plugin
  */
 data class PluginPanel(val plugin: String, val label: String, val reads: String, val unit: String, val everySeconds: Long, val state: PanelState,
     val parts: List<Part>, val rules: List<PanelRule>, val held: HeldAttachment? = null)
-data class PanelRule(val rule: String, val label: String, val state: RuleState)
+/**
+ * A rule a panel keeps. `measure` and `limit` are the node's decimal text (the limit in force, a default of the plugin's included: it is not what the owner set), never a number; `beyond` is
+ * the first names that break a broken rule and how many do. A rule whose figures do not parse makes its panel one that cannot be read.
+ */
+data class PanelRule(val rule: String, val label: String, val state: RuleState, val unit: RuleUnit = RuleUnit.RATIO, val measure: String? = null, val limit: String? = null,
+    val beyond: Beyond? = null)
+enum class RuleUnit { COUNT, PERCENT, SECONDS, RATIO }
+data class Beyond(val count: Long, val items: List<String>)
 enum class PanelState { WAITING, OK, STALE, UNREADABLE }
 enum class RuleState { KEPT, BROKEN, OFF, UNKNOWN }

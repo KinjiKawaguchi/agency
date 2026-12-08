@@ -13,6 +13,7 @@ class OrganizationClient internal constructor(capabilities: Set<String>, viewer:
         tasks = agency.android.client.organization.tasks.UnitTasksClient(capabilities, viewer, get),
         plugins = agency.android.client.organization.plugins.UnitPluginsClient(viewer, get),
         pluginSpecs = agency.android.client.organization.plugins.UnitPluginSpecsClient(viewer, get),
+        marks = agency.android.client.organization.plugins.OrgMarksClient(viewer, get),
         pluginWrites = write?.let { agency.android.client.organization.plugins.PluginWriteClient(viewer, it) },
         progress = agency.android.client.organization.progress.ProjectProgressClient(capabilities, viewer, get),
         budgets = agency.android.client.organization.budget.BudgetClient(capabilities, viewer, get),

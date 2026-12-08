@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun OrganizationTreeScreen(read: OrganizationTreeRead, onRetry: (String?) -> Unit,
     onSelect: ((String, String) -> Unit)?, modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState()) {
+    listState: LazyListState = rememberLazyListState(), marks: Map<String, Set<String>> = emptyMap()) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints {
@@ -26,10 +26,10 @@ fun OrganizationTreeScreen(read: OrganizationTreeRead, onRetry: (String?) -> Uni
                 when (read) {
                     Reading.Loading -> Column(Modifier.padding(16.dp)) { TreeLoading(words, "org-loading") }
                     is Reading.Unreadable -> Column(Modifier.padding(16.dp)) { TreeFailure(words) { onRetry(null) } }
-                    is Reading.Partial -> TreePane(read.readSoFar, words, onRetry, onSelect, listState)
+                    is Reading.Partial -> TreePane(read.readSoFar, words, onRetry, onSelect, listState, marks)
                     is Reading.Complete -> if (read.value.isEmpty()) {
                         Column(Modifier.padding(16.dp)) { TreeEmpty(words) }
-                    } else TreePane(read.value, words, onRetry, onSelect, listState)
+                    } else TreePane(read.value, words, onRetry, onSelect, listState, marks)
                 }
             }
         }
@@ -38,7 +38,7 @@ fun OrganizationTreeScreen(read: OrganizationTreeRead, onRetry: (String?) -> Uni
 
 @Composable
 private fun TreePane(branches: List<OrganizationBranch>, words: OrganizationWords,
-    onRetry: (String?) -> Unit, onSelect: ((String, String) -> Unit)?, scroll: LazyListState) {
+    onRetry: (String?) -> Unit, onSelect: ((String, String) -> Unit)?, scroll: LazyListState, marks: Map<String, Set<String>>) {
     var folded by remember { mutableStateOf(emptySet<TreePosition>()) }
     var limits by remember { mutableStateOf(emptyMap<TreePosition, Int>()) }
     val lines = remember(branches, folded, limits) { treeLines(branches, folded, limits) }
@@ -56,7 +56,7 @@ private fun TreePane(branches: List<OrganizationBranch>, words: OrganizationWord
         LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().testTag("org-tree")
             .semantics { contentDescription = words.text("treeLabel") }, contentPadding = PaddingValues(16.dp)) {
             items(lines, key = { it.key }) { line ->
-                TreeLineView(line, words, reading?.depth() ?: 0, onRetry, onSelect,
+                TreeLineView(line, words, reading?.depth() ?: 0, onRetry, onSelect, marks,
                     onFold = { key -> folded = if (key in folded) folded - key else folded + key },
                     onMore = { key -> limits = limits + (key to ((limits[key] ?: CHILD_PAGE) + CHILD_PAGE)) })
             }

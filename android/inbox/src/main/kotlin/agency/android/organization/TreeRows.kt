@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun TreeLineView(line: TreeLine, words: OrganizationWords, readingDepth: Int,
-    onRetry: (String?) -> Unit, onSelect: ((String, String) -> Unit)?,
+    onRetry: (String?) -> Unit, onSelect: ((String, String) -> Unit)?, marks: Map<String, Set<String>>,
     onFold: (TreePosition) -> Unit, onMore: (TreePosition) -> Unit) {
     when (line) {
         is TreeLine.Header -> Column(Modifier.padding(top = 12.dp, bottom = 8.dp)) {
@@ -30,7 +30,7 @@ internal fun TreeLineView(line: TreeLine, words: OrganizationWords, readingDepth
             HorizontalDivider(Modifier.padding(top = 8.dp))
         }
         is TreeLine.Notice -> TreeNotice(line, words) { onRetry(line.org.id) }
-        is TreeLine.Node -> TreeUnitRow(line, words, readingDepth, onSelect, onFold)
+        is TreeLine.Node -> TreeUnitRow(line, words, readingDepth, onSelect, onFold, line.unit.id in marks[line.org.id].orEmpty())
         is TreeLine.More -> TextButton(onClick = { onMore(TreePosition(line.org.id, line.row.parent)) },
             modifier = Modifier.padding(start = indentFor(line.row.depth, readingDepth).dp)) {
             Text(words.text("showMore", "shown" to minOf(CHILD_PAGE, line.row.remaining), "rest" to line.row.remaining))
@@ -40,7 +40,7 @@ internal fun TreeLineView(line: TreeLine, words: OrganizationWords, readingDepth
 
 @Composable
 private fun TreeUnitRow(line: TreeLine.Node, words: OrganizationWords, readingDepth: Int,
-    onSelect: ((String, String) -> Unit)?, onFold: (TreePosition) -> Unit) {
+    onSelect: ((String, String) -> Unit)?, onFold: (TreePosition) -> Unit, isMarked: Boolean) {
     val label = shownLabel(line.unit.label)
     Row(Modifier.fillMaxWidth().padding(start = indentFor(line.row.depth, readingDepth).dp).heightIn(min = 44.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -58,15 +58,18 @@ private fun TreeUnitRow(line: TreeLine.Node, words: OrganizationWords, readingDe
             }
         } else Spacer(Modifier.width(44.dp))
         if (onSelect == null) Row(Modifier.weight(1f).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TreeUnitName(line, words, label)
+            TreeUnitName(line, words, label, isMarked)
         } else TextButton(onClick = { onSelect(line.org.id, line.unit.id) }, modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 8.dp)) { TreeUnitName(line, words, label) }
+            contentPadding = PaddingValues(horizontal = 8.dp)) { TreeUnitName(line, words, label, isMarked) }
     }
 }
 
 @Composable
-private fun RowScope.TreeUnitName(line: TreeLine.Node, words: OrganizationWords, label: String) {
+private fun RowScope.TreeUnitName(line: TreeLine.Node, words: OrganizationWords, label: String, isMarked: Boolean) {
     Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // The amber 「!」 of a unit with a rule that is not kept, when the node says to mark it: nothing opens from it, and its name says what it is.
+    if (isMarked) Text("!", Modifier.padding(horizontal = 6.dp).testTag("tree-mark-${line.unit.id}").semantics { contentDescription = words.text("plugins.mark.label") },
+        color = agency.android.inbox.item.explanation.toneStyle(agency.android.client.inbox.explanation.Tone.WARN).color, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
     if (line.row.depth >= 4) Text(words.text("level", "count" to line.row.depth + 1),
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
