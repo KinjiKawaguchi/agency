@@ -27,6 +27,19 @@ pub enum Outcome {
     Ended,
 }
 
+/// An open breaking with the steps of the actions its attachment still names; a claimed request stays, named or not.
+fn still_named(one: &Breaking, actions: &[Action]) -> Breaking {
+    [Action::Notify, Action::Request]
+        .into_iter()
+        .fold(one.clone(), |one, action| {
+            let step = one.step(action).cloned().filter(|step| {
+                actions.contains(&action)
+                    || (action == Action::Request && matches!(step, Step::Claimed { .. }))
+            });
+            one.with_step(action, step)
+        })
+}
+
 impl RuleBreakings {
     /// What a read found of a rule whose attachment names `actions`: `broken` starts a breaking when none is open,
     /// `ok` and `off` end the open one, and `unknown` changes nothing (it is never `ok`).
@@ -95,35 +108,46 @@ impl RuleBreakings {
     }
 
     /// Follows the attachments as they are now: `named` gives the actions an attachment names for a rule, none when the
-    /// attachment is taken away or its unit is gone. An action no longer named ends for its breaking, and a breaking left
-    /// with none, or with no attachment, ends.
+    /// attachment is taken away or its unit is gone. A breaking with no named action that has a step ends (`ended`
+    /// keeps its claimed request to be settled). In one that stays open, an action no longer named loses its step, but
+    /// a claimed request, which stays until it is settled, and a request the node filed for an action no longer named
+    /// is to be closed. An action named again later starts nothing in this breaking: its step is gone.
     pub fn followed(self, named: impl Fn(&RuleOf) -> Option<Vec<Action>>) -> Self {
-        let still = |one: &Breaking| {
-            if one.is_ended {
-                return one.clone();
-            }
-            let actions = named(&one.rule).unwrap_or_default();
-            [Action::Notify, Action::Request]
-                .into_iter()
-                .fold(one.clone(), |one, action| {
-                    let step = one
-                        .step(action)
-                        .cloned()
-                        .filter(|_| actions.contains(&action));
-                    one.with_step(action, step)
-                })
-        };
+        let named_of = |one: &Breaking| named(&one.rule).unwrap_or_default();
         let ending: Vec<RuleOf> = self
             .open
             .iter()
-            .map(still)
-            .filter(|one| !one.is_ended && (one.notify.is_none() && one.request.is_none()))
-            .map(|one| one.rule)
+            .filter(|one| !one.is_ended)
+            .filter(|one| {
+                let actions = named_of(one);
+                !actions.iter().any(|action| one.step(*action).is_some())
+            })
+            .map(|one| one.rule.clone())
             .collect();
-        // A breaking that ends goes with what it had, so that `ended` keeps its claimed request to be settled.
         let record = ending.iter().fold(self, |record, rule| record.ended(rule));
+        let unnamed_requests: Vec<RuleOf> = record
+            .open
+            .iter()
+            .filter(|one| !one.is_ended && !named_of(one).contains(&Action::Request))
+            .map(|one| one.rule.clone())
+            .collect();
+        let still = |one: &Breaking| match one.is_ended {
+            true => one.clone(),
+            false => still_named(one, &named_of(one)),
+        };
         Self {
             open: record.open.iter().map(still).collect(),
+            requests: record
+                .requests
+                .into_iter()
+                .map(|one| match unnamed_requests.contains(&one.rule) {
+                    true => FiledRequest {
+                        to_close: true,
+                        ..one
+                    },
+                    false => one,
+                })
+                .collect(),
             ..record
         }
     }

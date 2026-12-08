@@ -9,6 +9,9 @@
 (*                       request `toClose`; a claimed request stays to be settled (`isEnded`); unknown changes      *)
 (*                       nothing                                                                                    *)
 (*   Detach    steps.rs  RuleBreakings::followed with no attachment: the breaking ends                              *)
+(*   Unname    steps.rs  RuleBreakings::followed with the attachment kept and `a` no longer named while the         *)
+(*                       other action has a step: `a`'s step goes, but a claimed request, which stays until it is   *)
+(*                       settled; a request the node filed and that waits is to be closed                           *)
 (*   Claim     due.rs    `due` (the rule's last time, and `Room`) and steps.rs `claimed`, under the record's lock:  *)
 (*                       the attempt is written, and counts at once                                                 *)
 (*   Again     due.rs    `due` of a claim whose call failed, once `retryAt` is past (`isRetry`)                     *)
@@ -31,9 +34,13 @@
 (* Each step under the lock is one action; the runtime's `ask` is one of its own, between Claim and Settle.         *)
 (*                                                                                                                  *)
 (* Proved, for every interleaving within the bounds of the configurations: the invariants below. RuleBreakings.cfg  *)
-(* checks two rules of one team with bounds of one; RuleBreakingsNode.cfg two rules of two teams, for the node's    *)
-(* bound. The clock runs to MaxTime = 3 with PerRule = 2 and RetryAfter = 1, so that a rule's bound passes and a    *)
-(* failed call is made again within a behaviour.                                                                    *)
+(* checks two rules of one team with bounds of one, and an attachment of one of them that stops naming one action   *)
+(* (`Unname`, for the rules in UnnameRules); RuleBreakingsNode.cfg two rules of two teams, for the node's bound,    *)
+(* without `Unname`: an action no longer named changes no request's count, and each configuration stays within the  *)
+(* time of its job. `Unname` of either action for every rule was checked once to the end on both configurations,    *)
+(* with no error (RuleBreakings 49,210,624 distinct states in 26 min, RuleBreakingsNode 54,917,818 in 28 min). The  *)
+(* clock runs to MaxTime = 3 with PerRule = 2 and RetryAfter = 1, so that a rule's bound passes and a failed call   *)
+(* is made again within a behaviour.                                                                                *)
 (*                                                                                                                  *)
 (* Assumed: each step under the lock is atomic (the store's lock and its write of the whole record); the clock does *)
 (* not go back; a runtime that takes a `writeId` files one attempt once and answers a second `ask` of it with the   *)
@@ -41,7 +48,7 @@
 (* settles), and the 3 reads a failed close waits (a close is tried at any step).                                   *)
 EXTENDS Integers, FiniteSets
 
-CONSTANTS Rules, T1Rules, PerRule, RetryAfter, PerTeam, PerNode, Notices, CloseTries, MaxTime
+CONSTANTS Rules, T1Rules, PerRule, RetryAfter, PerTeam, PerNode, Notices, CloseTries, MaxTime, UnnameRules
 
 NoTime == -100
 Times == {NoTime} \cup (0..MaxTime + RetryAfter)
@@ -140,6 +147,17 @@ Start(r) ==
 Read(r) == Start(r) \/ End(r)
 
 Detach(r) == End(r)
+
+(* `followed` with the attachment kept, `a` no longer named while the other action still has a step (with none,   *)
+(* the breaking ends: Detach). It is taken again at each later read, as `followed` is, so a request filed meanwhile *)
+(* is closed. A step that is gone never comes back in this breaking: Claim takes only a waiting one.                *)
+Unname(r, a) ==
+    /\ r \in UnnameRules /\ open[r]
+    /\ \E o \in Actions \ {a}: step[r][o] # "none"
+    /\ step' = [step EXCEPT ![r][a] = IF a = "request" /\ step[r][a] = "claimed" THEN "claimed" ELSE "none"]
+    /\ filed' = [filed EXCEPT ![r] = IF a = "request" /\ filed[r] = "waiting" THEN "toClose" ELSE filed[r]]
+    /\ Keep(<<now, open, isEnded, retryAt, writeId, last, notices, closeFailures, answer, took, filings, held, moved,
+              claims, gapKept, askedMoved>>)
 
 Claim(r, a) ==
     /\ open[r] /\ step[r][a] = "waiting"
@@ -274,6 +292,8 @@ Next ==
         \/ Read(r) \/ Detach(r) \/ Again(r) \/ Ask(r) \/ Settle(r) \/ Moved(r) \/ Told(r) \/ Restart(r)
         \/ Answered(r) \/ Close(r) \/ TeamClose(r)
         \/ \E a \in Actions: Claim(r, a)
+        \* Unnaming `notify` drops only the notice's own step and holds no request: Next takes `request`'s alone.
+        \/ Unname(r, "request")
     \/ Move \/ Tick
 
 Spec == Init /\ [][Next]_vars

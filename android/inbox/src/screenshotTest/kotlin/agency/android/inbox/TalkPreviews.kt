@@ -51,6 +51,10 @@ fun TalkListNoMatch() = ShowTalk(talkReady(ConversationList(emptyList(), emptyLi
 @PreviewTest @PhonePreviews @Composable
 fun TalkListUnavailable() = ShowTalk(TalkListState(access = TalkAccess.UNAVAILABLE))
 
+// A node that lists conversations and offers neither search nor read marks: no search control, and no count even though the answer carries one.
+@PreviewTest @PhonePreviews @Composable
+fun TalkListNoSearch() = ShowTalk(TalkListState(base = talkListReading(talkBase), answer = talkListReading(talkBase)))
+
 @PreviewTest @Preview(name = "phone-en", widthDp = 390, heightDp = 844, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable fun TalkListEnglish() = ShowTalk(talkReady(ConversationList(listOf(
     talkAgents.first().copy(label = "App builder", teamLabel = "App", last = LastEntry("2026-01-01T09:15:00Z", "reply", "The list is ready to check.")),

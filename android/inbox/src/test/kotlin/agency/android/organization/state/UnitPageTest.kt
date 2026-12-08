@@ -33,7 +33,8 @@ class UnitPageTest {
         val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         compose.onNodeWithText("State").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layout) }
         assertEquals(1, layout.single().lineCount)
-        listOf("Tasks", "Budget", "Targets", "Results").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        listOf("Tasks", "Budget", "Results").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        compose.onNodeWithText("Targets").assertExists()
         compose.onNodeWithText("Units").performClick()
         compose.onNodeWithTag("org-tree").assertExists()
     }

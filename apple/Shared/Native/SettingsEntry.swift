@@ -14,6 +14,7 @@ struct SettingsEntry: View {
     let widgets: WidgetPreferencesStore
     let devices: DevicesStore?
     let nodeSpeed: NodeSpeedStore?
+    let orgPeople: OrgPeopleStore?
     /// The subscriptions the home node runs on, which the home node's page draws.
     let subscriptions: NodeSubscriptionsStore
     /// What the owner chose about voice input, which the composer's microphone reads.
@@ -23,6 +24,8 @@ struct SettingsEntry: View {
     let onSwitchHomeNode: (HomeNodeURL) -> Void
     let onStopPush: (HomeNodeURL) async -> Bool
     let onChangeHomeNode: () -> Void
+    /// Opens the organization's tab, where the agents the members page counts are seen.
+    let onOpenOrganization: () -> Void
     /// The devices row (`DevicesRow`), which the shell builds: it holds what the session says of this device's key.
     let devicesRow: AnyView
     /// Which row is open: the router's, so that a banner or a tapped notification opens the devices.
@@ -31,11 +34,13 @@ struct SettingsEntry: View {
     @State private var cannotStopPush = false
 
     var body: some View {
-        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed), values: values, open: $open) { row in
+        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed, people: orgPeople), values: values, open: $open) { row in
             detail(row)
         }
         // The speed row says the median of the last day, as the web's does: the node is asked once the settings open.
         .task { await readSpeed() }
+        // The people row is the owner's: it is offered once the node has given the people of an org the viewer holds the root of.
+        .task { await orgPeople?.refresh() }
         .task { await subscriptions.refresh() }
         .alert(Ja.HomeNodes.stopFailedTitle, isPresented: $cannotStopPush) {
             Button(Ja.HomeNodes.leaveAnyway, role: .destructive, action: onChangeHomeNode)
@@ -53,7 +58,8 @@ struct SettingsEntry: View {
     private var values: SettingsValues {
         SettingsValues(
             deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
-            isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading), voice: voice.summary
+            isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading), voice: voice.summary,
+            people: SettingsPeople(orgPeople)
         )
     }
 
@@ -66,6 +72,7 @@ struct SettingsEntry: View {
         case .confirm: ConfirmationSettingsPage(confirmation: confirmation)
         case .node: nodeScreen
         case .speed: SpeedSettingsPage(store: nodeSpeed)
+        case .members: MembersSettingsPage(store: orgPeople, onOpenOrganization: onOpenOrganization)
         case .notice: NoticeSettingsPage(notifications: notifications, widgets: widgets, nodeSendsPushKinds: nodeSendsPushKinds, pushKinds: pushKinds)
         case .voice: VoiceSettingsPage(voice: voice)
         }
