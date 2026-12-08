@@ -241,6 +241,91 @@ class Summary(unittest.TestCase):
         self.assertIn('- `Sources/A.swift`: the time limit was reached', text)
 
 
+VIEWS = """struct Screen {
+    /// A row.
+    @ViewBuilder
+    private func row(_ count: Int) -> some View {
+        let closing = "}"
+        let counted = "\\(["}"].count)"
+        Text("\\(["}"].count)" + closing + "\\(count > 1 ? "{" : "}")") // }
+    }
+
+    var body: some View {
+        VStack { row(1) }
+    }
+
+    var total: Int { 3 }
+    func plain() -> Int { 1 }
+    let kept: some View = Text("x")
+}
+"""
+
+
+class Views(unittest.TestCase):
+    """A function or a computed property that returns `some View` is fenced from Muter, which cannot build a mutant of one: that is what ended a run with exit 255 (agency#3794)."""
+
+    def test_views_next_to_each_other_share_one_fence_with_their_attributes(self) -> None:
+        text, count = AM.fence_views(VIEWS)
+        self.assertEqual(count, 2)
+        self.assertEqual((text.count('// muter:disable'), text.count('// muter:enable')), (1, 1))
+        lines = text.split('\n')
+        self.assertEqual(lines[lines.index('    @ViewBuilder') - 1], '    // muter:disable')
+        self.assertIn('    var body: some View {\n        VStack { row(1) }\n    }\n    // muter:enable\n\n    var total: Int { 3 }', text)
+        self.assertIn('    // muter:enable\n\n    var total: Int { 3 }\n    func plain() -> Int { 1 }\n    let kept: some View = Text("x")\n}', text)
+
+    def test_views_with_code_between_them_have_a_fence_each(self) -> None:
+        source = 'struct A {\n    var a: some View { Text("a") }\n    func plain() -> Int { 1 }\n    var b: some View { Text("b") }\n}\n'
+        text, count = AM.fence_views(source)
+        self.assertEqual(count, 2)
+        self.assertEqual(text, 'struct A {\n    // muter:disable\n    var a: some View { Text("a") }\n    // muter:enable\n    func plain() -> Int { 1 }\n'
+                               '    // muter:disable\n    var b: some View { Text("b") }\n    // muter:enable\n}\n')
+
+    def test_a_comment_between_two_views_does_not_part_their_fence(self) -> None:
+        source = 'struct A {\n    var a: some View { Text("a") }\n\n    /// The other.\n    var b: some View { Text("b") }\n}\n'
+        text, _ = AM.fence_views(source)
+        self.assertEqual((text.count('// muter:disable'), text.count('// muter:enable')), (1, 1))
+
+    def test_a_brace_in_a_string_or_a_comment_does_not_end_the_body(self) -> None:
+        text, _ = AM.fence_views(VIEWS)
+        body = text[text.index('private func row'):text.index('// muter:enable')]
+        self.assertIn('Text("\\(["}"].count)" + closing + "\\(count > 1 ? "{" : "}")") // }', body)
+        self.assertTrue(body.rstrip().endswith('}'))
+
+    def test_a_source_with_no_view_is_not_changed(self) -> None:
+        source = 'struct A {\n    func f() -> Int { 1 }\n    var g: Int { 2 }\n    func h(_ content: some View) -> Int { 3 }\n    var pending: some View\n    func after() -> Int { 4 }\n}\n'
+        self.assertEqual(AM.fence_views(source), (source, 0))
+
+    def test_a_view_inside_another_is_not_fenced_twice(self) -> None:
+        source = 'struct A {\n    var body: some View {\n        func inner() -> some View { Text("x") }\n        return inner()\n    }\n}\n'
+        text, count = AM.fence_views(source)
+        self.assertEqual((count, text.count('// muter:disable')), (1, 1))
+
+    def test_the_files_are_fenced_for_the_block_and_put_back_after_it(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            package = Path(directory)
+            (package / 'Sources').mkdir()
+            (package / 'Sources' / 'A.swift').write_text(VIEWS)
+            (package / 'Sources' / 'B.swift').write_text('struct B {}\n')
+            with AM.fenced(package, ['Sources/A.swift', 'Sources/B.swift', 'Sources/Gone.swift']) as counts:
+                self.assertEqual(counts, {'Sources/A.swift': 2})
+                self.assertIn('// muter:disable', (package / 'Sources' / 'A.swift').read_text())
+                self.assertEqual((package / 'Sources' / 'B.swift').read_text(), 'struct B {}\n')
+            self.assertEqual((package / 'Sources' / 'A.swift').read_text(), VIEWS)
+
+    def test_the_files_are_put_back_when_the_block_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'A.swift'
+            path.write_text(VIEWS)
+            with self.assertRaises(RuntimeError), AM.fenced(Path(directory), ['A.swift']):
+                raise RuntimeError('muter')
+            self.assertEqual(path.read_text(), VIEWS)
+
+    def test_the_summary_names_the_views_left_out_of_each_file(self) -> None:
+        result = AM.result_of(AM.Plan(['Sources/A.swift'], ['ATests'], []), {'fileReports': []}, 5, False, None, {'Sources/B.swift': 3, 'Sources/A.swift': 1})
+        self.assertEqual(result['viewsLeftOut'], [{'file': 'Sources/A.swift', 'functions': 1}, {'file': 'Sources/B.swift', 'functions': 3}])
+        self.assertIn('Left out of the mutation (a function that returns `some View`: Muter cannot build a mutant of one):\n\n- `Sources/A.swift`: 1\n- `Sources/B.swift`: 3', AM.render(result))
+        self.assertNotIn('Left out of the mutation', AM.render(AM.result_of(AM.Plan(['Sources/A.swift'], ['ATests'], []), {'fileReports': []}, 5, False, None)))
+
 def git(repo: Path, *args: str) -> None:
     subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', *args], check=True, capture_output=True)
 
@@ -437,6 +522,20 @@ class Commands(Repository):
         self.assertEqual(result['notJudged'], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'}])
         self.assertIn('- `Sources/C.swift`: no suite named CTests', text)
         self.assertFalse((self.repo / 'muter.conf.yml').exists())
+
+    def test_a_run_gives_muter_the_file_with_its_views_fenced_and_puts_it_back(self) -> None:
+        script = FAKE.replace('exit "$(cat', 'cat "Sources/A.swift" > "$(dirname "$0")/seen"\nexit "$(cat', 1)
+        muter = self.fake_muter(REPORT, script=script)
+        plan = self.plan_file(['Sources/A.swift'], ['ATests'])
+        (self.repo / AM.PACKAGE / 'Sources').mkdir()
+        source = self.repo / AM.PACKAGE / 'Sources' / 'A.swift'
+        source.write_text(VIEWS)
+        code, text = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(self.repo / 'result.json'))
+        self.assertEqual(code, 0)
+        self.assertEqual((muter.parent / 'seen').read_text(), AM.fence_views(VIEWS)[0])
+        self.assertEqual(source.read_text(), VIEWS)
+        self.assertEqual(json.loads((self.repo / 'result.json').read_text())['viewsLeftOut'], [{'file': 'Sources/A.swift', 'functions': 2}])
+        self.assertIn('- `Sources/A.swift`: 2', text)
 
     def test_a_run_of_muter_that_writes_no_report_fails(self) -> None:
         muter = self.fake_muter(None, code=3)
