@@ -64,7 +64,7 @@ How they fit together:
 | `release-please.yml` | `push`, `workflow_dispatch` | Keeps the release pull request open on `main`, tags a merged one and calls the release workflows with the tag. A run by hand from `main` approves the held `pr.yml` runs of the open release pull requests (their checks start only then). |
 | `release-snapshot.yml` | `workflow_call`, `workflow_dispatch` | Keeps what a node release wrote under `testdata/releases/` and opens the pull request for it. |
 | `release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release builds of the node for Linux: tarball, Debian package, lists of what it is made of, and signed checksums for a tag. |
-| `repo.yml` | `workflow_call`, `workflow_dispatch` | The text checks (conflict markers, words, doc translations), the append-only test vectors, the tests of the scripts, and the snapshot of the newest release. |
+| `repo.yml` | `workflow_call`, `workflow_dispatch` | The text checks (conflict markers, words, doc translations), the append-only test vectors, the tests of the scripts, the check that no client holds the funding cut (`check_funding_cut.py`), and the snapshot of the newest release. |
 | `release-resolve-ref.yml` | `workflow_call` | Names the commit a release workflow builds, once, so that every job of a release builds the same one. |
 | `rust.yml` | `workflow_call`, `workflow_dispatch` | Rust: format and clippy (`lint`), the tests of the workspace in four parts, each building only its own test binaries (`test`, parts from `scripts/ci/rust_test_parts.py`), and the generated TypeScript bindings. |
 | `release-sbom.yml` | `pull_request`, `workflow_call` | The lists of what the node is made of (SBOMs): its Rust crates and the web client's npm packages. |
