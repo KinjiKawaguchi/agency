@@ -159,6 +159,8 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "onOpenTask: { openHeld(team: $0.team, task: $0, filters: .none, tree: tree) },", "a held task opens in the tasks tab of its team"),
         ("UnitsPage.swift", "onOpenBacklog: { openHeld(team: $0.team, task: nil, filters: TaskFilters(assignee: .only($0.name)), tree: tree) },", "the backlog link opens the team's tab narrowed to the name their team gives the member"),
         ("UnitsPage.swift", "places: member.map { MemberPlaces.of($0, in: chart) }, onOpenUnit: choose", "the member's page names the units they are in from the chart, and a unit opens its page with nothing of the member's page left open beside it"),
+        ("UnitsPage.swift", "permissions: member.map { MemberPermissions.of($0, isViewer: chart.viewer == $0.id, isRootNode: store.orgs.first { $0.id == org }?.isRoot == true) },", "the viewer's own page is the member whose id the chart names as the viewer, and the root key is on this node only where the org says so: an org not read claims nothing"),
+        ("MemberPageView.swift", "if let permissions, !permissions.isEmpty {", "a member the chart does not have, or of a kind not known, has no section of permissions"),
         ("MemberPageView.swift", "if let places, !places.isEmpty {", "a member in no unit has no section of places, never an empty heading"),
         ("MemberPageView.swift", "Button { onOpenUnit(place.unit) } label: {", "each unit of the member's places opens that unit's page"),
         ("UnitsPage.swift", "return TaskStart(task: from.task, filters: from.filters, backName: member.label, onLeave: leaveTasks)", "the way back of a task opened from a member's page is named for the member and leaves to their page"),
