@@ -104,6 +104,7 @@ class UnitPageTest {
         val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT, null, "App", null, emptyList(), "App")))
         val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
         val states = object : UnitStates {
+            override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
             override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
             override fun agents(org: String, team: String): UnitRead<List<AgentState>> { asked += "agents $org/$team"; return UnitRead.Ready(emptyList()) }
             override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> { asked += "activity $org/$team $since"; return UnitRead.Ready(emptyPage) }
@@ -125,6 +126,7 @@ class UnitPageTest {
         val states = object : UnitStates {
             override fun agents(org: String, team: String): UnitRead<List<AgentState>> { asked += "agents $org/$team"; return UnitRead.Ready(emptyList()) }
             override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> = UnitRead.Ready(emptyPage)
+            override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
             override fun people(org: String, team: String, viewer: String?): UnitRead<List<AgentState>> {
                 asked += "people $org/$team/$viewer"; return UnitRead.Ready(emptyList())
             }
@@ -145,6 +147,7 @@ class UnitPageTest {
     @Test fun aTaskAMemberHoldsOpensTheTasksOfItsTeamNarrowedToTheNameTheTeamGivesThem() {
         val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT, null, "App", null, emptyList(), "App")))
         val states = object : UnitStates {
+            override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
             override fun people(org: String, team: String, viewer: String?) = UnitRead.Denied
             override fun agents(org: String, team: String) = UnitRead.Ready(listOf(AgentState("a", "reviewer-rt", "working", null, "")))
             override fun activity(org: String, team: String, since: String) = UnitRead.Ready(emptyPage)
@@ -177,6 +180,7 @@ class UnitPageTest {
         Reading.Complete(ChartRead.Ready(sample())))))
     private fun sample() = chart().copy(units = listOf(unit("Product"), unit("App", "Product").copy(team = ChartTeam("node"))))
     private object EmptyStates : UnitStates {
+        override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
         override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
         override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
         override fun activity(org: String, team: String, since: String) = UnitRead.Ready(emptyPage)

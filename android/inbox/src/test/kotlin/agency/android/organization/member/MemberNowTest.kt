@@ -31,6 +31,7 @@ class MemberNowTest {
     private class Team(var agents: UnitRead<List<AgentState>>, var activity: UnitRead<ActivityPage>,
         var people: UnitRead<List<AgentState>> = UnitRead.Denied) : UnitStates {
         val asked = mutableListOf<String>()
+        override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
         override fun people(org: String, team: String, viewer: String?): UnitRead<List<AgentState>> { asked += "people $org/$team viewer=$viewer"; return people }
         override fun agents(org: String, team: String): UnitRead<List<AgentState>> { asked += "agents $org/$team"; return agents }
         override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> { asked += "activity $org/$team since $since"; return activity }

@@ -31,6 +31,7 @@ class UnitPageRouteTest {
         val completed = CountDownLatch(2)
         var open by mutableStateOf(true)
         val source = object : UnitStates {
+            override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
             override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
             override fun agents(org: String, team: String): UnitRead<List<AgentState>> {
                 waitForRelease(); return UnitRead.Ready(emptyList())
@@ -63,6 +64,7 @@ class UnitPageRouteTest {
     @Test fun theFirstActivityReadStartsAnHourBeforeTheClockItIsGiven() {
         val asked = mutableListOf<String>()
         val source = object : UnitStates {
+            override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
             override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
             override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
             override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> {
@@ -92,6 +94,7 @@ class UnitPageRouteTest {
         compose.onNodeWithText("New team event").assertExists()
     }
     private fun source(text: String) = object : UnitStates {
+        override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
         override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
         override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
         override fun activity(org: String, team: String, since: String) = UnitRead.Ready(ActivityPage(

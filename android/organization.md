@@ -273,5 +273,12 @@ tickets there is no section at all; until the tickets and the team are read ther
 that could not be read, or whose board the tickets lack, is not said to hold nothing. The page knows one team of the member (`ChartMember.team`), so
 what the web shows for a member named in several teams is the one team's here.
 
-Not here yet: the moves of those tasks and the pull requests of the member in the recent activity, what waits for the viewer's answer on the
-viewer's own page, and a row of a member in the tree.
+The viewer's own page also says what waits for their answer (the web's `WaitingOnYou`, 「あなた宛てのリクエスト」): `UnitStates.waiting` reads a
+team's view, the same route as `agents`, and counts the requests the node lists as the viewer's to decide (`mine`) whose turn is the viewer's, the set the
+inbox lists. The page asks each team of the org that has a node once when it opens and every 30 seconds while it is shown (four at a time, none in
+the background), and says the count by team. A team that could not be read is named and what was read is said by team, never as a total; none is
+said only once every team has answered. The view of the member's own team is also read by the state of the member (every 10 seconds); sharing one read of a
+team's view across the pages is #3746. There is no link to the inbox yet: the shell gives the organization screen no way to open it.
+
+Not here yet: the moves of those tasks and the pull requests of the member in the recent activity, the request that holds a member up on another
+member's page, and a row of a member in the tree.
