@@ -142,3 +142,52 @@ fn the_lookalike_table_holds_these_characters_and_no_other() {
         .collect();
     assert_eq!(read, listed);
 }
+
+/// Property: a token written in escapes is held whatever escape that stands for no character is put among them, and
+/// wherever: a byte that starts no UTF-8 character, a lone surrogate, a point past U+10FFFF, in any of the escape kinds
+/// the rule reads. Bounds: four tokens of the shared cases, each in one escape kind; one such escape put in.
+mod escapes_of_no_character {
+    use proptest::prelude::*;
+
+    const TOKENS: [&str; 4] = [
+        "AKIAIOSFODNN7EXAMPLQ",
+        "ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8",
+        "xoxb-1234567890-abcdefABCDEF",
+        "sk-ant-api03-a1B2c3D4e5F6g7H8i9J0",
+    ];
+
+    fn escaped(kind: usize, char: char) -> String {
+        let point = u32::from(char);
+        match kind {
+            0 => format!("%{point:02X}"),
+            1 => format!("\\u{point:04x}"),
+            _ => format!("&#{point};"),
+        }
+    }
+
+    fn no_character() -> impl Strategy<Value = String> {
+        let point = || prop_oneof![0xd800u32..=0xdfff, 0x11_0000u32..=0xff_ffff];
+        prop_oneof![
+            (0x80u32..=0xff).prop_map(|byte| format!("%{byte:02X}")),
+            (0xd800u32..=0xdfff).prop_map(|unit| format!("\\u{unit:04X}")),
+            point().prop_map(|point| format!("\\u{{{point:x}}}")),
+            point().prop_map(|point| format!("&#x{point:X};")),
+            (1_114_112u32..=9_999_999).prop_map(|point| format!("&#{point};")),
+        ]
+    }
+
+    proptest! {
+        #[test]
+        fn a_token_in_escapes_is_held_with_an_escape_of_no_character_anywhere_among_them(
+            token in 0..TOKENS.len(),
+            kind in 0..3usize,
+            none in no_character(),
+            at in 0..=40usize,
+        ) {
+            let escapes: Vec<String> = TOKENS[token].chars().map(|char| escaped(kind, char)).collect();
+            let at = at.min(escapes.len());
+            let text = [&escapes[..at], std::slice::from_ref(&none), &escapes[at..]].concat().concat();
+            prop_assert!(super::super::looks_secret(&text), "{text}");
+        }
+    }
+}
