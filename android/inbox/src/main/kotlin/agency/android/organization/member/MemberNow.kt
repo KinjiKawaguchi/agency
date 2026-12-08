@@ -37,6 +37,8 @@ internal fun MemberNow(member: ChartMember, isViewer: Boolean, teamLabel: String
 
 @Composable
 private fun Recent(member: ChartMember, teamLabel: String?, reading: NowReading, flow: FlowReading, words: OrganizationWords, clock: Clock) {
+    // A team that does not name the member has no events of theirs to list and none to say are missing: no heading over nothing.
+    if (reading == NowReading.NotReported && member.team != null) return
     Text(words.text("person.recent.title"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (member.team == null || teamLabel == null) return Muted(words.text("person.recent.noTeam"))

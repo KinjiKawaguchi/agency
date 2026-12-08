@@ -81,6 +81,7 @@ class MemberNowTest {
         show(Team(UnitRead.Ready(emptyList()), page()))
         compose.onNodeWithText("The team does not report its state.").assertExists()
         compose.onNodeWithText("Nothing has happened in the last 6 hours.").assertDoesNotExist()
+        compose.onNodeWithText("Recent activity").assertDoesNotExist()
     }
 
     @Test fun anUnknownStateIsNotDrawnAsOne() {
@@ -114,6 +115,7 @@ class MemberNowTest {
         // The answer holds a reading under an agent's id: it is never drawn on a person's page, which looks up only its own id.
         show(Team(UnitRead.Ready(listOf(working)), page(), UnitRead.Ready(listOf(working))), member = "bob")
         compose.onNodeWithText("A member", substring = true).assertExists()
+        compose.onNodeWithText("Recent activity").assertDoesNotExist()
         compose.onAllNodesWithText("Person · ", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Reviewing the change").assertDoesNotExist()
     }
