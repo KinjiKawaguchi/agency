@@ -34,6 +34,7 @@ impl From<Error> for Failure {
             | Error::InvalidResponse
             | Error::ResponseTooLarge
             | Error::InvalidPath
+            | Error::InvalidRequest
             | Error::InvalidAddress
             | Error::InvalidIdentity => Self::Other,
         }
