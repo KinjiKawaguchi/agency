@@ -140,12 +140,12 @@ class PrChangesEdits(unittest.TestCase):
 
     def test_the_report_runs_when_the_title_the_base_a_new_head_or_an_area_label_changes(self) -> None:
         for action, changes, label in (('opened', None, None), ('synchronize', None, None), ('reopened', None, None), ('edited', {'title': {}}, None), ('edited', {'base': {}}, None),
-                                       ('labeled', None, 'area:web'), ('unlabeled', None, 'area:ci')):
+                                       ('labeled', None, 'area:web'), ('unlabeled', None, 'area:ci'), ('labeled', None, 'reversal:intended'), ('unlabeled', None, 'reversal:intended')):
             with self.subTest(action=action, changes=changes, label=label):
                 self.assertTrue(self.runs_report(action, changes, label))
 
     def test_it_does_not_run_for_a_body_or_another_label_and_follows_the_earlier_result(self) -> None:
-        for action, changes, label in (('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold'), ('labeled', None, 'areas')):
+        for action, changes, label in (('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold'), ('labeled', None, 'areas'), ('labeled', None, 'reversal:intended-not')):
             with self.subTest(action=action, changes=changes, label=label):
                 self.assertFalse(self.runs_report(action, changes, label))
                 self.assertTrue(evaluate(self.follows['if'], action, changes, label))
@@ -156,7 +156,7 @@ class PrChangesEdits(unittest.TestCase):
         suffix = re.findall(r'\$\{\{(.*?)\}\}', group)[-1]
         self.assertTrue(group.startswith('pr-changes-${{ github.event.pull_request.number }}'))
         for action, changes, label in (('synchronize', None, None), ('opened', None, None), ('reopened', None, None), ('edited', {'title': {}}, None), ('edited', {'base': {}}, None),
-                                       ('labeled', None, 'area:node'), ('unlabeled', None, 'area:web')):
+                                       ('labeled', None, 'area:node'), ('unlabeled', None, 'area:web'), ('labeled', None, 'reversal:intended')):
             with self.subTest(action=action, changes=changes, label=label):
                 self.assertEqual(value_of(suffix, action, changes, label), '')
         for action, changes, label in (('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold'), ('labeled', None, 'areas')):
@@ -174,7 +174,7 @@ class PrChangesEdits(unittest.TestCase):
         self.assertEqual(self.steps['Test the report']['if'], '${{ !(%s) }}' % evaluate_text(self.follows['if']))
         self.assertTrue(self.reads['if'].startswith('${{ always() && '), 'the report is read after a step of the job that failed')
         self.assertEqual(self.follows['env']['CHECK'], 'pr-changes')
-        self.assertEqual(self.document['permissions'], {'contents': 'read', 'checks': 'read'})
+        self.assertEqual(self.document['permissions'], {'contents': 'read', 'checks': 'read', 'pull-requests': 'read'}, 'pull-requests: who added the label reversal:intended')
 
 
 def evaluate_text(expression: str) -> str:
