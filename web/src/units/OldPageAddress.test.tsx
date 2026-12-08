@@ -16,6 +16,7 @@ describe('an address of a page the unit page took over', () => {
     ['/tickets', 'tasks'],
     ['/outcomes', 'results'],
     ['/costs', 'budget'],
+    ['/evaluation', 'state'],
   ])('%s opens the %s tab of the top unit of the account’s first org', async (path, tab) => {
     // A node that gives tasks and outcomes, so that every tab is the viewer's: a tab the viewer does not have would open at Status, whatever the address said.
     const { history } = renderApp({ path, node: createTestNode({ chart: 'sample', tickets: true, outcomes: true }), enrolled: true })
