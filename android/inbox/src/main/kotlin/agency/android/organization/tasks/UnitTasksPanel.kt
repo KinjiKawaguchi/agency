@@ -22,7 +22,8 @@ internal typealias TasksReading = Reading<TasksRead, Nothing>
 
 @Composable
 internal fun UnitTasksPanel(chart: OrganizationChart, unit: String, reading: TasksReading,
-    progress: agency.android.client.organization.progress.ProjectProgressReads? = null, reads: kotlin.coroutines.CoroutineContext = kotlinx.coroutines.Dispatchers.IO, onRetry: () -> Unit) {
+    progress: agency.android.client.organization.progress.ProjectProgressReads? = null, reads: kotlin.coroutines.CoroutineContext = kotlinx.coroutines.Dispatchers.IO,
+    assignee: String? = null, onRetry: () -> Unit) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     when (reading) {
         Reading.Loading -> Column(Modifier.testTag("tasks-loading"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -32,7 +33,7 @@ internal fun UnitTasksPanel(chart: OrganizationChart, unit: String, reading: Tas
         is Reading.Complete -> when (val result = reading.value) {
             TasksRead.Denied -> Unit
             is TasksRead.Failed -> TasksFailed(words, onRetry)
-            is TasksRead.Ready -> TasksAnswer(chart, scopeTasks(chart, unit, result.answer), words, progress, reads)
+            is TasksRead.Ready -> TasksAnswer(chart, scopeTasks(chart, unit, result.answer), words, progress, reads, assignee)
         }
         // One org's answer has no parts, so neither comes; were one to, it is not the whole board, so no empty board is drawn of it.
         is Reading.Partial, is Reading.Unreadable -> TasksFailed(words, onRetry)
@@ -46,9 +47,9 @@ private fun TasksFailed(words: OrganizationWords, onRetry: () -> Unit) = Column 
 
 @Composable
 private fun TasksAnswer(chart: OrganizationChart, data: ScopedTasks, words: OrganizationWords,
-    progress: agency.android.client.organization.progress.ProjectProgressReads?, reads: kotlin.coroutines.CoroutineContext) {
+    progress: agency.android.client.organization.progress.ProjectProgressReads?, reads: kotlin.coroutines.CoroutineContext, assignee: String?) {
     var projects by remember { mutableStateOf(false) }
-    var filters by remember { mutableStateOf(TaskFilters()) }
+    var filters by remember { mutableStateOf(TaskFilters(assignee = assignee ?: "all")) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (data.missing.isNotEmpty()) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             Spacer(Modifier.width(3.dp).fillMaxHeight().background(LocalInboxWarningColor.current))

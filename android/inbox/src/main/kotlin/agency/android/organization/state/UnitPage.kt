@@ -43,10 +43,11 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
             if (selection != null && chart != null) {
                 key(selection) {
                     val opened = member
-                    if (opened == null) UnitPageRoute(chart, selection!!.unit, page, !wide, reads, links, onOpenMember = { member = it },
+                    if (opened == null) UnitPageRoute(chart, selection!!.unit, page, !wide, reads, links, tasksOf = selection!!.tasksOf, onOpenMember = { member = it },
                         onBack = { selection = null })
                     else MemberPage(chart, opened, selection!!.unit, branch?.org?.isRoot, onBack = { member = null },
-                        onOpenUnit = { unit -> selection = TreePosition(selection!!.org, unit) }, states = page.states, reads = reads)
+                        onOpenUnit = { unit -> selection = TreePosition(selection!!.org, unit) }, states = page.states, reads = reads, tasks = page.tasks,
+                        onOpenTasks = { team, name -> selection = TreePosition(selection!!.org, team, name) })
                 }
             } else if (wide) {
                 val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
