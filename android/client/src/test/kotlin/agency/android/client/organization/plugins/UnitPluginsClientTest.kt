@@ -126,7 +126,7 @@ class UnitPluginsClientTest {
     @Test fun aRuleKeepsItsUnitItsMeasureItsLimitAndWhatBreaksItAsTheNodeWroteThem() {
         val rule = rulesOf(""","measure":"3","limit":"0.5","beyond":{"count":12,"items":["a","b"]}""", unit = "seconds").rules.single()
         assertEquals(PanelRule("r", "No alert", RuleState.BROKEN, RuleUnit.SECONDS, "3", "0.5", Beyond(12, listOf("a", "b"))), rule)
-        assertEquals(PanelRule("r", "No alert", RuleState.BROKEN), rulesOf("").rules.single())
+        assertEquals(PanelRule("r", "No alert", RuleState.BROKEN, RuleUnit.COUNT), rulesOf("").rules.single())
         for ((word, unit) in listOf("count" to RuleUnit.COUNT, "percent" to RuleUnit.PERCENT, "seconds" to RuleUnit.SECONDS, "ratio" to RuleUnit.RATIO, "someday" to RuleUnit.RATIO)) {
             assertEquals(word, unit, rulesOf("", word).rules.single().unit)
         }

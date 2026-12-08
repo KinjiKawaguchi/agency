@@ -3,6 +3,7 @@ package agency.android.organization.plugins
 import agency.android.client.reading.Reading
 import agency.android.client.organization.*
 import agency.android.inbox.InboxTheme
+import agency.android.organization.OrganizationBranch
 import agency.android.organization.OrganizationTreeScreen
 import agency.android.organization.chart
 import androidx.compose.ui.test.*
