@@ -245,6 +245,15 @@ and the viewer's own page adds the org changes of the root key where the viewer'
 (`isRoot` of the org in `/api/me`; a node that does not say it is not taken to hold it). Nothing in
 the permissions is a setting. The words are the web's (`unitPerson`).
 
-Not here yet: what the member is doing now (their state, the tasks they hold, their recent activity,
-and what waits for the viewer's answer on the viewer's own page), and a row of a member in the
-tree.
+What an agent is doing now (the web's 「いまやっていること」): the state its team gives, as the kind line says it (a state is
+drawn only when the team knows it, with since when unless the agent is not running), the team's one line about it, and its recent
+activity: the messages it sent or was sent and what was added for it, under the name its team gives it (`AgentState.name`,
+which the node joins through `agentParties`, never a match on labels), in the last 6 hours, newest first, at most 8. The
+reads are the unit page's own, taken from the same `UnitPageReads.states`: the agent's team (`ChartMember.team`) is read every 10
+seconds while the page is shown, and its activity from 6 hours back, and none of it runs while the app is in the background.
+A team that has not answered shows a bar, never "nothing happened"; a team that cannot be read says so, for its state and for
+its activity; a team that does not name the agent gives no state and no claim of an empty feed. The words are the web's (`unitPerson`).
+
+Not here yet: what a person is doing now (it needs the team view's `personParties`, a new read), the tasks a member holds, the
+moves of those tasks and the pull requests of the member in the recent activity, what waits for the viewer's answer on the
+viewer's own page, and a row of a member in the tree.

@@ -3,8 +3,11 @@ package agency.android.organization.member
 import agency.android.client.organization.ChartMember
 import agency.android.client.organization.ChartMemberKind
 import agency.android.client.organization.OrganizationChart
+import agency.android.client.organization.state.UnitStates
 import agency.android.client.text.shownLabel
 import agency.android.organization.OrganizationWords
+import agency.android.organization.state.unitTime
+import agency.android.talk.TalkWords
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,6 +22,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import java.time.Clock
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
 
 /**
  * The page of a person or an agent, opened from the unit page: the kind, the units they are in and what the protocol lets them do today.
@@ -26,7 +32,8 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?, isRootNode: Boolean?,
-    onBack: () -> Unit, onOpenUnit: (String) -> Unit) {
+    onBack: () -> Unit, onOpenUnit: (String) -> Unit, states: UnitStates? = null, reads: CoroutineContext = Dispatchers.IO,
+    clock: Clock = Clock.systemUTC()) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val member = chart.members.find { it.id == memberId }
     val from = chart.units.find { it.id == via }?.let { shownLabel(it.label) } ?: words.text("page.back")
@@ -41,8 +48,11 @@ internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?
             return@Column
         }
         Text(shownLabel(member.label), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-        Text(words.text(if (member.kind == ChartMemberKind.AGENT) "person.kinds.agent" else "person.kinds.person"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val isAgent = member.kind == ChartMemberKind.AGENT
+        val now = rememberNowReads(states.takeIf { isAgent }, chart.org, member, reads, clock)
+        val reading = nowReadingOf(member, now.agents)
+        Text(kindLine(member, reading, words), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (isAgent && states != null) MemberNow(member, chart.units.find { it.id == member.team }?.label, reading, now.flow, words, clock)
         Places(chart, member, words, onOpenUnit)
         Permissions(chart, member, isRootNode, words)
     }
@@ -78,7 +88,7 @@ private fun Permissions(chart: OrganizationChart, member: ChartMember, isRootNod
 }
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         HorizontalDivider()
@@ -88,3 +98,13 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 
 /** A tap target of the minimum height whose content starts at the page's edge, whatever the width of its text. */
 private fun Modifier.tappable(onClick: () -> Unit): Modifier = heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
+
+/** The kind of the member and, when their team knows it, their state and since when. */
+@Composable
+private fun kindLine(member: ChartMember, reading: NowReading, words: OrganizationWords): String {
+    val kind = words.text(if (member.kind == ChartMemberKind.AGENT) "person.kinds.agent" else "person.kinds.person")
+    val state = headStateOf(reading) ?: return kind
+    val talk = TalkWords.forLanguage(LocalConfiguration.current.locales[0].language)
+    val since = state.since?.takeIf { state.state != "away" }?.let { " " + words.text("state.agents.since", "time" to unitTime(it, words)) }.orEmpty()
+    return "$kind · ${talk.text("states.${state.state}")}$since"
+}

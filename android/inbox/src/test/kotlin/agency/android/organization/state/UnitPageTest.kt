@@ -98,6 +98,25 @@ class UnitPageTest {
         }
     }
 
+    @Test fun theAgentsPageReadsItsTeamThroughTheCarrierOfTheUnitPageFromSixHoursBack() {
+        val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT, null, "App", null, emptyList(), "App")))
+        val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val states = object : UnitStates {
+            override fun agents(org: String, team: String): UnitRead<List<AgentState>> { asked += "agents $org/$team"; return UnitRead.Ready(emptyList()) }
+            override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> { asked += "activity $org/$team $since"; return UnitRead.Ready(emptyPage) }
+        }
+        val read = Reading.Complete(listOf(OrganizationBranch(OrganizationRef("acme", "Acme"), Reading.Complete(ChartRead.Ready(chart)))))
+        compose.setContent { InboxTheme { OrganizationBrowser(read, {}, UnitPageReads(states), EmptyCoroutineContext) } }
+        compose.onNodeWithText("Product").performClick()
+        compose.onNodeWithText("Reviewer").performClick()
+        compose.onNodeWithTag("member-page").assertExists()
+        // The unit page starts its activity an hour back; the member's page, six hours back: this read is the member page's.
+        val sixHoursBack = { line: String -> line.startsWith("activity acme/App ") &&
+            java.time.Duration.between(java.time.Instant.parse(line.substringAfterLast(' ')), java.time.Instant.now()).toMinutes() in 355..365 }
+        compose.waitUntil(5_000) { synchronized(asked) { asked.any(sixHoursBack) } }
+        assertTrue(synchronized(asked) { asked.all { it.startsWith("agents acme/App") || it.startsWith("activity acme/App ") } })
+    }
+
     @Test fun anAgentRowOpensItsPage() {
         val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT, null, "App", null, emptyList(), "App")))
         val reads = mapOf("App" to UnitRead.Ready(listOf(AgentState("a", "Reviewer", "working", null, ""))))
