@@ -80,14 +80,17 @@ pub struct Counts {
     pub waiting: usize,
 }
 
-pub fn counts(agents: &[Agent]) -> Counts {
-    Counts {
-        agents: agents.len(),
-        waiting: agents
-            .iter()
-            .filter(|agent| agent.is_awaiting_reply)
-            .count(),
-    }
+pub fn counts<'a>(agents: impl IntoIterator<Item = &'a Agent>) -> Counts {
+    agents.into_iter().fold(
+        Counts {
+            agents: 0,
+            waiting: 0,
+        },
+        |counts, agent| Counts {
+            agents: counts.agents + 1,
+            waiting: counts.waiting + usize::from(agent.is_awaiting_reply),
+        },
+    )
 }
 
 /// The replies not read in the whole list, as the node counts them: the sum over every agent listed (not over what a

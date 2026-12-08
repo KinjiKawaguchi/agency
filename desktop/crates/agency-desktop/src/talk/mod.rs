@@ -1,12 +1,20 @@
 //! The talk page of the signed-in app: what the node says of talk for the account, and the page that shows it. The
 //! frame asks it whether talk is there and how many replies wait, and draws it when the person is on talk.
+mod list;
+mod status;
+#[cfg(test)]
+mod tests;
+
 use crate::inbox::SignInGone;
 use desktop_client::{Result, talk::ConversationList};
 use desktop_inbox::{AccountKey, SignInScreen};
-use desktop_talk::{Access, Talk, total_unread};
+use desktop_talk::{Access, AgentFilter, Talk, total_unread};
 use desktop_words::{Words, integer};
-use gpui::{EventEmitter, Task, Window, div, prelude::*};
-use gpui_component::ActiveTheme;
+use gpui::{Entity, EventEmitter, Subscription, Task, Window, div, prelude::*};
+use gpui_component::{
+    ActiveTheme,
+    input::{InputEvent, InputState},
+};
 use std::sync::Arc;
 
 /// One read of the agents the account may talk to; `None` is a node that has no talk.
@@ -17,18 +25,47 @@ pub struct TalkView {
     read: TalkRead,
     words: Words,
     task: Option<Task<()>>,
+    /// What narrows the agents shown, kept while the list is read again.
+    filter: AgentFilter,
+    search: Entity<InputState>,
+    is_choosing: bool,
+    _search_changes: Subscription,
 }
 
 impl EventEmitter<SignInGone> for TalkView {}
 
 impl TalkView {
     /// Talk for `account`, with the first read started: its answer decides whether talk is offered at all.
-    pub fn new(account: AccountKey, read: TalkRead, words: Words, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        account: AccountKey,
+        read: TalkRead,
+        words: Words,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let search = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(words.talk_search_hint())
+                .validate(|text, _| text.chars().count() <= 160)
+        });
+        let search_changes = cx.subscribe(&search, |this, input, event, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.filter = AgentFilter {
+                    query: input.read(cx).value().to_string(),
+                    ..this.filter.clone()
+                };
+                cx.notify();
+            }
+        });
         let mut view = Self {
             talk: Talk::new(account),
             read,
             words,
             task: None,
+            filter: AgentFilter::default(),
+            search,
+            is_choosing: false,
+            _search_changes: search_changes,
         };
         view.refresh(cx);
         view
@@ -74,22 +111,20 @@ impl TalkView {
 }
 
 impl Render for TalkView {
-    /// The page's title and what it is for. The agents and the conversations come with their own screens.
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
+        let page = div()
             .debug_selector(|| "talk-page".into())
             .size_full()
-            .p_4()
-            .flex()
-            .flex_col()
-            .gap_2()
+            .overflow_hidden()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
-            .child(div().text_xl().child(self.words.talk_title()))
-            .child(
-                div()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(self.words.talk_lead()),
-            )
+            .text_sm();
+        match self.talk.access() {
+            Access::Loading => page.child(self.loading(cx)),
+            Access::Unknown(failure) => page.child(self.failed(failure, cx)),
+            Access::Available(list) => page.child(self.list(list, cx)),
+            // The frame does not draw talk for a node that has none.
+            Access::None => page,
+        }
     }
 }
