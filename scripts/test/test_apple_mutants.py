@@ -137,6 +137,10 @@ class Exercising(unittest.TestCase):
         text = 'struct ATests {}\nprivate final class Fake { let s = DevicesStore() }\nstruct BTests {}\n'
         self.assertEqual(AM.suites_exercising(STORE, {f'{TESTS}/X.swift': text}), ['ATests'])
 
+    def test_a_suite_does_not_take_the_mention_of_a_later_one(self) -> None:
+        text = 'struct ATests {}\nstruct BTests {}\nstruct CTests { let s = DevicesStore() }\nstruct DTests {}\n'
+        self.assertEqual(AM.suites_exercising(STORE, {f'{TESTS}/X.swift': text}), ['CTests'])
+
     def test_no_more_than_the_cap_is_kept(self) -> None:
         text = ''.join(f'struct S{index:02d}Tests {{ let s = DevicesStore() }}\n' for index in range(AM.MAX_SUITES + 5))
         self.assertEqual(len(AM.suites_exercising(STORE, {f'{TESTS}/X.swift': text})), AM.MAX_SUITES)
@@ -448,7 +452,7 @@ class Commands(Repository):
         self.assertIn('The run did not end: the time limit was reached', text)
 
     def test_the_limit_is_twenty_five_minutes_and_the_cap_twelve_files(self) -> None:
-        self.assertEqual((AM.LIMIT_SECONDS, AM.MAX_FILES), (1500, 12))
+        self.assertEqual((AM.LIMIT_SECONDS, AM.MAX_FILES, AM.MAX_SUITES), (1500, 12, 30))
 
     def test_the_seconds_of_a_run_are_the_time_it_took(self) -> None:
         muter = self.fake_muter(REPORT)
