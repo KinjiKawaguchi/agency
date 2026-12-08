@@ -83,7 +83,7 @@ internal fun PluginSettingsDialog(plugin: String, opened: HeldAttachment, contro
             }
         },
         confirmButton = {
-            TextButton({ actions.run { it.save(plugin, SettingsDraft(opened, every, marks)) } }, Modifier.testTag("plugin-settings-save"), enabled = !actions.isWorking) {
+            TextButton({ actions.run { it.save(plugin, SettingsDraft(first.held, every, marks)) } }, Modifier.testTag("plugin-settings-save"), enabled = !actions.isWorking) {
                 Text(words.text("plugins.settings.save"))
             }
         },

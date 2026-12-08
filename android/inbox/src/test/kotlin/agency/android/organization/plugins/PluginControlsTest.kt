@@ -7,7 +7,9 @@ import agency.android.inbox.InboxTheme
 import agency.android.organization.OrganizationWords
 import agency.android.organization.member.memberChart
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -146,6 +148,27 @@ class PluginControlsTest {
         assertTrue(node.sent.isEmpty())
         compose.onNodeWithText("It was changed somewhere else, so nothing was sent. Open it again and try once more.").assertExists()
         compose.onNodeWithTag("plugin-settings-sheet").assertExists()
+    }
+
+    @Test fun aSaveIsComparedWithWhatTheSheetWasOpenedOnAndNotWithWhatTheNextReadOfThePanelsGave() {
+        val node = Node(listOf(panel()), emptyList())
+        var shown by androidx.compose.runtime.mutableStateOf(node.panels)
+        compose.setContent {
+            InboxTheme {
+                val scope = rememberCoroutineScope()
+                val controls = remember { PluginControls(PluginActions(PluginWriter("acme", "App", "en", node.plugins, node.specSource, node.writes), scope, EmptyCoroutineContext) { node.ended++ }, node.specs, node.panels) }
+                PluginPanels(memberChart(), "App", Reading.Complete(PluginsRead.Ready(UnitPanels("acme", "App", shown))), OrganizationWords.forLanguage("en"), controls)
+            }
+        }
+        compose.onNodeWithTag("plugin-settings-maintenance").performClick()
+        // Another device changed the limits, and the page's read of the panels has brought that in while the sheet is open: the sheet still holds what it was opened on.
+        val elsewhere = listOf(panel(held = held.copy(limits = emptyList())))
+        node.panels = elsewhere
+        compose.runOnIdle { shown = elsewhere }
+        compose.onNodeWithTag("plugin-settings-save").performClick()
+        compose.waitForIdle()
+        assertTrue(node.sent.isEmpty())
+        compose.onNodeWithText("It was changed somewhere else, so nothing was sent. Open it again and try once more.").assertExists()
     }
 
     @Test fun aDetachSendsADeleteAndAFailureIsSaidUnderThePanel() {

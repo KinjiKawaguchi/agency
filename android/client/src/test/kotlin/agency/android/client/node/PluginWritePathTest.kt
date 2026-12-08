@@ -39,6 +39,16 @@ class PluginWritePathTest {
         assertEquals(0, hits.get())
     }
 
+    @Test fun aGetOrAPostToAPathThatNamesAnotherHostIsRefusedBeforeAnythingIsSent() = withServer { server, transport ->
+        val hits = AtomicInteger()
+        server.createContext("/") { call -> hits.incrementAndGet(); call.reply(200, "{}") }
+        server.start()
+        for (path in listOf("//evil.example/api/about", "api/about", "")) for (body in listOf(null, "{}")) {
+            assertEquals("$path $body", Failure.INVALID_INPUT, assertThrows(NodeFailure::class.java) { transport.exchange(path, emptyMap(), body) }.reason)
+        }
+        assertEquals(0, hits.get())
+    }
+
     @Test fun aDeleteCarriesNoBodyAndAPutCarriesOne() = withServer { server, transport ->
         val hits = AtomicInteger()
         server.createContext("/") { call -> hits.incrementAndGet(); call.reply(200, "{}") }
