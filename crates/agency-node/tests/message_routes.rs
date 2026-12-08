@@ -81,9 +81,24 @@ async fn the_home_node_checks_the_account_the_signature_and_the_time_before_it_k
         &stranger,
     )
     .unwrap();
+    let (status, refused) = send(&alice, MESSAGES, &forged).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(
-        send(&alice, MESSAGES, &forged).await.0,
-        StatusCode::UNAUTHORIZED
+        refused["code"], "signatureDoesNotMatch",
+        "the phone is listed and its key did not sign it: {refused}"
+    );
+    let unlisted = Signed::sign(
+        Kind::Message,
+        written(&alice, &phone, "app", "hi").body,
+        stranger.public().device_id(),
+        &stranger,
+    )
+    .unwrap();
+    let (status, refused) = send(&alice, MESSAGES, &unlisted).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        refused["code"], "deviceNotListed",
+        "no device of the account: {refused}"
     );
 
     let mut stale = written(&alice, &phone, "app", "hi").body;
