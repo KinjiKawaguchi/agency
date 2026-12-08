@@ -7,6 +7,15 @@ extension NodeClient {
         try await get("/api/plugins")
     }
 
+    /// Turns a plugin on or off (`POST /api/plugins/<plugin>/on` or `/off`, no body) and answers it as it is then, also when it was so already. 404 for one that is no longer available. The
+    /// owner's alone.
+    public func switchPlugin(plugin: String, isOn: Bool) async throws -> PluginEntry {
+        let path = "/api/plugins/\(Self.segment(plugin))/\(isOn ? "on" : "off")"
+        let answer: PluginEntry = try await write("POST", path, body: nil)
+        guard answer.id == plugin else { throw NodeError.unreadable("another plugin") }
+        return answer
+    }
+
     /// The org's attachments, each with its panel's state, how many rules are broken and unknown, and `marked`, by which alone the org tree marks a unit. The owner's alone; 404 for an
     /// org not written in units.
     public func orgPlugins(org: String) async throws -> OrgPlugins {
