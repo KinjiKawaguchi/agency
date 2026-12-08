@@ -24,7 +24,7 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'kani', 'macos', 'apple-build', 'mutation-python')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'kani', 'macos', 'apple-build', 'mutation-python', 'apple-mutants')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
@@ -38,6 +38,7 @@ ALSO_RULES = (
      'a Python script of the checks, or the step that looks at the tree the mutants left: the mutants of the changed Python lines run (advisory)'),
     (tuple(f'{client}**{word}**' for client in ('web/src/', 'apple/', 'android/', 'desktop/') for word in ('unding', 'orecast', 'ubscription', 'sageWindow', 'sagewindow')),
      ('repo',), "a client's funding code: the check that no client holds the funding cut runs (scripts/ci/check_funding_cut.py reads the same files)"),
+    (('apple/AgencyKit/Sources/**/*.swift',), ('apple-mutants',), 'a Swift file of the package: the mutants of the changed files run (advisory)'),
 )
 
 # What marks a line of code that only macOS compiles. The sources are held to MACOS_CODE below by test_pick_checks.py, which reads them for this.
@@ -134,6 +135,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/tla-model.yml',), ('proofs', 'workflows', 'repo'), "the TLA+ models' workflow: it runs, and is linted"),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
     (('.github/workflows/apple-build.yml',), ('apple-build', 'workflows', 'repo'), "the workflow that builds the Apple apps: it runs, and is linted"),
+    (('.github/workflows/apple-mutants.yml',), ('apple-mutants', 'workflows', 'repo'), "the Apple mutants' workflow: it runs, and is linted"),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
     (('.github/actionlint.yaml', '.github/zizmor.yml', '.github/actionlint/**'), ('workflows',), 'the settings of the workflow linters'),
     (('.github/**',), ('repo',), 'repository settings'),
@@ -157,6 +159,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
       'scripts/test/actionlint-patch.sh', 'scripts/test/actionlint-parallel/**'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
     (('scripts/ci/check-clean-tree.sh',), ('rust', 'web', 'e2e', 'repo'), 'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left'),
     (('scripts/ci/kani-groups.json', 'scripts/ci/kani_groups.py'), ('kani', 'repo'), 'the groups the Kani proofs run in, and the script that reads them'),
+    (('scripts/ci/apple_mutants.py', 'scripts/test/test_apple_mutants.py'), ('apple-mutants', 'repo'), 'the script that picks the Swift files the Apple mutants judge, and runs Muter'),
     (('scripts/ci/e2e-shards.py', 'scripts/test/test_e2e_shards.py'), ('e2e', 'repo'), 'cuts the end-to-end browser tests into the parts of equal time'),
     (('scripts/ci/check-e2e-screenshots.sh', 'scripts/test/test_check_e2e_screenshots.py'), ('e2e', 'repo'), 'a step of the end-to-end runs: the check of the screenshots taken outside the switch'),
     (('scripts/ci/install-playwright.sh', 'scripts/test/install-playwright.sh', 'scripts/ci/run-e2e-leg.sh', 'scripts/test/test_run_e2e_leg.py', 'scripts/test/test_e2e_workflow.py'),

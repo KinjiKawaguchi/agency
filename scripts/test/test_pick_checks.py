@@ -43,6 +43,8 @@ EXAMPLES = {
     'the macOS workflow: it runs, and is linted': ('.github/workflows/macos.yml', {'macos', 'workflows', 'repo'}),
     'the steps of the Apple build: it runs, and is linted': ('.github/actions/build-apple-app/action.yml', {'apple-build', 'workflows', 'repo'}),
     'the workflow that builds the Apple apps: it runs, and is linted': ('.github/workflows/apple-build.yml', {'apple-build', 'workflows', 'repo'}),
+    "the Apple mutants' workflow: it runs, and is linted": ('.github/workflows/apple-mutants.yml', {'apple-mutants', 'workflows', 'repo'}),
+    'the script that picks the Swift files the Apple mutants judge, and runs Muter': ('scripts/ci/apple_mutants.py', {'apple-mutants', 'repo', 'mutation-python'}),
     "the Kani proofs' workflow: it runs, and is linted": ('.github/workflows/proto-kani.yml', {'kani', 'workflows', 'repo'}),
     "the TLA+ models' workflow: it runs, and is linted": ('.github/workflows/tla-model.yml', {'proofs', 'workflows', 'repo'}),
     'a workflow: linted, and read by the release checks of the scripts': ('.github/workflows/release.yml', {'workflows', 'repo'}),
@@ -74,7 +76,7 @@ EXAMPLES = {
     'Cargo settings, which Cargo merges into the desktop workspace, the Android build and the build of the Kani proofs': ('.cargo/config.toml', {'rust', 'mutation', 'kani', 'desktop', 'android', 'android-protocol'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
     'the Rust code a model of spec/ stands for (MODEL_CODE)': ('crates/agency-adapters/src/plugin_runner/slots.rs', {'rust', 'mutation', 'proofs'}),
-    'the Swift code a model of spec/ stands for (MODEL_CODE)': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift', {'apple', 'apple-build', 'proofs'}),
+    'the Swift code a model of spec/ stands for (MODEL_CODE)': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift', {'apple', 'apple-build', 'apple-mutants', 'proofs'}),
     'the desktop code a model of spec/ stands for (MODEL_CODE)': ('desktop/crates/desktop-decide/src/deciding.rs', {'desktop', 'desktop-mutants', 'proofs'}),
     'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
     'the refusals the web page and the Apple apps name word for word: a web test and an Apple test read the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web', 'apple'}),
@@ -107,8 +109,8 @@ EXAMPLES = {
     'the web dependencies and test settings, which the web mutants run on': ('web/package.json', {'web', 'mutation'}),
     'the web dependencies, which the web mutants run on and whose Playwright version the browser cache is keyed by': ('web/package-lock.json', {'web', 'mutation', 'e2e'}),
     'the web client': ('web/tsconfig.json', {'web'}),
-    'Swift words that the desktop client and the word check read, and the apps are built with': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'apple-build', 'desktop', 'repo'}),
-    'Swift words that the word check reads, and the apps are built with': ('apple/AgencyKit/Sources/AgencyModel/Wording/Ja.swift', {'apple', 'apple-build', 'repo'}),
+    'Swift words that the desktop client and the word check read, and the apps are built with': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'apple-build', 'apple-mutants', 'desktop', 'repo'}),
+    'Swift words that the word check reads, and the apps are built with': ('apple/AgencyKit/Sources/AgencyModel/Wording/Ja.swift', {'apple', 'apple-build', 'apple-mutants', 'repo'}),
     'Apple words that the word check reads, and the apps are built with': ('apple/Shared/ja.lproj/InfoPlist.strings', {'apple', 'apple-build', 'repo'}),
     "Apple words that the word check reads, the apps are built with, and the web's test of the push alert's words compares": ('apple/Shared/ja.lproj/Localizable.strings', {'apple', 'apple-build', 'web', 'repo'}),
     'Android words that the word check reads': ('android/app/src/main/res/values-ja/strings.xml', {'android', 'repo'}),
@@ -208,6 +210,22 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected('scripts/ci/rust_test_parts.py'), {'rust', 'e2e', 'repo', 'mutation-python'})
         self.assertEqual(selected('scripts/ci/check-clean-tree.sh'), {'rust', 'web', 'e2e', 'repo', 'mutation-python'})
 
+    def test_a_swift_file_of_the_package_selects_the_apple_mutants_besides_the_areas_its_own_rule_gives(self):
+        for path in ('apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift', 'apple/AgencyKit/Sources/Foo.swift',
+                     'apple/AgencyKit/Sources/AgencyUI/Settings/PluginsSettingsPage.swift'):
+            with self.subTest(path):
+                self.assertIn('apple-mutants', selected(path))
+
+    def test_what_is_not_a_swift_file_of_the_packages_sources_selects_no_apple_mutants(self):
+        for path in ('apple/AgencyKit/Tests/AgencyModelTests/Funding/WindowForecastTests.swift', 'apple/App/Mac/MacApp.swift', 'apple/AgencyKit/Package.swift',
+                     'apple/AgencyKit/Sources/AgencyModel/notes.md', 'docs/apple.md', 'web/src/main.tsx'):
+            with self.subTest(path):
+                self.assertNotIn('apple-mutants', selected(path))
+
+    def test_the_apple_mutants_script_and_its_tests_select_the_apple_mutants(self):
+        self.assertEqual(selected('scripts/ci/apple_mutants.py'), {'apple-mutants', 'repo', 'mutation-python'})
+        self.assertEqual(selected('scripts/test/test_apple_mutants.py'), {'apple-mutants', 'repo'})
+
     def test_a_clients_funding_code_runs_the_check_that_no_client_holds_the_funding_cut(self):
         for path in ('web/src/funding/projection.ts', 'web/src/units/tabs/budget/Subscriptions.tsx', 'apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift',
                      'android/inbox/src/main/kotlin/agency/android/organization/budget/FundingModel.kt', 'desktop/crates/app/src/usagewindow.rs',
@@ -250,7 +268,7 @@ class RulesTest(unittest.TestCase):
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'mutation-python', 'proofs'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'apple-mutants', 'mutation-python', 'proofs'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
         self.assertNotIn('desktop', selected('crates/agency-client-protocol/src/lib.rs'), 'the desktop builds no other crate of the repository')
 
     def test_the_kani_proofs_run_for_what_they_read_and_for_nothing_else(self):
@@ -521,7 +539,7 @@ class GlobTest(unittest.TestCase):
         self.assertFalse(PICK.glob_regex('Cargo.toml').match('Cargo.toml.bak'))
 
         self.assertEqual(selected('crates/agency-adapters/src/plugin_runner/limits.rs'), {'rust', 'mutation', 'e2e'}, 'the rest of the runner does not run the models')
-        self.assertEqual(selected('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift'), {'apple', 'apple-build', 'proofs'})
+        self.assertEqual(selected('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift'), {'apple', 'apple-build', 'apple-mutants', 'proofs'})
         self.assertEqual(selected('desktop/crates/desktop-decide/src/deciding.rs'), {'desktop', 'desktop-words', 'desktop-mutants', 'proofs'})
 
 

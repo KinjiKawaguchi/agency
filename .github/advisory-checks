@@ -12,5 +12,6 @@ pick-advisory
 area-mutation-rust / mutation-rust
 area-macos / test
 area-desktop-mutants / mutants
+area-apple-mutants / mutants
 renovate-go
 renovate-stop
