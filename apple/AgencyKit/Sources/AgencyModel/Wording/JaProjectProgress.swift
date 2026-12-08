@@ -2,7 +2,7 @@ import Foundation
 
 extension Ja {
     /// The bars of each project's progress on a unit's tasks, in the web's words (`web/src/i18n/ja/projectProgress.ts` and `durationUnits.ts`). `ProjectProgressWordsTieTests` ties each word to
-    /// the web's. The web's `open` (the way into a project's own page) is not built: the app has no page of a project.
+    /// the web's.
     public enum ProjectProgress {
         public static let what = "進み"
         public static let label = "プロジェクトごとの、この 24 時間の進み"
@@ -14,6 +14,7 @@ extension Ja {
         public static func picked(_ window: String, _ items: String, _ projects: String) -> String { "\(window)、進み \(items) 件、\(projects) プロジェクト" }
         public static func pickedStalled(_ projects: String, _ hours: String) -> String { "\(hours) 時間、進みがない \(projects) プロジェクト" }
         public static let clear = "選択を外す"
+        public static func open(_ title: String) -> String { "\(title) を開く" }
         public static func rampFrom(_ hours: String) -> String { "\(hours) 時間前" }
         public static let rampTo = "今"
         public static func lastMove(_ duration: String) -> String { "\(duration)前" }
