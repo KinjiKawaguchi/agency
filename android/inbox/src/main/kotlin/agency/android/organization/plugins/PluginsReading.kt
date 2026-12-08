@@ -17,11 +17,11 @@ internal typealias PluginsReading = Reading<PluginsRead, Nothing>
  */
 @Composable
 internal fun rememberPluginsReading(source: UnitPlugins?, org: String, unit: String, lang: String, selected: Boolean,
-    reads: kotlin.coroutines.CoroutineContext = Dispatchers.IO): PluginsReading {
+    reads: kotlin.coroutines.CoroutineContext = Dispatchers.IO, attempt: Int = 0): PluginsReading {
     var reading by remember(source, org, unit, lang) { mutableStateOf<PluginsReading>(if (source == null) Reading.Complete(PluginsRead.Denied) else Reading.Loading) }
     var isEnded by remember(source, org, unit, lang) { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(source, org, unit, lang, selected, lifecycle) {
+    LaunchedEffect(source, org, unit, lang, selected, attempt, lifecycle) {
         if (source == null || !selected) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive && !isEnded && (reading as? Reading.Complete)?.value != PluginsRead.Denied) {

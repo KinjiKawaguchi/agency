@@ -12,6 +12,20 @@ export const unitPlugins: Messages['unitPlugins'] = {
     detach: '外す',
     detachFailed: 'プラグインを外せませんでした。',
   },
+  settings: {
+    open: '設定',
+    title: 'プラグインの設定',
+    interval: '読む間隔',
+    mark: '組織の木で、単位に印を付ける',
+    save: '保存',
+    failed: '設定を保存できませんでした。',
+  },
+  write: {
+    alreadyAttached: 'この単位には、すでに付いています。',
+    changed: 'ほかで変更されたため、開き直してください。',
+    notKnown: '反映されたかどうか分かりません。',
+    notRead: 'この単位のプラグインを、いま読めません。',
+  },
   panel: {
     kind: 'プラグイン',
     every: {

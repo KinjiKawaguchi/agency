@@ -17,12 +17,12 @@ private val ruleStates = mapOf("ok" to RuleState.KEPT, "broken" to RuleState.BRO
 internal fun readPlugins(body: String, org: String, unit: String): UnitPanels {
     val raw = decode<JsonObject>(body)
     requireNode(raw.text("org") == org && raw.text("unit") == unit)
-    val panels = raw.list("panels").map { readPanel(it.obj()) }
+    val panels = raw.list("panels").map { readPanel(it.obj(), unit) }
     requireNode(panels.size <= 100 && panels.map { it.plugin }.distinct().size == panels.size)
     return UnitPanels(org, unit, panels)
 }
 
-private fun readPanel(raw: JsonObject): PluginPanel {
+private fun readPanel(raw: JsonObject, shownUnit: String): PluginPanel {
     val plugin = raw.text("plugin")
     val label = raw.label("label")
     val reads = raw.label("reads")
@@ -34,7 +34,28 @@ private fun readPanel(raw: JsonObject): PluginPanel {
     requireNode(rules.size <= 100 && rules.map { it.rule }.distinct().size == rules.size)
     val parts = if (declared == PanelState.OK) readPluginParts(raw["parts"]) else emptyList()
     val state = if (parts == null) PanelState.UNREADABLE else declared
-    return PluginPanel(plugin, label, reads, unit, everySeconds, state, parts.orEmpty(), rules)
+    return PluginPanel(plugin, label, reads, unit, everySeconds, state, parts.orEmpty(), rules, if (unit == shownUnit) readHeld(raw, everySeconds) else null)
+}
+
+/** What the unit's own attachment holds, if the node gave all three members and they are what a PUT takes back; otherwise none, and the panel is not one that can be set. */
+private fun readHeld(raw: JsonObject, everySeconds: Long): HeldAttachment? {
+    val onBroken = raw["onBroken"] as? JsonArray ?: return null
+    val limits = raw["limits"] as? JsonArray ?: return null
+    val settings = raw["settings"] as? JsonObject ?: return null
+    return try {
+        requireNode(onBroken.size <= 3 && limits.size <= 100 && settings.size <= 64)
+        val words = onBroken.map { (it as? JsonPrimitive)?.takeIf { word -> word.isString }?.content?.also { word -> requireNode(word.matches(Regex("[a-z]{1,20}"))) } ?: throw NodeFailure(Failure.INVALID_RESPONSE) }
+        val limited = limits.map { PluginLimit(it.obj().text("rule"), it.obj().text("limit")) }
+        settings.forEach { (name, value) -> requireNode(name.isNotEmpty() && name.length <= 80 && isSettingValue(value)) }
+        HeldAttachment(everySeconds, words, limited, settings)
+    } catch (_: NodeFailure) { null }
+}
+
+/** A setting's value is a text, a whole number or lines (a list of texts). */
+private fun isSettingValue(value: JsonElement): Boolean = when (value) {
+    is JsonPrimitive -> if (value.isString) value.content.length <= 2000 else value.longOrNull != null
+    is JsonArray -> value.size <= 100 && value.all { it is JsonPrimitive && it.isString && it.content.length <= 2000 }
+    else -> false
 }
 
 private fun readRule(raw: JsonObject): PanelRule {

@@ -25,8 +25,14 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     fun about(): About = decode<About>(get("/api/about")).also { it.check(release) }
 
     /** Recreate after admission changes; all reads remain on this home's transport. */
-    fun organizations(): OrganizationClient = OrganizationClient(about().capabilities.toSet(), me()) {
+    fun organizations(): OrganizationClient = OrganizationClient(about().capabilities.toSet(), me(), writeChannel()) {
         path -> transport.exchange(path, headers, null)
+    }
+
+    private fun writeChannel() = object : WriteChannel {
+        override fun session(): NodeResponse = transport.exchange("/api/session", headers, null)
+        override fun send(method: HttpMethod, path: String, token: String, body: String?): NodeResponse =
+            transport.send(method, path, headers + ("x-agency-token" to token), body)
     }
 
     fun inbox(): InboxSnapshot {
@@ -101,7 +107,7 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     private fun get(path: String): String = accepted(transport.exchange(path, headers, null))
 
     private fun isStaleToken(response: NodeResponse): Boolean = response.status == 403 &&
-        runCatching { decode<ErrorBody>(response.body).error == "missing or wrong write token" }.getOrDefault(false)
+        runCatching { decode<ErrorBody>(response.body).error == STALE_WRITE_TOKEN }.getOrDefault(false)
 
     private fun accepted(response: NodeResponse): String {
         requireNode(response.status !in 300..399 && response.status !in setOf(401, 403), Failure.NOT_ADMITTED)
@@ -109,6 +115,9 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
         return response.body
     }
 }
+
+/** The node's refusal of a write token it does not hold: the one 403 a write is sent again for, once (`GET /api/session` gives the new one). */
+internal const val STALE_WRITE_TOKEN = "missing or wrong write token"
 
 internal val wireJson = Json { ignoreUnknownKeys = true }
 
