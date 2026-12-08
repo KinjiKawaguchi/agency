@@ -1,4 +1,33 @@
 {
+  "crates": {
+    "crates/agency-proto": {
+      "arguments": [
+        "-p",
+        "agency-proto",
+        "--lib",
+        "-Z",
+        "stubbing"
+      ],
+      "groups": [
+        "completion",
+        "chains",
+        "recovery-node",
+        "recovery-node-refused"
+      ]
+    },
+    "desktop/crates/desktop-decide": {
+      "arguments": [
+        "--manifest-path",
+        "desktop/Cargo.toml",
+        "-p",
+        "desktop-decide",
+        "--lib"
+      ],
+      "groups": [
+        "desktop-decide"
+      ]
+    }
+  },
   "groups": {
     "completion": [
       "proofs::signatures::completion_requires_a_valid_signature",
@@ -25,6 +54,10 @@
       "proofs::succession::the_root_node_is_never_taken_from_a_version_the_root_key_signed",
       "proofs::succession::the_root_node_is_never_taken_from_a_version_no_current_key_signed",
       "proofs::succession::the_root_node_is_never_taken_from_a_finish_a_stranger_signed"
+    ],
+    "desktop-decide": [
+      "qualify::proofs::a_key_is_accepted_only_when_hardware_generated_there_not_copyable_and_asking_presence",
+      "qualify::proofs::an_approval_never_raises_the_custody_a_request_asked_for"
     ]
   }
 }
