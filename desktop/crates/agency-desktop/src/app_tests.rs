@@ -1,6 +1,6 @@
 use super::AppView;
 use crate::{
-    inbox::InboxView,
+    frame::FrameView,
     signin::{Bridge, SignInView, fake::Fake},
 };
 use desktop_client::NodeOrigin;
@@ -103,8 +103,8 @@ fn a_kept_token_starts_the_inbox_and_no_sign_in(cx: &mut TestAppContext) {
         let shown = app.read_with(visual, |app, _| app.shown.clone());
         if let Some(shown) = shown {
             assert!(
-                shown.downcast::<InboxView>().is_ok(),
-                "the inbox, not the sign-in"
+                shown.downcast::<FrameView>().is_ok(),
+                "the signed-in frame, not the sign-in"
             );
             return;
         }
