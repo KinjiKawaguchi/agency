@@ -137,10 +137,6 @@ class AnExceptionIsADebtWithAnEnd(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn(WEB, found[0])
 
-    def test_the_only_exception_is_the_iphones_and_ends_two_weeks_after_its_issue(self):
-        """The pull request that takes the cut out of WindowForecast.swift (#3643) removes the entry and this test."""
-        self.assertEqual(check.EXCEPTIONS, {"apple/AgencyKit/Sources/AgencyModel/Funding/WindowForecast.swift": ("#3643", datetime.date(2026, 12, 22))})
-
     def test_each_exception_of_the_repository_names_an_issue(self):
         for path, (issue, _last_day) in check.EXCEPTIONS.items():
             with self.subTest(path=path):
@@ -170,13 +166,27 @@ class WhatTheCheckSays(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("no client file was read", printed)
 
-    def test_the_script_run_on_its_own_passes_today_and_fails_after_the_end_of_the_exception(self):
-        run = lambda today: subprocess.run([sys.executable, "-I", "-B", str(check.ROOT / "scripts/ci/check_funding_cut.py"), "--today", today], capture_output=True, text=True)
-        last_day = max(last for _issue, last in check.EXCEPTIONS.values())
-        self.assertEqual(run(last_day.isoformat()).returncode, 0)
-        after = run((last_day + datetime.timedelta(days=1)).isoformat())
-        self.assertEqual(after.returncode, 1)
-        self.assertIn("FAILED:", after.stdout)
+    def test_the_script_run_on_its_own_passes_on_the_files_of_the_repository(self):
+        run = subprocess.run([sys.executable, "-I", "-B", str(check.ROOT / "scripts/ci/check_funding_cut.py")], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout)
+
+    def test_an_exception_that_has_ended_fails_the_script_run_on_its_own(self):
+        """The failing path of an end date, run as the script is run: a throwaway tree holding one cut, listed with a last day that has passed."""
+        with tempfile.TemporaryDirectory() as root:
+            tree = pathlib.Path(root)
+            held = tree / "apple/AgencyKit/Sources/AgencyModel/Funding/Cut.swift"
+            held.parent.mkdir(parents=True)
+            held.write_text("static let wasteBelowPercent = 85.0\n")
+            script = tree / "scripts/ci/check_funding_cut.py"
+            script.parent.mkdir(parents=True)
+            script.write_text(pathlib.Path(check.__file__).read_text().replace("EXCEPTIONS: dict[str, tuple[str, datetime.date]] = {}", 'EXCEPTIONS = {"apple/AgencyKit/Sources/AgencyModel/Funding/Cut.swift": ("#1", datetime.date(2026, 12, 22))}'))
+            for command in (["git", "init", "-q"], ["git", "add", "-A"]):
+                subprocess.run(command, cwd=tree, check=True)
+            after = subprocess.run([sys.executable, "-I", "-B", str(script), "--today", "2026-12-23"], capture_output=True, text=True, cwd=tree)
+            self.assertEqual(after.returncode, 1)
+            self.assertIn("FAILED:", after.stdout)
+            until = subprocess.run([sys.executable, "-I", "-B", str(script), "--today", "2026-12-22"], capture_output=True, text=True, cwd=tree)
+            self.assertEqual(until.returncode, 0, until.stdout)
 
     def test_the_tracked_files_are_those_of_git_and_a_failing_git_fails_the_check(self):
         with tempfile.TemporaryDirectory() as empty, mock.patch.object(check, "ROOT", pathlib.Path(empty)):
