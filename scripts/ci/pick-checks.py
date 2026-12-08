@@ -24,7 +24,7 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'kani', 'macos', 'apple-build', 'mutation-python', 'mutation-kotlin', 'apple-mutants')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'proofs-rules', 'kani', 'macos', 'apple-build', 'mutation-python', 'mutation-kotlin', 'apple-mutants')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
@@ -36,6 +36,9 @@ IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 ALSO_RULES = (
     (('scripts/ci/*.py', 'scripts/ci/check-clean-tree.sh'), ('mutation-python',),
      'a Python script of the checks, or the step that looks at the tree the mutants left: the mutants of the changed Python lines run (advisory)'),
+    # The crates of the desktop with Kani harnesses (kani-groups.json, which test_kani_groups.py holds to this rule) and the desktop's dependencies.
+    (('desktop/crates/desktop-decide/**', 'desktop/Cargo.toml', 'desktop/Cargo.lock'), ('kani',),
+     'a desktop crate with Kani harnesses, or its dependencies: its proofs run'),
     # The main sources of the JVM modules of the Android build (JVM_MODULES of scripts/ci/mutants_kotlin.py, which test_mutants_kotlin.py holds to this rule).
     (('android/client/src/main/kotlin/**',), ('mutation-kotlin',),
      'the Kotlin code of a JVM module of the Android build: the mutants of the changed Kotlin lines run (advisory)'),
@@ -64,6 +67,8 @@ MACOS_CODE = (
 LINE_RULES = (
     (('crates/**/*.rs', 'crates/**/*.toml'), MACOS_MARKER, ('macos', 'repo'),
      'a line of macOS code is added or removed: the macOS tests run, and the test of the list of files that hold macOS code runs'),
+    (('**/*.rs',), re.compile(r'#\[kani::proof'), ('kani',),
+     'a Kani harness is added or removed: the proofs run, and their first step checks that a job runs the crate it is in (scripts/ci/kani_groups.py check)'),
     (('apple/**/*.swift',), re.compile(r'WebWords\.|web/src/i18n'), ('repo',),
      "a Swift file starts or stops reading the web's Japanese words: the test of what the iPhone tests read runs"),
 )
@@ -139,7 +144,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/mutation-python.yml',), ('mutation-python', 'workflows', 'repo'), "the Python mutants' workflow: it runs, and is linted"),
     (('.github/workflows/mutation-kotlin.yml',), ('mutation-kotlin', 'workflows', 'repo'), "the Kotlin mutants' workflow: it runs, and is linted"),
     (('.github/workflows/proto-kani.yml',), ('kani', 'workflows', 'repo'), "the Kani proofs' workflow: it runs, and is linted"),
-    (('.github/workflows/tla-model.yml',), ('proofs', 'workflows', 'repo'), "the TLA+ models' workflow: it runs, and is linted"),
+    (('.github/workflows/tla-model.yml',), ('proofs', 'proofs-rules', 'workflows', 'repo'), "the TLA+ models' workflow: it runs, and is linted"),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
     (('.github/workflows/apple-build.yml',), ('apple-build', 'workflows', 'repo'), "the workflow that builds the Apple apps: it runs, and is linted"),
     (('.github/workflows/apple-mutants.yml',), ('apple-mutants', 'workflows', 'repo'), "the Apple mutants' workflow: it runs, and is linted"),
@@ -159,7 +164,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      'the test runner of Rust on Linux (nextest), its settings and the parts it runs in'),
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo', 'macos'), 'the test runners of Rust (on Linux and on macOS) and web'),
     (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh', 'scripts/ci/mutants_open.py'), ('mutation', 'repo'), 'runs the Rust mutants'),
-    (('scripts/ci/check_tla*', 'scripts/ci/check_tla_quint/**', 'scripts/test/test_check_tla*.py'), ('proofs', 'repo'), 'checks the models of the proofs'),
+    (('scripts/ci/check_tla*', 'scripts/ci/check_tla_quint/**', 'scripts/test/test_check_tla*.py'), ('proofs', 'proofs-rules', 'repo'), 'checks the models of the proofs'),
     (('scripts/ci/mutants_unjudged.py', 'scripts/ci/rust-items/**', 'scripts/test/mutants-unjudged/**', 'scripts/test/test_mutants_unjudged_live.py'), ('mutation', 'repo'), 'finds the lines no mutant is made of'),
     (('scripts/test/mutants-second-pass/**', 'scripts/test/test_mutants_open_live.py'), ('mutation', 'repo'), 'the second pass of the Rust mutants, run with the real cargo-mutants'),
     (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh', 'scripts/ci/build-actionlint.sh', 'scripts/ci/check-actionlint-patch.sh',
@@ -190,7 +195,9 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('Cargo.lock',), ('rust', 'mutation', 'kani', 'android', 'android-protocol'), 'the dependencies of the workspace, which the Kani proofs build'),
     (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'kani', 'desktop', 'android', 'android-protocol'), 'Cargo settings, which Cargo merges into the desktop workspace, the Android build and the build of the Kani proofs'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
-    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'rule-breakings', 'rule-requests', 'request-let-go', 'seat-links'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
+    # The rule model's own code comes first: a path two models name (breakings/mod.rs is the rule model's and the let-go model's) selects the rule model's two legs too.
+    (code_of('rule-breakings'), ('rust', 'mutation', 'proofs', 'proofs-rules'), 'the Rust code of the rule model of spec/ (MODEL_CODE): its two legs run too'),
+    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'rule-requests', 'request-let-go', 'seat-links'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
     (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web', 'apple', 'desktop'),
      'the refusals the web page, the Apple apps and the desktop app name word for word: a web test, an Apple test and a desktop test read the file'),
     (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),
@@ -263,8 +270,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('desktop/**',), ('desktop',), 'the desktop client'),
 
     # Documents and the model of the protocol.
-    (('spec/**',), ('proofs', 'repo'), 'the models checked by the proofs'),
-    (('docs/proto-proofs.md',), ('proofs', 'repo'), 'what the proofs cover'),
+    (('spec/**',), ('proofs', 'proofs-rules', 'repo'), 'the models checked by the proofs'),
+    (('docs/proto-proofs.md',), ('proofs', 'proofs-rules', 'repo'), 'what the proofs cover'),
     (('docs/protocol.md',), ('rust', 'web', 'repo', 'apple'), 'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text'),
     (('docs/compatibility.md', 'docs/data.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
     (('docs/**', '*.md'), ('repo',), 'documents: their translations and words are checked'),
@@ -318,6 +325,8 @@ def pick(paths: list[str], from_lines: list[tuple[str, frozenset[str], str]] = (
     for area, implied in IMPLIES.items():
         if area in chosen:
             chosen.setdefault(implied, []).append(f'{area} is selected ({implied} runs on its output)')
+    if train and 'proofs' in chosen:
+        chosen.setdefault('proofs-rules', []).append('a merge train (its branch is train/...) that runs the models runs them all: it is the last check before main')
     return {area: area in chosen for area in AREAS}, chosen
 
 

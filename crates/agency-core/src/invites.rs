@@ -118,7 +118,9 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
         || signed.signer != request.account
         || !signed.verify(Kind::Join, &request.public_key)
     {
-        return Err(Error::unauthorized(
+        // A federation answer: it carries no refusal code, so this is no Client API 401.
+        return Err(Error::new(
+            ErrorKind::Unauthorized,
             "the join request's signature does not match",
         ));
     }
@@ -350,7 +352,8 @@ pub async fn join(
         && current.signer == root.account
         && current.verify(Kind::Org, &root.public_key);
     if !is_genuine {
-        return Err(Error::unauthorized("the org's root key does not match the fingerprint in the link (the node may be fake); not joining"));
+        // The joining node's own check, for its command line: no Client API answer.
+        return Err(Error::new(ErrorKind::Unauthorized, "the org's root key does not match the fingerprint in the link (the node may be fake); not joining"));
     }
     if !confirm(&current.body) {
         return Err(Error::bad_request("joining was cancelled"));

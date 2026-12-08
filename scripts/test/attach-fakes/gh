@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Stands in for gh in scripts/test/release-attach.sh. The list of releases is FAKE_RELEASES (the script's own filter runs on it with jq);
+# Stands in for gh in scripts/test/release-attach.sh. The list of releases is FAKE_RELEASES, its first page, and FAKE_RELEASES_PAGE2,
+# which only a call with --paginate reads (the script's own filter runs on each page with jq, as gh runs it);
 # a release is read again by its id (`.draft` is false once FAKE_PUBLISH_AFTER uploads were made); every other call is logged to
 # FAKE_STATE/calls, and an upload also counts toward FAKE_PUBLISH_AFTER.
 set -u
 echo "$*" >> "$FAKE_STATE/calls"
 case "$*" in
   "api repos/acme/app/releases?per_page=100 --jq "*) printf '%s' "${FAKE_RELEASES:-[]}" | jq -r "$4" ;;
+  "api --paginate repos/acme/app/releases?per_page=100 --jq "*)
+    printf '%s' "${FAKE_RELEASES:-[]}" | jq -r "$5"
+    printf '%s' "${FAKE_RELEASES_PAGE2:-[]}" | jq -r "$5" ;;
   "api repos/acme/app/releases/"[0-9]*" --jq .draft")
     uploads="$(grep -c 'uploads.github.com' "$FAKE_STATE/calls" || true)"
     if [ -n "${FAKE_PUBLISH_AFTER:-}" ] && [ "$uploads" -ge "$FAKE_PUBLISH_AFTER" ]; then echo false; else echo true; fi ;;

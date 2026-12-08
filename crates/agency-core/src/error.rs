@@ -82,8 +82,10 @@ impl Error {
         Self::new(ErrorKind::BadRequest, message)
     }
 
-    pub fn unauthorized(message: impl Into<String>) -> Self {
-        Self::new(ErrorKind::Unauthorized, message)
+    /// A 401 of the Client API, with the code that says whether signing in again helps: a client tells a sign-in that
+    /// ran out from a signature it cannot take only by it ("Refusals" in the protocol).
+    pub fn unauthorized(message: impl Into<String>, code: RefusalCode) -> Self {
+        Self::new(ErrorKind::Unauthorized, message).with_code(code)
     }
 
     pub fn not_found(message: impl Into<String>) -> Self {

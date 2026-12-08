@@ -353,11 +353,26 @@ class TheShardsOfARunInCI(unittest.TestCase):
 
     def test_the_workflow_runs_the_shards_the_script_has(self):
         workflow = (ROOT / ".github" / "workflows" / "tla-model.yml").read_text()
-        matrix = re.search(r"^\s+shard: \[([^\]]*)\]", workflow, re.MULTILINE)
-        self.assertIsNotNone(matrix, "the job has a matrix of shards")
-        self.assertEqual([name.strip() for name in matrix.group(1).split(",")], list(check_tla.SHARD_NAMES))
+        self.assertIn("shard: ${{ fromJSON(inputs.shards) }}", workflow, "the job has a matrix of the shards it is asked for")
+        default = re.search(r"^\s+default: '(\[[^']*\])'", workflow, re.MULTILINE)
+        self.assertIsNotNone(default, "a call that names no shard runs them all")
+        self.assertEqual(json.loads(default.group(1)), list(check_tla.SHARD_NAMES))
         self.assertIn('--shard "$SHARD"', workflow)
         self.assertIn("SHARD: ${{ matrix.shard }}", workflow)
+
+    def test_a_pull_request_runs_each_shard_in_one_job_and_main_runs_them_all(self):
+        # agency#3713: pr.yml calls the workflow for the rule model's two legs and for the others; a shard in neither is never run for a pull request, a shard in both runs twice.
+        called = [json.loads(shards) for shards in re.findall(r"^\s+shards: '(\[[^']*\])'", (ROOT / ".github" / "workflows" / "pr.yml").read_text(), re.MULTILINE)]
+        self.assertEqual(sorted(shard for shards in called for shard in shards), sorted(check_tla.SHARD_NAMES))
+        self.assertEqual(sorted(called, key=len), [[check_tla.OTHERS], list(check_tla.SEPARATE)])
+        main = (ROOT / ".github" / "workflows" / "main.yml").read_text()
+        self.assertNotRegex(main, r"shards:", "main runs every shard: the default of the workflow")
+
+    def test_the_two_calls_of_a_run_do_not_cancel_each_other(self):
+        # Both calls of pr.yml are in one run of one pull request: a group of the pull request alone would have the second cancel the first.
+        group = re.search(r"^\s+group: (.*)$", (ROOT / ".github" / "workflows" / "tla-model.yml").read_text(), re.MULTILINE)
+        self.assertIsNotNone(group)
+        self.assertIn("inputs.shards", group.group(1))
 
 
 class TheSizeOfTheLargeRuns(unittest.TestCase):
