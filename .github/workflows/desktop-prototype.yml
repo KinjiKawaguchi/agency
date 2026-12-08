@@ -107,7 +107,13 @@ jobs:
       - name: Build the native application
         id: build
         run: cargo build --workspace --locked
+      # The tests compile first, in the step before, which holds cargo's lock; the tests then run beside the lint, the capture feature, the packages check and the start test, which
+      # the compiled tests do not wait for. Only the run is in the background: the wait for it is before the step that changes the sources, and a failed test fails the job there.
+      - name: Compile the tests
+        run: cargo test --workspace --locked --no-run
       - name: Test behavior and GPUI interactions
+        id: tests
+        background: true
         run: cargo test --workspace --locked
       - name: Lint the workspace
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
@@ -128,8 +134,12 @@ jobs:
       - name: Start the app once (--smoke)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python ci/smoke.py
+      # A step that fails before this one leaves the tests unwaited for (a wait takes no `if`): then the sources are not changed under them.
+      - name: Wait for the tests
+        id: waited
+        wait: tests
       - name: Break the start test and the packaging checks
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.waited.outcome == 'success' }}
         run: python ci/app_mutants.py
       - name: Upload review evidence
         if: always()
