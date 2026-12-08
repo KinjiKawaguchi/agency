@@ -25,6 +25,9 @@ class TheJob(unittest.TestCase):
         self.assertIn('scripts/ci/mutants_python.py run "$RUNNER_TEMP/change.diff"', run)
         self.assertIn('set -o pipefail', run)
 
+    def test_a_survivor_makes_the_job_red(self) -> None:
+        self.assertEqual(step_named('Put the changed Python lines wrong')['env']['MUTANTS_BLOCKING'], '1')
+
     def test_the_base_is_the_branch_the_pull_request_goes_to_and_the_default_branch_for_a_run_by_hand(self) -> None:
         env = step_named('Put the changed Python lines wrong')['env']
         self.assertEqual(env['BASE_REF'], 'origin/${{ github.base_ref || github.event.repository.default_branch }}')
@@ -38,8 +41,8 @@ class TheJob(unittest.TestCase):
         limit = int(run.split('--limit ')[1].split()[0])
         self.assertGreaterEqual(JOB['timeout-minutes'] * 60, limit + MINUTES_AFTER_THE_LIMIT * 60)
 
-    def test_a_train_draft_skips_it_and_the_job_reads_and_writes_nothing_of_the_repository(self) -> None:
-        self.assertEqual(JOB['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
+    def test_a_train_draft_runs_it_too_and_the_job_reads_and_writes_nothing_of_the_repository(self) -> None:
+        self.assertNotIn('if', JOB, 'pr-result counts a picked area that was skipped as a failure, so a train runs it as well')
         self.assertEqual(WORKFLOW['permissions'], {'contents': 'read'})
         self.assertNotIn('permissions', JOB)
 
@@ -53,11 +56,16 @@ class TheJob(unittest.TestCase):
 
 
 class ThePullRequestRun(unittest.TestCase):
-    def test_pr_advisory_calls_it_when_the_picker_picks_the_python_mutants(self) -> None:
+    def test_pr_yml_calls_it_when_the_picker_picks_the_python_mutants_and_pr_result_waits_for_it(self) -> None:
+        pr = yaml.safe_load((ROOT / '.github' / 'workflows' / 'pr.yml').read_text())
+        job = pr['jobs']['area-mutation-python']
+        self.assertEqual((job['uses'], job['if'], job['needs']), ('./.github/workflows/mutation-python.yml', "needs.changes.outputs.mutation-python == 'true'", 'changes'))
+        self.assertEqual(pr['jobs']['changes']['outputs']['mutation-python'], '${{ steps.pick.outputs.mutation-python }}')
+        self.assertIn('area-mutation-python', pr['jobs']['pr-result']['needs'])
+
+    def test_pr_advisory_no_longer_calls_it(self) -> None:
         advisory = yaml.safe_load((ROOT / '.github' / 'workflows' / 'pr-advisory.yml').read_text())
-        job = advisory['jobs']['area-mutation-python']
-        self.assertEqual((job['uses'], job['if'], job['needs']), ('./.github/workflows/mutation-python.yml', "needs.pick-advisory.outputs.mutation-python == 'true'", 'pick-advisory'))
-        self.assertEqual(advisory['jobs']['pick-advisory']['outputs']['mutation-python'], '${{ steps.pick.outputs.mutation-python }}')
+        self.assertNotIn('area-mutation-python', advisory['jobs'])
 
 
 if __name__ == '__main__':

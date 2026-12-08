@@ -7,7 +7,9 @@
 <diff> is `git diff -U0` of the change (the lines it adds say where a mutant may be). Only a Python file outside the tests (`.github/test-files.json`) is
 mutated. A mutant is one edit of one node on an added line: a comparison turned over (`==` for `!=`, `<` for `<=`, `in` for `not in`), `and` for `or`, a
 `not` taken out or put in front of a condition, `+` for `-`, a `True` for a `False`, a number one more, a call written as a statement taken out, a returned
-value that is not a constant put to `None` (a returned `True` is the `True` for `False` above). Strings are not mutated (they are messages more often than decisions). The tests of a file are the Python files of `scripts/test/`
+value that is not a constant put to `None` (a returned `True` is the `True` for `False` above). Strings are not mutated (they are messages more often than decisions).
+A line that decides nothing (a call that only writes a log line) is left out by a comment right above it, `# mutants: skip next line: <why>`, so that the
+exclusion and its reason are lines of the diff; a comment with no reason leaves nothing out. The tests of a file are the Python files of `scripts/test/`
 that name it (its module name as a word): each is run as `python3 -I -B -m unittest` and the mutant is caught when one fails, or does not end in
 `MUTANT_TEST_SECONDS` (60). A test file that takes more than `MUTANT_SLOW_SECONDS` (20) unmutated is left out (the summary names it): a mutant would cost
 that much each time. A file no kept test names has no mutant caught: its mutants are listed as not judged, apart from the survivors. The unmutated tests must
@@ -36,6 +38,7 @@ import testfiles  # noqa: E402
 
 NEW_FILE = re.compile(r'^\+\+\+ (?:b/)?(.+?)\t?$')
 HUNK = re.compile(r'^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@')
+SKIP_NEXT_LINE = re.compile(r'\s*#\s*mutants:\s*skip next line:\s*\S')
 TEST_SECONDS = float(os.environ.get('MUTANT_TEST_SECONDS', '60'))
 SLOW_SECONDS = float(os.environ.get('MUTANT_SLOW_SECONDS', '20'))  # a test file that takes longer unmutated is not one to judge a mutant by
 SWAPS = {ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt,
@@ -145,12 +148,18 @@ def parse(path: Path) -> ast.Module:
     return ast.parse(path.read_text(encoding='utf-8'))
 
 
+def skipped_lines(source: str) -> set[int]:
+    """The numbers of the lines that a `# mutants: skip next line: <why>` comment right above leaves out."""
+    return {number + 1 for number, text in enumerate(source.splitlines(), start=1) if SKIP_NEXT_LINE.match(text)}
+
+
 def mutants_of_diff(diff: str, config: dict) -> list[Mutant]:
     found: list[Mutant] = []
     for path, lines in sorted(added_lines(diff).items()):
         if testfiles.is_test_file(path, config) or not (ROOT / path).is_file():
             continue
-        found += list(sites(parse(ROOT / path), path, lines))
+        kept = lines - skipped_lines((ROOT / path).read_text(encoding='utf-8'))
+        found += list(sites(parse(ROOT / path), path, kept))
     return found
 
 
@@ -218,7 +227,7 @@ def judge(mutant: Mutant, original: str, tests: list[str]) -> Outcome:
 
 def summary(outcomes: list[Outcome], suites: dict[str, Suite], left: int) -> str:
     count = {kind: sum(1 for outcome in outcomes if outcome.result == kind) for kind in ('caught', 'survived', 'not judged')}
-    lines = ['### Mutation testing of the Python lines changed (report only)', '',
+    lines = ['### Mutation testing of the Python lines changed', '',
              f'{len(outcomes)} mutants ({count["caught"]} caught, {count["survived"]} survived, {count["not judged"]} not judged: no test judges their file).']
     if left:
         lines += ['', f'**Not judged in time:** {left} mutants.']
