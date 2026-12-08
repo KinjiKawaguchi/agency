@@ -20,6 +20,8 @@ import main_reuse as mr  # noqa: E402
 
 REPO = 'acme/app'
 NOW = datetime(2026, 12, 7, 15, 0, tzinfo=timezone.utc)
+# The tree of apple/AgencyKit at the pushed commit, as the listing of apple/ names it, and the tree of an older package.
+PACKAGE, OLDER_PACKAGE = 'a' * 40, 'b' * 40
 
 
 def job(area: str, conclusion: str = 'success', name: str = 'test') -> dict:
@@ -141,7 +143,7 @@ class TheStatesOfAnArea(unittest.TestCase):
 class Gh:
     """The API as the script reads it: commits, the runs of pr.yml, and the jobs of a run."""
 
-    def __init__(self, trees: dict[str, str], runs: list[dict], jobs: dict[int, list[dict]], broken: str = '', caches: tuple[str, ...] = ('kani-build-Linux-X64-0.68.0-2026-W50', 'apple-package-Linux-X64-a-b-2026-W50', 'playwright-debs-Linux-X64-engines-2026-W50', 'playwright-debs-Linux-X64-shell-2026-W50')) -> None:
+    def __init__(self, trees: dict[str, str], runs: list[dict], jobs: dict[int, list[dict]], broken: str = '', caches: tuple[str, ...] = ('kani-build-Linux-X64-0.68.0-2026-W50', f'apple-package-Linux-X64-a-b-{PACKAGE}', 'playwright-debs-Linux-X64-engines-2026-W50', 'playwright-debs-Linux-X64-shell-2026-W50')) -> None:
         self.trees, self.runs, self.jobs, self.broken, self.asked, self.caches = trees, runs, jobs, broken, [], caches
 
     def get(self, path: str):
@@ -150,6 +152,8 @@ class Gh:
             raise RuntimeError('API error')
         if '/git/commits/' in path:
             return {'tree': {'sha': self.trees[path.rsplit('/', 1)[1]]}}
+        if '/contents/apple?ref=pushed' in path:
+            return [{'name': 'scripts', 'type': 'dir', 'sha': 'c' * 40}, {'name': 'AgencyKit', 'type': 'dir', 'sha': PACKAGE}, {'name': 'AgencyKit.md', 'type': 'file', 'sha': 'd' * 40}]
         assert '/workflows/pr.yml/runs?' in path and 'event=pull_request' in path, path
         return {'workflow_runs': self.runs}
 
@@ -206,16 +210,43 @@ class TheRun(unittest.TestCase):
 
     def test_an_area_with_a_cache_for_each_week_runs_while_the_week_has_no_entry(self) -> None:
         # NOW is in ISO week 50 of 2026.
-        kani, apple, engines, shell = 'kani-build-Linux-X64-0.68.0-2026-W', 'apple-package-Linux-X64-a-b-2026-W', 'playwright-debs-Linux-X64-engines-2026-W', 'playwright-debs-Linux-X64-shell-2026-W'
-        for caches, left_in in (((), {'proofs-kani', 'apple', 'e2e'}), ((kani + '49', apple + '50', engines + '50', shell + '50'), {'proofs-kani'}),
-                                ((kani + '50', apple + '49', engines + '50', shell + '50'), {'apple'}), ((kani + '50', apple + '50', engines + '49', shell + '50'), {'e2e'}),
-                                ((kani + '50', apple + '50', engines + '50'), {'e2e'}), ((kani + '50', apple + '50', shell + '50'), {'e2e'}),
-                                ((kani + '50', apple + '50', engines + '50', shell + '50'), set())):
+        kani, apple, engines, shell = 'kani-build-Linux-X64-0.68.0-2026-W', 'apple-package-Linux-X64-a-b-', 'playwright-debs-Linux-X64-engines-2026-W', 'playwright-debs-Linux-X64-shell-2026-W'
+        for caches, left_in in (((), {'proofs-kani', 'apple', 'e2e'}), ((kani + '49', apple + PACKAGE, engines + '50', shell + '50'), {'proofs-kani'}),
+                                ((kani + '50', apple + OLDER_PACKAGE, engines + '50', shell + '50'), {'apple'}), ((kani + '50', apple + PACKAGE, engines + '49', shell + '50'), {'e2e'}),
+                                ((kani + '50', apple + PACKAGE, engines + '50'), {'e2e'}), ((kani + '50', apple + PACKAGE, shell + '50'), {'e2e'}),
+                                ((kani + '50', apple + PACKAGE, engines + '50', shell + '50'), set())):
             with self.subTest(caches=caches):
                 gh = Gh(self.TREES, [train(1, 'h1')], {1: ALL_PASSED}, caches=caches)
                 decision = mr.run(gh, PUSH, NOW)
                 self.assertEqual(set(mr.SKIPPABLE) - set(decision.skip), left_in)
                 self.assertEqual(len(decision.notes), len(left_in))
+
+    def test_the_apple_package_is_cached_for_the_tree_of_the_package_and_not_the_week(self) -> None:
+        # A build saved for an older tree is not the pushed commit's: the area runs, so that this run saves the entry the next pull request restores (agency#2400).
+        week_key = 'apple-package-Linux-X64-a-b-2026-W50'
+        others = ('kani-build-Linux-X64-0.68.0-2026-W50', 'playwright-debs-Linux-X64-engines-2026-W50', 'playwright-debs-Linux-X64-shell-2026-W50')
+        for apple_keys, left_in in (((week_key,), {'apple'}), (('apple-package-Linux-X64-a-b-' + OLDER_PACKAGE,), {'apple'}),
+                                    (('apple-package-Linux-X64-a-b-' + OLDER_PACKAGE, 'apple-package-Linux-X64-a-b-' + PACKAGE), set())):
+            with self.subTest(keys=apple_keys):
+                gh = Gh(self.TREES, [train(1, 'h1')], {1: ALL_PASSED}, caches=others + apple_keys)
+                self.assertEqual(set(mr.SKIPPABLE) - set(mr.run(gh, PUSH, NOW).skip), left_in)
+
+    def test_the_tree_is_the_one_the_listing_of_the_parent_names_for_the_directory_and_a_listing_that_fails_runs_everything(self) -> None:
+        self.assertEqual(mr.TREE_CACHES, {'apple-package-': 'apple/AgencyKit'})
+        gh = Gh(self.TREES, [train(1, 'h1')], {1: ALL_PASSED}, broken='/contents/apple')
+        decision = mr.run(gh, PUSH, NOW)
+        self.assertEqual(decision.skip, ())
+        self.assertTrue(any('/contents/apple?ref=pushed' in path for path in gh.asked))
+
+    def test_the_key_of_the_apple_package_build_ends_with_the_tree_that_main_reuse_asks_for(self) -> None:
+        # The key the job saves and the ending the script looks for are one contract: a job that saves under another ending leaves `apple` run on every push (agency#2400).
+        steps = yaml.safe_load((ROOT / '.github' / 'workflows' / 'apple.yml').read_text())['jobs']['apple-package']['steps']
+        naming = next(step for step in steps if step.get('id') == 'build')
+        self.assertIn(f"printf 'package=%s\\n' \"$(git rev-parse HEAD:{mr.TREE_CACHES['apple-package-']})\"", naming['run'])
+        cache = next(step for step in steps if step.get('uses') == './.github/actions/cache-on-main')
+        self.assertTrue(cache['with']['key'].startswith(mr.WEEKLY_CACHES['apple'][0]))
+        self.assertTrue(cache['with']['key'].endswith('-${{ steps.build.outputs.package }}'))
+        self.assertTrue(cache['with']['restore-keys'].strip().endswith("'apple/AgencyKit/Package.resolved') }}-"), 'the prefix a pull request falls back to has no ending')
 
     def test_the_prefixes_of_the_e2e_area_are_the_two_sets_its_jobs_save_on_a_hosted_runner(self) -> None:
         # A prefix no key starts with would leave the area run on every push; one that matches the other set would leave a set unsaved (agency#2400).
@@ -230,7 +261,7 @@ class TheRun(unittest.TestCase):
         for moment, week in ((datetime(2026, 12, 31, 23, 0, tzinfo=timezone.utc), '2026-W53'), (datetime(2027, 1, 1, 0, 30, tzinfo=timezone.utc), '2026-W53'),
                              (datetime(2024, 12, 30, 1, 0, tzinfo=timezone.utc), '2025-W01')):
             with self.subTest(week=week):
-                gh = Gh(self.TREES, [train(1, 'h1')], {1: ALL_PASSED}, caches=(f'kani-build-Linux-X64-0.68.0-{week}', f'apple-package-Linux-X64-a-b-{week}', f'playwright-debs-Linux-X64-engines-{week}', f'playwright-debs-Linux-X64-shell-{week}'))
+                gh = Gh(self.TREES, [train(1, 'h1')], {1: ALL_PASSED}, caches=(f'kani-build-Linux-X64-0.68.0-{week}', f'apple-package-Linux-X64-a-b-{PACKAGE}', f'playwright-debs-Linux-X64-engines-{week}', f'playwright-debs-Linux-X64-shell-{week}'))
                 self.assertEqual(mr.run(gh, PUSH, moment).skip, mr.SKIPPABLE)
 
     def test_at_most_the_newest_thirty_runs_are_read(self) -> None:

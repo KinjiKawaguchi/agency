@@ -155,11 +155,20 @@ def apple(n: int, week: int = 49) -> str:
     return f'apple-package-Linux-X64-{n:016x}-{HASH}-2026-W{week}'
 
 
+def apple_tree(n: int) -> str:
+    return f'apple-package-Linux-X64-{n:016x}-{HASH}-{n:040x}'
+
+
 class TheOtherKindsThatSaveAGenerationEach(unittest.TestCase):
     def test_apple_robolectric_and_kani_keep_their_newest_entry_on_a_ref(self) -> None:
         caches = [cache(n, apple(n), n) for n in (1, 2, 3)] + [cache(n, f'robolectric-sdk-15-robolectric-1395432{n}-i{n}', n) for n in (4, 5)] + [
             cache(n, f'kani-build-Linux-X64-0.6{n}.0-2026-W49', n) for n in (6, 7)]
         self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2, 4, 6])
+
+    def test_apple_keeps_its_newest_entry_whether_its_key_ends_with_a_tree_or_a_week(self) -> None:
+        caches = [cache(1, apple(1), 1), cache(2, apple_tree(2), 2), cache(3, apple_tree(3), 3)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2])
+        self.assertEqual(pc.stale([cache(4, apple_tree(4)[:-1], 4), cache(5, apple_tree(5)[:-1], 5)]), [], 'a tree that is not 40 characters is not one')
 
     def test_the_system_packages_of_the_browsers_keep_the_newest_week_of_each_set(self) -> None:
         caches = [cache(10 * index + n, f'playwright-debs-Linux-X64-{kind}-2026-W{48 + n}', n) for index, kind in enumerate(('engines', 'shell'), 1) for n in (1, 2, 3)]
