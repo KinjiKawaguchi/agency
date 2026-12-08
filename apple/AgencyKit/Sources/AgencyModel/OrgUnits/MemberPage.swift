@@ -113,10 +113,7 @@ public struct MemberPage: Equatable, Sendable {
             case .agent:
                 return snapshot.agentParties?.first { $0.id == member.id }.flatMap { party in snapshot.view.people.first { $0.id == party.name } }
             case .person:
-                let parties = snapshot.personParties ?? []
-                if let party = parties.first(where: { $0.id == member.id }) { return snapshot.view.people.first { $0.id == party.name } }
-                guard let viewer, viewer == member.id, let name = snapshot.viewer else { return nil }
-                return snapshot.view.people.first { $0.id == name }
+                return PersonParticipant.of(member.id, in: snapshot, viewer: viewer)
             case .unknown:
                 return nil
             }

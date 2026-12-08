@@ -123,6 +123,24 @@ struct OrgChartStoreStatesTests {
         #expect(other.memberStates(of: "acme").agents == ["qa": .idle], "a team never read has no state, and is not idle")
     }
 
+    @Test("the viewer has the state their team gives the name it calls them by, once the chart says who the viewer is")
+    func viewerByTheTeamsName() async {
+        let json = #"{"view":{"org":"acme","team":"app","label":"T","generatedAt":"2026-12-02T12:00:00Z","people":[{"id":"owner","label":"owner","kind":"human","role":"member","state":"working","status":"","holding":[]}],"requests":[],"work":[],"epics":[]},"viewer":"owner","mine":[],"waitingOnViewer":[],"source":{"kind":"local"}}"#
+        let team = try! JSONDecoder().decode(TeamSnapshot.self, from: Data(json.utf8))
+        let withViewer = try! JSONDecoder().decode(OrgChartAnswer.self, from: Data(#"{"org":"acme","label":"Acme","version":1,"head":null,"viewer":"alice","units":[],"members":[],"shape":2}"#.utf8))
+        let source = FakeUnits(me: me)
+        source.set(team, for: "acme/app")
+        source.set(chart: chart(org: "acme"), for: "acme")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        #expect(store.memberStates(of: "acme").persons.isEmpty, "the chart does not say who the viewer is")
+        source.set(chart: withViewer, for: "acme")
+        let known = OrgChartStore(source: source, retry: .never)
+        await known.refresh()
+        #expect(known.memberStates(of: "acme").persons == ["app": ["alice": .working]])
+        #expect(known.memberStates(of: "lab").persons.isEmpty, "another org's teams say nothing of this viewer")
+    }
+
     @Test("the states are read again with each read: a state that changes is the new one")
     func changes() async {
         let source = source()
