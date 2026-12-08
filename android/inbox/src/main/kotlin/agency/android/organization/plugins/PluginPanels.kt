@@ -66,7 +66,7 @@ private fun PluginPanelView(chart: OrganizationChart, unit: String, panel: Plugi
             Modifier.testTag("plugin-rules-${panel.plugin}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PluginBody(panel, words)
         // A panel attached to a unit above has neither, and nor has one whose attachment the node did not give back whole: a save would drop what it holds.
-        if (controls != null && panel.held != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (controls != null && panel.unit == unit && panel.held != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onSettings, Modifier.testTag("plugin-settings-${panel.plugin}"), enabled = !controls.actions.isWorking) { Text(words.text("plugins.settings.open")) }
             TextButton(onDetach, Modifier.testTag("plugin-detach-${panel.plugin}"), enabled = !controls.actions.isWorking) { Text(words.text("plugins.attach.detach")) }
         }

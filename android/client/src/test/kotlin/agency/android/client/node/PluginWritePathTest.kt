@@ -52,7 +52,8 @@ class PluginWritePathTest {
     @Test fun aPutAndADeleteAreSentWithTheirMethodTheirBodyAndTheirHeaders() = withServer { server, transport ->
         val seen = java.util.Collections.synchronizedList(mutableListOf<String>())
         server.createContext("/api/orgs/acme/units/app/plugins/p") { call ->
-            seen += "${call.requestMethod} ${call.requestBody.use { it.reader().readText() }} ${call.requestHeaders.getFirst("x-agency-token")}"
+            val received = String(call.requestBody.readBytes(), Charsets.UTF_8)
+            seen += "${call.requestMethod} $received ${call.requestHeaders.getFirst("x-agency-token")}"
             call.reply(if (call.requestMethod == "DELETE") 204 else 200, "{}")
         }
         server.start()
