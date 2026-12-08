@@ -10,6 +10,7 @@ struct SettingsFlatGuardTests {
         "AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift",
         "AgencyKit/Sources/AgencyUI/Settings/SettingsPage.swift",
         "AgencyKit/Sources/AgencyUI/Settings/SettingsPages.swift",
+        "AgencyKit/Sources/AgencyUI/Settings/MembersSettingsPage.swift",
         "AgencyKit/Sources/AgencyUI/Settings/VoiceLanguageTabs.swift",
         "AgencyKit/Sources/AgencyUI/News/NotificationSettingsSections.swift",
         "AgencyKit/Sources/AgencyUI/Funding/NodeSubscriptionsSection.swift",
