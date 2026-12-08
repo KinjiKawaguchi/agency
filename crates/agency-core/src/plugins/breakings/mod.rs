@@ -145,6 +145,14 @@ pub struct FiledRequest {
     pub close_failures: u8,
 }
 
+impl FiledRequest {
+    /// Whether it was filed before the second of `at`, at the record's precision: only then can a view read at `at` say
+    /// it no longer waits. A request filed within that second may have been filed after the read, and is kept.
+    pub fn filed_at_before(&self, at: OffsetDateTime) -> bool {
+        time(&self.filed_at, at) < time(&stamp(at), at)
+    }
+}
+
 fn is_zero(count: &u8) -> bool {
     *count == 0
 }
