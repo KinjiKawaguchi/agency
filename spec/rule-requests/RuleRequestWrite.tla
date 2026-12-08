@@ -31,8 +31,10 @@
 (*                                                                                                                  *)
 (* Assumed: Bound <= RecordTTL, and in the real numbers Bound plus one call (20 seconds) is under RecordTTL (45   *)
 (* minutes against the runtime's hour), since the model's Ask is atomic and a real call is not; the fresh         *)
-(* describe is of the runtime that takes the call; a runtime that lists `writeId` keeps its record of a key for   *)
-(* RecordTTL from the key's first call it saw, answers a resend with the same words with what it did, one with    *)
+(* describe is of the runtime that takes the call; the team's runtime keeps its record of a key for RecordTTL     *)
+(* from the key's first call, across a restart and across a replacement of the runtime (replacing the runtime's   *)
+(* command is the owner's own change, and a resend within Bound to a runtime that has no record of the key may    *)
+(* file twice); a runtime that lists `writeId` answers a resend with the same words with what it did, one with    *)
 (* other words with 409 (no run), and repeats a 429 for the same key; a 429 wrote nothing; the clock does not go  *)
 (* back. Not modelled: other rules and teams (RuleBreakings.tla), the close of a filed request.                   *)
 EXTENDS Integers
