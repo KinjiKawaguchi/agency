@@ -187,14 +187,21 @@ fn lists_ops(described: &Describe) -> bool {
         && described.supports(agency_proto::agent_tools::CLOSE_OP)
 }
 
-/// Whether the org's definition gives a member the id `rules`; a definition that cannot be read is taken to, so that
-/// nothing is filed under a name someone may hold.
+/// Whether the org's definition gives a member (as its id or its account), a seat, an external party or an agent the
+/// name `rules`; a definition that cannot be read is taken to, so that nothing is filed under a name someone may hold.
 fn names_rules(node: &Node, org: &Id) -> bool {
     let Ok(rules) = Id::parse(FROM) else {
         return true;
     };
     match node.store().load_org_shared(org) {
-        Ok(Some(current)) => current.body.member(&rules).is_some(),
+        Ok(Some(current)) => {
+            let body = &current.body;
+            // The ids the root's node refuses to newly give a reserved name, and a member's account: a name a runtime
+            // reads too (as `by`).
+            let accounts = body.people.iter().map(|one| &one.account);
+            let ids = crate::orgs::identities(body).into_iter().map(|(_, id)| id);
+            ids.chain(accounts).any(|id| *id == rules)
+        }
         Ok(None) | Err(_) => true,
     }
 }
