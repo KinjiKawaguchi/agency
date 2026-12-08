@@ -39,6 +39,21 @@ extension Ja {
             public static func unread(_ teams: [String]) -> String { "\(teams.joined(separator: "、")) を読めませんでした。そこで抱えているものは分かりません。" }
         }
 
+        /// `permissions` of the web's `unitPerson`: what a member may do.
+        public enum Permissions {
+            public static let title = "権限"
+            public static let decides = "決める"
+            public static let signs = "署名"
+            public static let reads = "読める"
+            public static let orgChanges = "組織の変更"
+            public static let none = "なし"
+            public static let holdsNoKey = "なし（鍵を持たない）"
+            public static let ownTeam = "自分のチーム"
+            public static let addressedToThem = "自分宛てのリクエスト"
+            public static let rootKeyHere = "組織の鍵（このノード）"
+            public static func line(_ label: String, _ value: String) -> String { "\(label): \(value)" }
+        }
+
         /// `where` of the web's `unitPerson`: the units a member is in.
         public enum Where {
             public static let title = "所属"
