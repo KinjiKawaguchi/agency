@@ -366,3 +366,29 @@ async fn a_claimed_request_whose_runtime_can_no_longer_be_asked_ends() {
     assert_eq!(calls(&runtime).len(), 1);
     assert_ne!(request_step(&alice)["step"], "claimed", "{}", request_step(&alice));
 }
+
+/// A request is the reader's when its `to` is their runtime name in the team (`viewer`): an owner the team also maps in
+/// `people` is asked by that name, so that the request is theirs in their views.
+#[tokio::test]
+async fn an_owner_the_team_also_names_in_people_is_asked_by_that_name() {
+    let (alice, _dir, runtime) = asking(true).await;
+    let account = alice.node.account();
+    alice
+        .node
+        .update_config(|config| {
+            for team in config.teams.iter_mut() {
+                if team.org.as_str() == "acme" && team.team.as_str() == "app" {
+                    let mut people = team.people.clone();
+                    people.insert("lead".to_owned(), account.clone());
+                    *team = team.clone().with_people(people);
+                }
+            }
+        })
+        .unwrap();
+    alice.read_plugins().await;
+    let made = calls(&runtime);
+    let NodeWriteSent::Ask(ask) = &made.first().expect("asked").sent else {
+        panic!("{made:?}");
+    };
+    assert_eq!(ask.to.as_deref(), Some("lead"), "{made:?}");
+}

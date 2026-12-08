@@ -4,7 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 @Serializable data class Account(val id: String, val label: String)
-@Serializable data class Org(val id: String, val label: String, val teams: List<Team>)
+/** `isRoot`: this node holds the org's root key. Absent from a node older than the field, which is "not known", never `false`. */
+@Serializable data class Org(val id: String, val label: String, val teams: List<Team>, val isRoot: Boolean? = null)
 @Serializable data class Team(val id: String, val label: String)
 
 data class Me(val account: Account, val orgs: List<Org>, val rootChanges: List<RootChange>, val isGuest: Boolean)

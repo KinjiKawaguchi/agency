@@ -11,6 +11,7 @@ use crate::config::HostedTeam;
 use crate::error::Result;
 use crate::node::Node;
 use crate::ports::NodeWriteError;
+use crate::views::viewer_name;
 use agency_proto::agent_tools::{AgentClose, Ask, AskKind, Asked};
 use agency_proto::org::printable;
 use agency_proto::runtime::{Describe, WriteId};
@@ -156,7 +157,8 @@ async fn checked(node: &Node, rule: &RuleOf) -> Checked {
     let Some(team) = node.hosted(&rule.org, &rule.unit) else {
         return Checked::Never(Said::Lost);
     };
-    let Some(to) = name_of_account(node, &team) else {
+    // The name a request's `to` holds for the account is the one its views call it by (`viewer`).
+    let Some(to) = viewer_name(&team, &node.account()) else {
         return Checked::Never(Said::Refused(400));
     };
     if names_rules(node, &rule.org) {
@@ -183,18 +185,6 @@ async fn checked(node: &Node, rule: &RuleOf) -> Checked {
 fn lists_ops(described: &Describe) -> bool {
     described.supports(agency_proto::agent_tools::ASK_OP)
         && described.supports(agency_proto::agent_tools::CLOSE_OP)
-}
-
-/// The runtime name of the node's account in the team: `owner` for the team's owner, or its key in the team's `people`.
-fn name_of_account(node: &Node, team: &HostedTeam) -> Option<String> {
-    let account = node.account();
-    if team.owner == account {
-        return Some("owner".to_owned());
-    }
-    team.people
-        .iter()
-        .find(|(_, id)| **id == account)
-        .map(|(name, _)| name.clone())
 }
 
 /// Whether the org's definition gives a member (as its id or its account), a seat, an external party or an agent the

@@ -1,0 +1,30 @@
+package agency.android.inbox
+
+import android.content.res.Configuration
+import agency.android.client.organization.*
+import agency.android.organization.member.MemberPage
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
+import com.android.tools.screenshot.PreviewTest
+
+private fun unit(id: String, label: String, parent: String? = null, head: String? = null) =
+    ChartUnit(id, label, parent, head, null, ChartHolds(0, 0), null, null, emptyList())
+
+// alice (the viewer) is in 開発 and heads プロダクト; the agent is in 開発. Demo names only.
+private val memberChart = OrganizationChart("acme", "Acme", 1, 2, null, "alice",
+    listOf(unit("product", "プロダクト", head = "alice"), unit("dev", "開発", "product")),
+    listOf(
+        ChartMember("alice", "アリス", ChartMemberKind.PERSON, "member", "dev", null, listOf("product"), null),
+        ChartMember("builder", "ビルダー", ChartMemberKind.AGENT, null, "dev", "alice", emptyList(), null)),
+    emptyList())
+
+@Composable private fun ShowMember(id: String, isRootNode: Boolean?) = InboxTheme {
+    MemberPage(memberChart, id, "product", isRootNode, {}, {})
+}
+
+@PreviewTest @PhonePreviews @Composable fun MemberPageAgent() = ShowMember("builder", false)
+@PreviewTest @PhonePreviews @Composable fun MemberPageViewerOnTheRootNode() = ShowMember("alice", true)
+@PreviewTest @PhonePreviews @Composable fun MemberPageNotFound() = ShowMember("nobody", false)
+
+@PreviewTest @Preview(name = "phone-en", widthDp = 390, heightDp = 844, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable fun MemberPageEnglish() = ShowMember("alice", true)
