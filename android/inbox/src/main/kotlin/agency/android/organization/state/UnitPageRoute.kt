@@ -7,10 +7,12 @@ import agency.android.organization.tasks.*
 import agency.android.organization.budget.*
 import agency.android.organization.goal.UnitGoalPanel
 import agency.android.organization.outcomes.*
+import agency.android.organization.plugins.rememberPluginsReading
 import agency.android.client.organization.tasks.TasksRead
 import agency.android.client.organization.state.*
 import agency.android.client.reading.Reading
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -33,6 +35,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
     val budgets = page.budgets
     val funding = page.funding
     val outcomes = page.outcomes
+    val plugins = page.plugins
     var tab by remember(source, tasks, chart.org, unit) { mutableStateOf(if (tasksOf == null) "state" else "tasks") }
     var attempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
     val taskRead = rememberTasksReading(tasks, chart.org, tab == "tasks", attempt, reads)
@@ -40,6 +43,8 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
     val budgetRead = rememberBudgetReadings(budgets, chart, unit, tab == "budget", budgetAttempt, reads, funding)
     var outcomesAttempt by remember(outcomes, chart.org) { mutableIntStateOf(0) }
     val outcomesRead = rememberOutcomesReading(outcomes, chart.org, outcomesAttempt, reads)
+    val language = if (LocalConfiguration.current.locales[0].language == "ja") "ja" else "en"
+    val pluginsRead = rememberPluginsReading(plugins, chart.org, unit, language, tab == "state", reads)
     // A page opened onto the tasks keeps that tab while the tasks are read, and leaves it as any tab that goes away if they turn out not to be shown.
     val tasksVisible = (taskRead is Reading.Complete && taskRead.value != TasksRead.Denied) || (tab == "tasks" && taskRead == Reading.Loading)
     val tabs = listOfNotNull("state", "tasks".takeIf { tasksVisible }, "budget".takeIf { budgetTabShown(chart, unit, budgetRead) }, "goal",
@@ -81,7 +86,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
             "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
             "goal" -> UnitGoalPanel(chart, unit)
             "results" -> UnitOutcomesPanel(outcomesRead) { outcomesAttempt++ }
-            else -> UnitStatePanel(chart, unit, agents, flows, links, onOpenMember)
+            else -> UnitStatePanel(chart, unit, agents, flows, links, pluginsRead, onOpenMember)
         }
     }
 }

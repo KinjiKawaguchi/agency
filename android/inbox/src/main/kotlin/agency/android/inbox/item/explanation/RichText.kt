@@ -4,6 +4,9 @@ import java.net.URI
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Color
+import agency.android.client.inbox.explanation.Tone
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -15,6 +18,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
 
 private val rawLink = Regex("https?://[^\\s<>()]+")
@@ -93,13 +97,26 @@ private fun isNodeWhitespace(character: Char): Boolean = when (character.code) {
     else -> false
 }
 
+/** Whether an address in the text of an explanation is a link: not in what a plugin wrote, which is drawn as text. */
+internal val LocalExplanationLinks = compositionLocalOf { true }
+
+/** How a tone is drawn: `warn` is amber and bold, so that it is not told by colour alone, and `good` is green; a part with none is not drawn through this. */
 @Composable
-internal fun ExplanationText(text: String, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = androidx.compose.ui.text.TextStyle.Default) {
+internal fun toneStyle(tone: Tone): androidx.compose.ui.text.TextStyle {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < .5f
+    return when (tone) {
+        Tone.WARN -> androidx.compose.ui.text.TextStyle(color = if (dark) Color(0xFFE8B04A) else Color(0xFF8A5A00), fontWeight = FontWeight.Bold)
+        Tone.GOOD -> androidx.compose.ui.text.TextStyle(color = if (dark) Color(0xFF3CCF82) else Color(0xFF148A4F))
+    }
+}
+
+@Composable
+internal fun ExplanationText(text: String, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = androidx.compose.ui.text.TextStyle.Default, tone: Tone? = null) {
     val uriHandler = LocalUriHandler.current
-    val annotated = explanationText(text)
+    val annotated = if (LocalExplanationLinks.current) explanationText(text) else AnnotatedString(text)
     // ClickableText takes neither the theme's text style nor its content colour, as Material's Text does: without them the text is
     // drawn black, which cannot be read on the dark theme.
-    val merged = LocalTextStyle.current.merge(style)
+    val merged = LocalTextStyle.current.merge(style).let { base -> if (tone == null) base else base.merge(toneStyle(tone)) }
     val shown = merged.copy(color = merged.color.takeOrElse { LocalContentColor.current })
     SelectionContainer {
         ClickableText(annotated, modifier = modifier, style = shown, onClick = { offset ->

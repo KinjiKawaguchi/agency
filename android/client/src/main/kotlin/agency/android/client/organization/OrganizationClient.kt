@@ -11,6 +11,7 @@ class OrganizationClient internal constructor(capabilities: Set<String>, viewer:
     override val unitPage = UnitPageReads(
         states = agency.android.client.organization.state.UnitStateClient(capabilities, viewer, get),
         tasks = agency.android.client.organization.tasks.UnitTasksClient(capabilities, viewer, get),
+        plugins = agency.android.client.organization.plugins.UnitPluginsClient(viewer, get),
         progress = agency.android.client.organization.progress.ProjectProgressClient(capabilities, viewer, get),
         budgets = agency.android.client.organization.budget.BudgetClient(capabilities, viewer, get),
         funding = agency.android.client.organization.budget.FundingClient(capabilities, viewer, get),

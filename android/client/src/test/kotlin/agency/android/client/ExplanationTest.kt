@@ -36,6 +36,22 @@ class ExplanationTest {
         assertTrue(explanation.partRows(false).all { it.size == 1 })
     }
 
+    @Test fun aRequestsExplanationTakesNoToneOfATextOrOfATableCell() {
+        val parts = raw.getValue("parts").jsonArray.map { part ->
+            when (part.jsonObject["type"]?.jsonPrimitive?.content) {
+                "text" -> part.jsonObject.with("tone", JsonPrimitive("warn"))
+                "table" -> part.jsonObject.with("tones", JsonArray(listOf(buildJsonObject { put("row", 0); put("column", 0); put("tone", "warn") })))
+                else -> part
+            }
+        }
+        val explanation = read(JsonObject(raw + ("parts" to JsonArray(parts))))!!
+        val texts = explanation.parts.filterIsInstance<Part.Text>()
+        val tables = explanation.parts.filterIsInstance<Part.Table>()
+        assertTrue(texts.isNotEmpty() && tables.isNotEmpty())
+        assertTrue(texts.all { it.tone == null })
+        assertTrue(tables.all { it.tones.isEmpty() })
+    }
+
     @Test fun unknownPartAndEffectKeepTheRemainingExplanation() {
         val parts = raw.getValue("parts").jsonArray
         val extended = JsonObject(raw + ("parts" to JsonArray(parts + buildJsonObject { put("type", "future") })))
