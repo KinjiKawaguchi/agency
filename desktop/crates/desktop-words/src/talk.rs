@@ -311,6 +311,62 @@ impl Words {
         }
     }
 
+    pub const fn composer_hidden(self) -> &'static str {
+        match self {
+            Self::English => "This message holds a character that cannot be sent: a control character or one that hides or reorders text.",
+            Self::Japanese => "このメッセージには送れない文字があります。制御文字、または文字の表示を隠したり並べ替えたりする文字です。",
+        }
+    }
+
+    pub const fn composer_not_sent(self) -> &'static str {
+        match self {
+            Self::English => "Not sent.",
+            Self::Japanese => "送れませんでした。",
+        }
+    }
+
+    pub const fn composer_signing(self) -> &'static str {
+        match self {
+            Self::English => "Signing…",
+            Self::Japanese => "署名しています…",
+        }
+    }
+
+    pub const fn composer_custody_off(self) -> &'static str {
+        match self {
+            Self::English => "Messages to this team are off: its setting names no key it takes. What you send is shown as not delivered.",
+            Self::Japanese => "このチームへのメッセージは止められています(チームの設定に、受け付ける鍵がありません)。送った内容は「届きませんでした」と表示されます。",
+        }
+    }
+
+    pub const fn composer_write_again(self) -> &'static str {
+        match self {
+            Self::English => "Write again",
+            Self::Japanese => "書き直す",
+        }
+    }
+
+    pub const fn custody_hardware(self) -> &'static str {
+        match self {
+            Self::English => "hardware",
+            Self::Japanese => "ハードウェア",
+        }
+    }
+
+    pub const fn custody_browser(self) -> &'static str {
+        match self {
+            Self::English => "a browser profile",
+            Self::Japanese => "ブラウザのプロファイル",
+        }
+    }
+
+    pub const fn custody_file(self) -> &'static str {
+        match self {
+            Self::English => "a file",
+            Self::Japanese => "ファイル",
+        }
+    }
+
     pub const fn refusal_custody(self) -> &'static str {
         match self {
             Self::English => "This app’s key is not kept where this team takes it.",
@@ -420,6 +476,48 @@ impl Words {
         match self {
             Self::English => format!("The team’s runtime did not take it ({reason})."),
             Self::Japanese => format!("チームのランタイムが受け付けませんでした（{reason}）。"),
+        }
+    }
+
+    pub fn composer_field(self, label: &str) -> String {
+        match self {
+            Self::English => format!("Message to {label}"),
+            Self::Japanese => format!("{label}へのメッセージ"),
+        }
+    }
+
+    pub fn composer_placeholder(self, label: &str) -> String {
+        match self {
+            Self::English => format!("Write what you want {label} to know or do."),
+            Self::Japanese => format!("{label}に伝えたいことや、頼みたいことを書きます"),
+        }
+    }
+
+    pub fn composer_send_with(self, key: &str) -> String {
+        match self {
+            Self::English => format!("Send ({key} Enter)"),
+            Self::Japanese => format!("送る（{key} Enter）"),
+        }
+    }
+
+    pub fn composer_count(self, used: &str, most: &str) -> String {
+        match self {
+            Self::English => format!("{used} / {most}"),
+            Self::Japanese => format!("{used} / {most}"),
+        }
+    }
+
+    pub fn composer_too_long(self, most: &str) -> String {
+        match self {
+            Self::English => format!("A message is at most {most} characters."),
+            Self::Japanese => format!("メッセージは {most} 文字までです。"),
+        }
+    }
+
+    pub fn composer_cannot_add_in(self, org: &str) -> String {
+        match self {
+            Self::English => format!("This device is not added in {org}, or was removed from it. Add it there to write to an agent. What you wrote is kept."),
+            Self::Japanese => format!("このブラウザは、{org} に追加されていないか、{org} から外されています。{org} に追加すると、エージェントにメッセージを送れます。書いた内容は残してあります。"),
         }
     }
 
