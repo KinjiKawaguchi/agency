@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import re
 import sys
 import tempfile
 import threading
@@ -130,9 +131,9 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
         self.assertFalse(check_tla.is_caught({"property": "Q"}, action))
         self.assertFalse(check_tla.is_caught({"invariant": "P"}, action))
 
-    def run_recorded(self, answer):
-        """Runs the script on the models as they are, with a TLC that records what it was asked and answers with
-        `answer(config)`; gives what it returned, what it printed and the configurations it was asked about."""
+    def run_recorded(self, answer, arguments=()):
+        """Runs the script (with `arguments`) on the models as they are, with a TLC that records what it was asked and
+        answers with `answer(config)`; gives what it returned, what it printed and the configurations it was asked about."""
         asked = []
         lock = threading.Lock()
 
@@ -145,7 +146,7 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
              mock.patch.object(check_tla, "tlc", recording_tlc), \
              mock.patch.object(check_tla.lowering, "lower", fake_lower), \
              mock.patch.object(check_tla, "vendored_problems", lambda _home: []), \
-             mock.patch.object(sys, "argv", ["check_tla.py"]), \
+             mock.patch.object(sys, "argv", ["check_tla.py", *arguments]), \
              contextlib.redirect_stdout(io.StringIO()) as printed:
             result = check_tla.main()
         return result, printed.getvalue(), asked
@@ -307,6 +308,54 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
             failed, checks = check_tla.plan_model(check_tla.SPEC_ROOT / "seat-links", "SeatLinks", "SeatLinks", pathlib.Path("home"))
         self.assertEqual(checks, [])
         self.assertEqual(failed, ["SeatLinks: the model: quint compile failed for SeatLinks"])
+
+
+class TheShardsOfARunInCI(unittest.TestCase):
+    """The configurations run in shards on runners of their own (agency#2400). A model that no shard runs would read as a
+    pass, so the shards are held to be the configurations of MODELS, each once."""
+
+    def configs(self, shard):
+        return [config for _, _, config in check_tla.shard_models(shard)]
+
+    def test_the_shards_are_the_configurations_each_once(self):
+        every = self.configs(None)
+        self.assertEqual(every, [config for _, _, config in check_tla.MODELS])
+        sharded = [config for shard in check_tla.SHARD_NAMES for config in self.configs(shard)]
+        self.assertEqual(sorted(sharded), sorted(every), "every configuration is in a shard, and in one only")
+
+    def test_each_of_the_two_large_configurations_has_a_runner_of_its_own(self):
+        self.assertEqual(self.configs("rule-breakings"), ["RuleBreakings"])
+        self.assertEqual(self.configs("rule-breakings-node"), ["RuleBreakingsNode"])
+        for config in ("RuleBreakings", "RuleBreakingsNode"):
+            self.assertNotIn(config, self.configs(check_tla.OTHERS))
+
+    def test_a_configuration_that_is_not_named_is_checked_with_the_others(self):
+        with mock.patch.object(check_tla, "MODELS", (*check_tla.MODELS, ("seat-links", "SeatLinks", "AnotherConfig"))):
+            self.assertIn("AnotherConfig", self.configs(check_tla.OTHERS))
+
+    def test_the_runs_of_the_shards_are_the_runs_of_all_of_them_at_once(self):
+        _, _, all_at_once = AnInvariantLeftOutOfTheConfig.run_recorded(self, lambda config: fake_tlc(None, 0, "", "", config))
+        asked = []
+        for shard in check_tla.SHARD_NAMES:
+            result, _, shard_asked = AnInvariantLeftOutOfTheConfig.run_recorded(self, lambda config: fake_tlc(None, 0, "", "", config), ["--shard", shard])
+            self.assertEqual(result, 0)
+            asked += shard_asked
+        self.assertEqual(sorted(asked), sorted(all_at_once))
+        self.assertEqual(len(set(asked)), len(asked), "no run is in two shards")
+
+    def test_a_shard_that_is_not_named_is_refused(self):
+        with mock.patch.object(sys, "argv", ["check_tla.py", "--shard", "nothing"]), \
+             contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as refused:
+            check_tla.main()
+        self.assertEqual(refused.exception.code, 2)
+
+    def test_the_workflow_runs_the_shards_the_script_has(self):
+        workflow = (ROOT / ".github" / "workflows" / "tla-model.yml").read_text()
+        matrix = re.search(r"^\s+shard: \[([^\]]*)\]", workflow, re.MULTILINE)
+        self.assertIsNotNone(matrix, "the job has a matrix of shards")
+        self.assertEqual([name.strip() for name in matrix.group(1).split(",")], list(check_tla.SHARD_NAMES))
+        self.assertIn('--shard "$SHARD"', workflow)
+        self.assertIn("SHARD: ${{ matrix.shard }}", workflow)
 
 
 if __name__ == "__main__":
