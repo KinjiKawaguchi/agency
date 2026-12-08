@@ -92,20 +92,24 @@ class AdmittedUnitPageTest {
                 override fun chart(org: String) = ChartRead.Unsupported
                 override val unitPage = UnitPageReads(
                     states = object : UnitStates {
-                        override fun agents(org: String, team: String) = unit()
-                        override fun activity(org: String, team: String, since: String) = unit()
+                        override fun agents(org: String, team: String) = unit(org, team)
+                        override fun activity(org: String, team: String, since: String) = unit(org, team)
                     },
-                    tasks = UnitTasks { calls++; reason?.let { TasksRead.Failed(it) } ?: TasksRead.Denied },
-                    progress = ProjectProgressReads { calls++; reason?.let { ProgressRead.Failed(it) } ?: ProgressRead.Denied },
+                    tasks = UnitTasks { asked(it); reason?.let { TasksRead.Failed(it) } ?: TasksRead.Denied },
+                    progress = ProjectProgressReads { asked(it); reason?.let { ProgressRead.Failed(it) } ?: ProgressRead.Denied },
                     budgets = object : BudgetReads {
-                        override fun team(org: String, team: String) = budget<TeamBudget>()
-                        override fun units(org: String) = budget<UnitBudgets>()
+                        override fun team(org: String, team: String) = budget<TeamBudget>(org, team)
+                        override fun units(org: String) = budget<UnitBudgets>(org)
                     },
-                    funding = FundingReads { budget<BudgetFunding>() },
-                    outcomes = OutcomesReads { _, _ -> calls++; reason?.let { OutcomesRead.Failed(it) } ?: OutcomesRead.Denied })
+                    funding = FundingReads { budget<BudgetFunding>(it) },
+                    outcomes = OutcomesReads { org, days -> asked(org); assertEquals(90, days); reason?.let { OutcomesRead.Failed(it) } ?: OutcomesRead.Denied })
 
-                private fun unit(): UnitRead<Nothing> { calls++; return reason?.let { UnitRead.Failed(it) } ?: UnitRead.Denied }
-                private fun <T> budget(): BudgetRead<T> { calls++; return reason?.let { BudgetRead.Failed(it) } ?: BudgetRead.Denied }
+                /** A read reaches its source with the org (and team) it was asked for. */
+                private fun asked(org: String, team: String? = null) { calls++; assertEquals("acme", org); team?.let { assertEquals("app", it) } }
+                private fun unit(org: String, team: String): UnitRead<Nothing> { asked(org, team); return reason?.let { UnitRead.Failed(it) } ?: UnitRead.Denied }
+                private fun <T> budget(org: String, team: String? = null): BudgetRead<T> {
+                    asked(org, team); return reason?.let { BudgetRead.Failed(it) } ?: BudgetRead.Denied
+                }
             }
         }
     }
