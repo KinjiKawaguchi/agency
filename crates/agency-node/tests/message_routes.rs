@@ -552,3 +552,22 @@ async fn a_text_over_the_limit_or_with_a_control_character_is_refused_and_nothin
     let longest = written(&alice, &phone, "app", &"あ".repeat(4000));
     assert_eq!(send(&alice, MESSAGES, &longest).await.0, StatusCode::ACCEPTED);
 }
+
+/// A message's id is one no other parcel of the outbox has: a message under the id of a waiting parcel of another kind
+/// is a conflict, never answered as already kept.
+#[tokio::test]
+async fn a_message_under_the_id_of_another_kind_of_parcel_is_a_conflict() {
+    let (alice, _, phone) = ready().await;
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
+    let other = agency_core::outbox::Parcel::new(
+        "https://elsewhere.example".into(),
+        agency_core::outbox::ParcelBody::Org(Box::new(doc)),
+        &alice.node.now_text(),
+    );
+    alice.node.store().put_parcel(&other).unwrap();
+    let mut message = written(&alice, &phone, "app", "Where are we?").body;
+    message.id = agency_proto::EnvelopeId::try_from(other.id.clone()).unwrap();
+    let signed = Signed::sign(Kind::Message, message, phone.public().device_id(), &phone).unwrap();
+    let (status, answer) = send(&alice, MESSAGES, &signed).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+}
