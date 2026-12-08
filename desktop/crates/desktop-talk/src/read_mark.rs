@@ -68,7 +68,8 @@ impl ReadMarks {
         }
     }
 
-    /// The conversation is opened again: its newest entry is sent once more, if the node did not take it.
+    /// The conversation is opened again: its newest entry is sent once more, whatever became of it before (one request
+    /// for each opening, which the node answers with the same count).
     pub fn reopened(&self, place: &Place) -> Self {
         let mut sent = self.sent.clone();
         sent.remove(place);

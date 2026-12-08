@@ -174,3 +174,30 @@ fn a_count_that_a_mark_answered_does_not_go_over_a_list_read_after_the_mark_was_
     };
     assert_eq!(list.agents[0].unread, Some(3));
 }
+
+#[test]
+fn a_count_sent_for_one_account_is_never_put_into_another_accounts_list() {
+    let mut lead = agent("acme", "app", "App", "lead", "Lead");
+    lead.unread = Some(4);
+    let alice = offered(&Talk::new(account()), vec![lead.clone()]);
+    let sent_by_alice = alice.list_version();
+    let bob_key = desktop_inbox::AccountKey::new("https://node.example", "bob").unwrap();
+    let bob = offered(&alice.switch_account(bob_key), vec![lead.clone()]);
+    // The first list of each is its first read, and the versions must still differ.
+    assert_ne!(bob.list_version(), sent_by_alice);
+    let late = bob.with_unread(&Place::of(&lead), 42, sent_by_alice);
+    let Access::Available(list) = late.access() else {
+        panic!("a list")
+    };
+    assert_eq!(
+        list.agents[0].unread,
+        Some(4),
+        "alice's late answer is not bob's count"
+    );
+    let alike = offered(&Talk::new(account()), vec![lead.clone()]);
+    assert_ne!(
+        alike.list_version(),
+        sent_by_alice,
+        "a Talk started again for the same account is another"
+    );
+}

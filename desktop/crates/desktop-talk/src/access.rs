@@ -3,12 +3,22 @@ use desktop_client::{
     talk::{Agent, ConversationList, TalkWith},
 };
 use desktop_inbox::{AccountKey, Failure, ReadStatus};
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
 
-/// Which read of the list an answer belongs to: a count that a read mark answered says what the node held when the mark
-/// was sent, and a list read after that is newer than it.
+/// Which read of which `Talk` the list shown is: a count that a read mark answered says what the node held when the mark
+/// was sent, and a list read after that is newer than it. Each `Talk` has an identity of its own that no other has in this
+/// process (a switch of account starts one), so a count that was sent for one account's list is never put into another's.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ListVersion(u64);
+pub struct ListVersion {
+    talk: u64,
+    read: u64,
+}
+
+/// The identity of the next `Talk`.
+static NEXT_TALK: AtomicU64 = AtomicU64::new(1);
 
 /// An opaque completion handle. Keep it with the read of the captured account's transport.
 #[derive(Clone, Debug)]
@@ -63,6 +73,7 @@ pub struct Talk {
     answer: Option<Arc<Answer>>,
     status: ReadStatus,
     pending: Option<Refresh>,
+    id: u64,
     list_version: u64,
 }
 
@@ -73,6 +84,7 @@ impl Talk {
             answer: None,
             status: ReadStatus::NotStarted,
             pending: None,
+            id: NEXT_TALK.fetch_add(1, Ordering::Relaxed),
             list_version: 0,
         }
     }
@@ -151,7 +163,10 @@ impl Talk {
 
     /// The read of the list that the screen shows now. Keep it with a read mark that is sent, for `with_unread`.
     pub fn list_version(&self) -> ListVersion {
-        ListVersion(self.list_version)
+        ListVersion {
+            talk: self.id,
+            read: self.list_version,
+        }
     }
 
     /// The list with the node's count put in the row of one agent, and every other row as it was: the count a read
