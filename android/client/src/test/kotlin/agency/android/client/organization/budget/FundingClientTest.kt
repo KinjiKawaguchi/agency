@@ -67,7 +67,7 @@ class FundingClientTest {
                 else -> error("Unexpected route")
             })
         }, release)
-        val funding = client.organizations().funding!!
+        val funding = client.organizations().unitPage.funding!!
         assertTrue(funding.org("acme") is BudgetRead.Ready)
         assertEquals(listOf("/api/about", "/api/me", "/api/orgs/acme/progress?days=7"), calls)
     }

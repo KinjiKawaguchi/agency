@@ -47,7 +47,7 @@ class TasksLimitsTest {
                 else -> error("Unexpected route")
             })
         }, release)
-        assertTrue(client.organizations().unitTasks.read("acme") is TasksRead.Ready)
+        assertTrue(client.organizations().unitPage.tasks!!.read("acme") is TasksRead.Ready)
         assertEquals(listOf("/api/about", "/api/me", "/api/orgs/acme/tickets"), calls)
     }
     @Test fun textLimitsCountUnicodeScalarsAndDoNotCountUtf16Units() {
