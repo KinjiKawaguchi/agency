@@ -33,26 +33,26 @@ class TreeMarksTest {
 
     @Test fun aMarkedUnitHasTheMarkOnItsOwnRowAndItsNameSaysWhatItIs() {
         show(mapOf("one" to setOf("Dev")))
-        compose.onAllNodesWithTag("tree-mark-Dev").assertCountEquals(1)
-        compose.onNodeWithTag("tree-mark-Dev").assertContentDescriptionEquals("A rule is not kept")
-        assertEquals(top(compose.onNodeWithText("Dev of one")), top(compose.onNodeWithTag("tree-mark-Dev")), 8f)
+        compose.onAllNodesWithTag("tree-mark-Dev", useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithTag("tree-mark-Dev", useUnmergedTree = true).assertContentDescriptionEquals("A rule is not kept")
+        assertEquals(top(compose.onNodeWithText("Dev of one", useUnmergedTree = true)), top(compose.onNodeWithTag("tree-mark-Dev", useUnmergedTree = true)), 8f)
     }
 
     @Test fun theSameUnitIdInAnotherOrgIsNotMarkedByTheMarkOfTheFirst() {
         show(mapOf("two" to setOf("Dev")))
-        compose.onAllNodesWithTag("tree-mark-Dev").assertCountEquals(1)
-        assertEquals(top(compose.onNodeWithText("Dev of two")), top(compose.onNodeWithTag("tree-mark-Dev")), 8f)
+        compose.onAllNodesWithTag("tree-mark-Dev", useUnmergedTree = true).assertCountEquals(1)
+        assertEquals(top(compose.onNodeWithText("Dev of two", useUnmergedTree = true)), top(compose.onNodeWithTag("tree-mark-Dev", useUnmergedTree = true)), 8f)
     }
 
     @Test fun aUnitInBothOrgsIsMarkedInBothWhenTheNodeSaysSoOfBoth() {
         show(mapOf("one" to setOf("Dev"), "two" to setOf("Dev")))
-        compose.onAllNodesWithTag("tree-mark-Dev").assertCountEquals(2)
+        compose.onAllNodesWithTag("tree-mark-Dev", useUnmergedTree = true).assertCountEquals(2)
     }
 
     @Test fun nothingIsMarkedWithNoMarksAndAUnitTheTreeDoesNotHaveOrAnOrgItDoesNotHaveDrawsNothing() {
         show(mapOf("one" to setOf("Gone"), "elsewhere" to setOf("Dev")))
-        compose.onAllNodesWithTag("tree-mark-Dev").assertCountEquals(0)
-        compose.onAllNodesWithTag("tree-mark-Gone").assertCountEquals(0)
-        compose.onNodeWithText("Dev of one").assertExists()
+        compose.onAllNodesWithTag("tree-mark-Dev", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("tree-mark-Gone", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("Dev of one", useUnmergedTree = true).assertExists()
     }
 }

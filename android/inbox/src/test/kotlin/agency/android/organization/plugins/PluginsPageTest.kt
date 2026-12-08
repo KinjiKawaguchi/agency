@@ -61,7 +61,7 @@ class PluginsPageTest {
         }
         compose.setContent { InboxTheme { UnitPageRoute(memberChart(), "App", UnitPageReads(states, plugins = source), true, EmptyCoroutineContext) {} } }
         compose.waitForIdle()
-        compose.onNodeWithText("Goal").performClick()
+        compose.onNodeWithText("Targets").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("rules-to-keep").assertExists()
         compose.onNodeWithTag("rule-state-maintenance-alerts").assertTextEquals("3 in all")
