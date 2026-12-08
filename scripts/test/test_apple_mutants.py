@@ -58,7 +58,7 @@ class Plan(unittest.TestCase):
     def test_a_source_with_no_suite_of_its_name_is_not_judged_and_says_why(self) -> None:
         plan = AM.plan_of([f'{SRC}/Funding/WindowForecast.swift', f'{SRC}/Funding/Lonely.swift'], declared('WindowForecast'))
         self.assertEqual(plan.files, ['Sources/AgencyModel/Funding/WindowForecast.swift'])
-        self.assertEqual(plan.not_judged, [{'file': 'Sources/AgencyModel/Funding/Lonely.swift', 'reason': 'no suite named LonelyTests, and no test file changed'}])
+        self.assertEqual(plan.not_judged, [{'file': 'Sources/AgencyModel/Funding/Lonely.swift', 'reason': 'no suite named LonelyTests, none that names a type of it, and no test file changed'}])
 
     def test_the_suite_must_be_declared_by_a_test_file_of_the_package(self) -> None:
         plan = AM.plan_of([f'{SRC}/Foo.swift'], {'apple/AgencyKit/Sources/AgencyModel/FooTests.swift': ['FooTests']})
@@ -80,7 +80,7 @@ class Plan(unittest.TestCase):
 
     def test_a_changed_test_file_that_declares_no_suite_leaves_a_source_with_no_suite_not_judged(self) -> None:
         plan = AM.plan_of([f'{SRC}/Lonely.swift', f'{TESTS}/Helper.swift'], {f'{TESTS}/Helper.swift': []})
-        self.assertEqual(plan, AM.Plan([], [], [{'file': 'Sources/AgencyModel/Lonely.swift', 'reason': 'no suite named LonelyTests, and no test file changed'}]))
+        self.assertEqual(plan, AM.Plan([], [], [{'file': 'Sources/AgencyModel/Lonely.swift', 'reason': 'no suite named LonelyTests, none that names a type of it, and no test file changed'}]))
 
     def test_the_cap_applies_to_a_source_judged_by_the_touched_suites(self) -> None:
         names = [f'F{index:02d}' for index in range(AM.MAX_FILES + 1)]
@@ -109,6 +109,60 @@ class Plan(unittest.TestCase):
         names = [f'F{index:02d}' for index in range(AM.MAX_FILES)]
         plan = AM.plan_of([f'{SRC}/{name}.swift' for name in names], declared(*names))
         self.assertEqual((len(plan.files), plan.not_judged), (AM.MAX_FILES, []))
+
+
+STORE = 'public final class DevicesStore {\n}\nextension DevicesStore { func more() {} }\nprivate struct NoDevices {}\n'
+STORE_TESTS = '@Suite("a")\nstruct DevicesStoreTests {\n  let x = DevicesStore()\n}\n'
+HELD_TESTS = '@Suite("b")\nstruct DevicesHeldTests {\n  let x = DevicesStore(source: s)\n}\n\n@Suite("c")\nstruct UnrelatedTests {\n  let y = DevicesStoreX()\n}\n'
+
+
+class Exercising(unittest.TestCase):
+    def test_the_types_a_source_declares_or_extends_are_read_in_order_once_each(self) -> None:
+        self.assertEqual(AM.declared_types(STORE), ['DevicesStore', 'NoDevices'])
+        self.assertEqual(AM.declared_types('extension Other { }\nstruct Mine {}\n'), ['Mine'], 'a type that is only extended is not named when the file declares others')
+        self.assertEqual(AM.declared_types('extension DeviceChangeSender { }\nextension DeviceChangeSender { }\n'), ['DeviceChangeSender'], 'a file of extensions is named by what it extends')
+        self.assertEqual(AM.declared_types('enum A {}\n  actor B {}\nprotocol C {}\nlet x = "struct Fake {}"\n'), ['A', 'B', 'C'])
+
+    def test_a_suite_that_names_a_type_of_the_source_exercises_it_and_another_in_the_same_file_does_not(self) -> None:
+        tests = {f'{TESTS}/DevicesTests.swift': STORE_TESTS, f'{TESTS}/HeldTests.swift': HELD_TESTS}
+        self.assertEqual(AM.suites_exercising(STORE, tests), ['DevicesStoreTests', 'DevicesHeldTests'])
+
+    def test_a_type_is_named_as_a_whole_word(self) -> None:
+        self.assertEqual(AM.suites_exercising(STORE, {f'{TESTS}/X.swift': 'struct XTests {\n  let y = DevicesStoreX()\n  let z = MyDevicesStore()\n}\n'}), [])
+
+    def test_a_source_that_declares_no_type_is_exercised_by_none(self) -> None:
+        self.assertEqual(AM.suites_exercising('let x = 1\n', {f'{TESTS}/X.swift': STORE_TESTS}), [])
+
+    def test_a_helper_between_two_suites_belongs_to_the_one_before_it(self) -> None:
+        text = 'struct ATests {}\nprivate final class Fake { let s = DevicesStore() }\nstruct BTests {}\n'
+        self.assertEqual(AM.suites_exercising(STORE, {f'{TESTS}/X.swift': text}), ['ATests'])
+
+    def test_a_suite_does_not_take_the_mention_of_a_later_one(self) -> None:
+        text = 'struct ATests {}\nstruct BTests {}\nstruct CTests { let s = DevicesStore() }\nstruct DTests {}\n'
+        self.assertEqual(AM.suites_exercising(STORE, {f'{TESTS}/X.swift': text}), ['CTests'])
+
+    def test_the_one_before_the_last_suite_does_not_take_the_mention_of_the_last(self) -> None:
+        text = 'struct ATests {}\nstruct BTests { let s = DevicesStore() }\n'
+        self.assertEqual(AM.suites_exercising(STORE, {f'{TESTS}/X.swift': text}), ['BTests'])
+
+    def test_no_more_than_the_cap_is_kept(self) -> None:
+        text = ''.join(f'struct S{index:02d}Tests {{ let s = DevicesStore() }}\n' for index in range(AM.MAX_SUITES + 5))
+        self.assertEqual(len(AM.suites_exercising(STORE, {f'{TESTS}/X.swift': text})), AM.MAX_SUITES)
+
+    def test_a_source_is_judged_by_the_suites_that_exercise_it_besides_the_one_of_its_name(self) -> None:
+        plan = AM.plan_of([f'{SRC}/Devices/DevicesStore.swift'], declared('DevicesStore'), {'Sources/AgencyModel/Devices/DevicesStore.swift': ['DevicesHeldTests', 'DevicesStoreTests']})
+        self.assertEqual(plan.suites, ['DevicesHeldTests', 'DevicesStoreTests'])
+
+    def test_a_cut_back_to_the_suite_of_the_name_would_miss_the_suites_that_exercise_the_source(self) -> None:
+        # What the plan was before the suites were derived from the code: with no `exercising`, only the suite of the name judges the file.
+        cut = AM.plan_of([f'{SRC}/Devices/DevicesStore.swift'], declared('DevicesStore'))
+        full = AM.plan_of([f'{SRC}/Devices/DevicesStore.swift'], declared('DevicesStore'), {'Sources/AgencyModel/Devices/DevicesStore.swift': ['DevicesHeldTests']})
+        self.assertEqual(cut.suites, ['DevicesStoreTests'])
+        self.assertIn('DevicesHeldTests', full.suites)
+
+    def test_a_source_with_no_suite_of_its_name_is_judged_when_another_suite_exercises_it(self) -> None:
+        plan = AM.plan_of([f'{SRC}/Lonely.swift'], {}, {'Sources/AgencyModel/Lonely.swift': ['OtherTests']})
+        self.assertEqual(plan, AM.Plan(['Sources/AgencyModel/Lonely.swift'], ['OtherTests'], []))
 
 
 class Report(unittest.TestCase):
@@ -256,6 +310,25 @@ class Changes(Repository):
         self.assertEqual(AM.declared_in(str(self.repo)), {f'{TESTS}/FooTests.swift': ['FooTests', 'BarTests'], f'{TESTS}/Sub/Plain.swift': []})
 
 
+class Exercised(Repository):
+    def test_the_plan_of_a_change_names_the_suites_that_exercise_the_source_from_the_files_of_the_package(self) -> None:
+        self.write(f'{SRC}/Devices/DevicesStore.swift', STORE)
+        self.write(f'{TESTS}/DevicesTests.swift', STORE_TESTS)
+        self.write(f'{TESTS}/HeldTests.swift', HELD_TESTS)
+        files = ['Sources/AgencyModel/Devices/DevicesStore.swift']
+        self.assertEqual(AM.exercising_in(str(self.repo), [f'{SRC}/Devices/DevicesStore.swift', f'{SRC}/Gone.swift', 'docs/x.md']),
+                         {files[0]: ['DevicesStoreTests', 'DevicesHeldTests']})
+
+    def test_the_plan_command_judges_a_source_by_the_suites_that_exercise_it_and_not_by_the_one_of_its_name_alone(self) -> None:
+        self.write(f'{SRC}/Devices/DevicesStore.swift', STORE)
+        self.write(f'{TESTS}/DevicesTests.swift', STORE_TESTS)
+        self.write(f'{TESTS}/HeldTests.swift', HELD_TESTS)
+        out = self.repo / 'plan.json'
+        with contextlib.redirect_stdout(io.StringIO()):
+            AM.main(['plan', '--repo', str(self.repo), '--source', 'Sources/AgencyModel/Devices/DevicesStore.swift', '--out', str(out)])
+        self.assertEqual(json.loads(out.read_text())['suites'], ['DevicesHeldTests', 'DevicesStoreTests'])
+
+
 class Running(unittest.TestCase):
     def test_the_exit_code_of_a_process_that_ends_is_given(self) -> None:
         self.assertEqual(AM.run_muter(['sh', '-c', 'exit 3'], '.', 30), (3, False))
@@ -332,7 +405,7 @@ class Commands(Repository):
         code, out = self.call('plan', '--repo', str(self.repo), '--base', base, '--head', head, '--out', str(self.repo / 'plan.json'))
         self.assertEqual((code, out), (0, 'judged=true\n'))
         plan = json.loads((self.repo / 'plan.json').read_text())
-        self.assertEqual((plan['files'], plan['suites'], plan['not_judged'][0]['reason']), (['Sources/AgencyModel/Foo.swift'], ['FooTests'], 'no suite named LonelyTests, and no test file changed'))
+        self.assertEqual((plan['files'], plan['suites'], plan['not_judged'][0]['reason']), (['Sources/AgencyModel/Foo.swift'], ['FooTests'], 'no suite named LonelyTests, none that names a type of it, and no test file changed'))
 
     def test_a_plan_with_neither_a_change_nor_files_is_refused(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
@@ -382,8 +455,8 @@ class Commands(Repository):
         self.assertEqual((result['limitReached'], result['judged'], result['notJudged']), (True, [], [{'file': 'Sources/A.swift', 'reason': 'the time limit was reached'}]))
         self.assertIn('The run did not end: the time limit was reached', text)
 
-    def test_the_limit_is_fifteen_minutes_and_the_cap_twelve_files(self) -> None:
-        self.assertEqual((AM.LIMIT_SECONDS, AM.MAX_FILES), (900, 12))
+    def test_the_limit_is_twenty_five_minutes_and_the_cap_twelve_files(self) -> None:
+        self.assertEqual((AM.LIMIT_SECONDS, AM.MAX_FILES, AM.MAX_SUITES), (1500, 12, 30))
 
     def test_the_seconds_of_a_run_are_the_time_it_took(self) -> None:
         muter = self.fake_muter(REPORT)
