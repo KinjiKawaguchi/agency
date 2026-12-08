@@ -134,7 +134,7 @@ async fn only_the_owners_access_sign_in_is_handed_over() {
     );
     assert_eq!(
         status(request(&running, &path).header("cf-ray", "1")).await,
-        403,
+        401,
         "no Access token"
     );
     let expired = access_token("alice@example.com", |claims| {
@@ -147,7 +147,7 @@ async fn only_the_owners_access_sign_in_is_handed_over() {
                 .header("cf-access-jwt-assertion", expired)
         )
         .await,
-        403,
+        401,
         "an expired token"
     );
     assert_eq!(
@@ -627,7 +627,7 @@ async fn the_callback_page_is_behind_access_and_reads_nothing() {
     let unsigned = request(&running, "/app/callback").header("cf-ray", "1");
     assert_eq!(
         status(unsigned).await,
-        403,
+        401,
         "the same Access check as the rest"
     );
 }

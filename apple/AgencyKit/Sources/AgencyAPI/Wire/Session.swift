@@ -10,4 +10,6 @@ public struct Session: Decodable, Equatable, Sendable {
 /// What the node says when a call fails: `{ "error": <text> }`.
 struct ErrorBody: Decodable {
     let error: String
+    /// The refusal's code (`docs/protocol.md`, "Refusals"); none from an older node.
+    let code: String?
 }

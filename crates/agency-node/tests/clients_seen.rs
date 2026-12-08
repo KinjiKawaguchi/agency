@@ -84,7 +84,7 @@ async fn a_request_that_is_not_admitted_notes_nothing() {
         request
     };
     let status = via_access(None).send().await.unwrap().status();
-    assert_eq!(status, StatusCode::FORBIDDEN, "not signed in");
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "not signed in");
     let wrong_host = reqwest::Client::new()
         .get(format!("{}/api/me", running.url()))
         .header("host", "evil.example")

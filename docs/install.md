@@ -387,7 +387,7 @@ Whatever stands between the browser and the node is your deployment's choice, bu
 
 ### Check that it works
 
-With a token from the provider for the owner, `curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" https://agency.example.com/api/me` prints `200`; without the header, or with another person's token, it prints `403`. The start-up messages for a wrong setting are in "Log lines".
+With a token from the provider for the owner, `curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" https://agency.example.com/api/me` prints `200`; without the header, or with a token the node cannot verify (expired, for another audience), it prints `401`; with another person's token, `403`. The start-up messages for a wrong setting are in "Log lines".
 
 ## Adding a phone or a browser
 

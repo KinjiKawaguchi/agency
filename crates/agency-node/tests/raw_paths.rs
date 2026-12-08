@@ -57,7 +57,7 @@ async fn a_path_with_an_encoded_separator_or_a_dot_segment_is_refused_before_any
     );
     assert_eq!(
         status_of_raw(&alice, "/api/me", None).await,
-        403,
+        401,
         "and still needs a sign-in"
     );
 }

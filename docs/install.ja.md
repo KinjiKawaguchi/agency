@@ -406,7 +406,7 @@ Bypass にするのは、それぞれのパスそのものだけです。`/.well
 
 ### 動くことを確かめる
 
-ノードの管理者についてプロバイダが出したトークンで `curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" https://agency.example.com/api/me` を実行すると `200` が出ます。ヘッダがないとき、またはほかの人のトークンのときは `403` です。設定が正しくないときの起動時のメッセージは「ログの行」にあります。
+ノードの管理者についてプロバイダが出したトークンで `curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" https://agency.example.com/api/me` を実行すると `200` が出ます。ヘッダがないとき、またはノードが確かめられないトークン（期限切れ、別の audience 向け）のときは `401`、ほかの人のトークンのときは `403` です。設定が正しくないときの起動時のメッセージは「ログの行」にあります。
 
 ## 署名に使うスマートフォンやブラウザを追加する
 

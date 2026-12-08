@@ -27,7 +27,9 @@ pub enum RefusalCode {
     /// A weekly budget is above the most the node takes.
     BudgetAboveLimit,
     // 401
-    /// The sign-in was made with a key the sign-in provider does not publish: the person signs in again.
+    /// The request carries no sign-in the node can verify: none, or one that is expired, for another audience or
+    /// issuer, signed by a key the provider does not publish, or whose signature does not match. The person signs in
+    /// again; no 403 is ever answered for a sign-in the node could not verify.
     SignInAgain,
     /// A signed body names as its signer no device the definition lists for its account: a device that was removed, or
     /// one that was never added. Signing in again changes nothing.
