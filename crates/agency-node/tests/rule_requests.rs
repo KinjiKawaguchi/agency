@@ -225,14 +225,14 @@ async fn a_runtime_that_does_not_list_both_ask_and_close_is_never_asked() {
     }
 }
 
-/// A definition that gives the name `rules` to a member (as its id or its account), a seat or an external party takes
-/// the name from the node: nothing is filed under it. Each case checks that the definition still loads, since one that
-/// does not is also taken to name it.
+/// A definition that gives the name `rules` to a member (as its id or its account), a seat, an external party or an
+/// agent takes the name from the node: nothing is filed under it. Each case checks that the definition still loads,
+/// since one that does not is also taken to name it.
 #[tokio::test]
 async fn an_org_that_gives_the_name_rules_to_anyone_is_not_asked() {
     // What each case gives the name to, in the definition's body.
     type Give = fn(&mut Value);
-    let cases: [(&str, Give); 4] = [
+    let cases: [(&str, Give); 5] = [
         ("a member's account", |body| {
             let people = body["people"].as_array_mut().expect("the definition's people");
             let mut named = people[0].clone();
@@ -250,6 +250,13 @@ async fn an_org_that_gives_the_name_rules_to_anyone_is_not_asked() {
         }),
         ("an external party's id", |body| {
             body["externals"] = json!([{ "id": FROM, "label": "Rules", "relays": ["alice"] }]);
+        }),
+        ("an agent's id", |body| {
+            let agent = json!({ "id": FROM, "label": "Rules", "unit": "app" });
+            match body["agents"].as_array_mut() {
+                Some(agents) => agents.push(agent),
+                None => body["agents"] = json!([agent]),
+            }
         }),
     ];
     for (case, give) in cases {
