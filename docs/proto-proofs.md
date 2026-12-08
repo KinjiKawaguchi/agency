@@ -52,6 +52,17 @@ fixed. The succession family has no recovery key, pending recovery, or
 delegations in its body. Unit delegation validation is abstracted as described
 below. These bounds do not cover every possible org.
 
+### The desktop's decisions
+
+`desktop/crates/desktop-decide/src/qualify.rs` holds two harnesses of its own, run as the group `desktop-decide` (through the desktop workspace, `--manifest-path desktop/Cargo.toml`):
+
+| Property | Harness |
+| --- | --- |
+| P2: a key is accepted for signing exactly when its policy says hardware, generated there, not exportable, not archivable, and asks for presence at each use, for every policy | `qualify::proofs::a_key_is_accepted_only_when_hardware_generated_there_not_copyable_and_asking_presence` |
+| P8: the custody an approval carries is never above the one the request asked for (none asked is `file`), for every request | `qualify::proofs::an_approval_never_raises_the_custody_a_request_asked_for` |
+
+Both are over every value of their inputs (`kani::any`), with no loop and no stub: what is assumed is only the code of `qualify` and `approved_custody` as compiled.
+
 ## Assumptions and what is not proved
 
 - **The placing of teams (agency#3525).** The harness proves the decision for one node against a list of origins, with `home_node_origin` replaced by a function that reads a letter as an origin: how an origin is normalized (the host in lower case, the default port left out, nothing looser) is `home_node_origin`'s own, and its tests and the property test `which_versions_arm_is_decided_by_prev_s_team_origins_alone` (`tests/agent_unit_team_origins.rs`) cover it. Which teams are looked at (the ones new or moved, never one left on its node, and the org's nodes taken from `prev` alone) is not in the proof: the same property test draws the origins of `prev` and of the version, spellings and near misses among them, and compares the verdict with the rule, and each line of it is checked by a mutant. The walk over the teams runs on lists, which the verifier does not finish with strings and ids.
@@ -157,14 +168,14 @@ that is too low fails the harness. The bound is also about memory: at 66 the
 second harness of an agent's key needed 21 GB and a 16 GB runner was shut down
 under it; at 10 both need under 2 GB and under a minute.
 
-The proofs run as the jobs `area-proofs-kani / proto-kani (completion)`, `proto-kani (chains)`, `proto-kani (recovery-node)` and `proto-kani (recovery-node-refused)` of `pr.yml` when a change picks the `kani` area (what the
-proofs read: the protocol crate, the workspace's `Cargo.toml` and `Cargo.lock`, `.cargo/config.toml`, their groups, their workflow and the
-actions it uses) or when the pull request is a merge train (`train/...`), and `pr-result` counts them: a proof that fails stops the pull request (agency#2013). The harnesses of a group run in one `cargo kani` on parallel
+The proofs run as the jobs `area-proofs-kani / proto-kani (completion)`, `proto-kani (chains)`, `proto-kani (recovery-node)`, `proto-kani (recovery-node-refused)` and `proto-kani (desktop-decide)` of `pr.yml` when a change picks the `kani` area (what the
+proofs read: the protocol crate, the desktop's crate of decisions and the desktop workspace's manifests, the workspace's `Cargo.toml` and `Cargo.lock`, `.cargo/config.toml`, their groups, their workflow and the
+actions it uses, and a line with `#[kani::proof]` added or removed in any Rust file) or when the pull request is a merge train (`train/...`), and `pr-result` counts them: a proof that fails stops the pull request (agency#2013). The harnesses of a group run in one `cargo kani` on parallel
 threads (`-j 5`, one for each harness of the largest group): the set-up, the install of the verifier and the compile of the crate are paid once for the group, and the job
-lasts as long as its longest harness. `scripts/ci/kani-groups.json` names the harnesses of each group (each a job of the matrix of `proto-kani.yml`,
+lasts as long as its longest harness. `scripts/ci/kani-groups.json` names the crates with harnesses (each with the arguments `cargo kani` builds it with) and the harnesses of each group (each a job of the matrix of `proto-kani.yml`,
 `scripts/test/test_kani_groups.py`). Every job first runs
-`scripts/ci/kani_groups.py check`, which fails unless the groups name exactly the harnesses the crate writes, each once, so a new
-harness is added to a group in the same pull request or the proofs fail; and it fails unless the output of Kani names each
+`scripts/ci/kani_groups.py check`, which fails unless every `#[kani::proof]` the repository tracks is in a crate the file names, and each crate's groups name exactly the harnesses it writes, each once (agency#3701), so a new
+harness, or a new crate with harnesses, is added to a group in the same pull request or the proofs fail; and it fails unless the output of Kani names each
 harness of the group once as checked and says that all of them verified (`kani_groups.py verified`).
 
 Why two groups and not one: all seven harnesses in one job on a hosted 4-CPU runner took 4.8 to 5.0 minutes at the median (5.5 at the 90th percentile; the proof step 169 to 284 s),
