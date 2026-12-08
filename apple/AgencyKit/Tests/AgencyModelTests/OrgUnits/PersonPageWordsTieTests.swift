@@ -31,6 +31,8 @@ struct PersonPageWordsTieTests {
             ("permissions.reads", [], W.Permissions.reads), ("permissions.orgChanges", [], W.Permissions.orgChanges), ("permissions.none", [], W.Permissions.none),
             ("permissions.holdsNoKey", [], W.Permissions.holdsNoKey), ("permissions.ownTeam", [], W.Permissions.ownTeam), ("permissions.addressedToThem", [], W.Permissions.addressedToThem),
             ("permissions.rootKeyHere", [], W.Permissions.rootKeyHere), ("permissions.line", ["決める", "なし"], W.Permissions.line("決める", "なし")),
+            ("recent.title", [], W.Recent.title), ("recent.empty", [], W.Recent.empty), ("recent.noTeam", [], W.Recent.noTeam),
+            ("recent.unread", ["App、Docs"], W.Recent.unread(["App", "Docs"])),
             ("where.title", [], W.Where.title), ("where.main", [], W.Where.main), ("where.also", [], W.Where.also), ("where.head", [], W.Where.head),
             ("held.title", [], W.Held.title),
             ("held.empty", [], W.Held.empty),
@@ -53,10 +55,9 @@ struct PersonPageWordsTieTests {
         ]
     }
 
-    /// What the web's page says that this app's page does not draw yet: the live mark of the section of what they are doing now (it comes with the stream of their recent activity), their recent activity.
+    /// What the web's page says that this app's page does not draw yet: the live mark of the section of what they are doing now.
     private static let notBuilt: Set<String> = [
         "now.live",
-        "recent.title", "recent.empty", "recent.noTeam", "recent.unread",
     ]
 
     @Test("each word the member's page draws is the web's, read from the web's files")

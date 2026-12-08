@@ -35,6 +35,8 @@ struct MemberPageView: View {
     /// The units they are in, each opening that unit's page; `nil` for a member the chart does not have.
     var places: [MemberPlace]?
     var onOpenUnit: (String) -> Void = { _ in }
+    /// What moved under their name in the last hours; `.hidden` says nothing.
+    var recent: MemberRecent.Section = .hidden
 
     var body: some View {
         ScrollView {
@@ -42,6 +44,7 @@ struct MemberPageView: View {
                 Button(Ja.UnitPerson.back(backUnit?.label ?? Ja.OrgUnits.Page.back), action: onBack).font(.subheadline)
                 if let page { head(of: page) } else { missing }
                 if let now { nowSections(now) }
+                recentSection
                 heldSection
                 permissionsSection
                 placesSection
@@ -101,6 +104,36 @@ struct MemberPageView: View {
                     Button(Ja.UnitPerson.Held.backlog(backlog.count, teamLabel(backlog.team))) { onOpenBacklog(backlog) }.font(.subheadline)
                 }
                 if !unread.isEmpty { Text(Ja.UnitPerson.Held.unread(unread)).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+            }
+        }
+    }
+
+    /// What moved under their name: the newest events of the teams that report them. The words stay while the events are read, and only the list is a bar.
+    @ViewBuilder
+    private var recentSection: some View {
+        switch recent {
+        case .hidden:
+            EmptyView()
+        case .noTeam:
+            section(Ja.UnitPerson.Recent.title) { Text(Ja.UnitPerson.Recent.noTeam).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+        case .awaited:
+            section(Ja.UnitPerson.Recent.title) { SkeletonLines(lines: 2) }
+        case .known(let rows, let unread, let isEmpty):
+            section(Ja.UnitPerson.Recent.title) {
+                if isEmpty { Text(Ja.UnitPerson.Recent.empty).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+                ForEach(rows) { recentRow($0) }
+                if !unread.isEmpty { Text(Ja.UnitPerson.Recent.unread(unread)).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+            }
+        }
+    }
+
+    private func recentRow(_ row: MemberRecent.Row) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(JaFormat.clock(row.at)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                if let team = row.team { Text(team).font(.caption).foregroundStyle(.secondary).wrapping() }
+                (Text(row.line.words).fontWeight(row.line.isSummary ? .regular : .semibold) + Text(" ") + Text(row.line.text).foregroundStyle(row.line.isSummary ? Color.primary : .secondary))
+                    .font(.subheadline).wrapping()
             }
         }
     }

@@ -80,6 +80,9 @@ public final class ActivityStreamStore {
     var rememberedCount: Int { feeds.values.flatMap(\.seen).count }
 
     /// One round of every team, at once. Resolves when all have been read. A team the account no longer lists is dropped with its events.
+    /// The teams the store is following (`org/team`): those of the last `refresh(teams:)`. A team asked about that is not among them has not been asked for yet, so that nothing is known of it.
+    public var followed: [String] { feeds.keys.sorted() }
+
     public func refresh(teams: [StreamTeam]) async {
         follow(teams)
         let rounds = Set(teams).map { team in Task { await self.round(team) } }
