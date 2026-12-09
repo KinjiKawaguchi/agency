@@ -21,12 +21,12 @@ const listedBy = async (node: ReturnType<typeof createTestNode>): Promise<Array<
   (await createApiClient((request) => node.handle(request)).devices()).orgs.map((one) => [one.org, one.devices.map((device) => device.label)])
 
 /** The node as a browser sees it, except that this browser is not added in `unsignedIn`, and that the node answers a change for `failIn` with an error. */
-const clientOf = (node: ReturnType<typeof createTestNode>, { unsignedIn, failIn }: { unsignedIn?: string; failIn?: string }) =>
+const clientOf = (node: ReturnType<typeof createTestNode>, { unsignedIn, failIn, failWith = { status: 502, error: 'The root node does not answer.' } }: { unsignedIn?: string; failIn?: string; failWith?: { status: number; error: string } }) =>
   createApiClient(async (request) => {
     const path = new URL(request.url, 'http://mock.local').pathname
     if (path === '/api/devices/changes' && request.method === 'POST' && failIn !== undefined) {
       const signed = (await request.clone().json()) as { body: { org: string } }
-      if (signed.body.org === failIn) return new Response(JSON.stringify({ error: 'The root node does not answer.' }), { status: 502, headers: JSON_HEADERS })
+      if (signed.body.org === failIn) return new Response(JSON.stringify({ error: failWith.error }), { status: failWith.status, headers: JSON_HEADERS })
     }
     const reply = await node.handle(request)
     if (path !== '/api/devices' || request.method !== 'GET' || unsignedIn === undefined) return reply
@@ -124,12 +124,26 @@ describe('renaming one of the account’s devices', () => {
     await nameField(user, 'Work laptop', 'Kitchen tablet')
     await save(user)
     expect(await screen.findByText('Renamed to Kitchen tablet in club.')).toBeInTheDocument()
-    expect(await screen.findByText('Could not rename it in acme: The root node does not answer.')).toBeInTheDocument()
+    expect(await screen.findByText('Could not rename it in acme. The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
     expect(await screen.findByText('It still has its old name in acme.')).toBeInTheDocument()
     expect(await listedBy(node)).toEqual([
       ['acme', ['Browser', 'Work laptop', 'Tablet']],
       ['club', ['Browser', 'Kitchen tablet', 'Tablet']],
     ])
+  })
+
+  it.each([
+    { status: 403, error: 'Not yours.', says: 'Could not rename it in acme. The node does not allow this.' },
+    { status: 404, error: 'No such device.', says: 'Could not rename it in acme. It is no longer there. Open the page again to check.' },
+    { status: 409, error: 'A change of this device is already held.', says: 'Could not rename it in acme. The node did not accept it: “A change of this device is already held.”' },
+  ])('says an org’s failure the way the removal does, by what the node answered ($status), and quotes its reason only for a refusal of the change', async ({ status, error, says }) => {
+    const user = userEvent.setup()
+    const node = inTwoOrgs()
+    renderApp({ path: '/devices', node, client: clientOf(node, { failIn: 'acme', failWith: { status, error } }), enrolled: true })
+    await nameField(user, 'Work laptop', 'Kitchen tablet')
+    await save(user)
+    expect(await screen.findByText(says)).toBeInTheDocument()
+    if (status !== 409) expect(screen.queryByText(new RegExp(error))).not.toBeInTheDocument()
   })
 
   it('keeps saying that the orgs give different names after the screen is read again', async () => {
@@ -212,7 +226,7 @@ describe('renaming one of the account’s devices', () => {
     await waitFor(() => expect(button).toBeEnabled())
     isGone = true
     await user.click(button)
-    expect(await screen.findByText('Could not rename the device: This device is no longer listed.')).toBeInTheDocument()
+    expect(await screen.findByText('Could not rename the device. This device is no longer listed.')).toBeInTheDocument()
   })
 
   it('has nothing to save while the name is the one every org gives already', async () => {
