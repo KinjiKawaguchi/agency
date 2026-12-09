@@ -187,38 +187,67 @@ class Report(unittest.TestCase):
         self.assertEqual(AM.source_of('Sources/X/Y.swift'), 'Sources/X/Y.swift')
 
 
+ONE = {'fileReports': [{'fileName': 'B.swift', 'appliedOperators': [operator('/w/AgencyKit_mutated/Sources/B.swift', 7, 'failed'), operator('/w/AgencyKit_mutated/Sources/B.swift', 9, 'passed', 'changed < to >')]}]}
+
+
+class Combined(unittest.TestCase):
+    def test_the_counts_and_survivors_of_reports_are_added(self) -> None:
+        first, second = AM.summarize(REPORT), AM.summarize(ONE)
+        both = AM.combine([first, second])
+        self.assertEqual((both['mutants'], both['caught'], both['survived']), (7, 2, 2))
+        self.assertEqual(both['otherOutcomes'], {'buildError': 2, 'timeout': 1})
+        self.assertEqual([one['line'] for one in both['survivors']], [55, 9])
+
+    def test_the_other_outcomes_of_reports_are_added_by_name(self) -> None:
+        one = {'mutants': 2, 'caught': 0, 'survived': 0, 'otherOutcomes': {'buildError': 2}, 'survivors': []}
+        two = {'mutants': 3, 'caught': 0, 'survived': 0, 'otherOutcomes': {'buildError': 1, 'timeout': 2}, 'survivors': []}
+        self.assertEqual(AM.combine([one, two])['otherOutcomes'], {'buildError': 3, 'timeout': 2})
+
+    def test_no_report_is_no_mutant(self) -> None:
+        self.assertEqual(AM.combine([]), {'mutants': 0, 'caught': 0, 'survived': 0, 'otherOutcomes': {}, 'survivors': []})
+
+
 class Result(unittest.TestCase):
     PLAN = AM.Plan(['Sources/A.swift', 'Sources/B.swift'], ['ATests', 'BTests'], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'}])
 
     def test_a_run_that_ended_names_its_files_and_counts(self) -> None:
-        result = AM.result_of(self.PLAN, REPORT, 150, False, None)
+        result = AM.result_of(self.PLAN, {'Sources/A.swift': REPORT, 'Sources/B.swift': ONE}, [], 150, False, None)
         self.assertEqual(result['judged'], ['Sources/A.swift', 'Sources/B.swift'])
         self.assertEqual(result['suites'], ['ATests', 'BTests'])
         self.assertEqual(result['notJudged'], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'}])
-        self.assertEqual((result['mutants'], result['caught'], result['survived'], result['seconds'], result['limitReached'], result['error']), (5, 1, 1, 150, False, None))
-        self.assertEqual(result['survivors'][0]['line'], 55)
+        self.assertEqual((result['mutants'], result['caught'], result['survived'], result['seconds'], result['limitReached'], result['error']), (7, 2, 2, 150, False, None))
+        self.assertEqual([one['line'] for one in result['survivors']], [55, 9])
 
-    def test_a_run_that_hit_the_limit_names_every_judged_file_as_not_judged(self) -> None:
-        result = AM.result_of(self.PLAN, None, 900, True, 'the time limit was reached')
+    def test_a_run_that_hit_the_limit_keeps_the_verdict_of_each_file_that_ended_and_names_the_others(self) -> None:
+        later = [{'file': 'Sources/B.swift', 'reason': 'the time limit was reached'}]
+        result = AM.result_of(self.PLAN, {'Sources/A.swift': REPORT}, later, 900, True, 'the time limit was reached')
+        self.assertEqual(result['judged'], ['Sources/A.swift'])
+        self.assertEqual(result['notJudged'], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'}, *later])
+        self.assertEqual((result['mutants'], result['caught'], result['survived'], result['limitReached']), (5, 1, 1, True))
+
+    def test_a_run_that_ended_no_file_has_no_counts(self) -> None:
+        result = AM.result_of(self.PLAN, {}, [{'file': 'Sources/A.swift', 'reason': 'the time limit was reached'}, {'file': 'Sources/B.swift', 'reason': 'the time limit was reached'}], 900, True, 'x')
         self.assertEqual(result['judged'], [])
-        self.assertEqual(result['notJudged'], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'},
-                                               {'file': 'Sources/A.swift', 'reason': 'the time limit was reached'}, {'file': 'Sources/B.swift', 'reason': 'the time limit was reached'}])
-        self.assertEqual((result['mutants'], result['caught'], result['survived'], result['otherOutcomes'], result['survivors'], result['limitReached']), (0, 0, 0, {}, [], True))
+        self.assertEqual((result['mutants'], result['caught'], result['survived'], result['otherOutcomes'], result['survivors']), (0, 0, 0, {}, []))
+
+    def test_the_judged_files_are_in_the_order_of_the_plan(self) -> None:
+        result = AM.result_of(self.PLAN, {'Sources/B.swift': ONE, 'Sources/A.swift': REPORT}, [], 1, False, None)
+        self.assertEqual(result['judged'], ['Sources/A.swift', 'Sources/B.swift'])
 
     def test_a_run_with_no_report_that_did_not_hit_the_limit_does_not_name_the_limit(self) -> None:
-        result = AM.result_of(self.PLAN, None, 12, False, 'Muter exited with 3 and wrote no report')
+        result = AM.result_of(self.PLAN, {}, [{'file': 'Sources/A.swift', 'reason': 'Muter exited with 3 and wrote no report'}], 12, False, 'Muter exited with 3 and wrote no report')
         self.assertEqual(result['judged'], [])
-        self.assertEqual([one['file'] for one in result['notJudged']], ['Sources/C.swift'])
+        self.assertEqual([one['file'] for one in result['notJudged']], ['Sources/C.swift', 'Sources/A.swift'])
         self.assertEqual((result['limitReached'], result['error']), (False, 'Muter exited with 3 and wrote no report'))
 
     def test_the_input_plan_is_not_changed(self) -> None:
-        AM.result_of(self.PLAN, None, 1, True, 'x')
+        AM.result_of(self.PLAN, {}, [{'file': 'Sources/A.swift', 'reason': 'x'}], 1, True, 'x')
         self.assertEqual(len(self.PLAN.not_judged), 1)
 
 
 class Summary(unittest.TestCase):
     def test_the_summary_says_the_counts_the_survivors_and_what_was_left_out(self) -> None:
-        text = AM.render(AM.result_of(Result.PLAN, REPORT, 150, False, None))
+        text = AM.render(AM.result_of(Result.PLAN, {'Sources/A.swift': REPORT, 'Sources/B.swift': {}}, [], 150, False, None))
         self.assertIn('2 files judged by `ATests|BTests`: 5 mutants, 1 caught, 1 survived, 2 buildError, 1 timeout, in 150 s.', text)
         self.assertIn('Mutants no test caught:', text)
         self.assertIn('- `Sources/AgencyModel/Funding/WindowForecast.swift:55` changed == to !=', text)
@@ -228,17 +257,25 @@ class Summary(unittest.TestCase):
         self.assertIn('does not change a constant or the edge of a range', text)
 
     def test_a_run_with_no_survivor_and_nothing_left_out_has_neither_list(self) -> None:
-        result = AM.result_of(AM.Plan(['Sources/A.swift'], ['ATests'], []), {'fileReports': [{'appliedOperators': [operator(COPY, 1, 'failed')]}]}, 9, False, None)
+        result = AM.result_of(AM.Plan(['Sources/A.swift'], ['ATests'], []), {'Sources/A.swift': {'fileReports': [{'appliedOperators': [operator(COPY, 1, 'failed')]}]}}, [], 9, False, None)
         text = AM.render(result)
         self.assertIn('1 files judged by `ATests`: 1 mutants, 1 caught, 0 survived, in 9 s.', text)
         self.assertNotIn('Mutants no test caught', text)
         self.assertNotIn('Not judged', text)
 
-    def test_a_run_that_did_not_end_says_so_and_has_no_counts_line(self) -> None:
-        text = AM.render(AM.result_of(Result.PLAN, None, 900, True, 'the time limit was reached'))
+    def test_a_run_that_did_not_end_says_so_and_has_no_counts_line_when_no_file_ended(self) -> None:
+        text = AM.render(AM.result_of(Result.PLAN, {}, [{'file': 'Sources/A.swift', 'reason': 'the time limit was reached'}], 900, True, 'the time limit was reached'))
         self.assertIn('The run did not end: the time limit was reached', text)
         self.assertNotIn('files judged by', text)
         self.assertIn('- `Sources/A.swift`: the time limit was reached', text)
+
+    def test_a_run_that_hit_the_limit_says_the_verdicts_of_the_files_that_ended_and_names_the_others(self) -> None:
+        later = [{'file': 'Sources/B.swift', 'reason': 'the time limit was reached'}]
+        text = AM.render(AM.result_of(Result.PLAN, {'Sources/A.swift': REPORT}, later, 900, True, 'the time limit was reached'))
+        self.assertIn('The run did not end: the time limit was reached', text)
+        self.assertIn('1 files judged by `ATests|BTests`: 5 mutants, 1 caught, 1 survived', text)
+        self.assertIn('- `Sources/AgencyModel/Funding/WindowForecast.swift:55` changed == to !=', text)
+        self.assertIn('- `Sources/B.swift`: the time limit was reached', text)
 
 
 VIEWS = """struct Screen {
@@ -371,10 +408,10 @@ class Views(unittest.TestCase):
             self.assertEqual(path.read_text(), VIEWS)
 
     def test_the_summary_names_the_views_left_out_of_each_file(self) -> None:
-        result = AM.result_of(AM.Plan(['Sources/A.swift'], ['ATests'], []), {'fileReports': []}, 5, False, None, {'Sources/B.swift': 3, 'Sources/A.swift': 1})
+        result = AM.result_of(AM.Plan(['Sources/A.swift'], ['ATests'], []), {'Sources/A.swift': {'fileReports': []}}, [], 5, False, None, {'Sources/B.swift': 3, 'Sources/A.swift': 1})
         self.assertEqual(result['viewsLeftOut'], [{'file': 'Sources/A.swift', 'functions': 1}, {'file': 'Sources/B.swift', 'functions': 3}])
         self.assertIn('Left out of the mutation (a function that returns `some View`: Muter cannot build a mutant of one):\n\n- `Sources/A.swift`: 1\n- `Sources/B.swift`: 3', AM.render(result))
-        self.assertNotIn('Left out of the mutation', AM.render(AM.result_of(AM.Plan(['Sources/A.swift'], ['ATests'], []), {'fileReports': []}, 5, False, None)))
+        self.assertNotIn('Left out of the mutation', AM.render(AM.result_of(AM.Plan(['Sources/A.swift'], ['ATests'], []), {'Sources/A.swift': {'fileReports': []}}, [], 5, False, None)))
 
 def git(repo: Path, *args: str) -> None:
     subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', *args], check=True, capture_output=True)
@@ -486,6 +523,8 @@ class Running(unittest.TestCase):
 FAKE = """#!/bin/sh
 # a stand-in for Muter: it records its arguments and the configuration it was given, and writes the report it is told to
 printf '%s\\n' "$@" > "$(dirname "$0")/arguments"
+printf '%s\\n' "$*" >> "$(dirname "$0")/calls"
+all="$*"
 while [ $# -gt 0 ]; do case "$1" in -c) cat "$2" > "$(dirname "$0")/configuration";; --output) cp "$(dirname "$0")/report.json" "$2" 2>/dev/null;; esac; shift; done
 exit "$(cat "$(dirname "$0")/exit-code" 2>/dev/null || echo 0)"
 """
@@ -546,22 +585,103 @@ class Commands(Repository):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.call('plan', '--repo', str(self.repo), '--base', 'a', '--out', str(self.repo / 'plan.json'))
 
-    def test_a_run_gives_muter_the_files_the_filter_and_the_report_to_write(self) -> None:
+    def test_a_run_gives_muter_each_file_in_its_own_run_with_the_filter_and_its_own_report_to_write(self) -> None:
         muter = self.fake_muter(REPORT)
         plan = self.plan_file(['Sources/A.swift', 'Sources/B.swift'], ['ATests', 'BTests'])
         out_file = self.repo / 'out' / 'result.json'
         out_file.parent.mkdir()
         code, text = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(out_file))
         self.assertEqual(code, 0)
-        arguments = (muter.parent / 'arguments').read_text().split('\n')
-        self.assertEqual(arguments[:5], ['run', '--skip-update-check', '--skip-coverage', '-c', str(out_file.parent.resolve() / 'muter.conf.yml')])
-        # Muter's option takes one value: each file has the flag before it, as in `--files-to-mutate a --files-to-mutate b` (two values after one flag are an unexpected argument, exit 64).
-        self.assertEqual(arguments[5:9], ['--files-to-mutate', 'Sources/A.swift', '--files-to-mutate', 'Sources/B.swift'])
-        self.assertEqual(arguments[9:13], ['--format', 'json', '--output', str(out_file.parent.resolve() / 'muter-report.json')])
+        work = out_file.parent.resolve()
+        calls = (muter.parent / 'calls').read_text().splitlines()
+        self.assertEqual(calls, [
+            f'run --skip-update-check --skip-coverage -c {work / "muter.conf.yml"} --files-to-mutate Sources/A.swift --format json --output {work / "muter-report-0.json"}',
+            f'run --skip-update-check --skip-coverage -c {work / "muter.conf.yml"} --files-to-mutate Sources/B.swift --format json --output {work / "muter-report-1.json"}'])
         self.assertEqual((muter.parent / 'configuration').read_text(), AM.muter_config(['ATests', 'BTests']))
         result = json.loads(out_file.read_text())
-        self.assertEqual((result['mutants'], result['caught'], result['survived'], result['error']), (5, 1, 1, None))
-        self.assertIn('1 survived', text)
+        self.assertEqual(result['judged'], ['Sources/A.swift', 'Sources/B.swift'])
+        self.assertEqual((result['mutants'], result['caught'], result['survived'], result['error']), (10, 2, 2, None))
+        self.assertIn('2 survived', text)
+
+    def test_a_run_that_hits_the_limit_on_a_later_file_keeps_the_verdicts_of_the_files_before_it(self) -> None:
+        script = FAKE.replace('while [ $# -gt 0 ]', 'case "$*" in *Sources/B.swift*) sleep 30;; esac\nwhile [ $# -gt 0 ]', 1)
+        muter = self.fake_muter(REPORT, script=script)
+        plan = self.plan_file(['Sources/A.swift', 'Sources/B.swift', 'Sources/C.swift'], ['ATests'])
+        code, text = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--limit', '2', '--out', str(self.repo / 'result.json'))
+        self.assertEqual(code, 0)
+        result = json.loads((self.repo / 'result.json').read_text())
+        self.assertEqual((result['limitReached'], result['judged'], result['error']), (True, ['Sources/A.swift'], 'the time limit was reached'))
+        self.assertEqual(result['notJudged'], [{'file': 'Sources/B.swift', 'reason': 'the time limit was reached'}, {'file': 'Sources/C.swift', 'reason': 'the time limit was reached'}])
+        self.assertEqual((result['mutants'], result['survived']), (5, 1))
+        self.assertEqual(len((muter.parent / 'calls').read_text().splitlines()), 2, 'the file after the one that hit the limit was not started')
+        self.assertIn('1 files judged by `ATests`: 5 mutants', text)
+        self.assertIn('- `Sources/C.swift`: the time limit was reached', text)
+
+    def test_the_smallest_file_is_run_first_and_the_ones_after_the_limit_are_the_larger(self) -> None:
+        script = FAKE.replace('while [ $# -gt 0 ]', 'case "$*" in *Sources/Small.swift*) ;; *) sleep 30;; esac\nwhile [ $# -gt 0 ]', 1)
+        muter = self.fake_muter(REPORT, script=script)
+        plan = self.plan_file(['Sources/Big.swift', 'Sources/Small.swift', 'Sources/Medium.swift'], ['ATests'])
+        (self.repo / AM.PACKAGE / 'Sources').mkdir()
+        for name, size in (('Big', 300), ('Small', 10), ('Medium', 100)):
+            (self.repo / AM.PACKAGE / 'Sources' / f'{name}.swift').write_text('x' * size)
+        self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--limit', '2', '--out', str(self.repo / 'result.json'))
+        result = json.loads((self.repo / 'result.json').read_text())
+        self.assertEqual(result['judged'], ['Sources/Small.swift'])
+        self.assertEqual([one['file'] for one in result['notJudged']], ['Sources/Medium.swift', 'Sources/Big.swift'])
+        self.assertEqual([line.split('--files-to-mutate ')[1].split(' ')[0] for line in (muter.parent / 'calls').read_text().splitlines()], ['Sources/Small.swift', 'Sources/Medium.swift'])
+
+    def test_a_file_that_is_not_there_is_of_no_size_and_runs_before_one_that_has_a_byte(self) -> None:
+        muter = self.fake_muter(REPORT)
+        plan = self.plan_file(['Sources/A.swift', 'Sources/Z.swift'], ['ATests'])
+        (self.repo / AM.PACKAGE / 'Sources').mkdir()
+        (self.repo / AM.PACKAGE / 'Sources' / 'A.swift').write_text('x')
+        self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(self.repo / 'result.json'))
+        self.assertEqual([line.split('--files-to-mutate ')[1].split(' ')[0] for line in (muter.parent / 'calls').read_text().splitlines()], ['Sources/Z.swift', 'Sources/A.swift'])
+
+    def test_files_of_one_size_are_run_in_the_order_of_their_names(self) -> None:
+        muter = self.fake_muter(REPORT)
+        plan = self.plan_file(['Sources/B.swift', 'Sources/A.swift'], ['ATests'])
+        (self.repo / AM.PACKAGE / 'Sources').mkdir()
+        for name in ('A', 'B'):
+            (self.repo / AM.PACKAGE / 'Sources' / f'{name}.swift').write_text('x')
+        self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(self.repo / 'result.json'))
+        self.assertEqual([line.split('--files-to-mutate ')[1].split(' ')[0] for line in (muter.parent / 'calls').read_text().splitlines()], ['Sources/A.swift', 'Sources/B.swift'])
+
+    def test_a_file_is_not_started_when_no_time_is_left(self) -> None:
+        muter = self.fake_muter(REPORT)
+        plan = self.plan_file(['Sources/A.swift', 'Sources/B.swift'], ['ATests'])
+        self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--limit', '0', '--out', str(self.repo / 'result.json'))
+        result = json.loads((self.repo / 'result.json').read_text())
+        self.assertEqual((result['limitReached'], result['judged'], [one['file'] for one in result['notJudged']]), (True, [], ['Sources/A.swift', 'Sources/B.swift']))
+        self.assertFalse((muter.parent / 'calls').exists())
+
+    def test_each_file_is_given_the_time_that_is_left_of_the_limit(self) -> None:
+        script = FAKE.replace('while [ $# -gt 0 ]', 'sleep 1.2\nwhile [ $# -gt 0 ]', 1)
+        muter = self.fake_muter(REPORT, script=script)
+        plan = self.plan_file(['Sources/A.swift', 'Sources/B.swift'], ['ATests'])
+        self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--limit', '2', '--out', str(self.repo / 'result.json'))
+        result = json.loads((self.repo / 'result.json').read_text())
+        self.assertEqual((result['judged'], result['limitReached']), (['Sources/A.swift'], True), 'a second file of 1.2 s is not given a whole limit of 2 s again')
+
+    def test_a_file_whose_run_wrote_no_report_is_named_and_the_others_are_judged(self) -> None:
+        script = FAKE.replace('exit "$(cat', 'case "$all" in *Sources/B.swift*) exit 3;; esac\nexit "$(cat', 1)
+        script = script.replace('cp "$(dirname "$0")/report.json" "$2" 2>/dev/null', 'case "$all" in *Sources/B.swift*) ;; *) cp "$(dirname "$0")/report.json" "$2";; esac')
+        muter = self.fake_muter(REPORT, script=script)
+        plan = self.plan_file(['Sources/A.swift', 'Sources/B.swift', 'Sources/C.swift'], ['ATests'])
+        code, text = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(self.repo / 'result.json'))
+        self.assertEqual(code, 1)
+        result = json.loads((self.repo / 'result.json').read_text())
+        self.assertEqual((result['judged'], result['limitReached'], result['error']), (['Sources/A.swift', 'Sources/C.swift'], False, 'Muter exited with 3 and wrote no report'))
+        self.assertEqual(result['notJudged'], [{'file': 'Sources/B.swift', 'reason': 'Muter exited with 3 and wrote no report'}])
+        self.assertIn('- `Sources/B.swift`: Muter exited with 3 and wrote no report', text)
+
+    def test_a_report_left_by_an_earlier_run_is_not_taken_for_the_verdict_of_a_file(self) -> None:
+        muter = self.fake_muter(None, code=3)
+        plan = self.plan_file(['Sources/A.swift'], ['ATests'])
+        (self.repo / 'muter-report-0.json').write_text(json.dumps(REPORT))
+        code, _ = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(self.repo / 'result.json'))
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads((self.repo / 'result.json').read_text())['judged'], [])
 
     def test_a_run_with_no_file_to_judge_does_not_start_muter_and_names_what_was_left_out(self) -> None:
         plan = self.plan_file([], [], [{'file': 'Sources/C.swift', 'reason': 'no suite named CTests'}])
