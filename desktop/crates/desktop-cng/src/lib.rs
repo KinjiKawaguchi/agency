@@ -1,5 +1,5 @@
 //! The Windows key provider of the desktop app: a P-256 key of the TPM-backed platform provider of CNG, asked for
-//! the person's presence on every signature, behind the `Provider` port of `desktop-decide`.
+//! the person's presence on every signature, behind the `KeyStore` port of `desktop-decide`: its keys are `RawKey`s, and the app signs only with a `DeviceKey` made of one.
 //!
 //! What the provider answers about the key (its implementation type, its export policy, its UI policy) is read from
 //! the key, never assumed, so `desktop-decide` decides on facts. Whether CNG really asks for a fresh presence check

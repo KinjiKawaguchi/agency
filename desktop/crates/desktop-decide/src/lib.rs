@@ -18,10 +18,11 @@ mod provider;
 mod qualification;
 mod qualify;
 mod request;
+mod store_checks;
 
 pub use complete::{NoDocument, complete, low_s};
 pub use deciding::{Deciding, Notice, SendFailure, Stage};
-pub use keys::{AlreadyKept, KeyBook, KeyRecord, KeyScope};
+pub use keys::{AlreadyKept, KeyBook, KeyRecord, KeyScope, is_device_reference};
 pub use lifetime::{
     DeviceKey, HeldKey, KeyStore, ProviderFacts, StoreFailure, Unavailable, make_device_key,
     open_device_key,
@@ -30,9 +31,10 @@ pub use message::{
     MessageTarget, PreparedMessage, complete_message, message_body, prepare_message,
 };
 pub use prepare::{NotPrepared, Prepared, prepare};
-pub use provider::{Outcome, Provider, SignRequest};
+pub use provider::{Outcome, Provider, RawKey, SignRequest};
 pub use qualification::{
     Check, Finding, KeyUnderTest, Record, Verdict, Versions, run as run_qualification, write_record,
 };
 pub use qualify::{KeyPolicy, ProviderKind, Qualified, Refusal, approved_custody, qualify};
 pub use request::{Confirmation, Decidable, Draft, ExplanationKey, SendKind, Signer};
+pub use store_checks::run as run_store_checks;

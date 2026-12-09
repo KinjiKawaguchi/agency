@@ -43,7 +43,17 @@ pub enum Outcome {
     KeyInvalidated,
 }
 
-/// A key provider that asks the person for each signature (the platform adapter), or a fake in tests.
+/// A key provider that asks the person for each signature (the platform adapter), or a fake in tests. What the app
+/// signs with is a `Provider`, and the keys that are one are few and listed (`tests/provider_impls.rs`): `DeviceKey`,
+/// which is made only from a key that `qualify` accepted, the qualification run's own key, the capture build's
+/// throwaway key, and the fakes of tests.
 pub trait Provider {
     fn sign(&mut self, request: &SignRequest) -> Outcome;
+}
+
+/// A key as the platform holds it, which signs when asked and has not been accepted by anything. The key stores' keys
+/// are of this and not of `Provider`, so that no code that takes a `Provider` can be handed one: `DeviceKey` is the
+/// `Provider` made of one, and only `qualify` makes a `DeviceKey`.
+pub trait RawKey {
+    fn sign_raw(&mut self, request: &SignRequest) -> Outcome;
 }
