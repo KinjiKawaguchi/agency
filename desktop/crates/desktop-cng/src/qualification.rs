@@ -6,7 +6,9 @@
 //! the person's own: they are told to cancel the next prompt.
 use crate::key::{CngKey, NotCreated};
 use agency_proto::PublicKey;
-use desktop_decide::{KeyPolicy, KeyUnderTest, Outcome, Provider, SignRequest, Versions};
+use desktop_decide::{
+    KeyPolicy, KeyUnderTest, Outcome, Provider, SignRequest, Versions, is_device_reference,
+};
 
 /// The person who runs the qualification: told what to do, and asked what they saw.
 pub trait Operator {
@@ -22,8 +24,15 @@ pub struct Qualifying<O: Operator> {
 }
 
 impl<O: Operator> Qualifying<O> {
-    /// Makes the key `name` in the platform provider.
+    /// Makes the key `name` in the platform provider, replacing one of that name. A name of the form a device key's
+    /// reference has is refused with no status, because the key under it may be a person's.
     pub fn create(name: &str, operator: O) -> Result<Self, NotCreated> {
+        if is_device_reference(name) {
+            return Err(NotCreated {
+                step: "refuse a name that a device key may have",
+                status: 0,
+            });
+        }
         Ok(Self {
             key: CngKey::create(name)?,
             operator,

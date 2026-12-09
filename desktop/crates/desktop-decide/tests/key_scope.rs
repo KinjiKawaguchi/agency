@@ -2,7 +2,7 @@
 //! under another, and a missing key is never answered with a different one.
 mod support;
 
-use desktop_decide::{AlreadyKept, KeyBook, KeyRecord, KeyScope};
+use desktop_decide::{AlreadyKept, KeyBook, KeyRecord, KeyScope, is_device_reference};
 use proptest::prelude::*;
 use support::{id, public, signing_key};
 
@@ -131,4 +131,23 @@ fn a_record_holds_only_the_reference_and_the_public_key() {
     assert_eq!(kept.reference(), "provider-ref-5");
     assert_eq!(kept.public(), &public(&signing_key(5)));
     assert!(kept.is_generated_in_provider());
+}
+
+#[test]
+fn a_name_of_the_form_of_a_reference_is_known_in_any_case_and_no_other_is() {
+    let reference = KeyScope::new("http://node.example", id("alice")).reference();
+    assert!(is_device_reference(&reference));
+    assert!(is_device_reference(&reference.to_uppercase()));
+    assert!(is_device_reference("Agency-Desktop-anything"));
+    // KELVIN SIGN lowercases to the letter k of `desktop`.
+    assert!(is_device_reference("agency-des\u{212a}top-0"));
+    for other in [
+        "",
+        "AgencyDesktopQualification",
+        "agency-desktop",
+        "agency_desktop-0",
+        "xagency-desktop-0",
+    ] {
+        assert!(!is_device_reference(other), "{other}");
+    }
 }

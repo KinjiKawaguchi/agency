@@ -124,12 +124,13 @@ The record holds:
 - `public_key`: the device key's public part, as the protocol writes it.
 - `checks`: one entry for each check, with its `check` name and a `result` of `passed`, `failed` (with a `detail` saying what the provider did) or `not-run` (an earlier check it depends on failed).
 
-The checks are `policy-accepted` (the policy facts above, through `qualify`), `private-export-refused`, `two-signatures-verify`, `each-signature-asked-presence`, `cancellation-makes-no-signature`, `silent-attempt-makes-no-signature`, `reopened-key-signs` and `key-loss-is-reported`.
+The checks are `policy-accepted` (the policy facts above, through `qualify`), `private-export-refused`, `two-signatures-verify`, `each-signature-asked-presence`, `cancellation-makes-no-signature`, `silent-attempt-makes-no-signature`, `reopened-key-signs` and `key-loss-is-reported`, then the key store's checks, which use the app's own steps and a name of their own, with no prompt: `store-opens-nothing-for-a-missing-name`, `store-makes-a-key-that-qualifies`, `store-reopens-the-same-key`, `store-never-replaces-a-key` and `store-deletes-the-key`.
 A provider is reported as qualified on a machine only when every check passed; a record with a failed or `not-run` check qualifies nothing.
 The record never holds a private scalar, a PIN or an authentication secret, because the run never receives one.
 
 On Windows the run is `cargo run -p desktop-cng --bin qualify -- record.json` (from the `desktop` folder), which makes a key in the platform crypto provider of CNG, reads its implementation type, export policy and UI policy from the key, and asks the person at the keyboard to cancel one prompt and to say, after each signature, whether Windows asked them to confirm it: CNG does not report that itself.
 The key is made with no export or archiving and with the UI policy that forces the highest protection; neither is taken on trust, the run reads both back.
+The run then makes a key under a name of its own through the app's key store, opens it again, tries to make one over it, and deletes it, and records what the machine answered. A key already under that name is left alone and the checks say so. The run's own key is made under a name that no device key can have (`agency-desktop-…` in any case is refused).
 
 No hardware test or mutant has been run for this documentation change.
 Review must settle the hardware-only choice and the per-operation presence contract; platform qualification then determines which signing adapters can ship.
