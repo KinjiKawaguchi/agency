@@ -198,16 +198,16 @@ the set-up, the install and the compile of the crate, whatever it proves (the la
 | `completion_requires_a_valid_signature` | 14 s | 5 s | 19 s |
 
 `a_units_key_changes_no_field_of_the_root` and the two expiry harnesses are not in that measurement. They are in
-`completion`, which then holds five: alone on a freccia core the first took 103 to 115 s of solver, and each expiry
+`completion`, which then holds five: alone on one core the first took 103 to 115 s of solver, and each expiry
 harness under a second, so the job is still as long as `completion_requires_a_valid_signature`.
 
 The build of the crate's dependencies under Kani (`target/kani`, one entry for each week) is kept in a cache that only a run of
 main saves (`.github/actions/cache-on-main`); a job restores it and compiles the crate itself, so that it builds only what the
 cache lacks. Main runs the proofs after every push, which saves it, and by hand
 (`gh workflow run proto-kani.yml --ref main`) to renew it, since GitHub drops an entry after seven days without a read. The
-verifier is installed in every job and not cached: in twelve runs on the thalys runners restoring its 378 MB entry took 17 to 51 s
+verifier is installed in every job and not cached: in twelve runs restoring its 378 MB entry took 17 to 51 s
 (24 s the median, 27 s the mean), against 30 to 34 s to install it, a gain too small and too uneven for an entry of that size
-in a repository's 10 GB of caches (on freccia a job installs it in 15 to 27 s, and does not restore the cache). A new version of
+in a repository's 10 GB of caches. A new version of
 the verifier is a change of `KANI_VERSION` and `KANI_TOOLCHAIN` in `proto-kani.yml` (the toolchain is the name `cargo kani setup`
 prints when it installs it).
 

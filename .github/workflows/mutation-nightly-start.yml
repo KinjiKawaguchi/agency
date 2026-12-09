@@ -1,8 +1,7 @@
 name: mutation-nightly-start
 
-# Starts mutation-nightly.yml. The nightly run is on the lab runners, which run only what `push`, `merge_group`, `pull_request` or `workflow_dispatch`
-# starts (docs/ci-runners.md), so it is started the way a person would start it by hand. A timer on the build machine dispatches this workflow at
-# 03:00 JST (18:00 UTC): GitHub starts `schedule` events of this repository hours after their time, which would put the run's ten hours into the day.
+# Starts mutation-nightly.yml, the way a person would start it by hand. A timer on the build machine dispatches this workflow at
+# 03:00 JST (18:00 UTC): GitHub starts `schedule` events of this repository hours after their time, which would put the run's hours into the day.
 
 on:
   workflow_dispatch:

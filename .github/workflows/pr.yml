@@ -46,7 +46,7 @@ jobs:
   # It is no area: pr-result judges it as one of its jobs, and the push to main runs it with the other tests of the scripts (area-repo).
   cross-area-reads:
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,7 +57,7 @@ jobs:
 
   changes:
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       repo: ${{ steps.pick.outputs.repo }}
@@ -215,9 +215,9 @@ jobs:
   pr-result:
     needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla, area-proofs-tla-rules, area-mutation-python]
     if: always()
-    # A run that judges takes seconds and goes to the small slots. The run of a plain edit of the title or body only waits, for as long as the run it follows lasts
-    # (up to three hours, below), so it stays on a hosted runner: it must not hold one of the few small slots for that long (agency#2222, docs/ci-runners.md).
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event.action == 'edited' && !github.event.changes.base) && 'freccia-small' || 'ubuntu-latest' }}
+    # A run that judges takes seconds. The run of a plain edit of the title or body only waits, for as long as the run it follows lasts (up to three hours, below;
+    # agency#2222).
+    runs-on: ubuntu-latest
     # An edit waits for the run it follows, up to pr_result.py WAIT_SECONDS (three hours: the Apple jobs of a run allow 30 to 40 minutes each), and then says what
     # it saw; the job outlasts it (scripts/test/test_edit_waits.py).
     timeout-minutes: 200
@@ -310,7 +310,7 @@ jobs:
   # A pull request of Renovate whose judged job fails in the same step on two pushes in a row is red for its own change (a bump that needs a change in this
   # repository): Renovate rebases the branch it merges itself whenever main moves, and would run every picked area again every few minutes. This labels it
   # `stop-updating` (renovate.json: stopUpdatingLabel) and comments what failed, once main is not red (scripts/ci/renovate_stop.py; agency#2540). It writes
-  # to the pull request, so it is not one of the jobs that may run on the runners on freccia (docs/ci-runners.md), and it runs the default branch's script
+  # to the pull request, which no check above may, and it runs the default branch's script
   # as pr-result does. It runs after pr-result and changes none of its result.
   renovate-stop:
     needs: pr-result
