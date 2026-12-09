@@ -41,6 +41,9 @@ pub struct AgentJoin {
     /// the agent's id as its name and no `talkWith`, so that no message and no conversation can name it. Only as many
     /// as fit under `limits::PEOPLE` with the participants of the view, in the order of the agents' ids.
     pub absent: Vec<PersonStatus>,
+    /// The names that an entry in the team's reach gives to an agent and `person_parties` gives to a person: one
+    /// participant is one party, so the reader says neither pair (`said`, `without_clashing`).
+    pub clashing: BTreeSet<String>,
 }
 
 /// The join of the participants of `team`'s view to the agents of the org (RED-80).
@@ -107,6 +110,11 @@ pub fn join_agents(
             });
         }
     }
+    let clashing: BTreeSet<String> = parties
+        .iter()
+        .filter(|party| persons.contains(party.name.as_str()))
+        .map(|party| party.name.clone())
+        .collect();
     parties.sort_by(|a, b| (&a.name, &a.id).cmp(&(&b.name, &b.id)));
     parties.truncate(limits::PEOPLE);
     // The names a participant added here must not take: a client keys a participant by its name.
@@ -134,14 +142,24 @@ pub fn join_agents(
     AgentJoin {
         parties,
         absent: not_running.into_iter().map(away).collect(),
+        clashing,
     }
 }
 
 impl AgentJoin {
-    /// What the reader says of `parties` (`unshared`): no agent two participants name and no participant that names
-    /// two agents. The conversation list reads the join through it too, so that it and the chart agree.
+    /// What the reader says of `parties` (`unshared`): no agent two participants name, no participant that names two
+    /// agents, and no participant that `person_parties` also names. The conversation list reads the join through it too, so that it and the chart agree.
     pub fn said(&self) -> Vec<AgentParty> {
-        unshared(self.parties.clone())
+        let mut said = unshared(self.parties.clone());
+        said.retain(|party| !self.clashing.contains(&party.name));
+        said
+    }
+
+    /// `persons` without the participants that an entry also gives to an agent: neither is said.
+    pub fn without_clashing(&self, persons: Vec<PersonParty>) -> Vec<PersonParty> {
+        let mut said = persons;
+        said.retain(|party| !self.clashing.contains(&party.name));
+        said
     }
 
     /// What `said` says, and the party of each participant of `absent` (its own id for the name), at most `limits::PEOPLE`, ordered by name: what the reader's

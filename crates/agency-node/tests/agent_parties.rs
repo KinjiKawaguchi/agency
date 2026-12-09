@@ -399,6 +399,44 @@ async fn a_person_a_team_node_names_that_this_node_does_not_put_in_the_team_keep
     );
 }
 
+#[tokio::test]
+async fn a_name_that_a_team_node_gives_to_an_agent_and_to_a_person_is_said_of_neither() {
+    let (alice, memory, _) = ready().await;
+    memory.lock().unwrap().people = vec![agent("swe-1")];
+    let mut view: Value =
+        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
+    view["team"] = json!("web");
+    let answer = json!({
+        "view": view,
+        "mayMessage": true,
+        "takesCustody": ["hardware"],
+        "agentParties": [{ "name": "lead", "id": "web-lead" }],
+        "personParties": [{ "name": "lead", "id": "alice" }],
+    });
+    let node = answering(answer.to_string()).await;
+    common::talk::place_web_at(&alice, &node);
+    common::put_org_in_units(
+        &alice,
+        json!([
+            { "id": "product", "label": "Product", "head": "alice" },
+            { "id": "web", "label": "Web", "parent": "product", "team": { "node": node } },
+        ]),
+        json!([{ "id": "web-lead", "label": "Web lead", "unit": "web" }]),
+        &[("alice", "web")],
+        "product",
+    );
+    refresh(&alice.node).await.unwrap();
+    let snapshot = snapshot(&alice, "web").await;
+    assert!(
+        snapshot.get("agentParties").is_none(),
+        "lead is an agent's and a person's: neither is said: {snapshot}"
+    );
+    assert!(
+        snapshot.get("personParties").is_none(),
+        "lead is an agent's and a person's: neither is said: {snapshot}"
+    );
+}
+
 /// Alice's kept version of the org with one more agent, `id` in the unit `unit`.
 fn with_agent(running: &Running, alice: &Running, agent_id: &str, unit: &str) {
     let mut doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
