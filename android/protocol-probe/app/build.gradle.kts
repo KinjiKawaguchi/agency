@@ -33,7 +33,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.getByName("debug")
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), rootProject.file("../protocol/consumer-rules.pro"), "proguard-rules.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), rootProject.file("../protocol/consumer-rules.pro"))
         }
     }
     splits {

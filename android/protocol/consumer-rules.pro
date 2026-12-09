@@ -31,6 +31,10 @@
     static com.sun.jna.Pointer ffi_type_*;
 }
 
+# Klass.newInstance creates JNA's own structure types (the non-public Structure$FFIType among them) reflectively: it has to stay in JNA's package, as the access check
+# of a non-public class is made against the caller's package.
+-keep class com.sun.jna.Klass { *; }
+
 # UniFFI 0.33 registers its external methods by name with JNA Native.register.
 -keepclasseswithmembers,includedescriptorclasses class uniffi.agency_client_protocol.* { native <methods>; }
 # NativeMappedConverter instantiates mapped field types through their no-argument constructor.
