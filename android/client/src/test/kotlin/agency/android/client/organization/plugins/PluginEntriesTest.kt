@@ -47,6 +47,28 @@ class PluginEntriesTest {
         assertEquals(Failure.INVALID_RESPONSE, refused(body(entry("p").replace("\"isOn\":true,", ""))))
     }
 
+    @Test fun theKeysAreNamesAndWhetherEachIsSetAbsentMeansNotKnownEmptyMeansNoneAndNullRefuses() {
+        fun withKeys(keys: String?) = body(entry("p").replace("\"attachedTo\":[]", "\"attachedTo\":[]" + (keys?.let { ",\"keys\":$it" } ?: "")))
+        assertNull(readPluginEntries(withKeys(null)).single().keys)
+        assertEquals(emptyList<PluginKey>(), readPluginEntries(withKeys("[]")).single().keys)
+        assertEquals(listOf(PluginKey("GITHUB_TOKEN", true), PluginKey("OTHER", false)),
+            readPluginEntries(withKeys("""[{"name":"GITHUB_TOKEN","isSet":true},{"name":"OTHER","isSet":false}]""")).single().keys)
+        for (bad in listOf("null", "{}", "5", "[5]", "[null]", """[{"name":"A"}]""", """[{"isSet":true}]""", """[{"name":"A","isSet":"true"}]""", """[{"name":"A","isSet":null}]""", """[{"name":"","isSet":true}]""",
+            """[{"name":5,"isSet":true}]"""))
+            assertEquals(bad, Failure.INVALID_RESPONSE, refused(withKeys(bad)))
+        assertEquals(20, readPluginEntries(withKeys((1..20).joinToString(",", "[", "]") { """{"name":"K$it","isSet":true}""" })).single().keys!!.size)
+        assertEquals(Failure.INVALID_RESPONSE, refused(withKeys((1..21).joinToString(",", "[", "]") { """{"name":"K$it","isSet":true}""" })))
+    }
+
+    @Test fun aKeysNameIsMadePrintableAndAtMostTwoHundredCodePointsAndNoValueIsRead() {
+        val one = readPluginEntries(body(entry("p").replace("\"attachedTo\":[]", "\"attachedTo\":[],\"keys\":[{\"name\":\"A\\u202eB\",\"isSet\":true,\"value\":\"secret\"}]"))).single()
+        assertEquals(listOf(PluginKey("A?B", true)), one.keys)
+        assertTrue("secret" !in one.toString())
+        fun named(name: String) = body(entry("p").replace("\"attachedTo\":[]", "\"attachedTo\":[],\"keys\":[{\"name\":\"$name\",\"isSet\":false}]"))
+        assertEquals(200, readPluginEntries(named("x".repeat(200))).single().keys!!.single().name.length)
+        assertEquals(Failure.INVALID_RESPONSE, refused(named("x".repeat(201))))
+    }
+
     @Test fun anIdThatIsNotRepeatedAndAtMostTwoHundredPluginsAreRead() {
         assertEquals(Failure.INVALID_RESPONSE, refused(body(entry("a"), entry("a"))))
         assertEquals(200, readPluginEntries(body(*(1..200).map { entry("p$it") }.toTypedArray())).size)
