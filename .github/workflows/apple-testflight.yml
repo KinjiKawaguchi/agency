@@ -1,0 +1,106 @@
+name: apple-testflight
+
+# The TestFlight builds of the iPhone app and the Mac app, made on GitHub's image of Xcode 27 (agency#3941): the App Store takes only builds of the iOS 27 SDK from April 2027 (agency#1488).
+# It does what apple/scripts/testflight.sh does by hand: generates the project, archives Release, and exports to App Store Connect, which is the upload. By hand (`workflow_dispatch`, from main) or on a tag
+# `apple-v*`, and never on a pull request or a push of a branch: the job names the environment `apple-release`, which has a required reviewer and allows only main and those tags, and only this job reads its six
+# secrets (docs/apple.md, "Release in a workflow"). The first run waits for the owner to approve the environment.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: What to build and upload.
+        type: choice
+        options: [both, ios, macos]
+        default: both
+  push:
+    tags: ['apple-v*']
+
+permissions:
+  contents: read
+
+# A run is never cancelled once it has started. A run that waits (for the reviewer of the environment) is replaced by a newer one of the same group, and each commit has its own group, so that a run
+# for one commit does not replace a waiting run for another; a second run for the same commit replaces the waiting one, and the replacement needs the approval again.
+concurrency:
+  group: apple-testflight-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: xcode-27
+    environment: apple-release
+    timeout-minutes: 60
+    steps:
+      # The whole history and its tags: the build says its commit and `git describe` against the apple-v tags, and the build number needs neither.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select Xcode 27
+        uses: ./.github/actions/select-xcode
+        with:
+          series: '27'
+      # XcodeGen runs in the upload step, with the key on disk, so it is a release of its own repository at the version and the checksum written here, not what a package manager has that day.
+      # Its directory comes first on the PATH, before any copy that the image has. A new version is a change of these two lines.
+      - name: Install XcodeGen
+        env:
+          XCODEGEN_VERSION: 2.49.0
+          XCODEGEN_SHA256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+        run: |
+          set -euo pipefail
+          directory="$RUNNER_TEMP/xcodegen-$XCODEGEN_VERSION"
+          mkdir -p "$directory"
+          curl -fsSL --retry 3 -o "$directory/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $directory/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$directory/xcodegen.zip" -d "$directory"
+          test "$("$directory/xcodegen/bin/xcodegen" --version)" = "Version: $XCODEGEN_VERSION"
+          echo "$directory/xcodegen/bin" >> "$GITHUB_PATH"
+      # The key is a file outside the checkout (the script refuses one inside it), readable by this user alone, and its lines are masked in the log. apple/Local.xcconfig is what the script reads
+      # the team, the bundle ID and the associated host from; git ignores it. The secrets are read here and in the two steps that upload, nowhere else.
+      - name: Write the signing key and the signing values
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_BUNDLE_ID: ${{ secrets.APPLE_BUNDLE_ID }}
+          APPLE_ASSOCIATED_HOST: ${{ secrets.APPLE_ASSOCIATED_HOST }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/asc"
+          while IFS= read -r line; do
+            [ -z "$line" ] || echo "::add-mask::$line"
+          done <<< "$ASC_API_KEY_P8"
+          printf '%s\n' "$ASC_API_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey.p8"
+          {
+            printf 'DEVELOPMENT_TEAM = %s\n' "$APPLE_TEAM_ID"
+            printf 'PRODUCT_BUNDLE_IDENTIFIER = %s\n' "$APPLE_BUNDLE_ID"
+            printf 'AGENCY_ASSOCIATED_HOST = %s\n' "$APPLE_ASSOCIATED_HOST"
+          } > apple/Local.xcconfig
+      - name: Archive and upload the iPhone app
+        if: inputs.platform != 'macos'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          export ASC_KEY_PATH="$RUNNER_TEMP/asc/AuthKey.p8"
+          apple/scripts/testflight.sh --platform ios
+      - name: Archive and upload the Mac app
+        if: ${{ !cancelled() && inputs.platform != 'ios' }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          export ASC_KEY_PATH="$RUNNER_TEMP/asc/AuthKey.p8"
+          apple/scripts/testflight.sh --platform macos
+      # The runner's disk does not last: what each upload recorded (time, build number, platform, version, commit, describe) is the run's summary.
+      - name: Say what was uploaded
+        if: always()
+        run: |
+          {
+            echo '### Uploaded to TestFlight'
+            echo '```'
+            cat apple/uploads.log 2>/dev/null || echo 'nothing was uploaded'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Delete the signing key and the signing values
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc" apple/Local.xcconfig
