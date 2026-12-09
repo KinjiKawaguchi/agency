@@ -51,6 +51,9 @@ struct Vectors {
     /// A rename of a device, signed by the P-256 device (`signerKey` above) and by the Ed25519 device `laptop`.
     let deviceChangeRenameP256: SignedDeviceChangeVector
     let deviceChangeRenameEd25519: Signed
+    /// The removal of a device listed under a pairing-code id, as the Android app prepares one: signed by the Ed25519 device `laptop` and by a P-256 device.
+    let deviceChangeRemoveBareIdEd25519: Signed
+    let deviceChangeRemoveBareIdP256: P256Signed
 
     /// A device change by the P-256 device: its canonical JSON, the signed text, and the signature.
     struct SignedDeviceChangeVector {
@@ -145,6 +148,17 @@ struct Vectors {
                 canonical: string(root["deviceChangeRename"]!["ed25519"]!["canonical"]),
                 signature: Data(base64Encoded: string(root["deviceChangeRename"]!["ed25519"]!["signature"]))!,
                 signer: string(root["deviceChangeRename"]!["ed25519"]!["signer"])
+            ),
+            deviceChangeRemoveBareIdEd25519: Signed(
+                canonical: string(root["deviceChangeRemove"]!["ed25519"]!["canonical"]),
+                signature: Data(base64Encoded: string(root["deviceChangeRemove"]!["ed25519"]!["signature"]))!,
+                signer: string(root["deviceChangeRemove"]!["ed25519"]!["signer"])
+            ),
+            deviceChangeRemoveBareIdP256: P256Signed(
+                canonical: string(root["deviceChangeRemove"]!["p256"]!["canonical"]),
+                signature: Data(base64Encoded: string(root["deviceChangeRemove"]!["p256"]!["signature"]))!,
+                signer: string(root["deviceChangeRemove"]!["p256"]!["signer"]),
+                publicKey: string(root["deviceChangeRemove"]!["p256"]!["publicKey"])
             )
         )
     }

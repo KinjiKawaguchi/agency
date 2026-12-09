@@ -225,6 +225,21 @@
     },
     "signerKey": "p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s="
   },
+  "deviceChangeRemove": {
+    "ed25519": {
+      "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":\"d-71857d1d2d3d\",\"op\":\"remove\",\"org\":\"acme\"}",
+      "signature": "cj4Do6+SWrZBBfa4jqkZ4Mb8Ch2n8MsTwa+5iQl0VWBgfM6wX3/1b5tBgngBr+AWrrFT13bMuTWWQbdVgSePDw==",
+      "signedText": "agency/v1/device\n{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":\"d-71857d1d2d3d\",\"op\":\"remove\",\"org\":\"acme\"}",
+      "signer": "laptop"
+    },
+    "p256": {
+      "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":\"d-71857d1d2d3d\",\"op\":\"remove\",\"org\":\"acme\"}",
+      "publicKey": "p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s=",
+      "signature": "qDsvzHoZStiYpaxUDrgNmSydEXtgTiwNOPqSB4n641ch39pu9KBC1x3YNwo1TkGykprLTBQ0Bal5MDEGM3O9fA==",
+      "signedText": "agency/v1/device\n{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":\"d-71857d1d2d3d\",\"op\":\"remove\",\"org\":\"acme\"}",
+      "signer": "d-a652124afda7"
+    }
+  },
   "deviceChangeRename": {
     "ed25519": {
       "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"device\":\"laptop\",\"label\":\"Work laptop\",\"op\":\"rename\",\"org\":\"acme\"}",
