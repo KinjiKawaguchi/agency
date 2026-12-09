@@ -217,7 +217,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
             mine,
             waiting_on_viewer: waiting_on_viewer(&view, viewer.as_deref()),
             agent_parties: join.parties_with_absent(),
-            person_parties: crate::views::unshared_persons(person_parties),
+            person_parties: join.without_clashing(crate::views::unshared_persons(person_parties)),
             rule_requests: rule_request_ids(node, org, &place.id),
             view: crate::views::with_absent(view, join.absent),
             viewer,
@@ -281,7 +281,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         // Never on the team node's word: only the parties this node's definition places in the team's reach, joined
         // by this node's own reading of the participants.
         agent_parties: join.parties_with_absent(),
-        person_parties: crate::views::unshared_persons(person_parties),
+        person_parties: join.without_clashing(crate::views::unshared_persons(person_parties)),
         // Never from the team's node: a replica has no place for it, so a node's rule requests never cross nodes.
         rule_requests: Vec::new(),
         mine,
