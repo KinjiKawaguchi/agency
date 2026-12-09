@@ -1,6 +1,7 @@
 package agency.android.client.node
 
 import agency.android.client.inbox.*
+import agency.android.client.notices.*
 import agency.android.client.organization.OrganizationClient
 import agency.android.client.pairing.*
 import agency.android.client.talk.ConversationClient
@@ -52,6 +53,12 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     }
 
     fun devices(): DeviceList = decode(get("/api/devices"))
+
+    /**
+     * The browsers and the apps the node sends notices to, the owner's alone. A node without Web Push, or without push to apps, answers 404 for that list: it sends nowhere of that kind, which is
+     * an answer and not a failure.
+     */
+    fun destinations(): DestinationList = readDestinations(listOrNone("/api/push/subscriptions"), listOrNone("/api/push/tokens"))
 
     /** A talk session bound to the admitted account; recreate it when admission changes. */
     fun conversations(): ConversationClient {
@@ -108,6 +115,9 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     }
 
     private fun get(path: String): String = accepted(transport.exchange(path, headers, null))
+
+    /** The body of a list the node serves, or none when the node answers 404 (it has no such list). */
+    private fun listOrNone(path: String): String? = transport.exchange(path, headers, null).let { if (it.status == 404) null else accepted(it) }
 
     private fun isStaleToken(response: NodeResponse): Boolean = response.status == 403 &&
         runCatching { decode<ErrorBody>(response.body).error == STALE_WRITE_TOKEN }.getOrDefault(false)
