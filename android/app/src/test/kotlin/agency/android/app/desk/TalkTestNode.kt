@@ -30,13 +30,14 @@ internal class TalkTestNode : AutoCloseable {
     }
 
     private fun response(path: String) = when (path) {
-        "/api/about" -> """{"contracts":{"clientApi":{"current":1,"oldest":1}},"capabilities":["agentMessages","conversationUnread","conversationSearch"]}"""
+        "/api/about" -> """{"contracts":{"clientApi":{"current":1,"oldest":1}},"capabilities":["agentMessages","conversationUnread","conversationSearch"],"node":"0.8.0"}"""
         "/api/me" -> """{"account":{"id":"alice","label":"Alice"},"orgs":[],"rootChanges":[]${if (guest) ",\"guest\":null" else ""}}"""
         "/api/session" -> """{"writeToken":"test-write-token","now":"2026-01-01T00:00:00Z"}"""
         else -> """{"agents":[],"unavailable":[]}"""
     }
 
-    fun client(): ConversationClient = NodeClient(NodeAddress.parse("http://127.0.0.1:${server.localPort}"),
-        AppRelease("0.1.0", "1")).conversations()
+    fun node(): NodeClient = NodeClient(NodeAddress.parse("http://127.0.0.1:${server.localPort}"), AppRelease("0.1.0", "1"))
+
+    fun client(): ConversationClient = node().conversations()
     override fun close() { server.close(); worker.join(5_000); check(!worker.isAlive) }
 }
