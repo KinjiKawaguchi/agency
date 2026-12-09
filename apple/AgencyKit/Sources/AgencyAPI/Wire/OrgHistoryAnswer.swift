@@ -51,13 +51,19 @@ public struct HistoryEntry: Decodable, Equatable, Sendable, Identifiable {
     private enum Keys: String, CodingKey { case version, at, signature, signedBy, unit, agent, follows, comparedWith, changes, isKept }
 
     /// The signer, the unit and the agent are text when the node gives them: one it gives empty is not a signer, and the whole answer is refused, as the web's is, so that no line
-    /// says whose key signed a version with nothing after it.
+    /// says whose key signed a version with nothing after it. The node gives the signer exactly when the signature is valid, so a valid signature with none is refused as well: no
+    /// version is drawn as valid without saying whose key signed it.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
         version = try container.decode(Int.self, forKey: .version)
         at = try container.decodeIfPresent(String.self, forKey: .at)
-        signature = try container.decodeIfPresent(Signature.self, forKey: .signature)
-        _signedBy = try Self.named(container, .signedBy)
+        let checked = try container.decodeIfPresent(Signature.self, forKey: .signature)
+        let signer = try Self.named(container, .signedBy)
+        guard checked != .valid || signer.wrappedValue != nil else {
+            throw DecodingError.dataCorruptedError(forKey: .signedBy, in: container, debugDescription: "a valid signature names its signer")
+        }
+        signature = checked
+        _signedBy = signer
         _unit = try Self.named(container, .unit)
         _agent = try Self.named(container, .agent)
         follows = try container.decodeIfPresent(Bool.self, forKey: .follows)
