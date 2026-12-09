@@ -675,6 +675,36 @@ class Commands(Repository):
         self.assertEqual(result['notJudged'], [{'file': 'Sources/B.swift', 'reason': 'Muter exited with 3 and wrote no report'}])
         self.assertIn('- `Sources/B.swift`: Muter exited with 3 and wrote no report', text)
 
+    def nothing_to_change(self, exit_code: int, said: str) -> Path:
+        """A Muter that finds nothing to change in B: it says so (or says `said`), exits with `exit_code` and writes no report; for the others it judges."""
+        script = FAKE.replace('exit "$(cat', f'case "$all" in *Sources/B.swift*) echo "{said}"; exit {exit_code};; esac\nexit "$(cat', 1)
+        script = script.replace('cp "$(dirname "$0")/report.json" "$2" 2>/dev/null', 'case "$all" in *Sources/B.swift*) ;; *) cp "$(dirname "$0")/report.json" "$2";; esac')
+        return self.fake_muter(REPORT, script=script)
+
+    def test_a_file_muter_finds_nothing_in_to_change_is_named_and_does_not_break_the_run(self) -> None:
+        muter = self.nothing_to_change(255, "Muter wasn't able to discover any code it could mutation test.")
+        plan = self.plan_file(['Sources/A.swift', 'Sources/B.swift', 'Sources/C.swift'], ['ATests'])
+        code, text = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(self.repo / 'result.json'))
+        self.assertEqual(code, 0)
+        result = json.loads((self.repo / 'result.json').read_text())
+        self.assertEqual((result['judged'], result['limitReached'], result['error']), (['Sources/A.swift', 'Sources/C.swift'], False, None))
+        self.assertEqual(result['notJudged'], [{'file': 'Sources/B.swift', 'reason': 'Muter finds nothing in it to change'}])
+        self.assertIn('- `Sources/B.swift`: Muter finds nothing in it to change', text)
+        self.assertIn("wasn't able to discover any code", text, 'what Muter printed is in the log of the run')
+
+    def test_an_exit_of_255_that_does_not_say_there_was_nothing_to_change_is_a_run_that_broke(self) -> None:
+        muter = self.nothing_to_change(255, 'a crash')
+        plan = self.plan_file(['Sources/A.swift', 'Sources/B.swift'], ['ATests'])
+        code, _ = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(self.repo / 'result.json'))
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads((self.repo / 'result.json').read_text())['notJudged'], [{'file': 'Sources/B.swift', 'reason': 'Muter exited with 255 and wrote no report'}])
+
+    def test_the_words_of_nothing_to_change_with_another_exit_are_a_run_that_broke(self) -> None:
+        muter = self.nothing_to_change(3, "Muter wasn't able to discover any code it could mutation test.")
+        plan = self.plan_file(['Sources/A.swift', 'Sources/B.swift'], ['ATests'])
+        code, _ = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--out', str(self.repo / 'result.json'))
+        self.assertEqual(code, 1)
+
     def test_a_report_left_by_an_earlier_run_is_not_taken_for_the_verdict_of_a_file(self) -> None:
         muter = self.fake_muter(None, code=3)
         plan = self.plan_file(['Sources/A.swift'], ['ATests'])
