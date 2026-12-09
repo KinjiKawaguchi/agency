@@ -91,6 +91,7 @@ class HistoryReadingPureTest {
 class HistoryReadingTest {
     @get:Rule val compose = createComposeRule()
     private var retry: () -> Unit = {}
+    private var end: () -> Unit = {}
 
     @Composable private fun Show(session: Any, load: () -> Organizations, reads: kotlin.coroutines.CoroutineContext = EmptyCoroutineContext) {
         val history = rememberHistory(session, load, reads)
@@ -101,7 +102,9 @@ class HistoryReadingTest {
             is Reading.Unreadable -> "failed"
         }
         Text(text, Modifier.testTag("reading"))
+        Text(if (history.isEnded) "ended" else "open", Modifier.testTag("ended"))
         retry = history.retry
+        end = history.end
     }
     private fun lifecycleOwner() = object : LifecycleOwner {
         val registry = LifecycleRegistry(this).also { it.currentState = Lifecycle.State.RESUMED }
@@ -111,6 +114,7 @@ class HistoryReadingTest {
         CompositionLocalProvider(LocalLifecycleOwner provides owner) { InboxTheme { Show(session(), load, reads) } }
     }
     private fun assertReading(text: String) = compose.onNodeWithTag("reading").assertTextEquals(text)
+    private fun assertEnded(text: String) = compose.onNodeWithTag("ended").assertTextEquals(text)
 
     @Test fun theOrgsAreReadWhenShownAndAgainWhenTheAppReturnsButNotWhileItIsAway() {
         val node = Node("a" to listOf(HistoryRead.Ready(firstPage("a"))))
@@ -118,6 +122,7 @@ class HistoryReadingTest {
         show(owner, { "s1" }) { Orgs(node, "a") }
         compose.waitForIdle()
         assertReading("whole:a")
+        assertEquals("the first read asks for the first page: no page after any version", listOf("a" to null), node.asked.toList())
         compose.mainClock.advanceTimeBy(600_000); compose.waitForIdle()
         assertEquals("no polling while it is shown", 1, node.asked.size)
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
@@ -141,6 +146,28 @@ class HistoryReadingTest {
         compose.waitForIdle()
         assertReading("failed")
         assertEquals(1, node.asked.size)
+    }
+
+    @Test fun aSignInEndFoundByTheReadIsHandedToTheState() {
+        val node = Node("a" to listOf(HistoryRead.Failed(Failure.NOT_ADMITTED)))
+        show(lifecycleOwner(), { "s1" }) { Orgs(node, "a") }
+        compose.waitForIdle()
+        assertReading("failed")
+        assertEnded("ended")
+    }
+
+    @Test fun theEndSaidThroughTheStateStopsTheReadsAndARetryAfterItAsksNothing() {
+        val node = Node("a" to listOf(HistoryRead.Ready(firstPage("a"))))
+        show(lifecycleOwner(), { "s1" }) { Orgs(node, "a") }
+        compose.waitForIdle()
+        assertReading("whole:a")
+        assertEnded("open")
+        compose.runOnIdle { end() }
+        compose.waitForIdle()
+        assertEnded("ended")
+        compose.runOnIdle { retry() }
+        compose.waitForIdle()
+        assertEquals("a retry after the end asks nothing", 1, node.asked.size)
     }
 
     @Test fun aRetryReadsAgainAfterAFailure() {
@@ -168,15 +195,17 @@ class HistoryReadingTest {
     }
 
     @Test fun theAnswerOfAnotherSessionIsNeverShownWhileTheNewOnesReadIsStillPending() {
+        val manual = agency.android.settings.ManualReads()
         val old = Node("a" to listOf(HistoryRead.Ready(firstPage("a"))))
-        val release = java.util.concurrent.CountDownLatch(1)
-        val pending = OrgHistorySource { _, _ -> check(release.await(10, java.util.concurrent.TimeUnit.SECONDS)); HistoryRead.Ready(firstPage("b")) }
+        val fresh = Node("b" to listOf(HistoryRead.Ready(firstPage("b"))))
         var session by mutableStateOf("s1")
-        show(lifecycleOwner(), { session }, kotlinx.coroutines.Dispatchers.IO) { if (session == "s1") Orgs(old, "a") else Orgs(pending, "b") }
-        compose.waitUntil(5000) { runCatching { assertReading("whole:a") }.isSuccess }
+        show(lifecycleOwner(), { session }, manual.context) { if (session == "s1") Orgs(old, "a") else Orgs(fresh, "b") }
+        compose.waitForIdle(); manual.runAll(); compose.waitForIdle()
+        assertReading("whole:a")
         compose.runOnIdle { session = "s2" }
-        compose.waitUntil(5000) { runCatching { assertReading("loading") }.isSuccess }
-        release.countDown()
-        compose.waitUntil(5000) { runCatching { assertReading("whole:b") }.isSuccess }
+        compose.waitForIdle()
+        assertReading("loading")
+        manual.runAll(); compose.waitForIdle()
+        assertReading("whole:b")
     }
 }

@@ -36,6 +36,7 @@ internal const val MOST_VERSIONS_HELD = 2_000
 fun HistoryPane(
     first: List<HistoryPage>, orgNames: Map<String, String>, words: SettingsWords, readPage: (String, Long) -> HistoryRead,
     modifier: Modifier = Modifier, reads: CoroutineContext = Dispatchers.IO, now: () -> Instant = Instant::now, mostHeld: Int = MOST_VERSIONS_HELD,
+    isEnded: Boolean = false, onSignInEnded: () -> Unit = {},
 ) {
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val shown = first.firstOrNull { it.org == chosen } ?: first.firstOrNull() ?: return
@@ -49,12 +50,13 @@ fun HistoryPane(
                 }
             }
         }
-        key(shown) { OrgHistory(shown, words, readPage, reads, now, mostHeld) }
+        key(shown) { OrgHistory(shown, words, readPage, reads, now, mostHeld, isEnded, onSignInEnded) }
     }
 }
 
 @Composable
-private fun OrgHistory(first: HistoryPage, words: SettingsWords, readPage: (String, Long) -> HistoryRead, reads: CoroutineContext, now: () -> Instant, mostHeld: Int) {
+private fun OrgHistory(first: HistoryPage, words: SettingsWords, readPage: (String, Long) -> HistoryRead, reads: CoroutineContext, now: () -> Instant, mostHeld: Int,
+    isEnded: Boolean, onSignInEnded: () -> Unit) {
     var entries by remember { mutableStateOf(first.entries) }
     var more by remember { mutableStateOf(first.more) }
     var isLoading by remember { mutableStateOf(false) }
@@ -65,6 +67,7 @@ private fun OrgHistory(first: HistoryPage, words: SettingsWords, readPage: (Stri
         isLoading = true
         scope.launch {
             val answer = withContext(reads) { readPage(first.org, after) }
+            if (answer is HistoryRead.Failed && answer.reason == Failure.NOT_ADMITTED) onSignInEnded()
             val page = (answer as? HistoryRead.Ready)?.page?.takeIf { it.org == first.org }
             val taken = page?.entries.orEmpty()
             if (page != null && taken.isNotEmpty() && taken.first().version == after + 1 && entries.size + taken.size <= mostHeld) {
@@ -80,7 +83,7 @@ private fun OrgHistory(first: HistoryPage, words: SettingsWords, readPage: (Stri
     entries.forEach { VersionRow(it, words, at) }
     if (more) {
         if (failed) Text(words.text("failed.title"), color = MaterialTheme.colorScheme.error)
-        OutlinedButton(onClick = ::next, enabled = !isLoading, modifier = Modifier.testTag("history-more")) {
+        if (!isEnded) OutlinedButton(onClick = ::next, enabled = !isLoading, modifier = Modifier.testTag("history-more")) {
             Text(words.text(if (isLoading) "history.loadingMore" else if (failed) "history.retry" else "history.more"))
         }
     }
