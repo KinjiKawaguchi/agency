@@ -52,7 +52,7 @@ private fun SettingsRowLine(row: SettingsRow, words: SettingsWords, enabled: Boo
         .padding(start = 4.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(row.title, Modifier.weight(1f))
-        SettingsReadText(row.value, words, "settings-value-loading-${row.id}")
+        row.value?.let { SettingsReadText(it, words, "settings-value-loading-${row.id}") }
     }
 }
 

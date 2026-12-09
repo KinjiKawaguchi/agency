@@ -12,6 +12,7 @@ registerHooks({ resolve(specifier, context, next) {
 for (const language of ['en', 'ja']) {
   const { settingsScreen: words } = await import(new URL(`../../web/src/i18n/${language}/settingsScreen.ts`, import.meta.url))
   const { members } = await import(new URL(`../../web/src/i18n/${language}/members.ts`, import.meta.url))
+  const { history } = await import(new URL(`../../web/src/i18n/${language}/history.ts`, import.meta.url))
   const { time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const expected = {
     back: words.back,
@@ -51,6 +52,22 @@ for (const language of ['en', 'ja']) {
     'members.noTopics': members.noTopics,
     'members.answeredBy': members.answeredBy('{names}'),
     'members.ownerAnswers': members.ownerAnswers,
+    'rows.history': words.rows.history,
+    'about.history': words.about.history,
+    'history.version': history.version('{number}'),
+    'history.signed': history.signed('{when}'),
+    'history.signedBy': history.signedBy('{key}'),
+    'history.signatures.valid': history.signatures.valid,
+    'history.signatures.invalid': history.signatures.invalid,
+    'history.signatures.notChecked': history.signatures.notChecked,
+    'history.notKept': history.notKept,
+    'history.fork': history.fork,
+    'history.comparedWith': history.comparedWith('{number}'),
+    'history.noChanges': history.noChanges,
+    'history.empty': history.empty,
+    'history.more': history.more,
+    'history.loadingMore': history.loadingMore,
+    'history.retry': history.retry,
     'members.held': members.held,
     'members.heldLead': members.heldLead,
     'members.noneHeld': members.noneHeld,
