@@ -13,8 +13,7 @@ use crate::unreached::Unreached;
 use crate::unseen;
 use crate::usage::check_days;
 use agency_proto::evaluation::{
-    Evaluation, MergedCounts, OrgWithoutTeam, TeamEvaluation, TeamUnavailable,
-    WithoutTeamRepository,
+    Evaluation, MergedCounts, OrgWithoutTeam, TeamEvaluation, WithoutTeamRepository,
 };
 use agency_proto::org::TeamPlace;
 use agency_proto::participant_metrics::ParticipantMetrics;
