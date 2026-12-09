@@ -29,10 +29,11 @@ sealed interface RemovalStep {
 /**
  * The removal of one device from every org this app can sign in, one signed change per org and one prompt per change, in the order the node lists the orgs. It goes on to the next org
  * only after the node took the change for the one before; anything else stops it, and the orgs after it are not tried. A change is sent once: the run has no way to put the org it has
- * just tried back in the queue, so a change that ended [RemovalStep.NotKnown] is never sent again by the run. What happened is found out by reading the device list again
+ * just tried back in the queue, so a change that ended [RemovalStep.NotKnown] is never sent again by the run. The constructor is private and there is no copy: a run is made only by [of] and
+ * by its own steps, which is what keeps that true. What happened is found out by reading the device list again
  * ([needsListRead]): a new plan from that list names the orgs that still list the device, and the person starts again from it.
  */
-data class RemovalRun(private val queue: List<OrgRemoval>, val steps: List<RemovalStep> = emptyList(), val isStopped: Boolean = false) {
+class RemovalRun private constructor(private val queue: List<OrgRemoval>, val steps: List<RemovalStep>, private val isStopped: Boolean) {
     /** The org to sign and send the next change for, or none when the run is over. */
     val next: OrgRemoval? = if (isStopped) null else queue.firstOrNull()
 
@@ -61,6 +62,6 @@ data class RemovalRun(private val queue: List<OrgRemoval>, val steps: List<Remov
 
     companion object {
         /** The run for a plan the app may carry out; a plan that is not removable has nothing to run. */
-        fun of(plan: RemovalPlan): RemovalRun = RemovalRun(if (plan.isRemovable) plan.signedIn else emptyList())
+        fun of(plan: RemovalPlan): RemovalRun = RemovalRun(if (plan.isRemovable) plan.signedIn else emptyList(), emptyList(), isStopped = false)
     }
 }

@@ -10,7 +10,10 @@ class RemovalRunTest {
     private val acme = OrgRemoval("acme", "d-laptop-1", "d-phone-1", isLast = false)
     private val other = OrgRemoval("other", "d-laptop-2", "d-phone-2", isLast = false)
     private val third = OrgRemoval("third", "d-laptop-3", "d-phone-3", isLast = false)
-    private val run = RemovalRun(listOf(acme, other, third))
+    private fun runOf(vararg orgs: OrgRemoval): RemovalRun = RemovalRun.of(removalPlanOf(
+        DeviceList(orgs.map { OrgDevices(it.org, listOf(Device(requireNotNull(it.signerId), "key-phone", "Phone"), Device(it.deviceId, "key-laptop", "Laptop"))) }, emptyList()),
+        devicePublicKey = "key-laptop", ownPublicKey = "key-phone"))
+    private val run = runOf(acme, other, third)
     private fun taken(outcome: DeviceChangeOutcome = DeviceChangeOutcome.APPLIED, message: String? = null) = DeviceChangeResult.Taken(outcome, message)
 
     @Test fun theOrgsAreTriedInTheOrderTheNodeListsThemOneAfterTheOneBeforeWasTaken() {
@@ -71,7 +74,7 @@ class RemovalRunTest {
     }
 
     @Test fun aRunWithNoOrgHasNothingToSend() {
-        val empty = RemovalRun(emptyList())
+        val empty = runOf()
         assertNull(empty.next)
         assertTrue(empty.isOver)
         assertThrows(IllegalArgumentException::class.java) { empty.sent(taken()) }
