@@ -30,11 +30,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
+      # No build cache: what is handed out is made of what the lock file names, not of what an earlier run left (as release-desktop.yml).
       - uses: ./.github/actions/setup-rust
         with:
-          save-cache: never
-          workspaces: desktop -> ../../desktop-target
-          shared-key: desktop-prototype
+          cache: 'false'
       - name: Build qualify for Windows
         run: cargo build --release --locked -p desktop-cng --bin qualify
       # desktop/.cargo/config.toml links the C runtime statically; a machine without the Visual C++ redistributable then starts the program.

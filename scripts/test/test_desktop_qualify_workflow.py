@@ -56,6 +56,11 @@ class TheQualifyBuildIsRunByHandOnMainOnly(unittest.TestCase):
         self.assertEqual(collected.count('cp '), 1)
         self.assertIn('release/qualify.exe', collected)
 
+    def test_the_program_is_built_from_the_lock_file_alone_with_no_build_cache_restored(self) -> None:
+        rust = [step for step in STEPS if step.get('uses') == './.github/actions/setup-rust']
+        self.assertEqual(len(rust), 1)
+        self.assertEqual(rust[0].get('with', {}).get('cache'), 'false')
+
     def test_it_checks_the_program_imports_no_visual_cpp_runtime(self) -> None:
         checks = [step['run'] for step in STEPS if 'check_windows_imports.py' in step.get('run', '')]
         self.assertEqual(checks, ['python ci/check_windows_imports.py "$CARGO_TARGET_DIR/release/qualify.exe"'])
