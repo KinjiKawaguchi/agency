@@ -335,6 +335,70 @@ async fn a_snapshot_of_a_team_with_no_agent_of_the_org_in_its_reach_leaves_agent
         .all(|one| one["state"] != "away"));
 }
 
+#[tokio::test]
+async fn a_participant_that_a_team_node_elsewhere_names_for_two_agents_is_said_of_neither() {
+    let (alice, memory, _) = ready().await;
+    memory.lock().unwrap().people = vec![agent("swe-1")];
+    let mut view: Value =
+        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
+    view["team"] = json!("web");
+    view["people"][0]["talkWith"] = json!("lead");
+    let parties = json!([
+        { "name": "lead", "id": "web-lead" },
+        { "name": "lead", "id": "web-qa" },
+        { "name": "backend", "id": "web-backend" },
+    ]);
+    let answer = json!({ "view": view, "mayMessage": true, "takesCustody": ["hardware"], "agentParties": parties });
+    let node = answering(answer.to_string()).await;
+    common::talk::place_web_at(&alice, &node);
+    in_units(&alice, Some(&node));
+    with_agent(&alice, &alice, "web-qa", "web");
+    with_agent(&alice, &alice, "web-backend", "web");
+    refresh(&alice.node).await.unwrap();
+    let snapshot = snapshot(&alice, "web").await;
+    let said: Vec<&Value> = snapshot["agentParties"].as_array().unwrap().iter().collect();
+    assert!(
+        said.iter().all(|party| party["name"] != "lead"),
+        "the node named lead for two agents, so neither is said: {snapshot}"
+    );
+    assert!(
+        said.iter().any(|party| party["name"] == "backend"),
+        "backend stays: {snapshot}"
+    );
+    let listed = agents(&alice).await;
+    assert_eq!(org_agent(&listed, "web", "lead"), None, "{listed:?}");
+}
+
+#[tokio::test]
+async fn a_person_a_team_node_names_that_this_node_does_not_put_in_the_team_keeps_no_participant_from_its_agent() {
+    let (alice, memory, _) = ready().await;
+    memory.lock().unwrap().people = vec![agent("swe-1")];
+    let mut view: Value =
+        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
+    view["team"] = json!("web");
+    // The team's node says `backend` is a person of the org; this node's definition has no such person in web.
+    let answer = json!({
+        "view": view,
+        "mayMessage": true,
+        "takesCustody": ["hardware"],
+        "personParties": [{ "name": "backend", "id": "mallory" }],
+    });
+    let node = answering(answer.to_string()).await;
+    common::talk::place_web_at(&alice, &node);
+    in_units(&alice, Some(&node));
+    with_agent(&alice, &alice, "backend", "web");
+    refresh(&alice.node).await.unwrap();
+    let snapshot = snapshot(&alice, "web").await;
+    assert!(
+        snapshot["agentParties"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|party| party["name"] == "backend" && party["id"] == "backend"),
+        "the node's word on a person is not taken: {snapshot}"
+    );
+}
+
 /// Alice's kept version of the org with one more agent, `id` in the unit `unit`.
 fn with_agent(running: &Running, alice: &Running, agent_id: &str, unit: &str) {
     let mut doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();

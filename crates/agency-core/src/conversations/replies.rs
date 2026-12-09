@@ -75,16 +75,21 @@ pub async fn agent_label(node: &Node, org: &Id, team: &Id, talk_with: &str) -> O
     let (people, parties) = match node.hosted(org, team) {
         Some(hosted) => {
             let people = views::runtime_view(node, &hosted).await.ok()?.people;
-            let entries = views::entries_of(&hosted);
-            let parties = views::join_agents(&definition, team, &people, &entries, &[]).parties;
+            let parties = views::join_hosted(&definition, &hosted, &people).said();
             (people, parties)
         }
         None => {
             // A label only words a notice: a replica that cannot be read leaves the notice without one.
             let replica = node.store().load_replica(org, team).ok()??;
             let people = replica.view?.people;
-            let parties =
-                views::join_agents(&definition, team, &people, &replica.agent_parties, &[]).parties;
+            let parties = views::join_replica(
+                &definition,
+                team,
+                &people,
+                &replica.agent_parties,
+                &replica.person_parties,
+            )
+            .said();
             (people, parties)
         }
     };
