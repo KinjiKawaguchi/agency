@@ -7,7 +7,7 @@ import mutant_legs
 
 assert os.environ.get("CI") == "true", "Desktop tests run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
-source = root / "crates" / "desktop-decide" / "src"
+crates = root / "crates"
 output = root / "artifacts"
 output.mkdir(exist_ok=True)
 
@@ -120,10 +120,53 @@ cases = [
      "the_same_account_name_on_another_node_has_no_key_and_is_not_given_this_one"),
     ("scope-fallback", "keys.rs", [("self.records.get(scope)", "self.records.get(scope).or_else(|| self.records.values().next())")],
      "the_same_account_name_on_another_node_has_no_key_and_is_not_given_this_one"),
-    ("scope-replace", "keys.rs", [("records.insert(scope, record);", "records.entry(scope).or_insert(record);")],
-     "a_replaced_or_removed_key_is_gone_for_its_pair_only"),
+    ("scope-replace", "keys.rs", [("if self.records.contains_key(&scope) {", "if false {")],
+     "a_pair_that_has_a_key_is_never_given_another_by_the_book"),
     ("scope-remove", "keys.rs", [("records.remove(scope);", "records.clear();")],
-     "a_replaced_or_removed_key_is_gone_for_its_pair_only"),
+     "a_removed_key_is_gone_for_its_pair_only_and_the_pair_may_then_be_given_another"),
+    ("scope-reference-account", "keys.rs", [("for part in [self.node.as_bytes(), self.account.as_str().as_bytes()] {", "for part in [self.node.as_bytes()] {")],
+     "two_pairs_never_share_the_name_their_key_is_kept_under"),
+    ("scope-reference-length", "keys.rs", [("            hasher.update((part.len() as u64).to_be_bytes());\n", "")],
+     "the_name_of_a_key_follows_each_part_of_the_pair_with_its_length"),
+    ("life-changed", "lifetime.rs", [("if held.public != *record.public() {", "if false {")],
+     "a_key_under_the_kept_name_with_another_public_key_is_refused"),
+    ("life-fact-read", "lifetime.rs", [("policy_of(&held.facts, record.is_generated_in_provider())", "policy_of(&held.facts, true)")],
+     "a_record_that_does_not_say_the_app_generated_the_key_is_refused"),
+    ("life-fact-written", "keys.rs", [("Self::loaded(reference, public, true)", "Self::loaded(reference, public, false)")],
+     "a_pair_with_none_kept_gets_one_made_under_its_own_name_and_kept_as_generated_there"),
+    ("life-make-only-when-none", "lifetime.rs", [("if book.find(scope).is_some() {", "if false {")],
+     "a_pair_that_has_a_key_kept_gets_no_other_and_the_provider_is_not_asked"),
+    ("life-name-taken", "lifetime.rs", [("StoreFailure::Exists => Unavailable::NameTaken,", "StoreFailure::Exists => Unavailable::Failed,")],
+     "a_key_the_provider_already_has_under_the_name_is_not_overwritten"),
+    ("life-refused-deleted", "lifetime.rs", [("            store.delete(&reference);\n            return Err(Unavailable::Refused(refusal));", "            return Err(Unavailable::Refused(refusal));")],
+     "a_key_made_with_facts_that_are_refused_is_deleted_and_not_kept"),
+    ("life-book-kept", "lifetime.rs", [("    Ok((\n        kept,", "    Ok((\n        book.clone(),")],
+     "a_pair_with_none_kept_gets_one_made_under_its_own_name_and_kept_as_generated_there"),
+    ("life-fact-provider", "lifetime.rs", [("        provider: facts.provider,", "        provider: ProviderKind::Hardware,")],
+     "a_key_opens_only_when_it_is_there_the_one_kept_and_every_fact_allows_it"),
+    ("life-fact-export", "lifetime.rs", [("        is_exportable: facts.is_exportable,", "        is_exportable: false,")],
+     "a_key_opens_only_when_it_is_there_the_one_kept_and_every_fact_allows_it"),
+    ("life-fact-archive", "lifetime.rs", [("        is_archivable: facts.is_archivable,", "        is_archivable: false,")],
+     "a_key_opens_only_when_it_is_there_the_one_kept_and_every_fact_allows_it"),
+    ("life-fact-presence", "lifetime.rs", [("        asks_presence_each_use: facts.asks_presence_each_use,", "        asks_presence_each_use: true,")],
+     "a_key_opens_only_when_it_is_there_the_one_kept_and_every_fact_allows_it"),
+    ("life-record-from-file", "lifetime.rs",
+     [("KeyRecord::created(reference.clone(), held.public.clone())", "KeyRecord::loaded(reference.clone(), held.public.clone(), true)")],
+     "only_make_device_key_builds_a_record_with_the_fact_set"),
+    ("cng-fact-export-literal", "desktop-cng:key.rs",
+     [("            is_exportable: export_flags.is_none_or(|flags| flags & export_mask != 0),", "            is_exportable: false,")],
+     "no_fact_the_adapter_reports_is_a_literal"),
+    ("cng-fact-presence-literal", "desktop-cng:key.rs",
+     [("            asks_presence_each_use: ui_flags(key)\n                .is_some_and(|flags| flags & NCRYPT_UI_FORCE_HIGH_PROTECTION_FLAG != 0),", "            asks_presence_each_use: true,")],
+     "no_fact_the_adapter_reports_is_a_literal"),
+    ("cng-fact-made-literal", "desktop-cng:key.rs",
+     [("is_generated_in_provider: self.was_made_here,", "is_generated_in_provider: true,")],
+     "no_fact_the_adapter_reports_is_a_literal"),
+    ("cng-fact-unread", "desktop-cng:key.rs",
+     [("let export_flags = property_u32(key, NCRYPT_EXPORT_POLICY_PROPERTY);", "let export_flags = Some(0u32);")],
+     "each_fact_comes_from_a_property_of_the_key"),
+    ("life-gone-failed", "lifetime.rs", [("StoreFailure::Missing => Unavailable::Gone,", "StoreFailure::Missing => Unavailable::Failed,")],
+     "a_key_that_is_gone_is_reported_and_no_other_is_made_in_its_place"),
     ("message-kind", "message.rs", [("const KIND: Kind = Kind::Message;", "const KIND: Kind = Kind::Envelope;")],
      "the_signing_text_is_the_protocols_text_of_a_message_and_not_of_a_decision"),
     ("message-org", "message.rs", [("org: target.org.clone(),", 'org: Id::parse("acme").unwrap(),')],
@@ -149,7 +192,10 @@ cases = [
 
 def run_case(case):
     name, file, edits, test = case
-    path = source / file
+    # A file is the deciding crate's own, or "crate:file" for another crate of the desktop.
+    package, _, relative = file.rpartition(":")
+    package = package or "desktop-decide"
+    path = crates / package / "src" / relative
     original = path.read_text()
     mutated = original
     for deciding, replacement in edits:
@@ -157,7 +203,7 @@ def run_case(case):
         mutated = mutated.replace(deciding, replacement)
     if not mutant_legs.picked(name):
         return
-    command = ["cargo", "test", "--locked", "-p", "desktop-decide", *mutant_legs.targets("desktop-decide", test, exact=True),
+    command = ["cargo", "test", "--locked", "-p", package, *mutant_legs.targets(package, test, exact=True),
                "--", "--exact", test]
     try:
         path.write_text(mutated)

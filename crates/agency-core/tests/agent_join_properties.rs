@@ -216,7 +216,7 @@ fn oracle(
     case: &Case,
     team: usize,
     persons: &BTreeSet<&str>,
-) -> (BTreeSet<(String, Id)>, BTreeSet<Id>) {
+) -> (BTreeSet<(String, Id)>, BTreeSet<Id>, BTreeSet<String>) {
     let reach: Vec<usize> = (0..case.agents.len())
         .filter(|index| oracle_team(&case.units, &case.agents[*index]) == Some(team))
         .collect();
@@ -227,6 +227,11 @@ fn oracle(
         .iter()
         .filter(|(_, agent)| reach.iter().any(|index| agent_id(*index) == id(agent)))
         .map(|(name, agent)| ((*name).to_owned(), id(agent)))
+        .collect();
+    let clash: BTreeSet<String> = parties
+        .iter()
+        .filter(|(name, _)| persons.contains(name.as_str()))
+        .map(|(name, _)| name.clone())
         .collect();
     let matches = |index: usize, name: &str| {
         case.agents[index].label == name || agent_id(index).as_str() == name
@@ -273,7 +278,7 @@ fn oracle(
         .filter(|index| !in_use.contains(agent_id(*index).as_str()))
         .map(agent_id)
         .collect();
-    (parties, absent)
+    (parties, absent, clash)
 }
 
 fn person_parties(persons: &BTreeSet<&str>) -> Vec<PersonParty> {
@@ -341,7 +346,8 @@ proptest! {
     ) {
         for team in (0..case.units.len()).filter(|index| case.units[*index].has_team) {
             let join = joined_with(&case, team, &persons);
-            let (parties, absent) = oracle(&case, team, &persons);
+            let (parties, absent, clash) = oracle(&case, team, &persons);
+            prop_assert_eq!(&join.clashing, &clash, "team u{}", team);
             let got: BTreeSet<(String, Id)> = join.parties.iter().map(|party| (party.name.clone(), party.id.clone())).collect();
             prop_assert_eq!(&got, &parties, "team u{}", team);
             prop_assert_eq!(join.parties.len(), got.len(), "no pair twice");
@@ -376,6 +382,27 @@ proptest! {
             .cloned()
             .collect();
         prop_assert_eq!(unshared_persons(persons), expected);
+    }
+
+    /// A name that an entry gives to an agent and `personParties` gives to a person is said in neither list: one
+    /// participant is one party. The persons said are the ones given, less the names that clash.
+    #[test]
+    fn a_name_that_both_lists_give_is_said_in_neither(
+        case in case_strategy(),
+        persons in prop::collection::btree_set(prop::sample::select(NAMES.to_vec()), 0..=3),
+    ) {
+        for team in (0..case.units.len()).filter(|index| case.units[*index].has_team) {
+            let join = joined_with(&case, team, &persons);
+            let (_, _, clash) = oracle(&case, team, &persons);
+            for party in join.said() {
+                prop_assert!(!persons.contains(party.name.as_str()), "{party:?} is a person's too");
+            }
+            let expected: BTreeSet<&str> = persons.iter().copied().filter(|name| !clash.contains(*name)).collect();
+            let given = person_parties(&persons);
+            let said: BTreeSet<String> = join.without_clashing(given).into_iter().map(|party| party.name).collect();
+            let said: BTreeSet<&str> = said.iter().map(String::as_str).collect();
+            prop_assert_eq!(said, expected, "team u{}", team);
+        }
     }
 
     /// Every party names an agent in the team's reach, a participant is one agent and an agent one participant among

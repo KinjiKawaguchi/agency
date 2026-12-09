@@ -8,9 +8,9 @@ import agency.android.client.talk.*
 import agency.android.app.admission.OrganizationHomeNode
 import agency.android.app.admission.DecisionLogHomeNode
 import agency.android.app.admission.DestinationsHomeNode
+import agency.android.client.pairing.DecisionLog
 import agency.android.app.admission.DeviceChangesHomeNode
 import agency.android.client.pairing.DeviceChangeResult
-import agency.android.client.pairing.DecisionLog
 import agency.android.app.admission.NodeFactsHomeNode
 import agency.android.app.admission.PluginsHomeNode
 import agency.android.client.organization.plugins.PluginSwitch

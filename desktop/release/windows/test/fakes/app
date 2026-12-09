@@ -1,5 +1,13 @@
 #!/bin/bash
-# A stand-in for agency-desktop.exe: --smoke exits with FAKE_SMOKE_STATUS (0 when not set), or hangs for FAKE_SMOKE_HANGS.
+# A stand-in for agency-desktop.exe: --smoke exits with FAKE_SMOKE_STATUS (0 when not set), or hangs for FAKE_SMOKE_HANGS. A run with
+# --development-signer exits with FAKE_SIGNER_STATUS (2, the refusal of a release, when not set), or hangs for FAKE_SIGNER_HANGS.
+case " $* " in
+  *" --development-signer "*)
+    echo "stand-in app: development signer: $*"
+    [ -z "${FAKE_SIGNER_HANGS:-}" ] || exec sleep 1000
+    exit "${FAKE_SIGNER_STATUS:-2}"
+    ;;
+esac
 [ "${1:-}" = --smoke ] || exit 64
 echo "stand-in app: smoke"
 [ -z "${FAKE_SMOKE_HANGS:-}" ] || exec sleep 1000
