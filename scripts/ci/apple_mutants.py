@@ -12,7 +12,9 @@ another that the same change names). A file with no suite of that name, none tha
 A function or property that returns `some View` is left out of the mutation, since Muter cannot build a mutant of one (it puts the mutated and the original body in two branches, whose
 types differ: the build of the package fails and the run ends with no verdict for any file): the run fences each with Muter's `// muter:disable` and `// muter:enable` in the files it
 hands to Muter, puts them back as they were, and the result says how many it left out in each file.
-The run stops at the time limit; the summary then names the files it did not judge. Muter is run with `--skip-coverage`, which leaves one build of the package.
+Muter is run on one file at a time, the smallest file first (the time a file takes goes with its mutants, so that the most verdicts land before the limit), each with the time that is left of the limit, and the verdict of a file is kept when its run ends: a run that reaches the
+limit has a verdict for each file whose mutants all ran and names the others (the one that was running and the ones after it) as not judged. Muter is run with `--skip-coverage`, which
+leaves one build of the package for each file.
 
 The result document (`result.json`) holds the counts and each survivor, so that the runs of many pull requests can be read by the API, not by eye: `judged`, `suites`,
 `notJudged` (file and reason), `mutants`, `caught`, `survived`, `otherOutcomes` (a mutant that did not compile and the like), `survivors` (file, line, mutant),
@@ -239,12 +241,21 @@ def summarize(report: dict) -> dict:
     return {'mutants': len(outcomes), 'caught': outcomes.count(CAUGHT), 'survived': len(survivors), 'otherOutcomes': other, 'survivors': survivors}
 
 
-def result_of(plan: Plan, report: dict | None, seconds: int, limit_reached: bool, error: str | None, left_out: dict[str, int] | None = None) -> dict:
-    counts = summarize(report) if report is not None else {'mutants': 0, 'caught': 0, 'survived': 0, 'otherOutcomes': {}, 'survivors': []}
-    not_judged = list(plan.not_judged)
-    if report is None and limit_reached:
-        not_judged += [{'file': name, 'reason': 'the time limit was reached'} for name in plan.files]
-    return {'judged': plan.files if report is not None else [], 'suites': plan.suites, 'notJudged': not_judged, **counts,
+def combine(counts: list[dict]) -> dict:
+    """The counts and the survivors of several reports as one."""
+    other: dict[str, int] = {}
+    for one in counts:
+        for name, count in one['otherOutcomes'].items():
+            other[name] = other.get(name, 0) + count
+    return {'mutants': sum(one['mutants'] for one in counts), 'caught': sum(one['caught'] for one in counts), 'survived': sum(one['survived'] for one in counts),
+            'otherOutcomes': other, 'survivors': [survivor for one in counts for survivor in one['survivors']]}
+
+
+def result_of(plan: Plan, verdicts: dict[str, dict], not_judged: list[dict[str, str]], seconds: int, limit_reached: bool, error: str | None,
+              left_out: dict[str, int] | None = None) -> dict:
+    """The result of a run: `verdicts` are the reports of the files whose run ended, by file; `not_judged` the files whose run did not, with why."""
+    return {'judged': [name for name in plan.files if name in verdicts], 'suites': plan.suites, 'notJudged': [*plan.not_judged, *not_judged],
+            **combine([summarize(report) for report in verdicts.values()]),
             'seconds': seconds, 'limitReached': limit_reached, 'error': error,
             'viewsLeftOut': [{'file': name, 'functions': count} for name, count in sorted((left_out or {}).items())]}
 
@@ -319,23 +330,45 @@ def finish(out: str, result: dict) -> int:
     return 1 if result['error'] and not result['limitReached'] else 0
 
 
+def muter_command(muter: str, config: Path, name: str, report_file: Path) -> list[str]:
+    return [str(Path(muter).resolve()), 'run', '--skip-update-check', '--skip-coverage', '-c', str(config), '--files-to-mutate', name, '--format', 'json', '--output', str(report_file)]
+
+
+def judge_each(plan: Plan, muter: str, work: Path, package: Path, limit: int, started: float) -> tuple[dict[str, dict], list[dict[str, str]], bool, str | None]:
+    """Runs Muter on each file of the plan in turn, each with the time left of the limit. Gives the reports of the files whose run ended, the files whose run did not with why,
+    whether the limit was reached (the file that was running and every one after it are then not judged), and the first reason a run broke."""
+    verdicts: dict[str, dict] = {}
+    not_judged: list[dict[str, str]] = []
+    error: str | None = None
+    ordered = sorted(plan.files, key=lambda name: ((package / name).stat().st_size if (package / name).is_file() else 0, name))
+    for index, name in enumerate(ordered):
+        report_file = work / f'muter-report-{index}.json'
+        report_file.unlink(missing_ok=True)
+        remaining = limit - (time.monotonic() - started)
+        # mutants: skip next line: with exactly no time left a started Muter is killed at once, the same as one that is not started; no clock reads exactly zero
+        code, limit_reached = (None, True) if remaining <= 0 else run_muter(muter_command(muter, work / 'muter.conf.yml', name, report_file), str(package), remaining)
+        if limit_reached:
+            return verdicts, [*not_judged, *({'file': later, 'reason': 'the time limit was reached'} for later in ordered[index:])], True, 'the time limit was reached'
+        if report_file.exists():
+            verdicts[name] = json.loads(report_file.read_text())
+            continue
+        reason = f'Muter exited with {code} and wrote no report'
+        not_judged.append({'file': name, 'reason': reason})
+        error = error or reason
+    return verdicts, not_judged, False, error
+
+
 def command_run(args: argparse.Namespace) -> int:
     plan = Plan(**json.loads(Path(args.plan).read_text()))
     if not plan.files:
-        return finish(args.out, result_of(plan, {}, 0, False, None))
+        return finish(args.out, result_of(plan, {}, [], 0, False, None))
     work = Path(args.out).resolve().parent
-    config, report_file = work / 'muter.conf.yml', work / 'muter-report.json'
-    config.write_text(muter_config(plan.suites))
-    command = [str(Path(args.muter).resolve()), 'run', '--skip-update-check', '--skip-coverage', '-c', str(config), *[argument for path in plan.files for argument in ('--files-to-mutate', path)],
-               '--format', 'json', '--output', str(report_file)]
+    (work / 'muter.conf.yml').write_text(muter_config(plan.suites))
     started = time.monotonic()
     package = Path(args.repo) / PACKAGE
     with fenced(package, plan.files) as left_out:
-        code, limit_reached = run_muter(command, str(package), args.limit)
-    seconds = round(time.monotonic() - started)
-    report = json.loads(report_file.read_text()) if report_file.exists() else None
-    error = 'the time limit was reached' if limit_reached else (f'Muter exited with {code} and wrote no report' if report is None else None)
-    return finish(args.out, result_of(plan, report, seconds, limit_reached, error, left_out))
+        verdicts, not_judged, limit_reached, error = judge_each(plan, args.muter, work, package, args.limit, started)
+    return finish(args.out, result_of(plan, verdicts, not_judged, round(time.monotonic() - started), limit_reached, error, left_out))
 
 
 def main(argv: list[str] | None = None) -> int:
