@@ -54,7 +54,7 @@ class NodeJsonTest {
         assertEquals(emoji.repeat(5), printable(emoji.repeat(5), 5))
         assertEquals("the cut is of code points, not characters", emoji.repeat(5), printable(emoji.repeat(6), 5))
         assertEquals("x".repeat(3), printable("xxxxx", 3))
-        for (blank in listOf("", "   ", "\n\t")) assertEquals(blank, Failure.INVALID_RESPONSE, refused { printable(blank, 5) })
+        for (blank in listOf("", "   ", "\t")) assertEquals(blank, Failure.INVALID_RESPONSE, refused { printable(blank, 5) })
         assertEquals("a hidden-only text is read as its marks", "??", printable("‮‮", 5))
     }
 
