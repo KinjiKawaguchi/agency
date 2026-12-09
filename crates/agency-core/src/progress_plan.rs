@@ -457,7 +457,10 @@ mod tests {
         let mut answer = progress_with_merges(&[("app", 2, 10.0), ("far", 8, 0.0)]);
         let one = effort(
             vec![team_effort("app", [10.0, 0.0, 0.0, 0.0, 0.0, 0.0])],
-            vec![TeamUnavailable::new(id("far"), "its runtime reports no usage")],
+            vec![TeamUnavailable::new(
+                id("far"),
+                "its runtime reports no usage",
+            )],
         );
         add_plans(
             &mut answer,

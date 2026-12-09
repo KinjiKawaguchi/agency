@@ -17,8 +17,8 @@ use agency_proto::evaluation::{
     WithoutTeamRepository,
 };
 use agency_proto::org::TeamPlace;
-use agency_proto::reason::ReasonCode;
 use agency_proto::participant_metrics::ParticipantMetrics;
+use agency_proto::reason::ReasonCode;
 use agency_proto::usage::DEFAULT_USAGE_DAYS;
 use agency_proto::{clock, Date, Id, Role, Timestamp};
 use std::collections::BTreeMap;
@@ -164,8 +164,8 @@ async fn remote_evaluation(
     days: u32,
 ) -> std::result::Result<Evaluation, Unreached> {
     let path = routes::evaluation(org, &place.id, days);
-    let auth = sign_team_read(node, org, place, &path)
-        .map_err(|error| Unreached::said(error.message))?;
+    let auth =
+        sign_team_read(node, org, place, &path).map_err(|error| Unreached::said(error.message))?;
     let mut answer = node
         .peers()
         .get_evaluation(&place.node, &path, &auth)

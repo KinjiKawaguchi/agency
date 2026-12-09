@@ -120,8 +120,8 @@ async fn remote_effort(
         return Err(refusal);
     }
     let path = routes::effort(org, &place.id, days);
-    let auth = sign_team_read(node, org, place, &path)
-        .map_err(|error| Unreached::said(error.message))?;
+    let auth =
+        sign_team_read(node, org, place, &path).map_err(|error| Unreached::said(error.message))?;
     let answer = node
         .peers()
         .get_effort(&place.node, &path, &auth)

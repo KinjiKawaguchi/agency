@@ -45,7 +45,9 @@ pub async fn projects_progress(node: &Node, org: &Id) -> Result<ProjectsProgress
                     answer.cut.push(place.id.clone());
                 }
             }
-            Err(error) => answer.unavailable.push(TeamUnavailable::new(place.id.clone(), error.message)),
+            Err(error) => answer
+                .unavailable
+                .push(TeamUnavailable::new(place.id.clone(), error.message)),
         }
     }
     Ok(answer)
