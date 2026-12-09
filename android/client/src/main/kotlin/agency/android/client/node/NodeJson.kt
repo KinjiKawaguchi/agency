@@ -31,6 +31,9 @@ internal fun JsonElement.string(): String {
 
 internal fun JsonObject.text(key: String): String = (this[key] ?: throw NodeFailure(Failure.INVALID_RESPONSE)).string()
 
+/** A member that is an id ([ID_FORM]). */
+internal fun JsonObject.id(key: String): String = nodeId(text(key))
+
 /** A boolean that is one: not a string that says so, and not `null`. */
 internal fun JsonObject.boolean(key: String): Boolean {
     val raw = this[key] as? JsonPrimitive ?: throw NodeFailure(Failure.INVALID_RESPONSE)

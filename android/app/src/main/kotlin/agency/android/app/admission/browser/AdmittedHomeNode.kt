@@ -6,9 +6,11 @@ import agency.android.app.admission.HomeNode
 import agency.android.app.admission.ConversationHomeNode
 import agency.android.client.talk.*
 import agency.android.app.admission.OrganizationHomeNode
+import agency.android.app.admission.DecisionLogHomeNode
 import agency.android.app.admission.DestinationsHomeNode
 import agency.android.app.admission.DeviceChangesHomeNode
 import agency.android.client.pairing.DeviceChangeResult
+import agency.android.client.pairing.DecisionLog
 import agency.android.app.admission.NodeFactsHomeNode
 import agency.android.app.admission.PluginsHomeNode
 import agency.android.client.organization.plugins.PluginSwitch
@@ -24,7 +26,7 @@ import agency.android.client.pairing.PairingIdentity
 internal class AdmittedHomeNode(
     val lease: CredentialLease, private val lifecycle: CredentialLifecycle,
     private var account: String?,
-) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PluginsHomeNode, DestinationsHomeNode, DeviceChangesHomeNode {
+) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PluginsHomeNode, DestinationsHomeNode, DeviceChangesHomeNode, DecisionLogHomeNode {
     private val readSession = MutableStateFlow<Any>(Any())
     override val organizationSession: StateFlow<Any> = readSession.asStateFlow()
     private val lock = Any()
@@ -163,6 +165,11 @@ internal class AdmittedHomeNode(
     /** The places notices go to are the delegate's alone: an answer that comes after the admission changed is not an answer. */
     override fun destinations(): DestinationList = call { node ->
         organizationCall(node) { (node as? DestinationsHomeNode)?.destinations() ?: throw NodeFailure(Failure.UPDATE_NODE) }
+    }
+
+    /** The decisions the node holds are the delegate's alone: an answer that comes after the admission changed is not an answer. */
+    override fun decisionLog(): DecisionLog = call { node ->
+        organizationCall(node) { (node as? DecisionLogHomeNode)?.decisionLog() ?: throw NodeFailure(Failure.UPDATE_NODE) }
     }
 
     private fun requireDelegate(node: HomeNode) = synchronized(lock) {
