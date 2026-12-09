@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
 import re
+import stat
+import subprocess
+import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import yaml
@@ -18,6 +24,10 @@ STEPS = JOB['steps']
 SECRETS = {'ASC_API_KEY_P8', 'ASC_API_KEY_ID', 'ASC_API_ISSUER_ID', 'APPLE_TEAM_ID', 'APPLE_BUNDLE_ID', 'APPLE_ASSOCIATED_HOST'}
 XCCONFIG_LINE = r"^printf '(DEVELOPMENT_TEAM|PRODUCT_BUNDLE_IDENTIFIER|AGENCY_ASSOCIATED_HOST) = %s\\n' \"\$APPLE_[A-Z_]+\"$"
 KEY_STEP = 'Write the signing key and the signing values'
+
+
+def install_pin() -> str:
+    return step('Install XcodeGen')['env']['XCODEGEN_SHA256']
 
 
 def step(name: str) -> dict:
@@ -51,12 +61,71 @@ class WhereItRuns(unittest.TestCase):
         self.assertTrue(checkout['uses'].startswith('actions/checkout@'))
         self.assertEqual(checkout['with'], {'fetch-depth': 0, 'persist-credentials': False})
 
-    def test_xcode_27_is_selected_and_xcodegen_is_there_before_anything_is_built(self) -> None:
+    def test_xcode_27_is_selected_before_anything_is_built(self) -> None:
         names = [candidate.get('name') for candidate in STEPS]
         select = step('Select Xcode 27')
         self.assertEqual((select['uses'], select['with']), ('./.github/actions/select-xcode', {'series': '27'}))
         self.assertLess(names.index('Select Xcode 27'), names.index('Archive and upload the iPhone app'))
-        self.assertIn('xcodegen', step('Install XcodeGen')['run'])
+
+
+def run_install(pin_hash: str, archive: bytes, version: str = '9.9.9') -> tuple[int, str, bool]:
+    """Runs the script of the XcodeGen step with a stand-in `curl` that delivers `archive`; returns its status, what it added to the PATH file, and whether the binary was unpacked."""
+    script = step('Install XcodeGen')['run']
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / 'bin').mkdir()
+        (root / 'temp').mkdir()
+        (root / 'archive.zip').write_bytes(archive)
+        curl = root / 'bin' / 'curl'
+        curl.write_text('#!/bin/bash\nwhile [ "$#" -gt 0 ]; do case "$1" in -o) cp "$ARCHIVE" "$2"; shift 2 ;; *) shift ;; esac; done\n')
+        curl.chmod(curl.stat().st_mode | stat.S_IXUSR)
+        (root / 'path').write_text('')
+        env = {'PATH': f"{root / 'bin'}:{os.environ['PATH']}", 'RUNNER_TEMP': str(root / 'temp'), 'GITHUB_PATH': str(root / 'path'), 'ARCHIVE': str(root / 'archive.zip'),
+               'XCODEGEN_VERSION': version, 'XCODEGEN_SHA256': pin_hash}
+        status = subprocess.run(['bash', '-c', script], env=env, capture_output=True, text=True).returncode
+        return status, (root / 'path').read_text(), (root / 'temp' / f'xcodegen-{version}' / 'xcodegen' / 'bin' / 'xcodegen').exists()
+
+
+def xcodegen_archive(reported_version: str) -> bytes:
+    """A zip with the layout of the release: xcodegen/bin/xcodegen, here a script that reports a version."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / 'xcodegen.zip'
+        with zipfile.ZipFile(path, 'w') as archive:
+            entry = zipfile.ZipInfo('xcodegen/bin/xcodegen')
+            entry.external_attr = 0o755 << 16
+            archive.writestr(entry, f'#!/bin/bash\necho "Version: {reported_version}"\n')
+        return path.read_bytes()
+
+
+class WhatItBuildsWith(unittest.TestCase):
+    def test_xcodegen_is_a_release_at_a_pinned_version_and_checksum_and_never_comes_from_a_package_manager(self) -> None:
+        install = step('Install XcodeGen')
+        self.assertRegex(install['env']['XCODEGEN_VERSION'], r'^\d+\.\d+\.\d+$')
+        self.assertRegex(install['env']['XCODEGEN_SHA256'], r'^[0-9a-f]{64}$')
+        self.assertNotRegex(TEXT, r'\bbrew\b|\bpip3? install\b|\bnpm (install|i)\b|\bcurl [^\n]*\|\s*(ba)?sh')
+        self.assertIn('releases/download/$XCODEGEN_VERSION/xcodegen.zip', install['run'])
+        names = [candidate.get('name') for candidate in STEPS]
+        self.assertLess(names.index('Install XcodeGen'), names.index(KEY_STEP), 'it is installed before the key is on the disk')
+
+    def test_a_download_that_is_not_the_pinned_one_stops_the_step_before_anything_is_unpacked_or_put_on_the_path(self) -> None:
+        genuine = xcodegen_archive('9.9.9')
+        status, path, unpacked = run_install(hashlib.sha256(genuine).hexdigest(), genuine)
+        self.assertEqual((status, path.strip().endswith('xcodegen-9.9.9/xcodegen/bin'), unpacked), (0, True, True), 'the genuine archive installs')
+        status, path, unpacked = run_install(hashlib.sha256(genuine).hexdigest(), xcodegen_archive('9.9.9') + b'tampered')
+        self.assertNotEqual(status, 0)
+        self.assertEqual((path, unpacked), ('', False))
+        status, path, unpacked = run_install(install_pin(), genuine)
+        self.assertNotEqual(status, 0, 'the checksum written in the workflow is not the one of this archive')
+        self.assertEqual((path, unpacked), ('', False))
+
+    def test_an_archive_of_another_version_than_the_pinned_one_is_not_put_on_the_path(self) -> None:
+        other = xcodegen_archive('1.2.3')
+        status, path, _ = run_install(hashlib.sha256(other).hexdigest(), other, version='9.9.9')
+        self.assertNotEqual(status, 0)
+        self.assertEqual(path, '')
+
+    def test_the_xcodegen_that_is_pinned_comes_first_on_the_path(self) -> None:
+        self.assertIn('>> "$GITHUB_PATH"', step('Install XcodeGen')['run'], 'GITHUB_PATH puts it before what the image has')
 
 
 class WhatItUploads(unittest.TestCase):

@@ -12,6 +12,7 @@
 # The build says which source it was made from (the commit, and `git describe` against the apple-v tags,
 # in its Info.plist), and each upload is recorded in apple/uploads.log: time, build number, platform, version,
 # commit, and describe. A tree with uncommitted changes is built, and recorded as -dirty.
+# The packages are the versions of apple/AgencyKit/Package.resolved, and no others.
 # The archive and this project's DerivedData are deleted at the end, also after a failure.
 set -euo pipefail
 
@@ -93,12 +94,22 @@ AUTHENTICATION=(
 printf 'Generating the Xcode project.\n'
 xcodegen generate --quiet || die "xcodegen failed"
 
+# The generated project has no Package.resolved of its own (*.xcodeproj is ignored), and Xcode does not read the one of AgencyKit when AgencyKit is a dependency, so the archive
+# would take the newest version of each package that AgencyKit allows on the day. The committed file is put where Xcode reads the project's pins, and the archive is told to use only
+# those versions: a package that the file does not pin, or a version the file does not allow, fails the archive instead of being fetched.
+PINS_SOURCE="$APPLE_DIR/AgencyKit/Package.resolved"
+PINS_DIRECTORY="$APPLE_DIR/Agency.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
+[ -f "$PINS_SOURCE" ] || die "apple/AgencyKit/Package.resolved is missing: the archive needs the pinned versions of the packages"
+mkdir -p "$PINS_DIRECTORY"
+cp "$PINS_SOURCE" "$PINS_DIRECTORY/Package.resolved" || die "the pinned versions could not be put into the project"
+
 printf 'Archiving build %s for %s.\n' "$BUILD_NUMBER" "$PLATFORM"
 xcodebuild archive -quiet \
   -project Agency.xcodeproj -scheme "$SCHEME" -configuration Release \
   -destination "$DESTINATION" \
   -archivePath "$BUILD_DIR/Agency.xcarchive" \
   -derivedDataPath "$BUILD_DIR/DerivedData" \
+  -onlyUsePackageVersionsFromResolvedFile \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   AGENCY_BUILD_COMMIT="$BUILD_COMMIT" \
   AGENCY_BUILD_DESCRIBE="$BUILD_DESCRIBE" \

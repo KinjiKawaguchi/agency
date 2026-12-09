@@ -18,8 +18,8 @@ on:
 permissions:
   contents: read
 
-# A run is never cancelled, and a newer run does not replace one that waits: each commit has its own group (a run waits for the reviewer of the environment, so two approvals in one UTC minute,
-# which the build number is made of, are not likely; the script refuses nothing, and App Store Connect refuses the second upload of a number).
+# A run is never cancelled once it has started. A run that waits (for the reviewer of the environment) is replaced by a newer one of the same group, and each commit has its own group, so that a run
+# for one commit does not replace a waiting run for another; a second run for the same commit replaces the waiting one, and the replacement needs the approval again.
 concurrency:
   group: apple-testflight-${{ github.sha }}
   cancel-in-progress: false
@@ -39,8 +39,21 @@ jobs:
         uses: ./.github/actions/select-xcode
         with:
           series: '27'
+      # XcodeGen runs in the upload step, with the key on disk, so it is a release of its own repository at the version and the checksum written here, not what a package manager has that day.
+      # Its directory comes first on the PATH, before any copy that the image has. A new version is a change of these two lines.
       - name: Install XcodeGen
-        run: command -v xcodegen >/dev/null || brew install xcodegen
+        env:
+          XCODEGEN_VERSION: 2.49.0
+          XCODEGEN_SHA256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+        run: |
+          set -euo pipefail
+          directory="$RUNNER_TEMP/xcodegen-$XCODEGEN_VERSION"
+          mkdir -p "$directory"
+          curl -fsSL --retry 3 -o "$directory/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $directory/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$directory/xcodegen.zip" -d "$directory"
+          test "$("$directory/xcodegen/bin/xcodegen" --version)" = "Version: $XCODEGEN_VERSION"
+          echo "$directory/xcodegen/bin" >> "$GITHUB_PATH"
       # The key is a file outside the checkout (the script refuses one inside it), readable by this user alone, and its lines are masked in the log. apple/Local.xcconfig is what the script reads
       # the team, the bundle ID and the associated host from; git ignores it. The secrets are read here and in the two steps that upload, nowhere else.
       - name: Write the signing key and the signing values
