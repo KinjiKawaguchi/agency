@@ -1,10 +1,12 @@
 //! The desktop Client API boundary: reads, and the two writes of talk (a signed message and a read mark). No device keys, signing or sign-in flow.
 mod about;
+pub mod devices;
 mod error;
 mod identity;
 pub mod inbox;
 mod origin;
 mod printable;
+mod refusal;
 mod signed_in;
 pub mod signin;
 pub mod talk;
@@ -21,6 +23,7 @@ pub use transport::{
     WriteResponse, WriteRoute, WriteTransport,
 };
 
+use devices::{DeviceListing, RequestAnswer, request_answer};
 use inbox::{FailedTeam, InboxSnapshot, Me, TeamSnapshot};
 use printable::made_printable;
 use talk::{
@@ -138,6 +141,11 @@ impl<T: ReadTransport> ReadClient<T> {
         Conversation::read(answer, org, team, talk_with).map(Some)
     }
 
+    /// The account's devices by org: the keys the node lists, which is what pairing decides "added" on.
+    pub fn devices(&self) -> Result<DeviceListing> {
+        DeviceListing::read(self.answer(&ReadRoute::Devices)?)
+    }
+
     fn offers_talk(&self) -> Result<bool> {
         Ok(self
             .checked_about()?
@@ -240,6 +248,17 @@ impl<T: ReadTransport + WriteTransport> ReadClient<T> {
             Ok(response) => Ok(read_mark_answer(response.status, &response.body)),
             Err(Error::Transport) => Ok(ReadMarkAnswer::Failed),
             Err(Error::Redirect) => Ok(ReadMarkAnswer::SignInGone),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Posts the request `body` (`DeviceRequestInput` as JSON) to add this device. A transport that fails is an answer
+    /// that did not come (`NotAnswering`); a redirect is the sign-in gone.
+    pub fn post_device_request(&self, body: &[u8]) -> Result<RequestAnswer> {
+        match self.post(&WriteRoute::DeviceRequest, body) {
+            Ok(response) => Ok(request_answer(response.status, &response.body)),
+            Err(Error::Transport) => Ok(RequestAnswer::NotAnswering),
+            Err(Error::Redirect) => Ok(RequestAnswer::SignInGone),
             Err(error) => Err(error),
         }
     }
