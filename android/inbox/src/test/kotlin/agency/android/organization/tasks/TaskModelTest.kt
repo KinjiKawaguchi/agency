@@ -23,15 +23,52 @@ class TaskModelTest {
         val absent = scopeTasks(chart(), "app", OrgTasks("acme", emptyList(), emptySet()))
         assertEquals(listOf(MissingTasks("app", false)), absent.missing)
     }
-    @Test fun projectMembershipIsStructuralAndNeverJoinsAcrossTeams() {
+    @Test fun projectMembershipIsStructuralAndNeverJoinsAcrossTeamsOnTwoNodes() {
         val project = TaskProject(item("P"), listOf(item("1")))
         val a = OrgTasks("acme", listOf(TeamTasks("app", listOf(project), listOf(item("2"))),
             TeamTasks("site", listOf(project), emptyList())), emptySet())
-        val scoped = scopeTasks(chart(), "root", a)
+        val scoped = scopeTasks(chart(siteNode = "away"), "root", a)
+        assertEquals(listOf("app", "site"), scoped.projects.map { it.team })
+        assertEquals(listOf("1", "1", "2"), scoped.tasks.map { it.item.ref }.sorted())
         assertEquals(2, scoped.projects.size)
         assertEquals(listOf("1"), filterTasks(scoped.tasks, TaskFilters(project = TaskKey("app", "P"))).map { it.item.ref })
         assertEquals(listOf("app"), filterTasks(scoped.tasks, TaskFilters(project = TaskKey("app", "P"))).map { it.team })
         assertEquals(listOf("2"), filterTasks(scoped.tasks, TaskFilters(noProject = true)).map { it.item.ref })
+    }
+    @Test fun aProjectAndATaskSeveralTeamsOfOneNodeListAreOneRowThatNamesThemAll() {
+        val shared = TaskProject(item("P", state = "inProgress"), listOf(item("1"), item("2")))
+        val partOfIt = TaskProject(item("P", state = "backlog").copy(title = "Epic: other"), listOf(item("2"), item("3")))
+        val answer = OrgTasks("acme", listOf(TeamTasks("app", listOf(shared), listOf(item("4"))),
+            TeamTasks("site", listOf(partOfIt), listOf(item("4"), item("5")))), emptySet())
+        val scoped = scopeTasks(chart(), "root", answer)
+        assertEquals("one project, as the first team gave it", listOf(ListedProject("app", shared.copy(item = shared.item.copy(title = "Task P")), listOf("app", "site"))), scoped.projects)
+        assertEquals("in the order the nodes first gave them: the project's tasks, then those in no project, team by team", listOf("1", "2", "4", "3", "5"), scoped.tasks.map { it.item.ref })
+        assertEquals(listOf(listOf("app"), listOf("app", "site"), listOf("app", "site"), listOf("site"), listOf("site")), scoped.tasks.map { it.teams })
+        assertEquals("a task is drawn as the first team that lists it gave it", listOf("app", "app", "app", "site", "site"), scoped.tasks.map { it.team })
+        assertEquals(listOf(TaskKey("app", "P"), TaskKey("app", "P"), null, TaskKey("app", "P"), null), scoped.tasks.map { it.project })
+        assertEquals("the project's title as the first team gave it", listOf("Task P", "Task P", null, "Task P", null), scoped.tasks.map { it.projectTitle })
+        assertEquals(listOf("1", "2", "3"), filterTasks(scoped.tasks, TaskFilters(project = TaskKey("app", "P"))).map { it.item.ref })
+        assertEquals(listOf("4", "5"), filterTasks(scoped.tasks, TaskFilters(noProject = true)).map { it.item.ref })
+    }
+    @Test fun anItemOfATeamWhoseNodeTheChartDoesNotGiveIsSharedWithNoOtherTeam() {
+        val project = TaskProject(item("P"), listOf(item("1")))
+        val teams = listOf(TeamTasks("app", listOf(project), emptyList()), TeamTasks("site", listOf(project), emptyList()), TeamTasks("blog", listOf(project), emptyList()))
+        val board = boardOf(teams) { team -> if (team == "blog") null else "home" }
+        assertEquals(listOf("app", "blog"), board.projects.map { it.team })
+        assertEquals(listOf(listOf("app", "site"), listOf("blog")), board.projects.map { it.teams })
+        assertEquals(listOf("app", "blog"), board.tasks.map { it.team })
+        assertEquals("with no node known to any, nothing is shared", 3, boardOf(teams) { null }.projects.size)
+    }
+    @Test fun aTaskOneTeamHoldsInAProjectAndAnotherInNoneStaysAsTheFirstTeamGaveIt() {
+        val inProject = TaskProject(item("P"), listOf(item("1")))
+        val board = boardOf(listOf(TeamTasks("app", emptyList(), listOf(item("1"))), TeamTasks("site", listOf(inProject), emptyList()))) { "home" }
+        assertNull(board.tasks.single().project)
+        assertEquals(listOf("app", "site"), board.tasks.single().teams)
+        assertEquals(listOf(TaskKey("site", "P")), board.projects.map { TaskKey(it.team, it.project.item.ref) })
+    }
+    @Test fun aTeamThatListsAnItemTwiceNamesItOnce() {
+        val board = boardOf(listOf(TeamTasks("app", emptyList(), listOf(item("1"), item("1"))))) { "home" }
+        assertEquals(listOf("app"), board.tasks.single().teams)
     }
     @Test fun filtersUseEffectivePriorityUnknownMeansNoneAndNamesStayExact() {
         val tasks = listOf(ListedTask("app", item("1", priority = "high", assignee = "Alice")),
@@ -74,9 +111,9 @@ class TaskModelTest {
 }
 internal fun item(ref: String, state: String = "backlog", priority: String? = null, assignee: String? = null) =
     TaskItem(ref, "Task $ref", state, priority, assignee, emptyList())
-internal fun chart(): OrganizationChart {
+internal fun chart(siteNode: String = "home"): OrganizationChart {
     fun unit(id: String, parent: String?, team: Boolean = false) = ChartUnit(id, id, parent, null,
-        if (team) ChartTeam("home") else null, ChartHolds(0, 0), null, null)
+        if (team) ChartTeam(if (id == "site") siteNode else "home") else null, ChartHolds(0, 0), null, null)
     return OrganizationChart("acme", "Acme", 1, 2, null, null, listOf(unit("root", null), unit("app", "root", true),
         unit("site", "root", true), unit("unknown", "root", true), unit("outside", null, true), unit("empty", null)), emptyList())
 }

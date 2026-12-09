@@ -30,6 +30,20 @@ class ProgressModelTest {
         assertFalse(at(STALLED_HOURS * 3600L - 1).isStalled)
         assertTrue(at(STALLED_HOURS * 3600L).isStalled)
     }
+    @Test fun aProjectSeveralTeamsListIsReadWhenAnyOfThemWasAndHasTheCountsOfTheFirstWhoseAnswerListsIt() {
+        val shared = project("app", "x#1").copy(teams = listOf("app", "site"))
+        val both = answerOf(listOf(ProjectProgress("app", "x#1", listOf(1, 0, 0, 0, 0), ago(60)), ProjectProgress("site", "x#1", listOf(0, 4, 0, 0, 0), ago(600))))
+        assertEquals(listOf(1, 0, 0, 0, 0), progressRows(listOf(shared), both).single().counts)
+        val second = answerOf(listOf(ProjectProgress("site", "x#1", listOf(0, 4, 0, 0, 0), ago(600))))
+        assertEquals(listOf(0, 4, 0, 0, 0), progressRows(listOf(shared), second).single().counts)
+        assertEquals(600L, progressRows(listOf(shared), second).single().sinceSeconds)
+        val firstUnread = answerOf(listOf(ProjectProgress("app", "x#1", listOf(9, 0, 0, 0, 0), ago(60)), ProjectProgress("site", "x#1", listOf(0, 4, 0, 0, 0), ago(600))), listOf("app"))
+        assertEquals("a team that was not read gives no counts", listOf(0, 4, 0, 0, 0), progressRows(listOf(shared), firstUnread).single().counts)
+        val unread = progressRows(listOf(shared), answerOf(emptyList(), listOf("app", "site"))).single()
+        assertNull(unread.counts); assertFalse(unread.isStalled)
+        val noneListed = progressRows(listOf(shared), answerOf(emptyList(), listOf("app"))).single()
+        assertEquals("read by the second team, which lists none: the node's zeros", listOf(0, 0, 0, 0, 0), noneListed.counts)
+    }
     @Test fun aTeamWhoseProgressWasNotReadHasNoCountAndIsNeverStalled() {
         val row = progressRows(listOf(project("site", "site#1")), answerOf(emptyList(), listOf("site"))).single()
         assertNull(row.counts); assertEquals(0, row.total); assertNull(row.sinceSeconds); assertFalse(row.isStalled)
