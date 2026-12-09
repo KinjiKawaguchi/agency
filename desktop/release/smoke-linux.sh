@@ -1,7 +1,8 @@
 #!/bin/bash
 # Starts the desktop app from a package, in a system that has nothing but the package, and checks that it opens its
 # window, draws the first frame and exits 0 (agency-desktop --smoke, which finishes within 30 seconds). It is run inside
-# a clean ubuntu:24.04 container by the workflow, with the package's directory mounted, as root.
+# a clean ubuntu:24.04 container by the workflow, with the package's directory mounted, as root. The app is also run with the development signer's flag,
+# which the app of a release must refuse (exit 2).
 #
 #   desktop/release/smoke-linux.sh deb <package.deb>
 #   desktop/release/smoke-linux.sh appimage <file.AppImage>
@@ -36,6 +37,19 @@ run() { # run <command...>: under a virtual display and a session bus, with noth
   env HOME="$home" XDG_RUNTIME_DIR="$home" timeout 60 dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24' "$@"
 }
 
+# The app packaged for release has no development signer (P12 of #2138): the flag that gives a capture build a throwaway key is an unknown argument to it,
+# so it prints its usage and exits 2 without starting. The rest of the arguments are valid, so that 2 can only mean the flag: a build that took the flag
+# would start the app, which does not exit 2.
+refuses_development_signer() { # refuses_development_signer <command...>
+  local status=0 output
+  output="$(timeout 60 "$@" --development-node http://127.0.0.1:4711 --development-account alice --development-signer 2>&1)" || status=$?
+  [ "$status" -eq 2 ] || {
+    echo "the packaged $app was run with --development-signer and exited $status, not 2:" >&2
+    printf '%s\n' "$output" | sed 's/^/  | /' >&2
+    exit 1
+  }
+}
+
 # The package goes in first, with nothing but what it names in its Depends: what the virtual display and the software renderer need (below) are the
 # test's, not the package's, and some of their packages bring the same libraries as the app, which would hide a library that Depends lacks.
 if [ "$how" = deb ]; then
@@ -59,6 +73,7 @@ if [ "$how" = deb ]; then
   [ -f "$root/usr/share/applications/$app.desktop" ] || { echo "the desktop entry is not installed" >&2; exit 1; }
   echo "starting the installed $app"
   run "$app" --smoke
+  refuses_development_signer "$app"
 else
   # A download of an artifact has lost the executable bit, and the directory it is in may be read-only.
   image="$home/$(basename "$file")"
@@ -66,5 +81,6 @@ else
   chmod +x "$image"
   echo "starting $file"
   run "$image" --appimage-extract-and-run --smoke
+  refuses_development_signer "$image" --appimage-extract-and-run
 fi
 echo "$how smoke test passed"

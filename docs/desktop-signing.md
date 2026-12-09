@@ -110,6 +110,7 @@ Membership, expiry, replay and custody admission remain the node's checks.
 
 - Linux and Windows CI: build the adapters, check shared P-256 vectors and refusal cases with fake providers, and test home-node/account/key isolation. No real credentials or hardware claims from hosted runners.
 - Deciding-line mutants: accept a software provider as hardware; reuse a presence authorization; substitute body or key after preparation; ignore cancellation; hash twice; accept an invalid returned signature. Each must fail an independent assertion before the signing PR is ready.
+- Release builds: the packaged app of a release, on Linux (deb and AppImage) and on Windows (the installed app), is run in the release's start tests with the development signer's flag and the other arguments of a development run, and must exit 2 without starting. The flag belongs to the capture build alone, which no release builds, so a release that signs with a key of its own fails there.
 - Qualified physical machines: record OS/provider versions and public policy results, prove private export is refused, exercise two successive signatures, cancellation, silent attempts, reopen/restart, and key loss. Do not record private material, PINs or authentication secrets.
 
 ### The qualification record

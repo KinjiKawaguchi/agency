@@ -1,7 +1,7 @@
 #!/bin/bash
 # Starts the desktop app from its Windows installer, as a person would get it: the installer is run silently for the
 # current user, the app is started with --smoke (it opens its window, draws the first frame and exits 0 within 30
-# seconds), the installer is run again over the first install (an upgrade in place), and the app is uninstalled. It runs in
+# seconds) and with the development signer's flag (which a release refuses: exit 2), the installer is run again over the first install (an upgrade in place), and the app is uninstalled. It runs in
 # Git Bash on the hosted Windows runner, in a session that has a desktop, and installs under a directory of its own
 # (/DIR), so a person's install is not touched. Nothing is signed or checked for a signature here.
 #
@@ -51,6 +51,14 @@ status=0
 output="$(timeout "${SMOKE_SECONDS:-60}" "$install_dir/agency-desktop.exe" --smoke 2>&1)" || status=$?
 [ -z "$output" ] || printf '%s\n' "$output" | sed 's/^/  | /'
 [ "$status" -eq 0 ] || fail "agency-desktop.exe --smoke exited $status (124 is the time limit)"
+
+# The app of a release has no development signer (P12 of #2138): the flag is an unknown argument to it, so it prints its usage and exits 2 without
+# starting. The other arguments are valid, so that 2 can only mean the flag: a build that took it would start the app, which does not exit 2.
+echo "running it with the development signer's flag, which a release refuses"
+status=0
+output="$(timeout "${SMOKE_SECONDS:-60}" "$install_dir/agency-desktop.exe" --development-node http://127.0.0.1:4711 --development-account alice --development-signer 2>&1)" || status=$?
+[ -z "$output" ] || printf '%s\n' "$output" | sed 's/^/  | /'
+[ "$status" -eq 2 ] || fail "agency-desktop.exe --development-signer exited $status, not 2 (124 is the time limit)"
 
 echo "installing it again over the first install"
 install upgrade
