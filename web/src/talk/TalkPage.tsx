@@ -7,12 +7,14 @@ import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
 import { StateMark } from '../icons/StateMark'
 import { Face } from '../people/Face'
+import { placeLabel } from '../shared/orgMark'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { NO_FILTER, filterAgents, totalUnread, type AgentFilter } from './agentFilter'
 import { TalkHead } from './TalkHead'
 import { useNodeSearch, wordsOfSearch, type NodeSearch } from './useNodeSearch'
 import { useTalkCapabilities } from './useTalkCapabilities'
 import { useTalkAccess, type TalkAccess } from './useTalkAccess'
+import { useTalkOrgs } from './useTalkOrgs'
 import './talk.css'
 import '../i18n/areas/talk'
 
@@ -83,31 +85,33 @@ function Agents({ answer }: { answer: ConversationListAnswer }) {
   const { t } = useI18n()
   const { canSearch } = useTalkCapabilities()
   const [filter, setFilter] = useState<AgentFilter>(NO_FILTER)
+  // Every org the account belongs to is listed, unless some are chosen (for every screen).
+  const { orgs, orgChoice, inShownOrgs, markOf } = useTalkOrgs()
   const search = useNodeSearch(filter.query, canSearch)
   // What the rows were before a search that has not answered (or failed): they stay, and are not emptied for it.
   const lastRows = useRef<readonly ShownAgent[] | undefined>(undefined)
-  const agents = answer.agents
+  const agents = inShownOrgs(answer.agents)
   const isNodeSearch = canSearch && search.status !== 'unsupported'
-  const named = search.status === 'found' ? search.answer.agents : !isNodeSearch ? undefined : search.status === 'off' ? agents : lastRows.current ?? agents
+  const named = search.status === 'found' ? inShownOrgs(search.answer.agents) : !isNodeSearch ? undefined : search.status === 'off' ? agents : lastRows.current ?? agents
   // With the node's search the words are the node's to match; a node that does not search keeps the names-and-teams filter on this side. The team chips narrow either.
   const shown = named === undefined ? filterAgents(agents, filter) : filterAgents(named, { ...filter, query: '' }, agents)
   if (search.status === 'found' || search.status === 'off') lastRows.current = shown
   return (
     <>
       <Missing answer={answer} />
-      {agents.length === 0 ? (
+      {answer.agents.length === 0 ? (
         // "No agent takes messages" is said only when every team was read: a team that could not be is not one with no agent.
         answer.unavailable.length === 0 ? <p className="muted">{t.talk.empty}</p> : null
       ) : (
         <>
-          <TalkHead agents={agents} shown={shown} filter={filter} onChange={setFilter} isNodeSearch={isNodeSearch} unread={totalUnread(answer)} />
+          <TalkHead agents={agents} shown={shown} filter={filter} onChange={setFilter} isNodeSearch={isNodeSearch} unread={totalUnread(answer)} orgs={orgs} orgChoice={orgChoice} />
           {isNodeSearch && wordsOfSearch(filter.query) !== '' ? <SearchLine search={search} /> : null}
           {shown.length === 0 && search.status !== 'searching' && search.status !== 'failed' ? (
             <p className="muted">{t.talk.head.noMatch}</p>
           ) : (
             <ul className="talk-list" aria-label={t.talk.list}>
               {shown.map((agent) => (
-                <AgentRow key={`${agent.org}/${agent.team}/${agent.talkWith}`} agent={agent} />
+                <AgentRow key={`${agent.org}/${agent.team}/${agent.talkWith}`} agent={agent} orgLabel={markOf(agent)} />
               ))}
             </ul>
           )}
@@ -157,7 +161,8 @@ function Missing({ answer }: { answer: ConversationListAnswer }) {
 /** A count above this is drawn as "99+" in a row; its name, for a screen reader and for the pointer, keeps the exact number. */
 const MOST_SHOWN_UNREAD = 99
 
-function AgentRow({ agent }: { agent: ShownAgent }) {
+/** `orgLabel` is given for an account that belongs to more than one org: the row then says whose team it is, as a card of the inbox does. */
+function AgentRow({ agent, orgLabel }: { agent: ShownAgent; orgLabel: string | undefined }) {
   const { t, fmt } = useI18n()
   const markId = useId()
   // A list shows what an agent is doing as a mark and no word (its own conversation says it in words); a state the node does not give has no mark, never one for idle.
@@ -177,7 +182,7 @@ function AgentRow({ agent }: { agent: ShownAgent }) {
           )}
         </span>
         <span className="talk-name">{agent.label}</span>
-        <span className="muted talk-team">{t.talk.team(agent.teamLabel)}</span>
+        <span className="muted talk-team">{t.talk.team(orgLabel === undefined ? agent.teamLabel : placeLabel(orgLabel, agent.teamLabel, true))}</span>
         {unread === undefined ? null : (
           <span className="talk-unread" title={t.desk.inbox.card.newReplies(unread)}>
             <Icon name="chat" />
