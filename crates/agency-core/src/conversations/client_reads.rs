@@ -60,9 +60,16 @@ async fn team_read(
         };
         return match view {
             Ok(view) => TeamRead::Read(TeamAgents {
+                parties: views::join_agents(
+                    definition,
+                    &hosted.team,
+                    &view.people,
+                    &views::entries_of(&hosted),
+                    &[],
+                )
+                .parties,
                 people: view.people,
                 takes,
-                parties: views::agent_parties(definition, &hosted),
             }),
             Err(_) => TeamRead::Unread,
         };
@@ -75,9 +82,10 @@ async fn team_read(
             agent_parties,
             ..
         })) => TeamRead::Read(TeamAgents {
+            parties: views::join_agents(definition, &place.id, &view.people, &agent_parties, &[])
+                .parties,
             people: view.people,
             takes: takes_custody,
-            parties: views::known_parties(definition, &place.id, &agent_parties),
         }),
         Ok(Some(Replica { view: Some(_), .. })) => TeamRead::NotOwned,
         _ => TeamRead::Unread,

@@ -274,8 +274,8 @@ impl OrgChart {
         self.check_totals(&unit_at)
     }
 
-    /// The team of `member` by the rule of the design: for a person the nearest unit at or above theirs that has a
-    /// team, for an agent its own unit when that unit has one.
+    /// The team of `member` by the rule of the design: the nearest unit at or above theirs that has a team, for a
+    /// person and for an agent.
     fn team_of(
         &self,
         member: &ChartMember,
@@ -290,9 +290,6 @@ impl OrgChart {
             let unit = &self.units[index];
             if unit.team.is_some() {
                 return Some(&unit.id);
-            }
-            if member.kind == ChartMemberKind::Agent {
-                return None;
             }
             at = unit
                 .parent

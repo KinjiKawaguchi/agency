@@ -224,7 +224,9 @@ async fn a_team_names_at_most_two_hundred_parties_the_first_by_name_so_its_answe
     with_people(&alice, "app", &pairs);
     let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let hosted = alice.node.hosted(&id("acme"), &id("app")).unwrap();
-    let parties = agency_core::views::agent_parties(&doc.body, &hosted);
+    let entries = agency_core::views::entries_of(&hosted);
+    let parties =
+        agency_core::views::join_agents(&doc.body, &id("app"), &[], &entries, &[]).parties;
     assert_eq!(parties.len(), 200);
     assert_eq!(
         (parties[0].name.as_str(), parties[199].name.as_str()),
@@ -286,16 +288,51 @@ async fn a_snapshot_of_a_team_elsewhere_names_only_the_agents_this_node_s_defini
 }
 
 #[tokio::test]
-async fn a_snapshot_of_a_team_with_no_agent_of_the_org_leaves_agent_parties_out() {
+async fn a_snapshot_of_a_team_whose_participants_are_no_agent_of_the_org_says_only_the_agent_that_is_away() {
     let (alice, memory, _) = ready().await;
     memory.lock().unwrap().people = vec![agent("swe-1")];
     in_units(&alice, None);
+    with_people(&alice, "app", &[("swe-1", "alice")]);
+    let snapshot = snapshot(&alice, "app").await;
+    // `swe-1` is a participant of the runtime that no agent of the org is, so it is joined to none; the org's
+    // `app-lead` is in the team's reach and no participant is it, so it is said as away, under its own id.
+    assert_eq!(
+        snapshot["agentParties"],
+        json!([{ "name": "app-lead", "id": "app-lead" }]),
+        "{snapshot}"
+    );
+    let people = snapshot["view"]["people"].as_array().unwrap();
+    let away = people.iter().find(|one| one["id"] == "app-lead").unwrap();
+    assert_eq!(away["state"], "away");
+    assert!(away.get("talkWith").is_none(), "{away}");
+}
+
+#[tokio::test]
+async fn a_snapshot_of_a_team_with_no_agent_of_the_org_in_its_reach_leaves_agent_parties_out() {
+    let (alice, memory, _) = ready().await;
+    memory.lock().unwrap().people = vec![agent("swe-1")];
+    in_units(&alice, None);
+    // The org's agents are moved out of the team's reach: into a unit no team holds.
+    let mut doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
+    let elsewhere: Vec<_> = doc
+        .body
+        .agents()
+        .iter()
+        .map(|agent| agency_proto::org_units::Agent::new(agent.id.clone(), agent.label.clone(), None))
+        .collect();
+    doc.body = doc.body.with_agents(elsewhere);
+    alice.replace_kept_version(&doc);
     with_people(&alice, "app", &[("swe-1", "alice")]);
     let snapshot = snapshot(&alice, "app").await;
     assert!(
         snapshot.get("agentParties").is_none(),
         "left out, not an empty list: {snapshot}"
     );
+    assert!(snapshot["view"]["people"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|one| one["state"] != "away"));
 }
 
 /// Alice's kept version of the org with one more agent, `id` in the unit `unit`.
