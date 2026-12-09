@@ -8,7 +8,7 @@ name: pr
 # others that listen to pull_request check other things (criteria.yml, pr-changes.yml, and the dry runs of the release builds), and
 # scripts/test/test_called_workflows.py lists them. The checks that report beside pr-result (the Rust and desktop mutants, the macOS tests) are
 # pr-advisory.yml's: this run ends at pr-result, and a run of the next push or edit never waits for them (.github/advisory-checks); the proof areas
-# and the mutants of the Python scripts, which take seconds, are counted (agency#2013, agency#1736). merge_group is not listened to (no queue is used: the merge daemon's trains are pull requests).
+# and the mutants of the Python scripts and of the protocol crate, which end before the slowest area does, are counted (agency#2013, agency#1736, agency#3667). merge_group is not listened to (no queue is used: the merge daemon's trains are pull requests).
 #
 # A run by hand (workflow_dispatch, on a branch) reports on the branch's head but is not the pull request's own run, so the ruleset does not count its
 # pr-result; a pull request opened with the workflow's own token has its pull_request run held, and release-snapshot.yml approves that one. A run by
@@ -75,6 +75,7 @@ jobs:
       kani: ${{ steps.pick.outputs.kani }}
       apple-build: ${{ steps.pick.outputs.apple-build }}
       mutation-python: ${{ steps.pick.outputs.mutation-python }}
+      mutation-client-protocol: ${{ steps.pick.outputs.mutation-client-protocol }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -199,6 +200,13 @@ jobs:
     if: needs.changes.outputs.mutation-python == 'true'
     uses: ./.github/workflows/mutation-python.yml
 
+  # The mutants of the changed Rust lines of crates/agency-client-protocol (mutation-client-protocol.yml): a run ends in minutes, before the slowest area
+  # of a pull request does, so a survivor stops the merge here (agency#3667). The mutants of the other Rust crates take longer and report beside it.
+  area-mutation-client-protocol:
+    needs: changes
+    if: needs.changes.outputs.mutation-client-protocol == 'true'
+    uses: ./.github/workflows/mutation-client-protocol.yml
+
   # Runs whatever the other jobs did (`always()`): a failed or cancelled job is a failure here, and so is a job skipped that the pick selected
   # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check. The scripts are the default branch's, not the
   # pull request's own: a pull request cannot change what its result is made of (one that changes them is picked by the rule that selects
@@ -206,7 +214,7 @@ jobs:
   # for, not the tip now: this file and the scripts are then always of one moment, however many changes to either landed since the run began, and
   # a run that is run again judges as it did.
   pr-result:
-    needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-words, area-proofs-kani, area-proofs-tla, area-proofs-tla-rules, area-mutation-python]
+    needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-words, area-proofs-kani, area-proofs-tla, area-proofs-tla-rules, area-mutation-python, area-mutation-client-protocol]
     if: always()
     # A run that judges takes seconds. The run of a plain edit of the title or body only waits, for as long as the run it follows lasts (up to three hours, below;
     # agency#2222).

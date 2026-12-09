@@ -16,6 +16,7 @@ from pr_areas import WORKFLOWS, WorkflowError  # noqa: E402
 # The `area-` jobs of pr.yml that no area of main.yml stands for, each with the reason main has none: a test holds that this is the whole list.
 PR_ONLY = {
     'area-mutation-python': 'it judges the lines a pull request changes, and a push to main has none (mutation-nightly.yml judges main)',
+    'area-mutation-client-protocol': 'it judges the lines a pull request changes, and a push to main has none (mutation-nightly.yml judges main)',
 }
 
 REUSE = '''  reuse:
