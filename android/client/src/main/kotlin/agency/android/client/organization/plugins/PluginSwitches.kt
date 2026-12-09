@@ -3,9 +3,9 @@ package agency.android.client.organization.plugins
 import agency.android.client.node.Failure
 
 /** What the node says of the plugins it can run (`GET /api/plugins`, the owner's alone): the list, or that it has none to give (a node without the route, 404). */
-sealed interface PluginsRead {
-    data class Ready(val plugins: List<PluginEntry>) : PluginsRead
-    data object Denied : PluginsRead
+sealed interface PluginListRead {
+    data class Ready(val plugins: List<PluginEntry>) : PluginListRead
+    data object Denied : PluginListRead
 }
 
 /** The owner's turning a plugin on or off, written to the admitted home node only. */

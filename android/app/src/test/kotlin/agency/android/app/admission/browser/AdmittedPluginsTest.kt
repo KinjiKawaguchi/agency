@@ -6,7 +6,7 @@ import agency.android.app.admission.credentials.*
 import agency.android.client.node.*
 import agency.android.client.organization.plugins.PluginEntry
 import agency.android.client.organization.plugins.PluginSwitch
-import agency.android.client.organization.plugins.PluginsRead
+import agency.android.client.organization.plugins.PluginListRead
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -18,17 +18,17 @@ class AdmittedPluginsTest {
     private val lease = lifecycle.begin(address)
     private val credential = KeptCredential(address, "alice", "fixture.token")
     private val active = AdmittedHomeNode(lease, lifecycle, "alice")
-    private fun list(label: String) = PluginsRead.Ready(listOf(PluginEntry("p", label, "alerts", true, emptyList(), true)))
+    private fun list(label: String) = PluginListRead.Ready(listOf(PluginEntry("p", label, "alerts", true, emptyList(), true)))
     private fun done(isOn: Boolean = true) = PluginSwitch.Done(PluginEntry("p", "Maintenance", "alerts", isOn, emptyList(), true))
 
-    private fun install(read: () -> PluginsRead = { list("Maintenance") }, switch: (String, Boolean) -> PluginSwitch = { _, on -> done(on) }) =
+    private fun install(read: () -> PluginListRead = { list("Maintenance") }, switch: (String, Boolean) -> PluginSwitch = { _, on -> done(on) }) =
         active.install(PluginsNode(read, switch), credential)
 
     @Test fun theListIsTheDelegatesAnswer() {
         install({ list("Maintenance") })
         assertEquals(list("Maintenance"), active.plugins())
-        install({ PluginsRead.Denied })
-        assertEquals(PluginsRead.Denied, active.plugins())
+        install({ PluginListRead.Denied })
+        assertEquals(PluginListRead.Denied, active.plugins())
     }
 
     @Test fun aNodeThatCannotSayItsPluginsIsOneTheAppCannotUseForThis() {
@@ -116,10 +116,10 @@ class AdmittedPluginsTest {
 }
 
 private class PluginsNode(
-    private val read: () -> PluginsRead, private val switch: (String, Boolean) -> PluginSwitch = { _, on ->
+    private val read: () -> PluginListRead, private val switch: (String, Boolean) -> PluginSwitch = { _, on ->
         PluginSwitch.Done(PluginEntry("p", "Maintenance", "alerts", on, emptyList(), true))
     },
 ) : HomeNode by FakeNode(), PluginsHomeNode {
-    override fun plugins(): PluginsRead = read()
+    override fun plugins(): PluginListRead = read()
     override fun switchPlugin(plugin: String, on: Boolean): PluginSwitch = switch(plugin, on)
 }

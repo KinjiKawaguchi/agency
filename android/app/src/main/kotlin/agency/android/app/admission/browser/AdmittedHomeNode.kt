@@ -9,7 +9,7 @@ import agency.android.app.admission.OrganizationHomeNode
 import agency.android.app.admission.NodeFactsHomeNode
 import agency.android.app.admission.PluginsHomeNode
 import agency.android.client.organization.plugins.PluginSwitch
-import agency.android.client.organization.plugins.PluginsRead
+import agency.android.client.organization.plugins.PluginListRead
 import agency.android.client.organization.Organizations
 import agency.android.app.admission.credentials.*
 import agency.android.app.enrollment.AccountChanged
@@ -116,7 +116,7 @@ internal class AdmittedHomeNode(
     }
 
     /** The plugins the node can run are the delegate's alone: an answer that comes after the admission changed is not an answer. */
-    override fun plugins(): PluginsRead = call { node ->
+    override fun plugins(): PluginListRead = call { node ->
         organizationCall(node) { (node as? PluginsHomeNode)?.plugins() ?: throw NodeFailure(Failure.UPDATE_NODE) }
     }
 

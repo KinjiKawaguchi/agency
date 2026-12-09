@@ -1,6 +1,6 @@
 package agency.android.client.node
 
-import agency.android.client.organization.plugins.PluginsRead
+import agency.android.client.organization.plugins.PluginListRead
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -15,11 +15,11 @@ class NodePluginsTest {
         val asked = mutableListOf<String>()
         val read = client(200, one, asked).plugins()
         assertEquals(listOf("/api/plugins"), asked)
-        assertEquals(listOf("p"), (read as PluginsRead.Ready).plugins.map { it.id })
+        assertEquals(listOf("p"), (read as PluginListRead.Ready).plugins.map { it.id })
     }
 
     @Test fun aNodeWithoutTheRouteHasNoneToGiveAndNothingElseIsThat() {
-        assertEquals(PluginsRead.Denied, client(404, "").plugins())
+        assertEquals(PluginListRead.Denied, client(404, "").plugins())
         for (status in listOf(301, 302, 401, 403)) assertEquals(status.toString(), Failure.NOT_ADMITTED, failure(status))
         for (status in listOf(400, 429, 500)) assertEquals(status.toString(), Failure.REJECTED, failure(status))
         for (bad in listOf("null", "{}", "[]", "{", """{"plugins":null}""")) assertEquals(bad, Failure.INVALID_RESPONSE, failure(200, bad))

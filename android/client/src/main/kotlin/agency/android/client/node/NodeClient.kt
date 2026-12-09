@@ -55,8 +55,8 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     fun devices(): DeviceList = decode(get("/api/devices"))
 
     /** The plugins the node can run, the owner's alone; a node without the route (404) has none to give. */
-    fun plugins(): PluginsRead = transport.exchange("/api/plugins", headers, null).let { response ->
-        if (response.status == 404) PluginsRead.Denied else PluginsRead.Ready(readPluginEntries(accepted(response)))
+    fun plugins(): PluginListRead = transport.exchange("/api/plugins", headers, null).let { response ->
+        if (response.status == 404) PluginListRead.Denied else PluginListRead.Ready(readPluginEntries(accepted(response)))
     }
 
     /** Turns a plugin on or off, bound to the admitted account; recreate it when admission changes. */
