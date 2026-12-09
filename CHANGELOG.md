@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1](https://github.com/KinjiKawaguchi/agency/compare/v0.14.0...v0.14.1) (2026-12-09)
+
+
+### Bug fixes
+
+* **core:** an agent's state dot needs no hand-written people entry ([#3944](https://github.com/KinjiKawaguchi/agency/issues/3944)) ([81192ed](https://github.com/KinjiKawaguchi/agency/commit/81192ed67607b2bb7b3028bf2cefdb0ff2433211))
+
 ## [0.14.0](https://github.com/KinjiKawaguchi/agency/compare/v0.13.0...v0.14.0) (2026-12-09)
 
 
