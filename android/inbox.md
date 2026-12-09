@@ -243,6 +243,17 @@ drawn open. The voice row is the first. `VoiceSettingsPane` draws its own header
 only outside this frame (in the composer). The words are the web's
 (`settingsScreen`), read by `android/tools/settings-words.mjs`.
 
+The home node's row is for a member whose node can say its version
+(`HostState.nodeFacts`). Its value is the inbox read the host already made: only a
+whole read says "connected", a bar stands while it is read, and any other case says
+it could not be read. Opened, it names the node's host and port (the origin the app
+is paired to, without its scheme), the node's version and the same state. The version
+is read when the row is opened, once, through `AdmittedHomeNode.nodeVersion` (the lease
+and the delegate checked either side, a sign-in end ends the admission) from `/api/about`:
+text of 1 to 64 characters with no hidden character, or it is not shown. The web's
+card of push subscriptions and its card of other home nodes are not drawn: Android's
+notices have their own design, and the app's own "change node" does the switching.
+
 The tree destination supplies no unit-page callback: names have no click action.
 Only the separate 44 dp chevron folds a row. A unit-page slice must provide its
 navigation callback together with the actual page. Paging and ancestor scrolling

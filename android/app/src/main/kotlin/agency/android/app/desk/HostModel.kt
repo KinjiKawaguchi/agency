@@ -99,7 +99,8 @@ internal class HostModel(
                 session = active
                 current.value = HostState(address.origin, read = inboxReading(snapshot), org = snapshot.me.orgs.firstOrNull()?.id,
                     canTalk = !snapshot.me.isGuest && node is ConversationHomeNode,
-                    organizations = (node as? OrganizationHomeNode)?.takeUnless { snapshot.me.isGuest })
+                    organizations = (node as? OrganizationHomeNode)?.takeUnless { snapshot.me.isGuest },
+                    nodeFacts = (node as? NodeFactsHomeNode)?.takeUnless { snapshot.me.isGuest })
                 readEnrollment()
                 openDecisions(active, snapshot)
                 openMessages(active)

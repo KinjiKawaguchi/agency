@@ -1,5 +1,6 @@
 package agency.android.client.node
 
+import agency.android.client.text.hasHidden
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -7,7 +8,16 @@ data class About(
     val contracts: Contracts,
     val capabilities: List<String>,
     val oldestApp: Map<String, String>? = null,
+    val node: String? = null,
 ) {
+    /** The node's own version, as the node says it: text of 1 to 64 characters with no hidden one, or the answer is not accepted. */
+    fun nodeVersion(): String {
+        val version = node
+        requireNode(version != null && version.isNotEmpty() && version.length <= MOST_VERSION_CHARACTERS &&
+            version == version.trim() && !hasHidden(version), Failure.INVALID_RESPONSE)
+        return version!!
+    }
+
     fun check(app: AppRelease) {
         val api = contracts.clientApi
         requireNode(api.oldest >= 0 && api.current >= api.oldest)
@@ -18,6 +28,8 @@ data class About(
         }
     }
 }
+
+private const val MOST_VERSION_CHARACTERS = 64
 
 @Serializable data class Contracts(val clientApi: ClientApiRange)
 @Serializable data class ClientApiRange(val current: Int, val oldest: Int)

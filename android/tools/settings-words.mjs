@@ -15,7 +15,13 @@ for (const language of ['en', 'ja']) {
     back: words.back,
     ...Object.fromEntries(['security', 'connections', 'org', 'notices', 'input', 'look'].map(key => [`groups.${key}`, words.groups[key]])),
     'about.voice': words.about.voice,
+    'about.node': words.about.node,
+    'rows.node': words.rows.node,
     'values.unreadable': words.values.unreadable,
+    'values.connected': words.values.connected,
+    'node.address': words.node.address,
+    'node.version': words.node.version,
+    'node.state': words.node.state,
   }
   assert(Object.values(expected).every(value => typeof value === 'string' && value !== ''))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/settings_${language}.json`, import.meta.url)

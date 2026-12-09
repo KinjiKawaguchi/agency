@@ -2,6 +2,9 @@ import type { HistoryEntry } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import '../i18n/areas/history'
 
+/** Whose key signed it, by what the node gave: an agent's key, a unit's key (a person's), or the root's or recovery key when it names neither. */
+const signerOf = (entry: HistoryEntry): 'agent' | 'unit' | 'root' => (entry.agent !== undefined ? 'agent' : entry.unit !== undefined ? 'unit' : 'root')
+
 /** One version of the org as the node says it: when it was signed and by which key, what the signature showed, whether it follows the one before, and its changes. */
 export function VersionRow({ entry }: { entry: HistoryEntry }) {
   const { t, fmt } = useI18n()
@@ -11,7 +14,7 @@ export function VersionRow({ entry }: { entry: HistoryEntry }) {
       <p className="hs-head">
         <b>{text.version(entry.version)}</b>
         {entry.at === undefined ? null : <span className="muted"> {text.signed(fmt.relative(entry.at, t.time.justNow))}</span>}
-        {entry.signedBy === undefined ? null : <span className="muted"> {text.signedBy(entry.signedBy)}</span>}
+        {entry.signedBy === undefined ? null : <span className="muted" data-signer={signerOf(entry)}> {text.signedBy(entry.signedBy)}</span>}
       </p>
       {entry.isKept ? <KeptVersion entry={entry} /> : <p className="muted hs-gap">{text.notKept}</p>}
     </li>
