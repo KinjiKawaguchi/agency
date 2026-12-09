@@ -1,7 +1,7 @@
 name: mutation-nightly-start
 
 # Starts mutation-nightly.yml, the way a person would start it by hand. A timer on the build machine dispatches this workflow at
-# 03:00 JST (18:00 UTC): GitHub starts `schedule` events of this repository hours after their time, which would put the run's ten hours into the day.
+# 03:00 JST (18:00 UTC): GitHub starts `schedule` events of this repository hours after their time, which would put the run's hours into the day.
 
 on:
   workflow_dispatch:
