@@ -181,6 +181,9 @@ class TheRunGitHubCannotAnswerFor(unittest.TestCase):
         answer = json.loads(self.output('--json')[0])
         self.assertEqual((answer['runs'], answer['leftOut']), (2, 1))
 
+    def test_a_report_asked_without_a_count_of_runs_left_out_says_none_are(self) -> None:
+        self.assertNotIn('left out', mc.report([], REPO, NOW, NOW, 0))
+
     def test_a_report_with_none_left_out_says_nothing_of_it(self) -> None:
         text, _ = output()
         self.assertNotIn('left out', text)
