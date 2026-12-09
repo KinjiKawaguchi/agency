@@ -32,7 +32,8 @@ android {
     defaultConfig { minSdk = 26; consumerProguardFiles("consumer-rules.pro") }
     sourceSets.getByName("main") {
         // Directories as they are: the Android plugin takes no provider of a task's output here, and the tasks that read them wait for the tasks that write them (below).
-        java.srcDir(nativeOutput.get().dir("generated").asFile)
+        // The generated bindings are Kotlin, which the plugin's built-in Kotlin compiles from the directories of the Kotlin sources.
+        kotlin.directories.add(nativeOutput.get().dir("generated").asFile.absolutePath)
         jniLibs.srcDir(nativeOutput.get().dir("jniLibs").asFile)
     }
     compileOptions {

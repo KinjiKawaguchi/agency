@@ -45,7 +45,8 @@ android {
         }
     }
     sourceSets.getByName("ffi") {
-        java.srcDirs("$probeOutputPath/generated", "../checks")
+        // The generated bindings and the checks are Kotlin: the plugin has Kotlin built in, which compiles the directories of the Kotlin sources.
+        kotlin.directories.addAll(listOf("$probeOutputPath/generated", "../checks"))
         jniLibs.srcDir("$probeOutputPath/jniLibs")
     }
     compileOptions {
