@@ -10,6 +10,7 @@ import org.junit.Test
  * signed by a key.
  */
 class DeviceChangeClientTest {
+    private val MOST_BYTES = 16 * 1024
     private val change = """{"body":{"account":"alice","at":"2026-12-10T09:00:00Z","op":"remove","device":"d-demo","org":"acme"},"signer":"d-demo2","signature":"demo"}"""
 
     private class Fixture(guest: Boolean = false) {
@@ -41,7 +42,7 @@ class DeviceChangeClientTest {
         val guest = Fixture(guest = true)
         assertEquals(DeviceChangeResult.Refused(403, ""), guest.client.send(change))
         val f = fixture()
-        for (body in listOf("", "[]", "null", "\"x\"", "7", "not json", "{", "{\"a\":\"" + "x".repeat(MOST_CHANGE_BYTES) + "\"}"))
+        for (body in listOf("", "[]", "null", "\"x\"", "7", "not json", "{", "{\"a\":\"" + "x".repeat(MOST_BYTES) + "\"}"))
             assertEquals(body.take(20), DeviceChangeResult.Failed(Failure.INVALID_INPUT), f.client.send(body))
         assertTrue(guest.calls.isEmpty() && f.calls.isEmpty())
     }
@@ -53,12 +54,12 @@ class DeviceChangeClientTest {
     }
 
     @Test fun aBodyOfTheMostBytesIsSentAndOneOfMoreBytesThanCharactersIsNot() {
-        val filler = "x".repeat(MOST_CHANGE_BYTES - """{"a":""}""".length)
+        val filler = "x".repeat(MOST_BYTES - """{"a":""}""".length)
         val atMost = """{"a":"$filler"}"""
-        assertEquals(MOST_CHANGE_BYTES, atMost.toByteArray().size)
+        assertEquals(MOST_BYTES, atMost.toByteArray().size)
         assertTrue(fixture().client.send(atMost) is DeviceChangeResult.Taken)
-        val wide = """{"a":"${"あ".repeat(MOST_CHANGE_BYTES / 3)}"}"""
-        assertTrue(wide.length <= MOST_CHANGE_BYTES && wide.toByteArray().size > MOST_CHANGE_BYTES)
+        val wide = """{"a":"${"あ".repeat(MOST_BYTES / 3)}"}"""
+        assertTrue(wide.length <= MOST_BYTES && wide.toByteArray().size > MOST_BYTES)
         assertEquals(DeviceChangeResult.Failed(Failure.INVALID_INPUT), fixture().client.send(wide))
     }
 
