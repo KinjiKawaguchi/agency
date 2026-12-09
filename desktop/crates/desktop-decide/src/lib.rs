@@ -11,6 +11,7 @@
 mod complete;
 mod deciding;
 mod keys;
+mod lifetime;
 mod message;
 mod prepare;
 mod provider;
@@ -20,7 +21,11 @@ mod request;
 
 pub use complete::{NoDocument, complete, low_s};
 pub use deciding::{Deciding, Notice, SendFailure, Stage};
-pub use keys::{KeyBook, KeyRecord, KeyScope};
+pub use keys::{AlreadyKept, KeyBook, KeyRecord, KeyScope};
+pub use lifetime::{
+    DeviceKey, HeldKey, KeyStore, ProviderFacts, StoreFailure, Unavailable, make_device_key,
+    open_device_key,
+};
 pub use message::{
     MessageTarget, PreparedMessage, complete_message, message_body, prepare_message,
 };
