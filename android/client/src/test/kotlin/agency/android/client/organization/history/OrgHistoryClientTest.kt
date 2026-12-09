@@ -1,0 +1,175 @@
+package agency.android.client.organization.history
+
+import agency.android.client.inbox.*
+import agency.android.client.node.*
+import java.time.Instant
+import org.junit.Assert.*
+import org.junit.Test
+
+/** The history of an org as the node says it: consecutive versions, a verdict only in the node's own words, a gap listed and never silent, and every text plain. */
+class OrgHistoryClientTest {
+    private val day = "2026-11-02T09:30:00Z"
+    private fun kept(version: Int, signature: String = "valid", extra: String = "", changes: String = "\"add member carol\"", at: String = day) =
+        """{"version":$version,"isKept":true,"at":"$at","signature":"$signature","changes":[$changes]$extra}"""
+    private fun unkept(version: Int, extra: String = "", changes: String = "") = """{"version":$version,"isKept":false,"changes":[$changes]$extra}"""
+    private fun page(vararg entries: String, more: String = "") = """{"entries":[${entries.joinToString(",")}]$more}"""
+
+    private class Fixture(guest: Boolean = false) {
+        val paths = mutableListOf<String>()
+        var status = 200
+        val answers = mutableMapOf<String, String>()
+        var offline = false
+        private val viewer = Me(Account("owner", "Owner"), listOf(Org("acme", "Acme", emptyList()), Org("globex", "Globex", emptyList())), emptyList(), guest)
+        val client = OrgHistoryClient(viewer) { path ->
+            paths += path
+            if (offline) throw NodeFailure(Failure.TRANSPORT)
+            NodeResponse(status, answers[path] ?: "")
+        }
+    }
+
+    private fun Fixture.ask(answer: String, after: Long? = null, org: String = "acme"): HistoryRead {
+        val path = "/api/orgs/$org/history?limit=50" + (after?.let { "&after=$it" } ?: "")
+        answers[path] = answer
+        return client.read(org, after)
+    }
+    private fun refused(answer: String, after: Long? = null): Boolean = Fixture().ask(answer, after) == HistoryRead.Failed(Failure.INVALID_RESPONSE)
+    private fun entries(answer: String, after: Long? = null) = ((Fixture().ask(answer, after)) as HistoryRead.Ready).page.entries
+
+    @Test fun aGuestAndAnOrgOfNoAccountAreNotAskedAndABadNameOrPageIsRefusedBeforeTheNetwork() {
+        val guest = Fixture(guest = true)
+        assertEquals(HistoryRead.Denied, guest.client.read("acme", null))
+        val f = Fixture()
+        assertEquals(HistoryRead.Denied, f.client.read("outside", null))
+        assertEquals(HistoryRead.Failed(Failure.INVALID_INPUT), f.client.read("../acme", null))
+        assertEquals(HistoryRead.Failed(Failure.INVALID_INPUT), f.client.read("acme", 0))
+        assertEquals(HistoryRead.Failed(Failure.INVALID_INPUT), f.client.read("acme", -3))
+        assertTrue(guest.paths.isEmpty() && f.paths.isEmpty())
+    }
+
+    @Test fun thePageAskedForIsAfterTheLastVersionHeldAndTheLimitIsOurs() {
+        val f = Fixture()
+        f.ask(page(kept(1)))
+        f.ask(page(kept(8)), after = 7)
+        assertEquals(listOf("/api/orgs/acme/history?limit=50", "/api/orgs/acme/history?limit=50&after=7"), f.paths)
+    }
+
+    @Test fun aKeptVersionHasItsTimeItsSignatureAndItsChangesAndNothingTheNodeLeftOutIsInvented() {
+        val read = entries(page(kept(1, extra = ""","signedBy":"root key ab12","follows":true,"comparedWith":null,"unit":"u1","agent":"a1","note":"hello""""),
+            kept(2, "invalid", ""","signedBy":"root key cd34","follows":false"""), kept(3, "notChecked", changes = "")))
+        assertEquals(listOf(1L, 2L, 3L), read.map { it.version })
+        assertEquals(SignatureCheck.VALID, read[0].signature)
+        assertEquals("root key ab12", read[0].signedBy)
+        assertEquals(Instant.parse(day), read[0].at)
+        assertEquals(true, read[0].follows)
+        assertEquals(listOf("add member carol"), read[0].changes)
+        assertEquals(SignatureCheck.INVALID, read[1].signature)
+        assertEquals("a key is given only beside a valid signature", null, read[1].signedBy)
+        assertEquals(false, read[1].follows)
+        assertEquals(SignatureCheck.NOT_CHECKED, read[2].signature)
+        assertEquals(emptyList<String>(), read[2].changes)
+        assertNull("an absent flag is not known, never follows", read[2].follows)
+        listOf("u1", "a1", "hello").forEach { assertFalse("$it is not kept", read.toString().contains(it)) }
+    }
+
+    @Test fun aVersionTheNodeDoesNotKeepIsListedAsAGapWithNothingOfAKeptOne() {
+        val read = entries(page(kept(1), unkept(2), kept(3, extra = ""","comparedWith":1""")))
+        assertEquals(listOf(true, false, true), read.map { it.isKept })
+        assertNull(read[1].at); assertNull(read[1].signature); assertNull(read[1].signedBy); assertNull(read[1].follows)
+        assertEquals(1L, read[2].comparedWith)
+        listOf(""","at":"$day"""", ""","signature":"valid"""", ""","signedBy":"root key x"""", ""","follows":true""", ""","comparedWith":1""").forEach { extra ->
+            assertTrue("an unkept version with $extra", refused(page(unkept(1, extra = extra))))
+        }
+        assertTrue(refused(page(unkept(1, changes = "\"add member carol\""))))
+    }
+
+    @Test fun aKeptVersionNeedsItsTimeAndAKnownSignatureWordAndAnUnknownOneRefusesThePage() {
+        assertTrue(refused(page("""{"version":1,"isKept":true,"signature":"valid","changes":[]}""")))
+        assertTrue(refused(page("""{"version":1,"isKept":true,"at":"$day","changes":[]}""")))
+        for (word in listOf("VALID", "Valid", "ok", "trusted", "", "verified", "notchecked", "not_checked")) {
+            assertTrue("signature '$word'", refused(page(kept(1, word))))
+        }
+        assertTrue(refused(page("""{"version":1,"isKept":true,"at":"$day","signature":true,"changes":[]}""")))
+    }
+
+    @Test fun theVersionsAreConsecutiveFromTheOneAfterThePageBeforeAndAJumpRefusesThePage() {
+        assertTrue(refused(page(kept(2))))
+        assertTrue(refused(page(kept(1), kept(3))))
+        assertTrue(refused(page(kept(1), kept(1))))
+        assertTrue(refused(page(kept(2), kept(1))))
+        assertTrue(refused(page(kept(5)), after = 7))
+        assertTrue(refused(page(kept(9)), after = 7))
+        assertEquals(listOf(8L, 9L), entries(page(kept(8), kept(9)), after = 7).map { it.version })
+        assertTrue(refused(page("""{"version":"1","isKept":true,"at":"$day","signature":"valid","changes":[]}""")))
+        assertTrue(refused(page(kept(0))))
+    }
+
+    @Test fun moreOnAnEmptyPageIsRefusedAndMoreIsABooleanOrAbsent() {
+        assertTrue(refused(page(more = ""","more":true""")))
+        assertTrue(Fixture().ask(page(more = ""","more":false""")) is HistoryRead.Ready)
+        assertTrue(Fixture().ask(page()) is HistoryRead.Ready)
+        assertTrue(refused(page(kept(1), more = ""","more":"yes"""")))
+        assertTrue(((Fixture().ask(page(kept(1), more = ""","more":true"""))) as HistoryRead.Ready).page.more)
+        assertFalse(((Fixture().ask(page(kept(1)))) as HistoryRead.Ready).page.more)
+    }
+
+    @Test fun aPageIsAtMostTheLimitAskedAndTheChangesOfAVersionAreBounded() {
+        assertTrue(Fixture().ask(page(*(1..50).map { kept(it) }.toTypedArray())) is HistoryRead.Ready)
+        assertTrue(refused(page(*(1..51).map { kept(it) }.toTypedArray())))
+        assertTrue(Fixture().ask(page(kept(1, changes = (1..200).joinToString(",") { "\"c$it\"" }))) is HistoryRead.Ready)
+        assertTrue(refused(page(kept(1, changes = (1..201).joinToString(",") { "\"c$it\"" }))))
+    }
+
+    @Test fun everyTextTheNodeWroteIsMadePrintableAndCutAndPlain() {
+        val read = entries(page(kept(1, extra = ""","signedBy":"root\u202E key"""", changes = "\"ad\\u202Ed member\",\"${"w".repeat(500)}\"")))
+        assertEquals("root? key", read[0].signedBy)
+        assertEquals("ad?d member", read[0].changes[0])
+        assertEquals(200, read[0].changes[1].length)
+        assertTrue(refused(page(kept(1, changes = "\"   \""))))
+        assertTrue(refused(page(kept(1, changes = "7"))))
+    }
+
+    @Test fun aTimeMustBeATimeAndIsNeverAnotherOne() {
+        listOf("", "yesterday", "2026-13-02T09:30:00Z", "2026-11-02T09:30:00", "2026-11-02T09:30:00+09:00", "2026-02-30T09:30:00Z").forEach { bad ->
+            assertTrue("time '$bad'", refused(page(kept(1, at = bad))))
+        }
+        assertTrue(refused(page("""{"version":1,"isKept":true,"at":1762075800,"signature":"valid","changes":[]}""")))
+    }
+
+    @Test fun theComparisonIsAWholeNumberBelowTheVersion() {
+        assertTrue(refused(page(kept(1, extra = ""","comparedWith":1"""))))
+        assertTrue(refused(page(kept(2), kept(3, extra = ""","comparedWith":4"""))))
+        assertTrue(refused(page(kept(1, extra = ""","comparedWith":"0""""))))
+        assertTrue(refused(page(kept(1, extra = ""","comparedWith":0"""))))
+    }
+
+    @Test fun aRefusalEndsTheAsksOfThatOrgOnlyAndForTheSessionAndASignInEndIsNotARefusal() {
+        for (status in listOf(403, 404)) {
+            val f = Fixture()
+            f.status = status
+            assertEquals(HistoryRead.Denied, f.client.read("acme", null))
+            f.status = 200
+            f.answers["/api/orgs/acme/history?limit=50"] = page()
+            assertEquals(HistoryRead.Denied, f.client.read("acme", null))
+            assertEquals(1, f.paths.count { it.startsWith("/api/orgs/acme/") })
+            f.answers["/api/orgs/globex/history?limit=50"] = page()
+            assertTrue(f.client.read("globex", null) is HistoryRead.Ready)
+        }
+        for (status in listOf(301, 302, 307, 401)) {
+            val f = Fixture(); f.status = status
+            assertEquals(HistoryRead.Failed(Failure.NOT_ADMITTED), f.client.read("acme", null))
+        }
+        val f = Fixture(); f.status = 500
+        assertEquals(HistoryRead.Failed(Failure.REJECTED), f.client.read("acme", null))
+        f.offline = true
+        assertEquals(HistoryRead.Failed(Failure.TRANSPORT), f.client.read("acme", null))
+    }
+
+    @Test fun theReaderIsThereOnlyForANodeThatServesTheHistory() {
+        val viewer = Me(Account("owner", "Owner"), listOf(Org("acme", "Acme", emptyList())), emptyList(), false)
+        assertNull(agency.android.client.organization.OrganizationClient(setOf("members", "orgChart"), viewer) { NodeResponse(404, "") }.history)
+        val asked = mutableListOf<String>()
+        val reader = agency.android.client.organization.OrganizationClient(setOf("history"), viewer) { path -> asked += path; NodeResponse(200, page(kept(1))) }.history
+        assertTrue(reader!!.read("acme", null) is HistoryRead.Ready)
+        assertEquals(listOf("/api/orgs/acme/history?limit=50"), asked)
+    }
+}

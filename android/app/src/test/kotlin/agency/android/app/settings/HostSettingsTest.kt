@@ -15,7 +15,7 @@ class HostSettingsTest {
     private fun rows(sections: List<SettingsSection>, group: SettingsGroup) = sections.single { it.group == group }.rows.map { it.id }
 
     @Test fun aMemberOfANodeThatSaysItsVersionHasTheNodeRowBeforeTheVoiceRow() {
-        val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, null)
+        val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, null, null)
         assertEquals(listOf(SettingsGroup.CONNECTIONS, SettingsGroup.ORG, SettingsGroup.INPUT), sections.map { it.group })
         assertEquals(listOf("node"), rows(sections, SettingsGroup.CONNECTIONS))
         assertEquals(emptyList<String>(), rows(sections, SettingsGroup.ORG))
@@ -26,13 +26,23 @@ class HostSettingsTest {
         val whole = agency.android.client.reading.Reading.Complete(listOf(
             agency.android.client.organization.members.OrgPeople("acme", emptyList(), emptyList(), emptyList())))
         val members = agency.android.settings.members.MembersState(whole, emptyMap()) {}
-        val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, members)
+        val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, members, null)
         assertEquals(listOf(SettingsGroup.CONNECTIONS, SettingsGroup.ORG, SettingsGroup.INPUT), sections.map { it.group })
         assertEquals(listOf("members"), rows(sections, SettingsGroup.ORG))
     }
 
+    @Test fun theOwnersHistoryFollowsThePeopleInTheOrgGroup() {
+        val page = agency.android.client.organization.history.HistoryPage("acme", emptyList(), false)
+        val source = agency.android.client.organization.history.OrgHistorySource { org, _ -> agency.android.client.organization.history.HistoryRead.Ready(page) }
+        val history = agency.android.settings.history.HistoryState(agency.android.client.reading.Reading.Complete(listOf(page)), emptyMap(), source) {}
+        val people = agency.android.settings.members.MembersState(agency.android.client.reading.Reading.Complete(listOf(
+            agency.android.client.organization.members.OrgPeople("acme", emptyList(), emptyList(), emptyList()))), emptyMap()) {}
+        val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, people, history)
+        assertEquals(listOf("members", "history"), rows(sections, SettingsGroup.ORG))
+    }
+
     @Test fun aGuestHasNoNodeRowAndNoPeopleRowAndItsGroupsHaveNoRow() {
-        val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = null), words, voice, null)
+        val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = null), words, voice, null, null)
         assertEquals(emptyList<String>(), rows(sections, SettingsGroup.CONNECTIONS))
         assertEquals(emptyList<String>(), rows(sections, SettingsGroup.ORG))
         assertEquals(listOf("voice"), rows(sections, SettingsGroup.INPUT))
