@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
 GRADLE_WORKFLOWS = ('android-client.yml', 'android-inbox.yml', 'android-protocol.yml')
 CACHE_ON_MAIN = './.github/actions/cache-on-main'
+# What cache-on-main is given as the key of the dependencies: the output of android-gradle-key, which holds the key (test_gradle_cache_generation.py).
+GRADLE_KEY = '${{ steps.gradle-key.outputs.key }}'
 WRAPPER_KEY = re.compile(r"^gradle-wrapper-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-\$\{\{ hashFiles\('([^']+)'\) \}\}$")
 
 
@@ -25,7 +27,7 @@ def jobs_with_gradle_cache() -> list[tuple[str, str, list[dict]]]:
     for name in GRADLE_WORKFLOWS:
         for job, body in yaml.safe_load((WORKFLOWS / name).read_text())['jobs'].items():
             caches = [step for step in body.get('steps', []) if step.get('uses') == CACHE_ON_MAIN]
-            if any(re.match(r'android-\w+-gradle-', step['with']['key']) for step in caches):
+            if any(step['with']['key'] == GRADLE_KEY for step in caches):
                 found.append((name, job, caches))
     return found
 
@@ -41,7 +43,7 @@ class TheWrapperCache(unittest.TestCase):
                 # The path as written decides the entry that is found: `~/.gradle/wrapper` and `/home/runner/.gradle/wrapper` are two entries of one key.
                 self.assertEqual(wrappers[0]['with']['path'], '${{ env.GRADLE_USER_HOME }}/wrapper')
                 for step in caches:
-                    if step['with']['key'].startswith('android-'):
+                    if step['with']['key'] == GRADLE_KEY:
                         self.assertNotIn('wrapper', step['with']['path'], 'the dependencies are one entry, the wrapper another')
 
     def test_the_key_hashes_the_properties_file_of_the_jobs_project_and_the_files_are_the_same(self) -> None:
