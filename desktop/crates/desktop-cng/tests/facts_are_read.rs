@@ -5,15 +5,22 @@
 //! The adapter runs on Windows only, and this reads its source, so the check runs on every system.
 const KEY: &str = include_str!("../src/key.rs");
 
-/// The text of the method `name` of `CngKey`, from its signature to the closing brace at the method's indent.
-fn method(name: &str) -> &'static str {
-    let start = KEY
+/// The text of the method `name` of `CngKey` in `source`, from its signature to the closing brace at the method's
+/// indent, with the lines ended as a checkout ends them: a source checked out on Windows may end each line with
+/// `\r\n`, and the text returned ends them with `\n` either way.
+fn method_of(source: &str, name: &str) -> String {
+    let source = source.replace("\r\n", "\n");
+    let start = source
         .find(&format!("    pub fn {name}("))
         .unwrap_or_else(|| panic!("{name} is a method of the key"));
-    let length = KEY[start..]
+    let length = source[start..]
         .find("\n    }\n")
         .unwrap_or_else(|| panic!("{name} ends"));
-    &KEY[start..start + length]
+    source[start..start + length].to_owned()
+}
+
+fn method(name: &str) -> String {
+    method_of(KEY, name)
 }
 
 fn words(text: &str) -> impl Iterator<Item = &str> {
@@ -25,7 +32,7 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
 fn no_fact_the_adapter_reports_is_a_literal() {
     for name in ["facts", "policy"] {
         let body = method(name);
-        let literals: Vec<_> = words(body)
+        let literals: Vec<_> = words(&body)
             .filter(|word| matches!(*word, "true" | "false"))
             .collect();
         assert!(literals.is_empty(), "{name} writes {literals:?} as a fact");
@@ -61,5 +68,14 @@ fn no_file_of_the_adapter_but_the_key_writes_a_policy_out() {
                 && !text.contains("is_generated_in_provider:"),
             "{name} writes a policy as a literal"
         );
+    }
+}
+
+#[test]
+fn a_source_checked_out_with_crlf_line_endings_reads_as_the_same_method() {
+    let lf = KEY.replace("\r\n", "\n");
+    let crlf = lf.replace('\n', "\r\n");
+    for name in ["facts", "policy"] {
+        assert_eq!(method_of(&crlf, name), method_of(&lf, name), "{name}");
     }
 }
