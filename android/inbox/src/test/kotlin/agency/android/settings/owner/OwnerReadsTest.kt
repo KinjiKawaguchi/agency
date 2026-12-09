@@ -1,5 +1,7 @@
 package agency.android.settings.owner
 
+import agency.android.settings.ManualReads
+
 import agency.android.client.node.Failure
 import agency.android.client.node.NodeFailure
 import agency.android.client.organization.*
@@ -153,16 +155,30 @@ class OwnerReadsTest {
     }
 
     @Test fun theAnswerOfAnotherSessionIsNeverShownWhileTheNewOnesReadIsStillPending() {
+        val manual = ManualReads()
         val old = Words("a" to listOf(OwnerRead.Ready("x")))
-        val release = java.util.concurrent.CountDownLatch(1)
-        var session by mutableStateOf("s1")
         val fresh = Words("a" to listOf(OwnerRead.Ready("p")))
-        val gate = { check(release.await(10, java.util.concurrent.TimeUnit.SECONDS)); Orgs("a") }
-        show(lifecycleOwner(), { session }, { if (session == "s1") old else fresh }, kotlinx.coroutines.Dispatchers.IO) { if (session == "s1") Orgs("a") else gate() }
-        compose.waitUntil(5000) { runCatching { assertReading("whole:x") }.isSuccess }
+        var session by mutableStateOf("s1")
+        show(lifecycleOwner(), { session }, { if (session == "s1") old else fresh }, manual.context) { Orgs("a") }
+        compose.waitForIdle(); manual.runAll(); compose.waitForIdle()
+        assertReading("whole:x")
         compose.runOnIdle { session = "s2" }
-        compose.waitUntil(5000) { runCatching { assertReading("loading") }.isSuccess }
-        release.countDown()
-        compose.waitUntil(5000) { runCatching { assertReading("whole:p") }.isSuccess }
+        compose.waitForIdle()
+        assertReading("loading")
+        manual.runAll(); compose.waitForIdle()
+        assertReading("whole:p")
+    }
+
+    @Test fun theEndOfTheSignInOfAnotherSessionDoesNotStopTheNewOnesReads() {
+        val ending = Words("a" to listOf(OwnerRead.Failed(Failure.NOT_ADMITTED)))
+        val fresh = Words("a" to listOf(OwnerRead.Ready("p")))
+        var session by mutableStateOf("s1")
+        show(lifecycleOwner(), { session }, { if (session == "s1") ending else fresh }) { Orgs("a") }
+        compose.waitForIdle()
+        assertReading("failed:ended")
+        compose.runOnIdle { session = "s2" }
+        compose.waitForIdle()
+        assertReading("whole:p")
+        assertEquals(1, ending.asked.size)
     }
 }

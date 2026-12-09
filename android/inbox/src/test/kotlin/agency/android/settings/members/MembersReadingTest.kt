@@ -187,15 +187,17 @@ class MembersReadingTest {
     }
 
     @Test fun theAnswerOfAnotherSessionIsNeverShownWhileTheNewOnesReadIsStillPending() {
+        val manual = agency.android.settings.ManualReads()
         val old = Node("a" to listOf(MembersRead.Ready(people("a", "x"))))
-        val release = java.util.concurrent.CountDownLatch(1)
-        val pending = OrgMembersSource { _ -> check(release.await(10, java.util.concurrent.TimeUnit.SECONDS)); MembersRead.Ready(people("a", "p", "q")) }
+        val fresh = Node("a" to listOf(MembersRead.Ready(people("a", "p", "q"))))
         var session by mutableStateOf("s1")
-        show(lifecycleOwner(), { session }, kotlinx.coroutines.Dispatchers.IO) { if (session == "s1") Orgs(old, "a") else Orgs(pending, "a") }
-        compose.waitUntil(5000) { runCatching { assertReading("whole:a=1") }.isSuccess }
+        show(lifecycleOwner(), { session }, manual.context) { if (session == "s1") Orgs(old, "a") else Orgs(fresh, "a") }
+        compose.waitForIdle(); manual.runAll(); compose.waitForIdle()
+        assertReading("whole:a=1")
         compose.runOnIdle { session = "s2" }
-        compose.waitUntil(5000) { runCatching { assertReading("loading") }.isSuccess }
-        release.countDown()
-        compose.waitUntil(5000) { runCatching { assertReading("whole:a=2") }.isSuccess }
+        compose.waitForIdle()
+        assertReading("loading")
+        manual.runAll(); compose.waitForIdle()
+        assertReading("whole:a=2")
     }
 }
