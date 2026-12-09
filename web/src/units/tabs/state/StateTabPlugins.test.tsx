@@ -101,6 +101,20 @@ describe('a unit’s plugin panels on its 状態 tab', () => {
     expect(await screen.findByRole('button', { name: 'Add a plugin' })).toBeInTheDocument()
   })
 
+  it('offer 設定 on the unit’s own panel that gave its attachment back, and on no other', async () => {
+    open('app', { unitPanels: sample.unit.panels })
+    const [mine, reference] = await Promise.all([panel('Uptime', 0), panel('Uptime', 1)])
+    expect(mine.getByRole('button', { name: 'Settings' })).toBeInTheDocument()
+    expect(reference.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+  })
+
+  it.each(['onBroken', 'limits'])('offer no 設定 on a panel that left out %s: a save would drop what it holds', async (member) => {
+    open('app', { unitPanels: [{ ...own, [member]: undefined }] })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByRole('button', { name: 'Detach' })).toBeInTheDocument()
+    expect(uptime.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+  })
+
   it('offer no add where no plugin can be attached', async () => {
     open('app', { unitPanels: [own] })
     await panel('Uptime')
