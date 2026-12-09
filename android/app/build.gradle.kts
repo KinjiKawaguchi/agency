@@ -76,7 +76,7 @@ android {
         }
         test.testLogging { events("passed", "failed") }
         // Gradle gives a class to one JVM, so two forks only help while no class holds most of the time: the screens' Robolectric classes are split for that (each about ten tests).
-        test.maxParallelForks = 2
+        test.maxParallelForks = 3
     }
 }
 kotlin { jvmToolchain(17) }
