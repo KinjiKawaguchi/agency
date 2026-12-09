@@ -12,6 +12,10 @@ a run on an older main. For each Rust cache (a key `v0-rust-<job>-<os>-<arch>-<h
 two are kept, they are a megabyte a generation) on each ref, the newest `--keep` entries are kept; the rest are deleted. Other caches are not touched. A cache that is gone
 already (404) is not an error.
 
+A Rust cache that no workflow of the checkout saves any more (its name is the `shared-key` of a setup-rust call, or the id of the job that calls it; `saved_rust_names` reads them) goes whole, the newest
+entry too, on every ref: nothing restores it, and the newest of a kind is otherwise never deleted. It reads nothing it cannot tell (a key that is an expression, another action that calls setup-rust),
+and then retires none.
+
 It never deletes the newest entry of a kind to make room: that is the entry the next run restores. What is left is listed by kind, and the run fails when it is over the budget
 (8 GB of the 10 the repository has, so that a generation or two of the big ones fit before the next run of this): a pull request that adds a cache shows up as a red run that
 names the biggest kinds, and not as GitHub evicting an entry that no run has read yet. A new Rust toolchain (or a change of Cargo.lock for one of them) saves a new generation
@@ -31,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from github_api import Gh  # noqa: E402
 
+ROOT = Path(__file__).resolve().parents[2]
 KEEP = 1
 BUDGET_GB = 8
 LIMIT_GB = 10
@@ -58,7 +63,55 @@ def kind_of(cache: dict) -> tuple[str, int] | None:
     return next(((match.group(1), least) for kind, least in KINDS if (match := kind.match(key))), None)
 
 
-def stale(caches: list[dict], keep: int = KEEP) -> list[dict]:
+RUST_NAME = re.compile(r'^v0-rust-(.+)-(?:Linux|Darwin|Windows_NT|macOS)-[A-Za-z0-9_]+$')
+SETUP_RUST = './.github/actions/setup-rust'
+
+
+def saved_rust_names(root: Path) -> set[str] | None:
+    """The names a Rust cache can have today, read from the workflows of `root`: the `shared-key` of each call of setup-rust, or the id of the job that calls it (what rust-cache names an entry by
+    when it is given none). None when that cannot be told: a key that is an expression, another action that calls setup-rust (its job's id is not known from here), a workflow that does not
+    parse, or no workflow at all, or no YAML reader: nothing is retired then."""
+    try:
+        import yaml
+    except ImportError:
+        return None
+    for action in (root / '.github' / 'actions').glob('*/action.yml'):
+        if action.parent.name != 'setup-rust' and SETUP_RUST in action.read_text():
+            return None
+    workflows = sorted((root / '.github' / 'workflows').glob('*.yml'))
+    if not workflows:
+        return None
+    names: set[str] = set()
+    for workflow in workflows:
+        try:
+            jobs = yaml.safe_load(workflow.read_text()).get('jobs') or {}
+        except (yaml.YAMLError, AttributeError):
+            return None
+        for job_id, job in jobs.items():
+            for step in job.get('steps') or []:
+                if step.get('uses') != SETUP_RUST:
+                    continue
+                key = (step.get('with') or {}).get('shared-key') or job_id
+                if '${{' in str(key):
+                    return None
+                names.add(str(key))
+    return names
+
+
+def retired_rust(caches: list[dict], saved: set[str] | None) -> list[dict]:
+    """The Rust caches no workflow saves any more, the newest of them too: nothing restores them either, and the newest of a kind is never deleted otherwise."""
+    if saved is None:
+        return []
+    found = []
+    for cache in caches:
+        kind = RUST_KEY.match(cache.get('key', ''))
+        name = RUST_NAME.match(kind.group(1)) if kind else None
+        if name and name.group(1) not in saved:
+            found.append(cache)
+    return found
+
+
+def stale(caches: list[dict], keep: int = KEEP, saved_rust: set[str] | None = None) -> list[dict]:
     """The caches to delete: on each ref, all but the `keep` newest keys of each kind (more for a kind that keeps more at least).
 
     A generation is a key: two entries of one key (the same key saved for another path or compression, as the Gradle wrapper is by the jobs that keep it in different folders) are
@@ -72,11 +125,12 @@ def stale(caches: list[dict], keep: int = KEEP) -> list[dict]:
             groups[group].append(cache)
             least[group] = found[1]
     older = [cache for cache in caches if any(retired.match(cache.get('key', '')) for retired in RETIRED_KEYS)]
+    older.extend(retired_rust(caches, saved_rust))
     for group, members in groups.items():
         newest_first = sorted(members, key=lambda one: (one['created_at'], one['id']), reverse=True)
         kept_keys = list(dict.fromkeys(one['key'] for one in newest_first))[:max(keep, least[group])]
         older.extend(one for one in newest_first if one['key'] not in kept_keys)
-    return sorted(older, key=lambda one: one['id'])
+    return sorted({one['id']: one for one in older}.values(), key=lambda one: one['id'])
 
 
 def family_of(cache: dict) -> str:
@@ -156,7 +210,7 @@ def over_budget(left: list[dict], budget_gb: float) -> bool:
     return True
 
 
-def main(argv: list[str], gh: Gh | None = None) -> int:
+def main(argv: list[str], gh: Gh | None = None, root: Path = ROOT) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--repo', required=True)
     parser.add_argument('--keep', type=int, default=KEEP)
@@ -167,7 +221,7 @@ def main(argv: list[str], gh: Gh | None = None) -> int:
         parser.error('--keep must be at least 1: a cache that keeps none deletes what the next run needs')
     gh = gh or Gh()
     caches = gh.pages(f'repos/{arguments.repo}/actions/caches?per_page=100', 'actions_caches')
-    doomed = stale(caches, arguments.keep)
+    doomed = stale(caches, arguments.keep, saved_rust_names(root))
     freed = 0
     for cache in doomed:
         print(('would delete ' if arguments.dry_run else 'deleting ') + describe(cache))
