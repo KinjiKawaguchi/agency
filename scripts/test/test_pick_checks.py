@@ -44,6 +44,7 @@ EXAMPLES = {
     "the desktop's word check workflow: it runs, and is linted": ('.github/workflows/desktop-words.yml', {'desktop-words', 'workflows', 'repo'}),
     "the desktop's mutants workflow: it runs, and is linted": ('.github/workflows/desktop-mutants.yml', {'desktop-mutants', 'workflows', 'repo'}),
     'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-rust.yml', {'mutation', 'workflows', 'repo'}),
+    "the protocol crate's mutants' workflow: it runs, and is linted": ('.github/workflows/mutation-client-protocol.yml', {'mutation-client-protocol', 'workflows', 'repo'}),
     "the Python mutants' workflow: it runs, and is linted": ('.github/workflows/mutation-python.yml', {'mutation-python', 'workflows', 'repo'}),
     "the Kotlin mutants' workflow: it runs, and is linted": ('.github/workflows/mutation-kotlin.yml', {'mutation-kotlin', 'workflows', 'repo'}),
     'the macOS workflow: it runs, and is linted': ('.github/workflows/macos.yml', {'macos', 'workflows', 'repo'}),
@@ -59,7 +60,7 @@ EXAMPLES = {
     'compares the generated bindings with the Rust types': ('scripts/check-bindings.sh', {'rust', 'repo'}),
     'the test runner of Rust on Linux (nextest), its settings and the parts it runs in': ('scripts/ci/rust_test_parts.py', {'rust', 'repo', 'mutation-python'}),
     'the test runners of Rust (on Linux and on macOS) and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo', 'macos'}),
-    'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
+    'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'mutation-client-protocol', 'repo'}),
     'cuts the end-to-end browser tests into the parts of equal time': ('scripts/ci/e2e-shards.py', {'e2e', 'repo', 'mutation-python'}),
     'a step of the end-to-end runs: the check of the screenshots taken outside the switch': ('scripts/ci/check-e2e-screenshots.sh', {'e2e', 'repo'}),
     'installs the browsers of the end-to-end runs and runs the legs of the browser tests': ('scripts/ci/install-playwright.sh', {'e2e', 'repo'}),
@@ -67,8 +68,8 @@ EXAMPLES = {
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
     'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it), and which the Kani proofs prove':
         ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'kani', 'desktop', 'android-protocol'} | CLIENTS),
-    'the protocol': ('crates/agency-client-protocol/src/lib.rs', {'rust', 'mutation', 'android-protocol'} | CLIENTS),
-    'the protocol; a test of the mutation workflow names this manifest': ('crates/agency-client-protocol/Cargo.toml', {'rust', 'mutation', 'repo', 'android-protocol'} | CLIENTS),
+    'the protocol': ('crates/agency-client-protocol/src/lib.rs', {'rust', 'mutation', 'mutation-client-protocol', 'android-protocol'} | CLIENTS),
+    'the protocol; a test of the mutation workflow names this manifest': ('crates/agency-client-protocol/Cargo.toml', {'rust', 'mutation', 'mutation-client-protocol', 'repo', 'android-protocol'} | CLIENTS),
     'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple', 'android', 'desktop'}),
     'the test vectors, which the native protocol library is tested against': ('testdata/vectors.json', {'rust', 'repo', 'android-protocol'} | CLIENTS),
     'the list of the test vectors that changed': ('testdata/vectors-changed.txt', {'rust', 'repo'} | CLIENTS),
@@ -90,7 +91,7 @@ EXAMPLES = {
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
     'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left': ('scripts/ci/check-clean-tree.sh', {'rust', 'web', 'e2e', 'repo', 'mutation-python'}),
-    'finds the lines no mutant is made of': ('scripts/ci/rust-items/src/main.rs', {'mutation', 'repo'}),
+    'finds the lines no mutant is made of': ('scripts/ci/rust-items/src/main.rs', {'mutation', 'mutation-client-protocol', 'repo'}),
     'the second pass of the Rust mutants, run with the real cargo-mutants': ('scripts/test/mutants-second-pass/a/src/lib.rs.txt', {'mutation', 'repo'}),
     'code that only macOS compiles: the macOS tests run too': ('crates/agency-node/src/key_file.rs', {'rust', 'mutation', 'macos'}),
     'the Rust workspace': ('crates/agency-core/src/lib.rs', {'rust', 'mutation'}),
@@ -215,9 +216,20 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected('.github/workflows/release.yml'), {'workflows', 'repo'})
 
     def test_the_scripts_of_the_rust_mutation_run_select_the_mutation_area(self):
-        for path in ('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh'):
+        self.assertEqual(selected('scripts/ci/mutants-shards.sh'), {'mutation', 'repo'})
+        self.assertEqual(selected('scripts/ci/mutants-in-diff.sh'), {'mutation', 'mutation-client-protocol', 'repo'})
+
+    def test_the_scripts_the_protocol_crates_mutants_run_select_them_besides_the_areas_their_own_rule_gives(self):
+        for path in ('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants_unjudged.py', 'scripts/ci/mutants_open.py', 'scripts/ci/rust-items/src/main.rs'):
             with self.subTest(path):
-                self.assertEqual(selected(path), {'mutation', 'repo'})
+                self.assertIn('mutation-client-protocol', selected(path))
+        self.assertEqual(selected('scripts/ci/mutants-in-diff.sh'), {'mutation', 'mutation-client-protocol', 'repo'})
+
+    def test_what_the_protocol_crates_mutants_do_not_run_does_not_select_them(self):
+        for path in ('scripts/ci/mutants-shards.sh', 'crates/agency-core/src/lib.rs', 'crates/agency-proto/src/lib.rs', '.cargo/mutants.toml', '.github/workflows/mutation-rust.yml',
+                     'scripts/ci/mutants_python.py', 'web/src/app/shell.ts', 'docs/security.md'):
+            with self.subTest(path):
+                self.assertNotIn('mutation-client-protocol', selected(path))
 
     def test_a_python_script_of_the_checks_selects_its_mutants_besides_the_areas_its_own_rule_gives(self):
         self.assertEqual(selected('scripts/ci/mutants_python.py'), {'repo', 'mutation-python'})
@@ -291,7 +303,7 @@ class RulesTest(unittest.TestCase):
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'apple-mutants', 'mutation-python', 'mutation-kotlin', 'proofs', 'proofs-rules'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'apple-mutants', 'mutation-python', 'mutation-kotlin', 'mutation-client-protocol', 'proofs', 'proofs-rules'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
         self.assertNotIn('desktop', selected('crates/agency-client-protocol/src/lib.rs'), 'the desktop builds no other crate of the repository')
 
     def test_the_kani_proofs_run_for_what_they_read_and_for_nothing_else(self):

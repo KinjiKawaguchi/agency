@@ -6,8 +6,8 @@ name: mutation-rust
 # sets merge-ready, #1746). No check here is required and the merge daemon lists it as advisory, so a red one does not stop a merge by itself. scripts/ci/mutants-in-diff.sh says how a run is set, and scripts/ci/mutants-shards.sh how many shards a change has. The first share also goes red for an added line that no mutant is made of (a function under
 # `mutants::skip`, however spelled): it asks cargo-mutants which lines it makes mutants of (scripts/ci/mutants_unjudged.py).
 #
-# The root run reaches the Cargo workspace at the top of the repository and no other. A workspace of its own below it has a job of its own
-# (`client-protocol`: crates/agency-client-protocol, MUTANTS_ROOT), since cargo-mutants runs in one workspace; desktop/ has none yet.
+# The root run reaches the Cargo workspace at the top of the repository and no other. A workspace of its own below it has a workflow of its own, since
+# cargo-mutants runs in one workspace (crates/agency-client-protocol: mutation-client-protocol.yml, which pr-result judges); desktop/ has none yet.
 #
 # The branch a change is judged against is the one the pull request goes to, and the default branch in a run by hand (workflow_dispatch, which
 # pr.yml starts for a snapshot of the release flow): there is no pull request there, so the base of one is empty.
@@ -125,77 +125,6 @@ jobs:
         env:
           MUTANTS_SHARD: ${{ matrix.shard }}
           MUTANTS_MINUTES: 38
-          MUTANTS_BLOCKING: 1
-          BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
-        run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"
-
-  # crates/agency-client-protocol has a [workspace] and a Cargo.lock of its own, so the run above never builds it and `--in-diff` finds none of its
-  # lines. This job runs cargo-mutants in that directory on the lines of its files (MUTANTS_ROOT), in one share: the crate is small, and one that
-  # needs more than the limit says so in the summary. The name is covered by the advisory `mutation-rust` the merge daemon lists. A hosted
-  # runner starts it in seconds (agency#1736).
-  client-protocol:
-    name: mutation-rust / client-protocol
-    if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      # A job that starts late (a queue of runners) for a pull request that has been closed or merged meanwhile, or whose head has moved on, ends here in seconds,
-      # and the steps below, which read `go`, do not run. An answer that cannot be read runs the job (tests: test_mutants_wanted.py).
-      - name: Is the pull request still open on this commit
-        id: wanted
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PULL: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          go=true
-          if [ -n "${PULL}" ]; then
-            now="$(curl -fsS --max-time 20 -H "Authorization: Bearer ${GH_TOKEN}" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/${REPO}/pulls/${PULL}" \
-              | python3 -I -c 'import json, sys; pull = json.load(sys.stdin); print(pull["state"], pull["head"]["sha"])')" || now=''
-            state="${now%% *}"
-            head="${now##* }"
-            if [ -n "${now}" ] && { [ "${state}" != open ] || [ "${head}" != "${HEAD_SHA}" ]; }; then
-              go=false
-              printf 'This run is for %s of pull request #%s, which is %s at %s now: there is nothing to judge.\n' "${HEAD_SHA:0:9}" "${PULL}" "${state}" "${head:0:9}" | tee -a "$GITHUB_STEP_SUMMARY"
-            fi
-          fi
-          echo "go=${go}" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: ${{ steps.wanted.outputs.go == 'true' }}
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      # A change with no Rust line below the crate has nothing to judge here: it does not set up a toolchain to say so.
-      - name: Find out whether the change touches the crate
-        if: ${{ steps.wanted.outputs.go == 'true' }}
-        id: touched
-        env:
-          BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
-        run: |
-          # Its own statement: a diff that fails (a base that does not resolve) fails the step, and is not read as "no Rust line" inside a test.
-          changed="$(git diff --name-only "origin/${BASE_REF}...HEAD" -- 'crates/agency-client-protocol/**.rs')"
-          if [ -n "${changed}" ]; then
-            echo "any=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "any=false" >> "$GITHUB_OUTPUT"
-            echo "### Mutation testing of the Rust lines changed in crates/agency-client-protocol" >> "$GITHUB_STEP_SUMMARY"
-            printf '\nThis pull request changes no Rust line of crates/agency-client-protocol.\n' >> "$GITHUB_STEP_SUMMARY"
-          fi
-      # The cache of the other jobs holds the target directory of the root workspace, which this crate does not use.
-      - if: ${{ steps.wanted.outputs.go == 'true' && (steps.touched.outputs.any == 'true') }}
-        uses: ./.github/actions/setup-rust
-        with:
-          cache: 'false'
-      - if: ${{ steps.wanted.outputs.go == 'true' && (steps.touched.outputs.any == 'true') }}
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: cargo-mutants@27.1.0
-      - name: Put the changed lines wrong, one at a time
-        if: ${{ steps.wanted.outputs.go == 'true' && (steps.touched.outputs.any == 'true') }}
-        env:
-          MUTANTS_ROOT: crates/agency-client-protocol
-          MUTANTS_MINUTES: 20
           MUTANTS_BLOCKING: 1
           BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
         run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"
