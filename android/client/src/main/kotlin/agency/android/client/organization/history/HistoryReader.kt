@@ -20,7 +20,7 @@ private const val MOST_VERSION = 9_007_199_254_740_991L
 /**
  * One page of an org's history. Only the fields listed are read (the unit, the agent and the agent's note are not). The versions are consecutive from the one after [after] (1 with none): a jump
  * is a version that vanished silently, so the page is refused. A kept version has a time and a signature word this client knows; one the node does not keep has neither, nor a key, a fork flag, a
- * comparison or changes. The key is kept only beside a valid signature. `more` on an empty page is refused. Any other answer is refused whole.
+ * comparison or changes. A valid signature comes with the key that signed it (or the page is refused), and the key is kept only beside a valid signature. `more` on an empty page is refused. Any other answer is refused whole.
  */
 internal fun readHistoryPage(body: String, org: String, after: Long?, limit: Int = HISTORY_PAGE): HistoryPage {
     val raw = decode<JsonObject>(body)
@@ -48,7 +48,8 @@ private fun entry(element: JsonElement, expected: Long): HistoryEntry {
         else -> throw NodeFailure(Failure.INVALID_RESPONSE)
     }
     val compared = if (raw.present("comparedWith")) raw.number("comparedWith").also { requireNode(it < version) } else null
-    val signedBy = if (raw.present("signedBy") && signature == SignatureCheck.VALID) shown(raw.string("signedBy")) else null
+    // The node gives the key exactly when the signature is valid: a valid version without one is refused, never drawn without saying whose key signed it.
+    val signedBy = if (signature == SignatureCheck.VALID) shown(raw.string("signedBy")) else null
     val follows = if (raw.present("follows")) raw.boolean("follows") else null
     return HistoryEntry(version, true, raw.time("at"), signature, signedBy, follows, compared, changes)
 }

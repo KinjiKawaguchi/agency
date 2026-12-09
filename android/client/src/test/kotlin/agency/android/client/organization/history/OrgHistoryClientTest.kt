@@ -9,8 +9,10 @@ import org.junit.Test
 /** The history of an org as the node says it: consecutive versions, a verdict only in the node's own words, a gap listed and never silent, and every text plain. */
 class OrgHistoryClientTest {
     private val day = "2026-11-02T09:30:00Z"
-    private fun kept(version: Int, signature: String = "valid", extra: String = "", changes: String = "\"add member carol\"", at: String = day) =
-        """{"version":$version,"isKept":true,"at":"$at","signature":"$signature","changes":[$changes]$extra}"""
+    private fun kept(version: Int, signature: String = "valid", extra: String = "", changes: String = "\"add member carol\"", at: String = day): String {
+        val key = if (signature == "valid" && !extra.contains("signedBy")) ""","signedBy":"root key ab12"""" else ""
+        return """{"version":$version,"isKept":true,"at":"$at","signature":"$signature","changes":[$changes]$key$extra}"""
+    }
     private fun unkept(version: Int, extra: String = "", changes: String = "") = """{"version":$version,"isKept":false,"changes":[$changes]$extra}"""
     private fun page(vararg entries: String, more: String = "") = """{"entries":[${entries.joinToString(",")}]$more}"""
 
@@ -69,6 +71,15 @@ class OrgHistoryClientTest {
         assertEquals(emptyList<String>(), read[2].changes)
         assertNull("an absent flag is not known, never follows", read[2].follows)
         listOf("u1", "a1", "hello").forEach { assertFalse("$it is not kept", read.toString().contains(it)) }
+    }
+
+    @Test fun aValidSignatureWithoutTheKeyThatSignedItRefusesThePage() {
+        assertTrue(refused(page("""{"version":1,"isKept":true,"at":"$day","signature":"valid","changes":[]}""")))
+        assertTrue(refused(page("""{"version":1,"isKept":true,"at":"$day","signature":"valid","signedBy":null,"changes":[]}""")))
+        assertTrue(refused(page("""{"version":1,"isKept":true,"at":"$day","signature":"valid","signedBy":"","changes":[]}""")))
+        assertTrue(refused(page("""{"version":1,"isKept":true,"at":"$day","signature":"valid","signedBy":7,"changes":[]}""")))
+        assertTrue(Fixture().ask(page("""{"version":1,"isKept":true,"at":"$day","signature":"invalid","changes":[]}""")) is HistoryRead.Ready)
+        assertTrue(Fixture().ask(page("""{"version":1,"isKept":true,"at":"$day","signature":"notChecked","changes":[]}""")) is HistoryRead.Ready)
     }
 
     @Test fun aVersionTheNodeDoesNotKeepIsListedAsAGapWithNothingOfAKeptOne() {

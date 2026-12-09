@@ -271,7 +271,7 @@ and one that fails says so and can be asked again (it never reads as the end). T
 consecutive from the one after the page before, a kept version without a time or a signature word it knows (`valid`,
 `invalid`, `notChecked`; any other word refuses the page, and nothing reads as valid unless the node said so), a version the
 node does not keep that carries any of a kept one's fields, `more` on an empty page, and more than 200 changes in a version. A key is
-named only beside a valid signature, exactly as the node gives it; a fork is drawn whatever the signature says, and an absent
+named only beside a valid signature (a valid signature without its key refuses the page), exactly as the node gives it; a fork is drawn whatever the signature says, and an absent
 `follows` says nothing. The unit, the agent and the agent's note are not read. See #3831 for how a version signed by an agent's or
 a unit's key is told apart from the root's.
 
