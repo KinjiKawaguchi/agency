@@ -49,6 +49,24 @@ describe('reading the tickets answer', () => {
     expect(answer.unavailable).toEqual([{ team: 'site', reason: 'down?' }])
   })
 
+  it('keeps the code of the reason when the node gives one, reads a code it does not know as unknown, and leaves it out when there is none', () => {
+    const answer = readTickets({
+      ...(answerWith(() => undefined) as object),
+      unavailable: [
+        { team: 'site', reason: 'down', code: 'couldNotReach' },
+        { team: 'ops', reason: 'down', code: 'tooBusy' },
+        { team: 'web', reason: 'the runtime did not answer' },
+        { team: 'odd', reason: 'down', code: 7 },
+      ],
+    })
+    expect(answer.unavailable).toEqual([
+      { team: 'site', reason: 'down', code: 'couldNotReach' },
+      { team: 'ops', reason: 'down', code: 'unknown' },
+      { team: 'web', reason: 'the runtime did not answer' },
+      { team: 'odd', reason: 'down' },
+    ])
+  })
+
   it('cuts the reason a team could not report, which its node wrote, at 200 characters', () => {
     const answer = readTickets({ ...(answerWith(() => undefined) as object), unavailable: [{ team: 'site', reason: `${'because '.repeat(60)}end` }] })
     expect(answer.unavailable).toEqual([{ team: 'site', reason: `${'because '.repeat(25).trimEnd()}…` }])
