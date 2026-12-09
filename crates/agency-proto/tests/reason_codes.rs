@@ -1,6 +1,7 @@
 //! The coded reasons a node gives about another node: the closed list as the vectors pin it, a code a newer node
 //! adds, and where the code sits next to the text (left out when there is none, as an older node gives it).
 use agency_proto::client::SnapshotSource;
+use agency_proto::evaluation::TeamUnavailable;
 use agency_proto::funding_overview::NodeFundingState;
 use agency_proto::reason::ReasonCode;
 use serde_json::json;
@@ -61,4 +62,27 @@ fn an_unreachable_funding_source_says_its_reason_with_a_code_and_an_older_one_ha
     let older = json!({ "state": "unreachable", "reason": "no answer" });
     let state: NodeFundingState = serde_json::from_value(older.clone()).unwrap();
     assert_eq!(serde_json::to_value(&state).unwrap(), older);
+}
+
+#[test]
+fn a_team_with_no_numbers_says_its_reason_with_a_code_and_an_older_one_has_none() {
+    let coded = json!({ "team": "app", "reason": "the team's node did not answer", "code": "couldNotReach" });
+    let team: TeamUnavailable = serde_json::from_value(coded.clone()).unwrap();
+    assert_eq!(team.code, Some(ReasonCode::CouldNotReach));
+    assert_eq!(serde_json::to_value(&team).unwrap(), coded);
+    let older = json!({ "team": "app", "reason": "the team's runtime did not answer" });
+    let team: TeamUnavailable = serde_json::from_value(older.clone()).unwrap();
+    assert_eq!(team.code, None);
+    assert_eq!(
+        serde_json::to_value(&team).unwrap(),
+        older,
+        "no code is written for a reason that is not about another node"
+    );
+}
+
+#[test]
+fn a_team_with_no_numbers_of_a_newer_node_reads_its_new_code_as_unknown() {
+    let newer = json!({ "team": "app", "reason": "x", "code": "tooBusy" });
+    let team: TeamUnavailable = serde_json::from_value(newer).unwrap();
+    assert_eq!(team.code, Some(ReasonCode::Unknown));
 }

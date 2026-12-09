@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
@@ -81,6 +80,12 @@ android {
     }
 }
 kotlin { jvmToolchain(17) }
+// The plugin builds the unit tests of the tested build type only; the release build's own (what a release build admits) run too.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { builder ->
+        (builder as com.android.build.api.variant.HasHostTestsBuilder).hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
+}
 dependencies {
     implementation(project(":inbox"))
     implementation(project(":protocol"))

@@ -141,6 +141,7 @@ fn vectors_match_testdata() {
             ("pluginRuleItems", plugin_rule_items()),
             ("partTones", part_tones()),
             ("pluginTranslations", plugin_translations()),
+            ("deviceChangeRemove", device_change_remove()),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
