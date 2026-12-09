@@ -72,6 +72,18 @@ class NodeSettingsRowTest {
         compose.onNodeWithText("State").assertExists()
     }
 
+    @Test fun aVersionNotYetAnsweredIsABarAndThenTheText() {
+        val answer = java.util.concurrent.CountDownLatch(1)
+        version = { check(answer.await(10, java.util.concurrent.TimeUnit.SECONDS)); "0.8.0" }
+        show(HostState(address = "https://node.example", nodeFacts = facts))
+        compose.onNodeWithText("Home node").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("node-version-loading", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("0.8.0").assertDoesNotExist()
+        answer.countDown()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("0.8.0").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("node-version-loading", useUnmergedTree = true).assertDoesNotExist()
+    }
+
     @Test fun aVersionTheNodeDidNotGiveIsSaidToBeUnreadableAndNeverDrawn() {
         version = { throw NodeFailure(Failure.INVALID_RESPONSE) }
         show(HostState(address = "https://node.example", nodeFacts = facts))
