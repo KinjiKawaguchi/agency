@@ -22,15 +22,21 @@ public struct OrgHistoryAnswer: Decodable, Equatable, Sendable {
     }
 }
 
-/// One version of the org as the history shows it. What a version has no word for (the unit that signed it, the agent's note) is not read here.
+/// One version of the org as the history shows it. What a version has no word for (the agent's note) is not read here.
 public struct HistoryEntry: Decodable, Equatable, Sendable, Identifiable {
-    /// Whether a version's signature was checked, and what it showed.
-    public enum Signature: String, OpenWireEnum { case valid, invalid, notChecked, unknown }
+    /// Whether a version's signature was checked, and what it showed. These are the three the node says: a word that is none of them is not read as one (no answer is drawn with a
+    /// signature the app cannot name), so the whole answer is refused, as the web's is.
+    public enum Signature: String, Decodable, Sendable { case valid, invalid, notChecked }
 
     public let version: Int
     /// When the root signed it (an RFC 3339 time as the node wrote it); absent for a version this node does not keep.
     public let at: String?
     public let signature: Signature?
+    /// Whose key signed it, in the node's own line (an agent's key says the agent and its unit, a unit's key the person and the unit, the root's and the recovery key which they are), as the node gave it.
+    @ShownIfPresent public private(set) var signedBy: String?
+    /// The unit and the agent whose key signed it, when it was not the root's.
+    @ShownIfPresent public private(set) var unit: String?
+    @ShownIfPresent public private(set) var agent: String?
     /// Whether it follows the version just before it; `false` is a fork of the org's history, and it is absent when that version is not kept here.
     public let follows: Bool?
     /// The version its changes are counted from, when that is not the one just before it.
@@ -42,10 +48,13 @@ public struct HistoryEntry: Decodable, Equatable, Sendable, Identifiable {
 
     public var id: Int { version }
 
-    public init(version: Int, at: String? = nil, signature: Signature? = nil, follows: Bool? = nil, comparedWith: Int? = nil, changes: [String] = [], isKept: Bool = true) {
+    public init(version: Int, at: String? = nil, signature: Signature? = nil, signedBy: String? = nil, unit: String? = nil, agent: String? = nil, follows: Bool? = nil, comparedWith: Int? = nil, changes: [String] = [], isKept: Bool = true) {
         self.version = version
         self.at = at
         self.signature = signature
+        self.signedBy = signedBy
+        self.unit = unit
+        self.agent = agent
         self.follows = follows
         self.comparedWith = comparedWith
         self.changes = changes

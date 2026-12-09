@@ -34,6 +34,7 @@ struct SettingsWiringGuardTests {
         ("Shared/Native/NativeSession.swift", "pluginsSettings = PluginsSettingsStore(source: client)", "the plugins of the settings are read from the home node's own client"),
         ("Shared/Native/SettingsEntry.swift", ".task { await orgHistory?.refresh() }", "the node is asked for the history of the orgs whose root it holds once the settings open"),
         ("Shared/Native/SettingsEntry.swift", "history: SettingsHistory(orgHistory)", "the history row says the newest version from what the node answered"),
+        ("AgencyKit/Sources/AgencyUI/Settings/HistorySettingsPage.swift", "if let signer = entry.validSigner { note(Ja.Settings.History.signedBy(signer)) }", "a version whose signature is valid says whose key signed it, in the node's line, so that an agent's and the root's do not look alike"),
         ("Shared/Native/SettingsEntry.swift", "case .history: HistorySettingsPage(store: orgHistory)", "the history row is the versions' own screen"),
         ("Shared/Shell/ShellScreen.swift", "orgHistory: session.orgHistory,", "the settings are given the session's store of the orgs' history, which reads the home node"),
         ("Shared/Native/NativeSession.swift", "orgHistory = OrgHistoryStore(source: client)", "the history of the settings is read from the home node's own client"),

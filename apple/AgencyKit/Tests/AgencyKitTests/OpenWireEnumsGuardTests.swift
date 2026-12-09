@@ -15,6 +15,8 @@ struct OpenWireEnumsGuardTests {
             "the app's own word for a report it sends to its home node and keeps in its pending file until the node has taken it, never read from a node",
         "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DiagnosticKind":
             "the app's own word for a report it sends to its home node and keeps in its pending file until the node has taken it, never read from a node",
+        "AgencyKit/Sources/AgencyAPI/Wire/OrgHistoryAnswer.swift:Signature":
+            "what the node's check of a version's signature said: a word the app cannot name is no answer about a signature, and an unnamed one must not be drawn as a valid one, so the whole answer is refused, as the web's is (`HistoryEntrySignerTests`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:SettingValue":
             "the value of a setting, told by its JSON type (a text, a whole number, lines), not a word of a node's: one of another type fails the attachment that holds it (`PluginsWireTests`)",
         "AgencyKit/Sources/AgencyAPI/Wire/UnitBudgetChangeAnswer.swift:UnitBudgetChangeAnswer":
