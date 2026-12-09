@@ -51,7 +51,8 @@ jobs:
       # The key starts with the generation, which is the Gradle version and the plugin versions (the wrapper's properties and android/build.gradle.kts), and a run restores the entry of its own
       # generation by prefix and no other: what an entry of another one holds (Gradle's directory of its version, the transforms of the plugin) is read by nothing, and the save that followed a bump
       # carried it along, 960 MB after a Gradle bump and 570 MB after a plugin bump, until the caches passed the repository's budget (agency#3927). A bump starts from nothing once; any other change
-      # of a Gradle file still starts from the entry before.
+      # of a Gradle file still starts from the entry before. A run that saves nothing (a pull request, a job with `save: 'false'`) falls back to the entry of any generation as well, since nothing it
+      # restores is saved again: until main has saved the new generation it starts from the entry before, and not from nothing, where Maven Central answers 429 to the fetches of a cold build.
       - name: Cache Compose dependencies
         uses: ./.github/actions/cache-on-main
         with:
@@ -59,6 +60,7 @@ jobs:
           key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-
+            ${{ github.ref != 'refs/heads/main' && format('android-inbox-gradle-{0}-{1}-', runner.os, runner.arch) || '' }}
       - name: Cache Gradle wrapper
         uses: ./.github/actions/cache-on-main
         with:
@@ -254,6 +256,7 @@ jobs:
           key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-
+            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       - name: Cache Gradle wrapper
         uses: ./.github/actions/cache-on-main
         with:
@@ -326,6 +329,7 @@ jobs:
           key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-
+            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       # One cache of the wrapper for every Gradle job (the one in android-client.yml says why).
       - name: Cache the Gradle wrapper
         uses: ./.github/actions/cache-on-main

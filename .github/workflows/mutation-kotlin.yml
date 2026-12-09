@@ -58,6 +58,7 @@ jobs:
           key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-
+            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       - name: Cache the Gradle wrapper
         if: steps.classes.outputs.classes != ''
         uses: ./.github/actions/cache-on-main

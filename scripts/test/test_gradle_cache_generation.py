@@ -71,11 +71,19 @@ class TheGenerationStartsTheKey(unittest.TestCase):
         for name, job, with_ in caches:
             with self.subTest(f'{name} {job}'):
                 key = KEY.match(with_['key'])
-                restore = PREFIX.match(with_['restore-keys'].strip())
+                lines = with_['restore-keys'].strip().splitlines()
+                restore = PREFIX.match(lines[0])
                 if key is None or restore is None:
                     self.fail(f"the key or the prefix is not led by the generation: {with_['key']} / {with_['restore-keys']}")
                 self.assertEqual(restore.group(1), key.group(1))
                 self.assertEqual(files(restore.group(2)), files(key.group(2)), 'the key is saved under the prefix that is restored by')
+                kind = key.group(1)
+                broad = f'android-{kind}-gradle-${{{{ runner.os }}}}-${{{{ runner.arch }}}}-'
+                gated = f"${{{{ github.ref != 'refs/heads/main' && format('android-{kind}-gradle-{{0}}-{{1}}-', runner.os, runner.arch) || '' }}}}"
+                # The run of main that saves restores the entry of its own generation and no other. A run that saves nothing falls back to any generation, since what it restores is not saved
+                # again: until main has saved the new one, a pull request starts from the entry before and not from nothing (Maven Central answers 429 to a cold build).
+                saves = with_.get('save') != 'false'
+                self.assertEqual(lines[1:], [gated if saves else broad], f'a job that saves: {saves}')
                 # Two files and no module's own build file: a change of one dependency leaves the prefix as it is, and the entry before it is restored.
                 self.assertEqual(files(key.group(2)), GENERATION[key.group(1)])
 
