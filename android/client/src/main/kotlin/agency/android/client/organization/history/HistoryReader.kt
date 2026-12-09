@@ -18,7 +18,8 @@ private const val MOST_VERSION = 9_007_199_254_740_991L
  * One page of an org's history. Only the fields listed are read (the agent's note is not). The versions are consecutive from the one after [after] (1 with none): a jump
  * is a version that vanished silently, so the page is refused. A kept version has a time and a signature word this client knows; one the node does not keep has neither, nor a key, a fork flag, a
  * comparison, changes, unit or agent. A valid signature comes with the line naming the key that signed it (or the page is refused), and that line, the unit and the agent are kept only beside a valid
- * signature; one of the three that the node gives empty, or as anything but text, is refused whatever the signature is, so that no line says whose key signed a version with nothing after it.
+ * signature; the line is text and the unit and the agent are ids (the form of agency-proto's `Id`), and one of the three that the node gives empty, or in another form, is refused whatever the signature is,
+ * so that no line says whose key signed a version with nothing after it, and no unit or agent that is no id is drawn or kept.
  * `more` on an empty page is refused. Any other answer is refused whole.
  */
 internal fun readHistoryPage(body: String, org: String, after: Long?, limit: Int = HISTORY_PAGE): HistoryPage {
@@ -47,13 +48,13 @@ private fun entry(element: JsonElement, expected: Long): HistoryEntry {
         else -> throw NodeFailure(Failure.INVALID_RESPONSE)
     }
     val compared = if (raw.present("comparedWith")) raw.number("comparedWith").also { requireNode(it < version) } else null
-    // The node gives the line naming the key exactly when the signature is valid: a valid version without one is refused, never drawn without saying whose key signed it. The line, the unit and the
-    // agent are text when given, and one given empty is refused whatever the signature is; they are kept as given only beside a valid signature.
+    // The node gives the line naming the key exactly when the signature is valid: a valid version without one is refused, never drawn without saying whose key signed it. The line is text and the unit
+    // and the agent are ids (as in agency-proto) when given, and one given empty or in another form is refused whatever the signature is; they are kept as given only beside a valid signature.
     val isValid = signature == SignatureCheck.VALID
     val signer = given(raw, "signedBy")
     requireNode(!isValid || signer != null)
-    val unit = given(raw, "unit")
-    val agent = given(raw, "agent")
+    val unit = idGiven(raw, "unit")
+    val agent = idGiven(raw, "agent")
     val follows = if (raw.present("follows")) raw.boolean("follows") else null
     return HistoryEntry(version, true, raw.time("at"), signature, signer.takeIf { isValid }, follows, compared, changes, unit.takeIf { isValid }, agent.takeIf { isValid })
 }
@@ -69,5 +70,8 @@ private fun JsonObject.number(key: String): Long {
 /** A flag that is a boolean when it is there and false when it is not (the node leaves `more` out when false). */
 private fun JsonObject.flag(key: String): Boolean = if (present(key)) boolean(key) else false
 private fun shown(raw: String): String = printable(raw, MOST_HISTORY_TEXT)
+/** An id the node gave (a unit or an agent), as it gave it, or `null` when it gave none; one that is empty or not in the form of an id refuses the page. */
+private fun idGiven(raw: JsonObject, key: String): String? = if (raw.present(key)) raw.id(key) else null
+
 /** A text the node gave, made printable, or `null` when it gave none; one that is empty, blank once made printable, or not text refuses the page. */
 private fun given(raw: JsonObject, key: String): String? = if (raw.present(key)) shown(raw.string(key)) else null

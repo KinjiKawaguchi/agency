@@ -112,12 +112,16 @@ class OrgHistoryClientTest {
         }
         assertTrue("a blank text once made printable is not a signer", refused(page(kept(1, extra = ""","signedBy":"$rootLine","unit":"   """"))))
         assertTrue("an absent and a null field are not given", Fixture().ask(page(kept(1, extra = ""","signedBy":"$rootLine","unit":null,"agent":null"""))) is HistoryRead.Ready)
+        assertTrue("a null signer beside a version that is not valid is not given either", Fixture().ask(page(kept(1, "invalid", extra = ""","signedBy":null"""))) is HistoryRead.Ready)
     }
 
-    @Test fun theUnitAndTheAgentAreMadePrintableAndCutLikeTheLine() {
-        val read = entries(page(kept(1, extra = ""","signedBy":"$agentLine","unit":"de\u202Ex","agent":"${"a".repeat(500)}"""")))
-        assertEquals("de?x", read[0].unit)
-        assertEquals(200, read[0].agent!!.length)
+    @Test fun theUnitAndTheAgentAreIdsAndAValueInAnotherFormRefusesThePageWhateverTheSignatureIs() {
+        for (field in listOf("unit", "agent")) for (bad in listOf("Not An Id", "a/b", "dev ", "UPPER", "de\\u202Ex", "-dev", "a".repeat(41), "dev.team")) for (signature in listOf("valid", "invalid")) {
+            val extra = if (signature == "valid") ""","signedBy":"$rootLine","$field":"$bad"""" else ""","$field":"$bad""""
+            assertTrue("$field '$bad' beside $signature", refused(page(kept(1, signature, extra = extra))))
+        }
+        val read = entries(page(kept(1, extra = ""","signedBy":"$agentLine","unit":"dev-team","agent":"${"a".repeat(40)}"""")))
+        assertEquals(listOf("dev-team", "a".repeat(40)), listOf(read[0].unit, read[0].agent))
     }
 
     @Test fun aVersionTheNodeDoesNotKeepIsListedAsAGapWithNothingOfAKeptOne() {
