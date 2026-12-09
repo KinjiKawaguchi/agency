@@ -17,7 +17,7 @@ internal class DeviceChangeClient(viewer: Me, channel: WriteChannel) : DeviceCha
     private val write = AccountWrite(channel)
 
     override fun send(signedChange: String): DeviceChangeResult = try {
-        requireNode(signedChange.length <= MOST_CHANGE_BYTES && signedChange.toByteArray(Charsets.UTF_8).size <= MOST_CHANGE_BYTES, Failure.INVALID_INPUT)
+        requireNode(signedChange.toByteArray(Charsets.UTF_8).size <= MOST_CHANGE_BYTES, Failure.INVALID_INPUT)
         requireNode(runCatching { Json.parseToJsonElement(signedChange) }.getOrNull() is JsonObject, Failure.INVALID_INPUT)
         if (!allowed) DeviceChangeResult.Refused(403, "") else {
             val response = write.send(HttpMethod.POST, CHANGES_PATH, signedChange)
