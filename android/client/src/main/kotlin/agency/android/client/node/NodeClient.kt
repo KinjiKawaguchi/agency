@@ -55,10 +55,19 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
 
     fun devices(): DeviceList = decode(get("/api/devices"))
 
-    /** The plugins the node can run, the owner's alone; a node without the route (404) has none to give. */
-    fun plugins(): PluginListRead = transport.exchange("/api/plugins", headers, null).let { response ->
-        if (response.status == 404) PluginListRead.Denied else PluginListRead.Ready(readPluginEntries(accepted(response)))
+    /**
+     * The plugins the node can run, the owner's alone. A guest is not asked, and a node that answers 403 (the viewer is not the owner) or 404 (a node without the route) has none to give: that is
+     * remembered for this client, so that it is not asked again, and a refusal of the owner's route is never taken for the end of the sign-in.
+     */
+    fun plugins(): PluginListRead {
+        if (pluginsDenied.get()) return PluginListRead.Denied
+        if (me().isGuest) return deniedPlugins()
+        val response = transport.exchange("/api/plugins", headers, null)
+        return if (response.status == 403 || response.status == 404) deniedPlugins() else PluginListRead.Ready(readPluginEntries(accepted(response)))
     }
+
+    private val pluginsDenied = java.util.concurrent.atomic.AtomicBoolean(false)
+    private fun deniedPlugins(): PluginListRead { pluginsDenied.set(true); return PluginListRead.Denied }
 
     /** Turns a plugin on or off, bound to the admitted account; recreate it when admission changes. */
     fun pluginSwitches(): PluginSwitches = PluginSwitchClient(me(), writeChannel())
