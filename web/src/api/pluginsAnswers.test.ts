@@ -35,20 +35,27 @@ describe('the plugin list as the settings read it', () => {
     expect(() => readPlugins({ plugins: [deps, bad] })).toThrow(MalformedAnswer)
   })
 
-  it('is the node’s whole list or a failed read, never a shorter list, for any mix of readable and unreadable entries', () => {
+  it('is the node’s whole list or a failed read, never a shorter or a doubled list, for any mix of readable, unreadable and repeated entries', () => {
     const readable = [uptime, deps, releaseDate]
     const unreadable = [{ ...uptime, id: undefined }, { ...uptime, isOn: 'yes' }, { ...deps, keys: 'none' }, 'uptime', null, 7, []]
     const entry = fc.oneof(fc.constantFrom(...readable).map((plugin) => ({ plugin, isReadable: true })), fc.constantFrom(...unreadable).map((plugin) => ({ plugin, isReadable: false })))
     fc.assert(
       fc.property(fc.array(entry, { maxLength: 12 }), (entries) => {
         const raw = { plugins: entries.map((one) => one.plugin) }
-        if (entries.some((one) => !one.isReadable)) {
+        const ids = entries.map((one) => (one.plugin as { id?: string } | null)?.id)
+        if (entries.some((one) => !one.isReadable) || new Set(ids).size !== ids.length) {
           expect(() => readPlugins(raw)).toThrow(MalformedAnswer)
         } else {
           expect(readPlugins(raw).map((plugin) => plugin.id)).toEqual(entries.map((one) => (one.plugin as { id: string }).id))
         }
       }),
     )
+  })
+
+  it('refuses a list that names one plugin id twice, so a plugin is never drawn and counted twice', () => {
+    expect(() => readPlugins({ plugins: [uptime, deps, uptime] })).toThrow(MalformedAnswer)
+    expect(() => readPlugins({ plugins: [uptime, { ...uptime, label: 'Again' }] })).toThrow(MalformedAnswer)
+    expect(readPlugins({ plugins: [uptime, deps] })).toHaveLength(2)
   })
 
   it('reads an empty list as a list with no plugin', () => {
