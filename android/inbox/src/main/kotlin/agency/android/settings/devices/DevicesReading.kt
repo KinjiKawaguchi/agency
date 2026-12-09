@@ -41,11 +41,14 @@ fun rememberDevices(source: () -> DeviceList, reads: CoroutineContext = Dispatch
 
 /** One read of the list: the reading, and whether the node ended the sign-in. */
 internal fun readDevices(source: () -> DeviceList): Pair<Reading<DeviceList, Nothing>, Boolean> = try {
-    Reading.Complete(source()) to false
+    Pair<Reading<DeviceList, Nothing>, Boolean>(Reading.Complete(source()), false)
 } catch (cancelled: CancellationException) {
     throw cancelled
 } catch (failure: NodeFailure) {
-    Reading.Unreadable(listOf(ReadFailure(failure.reason.name, cause = failure))) to (failure.reason == Failure.NOT_ADMITTED)
+    Pair(unreadable(failure.reason.name, failure), failure.reason == Failure.NOT_ADMITTED)
 } catch (failure: Exception) {
-    Reading.Unreadable(listOf(ReadFailure("UNREADABLE", cause = failure))) to false
+    Pair(unreadable("UNREADABLE", failure), false)
 }
+
+private fun unreadable(why: String, cause: Throwable): Reading<DeviceList, Nothing> =
+    Reading.Unreadable<Nothing>(listOf(ReadFailure<Nothing>(why, cause = cause)))
