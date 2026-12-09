@@ -195,6 +195,32 @@ pub fn device_change_rename() -> serde_json::Value {
     })
 }
 
+/// Removals of a device that is listed under a pairing-code id, as the Android app prepares them: signed by an
+/// Ed25519 device and by the P-256 device (scalar `0b`), each with the public key the library reads.
+pub fn device_change_remove() -> serde_json::Value {
+    let remove = DeviceChange {
+        org: id("acme"),
+        account: id("alice"),
+        op: DeviceOp::Remove {
+            device: id("d-71857d1d2d3d"),
+        },
+        at: Timestamp::parse(AT).unwrap(),
+    };
+    let laptop_key = AccountKey::from_seed([9u8; 32]);
+    let signed = Signed::sign(Kind::Device, remove.clone(), id("laptop"), &laptop_key).unwrap();
+    let mut p256 = p256_signed_change(&remove);
+    p256["publicKey"] = serde_json::json!(p256_key(0x0b).1.encoded());
+    serde_json::json!({
+        "ed25519": {
+            "canonical": canonical_of(&remove).unwrap(),
+            "signedText": String::from_utf8(Kind::Device.message(&canonical_of(&remove).unwrap())).unwrap(),
+            "signer": "laptop",
+            "signature": signed.signature,
+        },
+        "p256": p256,
+    })
+}
+
 /// A member's message signed by the P-256 device (scalar `0b`), as the iPhone app and a browser sign one: the
 /// canonical JSON, the signer's device id, its public key, and the signature over `agency/v1/message`.
 pub fn message_p256(message: &agency_proto::Message) -> serde_json::Value {
