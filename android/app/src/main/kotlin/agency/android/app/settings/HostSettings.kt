@@ -3,7 +3,10 @@ package agency.android.app.settings
 import agency.android.app.desk.HostState
 import agency.android.app.settings.history.hostHistory
 import agency.android.app.settings.history.historySettingsRow
+import agency.android.settings.devices.DevicesState
 import agency.android.settings.history.HistoryState
+import agency.android.app.settings.devices.devicesSettingsRow
+import agency.android.app.settings.devices.hostDevices
 import agency.android.app.settings.members.hostMembers
 import agency.android.app.settings.members.membersSettingsRow
 import agency.android.app.settings.node.nodeSettingsRow
@@ -17,16 +20,23 @@ import agency.android.settings.SettingsWords
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 
+/** What the settings read of the node for the rows that need a read of their own; a row whose read is absent (a guest, a node that does not serve it) has no row. */
+internal class SettingsReads(val devices: DevicesState? = null, val members: MembersState? = null, val history: HistoryState? = null)
+
 /** The settings tab: each group lists the rows the app has built for it. */
 @Composable
 internal fun HostSettings(enabled: Boolean, state: HostState) {
     val words = SettingsWords.forLanguage(LocalConfiguration.current.locales[0].language)
-    SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), hostMembers(state), hostHistory(state)), words, enabled)
+    val reads = SettingsReads(hostDevices(state), hostMembers(state), hostHistory(state))
+    SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads), words, enabled)
 }
 
-/** The groups in the order the list draws them, and the rows each has: the node's for a member whose node can say its version, the owner's people, the voice row. */
-internal fun settingsSections(state: HostState, words: SettingsWords, voice: SettingsRow, members: MembersState?, history: HistoryState?): List<SettingsSection> = listOf(
+/**
+ * The groups in the order the list draws them, and the rows each has: the account's devices, the node's for a member whose node can say its version, the owner's people and history, the voice row.
+ */
+internal fun settingsSections(state: HostState, words: SettingsWords, voice: SettingsRow, reads: SettingsReads): List<SettingsSection> = listOf(
+    SettingsSection(SettingsGroup.SECURITY, listOfNotNull(devicesSettingsRow(reads.devices, words))),
     SettingsSection(SettingsGroup.CONNECTIONS, listOfNotNull(nodeSettingsRow(state, words))),
-    SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(members, words), historySettingsRow(history, words))),
+    SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words), historySettingsRow(reads.history, words))),
     SettingsSection(SettingsGroup.INPUT, listOf(voice)),
 )
