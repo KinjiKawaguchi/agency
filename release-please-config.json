@@ -89,11 +89,7 @@
         "scripts/ci",
         "scripts/test",
         "spec",
-        "docs/apple.md",
-        "docs/android-signing.md",
-        "docs/desktop-signing.md",
-        "docs/desktop-components.md",
-        "docs/desktop-gpui-survey.md"
+        "docs"
       ],
       "pull-request-title-pattern": "chore: release ${version}"
     },
