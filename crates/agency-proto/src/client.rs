@@ -283,6 +283,12 @@ pub struct TeamSnapshot {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<crate::view::PersonParty>>", optional)]
     pub person_parties: Vec<crate::view::PersonParty>,
+    /// The ids of the requests this node filed for broken rules in the team, by its record (see "When a rule breaks" in
+    /// docs/protocol.md): a client shows a request as the node's rule request only when its id is here, never by its
+    /// `from`. Only for a team on the reader's own node; it never crosses nodes. Left out when there is none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub rule_requests: Vec<String>,
     pub source: SnapshotSource,
 }
 
@@ -653,6 +659,10 @@ pub enum PushEvent {
     /// An agent's key signed a version of the org that the root's node took (`GET /api/orgs/<org>/history?by=agent`
     /// lists them): the owner is told, in words the node wrote from the difference and never in the agent's.
     Unit,
+    /// A unit broke a rule of a plugin whose attachment names `notify` ("When a rule breaks"): the notice names the
+    /// unit and the plugin, never the rule, a measure, a limit or a part of a read. A node takes it as one of a
+    /// token's `events` only when it lists `ruleActions`.
+    Rule,
 }
 
 /// What a token gets when it names no kinds (what a token got before kinds existed).

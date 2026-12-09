@@ -24,6 +24,10 @@ struct SettingsFlatCaptureTests {
     ]
     static let schemes: [ColorScheme] = [.light, .dark]
     private static let height: CGFloat = 820
+    /// The longest stretch, in points, that a letter can draw down the left edge of a block. The title's first character draws 10.5 with the SDK of Xcode 26 and 15.5 with the SDK of Xcode 27,
+    /// which draws the text larger; a frame or a fill at the edge is the whole block, 68 for the card of `seesACardFill`. The number stays between the two: below 15.5 the check fails on
+    /// Xcode 27, and from 68 `seesACardFill` fails.
+    static let longestGlyphRun: CGFloat = 20
 
     private struct MemoryWidgets: WidgetPreferencesStorage {
         func load() -> WidgetPreferences { .standard }
@@ -109,7 +113,7 @@ struct SettingsFlatCaptureTests {
                     #expect(pixels.anyDrawn(x: Int(device.pageWidth) - 60...Int(device.pageWidth) - 30, y: 88...140), "voice: the switch stands at the right end of its line (\(device.name), \(scheme))")
                 }
                 #expect(right <= 3, "\(row): the right edge of the blocks is drawn for \(right) points on end (\(device.name), \(scheme))")
-                #expect(left <= 12, "\(row): the left edge of the blocks is drawn for \(left) points on end (\(device.name), \(scheme))")
+                #expect(left <= Self.longestGlyphRun, "\(row): the left edge of the blocks is drawn for \(left) points on end (\(device.name), \(scheme))")
             }
         }
     }
@@ -125,8 +129,8 @@ struct SettingsFlatCaptureTests {
         .background(Theme.card)
         .padding(16)
         let pixels = hosted("settings-card-fill", card, width: 390, scheme: scheme)
-        #expect(Self.longestRun(of: pixels, atX: 16.5) > 20)
-        #expect(Self.longestRun(of: pixels, atX: 390 - 16.5) > 20)
+        #expect(Self.longestRun(of: pixels, atX: 16.5) > Self.longestGlyphRun)
+        #expect(Self.longestRun(of: pixels, atX: 390 - 16.5) > Self.longestGlyphRun)
     }
 
     @Test("from 720 points the list stands beside the screen of the open row, on an iPad and a Mac, light and dark", arguments: [ColorScheme.light, .dark])

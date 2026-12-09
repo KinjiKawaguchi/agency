@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Report likely recent reversals and changes outside a PR's labelled areas."""
+"""Report likely recent reversals and changes outside a PR's labelled areas.
+
+A reversal fails the report unless the pull request says it is on purpose: a `revert` title, or the label `reversal:intended`, which the
+report names with who added it (`--marked-by`, read by the workflow). The workflow runs again on that label, as it does on an `area:` label.
+"""
 
 import argparse
 from dataclasses import dataclass
@@ -12,6 +16,7 @@ import re
 import subprocess
 import sys
 
+INTENDED_LABEL = 'reversal:intended'
 
 @dataclass(frozen=True)
 class Reversal:
@@ -27,7 +32,13 @@ class Report:
     ancestor: str
     reversals: tuple[Reversal, ...]
     warnings: tuple[str, ...]
-    intentional: bool
+    is_revert: bool
+    is_marked: bool
+    marked_by: str = ''
+
+    @property
+    def intentional(self):
+        return self.is_revert or self.is_marked
 
     @property
     def failed(self):
@@ -148,16 +159,16 @@ def scope_warnings(paths, labels):
     return tuple(warnings)
 
 
-def analyse(repo, base, head, title, labels, days=3):
+def analyse(repo, base, head, title, labels, days=3, marked_by=''):
     if not 1 <= days <= 30:
         raise ValueError('days must be between 1 and 30')
     base, head = commit_id(repo, base), commit_id(repo, head)
     ancestor = git(repo, 'merge-base', base, head).decode().strip()
     paths = changed_paths(repo, ancestor, head)
-    intentional = bool(re.match(r'^revert(?:\([^\r\n)]+\))?!?:\s+\S', title, re.IGNORECASE))
+    is_revert = bool(re.match(r'^revert(?:\([^\r\n)]+\))?!?:\s+\S', title, re.IGNORECASE))
     return Report(base, head, ancestor,
                   recent_reversals(repo, base, ancestor, head, paths, days),
-                  scope_warnings(paths, labels), intentional)
+                  scope_warnings(paths, labels), is_revert, INTENDED_LABEL in labels, marked_by)
 
 
 def quoted(value):
@@ -171,14 +182,25 @@ def render(report):
              'Advisory only: this job does not block merging.', '',
              f'Base: {quoted(report.base)}; head: {quoted(report.head)}.', '',
              '### Recent reversals', '']
-    if report.intentional:
-        lines += ['The revert title exempts these findings from failure.', '']
+    lines += exemption_lines(report)
     lines += [f'- {quoted(r.path)}: {r.reason} ({r.commit}).' for r in report.reversals]
     if not report.reversals:
         lines.append('No recent reversal detected.')
+    if report.failed:
+        lines += ['', f'If a line is brought back on purpose, add the label {quoted(INTENDED_LABEL)} to the pull request: this report runs again, '
+                      'says the reversals are intended, and names who added the label.']
     lines += ['', '### Scope warnings', '']
     lines += [f'- {quoted(warning)}' for warning in report.warnings] or ['No scope warnings.']
     return '\n'.join(lines) + '\n'
+
+
+def exemption_lines(report):
+    if report.is_revert:
+        return ['The revert title exempts these findings from failure.', '']
+    if report.is_marked:
+        who = quoted(report.marked_by) if report.marked_by else 'someone this report could not name'
+        return [f'Intended: the label {quoted(INTENDED_LABEL)}, added by {who}, exempts these findings from failure.', '']
+    return []
 
 
 def main():
@@ -190,6 +212,7 @@ def main():
     parser.add_argument('--label', action='append', default=[])
     parser.add_argument('--event', type=Path)
     parser.add_argument('--days', type=int, default=3)
+    parser.add_argument('--marked-by', default='', help=f'who added the label {INTENDED_LABEL}')
     parser.add_argument('--summary', type=Path)
     args = parser.parse_args()
     try:
@@ -197,7 +220,7 @@ def main():
             pr = json.loads(args.event.read_text())['pull_request']
             args.base, args.head, args.title = pr['base']['sha'], pr['head']['sha'], pr['title']
             args.label = [label['name'] for label in pr['labels']]
-        report = analyse(args.repo, args.base or '', args.head or '', args.title, args.label, args.days)
+        report = analyse(args.repo, args.base or '', args.head or '', args.title, args.label, args.days, args.marked_by)
         output, code = render(report), int(report.failed)
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
         output, code = f'## PR change report: ERROR\n\nAnalysis incomplete: {quoted(str(error))}\n', 2

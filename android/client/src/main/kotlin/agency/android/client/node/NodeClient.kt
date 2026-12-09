@@ -1,7 +1,9 @@
 package agency.android.client.node
 
 import agency.android.client.inbox.*
+import agency.android.client.notices.*
 import agency.android.client.organization.OrganizationClient
+import agency.android.client.organization.plugins.*
 import agency.android.client.pairing.*
 import agency.android.client.talk.ConversationClient
 import kotlinx.serialization.SerializationException
@@ -24,9 +26,18 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
 
     fun about(): About = decode<About>(get("/api/about")).also { it.check(release) }
 
+    /** The node's version, for the settings: the same answer as [about], with the same compatibility check. */
+    fun nodeVersion(): String = about().nodeVersion()
+
     /** Recreate after admission changes; all reads remain on this home's transport. */
-    fun organizations(): OrganizationClient = OrganizationClient(about().capabilities.toSet(), me()) {
+    fun organizations(): OrganizationClient = OrganizationClient(about().capabilities.toSet(), me(), writeChannel()) {
         path -> transport.exchange(path, headers, null)
+    }
+
+    private fun writeChannel() = object : WriteChannel {
+        override fun session(): NodeResponse = transport.exchange("/api/session", headers, null)
+        override fun send(method: HttpMethod, path: String, token: String, body: String?): NodeResponse =
+            transport.send(method, path, headers + ("x-agency-token" to token), body)
     }
 
     fun inbox(): InboxSnapshot {
@@ -43,6 +54,29 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     }
 
     fun devices(): DeviceList = decode(get("/api/devices"))
+
+    /**
+     * The plugins the node can run, the owner's alone. A guest is not asked, and a node that answers 403 (the viewer is not the owner) or 404 (a node without the route) has none to give: that is
+     * remembered for this client, so that it is not asked again, and a refusal of the owner's route is never taken for the end of the sign-in.
+     */
+    fun plugins(): PluginListRead {
+        if (pluginsDenied.get()) return PluginListRead.Denied
+        if (me().isGuest) return deniedPlugins()
+        val response = transport.exchange("/api/plugins", headers, null)
+        return if (response.status == 403 || response.status == 404) deniedPlugins() else PluginListRead.Ready(readPluginEntries(accepted(response)))
+    }
+
+    private val pluginsDenied = java.util.concurrent.atomic.AtomicBoolean(false)
+    private fun deniedPlugins(): PluginListRead { pluginsDenied.set(true); return PluginListRead.Denied }
+
+    /** Turns a plugin on or off, bound to the admitted account; recreate it when admission changes. */
+    fun pluginSwitches(): PluginSwitches = PluginSwitchClient(me(), writeChannel())
+
+    /**
+     * The browsers and the apps the node sends notices to, the owner's alone. A node without Web Push, or without push to apps, answers 404 for that list: it sends nowhere of that kind, which is
+     * an answer and not a failure.
+     */
+    fun destinations(): DestinationList = readDestinations(listOrNone("/api/push/subscriptions"), listOrNone("/api/push/tokens"))
 
     /** A talk session bound to the admitted account; recreate it when admission changes. */
     fun conversations(): ConversationClient {
@@ -100,8 +134,11 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
 
     private fun get(path: String): String = accepted(transport.exchange(path, headers, null))
 
+    /** The body of a list the node serves, or none when the node answers 404 (it has no such list). */
+    private fun listOrNone(path: String): String? = transport.exchange(path, headers, null).let { if (it.status == 404) null else accepted(it) }
+
     private fun isStaleToken(response: NodeResponse): Boolean = response.status == 403 &&
-        runCatching { decode<ErrorBody>(response.body).error == "missing or wrong write token" }.getOrDefault(false)
+        runCatching { decode<ErrorBody>(response.body).error == STALE_WRITE_TOKEN }.getOrDefault(false)
 
     private fun accepted(response: NodeResponse): String {
         requireNode(response.status !in 300..399 && response.status !in setOf(401, 403), Failure.NOT_ADMITTED)
@@ -109,6 +146,9 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
         return response.body
     }
 }
+
+/** The node's refusal of a write token it does not hold: the one 403 a write is sent again for, once (`GET /api/session` gives the new one). */
+internal const val STALE_WRITE_TOKEN = "missing or wrong write token"
 
 internal val wireJson = Json { ignoreUnknownKeys = true }
 

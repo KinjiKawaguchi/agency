@@ -1,5 +1,6 @@
 package agency.android.organization.state
 
+import agency.android.client.organization.UnitPageReads
 import agency.android.client.organization.state.*
 import agency.android.inbox.InboxTheme
 import agency.android.organization.*
@@ -30,6 +31,8 @@ class UnitPageRouteTest {
         val completed = CountDownLatch(2)
         var open by mutableStateOf(true)
         val source = object : UnitStates {
+            override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
+            override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
             override fun agents(org: String, team: String): UnitRead<List<AgentState>> {
                 waitForRelease(); return UnitRead.Ready(emptyList())
             }
@@ -43,7 +46,7 @@ class UnitPageRouteTest {
                 try { check(release.await(10, TimeUnit.SECONDS)) } finally { completed.countDown() }
             }
         }
-        compose.setContent { InboxTheme { if (open) UnitPageRoute(sample(), "Product", source, true) { open = false } } }
+        compose.setContent { InboxTheme { if (open) UnitPageRoute(sample(), "Product", UnitPageReads(source), true) { open = false } } }
         try {
             assertTrue(started.await(5, TimeUnit.SECONDS))
             compose.onNodeWithText("Units").performClick()
@@ -61,20 +64,22 @@ class UnitPageRouteTest {
     @Test fun theFirstActivityReadStartsAnHourBeforeTheClockItIsGiven() {
         val asked = mutableListOf<String>()
         val source = object : UnitStates {
+            override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
+            override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
             override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
             override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> {
                 asked += since; return UnitRead.Unavailable
             }
         }
         val clock = Clock.fixed(Instant.parse("2026-12-04T11:00:00Z"), ZoneOffset.UTC)
-        compose.setContent { InboxTheme { UnitPageRoute(sample(), "Product", source, true, EmptyCoroutineContext, clock = clock) {} } }
+        compose.setContent { InboxTheme { UnitPageRoute(sample(), "Product", UnitPageReads(source), true, EmptyCoroutineContext, clock = clock) {} } }
         compose.waitForIdle()
         // An hour before the clock, less the one second each read reaches back so that an event at its start is not lost.
         assertEquals("2026-12-04T09:59:59Z", asked.first())
     }
     @Test fun aNewSourceCannotReuseTheOldSourcesEvents() {
         var source by mutableStateOf(source("First session"))
-        compose.setContent { InboxTheme { UnitPageRoute(sample(), "Product", source, true, EmptyCoroutineContext) {} } }
+        compose.setContent { InboxTheme { UnitPageRoute(sample(), "Product", UnitPageReads(source), true, EmptyCoroutineContext) {} } }
         compose.onNodeWithText("First session").assertExists()
         compose.runOnIdle { source = source("Second session") }
         compose.onNodeWithText("Second session").assertExists()
@@ -83,12 +88,14 @@ class UnitPageRouteTest {
     @Test fun aTeamAddedToTheSameUnitGetsItsOwnReading() {
         var chart by mutableStateOf(sample().copy(units = listOf(unit("Product"))))
         val source = source("New team event")
-        compose.setContent { InboxTheme { UnitPageRoute(chart, "Product", source, true, EmptyCoroutineContext) {} } }
+        compose.setContent { InboxTheme { UnitPageRoute(chart, "Product", UnitPageReads(source), true, EmptyCoroutineContext) {} } }
         compose.onNodeWithText("Nothing has happened in this unit yet.").assertExists()
         compose.runOnIdle { chart = sample() }
         compose.onNodeWithText("New team event").assertExists()
     }
     private fun source(text: String) = object : UnitStates {
+        override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
+        override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
         override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
         override fun activity(org: String, team: String, since: String) = UnitRead.Ready(ActivityPage(
             "2026-12-04T10:00:00Z", listOf(UnitEvent.Message("one", "2026-12-04T10:00:00Z", "a", "b", text)), false, "2026-12-04T10:00:00Z"))

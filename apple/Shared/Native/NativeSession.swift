@@ -46,6 +46,9 @@ final class NativeSession {
     let nodeSubscriptions: NodeSubscriptionsStore
     /// How fast the home node answers, for the settings' row of the node's speed.
     let nodeSpeed: NodeSpeedStore
+    let orgPeople: OrgPeopleStore
+    let orgHistory: OrgHistoryStore
+    let pluginsSettings: PluginsSettingsStore
     /// The org chart: every org under the account, as the tree of units draws it, with what each team's view says its members are doing.
     let orgChart: OrgChartStore
     /// What the page of a unit draws its tabs from: the owner's tickets (read from the node at each refresh, and nothing of them kept on the device), the owner's numbers for what each
@@ -116,7 +119,7 @@ final class NativeSession {
         devices = signer.flatMap { signer in
             sender.map { sender in
                 DevicesStore(
-                    source: client, adder: sender, ownKey: signer.publicKey, isKeyInHardware: signer.ownCustody?.word == .hardware, earlierKey: earlierKey, remover: sender, renamer: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
+                    source: client, adder: sender, ownKey: signer.publicKey, isKeyInHardware: signer.ownCustody?.word == .hardware, earlierKey: earlierKey, forgetEarlierKey: { try SecureEnclaveSigner.deleteEarlier(host: homeNode.host) }, remover: sender, renamer: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
                 )
             }
         }
@@ -151,11 +154,16 @@ final class NativeSession {
         )
         nodeSubscriptions = NodeSubscriptionsStore(source: client)
         nodeSpeed = NodeSpeedStore(source: client)
+        orgPeople = OrgPeopleStore(source: client)
+        orgHistory = OrgHistoryStore(source: client)
+        pluginsSettings = PluginsSettingsStore(source: client)
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         unitPage = UnitPageKit(
-            tickets: TicketsStore(source: client, signer: decisionSigner, outbox: outbox, progress: ProjectsProgressStore(source: client)),
+            tickets: TicketsStore(source: client, signer: decisionSigner, outbox: outbox, progress: ProjectsProgressStore(source: client), aims: ProjectAimsStore(source: client)),
             outcomes: OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client)),
-            budgets: UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client), change: UnitBudgetChangeStore(source: client))
+            budgets: UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client), change: UnitBudgetChangeStore(source: client)),
+            plugins: UnitPluginsStore(source: client),
+            activity: ActivityStreamStore(source: client, options: .recentActivity)
         )
         talk = TalkStore(source: client, search: client)
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)

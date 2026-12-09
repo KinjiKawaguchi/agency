@@ -26,6 +26,11 @@ public enum JaFormat {
         formatter("M月d日 H:mm", timeZone).string(from: date)
     }
 
+    /// `12/6 21:10`: a time of the last read of a plugin, as its panel says it.
+    public static func slashDateTime(_ date: Date, in timeZone: TimeZone = .current) -> String {
+        formatter("M/d H:mm", timeZone).string(from: date)
+    }
+
     /// The time left until `date`, in its two largest parts, as the web's `remaining` says it: `2 日 5 時間` from a day on, else `5 時間 30 分`, and `1 分` for less than a minute that is left.
     public static func remaining(until date: Date, now: Date) -> String {
         let left = max(0, date.timeIntervalSince(now))
@@ -50,6 +55,9 @@ public enum JaFormat {
 
     /// `1,234`.
     public static func integer(_ value: Int) -> String { grouped(value) }
+
+    /// Names one after another, as a Japanese sentence lists them (`Intl.ListFormat` of `ja` on the web).
+    public static func list(_ names: [String]) -> String { names.joined(separator: "、") }
 
     private static func grouped(_ value: Int) -> String {
         let digits = String(value)

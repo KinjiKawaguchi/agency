@@ -30,6 +30,13 @@ struct MemberPageView: View {
     var onOpenBacklog: (HeldTasks.Backlog) -> Void = { _ in }
     /// Asks for the tickets again after a read that failed.
     var onRetryHeld: () -> Void = {}
+    /// What they may do; `nil` for a member the chart does not have.
+    var permissions: [MemberPermission]?
+    /// The units they are in, each opening that unit's page; `nil` for a member the chart does not have.
+    var places: [MemberPlace]?
+    var onOpenUnit: (String) -> Void = { _ in }
+    /// What moved under their name in the last hours; `.hidden` says nothing.
+    var recent: MemberRecent.Section = .hidden
 
     var body: some View {
         ScrollView {
@@ -37,7 +44,10 @@ struct MemberPageView: View {
                 Button(Ja.UnitPerson.back(backUnit?.label ?? Ja.OrgUnits.Page.back), action: onBack).font(.subheadline)
                 if let page { head(of: page) } else { missing }
                 if let now { nowSections(now) }
+                recentSection
                 heldSection
+                permissionsSection
+                placesSection
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, Theme.spacing)
@@ -95,6 +105,68 @@ struct MemberPageView: View {
                 }
                 if !unread.isEmpty { Text(Ja.UnitPerson.Held.unread(unread)).font(.subheadline).foregroundStyle(.secondary).wrapping() }
             }
+        }
+    }
+
+    /// What moved under their name: the newest events of the teams that report them. The words stay while the events are read, and only the list is a bar.
+    @ViewBuilder
+    private var recentSection: some View {
+        switch recent {
+        case .hidden:
+            EmptyView()
+        case .noTeam:
+            section(Ja.UnitPerson.Recent.title) { Text(Ja.UnitPerson.Recent.noTeam).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+        case .awaited:
+            section(Ja.UnitPerson.Recent.title) { SkeletonLines(lines: 2) }
+        case .known(let rows, let unread, let isEmpty):
+            section(Ja.UnitPerson.Recent.title) {
+                if isEmpty { Text(Ja.UnitPerson.Recent.empty).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+                ForEach(rows) { recentRow($0) }
+                if !unread.isEmpty { Text(Ja.UnitPerson.Recent.unread(unread)).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+            }
+        }
+    }
+
+    private func recentRow(_ row: MemberRecent.Row) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(JaFormat.clock(row.at)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                if let team = row.team { Text(team).font(.caption).foregroundStyle(.secondary).wrapping() }
+                (Text(row.line.words).fontWeight(row.line.isSummary ? .regular : .semibold) + Text(" ") + Text(row.line.text).foregroundStyle(row.line.isSummary ? Color.primary : .secondary))
+                    .font(.subheadline).wrapping()
+            }
+        }
+    }
+
+    /// What they may do, as short lines: what they decide, sign and read.
+    @ViewBuilder
+    private var permissionsSection: some View {
+        if let permissions, !permissions.isEmpty {
+            section(Ja.UnitPerson.Permissions.title) {
+                ForEach(permissions) { permission in Text(permission.words).font(.subheadline).wrapping() }
+            }
+        }
+    }
+
+    /// The units they are in: their main unit, the ones they also serve and the ones they head, each a way into that unit's page.
+    @ViewBuilder
+    private var placesSection: some View {
+        if let places, !places.isEmpty {
+            section(Ja.UnitPerson.Where.title) {
+                VStack(alignment: .leading, spacing: 0) { ForEach(places) { place in placeRow(place) } }
+            }
+        }
+    }
+
+    private func placeRow(_ place: MemberPlace) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Button { onOpenUnit(place.unit) } label: {
+                Text(place.label).font(.subheadline).multilineTextAlignment(.leading).frame(minHeight: 36, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.accentColor)
+            .accessibilityAddTraits(.isLink)
+            if !place.tagLine.isEmpty { Text(place.tagLine).font(.subheadline).foregroundStyle(.secondary).wrapping() }
         }
     }
 

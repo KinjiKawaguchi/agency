@@ -1,0 +1,34 @@
+{
+  "url": "http://127.0.0.1:4791",
+  "listen": "127.0.0.1:4791",
+  "account": {
+    "id": "alice",
+    "label": "Alice"
+  },
+  "scrum": "/fixture/runtime.sh",
+  "teams": [
+    {
+      "org": "acme",
+      "team": "app",
+      "owner": "alice",
+      "runtime": {
+        "command": [
+          "/fixture/runtime.sh",
+          "runtime"
+        ],
+        "env": {
+          "SCRUM_STATE_DIR": "/fixture/state"
+        }
+      }
+    }
+  ],
+  "trusted": [
+    {
+      "org": "acme",
+      "rootFingerprint": "d7327105f33ad75b234d3d3d54c108e3"
+    }
+  ],
+  "federation": {
+    "allowLocalOrigins": true
+  }
+}

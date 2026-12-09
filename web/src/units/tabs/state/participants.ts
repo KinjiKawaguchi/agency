@@ -27,11 +27,11 @@ export interface BlockedRow extends Place {
   blocked: NonNullable<WorkItem['blocked']>
 }
 
-/** What one team of the unit says of itself: that it has not answered yet, that it could not be read, or its counts. */
+/** What one team of the unit says of itself: that it has not answered yet, that it could not be read, or where its view comes from. */
 export type TeamLine =
   | ({ status: 'loading' } & Place)
   | ({ status: 'failed'; failure: { error: Error; at: number } } & Place)
-  | ({ status: 'ready'; source: SnapshotSource; working: number; total: number; waitingOnYou: number } & Place)
+  | ({ status: 'ready'; source: SnapshotSource } & Place)
 
 export interface UnitParticipants {
   teams: readonly TeamLine[]
@@ -51,7 +51,7 @@ function readTeam(place: Place, team: Team): { line: TeamLine; rows: Participant
   const others = team.view.people.filter((person) => person.id !== team.viewer)
   const rows = others.map((person): ParticipantRow => ({ ...place, person, presence: presenceOf(person, team.waitingOnViewer) }))
   return {
-    line: { status: 'ready', ...place, source: team.source, working: others.filter((person) => person.state === 'working').length, total: others.length, waitingOnYou: rows.filter((row) => row.presence === 'needs-you').length },
+    line: { status: 'ready', ...place, source: team.source },
     rows,
     blocked: blockedWork(team.view.work).flatMap((item): BlockedRow[] => {
       // Stryker disable next-line ConditionalExpression,ArrayDeclaration: blockedWork lists only the items that have a blocked entry, so the check is for the type.

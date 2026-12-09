@@ -40,8 +40,8 @@ python3 -I scripts/ci/check_tla.py   # every model of MODELS, this one included
 ```
 
 The operation is nondeterministically a chart, agent-state, activity, tickets,
-project-progress, team-budget, units'-budget or org-funding read. All eight kinds use the same before/after boundary; the model checks every kind
-under the same interleavings. `AdmittedUnitStates.guarded` maps `Dispatch`,
+project-progress, team-budget, units'-budget, org-funding or org-numbers read. All nine kinds use the same before/after boundary; the model checks every kind
+under the same interleavings. `OrganizationReadBoundary.admitted`, the one helper of every read of a unit page, maps `Dispatch`,
 `Complete` and `FailSignIn` to `OrganizationReadBoundary.read`, just as
 `AdmittedOrganizations.chart` does. `AdmittedUnitStatesTest` breaks the production
 boundary for both unit resources and checks delegate replacement, disconnect and
@@ -64,3 +64,13 @@ reads, and `AdmittedBudgetsTest` checks both the same three ways.
 `AdmittedFunding` applies the same boundary to the owner's org-funding read, and
 `AdmittedBudgetsTest` checks it the same three ways. `FundingClientTest` pins its
 member, capability, org and refusal gates.
+
+`UnitPageReads.admitted` (AdmittedUnitPage.kt) puts every read of `UnitPageReads`, the carrier of a unit page's reads, under that helper in one place;
+`AdmittedUnitPageTest` reads the carrier's fields, so a read added to it that is not wrapped fails, and asks every read
+through the delegate replacement, the sign-in expiry and the source it must reach.
+
+`AdmittedOutcomes` applies the same boundary to the owner's org-numbers read
+(`GET /api/orgs/<org>/outcomes`), and `AdmittedOutcomesTest` checks it the same
+three ways, with the node's refusal of the numbers as the read's own answer that
+expires nothing. `OutcomesClientTest` pins its member, org, days and refusal gates:
+no capability is asked for, since the node answers 403 to anyone but the owner.

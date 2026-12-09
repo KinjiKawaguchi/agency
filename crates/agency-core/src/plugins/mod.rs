@@ -6,10 +6,15 @@
 //! A plugin's version, settings and rules come from its last `describe` (`described`): a plugin the node could not
 //! describe is listed without them, and an attachment that sets a setting or a limit of one is refused, since there is
 //! no spec to check it against.
+pub mod breakings;
+mod broken;
+pub mod built_in;
 mod described;
+pub mod development;
 mod panels;
 mod readings;
 mod reads;
+pub(crate) mod rule_requests;
 mod specs;
 
 pub use described::{describe_all, Descriptions};
@@ -91,6 +96,26 @@ pub fn list(node: &Node, is_key_set: KeyLookup) -> Result<PluginList> {
     Ok(PluginList { plugins })
 }
 
+/// The name of a plugin and the line on what it reads: a command's are its entry's, and a plugin built into the node
+/// has them from the node (its entry has none).
+pub(crate) fn words_of(node: &Node, plugin: &PluginConfig) -> (String, String) {
+    let built_in = plugin
+        .is_built_in()
+        .then(|| node.built_ins().find(&plugin.id).cloned())
+        .flatten();
+    let label = plugin
+        .label
+        .clone()
+        .or_else(|| built_in.as_ref().map(|one| one.label().to_owned()))
+        .unwrap_or_else(|| plugin.id.to_string());
+    let reads = plugin
+        .reads
+        .clone()
+        .or_else(|| built_in.as_ref().map(|one| one.reads().to_owned()))
+        .unwrap_or_default();
+    (label, reads)
+}
+
 /// What the owner's client is told of one plugin: no command, no environment name and no value of a key; its version,
 /// settings and rules are its last describe's.
 fn entry(
@@ -108,14 +133,16 @@ fn entry(
         })
         .collect();
     let described = node.plugin_descriptions().of(plugin);
+    let (label, reads) = words_of(node, plugin);
     PluginEntry {
         id: plugin.id.clone(),
-        label: plugin
-            .label
-            .clone()
-            .unwrap_or_else(|| plugin.id.to_string()),
-        reads: plugin.reads.clone().unwrap_or_default(),
-        provider: Provider::Command,
+        label,
+        reads,
+        provider: if plugin.is_built_in() {
+            Provider::Node
+        } else {
+            Provider::Command
+        },
         is_on: state.on.contains(&plugin.id),
         version: described.as_ref().and_then(|one| one.version.clone()),
         keys: Some(keys),
@@ -228,6 +255,7 @@ fn attachment(
         }
         None => {}
     }
+    let on_broken = input.on_broken.unwrap_or_default();
     let every_seconds = input.every_seconds.unwrap_or(DEFAULT_EVERY_SECONDS);
     if !(MIN_EVERY_SECONDS..=MAX_EVERY_SECONDS).contains(&every_seconds) {
         return Err(Error::bad_request(format!(
@@ -240,7 +268,7 @@ fn attachment(
         plugin: plugin.id.clone(),
         settings,
         limits,
-        on_broken: input.on_broken.unwrap_or_default(),
+        on_broken,
         every_seconds,
     })
 }
@@ -259,6 +287,12 @@ pub async fn attach(
     check_unit(node, org, unit)?;
     let described = node.plugin_descriptions().of(available);
     let made = attachment(org, unit, available, described.as_ref(), input)?;
+    if made
+        .on_broken
+        .contains(&agency_proto::plugin::OnBroken::Request)
+    {
+        rule_requests::check_attachment(node, org, unit).await?;
+    }
     let _guard = node.write_lock().lock().await;
     let rest = node.store().plugin_state()?.without(org, unit, plugin);
     let in_org = rest
@@ -273,11 +307,13 @@ pub async fn attach(
         ));
     }
     let attachments = rest.attachments.into_iter().chain([made.clone()]).collect();
-    node.store().save_plugin_state(&PluginState {
+    let state = PluginState {
         attachments,
         ..rest
-    })?;
+    };
+    node.store().save_plugin_state(&state)?;
     made_again(node, org, unit, plugin)?;
+    broken::follow(node, &state)?;
     Ok(made)
 }
 
@@ -302,7 +338,8 @@ pub async fn detach(node: &Node, org: &Id, unit: &Id, plugin: &Id) -> Result<()>
     let _guard = node.write_lock().lock().await;
     let state = node.store().plugin_state()?.without(org, unit, plugin);
     node.store().save_plugin_state(&state)?;
-    made_again(node, org, unit, plugin)
+    made_again(node, org, unit, plugin)?;
+    broken::follow(node, &state)
 }
 
 #[cfg(test)]

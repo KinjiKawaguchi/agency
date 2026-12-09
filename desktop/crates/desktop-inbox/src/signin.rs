@@ -149,9 +149,14 @@ impl From<StoreError> for SignInScreen {
 }
 
 impl SignInScreen {
-    /// A read with a kept sign-in found it no longer works: the node redirected it to a sign-in, or answered for
-    /// another account. `None` is any other read failure, which the inbox tells itself.
+    /// A read with a kept sign-in found it no longer works: the node redirected it to a sign-in, did not take it (401),
+    /// or answered for another account. `None` is any other read failure, which the inbox tells itself. A refusal of
+    /// the account (403) is one of those: a new sign-in does not mend it.
     pub fn from_read(error: Error) -> Option<Self> {
-        matches!(error, Error::Redirect | Error::WrongAccount).then_some(Self::Expired)
+        matches!(
+            error,
+            Error::Redirect | Error::SignInNotTaken | Error::WrongAccount
+        )
+        .then_some(Self::Expired)
     }
 }

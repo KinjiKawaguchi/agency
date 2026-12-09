@@ -13,6 +13,7 @@ struct PushStringsTests {
         "PUSH_AGENT_REPLIED": 1, "PUSH_AGENT_REPLIED_HIDDEN": 0,
         "PUSH_TEAM_NODE_GONE": 1, "PUSH_TEAM_NODE_GONE_MORE": 2,
         "PUSH_TEAM_NODE_BACK": 1, "PUSH_TEAM_NODE_BACK_MORE": 2,
+        "PUSH_RULE_BROKEN": 1, "PUSH_RULE_BROKEN_HIDDEN": 0,
     ]
 
     private func entries(_ language: String) throws -> [String: String] {
@@ -56,6 +57,21 @@ struct PushStringsTests {
             #expect(String(format: template, arguments: args) == want, "\(key) in \(language)")
         }
         #expect(Set(Self.teamNodeWords[language]?.keys ?? [:].keys) == Set(Self.expected.keys.filter { $0.hasPrefix("PUSH_TEAM_NODE") }))
+    }
+
+    /// What a plugin's broken rule says in each language, for a unit named and for a node that hides titles: the sentences of `docs/protocol.md` ("Push") and the words the page gives its mark.
+    private static let ruleWords: [String: [String: String]] = [
+        "en": ["PUSH_RULE_BROKEN": "App is not keeping a rule", "PUSH_RULE_BROKEN_HIDDEN": "A rule is not kept"],
+        "ja": ["PUSH_RULE_BROKEN": "App が決まりを守れていません", "PUSH_RULE_BROKEN_HIDDEN": "決まりを守れていません"],
+    ]
+
+    @Test("a broken rule reads as a sentence in each language, with the unit named and without it", arguments: ["ja", "en"])
+    func ruleCases(language: String) throws {
+        let strings = try entries(language)
+        for (key, want) in try #require(Self.ruleWords[language]) {
+            let template = try #require(strings[key], "\(key) in \(language)")
+            #expect(String(format: template, arguments: key.hasSuffix("HIDDEN") ? [] : ["App"]) == want, "\(key) in \(language)")
+        }
     }
 
     @Test("each language has exactly the strings the node names, each with the number of arguments it is sent", arguments: ["ja", "en"])

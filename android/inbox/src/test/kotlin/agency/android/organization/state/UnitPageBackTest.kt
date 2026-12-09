@@ -23,6 +23,8 @@ class UnitPageBackTest {
     @Test fun androidBackReturnsFromThePageToTheTree() {
         lateinit var back: OnBackPressedDispatcher
         val source = object : UnitStates {
+            override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
+            override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
             override fun agents(org: String, team: String) = UnitRead.Denied
             override fun activity(org: String, team: String, since: String) = UnitRead.Denied
         }
@@ -30,7 +32,7 @@ class UnitPageBackTest {
             Reading.Complete(ChartRead.Ready(chart())))))
         compose.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-            InboxTheme { OrganizationBrowser(tree, {}, source, EmptyCoroutineContext) }
+            InboxTheme { OrganizationBrowser(tree, {}, UnitPageReads(source), EmptyCoroutineContext) }
         }
         compose.onNodeWithText("App").performClick()
         compose.onNodeWithTag("unit-page").assertExists()

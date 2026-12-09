@@ -167,7 +167,7 @@ struct PriorityValue: View {
 }
 
 /// The text and the properties of a detail: the properties in a column of their own width to the right of the text when there is room (`Theme.detailBesideFrom`), under it when there is not.
-private struct DetailLayout: Layout {
+struct DetailLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard subviews.count == 2 else { return .zero }
         let width = proposal.width ?? Theme.detailBesideFrom

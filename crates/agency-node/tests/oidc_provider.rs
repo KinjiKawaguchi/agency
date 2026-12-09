@@ -140,7 +140,7 @@ async fn only_a_token_with_every_check_passing_is_let_in() {
         (
             "another audience",
             ok("k1", &|c| c["aud"] = json!("someone-else")),
-            403,
+            401,
         ),
         (
             "the audience among others",
@@ -150,17 +150,17 @@ async fn only_a_token_with_every_check_passing_is_let_in() {
         (
             "another issuer",
             ok("k1", &|c| c["iss"] = json!("https://evil.example.test")),
-            403,
+            401,
         ),
         (
             "the issuer with a slash more",
             ok("k1", &|c| c["iss"] = json!(format!("{}/", issuer.issuer()))),
-            403,
+            401,
         ),
         (
             "expired more than a minute ago",
             ok("k1", &|c| c["exp"] = json!(T0 - 61)),
-            403,
+            401,
         ),
         (
             "expired a moment ago, inside the minute allowed",
@@ -170,14 +170,14 @@ async fn only_a_token_with_every_check_passing_is_let_in() {
         (
             "not valid for more than a minute",
             ok("k1", &|c| c["nbf"] = json!(T0 + 61)),
-            403,
+            401,
         ),
         (
             "no expiry",
             ok("k1", &|c| {
                 c.as_object_mut().unwrap().remove("exp");
             }),
-            403,
+            401,
         ),
         (
             "a key the provider does not publish: sign in again",
@@ -195,9 +195,9 @@ async fn only_a_token_with_every_check_passing_is_let_in() {
                 "k1",
                 |_| {},
             ),
-            403,
+            401,
         ),
-        ("garbage", "not.a.token".into(), 403),
+        ("garbage", "not.a.token".into(), 401),
     ];
     for (what, jwt, wanted) in cases {
         assert_eq!(bearer(&running, jwt).await, wanted, "{what}");
@@ -222,7 +222,7 @@ async fn a_token_signed_another_way_than_rs256_is_refused() {
     .unwrap();
     assert_eq!(
         bearer(&running, hs256).await,
-        403,
+        401,
         "HS256 with the public key as the secret"
     );
 
@@ -234,7 +234,7 @@ async fn a_token_signed_another_way_than_rs256_is_refused() {
         part(json!({ "alg": "none", "typ": "JWT", "kid": "k1" })),
         part(claims)
     );
-    assert_eq!(bearer(&running, none).await, 403, "alg none");
+    assert_eq!(bearer(&running, none).await, 401, "alg none");
 }
 
 #[tokio::test]
@@ -243,25 +243,25 @@ async fn a_request_without_the_token_where_the_setting_says_is_refused() {
     let (running, _) = behind_oidc(&issuer, |setting| setting).await;
     let jwt = owner_token(&issuer, |_| {});
 
-    assert_eq!(status(&running, None).await, 403, "no token at all");
+    assert_eq!(status(&running, None).await, 401, "no token at all");
     assert_eq!(
         status(&running, Some(("authorization", format!("Basic {jwt}")))).await,
-        403,
+        401,
         "another scheme"
     );
     assert_eq!(
         status(&running, Some(("authorization", jwt.clone()))).await,
-        403,
+        401,
         "no scheme"
     );
     assert_eq!(
         status(&running, Some(("authorization", "Bearer ".into()))).await,
-        403,
+        401,
         "an empty token"
     );
     assert_eq!(
         status(&running, Some(("x-forwarded-access-token", jwt.clone()))).await,
-        403,
+        401,
         "another header"
     );
     assert_eq!(
@@ -313,7 +313,7 @@ async fn another_header_and_another_claim_are_read_as_the_setting_says() {
     );
     assert_eq!(
         bearer(&running, carol(email_in_upn)).await,
-        403,
+        401,
         "the Authorization header is not read when the setting names another"
     );
     assert_eq!(
@@ -678,7 +678,7 @@ async fn a_node_behind_a_provider_tells_browsers_to_use_https_only() {
         .send()
         .await
         .unwrap();
-    assert_eq!(refused.status(), 403);
+    assert_eq!(refused.status(), 401);
     assert!(
         refused.headers().contains_key("strict-transport-security"),
         "a refusal carries it too"

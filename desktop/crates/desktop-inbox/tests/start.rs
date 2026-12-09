@@ -2,8 +2,12 @@
 use desktop_client::{
     ClientIdentity, Error, NodeOrigin, Token,
     signin::{StoreError, TokenKey, TokenStore},
+    talk::{MessageAnswer, TalkWith},
 };
-use desktop_inbox::{SignInScreen, Start, read_signed_in, start};
+use desktop_inbox::{
+    SignInScreen, Start, post_message_signed_in, read_conversation_signed_in, read_signed_in,
+    read_talk_signed_in, start,
+};
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -170,4 +174,67 @@ fn a_read_without_a_token_is_the_nodes_redirect_and_one_the_store_cannot_give_is
     let error = read_signed_in(&origin(), broken, &key("alice"), identity).unwrap_err();
     assert_ne!(error, Error::Transport);
     assert_ne!(error, Error::Redirect);
+}
+
+#[test]
+fn a_talk_read_without_a_token_is_the_nodes_redirect_and_one_the_store_cannot_give_is_no_unreachable_node()
+ {
+    let identity = ClientIdentity::current("0.1.0", None).unwrap();
+    let empty: Arc<dyn TokenStore> = Arc::new(Store::default());
+    assert_eq!(
+        read_talk_signed_in(&origin(), empty, &key("alice"), identity.clone()).unwrap_err(),
+        Error::Redirect
+    );
+    let broken: Arc<dyn TokenStore> = Arc::new(Store::failing("load", StoreError::Failed));
+    let error = read_talk_signed_in(&origin(), broken, &key("alice"), identity).unwrap_err();
+    assert_ne!(error, Error::Transport);
+    assert_ne!(error, Error::Redirect);
+}
+
+#[test]
+fn a_conversation_read_without_a_token_is_the_nodes_redirect_and_one_the_store_cannot_give_is_no_unreachable_node()
+ {
+    let identity = ClientIdentity::current("0.1.0", None).unwrap();
+    let with = TalkWith::new("lead").unwrap();
+    let place = ("acme", "app", &with);
+    let empty: Arc<dyn TokenStore> = Arc::new(Store::default());
+    assert_eq!(
+        read_conversation_signed_in(&origin(), empty, &key("alice"), identity.clone(), place)
+            .unwrap_err(),
+        Error::Redirect
+    );
+    let broken: Arc<dyn TokenStore> = Arc::new(Store::failing("load", StoreError::Failed));
+    let error =
+        read_conversation_signed_in(&origin(), broken, &key("alice"), identity, place).unwrap_err();
+    assert_ne!(error, Error::Transport);
+    assert_ne!(error, Error::Redirect);
+}
+
+#[test]
+fn a_post_without_a_token_is_a_sign_in_that_is_gone_and_one_the_store_cannot_give_is_no_answer_of_the_node()
+ {
+    let identity = ClientIdentity::current("0.1.0", None).unwrap();
+    let empty: Arc<dyn TokenStore> = Arc::new(Store::default());
+    assert_eq!(
+        post_message_signed_in(
+            &origin(),
+            empty,
+            &key("alice"),
+            identity.clone(),
+            ("acme", "app"),
+            b"{}"
+        ),
+        Ok(MessageAnswer::SignInGone)
+    );
+    let broken: Arc<dyn TokenStore> = Arc::new(Store::failing("load", StoreError::Failed));
+    let error = post_message_signed_in(
+        &origin(),
+        broken,
+        &key("alice"),
+        identity,
+        ("acme", "app"),
+        b"{}",
+    )
+    .unwrap_err();
+    assert_eq!(error, Error::InvalidIdentity);
 }

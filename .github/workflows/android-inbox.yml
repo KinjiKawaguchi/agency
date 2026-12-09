@@ -23,7 +23,7 @@ jobs:
   # (which needs the protocol's generated Kotlin and its library for this machine, so Rust), and compose-previews compares the inbox's previews (which
   # needs neither). Neither needs the NDK: only packaging an APK takes the protocol's Android libraries, and no step here packages one.
   compose-inbox:
-    # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
+    # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -46,11 +46,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # The key reads this file: the fetch steps of compose-inbox below decide what the entry holds, and a key that stayed the same when they changed kept the entry saved before
+      # (a key is saved once), so the WebView and client jobs fetched what it lacked from Maven Central and a 429 reddened them (agency#2400).
       - name: Cache Compose dependencies
         uses: ./.github/actions/cache-on-main
         with:
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       - name: Cache Gradle wrapper
@@ -112,7 +114,7 @@ jobs:
           test -n "$versions"
           test "$(printf '%s\n' "$versions" | wc -l)" -eq 1
           printf 'version=%s\n' "$versions" >> "$GITHUB_OUTPUT"
-      # Under GRADLE_USER_HOME, whose path is the same on the hosted runners and on freccia: a cache is found only by the same path (runner.temp is not).
+      # Under GRADLE_USER_HOME, a cache is found only by the same path (runner.temp is not).
       - name: Cache the Robolectric runtime
         id: robolectric-cache
         uses: ./.github/actions/cache-on-main
@@ -189,6 +191,18 @@ jobs:
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:validateDebugScreenshotTest --console=plain
+      # The same for the WebView tests of mock-webview, which restores this entry and does not save one of its own.
+      - name: Fetch what the WebView tests need, for the cache that main saves
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebugAndroidTest --console=plain
+      # The same for the mutation testing of the Kotlin client (mutation-kotlin.yml), which restores this entry and does not save one of its own: PIT's command line and what it needs
+      # are a configuration no other job resolves, so a pull request fetched them from Maven Central on every run and a 429 reddened it (agency#3840). The class it is given names
+      # nothing, so that no mutant is made and the call only resolves and downloads.
+      - name: Fetch what the mutation testing needs, for the cache that main saves
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android :client:pitest "-PpitestClasses=agency.android.client.NoClassOfThisName" --console=plain
       - name: Keep test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -204,7 +218,7 @@ jobs:
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**
 
   compose-previews:
-    # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
+    # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -233,7 +247,7 @@ jobs:
         with:
           save: 'false'
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       - name: Cache Gradle wrapper
@@ -298,13 +312,16 @@ jobs:
         run: |
           printf 'ANDROID_OUTPUT_DIR=%s/android-mocks\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME" >> "$GITHUB_ENV"
+      # The entry of compose-inbox, under the same key, which only compose-inbox saves: a separate entry for this job was 407 MB of the same dependencies in the repository's
+      # 10 GB (agency#3471). The step of compose-inbox that fetches what the WebView tests need is why the entry holds this job's dependencies too.
       - name: Cache WebView test dependencies
         uses: ./.github/actions/cache-on-main
         with:
+          save: 'false'
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          key: android-mock-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
           restore-keys: |
-            android-mock-gradle-${{ runner.os }}-${{ runner.arch }}-
+            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       # One cache of the wrapper for every Gradle job (the one in android-client.yml says why).
       - name: Cache the Gradle wrapper
         uses: ./.github/actions/cache-on-main
@@ -316,7 +333,7 @@ jobs:
           test -c /dev/kvm
           sudo chmod 666 /dev/kvm
       - name: Install build packages
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+        run: python3 android/tools/sdkmanager_retry.py "platforms;android-36" "build-tools;36.0.0"
       - name: Check the emulator script
         run: shellcheck android/inbox/tools/mock-emulator.sh
       # The emulator and its system image are not needed to build the tests: they install and the emulator boots beside the build, and
@@ -326,7 +343,7 @@ jobs:
         background: true
         run: |
           export MOCK_TESTS_BUILT_FILE="$ANDROID_OUTPUT_DIR/tests-built"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "system-images;android-35;google_apis;x86_64"
+          python3 android/tools/sdkmanager_retry.py "emulator" "system-images;android-35;google_apis;x86_64"
           android/inbox/tools/mock-emulator.sh
       - name: Build the real WebView tests
         run: |

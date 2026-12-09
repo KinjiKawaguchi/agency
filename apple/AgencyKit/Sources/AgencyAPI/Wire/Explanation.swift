@@ -69,11 +69,31 @@ public struct Explanation: Decodable, Equatable, Sendable {
         public let done: Bool
     }
 
+    /// How the node says a text or a cell stands: a word it checked (`good` for what is kept or well, `warn` for what needs the owner's eye), never a colour or a plugin's own text. A word
+    /// this release does not know is no tone.
+    public enum Tone: String, Sendable {
+        case good, warn
+    }
+
+    /// The tone of one cell of a table: `row` counts the rows given from 0, `column` the columns from 0 (the first included); the header is never toned.
+    public struct CellTone: Equatable, Sendable {
+        public let row: Int
+        public let column: Int
+        public let tone: Tone
+
+        public init(row: Int, column: Int, tone: Tone) {
+            self.row = row
+            self.column = column
+            self.tone = tone
+        }
+    }
+
     public enum Part: Equatable, Sendable {
-        case text(title: String?, text: String)
+        case text(title: String?, text: String, tone: Tone?)
         case delta(title: String?, rows: [DeltaRow])
         /// `recommended` is the index of the column the author recommends, counting the first column of names.
-        case table(title: String?, columns: [String], rows: [[String]], recommended: Int?)
+        /// `tones` name cells of the rows, each at most once.
+        case table(title: String?, columns: [String], rows: [[String]], recommended: Int?, tones: [CellTone])
         /// `max` is the value that fills a bar, in the unit of `value`; none scales to the largest item.
         case bars(title: String?, items: [BarItem], decimals: Int, max: Int?, unit: String?)
         case checklist(title: String?, items: [CheckItem])
@@ -98,7 +118,7 @@ public struct Explanation: Decodable, Equatable, Sendable {
             guard case .mock(let title, let html, let fallback) = part else { return part }
             mocks += 1
             let isDrawable = mocks <= maxMocks && !html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && html.count <= maxMockPage
-            return isDrawable ? part : .text(title: title, text: fallback)
+            return isDrawable ? part : .text(title: title, text: fallback, tone: nil)
         }
     }
 
@@ -112,22 +132,22 @@ public struct Explanation: Decodable, Equatable, Sendable {
 }
 
 /// One part of the wire: a part this release knows, or `nil` for a type it does not.
-private struct PartSlot: Decodable {
+struct PartSlot: Decodable {
     let part: Explanation.Part?
 
-    private enum Keys: String, CodingKey { case type, title, text, rows, columns, recommended, items, decimals, max, unit, html, fallback }
+    private enum Keys: String, CodingKey { case type, title, text, rows, columns, recommended, items, decimals, max, unit, html, fallback, tone, tones }
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
         let type = try container.decode(String.self, forKey: .type)
         let title = try container.decodeIfPresent(Shown.self, forKey: .title)?.wrappedValue
         switch type {
-        case "text": part = .text(title: title, text: try container.decode(ShownText.self, forKey: .text).wrappedValue)
+        case "text": part = .text(title: title, text: try container.decode(ShownText.self, forKey: .text).wrappedValue, tone: Self.tone(in: container, forKey: .tone))
         case "delta": part = .delta(title: title, rows: try container.decode([Explanation.DeltaRow].self, forKey: .rows))
         case "table":
             let columns = try container.decode([Shown].self, forKey: .columns).map(\.wrappedValue)
             let rows = try container.decode([[Shown]].self, forKey: .rows).map { $0.map(\.wrappedValue) }
-            part = .table(title: title, columns: columns, rows: rows, recommended: try container.decodeIfPresent(Int.self, forKey: .recommended))
+            part = .table(title: title, columns: columns, rows: rows, recommended: try container.decodeIfPresent(Int.self, forKey: .recommended), tones: Self.cellTones(in: container))
         case "bars":
             part = .bars(
                 title: title, items: try container.decode([Explanation.BarItem].self, forKey: .items), decimals: try container.decodeIfPresent(Int.self, forKey: .decimals) ?? 0,
@@ -144,6 +164,32 @@ private struct PartSlot: Decodable {
             )
         default: part = nil
         }
+    }
+
+    /// A tone of this release, or none: a word it does not know, or one that is not a word, never stops the part from being read.
+    private static func tone(in container: KeyedDecodingContainer<Keys>, forKey key: Keys) -> Explanation.Tone? {
+        (try? container.decode(String.self, forKey: key)).flatMap(Explanation.Tone.init(rawValue:))
+    }
+
+    /// The tones of the cells, each cell once (the first says it), and none for an entry that does not read.
+    private static func cellTones(in container: KeyedDecodingContainer<Keys>) -> [Explanation.CellTone] {
+        let slots = (try? container.decode([ToneSlot].self, forKey: .tones)) ?? [] /* stand-in-ok(optional): a table with no tones is drawn untoned */
+        var seen = Set<[Int]>()
+        return slots.compactMap(\.cell).filter { seen.insert([$0.row, $0.column]).inserted }
+    }
+}
+
+/// One entry of a table's `tones`: `nil` when it does not read, so that it does not take the others with it.
+private struct ToneSlot: Decodable {
+    let cell: Explanation.CellTone?
+
+    private enum Keys: String, CodingKey { case row, column, tone }
+
+    init(from decoder: any Decoder) throws {
+        let container = try? decoder.container(keyedBy: Keys.self)
+        guard let container, let row = try? container.decode(Int.self, forKey: .row), let column = try? container.decode(Int.self, forKey: .column),
+              let tone = (try? container.decode(String.self, forKey: .tone)).flatMap(Explanation.Tone.init(rawValue:)) else { cell = nil; return }
+        cell = Explanation.CellTone(row: row, column: column, tone: tone)
     }
 }
 

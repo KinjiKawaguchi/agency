@@ -12,6 +12,9 @@ use agency_proto::root_change::{waiting_message, PendingRootAnswer, RootAnswer};
 use agency_proto::{Id, PublicKey, Timestamp};
 use serde::{Deserialize, Serialize};
 
+#[cfg(test)]
+mod address_properties;
+
 /// How long a link lives: unredeemed, from when it was made; redeemed and not confirmed, from when it was redeemed.
 pub const CLAIM_DAYS: i64 = 7;
 
@@ -55,6 +58,33 @@ impl Redemption {
     fn has_ended(&self, now: OffsetDateTime) -> bool {
         clock::parse(&self.redeemed_at).is_none_or(|at| at + Duration::days(CLAIM_DAYS) <= now)
     }
+}
+
+impl ClaimRecord {
+    /// Whether the claim is open: a link not redeemed and not expired, or a redemption that waits for the owner and is not
+    /// past its end. Only an open claim keeps the person's address: a confirmed one has handed it to the member's
+    /// sign-in record, and one that ended has no use for it.
+    fn is_open(&self, now: OffsetDateTime) -> bool {
+        match &self.state {
+            ClaimState::Open => clock::parse(&self.expires_at).is_some_and(|at| at > now),
+            ClaimState::Redeemed(redemption) => !redemption.has_ended(now),
+            ClaimState::Confirmed(_) => false,
+        }
+    }
+
+    /// The record as it is kept at `now`: the same, without the address once the claim is not open. An address that is
+    /// gone stays gone, so that no write of a record brings it back.
+    fn kept_at(mut self, now: OffsetDateTime) -> Self {
+        if !self.is_open(now) {
+            self.email = String::new();
+        }
+        self
+    }
+}
+
+/// Saves `record` as `kept_at` makes it, so that no claim that is not open is written with its address, whichever step writes it.
+fn keep_claim(node: &Node, digest: &str, record: ClaimRecord) -> Result<()> {
+    node.store().save_claim(digest, &record.kept_at(node.now()))
 }
 
 /// Whether a claim waits for the owner: redeemed, not confirmed, and not past its end.
@@ -109,7 +139,7 @@ pub fn seat_invite(node: &Node, org: &Id, seat: Id, email: &str) -> Result<SeatI
         expires_at: clock::format(node.now() + Duration::days(CLAIM_DAYS)),
         state: ClaimState::Open,
     };
-    node.store().save_claim(&digest, &record)?;
+    keep_claim(node, &digest, record)?;
     let (base, local_only) = match node.config().access {
         Some(access) => (format!("https://{}", access.public_host), false),
         None => (node.url(), true),
@@ -194,7 +224,7 @@ pub async fn redeem(
         label: label.to_owned(),
         redeemed_at: node.now_text(),
     });
-    node.store().save_claim(&digest, &record)?;
+    keep_claim(node, &digest, record)?;
     Ok(status)
 }
 
@@ -221,11 +251,19 @@ fn is_held_by_a_claim(node: &Node, key: &PublicKey) -> Result<bool> {
 pub fn state(node: &Node, email: &str) -> Result<ClaimStatus> {
     let email = email.trim().to_lowercase();
     let now = node.now();
+    // A confirmed claim keeps no address: the member's sign-in record is what ties the address to its seat.
+    let signed_in = node.store().guest(&email)?;
+    let is_theirs = |record: &ClaimRecord| match &record.state {
+        ClaimState::Confirmed(_) => signed_in
+            .as_ref()
+            .is_some_and(|guest| guest.org == record.org && guest.member == record.seat),
+        _ => record.email == email,
+    };
     let mut mine: Vec<(ClaimRecord, Redemption, ClaimProgress)> = node
         .store()
         .claims()?
         .into_iter()
-        .filter(|(_, record)| record.email == email)
+        .filter(|(_, record)| is_theirs(record))
         .filter_map(|(_, record)| match record.state.clone() {
             ClaimState::Redeemed(one) if one.has_ended(now) => None,
             ClaimState::Redeemed(one) => Some((record, one, ClaimProgress::Waiting)),
@@ -264,11 +302,7 @@ pub fn is_claimant(node: &Node, email: &str) -> Result<bool> {
         .claims()?
         .iter()
         .filter(|(_, record)| record.email == email)
-        .any(|(_, record)| match record.state {
-            ClaimState::Open => clock::parse(&record.expires_at).is_some_and(|at| at > now),
-            ClaimState::Redeemed(ref redemption) => !redemption.has_ended(now),
-            ClaimState::Confirmed(_) => false,
-        }))
+        .any(|(_, record)| record.is_open(now)))
 }
 
 /// A claim a browser has redeemed and the owner has not confirmed yet, as the owner sees it: no address, no key.
@@ -411,7 +445,7 @@ pub async fn confirm(node: &Node, org: &Id, seat: &Id, pairing: &str) -> Result<
         crate::seats::host_seat_held(node, org, &versions, seat, device, &record.email)?
     };
     record.state = ClaimState::Confirmed(redemption);
-    node.store().save_claim(&digest, &record)?;
+    keep_claim(node, &digest, record)?;
     Ok(doc)
 }
 
@@ -598,32 +632,40 @@ pub fn mark_confirmed(node: &Node, org: &Id, seat: &Id, key: &PublicKey) -> Resu
         return Err(unknown());
     };
     record.state = ClaimState::Confirmed(redemption);
-    node.store().save_claim(&digest, &record)
+    keep_claim(node, &digest, record)
 }
 
-/// The claims of seats that are members this node hosts with the claim's own key, and that are still not marked
-/// confirmed, marked so, each answered as its org and seat: a signing that stopped between the published version and
-/// `mark_confirmed` leaves such a claim, whichever way the owner confirmed it, and the claim's end may have passed
-/// since, so neither the owner's list nor the person's screen shows it any more. Nobody has to confirm again.
+/// The node's own pass over the claims, under the write lock every other writer of a claim holds (a signing run, `confirm`,
+/// `reject`), so that what it read of a claim is still what is kept when it saves it, and a claim `reject` dropped is not
+/// written back. It does two things.
+///
+/// It marks confirmed the claims of seats that are members this node hosts with the claim's own key, and that are still
+/// not marked, each answered as its org and seat: a signing that stopped between the published version and
+/// `mark_confirmed` leaves such a claim, whichever way the owner confirmed it, and the claim's end may have passed since,
+/// so neither the owner's list nor the person's screen shows it any more. Nobody has to confirm again. A run whose claim
+/// this marked first is not failed: `mark_confirmed` takes it as done.
+///
+/// And it takes the address out of every record whose claim is not open (`ClaimRecord::kept_at`): one that was
+/// confirmed before the address was kept only while a claim is open, a link that expired, a redemption that ended. The
+/// record stays, without the address, until a new link for the seat replaces it.
 pub async fn mark_hosted_claims(node: &Node) -> Result<Vec<(Id, Id)>> {
-    // Every other writer of a claim (a signing run, `confirm`, `reject`) holds the node's write lock: this waits for
-    // them, so that what it read of a claim is still what is kept when it saves it, and a claim `reject` dropped is not
-    // written back. A run whose claim this marked first is not failed: `mark_confirmed` takes it as done.
     let _guard = node.write_lock().lock().await;
+    let now = node.now();
     let mut marked = vec![];
-    for (digest, mut record) in node.store().claims()? {
-        let ClaimState::Redeemed(redemption) = record.state.clone() else {
-            continue;
-        };
-        let Ok(doc) = load(node, &record.org) else {
-            continue;
-        };
-        if !is_hosted_with(&doc, &record.seat, &redemption.public_key) {
-            continue;
+    for (digest, record) in node.store().claims()? {
+        let mut next = record.clone();
+        if let ClaimState::Redeemed(redemption) = &record.state {
+            let is_hosted = load(node, &record.org)
+                .is_ok_and(|doc| is_hosted_with(&doc, &record.seat, &redemption.public_key));
+            if is_hosted {
+                next.state = ClaimState::Confirmed(redemption.clone());
+                marked.push((record.org.clone(), record.seat.clone()));
+            }
         }
-        record.state = ClaimState::Confirmed(redemption);
-        node.store().save_claim(&digest, &record)?;
-        marked.push((record.org, record.seat));
+        let next = next.kept_at(now);
+        if next != record {
+            node.store().save_claim(&digest, &next)?;
+        }
     }
     Ok(marked)
 }

@@ -7,13 +7,26 @@ import { isInPicked, progressRows, scaleOf, spansOf, STALLED_HOURS, windowSum, t
 const pr = (number: number) => ({ number, repo: 'acme/app', title: `feat: change ${number}` })
 const child = (ref: string, numbers: number[] = []): ShownTicket => ({ ref, title: ref, status: 'next', pullRequests: numbers.map(pr) })
 function projectOf(team: string, ref: string, status: ShownEpic['status'] = 'inProgress', children: ShownTicket[] = [], numbers: number[] = []): Project {
-  return { key: keyOf(team, ref), team, epic: { ref, title: `Epic: ${ref} title`, status, pullRequests: numbers.map(pr), children } }
+  const epic = { ref, title: `Epic: ${ref} title`, status, pullRequests: numbers.map(pr), children }
+  return { key: keyOf(team, ref), team, teams: [team], epic, listings: [{ team, epic }] }
 }
 const NOW = '2026-11-24T12:00:00Z'
 const ago = (seconds: number) => new Date(Date.parse(NOW) - seconds * 1000).toISOString().replace('.000Z', 'Z')
 const answerOf = (projects: ProjectsProgress['projects'], unavailable: ProjectsProgress['unavailable'] = []): ProjectsProgress => ({ org: 'acme', generatedAt: NOW, windowHours: [1, 3, 5, 12, 24], projects, unavailable })
 
 describe('the rows of the progress bars', () => {
+  it('give a project that several teams list the counts of the first of them, in the unit’s order, that was read and lists it', () => {
+    const one = projectOf('dev', 'app#1')
+    const shared: Project = { ...one, teams: ['dev', 'mobile', 'web'], listings: [...one.listings, { team: 'mobile', epic: one.epic }, { team: 'web', epic: one.epic }] }
+    const mobile = { team: 'mobile', project: 'app#1', counts: [1, 0, 0, 0, 0], lastAt: ago(600) }
+    const web = { team: 'web', project: 'app#1', counts: [0, 4, 0, 0, 0], lastAt: ago(5000) }
+    expect(progressRows([shared], answerOf([web, mobile])).map(({ counts }) => counts)).toEqual([[1, 0, 0, 0, 0]])
+    expect(progressRows([shared], answerOf([web, mobile], [{ team: 'mobile', reason: 'down' }])).map(({ counts }) => counts)).toEqual([[0, 4, 0, 0, 0]])
+    expect(progressRows([shared], answerOf([], [{ team: 'dev', reason: 'down' }])).map(({ counts }) => counts)).toEqual([[0, 0, 0, 0, 0]])
+    const unread = answerOf([web], ['dev', 'mobile', 'web'].map((team) => ({ team, reason: 'down' })))
+    expect(progressRows([shared], unread).map(({ counts, isStalled }) => [counts, isStalled])).toEqual([[undefined, false]])
+  })
+
   it('put the projects that moved first, the most recent first, then the others in the order of the project list, with zeros the node meant', () => {
     const projects = [projectOf('app', 'app#1', 'next'), projectOf('app', 'app#2'), projectOf('app', 'app#3'), projectOf('web', 'web#1')]
     const rows = progressRows(projects, answerOf([

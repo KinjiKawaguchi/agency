@@ -71,16 +71,10 @@ describe('the participants of a unit, by state', () => {
 })
 
 describe('what each team of a unit says of itself', () => {
-  it('counts those working of those listed, the viewer left out, and those waiting on the viewer', () => {
-    const app = team('app', [owner, person({ id: 'a', state: 'working' }), person({ id: 'b', state: 'idle' }), person({ id: 'c', state: 'working', kind: 'human' })], { waiting: ['c'] })
+  it('is a ready line of the team that was read, with its label', () => {
+    const app = team('app', [owner, person({ id: 'a', state: 'working' })])
     const [line] = participantsOf([unitTeam('app')], statesOf(['app', ready(app)])).teams
-    expect(line).toMatchObject({ status: 'ready', team: 'app', label: 'Unit app', working: 2, total: 3, waitingOnYou: 1 })
-  })
-
-  it('does not count a person who waits on the viewer twice, nor one the team does not list', () => {
-    const app = team('app', [person({ id: 'a', state: 'idle' })], { waiting: ['a', 'ghost'] })
-    const [line] = participantsOf([unitTeam('app')], statesOf(['app', ready(app)])).teams
-    expect(line).toMatchObject({ working: 0, total: 1, waitingOnYou: 1 })
+    expect(line).toMatchObject({ status: 'ready', team: 'app', label: 'Unit app' })
   })
 
   it('carries the copied view’s source, so that its age is said', () => {
@@ -126,8 +120,8 @@ describe('which org a team is read in', () => {
     const acme = team('app', [person({ id: 'a' })])
     const labTeam = team('app', [person({ id: 'b' }), person({ id: 'c' })])
     const orgs = [orgOf('lab', ['app', ready(labTeam)]), orgOf('acme', ['app', ready(acme)])]
-    expect(participantsOf([unitTeam('app')], orgs).teams).toMatchObject([{ org: 'acme', total: 1 }])
-    expect(participantsOf([lab], orgs).teams).toMatchObject([{ org: 'lab', total: 2 }])
+    expect(participantsOf([unitTeam('app')], orgs).teams).toMatchObject([{ org: 'acme', status: 'ready' }])
+    expect(participantsOf([lab], orgs).teams).toMatchObject([{ org: 'lab', status: 'ready' }])
     expect(participantsOf([{ ...lab, org: 'club' }], orgs).teams).toEqual([])
   })
 })

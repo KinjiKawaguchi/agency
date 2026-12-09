@@ -33,8 +33,10 @@
 .ut-state-done { color: var(--ok); }
 .ut-state-inProgress { color: var(--flow); }
 .ut-ref { flex: none; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
-.ut-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ut-tag { flex: none; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-control); font-size: 12px; line-height: 1.7; color: var(--ink-2); }
+/* The tags give way before the title: a tag takes its width (up to 14em) only when the row has it, and is cut down to a letter and the ellipsis before the title
+   is cut below room for its first words (#3516). */
+.ut-title { flex: 1 1 auto; min-width: min(10em, 40%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ut-tag { flex: 0 1 auto; min-width: 3em; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-control); font-size: 12px; line-height: 1.7; color: var(--ink-2); }
 .ut-more { margin: 4px 0 8px 28px; min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: none; color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
 .ut-more:hover { background: var(--hover); }
 

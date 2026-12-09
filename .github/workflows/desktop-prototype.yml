@@ -60,10 +60,13 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/apt-setup
       # The system packages install in a background step while the toolchain and the build cache are restored and the checks that need no library run;
       # the wait is before the build, the first step that needs them. A `wait` takes no `if`, so the step is the same on Windows,
       # where it ends at once.
       - name: Install the Linux build and display dependencies
+        timeout-minutes: 10
         id: apt
         background: true
         run: |
@@ -104,7 +107,13 @@ jobs:
       - name: Build the native application
         id: build
         run: cargo build --workspace --locked
+      # The tests compile first, in the step before, which holds cargo's lock; the tests then run beside the lint, the capture feature, the packages check and the start test, which
+      # the compiled tests do not wait for. Only the run is in the background: the wait for it is before the step that changes the sources, and a failed test fails the job there.
+      - name: Compile the tests
+        run: cargo test --workspace --locked --no-run
       - name: Test behavior and GPUI interactions
+        id: tests
+        background: true
         run: cargo test --workspace --locked
       - name: Lint the workspace
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
@@ -125,8 +134,12 @@ jobs:
       - name: Start the app once (--smoke)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python ci/smoke.py
+      # A step that fails before this one leaves the tests unwaited for (a wait takes no `if`, and its outcome is that of the tests, which is not known then): the sources are changed only
+      # once the tests are known to have passed.
+      - name: Wait for the tests
+        wait: tests
       - name: Break the start test and the packaging checks
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.tests.outcome == 'success' }}
         run: python ci/app_mutants.py
       - name: Upload review evidence
         if: always()
@@ -160,7 +173,9 @@ jobs:
         with:
           workspaces: desktop -> ../../desktop-target
           shared-key: desktop-mutants
+      - uses: ./.github/actions/apt-setup
       - name: Install Linux build and display dependencies
+        timeout-minutes: 10
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools

@@ -14,6 +14,8 @@
 (* The model is of a node that runs, so the node's end is no step of it: the turns and slots end with the node, and  *)
 (* what its calls started ends within a bound of its own, the reaper's once its parent is no longer the node         *)
 (* (reaper.rs, `is_gone`; plugin_runner/tests/node_gone.rs).                                                         *)
+(* A plugin built into the node has no process and takes none of these slots: it is outside this model, and its one  *)
+(* place is the model of built-in/BuiltInSlot.tla.                                                                    *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS Plugins, Twice, MaxCalls

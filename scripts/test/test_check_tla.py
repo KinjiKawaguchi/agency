@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import re
 import sys
 import tempfile
 import threading
@@ -71,10 +72,12 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
                 result = check_tla.main()
             return result, failures(printed.getvalue())
 
-    def test_every_android_configuration_is_checked(self):
-        # A model left out of MODELS is never run, and its absence reads as a pass.
+    def test_every_configuration_of_spec_is_checked(self):
+        # A model left out of MODELS is never run, and its absence reads as a pass (spec/desktop-deciding was one for months).
         listed = {check_tla.SPEC_ROOT / directory / f"{config}.cfg" for directory, _, config in check_tla.MODELS}
-        self.assertEqual(set(check_tla.SPEC_ROOT.glob("android-*/**/*.cfg")) - listed, set())
+        found = set(check_tla.SPEC_ROOT.glob("**/*.cfg"))
+        self.assertEqual(found - listed, set(), "a configuration under spec/ that check_tla.py MODELS does not list")
+        self.assertEqual(listed - found, set(), "a line of MODELS that names no configuration under spec/")
 
     def test_the_configs_as_they_are_pass(self):
         self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text), (0, []))
@@ -125,10 +128,14 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
         self.assertTrue(check_tla.is_caught({"property": "P"}, liveness))
         self.assertFalse(check_tla.is_caught({"invariant": "I"}, liveness))
         self.assertTrue(check_tla.is_caught({"invariant": "I"}, "Error: Invariant I is violated.\n"))
+        action = "Error: Action property P is violated.\n"
+        self.assertTrue(check_tla.is_caught({"property": "P"}, action))
+        self.assertFalse(check_tla.is_caught({"property": "Q"}, action))
+        self.assertFalse(check_tla.is_caught({"invariant": "P"}, action))
 
-    def run_recorded(self, answer):
-        """Runs the script on the models as they are, with a TLC that records what it was asked and answers with
-        `answer(config)`; gives what it returned, what it printed and the configurations it was asked about."""
+    def run_recorded(self, answer, arguments=()):
+        """Runs the script (with `arguments`) on the models as they are, with a TLC that records what it was asked and
+        answers with `answer(config)`; gives what it returned, what it printed and the configurations it was asked about."""
         asked = []
         lock = threading.Lock()
 
@@ -141,7 +148,7 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
              mock.patch.object(check_tla, "tlc", recording_tlc), \
              mock.patch.object(check_tla.lowering, "lower", fake_lower), \
              mock.patch.object(check_tla, "vendored_problems", lambda _home: []), \
-             mock.patch.object(sys, "argv", ["check_tla.py"]), \
+             mock.patch.object(sys, "argv", ["check_tla.py", *arguments]), \
              contextlib.redirect_stdout(io.StringIO()) as printed:
             result = check_tla.main()
         return result, printed.getvalue(), asked
@@ -303,6 +310,130 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
             failed, checks = check_tla.plan_model(check_tla.SPEC_ROOT / "seat-links", "SeatLinks", "SeatLinks", pathlib.Path("home"))
         self.assertEqual(checks, [])
         self.assertEqual(failed, ["SeatLinks: the model: quint compile failed for SeatLinks"])
+
+
+class TheShardsOfARunInCI(unittest.TestCase):
+    """The configurations run in shards on runners of their own (agency#2400). A model that no shard runs would read as a
+    pass, so the shards are held to be the configurations of MODELS, each once."""
+
+    def configs(self, shard):
+        return [config for _, _, config in check_tla.shard_models(shard)]
+
+    def test_the_shards_are_the_configurations_each_once(self):
+        every = self.configs(None)
+        self.assertEqual(every, [config for _, _, config in check_tla.MODELS])
+        sharded = [config for shard in check_tla.SHARD_NAMES for config in self.configs(shard)]
+        self.assertEqual(sorted(sharded), sorted(every), "every configuration is in a shard, and in one only")
+
+    def test_each_of_the_two_large_configurations_has_a_runner_of_its_own(self):
+        self.assertEqual(self.configs("rule-breakings"), ["RuleBreakings"])
+        self.assertEqual(self.configs("rule-breakings-node"), ["RuleBreakingsNode"])
+        for config in ("RuleBreakings", "RuleBreakingsNode"):
+            self.assertNotIn(config, self.configs(check_tla.OTHERS))
+
+    def test_a_configuration_that_is_not_named_is_checked_with_the_others(self):
+        with mock.patch.object(check_tla, "MODELS", (*check_tla.MODELS, ("seat-links", "SeatLinks", "AnotherConfig"))):
+            self.assertIn("AnotherConfig", self.configs(check_tla.OTHERS))
+
+    def test_the_runs_of_the_shards_are_the_runs_of_all_of_them_at_once(self):
+        _, _, all_at_once = AnInvariantLeftOutOfTheConfig.run_recorded(self, lambda config: fake_tlc(None, 0, "", "", config))
+        asked = []
+        for shard in check_tla.SHARD_NAMES:
+            result, _, shard_asked = AnInvariantLeftOutOfTheConfig.run_recorded(self, lambda config: fake_tlc(None, 0, "", "", config), ["--shard", shard])
+            self.assertEqual(result, 0)
+            asked += shard_asked
+        self.assertEqual(sorted(asked), sorted(all_at_once))
+        self.assertEqual(len(set(asked)), len(asked), "no run is in two shards")
+
+    def test_a_shard_that_is_not_named_is_refused(self):
+        with mock.patch.object(sys, "argv", ["check_tla.py", "--shard", "nothing"]), \
+             contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as refused:
+            check_tla.main()
+        self.assertEqual(refused.exception.code, 2)
+
+    def test_the_workflow_runs_the_shards_the_script_has(self):
+        workflow = (ROOT / ".github" / "workflows" / "tla-model.yml").read_text()
+        self.assertIn("shard: ${{ fromJSON(inputs.shards) }}", workflow, "the job has a matrix of the shards it is asked for")
+        default = re.search(r"^\s+default: '(\[[^']*\])'", workflow, re.MULTILINE)
+        self.assertIsNotNone(default, "a call that names no shard runs them all")
+        self.assertEqual(json.loads(default.group(1)), list(check_tla.SHARD_NAMES))
+        self.assertIn('--shard "$SHARD"', workflow)
+        self.assertIn("SHARD: ${{ matrix.shard }}", workflow)
+
+    def test_a_pull_request_runs_each_shard_in_one_job_and_main_runs_them_all(self):
+        # agency#3713: pr.yml calls the workflow for the rule model's two legs and for the others; a shard in neither is never run for a pull request, a shard in both runs twice.
+        called = [json.loads(shards) for shards in re.findall(r"^\s+shards: '(\[[^']*\])'", (ROOT / ".github" / "workflows" / "pr.yml").read_text(), re.MULTILINE)]
+        self.assertEqual(sorted(shard for shards in called for shard in shards), sorted(check_tla.SHARD_NAMES))
+        self.assertEqual(sorted(called, key=len), [[check_tla.OTHERS], list(check_tla.SEPARATE)])
+        main = (ROOT / ".github" / "workflows" / "main.yml").read_text()
+        self.assertNotRegex(main, r"shards:", "main runs every shard: the default of the workflow")
+
+    def test_the_two_calls_of_a_run_do_not_cancel_each_other(self):
+        # Both calls of pr.yml are in one run of one pull request: a group of the pull request alone would have the second cancel the first.
+        group = re.search(r"^\s+group: (.*)$", (ROOT / ".github" / "workflows" / "tla-model.yml").read_text(), re.MULTILINE)
+        self.assertIsNotNone(group)
+        self.assertIn("inputs.shards", group.group(1))
+
+
+class TheSizeOfTheLargeRuns(unittest.TestCase):
+    """The large runs of TLC are listed in the step summary and warned about above 25 million distinct states, never failed (agency#3692)."""
+
+    def sized(self, distinct, label="RuleBreakings"):
+        return check_tla.Size(label, distinct * 7, distinct)
+
+    def test_the_closing_line_of_tlc_is_the_size_and_its_progress_lines_are_not(self):
+        output = ("Progress(12) at 2026-12-08 02:05:09: 136,513 states generated (136,513 s/min), 34,532 distinct states found (34,532 ds/min), 20,722 states left on queue.\n"
+                  "Model checking completed. No error has been found.\n"
+                  "155166730 states generated, 20543026 distinct states found, 0 states left on queue.\n")
+        self.assertEqual(check_tla.size_of("RuleBreakings", output), check_tla.Size("RuleBreakings", 155166730, 20543026))
+        self.assertIsNone(check_tla.size_of("RuleBreakings", "Error: Parsing or semantic analysis failed.\n"))
+
+    def test_a_run_over_the_limit_is_a_warning_and_a_run_at_the_limit_is_not(self):
+        _, at_limit = check_tla.size_report([self.sized(25_000_000)])
+        self.assertEqual(at_limit, [])
+        _, over = check_tla.size_report([self.sized(25_000_001)])
+        self.assertEqual(len(over), 1)
+        self.assertIn("RuleBreakings found 25,000,001 distinct states", over[0])
+
+    def test_a_run_is_listed_from_one_million_distinct_states_largest_first(self):
+        table, _ = check_tla.size_report([self.sized(999_999, "Small"), self.sized(1_000_000, "Edge"),
+                                          self.sized(20_543_026, "Large")])
+        rows = [line for line in table.splitlines() if line.startswith("| ") and "---" not in line][1:]
+        self.assertEqual([row.split("|")[1].strip() for row in rows], ["Large", "Edge"])
+        self.assertIn("| Large | 20,543,026 | 143,801,182 |", table)
+        self.assertEqual(check_tla.size_report([self.sized(10)]), ("", []))
+
+    def test_the_summary_gets_the_table_and_a_warning_is_an_annotation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            summary_file = pathlib.Path(directory) / "summary.md"
+            with mock.patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": str(summary_file)}), contextlib.redirect_stdout(io.StringIO()) as printed:
+                check_tla.report_sizes([self.sized(26_000_000)])
+            self.assertIn("| RuleBreakings | 26,000,000 |", summary_file.read_text())
+        self.assertIn("::warning title=TLC model size::RuleBreakings found 26,000,000 distinct states", printed.getvalue())
+
+    def test_a_summary_with_no_large_run_is_left_as_it_is(self):
+        with tempfile.TemporaryDirectory() as directory:
+            summary_file = pathlib.Path(directory) / "summary.md"
+            with mock.patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": str(summary_file)}), contextlib.redirect_stdout(io.StringIO()):
+                check_tla.report_sizes([self.sized(10)])
+            self.assertFalse(summary_file.exists())
+
+    def test_without_a_summary_file_the_sizes_are_only_printed(self):
+        with mock.patch.dict("os.environ", {}, clear=True), contextlib.redirect_stdout(io.StringIO()) as printed:
+            check_tla.report_sizes([self.sized(2_000_000)])
+        self.assertNotIn("::warning", printed.getvalue())
+
+    def test_a_model_over_the_limit_warns_and_the_run_still_passes(self):
+        big = "Model checking completed. No error has been found.\n155166730 states generated, 26000000 distinct states found, 0 states left on queue.\n"
+
+        def answer(config):
+            _, invariants, properties = check_tla.read_config_text(config)
+            return big if len(invariants) + len(properties) != 1 else fake_tlc(None, 0, "", "", config)
+
+        result, printed, _ = AnInvariantLeftOutOfTheConfig.run_recorded(self, answer)
+        self.assertEqual(result, 0)
+        self.assertIn("::warning title=TLC model size::", printed)
+        self.assertEqual(failures(printed), [])
 
 
 if __name__ == "__main__":

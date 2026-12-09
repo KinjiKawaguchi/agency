@@ -17,6 +17,8 @@ export interface EvaluationOptions {
   evaluationUnavailableTeam?: string
   /** With `evaluationUnavailableTeam`: the number of answers that list it as still being read from GitHub, as a node does while it reads for the first time; it answers with the team after them. */
   evaluationStillReading?: number
+  /** The team whose runtime reports no token usage: the evaluation gives it no cost (not 0). */
+  evaluationNoUsageTeam?: string
   /** The evaluation answer carries each team's participants, as it does for the team's owner (left out for anyone else). */
   participants?: boolean
   /** A node with the evaluation also serves the effort and says so with the `effort` capability; `false` makes it a node without it: not listed, and the route answers 404. */
@@ -46,8 +48,8 @@ export const evaluationFeature: MockFeature<EvaluationOptions, Pick<EvaluationOp
       const left = options.evaluationUnavailableTeam === undefined || (options.evaluationStillReading !== undefined && !stillReading) ? undefined : options.evaluationUnavailableTeam
       const teams = all.filter((team) => team !== left)
       if (route === 'effort' && options.effort === false) return failure(404, 'No such route.')
-      const report = route === 'effort' ? effortReport(org, teams, days, context.now) : evaluationReport(org, teams, days, context.now, options.participants === true)
-      return json(left !== undefined && all.includes(left) ? { ...report, unavailable: [{ team: left, reason: stillReading ? STILL_READING : 'Its node did not answer.' }] } : report)
+      const report = route === 'effort' ? effortReport(org, teams, days, context.now) : evaluationReport(org, teams, days, context.now, options.participants === true, options.evaluationNoUsageTeam === undefined ? [] : [options.evaluationNoUsageTeam])
+      return json(left !== undefined && all.includes(left) ? { ...report, unavailable: [{ team: left, reason: stillReading ? STILL_READING : 'Its node did not answer.', ...(stillReading ? {} : { code: 'couldNotReach' }) }] } : report)
     }
   },
   isOwnerRoute: (pathname) => PATH.test(pathname),

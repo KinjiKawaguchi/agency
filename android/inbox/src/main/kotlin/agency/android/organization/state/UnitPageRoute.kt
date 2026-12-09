@@ -1,13 +1,20 @@
 package agency.android.organization.state
 
 import agency.android.client.organization.OrganizationChart
+import agency.android.client.organization.UnitPageReads
 import agency.android.organization.teamsUnder
 import agency.android.organization.tasks.*
 import agency.android.organization.budget.*
+import agency.android.organization.goal.UnitGoalPanel
+import agency.android.organization.outcomes.*
+import agency.android.organization.plugins.rememberPluginControls
+import agency.android.organization.plugins.rememberPluginsReading
+import agency.android.organization.plugins.rememberSpecsReading
 import agency.android.client.organization.tasks.TasksRead
 import agency.android.client.organization.state.*
 import agency.android.client.reading.Reading
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -21,18 +28,32 @@ import kotlinx.coroutines.*
  * `clock` gives the time the first activity read starts from (an hour before it).
  */
 @Composable
-internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitStates, showBack: Boolean,
-    reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, tasks: agency.android.client.organization.tasks.UnitTasks? = null,
-    progress: agency.android.client.organization.progress.ProjectProgressReads? = null, clock: Clock = Clock.systemUTC(),
-    budgets: agency.android.client.organization.budget.BudgetReads? = null,
-    funding: agency.android.client.organization.budget.FundingReads? = null, onBack: () -> Unit) {
-    var tab by remember(source, tasks, chart.org, unit) { mutableStateOf("state") }
+internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPageReads, showBack: Boolean,
+    reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, clock: Clock = Clock.systemUTC(),
+    tasksOf: String? = null, onOpenMember: ((String) -> Unit)? = null, onBack: () -> Unit) {
+    val source = page.states
+    val tasks = page.tasks
+    val progress = page.progress
+    val budgets = page.budgets
+    val funding = page.funding
+    val outcomes = page.outcomes
+    val plugins = page.plugins
+    var tab by remember(source, tasks, chart.org, unit) { mutableStateOf(if (tasksOf == null) "state" else "tasks") }
     var attempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
     val taskRead = rememberTasksReading(tasks, chart.org, tab == "tasks", attempt, reads)
     var budgetAttempt by remember(budgets, chart.org, unit) { mutableIntStateOf(0) }
     val budgetRead = rememberBudgetReadings(budgets, chart, unit, tab == "budget", budgetAttempt, reads, funding)
-    val tasksVisible = taskRead is Reading.Complete && taskRead.value != TasksRead.Denied
-    val tabs = listOfNotNull("state", "tasks".takeIf { tasksVisible }, "budget".takeIf { budgetTabShown(chart, unit, budgetRead) })
+    var outcomesAttempt by remember(outcomes, chart.org) { mutableIntStateOf(0) }
+    val outcomesRead = rememberOutcomesReading(outcomes, chart.org, outcomesAttempt, reads)
+    val language = if (LocalConfiguration.current.locales[0].language == "ja") "ja" else "en"
+    var pluginAttempt by remember(plugins, chart.org, unit) { mutableIntStateOf(0) }
+    val pluginsRead = rememberPluginsReading(plugins, chart.org, unit, language, tab == "state" || tab == "goal", reads, pluginAttempt)
+    val specsRead = rememberSpecsReading(page.pluginSpecs, chart.org, unit, tab == "state", pluginAttempt, reads)
+    val pluginControls = rememberPluginControls(page, chart.org, unit, language, pluginsRead, specsRead, reads) { pluginAttempt++ }
+    // A page opened onto the tasks keeps that tab while the tasks are read, and leaves it as any tab that goes away if they turn out not to be shown.
+    val tasksVisible = (taskRead is Reading.Complete && taskRead.value != TasksRead.Denied) || (tab == "tasks" && taskRead == Reading.Loading)
+    val tabs = listOfNotNull("state", "tasks".takeIf { tasksVisible }, "budget".takeIf { budgetTabShown(chart, unit, budgetRead) }, "goal",
+        "results".takeIf { outcomesTabShown(outcomesRead) })
     val selected = if (tab in tabs) tab else "state"
     // A tab that goes away is left for good: the page shows State and the reads that only that tab polls stop.
     LaunchedEffect(selected) { tab = selected }
@@ -64,20 +85,23 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitS
             }
         }
     }
-    UnitPageFrame(chart, unit, showBack, onBack, selected, tabs, { tab = it }) {
+    UnitPageFrame(chart, unit, showBack, onBack, selected, tabs, { tab = it }, onOpenMember) {
         when (selected) {
-            "tasks" -> UnitTasksPanel(chart, unit, taskRead, progress, reads) { attempt++ }
+            "tasks" -> UnitTasksPanel(chart, unit, taskRead, progress, reads, tasksOf) { attempt++ }
             "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
-            else -> UnitStatePanel(chart, unit, agents, flows, links)
+            "goal" -> UnitGoalPanel(chart, unit, pluginsRead)
+            "results" -> UnitOutcomesPanel(outcomesRead) { outcomesAttempt++ }
+            else -> UnitStatePanel(chart, unit, agents, flows, links, pluginsRead, pluginControls, onOpenMember)
         }
     }
 }
 
-private suspend fun readActivityRound(source: UnitStates, org: String, team: String, previous: FlowReading,
-    reads: CoroutineContext, clock: Clock): FlowReading {
+/** One round of the activity read of a team: from the cursor of the earlier rounds, or from `window` before now at the first. */
+internal suspend fun readActivityRound(source: UnitStates, org: String, team: String, previous: FlowReading,
+    reads: CoroutineContext, clock: Clock, window: java.time.Duration = java.time.Duration.ofHours(1)): FlowReading {
     var reading = previous
     var cursor = (previous.answer as? UnitRead.Ready)?.value?.through?.let(::wireInstant)
-        ?: previous.events.lastOrNull()?.at?.let(::wireInstant) ?: Instant.now(clock).minusSeconds(3600)
+        ?: previous.events.lastOrNull()?.at?.let(::wireInstant) ?: Instant.now(clock).minus(window)
     repeat(5) {
         val answer = withContext(reads) { source.activity(org, team, cursor.minusSeconds(1).toString()) }
         reading = reading.answered(answer)

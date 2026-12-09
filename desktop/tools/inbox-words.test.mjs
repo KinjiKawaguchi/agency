@@ -78,11 +78,45 @@ test('a changed sentence is the web\'s with one word replaced, and the web\'s wo
   assert.match(generated, /Self::English => "[^"]*signed in this app, then sent/)
   assert.match(generated, /Self::Japanese => "このアプリで署名してから/)
   assert.match(generated, /send with Ctrl \+ Enter\."/)
-  // The app has no setting to stop the confirmation, so its hint does not point at one.
-  assert.doesNotMatch(generated, /not to be asked again|表示しないことを選ぶ/)
-  assert.match(generated, /It cannot be taken back once signed\."/)
-  assert.match(generated, /署名のあとは取り消せません。"/)
-  assert.throws(() => generate(withEnglish('confirm.hint', 'It is signed in this browser.')), /does not hold  This is asked every time/)
+  // The app has the setting the hint points at, so the web's clause stays.
+  assert.match(generated, /until you choose below not to be asked again\."/)
+  assert.match(generated, /下で表示しないことを選ぶまで、決めるたびに出ます。"/)
+  // The off setting says the exception, and the Japanese hint quotes the check box's words exactly as the confirmation reads them.
+  assert.match(generated, /signs and sends at once, except after you have read a changed explanation/)
+  assert.match(generated, /書き直された説明を読んだあとは、この設定にかかわらず確認が出ます。"/)
+  const skipJapanese = web[1].confirm.skip
+  assert.ok(generated.includes(`「${skipJapanese}」を入れると`), 'the hint quotes the check box in full')
   assert.throws(() => generate(withEnglish('confirm.hint', 'Signed here.')), /does not hold this browser exactly once/)
   assert.throws(() => generate(withEnglish('box.keys', 'Send with ⌘ + Enter, or ⌘ + Return.')), /does not hold ⌘ exactly once/)
+})
+
+test('the talk words say what the web says, with the browser named as the app', () => {
+  const talk = generate(web)['talk.rs']
+  assert.match(talk, /Self::English => "This app’s key is not kept where this team takes it\.",/)
+  assert.match(talk, /Self::Japanese => "このアプリの鍵は、このチームが受け付ける場所にありません。",/)
+  assert.match(talk, /Self::English => "the app that signs does not match its registration",/)
+  assert.throws(() => generate(withEnglish('talkRefusal.lines.custody', 'This key is not kept here.')), /does not hold This browser’s key exactly once/)
+  assert.throws(() => generate(withEnglish('talkRefusal.runtimeReasons.device', 'the device does not match')), /does not hold the browser or app that signs exactly once/)
+})
+
+test('a web wording that says one of several things by its first value is one method for each', () => {
+  const talk = generate(web)['talk.rs']
+  assert.match(talk, /pub fn talk_last_message\(self, when: &str\) -> String \{\n        match self \{\n            Self::English => format!\("You wrote \{when\}"\),/)
+  assert.match(talk, /pub fn talk_last_reply\(self, when: &str\) -> String \{\n        match self \{\n            Self::English => format!\("It replied \{when\}"\),/)
+  assert.match(talk, /pub fn talk_last_unknown\(self, when: &str\) -> String \{\n        match self \{\n            Self::English => when.to_owned\(\),/)
+})
+
+test('a count written in digits keeps its singular apart from the plural', () => {
+  const talk = generate(web)['talk.rs']
+  assert.match(talk, /Self::English => \{ let shown = crate::integer\(count\); if count == 1 \{ format!\("\{shown\} agent"\) \} else \{ format!\("\{shown\} agents"\) \} \},/)
+})
+
+test('a count written in digits that branches on its count is refused', () => {
+  const agents = (count, shown) => (count === 0 ? 'No agents' : `${shown} ${count === 1 ? 'agent' : 'agents'}`)
+  assert.throws(() => generate(withEnglish('talk.head.agents', agents)), /branches on 0/)
+  assert.throws(() => generate(withEnglish('talk.head.agents', () => 'Agents')), /drops shown/)
+})
+
+test('a missing talk wording is refused', () => {
+  assert.throws(() => generate([replaced(web[0], 'talk.head', {}), web[1]]), /no wording talk\.head\.searchHint/)
 })

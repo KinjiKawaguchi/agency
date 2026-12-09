@@ -147,6 +147,7 @@ mod tests {
     fn read(measure: &str) -> ReadAnswer {
         ReadAnswer {
             parts: vec![],
+            translations: None,
             measures: vec![Measure::new(Id::parse("high").unwrap(), value(measure))],
         }
     }
@@ -222,6 +223,7 @@ mod tests {
         );
         let other = ReadAnswer {
             parts: vec![],
+            translations: None,
             measures: vec![],
         };
         assert_eq!(

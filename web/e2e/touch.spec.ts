@@ -8,7 +8,6 @@ const WIDTHS = [375, 430] as const
 const ROUTES = [
   { path: '/desk', ready: '.inbox-card' },
   { path: '/org', ready: '.unit-tree [data-unit]' },
-  { path: '/evaluation', ready: '.ev-cols .ev-col' },
   { path: '/devices', ready: '.pairing-code' },
 ] as const
 

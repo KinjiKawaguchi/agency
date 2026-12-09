@@ -219,8 +219,8 @@ public struct DayEvaluation: Decodable, Equatable, Sendable {
     public let reverts: Int
     /// Seconds main's CI was red that day; a span across midnight is split between the days.
     public let mainRedSeconds: Double
-    /// Estimated cost of that day's tokens, API-priced.
-    public let costUsd: Double
+    /// Estimated cost of that day's tokens, API-priced. Left out when the team's runtime reports no token usage: the cost is then not known, which is not a cost of 0.
+    public let costUsd: Double?
     /// Pull request opened to merged, one for each pull request merged that day.
     public let prLeadSeconds: [Double]
     /// Issue started to merged, one for each merged pull request that has an issue.
@@ -236,12 +236,12 @@ public struct DayEvaluation: Decodable, Equatable, Sendable {
         merged = try container.decodeIfPresent(MergedCounts.self, forKey: .merged) ?? MergedCounts()
         reverts = try container.countAmount(.reverts)
         mainRedSeconds = try container.amount(.mainRedSeconds)
-        costUsd = try container.amount(.costUsd)
+        costUsd = try container.optionalAmount(.costUsd)
         prLeadSeconds = try container.amounts(.prLeadSeconds)
         issueLeadSeconds = try container.amounts(.issueLeadSeconds)
     }
 
-    public init(date: String, merged: MergedCounts = MergedCounts(), reverts: Int = 0, mainRedSeconds: Double = 0, costUsd: Double = 0, prLeadSeconds: [Double] = [], issueLeadSeconds: [Double] = []) {
+    public init(date: String, merged: MergedCounts = MergedCounts(), reverts: Int = 0, mainRedSeconds: Double = 0, costUsd: Double? = nil, prLeadSeconds: [Double] = [], issueLeadSeconds: [Double] = []) {
         self.date = date
         self.merged = merged
         self.reverts = reverts

@@ -5,6 +5,7 @@ pub mod background;
 pub mod budget;
 pub mod build_info;
 pub mod conversation_reads;
+pub mod development_source;
 pub mod device_reset_flow;
 pub mod export;
 pub mod mcp;
@@ -30,7 +31,7 @@ use agency_adapters::metrics::calls::{TimedGh, TimedNotifier, TimedPeers, TimedR
 use agency_adapters::metrics::serve::record_request;
 use agency_adapters::metrics::Recorder;
 use agency_adapters::peers::HttpPeers;
-use agency_adapters::plugin_runner::CommandPlugins;
+use agency_adapters::plugin_runner::{BuiltInRunner, CommandPlugins, Plugins, SharedEnvironment};
 use agency_adapters::refusal_log::RefusalLog;
 use agency_adapters::root_keys::FileRootKeys;
 use agency_adapters::runtime::CommandRuntime;
@@ -75,6 +76,32 @@ pub struct Overrides {
     pub sequencer_keys: Option<Arc<dyn agency_core::ports::SequencerKeys>>,
     /// Where to connect for the nodes a test names (`PeerRoutes`; none outside the node's tests).
     pub peer_routes: agency_adapters::peer_routes::PeerRoutes,
+    /// The plugins built into the node (default: those of the release; a test's own, which are the only ones a test of
+    /// the mechanism has).
+    pub built_ins: Option<Vec<Arc<dyn agency_core::ports::BuiltInPlugin>>>,
+    /// Where the plugins' keys come from (default: the node's process's environment variables; a test's own).
+    pub plugin_environment: Option<SharedEnvironment>,
+}
+
+/// The runner of every plugin: the commands of `config.json` and the plugins built into the node, with their keys from
+/// one source.
+fn plugin_runner(
+    data_dir: &std::path::Path,
+    logger: &Logger,
+    built_ins: agency_core::plugins::built_in::BuiltIns,
+    environment: Option<SharedEnvironment>,
+) -> Plugins {
+    let environment: SharedEnvironment =
+        environment.unwrap_or_else(|| Arc::new(|name| std::env::var(name).ok()));
+    let for_commands = Arc::clone(&environment);
+    let commands = CommandPlugins::new(data_dir, logger.sink(LogLevel::Warn, "plugins"))
+        .with_environment(Box::new(move |name| for_commands(name)));
+    let in_process = BuiltInRunner::new(
+        built_ins,
+        environment,
+        logger.sink(LogLevel::Warn, "plugins"),
+    );
+    Plugins::new(commands, in_process)
 }
 
 /// The store of org root keys the configuration names.
@@ -180,7 +207,7 @@ pub struct Opened {
     logger: Logger,
     recorder: Recorder,
     /// Runs the commands of `plugins` of `config.json`, one plugin at a time and a few at once.
-    plugins: Arc<CommandPlugins>,
+    plugins: Arc<Plugins>,
 }
 
 /// A node signs people in from outside in one way, `access` or `oidc`, never both, and with a setting that is
@@ -229,7 +256,16 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         .federation
         .check(&config.url)
         .map_err(anyhow::Error::msg)?;
-    agency_core::config::check_plugins(&config.plugins).map_err(anyhow::Error::msg)?;
+    let development = Arc::new(development_source::NodeDevelopment::default());
+    let built_ins = agency_core::plugins::built_in::BuiltIns::new(
+        overrides.built_ins.clone().unwrap_or_else(|| {
+            agency_adapters::built_in_plugins::of_the_release(
+                &agency_core::plugins::built_in::ReleaseContext::new()
+                    .with_development(development.clone()),
+            )
+        }),
+    );
+    agency_core::config::check_plugins(&config.plugins, &built_ins).map_err(anyhow::Error::msg)?;
     let logger = Logger::open(data_dir.join("logs"), config.logging.clone(), clock.clone());
     // A team's talk setting that is wrong turns messages off for that team only, while the org's definition sets none
     // (`agency status` reads both); the node starts and says why.
@@ -296,10 +332,14 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
     if let Some(build) = build_info::build() {
         node.set_build(build);
     }
+    node.set_built_ins(built_ins.clone());
+    development.bind(&node);
     agency_core::connectors::check_units(&node).map_err(anyhow::Error::msg)?;
-    let plugins = Arc::new(CommandPlugins::new(
+    let plugins = Arc::new(plugin_runner(
         &data_dir,
-        logger.sink(LogLevel::Warn, "plugins"),
+        &logger,
+        built_ins,
+        overrides.plugin_environment,
     ));
     Ok(Opened {
         node,

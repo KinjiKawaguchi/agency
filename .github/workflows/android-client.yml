@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   kotlin-client:
-    # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
+    # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -23,31 +23,39 @@ jobs:
         with:
           persist-credentials: false
       - name: Use disposable build outputs
-        run: printf 'ANDROID_OUTPUT_DIR=%s/android-client\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+        run: |
+          {
+            printf 'ANDROID_OUTPUT_DIR=%s/android-client\n' "$RUNNER_TEMP"
+            printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
+          } >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      # A run of main saves the Gradle caches and every other run restores them: the cache that setup-java keeps (`cache: gradle`) is saved by each pull request's
-      # merge ref, 317 MB each, and filled the repository's 10 GB (agency#2400).
+      # The entry of compose-inbox, under the same key and the same path (a cache is found only by the path as it is written: `~/.gradle/caches` finds nothing that was saved
+      # as `/home/runner/.gradle/caches`, and this job fetched everything from the network), which only compose-inbox saves: the dependencies of this job are in it (a build of the client with that entry restored
+      # downloads nothing), and an entry of its own was 302 MB of the same files in the repository's 10 GB (agency#3471). The cache that setup-java keeps (`cache: gradle`)
+      # is saved by each pull request's merge ref and filled the repository's 10 GB (agency#2400).
       - name: Cache the Gradle dependencies
         uses: ./.github/actions/cache-on-main
         with:
-          path: ~/.gradle/caches
-          key: android-client-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/client/build.gradle.kts') }}
+          save: 'false'
+          path: ${{ env.GRADLE_USER_HOME }}/caches
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
           restore-keys: |
-            android-client-gradle-${{ runner.os }}-${{ runner.arch }}-
+            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       # The wrapper (149 MB) is one cache of its own, shared by every Gradle job: it is the same file in each of them, and inside the cache of each job it was a copy of it
       # in the repository's 10 GB. The key names the properties file of the job's project, and the files of the projects are the same.
       - name: Cache the Gradle wrapper
         uses: ./.github/actions/cache-on-main
         with:
-          path: ~/.gradle/wrapper
+          path: ${{ env.GRADLE_USER_HOME }}/wrapper
           key: gradle-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
       - name: Test dependency retry and recover from a forced HTTP 503
         run: |
           python3 android/tools/test_gradle_retry.py
           python3 android/tools/test_gradle_fetch.py
+          python3 android/tools/test_sdkmanager_retry.py
       - name: Build and test the Kotlin Client API
         run: python3 android/tools/gradle_retry.py android/gradlew -p android :client:build --console=plain
       - name: Keep test reports

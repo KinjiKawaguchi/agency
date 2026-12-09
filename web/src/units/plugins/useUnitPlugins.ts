@@ -1,11 +1,15 @@
 import { orgPluginsQuery, pluginSpecsQuery, unitPluginsQuery } from '../../api/lazyQueries/unitPlugins'
 import type { OrgPlugins, PluginSpec, UnitPlugins } from '../../api/calls/unitPlugins'
 import { useMemo } from 'react'
+import { useI18n } from '../../i18n'
 import { markedUnits } from './panelRules'
 import { usePluginRead, type PluginRead } from './usePluginRead'
 
-/** The panels of a unit: the plugins that are on and attached to it or to a unit above it. */
-export const useUnitPlugins = (org: string, unit: string): PluginRead<UnitPlugins> => usePluginRead((api) => unitPluginsQuery(api, org, unit))
+/** The panels of a unit: the plugins that are on and attached to it or to a unit above it, worded in the viewer's language. */
+export function useUnitPlugins(org: string, unit: string): PluginRead<UnitPlugins> {
+  const { locale } = useI18n()
+  return usePluginRead((api) => unitPluginsQuery(api, org, unit, locale))
+}
 
 /** The org's attachments, as the node says them. */
 export const useOrgPlugins = (org: string): PluginRead<OrgPlugins> => usePluginRead((api) => orgPluginsQuery(api, org))

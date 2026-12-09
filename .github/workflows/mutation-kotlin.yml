@@ -1,0 +1,79 @@
+name: mutation-kotlin
+
+# Mutation testing of the Kotlin lines a pull request changes in the JVM modules of the Android build (agency#3673): PIT puts each line of the classes of the
+# changed files wrong, one at a time, and the module's tests must fail; scripts/ci/mutants_kotlin.py keeps the mutants of the added lines, leaves out the
+# code the Kotlin compiler writes, and names in the summary the mutants the tests let through. It only reports: pr-advisory.yml calls it, and
+# .github/advisory-checks lists it. The Android modules (inbox, app) are not judged: their Compose and Robolectric tests do not run under PIT.
+#
+# This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-kotlin-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation-kotlin:
+    # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
+    runs-on: ubuntu-latest
+    # The mutants of a module take seconds (agency#3673: 71 mutants of two files in 1 s, the task in 18 s); the build of the module is most of the job.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Use disposable build outputs
+        run: |
+          {
+            printf 'ANDROID_OUTPUT_DIR=%s/android-client\n' "$RUNNER_TEMP"
+            printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
+          } >> "$GITHUB_ENV"
+      - name: Find the classes of the changed Kotlin files
+        id: classes
+        env:
+          BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
+        run: |
+          set -o pipefail
+          git -c core.quotePath=false diff --no-color -U0 -M "${BASE_REF}...HEAD" -- 'android/*.kt' > "$RUNNER_TEMP/change.diff"
+          classes="$(python3 -I -B scripts/ci/mutants_kotlin.py classes "$RUNNER_TEMP/change.diff")"
+          printf 'classes=%s\n' "$classes" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.classes.outputs.classes != ''
+        with:
+          distribution: temurin
+          java-version: '17'
+      # The entry of compose-inbox, as android-client.yml restores it (agency#3471): the dependencies of the client are in it, and so are PIT and what it needs, which a
+      # step of compose-inbox on main fetches for it (agency#3840), so that this job asks Maven Central for nothing.
+      - name: Cache the Gradle dependencies
+        if: steps.classes.outputs.classes != ''
+        uses: ./.github/actions/cache-on-main
+        with:
+          save: 'false'
+          path: ${{ env.GRADLE_USER_HOME }}/caches
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
+          restore-keys: |
+            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache the Gradle wrapper
+        if: steps.classes.outputs.classes != ''
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ${{ env.GRADLE_USER_HOME }}/wrapper
+          key: gradle-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Put the changed Kotlin lines wrong, one at a time
+        if: steps.classes.outputs.classes != ''
+        env:
+          CLASSES: ${{ steps.classes.outputs.classes }}
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android :client:pitest "-PpitestClasses=${CLASSES}" --console=plain
+      - name: Report the mutants of the changed lines
+        if: steps.classes.outputs.classes != ''
+        run: |
+          set -o pipefail
+          python3 -I -B scripts/ci/mutants_kotlin.py report "$RUNNER_TEMP/change.diff" "$ANDROID_OUTPUT_DIR/gradle/client/reports/pitest/mutations.xml" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Say that no Kotlin line of a JVM module changed
+        if: steps.classes.outputs.classes == ''
+        run: printf '### Mutation testing of the Kotlin lines changed (report only)\n\nNo Kotlin line of a JVM module of the Android build changed.\n' >> "$GITHUB_STEP_SUMMARY"

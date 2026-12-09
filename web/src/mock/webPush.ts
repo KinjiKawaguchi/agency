@@ -13,8 +13,12 @@ export const idOf = (endpoint: string): string => {
 
 /** The node's Web Push routes, for a mock node that has them: the key, and one subscription for each endpoint. */
 /** `isFailing`: the node's record of every browser says its push service took a notice a day ago and refused the last one an hour ago. */
-/** `takesTeamNode`: the node lists `teamNodeNotices`; one that does not refuses that kind in `events`, as an older node does. `takesUnit` is the same for `unit` and `unitNotices`. */
-export function createMockWebPush(now: () => string, isFailing = false, currentDevices?: () => ReadonlySet<string>, takesTeamNode = false, takesUnit = false) {
+/** The kinds of notice that only a node listing their capability takes: `teamNode` (`teamNodeNotices`), `unit` (`unitNotices`) and `rule` (`ruleActions`). */
+export const LISTED_KINDS = ['teamNode', 'unit', 'rule'] as const
+export type ListedKind = (typeof LISTED_KINDS)[number]
+
+/** `takes`: the listed kinds the node takes; it refuses another of them in `events` (400), as an older node does. */
+export function createMockWebPush(now: () => string, isFailing = false, currentDevices?: () => ReadonlySet<string>, takes: ReadonlySet<ListedKind> = new Set()) {
   let subscriptions: readonly PushSubscription[] = []
   return {
     subscriptions: () => subscriptions,
@@ -36,8 +40,8 @@ export function createMockWebPush(now: () => string, isFailing = false, currentD
           const input = answer.body as PushSubscriptionInput | null
           // A node without `pushDevice` refuses a field it does not know; one with it takes `device` only for a current device of the account.
           if (input !== null && input.device !== undefined && (currentDevices === undefined || !currentDevices().has(input.device))) return json({ error: currentDevices === undefined ? 'unknown field `device`' : 'that is not a device of this account' }, 400)
-          if (input !== null && !takesTeamNode && Array.isArray(input.events) && input.events.includes('teamNode')) return json({ error: 'unknown kind `teamNode`' }, 400)
-          if (input !== null && !takesUnit && Array.isArray(input.events) && input.events.includes('unit')) return json({ error: 'unknown kind `unit`' }, 400)
+          const unknown = input !== null && Array.isArray(input.events) ? LISTED_KINDS.find((kind) => !takes.has(kind) && input.events?.includes(kind) === true) : undefined
+          if (unknown !== undefined) return json({ error: `unknown kind \`${unknown}\`` }, 400)
           if (input === null || typeof input.endpoint !== 'string' || !input.endpoint.startsWith('https://')) return json({ error: 'the endpoint is not one of an allowed push service' }, 400)
           const known = subscriptions.find((one) => one.id === idOf(input.endpoint))
           const refused = isFailing ? { lastSucceededAt: new Date(Date.parse(now()) - 24 * 3_600_000).toISOString(), lastFailure: { at: new Date(Date.parse(now()) - 3_600_000).toISOString(), reason: 'push.example answered 503' } } : {}

@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the
-plugin runner's slots (spec/plugin-slots), of the reads of a plugin attachment (spec/plugin-reads), of the move of a
-device key (spec/key-move), of the Android app's organization reads (spec/android-organization-reads) and of its talk
-host (spec/android-*: drafts and their editor, signing, signed-message retention, delivery, admitted conversation calls,
-disconnect and voice capture) with TLC. A model is written in TLA+ (`<Module>.tla`) or, when it checks safety only, in Quint
-(`<Module>.qnt`, made into TLA+ by scripts/ci/check_tla_lower.py); a model that needs liveness, fairness or ENABLED stays in TLA+.
+plugin runner's slots (spec/plugin-slots) and of the place of a plugin built into the node
+(spec/plugin-slots/built-in), of the reads of a plugin attachment (spec/plugin-reads), of what a broken rule does
+(spec/rule-breakings), of its request's attempt with the runtime (spec/rule-requests) and of the let-go of its filed
+requests (spec/request-let-go), of the move of a device key (spec/key-move), of the Android app's organization reads
+(spec/android-organization-reads) and of its talk host (spec/android-*: drafts and their editor, signing,
+signed-message retention, delivery, admitted conversation calls, disconnect and voice capture) and of the desktop app's
+decisions and messages (spec/desktop-deciding, spec/desktop-sending) with TLC. A model is
+written in TLA+ (`<Module>.tla`) or, when it checks safety only, in Quint (`<Module>.qnt`, made into TLA+ by
+scripts/ci/check_tla_lower.py); a model that needs liveness, fairness or ENABLED stays in TLA+.
 
 For each configuration of a model (`<Config>.cfg`, with its breaks in `breaks.json`, or in `<Config>.breaks.json` when
 the configuration is not the module's own):
@@ -20,13 +24,18 @@ the configuration is not the module's own):
 
 The TLA+ tools are fetched once, at a pinned release, and checked against their SHA-256 before they run.
 
-    scripts/ci/check_tla.py [--jar PATH] [--workers N] [--jobs N]
+The size of each large run of TLC (one million distinct states or more) goes to the step summary of the job, and a run that finds more than 25 million
+distinct states is a warning, never a failure: the model has grown towards the minutes a shard may take.
+
+    scripts/ci/check_tla.py [--jar PATH] [--workers N] [--jobs N] [--shard NAME]
 """
 import argparse
 import concurrent.futures
 import hashlib
 import json
+import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -52,7 +61,12 @@ MODELS = (
     ("claims", "ClaimLifecycle", "ClaimLifecycleLive"),
     ("key-move", "KeyMove", "KeyMove"),
     ("plugin-slots", "PluginSlots", "PluginSlots"),
+    ("plugin-slots/built-in", "BuiltInSlot", "BuiltInSlot"),
     ("plugin-reads", "PluginReads", "PluginReads"),
+    ("rule-breakings", "RuleBreakings", "RuleBreakings"),
+    ("rule-breakings", "RuleBreakings", "RuleBreakingsNode"),
+    ("rule-requests", "RuleRequestWrite", "RuleRequestWrite"),
+    ("request-let-go", "RequestLetGo", "RequestLetGo"),
     ("android-organization-reads", "OrganizationReads", "OrganizationReads"),
     ("android-drafts", "MessageDrafts", "MessageDrafts"),
     ("android-drafts/editor", "DraftEditor", "DraftEditor"),
@@ -63,8 +77,33 @@ MODELS = (
     ("android-disconnect", "Disconnect", "Disconnect"),
     ("android-voice", "VoiceCapture", "VoiceCapture"),
     ("seat-links", "SeatLinks", "SeatLinks"),
+    ("desktop-deciding", "Deciding", "Deciding"),
+    ("desktop-sending", "Sending", "Sending"),
 )
 SECTIONS = ("INVARIANTS", "PROPERTY")
+
+# The shards of a run in CI (`--shard`): each has a runner of its own. The two configurations of the rule model are 94 and 108 million
+# states, and took 11 minutes each on the four CPUs they shared with each other and with every other run; each has a shard of its own,
+# and every other configuration is in `others`, so that a model added to MODELS is checked without being named here (agency#2400).
+SEPARATE = {"rule-breakings": "RuleBreakings", "rule-breakings-node": "RuleBreakingsNode"}
+OTHERS = "others"
+SHARD_NAMES = (*SEPARATE, OTHERS)
+
+# The runs of TLC worth a line in the summary, and the size from which a run is a warning. A shard stays under ten minutes while its large run stays under about 33 million
+# distinct states (about 3.3 million a minute on the four CPUs of a hosted runner, agency#3692).
+LISTED_DISTINCT_STATES = 1_000_000
+WARNED_DISTINCT_STATES = 25_000_000
+# TLC's closing line; its progress lines carry thousands separators and a rate, so they do not match.
+STATES_FOUND = re.compile(r"^(\d+) states generated, (\d+) distinct states found", re.MULTILINE)
+
+
+def shard_models(shard: str | None) -> tuple[tuple[str, str, str], ...]:
+    """The configurations of `MODELS` that `shard` checks: all of them when there is none."""
+    if shard is None:
+        return MODELS
+    if shard == OTHERS:
+        return tuple(model for model in MODELS if model[2] not in SEPARATE.values())
+    return tuple(model for model in MODELS if model[2] == SEPARATE[shard])
 
 
 def tools(path: pathlib.Path) -> pathlib.Path:
@@ -133,6 +172,38 @@ def summary(output: str) -> str:
     return "\n".join(line for line in output.splitlines() if any(word in line for word in wanted))
 
 
+class Size(NamedTuple):
+    label: str
+    generated: int
+    distinct: int
+
+
+def size_of(label: str, output: str) -> Size | None:
+    """The states TLC counted in a run (its closing line), or None when it counted none."""
+    found = STATES_FOUND.search(output)
+    return Size(label, int(found.group(1)), int(found.group(2))) if found else None
+
+
+def size_report(sizes: list[Size]) -> tuple[str, list[str]]:
+    """The table of the large runs, the largest first, and a warning for each run over the limit."""
+    listed = sorted((size for size in sizes if size.distinct >= LISTED_DISTINCT_STATES), key=lambda size: size.distinct, reverse=True)
+    table = "\n".join(["| run | distinct states | states generated |", "| --- | ---: | ---: |"]
+                      + [f"| {size.label} | {size.distinct:,} | {size.generated:,} |" for size in listed])
+    warnings = [f"{size.label} found {size.distinct:,} distinct states, more than {WARNED_DISTINCT_STATES:,}: the model is growing towards the minutes its shard may take"
+                for size in listed if size.distinct > WARNED_DISTINCT_STATES]
+    return (table if listed else ""), warnings
+
+
+def report_sizes(sizes: list[Size]) -> None:
+    """Prints the warnings as annotations and adds the table to the step summary of the job, when there is one."""
+    table, warnings = size_report(sizes)
+    for warning in warnings:
+        print(f"::warning title=TLC model size::{warning}")
+    if table and os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary_file:
+            summary_file.write(f"### Size of the large runs of TLC\n\n{table}\n")
+
+
 def named(one: dict) -> str:
     """The invariant or the property a break names."""
     return one.get("invariant") or one["property"]
@@ -150,10 +221,11 @@ def unmatched(config: str, checked: list[str], breaks: list[dict]) -> list[str]:
 
 
 def is_caught(one: dict, output: str) -> bool:
-    """Whether TLC's output holds the counterexample to what the break names."""
+    """Whether TLC's output holds the counterexample to what the break names: an invariant's, a temporal property's, or
+    an action property's (`[][A]_vars`, which TLC names)."""
     if "invariant" in one:
         return f"Invariant {one['invariant']} is violated" in output
-    return "Temporal properties were violated" in output
+    return "Temporal properties were violated" in output or f"Action property {one['property']} is violated" in output
 
 
 class Check(NamedTuple):
@@ -249,14 +321,18 @@ def verdict(check: Check, output: str) -> list[str]:
     return [f"{check.config}: break '{check.one['break']}': TLC found no counterexample to {named(check.one)}"]
 
 
-def run_checks(jar: pathlib.Path, workers: int, jobs: int, checks: list[Check]) -> list[list[str]]:
-    """The verdict of each run, in the order of `checks`, with `jobs` runs of TLC at a time. The models go first: they are
+def run_checks(jar: pathlib.Path, workers: int, jobs: int, checks: list[Check]) -> list[tuple[list[str], Size | None]]:
+    """The verdict and the size of each run, in the order of `checks`, with `jobs` runs of TLC at a time. The models go first: they are
     the longest, and the breaks fill in what is left of the cores."""
     order = sorted(range(len(checks)), key=lambda index: checks[index].one is not None)
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = {index: pool.submit(tlc, jar, workers, checks[index].module_name, checks[index].module,
                                       checks[index].config_text) for index in order}
-        return [verdict(check, futures[index].result()) for index, check in enumerate(checks)]
+        results = []
+        for index, check in enumerate(checks):
+            output = futures[index].result()
+            results.append((verdict(check, output), size_of(check.label, output)))
+        return results
 
 
 def vendored_problems(home: pathlib.Path) -> list[str]:
@@ -274,15 +350,18 @@ def main() -> int:
     parser.add_argument("--jar", type=pathlib.Path, default=pathlib.Path.home() / ".cache" / "tla" / "tla2tools-1.7.4.jar")
     parser.add_argument("--workers", type=int, default=4, help="the threads of each run of TLC")
     parser.add_argument("--jobs", type=int, default=4, help="the runs of TLC that go on at the same time")
+    parser.add_argument("--shard", choices=SHARD_NAMES, help="only the configurations of this shard (all of them without it)")
     parser.add_argument("--quint-home", type=pathlib.Path, default=pathlib.Path.home() / ".cache" / "quint",
                         help="where the pinned Apalache distribution is kept for Quint (its QUINT_HOME)")
     args = parser.parse_args()
     jar = tools(args.jar)
-    planned = [plan_model(SPEC_ROOT / directory, module, config, args.quint_home) for directory, module, config in MODELS]
+    planned = [plan_model(SPEC_ROOT / directory, module, config, args.quint_home) for directory, module, config in shard_models(args.shard)]
     failed = [problem for problems, _ in planned for problem in problems]
     failed += vendored_problems(args.quint_home)
     checks = [check for _, runs in planned for check in runs]
-    failed += [problem for problems in run_checks(jar, args.workers, args.jobs, checks) for problem in problems]
+    results = run_checks(jar, args.workers, args.jobs, checks)
+    failed += [problem for problems, _ in results for problem in problems]
+    report_sizes([size for _, size in results if size is not None])
     for one in failed:
         print(f"FAILED: {one}")
     return 1 if failed else 0

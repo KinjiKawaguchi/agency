@@ -6,6 +6,12 @@ name: tla-model
 # as the translator of `quint compile` and never checks a model. pr.yml calls it when a change picks the proofs area, and pr-result counts it (agency#2013).
 on:
   workflow_call:
+    inputs:
+      # The shards to run, as a JSON array of the names of scripts/ci/check_tla.py (agency#3713). pr.yml calls this workflow twice, the rule model's two legs and the
+      # others, each when what a change reaches is picked; main.yml runs them all.
+      shards:
+        type: string
+        default: '["rule-breakings", "rule-breakings-node", "others"]'
 
 permissions:
   contents: read
@@ -13,12 +19,19 @@ permissions:
 concurrency:
   # A new push to a pull request cancels its older run. A call by main.yml (the run after a push to main) is cancelled with that run, which a newer push cancels, and a merge
   # group is a verdict on its commit: each has the commit's group.
-  group: tla-model-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: tla-model-${{ github.workflow }}-${{ inputs.shards }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # One job for each shard of scripts/ci/check_tla.py (agency#2400): the two large configurations of the rule model each run on a runner of their own, and the others together. All of them
+  # on one 4-CPU runner took 10 to 20 minutes, since their runs of TLC shared the four CPUs, and the two large ones 11 minutes each. pr-result counts the
+  # called workflow as a whole, so a failed shard fails it. The names here are pinned to the script's by scripts/test/test_check_tla.py, which also keeps the shards equal to the configurations.
   held-owner-change:
-    runs-on: ${{ vars.HEAVY_LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,5 +57,7 @@ jobs:
         run: python3 -I -m unittest discover -s scripts/test -p 'test_check_tla*.py'
       # The script fetches the TLA+ tools and the Apalache distribution (the translator of Quint, never a checker) at pinned releases and refuses them
       # unless their SHA-256 is the pinned one; Quint downloads nothing itself, and a run in which it says it did fails.
-      - name: Check the models and their deliberate breaks with TLC
-        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4
+      - name: Check the models and their deliberate breaks with TLC (${{ matrix.shard }})
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --shard "$SHARD"

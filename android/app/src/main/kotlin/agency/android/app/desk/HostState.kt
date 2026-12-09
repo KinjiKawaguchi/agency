@@ -64,5 +64,11 @@ internal data class HostState(
     val decisions: HostDecisions? = null, val canTalk: Boolean = false,
     val messages: agency.android.app.talk.host.HostMessages? = null,
     val organizations: agency.android.app.admission.OrganizationHomeNode? = null,
+    /** What the node says of itself, for a member whose node can say it. */
+    val nodeFacts: agency.android.app.admission.NodeFactsHomeNode? = null,
+    /** The account's devices as the admitted node lists them, for a member (the read the pairing makes); none for a guest. */
+    val devices: (() -> agency.android.client.pairing.DeviceList)? = null,
+    /** The browsers and apps the admitted node sends notices to, for a member whose node can say it; none for a guest. */
+    val destinations: (() -> agency.android.client.notices.DestinationList)? = null,
     val recoveryAddress: String? = null, val disconnecting: Boolean = false,
 )

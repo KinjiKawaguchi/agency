@@ -1,0 +1,124 @@
+package agency.android.organization.outcomes
+
+import agency.android.client.node.Failure
+import agency.android.client.organization.outcomes.KpiSeries
+import agency.android.client.organization.outcomes.OutcomesRead
+import agency.android.client.reading.Reading
+import agency.android.inbox.InboxTheme
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import java.text.Normalizer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The Results tab draws what the node gave for the org's KPIs and nothing it was not given: no number of its own, and no 0 for a day with none. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
+class UnitOutcomesPanelTest {
+    @get:Rule val compose = createComposeRule()
+    private var retried = 0
+    private fun show(reading: OutcomesReading) = compose.setContent { InboxTheme { UnitOutcomesPanel(reading) { retried++ } } }
+    private fun ready(vararg series: KpiSeries) =
+        Reading.Complete(OutcomesRead.Ready(outcomes(*series))) as OutcomesReading
+    private fun textOf(tag: String) = Normalizer.normalize(
+        compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty(),
+        Normalizer.Form.NFKC)
+
+    @Test fun eachKpiSaysWhichWayIsBetterItsLatestNumberAndItsDay() {
+        show(ready(*sampleSeries))
+        compose.onNodeWithText("KPIs").assertExists()
+        compose.onNodeWithText("These numbers are for the whole org. Numbers for individual units are not available yet.").assertExists()
+        assertEquals("¥1,350,000", textOf("outcome-value-revenue"))
+        compose.onNodeWithText("Last number entered: Nov 20").assertExists()
+        assertEquals("41.5%", textOf("outcome-value-activation"))
+        compose.onNodeWithText("Last number entered: Nov 24").assertExists()
+        compose.onAllNodesWithText("Higher is better.").assertCountEquals(2)
+        compose.onNodeWithText("Lower is better.").assertExists()
+    }
+
+    @Test fun aNumberIsReadAsMovedFromItsBaselineAndCalledBetterOrWorse() {
+        show(ready(*sampleSeries))
+        assertEquals("rose +¥150,000 since Oct 31 (¥1,200,000).", textOf("outcome-move-revenue").removeSuffix(" better"))
+        assertTrue(textOf("outcome-move-revenue").endsWith("better"))
+        assertTrue(textOf("outcome-move-activation").startsWith("fell −3.5 points since Nov 10 (45%)."))
+        assertTrue(textOf("outcome-move-activation").endsWith("worse"))
+    }
+
+    @Test fun aKpiWithNoNumberAndNoBaselineSaysSoAndDrawsNothingForIt() {
+        show(ready(*sampleSeries))
+        compose.onNodeWithText("No number has been entered yet.").assertExists()
+        compose.onNodeWithTag("outcome-value-lead-time").assertDoesNotExist()
+        compose.onNodeWithTag("outcome-move-lead-time").assertDoesNotExist()
+        compose.onNodeWithTag("outcome-trend-lead-time").assertDoesNotExist()
+    }
+
+    @Test fun aKpiWithOnlyABaselineGivesItsLastNumberInTheWordsOfAPeriodWithNone() {
+        show(ready(KpiSeries(revenue, emptyList(), day("2026-10-31", 1_200_000.0))))
+        compose.onNodeWithText("No number in this period.").assertExists()
+        compose.onNodeWithText("Last number: ¥1,200,000, Oct 31.", substring = true).assertExists()
+        compose.onNodeWithTag("outcome-value-revenue").assertDoesNotExist()
+    }
+
+    @Test fun aKpiWithNoGoodWaySaysNothingOfBetterOrWorse() {
+        show(ready(KpiSeries(balance.copy(), listOf(day("2026-11-21", 100.0)), day("2026-11-10", 50.0))))
+        compose.onNodeWithText("Higher is better.").assertDoesNotExist()
+        compose.onNodeWithText("Lower is better.").assertDoesNotExist()
+        assertTrue(textOf("outcome-move-balance").startsWith("rose +$50.00 since Nov 10 ($50.00)."))
+        assertTrue(!textOf("outcome-move-balance").endsWith("better") && !textOf("outcome-move-balance").endsWith("worse"))
+    }
+
+    @Test fun aNumberThatDidNotMoveSaysUnchangedAndIsNotCalledBetterOrWorse() {
+        show(ready(KpiSeries(activation, listOf(day("2026-11-24", 45.0)), day("2026-11-10", 45.0))))
+        compose.onNodeWithText("Unchanged since Nov 10 (45%).").assertExists()
+        compose.onNodeWithText("better").assertDoesNotExist()
+        compose.onNodeWithText("worse").assertDoesNotExist()
+    }
+
+    @Test fun aKpiWithANegativeNumberListsItsNumbersInPlaceOfTheChart() {
+        show(ready(*sampleSeries))
+        compose.onNodeWithTag("outcome-list-balance").assertExists()
+        compose.onNodeWithTag("outcome-trend-balance").assertDoesNotExist()
+        // The latest number, and the same number among the listed ones.
+        compose.onAllNodesWithText("-$300.50").assertCountEquals(2)
+        compose.onNodeWithText("$1,200.00").assertExists()
+        compose.onNodeWithTag("outcome-trend-activation").assertExists()
+    }
+
+    @Test fun touchingTheChartSaysTheNumberOfThatDayAndNoNumberWhereThereIsNone() {
+        show(ready(KpiSeries(activation, listOf(day("2026-11-17", 43.2), day("2026-11-24", 41.5)), null)))
+        compose.onNodeWithTag("outcome-picked-activation").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Activation, over the period").performTouchInput { down(Offset(width - 2f, height / 2f)); up() }
+        compose.onNodeWithTag("outcome-picked-activation").assertTextEquals("Nov 24: 41.5%")
+        compose.onNodeWithContentDescription("Activation, over the period").performTouchInput { down(Offset(2f, height / 2f)); up() }
+        compose.onNodeWithTag("outcome-picked-activation").assertTextEquals("Nov 11: No number")
+    }
+
+    @Test fun anOrgWithNoKpisSaysSoAndLoadingDrawsNoNumber() {
+        show(ready())
+        compose.onNodeWithTag("outcomes-empty").assertExists()
+        compose.onNodeWithText("This unit has no results yet").assertExists()
+        compose.onNodeWithText("KPIs").assertDoesNotExist()
+    }
+
+    @Test fun whileTheNodeHasNotAnsweredThePanelHasBarsAndNoNumber() {
+        show(Reading.Loading)
+        compose.onNodeWithTag("outcomes-loading").assertExists()
+        compose.onNodeWithText("KPIs").assertExists()
+        compose.onNodeWithTag("outcome-value-revenue").assertDoesNotExist()
+    }
+
+    @Test fun aFailedReadSaysSoAndCanBeReadAgainWithNoNodeText() {
+        show(Reading.Complete(OutcomesRead.Failed(Failure.REJECTED)))
+        compose.onNodeWithText("This page could not be loaded.").assertExists()
+        compose.onNodeWithTag("outcomes-retry").performClick()
+        assertEquals(1, retried)
+    }
+}

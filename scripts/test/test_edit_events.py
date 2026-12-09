@@ -20,6 +20,7 @@ from pathlib import Path
 
 import yaml
 
+
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
 SCRIPT = ROOT / 'scripts' / 'ci' / 'pr_result.py'
@@ -136,27 +137,37 @@ class PrChangesEdits(unittest.TestCase):
         self.follows = self.steps['Nothing this report reads changed, and it is not run again; the result is the earlier one']
 
     def runs_report(self, action: str, changes: dict | None = None, label: str | None = None) -> bool:
-        return evaluate(self.reads['if'], action, changes, label)
+        return evaluate(self.document['jobs']['pr-changes']['env']['REPORT_READS_IT'], action, changes, label)
+
+    def test_each_step_follows_the_one_statement_of_what_the_report_reads(self) -> None:
+        self.assertEqual(self.steps['Test the report']['if'], "${{ env.REPORT_READS_IT == 'true' }}")
+        self.assertEqual(self.follows['if'], "${{ env.REPORT_READS_IT != 'true' }}")
+        self.assertEqual(self.reads['if'], "${{ always() && env.REPORT_READS_IT == 'true' }}", 'the report is read after a step of the job that failed')
+
+    def test_the_concurrency_group_has_the_same_condition_as_the_job_turned_over(self) -> None:
+        reads_it = re.fullmatch(r'\$\{\{ !\((.*)\) \}\}', self.document['jobs']['pr-changes']['env']['REPORT_READS_IT'], re.S).group(1)
+        group = self.document['concurrency']['group']
+        self.assertEqual(re.findall(r'\$\{\{ \((.*)\) && \'-edit\' \|\| \'\' \}\}$', group, re.S), [reads_it])
+        text = (WORKFLOWS / 'pr-changes.yml').read_text()
+        self.assertEqual(text.count(reads_it), 2, 'the condition is written in the group and in the job, and nowhere else')
 
     def test_the_report_runs_when_the_title_the_base_a_new_head_or_an_area_label_changes(self) -> None:
         for action, changes, label in (('opened', None, None), ('synchronize', None, None), ('reopened', None, None), ('edited', {'title': {}}, None), ('edited', {'base': {}}, None),
-                                       ('labeled', None, 'area:web'), ('unlabeled', None, 'area:ci')):
+                                       ('labeled', None, 'area:web'), ('unlabeled', None, 'area:ci'), ('labeled', None, 'reversal:intended'), ('unlabeled', None, 'reversal:intended')):
             with self.subTest(action=action, changes=changes, label=label):
                 self.assertTrue(self.runs_report(action, changes, label))
 
     def test_it_does_not_run_for_a_body_or_another_label_and_follows_the_earlier_result(self) -> None:
-        for action, changes, label in (('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold'), ('labeled', None, 'areas')):
+        for action, changes, label in (('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold'), ('labeled', None, 'areas'), ('labeled', None, 'reversal:intended-not')):
             with self.subTest(action=action, changes=changes, label=label):
                 self.assertFalse(self.runs_report(action, changes, label))
-                self.assertTrue(evaluate(self.follows['if'], action, changes, label))
-        self.assertFalse(evaluate(self.follows['if'], 'labeled', None, 'area:web'))
 
     def test_only_an_event_the_report_does_not_read_has_a_group_of_its_own_so_that_it_never_takes_the_place_of_a_push_that_waits(self) -> None:
         group = self.document['concurrency']['group']
         suffix = re.findall(r'\$\{\{(.*?)\}\}', group)[-1]
         self.assertTrue(group.startswith('pr-changes-${{ github.event.pull_request.number }}'))
         for action, changes, label in (('synchronize', None, None), ('opened', None, None), ('reopened', None, None), ('edited', {'title': {}}, None), ('edited', {'base': {}}, None),
-                                       ('labeled', None, 'area:node'), ('unlabeled', None, 'area:web')):
+                                       ('labeled', None, 'area:node'), ('unlabeled', None, 'area:web'), ('labeled', None, 'reversal:intended')):
             with self.subTest(action=action, changes=changes, label=label):
                 self.assertEqual(value_of(suffix, action, changes, label), '')
         for action, changes, label in (('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold'), ('labeled', None, 'areas')):
@@ -170,15 +181,9 @@ class PrChangesEdits(unittest.TestCase):
     def test_a_mirror_may_wait_for_the_run_it_follows_as_long_as_the_wait_is(self) -> None:
         self.assertGreater(self.document['jobs']['pr-changes']['timeout-minutes'] * 60, RESULT.WAIT_SECONDS)
 
-    def test_the_test_of_the_report_is_not_run_for_an_event_it_does_not_follow_and_the_job_has_the_read_it_needs(self) -> None:
-        self.assertEqual(self.steps['Test the report']['if'], '${{ !(%s) }}' % evaluate_text(self.follows['if']))
-        self.assertTrue(self.reads['if'].startswith('${{ always() && '), 'the report is read after a step of the job that failed')
+    def test_the_mirror_follows_pr_changes_and_the_job_has_the_read_it_needs(self) -> None:
         self.assertEqual(self.follows['env']['CHECK'], 'pr-changes')
-        self.assertEqual(self.document['permissions'], {'contents': 'read', 'checks': 'read'})
-
-
-def evaluate_text(expression: str) -> str:
-    return re.fullmatch(r'\$\{\{ (.*) \}\}', expression, re.S).group(1)
+        self.assertEqual(self.document['permissions'], {'contents': 'read', 'checks': 'read', 'pull-requests': 'read'}, 'pull-requests: who added the label reversal:intended')
 
 
 def check_run(identifier: int, run: int, status: str = 'completed', conclusion: str | None = 'success', name: str = 'pr-result') -> dict:
@@ -258,14 +263,14 @@ PASSED_STEPS = json.dumps([step(RESULT.VERDICT_STEP, 'success'), step(RESULT.MIR
 
 
 class MirrorCommand(unittest.TestCase):
-    """`pr_result.py mirror` with a stand-in for gh that answers as the API does (one check run a line, as `--jq '.check_runs[]'` prints them)."""
+    """`pr_result.py mirror` with a stand-in for gh that answers as the API does (one check run a line, as `--jq '.check_runs[]'` prints them; a job as the API gives it, with its `steps`)."""
 
     def run_mirror(self, answer: str, steps: str = PASSED_STEPS, **env: str) -> tuple[int, str, str]:
         with tempfile.TemporaryDirectory() as folder:
             bin_dir = Path(folder)
             asked = bin_dir / 'asked'
             gh = bin_dir / 'gh'
-            gh.write_text(f'#!/bin/bash\necho "$*" >> "{asked}"\ncase "$*" in\n  *actions/jobs/*) cat <<\'JSON\'\n{steps}\nJSON\n  ;;\n  *) cat <<\'JSON\'\n{answer}\nJSON\n  ;;\nesac\n')
+            gh.write_text(f'#!/bin/bash\necho "$*" >> "{asked}"\ncase "$*" in\n  *actions/jobs/*) cat <<\'JSON\'\n{{"steps": {steps}}}\nJSON\n  ;;\n  *) cat <<\'JSON\'\n{answer}\nJSON\n  ;;\nesac\n')
             gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
             base = {'REPO': 'o/r', 'HEAD_SHA': 'abc123', 'RUN_ID': '99', 'PATH': f'{bin_dir}:{os.environ["PATH"]}'}
             done = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'mirror'], env={**base, **env}, capture_output=True, text=True)

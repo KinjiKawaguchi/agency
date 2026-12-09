@@ -1,9 +1,11 @@
 use super::AppView;
 use crate::{
-    inbox::InboxView,
+    frame::FrameView,
     signin::{Bridge, SignInView, fake::Fake},
 };
-use desktop_client::NodeOrigin;
+use desktop_client::{NodeOrigin, signin::TokenKey};
+use desktop_inbox::SignInScreen;
+use desktop_talk::Place;
 use desktop_words::Words;
 use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::Root;
@@ -103,8 +105,8 @@ fn a_kept_token_starts_the_inbox_and_no_sign_in(cx: &mut TestAppContext) {
         let shown = app.read_with(visual, |app, _| app.shown.clone());
         if let Some(shown) = shown {
             assert!(
-                shown.downcast::<InboxView>().is_ok(),
-                "the inbox, not the sign-in"
+                shown.downcast::<FrameView>().is_ok(),
+                "the signed-in frame, not the sign-in"
             );
             return;
         }
@@ -137,4 +139,82 @@ fn signing_in_opens_the_browser_at_the_nodes_handoff_and_cancel_goes_back_to_the
     visual.simulate_click(control.center(), Modifiers::default());
     assert!(until(visual, shows("signin-fresh")), "a cancel is no error");
     assert_eq!(opened.borrow().len(), 1, "cancel opens nothing");
+}
+
+#[gpui::test]
+fn the_words_in_a_talk_box_are_still_there_after_the_sign_in_ended_and_came_back(
+    cx: &mut TestAppContext,
+) {
+    let (app, visual) = setup_within(
+        cx,
+        Fake::keeping(ORIGIN, "alice", TOKEN),
+        Duration::from_millis(100),
+    );
+    assert!(until(visual, |visual| {
+        app.read_with(visual, |app, _| app.shown.is_some())
+    }));
+    let talk_of = |app: &Entity<AppView>, visual: &mut VisualTestContext| {
+        let shown = app.read_with(visual, |app, _| app.shown.clone()).unwrap();
+        let Ok(frame) = shown.downcast::<FrameView>() else {
+            panic!("the signed-in frame");
+        };
+        frame.read_with(visual, |frame, _| frame.talk().clone())
+    };
+    let place = Place {
+        org: "acme".into(),
+        team: "app".into(),
+        talk_with: desktop_client::talk::TalkWith::new("lead").unwrap(),
+    };
+    let before = talk_of(&app, visual).read_with(visual, |talk, _| talk.drafts());
+    before.keep(&place, "words typed before the sign-in ended");
+    // The sign-in ended (the sign-in screen) and came back (the inbox and talk built again).
+    let key = TokenKey::new(&NodeOrigin::new(ORIGIN).unwrap(), "alice").unwrap();
+    visual.update(|window, cx| {
+        app.update(cx, |app, cx| {
+            app.show_sign_in(SignInScreen::Expired, window, cx);
+            app.show_inbox(&key, window, cx);
+        })
+    });
+    let after = talk_of(&app, visual).read_with(visual, |talk, _| talk.drafts());
+    assert_eq!(after.of(&place), "words typed before the sign-in ended");
+    let other = Place {
+        talk_with: desktop_client::talk::TalkWith::new("designer").unwrap(),
+        ..place
+    };
+    assert_eq!(after.of(&other), "");
+}
+/// The words one account wrote are not shown to another account that signs in on the same app after the sign-in ended.
+#[gpui::test]
+fn words_in_a_box_are_not_shown_to_another_account_that_signs_in(cx: &mut TestAppContext) {
+    let (app, visual) = setup_within(
+        cx,
+        Fake::keeping(ORIGIN, "alice", TOKEN),
+        Duration::from_millis(100),
+    );
+    assert!(until(visual, |visual| app
+        .read_with(visual, |app, _| app.shown.is_some())));
+    let talk_of = |app: &Entity<AppView>, visual: &mut VisualTestContext| {
+        let shown = app.read_with(visual, |app, _| app.shown.clone()).unwrap();
+        let Ok(frame) = shown.downcast::<FrameView>() else {
+            panic!("the signed-in frame");
+        };
+        frame.read_with(visual, |frame, _| frame.talk().clone())
+    };
+    let place = Place {
+        org: "acme".into(),
+        team: "app".into(),
+        talk_with: desktop_client::talk::TalkWith::new("lead").unwrap(),
+    };
+    talk_of(&app, visual)
+        .read_with(visual, |talk, _| talk.drafts())
+        .keep(&place, "alice's words, not sent");
+    let bob = TokenKey::new(&NodeOrigin::new(ORIGIN).unwrap(), "bob").unwrap();
+    visual.update(|window, cx| {
+        app.update(cx, |app, cx| {
+            app.show_sign_in(SignInScreen::Expired, window, cx);
+            app.show_inbox(&bob, window, cx);
+        })
+    });
+    let after = talk_of(&app, visual).read_with(visual, |talk, _| talk.drafts());
+    assert_eq!(after.of(&place), "", "bob's box shows what alice wrote");
 }

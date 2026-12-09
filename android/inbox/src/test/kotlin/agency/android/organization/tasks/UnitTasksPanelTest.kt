@@ -79,6 +79,18 @@ class UnitTasksPanelTest {
         compose.onNodeWithText("1 of 2").assertExists()
         compose.onNodeWithText("Task P").assertHasNoClickAction()
     }
+    @Test fun aProjectAndATaskSeveralTeamsOfOneNodeReadAreShownAndCountedOnceAndNameEveryTeam() {
+        val project = TaskProject(item("P"), listOf(item("1", state = "done"), item("2")))
+        val answer = OrgTasks("acme", listOf(TeamTasks("app", listOf(project), emptyList()), TeamTasks("site", listOf(project), emptyList())), emptySet())
+        compose.setContent { InboxTheme { Column { UnitTasksPanel(chart(), "root", ready(answer)) {} } } }
+        compose.onNodeWithText("Tasks 1").assertExists()
+        compose.onAllNodesWithText("Task 2").assertCountEquals(1)
+        compose.onAllNodesWithText("Team app and site").assertCountEquals(1)
+        compose.onNodeWithText("Projects 1").performClick()
+        compose.onAllNodesWithText("Task P").assertCountEquals(1)
+        compose.onAllNodesWithText("Team app and site").assertCountEquals(1)
+        compose.onNodeWithText("1 of 2").assertExists()
+    }
 }
 internal fun emptyAnswer() = OrgTasks("acme", listOf(TeamTasks("app", emptyList(), emptyList())), emptySet())
 internal fun ready(answer: OrgTasks) = Reading.Complete(TasksRead.Ready(answer))

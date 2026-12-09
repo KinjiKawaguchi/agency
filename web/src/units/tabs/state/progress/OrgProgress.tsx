@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import type { OrgChart } from '../../../../api/clientApi'
 import { useApi } from '../../../../api/context'
 import { ApiError } from '../../../../api/errors'
-import { formatDuration } from '../../../../evaluation/formatDuration'
+import { formatDuration } from '../../../../trends/formatDuration'
 import { useI18n } from '../../../../i18n'
 import { Icon } from '../../../../icons/Icon'
 import { IconButton } from '../../../../icons/IconButton'
@@ -68,14 +68,23 @@ export function OrgProgress({ org, chart, unit }: { org: string; chart: OrgChart
   )
 }
 
+/** What the cost figure leaves out: with no cost, that no team reports usage; with the cost of some teams only, how many are not in it (the figure would read as the whole). */
+function costNote(progress: OrgProgressRead | undefined, labels: { costNotKnown: string; costLeftOut: (unknown: number, total: number) => string }): string | undefined {
+  if (progress === undefined) return undefined
+  if (progress.costUsd === undefined) return labels.costNotKnown
+  const unknown = progress.byTeam.filter((team) => team.costUsd === undefined).length
+  return unknown === 0 ? undefined : labels.costLeftOut(unknown, progress.byTeam.length)
+}
+
 function Figures({ progress }: { progress: OrgProgressRead | undefined }) {
   const { t, fmt } = useI18n()
   const labels = t.unitState.progress.figures
   const money = (amount: number) => `$${fmt.integer(Math.round(amount))}`
-  const figure = (key: string, label: string, value: React.ReactNode) => (
+  const figure = (key: string, label: string, value: React.ReactNode, note?: string) => (
     <div key={key} className="op-figure">
       <b>{progress === undefined ? <Skeleton kind="short" /> : value}</b>
       <span>{label}</span>
+      {progress === undefined || note === undefined ? null : <span>{note}</span>}
     </div>
   )
   return (
@@ -84,7 +93,7 @@ function Figures({ progress }: { progress: OrgProgressRead | undefined }) {
       {figure('reverts', labels.reverts, progress?.reverts)}
       {figure('members', labels.members, <>{progress?.membersBusy}<small> / {progress?.members.length}</small></>)}
       {progress !== undefined && progress.utilization === undefined ? null : figure('busy', labels.busy, <>{progress?.utilization === undefined ? null : Math.round(progress.utilization * 100)}<small>%</small></>)}
-      {figure('cost', labels.cost, progress === undefined ? null : money(progress.costUsd))}
+      {figure('cost', labels.cost, progress?.costUsd === undefined ? '—' : money(progress.costUsd), costNote(progress, labels))}
     </div>
   )
 }
@@ -121,7 +130,9 @@ function Teams({ progress, labelOf }: { progress: OrgProgressRead | undefined; l
           <strong className="op-name">{labelOf(row.team)}</strong>
           <span className="op-track" aria-hidden="true"><i style={{ width: `${row.share}%` }} /></span>
           <span className="op-n" title={text.teamMerged}>{row.merged}</span>
-          <span className="op-cost">{row.costUsd === undefined ? '' : `$${fmt.integer(Math.round(row.costUsd))}`}</span>
+          {row.costUsd === undefined
+            ? <span className="op-cost" role="img" aria-label={text.teamCostNotKnown}>—</span>
+            : <span className="op-cost">{`$${fmt.integer(Math.round(row.costUsd))}`}</span>}
           {row.waitingSeconds === undefined ? <span /> : (
             <span className="op-wait" title={text.waitedWhy}>
               <Icon name="clock" />

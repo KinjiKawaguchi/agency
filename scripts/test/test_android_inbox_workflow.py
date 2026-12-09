@@ -88,6 +88,17 @@ class TwoJobs(unittest.TestCase):
         self.assertEqual(len(caches), 2)
         self.assertEqual(caches[0], caches[1])
 
+    def test_the_key_of_the_shared_entry_reads_this_workflow_so_that_a_change_of_what_the_fetch_steps_fetch_saves_it_again(self) -> None:
+        # The entry is saved once per key. The fetch steps for the WebView tests came in with no change of the Gradle files, so the key stayed and the entry
+        # saved before them never held the tests' dependencies: mock-webview fetched them from Maven Central on every run and a 429 reddened it (agency#2400).
+        client = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-client.yml').read_text())['jobs']['kotlin-client']['steps']
+        keys = [self.cache_step(name)['with']['key'] for name in JOBS]
+        keys += [step['with']['key'] for name in ('mock-webview',) for step in jobs()[name]['steps'] if step.get('name') == 'Cache WebView test dependencies']
+        keys += [step['with']['key'] for step in client if step.get('name') == 'Cache the Gradle dependencies']
+        self.assertEqual(len(keys), 4)
+        for key in keys:
+            self.assertIn("'.github/workflows/android-inbox.yml'", key)
+
     def cache_step(self, name: str) -> dict:
         return next(step for step in jobs()[name]['steps'] if step.get('name') == 'Cache Compose dependencies')
 
@@ -105,6 +116,45 @@ class TwoJobs(unittest.TestCase):
         self.assertIs(steps[fetch]['continue-on-error'], True)
         previews = next(step for step in jobs()['compose-previews']['steps'] if step.get('name') == 'Compare the Compose previews')
         self.assertEqual(steps[fetch]['run'], previews['run'], 'the same Gradle call as the previews job: what it fetches is what that job reads')
+
+    def test_the_webview_job_restores_the_shared_entry_and_never_saves_one_and_compose_inbox_fetches_what_it_builds(self) -> None:
+        # One entry of the Gradle dependencies for the three jobs of this workflow, saved by compose-inbox alone: the separate entry of the WebView job was 407 MB of the same files
+        # in the repository's 10 GB (agency#3471).
+        shared = self.cache_step('compose-inbox')['with']
+        step = next(step for step in jobs()['mock-webview']['steps'] if step.get('name') == 'Cache WebView test dependencies')
+        self.assertEqual(step['with'], {**shared, 'save': 'false', 'restore-keys': shared['restore-keys']})
+        self.assertNotIn('mock-gradle', WORKFLOW.read_text())
+        steps = jobs()['compose-inbox']['steps']
+        names = [step.get('name') for step in steps]
+        fetch = steps[names.index('Fetch what the WebView tests need, for the cache that main saves')]
+        build = next(step for step in jobs()['mock-webview']['steps'] if ':inbox:assembleDebugAndroidTest' in step.get('run', ''))
+        self.assertIn(' '.join(fetch['run'].split()), ' '.join(build['run'].split()).replace(' \\ ', ' '), 'the same Gradle call as the WebView job builds its tests with')
+        self.assertEqual(fetch['if'], "github.event_name != 'pull_request'")
+        self.assertIs(fetch['continue-on-error'], True)
+        self.assertLess(names.index('Fetch what the previews need, for the cache that main saves'), names.index('Fetch what the WebView tests need, for the cache that main saves'))
+
+    def test_compose_inbox_fetches_what_the_mutation_testing_needs_so_that_it_asks_maven_central_for_nothing(self) -> None:
+        # PIT's command line is a configuration no other job resolves, so the entry lacked it and mutation-kotlin fetched it on every run: Central answered 429 four times
+        # in a row, over six minutes, on three pull requests in one day (agency#3840). The call is the job's own, with a class that names nothing.
+        steps = jobs()['compose-inbox']['steps']
+        names = [step.get('name') for step in steps]
+        fetch = steps[names.index('Fetch what the mutation testing needs, for the cache that main saves')]
+        self.assertEqual(fetch['if'], "github.event_name != 'pull_request'")
+        self.assertIs(fetch['continue-on-error'], True)
+        self.assertLess(names.index('Fetch what the WebView tests need, for the cache that main saves'), names.index('Fetch what the mutation testing needs, for the cache that main saves'))
+        workflow = yaml.safe_load((ROOT / '.github' / 'workflows' / 'mutation-kotlin.yml').read_text())['jobs']['mutation-kotlin']['steps']
+        theirs = next(step for step in workflow if step.get('name') == 'Put the changed Kotlin lines wrong, one at a time')['run']
+        ours = ' '.join(fetch['run'].split())
+        self.assertEqual(ours.replace('agency.android.client.NoClassOfThisName', '${CLASSES}'), ' '.join(theirs.split()), 'the same Gradle call as the mutation job makes, with other classes')
+        self.assertNotIn('agency.android.client.NoClassOfThisName', yaml.safe_dump(steps[:names.index(fetch.get('name'))]), 'no other step uses the class that names nothing')
+
+    def test_the_client_job_restores_the_shared_entry_and_never_saves_one(self) -> None:
+        # The Kotlin client job reads the entry of compose-inbox as the WebView job does: a build of the client with it restored downloads nothing (agency#3471).
+        shared = self.cache_step('compose-inbox')['with']
+        client = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-client.yml').read_text())['jobs']['kotlin-client']['steps']
+        step = next(step for step in client if step.get('name') == 'Cache the Gradle dependencies')
+        self.assertEqual(step['with'], {**shared, 'save': 'false'}, 'the same key and the same path as written: a cache is found by both')
+        self.assertNotIn('client-gradle', (ROOT / '.github' / 'workflows' / 'android-client.yml').read_text())
 
     def test_the_test_job_sets_up_no_node(self) -> None:
         # Node is there for the words check alone, which runs in compose-previews.

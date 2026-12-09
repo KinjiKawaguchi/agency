@@ -9,6 +9,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::outbox::{Outcome, Parcel, ParcelBody};
 use agency_proto::conversation_answers::MessageOutcome;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::Id;
 use agency_proto::{Kind, Message, Signed};
 
@@ -96,10 +97,16 @@ fn checked(node: &Node, org: &Id, team: &Id, signed: &Signed<Message>) -> Result
         .body
         .device(&message.account, &signed.signer)
         .map(|(_, device)| device.public_key.clone())
-        .ok_or_else(|| Error::unauthorized("not signed by one of the account's devices"))?;
+        .ok_or_else(|| {
+            Error::unauthorized(
+                "not signed by one of the account's devices",
+                RefusalCode::DeviceNotListed,
+            )
+        })?;
     if !signed.verify(Kind::Message, &key) {
         return Err(Error::unauthorized(
             "the signature of the message does not match",
+            RefusalCode::SignatureDoesNotMatch,
         ));
     }
     let place = doc
@@ -119,7 +126,8 @@ enum Found {
 }
 
 /// Where a message that was kept before is now. A refusal and an expiry are answered as a conflict with this node's
-/// own words.
+/// own words, and so is whatever else this node holds under the id (another message, or an envelope, a device change or an
+/// org version in its outbox): only this message itself is answered as where it is.
 fn already_kept(
     node: &Node,
     org: &Id,
@@ -129,11 +137,11 @@ fn already_kept(
 ) -> Result<Found> {
     let message = &signed.body;
     let id = message.id.as_str();
-    let is_other = |parcel: &Parcel| matches!(&parcel.body, ParcelBody::Message(kept) if kept.body != *message);
+    let is_other = |parcel: &Parcel| !matches!(&parcel.body, ParcelBody::Message(kept) if kept.body == *message);
     let conflict = || {
         Error::new(
             ErrorKind::Conflict,
-            "a different message was already kept under this id",
+            "something else was already kept under this id",
         )
     };
     let pending = node

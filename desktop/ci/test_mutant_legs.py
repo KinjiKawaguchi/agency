@@ -12,7 +12,7 @@ here = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(here))
 import mutant_legs  # noqa: E402
 
-SCRIPTS = ("mutants.py", "client_mutants.py", "inbox_mutants.py", "decide_mutants.py")
+SCRIPTS = ("mutants.py", "client_mutants.py", "inbox_mutants.py", "decide_mutants.py", "talk_mutants.py")
 
 
 def cases(script, shard=None):

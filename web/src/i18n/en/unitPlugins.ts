@@ -16,6 +16,22 @@ export const unitPlugins = {
     detach: 'Detach',
     detachFailed: 'The plugin was not detached.',
   },
+  /** The settings sheet of a plugin attached to the unit: how often it is read, and whether a broken rule marks the unit in the org tree. */
+  settings: {
+    open: 'Settings',
+    title: 'Plugin settings',
+    interval: 'How often it is read',
+    mark: 'Mark the unit in the org tree',
+    save: 'Save',
+    failed: 'The settings were not saved.',
+  },
+  /** What the app says of a write it did not send, or whose answer did not come. */
+  write: {
+    alreadyAttached: 'It is already attached to this unit.',
+    changed: 'It was changed somewhere else, so please open it again.',
+    notKnown: 'It is not known whether this took effect.',
+    notRead: 'The plugins of this unit cannot be read just now.',
+  },
   panel: {
     kind: 'Plugin',
     /** How often the node reads it. */
@@ -37,6 +53,8 @@ export const unitPlugins = {
     now: (value: string) => `Now ${value}`,
     limit: (value: string) => `Limit ${value}`,
     noLimit: 'No limit',
+    /** Under a broken rule: the names of the items that break it, as the plugin gave them, and how many there are in all. */
+    beyond: { label: 'Not kept:', separator: ', ', count: (count: number) => `${count} in all` },
     value: {
       count: (value: string) => value,
       percent: (value: string) => `${value}%`,

@@ -8,6 +8,7 @@ pub(crate) mod confirm;
 mod confirm_tests;
 mod decide;
 pub(crate) use decide::bind_keys;
+pub(crate) use item::WIDE as WIDE_VIEWPORT;
 #[cfg(test)]
 mod decide_tests;
 mod element_ids;
@@ -22,6 +23,9 @@ mod item_tests;
 mod key_tests;
 mod linked_text;
 mod rows;
+mod settings;
+#[cfg(test)]
+mod settings_tests;
 mod sheet;
 #[cfg(test)]
 mod sheet_tests;
@@ -29,11 +33,13 @@ mod sheet_tests;
 mod tests;
 mod titles;
 
+use crate::preferences::{self, Preferences};
 use confirm::Signing;
 use decide::KEY_CONTEXT;
 use desktop_client::{
     ClientIdentity, DevelopmentTransport, ReadClient, Result, inbox::InboxSnapshot,
 };
+use desktop_decide::Confirmation;
 use desktop_inbox::{AccountKey, Decisions, Detail, Inbox, ItemKey, List, SignInScreen, Step};
 use desktop_words::Words;
 use gpui::{
@@ -82,6 +88,11 @@ pub struct InboxView {
     signing: Signing,
     /// What is laid over the page, if anything.
     sheet: Option<Sheet>,
+    /// Whether a confirmation comes before a decision is signed and sent, and where the person's choice is kept.
+    confirmation: Confirmation,
+    preferences: Arc<dyn Preferences>,
+    /// Whether "do not ask again" is checked in the confirmation now open.
+    is_skip_next_checked: bool,
     /// What is written in the open request's box; its text is the box's draft.
     note: Entity<InputState>,
     words: Words,
@@ -138,6 +149,9 @@ impl InboxView {
             decisions: Decisions::default(),
             signing: Signing::Unavailable,
             sheet: None,
+            confirmation: Confirmation::Ask,
+            preferences: Arc::new(preferences::InMemory::default()),
+            is_skip_next_checked: false,
             note,
             words,
             read,
@@ -277,6 +291,9 @@ impl InboxView {
         cx: &mut Context<Self>,
     ) -> Self {
         let mut view = Self::new(account, read, words, window, cx);
+        if let Some(file) = preferences::File::of_this_machine() {
+            view.use_preferences(Arc::new(file));
+        }
         view.refresh(cx);
         view
     }
@@ -341,17 +358,32 @@ impl InboxView {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(self.words.title()),
             )
-            // A failed read offers its own "Read again"; a read under way has nothing to offer.
-            .when(can_reread, |el| {
-                el.child(
-                    Button::new("inbox-reread")
-                        .debug_selector(|| "inbox-reread".into())
-                        .ghost()
-                        .small()
-                        .label(self.words.retry())
-                        .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-                )
-            })
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    // A failed read offers its own "Read again"; a read under way has nothing to offer.
+                    .when(can_reread, |el| {
+                        el.child(
+                            Button::new("inbox-reread")
+                                .debug_selector(|| "inbox-reread".into())
+                                .ghost()
+                                .small()
+                                .label(self.words.retry())
+                                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                        )
+                    })
+                    .child(
+                        Button::new("inbox-settings")
+                            .debug_selector(|| "inbox-settings".into())
+                            .ghost()
+                            .small()
+                            .label(self.words.settings_button())
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.open_settings(window, cx)),
+                            ),
+                    ),
+            )
     }
 }
 

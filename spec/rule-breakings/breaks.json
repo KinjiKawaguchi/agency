@@ -1,0 +1,122 @@
+[
+  {
+    "invariant": "OncePerBreaking",
+    "break": "a settled action waits to be taken again in the same breaking",
+    "edits": [
+      [
+        "THEN \"none\" ELSE \"done\"]",
+        "THEN \"none\" ELSE \"waiting\"]"
+      ]
+    ]
+  },
+  {
+    "invariant": "OncePerRuleBound",
+    "break": "an action is claimed without the rule's last time",
+    "edits": [
+      [
+        "    /\\ IsPastRuleBound(r, a)\n",
+        ""
+      ]
+    ]
+  },
+  {
+    "invariant": "OncePerRuleBound",
+    "break": "the rule's bound lets an action be taken again one tick early",
+    "edits": [
+      [
+        "IsPastRuleBound(r, a) == last[r][a] = NoTime \\/ last[r][a] + PerRule <= now",
+        "IsPastRuleBound(r, a) == last[r][a] = NoTime \\/ last[r][a] + PerRule <= now + 1"
+      ]
+    ]
+  },
+  {
+    "invariant": "TeamBound",
+    "break": "the team's bound counts the requests that wait and not those claimed",
+    "edits": [
+      [
+        "Team(o) = Team(r) /\\ Pending(o)}) < PerTeam",
+        "Team(o) = Team(r) /\\ filed[o] = \"waiting\"}) < PerTeam"
+      ]
+    ]
+  },
+  {
+    "invariant": "NoticeBound",
+    "break": "the notices' bound lets one more through",
+    "edits": [
+      [
+        "n[2] + PerRule > now}) < Notices",
+        "n[2] + PerRule > now}) <= Notices"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneFilingPerAttempt",
+    "break": "the runtime files an attempt again when it is asked with the same writeId",
+    "edits": [
+      [
+        "    /\\ IF writeId[r] /\\ took[r]\n",
+        "    /\\ IF FALSE\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneFilingPerAttempt",
+    "break": "a call without a writeId that got no answer is made again",
+    "edits": [
+      [
+        "[] answer[r] = \"busy\" \\/ (answer[r] = \"silent\" /\\ writeId[r]) ->",
+        "[] answer[r] = \"busy\" \\/ answer[r] = \"silent\" ->"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneFilingPerAttempt",
+    "break": "a restart asks again a request without a writeId",
+    "edits": [
+      [
+        "    /\\ IF writeId[r] THEN Keep(<<step, isEnded>>) ELSE Done(r)\n",
+        "    /\\ Keep(<<step, isEnded>>)\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "NoAskToMovedTeam",
+    "break": "a request is asked of a team that moved",
+    "edits": [
+      [
+        "    /\\ ~IsMoved(r)\n",
+        ""
+      ]
+    ]
+  },
+  {
+    "invariant": "KnownAnswer",
+    "break": "a breaking that ends drops its claimed request",
+    "edits": [
+      [
+        "    /\\ step' = [step EXCEPT ![r] = [a \\in Actions |->\n                    IF a = \"request\" /\\ step[r][a] = \"claimed\" THEN \"claimed\" ELSE \"none\"]]\n",
+        "    /\\ step' = [step EXCEPT ![r] = [a \\in Actions |-> \"none\"]]\n"
+      ]
+    ]
+  },
+  {
+    "property": "NoEscape",
+    "break": "a breaking that ends drops its claimed request, and what the runtime filed for it with it",
+    "edits": [
+      [
+        "    /\\ step' = [step EXCEPT ![r] = [a \\in Actions |->\n                    IF a = \"request\" /\\ step[r][a] = \"claimed\" THEN \"claimed\" ELSE \"none\"]]\n",
+        "    /\\ step' = [step EXCEPT ![r] = [a \\in Actions |-> \"none\"]]\n"
+      ]
+    ]
+  },
+  {
+    "property": "NoEscape",
+    "break": "an attachment that stops naming request drops its claimed request, and what the runtime filed for it with it",
+    "edits": [
+      [
+        "![r][a] = IF a = \"request\" /\\ step[r][a] = \"claimed\" THEN \"claimed\" ELSE \"none\"]",
+        "![r][a] = \"none\"]"
+      ]
+    ]
+  }
+]

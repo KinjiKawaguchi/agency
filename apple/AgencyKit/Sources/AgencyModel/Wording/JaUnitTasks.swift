@@ -107,6 +107,7 @@ extension Ja {
             public static let state = "状態"
             public static let priority = "優先度"
             public static let assignee = "担当"
+            public static let lead = "責任者"
             public static let project = "プロジェクト"
             public static let none = "なし"
             public static let team = "チーム"
@@ -120,6 +121,15 @@ extension Ja {
             public static let clearToProject = "外す（プロジェクトに従う）"
             public static let notHandedOut = "配られません"
             public static func effectiveFromProject(_ name: String) -> String { "いま効いているのは、プロジェクトの「\(name)」" }
+            public static func progress(_ done: String, _ total: String) -> String { "\(total) 件のうち \(done) 件が完了" }
+            public static func progressEnd(_ total: String) -> String { "タスク \(total) 件（100%）" }
+            public static func tally(_ done: String, _ rest: String) -> String { "完了 \(done) 件、残り \(rest) 件" }
+            public static let noTasks = "このプロジェクトには、まだタスクがありません。"
+            public static let aim = "狙い"
+            public static let noAim = "このプロジェクトの狙いはまだありません。"
+            public static func aimUnread(_ reason: String) -> String { "狙いを読めませんでした: \(reason)" }
+            public static let readAgain = "もう一度読み込む"
+            public static func noTargetOf(_ unit: String) -> String { "\(unit)には、この KPI の目標がありません。" }
         }
 
         public static let teamsMissing = "次のチームのタスクはここにありません:"

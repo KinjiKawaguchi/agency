@@ -118,11 +118,74 @@ describe('the team of a task', () => {
     expect(screen.getAllByText('Team Unit app').length).toBeGreaterThan(0)
   })
 
+  it('is, with the project and the person, a tag that carries its whole text as a title, since a narrow row cuts the tags before the title', async () => {
+    const user = userEvent.setup()
+    show(chart, 'top', twoTeams())
+    const tagsOf = (row: HTMLElement) => [...row.querySelectorAll('.ut-tag')].filter((tag) => !/^PR /.test(tag.textContent ?? '')).map((tag) => [tag.textContent, tag.getAttribute('title')])
+    const working = rowsOf(section('Tasks that are in progress'))[0] as HTMLElement
+    expect(tagsOf(working)).toEqual([
+      ['Sign in with a passkey', 'Sign in with a passkey'],
+      ['Team Unit app', 'Team Unit app'],
+      ['bob', 'bob'],
+    ])
+    await user.click(screen.getByRole('button', { name: 'Projects 1' }))
+    const project = screen.getAllByRole('button').find((button) => button.classList.contains('ut-project')) as HTMLElement
+    expect(tagsOf(project)).toEqual([
+      ['lead', 'lead'],
+      ['Team Unit app', 'Team Unit app'],
+    ])
+  })
+
   it('is not named where one team has them, and the unit of one team shows that team’s tasks only', () => {
     show(chart, 'web', twoTeams())
     expect(screen.getByText('A web task')).toBeInTheDocument()
     expect(screen.queryByText('Team Unit web')).not.toBeInTheDocument()
     expect(screen.queryByText('Ask for a passkey on the sign-in page')).not.toBeInTheDocument()
+  })
+})
+
+describe('a board that several teams of the unit read', () => {
+  // The unit's own team reads the whole board, and the team under it reads its project of the same board again: the sample's project, its tasks.
+  const sharedBoard = (): OrgTicketsAnswer => {
+    const whole = { ...(answer.teams[0] as OrgTicketsAnswer['teams'][number]), team: 'dev' }
+    const own = { ...(structuredClone(answer.teams[0]) as unknown as OrgTicketsAnswer['teams'][number]), team: 'mobile', withoutEpic: [] }
+    return { ...answer, teams: [whole, own] }
+  }
+  const onNode = (id: string, node: string, parent?: string): ChartUnit => ({ ...unit(id, parent), team: { node } })
+  const projectRowsShown = () => screen.getAllByRole('button').filter((button) => button.classList.contains('ut-project'))
+
+  it('shows each project and task once, counted once, the row naming the team nearest it and the detail every team that lists it', async () => {
+    const user = userEvent.setup()
+    show(chartOf(onNode('dev', 'https://alice.example'), onNode('mobile', 'https://alice.example', 'dev')), 'dev', sharedBoard())
+    expect(screen.getByRole('button', { name: 'Tasks 4' })).toBeInTheDocument()
+    expect(rowsOf(section('Tasks that are in progress'))).toHaveLength(1)
+    const working = rowsOf(section('Tasks that are in progress'))[0] as HTMLElement
+    expect(within(working).getByText('Team Unit mobile')).toBeInTheDocument()
+    expect(screen.queryByText('Team Unit dev and Unit mobile')).not.toBeInTheDocument()
+    await user.click(working)
+    expect(screen.getByText('Unit dev and Unit mobile')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /‹/ }))
+    await user.click(screen.getByRole('button', { name: 'Projects 1' }))
+    expect(projectRowsShown()).toHaveLength(1)
+  })
+
+  it('opens a task an address names by any team that lists it', () => {
+    const chart = chartOf(onNode('dev', 'https://alice.example'), onNode('mobile', 'https://alice.example', 'dev'))
+    const client = createApiClient(async (request) => createTestNode({ moreOrgs: false }).handle(request))
+    window.localStorage.clear()
+    render(
+      <TabProviders client={client} locale="en">
+        <TasksView chart={chart} unit="dev" answer={sharedBoard()} opening={{ task: 'mobile/app#13', back: { label: 'Alice', go: () => undefined } }} />
+      </TabProviders>,
+    )
+    expect(screen.getByRole('button', { name: /Alice/ })).toBeInTheDocument()
+  })
+
+  it('keeps two rows when the teams run on two nodes, where the same reference can name two items', async () => {
+    const user = userEvent.setup()
+    show(chartOf(onNode('dev', 'https://alice.example'), onNode('mobile', 'https://bob.example', 'dev')), 'dev', sharedBoard())
+    await user.click(screen.getByRole('button', { name: 'Projects 2' }))
+    expect(projectRowsShown()).toHaveLength(2)
   })
 })
 

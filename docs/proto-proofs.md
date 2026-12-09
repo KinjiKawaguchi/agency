@@ -13,6 +13,7 @@ checks #1740 names, not a proof of the whole protocol:
 | --- | --- |
 | A version signed by a unit's key changes no field of the root | `a_units_key_changes_no_field_of_the_root`, and `unit_authority_is_never_root` for the authority it gets |
 | A version that does not follow the current one is refused | `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` |
+| A version of an agent's key that places a team on a node outside the org is arming (agency#3525) | `a_node_is_in_the_org_exactly_when_its_origin_is_the_origin_of_a_team_of_prev` |
 | A signature by another key than the one the check needs is refused | the two chain harnesses (the current root key, never the candidate's), `message_completion_binds_body_kind_and_key` and `completion_requires_a_valid_signature` |
 | The node a member sends to after a recovery is taken only from a finish the recovery key signed, and is the one its start named | the seven `the_root_node_…` harnesses (`root_node_after`) |
 | An envelope past its expiry is refused | `an_envelope_is_taken_exactly_within_its_life` and `an_envelope_is_expired_exactly_after_its_life` |
@@ -24,6 +25,7 @@ checks #1740 names, not a proof of the whole protocol:
 | `unit_authority_is_never_root` | Current version 1–256; whether the candidate names a unit and carries its sequence mark | A permitted unit change returns `Unit`, never `Root`, and `verify_root_successor` refuses it. Removing its unit and mark does not promote its signature to root authority. |
 | `agent_unit_authority_is_never_root` | Current version 1–256, with an agent-held delegation; whether the candidate names a unit and carries its sequence mark | A permitted version of an agent's key returns `AgentUnit`, never `Root` or `Unit`, and `verify_root_successor` refuses it. |
 | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | Current version 1–256, with an agent-held delegation; whether the check's answer for the version is arming (a person, a device or a delegation added) | `agent_unit_keys::check_unmarked` and `verify_successor` refuse the version exactly when the answer is arming, and take it otherwise (with a mark): the gate follows the answer both ways, so a gate that refuses everything fails it. |
+| `a_node_is_in_the_org_exactly_when_its_origin_is_the_origin_of_a_team_of_prev` | The org's nodes are the origins `a` and `b`; the node of a team is `a`, `b`, `c` (an origin no team of `prev` has) or `x` (no origin) | `agent_unit_keys::is_outside_the_org`, the decision `check_agent_change` makes for each team it places (a version of an agent's key that puts a team on a node outside the org is arming, agency#3525), is true exactly for `c` and `x`: a node is the org's only when its origin is the origin of a team of `prev`, and a node with no origin never is. All four are reached (`kani::cover!`). |
 | `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` | Current version 1–256; candidate version 0–65,535; correct/incorrect previous link; signature by the current or second key; candidate root key unchanged/replaced; matching/different org; the signer is the current root account | `Root` requires verification under the **current** root key, the current root account as signer, the same org, exactly the next version, and the current signed document's digest. A valid consecutive candidate is also accepted, so unconditional refusal does not satisfy the property. |
 | `chain_cannot_skip_a_version_or_signature_link_signed_by_another` | The same, with the signer not the current root account | `Root` requires verification under the **current** root key, the current root account as signer, the same org, exactly the next version, and the current signed document's digest. A valid consecutive candidate is also accepted, so unconditional refusal does not satisfy the property. |
 | `message_completion_binds_body_kind_and_key` | Two bodies (0/1); signed body chosen independently; signing and verifying key independently chosen from two opaque identities; message/envelope signature kind | `Signed::completed(Kind::Message, …)` succeeds exactly for the same body, message kind and selected key. It preserves body and signer and adds no unit authority. |
@@ -50,7 +52,20 @@ fixed. The succession family has no recovery key, pending recovery, or
 delegations in its body. Unit delegation validation is abstracted as described
 below. These bounds do not cover every possible org.
 
+### The desktop's decisions
+
+`desktop/crates/desktop-decide/src/qualify.rs` holds two harnesses of its own, run as the group `desktop-decide` (through the desktop workspace, `--manifest-path desktop/Cargo.toml`):
+
+| Property | Harness |
+| --- | --- |
+| P2: a key is accepted for signing exactly when its policy says hardware, generated there, not exportable, not archivable, and asks for presence at each use, for every policy | `qualify::proofs::a_key_is_accepted_only_when_hardware_generated_there_not_copyable_and_asking_presence` |
+| P8: the custody an approval carries is never above the one the request asked for (none asked is `file`), for every request | `qualify::proofs::an_approval_never_raises_the_custody_a_request_asked_for` |
+
+Both are over every value of their inputs (`kani::any`), with no loop and no stub: what is assumed is only the code of `qualify` and `approved_custody` as compiled.
+
 ## Assumptions and what is not proved
+
+- **The placing of teams (agency#3525).** The harness proves the decision for one node against a list of origins, with `home_node_origin` replaced by a function that reads a letter as an origin: how an origin is normalized (the host in lower case, the default port left out, nothing looser) is `home_node_origin`'s own, and its tests and the property test `which_versions_arm_is_decided_by_prev_s_team_origins_alone` (`tests/agent_unit_team_origins.rs`) cover it. Which teams are looked at (the ones new or moved, never one left on its node, and the org's nodes taken from `prev` alone) is not in the proof: the same property test draws the origins of `prev` and of the version, spellings and near misses among them, and compares the verdict with the rule, and each line of it is checked by a mutant. The walk over the teams runs on lists, which the verifier does not finish with strings and ids.
 
 Kani's stubs replace expensive dependencies, not the acceptance gates:
 
@@ -153,14 +168,14 @@ that is too low fails the harness. The bound is also about memory: at 66 the
 second harness of an agent's key needed 21 GB and a 16 GB runner was shut down
 under it; at 10 both need under 2 GB and under a minute.
 
-The proofs run as the jobs `area-proofs-kani / proto-kani (completion)`, `proto-kani (chains)`, `proto-kani (recovery-node)` and `proto-kani (recovery-node-refused)` of `pr.yml` when a change picks the `kani` area (what the
-proofs read: the protocol crate, the workspace's `Cargo.toml` and `Cargo.lock`, `.cargo/config.toml`, their groups, their workflow and the
-actions it uses) or when the pull request is a merge train (`train/...`), and `pr-result` counts them: a proof that fails stops the pull request (agency#2013). The harnesses of a group run in one `cargo kani` on parallel
+The proofs run as the jobs `area-proofs-kani / proto-kani (completion)`, `proto-kani (chains)`, `proto-kani (recovery-node)`, `proto-kani (recovery-node-refused)` and `proto-kani (desktop-decide)` of `pr.yml` when a change picks the `kani` area (what the
+proofs read: the protocol crate, the desktop's crate of decisions and the desktop workspace's manifests, the workspace's `Cargo.toml` and `Cargo.lock`, `.cargo/config.toml`, their groups, their workflow and the
+actions it uses, and a line with `#[kani::proof]` added or removed in any Rust file) or when the pull request is a merge train (`train/...`), and `pr-result` counts them: a proof that fails stops the pull request (agency#2013). The harnesses of a group run in one `cargo kani` on parallel
 threads (`-j 5`, one for each harness of the largest group): the set-up, the install of the verifier and the compile of the crate are paid once for the group, and the job
-lasts as long as its longest harness. `scripts/ci/kani-groups.json` names the harnesses of each group (each a job of the matrix of `proto-kani.yml`,
+lasts as long as its longest harness. `scripts/ci/kani-groups.json` names the crates with harnesses (each with the arguments `cargo kani` builds it with) and the harnesses of each group (each a job of the matrix of `proto-kani.yml`,
 `scripts/test/test_kani_groups.py`). Every job first runs
-`scripts/ci/kani_groups.py check`, which fails unless the groups name exactly the harnesses the crate writes, each once, so a new
-harness is added to a group in the same pull request or the proofs fail; and it fails unless the output of Kani names each
+`scripts/ci/kani_groups.py check`, which fails unless every `#[kani::proof]` the repository tracks is in a crate the file names, and each crate's groups name exactly the harnesses it writes, each once (agency#3701), so a new
+harness, or a new crate with harnesses, is added to a group in the same pull request or the proofs fail; and it fails unless the output of Kani names each
 harness of the group once as checked and says that all of them verified (`kani_groups.py verified`).
 
 Why two groups and not one: all seven harnesses in one job on a hosted 4-CPU runner took 4.8 to 5.0 minutes at the median (5.5 at the 90th percentile; the proof step 169 to 284 s),
@@ -183,16 +198,16 @@ the set-up, the install and the compile of the crate, whatever it proves (the la
 | `completion_requires_a_valid_signature` | 14 s | 5 s | 19 s |
 
 `a_units_key_changes_no_field_of_the_root` and the two expiry harnesses are not in that measurement. They are in
-`completion`, which then holds five: alone on a freccia core the first took 103 to 115 s of solver, and each expiry
+`completion`, which then holds five: alone on one core the first took 103 to 115 s of solver, and each expiry
 harness under a second, so the job is still as long as `completion_requires_a_valid_signature`.
 
 The build of the crate's dependencies under Kani (`target/kani`, one entry for each week) is kept in a cache that only a run of
 main saves (`.github/actions/cache-on-main`); a job restores it and compiles the crate itself, so that it builds only what the
 cache lacks. Main runs the proofs after every push, which saves it, and by hand
 (`gh workflow run proto-kani.yml --ref main`) to renew it, since GitHub drops an entry after seven days without a read. The
-verifier is installed in every job and not cached: in twelve runs on the thalys runners restoring its 378 MB entry took 17 to 51 s
+verifier is installed in every job and not cached: in twelve runs restoring its 378 MB entry took 17 to 51 s
 (24 s the median, 27 s the mean), against 30 to 34 s to install it, a gain too small and too uneven for an entry of that size
-in a repository's 10 GB of caches (on freccia a job installs it in 15 to 27 s, and does not restore the cache). A new version of
+in a repository's 10 GB of caches. A new version of
 the verifier is a change of `KANI_VERSION` and `KANI_TOOLCHAIN` in `proto-kani.yml` (the toolchain is the name `cargo kani setup`
 prints when it installs it).
 

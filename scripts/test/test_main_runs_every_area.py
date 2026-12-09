@@ -34,6 +34,10 @@ def triggers(document: dict) -> dict:
     return {on: None} if isinstance(on, str) else (on if isinstance(on, dict) else {name: None for name in on})
 
 
+# The areas that judge only the lines a pull request changes: a push to main has none, so main would run them to judge nothing.
+PULL_REQUEST_ONLY = {'mutation-python.yml'}
+
+
 def not_called(entry: dict, other: dict) -> set[str]:
     """What `entry` calls that `other` does not."""
     return called(entry) - called(other)
@@ -70,7 +74,10 @@ class TheChecks(unittest.TestCase):
 
 class MainRunsWhatPullRequestsRun(unittest.TestCase):
     def test_every_workflow_that_pr_yml_calls_is_called_by_main_yml(self) -> None:
-        self.assertEqual(not_called(load('pr.yml'), load('main.yml')), set(), 'an area of pull requests that the run of main does not call: a break there is red on main and nobody is told')
+        self.assertEqual(not_called(load('pr.yml'), load('main.yml')) - PULL_REQUEST_ONLY, set(), 'an area of pull requests that the run of main does not call: a break there is red on main and nobody is told')
+
+    def test_the_areas_main_leaves_out_are_ones_pr_yml_calls(self) -> None:
+        self.assertLessEqual(PULL_REQUEST_ONLY, called(load('pr.yml')))
 
     def test_main_yml_calls_each_area_and_only_the_areas_a_merge_train_may_have_passed_have_a_condition(self) -> None:
         jobs = load('main.yml')['jobs']

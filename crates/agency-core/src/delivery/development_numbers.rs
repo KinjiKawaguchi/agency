@@ -20,11 +20,9 @@ pub struct DevelopmentNumbers {
 }
 
 /// The team's numbers over the last `WINDOW_DAYS` days. `input.days` is not read: the window is the plugin's own.
+/// A team whose runtime reported no token usage (`input.cost_by_day` is `None`) has no cost per item, never 0.
 pub fn development_numbers(input: &Input) -> DevelopmentNumbers {
-    let week = Input {
-        days: WINDOW_DAYS,
-        ..*input
-    };
+    let week = input.with_days(WINDOW_DAYS);
     let summary = summary_of(&week);
     let merged = summary.merged;
     DevelopmentNumbers {

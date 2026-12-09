@@ -69,3 +69,26 @@ fn a_sheet_open_when_the_window_grows_to_the_columns_width_closes(cx: &mut TestA
     assert!(!app.shows("decide-sheet"));
     assert!(app.shows("inbox-act") && matches!(stage(&mut app), Stage::Reviewing { .. }));
 }
+
+#[gpui::test]
+fn the_held_note_wraps_inside_the_box_where_it_is_narrow(cx: &mut TestAppContext) {
+    for width in [320., 1560.] {
+        let mut app = opened_at(cx, width, 800.);
+        app.click("decide-option-1");
+        app.answer(super::decide_tests::decision("two"));
+        app.reread();
+        app.visual.run_until_parked();
+        let note = app.bounds("decide-held").expect("the held note is drawn");
+        let text = app
+            .bounds("decide-held-text")
+            .expect("its sentence is drawn");
+        assert!(
+            text.right() <= note.right(),
+            "at {width} px the sentence ends inside the note: {text:?} in {note:?}"
+        );
+        assert!(
+            text.right() <= px(width),
+            "at {width} px the sentence ends inside the window: {text:?}"
+        );
+    }
+}

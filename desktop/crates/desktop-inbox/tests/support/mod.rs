@@ -87,6 +87,9 @@ pub fn read(me: Value, teams: Vec<Value>) -> Result<InboxSnapshot> {
                     .find(|t| t["view"]["org"] == *org && t["view"]["team"] == *team)
                     .cloned()
                     .ok_or(desktop_client::Error::Transport)?,
+                ReadRoute::Conversations | ReadRoute::Conversation { .. } => {
+                    return Err(desktop_client::Error::Transport);
+                }
             };
             Ok(ReadResponse {
                 status: 200,

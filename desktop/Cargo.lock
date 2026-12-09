@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "agency-desktop"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "agency-proto",
  "anyhow",
@@ -40,6 +40,7 @@ dependencies = [
  "desktop-components",
  "desktop-decide",
  "desktop-inbox",
+ "desktop-talk",
  "desktop-words",
  "futures",
  "getrandom 0.4.3",
@@ -48,12 +49,13 @@ dependencies = [
  "log",
  "p256",
  "serde_json",
+ "sha2 0.11.3",
  "url",
 ]
 
 [[package]]
 name = "agency-proto"
-version = "0.12.0"
+version = "0.14.0"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -1542,7 +1544,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-client"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "getrandom 0.4.3",
@@ -1556,26 +1558,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "desktop-cng"
+version = "0.1.0"
+dependencies = [
+ "agency-proto",
+ "base64 0.23.1",
+ "desktop-decide",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
 name = "desktop-components"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "gpui",
 ]
 
 [[package]]
 name = "desktop-decide"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "agency-proto",
  "base64 0.23.1",
  "p256",
  "proptest",
+ "serde",
+ "serde_json",
  "sha2 0.11.3",
 ]
 
 [[package]]
 name = "desktop-inbox"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "agency-proto",
  "base64 0.23.1",
@@ -1589,8 +1603,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "desktop-talk"
+version = "0.1.0"
+dependencies = [
+ "agency-proto",
+ "desktop-client",
+ "desktop-inbox",
+ "desktop-words",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
 name = "desktop-words"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "digest"
@@ -3196,14 +3222,14 @@ checksum = "6e44b0a4eaa4c82f441d50a963f2d5f05a787240aeee097597033e72accfd22f"
 
 [[package]]
 name = "inbox-model"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "regex",
 ]
 
 [[package]]
 name = "inbox-prototype"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "desktop-components",
  "desktop-words",

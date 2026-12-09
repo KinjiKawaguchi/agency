@@ -143,12 +143,17 @@ struct UnitTasksView: View {
     private let store: TicketsStore?
     /// The org the answer is of: the node reads and decides by it.
     private let org: String
+    /// The unit whose page it is: a project's aim says "this unit" where the project's team is that unit.
+    private let unit: String
     /// The task whose detail is open, as it was last read; the one that was opened last, kept after the way back (marked in the list and the board); and the row the way back gives the screen reader's focus.
     @State private var opened: UnitTask?
     @State private var selected: String?
     @State private var focusRequest: String?
     /// Where the open detail was entered from, until its way back has been taken.
     @State private var start: TaskStart?
+    /// The project whose detail is open, as it was last read, and the one that was opened last, kept after the way back (marked in the list). A task opened from the project goes back to it.
+    @State private var openedProject: UnitProject?
+    @State private var selectedProject: String?
 
     /// - Parameters:
     ///   - shown: the list the switch starts at.
@@ -165,15 +170,18 @@ struct UnitTasksView: View {
         self.isWhole = isWhole
         self.store = store
         self.org = answer.org
+        self.unit = unit
         let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))
         self.scoped = scoped
-        items = UnitTaskItems.items(of: scoped.teams)
+        let made = UnitTaskItems.items(of: scoped.teams, nodes: UnitTaskItems.nodes(of: chart))
+        items = made
         _shown = State(initialValue: shown)
         _filters = State(initialValue: start?.filters ?? filters)
         _layout = State(initialValue: layout)
         _showDone = State(initialValue: showDone)
         _opened = State(initialValue: start?.task ?? opened)
-        _selected = State(initialValue: (start?.task ?? opened)?.key)
+        // An address names a task by the team it asks for, which may be any team that lists it: the row is the one the tab draws for it.
+        _selected = State(initialValue: (start?.task ?? opened).map { UnitTaskItems.taskKey(in: made.tasks, key: $0.key) })
         // Only a task opened from a page has a way back to it; a narrowing alone starts the tab where it is.
         _start = State(initialValue: start?.task == nil ? nil : start)
     }
@@ -183,21 +191,57 @@ struct UnitTasksView: View {
             switch opened.map(resolution) {
             case .shown(let task)?:
                 UnitTabScroll {
-                    UnitTaskDetailView(task: task, teamName: label(of: task.team), unanswered: scoped.unavailable.first { $0.team == task.team }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: close, backName: start?.backName ?? Ja.UnitTasks.Detail.back)
+                    UnitTaskDetailView(task: task, teamName: JaFormat.list(task.teams.map(label(of:))), unanswered: scoped.unavailable.first { task.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: close, backName: start?.backName ?? (openedProject == nil ? Ja.UnitTasks.Detail.back : Ja.UnitTasks.Detail.project))
                         .onChange(of: task) { _, now in opened = now }
                 }
             case .closed?:
-                listing.onAppear(perform: close)
+                projectScreen.onAppear(perform: close)
             case nil:
-                listing
+                projectScreen
             }
         }
         .environment(\.taskOpening, TaskOpening(selected: selected, focusRequest: focusRequest, open: open))
+        .environment(\.projectOpening, ProjectOpening(selected: selectedProject, open: openProject))
     }
+
+    /// The detail of the open project over the list, or the list.
+    @ViewBuilder
+    private var projectScreen: some View {
+        switch openedProject.map(projectResolution) {
+        case .shown(let project)?:
+            UnitTabScroll {
+                ProjectDetailView(
+                    project: project, tasks: items.tasks, teamName: JaFormat.list(project.teams.map(label(of:))), teamNameOf: scoped.teams.count > 1 ? { label(of: $0) } : nil,
+                    unanswered: scoped.unavailable.first { project.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) },
+                    aim: store?.aims.map { AimSource(org: org, chart: chart, store: $0, isTeamsPage: unit == project.team) }, onBack: closeProject
+                )
+                .onChange(of: project) { _, now in openedProject = now }
+            }
+        case .closed?:
+            listing.onAppear(perform: closeProject)
+        case nil:
+            listing
+        }
+    }
+
+    /// Whether the project that is open is still there: one that the whole answer for its team no longer has is gone, and one whose team did not answer stays as it was last read.
+    private func projectResolution(of project: UnitProject) -> UnitProjectDetail.Resolution {
+        let answered = project.teams.contains { team in !scoped.unavailable.contains { $0.team == team } }
+        return UnitProjectDetail.resolve(key: project.key, in: items.projects, lastRead: project, isWhole: isWhole && answered)
+    }
+
+    private func openProject(key: String) {
+        guard let project = items.projects.first(where: { $0.key == key }) else { return }
+        selectedProject = project.key
+        openedProject = project
+    }
+
+    /// The way back from a project: to the list, with the project marked.
+    private func closeProject() { openedProject = nil }
 
     /// Whether the detail that is open is still there: a task that the whole answer for its team no longer has is gone, and one whose team did not answer stays as it was last read.
     private func resolution(of task: UnitTask) -> UnitTaskDetail.Resolution {
-        let answered = !scoped.unavailable.contains { $0.team == task.team }
+        let answered = task.teams.contains { team in !scoped.unavailable.contains { $0.team == team } }
         return UnitTaskDetail.resolve(key: task.key, in: items.tasks, lastRead: task, isWhole: isWhole && answered)
     }
 

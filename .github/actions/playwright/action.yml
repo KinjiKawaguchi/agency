@@ -2,7 +2,9 @@ name: Install the Playwright browsers
 description: >-
   The browsers the end-to-end tests drive, with their system packages. The web client's dependencies are installed first. A job that wants them cached puts
   `./.github/actions/cache-on-main` for `~/.cache/ms-playwright` (key `playwright-<os>-<hash of web/package-lock.json>`) before this step: the save of a cache
-  action that another composite action calls is skipped, with no failure (agency#3454).
+  action that another composite action calls is skipped, with no failure (agency#3454). The system packages are kept in `/var/tmp/apt-debs`: a job that wants them
+  cached puts `./.github/actions/cache-on-main` for `/var/tmp/apt-debs/*.deb` before this step, so that the Ubuntu mirror, which answers some downloads in minutes, is
+  asked for the packages that changed since the cache was saved and for no others.
 
 inputs:
   browsers:
@@ -12,7 +14,14 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: ./.github/actions/apt-retries
+    - uses: ./.github/actions/apt-setup
+    # Under /var/tmp, which the sandbox user of apt can reach (the runner's home is not open to it); the files of the cache are the packages only. A restored package is used
+    # when its name, version and hash are the ones the package index lists, and any other is downloaded.
+    - name: Keep the downloaded system packages where the cache reads them
+      shell: bash
+      run: |
+        mkdir -p /var/tmp/apt-debs
+        printf 'Dir::Cache::archives "/var/tmp/apt-debs";\nAPT::Keep-Downloaded-Packages "true";\n' | sudo tee /etc/apt/apt.conf.d/81-playwright-archives
     - name: Install the browsers
       shell: bash
       working-directory: web

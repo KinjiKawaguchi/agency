@@ -1,14 +1,17 @@
 //! The app for a node the person signs in to: what the store says decides the first screen, a sign-in leads to the
 //! inbox, and a read that finds the sign-in gone leads back to the sign-in.
 use crate::{
-    inbox::{InboxView, Read, SignInGone},
+    frame::FrameView,
+    inbox::{InboxView, SignInGone},
+    reads::signed_in_reads,
     signin::{Bridge, SignInView, SignedIn},
+    talk::{Drafts, TalkView, Writes},
 };
 use desktop_client::{
-    ClientIdentity, NodeOrigin,
+    NodeOrigin,
     signin::{CredentialStore, TokenKey, TokenStore},
 };
-use desktop_inbox::{AccountKey, SignInScreen, Start, read_signed_in, start};
+use desktop_inbox::{AccountKey, SignInScreen, Start, start};
 use desktop_words::Words;
 use gpui::{AnyView, Context, FontWeight, Subscription, Task, Window, div, prelude::*};
 use gpui_component::ActiveTheme;
@@ -20,8 +23,12 @@ pub struct AppView {
     bridge: Bridge,
     store: Arc<dyn TokenStore>,
     shown: Option<AnyView>,
+    /// The words in the talk boxes, which outlive the page: a sign-in that ends builds the page again.
+    drafts: Drafts,
+    /// The account the talk boxes were last built for: another account's sign-in starts with no words in them.
+    drafts_account: Option<String>,
     task: Option<Task<()>>,
-    subscription: Option<Subscription>,
+    subscriptions: Vec<Subscription>,
 }
 
 impl AppView {
@@ -40,8 +47,10 @@ impl AppView {
             bridge,
             store: store.clone(),
             shown: None,
+            drafts: Drafts::default(),
+            drafts_account: None,
             task: None,
-            subscription: None,
+            subscriptions: Vec::new(),
         };
         // The store is asked through the bridge, which waits for the main thread: a thread of its own, not the
         // background executor, whose tasks a test runs on the main thread itself.
@@ -72,11 +81,12 @@ impl AppView {
                 self.store.clone(),
             )
         });
-        self.subscription = Some(cx.subscribe_in(
-            &view,
-            window,
-            |this, _, SignedIn(key), window, cx| this.show_inbox(key, window, cx),
-        ));
+        self.subscriptions =
+            vec![
+                cx.subscribe_in(&view, window, |this, _, SignedIn(key), window, cx| {
+                    this.show_inbox(key, window, cx)
+                }),
+            ];
         self.shown = Some(view.into());
         cx.notify();
     }
@@ -85,24 +95,39 @@ impl AppView {
         let Ok(account) = AccountKey::new(&self.origin.text(), key.account()) else {
             return self.show_sign_in(SignInScreen::StoreUnreadable, window, cx);
         };
-        let (origin, store, key) = (self.origin.clone(), self.store.clone(), key.clone());
-        let read: Read = {
-            let (origin, store, key) = (origin, store.clone(), key.clone());
-            Arc::new(move || {
-                let identity = ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?;
-                read_signed_in(&origin, store.clone(), &key, identity)
-            })
-        };
+        let reads = signed_in_reads(&self.origin, &self.store, key);
+        let key = key.clone();
         let words = self.words;
-        let view = cx.new(|cx| InboxView::signed_in(account, read, words, window, cx));
-        self.subscription =
-            Some(
-                cx.subscribe_in(&view, window, move |this, _, SignInGone, window, cx| {
-                    this.forget(key.clone());
-                    this.show_sign_in(SignInScreen::Expired, window, cx);
-                }),
-            );
-        self.shown = Some(view.into());
+        let inbox =
+            cx.new(|cx| InboxView::signed_in(account.clone(), reads.inbox, words, window, cx));
+        let on_gone = {
+            let key = key.clone();
+            move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                this.forget(key.clone());
+                this.show_sign_in(SignInScreen::Expired, window, cx);
+            }
+        };
+        if self.drafts_account.as_deref() != Some(key.account()) {
+            self.drafts = Drafts::default();
+            self.drafts_account = Some(key.account().to_owned());
+        }
+        let drafts = self.drafts.clone();
+        let talk = cx.new(|cx| {
+            TalkView::new(account, reads.talk, reads.opener, words, window, cx)
+                .with_writes(Writes::unavailable(reads.post, drafts))
+        });
+        // Either page finding the sign-in gone is the end of it for both: the next sign-in builds both again.
+        self.subscriptions = vec![
+            cx.subscribe_in(&inbox, window, {
+                let on_gone = on_gone.clone();
+                move |this, _, SignInGone, window, cx| on_gone(this, window, cx)
+            }),
+            cx.subscribe_in(&talk, window, move |this, _, SignInGone, window, cx| {
+                on_gone(this, window, cx)
+            }),
+        ];
+        let frame = cx.new(|cx| FrameView::new(inbox, talk, words, cx));
+        self.shown = Some(frame.into());
         cx.notify();
     }
 

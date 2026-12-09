@@ -1,0 +1,52 @@
+{
+  "body": {
+    "org": "acme",
+    "label": "Acme",
+    "version": 4,
+    "prev": "843a0c1fc534152cdda772f1daf0ea29e55cd8a878046d8458d346f43932b237",
+    "root": {
+      "account": "alice",
+      "publicKey": "2JBF3u1In45AiAjdrLtTBBQaXK9k382OEPuTjLtrs+s="
+    },
+    "departments": [],
+    "people": [
+      {
+        "id": "alice",
+        "label": "Alice",
+        "account": "alice",
+        "publicKey": "z+beQSZktoxKcbBEa9ZUt8AEHqKVnL4g0oTOrCqyRtc=",
+        "department": null,
+        "role": "member",
+        "devices": [
+          {
+            "id": "d-af2f80213435",
+            "label": "CLI",
+            "publicKey": "NhBkZLfrXdrTecQA43JGOWeok9/1KzPiZ68VbKacuJM=",
+            "addedAt": "2026-12-09T11:56:55Z",
+            "custody": "file"
+          }
+        ]
+      },
+      {
+        "id": "bob",
+        "label": "Bob",
+        "account": "bob",
+        "publicKey": "VEUreP3PqtHeT6gAkdv3ShDBNawmMRaKpYBw/7FawDI=",
+        "department": null,
+        "role": "member"
+      }
+    ],
+    "teams": [
+      {
+        "id": "app",
+        "label": "App",
+        "department": null,
+        "node": "http://127.0.0.1:4791"
+      }
+    ],
+    "revoked": [],
+    "at": "2026-12-09T11:56:55Z"
+  },
+  "signer": "alice",
+  "signature": "NQOcZJoxXgT/VbOAzYdEOMZ1Xj0hhkMK8+nHswodMTc5QtSzrMhenNOB7CWPhzj4I9qNkDcS2NZ5Uc9UDF0OAA=="
+}

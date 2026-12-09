@@ -64,6 +64,7 @@ fn each_node_answer_is_told_as_one_kind() {
     for (error, kind) in [
         (Error::Transport, Failure::Unreachable),
         (Error::NotAdmitted, Failure::Refused),
+        (Error::SignInNotTaken, Failure::Other),
         (Error::Rejected(400), Failure::Refused),
         (Error::Rejected(404), Failure::Refused),
         (Error::Rejected(499), Failure::Refused),
@@ -73,6 +74,7 @@ fn each_node_answer_is_told_as_one_kind() {
         (Error::InvalidResponse, Failure::Other),
         (Error::ResponseTooLarge, Failure::Other),
         (Error::InvalidPath, Failure::Other),
+        (Error::InvalidRequest, Failure::Other),
         (Error::InvalidAddress, Failure::Other),
         (Error::InvalidIdentity, Failure::Other),
         (Error::UpdateApp, Failure::UpdateApp),

@@ -22,6 +22,13 @@ use std::sync::PoisonError;
 /// a new one.
 pub const SIGN_IN_AGAIN: &str =
     "sign in again: this sign-in was made with a key the provider does not publish";
+/// The 401 for a request that carries no sign-in the node can verify. It asks for a sign-in, as `SIGN_IN_AGAIN` does,
+/// and keeps the browser's cookie: a token that fails here would fail the same way after the cookie was dropped and the
+/// edge gave it again.
+const NOT_SIGNED_IN_ACCESS: &str =
+    "sign in again: no Cloudflare Access sign-in the node can verify";
+const NOT_SIGNED_IN_OIDC: &str =
+    "sign in again: no sign-in of the node's OpenID Connect provider that the node can verify";
 /// The refusal of a sign-in the provider vouched for that names nobody the node knows: no owner, guest or claimant.
 /// What a sign-in is told while the node cannot read the records that say who may sign in.
 const NOT_READABLE: &str = "this node could not read who may sign in just now; try again";
@@ -141,14 +148,16 @@ fn refused(
             }
             (StatusCode::SERVICE_UNAVAILABLE, NO_KEYS)
         }
+        // No sign-in the node can verify (none, unreadable, expired, another audience or issuer, a signature that does
+        // not match): a sign-in to make again, never a refusal of who signed in, which only a verified sign-in gets.
         Refusal::Failed(reason) => {
             (api.log)(&format!("refused an {name} request ({reason})"));
             (
-                StatusCode::FORBIDDEN,
+                StatusCode::UNAUTHORIZED,
                 if access.provider().access_config().is_some() {
-                    "not signed in through Cloudflare Access"
+                    NOT_SIGNED_IN_ACCESS
                 } else {
-                    "not signed in through the node's OpenID Connect provider"
+                    NOT_SIGNED_IN_OIDC
                 },
             )
         }
@@ -262,15 +271,23 @@ pub(crate) fn is_owner(api: &ClientApi, identity: &Identity) -> bool {
         .is_some_and(|access| access.provider().is_owner(identity))
 }
 
-/// The 401 that asks for a new sign-in. With Access it also expires `CF_Authorization` for the public host, as a
-/// host-only cookie and as one set for the domain, so the browser's next request goes to Access's sign-in instead
-/// of carrying the same token again.
+/// The 401 that asks for a new sign-in. For a key the provider does not publish (`SIGN_IN_AGAIN`), with Access, it also
+/// expires `CF_Authorization` for the public host, as a host-only cookie and as one set for the domain, so the
+/// browser's next request goes to Access's sign-in instead of carrying the same token again.
 fn sign_in_again(api: &ClientApi, message: &str) -> Response {
-    let mut response = refuse(StatusCode::UNAUTHORIZED, message);
+    let mut response = super::json_response(
+        StatusCode::UNAUTHORIZED,
+        &agency_proto::refusal::Refusal::of(
+            StatusCode::UNAUTHORIZED.as_u16(),
+            message,
+            Some(agency_proto::refusal::RefusalCode::SignInAgain),
+        ),
+    );
     let Some(config) = api
         .access
         .as_ref()
         .and_then(|access| access.provider().access_config())
+        .filter(|_| message == SIGN_IN_AGAIN)
     else {
         return response;
     };

@@ -29,6 +29,7 @@ struct KeyProtectionWordingTests {
         #expect(Ja.Key.confirmAdd(protection) == "追加するときに Face ID かパスコードで確認します。")
         #expect(Ja.Key.resetExplain(protection) == "鍵を使えなくなったときに使います。作り直すと、このアプリをもう一度追加する必要があります。")
         #expect(Ja.Key.noKey(protection) == "このアプリでは、決定に署名する鍵を作れません。パスコードを設定してから、アプリを開き直してください。")
+        #expect(Ja.InboxItem.confirmHint(protection).hasPrefix("Face ID かパスコードで署名してから、"), "the confirmation before a decision names both")
         #expect(Ja.Key.symbol(protection) == "faceid")
     }
 
@@ -46,7 +47,7 @@ struct KeyProtectionWordingTests {
         for protection in [KeyProtection.touchID, .touchIDOrPasscode, .passcode, .touchIDOrPassword] {
             let words = [
                 Ja.Key.confirmSend(protection), Ja.Key.confirmAdd(protection), Ja.Key.resetExplain(protection), Ja.Key.noKey(protection),
-                Ja.Key.symbol(protection),
+                Ja.Key.symbol(protection), Ja.InboxItem.confirmHint(protection),
             ]
             #expect(words.allSatisfy { !$0.contains("Face ID") && $0 != "faceid" }, "\(protection)")
         }

@@ -12,7 +12,7 @@ use crate::peer_features::refusal_for_lacking;
 use crate::views::{is_addressed_to, remote_addressed_party, Reader};
 use agency_proto::about::Capability;
 use agency_proto::client::RelayedFor;
-use agency_proto::device::envelope_signer;
+use agency_proto::device::{envelope_key, envelope_signer};
 use agency_proto::org::{SignedOrg, TeamPlace};
 use agency_proto::refusal::RefusalCode;
 use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Id, Kind, OrgDefinition, Payload, Signed};
@@ -49,7 +49,15 @@ pub(crate) fn check_signed(
         );
     }
     let doc = orgs::load(node, org).map_err(|_| Error::not_found("not found"))?;
-    envelope_signer(&doc.body, signed).map_err(Error::unauthorized)?;
+    envelope_signer(&doc.body, signed).map_err(|why| {
+        // Which of the two it is, for a client: a device the definition does not list, or a signature that does not
+        // verify with the key of one it does.
+        let code = match envelope_key(&doc.body, signed) {
+            Some(_) => RefusalCode::SignatureDoesNotMatch,
+            None => RefusalCode::DeviceNotListed,
+        };
+        Error::unauthorized(why, code)
+    })?;
     let place = doc
         .body
         .team(team)

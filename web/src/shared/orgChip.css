@@ -18,3 +18,10 @@
   background: var(--accent);
   color: var(--on-accent);
 }
+
+.org-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}

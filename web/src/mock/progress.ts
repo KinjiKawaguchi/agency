@@ -1,7 +1,7 @@
 // Made-up numbers for the mock node's `GET /api/orgs/{org}/progress`: the evaluation's numbers added up by day and by team as the node does, the members' time with the
 // owner's view, and the funding of the node's own sources and of other nodes in each of the states the node gives. Every name is fictional.
 import type { OrgProgress } from '../../../bindings/OrgProgress'
-import { evaluationReport } from './evaluation.ts'
+import { costOfTeam, evaluationReport } from './evaluation.ts'
 import { fundingSources } from './fixtures.ts'
 
 const TYPES = ['feat', 'fix', 'refactor', 'docs', 'test', 'chore', 'other'] as const
@@ -25,15 +25,16 @@ function fundingOf(now: Date): OrgProgress['funding'] {
   }
 }
 
-export function progressReport(org: string, teams: readonly string[], days: number, now: Date, unavailable: string | undefined): OrgProgress {
+/** `noUsageTeams`: the teams whose runtime reports no token usage, as in the evaluation the overview adds up. */
+export function progressReport(org: string, teams: readonly string[], days: number, now: Date, unavailable: string | undefined, noUsageTeams: readonly string[] = []): OrgProgress {
   const left = unavailable
   const shown = teams.filter((team) => team !== left)
-  const evaluation = evaluationReport(org, shown, days, now, true)
+  const evaluation = evaluationReport(org, shown, days, now, true, noUsageTeams)
   const byDay = new Map<string, { merged: ReturnType<typeof emptyCounts>; reverts: number; costUsd: number }>()
   for (const team of evaluation.teams) {
     for (const day of team.byDay) {
       const one = byDay.get(day.date) ?? { merged: emptyCounts(), reverts: 0, costUsd: 0 }
-      byDay.set(day.date, { merged: added(one.merged, day.merged), reverts: one.reverts + day.reverts, costUsd: one.costUsd + day.costUsd })
+      byDay.set(day.date, { merged: added(one.merged, day.merged), reverts: one.reverts + day.reverts, costUsd: one.costUsd + (day.costUsd === undefined ? 0 /* stand-in-ok(sum): a team with no cost adds none */ : day.costUsd) })
     }
   }
   const members = evaluation.teams.flatMap((team) => (team.participants ?? []).map((one) => ({ team: team.team, name: one.name, busySeconds: one.busySeconds, waitingSeconds: one.waitingSeconds, idleSeconds: one.idleSeconds, costUsd: one.costUsd, merged: one.merged })))
@@ -41,8 +42,11 @@ export function progressReport(org: string, teams: readonly string[], days: numb
   const idle = members.reduce((sum, one) => sum + one.idleSeconds, 0)
   const merged = evaluation.teams.reduce((sum, team) => added(sum, team.summary.merged), emptyCounts())
   const reverts = evaluation.teams.reduce((sum, team) => sum + team.summary.reverts, 0)
-  const costUsd = cents(evaluation.teams.reduce((sum, team) => sum + team.byDay.reduce((total, day) => total + day.costUsd, 0), 0))
-  const count = TYPES.reduce((sum, type) => sum + merged[type], 0) + reverts
+  const teamCosts = evaluation.teams.map(costOfTeam)
+  const isCostKnown = teamCosts.some((cost) => cost !== undefined)
+  const costUsd = cents(teamCosts.reduce<number>((sum, cost) => sum + (cost ?? 0 /* stand-in-ok(sum): a team with no cost adds none */), 0))
+  const costed = evaluation.teams.filter((_, index) => teamCosts[index] !== undefined)
+  const count = costed.reduce((sum, team) => sum + TYPES.reduce((total, type) => total + team.summary.merged[type], 0) + team.summary.reverts, 0)
   const home = fundingOf(now).nodes.find((node) => node.isHome)
   return {
     org,
@@ -52,15 +56,15 @@ export function progressReport(org: string, teams: readonly string[], days: numb
     generatedAt: now.toISOString(),
     merged,
     reverts,
-    byDay: [...byDay.entries()].toSorted(([a], [b]) => a.localeCompare(b)).map(([date, one]) => ({ date, merged: one.merged, reverts: one.reverts, costUsd: cents(one.costUsd) })),
-    byTeam: evaluation.teams.map((team) => ({ team: team.team, merged: team.summary.merged, reverts: team.summary.reverts, costUsd: cents(team.byDay.reduce((sum, day) => sum + day.costUsd, 0)) })),
+    byDay: [...byDay.entries()].toSorted(([a], [b]) => a.localeCompare(b)).map(([date, one]) => ({ date, merged: one.merged, reverts: one.reverts, ...(isCostKnown ? { costUsd: cents(one.costUsd) } : {}) })),
+    byTeam: evaluation.teams.map((team, index) => ({ team: team.team, merged: team.summary.merged, reverts: team.summary.reverts, ...(teamCosts[index] === undefined ? {} : { costUsd: cents(teamCosts[index] ?? 0) }) })),
     members,
     membersBusy: members.filter((one) => one.busySeconds > 0).length,
-    costUsd,
+    ...(isCostKnown ? { costUsd } : {}),
     ratios: { ...(busy + idle === 0 ? {} : { utilization: Math.round((busy / (busy + idle)) * 1000) / 1000 }), ...(count === 0 ? {} : { costPerMergedPrUsd: cents(costUsd / count) }) },
     funding: fundingOf(now),
     thresholds: (home?.state === 'read' ? home.sources : []).map((source) => ({ source: source.id, sevenDayThreshold: 80 })),
-    unavailable: left === undefined || !teams.includes(left) ? [] : [{ team: left, reason: 'Its node did not answer.' }],
+    unavailable: left === undefined || !teams.includes(left) ? [] : [{ team: left, reason: 'Its node did not answer.', code: 'couldNotReach' }],
     weekStart: new Date(now.getTime() - ((now.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10),
     budget: { capUsd: 600, spentUsd: 412, state: 'ok' },
   }

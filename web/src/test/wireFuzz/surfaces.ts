@@ -7,7 +7,6 @@ import { budgetCalls } from '../../api/calls/budget'
 import { chartCalls } from '../../api/calls/chart'
 import { claimCalls } from '../../api/calls/claim'
 import { destinationCalls } from '../../api/calls/destinations'
-import { evaluationCalls } from '../../api/calls/evaluation'
 import { historyCalls } from '../../api/calls/history'
 import { membersCalls } from '../../api/calls/members'
 import { metricsCalls } from '../../api/calls/metrics'
@@ -91,14 +90,12 @@ export const SURFACES: readonly Surface[] = [
   },
   { name: 'progress', path: `/api/orgs/${ORG}/progress`, fixtures: [read('progress.sample.json')], run: (api) => fundingFor(api, ORG) },
   { name: 'plugins', path: '/api/plugins', fixtures: [(read('plugins.sample.json') as unknown as { list: Node }).list], run: (api) => api.calls(pluginsCalls).plugins() },
-  { name: 'unitPlugins', path: `/api/orgs/${ORG}/units/${TEAM}/plugins`, fixtures: [(read('plugins.sample.json') as unknown as { unit: Node }).unit], run: (api) => api.calls(unitPluginsCalls).unitPlugins(ORG, TEAM) },
+  { name: 'unitPlugins', path: `/api/orgs/${ORG}/units/${TEAM}/plugins`, fixtures: [(read('plugins.sample.json') as unknown as { unit: Node }).unit], run: (api) => api.calls(unitPluginsCalls).unitPlugins(ORG, TEAM, 'en') },
   { name: 'orgPlugins', path: `/api/orgs/${ORG}/plugins`, fixtures: [(read('plugins.sample.json') as unknown as { org: Node }).org], run: (api) => api.calls(unitPluginsCalls).orgPlugins(ORG) },
   { name: 'vapidKey', path: '/api/push/vapid', fixtures: [read('client/push-vapid.json')], run: (api) => api.vapidKey() },
   { name: 'pushSubscriptions', path: '/api/push/subscriptions', fixtures: [read('client/push-subscription-list.json')], run: (api) => api.calls(destinationCalls).pushSubscriptions() },
   { name: 'pushTokens', path: '/api/push/tokens', fixtures: [read('client/push-token-list.json')], run: (api) => api.calls(destinationCalls).pushTokens() },
   { name: 'activity', path: `/api/orgs/${ORG}/teams/${TEAM}/activity`, fixtures: [read('client/activity.json'), read('activity.sample.json')], run: (api) => api.calls(activityCalls).activity(ORG, TEAM, '2026-11-23T00:00:00Z') },
-  { name: 'evaluation', path: `/api/orgs/${ORG}/evaluation`, fixtures: [read('client/evaluation.json'), read('evaluation.sample.json')], run: (api) => api.calls(evaluationCalls).evaluation(ORG, 30) },
-  { name: 'effort', path: `/api/orgs/${ORG}/effort`, fixtures: [read('effort.sample.json')], run: (api) => api.calls(evaluationCalls).effort(ORG, 30) },
   { name: 'orgHistory', path: `/api/orgs/${ORG}/history`, fixtures: [read('history.sample.json')], run: (api) => api.calls(historyCalls).orgHistory(ORG, {}) },
   { name: 'orgMembers', path: `/api/orgs/${ORG}/members`, fixtures: [read('client/org-members.json'), read('client/org-members-in-units.json')], run: (api) => api.calls(membersCalls).orgMembers(ORG) },
   { name: 'outcomes', path: `/api/orgs/${ORG}/outcomes`, fixtures: [read('outcomes.sample.json')], run: (api) => api.calls(outcomesCalls).outcomes(ORG, 30) },

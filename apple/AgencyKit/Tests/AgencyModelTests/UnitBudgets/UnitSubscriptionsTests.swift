@@ -16,8 +16,10 @@ struct UnitSubscriptionsTests {
         ChartUnit(id: "lab", label: "Lab", team: ChartTeam(node: "https://d.example"), holds: ChartHolds(people: 0, agents: 0)),
     ])
 
-    private func window(_ used: Int, resetsInHours: Double, length: Int = 168, name: String = "sevenDay") -> String {
-        #"{"name":"\#(name)","lengthHours":\#(length),"utilization":\#(used),"resetsAt":"\#(Timestamp.string(from: now.addingTimeInterval(resetsInHours * 3600)))"}"#
+    /// A window as the node answers it; `forecast` is the member the node gave (none: an earlier release, which leaves it out).
+    private func window(_ used: Int, resetsInHours: Double, length: Int = 168, name: String = "sevenDay", forecast: String? = nil) -> String {
+        let member = forecast.map { #","forecast":\#($0)"# } ?? ""
+        return #"{"name":"\#(name)","lengthHours":\#(length),"utilization":\#(used),"resetsAt":"\#(Timestamp.string(from: now.addingTimeInterval(resetsInHours * 3600)))"\#(member)}"#
     }
 
     private func source(_ id: String, kind: String = "subscription", windows: [String] = [], same: String = "[]") -> String {
@@ -75,7 +77,7 @@ struct UnitSubscriptionsTests {
     @Test("a window used exactly to the line to watch is not past it")
     func atTheLine() throws {
         let answer = try funding(
-            [node("https://home.example", home: true, read([source("s", windows: [window(50, resetsInHours: 84)])]))], thresholds: #"[{"source":"s","sevenDayThreshold":50}]"#
+            [node("https://home.example", home: true, read([source("s", windows: [window(50, resetsInHours: 84, forecast: #"{"projectedAtReset":100,"hasPace":true,"status":"onPace"}"#)])]))], thresholds: #"[{"source":"s","sevenDayThreshold":50}]"#
         )
         #expect(try card(answer).window?.pace == .expected(percent: 100))
     }
@@ -128,20 +130,25 @@ struct UnitSubscriptionsTests {
 
     @Test("the pace says one fact: past the line, when it is reached, when the limit is, what the reset brings, no pace yet, or nothing for a full window")
     func pace() throws {
-        func pace(_ used: Int, hours: Double, threshold: Int? = nil) throws -> SubscriptionCard.Pace? {
+        func pace(_ used: Int, hours: Double, threshold: Int? = nil, forecast: String?) throws -> SubscriptionCard.Pace? {
             let thresholds = threshold.map { #"[{"source":"s","sevenDayThreshold":\#($0)}]"# } ?? "[]"
-            return try card(funding([node("https://home.example", home: true, read([source("s", windows: [window(used, resetsInHours: hours)])]))], thresholds: thresholds)).window?.pace
+            return try card(funding([node("https://home.example", home: true, read([source("s", windows: [window(used, resetsInHours: hours, forecast: forecast)])]))], thresholds: thresholds)).window?.pace
         }
-        // 84 hours in: half the week. 40 % used is 80 % at the reset.
-        #expect(try pace(40, hours: 84) == .expected(percent: 80))
-        #expect(try pace(90, hours: 84, threshold: 50) == .over(threshold: 50))
-        guard case .reachesThreshold(let percent, let at)? = try pace(40, hours: 84, threshold: 60) else { Issue.record("no threshold time"); return }
+        // 84 hours in: half the week. The node says 40 % used is 80 % at the reset.
+        let onPace = #"{"projectedAtReset":80,"hasPace":true,"status":"onPace"}"#
+        #expect(try pace(40, hours: 84, forecast: onPace) == .expected(percent: 80))
+        #expect(try pace(90, hours: 84, threshold: 50, forecast: #"{"projectedAtReset":180,"hasPace":true,"status":"willRunOut"}"#) == .over(threshold: 50))
+        guard case .reachesThreshold(let percent, let at)? = try pace(40, hours: 84, threshold: 60, forecast: onPace) else { Issue.record("no threshold time"); return }
         #expect(percent == 60 && at == now.addingTimeInterval(42 * 3600))
-        guard case .reachesLimit(let hit)? = try pace(60, hours: 84) else { Issue.record("no limit time"); return }
+        let runsOut = #"{"projectedAtReset":120,"fullAt":"\#(Timestamp.string(from: now.addingTimeInterval(56 * 3600)))","hasPace":true,"status":"willRunOut"}"#
+        guard case .reachesLimit(let hit)? = try pace(60, hours: 84, forecast: runsOut) else { Issue.record("no limit time"); return }
         #expect(hit == now.addingTimeInterval(56 * 3600))
-        #expect(try pace(100, hours: 84) == SubscriptionCard.Pace.none)
-        #expect(try pace(0, hours: 84) == .noPace)
-        #expect(try pace(5, hours: 167.9) == .noPace)
+        #expect(try pace(100, hours: 84, forecast: #"{"projectedAtReset":100,"hasPace":true,"status":"willRunOut"}"#) == SubscriptionCard.Pace.none)
+        #expect(try pace(0, hours: 84, forecast: #"{"projectedAtReset":0,"hasPace":false,"status":"onPace"}"#) == .noPace)
+        #expect(try pace(5, hours: 167.9, forecast: #"{"projectedAtReset":5,"hasPace":false,"status":"onPace"}"#) == .noPace)
+        // The node did not say whether there is a pace: the card says neither. A node that gave no forecast at all leaves the pace out.
+        #expect(try pace(40, hours: 84, forecast: #"{"projectedAtReset":80,"status":"onPace"}"#) == SubscriptionCard.Pace.none)
+        #expect(try pace(40, hours: 84, forecast: nil) == nil)
     }
 
     @Test("a reading from before the reset says nothing of the window now")

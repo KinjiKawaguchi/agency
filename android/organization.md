@@ -21,8 +21,12 @@ and the node's references; it does not infer membership, permissions or totals.
 Missing optional values stay absent. Malformed tree fields or unresolved references
 reject the entire chart. Counts must be exact nonnegative signed 64-bit integers;
 version and shape must be positive. Display labels use the shared printable-label
-boundary. Unknown fields are ignored. Goals, KPI data, unit tabs, screen loading
-states and navigation belong to their own slices.
+boundary. Unknown fields are ignored. The chart also carries the KPIs that a target
+names (`kpis`) and each unit's own targets (`units[].targets`): a target is a decimal text in
+its one form and a real calendar day, it names a KPI the chart lists, and a unit has one per
+KPI, or the whole chart is rejected. Both are absent when there is none, and a node older
+than the fields says none. The KPIs' numbers are not in the chart. KPI numbers, unit tabs, screen
+loading states and navigation belong to their own slices.
 
 ## Organization tree pane
 
@@ -174,3 +178,161 @@ the first answer the project names wait above a bar's place; a failed first read
 offers to read again, and is not read again until asked. A later failure keeps the bars the node
 gave. A project of a team the node could not read says so instead of a bar, and the cut note
 appears only when a cut team is one of the unit's.
+
+## Goal tab
+
+A unit page's 目標 tab (the web's Targets tab) draws the targets the chart carries, so it needs no
+read of its own: it has no loading place and no failure, and it is a tab of every unit page. For
+each KPI that the unit or a unit above it has a target for, in the order the chart lists the KPIs,
+a card gives the KPI's label, the unit's own target (the value in the KPI's unit and the deadline
+as a day with its year) or that it has none, and, as a reference, the nearest target for that KPI
+among the units above, with that unit's name. A unit does not inherit a target: a KPI that only a
+unit above states a target for is listed with none of its own. A unit with no target of its own and
+none above says it has none.
+
+A value is written as the web writes it: money in its own currency with that currency's decimals
+and never converted, a percent as a number of percent (41.5 is 41.5%, and 120 or -3 are shown as
+they are), a ratio as a multiple, seconds as a span, and a count, or a unit this app does not know,
+as a plain number. A currency code that is not one is shown as a plain number with the code beside it.
+
+Not drawn yet: the rules that a unit's plugins keep, and the owner's buttons that set or take out a
+target. The words are the web's (`unitGoal`), read by `android/tools/org-words.mjs`.
+
+## Outcomes reads
+
+`Organizations.outcomes` reads the org's KPI numbers (`GET /api/orgs/<org>/outcomes?days=<days>`,
+docs/protocol.md "Outcomes"), for 1 to 90 days. They are the owner's alone and stay on the owner's
+node, so no capability is asked for: the node answers 403 (not the owner) or 404 (not the org's) and
+the read says `Denied`, which is not asked again for that org in the session. A guest, an org of no
+account and a days count outside 1 to 90 are not sent. The answer is checked whole as the web's
+`readOutcomes` does: a number that is not a finite number, a list that is not a list, a day that is
+not a day of the calendar, an answer for another org, or a KPI with no id or label refuses it; a
+unit or a `goodWhen` the app does not know is kept as unknown, and a key that is null is absent.
+Nothing is filled in: a day with no number stays a gap, never 0. `AdmittedOutcomes` puts it under
+the same boundary as the other organization reads (`spec/android-organization-reads`).
+
+## Results tab
+
+A unit page's 成果 tab (the web's Results tab) draws the org's KPI numbers: they are the org's, and a
+unit does not filter them. The tab is there from the start of the page and goes when the node
+refuses the numbers (403, 404) or there is no source; a read that is still going or failed keeps it,
+with bars in the place of the numbers while it goes, and the failure with a retry. The numbers are read when the
+page starts and again each time the app comes to the front, not polled.
+
+Each KPI has a card: its label, which way is better when the node says so, its latest number in the
+KPI's unit with its day, how it moved from the baseline (the number before the period) as the web
+words it (rose or fell by a change in the unit, better or worse by `goodWhen`, or unchanged; a change
+that is written as 0 in the unit is no movement), and its trend over the days of the period: a line
+with a zero floor, a gap for a day with no number, a marker on each day that has a number (the last one larger), and the number of a
+day read out by touching or dragging over the plot. A KPI with a number below zero is listed instead
+of drawn, as on the web. A KPI with no number says so, with its last baseline when it has one, and an
+org with no KPI says that. The words are the web's (`unitResults`, `outcomes`).
+
+Not drawn: the outlook to the deadline that the mock shows. The web has neither it nor its words.
+The figures are written as the targets' are, so a KPI's currency is its own in every language; a
+change in a percent KPI is in points, the word of the language the app is in.
+
+## Member page
+
+A person's or an agent's page (the web's `PersonPage`) opens from the unit page: from an agent's row
+on the 状態 tab and from the unit's head line. It has a way back to the unit it was opened from
+(the web's `‹ unit`), and a member the chart does not have says so. It says the kind (a person or an
+agent), the units they are in (their own, which is the main one when they are in more than one, and
+every unit they head, with 兼務 for the others and 責任者 for a head; each opens that unit's page),
+and what the protocol lets them do today, from the chart alone: an agent decides nothing, signs
+nothing (it holds no key) and reads its own team; a person decides the requests addressed to them,
+and the viewer's own page adds the org changes of the root key where the viewer's node holds it
+(`isRoot` of the org in `/api/me`; a node that does not say it is not taken to hold it). Nothing in
+the permissions is a setting. The words are the web's (`unitPerson`).
+
+What an agent is doing now (the web's 「いまやっていること」): the state its team gives, as the kind line says it (a state is
+drawn only when the team knows it, with since when unless the agent is not running), the team's one line about it, and its recent
+activity: the messages it sent or was sent and what was added for it, under the name its team gives it (`AgentState.name`,
+which the node joins through `agentParties`, never a match on labels), in the last 6 hours, newest first, at most 8. The
+reads are the unit page's own, taken from the same `UnitPageReads.states`: the agent's team (`ChartMember.team`) is read every 10
+seconds while the page is shown, and its activity from 6 hours back, and none of it runs while the app is in the background.
+A team that has not answered shows a bar, never "nothing happened"; a team that cannot be read says so, for its state and for
+its activity; a team that does not name the agent gives no state and no claim of an empty feed. The words are the web's (`unitPerson`).
+
+A person's page says the same of a person, from the team of the person's unit (`ChartMember.team`): `UnitStates.people` reads the same
+view as `agents` and joins a participant to a person only through the node's `personParties`, by exact name (a label, a lookalike name or a
+participant called like a person is never matched). The one exception is the viewer: the team addresses them by a name of its own (`viewer` of
+the answer), and that participant is the viewer's person when no entry names that participant and none names the viewer's person by another
+participant; an answer with no `viewer`, or a read with no viewer person, has no exception. The viewer's own page says 「いまやっていること」 in the
+second person. `personParties` and `viewer` are the node's word for a team it owns and the team node's word for a team on another node (the home
+node filters `personParties` to persons the definition places in the team's unit, and does not filter `viewer`): the page shows what the team's
+node says, not a fact the home node checked. A page of a person no team names says that the state is shown only when the team gives it, and a person under no
+team reads nothing.
+
+The tasks a member holds (the web's `HeldTasks`) come from the tickets of the org, the owner's alone (`UnitPageReads.tasks`, the read the
+タスク tab uses; no new read): a task is the member's when its assignee is exactly the name their team gives them (`AgentState.name`, the node's join),
+in that team's board and no other, so a name that differs in case or in a space is another name and the same name in another team is another member.
+They are listed by project (in the order the node gave them, the tasks in no project last) in the states In progress, Waiting for release and Next, with the
+count of the backlog as one line. A task and that line open the team's page on its タスク tab narrowed to that name. Where the node does not give the
+tickets there is no section at all; until the tickets and the team are read there is a bar; a member no team names is said to have no tasks found, and a team
+that could not be read, or whose board the tickets lack, is not said to hold nothing. The page knows one team of the member (`ChartMember.team`), so
+what the web shows for a member named in several teams is the one team's here.
+
+The viewer's own page also says what waits for their answer (the web's `WaitingOnYou`, 「あなた宛てのリクエスト」): `UnitStates.waiting` reads a
+team's view, the same route as `agents`, and counts the requests the node lists as the viewer's to decide (`mine`) whose turn is the viewer's, the set the
+inbox lists. The page asks each team of the org that has a node once when it opens and every 30 seconds while it is shown (four at a time, none in
+the background), and says the count by team. A team that could not be read is named and what was read is said by team, never as a total; none is
+said only once every team has answered. The view of the member's own team is also read by the state of the member (every 10 seconds); sharing one read of a
+team's view across the pages is #3746. There is no link to the inbox yet: the shell gives the organization screen no way to open it.
+
+Not here yet: the moves of those tasks and the pull requests of the member in the recent activity, the request that holds a member up on another
+member's page, and a row of a member in the tree.
+
+## Plugin reads and panels
+
+`UnitPageReads.plugins` reads `GET /api/orgs/{org}/units/{unit}/plugins?lang=` through the admission, as the other owner-only reads. `lang` is `ja` or `en` (what the screen
+speaks): a plugin built into the node words its parts for it, and any other word is refused before the network. A viewer who is not the owner (403) ends the asks for that
+org for the session; a 404 (a node without plugins, or a unit its definition does not have) is the answer for that unit only; both hide the panels. A guest, or an org
+the account does not list, is not asked.
+
+The reader keeps what a screen draws and checks the rest: the org and unit are the ones asked, a plugin and a rule appear once, every text a plugin wrote is made printable,
+and a state word this client does not know is a panel that cannot be read and a rule that is not known, never the good one. Only a current answer's parts are kept (the
+same catalog as an explanation, at most 20 and 30,000 characters, without `mock`); parts that do not parse make that panel one that cannot be read and leave the
+others. A text's `tone` and the `tones` of a table's cells are read for these parts only.
+
+The 状態 tab draws, under the agents and the flow, one panel for each plugin, nearest attachment first: its name, 「プラグイン」, what it reads and how often, and for one
+attached above the unit where it is attached; the rules it keeps in one line; and its body (the parts of a current answer, drawn as text with no link, `warn` amber and bold
+and `good` green; a bar while the first read has not ended; "cannot be read" for any other state, a last good answer included). Nothing is drawn while the read is asked or for
+a viewer who has none, as on the web; a read that failed says it cannot be read, and an answer that cannot be refreshed is replaced by that. The page asks when the tab is
+shown and every 30 seconds while it is (the web's query polls every 30 seconds, `POLL_MS`), never in the background, and not again once the node says the sign-in
+ended.
+
+Not here yet: the plugin's own typed settings, the rules on the 目標 tab and the mark in the tree.
+
+### Adding, setting and detaching a plugin
+
+The owner has 「＋ プラグインを足す」 under the panels (the plugins the node lists that are on and need no typed setting, `GET /api/plugins`; one attached to the unit already cannot be
+chosen), and on a panel attached to the unit itself 「設定」 (how often it is read, one hour or one day or the current value, and whether a broken rule marks the unit in the tree) and
+「外す」. A panel attached above, and one whose attachment the node did not give back whole (`onBroken`, `limits` and `settings`), has neither.
+
+These are the first PUT and DELETE of the Android client: `PUT|DELETE /api/orgs/{org}/units/{unit}/plugins/{plugin}`, plain writes of the account session (the write token of
+`/api/session`, asked for again once for the node's own refusal of a stale one, and for no other 403), not signed envelopes. The transport sends a PUT or a DELETE to that one path
+form only (three ids that are path parts, no query, no extra segment, no escape), a PUT with a body and a DELETE with none, to the admitted origin, and follows no redirect: a 3xx is the
+sign-in ending. A PUT attaches again, so what it does not send goes back to its default: an add sends `{}` and only for a plugin that is not attached to the unit, by the panels shown, by
+the panels read again just before sending and by the node's list; a save sends the interval and the mark with the rest of the attachment exactly as the panel gave it, and only if a read
+just before sending still has all of that as the sheet was opened on it. A write is one at a time, and a write whose answer did not come (a cut connection, a timeout, an admission that
+changed while it was out, a 5xx, a DELETE answered by anything but 204) is said to be not known, never failed and never done, and the panels are read again at once. A failure says the
+screen's sentence and then, in the web's words, what the node answered; the node's reason is quoted with its quotation marks taken out and cut at 200 characters.
+
+## Rules to keep and the mark in the tree
+
+The 目標 tab, under the unit's targets, has 「守る決まり」: the rules of the unit's plugin panels (the nearest attachment first, each plugin's rules as it lists them), each with its label,
+its plugin, where the plugin is attached when that is above the unit, the figures the node gave (「いま」 for the measure, 「上限」 for the limit, and that there is no limit for a rule that is
+off), where it stands as the node says (kept, not kept, no limit set, not read: a word this client does not know is not read, never kept), and for a broken rule the first names that break it
+with how many there are in all. The page reads the same panels as the 状態 tab (when either tab is shown, every 30 seconds, never in the background); nothing is drawn while they are asked, for a
+viewer who has none or when the read failed. A figure is the node's decimal text in its unit and is never turned into another number, except that a span of 60 seconds or more is written in the unit
+that reads best. A rule whose figures are not decimals, or whose names are more than ten or more than the count says, makes its panel one that cannot be read; the names are printable. A rule that is
+not kept has a thin amber rule at its left and its word, so that it is not told by colour alone. What a save of a plugin's attachment sends back is the panel's `limits` (the owner's own caps) and never a
+rule's `limit` (the one in force, a plugin's default included).
+
+The org tree has an amber 「!」 beside a unit that has a rule that is not kept when the node says to mark it: `GET /api/orgs/{org}/plugins` (`UnitPageReads.marks`, through the admission, the owner's
+alone), whose `marked` is the one thing that marks a unit: a count of broken rules marks nothing, and any word of `marked` but `true` is not a mark. The tree reads each org when it is shown and every 30
+seconds while it is (never in the background). Marks are kept for the org they were read for, so the same unit id in another org is another unit; a later failure, refusal or end of the sign-in clears the
+marks (an old 「!」 is never left as the current state); a refusal (403, 404) stops that org only and the end of the sign-in stops every org for good; an answer with more than 100 attachments is not an
+answer and none of it marks a unit; and what is read under a source that was replaced is never shown. Nothing opens from the mark.
+

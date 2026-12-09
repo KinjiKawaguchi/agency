@@ -108,6 +108,29 @@ pub struct Term {
     pub meaning: String,
 }
 
+/// How a client draws a text part or a table cell: one of two words the node checks, never a colour and never a word of
+/// a plugin's. A client draws nothing special for a part that has none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Tone {
+    /// What is kept, or well.
+    Good,
+    /// What needs the owner's eye.
+    Warn,
+}
+
+/// The tone of one cell of a table part's rows (the header is never toned): `row` counts the rows from 0, `column` the
+/// columns from 0, the first included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CellTone {
+    pub row: u32,
+    pub column: u32,
+    pub tone: Tone,
+}
+
 /// One part of an explanation, by `type`. Texts are plain: a client draws them as text, never as markup. The one
 /// exception is a mock's `html`, which a client draws only in the sandbox of "Mocks" in protocol.md.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -119,6 +142,9 @@ pub enum Part {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         title: Option<String>,
         text: String,
+        /// Only a plugin's panel sets it ("Plugins" in docs/protocol.md); a request's explanation has none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tone: Option<Tone>,
     },
     /// Numbers that change: a row says what changes, from what and to what.
     Delta {
@@ -136,6 +162,9 @@ pub enum Part {
         rows: Vec<Vec<String>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         recommended: Option<u32>,
+        /// The tones of cells, at most one for a cell. Only a plugin's panel sets it; a request's explanation has none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tones: Option<Vec<CellTone>>,
     },
     /// Values to compare by length. A value is `value` divided by 10 to the power of `decimals`, so that it is
     /// an integer on the wire. `max` is the value that fills a bar (the largest value when absent).
@@ -417,6 +446,9 @@ impl Explanation {
         }
         at_most("an explanation's parts", &self.parts, limits::PARTS)?;
         self.parts.iter().try_for_each(Part::check_limits)?;
+        if self.parts.iter().any(Part::has_tone) {
+            return Err("a request's explanation has no tone: only a plugin's panel does".into());
+        }
         self.check_mocks()?;
         let whole = crate::canonical::canonical_of(&self.with_empty_pages())
             .map_err(|error| format!("an explanation does not encode: {error}"))?;
@@ -486,7 +518,7 @@ impl Part {
     /// Checks the part against `limits`, and says what is over.
     pub(crate) fn check_limits(&self) -> Result<(), String> {
         match self {
-            Part::Text { title, text } => {
+            Part::Text { title, text, .. } => {
                 check_title(title)?;
                 paragraph("a text part", text, limits::TEXT)
             }
@@ -505,7 +537,8 @@ impl Part {
                 columns,
                 rows,
                 recommended,
-            } => check_table(title, columns, rows, *recommended),
+                tones,
+            } => check_table(title, columns, rows, *recommended, tones.as_deref()),
             Part::Bars {
                 title,
                 items,
@@ -531,6 +564,17 @@ impl Part {
     }
 }
 
+impl Part {
+    /// Whether the part carries a tone (a text part's, or any cell's of a table).
+    pub fn has_tone(&self) -> bool {
+        match self {
+            Part::Text { tone, .. } => tone.is_some(),
+            Part::Table { tones, .. } => tones.as_ref().is_some_and(|tones| !tones.is_empty()),
+            _ => false,
+        }
+    }
+}
+
 fn check_title(title: &Option<String>) -> Result<(), String> {
     title
         .as_deref()
@@ -542,6 +586,7 @@ fn check_table(
     columns: &[String],
     rows: &[Vec<String>],
     recommended: Option<u32>,
+    tones: Option<&[CellTone]>,
 ) -> Result<(), String> {
     check_title(title)?;
     at_most("a table's columns", columns, limits::TABLE_COLUMNS)?;
@@ -557,6 +602,20 @@ fn check_table(
     }
     if recommended.is_some_and(|index| index == 0 || index as usize >= columns.len()) {
         return Err("a table's recommended column is not one of its option columns".into());
+    }
+    check_tones(rows.len(), columns.len(), tones.unwrap_or_default())
+}
+
+/// Each tone names a cell of the table, and a cell has at most one.
+fn check_tones(rows: usize, columns: usize, tones: &[CellTone]) -> Result<(), String> {
+    let mut seen = std::collections::HashSet::new();
+    for one in tones {
+        if one.row as usize >= rows || one.column as usize >= columns {
+            return Err("a table's tone is not of a cell of the table".into());
+        }
+        if !seen.insert((one.row, one.column)) {
+            return Err("a table's cell has two tones".into());
+        }
     }
     Ok(())
 }

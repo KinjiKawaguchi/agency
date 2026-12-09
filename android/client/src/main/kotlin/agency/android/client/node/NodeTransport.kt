@@ -7,20 +7,40 @@ import java.net.URL
 
 /** `retryAfterSeconds`: the wait the node asked for in its `Retry-After` header, when it gave whole seconds (at most an hour of it). */
 internal data class NodeResponse(val status: Int, val body: String, val retryAfterSeconds: Long? = null)
+internal enum class HttpMethod { GET, POST, PUT, DELETE }
+
 internal fun interface NodeTransport {
+    /** A GET (no body) or a POST (a body). */
     fun exchange(path: String, headers: Map<String, String>, body: String?): NodeResponse
+
+    /**
+     * A request with a method of its own. PUT and DELETE are sent for the plugin paths only (`isPluginWritePath`), a DELETE with no body and a PUT with one; a transport that does not
+     * send them refuses before anything is sent.
+     */
+    fun send(method: HttpMethod, path: String, headers: Map<String, String>, body: String?): NodeResponse = when (method) {
+        HttpMethod.GET, HttpMethod.POST -> exchange(path, headers, body)
+        HttpMethod.PUT, HttpMethod.DELETE -> throw NodeFailure(Failure.REJECTED)
+    }
 }
 
 /** Blocking I/O for the app's I/O dispatcher. Redirects are refused. */
 internal class HttpNodeTransport(private val address: NodeAddress) : NodeTransport {
-    override fun exchange(path: String, headers: Map<String, String>, body: String?): NodeResponse {
+    override fun exchange(path: String, headers: Map<String, String>, body: String?): NodeResponse =
+        send(if (body == null) HttpMethod.GET else HttpMethod.POST, path, headers, body)
+
+    override fun send(method: HttpMethod, path: String, headers: Map<String, String>, body: String?): NodeResponse {
+        // Checked before a connection is opened: nothing of a PUT or a DELETE is sent for a path that is not a plugin's, and the origin is never the path's to name.
+        if (method == HttpMethod.PUT || method == HttpMethod.DELETE) {
+            requireNode(isPluginWritePath(path) && (method == HttpMethod.PUT) == (body != null), Failure.INVALID_INPUT)
+        }
+        requireNode(path.startsWith("/") && !path.startsWith("//"), Failure.INVALID_INPUT)
         val connection = URL(address.origin + path).openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.useCaches = false
             connection.connectTimeout = 10_000
             connection.readTimeout = 10_000
-            connection.requestMethod = if (body == null) "GET" else "POST"
+            connection.requestMethod = method.name
             headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
             connection.setRequestProperty("Accept", "application/json")
             if (body != null) write(connection, body)

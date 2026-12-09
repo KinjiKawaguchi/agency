@@ -9,6 +9,7 @@ extension Ja {
         public static let security = "セキュリティ"
         public static let connections = "つながり"
         public static let notifications = "通知"
+        public static let organization = "組織"
         public static let display = "表示"
         public static let input = "入力"
 
@@ -19,6 +20,9 @@ extension Ja {
             case .confirm: Ja.InboxItem.confirmRow
             case .node: "ホームノード"
             case .speed: "ノードの応答速度"
+            case .members: "組織のメンバー"
+            case .history: "組織の変更履歴"
+            case .plugins: "プラグイン"
             case .notice: "通知とウィジェット"
             case .voice: "声で入力"
             }
@@ -31,6 +35,9 @@ extension Ja {
             case .confirm: "決定に署名する前に、確認の画面を出すかどうかです。"
             case .node: "あなた専用の窓口です。チームとのやりとりは、すべてここを通ります。"
             case .speed: "ノードが測った速さと、この画面が測った速さです。"
+            case .members: "あなたが組織の鍵を持つ組織に、だれがいるかを見ます。読むだけです。"
+            case .history: "ノードが保管している組織の版を、新しい順に見ます。いつ、何を変えたかです。読むだけです。"
+            case .plugins: "このノードで動かせるプラグインです。入れたものだけが動き、単位に付けられます。外しても、付けた単位と設定は残ります。"
             case .notice: "あなたを待っているリクエストを、知らせる方法です。"
             case .voice: "話した言葉を、入力欄に文字で書き込みます。送るまで、何も送られません。"
             }
@@ -47,7 +54,7 @@ extension Ja {
         // The confirmation's screen
         public static let confirmSwitch = "決める前に、確認の画面を出す"
         public static let confirmShown = "「決める」を押すと、確認の画面が出ます。"
-        public static let confirmHidden = "「決める」を押した瞬間に、署名して送ります。"
+        public static let confirmHidden = "「決める」を押した瞬間に、署名して送ります。ただし、書き直された説明を読んだあとは、この設定にかかわらず確認が出ます。"
         public static let confirmHint = "署名のあとは取り消せません。インボックスで確認の画面の「次回から表示しない」を入れると、ここがオフになります。"
     }
 }

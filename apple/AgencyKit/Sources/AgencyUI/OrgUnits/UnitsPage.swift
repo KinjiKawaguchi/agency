@@ -65,6 +65,8 @@ struct UnitsPage: View {
     private var tickets: TicketsStore { unitPage.tickets }
     private var outcomes: OutcomesStore? { unitPage.outcomes }
     private var budgets: UnitBudgetKit? { unitPage.budgets }
+    private var plugins: UnitPluginsStore? { unitPage.plugins }
+    private var activity: ActivityStreamStore? { unitPage.activity }
 
     /// What the tasks tab of a team opens on when it is entered from a member's page.
     private struct HeldStart: Equatable {
@@ -150,7 +152,7 @@ struct UnitsPage: View {
             Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count)).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
             split(
                 UnitTreeView(
-                    tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org),
+                    tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org), isMarked: { plugins?.isMarked($0, in: org) == true },
                     onSelect: { choose($0) },
                     onToggleFold: { toggle($0, in: org) },
                     onShowMore: { more($0, in: org) },
@@ -175,6 +177,13 @@ struct UnitsPage: View {
         }
         // Whether the 予算 tab is offered is known only after the node has answered for this org.
         .task(id: org) { await budgets?.budgets.refresh(org: org) }
+        // The units the tree marks with "!" are the node's word, read again while the tree is shown.
+        .task(id: org) {
+            while !Task.isCancelled {
+                await plugins?.refresh(org: org)
+                try? await Task.sleep(for: .seconds(Ja.Loading.pollSeconds))
+            }
+        }
         // Another org's tree is not this one's: the chosen unit is only chosen where it is.
         .onChange(of: org) { _, now in
             opened = nil
@@ -230,7 +239,8 @@ struct UnitsPage: View {
             if let unit {
                 let teams = UnitSubtree.teamsUnder(unit.id, org: org, in: tree)
                 UnitStateTab(
-                    participants: UnitParticipants.make(teams: teams) { store.teamRead(org: $0.org, team: $0.team) }, talk: talk, onOpenTeamDesk: onOpenTeamDesk,
+                    participants: UnitParticipants.make(teams: teams) { store.teamRead(org: $0.org, team: $0.team) }, plugins: pluginsScope(org: org, unit: unit.id, tree: tree),
+                    talk: talk, onOpenTeamDesk: onOpenTeamDesk,
                     onTryAgain: { Task { await store.refresh() } }
                 )
             }
@@ -246,8 +256,13 @@ struct UnitsPage: View {
                 )
             }
         case .goal:
-            if let unit { UnitGoalTab(chart: chart, unit: unit.id, course: outcomes?.goalCourse(of: org) ?? .none, store: outcomes, org: org) }
+            if let unit { UnitGoalTab(chart: chart, unit: unit.id, course: outcomes?.goalCourse(of: org) ?? .none, store: outcomes, org: org, plugins: pluginsScope(org: org, unit: unit.id, tree: tree)) }
         }
+    }
+
+    /// The plugins of a unit, with the names of the org's units for where one is attached.
+    private func pluginsScope(org: String, unit: String, tree: UnitTree) -> PluginsScope? {
+        plugins.map { store in PluginsScope(store: store, org: org, unit: unit, label: { tree.units[$0]?.label ?? $0 }) }
     }
 
     /// A unit of the tree was chosen: nothing opened from a member's page stays open beside it.
@@ -290,6 +305,10 @@ struct UnitsPage: View {
                 answer: read?.answer, failure: read?.failure ?? tickets.failureReason
             )
         } ?? .hidden
+        let streamTeams = MemberRecent.teams(of: page, org: org, tree: tree)
+        let recent = MemberRecent.section(
+            of: page, org: org, tree: tree, activity: activity, access: tickets.access(of: org), answer: read?.answer, hasFailed: (read?.failure ?? tickets.failureReason) != nil, now: Date()
+        )
         return MemberPageView(
             page: page, backUnit: from, talk: member.flatMap { found in talk?.agents.first { $0.org == org && $0.orgAgent == found.id } },
             onBack: {
@@ -301,11 +320,15 @@ struct UnitsPage: View {
             held: held, teamLabel: { id in chart.units.first { $0.id == id }?.label ?? id },
             onOpenTask: { openHeld(team: $0.team, task: $0, filters: .none, tree: tree) },
             onOpenBacklog: { openHeld(team: $0.team, task: nil, filters: TaskFilters(assignee: .only($0.name)), tree: tree) },
-            onRetryHeld: { Task { await tickets.refresh() } }
+            onRetryHeld: { Task { await tickets.refresh() } },
+            permissions: member.map { MemberPermissions.of($0, isViewer: chart.viewer == $0.id, isRootNode: store.orgs.first { $0.id == org }?.isRoot == true) },
+            places: member.map { MemberPlaces.of($0, in: chart) }, onOpenUnit: choose, recent: recent
         )
         .navigationTitle(member?.label ?? Ja.OrgUnits.Page.back)
         // The tasks they hold are the owner's tickets, which are asked again as the tasks tab asks them, for as long as the page says they could not be read.
         .polling { if held != .hidden { await tickets.refresh() } }
+        // What moved under their name is asked of the teams the page reads, as often as the rest of the page.
+        .polling { await activity?.refresh(teams: streamTeams.map { StreamTeam(org: $0.org, team: $0.team) }) }
     }
 
     private func head(of unit: ChartUnit?, in chart: OrgChartAnswer) -> ChartMember? {

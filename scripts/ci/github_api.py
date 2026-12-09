@@ -33,7 +33,8 @@ class Gh:
     (a `--paginate` read counts as one: a script that bounds its calls asks for no list that pages)."""
 
     def __init__(self, calls: Calls | None = None) -> None:
-        self.calls = calls
+        # Not `calls`: a test double of a script subclasses this class and keeps the paths it was asked in an attribute of that name.
+        self.bound = calls
 
     def get(self, path: str):
         return json.loads(self._read(["gh", "api", path]))
@@ -62,8 +63,8 @@ class Gh:
     def _read(self, command: list[str]) -> str:
         """A read of the API, asked again when GitHub answers it with a server error."""
         for attempt in range(READ_ATTEMPTS):
-            if self.calls is not None:
-                self.calls.spend()
+            if self.bound is not None:
+                self.bound.spend()
             try:
                 return self._run(command)
             except subprocess.CalledProcessError as failed:

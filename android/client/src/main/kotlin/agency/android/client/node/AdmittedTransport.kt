@@ -7,5 +7,7 @@ internal class AdmittedTransport(private val delegate: NodeTransport, private va
     }
     override fun exchange(path: String, headers: Map<String, String>, body: String?): NodeResponse =
         delegate.exchange(path, headers + ("cf-access-token" to token), body)
+    override fun send(method: HttpMethod, path: String, headers: Map<String, String>, body: String?): NodeResponse =
+        delegate.send(method, path, headers + ("cf-access-token" to token), body)
     override fun toString() = "AdmittedTransport(redacted)"
 }

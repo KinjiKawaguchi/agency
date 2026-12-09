@@ -17,6 +17,11 @@ describe('the progress answer as the status tab reads it', () => {
     expect(read.unavailable).toEqual([{ team: 'ops', reason: "the team's node could not be reached" }])
   })
 
+  it('keeps the code of the reason when the node gives one, and leaves it out when there is none', () => {
+    const read = readOrgProgress(answer((raw) => void (raw.unavailable = [{ team: 'ops', reason: 'down', code: 'notServed' }, { team: 'web', reason: 'the runtime reports no usage' }])))
+    expect(read.unavailable).toEqual([{ team: 'ops', reason: 'down', code: 'notServed' }, { team: 'web', reason: 'the runtime reports no usage' }])
+  })
+
   it('cuts the reason a team could not report, which its node wrote, at 200 characters', () => {
     const read = readOrgProgress(answer((raw) => void (raw.unavailable = [{ team: 'ops', reason: `${'because '.repeat(60)}end` }])))
     expect(read.unavailable).toEqual([{ team: 'ops', reason: `${'because '.repeat(25).trimEnd()}…` }])
@@ -28,6 +33,12 @@ describe('the progress answer as the status tab reads it', () => {
     }))
     expect(read.utilization).toBeUndefined()
     expect(read.byTeam.find((one) => one.team === 'docs')).not.toHaveProperty('costUsd')
+  })
+
+  it('keeps an org cost the node leaves out left out, a known cost of 0 as 0, and refuses a negative one', () => {
+    expect(readOrgProgress(answer((raw) => void delete raw.costUsd))).not.toHaveProperty('costUsd')
+    expect(readOrgProgress(answer((raw) => void (raw.costUsd = 0)))).toHaveProperty('costUsd', 0)
+    expect(() => readOrgProgress(answer((raw) => void (raw.costUsd = -1)))).toThrow()
   })
 
   it.each([

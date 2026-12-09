@@ -2,6 +2,8 @@ import type { MergedCounts } from '../../../../../../bindings/MergedCounts'
 import { MalformedAnswer } from '../../../../api/malformedAnswer'
 import { printable } from '../../../../shared/printable'
 import { peerText } from '../../../../shared/peerText'
+import { readReasonCode } from '../../../../shared/reasonCode'
+import type { ReasonCode } from '../../../../api/clientApi'
 
 /** What the status tab draws of `GET /api/orgs/{org}/progress`: the delivery numbers, never the funding (the budget tab reads that part). */
 export interface OrgProgressRead {
@@ -17,10 +19,12 @@ export interface OrgProgressRead {
   byTeam: readonly { team: string; merged: number; costUsd?: number }[]
   members: readonly { team: string; waitingSeconds: number }[]
   membersBusy: number
-  costUsd: number
+  /** Left out when no team's cost is known: that is not a cost of 0. */
+  costUsd?: number
   /** Left out when no member had busy or idle time. */
   utilization?: number
-  unavailable: readonly { team: string; reason: string }[]
+  /** `code` is the node's reason as a code, when it gave one (docs/protocol.md, "Reason codes"). */
+  unavailable: readonly { team: string; reason: string; code?: ReasonCode }[]
 }
 
 type Raw = Record<string, unknown>
@@ -77,8 +81,11 @@ export function readOrgProgress(value: unknown): OrgProgressRead {
     }), (one) => one.team),
     members: list(raw.members).map((one) => ({ team: text(object(one).team), waitingSeconds: count(object(one).waitingSeconds) })),
     membersBusy: count(raw.membersBusy),
-    costUsd: amount(raw.costUsd),
+    ...(raw.costUsd === undefined ? {} : { costUsd: amount(raw.costUsd) }),
     ...(utilization === undefined ? {} : { utilization }),
-    unavailable: distinct(list(raw.unavailable).map((one) => ({ team: text(object(one).team), reason: peerText(text(object(one).reason)) })), (one) => one.team),
+    unavailable: distinct(list(raw.unavailable).map((one) => {
+      const code = readReasonCode(object(one).code)
+      return { team: text(object(one).team), reason: peerText(text(object(one).reason)), ...(code === undefined ? {} : { code }) }
+    }), (one) => one.team),
   }
 }

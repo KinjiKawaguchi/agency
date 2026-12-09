@@ -642,3 +642,17 @@ async fn a_team_that_moved_away_takes_no_message_for_its_agents() {
     assert!(memory.lock().unwrap().messages.is_empty(), "nothing reached the runtime");
     assert!(alice.node.store().conversation(&id("acme"), &id("app")).unwrap().is_empty());
 }
+
+/// The team's node refuses a text over 4,000 characters before its id is taken or its runtime sees a word.
+#[tokio::test]
+async fn the_team_node_refuses_a_text_over_the_limit_before_its_id_is_taken() {
+    let (alice, memory, phone) = ready().await;
+    let mut body = by_phone(&alice, &phone, "lead").body;
+    body.text = "a".repeat(4001);
+    let signed = Signed::sign(Kind::Message, body, phone.public().device_id(), &phone).unwrap();
+    assert_eq!(send(&alice, signed.clone()).await, Err(ErrorKind::BadRequest));
+    assert!(!alice.node.store().is_message_taken(&signed.body.id).unwrap());
+    assert!(memory.lock().unwrap().messages.is_empty());
+    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
+    assert!(kept.is_empty(), "{kept:?}");
+}

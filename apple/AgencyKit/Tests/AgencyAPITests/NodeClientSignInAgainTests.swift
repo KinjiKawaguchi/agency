@@ -126,6 +126,24 @@ struct NodeClientSignInAgainTests {
         #expect(untouched.runs == 0)
     }
 
+    @Test("a 401 is told by its code: signInAgain runs the sign-in whatever its words, and a device's code never does")
+    func byCode() async throws {
+        let unverified = json(#"{"error":"sign in again: no Cloudflare Access sign-in the node can verify","code":"signInAgain"}"#, status: 401)
+        let transport = ScriptedTransport([("GET /api/me", unverified), ("GET /api/me", fixture("me"))])
+        let account = Account()
+        _ = try await client(transport, account).me()
+        #expect(account.runs == 1, "an expired or unverifiable token is a sign-in to make again")
+
+        for code in ["deviceNotListed", "signatureDoesNotMatch"] {
+            // The words of the sign-in with a device's code: the code decides, and the device's refusal stays an answer.
+            let device = json(#"{"error":"\#(NodeClient.signInAgainMessage)","code":"\#(code)"}"#, status: 401)
+            let refused = ScriptedTransport([("GET /api/me", device)])
+            let untouched = Account()
+            await #expect(throws: NodeError.http(status: 401, message: NodeClient.signInAgainMessage)) { try await client(refused, untouched).me() }
+            #expect(untouched.runs == 0, "\(code)")
+        }
+    }
+
     @Test("a signed decision told to sign in again is sent once more with the new token, and with no one to sign in it is a sign-in that ended, which a kept decision waits out")
     func decisionIsNotDropped() async throws {
         let envelope = DecisionEnvelope(

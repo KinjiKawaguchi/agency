@@ -32,7 +32,9 @@ jobs:
           save-cache: never
           workspaces: desktop -> ../../desktop-target
           shared-key: desktop-prototype
+      - uses: ./.github/actions/apt-setup
       - name: Install Linux build and display dependencies
+        timeout-minutes: 10
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 gnome-keyring fonts-dejavu-core fonts-noto-cjk vulkan-tools
@@ -52,6 +54,11 @@ jobs:
         run: |
           mkdir -p artifacts
           dbus-run-session -- xvfb-run -a -e artifacts/xvfb-signin.log -s '-screen 0 1800x1000x24 -noreset' python ci/signin_captures.py
+      - name: Open talk against a disposable node
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p artifacts
+          dbus-run-session -- xvfb-run -a -e artifacts/xvfb-talk.log -s '-screen 0 1800x1000x24 -noreset' python ci/talk_captures.py
       - name: Upload the captures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -68,7 +68,13 @@ struct UnitTreeGuardTests {
         ("UnitBudgetTab.swift", "case .loading: UnitBudgetLoading()", "the amounts are bars while the first read is awaited"),
         ("UnitsPage.swift", "if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain, start: taskStart(for: unit.id, chart: chart)) }", "the tasks tab draws the unit's tasks from the owner's tickets, entered from a member's page where it was"),
         ("UnitTasksTab.swift", "case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer, isWhole: !read.isStale, start: start, store: tickets)", "what was read is drawn, even when the last read failed"),
-        ("UnitsPage.swift", "if let unit { UnitGoalTab(chart: chart, unit: unit.id, course: outcomes?.goalCourse(of: org) ?? .none, store: outcomes, org: org) }", "the goal tab draws the unit's targets from the chart and the owner's numbers beside them from the same read as the results tab, and none where the org is not read"),
+        ("UnitsPage.swift", "if let unit { UnitGoalTab(chart: chart, unit: unit.id, course: outcomes?.goalCourse(of: org) ?? .none, store: outcomes, org: org, plugins: pluginsScope(org: org, unit: unit.id, tree: tree)) }", "the goal tab draws the unit's targets from the chart and the owner's numbers beside them from the same read as the results tab, and none where the org is not read"),
+        ("UnitsPage.swift", "isMarked: { plugins?.isMarked($0, in: org) == true },", "the tree marks a unit with \"!\" when the node says it is marked, and never by counting broken rules"),
+        ("UnitsPage.swift", "plugins: pluginsScope(org: org, unit: unit.id, tree: tree),", "the 状態 tab draws the plugins of the unit"),
+        ("UnitStateTab.swift", "if let plugins { UnitPluginPanels(store: plugins.store, org: plugins.org, unit: plugins.unit, label: plugins.label) }", "the plugin panels are drawn on the 状態 tab for the unit whose page it is"),
+        ("UnitGoalTab.swift", "case .empty: if rules.isEmpty { GoalEmpty() }", "a unit with no target that has rules to keep is not said to have no goal"),
+        ("UnitGoalTab.swift", "if let plugins, !rules.isEmpty { PluginRulesSection(rules: rules, hasTargets: content != .empty, label: plugins.label) }", "the rules the unit's plugins keep are drawn on the 目標 tab, apart from the targets"),
+        ("UnitTreeRows.swift", "if isMarked { RuleMark() }", "the mark is beside the name of a marked unit"),
         ("UnitGoalTab.swift", "if course == .failed { Text(Ja.UnitGoal.numbersUnread)", "numbers that could not be read are said once above the goals, and the targets stay"),
         ("UnitGoalTab.swift", ".polling { if let store, await store.goalCourse(of: org) != .none { await store.refresh() } }", "the owner's numbers are read again while the tab is open, and never asked for by a viewer the node refuses them to"),
         ("UnitGoalTab.swift", ".coveredWhenInactive()", "the owner's numbers are covered whenever the iPhone app is not in front"),
@@ -92,6 +98,14 @@ struct UnitTreeGuardTests {
         ("UnitTasksTab.swift", "if shown == .tasks && layout == .board && !(tasks.isEmpty && offered.isNarrowing) {", "the board is the tasks' layout only; a narrowing that matches nothing says so in its place"),
         ("UnitTasksTab.swift", "UnitTaskBoard(tasks: tasks, showDone: showDone, teamName: teamName)", "the board draws the narrowed tasks, and names a team only where tasks come from more than one"),
         ("UnitTasksTab.swift", "UnitTaskDetail.resolve(key: task.key, in: items.tasks, lastRead: task, isWhole: isWhole && answered)", "a task that the whole answer for its team no longer has closes the detail; while the team's read failed, it stays as it was last read"),
+        ("UnitTasksTab.swift", "let made = UnitTaskItems.items(of: scoped.teams, nodes: UnitTaskItems.nodes(of: chart))", "teams of one node that read one board list an item once: a project and a task are one row, and the chart says which node a team runs on"),
+        ("UnitTasksTab.swift", "UnitTaskItems.taskKey(in: made.tasks, key: $0.key)", "an address names a task by any team that lists it, and the row the tab marks is the one it draws"),
+        ("UnitTasksTab.swift", "teamName: JaFormat.list(task.teams.map(label(of:)))", "the detail names every team that lists the task"),
+        ("UnitTasksTab.swift", "scoped.unavailable.first { task.teams.contains($0.team) }", "a task none of whose teams answered says so above its properties"),
+        ("UnitTasksTab.swift", "let answered = task.teams.contains { team in !scoped.unavailable.contains { $0.team == team } }", "a task is gone only when a team that lists it answered: a failed read of one team leaves the task as it was last read"),
+        ("UnitTaskRows.swift", "TaskRow(task: task, teamName: teamName?(task.nearestTeam))", "a row of the list names the team nearest the task, so that the tag leaves the title its room"),
+        ("UnitTaskRows.swift", "ProjectRow(project: project, teamName: teamName?(project.nearestTeam))", "a row of the projects names the team nearest the project"),
+        ("UnitTaskBoard.swift", "BoardCard(task: task, teamName: teamName?(task.nearestTeam))", "a card of the board names the team nearest the task"),
         ("UnitTasksTab.swift", ".onChange(of: task) { _, now in opened = now }", "the detail keeps the task as it was last read, to stay as it was when a read fails"),
         ("UnitTasksTab.swift", "focusRequest = selected opened = nil", "the way back gives the focus to the row the detail came from"),
         ("UnitTaskRows.swift", "TaskTag(text: task.assigneeWords)", "the list says who holds a task in the words the detail and the board use"),
@@ -103,6 +117,21 @@ struct UnitTreeGuardTests {
         ("UnitTaskDetailView.swift", ".onAppear { isHeadingFocused = true }", "the heading of the detail takes the screen reader's focus when it opens"),
         ("UnitTaskDetailView.swift", "Text(Ja.UnitTasks.Detail.backTo(backName))", "the way back is named for where it goes: 「‹ タスク」 by default, the member where the task was opened from their page"),
         ("UnitTaskDetailView.swift", "if let unanswered {", "a team that did not answer is named above the properties while the detail shows what was last read"),
+        ("UnitTaskRows.swift", ".opensProject(project)", "a row of the project list opens the project"),
+        ("ProjectProgressView.swift", "Button { open(row.key) } label: {", "a bar of the progress has its way into the project, as the list's row has"),
+        ("ProjectDetailView.swift", ".onAppear { isHeadingFocused = true }", "the heading of a project's detail takes the screen reader's focus when it opens"),
+        ("ProjectDetailView.swift", "Text(Ja.UnitTasks.Detail.backTo(backName))", "the way back from a project is named for where it goes"),
+        ("ProjectDetailView.swift", "if let unanswered {", "a team that did not answer is named above the project while the detail shows what was last read"),
+        ("ProjectDetailView.swift", "PriorityControl(task: project.priorityTarget, current: current, org: priority.org, store: priority.store)", "the priority of a project is decided where a task's is, as a ticket of its own"),
+        ("ProjectDetailView.swift", "ForEach(UnitTaskList.groups(of: detail.tasks)) { TaskGroupView(group: $0, teamName: teamNameOf) }", "the tasks of a project are in groups by state, the finished ones folded, as the list has them"),
+        ("ProjectAimView.swift", ".task { await source.store.refresh(org: source.org) }", "the aim is read when the detail of a project is shown"),
+        ("ProjectAimView.swift", "aims(ProjectAims.aims(of: project.epic.ticket.rawRef, team: project.team, definition: definition, chart: source.chart))", "the aims are those of the project's own reference in the team's plan, with the targets of the chart"),
+        ("ProjectAimView.swift", "case .failed(let reason):", "an aim that could not be read says so with the reason, and is never \"no aim\""),
+        ("ProjectAimView.swift", "Button(Ja.UnitTasks.Detail.readAgain) { Task { await source.store.reload(org: source.org) } }", "a read that failed has its way to read again"),
+        ("ProjectDetailView.swift", "if let aim { ProjectAimRow(project: project, teamName: teamName, source: aim) }", "the aim is the last line of a project's properties, as the web's"),
+        ("UnitTasksTab.swift", "aim: store?.aims.map { AimSource(org: org, chart: chart, store: $0, isTeamsPage: unit == project.team) }", "a project's aim says \"this unit\" only on the page of the unit of its own team"),
+        ("UnitTasksTab.swift", "return UnitProjectDetail.resolve(key: project.key, in: items.projects, lastRead: project, isWhole: isWhole && answered)", "a project that a whole new read no longer has closes its detail; one whose team did not answer stays as it was last read"),
+        ("UnitTasksTab.swift", "backName: start?.backName ?? (openedProject == nil ? Ja.UnitTasks.Detail.back : Ja.UnitTasks.Detail.project)", "a task opened from a project goes back to it, and the way back is named for it"),
         ("UnitTaskBoard.swift", "let columns = UnitTaskList.columns(of: tasks, showDone: showDone)", "the columns are the model's: the four states, the finished ones when asked for"),
         ("UnitTaskBoard.swift", "let shown = column.tasks.prefix(UnitTaskList.boardMost)", "a column shows the most the model says, and counts the rest"),
         ("UnitTaskBoard.swift", "Text(Ja.UnitTasks.Board.more(JaFormat.integer(rest)))", "the items a column does not show are counted, never dropped silently"),
@@ -129,6 +158,11 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", ".polling { if held != .hidden { await tickets.refresh() } }", "the page of a member asks for the tickets again while it shows the tasks they hold"),
         ("UnitsPage.swift", "onOpenTask: { openHeld(team: $0.team, task: $0, filters: .none, tree: tree) },", "a held task opens in the tasks tab of its team"),
         ("UnitsPage.swift", "onOpenBacklog: { openHeld(team: $0.team, task: nil, filters: TaskFilters(assignee: .only($0.name)), tree: tree) },", "the backlog link opens the team's tab narrowed to the name their team gives the member"),
+        ("UnitsPage.swift", "places: member.map { MemberPlaces.of($0, in: chart) }, onOpenUnit: choose", "the member's page names the units they are in from the chart, and a unit opens its page with nothing of the member's page left open beside it"),
+        ("UnitsPage.swift", "permissions: member.map { MemberPermissions.of($0, isViewer: chart.viewer == $0.id, isRootNode: store.orgs.first { $0.id == org }?.isRoot == true) },", "the viewer's own page is the member whose id the chart names as the viewer, and the root key is on this node only where the org says so: an org not read claims nothing"),
+        ("MemberPageView.swift", "if let permissions, !permissions.isEmpty {", "a member the chart does not have, or of a kind not known, has no section of permissions"),
+        ("MemberPageView.swift", "if let places, !places.isEmpty {", "a member in no unit has no section of places, never an empty heading"),
+        ("MemberPageView.swift", "Button { onOpenUnit(place.unit) } label: {", "each unit of the member's places opens that unit's page"),
         ("UnitsPage.swift", "return TaskStart(task: from.task, filters: from.filters, backName: member.label, onLeave: leaveTasks)", "the way back of a task opened from a member's page is named for the member and leaves to their page"),
         ("UnitTasksTab.swift", "if let from = start { start = nil from.onLeave() }", "a detail entered from a member's page goes back to it, once"),
         ("UnitsPage.swift", "onOpenMember: { heldStart = nil; opened = OpenedMember(id: $0.member.id, place: $0.place) },", "a member row opens that member's page, remembering the place of the tree it was opened from"),
@@ -172,6 +206,14 @@ struct UnitTreeGuardTests {
                 #expect(!code.contains(forbidden), "\(file) draws \(forbidden): the head of a place is only its first row")
             }
         }
+    }
+
+    @Test("the plugin panels come first on the 状態 tab, above the participants, as on the web")
+    func panelsAboveParticipants() throws {
+        let code = try Self.code("UnitStateTab.swift")
+        let panels = try #require(code.range(of: "UnitPluginPanels(")?.lowerBound)
+        let participants = try #require(code.range(of: "UnitParticipantsView(")?.lowerBound)
+        #expect(panels < participants)
     }
 
     @Test("no state stands in for one the node did not give, and no zero for a count the node did not")

@@ -1,8 +1,8 @@
 name: main-full-start
 
 # Starts a full run of main.yml once a day (20:00 UTC): every area runs, whatever a merge train passed before, so that the caches that only a run of main saves are saved and a test
-# that depends on time is found on main. The run is started the way a person would start it by hand (a clock does not start a workflow that may reach the lab runners:
-# docs/ci-runners.md), with `night` set so that a red area opens an issue (agency#3425).
+# that depends on time is found on main. The run is started the way a person would start it by hand, with `night` set so that a red area opens an issue (agency#3425).
+# GitHub may start a scheduled run hours late, or drop one: a night's run can wait, and the next one saves what a missed one did not.
 
 on:
   schedule:
@@ -25,8 +25,12 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Start the full run on main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the full run on main, unless one was started in the last 20 hours
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: gh workflow run main.yml --repo "${REPO}" --ref main -f night=true
+          RUN_ID: ${{ github.run_id }}
+        run: python3 -I -B scripts/ci/night_started.py || gh workflow run main.yml --repo "${REPO}" --ref main -f night=true

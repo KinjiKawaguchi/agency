@@ -6,10 +6,10 @@ interface Organizations {
     val isGuest: Boolean
     val organizations: List<OrganizationRef>
     /** Absent only for an adapter that cannot yet supply unit pages. */
-    val unitStates: agency.android.client.organization.state.UnitStates? get() = null
-    val unitTasks: agency.android.client.organization.tasks.UnitTasks? get() = null
-    val projectProgress: agency.android.client.organization.progress.ProjectProgressReads? get() = null
-    val budgets: agency.android.client.organization.budget.BudgetReads? get() = null
-    val funding: agency.android.client.organization.budget.FundingReads? get() = null
+    val unitPage: UnitPageReads? get() = null
+    /** The owner's read of an org's people; absent for an adapter or a node that does not serve it. */
+    val members: agency.android.client.organization.members.OrgMembersSource? get() = null
+    /** The owner's read of an org's history; absent for an adapter or a node that does not serve it. */
+    val history: agency.android.client.organization.history.OrgHistorySource? get() = null
     fun chart(org: String): ChartRead
 }

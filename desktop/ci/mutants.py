@@ -76,6 +76,23 @@ run_case(("root-value-order", "templates.rs",
           'format!("{member} のブラウザやアプリ「{label}」の追加")',
           'format!("{label} のブラウザやアプリ「{member}」の追加")',
           "root_changes_put_each_value_where_each_language_puts_it"), "desktop-words")
+for name, file, deciding, replacement, test in [
+    ("composer-wait-singular", "composer.rs", "Self::English if seconds == 1 =>", "Self::English if seconds == 7 =>",
+     "a_wait_is_whole_seconds_with_a_singular_in_english_and_digits_in_both"),
+    ("composer-wait-digits", "composer.rs", 'Self::Japanese => format!("{} 秒後にもう一度試せます。", crate::integer(seconds)),',
+     'Self::Japanese => format!("{} 秒後にもう一度試せます。", seconds),',
+     "a_wait_is_whole_seconds_with_a_singular_in_english_and_digits_in_both"),
+    ("composer-custody-join", "composer.rs", 'taken.join("または")', 'taken.join("、")',
+     "the_custody_a_team_takes_is_named_in_each_languages_joining"),
+    ("composer-expired-next-step", "composer.rs", 'Self::English => "This message is over an hour old, so no node takes it. Write again.",',
+     'Self::English => "This message is over an hour old, so no node takes it.",',
+     "the_failures_that_keep_the_words_say_so"),
+    ("composer-kept", "composer.rs", 'Self::English => "Not signed. What you wrote is kept.",',
+     'Self::English => "Not signed.",', "the_failures_that_keep_the_words_say_so"),
+    ("composer-web-field", "talk.rs", 'Self::Japanese => format!("{label}へのメッセージ"),', 'Self::Japanese => format!("{label}への手紙"),',
+     "the_web_words_the_composer_uses_are_the_webs"),
+]:
+    run_case((name, file, deciding, replacement, test), "desktop-words")
 for name, deciding, replacement, test in [
     ("ago-future", "if elapsed < MINUTE {", "if (0..MINUTE).contains(&elapsed) {",
      "each_span_is_said_in_its_own_unit_at_the_webs_bounds"),
@@ -185,6 +202,7 @@ for name, file, deciding, replacement, test in [
     ("decide-need-option", "inbox/decide.rs", "&& draft.choice.is_none(),", "&& false,", "where_a_key_can_sign_the_buttons_say_what_they_do_and_a_decision_needs_an_option"),
     ("decide-over", "inbox/decide.rs", ".when(over > 0, |el| {", ".when(over > 1_000_000, |el| {", "words_past_the_limit_are_told_and_cannot_be_sent"),
     ("decide-held-note", "inbox/decide.rs", ".when(is_held, |el| el.child(self.held_note(&key, cx)))", ".when(false, |el| el.child(self.held_note(&key, cx)))", "a_rewritten_explanation_holds_the_box_until_it_is_read"),
+    ("decide-held-wrap", "inbox/decide.rs", "                    .min_w_0()\n                    .max_w_full()\n", "", "the_held_note_wraps_inside_the_box_where_it_is_narrow"),
     ("decide-read-explanation", "inbox/decide.rs", "this.decisions.step(&key, Deciding::read_explanation);", "this.decisions.clone();", "a_rewritten_explanation_holds_the_box_until_it_is_read"),
     ("decide-note-draft", "inbox/decide.rs", "let text = self.note.read(cx).value().to_string();", "let text = String::new();", "the_words_written_are_the_draft_and_come_back_with_the_request"),
     ("decide-note-shown", "inbox/mod.rs", ".map(|deciding| deciding.draft().text.clone())", ".map(|_| String::new())", "the_words_written_are_the_draft_and_come_back_with_the_request"),
@@ -210,6 +228,14 @@ for name, file, deciding, replacement, test in [
     ("bar-offset", "inbox/sheet.rs", "laid_out.origin + self.item_scroll.offset(),", "laid_out.origin,", "the_bar_is_drawn_only_while_the_box_is_out_of_view"),
     ("bar-under-sheet", "inbox/sheet.rs", "|| self.sheet.is_some()\n", "|| false\n", "before_an_option_is_picked_the_bar_opens_the_box_and_the_sheet_holds_it"),
     ("bar-needs-key", "inbox/sheet.rs", "matches!(self.signing, Signing::Ready(_)) && actions.is_primary_ready;", "actions.is_primary_ready;", "where_no_key_can_sign_the_bar_only_opens_the_box_which_says_why"),
+    ("skip-kept", "inbox/confirm.rs", "self.set_confirmation(Confirmation::Skip, cx);", "self.confirmation = Confirmation::Skip;", "do_not_ask_again_is_kept_when_the_decision_is_sent_and_the_next_goes_straight_out"),
+    ("skip-on-send", "inbox/confirm.rs", "if self.is_skip_next_checked {", "if false {", "do_not_ask_again_is_kept_when_the_decision_is_sent_and_the_next_goes_straight_out"),
+    ("skip-forgotten", "inbox/sheet.rs", "self.is_skip_next_checked = false;\n        }", "}", "a_cancel_keeps_the_setting_and_forgets_the_check"),
+    ("skip-direct", "inbox/decide.rs", "if is_prepared {", "if false {", "with_the_confirmation_off_a_send_goes_straight_to_the_key"),
+    ("skip-setting-toggle", "inbox/settings.rs", "Confirmation::Skip => Confirmation::Ask,", "Confirmation::Skip => Confirmation::Skip,", "the_switch_in_the_settings_turns_the_confirmation_off_and_back_on"),
+    ("skip-setting-passed", "inbox/decide.rs", "deciding.send(kind, confirmation, &signer, id_at)", "deciding.send(kind, desktop_decide::Confirmation::Ask, &signer, id_at)", "with_the_confirmation_off_a_send_goes_straight_to_the_key"),
+    ("skip-only-false", "preferences.rs", 'value.get("confirmBefore") == Some(&serde_json::Value::Bool(false))', 'value.get("confirmBefore").is_some()', "only_the_web_s_off_value_turns_the_confirmation_off"),
+    ("settings-note-width", "inbox/settings.rs", "                            .flex_1()\n                            .min_w_0()\n", "", "the_note_of_the_switch_takes_the_whole_width_right_of_the_switch"),
     ("sheet-j", "inbox/mod.rs", "\"j\" | \"k\" if self.sheet.is_some() => return,", "\"j\" | \"k\" if false => return,", "under_the_sheet_the_page_does_not_run"),
 ]:
     run_case((name, file, deciding, replacement, test), "agency-desktop")
@@ -304,3 +330,39 @@ for name, deciding, replacement in [
 ]:
     run_case((name, "ui/filter_bar.rs", deciding, replacement,
               "filter_controls_keep_the_search_entity_and_dispatch_actions"), "inbox-prototype")
+
+SEND_CASES = [
+    ('send-signed-age', 'talk/send/flow.rs', '.signed(message_body(signed), self.age_seconds());', '.signed(message_body(signed), 0);', 'a_signature_that_comes_back_past_the_hour_posts_nothing_and_says_it_expired'),
+    ('send-retry-age', 'talk/send/flow.rs', 'self.sending.retry(self.age_seconds())', 'self.sending.retry(0)', 'a_resend_past_the_hour_is_no_post_and_says_it_expired'),
+    ('send-age-unit', 'talk/send/flow.rs', '((self.sources.millis)() - self.started) / 1000', '((self.sources.millis)() - self.started) / 1', 'a_resend_within_the_hour_is_posted_whatever_time_has_gone'),
+    ('send-clears', 'talk/send/flow.rs', 'input.set_value("", window, cx)', 'input.set_value("kept", window, cx)', 'a_send_asks_the_key_once_posts_what_it_signed_and_empties_the_field_when_the_node_took_it'),
+    ('send-tells-sent', 'talk/send/flow.rs', 'cx.emit(Sent);', '', 'a_send_asks_the_key_once_posts_what_it_signed_and_empties_the_field_when_the_node_took_it'),
+    ('send-tells-gone', 'talk/send/flow.rs', 'PostAnswer::Failed(Unposted::SignInGone) => cx.emit(SignInGone),', 'PostAnswer::Failed(Unposted::SignInGone) => {}', 'a_gone_sign_in_is_told_to_the_app_and_the_words_stay'),
+    ('send-finishes', 'talk/send/flow.rs', 'self.sending = self.sending.finished();', '', 'a_second_message_goes_after_the_first_was_taken_with_a_new_id_and_a_new_ask'),
+    ('send-key-break', 'talk/send/flow.rs', '.filter(|at| text.get(*at..cursor) == Some("\\n"))', '.filter(|_| false)', 'ctrl_and_enter_send_and_a_plain_enter_does_not'),
+    ('send-count-from', 'talk/send/mod.rs', 'const COUNT_FROM: usize = 3_600;', 'const COUNT_FROM: usize = 3_601;', 'the_count_comes_only_near_the_most'),
+    ('send-again-button', 'talk/send/mod.rs', 'if self.sending.can_retry() {\n            return row', 'if false {\n            return row', 'a_busy_node_is_asked_again_with_the_very_bytes_and_the_key_is_not_asked_again'),
+    ('send-write-again-button', 'talk/send/mod.rs', 'if self.sending.failure().is_some() {\n            return row', 'if false {\n            return row', 'a_message_the_node_refused_is_dead_and_the_words_come_back_for_a_new_message'),
+    ('send-signer-pin', 'talk/send/signing.rs', 'if device != key.device_id() {', 'if false {', 'a_signer_is_the_device_its_key_names_and_no_other'),
+    ('send-line-device', 'talk/send/lines.rs', 'Unposted::DeviceNotAccepted => words.composer_cannot_add_in(org),', 'Unposted::DeviceNotAccepted => words.composer_not_sent().to_owned(),', 'each_way_a_send_ends_is_said_in_its_own_words'),
+    ('send-line-silent', 'talk/send/lines.rs', 'Unposted::NotAnswering => words.composer_not_answering().to_owned(),', 'Unposted::NotAnswering => words.composer_busy().to_owned(),', 'each_way_a_send_ends_is_said_in_its_own_words'),
+    ('send-line-refused', 'talk/send/lines.rs', 'refusal_sentence(refusal_of(reason.as_deref()), words)', 'refusal_sentence(refusal_of(None), words)', 'a_refusal_is_told_in_the_apps_words_and_never_the_nodes'),
+    ('send-line-empty', 'talk/send/lines.rs', 'DraftRefusal::Empty => None,', 'DraftRefusal::Empty => Some(words.composer_hidden().to_owned()),', 'what_is_wrong_with_the_words_is_said_and_an_empty_field_says_nothing'),
+    ('send-line-wait', 'talk/send/lines.rs', '} => words.write_failure(\n            words.composer_busy(),', '} => words.write_failure(\n            words.composer_not_sent(),', 'a_busy_node_says_how_long_it_asked_to_wait_only_when_it_did'),
+    ('send-box-kept', 'talk/writes.rs', 'if let Some(composer) = self.composers.get(place) {', 'if let Some(composer) = None::<&Entity<ComposerView>> {', 'what_was_written_in_a_conversation_is_there_when_it_is_opened_again_and_no_second_box_is_made'),
+    ('send-page-box', 'talk/conversation/mod.rs', '.children(self.composer.clone())', '', 'the_box_is_under_a_conversation_that_was_read_and_a_message_it_sent_makes_a_read'),
+    ('send-page-reads', 'talk/conversation/mod.rs', 'cx.subscribe(&composer, |this, _, _: &Sent, cx| this.start_reading(cx)),', 'cx.subscribe(&composer, |_, _, _: &Sent, _| {}),', 'the_box_is_under_a_conversation_that_was_read_and_a_message_it_sent_makes_a_read'),
+    ('send-page-gone', 'talk/conversation/mod.rs', 'cx.subscribe(&composer, |_, _, _: &SignInGone, cx| cx.emit(SignInGone)),', 'cx.subscribe(&composer, |_, _, _: &SignInGone, _| {}),', 'a_sign_in_the_box_finds_gone_is_told_to_the_app'),
+    ('send-draft-kept', 'talk/send/mod.rs', '.keep(&this.place, input.read(cx).value().as_ref());', '.keep(&this.place, "");', 'words_written_before_a_sign_in_ended_are_in_the_box_of_that_conversation_after_signing_in_and_no_other'),
+    ('send-draft-restored', 'talk/send/mod.rs', '.default_value(kept)', '.default_value("")', 'words_written_before_a_sign_in_ended_are_in_the_box_of_that_conversation_after_signing_in_and_no_other'),
+    ('send-draft-emptied', 'talk/send/drafts.rs', 'self.0.borrow_mut().insert(place.clone(), text.to_owned());', 'self.0.borrow_mut().entry(place.clone()).or_insert_with(|| text.to_owned());', 'a_box_that_was_emptied_keeps_nothing_for_the_next_page'),
+    ('send-draft-above', 'app.rs', 'let drafts = self.drafts.clone();', 'let drafts = Drafts::default();', 'the_words_in_a_talk_box_are_still_there_after_the_sign_in_ended_and_came_back'),
+    ('send-lock-gate', 'talk/send/mod.rs', '.disabled(self.holds_signed_message())', '.disabled(false)', 'the_field_takes_no_typing_while_a_signed_message_is_held_and_takes_it_again_after_write_again'),
+    ('send-lock-retry', 'talk/send/flow.rs', ' || self.sending.can_retry()', '', 'the_field_takes_no_typing_while_a_signed_message_is_held_and_takes_it_again_after_write_again'),
+    ('send-taken-clear', 'talk/send/flow.rs', 'if self.text(cx) == self.sent_words {', 'if true {', 'words_edited_after_a_failure_are_neither_replaced_by_the_old_message_nor_lost'),
+    ('send-begin-only', 'talk/send/flow.rs', 'if !matches!(effect, Effect::Ask { .. }) {', 'if false {', 'a_press_while_a_send_is_under_way_moves_neither_its_time_nor_its_words'),
+    ('send-account-clear', 'app.rs', 'if self.drafts_account.as_deref() != Some(key.account()) {', 'if false {', 'words_in_a_box_are_not_shown_to_another_account_that_signs_in'),
+    ('send-account-same', 'app.rs', 'if self.drafts_account.as_deref() != Some(key.account()) {', 'if true {', 'the_words_in_a_talk_box_are_still_there_after_the_sign_in_ended_and_came_back'),
+]
+for case in SEND_CASES:
+    run_case(case, "agency-desktop")

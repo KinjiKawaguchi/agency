@@ -3,11 +3,14 @@ package agency.android.organization.state
 import agency.android.client.organization.OrganizationChart
 import agency.android.client.organization.state.*
 import agency.android.organization.OrganizationWords
+import agency.android.organization.plugins.PluginPanels
+import agency.android.organization.plugins.PluginsReading
 import agency.android.client.text.shownLabel
 import agency.android.inbox.R
 import agency.android.talk.AgentMark
 import agency.android.talk.TalkIconButton
 import agency.android.talk.TalkWords
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
@@ -24,7 +27,8 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun UnitStatePanel(chart: OrganizationChart, unit: String,
-    agents: Map<String, UnitRead<List<AgentState>>>, flows: Map<String, FlowReading>, links: UnitTalkLinks? = null) {
+    agents: Map<String, UnitRead<List<AgentState>>>, flows: Map<String, FlowReading>, links: UnitTalkLinks? = null,
+    plugins: PluginsReading? = null, pluginControls: agency.android.organization.plugins.PluginControls? = null, onOpenMember: ((String) -> Unit)? = null) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -37,19 +41,20 @@ internal fun UnitStatePanel(chart: OrganizationChart, unit: String,
         }
         BoxWithConstraints {
             if (maxWidth >= 720.dp) Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                Column(Modifier.weight(1f)) { UnitAgents(chart, unit, agents, words, links) }
+                Column(Modifier.weight(1f)) { UnitAgents(chart, unit, agents, words, links, onOpenMember) }
                 Column(Modifier.weight(1.5f)) { UnitFlow(chart, unit, flows, words) }
             } else Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                Column { UnitAgents(chart, unit, agents, words, links) }
+                Column { UnitAgents(chart, unit, agents, words, links, onOpenMember) }
                 Column { UnitFlow(chart, unit, flows, words) }
             }
         }
+        if (plugins != null) PluginPanels(chart, unit, plugins, words, pluginControls)
     }
 }
 
 @Composable
 private fun UnitAgents(chart: OrganizationChart, unit: String, readings: Map<String, UnitRead<List<AgentState>>>, words: OrganizationWords,
-    links: UnitTalkLinks?) {
+    links: UnitTalkLinks?, onOpenMember: ((String) -> Unit)?) {
     val agents = agentsUnder(chart, unit, readings)
     val talk = TalkWords.forLanguage(LocalConfiguration.current.locales[0].language)
     UnitColumnHeading(words.text("state.agents.title"))
@@ -58,7 +63,8 @@ private fun UnitAgents(chart: OrganizationChart, unit: String, readings: Map<Str
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             AgentMark(agent.state?.state, talk)
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).then(if (onOpenMember == null) Modifier
+                else Modifier.clickable(role = Role.Button) { onOpenMember(agent.member.id) })) {
                 Text(agency.android.client.text.shownLabel(agent.member.label), fontWeight = FontWeight.Bold)
                 val state = agent.state
                 if (state == null && agent.member.team != null && agent.member.team !in readings) {

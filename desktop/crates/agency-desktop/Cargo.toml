@@ -15,6 +15,7 @@ desktop-components = { path = "../desktop-components" }
 agency-proto = { path = "../../../crates/agency-proto" }
 desktop-decide = { path = "../desktop-decide" }
 desktop-inbox = { path = "../desktop-inbox" }
+desktop-talk = { path = "../desktop-talk" }
 desktop-words = { path = "../desktop-words" }
 gpui.workspace = true
 gpui-component.workspace = true
@@ -25,15 +26,15 @@ log = "0.4.35"
 url = "2"
 base64 = { version = "0.23", optional = true }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"], optional = true }
-serde_json = { version = "1", optional = true }
+serde_json = "1"
 
 [features]
 # The build of hosted captures only: a flag that gives the app a throwaway key, for a disposable node to refuse. The
 # builds that ship never turn it on, and then the flag is not in the program at all.
-capture-fixtures = ["dep:base64", "dep:p256", "dep:serde_json", "desktop-client/capture-fixtures"]
+capture-fixtures = ["dep:base64", "dep:p256", "desktop-client/capture-fixtures"]
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 base64 = "0.23"
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
-serde_json = "1"
+sha2 = "0.11"

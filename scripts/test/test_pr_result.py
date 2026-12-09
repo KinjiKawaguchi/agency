@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -34,13 +35,17 @@ WORKFLOW_OF = {
     'area-android-inbox': 'android-inbox.yml',
     'area-android-protocol': 'android-protocol.yml',
     'area-desktop-prototype': 'desktop-prototype.yml',
-    'area-desktop-installer': 'desktop-words.yml',
     'area-desktop-words': 'desktop-words.yml',
     'area-mutation-rust': 'mutation-rust.yml',
     'area-proofs-kani': 'proto-kani.yml',
     'area-proofs-tla': 'tla-model.yml',
+    'area-proofs-tla-rules': 'tla-model.yml',
     'area-macos': 'macos.yml',
 }
+
+
+# The shards of check_tla.py each job of pr.yml that calls the TLA+ workflow runs (agency#3713).
+SHARDS_OF = {'area-proofs-tla': ['others'], 'area-proofs-tla-rules': ['rule-breakings', 'rule-breakings-node']}
 
 
 # What a job of pr-advisory.yml gives the workflow it calls: the Rust mutants run no shards for a pull request (agency#3083).
@@ -64,12 +69,11 @@ class Verdict(unittest.TestCase):
         ok, lines = RESULT.verdict(run_needs({'rust', 'e2e'}))
         self.assertTrue(ok, lines)
 
-    def test_the_desktop_stand_in_is_judged_with_the_desktop(self) -> None:
-        # pr.yml keeps a job named area-desktop-installer, which runs the words check, until the follow-up of agency#2342 removes it.
-        self.assertTrue(RESULT.verdict(run_needs({'desktop', 'desktop-words'}))[0])
-        ok, lines = RESULT.verdict(run_needs({'desktop', 'desktop-words'}, {'area-desktop-installer': 'skipped'}))
+    def test_a_judged_job_that_the_run_lacks_fails(self) -> None:
+        picked = {'desktop', 'desktop-words'}
+        ok, lines = RESULT.verdict({job: result for job, result in run_needs(picked).items() if job != 'area-desktop-prototype'})
         self.assertFalse(ok)
-        self.assertTrue(any('area-desktop-installer' in line for line in lines), lines)
+        self.assertTrue(any('area-desktop-prototype' in line and 'not there' in line for line in lines), lines)
 
     def test_a_change_that_picks_nothing_still_passes(self) -> None:
         ok, lines = RESULT.verdict(run_needs(set()))
@@ -263,12 +267,17 @@ class PrYml(unittest.TestCase):
                     self.assertEqual(self.jobs[job]['needs'], 'changes')
                     self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
                     self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
-                    self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
+                    if job in SHARDS_OF:
+                        self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses', 'with'})
+                        self.assertEqual(json.loads(self.jobs[job]['with']['shards']), SHARDS_OF[job])
+                    else:
+                        self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
 
     def test_no_area_job_is_missing_from_the_script_or_from_what_pr_result_waits_for(self) -> None:
         area_jobs = {name for name in self.jobs if name.startswith('area-')}
         self.assertEqual(area_jobs, RESULT.JUDGED_JOBS, 'the areas that report beside it are not in this run: they would hold it open')
-        self.assertEqual(set(self.jobs['pr-result']['needs']), {'changes'} | RESULT.JUDGED_JOBS, 'it waits for what it judges and for nothing else')
+        # cross-area-reads is no area: it runs for every change, and the verdict fails it as a job the script does not know that did not pass (agency#3685).
+        self.assertEqual(set(self.jobs['pr-result']['needs']), {'changes', 'cross-area-reads'} | RESULT.JUDGED_JOBS, 'it waits for what it judges and for nothing else')
 
     def test_every_workflow_the_entry_calls_can_be_called(self) -> None:
         for name, job in self.jobs.items():
@@ -292,7 +301,8 @@ class PrYml(unittest.TestCase):
         back = next(step for step in steps if step.get('run') == 'git checkout -q --detach HEAD^1')
         self.assertEqual(back['if'], "github.event_name == 'pull_request'")
         self.assertEqual(steps.index(checkouts[0]) + 1, steps.index(back), 'a step between the checkout and the move to the parent')
-        default_branch_scripts = ('scripts/ci/check-pr-title.sh', 'scripts/ci/check-pr-owner.sh', 'python3 -I -B scripts/ci/check_case_twins.py "$GITHUB_SHA"')
+        default_branch_scripts = ('scripts/ci/check-pr-title.sh', 'scripts/ci/check-pr-owner.sh', 'python3 -I -B scripts/ci/check_case_twins.py "$GITHUB_SHA"',
+                                 'python3 -I -B scripts/ci/check_put_back.py "$GITHUB_SHA"')
         self.assertTrue(all('scripts/ci/pr_result.py' in step['run'] or step['run'] in default_branch_scripts for step in steps if 'run' in step and step is not back))
         for step in steps[steps.index(back) + 1:]:
             self.assertNotIn('refs/', str(step.get('run', '')))
@@ -307,11 +317,27 @@ class PrYml(unittest.TestCase):
         # agency#2013: the proofs are judged, the mutants are not.
         self.assertEqual(RESULT.AREA_JOBS['kani'], ('area-proofs-kani',))
         self.assertEqual(RESULT.AREA_JOBS['proofs'], ('area-proofs-tla',))
-        for area in ('kani', 'proofs'):
+        self.assertEqual(RESULT.AREA_JOBS['proofs-rules'], ('area-proofs-tla-rules',))
+        for area in ('kani', 'proofs', 'proofs-rules'):
             self.assertNotIn(area, RESULT.ADVISORY_AREA_JOBS)
             for job in RESULT.AREA_JOBS[area]:
                 with self.subTest(job=job):
                     self.assertFalse(RESULT.verdict(run_needs({area}, {job: 'failure'}))[0])
+
+    def test_a_shard_that_is_not_picked_is_skipped_and_passes_and_one_that_is_picked_must_run(self) -> None:
+        # agency#3713: the rule model's two legs are an area of their own. Not picked, they are skipped and the pull request is not red for it; picked and skipped, or
+        # picked and not passed, they are red: a skip is never a pass for the models the shard holds.
+        self.assertTrue(RESULT.verdict(run_needs({'proofs'}))[0], 'the other models alone')
+        self.assertTrue(RESULT.verdict(run_needs({'proofs', 'proofs-rules'}))[0])
+        self.assertTrue(RESULT.verdict(run_needs(set()))[0])
+        ok, problems = RESULT.verdict(run_needs({'proofs', 'proofs-rules'}, {'area-proofs-tla-rules': 'skipped'}))
+        self.assertFalse(ok)
+        self.assertIn('proofs-rules: picked, so area-proofs-tla-rules should be success, it is skipped', problems)
+        for result in ('failure', 'cancelled'):
+            self.assertFalse(RESULT.verdict(run_needs({'proofs', 'proofs-rules'}, {'area-proofs-tla-rules': result}))[0], result)
+        ok, problems = RESULT.verdict(run_needs({'proofs'}, {'area-proofs-tla-rules': 'success'}))
+        self.assertFalse(ok, 'a shard that ran without being picked says the pick and the workflow disagree')
+        self.assertIn('proofs-rules: not picked, so area-proofs-tla-rules should be skipped, it is success', problems)
 
     def test_no_job_that_pr_result_judges_lets_itself_fail(self) -> None:
         # A job with continue-on-error reports a failure as a success to the workflow that calls it, so pr-result would pass a proof that failed.
@@ -569,6 +595,116 @@ class PrAdvisoryYml(unittest.TestCase):
     def test_it_listens_to_pull_requests_only_and_no_job_takes_a_secret_or_a_write(self) -> None:
         self.assertEqual(set(self.document[True]), {'pull_request'})
         self.assertEqual(self.document['permissions'], {'contents': 'read'})
+
+
+class FlakyGh(RESULT.Gh):
+    """GitHub's API as `gh api` answers it: each path has the answers in `plan` one after another (an error text for a failed call), and the last one repeats."""
+
+    plan: dict[str, list] = {}
+    calls: list[str] = []
+    filters: list[str] = []
+
+    def _run(self, command: list[str]) -> str:
+        path = next(part for part in command if part.startswith('repos/'))
+        self.calls.append(path)
+        self.filters.append(command[command.index('--jq') + 1] if '--jq' in command else '')
+        answers = next(value for key, value in self.plan.items() if key in path)
+        answer = answers.pop(0) if len(answers) > 1 else answers[0]
+        if isinstance(answer, str) and answer.startswith('HTTP'):
+            raise subprocess.CalledProcessError(1, command, output='', stderr=f'gh: Server Error ({answer})')
+        return answer if isinstance(answer, str) else json.dumps(answer) if not command[:3] == ['gh', 'api', '--paginate'] else '\n'.join(json.dumps(item) for item in answer)
+
+
+class TheReadsOfGitHub(unittest.TestCase):
+    """The reads that decide the required check go through github_api.Gh: a server error is asked again, and one that stays is an error, which the callers turn into a red result."""
+
+    def setUp(self) -> None:
+        self.original, self.sleep = RESULT.Gh, time.sleep
+        RESULT.Gh = FlakyGh
+        FlakyGh.calls = []
+        github_api = sys.modules['github_api']
+        self.pause = github_api.time.sleep
+        github_api.time.sleep = lambda seconds: None
+
+    def tearDown(self) -> None:
+        RESULT.Gh = self.original
+        sys.modules['github_api'].time.sleep = self.pause
+
+    READS = (
+        ('read_jobs', ('acme/app', '5'), '/jobs?', {'jobs': [{'name': 'a'}]}, [{'name': 'a'}]),
+        ('read_runs', ('acme/app', 'abc'), '/actions/runs?', {'workflow_runs': [{'id': 1}]}, [{'id': 1}]),
+        ('read_check_runs', ('acme/app', 'abc'), '/check-runs?', {'check_runs': [{'id': 2}]}, [{'id': 2}]),
+    )
+
+    def test_each_list_read_takes_the_items_of_the_list_that_its_endpoint_names(self) -> None:
+        for name, arguments, marker, body, _ in self.READS:
+            with self.subTest(name):
+                FlakyGh.filters = []
+                FlakyGh.plan = {marker: [body[next(iter(body))]]}
+                getattr(RESULT, name)(*arguments)
+                self.assertEqual(FlakyGh.filters, [f'.{next(iter(body))}[]'])
+
+    def test_each_list_read_is_asked_again_after_a_server_error_and_returns_what_the_next_answer_holds(self) -> None:
+        for name, arguments, marker, body, expected in self.READS:
+            with self.subTest(name):
+                FlakyGh.calls = []
+                FlakyGh.plan = {marker: ['HTTP 502', 'HTTP 503', body[next(iter(body))]]}
+                self.assertEqual(getattr(RESULT, name)(*arguments), expected)
+                self.assertEqual(len(FlakyGh.calls), 3)
+
+    def test_the_steps_of_a_job_are_asked_again_after_a_server_error(self) -> None:
+        FlakyGh.calls = []
+        FlakyGh.plan = {'/actions/jobs/': ['HTTP 500', {'steps': [{'name': 'verdict', 'conclusion': 'success'}]}]}
+        self.assertEqual(RESULT.read_steps('acme/app', {'id': 9}), [{'name': 'verdict', 'conclusion': 'success'}])
+        self.assertEqual(len(FlakyGh.calls), 2)
+
+    def test_a_server_error_that_stays_is_an_error_after_three_asks(self) -> None:
+        for name, arguments, marker, _, _ in self.READS:
+            with self.subTest(name):
+                FlakyGh.calls = []
+                FlakyGh.plan = {marker: ['HTTP 502']}
+                with self.assertRaises(subprocess.CalledProcessError):
+                    getattr(RESULT, name)(*arguments)
+                self.assertEqual(len(FlakyGh.calls), 3)
+
+    def test_an_error_that_is_not_a_server_error_is_not_asked_again(self) -> None:
+        FlakyGh.plan = {'/jobs?': ['HTTP 404']}
+        FlakyGh.calls = []
+        with self.assertRaises(subprocess.CalledProcessError):
+            RESULT.read_jobs('acme/app', '5')
+        self.assertEqual(len(FlakyGh.calls), 1)
+
+    def test_steps_that_are_not_a_list_of_objects_are_an_error(self) -> None:
+        for answer in ({'steps': None}, {'steps': ['x']}, {'other': 1}, []):
+            with self.subTest(answer=answer):
+                FlakyGh.plan = {'/actions/jobs/': [answer]}
+                with self.assertRaises(ValueError):
+                    RESULT.read_steps('acme/app', {'id': 9})
+
+    def test_a_mirror_that_cannot_read_after_the_asks_fails_closed(self) -> None:
+        FlakyGh.plan = {'/actions/runs?': ['HTTP 502'], '/check-runs?': ['HTTP 502']}
+        environment = {'REPO': 'acme/app', 'HEAD_SHA': 'abc', 'RUN_ID': '7', 'CHECK': 'pr-result', 'GITHUB_WORKFLOW': 'pr'}
+        with unittest.mock.patch.dict(os.environ, environment):
+            import contextlib
+            import io
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                status = RESULT.main(['pr_result.py', 'mirror'])
+        self.assertEqual(status, 1)
+        self.assertIn('cannot be read', buffer.getvalue())
+
+    def test_a_mirror_that_reads_after_one_server_error_goes_on(self) -> None:
+        FlakyGh.plan = {'/actions/runs?': ['HTTP 502', [{'id': 7, 'status': 'completed', 'name': 'pr'}]],
+                        '/check-runs?': [[{'id': 3, 'status': 'completed', 'conclusion': 'success', 'name': 'pr-result', 'completed_at': '2026-12-07T10:00:00Z', 'check_suite': {'id': 1}}]],
+                        '/actions/jobs/': [{'steps': [{'name': 'verdict', 'conclusion': 'success'}]}]}
+        environment = {'REPO': 'acme/app', 'HEAD_SHA': 'abc', 'RUN_ID': '7', 'CHECK': 'pr-changes', 'GITHUB_WORKFLOW': 'pr'}
+        with unittest.mock.patch.dict(os.environ, environment):
+            import contextlib
+            import io
+            with contextlib.redirect_stdout(io.StringIO()):
+                RESULT.main(['pr_result.py', 'mirror'])
+        self.assertTrue(any('/actions/runs?' in call for call in FlakyGh.calls))
+        self.assertEqual(sum('/actions/runs?' in call for call in FlakyGh.calls), 2, 'the read of the runs was asked again once')
 
 
 if __name__ == '__main__':

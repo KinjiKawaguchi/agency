@@ -1,8 +1,0 @@
-name: Make apt retry a failed fetch
-description: A fetch that fails once (the archive did not answer) fails a job that installs system packages, so apt tries five times.
-
-runs:
-  using: composite
-  steps:
-    - shell: bash
-      run: echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries

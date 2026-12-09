@@ -126,8 +126,10 @@ public enum UnitMembers {
     }
 
     /// The states of the org's agents and people from the teams' views: the participant the node names as the agent (`agentParties`) or as the person (`personParties`), and what
-    /// the runtime says of them. A member with no link, no participant in the view, or a state this app does not know has no entry.
-    public static func states(from snapshots: [TeamSnapshot]) -> MemberStates {
+    /// the runtime says of them. A member with no link, no participant in the view, or a state this app does not know has no entry. The viewer, whom a team addresses by a name of its own,
+    /// has the state of that participant where no entry names them (`PersonParticipant`), as on their page.
+    /// - Parameter viewer: the org person who is the viewer (`OrgChartAnswer.viewer`); `nil` where the chart is not read or does not say.
+    public static func states(from snapshots: [TeamSnapshot], viewer: String? = nil) -> MemberStates {
         var states = MemberStates()
         for snapshot in snapshots {
             for party in snapshot.agentParties ?? [] {
@@ -136,17 +138,12 @@ public enum UnitMembers {
                 states.readings[party.id] = AgentReading(state: state, since: participant.since?.date, note: participant.status)
                 if let state { states.agents[party.id] = state }
             }
-            for party in snapshot.personParties ?? [] {
-                guard let state = state(of: party, in: snapshot) else { continue }
-                states.persons[snapshot.view.team, default: [:]][party.id] = state
+            for person in PersonParticipant.candidates(in: snapshot, viewer: viewer) {
+                guard let participant = PersonParticipant.of(person, in: snapshot, viewer: viewer), let state = state(of: participant) else { continue }
+                states.persons[snapshot.view.team, default: [:]][person] = state
             }
         }
         return states
-    }
-
-    private static func state(of party: TeamSnapshot.Party, in snapshot: TeamSnapshot) -> UnitMember.State? {
-        guard let participant = snapshot.view.people.first(where: { $0.id == party.name }) else { return nil }
-        return state(of: participant)
     }
 
     private static func state(of person: PersonStatus) -> UnitMember.State? {

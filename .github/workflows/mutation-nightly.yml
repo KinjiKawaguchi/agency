@@ -1,17 +1,18 @@
 name: mutation-nightly
 
-# The mutants of the lines that `main` changes, judged once a night instead of by shards on each pull request (agency#3083): the pool of three lab
-# runners could not give every pull request's shards a start inside the time its required checks take, and 42 of 244 shards had any work to do.
+# The mutants of the lines that `main` changes, judged once a night instead of by shards on each pull request (agency#3083): the shards of a pull request could not
+# start inside the time its required checks take, and 42 of 244 shards had any work to do.
 #
-# One run a day at 18:00 UTC (03:00 JST), started by mutation-nightly-start.yml (a job on the lab runners is not started by `schedule`, docs/ci-runners.md),
-# at most 10 hours: the Rust lines `main` changed since the last run (scripts/ci/mutants_nightly.py orders the
-# files by what they decide, takes them while the 600-mutant budget lasts, and keeps the rest for the next night), in three shards, and the web
-# client's changed lines (100 of them, Stryker). A survivor becomes an issue for the pull request that changed its line, for the person on its
+# One run a day, by this workflow's own `schedule` at 03:00 JST (18:00 UTC; GitHub may start a scheduled run hours late, which a night's work can take): the Rust lines `main` changed since the last run
+# (scripts/ci/mutants_nightly.py orders the files by what they decide, takes them while the 600-mutant budget lasts, and keeps the rest for the next night), in six
+# shards of at most six hours each (a hosted job ends at six hours), and the web client's changed lines (100 of them, Stryker). A survivor becomes an issue for the pull request that changed its line, for the person on its
 # `Owner of this change` line (scripts/ci/mutants_survivors.py). The run reports and blocks nothing: no check of a pull request reads it.
 #
 # What a night leaves is one small file, `state.json`, an artifact of the run (30 days): the commit it judged up to, and the files it did not judge
 # with the commit their changes are judged from. A night with no such file (the first, or one after the 30 days) judges the last 24 hours.
 on:
+  schedule:
+    - cron: '0 18 * * *'
   workflow_dispatch:
     inputs:
       budget:
@@ -30,7 +31,7 @@ jobs:
   plan:
     name: mutation-nightly / plan
     if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
@@ -87,12 +88,12 @@ jobs:
     name: mutation-nightly / rust (${{ matrix.shard }})
     needs: plan
     if: ${{ needs.plan.outputs.any == 'true' }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
-    timeout-minutes: 540
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
-        shard: ['0/3', '1/3', '2/3']
+        shard: ['0/6', '1/6', '2/6', '3/6', '4/6', '5/6']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,12 +112,12 @@ jobs:
           name: mutants-nightly-plan
           path: plan
       # The second pass (the mutants the tests of their crate let through, judged by the tests of the whole workspace) takes most of the night:
-      # the first pass is stopped at 280 minutes at the latest, and the second has what is left of the 520.
+      # the first pass is stopped at 170 minutes at the latest, and the second has what is left of the 320 (a hosted job ends at 360 minutes, set-up and the answers included).
       - name: Put the lines wrong, one at a time
         env:
           MUTANTS_SHARD: ${{ matrix.shard }}
-          MUTANTS_MINUTES: 520
-          MUTANTS_SECOND_PASS_MINUTES: 240
+          MUTANTS_MINUTES: 320
+          MUTANTS_SECOND_PASS_MINUTES: 150
           MUTANTS_DIFF: ${{ github.workspace }}/plan/judged.diff
           MUTANTS_WORK: ${{ github.workspace }}/target/mutants-run
           BASE: ${{ needs.plan.outputs.base }}
@@ -139,7 +140,7 @@ jobs:
     name: mutation-nightly / web
     needs: [plan, rust]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -194,9 +195,11 @@ jobs:
           path: web-answers
         continue-on-error: true
       - name: The files left for the next night
+        env:
+          HEAD: ${{ needs.plan.outputs.head }}
         run: |
           shards=(); for folder in answers/*/*; do [ -d "${folder}" ] && shards+=("${folder}"); done
-          python3 -I -B scripts/ci/mutants_nightly.py state --selection plan/selection.json --files plan/files.json --head "${{ needs.plan.outputs.head }}" --shards "${shards[@]}" --out state.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I -B scripts/ci/mutants_nightly.py state --selection plan/selection.json --files plan/files.json --head "${HEAD}" --shards "${shards[@]}" --out state.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: One issue for each pull request whose lines no test pins
         env:
           GH_TOKEN: ${{ github.token }}

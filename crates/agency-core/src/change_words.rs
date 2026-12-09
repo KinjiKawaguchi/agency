@@ -270,6 +270,7 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
         |one| &one.label,
         &mut changes,
     );
+    team_node_changes(before, after, &mut changes);
     compare(
         "KPI",
         &before.kpis,
@@ -313,6 +314,26 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
         changes.push(change("revoked key", format!("revoke {revoked} key(s)")));
     }
     changes
+}
+
+/// Where a team goes: the node it moves to, and the node of a team that is added, which the words of a team's change do
+/// not say. A node is where the org's work runs, so a version that places a team on another one says so in its own line.
+fn team_node_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
+    let was: Vec<_> = before.teams().collect();
+    for team in after.teams() {
+        let id = &team.id;
+        match was.iter().find(|old| old.id == team.id) {
+            Some(old) if old.node != team.node => changes.push(change(
+                "team",
+                format!("move team {id} to the node {}", team.node),
+            )),
+            None => changes.push(change(
+                "team",
+                format!("place team {id} on the node {}", team.node),
+            )),
+            Some(_) => {}
+        }
+    }
 }
 
 /// The weekly budget a unit carries of its own (`weeklyBudgetUsd`, which the words of a department's or a team's
@@ -669,6 +690,45 @@ mod tests {
                 "make lead the org's head"
             ],
             "{said:?}"
+        );
+    }
+
+    /// A team that goes to a node, or is added on one, is said with its node: a held change tells the owner where the work
+    /// would run, and a team that stays on its node says nothing of one.
+    #[test]
+    fn a_team_placed_on_a_node_names_the_node_and_one_left_where_it_was_does_not() {
+        use agency_proto::org_units::OrgUnit;
+        let mut before = org();
+        before
+            .units_mut()
+            .push(OrgUnit::new(Id::parse("qa").unwrap(), "QA").with_team("https://one.example"));
+        let mut moved = before.clone();
+        moved.version = 2;
+        moved.units_mut()[0] = moved.units_mut()[0]
+            .clone()
+            .with_team("https://two.example");
+        let said = every_change(&before, &moved);
+        assert!(
+            said.contains(&"move team qa to the node https://two.example".to_owned()),
+            "{said:?}"
+        );
+        let mut added = before.clone();
+        added.version = 2;
+        added.units_mut().push(
+            OrgUnit::new(Id::parse("ops").unwrap(), "Ops").with_team("https://three.example"),
+        );
+        let said = every_change(&before, &added);
+        assert!(
+            said.contains(&"place team ops on the node https://three.example".to_owned()),
+            "{said:?}"
+        );
+        let mut relabelled = before.clone();
+        relabelled.version = 2;
+        relabelled.units_mut()[0].label = "Quality".into();
+        let said = every_change(&before, &relabelled);
+        assert!(
+            said.iter().all(|line| !line.contains("the node")),
+            "a team on the node it had says no node: {said:?}"
         );
     }
 }

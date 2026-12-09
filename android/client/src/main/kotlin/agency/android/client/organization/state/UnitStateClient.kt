@@ -16,6 +16,12 @@ internal class UnitStateClient(capabilities: Set<String>, viewer: Me,
     override fun agents(org: String, team: String): UnitRead<List<AgentState>> =
         read(org, team, "view") { readAgents(it, org, team) }
 
+    override fun people(org: String, team: String, viewer: String?): UnitRead<List<AgentState>> =
+        read(org, team, "view") { readPersons(it, org, team, viewer) }
+
+    override fun waiting(org: String, team: String): UnitRead<Int> =
+        read(org, team, "view") { readWaiting(it, org, team) }
+
     override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> = try {
         requireNode(wireInstant(since) != null, Failure.INVALID_INPUT)
         read(org, team, "activity", "?since=${URLEncoder.encode(since, Charsets.UTF_8)}") {

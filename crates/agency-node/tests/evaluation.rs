@@ -51,6 +51,43 @@ async fn a_member_reads_the_evaluation_of_a_team_that_has_repositories() {
     assert_eq!(asked[0].1, at("2026-11-11T00:00:00Z"), "the period's start");
 }
 
+/// What the team's evaluation says of cost when its runtime reports `usage` (`None`: it reports none), as the client sees the JSON.
+async fn cost_answer(usage: Option<serde_json::Value>) -> serde_json::Value {
+    let (alice, memory) = alice().await;
+    configure(&alice);
+    alice.delivery.0.lock().unwrap().facts = Some(Ok(facts()));
+    memory.lock().unwrap().usage = usage.map(|usage| serde_json::from_value(usage).unwrap());
+    let (status, answer) = client_evaluation(&alice, "?days=14").await;
+    assert_eq!(status, 200, "{answer}");
+    let evaluation: Evaluation = serde_json::from_value(answer.clone()).unwrap();
+    assert_eq!(evaluation.check(&id("acme"), 14), Ok(()));
+    answer["teams"][0].clone()
+}
+
+#[tokio::test]
+async fn a_team_whose_runtime_reports_no_usage_has_no_cost_not_a_cost_of_zero() {
+    let team = cost_answer(None).await;
+    assert_eq!(team["summary"]["merged"]["feat"], 1, "something merged: the cost is the only thing missing");
+    assert!(team["summary"].get("costPerMergedPrUsd").is_none(), "{team}");
+    let days = team["byDay"].as_array().unwrap();
+    assert!(!days.is_empty());
+    assert!(days.iter().all(|day| day.get("costUsd").is_none()), "{team}");
+    assert!(team.get("usageKnown").is_none(), "{team}");
+}
+
+#[tokio::test]
+async fn a_team_whose_usage_is_known_and_cost_nothing_has_a_cost_of_zero() {
+    let team = cost_answer(Some(serde_json::json!({
+        "org": "acme", "team": "app", "days": 14, "generatedAt": "2026-11-24T12:00:00Z", "byDay": [], "byPerson": []
+    })))
+    .await;
+    assert_eq!(team["summary"]["costPerMergedPrUsd"], 0.0, "{team}");
+    let days = team["byDay"].as_array().unwrap();
+    assert!(!days.is_empty());
+    assert!(days.iter().all(|day| day["costUsd"] == 0.0), "{team}");
+    assert_eq!(team["usageKnown"], true, "{team}");
+}
+
 #[tokio::test]
 async fn a_team_with_two_repositories_reports_each_ones_numbers_beside_its_own() {
     let (alice, _) = alice().await;

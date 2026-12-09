@@ -1,8 +1,8 @@
 name: desktop-mutants
 
 # The desktop client's deciding-line mutants: each script changes a line that decides a behavior and requires the test named for it to fail
-# (desktop/ci/mutants.py for the app, its components and the model; client_mutants.py, inbox_mutants.py and decide_mutants.py for the client, the inbox and the deciding model, which
-# build no GPUI). Advisory: pr-advisory.yml (area-desktop-mutants) calls it when the desktop's code or these scripts change, pr-result does not wait for
+# (desktop/ci/mutants.py for the app, its components and the model; client_mutants.py, inbox_mutants.py, decide_mutants.py and talk_mutants.py for the client, the inbox, the deciding model and the talk state,
+# which build no GPUI). Advisory: pr-advisory.yml (area-desktop-mutants) calls it when the desktop's code or these scripts change, pr-result does not wait for
 # it, and the merge train's drafts (`train/...`) skip it. Linux only, beside each other: each script's cases are split among the legs named for it
 # (MUTANTS_SHARD, ci/mutant_legs.py), as many as keep each leg within 3 minutes on a hosted runner (agency#2578).
 on:
@@ -38,6 +38,7 @@ jobs:
           - { script: inbox_mutants, shard: 3/4 }
           - { script: inbox_mutants, shard: 4/4 }
           - { script: decide_mutants, shard: 1/1 }
+          - { script: talk_mutants, shard: 1/1 }
     defaults:
       run:
         working-directory: desktop
@@ -55,9 +56,12 @@ jobs:
           save-cache: never
           workspaces: desktop -> ../../desktop-target
           shared-key: desktop-mutants
+      - if: matrix.script == 'mutants'
+        uses: ./.github/actions/apt-setup
       # What the app's tests link against: they draw on GPUI's test platform, which opens no display and shapes no text, so no X server, fonts or
       # Vulkan driver.
       - name: Install Linux build dependencies
+        timeout-minutes: 5
         if: matrix.script == 'mutants'
         run: |
           sudo apt-get update

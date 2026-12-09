@@ -54,12 +54,15 @@ extension Ja {
         public static let explanationChanged = "説明が書き換えられました。もう一度読んでから、決めてください。"
         public static let explanationChangedRead = "読みました"
 
-        // The confirmation before a decision is signed and sent, and its row in the settings. The hint says Face ID where the web's says the browser.
+        // The confirmation before a decision is signed and sent, and its row in the settings. The hint names how the device confirms (`Ja.Key.by`) where the web's says the browser.
         public static let confirmLabel = "送信の確認"
         public static let confirmTitle = "この内容で送ります"
         public static let commentOnly = "コメントだけを送ります。"
         public static func note(_ text: String) -> String { "補足: \(text)" }
-        public static let confirmHint = "Face ID で署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。"
+        /// `protection` is how this device's key asks the person to confirm: "Face ID かパスコードで", "Touch ID か Mac のパスワードで", and so on.
+        public static func confirmHint(_ protection: KeyProtection) -> String {
+            "\(Ja.Key.by(protection))署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。"
+        }
         public static let confirmSkip = "次回から、この確認を表示しない（設定でいつでも戻せます）"
         public static let confirmSend = "署名して送る"
         public static let confirmCancel = "やめる"

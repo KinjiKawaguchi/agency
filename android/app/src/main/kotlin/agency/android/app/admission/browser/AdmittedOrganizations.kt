@@ -12,11 +12,9 @@ internal interface OrganizationReadBoundary {
 internal class AdmittedOrganizations(
     private val source: Organizations, private val boundary: OrganizationReadBoundary,
 ) : Organizations {
-    override val unitTasks get() = boundary.read { source.unitTasks?.let { AdmittedUnitTasks(it, boundary) } }
-    override val projectProgress get() = boundary.read { source.projectProgress?.let { AdmittedProjectProgress(it, boundary) } }
-    override val budgets get() = boundary.read { source.budgets?.let { AdmittedBudgets(it, boundary) } }
-    override val funding get() = boundary.read { source.funding?.let { AdmittedFunding(it, boundary) } }
-    override val unitStates get() = boundary.read { source.unitStates?.let { AdmittedUnitStates(it, boundary) } }
+    override val unitPage get() = boundary.read { source.unitPage?.admitted(boundary) }
+    override val members get() = boundary.read { source.members?.let { AdmittedOrgMembers(it, boundary) } }
+    override val history get() = boundary.read { source.history?.let { AdmittedOrgHistory(it, boundary) } }
     override val account get() = boundary.read { source.account }
     override val isGuest get() = boundary.read { source.isGuest }
     override val organizations get() = boundary.read { source.organizations }

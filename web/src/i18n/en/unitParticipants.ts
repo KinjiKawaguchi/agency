@@ -4,6 +4,7 @@ export const unitParticipants = {
   none: 'No team of this unit lists a participant.',
   lanes: { 'needs-you': 'Needs your answer', working: 'Working', waiting: 'Waiting', idle: 'Idle', away: 'Away' },
   since: (time: string) => `since ${time}`,
+  // The Apple app draws these two sentences and ties its words to them (UnitParticipantsWordsTieTests); the web does not draw them.
   summary: (working: number, total: number) => `${working} of ${total} participants are working.`,
   waitingOnYou: (count: number) => (count === 1 ? '1 is waiting for your answer.' : `${count} are waiting for your answer.`),
   blocked: {

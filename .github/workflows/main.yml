@@ -8,8 +8,8 @@ name: main
 # of main are judged once a night (mutation-nightly.yml).
 #
 # A merge train puts its pull requests on main as new commits with the tree it tested, so most pushes have the tree of a train run of pr.yml. The first job, `reuse`
-# (scripts/ci/main_reuse.py), finds that run, and an area it passed is not run again here: the nine areas whose jobs have `needs: reuse`. The other four are always run,
-# since main has a reason of its own (the script says each). Any doubt runs everything. A run that is not a push (by hand, the nightly one below, a merge group) runs
+# (scripts/ci/main_reuse.py), finds that run, and an area it passed is not run again here: the areas whose jobs have `needs: reuse`. The others are always run,
+# since main has a reason of its own (the script says each). The script reads both lists from this file (scripts/ci/main_areas.py), and the jobs of pr.yml each stands for. Any doubt runs everything. A run that is not a push (by hand, the nightly one below, a merge group) runs
 # every area, and the nightly one (main-full-start.yml, `night`) is the one that saves the caches that only a run of main saves (agency#3425).
 on:
   push:

@@ -8,10 +8,16 @@ use agency_proto::Id;
 use std::fs;
 use std::path::Path;
 
-/// The lock of `org`'s versions, in the directory `dir` of the orgs: waited for with `wait`, else tried for `LOCK_TRY`
-/// and `None` while another still holds it. The try is not a single one: a holder lets go in a moment, and a child
-/// process forked while the lock is held keeps it until it starts its program.
-pub(crate) fn lock(dir: &Path, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>> {
+/// The lock of `org`'s versions, in the directory `dir` of the orgs: waited for with `wait`, else tried for `try_limit`
+/// (`LOCK_TRY` unless the data directory was told otherwise) and `None` while another still holds it. The try is not a
+/// single one: a holder lets go in a moment, and a child process forked while the lock is held keeps it until it
+/// starts its program.
+pub(crate) fn lock(
+    dir: &Path,
+    org: &Id,
+    wait: bool,
+    try_limit: std::time::Duration,
+) -> Result<Option<Box<dyn Send>>> {
     fs::create_dir_all(dir).map_err(|error| io_error(dir, error))?;
     let path = dir.join(format!("{org}.lock"));
     let file = open_lock_file(&path).map_err(|error| io_error(&path, error))?;
@@ -19,7 +25,7 @@ pub(crate) fn lock(dir: &Path, org: &Id, wait: bool) -> Result<Option<Box<dyn Se
     let taken = if wait {
         file.lock().map(|()| true)
     } else {
-        try_for(&file, LOCK_TRY)
+        try_for(&file, try_limit)
     };
     match taken {
         Ok(true) => Ok(Some(Box::new(file))),
@@ -38,7 +44,7 @@ pub(crate) fn lock(dir: &Path, org: &Id, wait: bool) -> Result<Option<Box<dyn Se
 }
 
 /// How long the node that serves tries for a lock (an org's versions, the configuration) before it says it is busy.
-const LOCK_TRY: std::time::Duration = std::time::Duration::from_secs(2);
+pub(crate) const LOCK_TRY: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Opens the file of a lock, made for its owner only (the data directory is its owner's too).
 fn open_lock_file(path: &Path) -> std::io::Result<fs::File> {

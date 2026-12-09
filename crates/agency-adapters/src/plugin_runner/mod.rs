@@ -2,21 +2,26 @@
 //! "Plugins" in docs/protocol.md): the argv of the entry with no shell; an environment of `PATH` and the entry's keys
 //! and nothing else; a working directory of the plugin's own; one request on stdin; an answer of at most 256 KiB read
 //! within the entry's `timeoutSeconds`; standard error dropped. A key that is unset or too short means no run.
+mod built_in;
 mod descriptors;
 mod limits;
+mod plugins;
 mod process;
 #[cfg(target_os = "linux")]
 mod reaper;
 mod slots;
 mod workdir;
 
+pub use built_in::{BuiltInRunner, SharedEnvironment, CALL_SECONDS};
+pub use plugins::Plugins;
+
 use crate::Log;
 use agency_core::config::PluginConfig;
 use agency_core::ports::{PluginFailure, PluginRunner};
 use agency_proto::canonical::canonical_of;
 use agency_proto::plugin::{
-    read_answer, read_describe, BadAnswer, DescribeRequest, Description, ReadAnswer, ReadRequest,
-    MIN_KEY_CHARS,
+    read_command_answer, read_describe, BadAnswer, DescribeRequest, Description, ReadAnswer,
+    ReadRequest, MIN_KEY_CHARS,
 };
 use async_trait::async_trait;
 use process::{Call, Ended};
@@ -169,7 +174,7 @@ impl PluginRunner for CommandPlugins {
         request: &ReadRequest,
     ) -> Result<ReadAnswer, PluginFailure> {
         let input = canonical_of(request).map_err(|_| PluginFailure::Failed)?;
-        self.call(plugin, input, read_answer).await
+        self.call(plugin, input, read_command_answer).await
     }
 }
 
@@ -177,3 +182,6 @@ impl PluginRunner for CommandPlugins {
 mod environment_properties;
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod built_in_tests;

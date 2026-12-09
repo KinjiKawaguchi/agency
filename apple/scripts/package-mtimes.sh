@@ -15,7 +15,9 @@
 # declares no resource and no path outside those folders (the test run.sh runs says so), so these are every file SwiftPM reads.
 # The files that the tests read while they run (the web's words, testdata, docs/protocol.md) are no input of the build and keep their times.
 #
-# Needs GNU coreutils (stat -c, touch -d @seconds.nanoseconds, sha256sum), which the Linux of CI has. Elsewhere it gives nothing back.
+# Needs GNU coreutils or uutils (stat -c, touch -d @seconds.nanoseconds, sha256sum), which the Linux of CI has. Elsewhere it gives nothing back.
+# A time is read as the whole seconds of `%Y` and the nine digits of the fraction in `%y`, never from `%.9Y`: uutils prints that one through a
+# floating-point number and gives 1700000000.123456700 for a file stamped 1700000000.123456789, so a time kept that way is not the file's own.
 set -u
 export LC_ALL=C
 
@@ -35,7 +37,17 @@ package_files() {
 }
 
 has_gnu_tools() {
-  stat -c %.9Y / > /dev/null 2>&1 && sha256sum --version > /dev/null 2>&1
+  stat -c '%Y %y' / > /dev/null 2>&1 && sha256sum --version > /dev/null 2>&1
+}
+
+# The modification time of a file as seconds.nanoseconds (nine digits), exact on every filesystem that keeps nanoseconds.
+mtime_of() {
+  local both seconds fraction
+  both=$(stat -c '%Y %y' -- "$1") || return 1
+  seconds=${both%% *}
+  fraction=${both#* }
+  fraction=${fraction#*.}
+  printf '%s.%s' "$seconds" "${fraction%% *}"
 }
 
 write_manifest() { # dir manifest state
@@ -48,7 +60,7 @@ write_manifest() { # dir manifest state
     case "$path" in
       *$'\t'* | *$'\n'*) rm -f "$partial"; say "a file name with a tab or a newline: $path"; exit 1 ;;
     esac
-    printf '%s\t%s\t%s\n' "$(sha256sum -- "$dir/$path" | cut -d ' ' -f 1)" "$(stat -c %.9Y -- "$dir/$path")" "$path" >> "$partial"
+    printf '%s\t%s\t%s\n' "$(sha256sum -- "$dir/$path" | cut -d ' ' -f 1)" "$(mtime_of "$dir/$path")" "$path" >> "$partial"
   done < <(package_files "$dir" | sort -z)
   mv -- "$partial" "$manifest"
   say "wrote $(($(wc -l < "$manifest") - 1)) files to $manifest"

@@ -10,6 +10,7 @@
 //! each attachment is kept on disk, and a failure never replaces it, nor does the answer of a read of an attachment
 //! made again or taken away while it ran; what the node knows of the reads is in memory only (`readings`), so a restart
 //! reads an attachment again once its kept answer is `everySeconds` old, and one with none at once.
+use super::broken;
 use super::described::describe_again;
 use super::readings::{BeingRead, LastRead};
 use super::specs::fits;
@@ -190,7 +191,8 @@ async fn read(node: &Node, runner: &dyn PluginRunner, due: &Due) -> Result<()> {
     if has_failed && !outcome.has_described {
         let _ = describe_again(node, runner, &due.plugin).await;
     }
-    keep_ended(node, due, outcome).await
+    keep_ended(node, due, outcome).await?;
+    super::rule_requests::act(node).await
 }
 
 /// Notes that the plugin ran, whatever follows, and then, if the attachment is still the one that was read, how the
@@ -204,12 +206,8 @@ async fn keep_ended(node: &Node, due: &Due, outcome: Outcome) -> Result<()> {
     if outcome.has_run {
         readings.ran_at(&which, ended);
     }
-    if !node
-        .store()
-        .plugin_state()?
-        .attachments
-        .contains(&due.attachment)
-    {
+    let state = node.store().plugin_state()?;
+    if !state.attachments.contains(&due.attachment) {
         return Ok(());
     }
     let failure = outcome.answer.as_ref().err().copied();
@@ -219,8 +217,15 @@ async fn keep_ended(node: &Node, due: &Due, outcome: Outcome) -> Result<()> {
     };
     let read_at =
         Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
-    node.store()
-        .save_plugin_answer(&which, &KeptAnswer { read_at, answer })
+    let kept = KeptAnswer { read_at, answer };
+    node.store().save_plugin_answer(&which, &kept)?;
+    let rules = node
+        .plugin_descriptions()
+        .of(&due.plugin)
+        .map(|described| described.rules)
+        .unwrap_or_default();
+    broken::follow(node, &state)?;
+    broken::observe(node, &due.attachment, &rules, &kept.answer)
 }
 
 /// The plugin's answer for the attachment, or why there is none. A plugin with no describe for its entry as it is now

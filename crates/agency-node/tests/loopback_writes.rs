@@ -206,12 +206,12 @@ async fn an_agents_write_through_the_tunnel_still_needs_a_sign_in() {
         ],
     ] {
         let (status, answer) = agent_write_with(&running, ASK, &headers).await;
-        assert_eq!(status, 403, "{headers:?}: {answer}");
+        assert_eq!(status, 401, "{headers:?}: {answer}");
         assert!(
             answer["error"]
                 .as_str()
                 .unwrap_or_default()
-                .contains("not signed in"),
+                .contains("sign in again"),
             "{headers:?}: {answer}"
         );
     }

@@ -22,10 +22,10 @@ enum class VoiceAvailability { CHECKING, UNAVAILABLE, LOCAL, SERVICE, BOTH }
 fun VoiceSettingsPane(choices: VoiceChoices, availability: VoiceAvailability, words: TalkWords,
     uiLanguage: String, onEnabled: (Boolean) -> Unit, onLanguage: (VoiceLanguage) -> Unit,
     onAgree: (VoiceLanguage) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
-    onMode: (VoiceMode) -> Unit = {}, service: VoiceService? = null) {
+    onMode: (VoiceMode) -> Unit = {}, service: VoiceService? = null, showsHeader: Boolean = true) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp)
         .semantics { paneTitle = words.text("voice.use") }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (showsHeader) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(words.text("voice.use"), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             IconButton(onClick = onClose) { TalkIcon(R.drawable.talk_close, words.text("icon.close")) }
         }

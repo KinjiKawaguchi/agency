@@ -1,0 +1,106 @@
+name: apple-mutants
+
+# Mutation testing of the Swift files a pull request changes in the Apple package (agency#3670, the apple leg of agency#2405), with Muter: scripts/ci/apple_mutants.py picks the
+# changed files of apple/AgencyKit/Sources that something judges (the suite `FooTests` that a test file declares for `Foo.swift`, the suites whose body names a type that `Foo.swift` declares, or the suites of the test files the change touches),
+# Muter puts each file wrong one mutant at a time, and those suites must fail. A file with neither is named in the summary and not judged. It runs on `macos-15`, as apple-build.yml does, with `--skip-coverage` (one build of the package). Advisory:
+# pr-advisory.yml (`area-apple-mutants`) calls it when a Swift file of the package changes, and pr-result does not wait for it. It has 25 minutes for Muter (one file with 27 mutants judged by the 13 suites that exercise it took 884 s); at the limit the
+# summary names the files it did not judge. A run by hand (`files`) judges the files it is given; a push to main that changes this file builds Muter and saves it (cache-on-main).
+#
+# What it judges, and what it does not: Muter's four operators change a comparison, drop a call with a side effect, change the logical connectors and swap a ternary. None changes a
+# constant or the edge of a range, removes a `case` or a `guard`, or does arithmetic. So it would not have found the kind of gap that mutating those lines by hand found on this package
+# (the edge of a status range, agency#3668), and a file with no survivor is not a file whose tests hold those lines. The measure that chose it is agency#3670: 3 or 4 mutants a file, a few
+# seconds each, and a build of the package that takes minutes.
+#
+# Sunset: each run uploads `apple-mutants-result` (result.json: the files judged, the mutants, the ones caught, the survivors by file and line), so that the runs can be counted by the API.
+# After 20 pull requests that ran it with a file judged, if none named a survivor, a pull request removes this workflow: the tests and the hand checks already hold what Muter can see.
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: Swift files of apple/AgencyKit to judge, relative to it and separated by spaces (each under Sources/); none builds and saves Muter only.
+        type: string
+        default: ''
+  push:
+    branches: [main]
+    paths: ['.github/workflows/apple-mutants.yml', '.github/actions/**']
+
+permissions:
+  contents: read
+
+env:
+  # Muter 17, by its commit. SwiftPM builds it with the versions of its dependencies that its Package.resolved holds.
+  MUTER_COMMIT: 9e46bd62c69ab0c89651dc59d3bca4687ad88a77
+
+jobs:
+  mutants:
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The files come from the pull request's own change, or from the input of a run by hand; they reach the shell as environment variables and are checked first.
+      - name: Choose the files to judge
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          FILES: ${{ inputs.files }}
+        run: |
+          work="$RUNNER_TEMP/apple-mutants"
+          mkdir -p "$work"
+          sources=()
+          for file in $FILES; do
+            [[ "$file" =~ ^Sources/[A-Za-z0-9_/+.-]+\.swift$ && "$file" != *..* ]] || { echo "not a file under Sources/: $file" >&2; exit 1; }
+            [ -f "apple/AgencyKit/$file" ] || { echo "no such file: $file" >&2; exit 1; }
+            sources+=(--source "$file")
+          done
+          if [ ${#sources[@]} -gt 0 ]; then
+            python3 -I -B scripts/ci/apple_mutants.py plan --repo . "${sources[@]}" --out "$work/plan.json" >> "$GITHUB_OUTPUT"
+          elif [ -n "$BASE_SHA" ]; then
+            python3 -I -B scripts/ci/apple_mutants.py plan --repo . --base "$BASE_SHA" --head "$HEAD_SHA" --out "$work/plan.json" >> "$GITHUB_OUTPUT"
+          fi
+      # The binary is built once and kept by the pin: a run of main saves it, every other run restores it (a build of Muter is six minutes).
+      - name: Restore Muter
+        if: steps.plan.outputs.judged == 'true' || github.event_name != 'pull_request'
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ~/muter-build/muter
+          key: muter-${{ runner.os }}-${{ runner.arch }}-${{ env.MUTER_COMMIT }}
+      - name: Look for Muter
+        id: restored
+        if: steps.plan.outputs.judged == 'true' || github.event_name != 'pull_request'
+        run: |
+          if [ -x "$HOME/muter-build/muter" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; else echo "found=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: ./.github/actions/select-xcode
+        if: steps.plan.outputs.judged == 'true' || github.event_name != 'pull_request'
+        with:
+          series: '26'
+      - name: Build Muter
+        if: steps.restored.outputs.found == 'false'
+        run: |
+          git init -q "$RUNNER_TEMP/muter"
+          git -C "$RUNNER_TEMP/muter" fetch -q --depth 1 https://github.com/muter-mutation-testing/muter.git "$MUTER_COMMIT"
+          git -C "$RUNNER_TEMP/muter" checkout -q FETCH_HEAD
+          (cd "$RUNNER_TEMP/muter" && swift build -c release --product muter)
+          mkdir -p "$HOME/muter-build"
+          cp "$RUNNER_TEMP/muter/.build/release/muter" "$HOME/muter-build/muter"
+      - name: Put the changed Swift files wrong, one mutant at a time
+        id: run
+        if: steps.plan.outputs.judged != ''
+        run: |
+          set -o pipefail
+          work="$RUNNER_TEMP/apple-mutants"
+          python3 -I -B scripts/ci/apple_mutants.py run --repo . --plan "$work/plan.json" --muter "$HOME/muter-build/muter" --limit 1500 --out "$work/result.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the result, which the runs of many pull requests are counted from
+        if: always() && steps.run.conclusion != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apple-mutants-result
+          path: ${{ runner.temp }}/apple-mutants/result.json
+          retention-days: 90
+          if-no-files-found: ignore

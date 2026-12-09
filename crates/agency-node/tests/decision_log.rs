@@ -345,6 +345,11 @@ async fn takes_the_device_from_the_verified_envelope_and_from_nothing_a_client_s
         .await
         .unwrap();
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+    let refusal: Value = refused.json().await.unwrap();
+    assert_eq!(
+        refusal["code"], "signatureDoesNotMatch",
+        "a listed device whose key did not sign it: {refusal}"
+    );
     assert!(decisions(&alice, "").await["entries"]
         .as_array()
         .unwrap()

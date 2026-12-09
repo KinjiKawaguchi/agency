@@ -32,8 +32,8 @@ export const MAINTENANCE_PANELS: readonly unknown[] = [
       },
     ],
     rules: [
-      { rule: 'alerts', label: 'No critical or high vulnerability alerts', kind: 'atMost', unit: 'count', state: 'broken', measure: '1', limit: '0' },
-      { rule: 'age', label: 'No dependency update waiting for 7 days or more', kind: 'atMost', unit: 'seconds', state: 'broken', measure: '17107200', limit: '604800' },
+      { rule: 'alerts', label: 'No critical or high vulnerability alerts', kind: 'atMost', unit: 'count', state: 'broken', measure: '1', limit: '0', beyond: { count: 1, items: ['widget-core'] } },
+      { rule: 'age', label: 'No dependency update waiting for 7 days or more', kind: 'atMost', unit: 'seconds', state: 'broken', measure: '17107200', limit: '604800', beyond: { count: 3, items: ['acme-py', 'widget-core', 'lab-notes'] } },
     ],
   },
 ]

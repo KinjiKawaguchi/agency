@@ -88,6 +88,8 @@ struct DeskWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "open.select(id, among: store.items) openItemID = nil", "a link opens the request in the one state, and is taken"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "open.keep(among: store.items, isReadEnded: store.hasReadEnded)", "what is open is let go of when it leaves the inbox"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "Button { selection.wrappedValue = item.id } label: { card }", "a card of the list beside the open request opens that request"),
+        ("AgencyKit/Sources/AgencyUI/Desk/ConfirmSheet.swift", "Text(Ja.InboxItem.confirmHint(protection))", "the confirmation before a decision names how this device confirms, so that a key that takes the passcode never says Face ID alone"),
+        ("AgencyKit/Sources/AgencyUI/Desk/ConfirmSheet.swift", "@Environment(\\.keyProtection) private var protection", "the confirmation reads the protection of this device's key, as the box to decide does"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if layout.hasBoxColumn, let item = store.item(itemID) { columns(item) }", "the widest layout has the box to decide in a column of its own"),
     ]
 

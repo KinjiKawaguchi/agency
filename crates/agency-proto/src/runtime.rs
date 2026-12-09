@@ -194,6 +194,34 @@ pub fn is_write_id(text: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
+/// A `writeId` the node drew for a write of its own (agency#3449): 32 of `0-9a-f`, from 16 random bytes. It is the
+/// key a runtime that lists `writeId` answers the same write once by, so it is shown in no log and no answer: `Debug`
+/// does not print it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct WriteId(String);
+
+impl WriteId {
+    /// The key of 16 random bytes, as 32 of `0-9a-f`.
+    pub fn from_bytes(bytes: [u8; 16]) -> Self {
+        Self(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+    }
+
+    /// A key the node kept, when it is one (`is_write_id`).
+    pub fn parse(text: &str) -> Option<Self> {
+        is_write_id(text).then(|| Self(text.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for WriteId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("WriteId(..)")
+    }
+}
+
 impl RuntimeCall {
     /// The same call with `write_id` as its idempotency key, when it is one of the four writes of an agent (`ask`, `reply`,
     /// `close`, `talkReply`); any other call is returned as it is.

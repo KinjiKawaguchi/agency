@@ -161,19 +161,21 @@ async fn the_terminal_adds_the_first_device_and_only_devices_decide() {
         alice.node.key(),
     )
     .unwrap();
-    let (status, _) = send(&alice, path, &json!({ "envelope": by_account })).await;
+    let (status, refused) = send(&alice, path, &json!({ "envelope": by_account })).await;
     assert_eq!(
         status, 401,
         "the node's account key does not sign a relayed decision"
     );
+    assert_eq!(refused["code"], "deviceNotListed", "{refused}");
     let stranger = AccountKey::generate();
-    let (status, _) = send(
+    let (status, refused) = send(
         &alice,
         path,
         &signed_by(envelope("alice", "r-1"), &stranger),
     )
     .await;
     assert_eq!(status, 401, "a device that was never added");
+    assert_eq!(refused["code"], "deviceNotListed", "{refused}");
     let (status, _) = send(&alice, path, &signed_by(envelope("bob", "r-1"), &phone)).await;
     assert_eq!(
         status, 403,

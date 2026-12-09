@@ -44,14 +44,20 @@ fn numbers(
     pull_requests: &[MergedPullRequest],
     cost_by_day: &[(Date, f64)],
 ) -> DevelopmentNumbers {
-    development_numbers(&Input {
-        now: now(),
-        offset: UtcOffset::UTC,
-        days,
-        pull_requests,
-        runs: &[],
-        cost_by_day,
-    })
+    numbers_with_usage(days, pull_requests, cost_by_day, true)
+}
+
+fn numbers_with_usage(
+    days: u32,
+    pull_requests: &[MergedPullRequest],
+    cost_by_day: &[(Date, f64)],
+    is_usage_known: bool,
+) -> DevelopmentNumbers {
+    development_numbers(
+        &Input::new(now(), UtcOffset::UTC, days)
+            .with_pull_requests(pull_requests)
+            .with_cost_by_day(is_usage_known.then_some(cost_by_day)),
+    )
 }
 
 #[test]
@@ -153,4 +159,15 @@ fn a_merge_of_every_kind_is_counted_once() {
         .map(|title| pull_request(title, "2026-11-22T09:00:00Z", "2026-11-22T10:00:00Z"))
         .collect();
     assert_eq!(numbers(7, &items, &[]).merges, 8);
+}
+
+#[test]
+fn a_team_whose_usage_is_not_known_has_no_cost_though_it_merged() {
+    let items = [merged_after(1, "2026-11-20T10:00:00Z")];
+    let week = numbers_with_usage(7, &items, &[], false);
+    assert_eq!(week.merges, 1);
+    assert_eq!(week.cost_per_item_usd, None);
+    // The same merge with usage that is known and a cost of 0 has a cost of 0.
+    let free = numbers_with_usage(7, &items, &[], true);
+    assert_eq!(free.cost_per_item_usd, Some(0.0));
 }

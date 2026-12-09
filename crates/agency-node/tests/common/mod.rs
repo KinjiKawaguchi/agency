@@ -4,6 +4,7 @@
 pub mod access;
 pub mod agent_keys;
 pub mod agent_unit;
+pub mod built_in_fake;
 pub mod evaluation;
 pub mod guests;
 pub mod handoff;
@@ -212,13 +213,43 @@ pub async fn node_with(
     runtime: Arc<dyn TeamRuntime>,
     certs: Option<Arc<dyn CertSource>>,
 ) -> Running {
-    node_from(account, runtime, certs, None, false, true).await
+    node_from(account, runtime, certs, None, false, true, None).await
+}
+
+/// `node_with`, with plugins built into the node and where their keys come from.
+pub async fn node_with_certs_and_built_ins(
+    account: &str,
+    runtime: Arc<dyn TeamRuntime>,
+    certs: Option<Arc<dyn CertSource>>,
+    built_in_plugins: BuiltInPlugins,
+) -> Running {
+    node_from(
+        account,
+        runtime,
+        certs,
+        None,
+        false,
+        true,
+        Some(built_in_plugins),
+    )
+    .await
+}
+
+/// A node with `built_ins` built into it, whose plugins' keys come from `environment`.
+pub async fn node_with_built_ins(
+    account: &str,
+    runtime: Arc<dyn TeamRuntime>,
+    built_ins: Vec<Arc<dyn agency_core::ports::BuiltInPlugin>>,
+    environment: agency_adapters::plugin_runner::SharedEnvironment,
+) -> Running {
+    let plugins = Some((built_ins, environment));
+    node_from(account, runtime, None, None, false, true, plugins).await
 }
 
 /// A node whose configuration does not allow local origins (`federation.allowLocalOrigins`), as a node on the public
 /// internet is: it neither takes a team at a loopback address nor connects to one.
 pub async fn node_on_the_public_internet(account: &str, runtime: Arc<dyn TeamRuntime>) -> Running {
-    node_from(account, runtime, None, None, false, false).await
+    node_from(account, runtime, None, None, false, false, None).await
 }
 
 /// A node that reads GitHub through the cache the real node has (what was read is served while it is read
@@ -227,8 +258,14 @@ pub async fn node_reading_through_the_cache(
     account: &str,
     runtime: Arc<dyn TeamRuntime>,
 ) -> Running {
-    node_from(account, runtime, None, None, true, true).await
+    node_from(account, runtime, None, None, true, true, None).await
 }
+
+/// Plugins built into a test's node and where their keys come from.
+pub type BuiltInPlugins = (
+    Vec<Arc<dyn agency_core::ports::BuiltInPlugin>>,
+    agency_adapters::plugin_runner::SharedEnvironment,
+);
 
 /// What makes a node the same on every run: its account key comes from `seed` and its random values count up, so
 /// keys, signatures and ids repeat. A node `known_as` a URL keeps that URL, and so the documents that hold it, the
@@ -247,7 +284,7 @@ pub async fn seeded_node(account: &str, runtime: Arc<dyn TeamRuntime>, seed: u8)
         known_as: None,
         reaching: Vec::new(),
     };
-    node_from(account, runtime, None, Some(seeded), false, true).await
+    node_from(account, runtime, None, Some(seeded), false, true, None).await
 }
 
 /// A node that is the same on every run (`Seeded`), known as `url` whatever port it listens on.
@@ -262,7 +299,7 @@ pub async fn seeded_node_known_as(
         known_as: Some(url.into()),
         reaching: Vec::new(),
     };
-    node_from(account, runtime, None, Some(seeded), false, true).await
+    node_from(account, runtime, None, Some(seeded), false, true, None).await
 }
 
 /// A node that is the same on every run (`Seeded`), known as `url`, which reaches each of `others` where it listens.
@@ -278,7 +315,7 @@ pub async fn seeded_node_reaching(
         known_as: Some(url.into()),
         reaching: others.iter().map(|other| other.reached_at()).collect(),
     };
-    node_from(account, runtime, None, Some(seeded), false, true).await
+    node_from(account, runtime, None, Some(seeded), false, true, None).await
 }
 
 async fn node_from(
@@ -288,6 +325,33 @@ async fn node_from(
     seeded: Option<Seeded>,
     through_the_cache: bool,
     allows_local_origins: bool,
+    built_in_plugins: Option<BuiltInPlugins>,
+) -> Running {
+    node_trying_the_versions_for(
+        account,
+        runtime,
+        certs,
+        seeded,
+        through_the_cache,
+        allows_local_origins,
+        built_in_plugins,
+        None,
+    )
+    .await
+}
+
+/// `node_from`, whose try on the lock of an org's versions lasts `versions_try` (the node's own two seconds when
+/// none).
+#[allow(clippy::too_many_arguments)]
+async fn node_trying_the_versions_for(
+    account: &str,
+    runtime: Arc<dyn TeamRuntime>,
+    certs: Option<Arc<dyn CertSource>>,
+    seeded: Option<Seeded>,
+    through_the_cache: bool,
+    allows_local_origins: bool,
+    built_in_plugins: Option<BuiltInPlugins>,
+    versions_try: Option<std::time::Duration>,
 ) -> Running {
     let dir = TempDir::new().unwrap();
     let held = port::HeldPort::take();
@@ -300,6 +364,7 @@ async fn node_from(
         .flat_map(|seeded| seeded.reaching.iter().cloned())
         .collect();
     let data = DataDir::new(dir.path().join("node"));
+    let data = versions_try.map_or(data.clone(), |limit| data.with_versions_try(limit));
     data.create_key().unwrap();
     if let Some(seed) = seed {
         let key = agency_proto::AccountKey::from_seed([seed; 32]);
@@ -349,6 +414,10 @@ async fn node_from(
         root_keys: Some(root_keys.clone()),
         sequencer_keys: Some(sequencer_keys.clone()),
         peer_routes: agency_adapters::peer_routes::PeerRoutes::new(peers_reached_at),
+        built_ins: built_in_plugins
+            .as_ref()
+            .map(|(built_ins, _)| built_ins.clone()),
+        plugin_environment: built_in_plugins.map(|(_, environment)| environment),
     };
     let opened = agency_node::open(data, overrides).unwrap();
     let mut running = Running {
@@ -367,6 +436,26 @@ async fn node_from(
     };
     running.start().await;
     running
+}
+
+/// `alice`, whose node tries the lock of an org's versions for `versions_try`: a join or a version that waits on a
+/// command that holds the lock goes on waiting for as long as the command holds it.
+pub async fn alice_trying_the_versions_for(
+    versions_try: std::time::Duration,
+) -> (Running, Arc<Mutex<MemoryRuntimeState>>) {
+    let (runtime, memory) = memory_runtime();
+    let running = node_trying_the_versions_for(
+        "alice",
+        runtime,
+        None,
+        None,
+        false,
+        true,
+        None,
+        Some(versions_try),
+    )
+    .await;
+    (alice_on(running, &memory), memory)
 }
 
 /// alice's node: holds the root key of org acme and hosts team app, which has a waiting request r-1.

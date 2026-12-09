@@ -127,6 +127,50 @@ class TheMutantsOfALine(unittest.TestCase):
         self.assertEqual(whats('a = 1\n', {5}), [])
 
 
+class TheLinesLeftOut(unittest.TestCase):
+    SOURCE = 'def f(log):\n    # mutants: skip next line: only a log line\n    log(1)\n    log(2)\n'
+
+    def whats_of_diff(self, source: str, first: int, count: int) -> list[str]:
+        with Repository({'scripts/ci/m.py': source}):
+            return sorted(f'{mutant.line}: {mutant.what}' for mutant in mp.mutants_of_diff(diff_for('scripts/ci/m.py', first, count), CONFIG))
+
+    def test_the_line_right_below_a_skip_comment_with_a_reason_has_no_mutant_and_the_next_one_has(self) -> None:
+        self.assertEqual(self.whats_of_diff(self.SOURCE, 1, 4), ['4: `2` for `3`', '4: call taken out'])
+
+    def test_a_skip_comment_with_no_reason_leaves_nothing_out(self) -> None:
+        source = self.SOURCE.replace('skip next line: only a log line', 'skip next line:')
+        self.assertEqual(self.whats_of_diff(source, 1, 4), ['3: `1` for `2`', '3: call taken out', '4: `2` for `3`', '4: call taken out'])
+
+    def test_a_skip_comment_after_code_on_its_line_leaves_nothing_out(self) -> None:
+        source = 'def f(log):\n    log(0)  # mutants: skip next line: no\n    log(1)\n'
+        self.assertEqual(self.whats_of_diff(source, 1, 3), ['2: `0` for `1`', '2: call taken out', '3: `1` for `2`', '3: call taken out'])
+
+    def test_the_numbers_are_those_of_the_line_below_each_comment(self) -> None:
+        self.assertEqual(mp.skipped_lines('a\n# mutants: skip next line: x\nb\n  #mutants:skip next line:y\nc\n'), {3, 5})
+
+
+class TheLinesOfASourceThatHoldsOtherLineBreaks(unittest.TestCase):
+    """A script may hold U+2028 or a form feed in a string or a regular expression (scripts/ci/pr_result.py does); Python's parser does not end a line at them."""
+
+    BREAKS = ('\u2028', '\u2029', '\x0c', '\x0b', '\x1c', '\x85')
+
+    def test_the_number_of_a_skipped_line_is_the_one_the_parser_gives_it_after_any_of_them(self) -> None:
+        for character in self.BREAKS:
+            with self.subTest(character=repr(character)):
+                source = f"PATTERN = '[{character}{character}]'\n# mutants: skip next line: a reason\nvalue = 1\n"
+                self.assertEqual(mp.skipped_lines(source), {3})
+                self.assertEqual(ast.parse(source).body[-1].lineno, 3)
+
+    def test_the_line_ends_are_those_of_python_a_newline_a_carriage_return_and_both(self) -> None:
+        self.assertEqual(mp.skipped_lines('a\r\n# mutants: skip next line: x\r\nb\r# mutants: skip next line: y\rc\n'), {3, 5})
+
+    def test_a_skip_comment_below_such_a_character_leaves_out_the_line_it_names_and_not_a_line_two_below(self) -> None:
+        source = f"PATTERN = '[\u2028\u2029]'\n\ndef f(log):\n    # mutants: skip next line: only a log line\n    log(1)\n    log(2)\n"
+        with Repository({'scripts/ci/m.py': source}):
+            found = sorted(f'{mutant.line}: {mutant.what}' for mutant in mp.mutants_of_diff(diff_for('scripts/ci/m.py', 1, 6), CONFIG))
+        self.assertEqual(found, ['6: `2` for `3`', '6: call taken out'])
+
+
 class TheEdits(unittest.TestCase):
     def mutated(self, source: str, what: str) -> str:
         with Repository({}):

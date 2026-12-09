@@ -18,7 +18,7 @@ SHARED = {
     'actions/cache/restore@': 'cache-on-main',
     'actions/setup-node@': 'setup-web',
     'ms-playwright': 'playwright',
-    'apt.conf.d/80-retries': 'apt-retries',
+    'apt.conf.d/80-retries': 'apt-setup',
     'flaky-summary.sh': 'flaky-summary',
 }
 

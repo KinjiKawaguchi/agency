@@ -39,6 +39,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent))
 
+from github_api import Gh  # noqa: E402
 from pr_areas import read_areas  # noqa: E402
 
 # The areas pr.yml judges and the jobs of each (one for each workflow the area runs), read from pr.yml in the tree this script is in: for a pull
@@ -162,8 +163,16 @@ def mirror(runs: list[dict], own_run_id: str, name: str = 'pr-result', outcome_o
 
 
 UNFINISHED = ('queued', 'in_progress', 'waiting', 'pending', 'requested')
-WAIT_SECONDS = 900  # pr.yml's pr-result job allows 20 minutes: the run it waits for takes about 6
+# An edit follows the run of the same commit however long that run takes, up to the cap of the job that waits: pr.yml's pr-result and pr-changes.yml's job allow
+# WAIT_SECONDS plus a margin (scripts/test/test_edit_waits.py holds the two together). A run of an Apple change lasts long (its build jobs alone allow 30 to 40 minutes
+# each), and a wait shorter than the run left the edit red until it was run again by hand (agency#2222).
+WAIT_SECONDS = 3 * 60 * 60
+# The wait asks every WAIT_EVERY seconds while a run of ordinary length may still end (about 6 minutes), and every SLOW_EVERY seconds after SLOW_AFTER seconds, so
+# that a long wait is about 200 reads, not a loop.
 WAIT_EVERY = 15
+SLOW_AFTER = 5 * 60
+SLOW_EVERY = 60
+MAX_FAILED_READS = 3
 
 
 def unfinished_runs(runs: list[dict], own_run_id: str, workflow: str) -> list[dict]:
@@ -175,51 +184,52 @@ def unfinished_runs(runs: list[dict], own_run_id: str, workflow: str) -> list[di
 
 
 def wait_for_earlier_runs(read: Callable[[], list[dict]], own_run_id: str, workflow: str, sleep: Callable[[float], None] | None = None,
-                          limit: int = WAIT_SECONDS, every: int = WAIT_EVERY) -> list[dict]:
-    """Polls until no other run of `workflow` for the commit is unfinished; returns the ones still unfinished after `limit` seconds (none when all ended)."""
-    left: list[dict] = []
-    for waited in range(0, limit + 1, every):
-        left = unfinished_runs(read(), own_run_id, workflow)
-        if not left or waited + every > limit:
-            break
-        (sleep or time.sleep)(every)
-    return left
+                          limit: int = WAIT_SECONDS, every: int = WAIT_EVERY, slow_after: int = SLOW_AFTER, slow_every: int = SLOW_EVERY) -> list[dict]:
+    """Polls until no other run of `workflow` for the commit is unfinished; returns the ones still unfinished after `limit` seconds (none when all ended).
+
+    It asks every `every` seconds until `slow_after` seconds have passed, and every `slow_every` seconds after that. The last ask is at the limit, so that a run that
+    ended meanwhile counts. Over a wait of hours a read that fails after others have succeeded is asked again at the next time, up to `MAX_FAILED_READS` in a row: one
+    blip of the network is not the end of the wait. The first read that fails, and the read at the limit, are errors: without them nothing is known of the runs.
+    """
+    waited, has_read = 0, False
+    failed: list[Exception] = []  # the reads that failed since the last one that did not
+    while True:
+        step = every if waited < slow_after else slow_every
+        is_last = waited + step > limit
+        try:
+            left: list[dict] | None = unfinished_runs(read(), own_run_id, workflow)
+            has_read = True
+            failed.clear()
+        except (subprocess.CalledProcessError, ValueError) as error:
+            failed.append(error)
+            if is_last or not has_read or len(failed) >= MAX_FAILED_READS:
+                raise
+            left = None  # not known: asked again at the next time
+        if left == [] or is_last:
+            return left or []
+        (sleep or time.sleep)(step)
+        waited += step
 
 
 def read_runs(repo: str, sha: str) -> list[dict]:
-    out = subprocess.run(
-        ['gh', 'api', '--paginate', f'repos/{repo}/actions/runs?head_sha={sha}&event=pull_request&per_page=100', '--jq', '.workflow_runs[]'],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    return [json.loads(line) for line in out.splitlines() if line.strip()]
+    return Gh().pages(f'repos/{repo}/actions/runs?head_sha={sha}&event=pull_request&per_page=100', 'workflow_runs')
 
 
 def read_check_runs(repo: str, sha: str, name: str = 'pr-result') -> list[dict]:
-    out = subprocess.run(
-        ['gh', 'api', '--paginate', f'repos/{repo}/commits/{sha}/check-runs?check_name={name}&filter=all&per_page=100', '--jq', '.check_runs[]'],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    return [json.loads(line) for line in out.splitlines() if line.strip()]
+    return Gh().pages(f'repos/{repo}/commits/{sha}/check-runs?check_name={name}&filter=all&per_page=100', 'check_runs')
 
 
 def read_steps(repo: str, check_run: dict) -> list[dict]:
     """The steps of the job a check run of Actions stands for (its id is the job's)."""
-    out = subprocess.run(
-        ['gh', 'api', f'repos/{repo}/actions/jobs/{int(check_run["id"])}', '--jq', '.steps'],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    steps = json.loads(out or 'null')
+    job = Gh().get(f'repos/{repo}/actions/jobs/{int(check_run["id"])}')
+    steps = job.get('steps') if isinstance(job, dict) else None
     if not isinstance(steps, list) or not all(isinstance(step, dict) for step in steps):
         raise ValueError('the steps of the job cannot be read')
     return steps
 
 
 def read_jobs(repo: str, run_id: str) -> list[dict]:
-    out = subprocess.run(
-        ['gh', 'api', '--paginate', f'repos/{repo}/actions/runs/{run_id}/jobs?per_page=100', '--jq', '.jobs[]'],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    return [json.loads(line) for line in out.splitlines() if line.strip()]
+    return Gh().pages(f'repos/{repo}/actions/runs/{run_id}/jobs?per_page=100', 'jobs')
 
 
 def main(argv: list[str]) -> int:

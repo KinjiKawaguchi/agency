@@ -455,7 +455,7 @@ async fn through_access_only_valid_tokens_of_a_known_identity_read_and_only_the_
                 .await
                 .unwrap()
                 .status(),
-            403,
+            401,
             "{label}"
         );
     }
@@ -469,7 +469,7 @@ async fn through_access_only_valid_tokens_of_a_known_identity_read_and_only_the_
     .unwrap();
     assert_eq!(
         via_access(hs256).send().await.unwrap().status(),
-        403,
+        401,
         "HS256 keyed with the public key"
     );
     let unknown_crit = access_token_with_header(
@@ -481,14 +481,14 @@ async fn through_access_only_valid_tokens_of_a_known_identity_read_and_only_the_
     );
     assert_eq!(
         via_access(unknown_crit).send().await.unwrap().status(),
-        403,
+        401,
         "a critical header extension the node does not know"
     );
     let mut forged = access_token("alice@example.com", |_| {});
     forged.replace_range(forged.len() - 4.., "AAAA");
     assert_eq!(
         via_access(forged).send().await.unwrap().status(),
-        403,
+        401,
         "bad signature"
     );
     assert_eq!(
@@ -498,7 +498,7 @@ async fn through_access_only_valid_tokens_of_a_known_identity_read_and_only_the_
             .await
             .unwrap()
             .status(),
-        403,
+        401,
         "no token"
     );
 
@@ -635,7 +635,7 @@ async fn through_access_the_session_needs_a_sign_in_and_its_token_writes_only_fo
             None => request,
         }
     };
-    assert_eq!(session(None).send().await.unwrap().status(), 403);
+    assert_eq!(session(None).send().await.unwrap().status(), 401);
     let carol = access_token("carol@example.com", |_| {});
     let (status, _) = body(session(Some(carol.clone())).send().await.unwrap()).await;
     assert_eq!(
@@ -677,4 +677,34 @@ async fn me_gives_the_id_the_node_names_itself_by_in_a_push_and_leaves_it_out_wh
         .unwrap();
     let (_, me) = body(get(&alice, "/api/me").send().await.unwrap()).await;
     assert!(me.get("nodeId").is_none(), "{me}");
+}
+
+/// A node's rule requests never cross nodes: a reader's snapshot of a team on another node lists none, whatever the
+/// team's node or the reader's own record holds for that team.
+#[tokio::test]
+async fn a_remote_teams_snapshot_lists_no_rule_requests_from_either_node() {
+    let (alice, _memory) = alice().await;
+    alice
+        .node
+        .update_config(|config| {
+            config.teams[0].people.insert("reviewer".into(), id("bob"));
+        })
+        .unwrap();
+    let bob = joined_bob(&alice).await;
+    let filed = json!({
+        "requests": [{
+            "rule": { "org": "acme", "unit": "app", "plugin": "deps", "rule": "critical" },
+            "id": "r-9",
+            "filedAt": "2026-11-24T11:59:00Z"
+        }]
+    });
+    for running in [&alice, &bob] {
+        std::fs::write(running.data_dir().join("rule-breakings.json"), filed.to_string()).unwrap();
+    }
+    let (_, own) = body(get(&alice, "/api/orgs/acme/teams/app/view").send().await.unwrap()).await;
+    assert_eq!(own["ruleRequests"], json!(["r-9"]), "the record is read on the team's node");
+    refresh(&bob.node).await.unwrap();
+    let (status, snapshot) = body(get(&bob, "/api/orgs/acme/teams/app/view").send().await.unwrap()).await;
+    assert_eq!((status, snapshot["source"]["kind"].as_str()), (StatusCode::OK, Some("replica")), "{snapshot}");
+    assert_eq!(snapshot.get("ruleRequests"), None, "{snapshot}");
 }

@@ -1,7 +1,7 @@
 package agency.android.app.desk
 
 import agency.android.shell.*
-import agency.android.app.settings.voice.HostVoiceSettings
+import agency.android.app.settings.HostSettings
 import agency.android.app.R
 import agency.android.app.admission.SetupScreen
 import agency.android.app.enrollment.PairingCard
@@ -66,7 +66,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
                     val orgTalk = remember(organizations, state.canTalk, talk.denied) { model.organizationTalk()?.takeIf { !talk.denied } }
                     HostOrganizations(organizations, orgTalk, onSelect = null)
                 }
-                AppEntry.SETTINGS -> HostVoiceSettings(interactive)
+                AppEntry.SETTINGS -> HostSettings(interactive, state)
             }
         }
     }

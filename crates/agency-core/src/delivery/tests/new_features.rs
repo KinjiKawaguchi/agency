@@ -53,14 +53,9 @@ fn pull_requests_for_lead_times() -> Vec<MergedPullRequest> {
 }
 
 fn lead_time_evaluation(pull_requests: &[MergedPullRequest]) -> TeamEvaluation {
-    let input = Input {
-        now: at("2026-11-24T12:00:00Z"),
-        offset: UtcOffset::UTC,
-        days: 7,
-        pull_requests,
-        runs: &[],
-        cost_by_day: &[],
-    };
+    let input = Input::new(at("2026-11-24T12:00:00Z"), UtcOffset::UTC, 7)
+        .with_pull_requests(pull_requests)
+        .with_cost_by_day(Some(&[]));
     evaluate(team(), &input)
 }
 

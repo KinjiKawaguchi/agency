@@ -65,12 +65,16 @@ pub struct PluginList {
     pub plugins: Vec<PluginEntry>,
 }
 
-/// What a broken rule does. Only `mark` is in this version: `notify` and `request` are reserved, and refused.
+/// What a broken rule does: `mark` marks its unit in the org tree, `notify` tells the owner and `request` files a
+/// request of the node's own (see "When a rule breaks"). A node takes `notify` and `request` only when it lists
+/// `ruleActions`; one that does not refuses them (400).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum OnBroken {
     Mark,
+    Notify,
+    Request,
 }
 
 /// The owner's limit of a rule, in the rule's unit.
@@ -207,6 +211,19 @@ pub struct Panel {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parts: Option<Vec<Part>>,
     pub rules: Vec<PanelRule>,
+    /// What a save of the attachment has to send back so as to drop nothing (as `PUT` takes them). Only on the panel of
+    /// the unit's own attachment (`unit` is the unit asked for), never on one attached above it: what the owner set
+    /// here, `[]` when nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_broken: Option<Vec<OnBroken>>,
+    /// The owner's own limits, as stored (`rules[].limit` is the one in force, which may be a rule's default). Only on
+    /// the unit's own panel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<Vec<RuleLimit>>,
+    /// The settings of an attachment of a plugin that has **no keys**. Left out for a plugin with keys (its settings
+    /// are in `config.json` only) and on a panel attached above the unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<BTreeMap<String, SettingValue>>,
 }
 
 /// `GET /api/orgs/<org>/units/<unit>/plugins`.

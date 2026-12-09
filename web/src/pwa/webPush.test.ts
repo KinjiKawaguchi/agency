@@ -78,6 +78,8 @@ describe('what the node takes of a subscription', () => {
     expect(eventsOf({ hearsReplies: true })).toEqual(['request', 'root', 'reply'])
     expect(eventsOf({ hearsTeamNodes: true })).toEqual(['request', 'root', 'teamNode'])
     expect(eventsOf({ hearsReplies: true, hearsTeamNodes: true })).toEqual(['request', 'root', 'reply', 'teamNode'])
+    expect(eventsOf({ hearsRules: false })).toEqual(['request', 'root'])
+    expect(eventsOf({ hearsRules: true })).toEqual(['request', 'root', 'rule'])
   })
 })
 

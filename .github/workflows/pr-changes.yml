@@ -7,23 +7,29 @@ on:
 permissions:
   contents: read
   checks: read
+  # Who added the label `reversal:intended`: the events of the pull request.
+  pull-requests: read
 
-# The report reads the title, the base and the `area:` labels (scripts/ci/pr_changes.py). An edit of the body or of any other label changes none of them: it runs
+# The report reads the title, the base, the `area:` labels and the label `reversal:intended` (scripts/ci/pr_changes.py). An edit of the body or of any other label changes none of them: it runs
 # nothing, and its result is the earlier one (pr_result.py, `mirror`), not a skipped job: a later check of the same name that is skipped reads as a pass, and
 # merge-ready counts this advisory check too. Such an event has a group of its own, as pr.yml gives an edit (agency#2222): in the group of the push it would take
 # the place of the push's own run when that one is pending (a run that waits behind one in progress is replaced by a newer one that waits), the push's report would
 # never run, and the edit would find no earlier result to follow. The mirror waits in its step for the runs of the same commit that are before it to end.
 concurrency:
-  group: pr-changes-${{ github.event.pull_request.number }}${{ ((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) && '-edit' || '' }}
+  group: pr-changes-${{ github.event.pull_request.number }}${{ ((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !(startsWith(github.event.label.name, 'area:') || github.event.label.name == 'reversal:intended'))) && '-edit' || '' }}
   cancel-in-progress: true
 
 jobs:
   pr-changes:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
-    # The mirror of an edit waits for the push's run (pr_result.py WAIT_SECONDS, 15 minutes), so the job allows more.
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    # The mirror of an event the report does not read waits for the push's run, up to pr_result.py WAIT_SECONDS (three hours), so the job allows more.
+    timeout-minutes: 200
     # The report check is advisory in the ruleset and merge daemon; findings remain visible.
     continue-on-error: true
+    # Whether this event changes something the report reads: the one place the steps take it from. The concurrency group above cannot read a job's
+    # values and has the same condition, turned over, as its own text; scripts/test/test_edit_events.py holds the two the same.
+    env:
+      REPORT_READS_IT: ${{ !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !(startsWith(github.event.label.name, 'area:') || github.event.label.name == 'reversal:intended'))) }}
     steps:
       - continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,11 +37,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test the report
-        if: ${{ !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) }}
+        if: ${{ env.REPORT_READS_IT == 'true' }}
         continue-on-error: true
         run: python3 -m unittest discover -s scripts/test -p 'test_pr_changes.py'
       - name: Nothing this report reads changed, and it is not run again; the result is the earlier one
-        if: ${{ (github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:')) }}
+        if: ${{ env.REPORT_READS_IT != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -44,11 +50,28 @@ jobs:
           CHECK: pr-changes
         run: python3 -I -B scripts/ci/pr_result.py mirror
       - name: Report recent reversals and unlabelled areas
-        if: ${{ always() && !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) }}
+        if: ${{ always() && env.REPORT_READS_IT == 'true' }}
+        # A reversal the pull request marks as intended is named with who marked it: the sender of this event when it is that label's, else the last one
+        # who added it. An answer that cannot be read leaves the name out; the mark holds all the same.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PULL: ${{ github.event.pull_request.number }}
+          IS_MARKED: ${{ contains(github.event.pull_request.labels.*.name, 'reversal:intended') }}
+          SENDER: ${{ github.event.action == 'labeled' && github.event.label.name == 'reversal:intended' && github.event.sender.login || '' }}
         run: |
+          marked_by=''
+          if [ "${IS_MARKED:-}" = true ]; then
+            marked_by="${SENDER:-}"
+            if [ -z "${marked_by}" ]; then
+              marked_by="$(gh api --paginate "repos/${REPO}/issues/${PULL}/events" \
+                --jq '.[] | select(.event == "labeled" and .label.name == "reversal:intended") | .actor.login' | tail -n 1)" || marked_by=''
+            fi
+          fi
           status=0
           python3 scripts/ci/pr_changes.py \
             --event "$GITHUB_EVENT_PATH" \
+            --marked-by "${marked_by}" \
             --summary "$GITHUB_STEP_SUMMARY" || status=$?
           if [ "$status" -eq 1 ]; then
             exit 1

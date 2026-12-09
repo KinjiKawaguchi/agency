@@ -11,7 +11,8 @@ use common::agent_unit_key_vectors::{agent_unit_keys_vectors, label_fold_vectors
 use common::device_vectors::*;
 use common::org_vectors::*;
 use common::plugin_vectors::{
-    plugin_kept_key, plugin_malformed_known_part, plugin_rule_items, plugin_vectors,
+    part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_rule_items,
+    plugin_translations, plugin_vectors,
 };
 use common::read_vectors::*;
 use common::unit_key_vectors::unit_keys_vectors;
@@ -138,6 +139,9 @@ fn vectors_match_testdata() {
             ),
             ("rootRecoveryNode", root_recovery_node(&key, &org)),
             ("pluginRuleItems", plugin_rule_items()),
+            ("partTones", part_tones()),
+            ("pluginTranslations", plugin_translations()),
+            ("deviceChangeRemove", device_change_remove()),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

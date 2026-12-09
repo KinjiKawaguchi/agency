@@ -65,6 +65,9 @@ impl ReadTransport for Node {
                     }
                     ReadRoute::Me => fixture("me.json"),
                     ReadRoute::TeamView { .. } => body.clone(),
+                    ReadRoute::Conversations | ReadRoute::Conversation { .. } => {
+                        return Err(Error::Transport);
+                    }
                 };
                 return Ok(ReadResponse {
                     status: 200,
@@ -107,6 +110,9 @@ impl ReadTransport for Node {
                 }
                 team
             }
+            ReadRoute::Conversations | ReadRoute::Conversation { .. } => {
+                return Err(Error::Transport);
+            }
         };
         Ok(ReadResponse {
             status: 200,
@@ -143,21 +149,33 @@ impl Harness<'_> {
     /// selector, or nothing when it is not drawn.
     pub(super) fn bounds(&mut self, selector: &'static str) -> Option<Bounds<gpui::Pixels>> {
         let account = self.account.clone();
-        let (inbox, decisions, signing, sheet, scroll, filters_open, opened, clock, read, words) =
-            self.view.read_with(&*self.visual, |view, _| {
-                (
-                    view.inbox.clone(),
-                    view.decisions.clone(),
-                    view.signing.clone(),
-                    view.sheet,
-                    view.item_scroll.clone(),
-                    view.filters_open,
-                    view.opened,
-                    view.clock,
-                    view.read.clone(),
-                    view.words,
-                )
-            });
+        let (
+            inbox,
+            decisions,
+            signing,
+            sheet,
+            scroll,
+            filters_open,
+            opened,
+            clock,
+            read,
+            words,
+            setting,
+        ) = self.view.read_with(&*self.visual, |view, _| {
+            (
+                view.inbox.clone(),
+                view.decisions.clone(),
+                view.signing.clone(),
+                view.sheet,
+                view.item_scroll.clone(),
+                view.filters_open,
+                view.opened,
+                view.clock,
+                view.read.clone(),
+                view.words,
+                (view.confirmation, view.is_skip_next_checked),
+            )
+        });
         let size = self.visual.update(|window, _| window.viewport_size());
         let app = self.visual.cx.clone();
         let window = app
@@ -178,6 +196,8 @@ impl Harness<'_> {
                             filters_open,
                             opened,
                             clock,
+                            confirmation: setting.0,
+                            is_skip_next_checked: setting.1,
                             ..InboxView::new(account, read, words, window, cx)
                         });
                         cx.new(|cx| Root::new(copy, window, cx))

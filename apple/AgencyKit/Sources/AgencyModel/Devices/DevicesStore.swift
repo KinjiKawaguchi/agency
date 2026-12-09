@@ -90,6 +90,8 @@ public final class DevicesStore {
     @ObservationIgnored private var offersFirst: Bool?
     /// The key this app had before it was moved to a new one, while its handle is kept: the row that lists it is named.
     @ObservationIgnored private let earlierKey: String?
+    /// Deletes the handle of that earlier key from this phone. Called only once a removal of the earlier row is taken and a fresh list holds the key in no org.
+    @ObservationIgnored private let forgetEarlierKey: (@MainActor () throws -> Void)?
     @ObservationIgnored private let remover: (any DeviceRemover)?
     @ObservationIgnored let renamer: (any DeviceRenamer)?
     /// Whether the node lists `deviceRename`, as of the last read that could say.
@@ -113,17 +115,19 @@ public final class DevicesStore {
         remover = nil
         renamer = nil
         earlierKey = nil
+        forgetEarlierKey = nil
         keptDecisions = { _ in .noneKept }
     }
 
     /// - Parameters:
+    ///   - forgetEarlierKey: deletes the earlier key's handle from this phone; it is called once the earlier row's removal is taken (see `forgetEarlierKeyIfGone`).
     ///   - remover: removes a device of the person's; `nil` where this build has no way to (the removal is then not offered).
     ///   - renamer: renames a device of the person's; `nil` where this build has no way to (the rename is then not offered). It is offered only toward a node that lists `deviceRename`.
     ///   - keptDecisions: what is known of the decisions signed by the device with this id that are kept on this phone, waiting to be sent
     ///     (this device, or an earlier key of it that was made again), or that cannot be read now. A device is not removed while any are,
     ///     since removing its key would make each of them fail for good.
     public init(
-        source: any DevicesSource, adder: any DeviceApprover, ownKey: DevicePublicKey, isKeyInHardware: Bool = false, earlierKey: DevicePublicKey? = nil,
+        source: any DevicesSource, adder: any DeviceApprover, ownKey: DevicePublicKey, isKeyInHardware: Bool = false, earlierKey: DevicePublicKey? = nil, forgetEarlierKey: (@MainActor () throws -> Void)? = nil,
         remover: (any DeviceRemover)? = nil, renamer: (any DeviceRenamer)? = nil, keptDecisions: @escaping @MainActor (_ deviceID: String) -> KeptDecisions = { _ in .noneKept }
     ) {
         self.isKeyInHardware = isKeyInHardware
@@ -132,6 +136,7 @@ public final class DevicesStore {
         self.adder = adder
         self.ownKey = ownKey.string
         self.earlierKey = earlierKey?.string
+        self.forgetEarlierKey = forgetEarlierKey
         self.remover = remover
         self.renamer = renamer
     }
@@ -221,12 +226,23 @@ public final class DevicesStore {
             let results = try await remover.remove(plan)
             say(results, of: plan, row: row, isComplete: true)
             await refresh()
+            forgetEarlierKeyIfGone(row)
         } catch let partly as DeviceChangePartlyAnswered {
             say(partly.answered, of: plan, row: row, isComplete: false)
             removalFailures[row.id] = removalWords(partly.cause, hasAnswered: true)
         } catch {
             removalFailures[row.id] = removalWords(error, hasAnswered: false)
         }
+    }
+
+    /// Deletes the earlier key's handle when `row` is that key's row and the list just read has every org the row was in and holds the key in none of them (a list that could not be read leaves the old one, which holds it). A removal the
+    /// node answered is not one it has made (it may be held for the root's presence), and a list can leave an org out, so only the list is evidence. The key is revoked
+    /// by then, so a handle that cannot be deleted costs nothing but the key material it keeps: it is not said as a failure of the removal.
+    private func forgetEarlierKeyIfGone(_ row: DeviceFacts.Row) {
+        guard row.isEarlierKey, let forgetEarlierKey, let list,
+              Set(row.orgs).isSubset(of: Set(list.orgs.map(\.org))),
+              !list.orgs.contains(where: { $0.devices.contains { $0.publicKey == row.publicKey } }) else { return }
+        try? forgetEarlierKey()
     }
 
     /// What the node answered, said for the removal. A removal the root's node holds, or an outcome this app does not know that the node

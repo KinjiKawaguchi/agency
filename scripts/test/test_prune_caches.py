@@ -107,7 +107,7 @@ class WhatIsStale(unittest.TestCase):
 
 
 class TheGradleCaches(unittest.TestCase):
-    KINDS = ('android-client-gradle-Linux-X64', 'android-inbox-gradle-Linux-X64', 'android-inbox-wrapper-Linux-X64', 'android-mock-gradle-Linux-X64', 'android-protocol-gradle-Linux-X64', 'gradle-wrapper-Linux-X64',
+    KINDS = ('android-inbox-gradle-Linux-X64', 'android-inbox-wrapper-Linux-X64', 'android-protocol-gradle-Linux-X64', 'gradle-wrapper-Linux-X64',
              'setup-java-Linux-x64-gradle', 'setup-java-Linux-x64-gradle-wrapper')
 
     def test_each_gradle_key_keeps_its_newest_entry_on_main(self) -> None:
@@ -131,8 +131,32 @@ class TheGradleCaches(unittest.TestCase):
         self.assertEqual(pc.stale(caches), [])
 
 
+class TheRetiredCaches(unittest.TestCase):
+    def test_every_entry_of_a_cache_no_job_uses_any_more_goes_the_newest_too_on_every_ref(self) -> None:
+        caches = [cache(1, gradle('android-mock-gradle-Linux-X64', 1), 1), cache(2, gradle('android-mock-gradle-Linux-X64', 2), 2), cache(3, gradle('android-mock-gradle-Linux-X64', 3), 3, ref='refs/pull/9/merge'),
+                  cache(4, gradle('android-client-gradle-Linux-X64', 1), 4), cache(5, gradle('android-client-gradle-Linux-X64', 2), 5)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2, 3, 4, 5])
+
+    def test_the_entries_of_the_cache_that_replaced_it_and_a_key_that_only_looks_like_it_stay(self) -> None:
+        caches = [cache(1, gradle('android-inbox-gradle-Linux-X64', 1), 1), cache(2, f'android-mock-gradle-Linux-X64-{HASH[:63]}', 2), cache(3, f'android-mock-gradle-Linux-X64-{HASH}-extra', 3),
+                  cache(4, f'android-mocks-gradle-Linux-X64-{HASH}', 4)]
+        self.assertEqual(pc.stale(caches), [])
+
+    def test_an_entry_that_is_retired_and_a_kind_that_keeps_its_newest_are_listed_once_each(self) -> None:
+        caches = [cache(1, gradle('android-mock-gradle-Linux-X64', 1), 1), cache(2, gradle('android-inbox-gradle-Linux-X64', 1), 1), cache(3, gradle('android-inbox-gradle-Linux-X64', 2), 2)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2])
+
+    def test_a_retired_entry_is_not_counted_in_what_is_left(self) -> None:
+        caches = [cache(1, gradle('android-mock-gradle-Linux-X64', 1), 1, size=4096), cache(2, gradle('android-inbox-gradle-Linux-X64', 1), 1, size=1024)]
+        self.assertIn('1 caches left, 1.00 GB', run(FakeGh(caches))[1])
+
+
 def apple(n: int, week: int = 49) -> str:
     return f'apple-package-Linux-X64-{n:016x}-{HASH}-2026-W{week}'
+
+
+def apple_tree(n: int) -> str:
+    return f'apple-package-Linux-X64-{n:016x}-{HASH}-{n:040x}'
 
 
 class TheOtherKindsThatSaveAGenerationEach(unittest.TestCase):
@@ -140,6 +164,16 @@ class TheOtherKindsThatSaveAGenerationEach(unittest.TestCase):
         caches = [cache(n, apple(n), n) for n in (1, 2, 3)] + [cache(n, f'robolectric-sdk-15-robolectric-1395432{n}-i{n}', n) for n in (4, 5)] + [
             cache(n, f'kani-build-Linux-X64-0.6{n}.0-2026-W49', n) for n in (6, 7)]
         self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2, 4, 6])
+
+    def test_apple_keeps_its_newest_entry_whether_its_key_ends_with_a_tree_or_a_week(self) -> None:
+        caches = [cache(1, apple(1), 1), cache(2, apple_tree(2), 2), cache(3, apple_tree(3), 3)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2])
+        self.assertEqual(pc.stale([cache(4, apple_tree(4)[:-1], 4), cache(5, apple_tree(5)[:-1], 5)]), [], 'a tree that is not 40 characters is not one')
+
+    def test_the_system_packages_of_the_browsers_keep_the_newest_week_of_each_set(self) -> None:
+        caches = [cache(10 * index + n, f'playwright-debs-Linux-X64-{kind}-2026-W{48 + n}', n) for index, kind in enumerate(('engines', 'shell'), 1) for n in (1, 2, 3)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [11, 12, 21, 22])
+        self.assertEqual(pc.stale([cache(1, 'playwright-debs-Linux-X64-other-2026-W49', 1), cache(2, 'playwright-debs-Linux-X64-other-2026-W49', 2)]), [], 'a set that is not one of the two')
 
     def test_the_native_outputs_keep_two_of_each_kind_because_they_are_a_megabyte(self) -> None:
         caches = [cache(10 * index + n, f'android-native-{kind}-{n:024x}', n, size=1) for index, kind in enumerate(('host', 'android'), 1) for n in (1, 2, 3)]
@@ -297,8 +331,10 @@ class TheLoop(unittest.TestCase):
             (bin_dir / 'sleep').write_text(f'#!/bin/bash\necho "sleep $*" >> "{log}"\n')
             for name in ('gh', 'python3', 'sleep'):
                 (bin_dir / name).chmod(0o755)
-            env = {'PATH': f'{bin_dir}:{os.environ["PATH"]}', 'REPO': 'o/r', 'COMMIT': 'abc'}
-            done = subprocess.run(['bash', '-e', '-c', self.script], env=env, capture_output=True, text=True, timeout=30)
+            # The step must reach only the stand-ins: a home of its own, so that no ~/.bashrc puts the real `gh` before them on PATH (bash reads
+            # it when its stdin is a socket, as an agent's tool gives) and no `gh` writes its state there, and no stdin of the caller's.
+            env = {'PATH': f'{bin_dir}:{os.environ["PATH"]}', 'HOME': str(bin_dir), 'REPO': 'o/r', 'COMMIT': 'abc'}
+            done = subprocess.run(['bash', '-e', '-c', self.script], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
             self.assertTrue(log.exists(), f'the step ran no stand-in: exit {done.returncode}, stderr: {done.stderr}')
             return done.returncode, done.stdout, log.read_text().splitlines()
 

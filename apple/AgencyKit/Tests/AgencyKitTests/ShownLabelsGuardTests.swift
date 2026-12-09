@@ -17,6 +17,8 @@ struct ShownLabelsGuardTests {
             "a route template or a call (`runtime view`) that the node writes itself, never something a person named",
         "AgencyKit/Sources/AgencyAPI/Wire/Evaluation.swift:ParticipantEvaluation.public let name: String":
             "a participant's name: its reader shows it with `NodeLabel.shown` as it decodes it (`ParticipantEvaluation.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:SettingSpec.public let name: String":
+            "a setting's id, which the attachment names it by: matched and never drawn (the label beside it is shown)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let what: String?":
             "the node's words for a held change: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let member: String?":
@@ -144,6 +146,18 @@ struct ShownLabelsGuardTests {
     /// A field with one of these names is an id, a key, a time or a code the node writes for the app, in every wire type that has one: it is matched, sent back or read, and never drawn
     /// as it is. A new field of one of these names is trusted to be that; a new name is not.
     private static let namedStrings: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:Beyond.public let items: [String]":
+            "the names of what breaks a rule, each shown as it decodes (`Beyond.init(from:)` reads them as `Shown`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:RuleLimit.public let rule: String":
+            "a rule's id, which the app sends back with the limit the owner typed",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:RuleLimit.public let limit: String":
+            "the limit the owner typed, as decimal text, which the app sends and the node answers back; a screen draws the limit of `PanelRule`, which is shown",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:PluginAttachment.public let onBroken: [String]":
+            "what a broken rule does, a word of the node's (`mark`) that the app tests for and never draws",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:Panel.public let onBroken: [String]?":
+            "what a broken rule does, a word of the node's (`mark`) that the app tests for, sends back as it came and never draws",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:PluginAttachInput.public let onBroken: [String]?":
+            "what a broken rule does, a word the app sends (`mark`), never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:AppBuild.public let build: String":
             "what the app sends and keeps in its own pending file, built from the system's report of its own failure (the app's version and build, the OS, a binary's file name and UUID, the OS's reason): never read from a node, never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:AppBuild.public let version: String":
@@ -166,8 +180,12 @@ struct ShownLabelsGuardTests {
             "the id of a source of the home node, matched with the source's id, never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Decisions.swift:DecisionEntry.public let choice: String?":
             "the key of the option the owner chose, which the app sent: never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/OrgHistoryAnswer.swift:HistoryEntry.public let at: String?":
+            "when the root signed a version, as the node wrote it: read as a time (`Timestamp.date(from:)`) and drawn only as the time it reads as",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:AimReading.public let epic: String":
             "the epic's item reference as the aim names it: its reader shows it with `NodeLabel.shown` (`AimReading.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/OrgDefinition.swift:TeamAim.public let epic: String":
+            "the epic's item reference as the team's plan names it: compared whole with the tickets' (`rawRef`) to find a project's aims, and never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:AimReading.public let overlapping: [String]":
             "the references of the other epics: its reader shows each with `NodeLabel.shown` (`AimReading.init(from:)`)",
     ]
@@ -177,7 +195,7 @@ struct ShownLabelsGuardTests {
         "heads": "member ids", "party": "a participant name that is matched, never drawn", "node": "a node id", "nodeId": "a node id", "department": "a department id",
         "account": "an account id", "reportsTo": "a member id", "orgAgent": "an org agent's id", "talkWith": "a target the app sends a message to, offered only when it fits the rule",
         "target": "the target of an envelope the app sends", "prioritizeWith": "the target of a priority decision the app sends", "createWith": "the target of a new-task decision the app sends", "project": "an epic's reference, matched with the tickets' and never drawn (the tickets name it)", "cut": "team ids, matched with the unit's teams and never drawn",
-        "key": "the key of an option", "by": "the id of the member who decided, compared with the account id", "blocks": "participant names that are matched, never drawn",
+        "plugin": "a plugin id", "rule": "a rule id", "readAt": "a time as the node wrote it, read as a time (`Panel.readTime`)", "key": "the key of an option", "by": "the id of the member who decided, compared with the account id", "blocks": "participant names that are matched, never drawn",
         "issue": "an issue reference, never drawn", "kpi": "a KPI id; a screen that has no label for it draws `NodeLabel.shown` of it", "person": "a participant name that is matched; a screen draws its label, else `NodeLabel.shown` of it",
         "enteredBy": "a member id, never drawn", "group": "a name of the node's own route groups", "peer": "a node the node names itself", "client": "a client the node names itself",
         "kind": "a word the node writes itself", "capabilities": "the words the app tests for", "oldestApp": "versions", "events": "event names the app registers",

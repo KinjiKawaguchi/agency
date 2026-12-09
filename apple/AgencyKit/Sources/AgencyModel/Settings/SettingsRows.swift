@@ -11,6 +11,12 @@ public enum SettingsRow: String, CaseIterable, Identifiable, Sendable {
     case node
     /// How fast the node answers.
     case speed
+    /// The people of the orgs this node holds the root of.
+    case members
+    /// The versions of those orgs the node keeps, and what each changed.
+    case history
+    /// The plugins the node can run, on or off.
+    case plugins
     /// What the app tells the owner while it is closed, and the widgets.
     case notice
     /// Whether the microphone in the composer listens, in which language, and where the audio is turned into words.
@@ -34,22 +40,27 @@ public struct SettingsGroup: Identifiable, Equatable, Sendable {
 
 /// How the rows are put under headings: the one place to change when a row moves. A heading with no row the app has is not drawn.
 public enum SettingsGroups {
-    public static let standard: [SettingsGroup] = offering(isSpeedOffered: true)
+    public static let standard: [SettingsGroup] = offering(isSpeedOffered: true, isPeopleOffered: true, isHistoryOffered: true, isPluginsOffered: true)
 
-    /// The groups for the node's speed store: the row is the owner's, so it is left out when there is no store and when the node has refused the speeds.
+    /// The groups for the node's stores: the speed row and the people row are the owner's, so each is left out when there is no store, and when the node has refused it (the speeds)
+    /// or has no org of the viewer's to give (the people).
     @MainActor
-    public static func offering(speed: NodeSpeedStore?) -> [SettingsGroup] {
-        offering(isSpeedOffered: speed.map { !$0.isHidden } ?? false)
+    public static func offering(speed: NodeSpeedStore?, people: OrgPeopleStore?, history: OrgHistoryStore?, plugins: PluginsSettingsStore?) -> [SettingsGroup] {
+        offering(
+            isSpeedOffered: speed.map { !$0.isHidden } ?? false, isPeopleOffered: people?.isOffered ?? false, isHistoryOffered: history?.isOffered ?? false,
+            isPluginsOffered: plugins?.isOffered ?? false)
     }
 
-    /// The groups, with the node's speeds left out when the node says they are not the viewer's (the row is the owner's, as the section is).
-    public static func offering(isSpeedOffered: Bool) -> [SettingsGroup] {
+    /// The groups, with the node's speeds left out when the node says they are not the viewer's (the row is the owner's, as the section is), and the group of the org left out when
+    /// there is no org whose people are the viewer's: a heading with no row is not drawn.
+    public static func offering(isSpeedOffered: Bool, isPeopleOffered: Bool = false, isHistoryOffered: Bool = false, isPluginsOffered: Bool = false) -> [SettingsGroup] {
         [
             SettingsGroup(heading: Ja.Settings.security, rows: [.devices, .confirm]),
             SettingsGroup(heading: Ja.Settings.connections, rows: isSpeedOffered ? [.node, .speed] : [.node]),
+            SettingsGroup(heading: Ja.Settings.organization, rows: (isPeopleOffered ? [.members] : []) + (isHistoryOffered ? [.history] : []) + (isPluginsOffered ? [.plugins] : [])),
             SettingsGroup(heading: Ja.Settings.notifications, rows: [.notice]),
             SettingsGroup(heading: Ja.Settings.input, rows: [.voice]),
-        ]
+        ].filter { !$0.rows.isEmpty }
     }
 
     /// The first row, which is open when the settings are: a list beside a detail has something in the detail from the start.
@@ -83,6 +94,85 @@ public enum SettingsSpeed: Equatable, Sendable {
     }
 }
 
+/// What the people row says at its right end: how many people and agents the orgs hold, that the node could not be read, or nothing while it has not answered.
+public enum SettingsPeople: Equatable, Sendable {
+    /// The node has not answered yet: nothing is said, which is not "no one".
+    case unread
+    case unreadable
+    case counts(people: Int, agents: Int?)
+
+    @MainActor
+    public init(_ store: OrgPeopleStore?) {
+        guard let store else { self = .unread; return }
+        let wholes = store.readings.compactMap(\.whole)
+        if wholes.isEmpty {
+            self = store.readings.isEmpty ? .unread : (store.readings.contains { if case .unreadable = $0 { true } else { false } } ? .unreadable : .unread)
+            return
+        }
+        // Every org must be read for a count to be the whole's: the agents are summed only when every org says its own.
+        guard wholes.count == store.readings.count else { self = .unread; return }
+        let agents = wholes.map(\.agentCount)
+        let people = wholes.reduce(into: 0) { $0 += $1.people.count }
+        self = .counts(people: people, agents: agents.contains(nil) ? nil : agents.compactMap { $0 }.reduce(into: 0) { $0 += $1 })
+    }
+
+    public var text: String? {
+        switch self {
+        case .unread: nil
+        case .unreadable: Ja.Settings.unreadable
+        case .counts(let people, let agents): agents.map { Ja.Settings.Members.peopleAndAgents(people: people, agents: $0) } ?? Ja.Settings.Members.people(people)
+        }
+    }
+}
+
+/// What the history row says at its right end: the newest version of the org, that the node could not be read, or nothing while it has not answered, and nothing when more than one org
+/// is read (each has its own newest).
+public enum SettingsHistory: Equatable, Sendable {
+    /// The node has not answered yet, or says nothing that is one thing: nothing is said, which is not "no version".
+    case unsaid
+    case unreadable
+    case newest(Int)
+
+    @MainActor
+    public init(_ store: OrgHistoryStore?) {
+        guard let store, store.readings.count == 1, let reading = store.readings.first else { self = .unsaid; return }
+        if case .unreadable = reading { self = .unreadable; return }
+        self = reading.whole?.latest.map { .newest($0) } ?? .unsaid
+    }
+
+    public var text: String? {
+        switch self {
+        case .unsaid: nil
+        case .unreadable: Ja.Settings.unreadable
+        case .newest(let version): Ja.Settings.History.version(version)
+        }
+    }
+}
+
+/// What the plugins row says at its right end: how many are on, from a list the node gave; nothing before it answered, and that it could not be read.
+public enum SettingsPlugins: Equatable, Sendable {
+    case unsaid
+    case unreadable
+    case on(Int)
+
+    @MainActor
+    public init(_ store: PluginsSettingsStore?) {
+        switch store?.reading {
+        case .unreadable: self = .unreadable
+        case .complete(let catalog, _): self = .on(catalog.isOn.count)
+        default: self = .unsaid
+        }
+    }
+
+    public var text: String? {
+        switch self {
+        case .unsaid: nil
+        case .unreadable: Ja.Settings.unreadable
+        case .on(let count): Ja.Settings.Plugins.on(count)
+        }
+    }
+}
+
 /// What each row says at its right end, from what the app knows.
 public struct SettingsValues: Equatable, Sendable {
     /// How many devices can sign, once the list is read.
@@ -93,9 +183,13 @@ public struct SettingsValues: Equatable, Sendable {
     public let homeNodeHost: String
     public let speed: SettingsSpeed
     public let voice: SettingsVoice
+    public let people: SettingsPeople
+    public let history: SettingsHistory
+    public let plugins: SettingsPlugins
 
     public init(
-        deviceCount: Int?, isConfirmationRequired: Bool, isNoticeOn: Bool, homeNodeHost: String, speed: SettingsSpeed = .unread, voice: SettingsVoice = .on(.japanese)
+        deviceCount: Int?, isConfirmationRequired: Bool, isNoticeOn: Bool, homeNodeHost: String, speed: SettingsSpeed = .unread, voice: SettingsVoice = .on(.japanese),
+        people: SettingsPeople = .unread, history: SettingsHistory = .unsaid, plugins: SettingsPlugins = .unsaid
     ) {
         self.deviceCount = deviceCount
         self.isConfirmationRequired = isConfirmationRequired
@@ -103,6 +197,9 @@ public struct SettingsValues: Equatable, Sendable {
         self.homeNodeHost = homeNodeHost
         self.speed = speed
         self.voice = voice
+        self.people = people
+        self.history = history
+        self.plugins = plugins
     }
 
     /// The words at the right of a row; none when there is nothing true to say yet (a count that has not been read is not 0).
@@ -112,6 +209,9 @@ public struct SettingsValues: Equatable, Sendable {
         case .confirm: isConfirmationRequired ? Ja.InboxItem.confirmShown : Ja.InboxItem.confirmHidden
         case .node: homeNodeHost
         case .speed: speed.text
+        case .members: people.text
+        case .history: history.text
+        case .plugins: plugins.text
         case .notice: isNoticeOn ? Ja.Settings.on : Ja.Settings.off
         case .voice: voice.text
         }

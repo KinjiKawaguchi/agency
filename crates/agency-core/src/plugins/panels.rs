@@ -10,7 +10,7 @@ use crate::node::Node;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::org::OrgDefinition;
 use agency_proto::plugin::{
-    beyond, evaluate, OnBroken, OrgAttachment, OrgPlugins, Panel, PanelRule, PanelState,
+    beyond, evaluate, Language, OnBroken, OrgAttachment, OrgPlugins, Panel, PanelRule, PanelState,
     PluginAttachment, ReadAnswer, RuleSpec, RuleState, UnitPlugins, UnreadableReason,
 };
 use agency_proto::target::TargetValue;
@@ -20,8 +20,8 @@ use agency_proto::Id;
 const STALE_AFTER_INTERVALS: i32 = 3;
 
 /// `GET /api/orgs/<org>/units/<unit>/plugins`: a panel for each plugin that is on and attached to `unit` or to a unit
-/// above it, the nearest first.
-pub fn unit_plugins(node: &Node, org: &Id, unit: &Id) -> Result<UnitPlugins> {
+/// above it, the nearest first, the parts of a plugin built into the node in the reader's `language`.
+pub fn unit_plugins(node: &Node, org: &Id, unit: &Id, language: Language) -> Result<UnitPlugins> {
     let definition = in_units(node, org)?;
     let above = unit_and_above(&definition, unit)
         .ok_or_else(|| Error::not_found(format!("no unit {unit} in org {org}")))?;
@@ -34,7 +34,10 @@ pub fn unit_plugins(node: &Node, org: &Id, unit: &Id) -> Result<UnitPlugins> {
                 .iter()
                 .filter(move |(attachment, _)| &attachment.unit == one)
         })
-        .map(|(attachment, plugin)| panel(node, attachment, plugin))
+        .map(|(attachment, plugin)| {
+            let own = &attachment.unit == unit;
+            panel(node, attachment, plugin, own, language)
+        })
         .collect();
     Ok(UnitPlugins {
         org: org.clone(),
@@ -52,7 +55,7 @@ pub fn org_plugins(node: &Node, org: &Id) -> Result<OrgPlugins> {
     let attachments = shown(node, org, &state, &definition)
         .iter()
         .map(|(attachment, plugin)| {
-            let panel = panel(node, attachment, plugin);
+            let panel = panel(node, attachment, plugin, false, Language::English);
             let count = |wanted: RuleState| {
                 let rules = panel.rules.iter().filter(|rule| rule.state == wanted);
                 u32::try_from(rules.count()).unwrap_or(u32::MAX)
@@ -116,7 +119,13 @@ fn shown(
         .collect()
 }
 
-fn panel(node: &Node, attachment: &PluginAttachment, plugin: &PluginConfig) -> Panel {
+fn panel(
+    node: &Node,
+    attachment: &PluginAttachment,
+    plugin: &PluginConfig,
+    is_own: bool,
+    language: Language,
+) -> Panel {
     let read = reading(node, &AttachmentOf::of(attachment));
     let every = Duration::seconds(i64::from(attachment.every_seconds));
     let (state, reason) = panel_state(&read, every, node.now());
@@ -128,23 +137,24 @@ fn panel(node: &Node, attachment: &PluginAttachment, plugin: &PluginConfig) -> P
         .of(plugin)
         .map(|described| described.rules)
         .unwrap_or_default();
+    let (label, reads) = super::words_of(node, plugin);
     Panel {
         plugin: attachment.plugin.clone(),
-        label: plugin
-            .label
-            .clone()
-            .unwrap_or_else(|| plugin.id.to_string()),
-        reads: plugin.reads.clone().unwrap_or_default(),
+        label,
+        reads,
         unit: attachment.unit.clone(),
         every_seconds: attachment.every_seconds,
         state,
         reason,
         read_at: answer.map(|kept| kept.read_at.clone()),
-        parts: answer.map(|kept| kept.answer.parts.clone()),
+        parts: answer.map(|kept| kept.answer.parts_for(language).to_vec()),
         rules: rules
             .iter()
             .map(|rule| panel_rule(rule, attachment, answer.map(|kept| &kept.answer)))
             .collect(),
+        on_broken: is_own.then(|| attachment.on_broken.clone()),
+        limits: is_own.then(|| attachment.limits.clone()),
+        settings: (is_own && !plugin.has_keys()).then(|| attachment.settings.clone()),
     }
 }
 
@@ -184,7 +194,7 @@ fn panel_rule(
     answer: Option<&ReadAnswer>,
 ) -> PanelRule {
     let limit = limit_of(attachment, &rule.id).or(rule.default.as_ref());
-    let state = evaluate(rule, limit, answer);
+    let state = rule_state(rule, attachment, answer);
     // A rule is `unknown` exactly when there is no such measure, so it never carries one.
     let measure = answer.and_then(|answer| answer.measure(&rule.measure));
     // Only a broken rule names items, and only those of the measure it is broken by.
@@ -201,6 +211,16 @@ fn panel_rule(
         limit: limit.cloned(),
         beyond,
     }
+}
+
+/// The state of `rule` with the owner's limit in `attachment` (else its default) against `answer`: what a panel shows, and
+/// what the record of broken rules is told after a read.
+pub(super) fn rule_state(
+    rule: &RuleSpec,
+    attachment: &PluginAttachment,
+    answer: Option<&ReadAnswer>,
+) -> RuleState {
+    evaluate(rule, limit_of(attachment, &rule.id), answer)
 }
 
 /// The owner's limit of `rule` in `attachment`, if any.
@@ -227,6 +247,7 @@ mod tests {
             read_at: Timestamp::parse(&clock::format(at(seconds))).unwrap(),
             answer: ReadAnswer {
                 parts: vec![],
+                translations: None,
                 measures: vec![],
             },
         })
@@ -269,6 +290,7 @@ mod tests {
         };
         let answer = ReadAnswer {
             parts: vec![],
+            translations: None,
             measures: vec![agency_proto::plugin::Measure::new(
                 Id::parse("open").unwrap(),
                 value("7"),
@@ -304,6 +326,7 @@ mod tests {
         };
         let answer = |whole: &str| ReadAnswer {
             parts: vec![],
+            translations: None,
             measures: vec![
                 Measure::new(Id::parse("open").unwrap(), value(whole)).with_items(vec![
                     MeasureItem::new("repo-a", value("9")),

@@ -91,7 +91,7 @@ struct TaskGroupView: View {
             if isOpen {
                 ForEach(Array(group.tasks.prefix(page.visible).enumerated()), id: \.element.key) { index, task in
                     if index > 0 { Theme.hairline.frame(height: 1) }
-                    TaskRow(task: task, teamName: teamName?(task.team))
+                    TaskRow(task: task, teamName: teamName?(task.nearestTeam))
                 }
                 if page.rest > 0 {
                     Button(Ja.UnitTasks.Group.more(JaFormat.integer(page.next))) { asked += UnitTaskItems.page }
@@ -113,7 +113,7 @@ struct ProjectListView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(UnitTaskList.rows(of: projects)) { project in
                 Theme.hairline.frame(height: 1)
-                ProjectRow(project: project, teamName: teamName?(project.team))
+                ProjectRow(project: project, teamName: teamName?(project.nearestTeam))
             }
         }
         .accessibilityElement(children: .contain)
@@ -147,6 +147,7 @@ private struct ProjectRow: View {
         .padding(.horizontal, Theme.rowInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .opensProject(project)
     }
 }
 #endif

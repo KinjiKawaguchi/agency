@@ -36,8 +36,10 @@ on:
 permissions:
   contents: read
 
+# A called workflow's github.workflow is its caller's name, so the name would put release-please's call and a run by hand for one tag in
+# two groups that run at once: the group is the tag alone (a run with no tag has its ref), and a run with a tag waits for the one before it.
 concurrency:
-  group: release-${{ github.workflow }}-${{ inputs.tag || github.ref }}
+  group: release-files-${{ inputs.tag || github.ref }}
   cancel-in-progress: ${{ inputs.tag == '' }}
 
 jobs:
@@ -105,9 +107,10 @@ jobs:
     steps:
       # The image is bare: the tools that the runner's own system has (a C toolchain, git, curl, sudo for the Debian check) are installed first.
       - name: Install the build tools
+        timeout-minutes: 5
         run: |
-          apt-get update
-          apt-get install --yes --no-install-recommends build-essential ca-certificates cmake curl git pkg-config sudo xz-utils zstd
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install --yes --no-install-recommends build-essential ca-certificates cmake curl git pkg-config sudo xz-utils zstd
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve.outputs.sha }}
@@ -154,8 +157,9 @@ jobs:
           [ -z "$RELEASE_FLAG" ] || args+=(--release)
           scripts/release/debian-package.sh target/release/agency "${{ matrix.arch }}" dist "${args[@]}"
       - name: Check the Debian package
+        timeout-minutes: 10
         run: |
-          apt-get -o Acquire::Retries=5 install --yes lintian
+          apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install --yes lintian
           scripts/release/debian-check.sh dist/*.deb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -242,14 +246,15 @@ jobs:
           [ "$REPOSITORY_ID" = 1470194976 ] && [ "$REF" = refs/heads/main ] || { echo "no signature for a run of repository $REPOSITORY_ID on $REF: only this repository's main signs a release" >&2; exit 1; }
           scripts/release/checksums.sh dist "$TAG"
           cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
-      # The release is a draft here (the 'unattached' job refused a published one), which nobody has downloaded from: a run that failed half
-      # way is run again and replaces its own files.
+      # The release is a draft here, which nobody has downloaded from: a run that failed half way is run again and replaces its own files. The
+      # script reads the release again before each file and gives a release that was published meanwhile nothing more ('unattached' looked
+      # once, before the builds), and uploads by the release's id.
       - name: Attach the builds to the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
-        run: gh release upload "$TAG" dist/* --clobber
+        run: scripts/release/attach.sh "$TAG" dist
 
   # The release is published when every file of it is attached (scripts/release/publish.sh names what a release holds), and not before.
   publish:

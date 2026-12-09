@@ -86,6 +86,12 @@ public final class ShellRouter {
         unitToOpen = UnitRoute(org: org, unit: unit)
     }
 
+    /// The organization entry, as it was left; nothing for a viewer who does not have it.
+    public func openOrganization() {
+        guard availableTabs.contains(.organization) else { return }
+        tab = .organization
+    }
+
     /// The desk on every team (the link of the owner's own page to the requests that wait for their answer).
     public func openInbox() {
         tab = .desk
@@ -126,6 +132,8 @@ public final class ShellRouter {
             openSettings(row: .devices)
         case .decision, .recovery, .root, .teamNode, .unit, .inbox:
             tab = .desk
+        case .rule(let org, let unit):
+            openUnit(org: org, unit: unit)
         case .reply(let org, let team, let talkWith):
             openTalk(conversation: ConversationRoute(org: org, team: team, talkWith: talkWith))
         case .replies:

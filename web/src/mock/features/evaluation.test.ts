@@ -65,7 +65,7 @@ describe('the evaluation and the effort of an org, as the node reads them', () =
   it('leaves out a team that cannot answer, and says why', async () => {
     for (const route of ['evaluation', 'effort']) {
       const body = await bodyOf(await answerOf(`/api/orgs/acme/${route}`, { evaluation: true, evaluationUnavailableTeam: 'site' }))
-      expect([body.teams?.map((team) => team.team), body.unavailable], route).toEqual([['app'], [{ team: 'site', reason: 'Its node did not answer.' }]])
+      expect([body.teams?.map((team) => team.team), body.unavailable], route).toEqual([['app'], [{ team: 'site', reason: 'Its node did not answer.', code: 'couldNotReach' }]])
     }
   })
 

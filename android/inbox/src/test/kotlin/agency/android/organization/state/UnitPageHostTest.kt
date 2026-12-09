@@ -26,7 +26,9 @@ class UnitPageHostTest {
             override val isGuest = false
             override val organizations = listOf(OrganizationRef("acme", "Acme"))
             override fun chart(org: String) = ChartRead.Ready(chart().copy(units = listOf(unit("App").copy(team = ChartTeam("node")))))
-            override val unitStates = object : UnitStates {
+            private val states = object : UnitStates {
+                override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
+                override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
                 override fun agents(org: String, team: String): UnitRead<List<AgentState>> {
                     assertEquals("acme", org); assertEquals("App", team)
                     reads.incrementAndGet(); return UnitRead.Ready(emptyList())
@@ -37,6 +39,7 @@ class UnitPageHostTest {
                     return UnitRead.Ready(ActivityPage("2026-12-04T10:00:00Z", emptyList(), false, "2026-12-04T10:00:00Z"))
                 }
             }
+            override val unitPage = UnitPageReads(states)
         }
         compose.setContent { InboxTheme { OrganizationTreeRoute("session", { source }, null, EmptyCoroutineContext) } }
         compose.onNodeWithText("App").assertExists()

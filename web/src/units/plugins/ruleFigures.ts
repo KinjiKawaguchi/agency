@@ -1,7 +1,7 @@
 import type { PanelRule } from '../../api/calls/unitPlugins'
-import { formatDuration, type DurationUnits } from '../../evaluation/duration'
-import { tidy } from '../../evaluation/formatDuration'
-import { MINUTE_SECONDS } from '../../evaluation/time'
+import { formatDuration, type DurationUnits } from '../../trends/duration'
+import { tidy } from '../../trends/formatDuration'
+import { MINUTE_SECONDS } from '../../trends/time'
 import type { Messages } from '../../i18n/en'
 import { ruleStandingOf } from './panelRules'
 

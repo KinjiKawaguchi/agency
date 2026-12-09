@@ -1,4 +1,5 @@
 import type { ChartUnit } from '../../api/clientApi'
+import type { Beyond } from '../../../../bindings/Beyond'
 import { useI18n } from '../../i18n'
 import { figuresOf } from './ruleFigures'
 import type { RuleToKeep } from './panelRules'
@@ -17,6 +18,26 @@ interface Props {
 /** What a rule says under its name, piece by piece: the plugin, where it is attached when that is above this unit, and the figures. */
 function metaOf(one: RuleToKeep, from: string, figures: readonly string[]): Array<{ text: string; isFigure: boolean }> {
   return [{ text: one.pluginLabel, isFigure: false }, ...(one.isReference ? [{ text: from, isFigure: false }] : []), ...figures.map((text) => ({ text, isFigure: true }))]
+}
+
+/** The items that break a rule, only for a rule the node says is broken and only when the plugin named some. */
+function beyondOf(one: RuleToKeep): Beyond | undefined {
+  const beyond = one.rule.beyond
+  return one.standing === 'broken' && beyond !== undefined && beyond.items.length > 0 ? beyond : undefined
+}
+
+/** "Not kept: a, b" under the rule: the names are the first the plugin gave, never all of them; how many there are in all stands at the right end of the row. */
+function BeyondLine({ beyond }: { beyond: Beyond }) {
+  const { t } = useI18n()
+  const words = t.unitPlugins.rules.beyond
+  return <span className="plugin-rule-beyond">{`${words.label} ${beyond.items.join(words.separator)}`}</span>
+}
+
+/** The right end of a rule's row: how many break it, when the node named some, and otherwise the state word. */
+function RuleEnd({ one }: { one: RuleToKeep }) {
+  const { t } = useI18n()
+  const beyond = beyondOf(one)
+  return <span className="plugin-rule-state">{beyond === undefined ? t.unitPlugins.rules.states[one.standing] : <span className="plugin-figure">{t.unitPlugins.rules.beyond.count(beyond.count)}</span>}</span>
 }
 
 /** The rules of a unit's plugins as rules to keep, each with where it stands and the figures the node gave, apart from the targets of its KPIs. */
@@ -42,8 +63,9 @@ export function RulesToKeep({ rules, units, hasTargets }: Props) {
                   </span>
                 ))}
               </span>
+              {beyondOf(one) === undefined ? null : <BeyondLine beyond={beyondOf(one) as Beyond} />}
             </span>
-            <span className="plugin-rule-state">{text.states[one.standing]}</span>
+            <RuleEnd one={one} />
           </li>
         ))}
       </ul>

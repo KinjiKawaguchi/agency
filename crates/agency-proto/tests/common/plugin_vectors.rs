@@ -3,8 +3,8 @@
 use super::id;
 use agency_proto::canonical::canonical_of;
 use agency_proto::plugin::{
-    beyond, evaluate, read_answer, BadAnswer, DescribeRequest, Measure, MeasureItem, ReadAnswer,
-    ReadRequest, RuleKind, RuleSpec, RuleUnit, SettingValue,
+    beyond, evaluate, read_answer, read_command_answer, BadAnswer, DescribeRequest, Measure,
+    MeasureItem, ReadAnswer, ReadRequest, RuleKind, RuleSpec, RuleUnit, SettingValue,
 };
 use agency_proto::target::TargetValue;
 use agency_proto::Timestamp;
@@ -101,6 +101,7 @@ fn rule_states() -> Vec<Value> {
             let limit = limit.map(|raw| TargetValue::parse(raw).unwrap());
             let read = measure.map(|raw| ReadAnswer {
                 parts: vec![],
+                translations: None,
                 measures: vec![agency_proto::plugin::Measure::new(
                     id("m"),
                     TargetValue::parse(raw).unwrap(),
@@ -152,6 +153,41 @@ pub fn plugin_kept_key() -> Value {
 pub fn plugin_malformed_known_part() -> Value {
     let raw = r#"{"parts":[{"type":"table","title":"t","columns":"a","rows":[]}],"measures":[]}"#;
     json!({ "answer": raw, "result": result(raw) })
+}
+
+/// `partTones` of the vectors: a text part's `tone` and a table's `tones` as a plugin's answer is read, and as a request's
+/// explanation is checked (it has none).
+pub fn part_tones() -> Value {
+    const ANSWERS: [(&str, &str); 6] = [
+        (
+            "a text tone and cell tones",
+            r#"{"parts":[{"type":"text","text":"2 repos, 1 breaks a rule","tone":"warn"},{"type":"table","columns":["","Alerts"],"rows":[["app","2"],["web","0"]],"tones":[{"row":0,"column":1,"tone":"warn"},{"row":1,"column":1,"tone":"good"}]}],"measures":[]}"#,
+        ),
+        (
+            "no tone, as before",
+            r#"{"parts":[{"type":"text","text":"x"},{"type":"table","columns":["","A"],"rows":[["a","1"]]}],"measures":[]}"#,
+        ),
+        (
+            "a word that is not good or warn",
+            r#"{"parts":[{"type":"text","text":"x","tone":"red"}],"measures":[]}"#,
+        ),
+        (
+            "a tone of a cell the table does not have",
+            r#"{"parts":[{"type":"table","columns":["","A"],"rows":[["a","1"]],"tones":[{"row":1,"column":0,"tone":"good"}]}],"measures":[]}"#,
+        ),
+        (
+            "a cell with two tones",
+            r#"{"parts":[{"type":"table","columns":["","A"],"rows":[["a","1"]],"tones":[{"row":0,"column":1,"tone":"good"},{"row":0,"column":1,"tone":"warn"}]}],"measures":[]}"#,
+        ),
+        (
+            "a colour in place of a word",
+            r##"{"parts":[{"type":"text","text":"x","tone":"#ff0000"}],"measures":[]}"##,
+        ),
+    ];
+    json!({
+        "key": KEY,
+        "answers": ANSWERS.iter().map(|(what, raw)| json!({ "what": what, "answer": raw, "result": result(raw) })).collect::<Vec<_>>(),
+    })
 }
 
 /// `pluginRuleItems` of the vectors: a measure may carry the items it is made of, which the node compares with a rule's
@@ -215,6 +251,7 @@ pub fn plugin_rule_items() -> Value {
             );
             let read = ReadAnswer {
                 parts: vec![],
+                translations: None,
                 measures: vec![measure],
             };
             let named = beyond(&rule(kind), Some(&value(limit)), Some(&read));
@@ -226,4 +263,61 @@ pub fn plugin_rule_items() -> Value {
         "answers": ANSWERS.iter().map(|(what, raw)| json!({ "what": what, "answer": raw, "result": result(raw) })).collect::<Vec<_>>(),
         "rules": rules,
     })
+}
+
+/// `pluginTranslations` of the vectors: a plugin built into the node gives its parts in each language from one read
+/// (`translations`), and each rendering is checked as any answer; a command's answer with `translations` is refused.
+pub fn plugin_translations() -> Value {
+    const ANSWERS: [(&str, &str); 6] = [
+        (
+            "a rendering in Japanese, the measures given once",
+            r#"{"parts":[{"type":"text","text":"2 repositories"}],"translations":{"ja":[{"type":"text","text":"2 リポジトリ"}]},"measures":[{"id":"high","value":"1"}]}"#,
+        ),
+        (
+            "no rendering",
+            r#"{"parts":[{"type":"text","text":"2 repositories"}],"measures":[]}"#,
+        ),
+        (
+            "a language this version does not have",
+            r#"{"parts":[],"translations":{"fr":[]},"measures":[]}"#,
+        ),
+        (
+            "a rendering that is not a list of parts",
+            r#"{"parts":[],"translations":{"ja":"x"},"measures":[]}"#,
+        ),
+        (
+            "a rendering that holds the value of a key",
+            r#"{"parts":[],"translations":{"ja":[{"type":"text","text":"ghp_0123456789abcdef"}]},"measures":[]}"#,
+        ),
+        (
+            "a rendering that is a mock",
+            r#"{"parts":[],"translations":{"ja":[{"type":"mock","html":"<p>x</p>"}]},"measures":[]}"#,
+        ),
+    ];
+    let for_a_command = |raw: &str| match read_command_answer(raw.as_bytes(), &[KEY]) {
+        Ok(answer) => json!({ "read": answer }),
+        Err(bad) => json!({ "bad": word(&bad) }),
+    };
+    json!({
+        "key": KEY,
+        "answers": ANSWERS.iter().map(|(what, raw)| json!({
+            "what": what,
+            "answer": raw,
+            "result": result(raw),
+            "resultOfACommand": for_a_command(raw),
+        })).collect::<Vec<_>>(),
+        "keptKey": translation_kept_key(),
+    })
+}
+
+/// A key that a text of the Japanese rendering holds only once it is made printable (a tab becomes the key's `?`): the
+/// English parts hold none, so only the check of what would be kept, translations included, finds it.
+fn translation_kept_key() -> Value {
+    const KEPT_KEY: &str = "abcd?efgh";
+    let raw = r#"{"parts":[{"type":"source","text":"see"}],"translations":{"ja":[{"type":"source","text":"see abcd\tefgh"}]},"measures":[]}"#;
+    let result = match read_answer(raw.as_bytes(), &[KEPT_KEY]) {
+        Ok(answer) => json!({ "read": answer }),
+        Err(bad) => json!({ "bad": word(&bad) }),
+    };
+    json!({ "key": KEPT_KEY, "answer": raw, "result": result })
 }

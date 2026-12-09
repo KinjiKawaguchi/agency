@@ -36,3 +36,18 @@ CI=true python ci/decide_mutants.py
 ```
 
 `ci/decide_mutants.py` (its own job of `desktop-mutants.yml` in CI) breaks each deciding line and requires the test that protects it to fail. The model and its deliberate breaks (`spec/desktop-deciding/breaks.json`) are checked with TLC as `scripts/ci/check_tla.py` checks the owner-change model.
+
+## Messages to an agent
+
+A message is prepared and completed the way a decision is, with the same provider, the same `qualify` and the same `finish`: `prepare_message` makes the protocol's `Message` once from the conversation the person opened (`MessageTarget`: org, team and the agent's `talkWith` as the list gave it) and the words, untouched, for the signed-in account and the id and time of the send; it is checked with `Message::validate`. The bytes the key signs are `Signed::signing_text` under the kind line of a message, so a signature of a decision is no signature of a message. `sign_request` is the one request for the provider (the key of the device it was prepared for and the SHA-256 of the text, never silent). `complete_message` makes the document only from a signature that, with its `s` made the low one, verifies with the kept key of the device the document names as its signer, and every other answer is no document. `message_body` serializes the signed message once, as the protocol's `SignedMessageInput`: those bytes are the ones kept for every post of the message, never parsed and written again, since a node takes a copy as the same message only when it is the same bytes.
+
+| Property | Check |
+| --- | --- |
+| The body names what the person opened and who they are: org, team and `to` are the target's, `account` the signed-in account, and no reply hint. | `tests/message.rs`, with a target and an account that differ from the defaults, and a property test over targets and keys. |
+| The text is the words written, to the byte. | `tests/message.rs`: spaces and lines kept; a property test over generated text. A text or an agent the protocol refuses is not prepared. |
+| The id and the time of the body are the ones the send asked with. | `tests/message.rs`: a property test over ids and times. |
+| The signing text is the protocol's text of a message, and the provider is asked for the key of the device and the digest of that text, once. | `tests/message.rs`; the binding of a completion to its body, kind and key is `agency-proto`'s proof `message_completion_binds_body_kind_and_key` (`crates/agency-proto/src/proofs/messages.rs`). |
+| A document exists only for a signature of the device that was asked, over these words, under the kind line of a message. | `tests/message.rs`: another device's signature, a decision's, another words' and made-up bytes give none; every answer that is no signature gives none. |
+| The posted bytes are the bytes signed. | `tests/message.rs`: a property test that the body is exactly the serialized `SignedMessageInput`, that the canonical form of the parsed message is the text that was signed, and that the signature verifies over it. |
+
+No Kani harness runs on `complete_message` yet: the desktop has no Kani job (agency#3701), and the cryptographic binding is the protocol crate's proof above.

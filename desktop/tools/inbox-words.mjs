@@ -36,16 +36,20 @@ const labels = {
   item_missing: 'detail.missing', refused_lead: 'decided.refusedLead',   sending: 'desk.tray.sending', note_label_open: 'desk.paper.noteLabelOpen', option_recommended: 'box.recommended',
   // What is said of a decision the node did not take: the web's head, then what happened.
   send_failed: 'desk.paper.sendFailed', could_not_answer: 'app.couldNotAnswer',
+  // The setting that turns the confirmation back on, and the button that opens it.
+  settings_button: 'nav.settings', settings_title: 'desk.inbox.settings.title', settings_label: 'desk.inbox.settings.label',
+  settings_on_note: 'desk.inbox.settings.onNote', settings_off_note: 'desk.inbox.settings.offNote',
 }
-// The web's sentence with a part of it changed for the desktop app (the app is not a browser, it has no Command key,
-// and it has no setting yet to stop asking for the confirmation, so the clause that points at one is left out): the
-// web's own sentence is the source, and a change that finds its part not exactly once fails.
+// The web's sentence with a part of it changed for the desktop app (the app is not a browser, and it has no Command
+// key): the web's own sentence is the source, and a change that finds its part not exactly once fails.
 const changed = {
-  confirm_hint: ['confirm.hint', [
-    [['this browser', 'this app'], [' This is asked every time you decide, until you choose below not to be asked again.', '']],
-    [['このブラウザ', 'このアプリ'], ['この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。', '']],
-  ]],
+  confirm_hint: ['confirm.hint', [[['this browser', 'this app']], [['このブラウザ', 'このアプリ']]]],
   box_keys: ['box.keys', [[['⌘', 'Ctrl']], [['⌘', 'Ctrl']]]],
+  // The Japanese hint quotes the check box's own words, as the confirmation reads them.
+  settings_hint: ['desk.inbox.settings.hint', [
+    [],
+    [['「次回から表示しない」', '「次回から、この確認を表示しない（設定でいつでも戻せます）」']],
+  ]],
 }
 const templates = {
   write_failure: ['app.writeFailure', ['head', '&str'], ['tail', '&str']],
@@ -67,9 +71,56 @@ const counts = { posts: 'card.posts', new_replies: 'card.newReplies', blocked: '
 // How long ago, in the browser's words: the web says these with Intl.RelativeTimeFormat
 // (`fmt.relative` in web/src/i18n/format.ts), and the desktop has no browser to ask.
 const relatives = { minutes_ago: 'minute', hours_ago: 'hour', days_ago: 'day' }
+// The talk list, the reading of a conversation and the composer, as the web says them. What names the browser or its profile is not
+// copied: the desktop says it of this app (`composer.rs` holds what the web has no counterpart for).
+const talkLabels = {
+  nav_label: 'nav.label', nav_inbox: 'nav.desk', nav_talk: 'nav.talk',
+  app_unreachable: 'app.unreachable', app_refused: 'app.refused', app_could_not_answer: 'app.couldNotAnswer',
+  talk_title: 'talk.title', talk_lead: 'talk.lead', talk_unavailable: 'talk.unavailable', talk_empty: 'talk.empty',
+  talk_teams_missing: 'talk.teamsMissing', talk_list: 'talk.list', talk_awaiting_reply: 'talk.awaitingReply',
+  talk_search_hint: 'talk.head.searchHint', talk_teams: 'talk.head.teams', talk_no_match: 'talk.head.noMatch',
+  talk_no_conversation: 'talk.noConversation', state_working: 'talk.states.working', state_idle: 'talk.states.idle',
+  state_away: 'talk.states.away', talk_back: 'talk.back', talk_choose: 'talk.choose', talk_read_again: 'talk.readAgain',
+  talk_reading: 'talk.reading', talk_nothing_written: 'talk.nothingWritten', talk_away: 'talk.away',
+  talk_to_first: 'talk.toFirst', talk_you_wrote: 'talk.youWrote', talk_written_again: 'talk.writtenAgain',
+  talk_held: 'talk.held', talk_message_unknown: 'talk.message.unknown', talk_no_reply_yet: 'talk.noReplyYet',
+  talk_not_found: 'talk.notFound', talk_read_failed: 'talk.readFailed',
+  refusal_lead: 'talkRefusal.lead', refusal_expired: 'talkRefusal.lines.expired', refusal_takes_none: 'talkRefusal.lines.takesNone',
+  refusal_owner_only: 'talkRefusal.lines.ownerOnly', refusal_no_agent: 'talkRefusal.lines.noAgent',
+  refusal_runtime: 'talkRefusal.lines.runtime', refusal_node: 'talkRefusal.lines.node',
+  refusal_signature: 'talkRefusal.runtimeReasons.signature', refusal_definition: 'talkRefusal.runtimeReasons.definition',
+  refusal_malformed: 'talkRefusal.runtimeReasons.malformed',
+  composer_hidden: 'talk.composer.hidden', composer_not_sent: 'talk.composer.notSent', composer_signing: 'talk.composer.sending',
+  composer_custody_off: 'talk.composer.custodyOff', composer_write_again: 'talkRefusal.writeAgain',
+  custody_hardware: 'talk.composer.custodyNames.hardware', custody_browser: 'talk.composer.custodyNames.browser',
+  custody_file: 'talk.composer.custodyNames.file',
+}
+const talkChanged = {
+  refusal_custody: ['talkRefusal.lines.custody', [[['This browser’s key', 'This app’s key']], [['このブラウザの鍵', 'このアプリの鍵']]]],
+  refusal_device: ['talkRefusal.runtimeReasons.device', [[['the browser or app that signs', 'the app that signs']], [['署名に使うブラウザとアプリが', '署名に使うアプリが']]]],
+}
+const talkTemplates = {
+  talk_missing: ['talk.missing', ['org', '&str'], ['team', '&str']], talk_open: ['talk.open', ['label', '&str']],
+  talk_conversation_with: ['talk.conversationWith', ['label', '&str']], talk_team: ['talk.team', ['label', '&str']],
+  talk_away_title: ['talk.awayTitle', ['label', '&str']], talk_waiting_for: ['talk.waitingFor', ['label', '&str']],
+  talk_earlier: ['talk.earlier', ['count', '&str']], talk_reply_from: ['talk.replyFrom', ['label', '&str']],
+  talk_queued: ['talk.message.queued', ['label', '&str']], talk_queued_away: ['talk.message.queuedAway', ['label', '&str']],
+  talk_query: ['talk.head.query', ['words', '&str']], talk_remove_query: ['talk.head.removeQuery', ['words', '&str']],
+  talk_remove_team: ['talk.head.removeTeam', ['label', '&str']], refusal_runtime_because: ['talkRefusal.runtimeBecause', ['reason', '&str']],
+  composer_field: ['talk.composer.field', ['label', '&str']], composer_placeholder: ['talk.composer.placeholder', ['label', '&str']],
+  composer_send_with: ['talk.composer.sendWith', ['key', '&str']], composer_count: ['talk.composer.count', ['used', '&str'], ['most', '&str']],
+  composer_too_long: ['talk.composer.tooLong', ['most', '&str']], composer_cannot_add_in: ['talk.composer.cannotAddIn', ['org', '&str']],
+}
+// A web function that says one of several things by its first value: each thing is its own method, with that value fixed.
+const talkFixed = {
+  talk_last_message: ['talk.last', 'message', ['when', '&str']], talk_last_reply: ['talk.last', 'reply', ['when', '&str']],
+  talk_last_held: ['talk.last', 'held', ['when', '&str']], talk_last_unknown: ['talk.last', 'unknown', ['when', '&str']],
+}
+// A web function of a count and the count written in digits (`shown`): the desktop writes the digits as it writes every count.
+const talkShown = { talk_agents: 'talk.head.agents', talk_waiting: 'talk.head.waiting' }
 const variants = ['English', 'Japanese']
 const locales = ['en', 'ja']
-const header = '// Generated by desktop/tools/inbox-words.mjs from web/src/i18n/{en,ja}/{inbox,shell,rootChanges}.ts and the runtime\'s Intl.RelativeTimeFormat.\n'
+const header = '// Generated by desktop/tools/inbox-words.mjs from web/src/i18n/{en,ja}/{inbox,shell,rootChanges,desk,talk,talkRefusal}.ts and the runtime\'s Intl.RelativeTimeFormat.\n'
 // Values every template is evaluated with, so that a branch on a value cannot hide behind the slot.
 // 1234 catches a wording that groups digits (1,234).
 const samples = { '&str': ['Acme', ''], usize: [0, 1, 2, 101, 1234] }
@@ -99,7 +150,11 @@ export const rustFormat = (fn, parameters, { except = () => false } = {}) => {
   }
   // Braces in the wording stay literal; only the slots become Rust format arguments.
   const escaped = source.replaceAll('{', '{{').replaceAll('}', '}}')
-  return `format!(${rustLiteral(parameters.reduce((text, [name]) => text.replaceAll(slot(name), `{${name}}`), escaped))})`
+  const text = parameters.reduce((text, [name]) => text.replaceAll(slot(name), `{${name}}`), escaped)
+  // A wording that is only its one value is that value as a `String`, not a format of it.
+  const alone = parameters.find(([name]) => text === `{${name}}`)
+  if (alone) return `${alone[0]}.${alone[1] === '&str' ? 'to_owned' : 'to_string'}()`
+  return `format!(${rustLiteral(text)})`
 }
 
 const method = (name, args, type, arms) =>
@@ -136,26 +191,52 @@ const countArm = fn => {
   return `if count == 1 { ${rustLiteral(fn(1))}.to_owned() } else { ${rustFormat(fn, parameters, { except: ([count]) => count === 1 })} }`
 }
 
-/** The generated files, keyed by name, for the English and Japanese inbox wording given in that order. */
-export const generate = inboxes => {
-  assert.equal(inboxes.length, variants.length)
-  const statics = Object.entries(labels).map(([name, key]) =>
+/** A web function of a count and the count written in digits: one wording for one, and one for every other count. */
+const shownArm = fn => {
+  const [one, many] = [1, 2].map(count => shown => fn(count, shown))
+  for (const count of [0, 2, 3, 101, 1234]) assert.equal(fn(count, slot('shown')), many(slot('shown')), `the wording branches on ${count}`)
+  const parameters = [['shown', '&str']]
+  if (one(slot('shown')) === many(slot('shown'))) return `{ let shown = crate::integer(count); ${rustFormat(many, parameters)} }`
+  return `{ let shown = crate::integer(count); if count == 1 { ${rustFormat(one, parameters)} } else { ${rustFormat(many, parameters)} } }`
+}
+
+/** The methods the tables of one set of words say, for the English and Japanese wording given in that order. */
+const wordsOf = (tables, inboxes) => {
+  const statics = Object.entries(tables.labels).map(([name, key]) =>
     method(name, '', "&'static str", inboxes.map(inbox => rustLiteral(found(inbox, key)))))
-  const swaps = Object.entries(changed).map(([name, [key, swaps]]) =>
+  const swaps = Object.entries(tables.changed).map(([name, [key, swaps]]) =>
     method(name, '', "&'static str", inboxes.map((inbox, index) => {
       return rustLiteral(swaps[index].reduce((text, [from, to]) => {
         assert.equal(text.split(from).length, 2, `the web's ${key} does not hold ${from} exactly once`)
         return text.replace(from, to)
       }, found(inbox, key)))
     })))
-  const formats = Object.entries(templates).map(([name, [key, ...parameters]]) =>
+  const formats = Object.entries(tables.templates).map(([name, [key, ...parameters]]) =>
     method(name, parameters.map(([arg, type]) => `, ${arg}: ${type}`).join(''), 'String',
       inboxes.map(inbox => rustFormat(found(inbox, key), parameters))))
-  const plurals = Object.entries(counts).map(([name, key]) =>
+  const plurals = Object.entries(tables.counts).map(([name, key]) =>
     method(name, ', count: usize', 'String', inboxes.map(inbox => countArm(found(inbox, key)))))
+  const fixed = Object.entries(tables.fixed).map(([name, [key, first, ...parameters]]) =>
+    method(name, parameters.map(([arg, type]) => `, ${arg}: ${type}`).join(''), 'String', inboxes.map(inbox => {
+      const fn = found(inbox, key)
+      return rustFormat((...values) => fn(first, ...values), parameters)
+    })))
+  const shown = Object.entries(tables.shown).map(([name, key]) =>
+    method(name, ', count: usize', 'String', inboxes.map(inbox => shownArm(found(inbox, key)))))
+  return { static: [...statics, ...swaps], formatted: [...formats, ...plurals, ...fixed, ...shown] }
+}
+
+/** The generated files, keyed by name, for the English and Japanese inbox wording given in that order. */
+export const generate = inboxes => {
+  assert.equal(inboxes.length, variants.length)
+  const inbox = wordsOf({ labels, changed, templates, counts, fixed: {}, shown: {} }, inboxes)
+  const talk = wordsOf({ labels: talkLabels, changed: talkChanged, templates: talkTemplates, counts: {}, fixed: talkFixed, shown: talkShown }, inboxes)
   const times = Object.entries(relatives).map(([name, unit]) =>
     method(name, ', count: usize', 'String', locales.map(locale => relativeArm(locale, unit))))
-  return { 'labels.rs': wrap([...statics, ...swaps]), 'templates.rs': wrap([...formats, ...plurals]), 'relative.rs': wrap(times) }
+  return {
+    'labels.rs': wrap(inbox.static), 'templates.rs': wrap(inbox.formatted), 'relative.rs': wrap(times),
+    'talk.rs': wrap([...talk.static, ...talk.formatted]),
+  }
 }
 
 /** The names of the files whose content differs from what the web wording generates. */
@@ -174,10 +255,12 @@ registerHooks({
 
 export const readWeb = webRoot => Promise.all(locales.map(async locale => {
   const { inbox } = await import(new URL(`src/i18n/${locale}/inbox.ts`, webRoot))
-  const { app, settings, time } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
+  const { app, settings, time, nav } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
   const { rootChanges } = await import(new URL(`src/i18n/${locale}/rootChanges.ts`, webRoot))
   const { desk } = await import(new URL(`src/i18n/${locale}/desk.ts`, webRoot))
-  return { ...inbox, app, settings, time, rootChanges, desk }
+  const { talk } = await import(new URL(`src/i18n/${locale}/talk.ts`, webRoot))
+  const { talkRefusal } = await import(new URL(`src/i18n/${locale}/talkRefusal.ts`, webRoot))
+  return { ...inbox, app, settings, time, nav, rootChanges, desk, talk, talkRefusal }
 }))
 
 const webRoot = new URL('../../web/', import.meta.url)

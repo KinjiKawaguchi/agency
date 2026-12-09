@@ -77,10 +77,13 @@ public actor NodeClient {
     /// What the node says when the write token is not the one it holds now. Any other 403 (the signed-in
     /// person is not the owner, say) is an answer and is not sent again.
     static let staleWriteTokenMessage = "missing or wrong write token"
-    /// What the node says to a sign-in made with a key its provider does not publish (a 401, `docs/protocol.md`, "Who is let in"): the token the app holds cannot be
-    /// checked any more, and sending it again will not change that. Only this sentence is that; any other 401 is an answer (on an envelope, that the signing device is not
-    /// the account's).
+    /// What a node that gives no refusal code says to a sign-in made with a key its provider does not publish (a 401, `docs/protocol.md`, "Who is let in"): the token the
+    /// app holds cannot be checked any more, and sending it again will not change that. A node with codes says it by `signInAgainCode` (`asksToSignInAgain`); any other
+    /// 401 is an answer (on an envelope, that the signing device is not the account's).
     public static let signInAgainMessage = "sign in again: this sign-in was made with a key the provider does not publish"
+    /// The code of every 401 that asks for a sign-in (`docs/protocol.md`, "Refusals"): a token the node cannot verify, whatever the reason. The two other 401 codes
+    /// (`deviceNotListed`, `signatureDoesNotMatch`) are answers that a sign-in does not change.
+    static let signInAgainCode = "signInAgain"
     /// What the client says for a conversation key it never asked the node about. It is the client's own sentence, so the screens that show a reason know it
     /// (`DeskStore.reason`) and word it themselves; the status stays 404, as the node's would be.
     public static let noSuchConversationMessage = "No such conversation."
@@ -272,6 +275,17 @@ public actor NodeClient {
         return try await get("/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/conversations/\(Self.segment(talkWith))")
     }
 
+    /// The org's people and the accounts that only run teams: the owner's alone (403 for anyone else, 404 from a node that does not serve it).
+    public func orgPeople(org: String) async throws -> OrgPeopleAnswer {
+        try await get("/api/orgs/\(Self.segment(org))/members")
+    }
+
+    /// The versions of the org this node keeps, oldest first, after the version `after` (none: from the first), as many as the node's own limit allows: the owner's alone (403 for anyone
+    /// else, 404 from a node that does not serve it).
+    public func orgHistory(org: String, after: Int? = nil) async throws -> OrgHistoryAnswer {
+        try await get("/api/orgs/\(Self.segment(org))/history" + (after.map { "?after=\($0)" } ?? ""))
+    }
+
     /// The org's definition: its departments, members and the teams placed in them.
     public func orgDefinition(org: String) async throws -> OrgDefinition {
         try await get("/api/orgs/\(Self.segment(org))")
@@ -390,6 +404,13 @@ public actor NodeClient {
     }
 
     /// What the node says in a refusal, shown with its hidden characters as `?` (it can name a label or a title): this is what an alert reads.
+    /// Whether a 401 asks for a sign-in: by its code, or, from an older node that gives no code, by the one sentence that did.
+    static func asksToSignInAgain(_ response: HTTPResponse) -> Bool {
+        guard let body = try? JSONDecoder().decode(ErrorBody.self, from: response.body) else { return false }
+        guard let code = body.code else { return NodeLabel.shownText(body.error) == signInAgainMessage }
+        return code == signInAgainCode
+    }
+
     private static func refusalText(_ response: HTTPResponse) -> String? {
         (try? JSONDecoder().decode(ErrorBody.self, from: response.body).error).flatMap { $0 }.map(NodeLabel.shownText)
     }
@@ -420,16 +441,16 @@ public actor NodeClient {
         id.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")) ?? ""
     }
 
-    private func get<Answer: Decodable>(_ path: String) async throws -> Answer {
+    func get<Answer: Decodable>(_ path: String) async throws -> Answer {
         try decode(try await send(HTTPRequest(method: "GET", path: path)))
     }
 
-    private func write<Answer: Decodable>(_ method: String, _ path: String, body: Data) async throws -> Answer {
+    func write<Answer: Decodable>(_ method: String, _ path: String, body: Data?) async throws -> Answer {
         try decode(try await writeResponse(method, path, body: body))
     }
 
     /// A write with the write token, made again once with a fresh one when the node says the token is stale.
-    private func writeResponse(_ method: String, _ path: String, body: Data?) async throws -> HTTPResponse {
+    func writeResponse(_ method: String, _ path: String, body: Data?) async throws -> HTTPResponse {
         if writeToken == nil { try await refreshSession() }
         do {
             return try await send(HTTPRequest(method: method, path: path, body: body))
@@ -453,7 +474,7 @@ public actor NodeClient {
             throw NodeError.sessionExpired
         case 200..<300:
             return response
-        case 401 where Self.refusalText(response) == Self.signInAgainMessage:
+        case 401 where Self.asksToSignInAgain(response):
             // The token cannot be checked by the node any more. The sign-in runs again, and the request goes once more with the new token. The sign-in has ended, as when
             // Access redirects, when there is no one to run it, when it makes no token, and when the node refuses the new token too (the app is then told, so that nothing
             // opens the sign-in again by itself until the owner asks).
