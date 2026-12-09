@@ -37,7 +37,7 @@ from typing import NamedTuple, TextIO
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from github_api import Gh  # noqa: E402
+from github_api import Calls, CallsExhausted, Gh  # noqa: E402
 
 PASSED = ('success', 'skipped', 'neutral')
 ACTIONS_APP = 'github-actions'
@@ -95,6 +95,19 @@ def instant(text: str) -> datetime:
 
 def minutes_between(start: datetime, end: datetime) -> float:
     return (end - start).total_seconds() / 60
+
+
+DEFAULT_MAX_CALLS = 300
+
+
+def partial_notice(calls: Calls, stopped_while: str) -> str:
+    """What a report that was stopped by its bound on calls says first: its figures are of what was read, not of the whole window."""
+    return (f'**Partial: stopped after {calls.made} of the {calls.most} calls allowed, {stopped_while}. '
+            'The figures below are of what was read before that, not of the whole window.**')
+
+
+def calls_text(calls: Calls) -> str:
+    return f'Calls to GitHub: {calls.made} of at most {calls.most} (what a folder of kept answers gave is not counted).'
 
 
 class CachedGh:
