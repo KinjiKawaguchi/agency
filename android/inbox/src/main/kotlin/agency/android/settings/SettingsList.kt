@@ -52,12 +52,18 @@ private fun SettingsRowLine(row: SettingsRow, words: SettingsWords, enabled: Boo
         .padding(start = 4.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(row.title, Modifier.weight(1f))
-        when (val value = row.value) {
-            is Reading.Complete -> ValueText(value.value)
-            Reading.Loading -> Box(Modifier.testTag("settings-value-loading-${row.id}").width(88.dp).height(14.dp)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .12f), RoundedCornerShape(4.dp)))
-            is Reading.Partial, is Reading.Unreadable -> ValueText(words.text("values.unreadable"))
-        }
+        SettingsReadText(row.value, words, "settings-value-loading-${row.id}")
+    }
+}
+
+/** What a [Reading] of text says where its value goes: the text if it is whole, a bar while it is read, and that it could not be read for any other case. */
+@Composable
+internal fun SettingsReadText(value: Reading<String, Nothing>, words: SettingsWords, loadingTag: String) {
+    when (value) {
+        is Reading.Complete -> ValueText(value.value)
+        Reading.Loading -> Box(Modifier.testTag(loadingTag).width(88.dp).height(14.dp)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .12f), RoundedCornerShape(4.dp)))
+        is Reading.Partial, is Reading.Unreadable -> ValueText(words.text("values.unreadable"))
     }
 }
 

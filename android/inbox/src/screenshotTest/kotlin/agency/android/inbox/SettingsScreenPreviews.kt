@@ -58,3 +58,20 @@ fun SettingsVoiceRowOpen() = Frame {
     }
     SettingsDetail(row, words, {}, Modifier.widthIn(max = 460.dp))
 }
+
+private fun nodeRow(version: Reading<String, Nothing>) =
+    SettingsRow("node", "ホームノード", words.text("about.node"), Reading.Complete(words.text("values.connected"))) {
+        agency.android.settings.node.NodeFactsPane("node.example", version, Reading.Complete(words.text("values.connected")), words)
+    }
+
+/** The home node's row open: where it is, its version and whether it answers. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsNodeRowOpen() = Frame {
+    SettingsDetail(nodeRow(Reading.Complete("0.8.0")), words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+/** The same while the version is being read: a bar in its place and the other facts as they are. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsNodeRowVersionBeingRead() = Frame {
+    SettingsDetail(nodeRow(Reading.Loading), words, {}, Modifier.widthIn(max = 460.dp))
+}
