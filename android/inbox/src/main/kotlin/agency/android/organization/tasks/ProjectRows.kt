@@ -54,7 +54,7 @@ private fun ProjectOwner(project: ListedProject, chart: OrganizationChart, showT
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TaskPriority(project.project.item.priority, words)
         Text(project.project.item.assignee?.let(::shownLabel) ?: words.text("tasks.row.unassigned"), style = MaterialTheme.typography.bodySmall)
-        if (showTeam) Text(words.text("tasks.row.team", "name" to shownLabel(chart.units.find { it.id == project.team }?.label ?: project.team)), style = MaterialTheme.typography.bodySmall)
+        if (showTeam) Text(teamTag(chart, project.teams, words), style = MaterialTheme.typography.bodySmall)
     }
 }
 @Composable
