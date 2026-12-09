@@ -1,7 +1,7 @@
 name: pr-advisory
 
 # The checks that report beside pr-result and are not judged by it (agency#2400): the mutants of the Rust crates, the desktop's deciding-line
-# mutants and the Rust tests on macOS (the mutants of the Python scripts take seconds and are pr.yml's, judged: agency#1736). They take the longest, or wait for a macOS or an agency-mutants runner, and pr.yml ended only when they did: a run of
+# mutants and the Rust tests on macOS (the mutants of the Python scripts take seconds and are pr.yml's, judged: agency#1736). They take the longest, or wait for a macOS runner, and pr.yml ended only when they did: a run of
 # pr.yml that was still waiting for a mutation job held the concurrency group of the pull request, so that the run of the next push, or of an edit of the
 # title, stayed pending for the half hour the mutants take and its pr-result was "expected" all that time. These have a run and a group of their own, so that pr.yml
 # ends at pr-result. A push to the pull request cancels this run (the mutants of an older commit judge nothing); an edit of the title or body does not (it
@@ -24,7 +24,7 @@ jobs:
   # Which of the advisory areas the change needs, by the same picker as pr.yml's `changes`. A title or body edit picks nothing and runs none of them.
   pick-advisory:
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}

@@ -20,7 +20,6 @@ from pathlib import Path
 
 import yaml
 
-from test_workflow_concurrency import evaluate as evaluate_in_context
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
@@ -130,52 +129,6 @@ class PrYmlEdits(unittest.TestCase):
 PLAIN_AS_IF = '${{ %s }}' % PLAIN
 
 
-def runner_of(job: dict, variable: str | None = 'freccia-linux', head: str = 'acme/app', **event: str) -> object:
-    """The runner a job of a pull request's run takes: `event` gives the action and, for a property that `changes` has, its name set to anything (absent is '')."""
-    context = {'github.event_name': 'pull_request', 'github.repository': 'acme/app', 'github.event.pull_request.head.repo.full_name': head, **event}
-    if variable is not None:
-        context['vars.LINUX_RUNNER'] = variable
-    return evaluate_in_context(job['runs-on'].strip()[3:-2], context)
-
-
-class TheRunnerOfAnEditRun(unittest.TestCase):
-    """A run that only waits for the run it follows, as long as that run lasts, must not hold one of the few small slots (agency#2222, docs/ci-runners.md)."""
-
-    def test_the_run_of_a_plain_edit_of_the_title_or_body_never_picks_the_small_slots_whatever_the_variable_says(self) -> None:
-        job = workflow('pr.yml')['jobs']['pr-result']
-        for changes in ({}, {'github.event.changes.title': 'x'}, {'github.event.changes.body': 'x'}):
-            for variable in ('freccia-linux', 'freccia-small', '', None):
-                with self.subTest(changes=changes, variable=variable):
-                    self.assertEqual(runner_of(job, variable, **{'github.event.action': 'edited'}, **changes), 'ubuntu-latest')
-
-    def test_every_other_run_of_pr_result_goes_to_the_small_slots_as_before(self) -> None:
-        job = workflow('pr.yml')['jobs']['pr-result']
-        for action, changes in (('opened', {}), ('synchronize', {}), ('reopened', {}), ('edited', {'github.event.changes.base': 'x'})):
-            with self.subTest(action=action, changes=changes):
-                self.assertEqual(runner_of(job, **{'github.event.action': action}, **changes), 'freccia-small')
-        for variable in ('ubuntu-latest', '', None):
-            with self.subTest(variable=variable):
-                self.assertEqual(runner_of(job, variable, **{'github.event.action': 'opened'}), 'ubuntu-latest')
-        self.assertEqual(runner_of(job, head='mallory/app', **{'github.event.action': 'opened'}), 'ubuntu-latest', 'a fork stays hosted')
-
-    def test_the_run_of_pr_changes_for_an_event_its_report_does_not_read_is_hosted_and_for_one_it_reads_it_is_small(self) -> None:
-        job = workflow('pr-changes.yml')['jobs']['pr-changes']
-        waits = (('edited', {'github.event.changes.body': 'x'}, ''), ('labeled', {}, 'merge-ready'), ('unlabeled', {}, 'hold'), ('labeled', {}, 'reversal:intended-not'))
-        for action, changes, label in waits:
-            with self.subTest(action=action, label=label):
-                self.assertEqual(runner_of(job, **{'github.event.action': action, 'github.event.label.name': label}, **changes), 'ubuntu-latest')
-        reads = (('opened', {}, ''), ('synchronize', {}, ''), ('reopened', {}, ''), ('edited', {'github.event.changes.title': 'x'}, ''), ('edited', {'github.event.changes.base': 'x'}, ''),
-                 ('labeled', {}, 'area:web'), ('unlabeled', {}, 'area:ci'), ('labeled', {}, 'reversal:intended'))
-        for action, changes, label in reads:
-            with self.subTest(action=action, label=label, changes=changes):
-                self.assertEqual(runner_of(job, **{'github.event.action': action, 'github.event.label.name': label}, **changes), 'freccia-small')
-
-    def test_the_two_jobs_that_wait_are_the_ones_that_name_the_edit_condition_in_their_runner(self) -> None:
-        for name, job in (('pr.yml', 'pr-result'), ('pr-changes.yml', 'pr-changes')):
-            with self.subTest(workflow=name):
-                self.assertIn("github.event.action == 'edited'", workflow(name)['jobs'][job]['runs-on'])
-
-
 class PrChangesEdits(unittest.TestCase):
     def setUp(self) -> None:
         self.document = workflow('pr-changes.yml')
@@ -196,7 +149,7 @@ class PrChangesEdits(unittest.TestCase):
         group = self.document['concurrency']['group']
         self.assertEqual(re.findall(r'\$\{\{ \((.*)\) && \'-edit\' \|\| \'\' \}\}$', group, re.S), [reads_it])
         text = (WORKFLOWS / 'pr-changes.yml').read_text()
-        self.assertEqual(text.count(reads_it), 3, 'the condition is written in the group, in the job and in its runner, and nowhere else')
+        self.assertEqual(text.count(reads_it), 2, 'the condition is written in the group and in the job, and nowhere else')
 
     def test_the_report_runs_when_the_title_the_base_a_new_head_or_an_area_label_changes(self) -> None:
         for action, changes, label in (('opened', None, None), ('synchronize', None, None), ('reopened', None, None), ('edited', {'title': {}}, None), ('edited', {'base': {}}, None),

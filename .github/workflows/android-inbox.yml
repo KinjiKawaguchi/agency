@@ -23,7 +23,7 @@ jobs:
   # (which needs the protocol's generated Kotlin and its library for this machine, so Rust), and compose-previews compares the inbox's previews (which
   # needs neither). Neither needs the NDK: only packaging an APK takes the protocol's Android libraries, and no step here packages one.
   compose-inbox:
-    # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
+    # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -114,7 +114,7 @@ jobs:
           test -n "$versions"
           test "$(printf '%s\n' "$versions" | wc -l)" -eq 1
           printf 'version=%s\n' "$versions" >> "$GITHUB_OUTPUT"
-      # Under GRADLE_USER_HOME, whose path is the same on the hosted runners and on freccia: a cache is found only by the same path (runner.temp is not).
+      # Under GRADLE_USER_HOME, a cache is found only by the same path (runner.temp is not).
       - name: Cache the Robolectric runtime
         id: robolectric-cache
         uses: ./.github/actions/cache-on-main
@@ -218,7 +218,7 @@ jobs:
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**
 
   compose-previews:
-    # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
+    # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
