@@ -134,6 +134,14 @@ class MembersReadingTest {
         assertEquals("read again on return", 2, node.asked.size)
     }
 
+    @Test fun theReadForAnOrgAsksThatOrgAndNoOtherAndEachOrgKeepsItsOwnPeople() {
+        val node = Node("a" to listOf(MembersRead.Ready(people("a", "x"))), "b" to listOf(MembersRead.Ready(people("b", "y", "z"))))
+        show(lifecycleOwner(), { "s1" }) { Orgs(node, "a", "b") }
+        compose.waitForIdle()
+        assertReading("whole:a=1|b=2")
+        assertEquals(listOf("a", "b"), node.asked.sorted())
+    }
+
     @Test fun aRefusalAfterAnAnswerTakesTheOrgAwayOnTheNextRead() {
         val node = Node("a" to listOf(MembersRead.Ready(people("a", "x")), MembersRead.Denied))
         val owner = lifecycleOwner()
