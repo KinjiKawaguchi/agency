@@ -102,7 +102,8 @@ internal class HostModel(
                     organizations = (node as? OrganizationHomeNode)?.takeUnless { snapshot.me.isGuest },
                     nodeFacts = (node as? NodeFactsHomeNode)?.takeUnless { snapshot.me.isGuest },
                     devices = if (snapshot.me.isGuest) null else node::devices,
-                    destinations = (node as? DestinationsHomeNode)?.takeUnless { snapshot.me.isGuest }?.let { it::destinations })
+                    destinations = (node as? DestinationsHomeNode)?.takeUnless { snapshot.me.isGuest }?.let { it::destinations },
+                    plugins = (node as? PluginsHomeNode)?.takeUnless { snapshot.me.isGuest })
                 readEnrollment()
                 openDecisions(active, snapshot)
                 openMessages(active)

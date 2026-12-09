@@ -28,7 +28,7 @@ internal fun readPluginEntries(body: String): List<PluginEntry> {
 internal fun readOnePluginEntry(body: String): PluginEntry = readPluginEntry(decode<JsonObject>(body))
 
 private fun readPluginEntry(raw: JsonObject): PluginEntry {
-    val attached = raw.list("attachedTo").map { UnitRef(it.obj().text("org"), it.obj().text("unit")) }
+    val attached = raw.list("attachedTo").map { UnitRef(it.obj().id("org"), it.obj().id("unit")) }
     requireNode(attached.size <= 100)
     val isOn = (raw["isOn"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: throw NodeFailure(Failure.INVALID_RESPONSE)
     val settings = raw.list("settings").map { it.obj() }
@@ -46,6 +46,9 @@ private fun JsonObject.keys(): List<PluginKey>? {
         PluginKey(one.label("name"), isSet)
     }
 }
+
+/** An org's or a unit's id as the node writes it, the form of a path part: it is drawn in place of a name, so it is not a text someone wrote. */
+private fun JsonObject.id(key: String): String = text(key).also { requireNode(it.matches(Regex("[a-z0-9][a-z0-9-]{0,39}"))) }
 
 private fun JsonElement.obj() = this as? JsonObject ?: throw NodeFailure(Failure.INVALID_RESPONSE)
 private fun JsonObject.list(key: String) = this[key] as? JsonArray ?: throw NodeFailure(Failure.INVALID_RESPONSE)

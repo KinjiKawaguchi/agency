@@ -70,5 +70,7 @@ internal data class HostState(
     val devices: (() -> agency.android.client.pairing.DeviceList)? = null,
     /** The browsers and apps the admitted node sends notices to, for a member whose node can say it; none for a guest. */
     val destinations: (() -> agency.android.client.notices.DestinationList)? = null,
+    /** The plugins the admitted node can run and the switch of each, for a member whose node can say them; none for a guest. */
+    val plugins: agency.android.app.admission.PluginsHomeNode? = null,
     val recoveryAddress: String? = null, val disconnecting: Boolean = false,
 )

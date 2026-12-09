@@ -291,6 +291,15 @@ when the settings are shown and again when the app returns to them, never in the
 the web's 「通知とウィジェット」, since Android has no widgets. A switch for each kind of notice waits for a way for this app to receive them (the node sends to APNs and to
 Web Push only), and stopping a place is its own change.
 
+The row of the plugins the node can run is the owner's alone (a guest has none, and a node that answers 403 or 404 for the list has none to give: the row is left out), in the org group after the
+history. It reads `GET /api/plugins` when the settings are shown and again when the app returns to them, never in the background and never polled; a sign-in end stops the reads. Its value is how
+many are on, from a whole list only. Opened, the plugins the node can run in its order, the ones that are on first, each with its name and what it reads (the node's words, made printable), where
+it is attached while it is on (by the unit's name from the chart of its org, read when the pane is opened and only for the orgs the account lists; the org's name before it where the attachments are
+in more than one org; the unit's id where the chart cannot be read), the keys it uses by name and whether each is set (never a value; that they could not be read where the node could not tell), and
+the switch at its end (`POST /api/plugins/<id>/on` or `/off`, a plain write of the account session). The list changes only from the node's answer to the switch, never ahead of it: a switch that is out
+is a button that says so and is not pressed twice; an answer for another plugin or the other state, a 5xx and a switch whose answer did not come may have taken effect, so the list is read again and
+neither a plugin's state nor the count is shown until it answers; a refusal keeps the line as it was and says so in the agreed words (never the node's own). Attaching a plugin to a unit is the unit page's.
+
 The tree destination supplies no unit-page callback: names have no click action.
 Only the separate 44 dp chevron folds a row. A unit-page slice must provide its
 navigation callback together with the actual page. Paging and ancestor scrolling
