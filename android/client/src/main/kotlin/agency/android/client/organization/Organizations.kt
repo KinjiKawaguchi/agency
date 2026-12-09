@@ -7,5 +7,7 @@ interface Organizations {
     val organizations: List<OrganizationRef>
     /** Absent only for an adapter that cannot yet supply unit pages. */
     val unitPage: UnitPageReads? get() = null
+    /** The owner's read of an org's people; absent for an adapter or a node that does not serve it. */
+    val members: agency.android.client.organization.members.OrgMembersSource? get() = null
     fun chart(org: String): ChartRead
 }
