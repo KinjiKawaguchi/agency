@@ -5,7 +5,9 @@ use agency_adapters::files::DataDir;
 use agency_core::config::{Account, NodeConfig, PluginConfig, PluginKeyConfig};
 use agency_core::ports::ConfigStore;
 use agency_node::Overrides;
+use agency_proto::plugin::SettingValue;
 use agency_proto::Id;
+use std::collections::BTreeMap;
 
 fn id(raw: &str) -> Id {
     Id::parse(raw).unwrap()
@@ -59,6 +61,32 @@ async fn an_entry_the_node_cannot_take_stops_it_and_names_the_entry() {
         error.starts_with("plugins[1].id uptime is given twice"),
         "{error}"
     );
+}
+
+#[tokio::test]
+async fn a_maintenance_entry_whose_host_is_off_the_internet_stops_the_node() {
+    let entry = |origin: &str| {
+        PluginConfig::built_in(id("agency-maintenance"))
+            .with_keys(vec![PluginKeyConfig::new("GitHub token", "GITHUB_TOKEN")])
+            .with_settings(BTreeMap::from([(
+                "api-origin".to_owned(),
+                SettingValue::Text(origin.to_owned()),
+            )]))
+    };
+    for off in ["https://127.0.0.1", "https://localhost", "https://[::1]"] {
+        let error = open_with(vec![entry(off)]).unwrap_err();
+        assert_eq!(
+            error,
+            "plugins[0].settings.api-origin names an address that is not on the public internet",
+            "{off}"
+        );
+    }
+    let error = open_with(vec![entry("http://ghe.example.com")]).unwrap_err();
+    assert!(
+        error.starts_with("plugins[0].settings.api-origin is not an https origin"),
+        "{error}"
+    );
+    assert_eq!(open_with(vec![entry("https://ghe.example.com")]), Ok(()));
 }
 
 #[tokio::test]
