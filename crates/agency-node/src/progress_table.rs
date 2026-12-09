@@ -401,10 +401,10 @@ mod tests {
         .unwrap();
         progress.by_team = vec![team];
         progress.week_start = Some(agency_proto::Date::parse("2026-11-23").unwrap());
-        progress.effort_unavailable = vec![agency_proto::evaluation::TeamUnavailable {
-            team: agency_proto::Id::parse("far").unwrap(),
-            reason: "its node does not serve effort".into(),
-        }];
+        progress.effort_unavailable = vec![agency_proto::evaluation::TeamUnavailable::new(
+            agency_proto::Id::parse("far").unwrap(),
+            "its node does not serve effort",
+        )];
         let said = render(&progress);
         for line in [
             "Plan and effort (week from 2026-11-23)",

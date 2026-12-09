@@ -91,6 +91,11 @@ async fn activity(alice: &Running) -> (StatusCode, Value) {
 
 /// The reason the org's effort gives for team `ext`, which it cannot read.
 async fn effort_reason(alice: &Running) -> String {
+    effort_reason_and_code(alice).await.0
+}
+
+/// The reason, and the code of it, that the org's effort gives for team `ext`.
+async fn effort_reason_and_code(alice: &Running) -> (String, Option<String>) {
     let response = Client::new()
         .get(format!("{}/api/orgs/acme/effort", alice.url()))
         .send()
@@ -108,7 +113,10 @@ async fn effort_reason(alice: &Running) -> String {
         !answer.to_string().contains("127.0.0.1"),
         "no address in an answer"
     );
-    ext["reason"].as_str().unwrap().to_owned()
+    (
+        ext["reason"].as_str().unwrap().to_owned(),
+        ext["code"].as_str().map(str::to_owned),
+    )
 }
 
 #[tokio::test]
@@ -141,11 +149,16 @@ async fn effort_of_a_node_that_lacks_it_is_not_read_and_the_reason_names_its_rel
     })
     .await;
 
-    let reason = effort_reason(&alice).await;
+    let (reason, code) = effort_reason_and_code(&alice).await;
 
     assert!(reason.contains("release 0.2.0"), "{reason}");
     assert!(reason.contains("effort"), "{reason}");
     assert!(reason.contains("needs an update"), "{reason}");
+    assert_eq!(
+        code.as_deref(),
+        Some("notServed"),
+        "a node that lacks the capability does not serve it"
+    );
     assert_eq!(
         hits.load(Ordering::SeqCst),
         0,
@@ -204,8 +217,12 @@ async fn a_node_that_was_never_read_is_asked() {
 
     assert_eq!(activity(&alice).await.0, StatusCode::NOT_FOUND);
     assert_eq!(
-        effort_reason(&alice).await,
-        "the team's node does not give effort numbers"
+        effort_reason_and_code(&alice).await,
+        (
+            "the team's node does not give effort numbers".to_owned(),
+            Some("notServed".to_owned())
+        ),
+        "an answer of 404 is a route the node does not serve"
     );
     assert_eq!(hits.load(Ordering::SeqCst), 2, "both routes were called");
 }

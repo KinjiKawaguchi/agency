@@ -72,6 +72,7 @@ async fn the_org_route_works_out_the_teams_of_this_node_and_reads_the_others_fro
         answer["unavailable"][0]["reason"],
         "the team's node did not answer"
     );
+    assert_eq!(answer["unavailable"][0]["code"], "couldNotReach");
 }
 
 /// `configure`, for a team that shares its repository with others and counts only what its board says is its own
@@ -228,6 +229,7 @@ async fn a_team_node_that_answers_for_another_team_is_unavailable_and_the_others
         "the team's node sent an answer that is not what was asked for",
         "another team's numbers are not passed on as ext's"
     );
+    assert_eq!(answer["unavailable"][0]["code"], "badAnswer");
     let text = answer.to_string();
     assert!(
         !text.contains("127.0.0.1"),
@@ -324,6 +326,10 @@ async fn a_team_whose_numbers_are_still_being_read_says_so_to_the_asking_node_an
     assert!(
         reason.contains("still being read") && !reason.contains("did not answer"),
         "the team is not one that did not answer: {reason}"
+    );
+    assert_eq!(
+        early.unavailable[0].code, None,
+        "a read still going on is this node's own, not another node's"
     );
     assert_eq!(early.check(&id("acme"), 7), Ok(()));
 

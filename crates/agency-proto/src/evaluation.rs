@@ -256,13 +256,36 @@ pub struct RepositoryEvaluation {
 pub const MAX_REPOSITORIES: usize = 50;
 pub const MAX_REPOSITORY_BYTES: usize = 140;
 
-/// A team the node could not get numbers for. The reason is plain text with no secret and no address.
+/// A team the node could not get numbers for. The reason is plain text with no secret and no address. `code` says it
+/// as a code a client can put in its viewer's language (docs/protocol.md, "Reason codes"); it is left out where the
+/// reason is not about another node, and by a node that gives none.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TeamUnavailable {
     pub team: Id,
     pub reason: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub code: Option<crate::reason::ReasonCode>,
+}
+
+impl TeamUnavailable {
+    /// A team with no numbers, with the reason in this node's words and no code.
+    pub fn new(team: Id, reason: impl Into<String>) -> Self {
+        Self {
+            team,
+            reason: reason.into(),
+            code: None,
+        }
+    }
+
+    /// The same, with the reason as a code.
+    #[must_use]
+    pub fn with_code(mut self, code: Option<crate::reason::ReasonCode>) -> Self {
+        self.code = code;
+        self
+    }
 }
 
 /// `GET /api/orgs/<org>/evaluation?days=<n>`: every team of the org. The federation route answers the

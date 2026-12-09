@@ -6,14 +6,15 @@ use crate::client::membership;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::peer_about::note_not_found;
-use crate::peer_features::refusal_for_lacking;
+use crate::peer_features::coded_refusal_for_lacking;
 use crate::ports::PeerError;
 use crate::read_auth::{sign_team_read, verify_team_read_once, ReadAuth};
 use crate::routes;
+use crate::unreached::Unreached;
 use crate::unseen;
 use agency_proto::about::Capability;
-use agency_proto::evaluation::TeamUnavailable;
 use agency_proto::org::TeamPlace;
+use agency_proto::reason::ReasonCode;
 use agency_proto::tickets::{OrgTickets, Tickets};
 use agency_proto::{Id, Role, Timestamp};
 
@@ -49,30 +50,21 @@ pub async fn org_tickets(node: &Node, org: &Id) -> Result<OrgTickets> {
         match answer {
             Ok(tickets) => {
                 let tickets = match priority_refusal(node, org, place) {
-                    Some(reason) => {
-                        prioritize_unavailable.push(TeamUnavailable {
-                            team: place.id.clone(),
-                            reason,
-                        });
+                    Some(refusal) => {
+                        prioritize_unavailable.push(refusal.of_team(place.id.clone()));
                         tickets.without_priority_targets()
                     }
                     None => tickets,
                 };
                 teams.push(match create_refusal(node, org, place) {
-                    Some(reason) => {
-                        create_unavailable.push(TeamUnavailable {
-                            team: place.id.clone(),
-                            reason,
-                        });
+                    Some(refusal) => {
+                        create_unavailable.push(refusal.of_team(place.id.clone()));
                         tickets.without_create_targets()
                     }
                     None => tickets,
                 });
             }
-            Err(reason) => unavailable.push(TeamUnavailable {
-                team: place.id.clone(),
-                reason,
-            }),
+            Err(unreached) => unavailable.push(unreached.of_team(place.id.clone())),
         }
     }
     Ok(OrgTickets {
@@ -88,7 +80,7 @@ pub async fn org_tickets(node: &Node, org: &Id) -> Result<OrgTickets> {
 /// Why the tickets of a team on another node are given without the targets of a priority: its node was read
 /// lately and lacks the capability `prioritize`, so a decision signed for it would be refused there. A team
 /// on this node, and a node not read lately, say nothing: the ticket's runtime answers for what it can write.
-fn priority_refusal(node: &Node, org: &Id, place: &TeamPlace) -> Option<String> {
+fn priority_refusal(node: &Node, org: &Id, place: &TeamPlace) -> Option<Unreached> {
     lacking_refusal(
         node,
         org,
@@ -100,7 +92,7 @@ fn priority_refusal(node: &Node, org: &Id, place: &TeamPlace) -> Option<String> 
 
 /// Why the tickets of a team on another node are given without the places for a new ticket (`createWith`): its
 /// node was read lately and lacks the capability `createTicket`.
-fn create_refusal(node: &Node, org: &Id, place: &TeamPlace) -> Option<String> {
+fn create_refusal(node: &Node, org: &Id, place: &TeamPlace) -> Option<Unreached> {
     lacking_refusal(
         node,
         org,
@@ -116,11 +108,11 @@ fn lacking_refusal(
     place: &TeamPlace,
     capability: Capability,
     what: &str,
-) -> Option<String> {
+) -> Option<Unreached> {
     if node.hosted(org, &place.id).is_some() {
         return None;
     }
-    refusal_for_lacking(node, org, &place.node, capability, what)
+    coded_refusal_for_lacking(node, org, &place.node, capability, what)
 }
 
 fn generated_at(node: &Node) -> Timestamp {
@@ -131,15 +123,16 @@ async fn team_tickets(
     node: &Node,
     org: &Id,
     place: &TeamPlace,
-) -> std::result::Result<Tickets, String> {
+) -> std::result::Result<Tickets, Unreached> {
     match node.hosted(org, &place.id) {
+        // A team's own runtime is not another node: its reasons have no code.
         Some(hosted) => node
             .runtime()
             .tickets(&hosted)
             .await
             .map_err(|error| match error.status {
-                404 => NOT_REPORTED.to_owned(),
-                _ => NOT_ANSWERED.to_owned(),
+                404 => Unreached::said(NOT_REPORTED),
+                _ => Unreached::said(NOT_ANSWERED),
             }),
         None => remote_tickets(node, org, place).await,
     }
@@ -152,31 +145,35 @@ async fn remote_tickets(
     node: &Node,
     org: &Id,
     place: &TeamPlace,
-) -> std::result::Result<Tickets, String> {
-    if let Some(reason) =
-        refusal_for_lacking(node, org, &place.node, Capability::Tickets, "tickets")
+) -> std::result::Result<Tickets, Unreached> {
+    if let Some(refusal) =
+        coded_refusal_for_lacking(node, org, &place.node, Capability::Tickets, "tickets")
     {
-        return Err(reason);
+        return Err(refusal);
     }
     let path = routes::tickets(org, &place.id);
-    let auth = sign_team_read(node, org, place, &path).map_err(|error| error.message)?;
+    let auth =
+        sign_team_read(node, org, place, &path).map_err(|error| Unreached::said(error.message))?;
     let answer = node
         .peers()
         .get_tickets(&place.node, &path, &auth)
         .await
-        .map_err(|error| match error {
-            PeerError::Status { status: 404, .. } => {
-                let _ = note_not_found(node, org, &place.node);
-                NODE_GIVES_NONE.to_owned()
-            }
-            PeerError::Status { status: 403, .. } => NODE_REFUSES.to_owned(),
-            _ => NODE_SILENT.to_owned(),
+        .map_err(|error| {
+            let reason = match error {
+                PeerError::Status { status: 404, .. } => {
+                    let _ = note_not_found(node, org, &place.node);
+                    NODE_GIVES_NONE
+                }
+                PeerError::Status { status: 403, .. } => NODE_REFUSES,
+                _ => NODE_SILENT,
+            };
+            Unreached::coded(reason, error.code())
         })?;
     // What another node says is read as untrusted: it is the team's own answer within the limits, and what
     // people wrote in it is printable, however the other node served it.
     match answer.check(org, &place.id) {
         Ok(()) => Ok(answer.printable()),
-        Err(_) => Err(NODE_WRONG.to_owned()),
+        Err(_) => Err(Unreached::coded(NODE_WRONG, ReasonCode::BadAnswer)),
     }
 }
 

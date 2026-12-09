@@ -70,6 +70,7 @@ async fn the_owner_reads_the_teams_on_the_node_and_is_told_which_teams_node_did_
         unavailable(&answer),
         [("site".to_owned(), NODE_SILENT.to_owned())]
     );
+    assert_eq!(answer["unavailable"][0]["code"], "couldNotReach");
 }
 
 #[tokio::test]
@@ -83,6 +84,10 @@ async fn a_runtime_that_does_not_report_tickets_or_fails_is_named_without_its_ow
     assert_eq!(
         unavailable(&answer),
         [("app".to_owned(), NOT_REPORTED.to_owned())]
+    );
+    assert!(
+        answer["unavailable"][0].get("code").is_none(),
+        "a team's own runtime is not another node: no code, {answer}"
     );
 
     let failure = RuntimeError {
