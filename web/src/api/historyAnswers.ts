@@ -30,6 +30,8 @@ function entryOf(raw: unknown): HistoryEntry {
   if (given.follows !== undefined && typeof given.follows !== 'boolean') throw new MalformedAnswer('follows flag')
   const at = optionalText(given.at, 'time')
   const signedBy = optionalText(given.signedBy, 'signer')
+  // The node gives the signer exactly when the signature is valid: a valid one with no signer says nothing of who signed, and is drawn as if it did.
+  if (signature === 'valid' && signedBy === undefined) throw new MalformedAnswer('signer of a valid signature')
   const unit = optionalText(given.unit, 'signing unit')
   const agent = optionalText(given.agent, 'signing agent')
   return {
