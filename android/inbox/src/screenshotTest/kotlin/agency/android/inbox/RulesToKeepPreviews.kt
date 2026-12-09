@@ -26,8 +26,8 @@ private val maintenance = PluginPanel("maintenance", "保守の状態", "リポ�
     PanelRule("review", "レビューの待ち時間", RuleState.OFF, RuleUnit.SECONDS, "5400"),
     PanelRule("coverage", "試験の網羅率", RuleState.UNKNOWN, RuleUnit.PERCENT)))
 
-private val numbers = PluginPanel("numbers", "開発の数字", "マージ、出荷までの時間、費用", "product", 86_400, PanelState.OK, emptyList(), rules(
-    PanelRule("merge", "マージの数", RuleState.KEPT, RuleUnit.COUNT, "18", "10")))
+private val numbers = PluginPanel("numbers", "開発の数字", "依頼の数、出荷までの時間、費用", "product", 86_400, PanelState.OK, emptyList(), rules(
+    PanelRule("open", "未対応の依頼", RuleState.KEPT, RuleUnit.COUNT, "4", "10")))
 
 @Composable private fun ShowRules(unit: String, vararg panels: PluginPanel) = InboxTheme {
     UnitPageFrame(rulesChart, unit, true, {}, selectedTab = "goal", tabs = listOf("state", "tasks", "budget", "goal")) {
