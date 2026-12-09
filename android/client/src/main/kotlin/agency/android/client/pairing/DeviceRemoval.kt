@@ -27,8 +27,8 @@ data class RemovalPlan(val orgs: List<OrgRemoval>, val isThisDevice: Boolean) {
     /** The orgs the removal is sent to, in the order the node lists them. */
     val signedIn: List<OrgRemoval> = orgs.filter { it.signerId != null }
 
-    /** Whether the device may be removed from here: it is listed somewhere, is the last one nowhere, and this app can sign in at least one org that lists it. */
-    val isRemovable: Boolean = orgs.isNotEmpty() && lastIn.isEmpty() && signedIn.isNotEmpty()
+    /** Whether the device may be removed from here: it is the last one nowhere, and this app can sign in at least one org that lists it (so it is listed somewhere). */
+    val isRemovable: Boolean = lastIn.isEmpty() && signedIn.isNotEmpty()
 }
 
 /**
