@@ -9,7 +9,7 @@
 //!
 //! `DeviceKey` is the one value a key can be signed with, and `qualify` is the only way to one.
 use crate::keys::{KeyBook, KeyRecord, KeyScope};
-use crate::provider::{Outcome, Provider, SignRequest};
+use crate::provider::{Outcome, Provider, RawKey, SignRequest};
 use crate::qualify::{KeyPolicy, ProviderKind, Qualified, Refusal, qualify};
 use agency_proto::PublicKey;
 
@@ -43,7 +43,7 @@ pub enum StoreFailure {
 
 /// The platform's keys: the Windows adapter, or a fake in tests.
 pub trait KeyStore {
-    type Key: Provider;
+    type Key: RawKey;
     /// Opens the key under `reference`. Never makes one.
     fn open(&mut self, reference: &str) -> Result<HeldKey<Self::Key>, StoreFailure>;
     /// Makes a key under `reference`. Never overwrites: a name that has a key answers `Exists`.
@@ -90,9 +90,9 @@ impl<K> DeviceKey<K> {
     }
 }
 
-impl<K: Provider> Provider for DeviceKey<K> {
+impl<K: RawKey> Provider for DeviceKey<K> {
     fn sign(&mut self, request: &SignRequest) -> Outcome {
-        self.key.sign(request)
+        self.key.sign_raw(request)
     }
 }
 

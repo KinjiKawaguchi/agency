@@ -14,7 +14,7 @@ This unpublished crate is the app's deciding model, with no platform code and no
 
 A read of the request may arrive at any step (`read`). A rewritten explanation holds the box (`Stage::Held`) and drops a decision not yet signed. The box stays held through later reads until the person reads the new explanation (`read_explanation`), or a read finds the one they read; during the check it marks the request so that whatever the provider answers, nothing is sent. A request that is no longer open stops a decision not yet signed. Once signed, a decision goes on as the person checked it; if the node does not take it and the explanation was rewritten meanwhile, the box comes back held.
 
-The key provider is the `Provider` port. The Windows adapter answers it with the platform's presence check; the tests answer it with a recording fake that signs with a software key held only by the tests.
+The key provider is the `Provider` port: what the app signs with. The Windows adapter's key is a `RawKey`, a key the platform holds that nothing has accepted, and it becomes a `Provider` only as a `DeviceKey`, which `qualify` makes; the tests answer `Provider` with a recording fake that signs with a software key held only by the tests.
 
 ## Properties of #2138 this crate checks
 
@@ -28,7 +28,8 @@ The key provider is the `Provider` port. The Windows adapter answers it with the
 | P6 | A document only for a signature that verifies, with the low `s`. | `tests/low_s.rs`: a valid high-s signature still gives the document, with the low `s`; other keys, other bytes and made-up bytes give none. |
 | P9 | A comment stays a comment. | `tests/reviewed.rs`: a comment carries no option whatever the box picked, and the envelope passes the protocol's check. |
 | P7 | A key belongs to one home node and account: its reference never resolves for another pair, and a missing key never falls back to another one. | `tests/key_scope.rs` over generated pairs, through the book's own lookup and the name a pair's key gets (`KeyScope::reference`, made from both parts with their lengths); `tests/lifetime.rs` for the key of another node. |
-| P11 | The key's lifetime: the kept key is opened first and never replaced by the app; a key is made only where none is kept; a reopened key that is not the one kept is refused; the fact that the app generated the key in the provider is recorded at creation and required at each open. | `tests/lifetime.rs` with a fake key store that records every call: open and make over every combination of what is kept and what the provider reports, and a store that has a key under the name. Deciding-line mutants in `ci/decide_mutants.py` (`life-*`, `scope-*`). |
+| P12 | No software key is shipped: what the app signs with is a `Provider`, and the types that are one outside tests are a short list (`DeviceKey`, the qualification run's key, the capture build's throwaway key behind its feature); a key store's key is a `RawKey`, which no `Provider` taker accepts. | `tests/provider_impls.rs` reads every crate's source and fails on an `impl Provider for` or `impl RawKey for` that is not listed; `desktop-cng/tests/key_paths.rs` pins that the adapter's key is a `RawKey` and its overwriting path is not public. The packaged binary of a release refusing `--development-signer` is a start test of the release (`desktop/release`). Mutants `provider-impl-*`. |
+| P11 | The key's lifetime: the kept key is opened first and never replaced by the app; a key is made only where none is kept; a reopened key that is not the one kept is refused; the fact that the app generated the key in the provider is recorded at creation and required at each open. | `tests/lifetime.rs` with a fake key store that records every call: open and make over every combination of what is kept and what the provider reports, and a store that has a key under the name. Deciding-line mutants in `ci/decide_mutants.py` (`life-*`, `scope-*`). On a machine, the qualification run asks the real store the same steps (`tests/store_checks.rs` runs them against a store with one fault at a time; mutants `store-*`). A name of the form of a reference is known in any case (`is_device_reference`), and the one path that replaces a key asks it first (`ref-form-*`, `overwrite-*`). |
 
 ## Verification
 
@@ -52,7 +53,7 @@ A message is prepared and completed the way a decision is, with the same provide
 | A document exists only for a signature of the device that was asked, over these words, under the kind line of a message. | `tests/message.rs`: another device's signature, a decision's, another words' and made-up bytes give none; every answer that is no signature gives none. |
 | The posted bytes are the bytes signed. | `tests/message.rs`: a property test that the body is exactly the serialized `SignedMessageInput`, that the canonical form of the parsed message is the text that was signed, and that the signature verifies over it. |
 
-No Kani harness runs on `complete_message` yet: the desktop has no Kani job (agency#3701), and the cryptographic binding is the protocol crate's proof above.
+No Kani harness runs on `complete_message` yet: the desktop's Kani harnesses (`proto-kani.yml`, group `desktop-decide`) hold the qualification, P2 and P8, and the cryptographic binding of a message is the protocol crate's proof above.
 
 ## The key's lifetime
 
@@ -60,4 +61,6 @@ No Kani harness runs on `complete_message` yet: the desktop has no Kani job (age
 
 `make_device_key` makes a key only for a pair with none kept and under the name `KeyScope::reference` gives that pair, never over a key the provider already has. It keeps the record with the fact set, and deletes a key whose facts `qualify` refuses. The book never replaces a record (`KeyBook::with_new`); a key is taken out with `without`, which the person decides.
 
-`DeviceKey` has no constructor outside these two functions, and both go through `qualify`: it is the one value a key can be signed with, and its custody request is a method of the `Qualified` it holds.
+`DeviceKey` has no constructor outside these two functions, and both go through `qualify`: it is the one value a key can be signed with, and its custody request is a method of the `Qualified` it holds. The store's key is a `RawKey` (`sign_raw`), so a `DeviceKey` is the only `Provider` that holds one. The qualification run's own key is a `Provider` too, and the one path that makes a key over a name refuses any name of the form `agency-desktop-…` in any case, so it can never replace a device key.
+
+`run_store_checks` is the key store's part of the qualification run: through `make_device_key` and `open_device_key` it checks on the machine that a missing name opens nothing, that a key is made and qualifies, that it opens again as the book kept it, that making a key over its name is refused and leaves it, and that deleting removes it. It uses the name of a scope no account has and leaves no key, and a key already under that name is not touched.

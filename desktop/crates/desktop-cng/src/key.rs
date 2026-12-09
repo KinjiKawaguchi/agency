@@ -5,7 +5,7 @@ use crate::status::{self, SUCCESS};
 use agency_proto::PublicKey;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use desktop_decide::{KeyPolicy, Outcome, Provider, ProviderFacts, ProviderKind, SignRequest};
+use desktop_decide::{KeyPolicy, Outcome, ProviderFacts, ProviderKind, RawKey, SignRequest};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Security::Cryptography::{
     BCRYPT_ECCPUBLIC_BLOB, BCRYPT_PRIVATE_KEY_BLOB, MS_PLATFORM_CRYPTO_PROVIDER,
@@ -49,8 +49,9 @@ pub struct CngKey {
 
 impl CngKey {
     /// Makes the key `name` in the platform provider, replacing one of that name: the qualification run's own key, under
-    /// a name the app never uses. The app makes its keys with `make_new`.
-    pub fn create(name: &str) -> Result<Self, NotCreated> {
+    /// a name the app never uses. Only `Qualifying::create` calls it, and it refuses the name of a device key. The app
+    /// makes its keys with `make_new`.
+    pub(crate) fn create(name: &str) -> Result<Self, NotCreated> {
         Self::make(name, NCRYPT_OVERWRITE_KEY_FLAG)
     }
 
@@ -187,7 +188,7 @@ impl CngKey {
     }
 
     /// One signature request: the digest, signed with the key, asking for the person's presence unless told not to.
-    pub fn sign(&mut self, request: &SignRequest) -> Outcome {
+    pub(crate) fn sign(&mut self, request: &SignRequest) -> Outcome {
         if request.key != self.public {
             return Outcome::Failed;
         }
@@ -247,9 +248,9 @@ fn open_provider() -> Result<Handle, NotCreated> {
     Ok(Handle::new(provider))
 }
 
-impl Provider for CngKey {
-    fn sign(&mut self, request: &SignRequest) -> Outcome {
-        CngKey::sign(self, request)
+impl RawKey for CngKey {
+    fn sign_raw(&mut self, request: &SignRequest) -> Outcome {
+        self.sign(request)
     }
 }
 
