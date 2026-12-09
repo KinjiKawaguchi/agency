@@ -96,6 +96,7 @@ class HostShellTest {
         compose.onNodeWithText("Members").performClick()
         compose.onNodeWithText("Alice").assertExists()
         compose.onNodeWithText("Bob").assertExists()
+    }
     @Test fun aGuestHasNoNodeRowEvenOnANodeThatCanSayItsVersion() {
         val fake = FakeNode()
         fake.snapshot = agency.android.client.inbox.InboxSnapshot(
