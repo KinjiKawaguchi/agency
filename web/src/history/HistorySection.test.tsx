@@ -52,6 +52,34 @@ describe('the owner’s history, in the settings', () => {
     expect(screen.queryByRole('button', { name: 'Show later versions' })).not.toBeInTheDocument()
   })
 
+  it('never draws a version an agent’s or a unit’s key signed like one the root signed: the node’s words for the signer, and a mark the root’s has not', async () => {
+    const node = createTestNode({ history: 3 })
+    const agentBy = 'agent scout, with key 3f9c-a1b2 of unit dev, marked by the root’s node, asked as "staffing"'
+    const unitBy = 'alice, with key 77d0-e4c5 of unit dev, marked by the root’s node'
+    const client = createApiClient(async (request) => {
+      if (!isHistory(request)) return node.handle(request)
+      const kept = { at: '2026-11-24T12:00:00Z', signature: 'valid', follows: true, changes: ['add worker w1'], isKept: true }
+      return Response.json({
+        entries: [
+          { version: 1, ...kept, signedBy: 'root key 3f9c-a1b2-77d0-e4c5' },
+          { version: 2, ...kept, signedBy: agentBy, unit: 'dev', agent: 'scout', note: 'staffing' },
+          { version: 3, ...kept, signedBy: unitBy, unit: 'dev' },
+          { version: 4, ...kept, signedBy: 'recovery key 9a9a-1111' },
+        ],
+      })
+    })
+    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    await screen.findByText('Version 4')
+    const signers = [...document.querySelectorAll('.hs-signer')]
+    expect(signers.map((one) => [one.getAttribute('data-signer'), one.textContent?.trim()])).toEqual([
+      ['root', 'by root key 3f9c-a1b2-77d0-e4c5'],
+      ['agent', `by ${agentBy}`],
+      ['unit', `by ${unitBy}`],
+      ['root', 'by recovery key 9a9a-1111'],
+    ])
+    expect(signers.map((one) => one.classList.contains('delegated'))).toEqual([false, true, true, false])
+  })
+
   it('pages a long history from the oldest: the first page, then the versions after the last one read, joined in order, until the node says no more', async () => {
     const node = createTestNode({ history: HISTORY_PAGE + 30 })
     const asked: string[] = []

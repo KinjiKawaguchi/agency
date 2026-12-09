@@ -20,6 +20,14 @@ describe('reading the history answer', () => {
     expect(read.entries[0]?.signedBy).toBe('root key?')
   })
 
+  it('keeps the unit and the agent whose key signed a version, as the node gave them, and makes them printable', () => {
+    const read = readHistory({ entries: [{ ...entry, signedBy: 'agent scout, with key 3f9c of unit dev, marked by the root’s node', unit: bad('deX'), agent: 'scout', note: 'staffing' }] })
+    expect(read.entries[0]).toMatchObject({ unit: 'de?', agent: 'scout' })
+    expect(read.entries[0]).not.toHaveProperty('note')
+    expect(readHistory({ entries: [entry] }).entries[0]).not.toHaveProperty('unit')
+    expect(readHistory({ entries: [entry] }).entries[0]).not.toHaveProperty('agent')
+  })
+
   it.each([
     ['no entries', {}],
     ['entries that are not a list', { entries: 'none' }],
@@ -33,6 +41,8 @@ describe('reading the history answer', () => {
     ['a follows flag that is not one', { entries: [{ ...entry, follows: 'yes' }] }],
     ['a compared version that is not one', { entries: [{ ...entry, comparedWith: 0 }] }],
     ['a time that is empty', { entries: [{ ...entry, at: '' }] }],
+    ['a signing unit that is empty', { entries: [{ ...entry, unit: '' }] }],
+    ['a signing agent that is not text', { entries: [{ ...entry, agent: 7 }] }],
     ['a `more` that is not a flag', { entries: [], more: 'yes' }],
   ])('refuses the whole answer with %s', (_name, raw) => {
     expect(() => readHistory(raw)).toThrow(MalformedAnswer)

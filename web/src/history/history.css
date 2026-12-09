@@ -29,6 +29,12 @@
   overflow-wrap: anywhere;
 }
 
+.hs-signer.delegated {
+  padding-left: 8px;
+  border-left: 3px solid var(--seal);
+  color: var(--ink-2);
+}
+
 .hs-signature.valid {
   color: var(--ink-2);
 }
