@@ -1,6 +1,5 @@
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
 }
 
 val nativeOutput = rootProject.layout.buildDirectory.dir("../protocol-native")
@@ -32,8 +31,9 @@ android {
     ndkVersion = "28.2.13676358"
     defaultConfig { minSdk = 26; consumerProguardFiles("consumer-rules.pro") }
     sourceSets.getByName("main") {
-        java.srcDir(generateProtocol.map { nativeOutput.get().dir("generated") })
-        jniLibs.srcDir(buildProtocolLibraries.map { nativeOutput.get().dir("jniLibs") })
+        // Directories as they are: the Android plugin takes no provider of a task's output here, and the tasks that read them wait for the tasks that write them (below).
+        java.srcDir(nativeOutput.get().dir("generated").asFile)
+        jniLibs.srcDir(nativeOutput.get().dir("jniLibs").asFile)
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

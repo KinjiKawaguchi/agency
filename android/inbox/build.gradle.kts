@@ -1,6 +1,5 @@
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.android.compose.screenshot") version "0.0.1-alpha16"
 }
@@ -46,7 +45,6 @@ android {
     buildToolsVersion = "36.0.0"
     defaultConfig {
         minSdk = 26
-        targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
@@ -55,10 +53,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // The screenshot tests' fixtures are a directory the source set takes as it is; the compile tasks that read it depend on the task that writes it (above).
+    val fixturesDirectory = layout.buildDirectory.dir("generated/inboxFixtures").get().asFile
     sourceSets.configureEach {
-        if (name == "main") java.srcDir(embeddedWords.flatMap { it.outputDirectory })
-        if (name.contains("screenshot", ignoreCase = true)) java.srcDir(embeddedFixtures.flatMap { it.outputDirectory })
+        if (name.contains("screenshot", ignoreCase = true)) java.srcDir(fixturesDirectory)
     }
+    // A library has no target of its own; this is the one its test APK is built for.
+    testOptions.targetSdk = 36
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {
         it.systemProperty("agency.captures", layout.buildDirectory.dir("captures").get().asFile.absolutePath)
@@ -78,6 +79,10 @@ android {
     }
 }
 kotlin { jvmToolchain(17) }
+// The generated words are a source directory of every variant, through the variant API (the source set API takes no provider of a task's output).
+androidComponents {
+    onVariants { variant -> variant.sources.java?.addGeneratedSourceDirectory(embeddedWords, EmbedInboxJson::outputDirectory) }
+}
 dependencies {
     api(project(":client"))
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")

@@ -2,7 +2,7 @@ plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jetbrains.kotlin.plugin.serialization")
     // The mutants of a pull request's changed Kotlin lines (.github/workflows/mutation-kotlin.yml, agency#3673).
-    id("info.solidsoft.pitest") version "1.15.0"
+    id("info.solidsoft.pitest") version "1.19.0"
 }
 kotlin { jvmToolchain(17) }
 dependencies {
