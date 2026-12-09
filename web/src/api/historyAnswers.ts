@@ -1,6 +1,6 @@
 // The history answer comes from the node and is read once, here, before a screen sees it: the node has worked out what each version was signed
 // with and what it changed, so a screen draws that and decides nothing of its own. Every entry has a version and its words; a signature check
-// is one of the three the screen can say; and each change is made printable (it is text from the org's own versions, which may hold a character
+// is one of the three the screen can say; the unit and the agent whose key signed it, when it was not the root's, are kept as the node gave them; and each change is made printable (it is text from the org's own versions, which may hold a character
 // that reorders a line), so that none is drawn as the node gave it.
 import { printable } from '../shared/printable'
 import type { HistoryEntry, OrgHistory, SignatureCheck } from './clientApi'
@@ -30,11 +30,15 @@ function entryOf(raw: unknown): HistoryEntry {
   if (given.follows !== undefined && typeof given.follows !== 'boolean') throw new MalformedAnswer('follows flag')
   const at = optionalText(given.at, 'time')
   const signedBy = optionalText(given.signedBy, 'signer')
+  const unit = optionalText(given.unit, 'signing unit')
+  const agent = optionalText(given.agent, 'signing agent')
   return {
     version: version(given.version, 'version'),
     ...(at === undefined ? {} : { at }),
     ...(signature === undefined ? {} : { signature: signature as SignatureCheck }),
     ...(signedBy === undefined ? {} : { signedBy: printable(signedBy) }),
+    ...(unit === undefined ? {} : { unit: printable(unit) }),
+    ...(agent === undefined ? {} : { agent: printable(agent) }),
     ...(given.follows === undefined ? {} : { follows: given.follows }),
     ...(given.comparedWith === undefined ? {} : { comparedWith: version(given.comparedWith, 'compared version') }),
     changes: given.changes.map((change) => {
