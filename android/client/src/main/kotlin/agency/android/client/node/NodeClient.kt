@@ -73,7 +73,7 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     fun pluginSwitches(): PluginSwitches = PluginSwitchClient(me(), writeChannel())
 
     /**
-     * The browsers and the apps the node sends notices to, the owner's alone. A node without Web Push, or without push to apps, answers 404 for that list: it sends nowhere of that kind, which is
+     * The browsers and the apps the node sends notices to, for the account's own member (the app asks none for a guest). A node without Web Push, or without push to apps, answers 404 for that list: it sends nowhere of that kind, which is
      * an answer and not a failure.
      */
     fun destinations(): DestinationList = readDestinations(listOrNone("/api/push/subscriptions"), listOrNone("/api/push/tokens"))

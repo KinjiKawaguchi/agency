@@ -15,6 +15,7 @@ for (const language of ['en', 'ja']) {
   const { history } = await import(new URL(`../../web/src/i18n/${language}/history.ts`, import.meta.url))
   const { time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const { notices } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
+  const { settingsPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/settingsPlugins.ts`, import.meta.url))
   const expected = {
     back: words.back,
     ...Object.fromEntries(['security', 'connections', 'org', 'notices', 'input', 'look'].map(key => [`groups.${key}`, words.groups[key]])),
@@ -73,6 +74,26 @@ for (const language of ['en', 'ja']) {
     'history.loadingMore': history.loadingMore,
     'history.retry': history.retry,
     'about.notices': words.about.notices,
+    'rows.plugins': words.rows.plugins,
+    'about.plugins': words.about.plugins,
+    'values.pluginsOn': words.values.pluginsOn('{count}'),
+    'plugins.on': plugins.on,
+    'plugins.available': plugins.available,
+    'plugins.noneOn': plugins.noneOn,
+    'plugins.attachedTo': plugins.attachedTo,
+    'plugins.keys': plugins.keys,
+    'plugins.key.set': plugins.key('{name}', true),
+    'plugins.key.notSet': plugins.key('{name}', false),
+    'plugins.keysUnreadable': plugins.keysUnreadable,
+    'plugins.separator': plugins.separator,
+    'plugins.turnOn': plugins.turnOn('{name}'),
+    'plugins.turnOff': plugins.turnOff('{name}'),
+    'plugins.turningOn': plugins.turningOn,
+    'plugins.turningOff': plugins.turningOff,
+    'plugins.switchFailed.refused': plugins.switchFailed.refused,
+    'plugins.switchFailed.unreachable': plugins.switchFailed.unreachable,
+    'plugins.switchFailed.couldNotAnswer': plugins.switchFailed.couldNotAnswer,
+    'plugins.attachHint': plugins.attachHint,
     'notices.title': notices.destinations.title,
     'notices.none': notices.destinations.none,
     'notices.kinds.browser': notices.destinations.kinds.browser,
