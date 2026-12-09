@@ -39,7 +39,7 @@ dependencies = [
 
 [[package]]
 name = "agency-adapters"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "aes-gcm",
  "agency-adapters",
@@ -75,7 +75,7 @@ dependencies = [
 
 [[package]]
 name = "agency-core"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "agency-proto",
  "async-trait",
@@ -88,7 +88,7 @@ dependencies = [
 
 [[package]]
 name = "agency-node"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "agency-adapters",
  "agency-core",
@@ -119,11 +119,11 @@ dependencies = [
 
 [[package]]
 name = "agency-node-test-list"
-version = "0.14.0"
+version = "0.14.1"
 
 [[package]]
 name = "agency-proto"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "base64",
  "ed25519-dalek",
