@@ -22,7 +22,7 @@ macOS, Windows and Xcode jobs name their image the same way (`macos-15`, `macos-
 - **Maven Central answers `429 Too Many Requests`** to an address that asks too often, and a hosted runner's address is shared. A job that runs Gradle therefore reads the cache of the dependencies that
   `compose-inbox` saves on main (`android-inbox.yml`), holding what each Gradle job needs (the previews, the WebView tests and PIT among them), and runs through `android/tools/gradle_retry.py`, which
   waits as the repository asks (`Retry-After`, at most three minutes) and tries again. Caching one artifact does not help: any artifact the cache lacks fails the same way.
-  The entry's key starts with the generation, the Gradle version and the plugin versions, and a run restores the entry of its own generation by prefix and no other: after a bump the saved entry would
+  The key and the prefixes of the entry are computed in one place, `.github/actions/android-gradle-key`, which every job that restores it calls. The entry's key starts with the generation, the Gradle version and the plugin versions, and a run restores the entry of its own generation by prefix and no other: after a bump the saved entry would
   otherwise carry the previous version's files, which nothing reads, into every later save (agency#3927). A bump builds from nothing once; a change of any other Gradle file starts from the entry before.
 - **A hosted runner has root, Docker and the packages of its image**, and nothing it writes outlives the job. A job that needs a package installs it (`.github/actions/apt-setup`).
 

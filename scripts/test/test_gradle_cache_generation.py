@@ -1,13 +1,16 @@
-"""A Gradle or plugin bump does not carry the previous generation into the saved Gradle caches (agency#3927).
+"""The key of the shared Gradle caches is computed in one action, and a Gradle or plugin bump does not carry the previous generation into the saved cache (agency#3557, agency#3927).
 
-The Gradle caches of the Android jobs restore by prefix, so that a change of a Gradle file starts from the entry before it. A restored entry is saved again with everything it held, and
-after a bump that is the previous Gradle version's directory (960 MB) or the previous plugin's transforms (570 MB), which nothing reads: the caches passed the repository's budget.
-The key now starts with the generation, which is the Gradle version and the plugin versions, and the prefix a run restores by is that start: the entry of another generation does not match.
+The Gradle caches of the Android jobs restore by prefix, so that a change of a Gradle file starts from the entry before it. A restored entry is saved again with everything it held, and after a
+bump that is the previous Gradle version's directory (960 MB) or the previous plugin's transforms (570 MB), which nothing reads: the caches passed the repository's budget. The key starts with
+the generation, which is the Gradle version and the plugin versions, and the run of main that saves restores the entry of its own generation by that prefix only.
 """
 from __future__ import annotations
 
 import hashlib
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -15,33 +18,48 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
-GRADLE_WORKFLOWS = ('android-client.yml', 'android-inbox.yml', 'android-protocol.yml', 'mutation-kotlin.yml')
+ACTION = ROOT / '.github' / 'actions' / 'android-gradle-key' / 'action.yml'
+USES = './.github/actions/android-gradle-key'
 CACHE_ON_MAIN = './.github/actions/cache-on-main'
-HASH = r"\$\{\{ hashFiles\(([^)]*)\) \}\}"
-KEY = re.compile(rf"^android-(inbox|protocol)-gradle-\$\{{\{{ runner\.os \}}\}}-\$\{{\{{ runner\.arch \}}\}}-{HASH}-{HASH}$")
-PREFIX = re.compile(rf"^android-(inbox|protocol)-gradle-\$\{{\{{ runner\.os \}}\}}-\$\{{\{{ runner\.arch \}}\}}-{HASH}-$")
+GRADLE_WORKFLOWS = ('android-client.yml', 'android-inbox.yml', 'android-protocol.yml', 'mutation-kotlin.yml')
+# The files of the generation of each project: the wrapper's properties and the build file that names the plugins.
 GENERATION = {
     'inbox': ('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts'),
     'protocol': ('android/protocol-probe/gradle/wrapper/gradle-wrapper.properties', 'android/protocol-probe/build.gradle.kts'),
 }
 
 
-def files(expression: str) -> tuple[str, ...]:
-    return tuple(part.strip().strip("'") for part in expression.split(','))
+def key_step() -> dict:
+    steps = yaml.safe_load(ACTION.read_text())['runs']['steps']
+    return next(step for step in steps if step.get('id') == 'key')
 
 
-def gradle_caches() -> list[tuple[str, str, dict]]:
-    """(workflow, job, the `with` of each cache step that holds Gradle's dependencies)."""
+def hash_files(expression: str) -> tuple[str, ...]:
+    """The files of the hashFiles(...) calls of an expression, in order of the calls."""
+    return tuple(name for call in re.findall(r'hashFiles\(([^)]*)\)', expression) for name in re.findall(r"'([^']+)'", call))
+
+
+def files_of(variable: str, project: str) -> tuple[str, ...]:
+    """The files that the expression of `variable` in the action's `env` hashes for `project`: the call before `||` is the protocol's, the one after it the inbox's."""
+    protocol, inbox = key_step()['env'][variable].split('||')
+    return hash_files(protocol if project == 'protocol' else inbox)
+
+
+def jobs_that_cache() -> list[tuple[str, str, dict, dict]]:
+    """(workflow, job, the step that computes the key, the cache step that reads it)."""
     found = []
     for name in GRADLE_WORKFLOWS:
         for job, body in yaml.safe_load((WORKFLOWS / name).read_text())['jobs'].items():
-            for step in body.get('steps', []):
-                if step.get('uses') == CACHE_ON_MAIN and re.match(r'android-\w+-gradle-', step['with']['key']):
-                    found.append((name, job, step['with']))
+            steps = body.get('steps', [])
+            for at, step in enumerate(steps):
+                if step.get('uses') == CACHE_ON_MAIN and step['with'].get('key') == '${{ steps.gradle-key.outputs.key }}':
+                    keys = [earlier for earlier in steps[:at] if earlier.get('id') == 'gradle-key']
+                    assert len(keys) == 1, (name, job)
+                    found.append((name, job, keys[0], step))
     return found
 
 
-def hash_files(contents: dict[str, bytes], names: tuple[str, ...]) -> str:
+def hash_of(contents: dict[str, bytes], names: tuple[str, ...]) -> str:
     """What hashFiles computes, in effect: one digest of the contents of the files, in order of their names."""
     digest = hashlib.sha256()
     for name in sorted(names):
@@ -49,8 +67,8 @@ def hash_files(contents: dict[str, bytes], names: tuple[str, ...]) -> str:
     return digest.hexdigest()
 
 
-def prefix_of(kind: str, contents: dict[str, bytes]) -> str:
-    return f'android-{kind}-gradle-' + hash_files(contents, GENERATION[kind]) + '-'
+def prefix_of(project: str, contents: dict[str, bytes]) -> str:
+    return f'android-{project}-gradle-Linux-X64-' + hash_of(contents, GENERATION[project]) + '-'
 
 
 def version_in(pattern: bytes, text: bytes) -> bytes:
@@ -60,52 +78,119 @@ def version_in(pattern: bytes, text: bytes) -> bytes:
     return found.group(1)
 
 
-def tree() -> dict[str, bytes]:
-    return {name: (ROOT / name).read_bytes() for names in GENERATION.values() for name in names}
+def parse_output(written: str) -> dict[str, str]:
+    """The values in a GITHUB_OUTPUT file: `name=value` lines and `name<<DELIMITER` blocks that end at the delimiter."""
+    values: dict[str, str] = {}
+    lines = iter(written.splitlines())
+    for line in lines:
+        if '<<' in line.split('=')[0]:
+            name, delimiter = line.split('<<', 1)
+            block = []
+            for inner in lines:
+                if inner == delimiter:
+                    break
+                block.append(inner)
+            values[name] = '\n'.join(block)
+        elif '=' in line:
+            name, value = line.split('=', 1)
+            values[name] = value
+    return values
 
 
-class TheGenerationStartsTheKey(unittest.TestCase):
-    def test_every_job_that_restores_gradles_dependencies_restores_by_the_prefix_of_its_generation_and_saves_under_it(self) -> None:
-        caches = gradle_caches()
-        self.assertGreaterEqual(len(caches), 5, 'compose-inbox, compose-previews, mock-webview, the client job, the mutation job and the protocol job')
-        for name, job, with_ in caches:
+def run_action(project: str, saves: str, ref: str, generation: str = 'g' * 64, files: str = 'f' * 64) -> tuple[int, dict[str, str]]:
+    """Runs the script of the action as the runner does, and reads what it wrote to GITHUB_OUTPUT: the key and the restore-keys."""
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder) / 'output'
+        output.write_text('')
+        env = {'PATH': os.environ['PATH'], 'PROJECT': project, 'SAVES': saves, 'PLATFORM': 'Linux-X64', 'GENERATION': generation, 'FILES': files, 'GITHUB_REF': ref, 'GITHUB_OUTPUT': str(output)}
+        status = subprocess.run(['bash', '-c', key_step()['run']], env=env, capture_output=True, text=True).returncode
+        written = output.read_text()
+    return status, parse_output(written)
+
+
+class TheKeyIsComputedInOnePlace(unittest.TestCase):
+    def test_no_workflow_writes_a_key_of_the_gradle_dependencies(self) -> None:
+        for name in GRADLE_WORKFLOWS:
+            with self.subTest(name):
+                self.assertNotRegex((WORKFLOWS / name).read_text(), r'android-(inbox|protocol)-gradle-', 'the key is in the action')
+
+    def test_every_job_that_caches_gradles_dependencies_takes_its_key_from_the_action_and_says_whether_it_saves(self) -> None:
+        jobs = jobs_that_cache()
+        self.assertEqual(len(jobs), 6, 'compose-inbox, compose-previews, mock-webview, the client job, the mutation job, the probe')
+        for name, job, key, cache in jobs:
             with self.subTest(f'{name} {job}'):
-                key = KEY.match(with_['key'])
-                lines = with_['restore-keys'].strip().splitlines()
-                restore = PREFIX.match(lines[0])
-                if key is None or restore is None:
-                    self.fail(f"the key or the prefix is not led by the generation: {with_['key']} / {with_['restore-keys']}")
-                self.assertEqual(restore.group(1), key.group(1))
-                self.assertEqual(files(restore.group(2)), files(key.group(2)), 'the key is saved under the prefix that is restored by')
-                kind = key.group(1)
-                broad = f'android-{kind}-gradle-${{{{ runner.os }}}}-${{{{ runner.arch }}}}-'
-                gated = f"${{{{ github.ref != 'refs/heads/main' && format('android-{kind}-gradle-{{0}}-{{1}}-', runner.os, runner.arch) || '' }}}}"
-                # The run of main that saves restores the entry of its own generation and no other. A run that saves nothing falls back to any generation, since what it restores is not saved
-                # again: until main has saved the new one, a pull request starts from the entry before and not from nothing (Maven Central answers 429 to a cold build).
-                saves = with_.get('save') != 'false'
-                self.assertEqual(lines[1:], [gated if saves else broad], f'a job that saves: {saves}')
-                # Two files and no module's own build file: a change of one dependency leaves the prefix as it is, and the entry before it is restored.
-                self.assertEqual(files(key.group(2)), GENERATION[key.group(1)])
+                self.assertEqual(key['uses'], USES)
+                self.assertEqual(cache['with']['restore-keys'], '${{ steps.gradle-key.outputs.restore-keys }}')
+                self.assertEqual(cache['with']['path'], '${{ env.GRADLE_USER_HOME }}/caches')
+                # The job that saves on main is the one whose cache step does not say `save: 'false'`, and only it tells the action so.
+                saves = cache['with'].get('save') != 'false'
+                self.assertEqual((key.get('with') or {}).get('saves') == 'true', saves)
+                self.assertEqual((key.get('with') or {}).get('project', 'inbox'), 'protocol' if name == 'android-protocol.yml' else 'inbox')
+                self.assertEqual(key.get('if'), cache.get('if'), 'a job that skips the cache does not compute its key')
 
-    def test_the_generation_is_the_gradle_version_and_the_plugin_versions_of_the_project(self) -> None:
-        for kind, names in GENERATION.items():
-            wrapper, build = (ROOT / name for name in names)
-            with self.subTest(kind):
+    def test_one_job_of_each_project_saves_the_entry(self) -> None:
+        saving = [(name, job) for name, job, _, cache in jobs_that_cache() if cache['with'].get('save') != 'false']
+        self.assertEqual(saving, [('android-inbox.yml', 'compose-inbox'), ('android-protocol.yml', 'native-protocol-16k')])
+
+    def test_the_files_the_key_reads_exist_and_the_generation_is_the_gradle_version_and_the_plugin_versions(self) -> None:
+        for project, names in GENERATION.items():
+            with self.subTest(project):
+                self.assertEqual(files_of('GENERATION', project), names)
+                wrapper, build = (ROOT / name for name in names)
                 self.assertRegex(wrapper.read_text(), r'distributionUrl=.*gradle-\d+\.\d+(\.\d+)?-bin\.zip')
                 self.assertRegex(build.read_text(), r'id\("com\.android\.application"\) version "\d+\.\d+\.\d+"')
+                content = files_of('FILES', project)
+                self.assertIn(names[0], content, 'the rest of the key hashes the wrapper properties too')
+                for pattern in content:
+                    self.assertTrue(list(ROOT.glob(pattern)), f'{pattern} matches no file, so the key would not read it')
 
-    def test_a_gradle_bump_or_a_plugin_bump_does_not_restore_the_entry_before_it(self) -> None:
-        before = tree()
-        for kind, (wrapper, build) in GENERATION.items():
+    def test_the_key_of_the_shared_entry_reads_the_workflow_whose_fetch_steps_decide_what_it_holds(self) -> None:
+        # The entry is saved once per key. The fetch steps for the WebView tests came in with no change of the Gradle files, so the key stayed and the entry saved before them never held the
+        # tests' dependencies: mock-webview fetched them from Maven Central on every run and a 429 reddened it (agency#2400).
+        workflow = '.github/workflows/android-inbox.yml'
+        self.assertIn(workflow, files_of('FILES', 'inbox'))
+        steps = yaml.safe_load((ROOT / workflow).read_text())['jobs']['compose-inbox']['steps']
+        self.assertTrue(any(step.get('name', '').startswith('Fetch what the previews need') for step in steps), 'the fetch steps are in the workflow the key reads')
+
+
+class AGradleOrPluginBumpDoesNotCarryTheGenerationBefore(unittest.TestCase):
+    def tree(self) -> dict[str, bytes]:
+        return {name: (ROOT / name).read_bytes() for names in GENERATION.values() for name in names}
+
+    def test_a_gradle_bump_or_a_plugin_bump_changes_the_prefix_so_that_the_entry_before_does_not_match(self) -> None:
+        before = self.tree()
+        for project, (wrapper, build) in GENERATION.items():
             version = version_in(rb'gradle-(\d+\.\d+\.\d+)-bin', before[wrapper])
             plugin = version_in(rb'"com\.android\.application"\) version "(\d+\.\d+\.\d+)"', before[build])
             gradle_bump = {**before, wrapper: before[wrapper].replace(version, b'0.0.1')}
             plugin_bump = {**before, build: before[build].replace(plugin, b'0.0.1')}
-            saved_before = prefix_of(kind, before) + 'f' * 64
-            with self.subTest(kind):
-                self.assertTrue(saved_before.startswith(prefix_of(kind, before)), 'the next run of the same generation restores it')
-                self.assertFalse(saved_before.startswith(prefix_of(kind, gradle_bump)))
-                self.assertFalse(saved_before.startswith(prefix_of(kind, plugin_bump)))
+            saved_before = prefix_of(project, before) + 'f' * 64
+            with self.subTest(project):
+                self.assertTrue(saved_before.startswith(prefix_of(project, before)), 'the next run of the same generation restores it')
+                self.assertFalse(saved_before.startswith(prefix_of(project, gradle_bump)))
+                self.assertFalse(saved_before.startswith(prefix_of(project, plugin_bump)))
+
+    def test_the_run_of_main_that_saves_restores_its_own_generation_and_no_other(self) -> None:
+        for project in GENERATION:
+            with self.subTest(project):
+                status, written = run_action(project, 'true', 'refs/heads/main')
+                self.assertEqual(status, 0)
+                self.assertEqual(written['key'], f'android-{project}-gradle-Linux-X64-{"g" * 64}-{"f" * 64}')
+                self.assertEqual(written['restore-keys'], f'android-{project}-gradle-Linux-X64-{"g" * 64}-')
+
+    def test_a_run_that_saves_nothing_falls_back_to_the_entry_of_any_generation(self) -> None:
+        # What it restores is not saved again, so until main has saved the new generation it starts from the entry before and not from nothing (Maven Central answers 429 to a cold build).
+        for saves, ref, why in (('true', 'refs/pull/9/merge', 'a pull request'), ('true', 'refs/heads/train/x', 'a train'), ('false', 'refs/heads/main', 'a job that only restores, on main'),
+                                ('false', 'refs/pull/9/merge', 'a job that only restores')):
+            with self.subTest(why):
+                status, written = run_action('inbox', saves, ref)
+                self.assertEqual(status, 0)
+                self.assertEqual(written['restore-keys'].splitlines(), [f'android-inbox-gradle-Linux-X64-{"g" * 64}-', 'android-inbox-gradle-Linux-X64-'])
+
+    def test_a_project_that_is_neither_or_a_hash_that_is_empty_fails_the_step(self) -> None:
+        self.assertNotEqual(run_action('other', 'true', 'refs/heads/main')[0], 0)
+        self.assertNotEqual(run_action('inbox', 'true', 'refs/heads/main', generation='')[0], 0)
+        self.assertNotEqual(run_action('inbox', 'true', 'refs/heads/main', files='')[0], 0)
 
 
 if __name__ == '__main__':
