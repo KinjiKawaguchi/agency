@@ -65,6 +65,7 @@ internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, on
         }
     }
     val page = source?.unitPage
-    if (page != null && onSelect == null) agency.android.organization.state.OrganizationBrowser(read, retry, page, reads, talk)
-    else OrganizationTreeScreen(read, retry, onSelect)
+    val marks = agency.android.organization.plugins.rememberOrgMarks(page?.marks, source?.organizations?.map { it.id }.orEmpty(), reads)
+    if (page != null && onSelect == null) agency.android.organization.state.OrganizationBrowser(read, retry, page, reads, talk, marks)
+    else OrganizationTreeScreen(read, retry, onSelect, marks = marks)
 }

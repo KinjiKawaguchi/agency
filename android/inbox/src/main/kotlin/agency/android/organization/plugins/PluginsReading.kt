@@ -36,3 +36,7 @@ internal fun rememberPluginsReading(source: UnitPlugins?, org: String, unit: Str
     }
     return reading
 }
+
+/** The rules of the unit's panels when they have been read, and none while they are asked, for a viewer who has none or when the read failed (the 状態 tab says that it cannot be read). */
+internal fun rulesOfReading(reading: PluginsReading?, unit: String): List<RuleToKeep> =
+    ((reading as? Reading.Complete)?.value as? PluginsRead.Ready)?.answer?.panels?.let { rulesToKeep(it, unit) }.orEmpty()

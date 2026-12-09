@@ -3,6 +3,7 @@ package agency.android.client.organization
 import agency.android.client.organization.budget.BudgetReads
 import agency.android.client.organization.budget.FundingReads
 import agency.android.client.organization.outcomes.OutcomesReads
+import agency.android.client.organization.plugins.OrgMarks
 import agency.android.client.organization.plugins.UnitPluginSpecs
 import agency.android.client.organization.plugins.UnitPluginWrites
 import agency.android.client.organization.plugins.UnitPlugins
@@ -24,4 +25,5 @@ data class UnitPageReads(
     val plugins: UnitPlugins? = null,
     val pluginSpecs: UnitPluginSpecs? = null,
     val pluginWrites: UnitPluginWrites? = null,
+    val marks: OrgMarks? = null,
 )

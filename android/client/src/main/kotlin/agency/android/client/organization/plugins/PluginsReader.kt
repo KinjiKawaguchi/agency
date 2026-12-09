@@ -30,11 +30,15 @@ private fun readPanel(raw: JsonObject, shownUnit: String): PluginPanel {
     val everySeconds = raw.count("everySeconds")
     requireNode(everySeconds >= 1)
     val declared = states[raw.text("state", nonempty = false)] ?: PanelState.UNREADABLE
-    val rules = raw.list("rules").map { readRule(it.obj()) }
-    requireNode(rules.size <= 100 && rules.map { it.rule }.distinct().size == rules.size)
-    val parts = if (declared == PanelState.OK) readPluginParts(raw["parts"]) else emptyList()
-    val state = if (parts == null) PanelState.UNREADABLE else declared
-    return PluginPanel(plugin, label, reads, unit, everySeconds, state, parts.orEmpty(), rules, if (unit == shownUnit) readHeld(raw, everySeconds) else null)
+    val read = raw.list("rules").map { readRule(it.obj()) }
+    val rules = read.filterNotNull()
+    requireNode(read.size <= 100 && rules.map { it.rule }.distinct().size == rules.size)
+    // A rule whose figures do not parse makes the panel one that cannot be read: none of its rules is drawn, and nothing of it is kept but its name.
+    val areRulesReadable = rules.size == read.size
+    val parts = if (declared == PanelState.OK && areRulesReadable) readPluginParts(raw["parts"]) else emptyList()
+    val state = if (parts == null || !areRulesReadable) PanelState.UNREADABLE else declared
+    return PluginPanel(plugin, label, reads, unit, everySeconds, state, parts.orEmpty(), rules.takeIf { areRulesReadable }.orEmpty(),
+        if (unit == shownUnit) readHeld(raw, everySeconds) else null)
 }
 
 /** What the unit's own attachment holds, if the node gave all three members and they are what a PUT takes back; otherwise none, and the panel is not one that can be set. */
@@ -58,10 +62,37 @@ private fun isSettingValue(value: JsonElement): Boolean = when (value) {
     else -> false
 }
 
-private fun readRule(raw: JsonObject): PanelRule {
+private val ruleUnits = mapOf("count" to RuleUnit.COUNT, "percent" to RuleUnit.PERCENT, "seconds" to RuleUnit.SECONDS, "ratio" to RuleUnit.RATIO)
+
+/** A target's value as the node writes it: an optional `-`, 1 to 15 digits with no leading zero, and an optional fraction of 1 to 6 digits that does not end in `0`. */
+private val TARGET_VALUE = Regex("-?(0|[1-9][0-9]{0,14})(\\.[0-9]{0,5}[1-9])?")
+
+/** The rule, or `null` when its figures do not parse: the other members are checked as before and fail the answer. */
+private fun readRule(raw: JsonObject): PanelRule? {
     raw.text("kind")
-    raw.text("unit")
-    return PanelRule(raw.text("rule"), raw.label("label"), ruleStates[raw.text("state", nonempty = false)] ?: RuleState.UNKNOWN)
+    val unit = ruleUnits[raw.text("unit")] ?: RuleUnit.RATIO
+    val rule = raw.text("rule")
+    val label = raw.label("label")
+    val state = ruleStates[raw.text("state", nonempty = false)] ?: RuleState.UNKNOWN
+    val measure = raw.figure("measure")
+    val limit = raw.figure("limit")
+    val beyond = raw.beyond()
+    if (measure == null && "measure" in raw || limit == null && "limit" in raw || beyond == null && "beyond" in raw) return null
+    return PanelRule(rule, label, state, unit, measure, limit, beyond)
+}
+
+/** A figure that is there as a decimal text; `null` when it is left out or is not one (the caller tells the two apart). */
+private fun JsonObject.figure(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString && TARGET_VALUE.matches(it.content) }?.content
+
+/** The names that break a rule: at most 10, printable, and no more of them than how many there are in all; `null` when left out or malformed. */
+private fun JsonObject.beyond(): Beyond? {
+    val raw = this["beyond"] as? JsonObject ?: return null
+    val count = (raw["count"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it in 0..9_007_199_254_740_991L } ?: return null
+    val items = (raw["items"] as? JsonArray)?.takeIf { it.size <= 10 }?.map { item ->
+        val text = (item as? JsonPrimitive)?.takeIf { it.isString && it.content.codePointCount(0, it.content.length) <= 200 }?.content ?: return null
+        shownLabel(text)
+    } ?: return null
+    return Beyond(count, items).takeIf { count >= items.size }
 }
 
 private fun JsonElement.obj() = this as? JsonObject ?: throw NodeFailure(Failure.INVALID_RESPONSE)
