@@ -7,9 +7,11 @@
 use crate::capabilities::recent_about;
 use crate::node::Node;
 use crate::peer_about::{note_not_found, peers_of, PeerAbout};
+use crate::unreached::Unreached;
 use agency_proto::about::Capability;
 use agency_proto::clock::OffsetDateTime;
 use agency_proto::org::printable;
+use agency_proto::reason::ReasonCode;
 use agency_proto::Id;
 
 /// What the kept answer of a node says about one capability.
@@ -69,16 +71,31 @@ pub fn refusal_for_lacking(
     capability: Capability,
     what: &str,
 ) -> Option<String> {
+    coded_refusal_for_lacking(node, org, origin, capability, what).map(|refusal| refusal.reason)
+}
+
+/// `refusal_for_lacking` with the code of the reason: a node that lacks the capability does not serve what was asked
+/// (`notServed`); a failure to read what this node kept of the node is this node's own, and has none.
+pub fn coded_refusal_for_lacking(
+    node: &Node,
+    org: &Id,
+    origin: &str,
+    capability: Capability,
+    what: &str,
+) -> Option<Unreached> {
     // What this node kept of the node that cannot be read is a reason not to call it, naming the file.
     let support = match support_of_peer(node, org, origin, capability) {
         Ok(support) => support,
-        Err(error) => return Some(error.message),
+        Err(error) => return Some(Unreached::said(error.message)),
     };
     let Support::Lacking { release } = support else {
         return None;
     };
     let _ = note_not_found(node, org, origin);
-    Some(lacking_reason(what, &release))
+    Some(Unreached::coded(
+        lacking_reason(what, &release),
+        ReasonCode::NotServed,
+    ))
 }
 
 #[cfg(test)]

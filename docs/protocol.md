@@ -1070,7 +1070,7 @@ How fast a team's work ships, and where its tokens go. The team's node works the
 ```
 Evaluation       { org, days, from: Date, until: Date, generatedAt, teams: TeamEvaluation[], unavailable: TeamUnavailable[],
                    withoutTeam?: OrgWithoutTeam }
-TeamUnavailable  { team: Id, reason: string }
+TeamUnavailable  { team: Id, reason: string, code?: ReasonCode }
 TeamEvaluation   { team, from: Date, until: Date, summary: EvaluationSummary, byDay: DayEvaluation[], usageKnown?,
                    participants?: ParticipantEvaluation[], unattributedMerged?, byRepository?: RepositoryEvaluation[],
                    withoutTeam?: WithoutTeamRepository[],
@@ -1827,7 +1827,7 @@ Contracts    { federation: number[], signedText: number[], runtime: number[], cl
 
 ## Reason codes
 
-Some words in an answer are a sentence one node wrote about another: why a replica could not be renewed (`source.errorCode` next to `source.error` of a team's view), and why a node's funding could not be shown (`code` next to `reason` of an `unreachable` source). A client that says them in its viewer's language needs a code, so each such field gives one, an identifier from a closed list, next to the text.
+Some words in an answer are a sentence one node wrote about another: why a replica could not be renewed (`source.errorCode` next to `source.error` of a team's view), why a node's funding could not be shown (`code` next to `reason` of an `unreachable` source), and why a team has no numbers on a screen of the whole org (`code` next to `reason` of a `TeamUnavailable`, which `Evaluation`, `Effort`, `Tickets` (with its `prioritizeUnavailable` and `createUnavailable`) and the progress answers list). A client that says them in its viewer's language needs a code, so each such field gives one, an identifier from a closed list, next to the text.
 
 | Code | Means |
 |---|---|
@@ -1840,6 +1840,7 @@ Some words in an answer are a sentence one node wrote about another: why a repli
 - **The list is closed and grows only at its end.** `testdata/vectors.json` pins it (`reasonCodes`, in this order), and a change to an entry fails `scripts/check-vectors-append-only.sh`. A code that is not in the list is never written. `timedOut` is not in it yet: a node does not tell a read that ran out of time from one that failed another way.
 - **The text stays.** The words beside the code are for the logs and for a client that does not know the code: it draws them as plain text, cut to about 200 characters with an ellipsis. A client that knows the code says its own words and draws none of the node's. The code is left out where there is no text, and by a node that gives none: an older node's answer has no code, and a client draws its text.
 - **A code a reader does not know** (a newer node's) reads as `unknown`: it is not an error, and the text beside it is drawn.
+- **The teams that have no numbers.** A reason that is about the team's node has a code, and any other has none (the text is then all there is). The team's node answered 404 or does not list the capability: `notServed`. It answered with another error, including 403 for this account: `refused`. It gave no answer, or one that did not parse: `couldNotReach`. Its answer was not the team's own or beyond the limits: `badAnswer`. The reasons of a team on this node have none: a team with no repository, a runtime that reports no token usage or tickets or did not answer, a delivery read that failed or is still going on, and a signing or storage failure of this node. The entries of a team's own `unavailable` list that its node gave are passed on as that node gave them, code included.
 - **What a code never says** is what the other node wrote: it is set by this node from what it saw (a status, a failed read, a check of the answer), never from the words of the other node.
 
 ## Test vectors

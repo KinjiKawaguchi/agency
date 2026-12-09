@@ -2,11 +2,12 @@
 // checked each team's answer and made its text printable; the screen draws what is read here and works out no order of its own. A word the web does
 // not know (a priority or a status a later release adds) is read as `unknown` and never fails the answer, and the text is made printable again, since
 // a screen draws it beside other text.
-import type { Priority } from './clientApi'
+import type { Priority, ReasonCode } from './clientApi'
 import type { WorkStatus } from './teamview'
 import { MalformedAnswer } from './malformedAnswer'
 import { printable } from '../shared/printable'
 import { peerText } from '../shared/peerText'
+import { readReasonCode } from '../shared/reasonCode'
 
 type Raw = Record<string, unknown>
 
@@ -52,7 +53,8 @@ export interface OrgTicketsAnswer {
   org: string
   generatedAt: string
   teams: readonly TeamTickets[]
-  unavailable: ReadonlyArray<{ team: string; reason: string }>
+  /** `code` is the node's reason as a code, when it gave one (docs/protocol.md, "Reason codes"): a client that knows it says it in its own words. */
+  unavailable: ReadonlyArray<{ team: string; reason: string; code?: ReasonCode }>
 }
 
 const PRIORITIES: readonly Priority[] = ['highest', 'high', 'medium', 'low', 'deferred']
@@ -147,7 +149,8 @@ export function readTickets(raw: unknown): OrgTicketsAnswer {
     teams: asList(given.teams, 'teams').map(team),
     unavailable: asList(given.unavailable, 'unavailable teams').map((one) => {
       const entry = asObject(one, 'unavailable team')
-      return { team: text(entry.team, 'unavailable team'), reason: peerText(text(entry.reason, 'reason')) }
+      const code = readReasonCode(entry.code)
+      return { team: text(entry.team, 'unavailable team'), reason: peerText(text(entry.reason, 'reason')), ...(code === undefined ? {} : { code }) }
     }),
   }
 }
