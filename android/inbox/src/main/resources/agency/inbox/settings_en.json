@@ -1,0 +1,11 @@
+{
+  "back": "Settings",
+  "groups.security": "Security",
+  "groups.connections": "Connections",
+  "groups.org": "Organization",
+  "groups.notices": "Notifications",
+  "groups.input": "Input",
+  "groups.look": "Display",
+  "about.voice": "What you say is written into the field as text. Nothing is sent until you send it.",
+  "values.unreadable": "Could not be read"
+}
