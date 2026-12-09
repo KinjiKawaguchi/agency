@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / 'scripts' / 'ci'))
 import prune_caches as pc  # noqa: E402
 
 MB = 1048576
+NO_WORKFLOWS = Path('/nonexistent-repository')  # no workflow to read: no Rust cache is retired, as before
 
 
 def cache(number: int, key: str, day: int, ref: str = 'refs/heads/main', size: int = 300) -> dict:
@@ -52,7 +53,7 @@ class FakeGh:
 def run(gh: FakeGh, *arguments: str) -> tuple[int, str]:
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        status = pc.main(['--repo', 'acme/app', *arguments], gh)
+        status = pc.main(['--repo', 'acme/app', *arguments], gh, NO_WORKFLOWS)
     return status, out.getvalue()
 
 
@@ -159,6 +160,88 @@ class ThePlaywrightCaches(unittest.TestCase):
         caches = [cache(1, 'playwright-debs-Linux-X64-engines-2026-W50', 1), cache(2, 'playwright-debs-Linux-X64-engines-2026-W51', 2), cache(3, f'playwright-Linux-{HASH[:63]}', 3),
                   cache(4, f'playwright-Linux-{HASH[:63]}', 4), cache(5, f'playwright-Linux-{HASH}-extra', 5), cache(6, f'playwright-Linux-{HASH}-extra', 6)]
         self.assertEqual([one['id'] for one in pc.stale(caches)], [1])
+
+
+def repository(workflows: dict[str, str], actions: dict[str, str] | None = None) -> tempfile.TemporaryDirectory:
+    """A tree with these workflows (name to text) and these actions (directory to the text of its action.yml)."""
+    folder = tempfile.TemporaryDirectory()
+    root = Path(folder.name)
+    (root / '.github' / 'workflows').mkdir(parents=True)
+    for name, text in workflows.items():
+        (root / '.github' / 'workflows' / name).write_text(text)
+    for name, text in (actions or {}).items():
+        (root / '.github' / 'actions' / name).mkdir(parents=True)
+        (root / '.github' / 'actions' / name / 'action.yml').write_text(text)
+    return folder
+
+
+def job(id_: str, shared_key: str | None = None) -> str:
+    key = f'          shared-key: {shared_key}\n' if shared_key else ''
+    return f'  {id_}:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ./.github/actions/setup-rust\n        with:\n          cache: "true"\n{key}'
+
+
+class TheRustCachesNoWorkflowSaves(unittest.TestCase):
+    """A Rust cache is named by the shared key of its setup-rust call, or by the job that calls it. One no workflow names any more is never read or saved again, and the newest entry of a kind
+    is never deleted otherwise: it stayed until someone deleted it by hand (agency#3927)."""
+
+    def test_the_names_are_the_shared_keys_and_the_ids_of_the_jobs_that_give_none(self) -> None:
+        with repository({'a.yml': 'jobs:\n' + job('lint') + job('build', 'desktop-prototype'), 'b.yml': 'jobs:\n' + job('lint', 'desktop-prototype')}) as folder:
+            self.assertEqual(pc.saved_rust_names(Path(folder)), {'lint', 'desktop-prototype'})
+
+    def test_a_step_that_is_not_the_setup_names_nothing(self) -> None:
+        text = 'jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v7\n      - run: echo\n  y:\n    uses: ./.github/workflows/b.yml\n'
+        with repository({'a.yml': text}) as folder:
+            self.assertEqual(pc.saved_rust_names(Path(folder)), set())
+
+    def test_what_cannot_be_read_names_none_so_that_nothing_is_retired(self) -> None:
+        for what, workflows, actions in (
+            ('a key that is an expression', {'a.yml': 'jobs:\n' + job('x', '${{ matrix.key }}')}, None),
+            ('an action that calls the setup', {'a.yml': 'jobs:\n' + job('x')}, {'wrapper': 'runs:\n  steps:\n    - uses: ./.github/actions/setup-rust\n'}),
+            ('a workflow that does not parse', {'a.yml': 'jobs: [unclosed'}, None),
+            ('a workflow that is not a mapping', {'a.yml': '- a\n- b\n'}, None),
+            ('no workflow', {}, None),
+        ):
+            with self.subTest(what), repository(workflows, actions) as folder:
+                self.assertIsNone(pc.saved_rust_names(Path(folder)))
+
+    def test_the_setup_action_itself_may_name_itself(self) -> None:
+        with repository({'a.yml': 'jobs:\n' + job('x')}, {'setup-rust': 'runs:\n  steps:\n    - run: echo ./.github/actions/setup-rust\n'}) as folder:
+            self.assertEqual(pc.saved_rust_names(Path(folder)), {'x'})
+
+    def test_every_entry_of_a_retired_name_goes_the_newest_too_on_every_ref_and_the_names_that_are_saved_stay(self) -> None:
+        caches = [cache(1, 'v0-rust-desktop-mutants-Linux-x64-00000001-bd31effc', 1), cache(2, 'v0-rust-desktop-mutants-Linux-x64-00000002-bd31effc', 2),
+                  cache(3, 'v0-rust-desktop-mutants-Linux-x64-00000003-bd31effc', 3, ref='refs/pull/9/merge'),
+                  cache(4, 'v0-rust-desktop-prototype-Linux-x64-00000004-bd31effc', 4), cache(5, 'v0-rust-rust-lint-Windows_NT-x64-00000005-bd31effc', 5),
+                  cache(6, 'v0-rust-rust-Linux-x64-00000006-bd31effc', 6), cache(7, 'v0-rust-linux-Darwin-arm64-00000007-bd31effc', 7), cache(8, 'v0-rust-macos-macOS-ARM64-00000008-bd31effc', 8)]
+        saved = {'desktop-prototype', 'rust', 'rust-lint', 'linux', 'macos'}
+        self.assertEqual([one['id'] for one in pc.stale(caches, saved_rust=saved)], [1, 2, 3])
+
+    def test_a_name_that_only_begins_like_a_saved_one_is_not_saved(self) -> None:
+        caches = [cache(1, 'v0-rust-rust-lint-Linux-x64-00000001-bd31effc', 1), cache(2, 'v0-rust-rust-Linux-x64-00000002-bd31effc', 2)]
+        self.assertEqual([one['id'] for one in pc.stale(caches, saved_rust={'rust'})], [1])
+        self.assertEqual([one['id'] for one in pc.stale(caches, saved_rust={'rust-lint'})], [2])
+
+    def test_with_no_names_nothing_is_retired_and_other_kinds_are_not_touched(self) -> None:
+        caches = [cache(1, 'v0-rust-desktop-mutants-Linux-x64-00000001-bd31effc', 1), cache(2, gradle('android-inbox-gradle-Linux-X64', 1), 1)]
+        self.assertEqual(pc.stale(caches, saved_rust=None), [])
+        self.assertEqual([one['id'] for one in pc.stale(caches, saved_rust=set())], [1])
+
+    def test_a_retired_entry_is_listed_once_and_counted_in_what_goes_not_in_what_is_left(self) -> None:
+        caches = [cache(1, 'v0-rust-old-Linux-x64-00000001-bd31effc', 1, size=4096), cache(2, 'v0-rust-rust-Linux-x64-00000002-bd31effc', 2, size=1024)]
+        with repository({'a.yml': 'jobs:\n' + job('rust')}) as folder:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                status = pc.main(['--repo', 'acme/app'], FakeGh(caches), Path(folder))
+        self.assertEqual(status, 0)
+        self.assertEqual(out.getvalue().count('deleting v0-rust-old-Linux-x64-00000001-bd31effc'), 1)
+        self.assertIn('1 caches left, 1.00 GB', out.getvalue())
+
+    def test_the_workflows_of_this_repository_can_be_read_so_that_the_rule_is_on(self) -> None:
+        self.assertEqual(pc.ROOT, ROOT, 'the run reads the checkout it is in')
+        names = pc.saved_rust_names(ROOT)
+        self.assertIsNotNone(names, 'a key the rule cannot read switches it off')
+        self.assertIn('desktop-prototype', names or set())
+        self.assertNotIn('desktop-mutants', names or set())
 
 
 class TheRetiredCaches(unittest.TestCase):
