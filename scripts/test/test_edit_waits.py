@@ -158,6 +158,13 @@ class TheWaitOfALongRun(unittest.TestCase):
                 self.assertEqual(RESULT.wait_for_earlier_runs(self.reads(going, failure, going, failure, ended), str(EDIT_RUN), 'pr', slept.append), [])
                 self.assertEqual(slept, [RESULT.WAIT_EVERY] * 4)
 
+    def test_the_failures_in_a_row_that_are_let_through_are_one_fewer_than_the_most_and_a_read_that_succeeds_counts_them_again(self) -> None:
+        going, ended, failure = [run(PUSH_RUN, 'in_progress')], [run(PUSH_RUN, 'completed')], ValueError('not json')
+        slept: list[float] = []
+        reads = self.reads(going, failure, failure, going, failure, failure, ended)
+        self.assertEqual(RESULT.wait_for_earlier_runs(reads, str(EDIT_RUN), 'pr', slept.append), [])
+        self.assertEqual(len(slept), 6)
+
     def test_the_first_read_that_fails_is_an_error_at_once_since_nothing_is_known_of_the_runs(self) -> None:
         slept: list[float] = []
         with self.assertRaises(subprocess.CalledProcessError):
