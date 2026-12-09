@@ -7,5 +7,11 @@
   "groups.input": "Input",
   "groups.look": "Display",
   "about.voice": "What you say is written into the field as text. Nothing is sent until you send it.",
-  "values.unreadable": "Could not be read"
+  "about.node": "Your own gateway. Everything with the team goes through it.",
+  "rows.node": "Home node",
+  "values.unreadable": "Could not be read",
+  "values.connected": "Connected",
+  "node.address": "Address",
+  "node.version": "Version",
+  "node.state": "State"
 }

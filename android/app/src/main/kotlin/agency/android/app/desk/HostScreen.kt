@@ -66,7 +66,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
                     val orgTalk = remember(organizations, state.canTalk, talk.denied) { model.organizationTalk()?.takeIf { !talk.denied } }
                     HostOrganizations(organizations, orgTalk, onSelect = null)
                 }
-                AppEntry.SETTINGS -> HostSettings(interactive)
+                AppEntry.SETTINGS -> HostSettings(interactive, state)
             }
         }
     }

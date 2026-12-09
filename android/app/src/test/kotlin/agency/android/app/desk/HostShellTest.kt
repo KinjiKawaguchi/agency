@@ -56,6 +56,37 @@ class HostShellTest {
             compose.onNodeWithText("Settings").assertDoesNotExist()
         }
     }
+    @Test fun aNodeThatSaysItsVersionHasItsRowInTheSettingsAndTheVersionIsReadWhenTheRowIsOpened() {
+        var asked = 0
+        val fake = FakeNode()
+        val node = object : HomeNode by fake, NodeFactsHomeNode {
+            override fun nodeVersion(): String { asked++; return "0.8.0" }
+        }
+        open(node)
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Home node").assertExists()
+        assertEquals(0, asked)
+        compose.onNodeWithText("Home node").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("0.8.0").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, asked)
+        compose.onNodeWithText("127.0.0.1:4700").assertExists()
+    }
+    @Test fun aGuestHasNoNodeRowEvenOnANodeThatCanSayItsVersion() {
+        val fake = FakeNode()
+        fake.snapshot = agency.android.client.inbox.InboxSnapshot(
+            agency.android.client.inbox.Me(agency.android.client.inbox.Account("alice", "Alice"), emptyList(), emptyList(), true), emptyList())
+        val node = object : HomeNode by fake, NodeFactsHomeNode { override fun nodeVersion() = "0.8.0" }
+        open(node)
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+        compose.onNodeWithText("Home node").assertDoesNotExist()
+    }
+    @Test fun aNodeThatCannotSayItsVersionHasNoNodeRowAndTheVoiceRowStays() {
+        open(FakeNode())
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+        compose.onNodeWithText("Home node").assertDoesNotExist()
+    }
     @Test fun leavingTalkNotifiesCaptureBeforeOpeningSettings() {
         TalkTestNode().use { server ->
             val fake = FakeNode()

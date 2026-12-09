@@ -24,6 +24,9 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
 
     fun about(): About = decode<About>(get("/api/about")).also { it.check(release) }
 
+    /** The node's version, for the settings: the same answer as [about], with the same compatibility check. */
+    fun nodeVersion(): String = about().nodeVersion()
+
     /** Recreate after admission changes; all reads remain on this home's transport. */
     fun organizations(): OrganizationClient = OrganizationClient(about().capabilities.toSet(), me(), writeChannel()) {
         path -> transport.exchange(path, headers, null)
