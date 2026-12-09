@@ -48,6 +48,12 @@ class UnitPluginSpecsClientTest {
         assertEquals("A?B", (f.client.read() as SpecsRead.Ready).plugins.single().label)
     }
 
+    @Test fun oneBadPluginAmongGoodOnesRefusesTheWholeReadAndNoneOfThemIsShown() {
+        val f = Fixture()
+        f.body = body(spec("good"), spec("bad").replace("\"isOn\":true", "\"isOn\":\"yes\""), spec("also-good"))
+        assertEquals(SpecsRead.Failed(Failure.INVALID_RESPONSE), f.client.read())
+    }
+
     @Test fun anAnswerThatIsNotWhatTheNodeSaysIsAFailure() {
         val f = Fixture()
         val bad = listOf("null", "{}", "[]", "{", body(spec("p"), spec("p")), body(spec("p").replace("\"isOn\":true", "\"isOn\":\"yes\"")), body(spec("p").replace("\"settings\":[]", "\"settings\":null")),
