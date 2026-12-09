@@ -1,0 +1,57 @@
+name: desktop-qualify
+
+# The qualification run's program for Windows (`qualify`, desktop/crates/desktop-cng), built so that a person with a Windows machine and a TPM 2.0 can run it
+# without a Rust toolchain: the executable and its SHA-256 as the artifact of the run. By hand only (the Actions tab), on main only, off pull requests, the
+# merge train and pushes; it reads the repository and writes nothing, and uses no secret.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TARGET_DIR: ${{ github.workspace }}/../desktop-target
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  qualify:
+    # A run by hand can pick any branch; the program is built from main's commit only.
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+      # No build cache: what is handed out is made of what the lock file names, not of what an earlier run left (as release-desktop.yml).
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: 'false'
+      - name: Build qualify for Windows
+        run: cargo build --release --locked -p desktop-cng --bin qualify
+      # desktop/.cargo/config.toml links the C runtime statically; a machine without the Visual C++ redistributable then starts the program.
+      - name: Check qualify imports no Visual C++ runtime
+        run: python ci/check_windows_imports.py "$CARGO_TARGET_DIR/release/qualify.exe"
+      # The checksum names the file as it is next to it, so that `sha256sum -c qualify.exe.sha256` (or a hash of the file) checks the download.
+      - name: Collect the program with its checksum
+        run: |
+          mkdir qualify-out
+          cp "$CARGO_TARGET_DIR/release/qualify.exe" qualify-out/
+          cd qualify-out
+          sha256sum qualify.exe > qualify.exe.sha256
+          cat qualify.exe.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qualify-windows-x86_64
+          path: |
+            desktop/qualify-out/qualify.exe
+            desktop/qualify-out/qualify.exe.sha256
+          if-no-files-found: error
+          retention-days: 30
