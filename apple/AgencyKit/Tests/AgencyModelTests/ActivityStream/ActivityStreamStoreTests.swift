@@ -323,6 +323,58 @@ struct ActivityStreamStoreTests {
         #expect(store.failing.isEmpty && store.pending.isEmpty)
     }
 
+    @Test("a read records only into the feed it began on: one that ends after its team was dropped and listed again changes nothing of the new feed")
+    func staleRead() async {
+        let source = FakeActivity()
+        let first = Gate()
+        let second = Gate()
+        source.wait(site, first)
+        source.wait(site, second)
+        source.fail(site, status: 403)
+        source.answer(site, [event("s", source.clock.now.addingTimeInterval(-60))])
+        let store = make(source)
+        let oldRound = Task { await store.refresh(teams: [acme, site]) }
+        await source.until { source.calls.filter { $0.key == "acme/site" }.count == 1 }
+        await store.refresh(teams: [acme])
+        let newRound = Task { await store.refresh(teams: [acme, site]) }
+        await source.until { source.calls.filter { $0.key == "acme/site" }.count == 2 }
+        await first.open()
+        await oldRound.value
+        #expect(store.failing.isEmpty && store.neverRead.isEmpty, "the old read's 403 is not the new feed's")
+        await store.refresh(teams: [acme, site])
+        #expect(source.calls.filter { $0.key == "acme/site" }.count == 2, "the new feed is still being read: the old read did not clear its mark, so no third read starts")
+        #expect(store.pending == ["acme/site"] && store.events.isEmpty, "nothing of the old read is kept in the new feed")
+        await second.open()
+        await newRound.value
+        #expect(store.events.map(\.event.id) == ["s"] && store.pending.isEmpty && store.failing.isEmpty)
+        await store.refresh(teams: [acme, site])
+        #expect(source.calls.filter { $0.key == "acme/site" }.count == 3, "the 403 of the old read was not kept: the team is asked again")
+    }
+
+    @Test("an old read that answers after its team was listed again keeps nothing in the new feed: the event it saw is still new there")
+    func staleAnswer() async {
+        let source = FakeActivity()
+        let first = Gate()
+        let second = Gate()
+        let old = event("o", source.clock.now.addingTimeInterval(-60))
+        source.wait(site, first)
+        source.wait(site, second)
+        source.answer(site, [old])
+        source.answer(site, [old])
+        let store = make(source)
+        let oldRound = Task { await store.refresh(teams: [acme, site]) }
+        await source.until { source.calls.filter { $0.key == "acme/site" }.count == 1 }
+        await store.refresh(teams: [acme])
+        let newRound = Task { await store.refresh(teams: [acme, site]) }
+        await source.until { source.calls.filter { $0.key == "acme/site" }.count == 2 }
+        await first.open()
+        await oldRound.value
+        #expect(store.events.isEmpty, "what the old read saw is no one's")
+        await second.open()
+        await newRound.value
+        #expect(store.events.map(\.event.id) == ["o"], "the new read keeps the event: the old one did not mark it seen in the new feed")
+    }
+
     @Test("a read that was cancelled says nothing of the team")
     func cancelled() async {
         let source = FakeActivity()
