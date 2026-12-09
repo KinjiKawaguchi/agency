@@ -12,8 +12,29 @@ READ_PAUSE_SECONDS = 2
 SERVER_ERRORS = ('HTTP 500', 'HTTP 502', 'HTTP 503', 'HTTP 504')
 
 
+class CallsExhausted(Exception):
+    """The next call would pass the number of calls a script was allowed to make."""
+
+
+class Calls:
+    """A bound on the calls a script makes: `spend` is asked before each call and refuses the one that would pass `most`."""
+
+    def __init__(self, most: int) -> None:
+        self.most, self.made = most, 0
+
+    def spend(self) -> None:
+        if self.made >= self.most:
+            raise CallsExhausted(f'{self.made} calls made, {self.most} allowed')
+        self.made += 1
+
+
 class Gh:
-    """GitHub's API through `gh api`, with the token of the environment."""
+    """GitHub's API through `gh api`, with the token of the environment. Given `calls`, every read it asks for, a read asked again included, is spent from it first
+    (a `--paginate` read counts as one: a script that bounds its calls asks for no list that pages)."""
+
+    def __init__(self, calls: Calls | None = None) -> None:
+        # Not `calls`: a test double of a script subclasses this class and keeps the paths it was asked in an attribute of that name.
+        self.bound = calls
 
     def get(self, path: str):
         return json.loads(self._read(["gh", "api", path]))
@@ -42,6 +63,8 @@ class Gh:
     def _read(self, command: list[str]) -> str:
         """A read of the API, asked again when GitHub answers it with a server error."""
         for attempt in range(READ_ATTEMPTS):
+            if self.bound is not None:
+                self.bound.spend()
             try:
                 return self._run(command)
             except subprocess.CalledProcessError as failed:

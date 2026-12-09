@@ -181,17 +181,66 @@ class TheRunGitHubCannotAnswerFor(unittest.TestCase):
         answer = json.loads(self.output('--json')[0])
         self.assertEqual((answer['runs'], answer['leftOut']), (2, 1))
 
+    def test_a_report_asked_without_a_count_of_runs_left_out_says_none_are(self) -> None:
+        self.assertNotIn('left out', mc.report([], REPO, NOW, NOW, 0))
+
     def test_a_report_with_none_left_out_says_nothing_of_it(self) -> None:
         text, _ = output()
         self.assertNotIn('left out', text)
         self.assertIn('3 runs read, 3 jobs with a cache.', text)
 
 
+class GitHubThroughGh:
+    """Stands in for `subprocess.run` of `gh api`: each call is counted and answered from the fakes of this file."""
+
+    def __init__(self) -> None:
+        self.commands: list[list[str]] = []
+
+    def __call__(self, command, **_):
+        self.commands.append(command)
+        path = command[-1]
+        if '/logs' in path:
+            return subprocess.CompletedProcess(command, 0, stdout=LOGS[int(path.split('/jobs/')[1].split('/')[0])], stderr='')
+        return subprocess.CompletedProcess(command, 0, stdout=json.dumps(FakeGh().get(path)), stderr='')
+
+
+class TheBoundOnCalls(unittest.TestCase):
+    def run_main(self, *argv: str) -> tuple[dict, GitHubThroughGh]:
+        asked, out = GitHubThroughGh(), io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, mock.patch('subprocess.run', asked):
+            mc.main(['--repo', REPO, '--json', '--cache', folder, *argv], now=NOW, out=out)
+        return json.loads(out.getvalue()), asked
+
+    def test_no_call_passes_the_bound_and_what_was_read_is_called_partial(self) -> None:
+        for most in (1, 3, 6, 8):
+            answer, asked = self.run_main('--max-calls', str(most))
+            self.assertLessEqual(len(asked.commands), most)
+            self.assertEqual((answer['calls'], answer['maxCalls'], answer['partial']), (len(asked.commands), most, True))
+
+    def test_a_count_that_needed_no_more_is_whole_and_says_how_many_calls_it_made(self) -> None:
+        answer, asked = self.run_main('--max-calls', '300')
+        self.assertEqual((answer['partial'], answer['stoppedWhile'], answer['calls']), (False, None, len(asked.commands)))
+        self.assertEqual(self.run_main('--max-calls', str(answer['calls']))[0]['partial'], False, 'a bound that is met exactly is not passed')
+        self.assertEqual(answer['runs'], 3)
+
+    def test_the_text_report_says_it_is_partial_first_and_how_far_it_got(self) -> None:
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, mock.patch('subprocess.run', GitHubThroughGh()):
+            mc.main(['--repo', REPO, '--cache', folder, '--max-calls', '5'], now=NOW, out=out)
+        lines = out.getvalue().splitlines()
+        self.assertTrue(lines[2].startswith('**Partial: stopped after 5 of the 5 calls allowed, '), lines[2])
+        self.assertIn('Calls to GitHub: 5 of at most 5', out.getvalue())
+
+    def test_a_bound_that_stops_the_list_of_runs_reads_no_run(self) -> None:
+        answer, _ = self.run_main('--max-calls', '2')
+        self.assertEqual((answer['partial'], answer['runs'], answer['stoppedWhile']), (True, 0, 'while it listed the runs'))
+
+
 class TheKeptAnswers(unittest.TestCase):
     def test_the_jobs_of_a_run_are_asked_for_once_and_kept_for_a_recount(self) -> None:
         gh = FakeGh()
         counts = []
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(mc, 'Gh', lambda: gh):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(mc, 'Gh', lambda calls=None: gh):
             for _ in range(2):
                 mc.main(['--repo', REPO, '--cache', folder], logs=FakeLogs(), now=NOW, out=io.StringIO())
                 counts.append((len([path for path in gh.asked if '/jobs?' in path]), len([path for path in gh.asked if '/runs?' in path])))

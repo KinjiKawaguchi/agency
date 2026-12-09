@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How often the caches of a job hit, and what the job takes in each case (agency#2400).
 
-    measure_caches.py --repo OWNER/NAME [--hours 24 | --from DATE --to DATE] [--sample N] [--cache DIR] [--json]
+    measure_caches.py --repo OWNER/NAME [--hours 24 | --from DATE --to DATE] [--sample N] [--max-calls N] [--cache DIR] [--json]
 
 For the finished runs in the window (`pr.yml` on a pull request, apart for the drafts of the merge train (`train/...`), which are their own kind; and `main.yml`
 on a push to main, and `ci.yml`, the name it was run under) it reads the log of each job that took at least `--least` minutes (a job that runs for seconds has no cache worth the call) and finds each cache
@@ -30,7 +30,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from github_api import Gh  # noqa: E402
-from measure_ci import CachedGh, instant, median, minutes_between, number_text  # noqa: E402
+from github_api import Calls, CallsExhausted  # noqa: E402
+from measure_ci import DEFAULT_MAX_CALLS, CachedGh, calls_text, instant, median, minutes_between, number_text, partial_notice  # noqa: E402
 
 KINDS = ('pull request', 'train', 'main push')
 CASES = ('exact', 'fallback', 'none')  # best first: a job counts as its worst case
@@ -98,13 +99,15 @@ def evenly(items: list, count: int | None) -> list:
 class Logs:
     """The log of a finished job, kept by its id in a folder: it does not change."""
 
-    def __init__(self, folder: Path | None) -> None:
-        self.folder = folder
+    def __init__(self, folder: Path | None, calls: Calls | None = None) -> None:
+        self.folder, self.calls = folder, calls
 
     def hits(self, repo: str, job_id: int) -> list[Hit]:
         kept = self.folder / f'{repo.replace("/", "_")}-{job_id}.json' if self.folder else None
         if kept and kept.exists():
             return [Hit(*pair) for pair in json.loads(kept.read_text())]
+        if self.calls is not None:
+            self.calls.spend()
         out = subprocess.run(['gh', 'api', '--allow-escape-sequences', f'/repos/{repo}/actions/jobs/{job_id}/logs'], capture_output=True, text=True)
         found = cache_hits(out.stdout) if out.returncode == 0 else []
         if kept and out.returncode == 0:
@@ -173,15 +176,15 @@ def left_out_text(count: int) -> str:
     return f' {count} runs are left out: GitHub could not give their jobs.' if count else ''
 
 
-def report(measured: list[Measured], repo: str, start: datetime, end: datetime, runs: int, left_out: int = 0) -> str:
-    lines = [f'### How often the caches hit in {repo}', '', f'Window: {start.isoformat()} up to {end.isoformat()}; {runs} runs read, {len(measured)} jobs with a cache.{left_out_text(left_out)}', '',
+def report(measured: list[Measured], repo: str, start: datetime, end: datetime, runs: int, left_out: int = 0, notice: str = '', calls_line: str = '') -> str:
+    lines = [f'### How often the caches hit in {repo}', '', *([notice, ''] if notice else []), f'Window: {start.isoformat()} up to {end.isoformat()}; {runs} runs read, {len(measured)} jobs with a cache.{left_out_text(left_out)}', '',
              '| runs of | job | exact | fallback | none | minutes exact | minutes fallback | minutes none |', '| --- | --- | --- | --- | --- | --- | --- | --- |']
     for kind, job, cases in rows(measured):
         counts = ' | '.join(str(len(cases[case])) for case in CASES)
         minutes = ' | '.join(number_text(median(cases[case])) if cases[case] else '-' for case in CASES)
         lines.append(f'| {kind} | `{job}` | {counts} | {minutes} |')
     lines += ['', 'exact: the key asked for first; fallback: an older cache by a `restore-keys` prefix; none: nothing found. A job with several caches counts as its worst case.',
-              'Method: `scripts/ci/measure_caches.py`, from the lines the cache actions print in the log of each job.']
+              'Method: `scripts/ci/measure_caches.py`, from the lines the cache actions print in the log of each job.', *([calls_line] if calls_line else [])]
     return '\n'.join(lines) + '\n'
 
 
@@ -194,6 +197,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument('--sample', type=int, help='read N runs of each kind, spread over the window')
     parser.add_argument('--least', type=float, default=1.0, help='read the log of a job only when it took at least this many minutes')
     parser.add_argument('--cache', type=Path, default=Path.home() / '.cache' / 'agency-measure-caches')
+    parser.add_argument('--max-calls', type=int, default=DEFAULT_MAX_CALLS, help='stop before the call that would pass this many calls to GitHub, and say how far it got')
     parser.add_argument('--json', action='store_true')
     return parser.parse_args(argv)
 
@@ -209,18 +213,30 @@ def main(argv: list[str], gh=None, logs: Logs | None = None, now: datetime | Non
         end, start = end.replace(tzinfo=timezone.utc), start.replace(tzinfo=timezone.utc)
     if end <= start:
         raise SystemExit('--to must be after --from')
-    gh, logs = gh or CachedGh(Gh(), args.cache), logs or Logs(args.cache)
-    runs = runs_in(gh, args.repo, start, end)
-    chosen = [run for kind in KINDS for run in evenly([run for run in runs if kind_of(run) == kind], args.sample)]
-    results = [measure_run(gh, logs, args.repo, run, args.least) for run in chosen]
+    calls = Calls(args.max_calls)
+    gh, logs = gh or CachedGh(Gh(calls), args.cache), logs or Logs(args.cache, calls)
+    chosen: list[dict] = []
+    results: list[list[Measured] | None] = []
+    stopped_while = 'while it listed the runs'
+    try:
+        runs = runs_in(gh, args.repo, start, end)
+        chosen = [run for kind in KINDS for run in evenly([run for run in runs if kind_of(run) == kind], args.sample)]
+        for run in chosen:
+            stopped_while = f'after {len(results)} of the {len(chosen)} runs it chose'
+            results.append(measure_run(gh, logs, args.repo, run, args.least))
+        stopped_while = None
+    except CallsExhausted:
+        pass
     measured = [one for result in results if result is not None for one in result]
     unread = sum(result is None for result in results)
+    read = len(results) - unread
     if args.json:
-        json.dump({'repo': args.repo, 'from': start.isoformat(), 'to': end.isoformat(), 'runs': len(chosen) - unread, 'leftOut': unread,
+        json.dump({'repo': args.repo, 'from': start.isoformat(), 'to': end.isoformat(), 'runs': read, 'leftOut': unread,
+                   'partial': stopped_while is not None, 'stoppedWhile': stopped_while, 'calls': calls.made, 'maxCalls': calls.most,
                    'jobs': [{'kind': one.kind, 'job': one.job, 'minutes': round(one.minutes, 1), 'case': one.case, 'caches': one.hits} for one in measured]}, out, indent=2)
         out.write('\n')
     else:
-        out.write(report(measured, args.repo, start, end, len(chosen) - unread, unread))
+        out.write(report(measured, args.repo, start, end, read, unread, partial_notice(calls, stopped_while) if stopped_while else '', calls_text(calls)))
     return 0
 
 

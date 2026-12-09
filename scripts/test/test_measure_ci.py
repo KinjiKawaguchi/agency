@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ci'))
 
 import measure_ci as mc  # noqa: E402
+from github_api import Calls  # noqa: E402
 
 REPO = 'acme/app'
 UTC = timezone.utc
@@ -417,6 +418,26 @@ class TheSplitCommand(unittest.TestCase):
             mc.main(args, gh=gh, today=date(2026, 12, 6), out=out)
             self.assertEqual((gh.asked, gh.answered_from_cache), (6, 4))
             self.assertIn('6 calls to the REST API, 4 answered from the cache.', out.getvalue())
+
+
+class TheBoundOnCalls(unittest.TestCase):
+    """What the two measuring scripts share about their bound on calls (agency#3515): the default, and the two sentences every report says about it."""
+
+    def test_the_default_is_three_hundred_calls(self) -> None:
+        self.assertEqual(mc.DEFAULT_MAX_CALLS, 300)
+
+    def test_a_partial_report_says_first_how_far_it_got_and_that_its_figures_are_of_what_was_read(self) -> None:
+        calls = Calls(5)
+        for _ in range(5):
+            calls.spend()
+        self.assertEqual(mc.partial_notice(calls, 'while it listed the runs'),
+                         '**Partial: stopped after 5 of the 5 calls allowed, while it listed the runs. The figures below are of what was read before that, not of the whole window.**')
+
+    def test_every_report_ends_with_the_calls_it_made_of_the_bound(self) -> None:
+        calls = Calls(300)
+        for _ in range(7):
+            calls.spend()
+        self.assertEqual(mc.calls_text(calls), 'Calls to GitHub: 7 of at most 300 (what a folder of kept answers gave is not counted).')
 
 
 if __name__ == '__main__':
