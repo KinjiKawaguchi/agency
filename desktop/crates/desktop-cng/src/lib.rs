@@ -10,6 +10,8 @@ mod handle;
 mod key;
 mod qualification;
 mod status;
+mod store;
 
 pub use key::{CngKey, NotCreated};
 pub use qualification::{Operator, Qualifying};
+pub use store::CngStore;

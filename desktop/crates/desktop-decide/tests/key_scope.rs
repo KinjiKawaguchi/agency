@@ -25,7 +25,7 @@ fn scope(node: &str, account: &str) -> KeyScope {
 }
 
 fn record(byte: u8) -> KeyRecord {
-    KeyRecord::new(
+    KeyRecord::loaded(
         format!("provider-ref-{byte}"),
         public(&signing_key(byte)),
         true,

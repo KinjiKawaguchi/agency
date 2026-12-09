@@ -52,7 +52,15 @@ pub struct KeyRecord {
 }
 
 impl KeyRecord {
-    pub fn new(
+    /// The record of a key the app has just made in the provider: the one place the fact is set from the creation, and
+    /// only `make_device_key` calls it.
+    pub(crate) fn created(reference: impl Into<String>, public: PublicKey) -> Self {
+        Self::loaded(reference, public, true)
+    }
+
+    /// A record read back from storage, with the fact as the file holds it. The file is where that fact is trusted
+    /// from, so the storage loader is the one caller; `tests/record_makers.rs` lists the call sites.
+    pub fn loaded(
         reference: impl Into<String>,
         public: PublicKey,
         is_generated_in_provider: bool,

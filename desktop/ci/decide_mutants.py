@@ -7,7 +7,7 @@ import mutant_legs
 
 assert os.environ.get("CI") == "true", "Desktop tests run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
-source = root / "crates" / "desktop-decide" / "src"
+crates = root / "crates"
 output = root / "artifacts"
 output.mkdir(exist_ok=True)
 
@@ -132,7 +132,7 @@ cases = [
      "a_key_under_the_kept_name_with_another_public_key_is_refused"),
     ("life-fact-read", "lifetime.rs", [("policy_of(&held.facts, record.is_generated_in_provider())", "policy_of(&held.facts, true)")],
      "a_record_that_does_not_say_the_app_generated_the_key_is_refused"),
-    ("life-fact-written", "lifetime.rs", [("KeyRecord::new(reference.clone(), held.public.clone(), true)", "KeyRecord::new(reference.clone(), held.public.clone(), false)")],
+    ("life-fact-written", "keys.rs", [("Self::loaded(reference, public, true)", "Self::loaded(reference, public, false)")],
      "a_pair_with_none_kept_gets_one_made_under_its_own_name_and_kept_as_generated_there"),
     ("life-make-only-when-none", "lifetime.rs", [("if book.find(scope).is_some() {", "if false {")],
      "a_pair_that_has_a_key_kept_gets_no_other_and_the_provider_is_not_asked"),
@@ -150,6 +150,20 @@ cases = [
      "a_key_opens_only_when_it_is_there_the_one_kept_and_every_fact_allows_it"),
     ("life-fact-presence", "lifetime.rs", [("        asks_presence_each_use: facts.asks_presence_each_use,", "        asks_presence_each_use: true,")],
      "a_key_opens_only_when_it_is_there_the_one_kept_and_every_fact_allows_it"),
+    ("life-record-from-file", "lifetime.rs", [("KeyRecord::created(", "KeyRecord::loaded(")],
+     "only_make_device_key_builds_a_record_with_the_fact_set"),
+    ("cng-fact-export-literal", "desktop-cng:key.rs",
+     [("            is_exportable: export_flags.is_none_or(|flags| flags & export_mask != 0),", "            is_exportable: false,")],
+     "no_fact_the_adapter_reports_is_a_literal"),
+    ("cng-fact-presence-literal", "desktop-cng:key.rs",
+     [("            asks_presence_each_use: ui_flags(key)\n                .is_some_and(|flags| flags & NCRYPT_UI_FORCE_HIGH_PROTECTION_FLAG != 0),", "            asks_presence_each_use: true,")],
+     "no_fact_the_adapter_reports_is_a_literal"),
+    ("cng-fact-made-literal", "desktop-cng:key.rs",
+     [("is_generated_in_provider: self.was_made_here,", "is_generated_in_provider: true,")],
+     "no_fact_the_adapter_reports_is_a_literal"),
+    ("cng-fact-unread", "desktop-cng:key.rs",
+     [("let export_flags = property_u32(key, NCRYPT_EXPORT_POLICY_PROPERTY);", "let export_flags = Some(0u32);")],
+     "each_fact_comes_from_a_property_of_the_key"),
     ("life-gone-failed", "lifetime.rs", [("StoreFailure::Missing => Unavailable::Gone,", "StoreFailure::Missing => Unavailable::Failed,")],
      "a_key_that_is_gone_is_reported_and_no_other_is_made_in_its_place"),
     ("message-kind", "message.rs", [("const KIND: Kind = Kind::Message;", "const KIND: Kind = Kind::Envelope;")],
@@ -177,7 +191,10 @@ cases = [
 
 def run_case(case):
     name, file, edits, test = case
-    path = source / file
+    # A file is the deciding crate's own, or "crate:file" for another crate of the desktop.
+    package, _, relative = file.rpartition(":")
+    package = package or "desktop-decide"
+    path = crates / package / "src" / relative
     original = path.read_text()
     mutated = original
     for deciding, replacement in edits:
@@ -185,7 +202,7 @@ def run_case(case):
         mutated = mutated.replace(deciding, replacement)
     if not mutant_legs.picked(name):
         return
-    command = ["cargo", "test", "--locked", "-p", "desktop-decide", *mutant_legs.targets("desktop-decide", test, exact=True),
+    command = ["cargo", "test", "--locked", "-p", package, *mutant_legs.targets(package, test, exact=True),
                "--", "--exact", test]
     try:
         path.write_text(mutated)
