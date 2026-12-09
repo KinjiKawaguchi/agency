@@ -275,6 +275,14 @@ named only beside a valid signature (a valid signature without its key refuses t
 `follows` says nothing. The unit, the agent and the agent's note are not read. See #3831 for how a version signed by an agent's or
 a unit's key is told apart from the root's.
 
+The row of the browsers and apps that sign is the account's own (any member; no guest), in the security group. It reads the list
+the pairing already reads (`HomeNode.devices()`, admitted like every read of the node), when the settings are shown and again when
+the app returns to them, never in the background; a sign-in end stops the reads. Its value is how many devices the account has: the
+distinct ids over its orgs, a bar while the list is read, and the web's "could not be read" when it could not be. Opened, it lists the
+devices by their names (made printable and cut to 200 code points, plain text) and never a key. The web puts the pairing of this
+browser in the same row; Android keeps it in the inbox where it is built. No mark is drawn for which device is this one, and asking to
+remove a device is not here: the web's word for the mark is about a browser, and removing is a change that needs a way to sign it.
+
 The tree destination supplies no unit-page callback: names have no click action.
 Only the separate 44 dp chevron folds a row. A unit-page slice must provide its
 navigation callback together with the actual page. Paging and ancestor scrolling

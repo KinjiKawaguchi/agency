@@ -131,3 +131,15 @@ fun SettingsHistoryRowOpen() = Frame {
             Modifier.weight(1f), now = { shotNow })
     }, words, {}, Modifier.widthIn(max = 460.dp))
 }
+
+private fun devicesRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    SettingsRow("browsers", "署名に使うブラウザとアプリ", words.text("about.browsers"), Reading.Complete(words.text("values.count", "count" to 3)), detail)
+
+/** The browsers and apps that sign, open: the account's devices by their names, never a key. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsDevicesRowOpen() = Frame {
+    val device = { id: String, name: String -> agency.android.client.pairing.Device(id, "KEY-$id", name) }
+    val list = agency.android.client.pairing.DeviceList(listOf(agency.android.client.pairing.OrgDevices("acme",
+        listOf(device("d1", "Chrome (MacBook)"), device("d2", "Safari (MacBook)"), device("d3", "Agency (Pixel)")))), emptyList())
+    SettingsDetail(devicesRow { agency.android.settings.devices.DevicesPane(list, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
+}
