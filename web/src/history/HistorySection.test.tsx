@@ -52,7 +52,7 @@ describe('the owner’s history, in the settings', () => {
     expect(screen.queryByRole('button', { name: 'Show later versions' })).not.toBeInTheDocument()
   })
 
-  it('never draws a version an agent’s or a unit’s key signed like one the root signed: the node’s words for the signer, and a mark the root’s has not', async () => {
+  it('never draws a version an agent’s or a unit’s key signed like one the root signed: the node’s naming line for the signer, and the kind it is', async () => {
     const node = createTestNode({ history: 3 })
     const agentBy = 'agent scout, with key 3f9c-a1b2 of unit dev, marked by the root’s node, asked as "staffing"'
     const unitBy = 'alice, with key 77d0-e4c5 of unit dev, marked by the root’s node'
@@ -70,14 +70,13 @@ describe('the owner’s history, in the settings', () => {
     })
     renderApp({ path: '/settings?item=history', node, client, enrolled: true })
     await screen.findByText('Version 4')
-    const signers = [...document.querySelectorAll('.hs-signer')]
+    const signers = [...document.querySelectorAll('[data-signer]')]
     expect(signers.map((one) => [one.getAttribute('data-signer'), one.textContent?.trim()])).toEqual([
       ['root', 'by root key 3f9c-a1b2-77d0-e4c5'],
       ['agent', `by ${agentBy}`],
       ['unit', `by ${unitBy}`],
       ['root', 'by recovery key 9a9a-1111'],
     ])
-    expect(signers.map((one) => one.classList.contains('delegated'))).toEqual([false, true, true, false])
   })
 
   it('pages a long history from the oldest: the first page, then the versions after the last one read, joined in order, until the node says no more', async () => {

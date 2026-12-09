@@ -14,7 +14,7 @@ export function VersionRow({ entry }: { entry: HistoryEntry }) {
       <p className="hs-head">
         <b>{text.version(entry.version)}</b>
         {entry.at === undefined ? null : <span className="muted"> {text.signed(fmt.relative(entry.at, t.time.justNow))}</span>}
-        {entry.signedBy === undefined ? null : <span className={`muted hs-signer${signerOf(entry) === 'root' ? '' : ' delegated'}`} data-signer={signerOf(entry)}> {text.signedBy(entry.signedBy)}</span>}
+        {entry.signedBy === undefined ? null : <span className="muted" data-signer={signerOf(entry)}> {text.signedBy(entry.signedBy)}</span>}
       </p>
       {entry.isKept ? <KeptVersion entry={entry} /> : <p className="muted hs-gap">{text.notKept}</p>}
     </li>
