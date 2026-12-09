@@ -1,8 +1,10 @@
 //! Public device-key operations for native clients. Private keys stay with the platform.
+mod device_change;
 mod envelope;
 mod keys;
 mod message;
 
+pub use device_change::{prepare_device_removal, PreparedDeviceChange};
 pub use envelope::{prepare_envelope, PreparedEnvelope};
 pub use keys::{public_key_details, KeyDetails};
 pub use message::{prepare_message, PreparedMessage};
@@ -21,4 +23,6 @@ pub enum ProtocolError {
     InvalidSigner,
     #[error("Invalid signature")]
     InvalidSignature,
+    #[error("Invalid device change")]
+    InvalidDeviceChange,
 }
