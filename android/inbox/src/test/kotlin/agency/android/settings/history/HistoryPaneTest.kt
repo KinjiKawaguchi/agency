@@ -152,7 +152,7 @@ class HistoryPaneTest {
 
     @Test fun aVersionTheNodeDoesNotKeepDrawsNothingOfASignatureAFlagOrChangesWhateverItCarries() {
         show(page("acme", gap(1), HistoryEntry(2, false, null, SignatureCheck.VALID, "root key zz", false, 1, listOf("a change"))))
-        compose.onNodeWithText("This node does not keep this version.").assertCountEquals(2)
+        compose.onAllNodesWithText("This node does not keep this version.").assertCountEquals(2)
         compose.onNodeWithTag("signature-1").assertDoesNotExist()
         compose.onNodeWithTag("signature-2").assertDoesNotExist()
         compose.onNodeWithTag("fork-2").assertDoesNotExist()
