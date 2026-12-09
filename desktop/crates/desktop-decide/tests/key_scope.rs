@@ -2,7 +2,7 @@
 //! under another, and a missing key is never answered with a different one.
 mod support;
 
-use desktop_decide::{KeyBook, KeyRecord, KeyScope};
+use desktop_decide::{AlreadyKept, KeyBook, KeyRecord, KeyScope};
 use proptest::prelude::*;
 use support::{id, public, signing_key};
 
@@ -25,7 +25,11 @@ fn scope(node: &str, account: &str) -> KeyScope {
 }
 
 fn record(byte: u8) -> KeyRecord {
-    KeyRecord::new(format!("provider-ref-{byte}"), public(&signing_key(byte)))
+    KeyRecord::loaded(
+        format!("provider-ref-{byte}"),
+        public(&signing_key(byte)),
+        true,
+    )
 }
 
 proptest! {
@@ -36,7 +40,9 @@ proptest! {
     ) {
         let mut book = KeyBook::default();
         for (index, (node, account)) in pairs.iter().enumerate() {
-            book = book.with(scope(node, account), record(index as u8 + 1));
+            book = book
+                .with_new(scope(node, account), record(index as u8 + 1))
+                .unwrap();
         }
         for (index, (node, account)) in pairs.iter().enumerate() {
             let found = book.find(&scope(node, account));
@@ -50,7 +56,9 @@ proptest! {
 
 #[test]
 fn the_same_account_name_on_another_node_has_no_key_and_is_not_given_this_one() {
-    let book = KeyBook::default().with(scope("https://node.example", "alice"), record(1));
+    let book = KeyBook::default()
+        .with_new(scope("https://node.example", "alice"), record(1))
+        .unwrap();
     assert!(
         book.find(&scope("https://other.example", "alice"))
             .is_none()
@@ -59,16 +67,32 @@ fn the_same_account_name_on_another_node_has_no_key_and_is_not_given_this_one() 
 }
 
 #[test]
-fn a_replaced_or_removed_key_is_gone_for_its_pair_only() {
+fn a_pair_that_has_a_key_is_never_given_another_by_the_book() {
     let first = scope("https://node.example", "alice");
     let second = scope("https://node.example", "bob");
     let book = KeyBook::default()
-        .with(first.clone(), record(1))
-        .with(second.clone(), record(2));
-    let replaced = book.with(first.clone(), record(3));
-    assert_eq!(replaced.find(&first), Some(&record(3)));
-    assert_eq!(replaced.find(&second), Some(&record(2)));
-    let removed = replaced.without(&first);
+        .with_new(first.clone(), record(1))
+        .unwrap()
+        .with_new(second.clone(), record(2))
+        .unwrap();
+    assert_eq!(book.with_new(first.clone(), record(3)), Err(AlreadyKept));
+    assert_eq!(
+        book.find(&first),
+        Some(&record(1)),
+        "the key kept is as it was"
+    );
+}
+
+#[test]
+fn a_removed_key_is_gone_for_its_pair_only_and_the_pair_may_then_be_given_another() {
+    let first = scope("https://node.example", "alice");
+    let second = scope("https://node.example", "bob");
+    let book = KeyBook::default()
+        .with_new(first.clone(), record(1))
+        .unwrap()
+        .with_new(second.clone(), record(2))
+        .unwrap();
+    let removed = book.without(&first);
     assert!(removed.find(&first).is_none());
     assert_eq!(removed.find(&second), Some(&record(2)));
     assert_eq!(
@@ -76,6 +100,29 @@ fn a_replaced_or_removed_key_is_gone_for_its_pair_only() {
         Some(&record(1)),
         "the earlier book is as it was"
     );
+    let again = removed.with_new(first.clone(), record(3)).unwrap();
+    assert_eq!(again.find(&first), Some(&record(3)));
+}
+
+proptest! {
+    #[test]
+    fn two_pairs_never_share_the_name_their_key_is_kept_under(
+        left in (node_name(), account_name()),
+        right in (node_name(), account_name()),
+    ) {
+        let (left_name, right_name) = (
+            scope(&left.0, &left.1).reference(),
+            scope(&right.0, &right.1).reference(),
+        );
+        prop_assert_eq!(left == right, left_name == right_name);
+        prop_assert_eq!(scope(&left.0, &left.1).reference(), left_name, "the name is stable");
+    }
+}
+
+#[test]
+fn the_name_of_a_key_follows_each_part_of_the_pair_with_its_length() {
+    // "ab" + "c" and "a" + "bc" would be one string without the lengths.
+    assert_ne!(scope("ab", "c").reference(), scope("a", "bc").reference());
 }
 
 #[test]
@@ -83,4 +130,5 @@ fn a_record_holds_only_the_reference_and_the_public_key() {
     let kept = record(5);
     assert_eq!(kept.reference(), "provider-ref-5");
     assert_eq!(kept.public(), &public(&signing_key(5)));
+    assert!(kept.is_generated_in_provider());
 }

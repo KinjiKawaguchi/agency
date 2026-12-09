@@ -5,7 +5,7 @@ use crate::status::{self, SUCCESS};
 use agency_proto::PublicKey;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use desktop_decide::{KeyPolicy, Outcome, ProviderKind, SignRequest};
+use desktop_decide::{KeyPolicy, Outcome, Provider, ProviderFacts, ProviderKind, SignRequest};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Security::Cryptography::{
     BCRYPT_ECCPUBLIC_BLOB, BCRYPT_PRIVATE_KEY_BLOB, MS_PLATFORM_CRYPTO_PROVIDER,
@@ -43,19 +43,47 @@ pub struct CngKey {
     key: Option<Handle>,
     name: Vec<u16>,
     public: PublicKey,
+    /// Whether this value made the key in the provider, rather than opened one that was there.
+    was_made_here: bool,
 }
 
 impl CngKey {
-    /// Makes the key `name` in the platform provider, replacing one of that name, with no export or archiving and the
-    /// UI policy that forces the highest protection, and finalizes it.
+    /// Makes the key `name` in the platform provider, replacing one of that name: the qualification run's own key, under
+    /// a name the app never uses. The app makes its keys with `make_new`.
     pub fn create(name: &str) -> Result<Self, NotCreated> {
+        Self::make(name, NCRYPT_OVERWRITE_KEY_FLAG)
+    }
+
+    /// Makes the key `name` in the platform provider and never over one: a name that has a key fails with `NTE_EXISTS`.
+    pub fn make_new(name: &str) -> Result<Self, NotCreated> {
+        Self::make(name, 0)
+    }
+
+    /// Opens the key `name` that the provider holds. Never makes one.
+    pub fn open(name: &str) -> Result<Self, NotCreated> {
         let wide_name = wide(name);
-        let mut provider = 0;
-        // SAFETY: the out pointer is a local, the provider name a constant wide string.
+        let provider = open_provider()?;
+        let mut raw_key = 0;
+        // SAFETY: the provider is open and the name null-terminated.
         let opened =
-            unsafe { NCryptOpenStorageProvider(&mut provider, MS_PLATFORM_CRYPTO_PROVIDER, 0) };
-        check("open the platform provider", opened)?;
-        let provider = Handle::new(provider);
+            unsafe { NCryptOpenKey(provider.raw(), &mut raw_key, wide_name.as_ptr(), 0, 0) };
+        check("open the key", opened)?;
+        let key = Handle::new(raw_key);
+        let public = read_public(&key)?;
+        Ok(Self {
+            provider,
+            key: Some(key),
+            name: wide_name,
+            public,
+            was_made_here: false,
+        })
+    }
+
+    /// Makes the key `name` with no export or archiving and the UI policy that forces the highest protection, and
+    /// finalizes it. `flags` says whether a key of that name is replaced.
+    fn make(name: &str, flags: u32) -> Result<Self, NotCreated> {
+        let wide_name = wide(name);
+        let provider = open_provider()?;
         let mut raw_key = 0;
         // SAFETY: the provider is open, the algorithm a constant, the name null-terminated.
         let created = unsafe {
@@ -65,7 +93,7 @@ impl CngKey {
                 NCRYPT_ECDSA_P256_ALGORITHM,
                 wide_name.as_ptr(),
                 0,
-                NCRYPT_OVERWRITE_KEY_FLAG,
+                flags,
             )
         };
         check("create the key", created)?;
@@ -82,6 +110,7 @@ impl CngKey {
             key: Some(key),
             name: wide_name,
             public,
+            was_made_here: true,
         })
     }
 
@@ -89,26 +118,38 @@ impl CngKey {
         self.public.clone()
     }
 
-    /// What the provider reports about the key. A fact that cannot be read counts against the key.
-    pub fn policy(&self) -> KeyPolicy {
+    /// What the provider reports about the key, each fact read from the key. A fact that cannot be read counts against
+    /// the key. The fact that the app generated the key is not the provider's to say: the record of the key holds it.
+    pub fn facts(&self) -> ProviderFacts {
         let Some(key) = &self.key else {
-            return refused_policy();
+            return refused_facts();
         };
         let export_flags = property_u32(key, NCRYPT_EXPORT_POLICY_PROPERTY);
         let export_mask = NCRYPT_ALLOW_EXPORT_FLAG | NCRYPT_ALLOW_PLAINTEXT_EXPORT_FLAG;
         let archive_mask = NCRYPT_ALLOW_ARCHIVING_FLAG | NCRYPT_ALLOW_PLAINTEXT_ARCHIVING_FLAG;
-        KeyPolicy {
+        ProviderFacts {
             provider: match property_u32(key, NCRYPT_IMPL_TYPE_PROPERTY) {
                 Some(flags) if flags & NCRYPT_IMPL_HARDWARE_FLAG != 0 => ProviderKind::Hardware,
                 Some(_) => ProviderKind::Software,
                 None => ProviderKind::Unknown,
             },
-            // The key was made by `create`, in this provider, and never imported.
-            is_generated_in_provider: true,
             is_exportable: export_flags.is_none_or(|flags| flags & export_mask != 0),
             is_archivable: export_flags.is_none_or(|flags| flags & archive_mask != 0),
             asks_presence_each_use: ui_flags(key)
                 .is_some_and(|flags| flags & NCRYPT_UI_FORCE_HIGH_PROTECTION_FLAG != 0),
+        }
+    }
+
+    /// The key's facts with whether this value made the key (the qualification run does; a key opened from a record
+    /// does not: its record says it).
+    pub fn policy(&self) -> KeyPolicy {
+        let facts = self.facts();
+        KeyPolicy {
+            provider: facts.provider,
+            is_generated_in_provider: self.was_made_here,
+            is_exportable: facts.is_exportable,
+            is_archivable: facts.is_archivable,
+            asks_presence_each_use: facts.asks_presence_each_use,
         }
     }
 
@@ -187,14 +228,28 @@ impl CngKey {
     }
 }
 
-/// The policy of a key that cannot be read: refused on every fact.
-fn refused_policy() -> KeyPolicy {
-    KeyPolicy {
+/// The facts of a key that cannot be read: refused on every one.
+fn refused_facts() -> ProviderFacts {
+    ProviderFacts {
         provider: ProviderKind::Unknown,
-        is_generated_in_provider: false,
         is_exportable: true,
         is_archivable: true,
         asks_presence_each_use: false,
+    }
+}
+
+fn open_provider() -> Result<Handle, NotCreated> {
+    let mut provider = 0;
+    // SAFETY: the out pointer is a local, the provider name a constant wide string.
+    let opened =
+        unsafe { NCryptOpenStorageProvider(&mut provider, MS_PLATFORM_CRYPTO_PROVIDER, 0) };
+    check("open the platform provider", opened)?;
+    Ok(Handle::new(provider))
+}
+
+impl Provider for CngKey {
+    fn sign(&mut self, request: &SignRequest) -> Outcome {
+        CngKey::sign(self, request)
     }
 }
 

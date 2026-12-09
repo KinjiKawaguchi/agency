@@ -1,10 +1,12 @@
 //! The device keys the app has made, and for which home node and account each one is.
 //!
 //! A key belongs to one pair of a checked home node and an account: its reference is found only under exactly that
-//! pair, never under another and never as a stand-in for a missing one. What is kept is the provider's reference to
-//! the key and its public key. The record has no place for a private scalar or an authorization secret, so none can be
+//! pair, never under another and never as a stand-in for a missing one, and a pair that has a key is never given
+//! another by the book. What is kept is the provider's reference to the key, its public key, and the fact that it was
+//! generated in the provider. The record has no place for a private scalar or an authorization secret, so none can be
 //! kept with it.
 use agency_proto::{Id, PublicKey};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 /// Where a key is used: the home node as the app checked it, and the account on it.
@@ -21,21 +23,57 @@ impl KeyScope {
             account,
         }
     }
+
+    /// The name the provider keeps this pair's key under. It is made from the whole pair, each part with its length, so
+    /// that two pairs never share a name and the key of one is never opened for the other.
+    pub fn reference(&self) -> String {
+        let mut hasher = Sha256::new();
+        for part in [self.node.as_bytes(), self.account.as_str().as_bytes()] {
+            hasher.update((part.len() as u64).to_be_bytes());
+            hasher.update(part);
+        }
+        let digest = hasher.finalize();
+        let hex: String = digest[..16]
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        format!("agency-desktop-{hex}")
+    }
 }
 
-/// What is kept of one key: the provider's reference to it, and its public key.
+/// What is kept of one key: the provider's reference to it, its public key, and whether the app generated it in the
+/// provider. The fact is written when the key is made and read at every open: the provider cannot say it of a key it
+/// holds, and a key without it is refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyRecord {
     reference: String,
     public: PublicKey,
+    is_generated_in_provider: bool,
 }
 
 impl KeyRecord {
-    pub fn new(reference: impl Into<String>, public: PublicKey) -> Self {
+    /// The record of a key the app has just made in the provider: the one place the fact is set from the creation, and
+    /// only `make_device_key` calls it.
+    pub(crate) fn created(reference: impl Into<String>, public: PublicKey) -> Self {
+        Self::loaded(reference, public, true)
+    }
+
+    /// A record read back from storage, with the fact as the file holds it. The file is where that fact is trusted
+    /// from, so the storage loader is the one caller; `tests/record_makers.rs` lists the call sites.
+    pub fn loaded(
+        reference: impl Into<String>,
+        public: PublicKey,
+        is_generated_in_provider: bool,
+    ) -> Self {
         Self {
             reference: reference.into(),
             public,
+            is_generated_in_provider,
         }
+    }
+
+    pub fn is_generated_in_provider(&self) -> bool {
+        self.is_generated_in_provider
     }
 
     pub fn reference(&self) -> &str {
@@ -53,12 +91,19 @@ pub struct KeyBook {
     records: BTreeMap<KeyScope, KeyRecord>,
 }
 
+/// The pair already has a key: the book never replaces it. It is taken out (`without`) first, which the person decides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AlreadyKept;
+
 impl KeyBook {
-    /// The book with `record` for `scope`; a record that was there for the same pair is replaced.
-    pub fn with(&self, scope: KeyScope, record: KeyRecord) -> Self {
+    /// The book with `record` for `scope`, or `AlreadyKept` when the pair has a key.
+    pub fn with_new(&self, scope: KeyScope, record: KeyRecord) -> Result<Self, AlreadyKept> {
+        if self.records.contains_key(&scope) {
+            return Err(AlreadyKept);
+        }
         let mut records = self.records.clone();
         records.insert(scope, record);
-        Self { records }
+        Ok(Self { records })
     }
 
     /// The book without the key of `scope`.
