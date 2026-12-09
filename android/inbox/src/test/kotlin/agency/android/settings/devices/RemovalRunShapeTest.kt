@@ -10,7 +10,9 @@ import org.junit.Test
 class RemovalRunShapeTest {
     @Test fun aRunIsMadeOnlyFromAPlanAndItsStepsNeverByHand() {
         val type = RemovalRun::class.java
-        assertTrue("no public constructor: ${type.constructors.toList()}", type.constructors.isEmpty())
+        // The compiler adds a synthetic constructor with a marker parameter so that `of` can call the private one; Kotlin code cannot call it, so it is not a way to a run.
+        val callable = type.constructors.filter { !it.isSynthetic }
+        assertTrue("no public constructor: $callable", callable.isEmpty())
         assertTrue("no copy: a stopped run cannot be restarted or re-queued", type.methods.none { it.name == "copy" || it.name.startsWith("copy$") })
     }
 }
