@@ -19,7 +19,7 @@ fn elsewhere() -> KeyScope {
 
 /// A book that keeps the test key `byte` for `scope`, under the name the app gives that pair.
 fn book_with(scope: &KeyScope, byte: u8, is_generated: bool) -> KeyBook {
-    let record = KeyRecord::new(scope.reference(), public(&signing_key(byte)), is_generated);
+    let record = KeyRecord::loaded(scope.reference(), public(&signing_key(byte)), is_generated);
     KeyBook::default().with_new(scope.clone(), record).unwrap()
 }
 

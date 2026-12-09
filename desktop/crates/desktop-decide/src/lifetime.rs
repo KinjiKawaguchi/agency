@@ -149,11 +149,13 @@ pub fn make_device_key<S: KeyStore>(
     let qualified = match qualify(&policy_of(&held.facts, true)) {
         Ok(qualified) => qualified,
         Err(refusal) => {
+            // The key is closed before it is deleted, so that the provider has no open handle to it.
+            drop(held);
             store.delete(&reference);
             return Err(Unavailable::Refused(refusal));
         }
     };
-    let record = KeyRecord::new(reference.clone(), held.public.clone(), true);
+    let record = KeyRecord::created(reference.clone(), held.public.clone());
     let Ok(kept) = book.with_new(scope.clone(), record) else {
         store.delete(&reference);
         return Err(Unavailable::AlreadyKept);
