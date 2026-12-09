@@ -36,6 +36,9 @@ from pathlib import Path
 from typing import Iterator, NamedTuple
 
 PACKAGE = 'apple/AgencyKit'
+# What Muter does when it finds nothing in a file to change: it says this, exits with 255 and writes no report.
+NO_MUTANT_EXIT = 255
+NO_MUTANT_SAID = "wasn't able to discover any code it could mutation test"
 SOURCE = re.compile(r'^apple/AgencyKit/(Sources/.+\.swift)$')
 TEST_FILE = re.compile(r'^apple/AgencyKit/Tests/.+\.swift$')
 SUITE = re.compile(r'^[ \t]*(?:(?:public|internal|fileprivate|private|final)\s+)*(?:struct|class|enum)\s+(\w+Tests)\b', re.MULTILINE)
@@ -292,16 +295,23 @@ def declared_in(repo: str) -> dict[str, list[str]]:
     return {str(path.relative_to(repo)): declared_suites(path.read_text(encoding='utf-8', errors='replace')) for path in sorted(tests.rglob('*.swift'))}
 
 
-def run_muter(command: list[str], cwd: str, limit: int) -> tuple[int | None, bool]:
-    """Runs Muter in its own process group, which is killed at the limit. Gives the exit code (None at the limit) and whether the limit was reached."""
-    process = subprocess.Popen(command, cwd=cwd, start_new_session=True)
-    try:
-        return process.wait(timeout=limit), False
-    except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
-        # mutants: skip next line: reaps the killed process, which nothing in a run can tell from one left to the operating system
-        process.wait()
-        return None, True
+def run_muter(command: list[str], cwd: str, limit: int, log: Path | None = None) -> tuple[int | None, bool]:
+    """Runs Muter in its own process group, which is killed at the limit. Gives the exit code (None at the limit) and whether the limit was reached.
+    With `log`, what Muter prints goes to that file, and is written to the output once Muter has ended, so that the run can read what it said."""
+    with open(log, 'w') if log else contextlib.nullcontext() as printed:
+        process = subprocess.Popen(command, cwd=cwd, start_new_session=True, stdout=printed)
+        try:
+            outcome: tuple[int | None, bool] = (process.wait(timeout=limit), False)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            # mutants: skip next line: reaps the killed process, which nothing in a run can tell from one left to the operating system
+            process.wait()
+            outcome = (None, True)
+    if log:
+        sys.stdout.write(log.read_text(errors='replace'))
+        # mutants: skip next line: only makes the log of a run show what Muter printed before whatever the run prints next; the output is the same either way
+        sys.stdout.flush()
+    return outcome
 
 
 def exercising_in(repo: str, changed: list[str]) -> dict[str, list[str]]:
@@ -345,12 +355,17 @@ def judge_each(plan: Plan, muter: str, work: Path, package: Path, limit: int, st
         report_file = work / f'muter-report-{index}.json'
         report_file.unlink(missing_ok=True)
         remaining = limit - (time.monotonic() - started)
+        log = work / f'muter-log-{index}.txt'
         # mutants: skip next line: with exactly no time left a started Muter is killed at once, the same as one that is not started; no clock reads exactly zero
-        code, limit_reached = (None, True) if remaining <= 0 else run_muter(muter_command(muter, work / 'muter.conf.yml', name, report_file), str(package), remaining)
+        code, limit_reached = (None, True) if remaining <= 0 else run_muter(muter_command(muter, work / 'muter.conf.yml', name, report_file), str(package), remaining, log)
         if limit_reached:
             return verdicts, [*not_judged, *({'file': later, 'reason': 'the time limit was reached'} for later in ordered[index:])], True, 'the time limit was reached'
         if report_file.exists():
             verdicts[name] = json.loads(report_file.read_text())
+            continue
+        if code == NO_MUTANT_EXIT and NO_MUTANT_SAID in log.read_text(errors='replace'):
+            # A file with no comparison, no call with a side effect, no logical connector and no ternary (outside the views left out) has nothing for Muter to change: that is no run that broke.
+            not_judged.append({'file': name, 'reason': 'Muter finds nothing in it to change'})
             continue
         reason = f'Muter exited with {code} and wrote no report'
         not_judged.append({'file': name, 'reason': reason})

@@ -97,6 +97,16 @@ class HostShellTest {
         compose.onNodeWithText("Alice").assertExists()
         compose.onNodeWithText("Bob").assertExists()
     }
+    @Test fun aGuestHasNoNodeRowEvenOnANodeThatCanSayItsVersion() {
+        val fake = FakeNode()
+        fake.snapshot = agency.android.client.inbox.InboxSnapshot(
+            agency.android.client.inbox.Me(agency.android.client.inbox.Account("alice", "Alice"), emptyList(), emptyList(), true), emptyList())
+        val node = object : HomeNode by fake, NodeFactsHomeNode { override fun nodeVersion() = "0.8.0" }
+        open(node)
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+        compose.onNodeWithText("Home node").assertDoesNotExist()
+    }
     @Test fun aNodeThatCannotSayItsVersionHasNoNodeRowAndTheVoiceRowStays() {
         open(FakeNode())
         compose.onNodeWithText("Settings").performClick()

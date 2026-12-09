@@ -19,6 +19,18 @@ class AdmittedOrgMembersTest {
         assertNull(f.active.organizations().members)
     }
 
+    @Test fun theReaderIsNotHandedOutAfterTheAdmissionEndedOrChanged() {
+        val ended = Fixture()
+        val orgs = ended.active.organizations()
+        ended.lifecycle.forget(ended.address)
+        assertEquals(Failure.NOT_ADMITTED, assertThrows(NodeFailure::class.java) { orgs.members }.reason)
+        val replaced = Fixture()
+        val before = replaced.active.organizations()
+        replaced.active.restore(replaced.node())
+        assertEquals(Failure.NOT_ADMITTED, assertThrows(NodeFailure::class.java) { before.members }.reason)
+        assertFalse("a replaced delegate is not the sign-in's end", replaced.active.needsSignIn())
+    }
+
     @Test fun aReplacedDelegateStopsTheOldReadAndNewReadWorks() {
         val f = Fixture()
         val old = f.active.organizations().members!!
