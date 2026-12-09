@@ -151,7 +151,7 @@ class HistoryPaneTest {
     }
 
     @Test fun aVersionTheNodeDoesNotKeepDrawsNothingOfASignatureAFlagOrChangesWhateverItCarries() {
-        show(page("acme", gap(1), HistoryEntry(2, false, null, SignatureCheck.VALID, "root key zz", false, 1, listOf("a change"))))
+        show(page("acme", gap(1), HistoryEntry(2, false, signed, SignatureCheck.VALID, "root key zz", false, 1, listOf("a change"))))
         compose.onAllNodesWithText("This node does not keep this version.").assertCountEquals(2)
         compose.onNodeWithTag("signature-1").assertDoesNotExist()
         compose.onNodeWithTag("signature-2").assertDoesNotExist()
@@ -159,6 +159,7 @@ class HistoryPaneTest {
         compose.onNodeWithText("No change is listed.").assertDoesNotExist()
         compose.onNodeWithText("• a change").assertDoesNotExist()
         compose.onNodeWithText("by root key zz").assertDoesNotExist()
+        compose.onNodeWithText("signed 3 hours ago").assertDoesNotExist()
     }
 
     @Test fun aPickerStandsOnlyWhereThereIsMoreThanOneOrg() {
