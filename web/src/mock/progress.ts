@@ -64,7 +64,7 @@ export function progressReport(org: string, teams: readonly string[], days: numb
     ratios: { ...(busy + idle === 0 ? {} : { utilization: Math.round((busy / (busy + idle)) * 1000) / 1000 }), ...(count === 0 ? {} : { costPerMergedPrUsd: cents(costUsd / count) }) },
     funding: fundingOf(now),
     thresholds: (home?.state === 'read' ? home.sources : []).map((source) => ({ source: source.id, sevenDayThreshold: 80 })),
-    unavailable: left === undefined || !teams.includes(left) ? [] : [{ team: left, reason: 'Its node did not answer.' }],
+    unavailable: left === undefined || !teams.includes(left) ? [] : [{ team: left, reason: 'Its node did not answer.', code: 'couldNotReach' }],
     weekStart: new Date(now.getTime() - ((now.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10),
     budget: { capUsd: 600, spentUsd: 412, state: 'ok' },
   }

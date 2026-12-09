@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useApi } from '../../api/context'
 import { lazyPage } from '../../app/lazyPage'
 import { membersQuery } from '../../api/lazyQueries/members'
@@ -31,13 +30,12 @@ function Value() {
   return <>{t.settingsScreen.values.people(counts.reduce((sum, count) => sum + count, 0))}</>
 }
 
-/** The org's people, for its owner: the picker of the org is this row's own state, starting at the org the address names. */
+/** The org's people, for its owner: the org the address names is shown alone until an org is chosen; otherwise the orgs chosen for every screen, or all. */
 function Detail({ context }: { context: SettingsContext }) {
-  const [org, setOrg] = useState<string | undefined>(context.org)
   const access = useMembersAccess()
   const readAgain = useReadAgain(['me', 'about', 'members'])
   if (access.status === 'unknown') return <ReadFailed error={access.error} onRetry={readAgain} />
-  return <MembersSection access={access} org={org} onChange={setOrg} />
+  return <MembersSection access={access} org={context.org} />
 }
 
 export const membersRow: SettingsRow = {

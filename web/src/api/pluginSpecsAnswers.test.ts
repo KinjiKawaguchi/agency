@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { MalformedAnswer } from './malformedAnswer'
 import { readPluginSpecs } from './pluginSpecsAnswers'
 
@@ -21,8 +22,28 @@ describe('the plugin list as the attach sheets read it', () => {
     ['a setting of a kind it does not know', { settings: [{ ...setting, kind: 'colour' }] }],
     ['settings that are not a list', { settings: undefined }],
     ['an entry that the settings list cannot read', { isOn: 'yes' }],
-  ])('leaves out a plugin with %s, and keeps the others', (_name, changes) => {
-    expect(readPluginSpecs({ plugins: [entry(changes), entry({ id: 'plain', settings: [], rules: [] })] }).map((plugin) => plugin.id)).toEqual(['plain'])
+  ])('fails the whole list when one plugin has %s, so the others are never offered as the node’s list', (_name, changes) => {
+    const plain = entry({ id: 'plain', settings: [], rules: [] })
+    expect(() => readPluginSpecs({ plugins: [entry(changes), plain] })).toThrow(MalformedAnswer)
+    expect(() => readPluginSpecs({ plugins: [plain, entry(changes)] })).toThrow(MalformedAnswer)
+  })
+
+  it('fails a list that names one plugin id twice, as a list that is not a list', () => {
+    expect(() => readPluginSpecs({ plugins: [entry(), entry({ label: 'Again' })] })).toThrow(MalformedAnswer)
+    expect(readPluginSpecs({ plugins: [entry(), entry({ id: 'other' })] }).map((plugin) => plugin.id)).toEqual(['uptime', 'other'])
+  })
+
+  it('is the node’s whole list or a failed read, for any mix of readable, unreadable and repeated entries', () => {
+    const readable = ['uptime', 'deps', 'release-date'].map((id) => ({ ...entry({ id }), isReadable: true }))
+    const unreadable = [{ isOn: 'yes' }, { rules: 'many' }, { settings: undefined }].map((changes) => ({ ...entry(changes), isReadable: false }))
+    fc.assert(
+      fc.property(fc.array(fc.constantFrom(...readable, ...unreadable), { maxLength: 8 }), (entries) => {
+        const raw = { plugins: entries.map(({ isReadable: _isReadable, ...plugin }) => plugin) }
+        const isWhole = entries.every((one) => one.isReadable) && new Set(entries.map((one) => one.id)).size === entries.length
+        if (isWhole) expect(readPluginSpecs(raw).map((plugin) => plugin.id)).toEqual(entries.map((one) => one.id))
+        else expect(() => readPluginSpecs(raw)).toThrow(MalformedAnswer)
+      }),
+    )
   })
 
   it('makes the words of a plugin printable', () => {

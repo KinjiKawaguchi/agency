@@ -1,12 +1,10 @@
 // What a sheet that attaches a plugin to a unit needs of the node's plugin list (`GET /api/plugins`): the plugins that are on, and for each the rules it offers (a limit the owner may set) and
-// the settings it takes. A plugin this client cannot read (a member missing, a value of another type, a rule or a setting it cannot read) is left out and the others stay; a list that
-// is not a list fails the whole answer. The words a plugin wrote are printable, as every label from outside is.
+// the settings it takes. A plugin this client cannot read (a member missing, a value of another type, a rule or a setting it cannot read) fails the whole answer, as does a list that is not a list or names a plugin id twice. The words a plugin wrote are printable, as every label from outside is.
 import type { PluginEntry } from '../../../bindings/PluginEntry'
 import type { RuleSpec } from '../../../bindings/RuleSpec'
 import type { SettingSpec } from '../../../bindings/SettingSpec'
 import { printable } from '../shared/printable'
-import { MalformedAnswer } from './malformedAnswer'
-import { pluginOf, type ShownPlugin } from './pluginsAnswers'
+import { pluginOf, readWholeList, type ShownPlugin } from './pluginsAnswers'
 
 /** A plugin as the attach sheets draw it: what the settings list draws, and what the owner may set when attaching. */
 export type PluginSpec = ShownPlugin & Pick<PluginEntry, 'settings' | 'rules'>
@@ -50,11 +48,5 @@ function specOf(raw: unknown): PluginSpec | undefined {
   return { ...plugin, label: printable(plugin.label), reads: printable(plugin.reads), rules, settings }
 }
 
-/** The node's list with the plugins this client can read in full, in the node's order. */
-export function readPluginSpecs(raw: unknown): PluginSpec[] {
-  if (!isObject(raw) || !Array.isArray(raw.plugins)) throw new MalformedAnswer('plugin list')
-  return raw.plugins.flatMap((entry) => {
-    const spec = specOf(entry)
-    return spec === undefined ? [] : [spec]
-  })
-}
+/** The node's list in the node's order, every plugin read in full: a plugin the client cannot read, or an id named twice, fails the read. */
+export const readPluginSpecs = (raw: unknown): PluginSpec[] => readWholeList(raw, specOf)
