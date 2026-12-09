@@ -5,7 +5,9 @@ import { membersQuery } from '../api/lazyQueries/members'
 import { useI18n } from '../i18n'
 import { completeOf, errorOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
+import { OrgFilter } from '../shared/OrgFilter'
 import { Loading, Skeleton } from '../shared/Skeleton'
+import { useOrgScope } from '../shared/useOrgScope'
 import { OrgMembersView } from './OrgMembersView'
 import type { MembersAccess } from './useMembersAccess'
 import './members.css'
@@ -14,38 +16,28 @@ import '../i18n/areas/members'
 interface SectionProps {
   /** What the owner's read of the org's members has shown so far: the settings row reads it, for the list and for this. */
   access: MembersAccess
-  /** The org to show; the first the owner can read when absent or unknown. */
+  /** The org the address names: shown alone until an org is chosen in the filter. Every org the owner can read is shown when absent or unknown, or the orgs chosen for every screen. */
   org: string | undefined
-  onChange: (org: string) => void
 }
 
-/** What the node says of an org's people, for its owner: members and their devices, open seats, external parties, and what waits for the root key. The settings row names it. */
-export function MembersSection({ access, org, onChange }: SectionProps) {
+/** What the node says of the people of each org shown, for their owner: members and their devices, open seats, external parties, and what waits for the root key. The settings row names it. */
+export function MembersSection({ access, org }: SectionProps) {
   const { t } = useI18n()
   const api = useApi()
   const me = completeOf(useRead(meQuery(api)))
+  const scope = useOrgScope(me, access.status === 'available' ? access.orgs : [], org)
   if (access.status === 'loading') return <Loading><Skeleton kind="short" /></Loading>
   if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>
   if (access.status === 'none') return <p className="empty">{t.members.unavailable}</p>
-  const chosen = access.orgs.find((one) => one === org) ?? access.orgs[0]
-  const labels = new Map((me?.orgs ?? [] /* stand-in-ok(routing): names for the orgs of the picker; an org with no name here is listed by its id */).map((one) => [one.id, one.label]))
   return (
     <>
-      {chosen === undefined ? null : (
-        <>
-          {access.orgs.length > 1 ? (
-            <label className="mb-org">
-              <span className="muted">{t.members.org}</span>
-              <select value={chosen} onChange={(event) => onChange(event.target.value)}>
-                {access.orgs.map((one) => (
-                  <option key={one} value={one}>{labels.get(one) ?? one}</option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <OrgMembersFor org={chosen} />
-        </>
-      )}
+      <OrgFilter orgs={scope.options} chosen={scope.pressed} label={t.members.org} onChoose={scope.choose} />
+      {scope.shown.map((id) => (
+        <section key={id} aria-label={scope.shown.length > 1 ? scope.labelOf(id) : undefined}>
+          {scope.shown.length > 1 ? <h3 className="mb-org-name">{scope.labelOf(id)}</h3> : null}
+          <OrgMembersFor org={id} />
+        </section>
+      ))}
     </>
   )
 }
