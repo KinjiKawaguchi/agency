@@ -2,8 +2,6 @@ package agency.android.client.organization.members
 
 import agency.android.client.node.*
 import agency.android.client.text.hasHidden
-import agency.android.client.text.shownLabel
-import java.time.Instant
 import kotlinx.serialization.json.*
 
 internal const val MOST_MEMBERS = 1000
@@ -17,7 +15,6 @@ internal const val MOST_HELD = 200
 internal const val MOST_TEXT = 200
 
 private val ID = Regex("[a-z0-9][a-z0-9-]{0,39}")
-private val WIRE_TIME = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z")
 
 /**
  * What the node says of one org's people. Only the fields listed are read (an extra one is never kept); the org is the one asked; every list is a list within its bound; an id is of the
@@ -70,37 +67,11 @@ private fun party(element: JsonElement): OrgParty {
     return OrgParty(raw.id("id"), raw.label("label"), raw.optionalId("department"), topics, answerers)
 }
 
-private fun JsonElement.obj() = this as? JsonObject ?: throw NodeFailure(Failure.INVALID_RESPONSE)
-private fun JsonObject.list(key: String, most: Int): JsonArray {
-    val list = this[key] as? JsonArray ?: throw NodeFailure(Failure.INVALID_RESPONSE)
-    requireNode(list.size <= most)
-    return list
-}
-private fun JsonElement.string(): String {
-    val raw = this as? JsonPrimitive ?: throw NodeFailure(Failure.INVALID_RESPONSE)
-    requireNode(raw.isString && raw.content.isNotEmpty())
-    return raw.content
-}
-private fun JsonObject.text(key: String): String = (this[key] ?: throw NodeFailure(Failure.INVALID_RESPONSE)).string()
 private fun idOf(value: String): String = value.also { requireNode(it.matches(ID)) }
 private fun JsonObject.id(key: String): String = idOf(text(key))
 private fun JsonObject.optionalId(key: String): String? = if (present(key)) id(key) else null
-private fun JsonObject.present(key: String): Boolean = this[key].let { it != null && it !is JsonNull }
 
-/** A text someone else wrote, made printable and cut to its bound; what is left of it is not empty. */
-private fun shown(raw: String): String = shownLabel(raw).let { text ->
-    val cut = if (text.codePointCount(0, text.length) > MOST_TEXT) text.substring(0, text.offsetByCodePoints(0, MOST_TEXT)) else text
-    cut.also { requireNode(it.isNotBlank()) }
-}
-private fun JsonObject.label(key: String): String = shown(text(key))
-private fun JsonObject.flag(key: String): Boolean {
-    val raw = this[key] as? JsonPrimitive ?: throw NodeFailure(Failure.INVALID_RESPONSE)
-    requireNode(!raw.isString)
-    return raw.booleanOrNull ?: throw NodeFailure(Failure.INVALID_RESPONSE)
-}
+private fun shown(raw: String): String = printable(raw, MOST_TEXT)
+private fun JsonObject.label(key: String): String = label(key, MOST_TEXT)
+private fun JsonObject.flag(key: String): Boolean = boolean(key)
 private fun JsonObject.optionalFlag(key: String): Boolean? = if (present(key)) flag(key) else null
-private fun JsonObject.time(key: String): Instant {
-    val value = text(key)
-    requireNode(value.matches(WIRE_TIME))
-    return try { Instant.parse(value) } catch (_: java.time.format.DateTimeParseException) { throw NodeFailure(Failure.INVALID_RESPONSE) }
-}
