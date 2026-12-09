@@ -97,6 +97,29 @@ class HostShellTest {
         compose.onNodeWithText("Alice").assertExists()
         compose.onNodeWithText("Bob").assertExists()
     }
+    @Test fun aMemberHasTheDevicesRowWithTheirCountAndAGuestHasNone() {
+        val fake = FakeNode()
+        fake.devices = agency.android.client.pairing.DeviceList(listOf(
+            agency.android.client.pairing.OrgDevices("acme", listOf(agency.android.client.pairing.Device("d1", "k1", "Phone"), agency.android.client.pairing.Device("d2", "k2", "Laptop"))),
+            agency.android.client.pairing.OrgDevices("globex", listOf(agency.android.client.pairing.Device("d1", "k1", "Phone")))), emptyList())
+        open(fake)
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Browsers and apps that sign").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Browsers and apps that sign").performClick()
+        compose.onNodeWithText("Phone").assertExists()
+        compose.onNodeWithText("Laptop").assertExists()
+        compose.onNodeWithText("k1").assertDoesNotExist()
+    }
+    @Test fun aGuestHasNoDevicesRow() {
+        val fake = FakeNode()
+        fake.snapshot = agency.android.client.inbox.InboxSnapshot(
+            agency.android.client.inbox.Me(agency.android.client.inbox.Account("alice", "Alice"), emptyList(), emptyList(), true), emptyList())
+        open(fake)
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+        compose.onNodeWithText("Browsers and apps that sign").assertDoesNotExist()
+    }
     @Test fun aGuestHasNoNodeRowEvenOnANodeThatCanSayItsVersion() {
         val fake = FakeNode()
         fake.snapshot = agency.android.client.inbox.InboxSnapshot(
