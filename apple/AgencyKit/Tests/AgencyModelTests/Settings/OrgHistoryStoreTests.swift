@@ -112,8 +112,9 @@ struct OrgHistoryStoreTests {
         #expect(!answer.entries[0].isKept && answer.entries[0].at == nil)
         #expect(answer.entries[1].signature == .notChecked && answer.entries[1].comparedWith == 29)
         #expect(answer.entries[2].signature == .invalid && answer.entries[2].follows == false && answer.entries[2].changes == ["b", "c"])
-        let future = try JSONDecoder().decode(HistoryEntry.self, from: Data(#"{"version":1,"signature":"somethingNew","changes":[],"isKept":true}"#.utf8))
-        #expect(future.signature == .unknown, "a word of a newer node is not a failure to read")
+        #expect(throws: DecodingError.self, "a signature word the app cannot name is not drawn as any of the three") {
+            try JSONDecoder().decode(HistoryEntry.self, from: Data(#"{"version":1,"signature":"somethingNew","changes":[],"isKept":true}"#.utf8))
+        }
         let ended = try JSONDecoder().decode(OrgHistoryAnswer.self, from: Data(#"{"entries":[]}"#.utf8))
         #expect(!ended.hasMore)
     }

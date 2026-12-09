@@ -67,14 +67,10 @@ fn two_repositories() -> (Vec<MergedPullRequest>, Vec<MainRun>) {
 
 fn evaluate_three_days(pull_requests: &[MergedPullRequest], runs: &[MainRun]) -> TeamEvaluation {
     let costs = [(date("2026-11-23"), 9.0)];
-    let input = Input {
-        now: at("2026-11-24T12:00:00Z"),
-        offset: UtcOffset::UTC,
-        days: 3,
-        pull_requests,
-        runs,
-        cost_by_day: Some(&costs),
-    };
+    let input = Input::new(at("2026-11-24T12:00:00Z"), UtcOffset::UTC, 3)
+        .with_pull_requests(pull_requests)
+        .with_runs(runs)
+        .with_cost_by_day(Some(&costs));
     evaluate(team(), &input)
 }
 

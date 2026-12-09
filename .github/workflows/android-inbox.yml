@@ -23,7 +23,7 @@ jobs:
   # (which needs the protocol's generated Kotlin and its library for this machine, so Rust), and compose-previews compares the inbox's previews (which
   # needs neither). Neither needs the NDK: only packaging an APK takes the protocol's Android libraries, and no step here packages one.
   compose-inbox:
-    # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
+    # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -114,7 +114,7 @@ jobs:
           test -n "$versions"
           test "$(printf '%s\n' "$versions" | wc -l)" -eq 1
           printf 'version=%s\n' "$versions" >> "$GITHUB_OUTPUT"
-      # Under GRADLE_USER_HOME, whose path is the same on the hosted runners and on freccia: a cache is found only by the same path (runner.temp is not).
+      # Under GRADLE_USER_HOME, a cache is found only by the same path (runner.temp is not).
       - name: Cache the Robolectric runtime
         id: robolectric-cache
         uses: ./.github/actions/cache-on-main
@@ -196,6 +196,13 @@ jobs:
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebugAndroidTest --console=plain
+      # The same for the mutation testing of the Kotlin client (mutation-kotlin.yml), which restores this entry and does not save one of its own: PIT's command line and what it needs
+      # are a configuration no other job resolves, so a pull request fetched them from Maven Central on every run and a 429 reddened it (agency#3840). The class it is given names
+      # nothing, so that no mutant is made and the call only resolves and downloads.
+      - name: Fetch what the mutation testing needs, for the cache that main saves
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android :client:pitest "-PpitestClasses=agency.android.client.NoClassOfThisName" --console=plain
       - name: Keep test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -211,7 +218,7 @@ jobs:
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**
 
   compose-previews:
-    # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
+    # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

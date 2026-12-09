@@ -112,15 +112,33 @@ describe('the plugins row of the settings', () => {
     expect(screen.getByRole('button', { name: /^Plugins/ })).toHaveTextContent('0 on')
   })
 
-  it('leaves out a plugin it cannot read and counts what it shows, and never puts a value the answer should not hold on screen', async () => {
+  it('never puts a value the answer should not hold on screen', async () => {
     const [uptime, deps] = SAMPLE.plugins
     const poisoned = { ...deps, isOn: true, token: 'sk-test-1234', keys: [{ name: 'Repository token', isSet: true, value: 'sk-test-1234' }] }
-    renderApp({ path: '/settings?item=plugins', node: createTestNode({ plugins: [uptime, { id: 'broken', reads: 'no label' }, { ...uptime, id: 'odd', isOn: 'yes' }, poisoned] }), enrolled: true })
+    renderApp({ path: '/settings?item=plugins', node: createTestNode({ plugins: [uptime, poisoned] }), enrolled: true })
     await waitFor(() => expect(section('On')).toHaveTextContent('Dependency alerts'))
-    expect(screen.queryByText(/no label/)).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /^Turn (on|off) / })).toHaveLength(2)
     expect(screen.getByRole('button', { name: /^Plugins/ })).toHaveTextContent('2 on')
     expect(document.body.textContent).not.toContain('sk-test-1234')
+  })
+
+  it('fails the whole list when one plugin cannot be read: the readable ones are not shown as the node’s list, no count is given, and reading again shows the whole list', async () => {
+    const user = userEvent.setup()
+    const [uptime, deps] = SAMPLE.plugins
+    const node = createTestNode({ plugins: 'sample' })
+    let isBroken = true
+    const unreadable = new Response(JSON.stringify({ plugins: [uptime, { id: 'broken', reads: 'no label' }, deps] }), { status: 200, headers: { 'content-type': 'application/json' } })
+    const { client } = counted(node, (path) => (isBroken && path === '/api/plugins' ? unreadable.clone() : undefined))
+    renderApp({ path: '/settings?item=plugins', node, client, enrolled: true })
+    const failed = await screen.findByRole('alert', {}, { timeout: 10_000 })
+    expect(failed).toHaveTextContent('Could not be read.')
+    expect(screen.queryByRole('button', { name: /^Turn (on|off) / })).not.toBeInTheDocument()
+    expect(screen.queryByText('Uptime')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Plugins/ })).toHaveTextContent('Could not be read')
+    expect(screen.getByRole('button', { name: /^Plugins/ })).not.toHaveTextContent(/\d+ on/)
+    isBroken = false
+    await user.click(within(failed).getByRole('button', { name: 'Read again' }))
+    await waitFor(() => expect(section('On')).toHaveTextContent('Uptime'))
+    expect(section('Can be turned on')).toHaveTextContent('Dependency alerts')
   })
 
   it('turns a plugin on: the node’s answer moves it to the plugins that are on, and the count follows', async () => {

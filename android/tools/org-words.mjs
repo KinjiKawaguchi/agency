@@ -25,6 +25,15 @@ for (const language of ['en', 'ja']) {
   const { funding } = await import(new URL(`../../web/src/i18n/${language}/funding.ts`, import.meta.url))
   const { costs } = await import(new URL(`../../web/src/i18n/${language}/costs.ts`, import.meta.url))
   const { unitPerson: person } = await import(new URL(`../../web/src/i18n/${language}/unitPerson.ts`, import.meta.url))
+  const { unitPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/unitPlugins.ts`, import.meta.url))
+  // The line of the rules a panel keeps is the web's own function of a list of labels: its text before the first, between two, and after the last, found with marks and checked on lists of one and three.
+  const [first, second] = ['\u0001', '\u0002']
+  const rulesLine = plugins.panel.rules([first, second])
+  const rulesPrefix = rulesLine.slice(0, rulesLine.indexOf(first))
+  const rulesSeparator = rulesLine.slice(rulesLine.indexOf(first) + 1, rulesLine.indexOf(second))
+  const rulesSuffix = rulesLine.slice(rulesLine.indexOf(second) + 1)
+  assert.equal(plugins.panel.rules(['x']), `${rulesPrefix}x${rulesSuffix}`)
+  assert.equal(plugins.panel.rules(['x', 'y', 'z']), `${rulesPrefix}x${rulesSeparator}y${rulesSeparator}z${rulesSuffix}`)
   // A word with a count is given twice, for 1 (`.one`) and for any other count (`.many`), as `moreAbove` is: the app picks by the count.
   const counted = (key, word) => ({ [`${key}.one`]: word(1), [`${key}.many`]: word('{count}') })
   const expected = {
@@ -49,6 +58,23 @@ for (const language of ['en', 'ja']) {
     'funding.reachesThreshold': funding.reachesThreshold('{percent}', '{time}'), 'funding.expected': funding.expected('{percent}'),
     'funding.over': funding.over('{percent}'), 'funding.resets': funding.resets('{when}'), 'funding.resetsIn': funding.resetsIn('{when}', '{left}'),
     'funding.same': funding.same('{source}', '{node}'),
+    ...Object.fromEntries(['add', 'title', 'submit', 'cancel', 'failed', 'detach', 'detachFailed'].map(key => [`plugins.attach.${key}`, plugins.attach[key]])),
+    'plugins.attach.scope': plugins.attach.scope('{unit}'), 'plugins.attach.taken': plugins.attach.taken('{name}'),
+    ...Object.fromEntries(['open', 'title', 'interval', 'mark', 'save', 'failed'].map(key => [`plugins.settings.${key}`, plugins.settings[key]])),
+    ...Object.fromEntries(['alreadyAttached', 'changed', 'notKnown', 'notRead'].map(key => [`plugins.write.${key}`, plugins.write[key]])),
+    'app.write.unreachable': app.unreachable, 'app.write.couldNotAnswer': app.couldNotAnswer, 'app.write.forbidden': app.writeForbidden, 'app.write.gone': app.writeGone,
+    'app.write.tooLarge': app.writeTooLarge, 'app.write.busy': app.writeBusy, 'app.write.notAccepted': app.writeNotAccepted, 'app.write.refused': app.writeRefused('{reason}'),
+    'app.write.failure': app.writeFailure('{head}', '{tail}'), 'app.write.signInExpired': app.signInExpired.message,
+    ...Object.fromEntries(['title', 'scope', 'noLimit'].map(key => [`plugins.rules.${key}`, plugins.rules[key]])),
+    ...Object.fromEntries(['kept', 'broken', 'off', 'unknown'].map(key => [`plugins.rules.states.${key}`, plugins.rules.states[key]])),
+    'plugins.rules.now': plugins.rules.now('{value}'), 'plugins.rules.limit': plugins.rules.limit('{value}'),
+    'plugins.rules.beyond.label': plugins.rules.beyond.label, 'plugins.rules.beyond.separator': plugins.rules.beyond.separator,
+    ...counted('plugins.rules.beyond.count', count => plugins.rules.beyond.count(count)),
+    ...Object.fromEntries(['count', 'percent', 'seconds', 'ratio'].map(key => [`plugins.rules.value.${key}`, plugins.rules.value[key]('{value}')])),
+    'plugins.mark.title': plugins.mark.title, 'plugins.mark.label': plugins.mark.label,
+    'plugins.kind': plugins.panel.kind, 'plugins.unread': plugins.panel.unread, 'plugins.from': plugins.from('{unit}'),
+    'plugins.rules.prefix': rulesPrefix, 'plugins.rules.separator': rulesSeparator, 'plugins.rules.suffix': rulesSuffix,
+    ...Object.fromEntries(['seconds', 'minutes', 'hours', 'days'].flatMap(unit => Object.entries(counted(`plugins.every.${unit}`, count => plugins.panel.every[unit](count))))),
     'person.back': person.back('{unit}'), 'person.notFound.title': person.notFound.title, 'person.notFound.text': person.notFound.text,
     'person.kinds.agent': person.kinds.agent, 'person.kinds.person': person.kinds.person,
     ...Object.fromEntries(['title', 'decides', 'signs', 'reads', 'orgChanges', 'none', 'holdsNoKey', 'ownTeam', 'addressedToThem', 'rootKeyHere']
@@ -60,6 +86,11 @@ for (const language of ['en', 'ja']) {
     'person.recent.unread': person.recent.unread(['{teams}']),
     ...Object.fromEntries(['title', 'empty', 'noProject', 'unnamed', 'unnamedMember'].map(key => [`person.held.${key}`, person.held[key]])),
     'person.held.unread': person.held.unread(['{teams}']),
+    ...Object.fromEntries(['title', 'none'].map(key => [`person.waiting.${key}`, person.now.waiting[key]])),
+    ...counted('person.waiting.some', count => person.now.waiting.some(count, ['{teams}'])),
+    'person.waiting.team': person.now.waiting.team('{team}', '{count}'),
+    'person.waiting.partial': person.now.waiting.partial(['{teams}']),
+    'person.waiting.teamsUnread': person.now.waiting.teamsUnread(['{teams}']),
     ...counted('person.held.backlog', count => person.held.backlog(count, '{team}')),
     'costs.kind.subscription': costs.kinds.subscription, 'costs.kind.apiKey': costs.kinds.apiKey,
     'costs.window.sevenDay': costs.windows.sevenDay, 'costs.window.fiveHour': costs.windows.fiveHour,

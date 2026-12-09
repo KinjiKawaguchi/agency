@@ -132,6 +132,8 @@ public final class ShellRouter {
             openSettings(row: .devices)
         case .decision, .recovery, .root, .teamNode, .unit, .inbox:
             tab = .desk
+        case .rule(let org, let unit):
+            openUnit(org: org, unit: unit)
         case .reply(let org, let team, let talkWith):
             openTalk(conversation: ConversationRoute(org: org, team: team, talkWith: talkWith))
         case .replies:

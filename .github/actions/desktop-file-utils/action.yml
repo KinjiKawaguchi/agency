@@ -1,7 +1,6 @@
 name: Have desktop-file-validate
 description: >-
-  The desktop packaging tests call desktop-file-validate. A hosted runner installs the package; the image of the self-hosted runners has it, and a job there has no root,
-  so it only checks that the command is found.
+  The desktop packaging tests call desktop-file-validate. A hosted runner installs the package, and a step after it checks that the command is found.
 
 runs:
   using: composite

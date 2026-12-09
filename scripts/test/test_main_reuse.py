@@ -334,7 +334,7 @@ class TheWorkflows(unittest.TestCase):
     def test_main_takes_the_night_input_and_a_run_that_is_not_a_push_leaves_nothing_out(self) -> None:
         on = self.MAIN.get(True) or self.MAIN.get('on')
         self.assertEqual(on['workflow_dispatch']['inputs']['night']['type'], 'boolean')
-        self.assertNotIn('schedule', on, 'a clock of its own would reach the lab runners (docs/ci-runners.md): the start is main-full-start.yml')
+        self.assertNotIn('schedule', on, 'main.yml has no clock of its own: the night run is started by main-full-start.yml')
 
     def test_the_issue_job_runs_only_for_the_night_and_waits_for_every_area(self) -> None:
         job = self.MAIN['jobs']['night-red']

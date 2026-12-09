@@ -56,6 +56,116 @@ class HostShellTest {
             compose.onNodeWithText("Settings").assertDoesNotExist()
         }
     }
+    @Test fun aNodeThatSaysItsVersionHasItsRowInTheSettingsAndTheVersionIsReadWhenTheRowIsOpened() {
+        var asked = 0
+        val fake = FakeNode()
+        val node = object : HomeNode by fake, NodeFactsHomeNode {
+            override fun nodeVersion(): String { asked++; return "0.8.0" }
+        }
+        open(node)
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Home node").assertExists()
+        assertEquals(0, asked)
+        compose.onNodeWithText("Home node").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("0.8.0").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, asked)
+        compose.onNodeWithText("127.0.0.1:4700").assertExists()
+    }
+    @Test fun anOwnerHasThePeopleRowInTheSettingsWithTheirCountAndTheOpenRowShowsThem() {
+        val asked = mutableListOf<String>()
+        val node = object : HomeNode by FakeNode(), OrganizationHomeNode {
+            override val organizationSession = MutableStateFlow<Any>(Any())
+            override fun organizations(): Organizations = object : Organizations {
+                override val account = "alice"
+                override val isGuest = false
+                override val organizations = listOf(OrganizationRef("acme", "Acme"))
+                override val members = agency.android.client.organization.members.OrgMembersSource { org ->
+                    asked += org
+                    val member = { id: String, label: String -> agency.android.client.organization.members.OrgMember(id, label,
+                        agency.android.client.organization.members.MemberRole.MEMBER, null, false, null, emptyList()) }
+                    agency.android.client.organization.members.MembersRead.Ready(agency.android.client.organization.members.OrgPeople(org,
+                        listOf(member("alice", "Alice"), member("bob", "Bob")), emptyList(), emptyList()))
+                }
+                override fun chart(org: String): ChartRead = ChartRead.Unsupported
+            }
+        }
+        open(node)
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("2 people").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("acme"), asked)
+        compose.onNodeWithText("Members").performClick()
+        compose.onNodeWithText("Alice").assertExists()
+        compose.onNodeWithText("Bob").assertExists()
+    }
+    @Test fun aMemberHasTheDevicesRowWithTheirCountAndAGuestHasNone() {
+        val fake = FakeNode()
+        fake.devices = agency.android.client.pairing.DeviceList(listOf(
+            agency.android.client.pairing.OrgDevices("acme", listOf(agency.android.client.pairing.Device("d1", "k1", "Phone"), agency.android.client.pairing.Device("d2", "k2", "Laptop"))),
+            agency.android.client.pairing.OrgDevices("globex", listOf(agency.android.client.pairing.Device("d1", "k1", "Phone")))), emptyList())
+        open(fake)
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Browsers and apps that sign").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Browsers and apps that sign").performClick()
+        compose.onNodeWithText("Phone").assertExists()
+        compose.onNodeWithText("Laptop").assertExists()
+        compose.onNodeWithText("k1").assertDoesNotExist()
+    }
+    @Test fun aMemberOfANodeThatSaysWhereItSendsNoticesHasTheRowWithTheCountAndAGuestHasNone() {
+        val places = agency.android.client.notices.DestinationList(listOf(
+            agency.android.client.notices.Destination(agency.android.client.notices.DestinationKind.BROWSER, "b1", "Chrome (MacBook)", java.time.Instant.now().minusSeconds(7200)),
+            agency.android.client.notices.Destination(agency.android.client.notices.DestinationKind.APP, "a1", "Pixel", java.time.Instant.now().minusSeconds(86_400))))
+        val member = object : HomeNode by FakeNode(), DestinationsHomeNode { override fun destinations() = places }
+        open(member)
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Where notices are sent").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Where notices are sent").performClick()
+        compose.onNodeWithText("Chrome (MacBook)").assertExists()
+        compose.onNodeWithText("Pixel").assertExists()
+    }
+    @Test fun aGuestHasNoNoticesRowEvenOnANodeThatSaysWhereItSendsThem() {
+        val fake = FakeNode()
+        fake.snapshot = agency.android.client.inbox.InboxSnapshot(
+            agency.android.client.inbox.Me(agency.android.client.inbox.Account("alice", "Alice"), emptyList(), emptyList(), true), emptyList())
+        var asked = 0
+        val node = object : HomeNode by fake, DestinationsHomeNode { override fun destinations(): agency.android.client.notices.DestinationList { asked++; return agency.android.client.notices.DestinationList(emptyList()) } }
+        open(node)
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+        compose.onNodeWithText("Where notices are sent").assertDoesNotExist()
+        assertEquals(0, asked)
+    }
+    @Test fun aNodeThatCannotSayWhereItSendsNoticesHasNoNoticesRow() {
+        open(FakeNode())
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Where notices are sent").assertDoesNotExist()
+    }
+    @Test fun aGuestHasNoDevicesRow() {
+        val fake = FakeNode()
+        fake.snapshot = agency.android.client.inbox.InboxSnapshot(
+            agency.android.client.inbox.Me(agency.android.client.inbox.Account("alice", "Alice"), emptyList(), emptyList(), true), emptyList())
+        open(fake)
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+        compose.onNodeWithText("Browsers and apps that sign").assertDoesNotExist()
+    }
+    @Test fun aGuestHasNoNodeRowEvenOnANodeThatCanSayItsVersion() {
+        val fake = FakeNode()
+        fake.snapshot = agency.android.client.inbox.InboxSnapshot(
+            agency.android.client.inbox.Me(agency.android.client.inbox.Account("alice", "Alice"), emptyList(), emptyList(), true), emptyList())
+        val node = object : HomeNode by fake, NodeFactsHomeNode { override fun nodeVersion() = "0.8.0" }
+        open(node)
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+        compose.onNodeWithText("Home node").assertDoesNotExist()
+    }
+    @Test fun aNodeThatCannotSayItsVersionHasNoNodeRowAndTheVoiceRowStays() {
+        open(FakeNode())
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+        compose.onNodeWithText("Home node").assertDoesNotExist()
+    }
     @Test fun leavingTalkNotifiesCaptureBeforeOpeningSettings() {
         TalkTestNode().use { server ->
             val fake = FakeNode()

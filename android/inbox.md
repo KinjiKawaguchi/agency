@@ -232,6 +232,65 @@ as the composer, check the current service package before recording consent and
 never create a recognizer. Home-node and sign-in actions retain their existing
 locations until their settings rows exist.
 
+The settings tab is a list of rows in groups (`SettingsScreen`): a row is one
+`SettingsRow` and one line in `HostSettings`, and a group is drawn only when it
+has a row. A row's value is a `Reading` of the text the app or the node gave: a
+whole one is drawn as text, a bar stands while it is read, and the web's "could not
+be read" stands for one that failed or is only in part; it is never a stand-in for
+an answer. A row opens under the way back, its name and the line the web says of
+it; the open row is looked up among the rows given now, so one that is gone is not
+drawn open. The voice row is the first. `VoiceSettingsPane` draws its own header
+only outside this frame (in the composer). The words are the web's
+(`settingsScreen`), read by `android/tools/settings-words.mjs`.
+
+The home node's row is for a member whose node can say its version
+(`HostState.nodeFacts`). Its value is the inbox read the host already made: only a
+whole read says "connected", a bar stands while it is read, and any other case says
+it could not be read. Opened, it names the node's host and port (the origin the app
+is paired to, without its scheme), the node's version and the same state. The version
+is read when the row is opened, once, through `AdmittedHomeNode.nodeVersion` (the lease
+and the delegate checked either side, a sign-in end ends the admission) from `/api/about`:
+text of 1 to 64 characters with no hidden character, or it is not shown. The web's
+card of push subscriptions and its card of other home nodes are not drawn: Android's
+notices have their own design, and the app's own "change node" does the switching.
+
+The row of the orgs' people is the owner's (`GET /api/orgs/{org}/members`, offered by the node's capability
+`members`); the node says who the owner is by answering 403 or 404 to anyone else, and such an org is left out of the
+reads, the count and the picker. The reads are made when the settings are shown and again when the app returns to them,
+never in the background; a sign-in end stops them for good. The row is left out until they have answered and when no org is
+readable; it stays when a read failed, so that an outage does not take it away. Its value is a count of a whole read of every
+readable org: a read that is only in part says it could not be read. The reader reads only the fields it lists (a key, an
+address, an email or a phone is never kept), checks that the answer is for the org asked, that every id has the form of an id
+and every time is a time, makes each text someone wrote printable and cuts it to 200 code points, and refuses the answer whole
+otherwise. Text is drawn plain, with no link. The changes that wait for the root key's signature are listed with the node's own words (English, as on the web), each made printable and cut like any other text.
+
+The row of the orgs' change histories is the owner's too (`GET /api/orgs/{org}/history`, the capability `history`), read and
+kept like the people row, and it has no value at its end: the node does not say which version is the latest. The first page of
+each readable org is read when the settings are shown; later pages are asked for after the last version held, never from text,
+and one that fails says so and can be asked again (it never reads as the end). The reader refuses a page whose versions are not
+consecutive from the one after the page before, a kept version without a time or a signature word it knows (`valid`,
+`invalid`, `notChecked`; any other word refuses the page, and nothing reads as valid unless the node said so), a version the
+node does not keep that carries any of a kept one's fields, `more` on an empty page, and more than 200 changes in a version. A key is
+named only beside a valid signature (a valid signature without its key refuses the page), exactly as the node gives it; a fork is drawn whatever the signature says, and an absent
+`follows` says nothing. The unit, the agent and the agent's note are not read. See #3831 for how a version signed by an agent's or
+a unit's key is told apart from the root's.
+
+The row of the browsers and apps that sign is the account's own (any member; no guest), in the security group. It reads the list
+the pairing already reads (`HomeNode.devices()`, admitted like every read of the node), when the settings are shown and again when
+the app returns to them, never in the background; a sign-in end stops the reads. Its value is how many devices the account has: the
+distinct ids over its orgs, a bar while the list is read, and the web's "could not be read" when it could not be. Opened, it lists the
+devices by their names (made printable and cut to 200 code points, plain text) and never a key. The web puts the pairing of this
+browser in the same row; Android keeps it in the inbox where it is built. No mark is drawn for which device is this one, and asking to
+remove a device is not here: the web's word for the mark is about a browser, and removing is a change that needs a way to sign it.
+
+The row of where notices are sent is the account's own too (any member; no guest), in the notices group. It reads the two lists the node keeps of its destinations
+(`GET /api/push/subscriptions`, the browsers, and `GET /api/push/tokens`, the apps; a node that answers 404 for one sends nowhere of that kind, which is an answer),
+when the settings are shown and again when the app returns to them, never in the background; a sign-in end stops the reads (the same lifecycle as the devices row:
+`rememberHomeRead`). Its value is how many places there are, from a whole read only. Opened, it lists each place by the name it registered with (made printable and cut to
+200 code points), its kind and when it registered; the endpoint, the token, the keys and the device it names are not read. The row is named by the pane's own words, not by
+the web's 「通知とウィジェット」, since Android has no widgets. A switch for each kind of notice waits for a way for this app to receive them (the node sends to APNs and to
+Web Push only), and stopping a place is its own change.
+
 The tree destination supplies no unit-page callback: names have no click action.
 Only the separate 44 dp chevron folds a row. A unit-page slice must provide its
 navigation callback together with the actual page. Paging and ancestor scrolling

@@ -9,14 +9,15 @@ use crate::node::Node;
 use crate::ports::{DeliveryError, PeerError};
 use crate::read_auth::{sign_team_read, verify_team_read_once, ReadAuth};
 use crate::routes;
+use crate::unreached::Unreached;
 use crate::unseen;
 use crate::usage::check_days;
 use agency_proto::evaluation::{
-    Evaluation, MergedCounts, OrgWithoutTeam, TeamEvaluation, TeamUnavailable,
-    WithoutTeamRepository,
+    Evaluation, MergedCounts, OrgWithoutTeam, TeamEvaluation, WithoutTeamRepository,
 };
 use agency_proto::org::TeamPlace;
 use agency_proto::participant_metrics::ParticipantMetrics;
+use agency_proto::reason::ReasonCode;
 use agency_proto::usage::DEFAULT_USAGE_DAYS;
 use agency_proto::{clock, Date, Id, Role, Timestamp};
 use std::collections::BTreeMap;
@@ -43,10 +44,7 @@ fn unavailable(
         until: period.last(),
         generated_at: generated_at(node),
         teams: vec![],
-        unavailable: vec![TeamUnavailable {
-            team: hosted.team.clone(),
-            reason,
-        }],
+        unavailable: vec![Unreached::said(reason).of_team(hosted.team.clone())],
         without_team: None,
     }
 }
@@ -126,14 +124,10 @@ pub async fn evaluate_hosted(
         true => participants_of(node, hosted, days, offset_minutes).await,
         false => None,
     };
-    let input = Input {
-        now,
-        offset: node.utc_offset(),
-        days,
-        pull_requests: &pull_requests,
-        runs: &facts.runs,
-        cost_by_day: costs.as_deref(),
-    };
+    let input = Input::new(now, node.utc_offset(), days)
+        .with_pull_requests(&pull_requests)
+        .with_runs(&facts.runs)
+        .with_cost_by_day(costs.as_deref());
     let mut team = evaluate(hosted.team.clone(), &input);
     team.without_team = without_team;
     // The time the numbers were read is the node's own time less their age, so that it is never after the
@@ -167,21 +161,25 @@ async fn remote_evaluation(
     org: &Id,
     place: &TeamPlace,
     days: u32,
-) -> std::result::Result<Evaluation, String> {
+) -> std::result::Result<Evaluation, Unreached> {
     let path = routes::evaluation(org, &place.id, days);
-    let auth = sign_team_read(node, org, place, &path).map_err(|error| error.message)?;
+    let auth =
+        sign_team_read(node, org, place, &path).map_err(|error| Unreached::said(error.message))?;
     let mut answer = node
         .peers()
         .get_evaluation(&place.node, &path, &auth)
         .await
-        .map_err(|error| match error {
-            PeerError::Status { status: 404, .. } => {
-                "the team's node does not give delivery numbers".to_owned()
-            }
-            PeerError::Status { status: 403, .. } => {
-                "the team's node does not give delivery numbers to this account".to_owned()
-            }
-            _ => "the team's node did not answer".to_owned(),
+        .map_err(|error| {
+            let reason = match error {
+                PeerError::Status { status: 404, .. } => {
+                    "the team's node does not give delivery numbers"
+                }
+                PeerError::Status { status: 403, .. } => {
+                    "the team's node does not give delivery numbers to this account"
+                }
+                _ => "the team's node did not answer",
+            };
+            Unreached::coded(reason, error.code())
         })?;
     // The org's part of what a node answers for one team is worked out here from the team's own lists, as the
     // org's answer does for every team, and not taken from the node: a node that does not give it (one of an
@@ -195,7 +193,10 @@ async fn remote_evaluation(
         .chain(answer.unavailable.iter().map(|team| team.team.clone()))
         .collect();
     if answer.check(org, days).is_err() || !names_the_team(&named) {
-        return Err("the team's node sent an answer that is not what was asked for".to_owned());
+        return Err(Unreached::coded(
+            "the team's node sent an answer that is not what was asked for",
+            ReasonCode::BadAnswer,
+        ));
     }
     Ok(answer)
 }
@@ -242,10 +243,7 @@ pub async fn org_evaluation(node: &Node, org: &Id, days: Option<u32>) -> Result<
                 answer.teams.extend(one.teams);
                 answer.unavailable.extend(one.unavailable);
             }
-            Err(reason) => answer.unavailable.push(TeamUnavailable {
-                team: place.id.clone(),
-                reason,
-            }),
+            Err(unreached) => answer.unavailable.push(unreached.of_team(place.id.clone())),
         }
     }
     answer.without_team = org_without_team(&answer.teams);
@@ -321,14 +319,11 @@ mod tests {
         let day = Date::parse("2026-11-24").unwrap();
         let evaluation = crate::delivery::evaluate(
             Id::parse(name).unwrap(),
-            &crate::delivery::Input {
-                now: clock::parse("2026-11-24T12:00:00Z").unwrap(),
-                offset: agency_proto::clock::UtcOffset::UTC,
-                days: 1,
-                pull_requests: &[],
-                runs: &[],
-                cost_by_day: None,
-            },
+            &crate::delivery::Input::new(
+                clock::parse("2026-11-24T12:00:00Z").unwrap(),
+                agency_proto::clock::UtcOffset::UTC,
+                1,
+            ),
         );
         let _ = day;
         TeamEvaluation {

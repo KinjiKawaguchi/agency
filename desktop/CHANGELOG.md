@@ -1,0 +1,53 @@
+# Changelog
+
+## 0.1.0 (2026-12-09)
+
+
+### Features
+
+* **desktop:** a decide box per opened request, kept through reads ([#3356](https://github.com/KinjiKawaguchi/agency/issues/3356)) ([1bb6e58](https://github.com/KinjiKawaguchi/agency/commit/1bb6e583f37a803c3af47a81f3bceb11a6c29f04))
+* **desktop:** a qualification run that leaves a public record ([#3772](https://github.com/KinjiKawaguchi/agency/issues/3772)) ([2e48639](https://github.com/KinjiKawaguchi/agency/commit/2e486398939f09cb27b16af9098dd15c62598892))
+* **desktop:** a throwaway signing key for the capture build ([#3443](https://github.com/KinjiKawaguchi/agency/issues/3443)) ([1b389a5](https://github.com/KinjiKawaguchi/agency/commit/1b389a5a29fa2f8e1a10e6c3686bd959705a6562))
+* **desktop:** an app frame with a rail that leads to talk ([#3636](https://github.com/KinjiKawaguchi/agency/issues/3636)) ([2fbb56a](https://github.com/KinjiKawaguchi/agency/commit/2fbb56a7488ffffac54d21ea047028c4f104ef9a))
+* **desktop:** find a node's last signed-in account in the store ([#3275](https://github.com/KinjiKawaguchi/agency/issues/3275)) ([d34bb89](https://github.com/KinjiKawaguchi/agency/commit/d34bb89a1ad281ec40216b076ad4a2ae7517f11f))
+* **desktop:** keep the sign-in token in the platform's credential store ([#3253](https://github.com/KinjiKawaguchi/agency/issues/3253)) ([d625313](https://github.com/KinjiKawaguchi/agency/commit/d6253133e75338eac5cfc3cf6ae79f7065b8ae00))
+* **desktop:** keep the talk state: access, list filters, read mark, custody note ([#3604](https://github.com/KinjiKawaguchi/agency/issues/3604)) ([5115f53](https://github.com/KinjiKawaguchi/agency/commit/5115f53b98d933917d39dde36fe9936a1e2aebe9))
+* **desktop:** let the person cancel a sign-in that waits for the browser ([#3300](https://github.com/KinjiKawaguchi/agency/issues/3300)) ([4b5463a](https://github.com/KinjiKawaguchi/agency/commit/4b5463ad0f49ee8c2be92abd95365e5899a71fab))
+* **desktop:** let the person stop the confirmation and bring it back ([#3486](https://github.com/KinjiKawaguchi/agency/issues/3486)) ([bcadc96](https://github.com/KinjiKawaguchi/agency/commit/bcadc96b21973df129069fd2c1b337ee3ecbd0d8))
+* **desktop:** open a conversation from the talk list and read it ([#3691](https://github.com/KinjiKawaguchi/agency/issues/3691)) ([dee39a1](https://github.com/KinjiKawaguchi/agency/commit/dee39a186afe5842ddf3eb35127990d6dfe14429))
+* **desktop:** post a message and a read mark, telling answers apart ([#3710](https://github.com/KinjiKawaguchi/agency/issues/3710)) ([1c28afa](https://github.com/KinjiKawaguchi/agency/commit/1c28afaeca4c73e8e300cc57226ac2c8978e19af))
+* **desktop:** qualify a device key and scope its reference ([#3551](https://github.com/KinjiKawaguchi/agency/issues/3551)) ([049e4a8](https://github.com/KinjiKawaguchi/agency/commit/049e4a8b066cc68e33b855ce47c7bcf95edb1ade))
+* **desktop:** read the talk list and a conversation ([#3600](https://github.com/KinjiKawaguchi/agency/issues/3600)) ([05a99a4](https://github.com/KinjiKawaguchi/agency/commit/05a99a49ed7ae36cca54596805c1b830fcbe46b8))
+* **desktop:** redeem the sign-in code and keep its token ([#3241](https://github.com/KinjiKawaguchi/agency/issues/3241)) ([f6e4fd8](https://github.com/KinjiKawaguchi/agency/commit/f6e4fd8da577865751eaa57f2b43cb1f10217a0f))
+* **desktop:** say why there is no box where no key can sign ([#3367](https://github.com/KinjiKawaguchi/agency/issues/3367)) ([7bba821](https://github.com/KinjiKawaguchi/agency/commit/7bba821b39b0c4a6ee0faa0576ffc860cff6985c))
+* **desktop:** sign in from the app and read the inbox with the token ([#3311](https://github.com/KinjiKawaguchi/agency/issues/3311)) ([d1edba8](https://github.com/KinjiKawaguchi/agency/commit/d1edba81f7d18d758dcfc339eb397f18f9235b29))
+* **desktop:** the bar that keeps deciding in reach, and its sheet ([#3416](https://github.com/KinjiKawaguchi/agency/issues/3416)) ([3b0b390](https://github.com/KinjiKawaguchi/agency/commit/3b0b3907e758dbed7f10152c1942d82219995001))
+* **desktop:** the box's last two words from the web, and every web file readable ([#3373](https://github.com/KinjiKawaguchi/agency/issues/3373)) ([deb5136](https://github.com/KinjiKawaguchi/agency/commit/deb51366ff1f3ff6ce210e62845872f9c2b1e359))
+* **desktop:** the composer's words, the web's and the app's own ([#3712](https://github.com/KinjiKawaguchi/agency/issues/3712)) ([a0f7923](https://github.com/KinjiKawaguchi/agency/commit/a0f7923646d9ef8fbd2ea32d4cc7c7d6ba1a53a5))
+* **desktop:** the decide box, with its options, note and keys ([#3385](https://github.com/KinjiKawaguchi/agency/issues/3385)) ([87acc69](https://github.com/KinjiKawaguchi/agency/commit/87acc693df435cbfc4fec83477bdfef32d560730))
+* **desktop:** the decide box's words, the web's and the app's own ([#3346](https://github.com/KinjiKawaguchi/agency/issues/3346)) ([7d7d9e1](https://github.com/KinjiKawaguchi/agency/commit/7d7d9e1e5955cb7ee66c79ca6e196f39c85dbfdc))
+* **desktop:** the decide confirmation and the 1400px column ([#3421](https://github.com/KinjiKawaguchi/agency/issues/3421)) ([0381b91](https://github.com/KinjiKawaguchi/agency/commit/0381b91712092e4c655a24726217de3170baf0a1))
+* **desktop:** the model of a conversation's thread, its message lines and refusals ([#3680](https://github.com/KinjiKawaguchi/agency/issues/3680)) ([61e5ac2](https://github.com/KinjiKawaguchi/agency/commit/61e5ac267402bd521d217b8e657029e6a0c9c1e8))
+* **desktop:** the send takes the client's answers, ages its signature ([#3727](https://github.com/KinjiKawaguchi/agency/issues/3727)) ([f5bd095](https://github.com/KinjiKawaguchi/agency/commit/f5bd095265606bb9c904dd2ff46ca99a37c4972e))
+* **desktop:** the signed message to an agent, made and completed once ([#3704](https://github.com/KinjiKawaguchi/agency/issues/3704)) ([55d2d55](https://github.com/KinjiKawaguchi/agency/commit/55d2d558fdeac5a05504aa57cf9468645dfd5c97))
+* **desktop:** the talk list, with the agents the account may talk to ([#3663](https://github.com/KinjiKawaguchi/agency/issues/3663)) ([3ce3f40](https://github.com/KinjiKawaguchi/agency/commit/3ce3f407b72b6e3bc0056ec0fa1d8b92a1c91dea))
+* **desktop:** the talk words, generated from the web's ([#3612](https://github.com/KinjiKawaguchi/agency/issues/3612)) ([b6ba1b6](https://github.com/KinjiKawaguchi/agency/commit/b6ba1b681dd19c80301e9b507f9cdda7a50df6ed))
+* **desktop:** the text of a message and one send as plain functions ([#3698](https://github.com/KinjiKawaguchi/agency/issues/3698)) ([4b0f130](https://github.com/KinjiKawaguchi/agency/commit/4b0f130feb7c3504581dd145521e22c840a881cd))
+* **desktop:** the Windows key provider, for the qualification run ([#3791](https://github.com/KinjiKawaguchi/agency/issues/3791)) ([ff81378](https://github.com/KinjiKawaguchi/agency/commit/ff813784a54bc6f6dae5eaf172e95c8ad66b736b))
+* **desktop:** title a rename that waits for the root key ([#3424](https://github.com/KinjiKawaguchi/agency/issues/3424)) ([5f4dcda](https://github.com/KinjiKawaguchi/agency/commit/5f4dcdad44f260e3fdcb95f897ea217ba2a58e73))
+* **desktop:** word the sign-in screen's states and map errors to them ([#3260](https://github.com/KinjiKawaguchi/agency/issues/3260)) ([2b0d6a1](https://github.com/KinjiKawaguchi/agency/commit/2b0d6a1cf5dbad7a11b9ce5ea3da7f206d05a0ef))
+* **desktop:** write to an agent under its conversation ([#3739](https://github.com/KinjiKawaguchi/agency/issues/3739)) ([ee8a52e](https://github.com/KinjiKawaguchi/agency/commit/ee8a52e9d87ea84b646a94553c4ddde010df044b))
+
+
+### Bug fixes
+
+* **ci:** run each desktop mutant from its own target, in more legs ([#3420](https://github.com/KinjiKawaguchi/agency/issues/3420)) ([4ed172c](https://github.com/KinjiKawaguchi/agency/commit/4ed172c3d5cc3c517b67be4b0fd5fe4ec66b3fef))
+* **desktop:** a read mark that failed is not sent at every start ([#3627](https://github.com/KinjiKawaguchi/agency/issues/3627)) ([2559cc1](https://github.com/KinjiKawaguchi/agency/commit/2559cc1c6a3cbe0ae0e923deac75d0a7ace47fc2))
+* **desktop:** let the settings note take the width beside its switch ([#3528](https://github.com/KinjiKawaguchi/agency/issues/3528)) ([9008444](https://github.com/KinjiKawaguchi/agency/commit/9008444b42937201107ef99a4b0e68907dae6735))
+* **desktop:** wrap Japanese text by the line rules ([#3361](https://github.com/KinjiKawaguchi/agency/issues/3361)) ([3bdf755](https://github.com/KinjiKawaguchi/agency/commit/3bdf75591a4f127032a9fe8ad45094caee489fc5))
+* **web:** the off note says a changed explanation is confirmed anyway ([#3511](https://github.com/KinjiKawaguchi/agency/issues/3511)) ([9709dc7](https://github.com/KinjiKawaguchi/agency/commit/9709dc73c175166b7f4abdf5ee44afd22c1664ed))
+
+
+### Documentation
+
+* name the files of the jobs that comments place in ci.yml ([#3290](https://github.com/KinjiKawaguchi/agency/issues/3290)) ([016f4a2](https://github.com/KinjiKawaguchi/agency/commit/016f4a227b4f1d321d7a0d1f94d8edbd2d42d019))

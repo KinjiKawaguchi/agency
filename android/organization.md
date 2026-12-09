@@ -273,5 +273,66 @@ tickets there is no section at all; until the tickets and the team are read ther
 that could not be read, or whose board the tickets lack, is not said to hold nothing. The page knows one team of the member (`ChartMember.team`), so
 what the web shows for a member named in several teams is the one team's here.
 
-Not here yet: the moves of those tasks and the pull requests of the member in the recent activity, what waits for the viewer's answer on the
-viewer's own page, and a row of a member in the tree.
+The viewer's own page also says what waits for their answer (the web's `WaitingOnYou`, 「あなた宛てのリクエスト」): `UnitStates.waiting` reads a
+team's view, the same route as `agents`, and counts the requests the node lists as the viewer's to decide (`mine`) whose turn is the viewer's, the set the
+inbox lists. The page asks each team of the org that has a node once when it opens and every 30 seconds while it is shown (four at a time, none in
+the background), and says the count by team. A team that could not be read is named and what was read is said by team, never as a total; none is
+said only once every team has answered. The view of the member's own team is also read by the state of the member (every 10 seconds); sharing one read of a
+team's view across the pages is #3746. There is no link to the inbox yet: the shell gives the organization screen no way to open it.
+
+Not here yet: the moves of those tasks and the pull requests of the member in the recent activity, the request that holds a member up on another
+member's page, and a row of a member in the tree.
+
+## Plugin reads and panels
+
+`UnitPageReads.plugins` reads `GET /api/orgs/{org}/units/{unit}/plugins?lang=` through the admission, as the other owner-only reads. `lang` is `ja` or `en` (what the screen
+speaks): a plugin built into the node words its parts for it, and any other word is refused before the network. A viewer who is not the owner (403) ends the asks for that
+org for the session; a 404 (a node without plugins, or a unit its definition does not have) is the answer for that unit only; both hide the panels. A guest, or an org
+the account does not list, is not asked.
+
+The reader keeps what a screen draws and checks the rest: the org and unit are the ones asked, a plugin and a rule appear once, every text a plugin wrote is made printable,
+and a state word this client does not know is a panel that cannot be read and a rule that is not known, never the good one. Only a current answer's parts are kept (the
+same catalog as an explanation, at most 20 and 30,000 characters, without `mock`); parts that do not parse make that panel one that cannot be read and leave the
+others. A text's `tone` and the `tones` of a table's cells are read for these parts only.
+
+The 状態 tab draws, under the agents and the flow, one panel for each plugin, nearest attachment first: its name, 「プラグイン」, what it reads and how often, and for one
+attached above the unit where it is attached; the rules it keeps in one line; and its body (the parts of a current answer, drawn as text with no link, `warn` amber and bold
+and `good` green; a bar while the first read has not ended; "cannot be read" for any other state, a last good answer included). Nothing is drawn while the read is asked or for
+a viewer who has none, as on the web; a read that failed says it cannot be read, and an answer that cannot be refreshed is replaced by that. The page asks when the tab is
+shown and every 30 seconds while it is (the web's query polls every 30 seconds, `POLL_MS`), never in the background, and not again once the node says the sign-in
+ended.
+
+Not here yet: the plugin's own typed settings, the rules on the 目標 tab and the mark in the tree.
+
+### Adding, setting and detaching a plugin
+
+The owner has 「＋ プラグインを足す」 under the panels (the plugins the node lists that are on and need no typed setting, `GET /api/plugins`; one attached to the unit already cannot be
+chosen), and on a panel attached to the unit itself 「設定」 (how often it is read, one hour or one day or the current value, and whether a broken rule marks the unit in the tree) and
+「外す」. A panel attached above, and one whose attachment the node did not give back whole (`onBroken`, `limits` and `settings`), has neither.
+
+These are the first PUT and DELETE of the Android client: `PUT|DELETE /api/orgs/{org}/units/{unit}/plugins/{plugin}`, plain writes of the account session (the write token of
+`/api/session`, asked for again once for the node's own refusal of a stale one, and for no other 403), not signed envelopes. The transport sends a PUT or a DELETE to that one path
+form only (three ids that are path parts, no query, no extra segment, no escape), a PUT with a body and a DELETE with none, to the admitted origin, and follows no redirect: a 3xx is the
+sign-in ending. A PUT attaches again, so what it does not send goes back to its default: an add sends `{}` and only for a plugin that is not attached to the unit, by the panels shown, by
+the panels read again just before sending and by the node's list; a save sends the interval and the mark with the rest of the attachment exactly as the panel gave it, and only if a read
+just before sending still has all of that as the sheet was opened on it. A write is one at a time, and a write whose answer did not come (a cut connection, a timeout, an admission that
+changed while it was out, a 5xx, a DELETE answered by anything but 204) is said to be not known, never failed and never done, and the panels are read again at once. A failure says the
+screen's sentence and then, in the web's words, what the node answered; the node's reason is quoted with its quotation marks taken out and cut at 200 characters.
+
+## Rules to keep and the mark in the tree
+
+The 目標 tab, under the unit's targets, has 「守る決まり」: the rules of the unit's plugin panels (the nearest attachment first, each plugin's rules as it lists them), each with its label,
+its plugin, where the plugin is attached when that is above the unit, the figures the node gave (「いま」 for the measure, 「上限」 for the limit, and that there is no limit for a rule that is
+off), where it stands as the node says (kept, not kept, no limit set, not read: a word this client does not know is not read, never kept), and for a broken rule the first names that break it
+with how many there are in all. The page reads the same panels as the 状態 tab (when either tab is shown, every 30 seconds, never in the background); nothing is drawn while they are asked, for a
+viewer who has none or when the read failed. A figure is the node's decimal text in its unit and is never turned into another number, except that a span of 60 seconds or more is written in the unit
+that reads best. A rule whose figures are not decimals, or whose names are more than ten or more than the count says, makes its panel one that cannot be read; the names are printable. A rule that is
+not kept has a thin amber rule at its left and its word, so that it is not told by colour alone. What a save of a plugin's attachment sends back is the panel's `limits` (the owner's own caps) and never a
+rule's `limit` (the one in force, a plugin's default included).
+
+The org tree has an amber 「!」 beside a unit that has a rule that is not kept when the node says to mark it: `GET /api/orgs/{org}/plugins` (`UnitPageReads.marks`, through the admission, the owner's
+alone), whose `marked` is the one thing that marks a unit: a count of broken rules marks nothing, and any word of `marked` but `true` is not a mark. The tree reads each org when it is shown and every 30
+seconds while it is (never in the background). Marks are kept for the org they were read for, so the same unit id in another org is another unit; a later failure, refusal or end of the sign-in clears the
+marks (an old 「!」 is never left as the current state); a refusal (403, 404) stops that org only and the end of the sign-in stops every org for good; an answer with more than 100 attachments is not an
+answer and none of it marks a unit; and what is read under a source that was replaced is never shown. Nothing opens from the mark.
+

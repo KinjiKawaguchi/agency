@@ -3,6 +3,8 @@ package agency.android.organization.state
 import agency.android.client.organization.OrganizationChart
 import agency.android.client.organization.state.*
 import agency.android.organization.OrganizationWords
+import agency.android.organization.plugins.PluginPanels
+import agency.android.organization.plugins.PluginsReading
 import agency.android.client.text.shownLabel
 import agency.android.inbox.R
 import agency.android.talk.AgentMark
@@ -26,7 +28,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun UnitStatePanel(chart: OrganizationChart, unit: String,
     agents: Map<String, UnitRead<List<AgentState>>>, flows: Map<String, FlowReading>, links: UnitTalkLinks? = null,
-    onOpenMember: ((String) -> Unit)? = null) {
+    plugins: PluginsReading? = null, pluginControls: agency.android.organization.plugins.PluginControls? = null, onOpenMember: ((String) -> Unit)? = null) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -46,6 +48,7 @@ internal fun UnitStatePanel(chart: OrganizationChart, unit: String,
                 Column { UnitFlow(chart, unit, flows, words) }
             }
         }
+        if (plugins != null) PluginPanels(chart, unit, plugins, words, pluginControls)
     }
 }
 

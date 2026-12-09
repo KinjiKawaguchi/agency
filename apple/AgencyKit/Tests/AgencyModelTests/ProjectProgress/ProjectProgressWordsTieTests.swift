@@ -14,7 +14,7 @@ struct ProjectProgressWordsTieTests {
             ("what", [], W.what), ("label", [], W.label), ("projects", ["12"], W.projects("12")),
             ("windows.lastHour", [], W.Windows.lastHour), ("windows.between", ["1", "3"], W.Windows.between("1", "3")),
             ("picked", ["1〜3 時間前", "7", "2"], W.picked("1〜3 時間前", "7", "2")), ("pickedStalled", ["2", "3"], W.pickedStalled("2", "3")),
-            ("clear", [], W.clear), ("rampFrom", ["24"], W.rampFrom("24")), ("rampTo", [], W.rampTo), ("lastMove", ["5分"], W.lastMove("5分")),
+            ("clear", [], W.clear), ("open", ["Forms"], W.open("Forms")), ("rampFrom", ["24"], W.rampFrom("24")), ("rampTo", [], W.rampTo), ("lastMove", ["5分"], W.lastMove("5分")),
             ("noMove", ["24"], W.noMove("24")), ("stalled", ["3"], W.stalled("3")), ("waiting", ["2"], W.waiting("2")),
             ("bar", ["Forms", "4"], W.bar("Forms", "4")), ("segment", ["1 時間以内", "2"], W.segment("1 時間以内", "2")),
             ("failed", [], W.failed), ("reload", [], W.reload), ("teamUnread", [], W.teamUnread), ("cut", [], W.cut),

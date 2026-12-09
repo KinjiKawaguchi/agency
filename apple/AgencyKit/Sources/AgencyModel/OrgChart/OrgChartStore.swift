@@ -38,9 +38,8 @@ public final class OrgChartStore {
     @ObservationIgnored let source: any OrgChartSource
     @ObservationIgnored let retry: RetryPolicy
     @ObservationIgnored private let flight = SingleFlight()
-    /// The `org/team` keys that have been read at least once, so that a team that was read keeps its last answer until it can be read again.
-    private var memberStates: [String: MemberStates] = [:]
-    /// The last view of each team that was read, by `org/team`: what a member's page says of their presence and of the requests that hold them up.
+    /// The last view of each team that was read, by `org/team`, kept until it can be read again: what the tree draws of each member's state, and what a member's page says of their presence and
+    /// of the requests that hold them up.
     private var snapshots: [String: TeamSnapshot] = [:]
     /// The `org/team` keys whose first read is still going: a state that is not there for want of one is yet to come. A team whose read has finished, whatever it answered, is out of it for
     /// good, so that a team that cannot be read does not bring the placeholder back at every poll.
@@ -66,9 +65,11 @@ public final class OrgChartStore {
     /// The org the tree draws before the viewer chooses one: the account's first.
     public var org: OrgRef? { orgs.first }
 
-    /// What the teams of one org say its agents and people are doing, as the node joins them to the org's members. A member with no entry has no state to draw.
+    /// What the teams of one org say its agents and people are doing, as the node joins them to the org's members, and the viewer by the name their team gives them once the chart says who
+    /// the viewer is. A member with no entry has no state to draw.
     public func memberStates(of org: String) -> MemberStates {
-        memberStates.filter { $0.key.hasPrefix(org + "/") }.values.reduce(into: MemberStates()) { $0.merge($1) }
+        let viewer = chart(of: org)?.viewer
+        return snapshots(of: org).reduce(into: MemberStates()) { $0.merge(UnitMembers.states(from: [$1], viewer: viewer)) }
     }
 
     /// The views of the teams of an org that have been read, in the order of their keys.
@@ -124,11 +125,10 @@ public final class OrgChartStore {
             orgsRead = .complete(me.orgs)
             needsSignIn = false
             let keys = Set(me.orgs.flatMap { org in org.teams.map { TeamReader.key(org: org.id, team: $0.id) } })
-            memberStates = memberStates.filter { keys.contains($0.key) }
             snapshots = snapshots.filter { keys.contains($0.key) }
             statesAsked = statesAsked.intersection(keys)
             teamFailures = teamFailures.filter { keys.contains($0.key) }
-            statesPending = keys.subtracting(memberStates.keys).subtracting(statesAsked)
+            statesPending = keys.subtracting(snapshots.keys).subtracting(statesAsked)
             async let chartsRead: Void = readCharts()
             await readTeams(of: me.orgs, readBy: me.account.id)
             await chartsRead
@@ -153,7 +153,6 @@ public final class OrgChartStore {
             statesAsked.insert(key)
             switch result {
             case .success(let snapshot):
-                memberStates[key] = UnitMembers.states(from: [snapshot])
                 snapshots[key] = snapshot
             case .failure(let error):
                 teamFailures[key] = TeamFailure(error: error)

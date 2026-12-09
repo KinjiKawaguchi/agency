@@ -1,0 +1,160 @@
+package agency.android.inbox
+
+import agency.android.client.reading.Reading
+import agency.android.settings.*
+import agency.android.talk.TalkWords
+import agency.android.talk.voice.*
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.android.tools.screenshot.PreviewTest
+
+@Preview(name = "phone-light", widthDp = 390, heightDp = 560, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "phone-dark", widthDp = 390, heightDp = 560, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_YES)
+annotation class SettingsScreenPreviews
+
+private val words = SettingsWords.forLanguage("ja")
+private val talk = TalkWords.forLanguage("ja")
+
+private fun voiceRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {}) =
+    SettingsRow("voice", "声で入力", words.text("about.voice"), Reading.Complete("オン · 日本語"), detail)
+
+@Composable
+private fun Frame(content: @Composable () -> Unit) = InboxTheme {
+    Surface { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { content() } }
+}
+
+/** The list as the app lists it today: the voice row alone, under its group. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsListWithTheVoiceRow() = Frame {
+    SettingsList(listOf(SettingsSection(SettingsGroup.INPUT, listOf(voiceRow()))), words, true, {}, Modifier.widthIn(max = 460.dp))
+}
+
+/** The states a row's value can be in beside a row whose answer is known: being read, and not readable. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsListWithValuesBeingRead() = Frame {
+    SettingsList(listOf(
+        SettingsSection(SettingsGroup.CONNECTIONS, listOf(
+            SettingsRow("node", "ホームノード", null, Reading.Loading) {},
+            SettingsRow("speed", "ノードの応答速度", null, Reading.Unreadable<Nothing>(emptyList())) {},
+        )),
+        SettingsSection(SettingsGroup.INPUT, listOf(voiceRow())),
+    ), words, true, {}, Modifier.widthIn(max = 460.dp))
+}
+
+/** A row open: the way back, its name and the line it says of itself, then its own screen. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsVoiceRowOpen() = Frame {
+    val row = voiceRow {
+        VoiceSettingsPane(VoiceChoices(), VoiceAvailability.BOTH, talk, "ja", {}, {}, {}, {}, Modifier.weight(1f),
+            service = VoiceService("example.speech", "Example Speech"), showsHeader = false)
+    }
+    SettingsDetail(row, words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+private fun nodeRow(version: Reading<String, Nothing>) =
+    SettingsRow("node", "ホームノード", words.text("about.node"), Reading.Complete(words.text("values.connected"))) {
+        agency.android.settings.node.NodeFactsPane("node.example", version, Reading.Complete(words.text("values.connected")), words)
+    }
+
+/** The home node's row open: where it is, its version and whether it answers. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsNodeRowOpen() = Frame {
+    SettingsDetail(nodeRow(Reading.Complete("0.8.0")), words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+/** The same while the version is being read: a bar in its place and the other facts as they are. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsNodeRowVersionBeingRead() = Frame {
+    SettingsDetail(nodeRow(Reading.Loading), words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+private val shotNow = java.time.Instant.parse("2026-11-10T12:00:00Z")
+
+private fun membersRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    SettingsRow("members", "組織のメンバー", words.text("about.members"), Reading.Complete(words.text("values.people", "count" to 3)), detail)
+
+private fun acmePeople(): agency.android.client.organization.members.OrgPeople {
+    val phone = agency.android.client.organization.members.MemberDevice("d1", "Alice の iPhone", agency.android.client.organization.members.KeyKind.P256, java.time.Instant.parse("2026-11-10T11:55:00Z"))
+    val laptop = agency.android.client.organization.members.MemberDevice("d2", "Chrome", agency.android.client.organization.members.KeyKind.ED25519, java.time.Instant.parse("2026-11-02T09:30:00Z"))
+    val alice = agency.android.client.organization.members.OrgMember("alice", "Alice", agency.android.client.organization.members.MemberRole.MEMBER, "ops", false, null, listOf(phone, laptop))
+    val bob = agency.android.client.organization.members.OrgMember("bob", "Bob", agency.android.client.organization.members.MemberRole.ANSWERER, null, true, true, emptyList())
+    val seat = agency.android.client.organization.members.OrgParty("seat1", "経理", "ops", listOf("請求書", "支払い"), listOf("alice"))
+    val vendor = agency.android.client.organization.members.OrgParty("ext", "取引先", null, emptyList(), emptyList())
+    val waiting = agency.android.client.organization.members.HeldChange("h1", "add member dave (Dave)", java.time.Instant.parse("2026-11-10T09:00:00Z"))
+    return agency.android.client.organization.members.OrgPeople("acme", listOf(alice, bob), listOf(seat), listOf(vendor), listOf(waiting))
+}
+
+/** The org's people open: the members with their devices, the seats no one has taken and the external parties. */
+@PreviewTest @Preview(name = "phone-light", widthDp = 390, heightDp = 900, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "phone-dark", widthDp = 390, heightDp = 900, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_YES) @Composable
+fun SettingsMembersRowOpen() = Frame {
+    SettingsDetail(membersRow {
+        agency.android.settings.members.MembersPane(listOf(acmePeople()), mapOf("acme" to "Acme"), words, Modifier.weight(1f), now = { shotNow })
+    }, words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+/** The same when the read failed: it says so and offers to read again; no people, no count. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsMembersReadFailed() = Frame {
+    SettingsDetail(membersRow { SettingsReadFailed(words, {}) }, words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+private fun historyRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    SettingsRow("history", "組織の変更履歴", words.text("about.history"), null, detail)
+
+private fun acmeHistory(): agency.android.client.organization.history.HistoryPage {
+    val valid = agency.android.client.organization.history.SignatureCheck.VALID
+    val first = agency.android.client.organization.history.HistoryEntry(1, true, java.time.Instant.parse("2026-11-02T09:30:00Z"), valid, "root key ab12", true, null,
+        listOf("add member alice (Alice)", "add team app"))
+    val gap = agency.android.client.organization.history.HistoryEntry(2, false, null, null, null, null, null, emptyList())
+    val bad = agency.android.client.organization.history.HistoryEntry(3, true, java.time.Instant.parse("2026-11-09T11:55:00Z"),
+        agency.android.client.organization.history.SignatureCheck.INVALID, null, false, 1, listOf("set budget of app to 200"))
+    val unchecked = agency.android.client.organization.history.HistoryEntry(4, true, java.time.Instant.parse("2026-11-10T09:00:00Z"),
+        agency.android.client.organization.history.SignatureCheck.NOT_CHECKED, null, null, null, emptyList())
+    return agency.android.client.organization.history.HistoryPage("acme", listOf(first, gap, bad, unchecked), true)
+}
+
+/** The org's history open: a kept version with its key, a version the node does not keep, one whose signature is not valid and forks, one not checked, and the way to later ones. */
+@PreviewTest @Preview(name = "phone-light", widthDp = 390, heightDp = 1100, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "phone-dark", widthDp = 390, heightDp = 1100, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_YES) @Composable
+fun SettingsHistoryRowOpen() = Frame {
+    SettingsDetail(historyRow {
+        agency.android.settings.history.HistoryPane(listOf(acmeHistory()), mapOf("acme" to "Acme"), words, { _, _ -> error("not read in a preview") },
+            Modifier.weight(1f), now = { shotNow })
+    }, words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+private fun devicesRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    SettingsRow("browsers", "署名に使うブラウザとアプリ", words.text("about.browsers"), Reading.Complete(words.text("values.count", "count" to 3)), detail)
+
+/** The browsers and apps that sign, open: the account's devices by their names, never a key. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsDevicesRowOpen() = Frame {
+    val device = { id: String, name: String -> agency.android.client.pairing.Device(id, "KEY-$id", name) }
+    val list = agency.android.client.pairing.DeviceList(listOf(agency.android.client.pairing.OrgDevices("acme",
+        listOf(device("d1", "Chrome (MacBook)"), device("d2", "Safari (MacBook)"), device("d3", "Agency (Pixel)")))), emptyList())
+    SettingsDetail(devicesRow { agency.android.settings.devices.DevicesPane(list, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+private fun noticesRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    SettingsRow("notices", words.text("notices.title"), words.text("about.notices"), Reading.Complete(words.text("values.count", "count" to 3)), detail)
+
+/** Where notices are sent, open: each browser and app by its name, its kind and when it registered; nothing that identifies an endpoint or a token. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsNoticesRowOpen() = Frame {
+    val place = { kind: agency.android.client.notices.DestinationKind, id: String, name: String, at: String ->
+        agency.android.client.notices.Destination(kind, id, name, java.time.Instant.parse(at)) }
+    val list = agency.android.client.notices.DestinationList(listOf(
+        place(agency.android.client.notices.DestinationKind.BROWSER, "b1", "Chrome (MacBook)", "2026-11-10T09:30:00Z"),
+        place(agency.android.client.notices.DestinationKind.BROWSER, "b2", "Safari (MacBook)", "2026-11-05T09:30:00Z"),
+        place(agency.android.client.notices.DestinationKind.APP, "a1", "iPhone", "2026-10-20T09:30:00Z")))
+    SettingsDetail(noticesRow { agency.android.settings.notices.DestinationsPane(list, words, Modifier.weight(1f), now = { shotNow }) }, words, {}, Modifier.widthIn(max = 460.dp))
+}

@@ -44,14 +44,9 @@ fn input<'a>(
     pull_requests: &'a [MergedPullRequest],
     cost_by_day: Option<&'a [(Date, f64)]>,
 ) -> Input<'a> {
-    Input {
-        now: at("2026-11-24T12:00:00Z"),
-        offset: UtcOffset::UTC,
-        days: 7,
-        pull_requests,
-        runs: &[],
-        cost_by_day,
-    }
+    Input::new(at("2026-11-24T12:00:00Z"), UtcOffset::UTC, 7)
+        .with_pull_requests(pull_requests)
+        .with_cost_by_day(cost_by_day)
 }
 
 fn pull_requests() -> impl Strategy<Value = Vec<MergedPullRequest>> {

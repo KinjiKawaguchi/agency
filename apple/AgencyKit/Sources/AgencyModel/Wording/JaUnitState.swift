@@ -13,6 +13,17 @@ extension Ja {
             public static func since(_ time: String) -> String { "\(time) から" }
         }
 
+        /// The one line an event of the stream is told in (`flow` of the web's `unitState`): the words of its kinds, which the page of a member lists under its recent activity.
+        public enum Flow {
+            public static func from(_ from: String, _ to: String) -> String { "\(from) → \(to)" }
+            public static let messageTo = "にメッセージ"
+            public static func added(_ ref: String) -> String { "\(ref) を足しました" }
+            public static func addedFor(_ ref: String, _ who: String) -> String { "\(ref) を足しました（担当 \(who)）" }
+            public static func changed(_ ref: String, _ from: String, _ to: String) -> String { "\(ref) が \(from) → \(to)" }
+            public static func opened(_ ref: String) -> String { "\(ref) を出しました" }
+            public static func merged(_ ref: String) -> String { "\(ref) をマージしました" }
+        }
+
         /// The word of a state.
         public static func state(_ state: UnitMember.State) -> String { Icon.word(state.mark) }
     }

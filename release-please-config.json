@@ -84,7 +84,12 @@
       "exclude-paths": [
         "android",
         "apple",
-        "desktop"
+        "desktop",
+        ".github",
+        "scripts/ci",
+        "scripts/test",
+        "spec",
+        "docs"
       ],
       "pull-request-title-pattern": "chore: release ${version}"
     },

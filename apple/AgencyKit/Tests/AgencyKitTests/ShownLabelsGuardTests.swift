@@ -184,6 +184,8 @@ struct ShownLabelsGuardTests {
             "when the root signed a version, as the node wrote it: read as a time (`Timestamp.date(from:)`) and drawn only as the time it reads as",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:AimReading.public let epic: String":
             "the epic's item reference as the aim names it: its reader shows it with `NodeLabel.shown` (`AimReading.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/OrgDefinition.swift:TeamAim.public let epic: String":
+            "the epic's item reference as the team's plan names it: compared whole with the tickets' (`rawRef`) to find a project's aims, and never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:AimReading.public let overlapping: [String]":
             "the references of the other epics: its reader shows each with `NodeLabel.shown` (`AimReading.init(from:)`)",
     ]

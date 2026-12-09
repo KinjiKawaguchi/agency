@@ -49,7 +49,7 @@ export const evaluationFeature: MockFeature<EvaluationOptions, Pick<EvaluationOp
       const teams = all.filter((team) => team !== left)
       if (route === 'effort' && options.effort === false) return failure(404, 'No such route.')
       const report = route === 'effort' ? effortReport(org, teams, days, context.now) : evaluationReport(org, teams, days, context.now, options.participants === true, options.evaluationNoUsageTeam === undefined ? [] : [options.evaluationNoUsageTeam])
-      return json(left !== undefined && all.includes(left) ? { ...report, unavailable: [{ team: left, reason: stillReading ? STILL_READING : 'Its node did not answer.' }] } : report)
+      return json(left !== undefined && all.includes(left) ? { ...report, unavailable: [{ team: left, reason: stillReading ? STILL_READING : 'Its node did not answer.', ...(stillReading ? {} : { code: 'couldNotReach' }) }] } : report)
     }
   },
   isOwnerRoute: (pathname) => PATH.test(pathname),

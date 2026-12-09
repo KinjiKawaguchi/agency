@@ -97,7 +97,7 @@ class TheWorkflow(unittest.TestCase):
     def test_starts_are_queued_one_after_the_other_so_that_the_second_sees_the_first(self) -> None:
         self.assertEqual(self.START['concurrency'], {'group': 'main-full-start', 'cancel-in-progress': False})
 
-    def test_the_cron_stays_as_the_fallback(self) -> None:
+    def test_the_clock_starts_it_at_twenty_hours_utc_and_a_run_by_hand_is_possible(self) -> None:
         on = self.START.get(True) or self.START.get('on')
         self.assertEqual(on['schedule'], [{'cron': '0 20 * * *'}])
         self.assertIn('workflow_dispatch', on)

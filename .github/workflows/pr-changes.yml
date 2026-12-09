@@ -21,9 +21,9 @@ concurrency:
 
 jobs:
   pr-changes:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
-    # The mirror of an edit waits for the push's run (pr_result.py WAIT_SECONDS, 15 minutes), so the job allows more.
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    # The mirror of an event the report does not read waits for the push's run, up to pr_result.py WAIT_SECONDS (three hours), so the job allows more.
+    timeout-minutes: 200
     # The report check is advisory in the ruleset and merge daemon; findings remain visible.
     continue-on-error: true
     # Whether this event changes something the report reads: the one place the steps take it from. The concurrency group above cannot read a job's

@@ -13,6 +13,9 @@ import agency.android.organization.member.Held
 import agency.android.organization.member.HeldGroup
 import agency.android.organization.member.HeldReading
 import agency.android.organization.member.HeldTasks
+import agency.android.organization.member.WaitingIn
+import agency.android.organization.member.WaitingSection
+import agency.android.organization.member.WaitingReading
 import agency.android.organization.member.MemberNow
 import agency.android.organization.member.MemberPage
 import agency.android.organization.member.NowReading
@@ -86,3 +89,13 @@ private fun task(ref: String, title: String, status: String) = TaskItem(ref, tit
     HeldGroup("ログインの作り直し", listOf(task("T-12", "ログイン画面の修正", "inProgress"), task("T-14", "セッションの期限", "release"), task("T-15", "エラー文言の見直し", "next"))),
     HeldGroup(null, listOf(task("T-20", "依存の更新", "next")))), 3)))
 @PreviewTest @PhonePreviews @Composable fun MemberHeldUnnamed() = ShowHeld(HeldReading.Unnamed)
+
+// What waits for the viewer, by team; and a team that could not be read, named. (No preview of the bar of the loading state.)
+@Composable private fun ShowWaiting(reading: WaitingReading.Known) = InboxTheme {
+    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
+        WaitingSection(memberChart, reading, OrganizationWords.forLanguage("ja"))
+    }
+}
+
+@PreviewTest @PhonePreviews @Composable fun MemberWaitingSome() = ShowWaiting(WaitingReading.Known(listOf(WaitingIn("product", 1), WaitingIn("dev", 2)), emptyList()))
+@PreviewTest @PhonePreviews @Composable fun MemberWaitingPartial() = ShowWaiting(WaitingReading.Known(listOf(WaitingIn("product", 1)), listOf("dev")))

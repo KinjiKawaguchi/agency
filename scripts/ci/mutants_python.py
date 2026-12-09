@@ -38,6 +38,7 @@ import testfiles  # noqa: E402
 
 NEW_FILE = re.compile(r'^\+\+\+ (?:b/)?(.+?)\t?$')
 HUNK = re.compile(r'^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@')
+LINE_END = re.compile(r'\r\n|\r|\n')
 SKIP_NEXT_LINE = re.compile(r'\s*#\s*mutants:\s*skip next line:\s*\S')
 TEST_SECONDS = float(os.environ.get('MUTANT_TEST_SECONDS', '60'))
 SLOW_SECONDS = float(os.environ.get('MUTANT_SLOW_SECONDS', '20'))  # a test file that takes longer unmutated is not one to judge a mutant by
@@ -150,7 +151,9 @@ def parse(path: Path) -> ast.Module:
 
 def skipped_lines(source: str) -> set[int]:
     """The numbers of the lines that a `# mutants: skip next line: <why>` comment right above leaves out."""
-    return {number + 1 for number, text in enumerate(source.splitlines(), start=1) if SKIP_NEXT_LINE.match(text)}
+    # Lines end as Python's own parser ends them (\n, \r\n, \r), which `str.splitlines` does not: it also splits at U+2028, U+2029, form feed and others that a string or a
+    # regular expression of a script may hold, and every number after one would be too high.
+    return {number + 1 for number, text in enumerate(LINE_END.split(source), start=1) if SKIP_NEXT_LINE.match(text)}
 
 
 def mutants_of_diff(diff: str, config: dict) -> list[Mutant]:

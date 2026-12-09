@@ -5,10 +5,11 @@
 //! checked against the origin before anything is sent. A key goes only in
 //! the one header, never in a url. What the client says (an error's words, which carry the url) never leaves this
 //! module: a failure is one of the node's own words.
-use crate::public_address::direct;
+use crate::public_address::{direct, is_public, public_addresses, Lookup};
 use agency_core::ports::BuiltInKey;
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT_ENCODING, AUTHORIZATION, USER_AGENT};
 use reqwest::Url;
+use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
 /// The body read from an origin is read up to this many bytes, as the answer of a command is, and then no more.
@@ -51,6 +52,45 @@ impl Origin {
             #[cfg(any(test, feature = "test-origins"))]
             is_for_tests: false,
         })
+    }
+
+    /// The origin a text names: `https://<host>` with a port when it has one, and nothing after it but a closing `/`. None
+    /// for any other text: another scheme, user information, a path, query or fragment, a space or a control
+    /// character, or a host that is not a host name or address.
+    pub fn parse_https(text: &str) -> Option<Self> {
+        let rest = text.strip_prefix("https://")?;
+        let authority = rest.strip_suffix('/').unwrap_or(rest);
+        let is_bare = text.chars().all(|c| c.is_ascii_graphic())
+            && !authority.ends_with(':')
+            && !authority.contains(['/', '?', '#', '\\', '@', '%']);
+        let base = Url::parse(text).ok().filter(|_| is_bare)?;
+        let is_origin = base.scheme() == "https"
+            && base.host_str().is_some_and(|host| !host.is_empty())
+            && base.username().is_empty()
+            && base.password().is_none()
+            && base.path() == "/"
+            && base.query().is_none()
+            && base.fragment().is_none();
+        is_origin.then(|| Self {
+            fixed: fixed_of(&base),
+            base,
+            #[cfg(any(test, feature = "test-origins"))]
+            is_for_tests: false,
+        })
+    }
+
+    /// The host, as the origin has it: a name, or an address (IPv6 in brackets).
+    pub fn host(&self) -> &str {
+        &self.fixed.1
+    }
+
+    /// The address the origin names itself, when its host is one and not a name.
+    fn literal_address(&self) -> Option<IpAddr> {
+        self.host()
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .parse()
+            .ok()
     }
 
     /// `http://127.0.0.1:<port>`: the stand-in of a test's fake host, the one way an origin is not https. It is built
@@ -110,7 +150,36 @@ pub struct Https {
 impl Https {
     /// A client of `origin`, every call of which is limited to `within`.
     pub fn new(origin: Origin, within: Duration) -> Option<Self> {
-        let client = direct(reqwest::Client::builder())
+        Self::built(origin, reqwest::Client::builder(), within)
+    }
+
+    /// A client of `origin` that connects only to addresses on the public internet: the name is resolved once with
+    /// `lookup`, every address it got must be public, and the client connects to those, never to a second resolution
+    /// (a name that answers differently the second time is the way round the check). None when the name does not
+    /// resolve or an address is not public. The stand-in origin of a test is connected to as it is.
+    pub async fn to_public(origin: Origin, lookup: &Lookup, within: Duration) -> Option<Self> {
+        if !origin.requires_https() {
+            return Self::new(origin, within);
+        }
+        let port = origin.fixed.2.unwrap_or(443);
+        let addresses = match origin.literal_address() {
+            Some(address) if is_public(address) => vec![SocketAddr::new(address, port)],
+            Some(_) => return None,
+            None => public_addresses(lookup, origin.host().to_owned(), port)
+                .await
+                .ok()?,
+        };
+        Self::connecting_to(origin, &addresses, within)
+    }
+
+    /// A client of `origin` that connects to `addresses` and resolves the origin's name to nothing else.
+    fn connecting_to(origin: Origin, addresses: &[SocketAddr], within: Duration) -> Option<Self> {
+        let builder = reqwest::Client::builder().resolve_to_addrs(origin.host(), addresses);
+        Self::built(origin, builder, within)
+    }
+
+    fn built(origin: Origin, builder: reqwest::ClientBuilder, within: Duration) -> Option<Self> {
+        let client = direct(builder)
             .https_only(origin.requires_https())
             .timeout(within)
             .build()

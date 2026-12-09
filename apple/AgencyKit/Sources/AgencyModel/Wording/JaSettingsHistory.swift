@@ -15,11 +15,14 @@ extension Ja.Settings {
         /// What the node's check of the signature says, when it is not that it is valid (a valid signature is the usual and has no line).
         public static func signature(_ signature: HistoryEntry.Signature) -> String? {
             switch signature {
-            case .valid, .unknown: nil
+            case .valid: nil
             case .invalid: "署名は正しくありません: 署名のあとに版が変えられたか、組織のルートが署名していません"
             case .notChecked: "署名は確かめていません: ひとつ前の版が、このノードにありません"
             }
         }
+
+        /// Whose key signed a version whose signature is valid: the node's own line for the signer, drawn as it gave it.
+        public static func signedBy(_ signer: String) -> String { "署名した鍵: \(signer)" }
 
         public static let unreadable = "読み込めません。"
     }

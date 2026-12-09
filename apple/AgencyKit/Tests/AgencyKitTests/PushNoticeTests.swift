@@ -60,7 +60,8 @@ struct PushNoticeTests {
     @Test("the other kinds, a payload that is not ours, and a type the app does not know get no words from here")
     func others() {
         for keys in [["org": "acme", "team": "app", "request": "r-1"], ["type": "device"], ["type": "decision", "org": "acme", "team": "app", "id": "d-1"], ["type": "future"],
-                     ["type": "unit", "org": "acme", "unit": "dev", "agent": "scout", "isRemoval": false]] as [[String: Any]] {
+                     ["type": "unit", "org": "acme", "unit": "dev", "agent": "scout", "isRemoval": false],
+                     ["type": "rule", "org": "acme", "unit": "dev", "plugin": "spend", "node": "n1", "label": "Payments", "text": "words of a plugin"]] as [[String: Any]] {
             #expect(body(keys) == nil, Comment(rawValue: "\(keys)"))
         }
         #expect(PushNotice.body(userInfo: ["aps": ["alert": "x"]], language: "ja", timeZone: tokyo) == nil)

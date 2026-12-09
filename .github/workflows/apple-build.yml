@@ -7,7 +7,7 @@ name: apple-build
 # picker's rules), on `macos-15`, whose queue is the short one. `pr-result` judges it. Each night and by hand it runs on `macos-latest`, the newest image and its Xcode,
 # to show what a newer SDK says before a release, and on `xcode-27`, GitHub's image of Xcode 27 (the iOS 27 and macOS 27 SDKs, which App Store Connect asks for from April 2027,
 # agency#248), whose warnings each build writes to the log and the run's summary (the package's tests on that image are `optimized-xcode-27` of apple-optimized.yml). Nothing is cached: the build products did not save more than two runs of the same job differ among themselves.
-# The two runners are two jobs, each with a literal label, since a label held in an input would make the job count as one that may run self-hosted (docs/ci-runners.md).
+# The two runners are two jobs, each with a literal label (a test of the repository holds that every job names a GitHub-hosted label).
 on:
   workflow_call:
     inputs:

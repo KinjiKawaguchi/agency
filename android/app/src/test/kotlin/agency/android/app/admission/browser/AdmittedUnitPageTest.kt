@@ -7,6 +7,7 @@ import agency.android.client.node.*
 import agency.android.client.organization.*
 import agency.android.client.organization.budget.*
 import agency.android.client.organization.outcomes.*
+import agency.android.client.organization.plugins.*
 import agency.android.client.organization.progress.*
 import agency.android.client.organization.state.*
 import agency.android.client.organization.tasks.*
@@ -22,7 +23,7 @@ class AdmittedUnitPageTest {
     @Test fun everyReadOfTheCarrierIsAnAdmittedOne() {
         val page = Fixture().active.organizations().unitPage!!
         val members = UnitPageReads::class.java.declaredFields.filter { !it.isSynthetic }
-        assertEquals(6, members.size)
+        assertEquals(10, members.size)
         for (member in members) {
             member.isAccessible = true
             val read = member.get(page)
@@ -70,13 +71,19 @@ class AdmittedUnitPageTest {
     private fun asks(page: UnitPageReads): List<Pair<String, () -> Any>> = listOf(
         "states.agents" to { page.states.agents("acme", "app") },
         "states.activity" to { page.states.activity("acme", "app", "2026-12-04T10:00:00Z") },
+        "states.waiting" to { page.states.waiting("acme", "app") },
         "states.people" to { page.states.people("acme", "app", "alice") },
         "tasks" to { page.tasks!!.read("acme") },
         "progress" to { page.progress!!.read("acme") },
         "budgets.team" to { page.budgets!!.team("acme", "app") },
         "budgets.units" to { page.budgets!!.units("acme") },
         "funding" to { page.funding!!.org("acme") },
-        "outcomes" to { page.outcomes!!.org("acme", 90) })
+        "outcomes" to { page.outcomes!!.org("acme", 90) },
+        "plugins" to { page.plugins!!.read("acme", "app", "ja") },
+        "pluginSpecs" to { page.pluginSpecs!!.read() },
+        "pluginWrites.attach" to { page.pluginWrites!!.attach("acme", "app", "maintenance", AttachInput()) },
+        "pluginWrites.detach" to { page.pluginWrites!!.detach("acme", "app", "maintenance") },
+        "marks" to { page.marks!!.read("acme") })
 
     private fun reasonOf(answer: Any): Failure? = when (answer) {
         is UnitRead.Failed -> answer.reason
@@ -84,6 +91,10 @@ class AdmittedUnitPageTest {
         is ProgressRead.Failed -> answer.reason
         is BudgetRead.Failed -> answer.reason
         is OutcomesRead.Failed -> answer.reason
+        is PluginsRead.Failed -> answer.reason
+        is SpecsRead.Failed -> answer.reason
+        is PluginWrite.Failed -> answer.reason
+        is MarksRead.Failed -> answer.reason
         else -> null
     }
 
@@ -104,6 +115,7 @@ class AdmittedUnitPageTest {
                 override val unitPage = UnitPageReads(
                     states = object : UnitStates {
                         override fun people(org: String, team: String, viewer: String?) = unit(org, team).also { assertEquals("alice", viewer) }
+                        override fun waiting(org: String, team: String) = unit(org, team)
                         override fun agents(org: String, team: String) = unit(org, team)
                         override fun activity(org: String, team: String, since: String) = unit(org, team)
                     },
@@ -114,7 +126,15 @@ class AdmittedUnitPageTest {
                         override fun units(org: String) = budget<UnitBudgets>(org)
                     },
                     funding = FundingReads { budget<BudgetFunding>(it) },
-                    outcomes = OutcomesReads { org, days -> asked(org); assertEquals(90, days); reason?.let { OutcomesRead.Failed(it) } ?: OutcomesRead.Denied })
+                    outcomes = OutcomesReads { org, days -> asked(org); assertEquals(90, days); reason?.let { OutcomesRead.Failed(it) } ?: OutcomesRead.Denied },
+                    plugins = UnitPlugins { org, unit, lang -> asked(org, unit); assertEquals("ja", lang); reason?.let { PluginsRead.Failed(it) } ?: PluginsRead.Denied },
+                    pluginSpecs = UnitPluginSpecs { calls++; reason?.let { SpecsRead.Failed(it) } ?: SpecsRead.Denied },
+                    marks = OrgMarks { org -> asked(org); reason?.let { MarksRead.Failed(it) } ?: MarksRead.Denied },
+                    pluginWrites = object : UnitPluginWrites {
+                        override fun attach(org: String, unit: String, plugin: String, input: AttachInput): PluginWrite { asked(org, unit); return written() }
+                        override fun detach(org: String, unit: String, plugin: String): PluginWrite { asked(org, unit); return written() }
+                        private fun written(): PluginWrite = reason?.let { PluginWrite.Failed(it) } ?: PluginWrite.Done(null)
+                    })
 
                 /** A read reaches its source with the org (and team) it was asked for. */
                 private fun asked(org: String, team: String? = null) { calls++; assertEquals("acme", org); team?.let { assertEquals("app", it) } }

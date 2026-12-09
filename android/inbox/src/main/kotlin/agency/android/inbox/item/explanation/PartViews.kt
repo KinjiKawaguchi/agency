@@ -55,18 +55,18 @@ internal fun TableView(part: Part.Table, words: InboxWords) {
         val tableWidth = maxOf(140.dp * part.columns.size, maxWidth)
         Column(Modifier.horizontalScroll(rememberScrollState()).testTag("explanation-table")) {
             TableRow(part.columns, part.recommended, words, true, tableWidth)
-            part.rows.forEach { row -> HorizontalDivider(); TableRow(row, part.recommended, words, false, tableWidth) }
+            part.rows.forEachIndexed { at, row -> HorizontalDivider(); TableRow(row, part.recommended, words, false, tableWidth, part.tones.filter { it.row == at }.associate { it.column to it.tone }) }
         }
     }
 }
 
 @Composable
-private fun TableRow(cells: List<String>, recommended: Int?, words: InboxWords, header: Boolean, tableWidth: Dp) {
+private fun TableRow(cells: List<String>, recommended: Int?, words: InboxWords, header: Boolean, tableWidth: Dp, tones: Map<Int, agency.android.client.inbox.explanation.Tone> = emptyMap()) {
     Row(Modifier.width(tableWidth)) {
         cells.forEachIndexed { index, cell ->
             val background = if (index == recommended) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
             Column(Modifier.weight(1f).background(background).padding(8.dp)) {
-                ExplanationText(cell, style = if (header || index == 0) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyMedium)
+                ExplanationText(cell, style = if (header || index == 0) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyMedium, tone = tones[index])
                 if (header && index == recommended) Text(words.text("explanation.recommended"), style = MaterialTheme.typography.labelSmall)
             }
         }

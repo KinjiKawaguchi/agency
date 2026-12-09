@@ -70,7 +70,7 @@ private struct VersionList: View {
 }
 
 /// One version: its number and when it was signed, then what it changed, one change to a line. What the node did not keep, a signature that is not right and a fork are said
-/// under it, in the words the web uses; a valid signature has no line.
+/// under it, in the words the web uses; a valid signature says whose key signed it, as the node gave the line, and nothing else.
 private struct VersionLine: View {
     let entry: HistoryEntry
 
@@ -88,6 +88,7 @@ private struct VersionLine: View {
     @ViewBuilder
     private var kept: some View {
         if let signature = entry.signature.flatMap(Ja.Settings.History.signature) { note(signature, isWarning: true) }
+        if let signer = entry.validSigner { note(Ja.Settings.History.signedBy(signer)) }
         if entry.follows == false { note(Ja.Settings.History.fork, isWarning: true) }
         if let compared = entry.comparedWith { note(Ja.Settings.History.comparedWith(compared)) }
         if entry.changes.isEmpty {

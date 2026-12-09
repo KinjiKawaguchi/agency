@@ -46,6 +46,17 @@ struct ShellRouterTests {
         #expect(router.tab == .desk && router.openItemID == nil && router.openConversation == nil)
     }
 
+    @Test("a push for a broken rule opens the page of units on that unit, and a viewer who does not have the organization is taken to the desk with no unit kept")
+    func rulePush() throws {
+        let router = ShellRouter(standing: .member)
+        router.tab = .desk
+        router.open(try link(["type": "rule", "org": "acme", "unit": "dev", "plugin": "spend", "node": "n1"]))
+        #expect(router.tab == .organization && router.unitToOpen == UnitRoute(org: "acme", unit: "dev") && router.openItemID == nil)
+        let guest = ShellRouter(standing: .guest(GuestRef(member: "erin", org: "acme")))
+        guest.open(try link(["type": "rule", "org": "acme", "unit": "dev"]))
+        #expect(guest.tab == .desk && guest.unitToOpen == nil)
+    }
+
     @Test("a push for a reply shows the talk entry and names the conversation to open, and opens no request on the desk")
     func replyPush() throws {
         let router = ShellRouter(standing: .member)
