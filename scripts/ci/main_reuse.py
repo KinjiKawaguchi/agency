@@ -36,7 +36,7 @@ SKIPPABLE = AREAS.skippable
 NEVER_SKIPPED_REASONS = {
     'android-protocol': 'it saves the native outputs under a key for each change of the crates, and only a run of main saves them',
     'apple-build': 'the Xcode jobs it runs on a push are not the ones it runs on a pull request',
-    'desktop-prototype': 'warm-mutants runs only on main, and it warms the cache of the mutants',
+    'desktop-prototype': 'it saves the build of the workspace that every pull request and the deciding-line mutants restore, and only a run of main saves it',
     'repo': 'release-snapshot runs only on main',
     'workflows': 'the build of the linters is a cache that only a run of main saves',
 }

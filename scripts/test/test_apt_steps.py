@@ -71,7 +71,7 @@ class EveryAptStep(unittest.TestCase):
     def test_the_rule_finds_the_steps_that_run_apt_in_the_files_so_that_it_does_not_pass_by_finding_none(self) -> None:
         count = sum(runs_apt(step) for path in (ROOT / '.github' / 'workflows').glob('*.yml') for job in (yaml.safe_load(path.read_text()).get('jobs') or {}).values()
                     for step in job.get('steps') or [])
-        self.assertGreaterEqual(count, 7, 'desktop-prototype (2), desktop-mutants, release-desktop, desktop-captures, release (2)')
+        self.assertGreaterEqual(count, 6, 'desktop-prototype, desktop-mutants, release-desktop, desktop-captures, release (2)')
 
 
 class TheRule(unittest.TestCase):
