@@ -1,0 +1,20 @@
+{
+  "url": "http://127.0.0.1:4792",
+  "listen": "127.0.0.1:4792",
+  "account": {
+    "id": "bob",
+    "label": "Bob"
+  },
+  "scrum": "/fixture/runtime.sh",
+  "teams": [],
+  "trusted": [
+    {
+      "org": "acme",
+      "rootFingerprint": "c6e945e520d25dad7aeca891d1cbacf6",
+      "rootNode": "http://127.0.0.1:4791"
+    }
+  ],
+  "federation": {
+    "allowLocalOrigins": true
+  }
+}
