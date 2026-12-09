@@ -1,6 +1,6 @@
 import { ApiError } from '../api/errors'
 import { SignInExpiredError } from '../api/session'
-import { writeFailureText } from '../api/writeFailure'
+import { writeFailureTail, writeFailureText } from '../api/writeFailure'
 import type { Messages } from '../i18n/en'
 
 /** A failure the node gave (an answer with a status, an ended sign-in) or not reaching it at all (`fetch` rejects with a TypeError). */
@@ -15,4 +15,13 @@ const isFromTheNode = (failure: unknown): boolean => failure instanceof ApiError
 export function deviceWriteFailure(t: Messages, head: string, failure: unknown): string {
   if (isFromTheNode(failure)) return writeFailureText(t, head, failure)
   return t.app.writeFailure(head, failure instanceof Error ? failure.message : String(failure))
+}
+
+/**
+ * What happened, with no sentence of the screen's own before it, for a line that has its own words around a reason (a rename's "could not rename it in acme: <reason>"): said as
+ * `deviceWriteFailure` says it, the app's words by what the node answered and its reason quoted only for a refusal of the change, and the page's own sentence as it is.
+ */
+export function deviceWriteReason(t: Messages, failure: unknown): string {
+  if (isFromTheNode(failure)) return writeFailureTail(t, failure)
+  return failure instanceof Error ? failure.message : String(failure)
 }

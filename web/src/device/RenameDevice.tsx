@@ -11,7 +11,7 @@ import { answerOf } from '../rootchange/changes'
 import { useToast } from '../shared/Toasts'
 import { signChange } from './changes'
 import type { DeviceKey } from './deviceKey'
-import { deviceWriteFailure } from './deviceWriteFailure'
+import { deviceWriteReason } from './deviceWriteFailure'
 import { labelOf, labelProblem, labelsApart, renameChangeFor, renamePlanOf, stillOldIn, type RenameOutcome } from './rename'
 import '../i18n/areas/devicesPage'
 
@@ -83,9 +83,9 @@ function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (m
           const answer = answerOf(await api.calls(deviceChangeCalls).submitDeviceChange(await signChange(ownKey, signerId, renameChangeFor(org, viewer.account.id, deviceId, label, new Date()))))
           if (answer.status === 'done') renamed.push(org)
           else if (answer.status === 'pending') held.push(org)
-          else failed.push({ org, message: t.app.writeFailure(words.failedIn(org), answer.message) })
+          else failed.push({ org, message: answer.message })
         } catch (failure) {
-          failed.push({ org, message: deviceWriteFailure(t, words.failedIn(org), failure) })
+          failed.push({ org, message: deviceWriteReason(t, failure) })
         }
       }
       return { renamed, held, failed, notSigned: fresh.unsignedIn }
@@ -97,11 +97,11 @@ function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (m
       onDone([
         ...(outcome.notSigned.length > 0 ? [words.notAddedIn(outcome.notSigned.join(', '))] : []),
         ...(outcome.held.length > 0 ? [pendingWords] : []),
-        ...outcome.failed.map((one) => one.message),
+        ...outcome.failed.map((one) => words.failedIn(one.org, one.message)),
         ...(behind.length > 0 ? [words.stillOld(behind.join(', '))] : []),
       ])
     },
-    onError: (failure) => toast(deviceWriteFailure(t, words.failed, failure), 'error'),
+    onError: (failure) => toast(words.failed(deviceWriteReason(t, failure)), 'error'),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   const save = (event: FormEvent): void => {
