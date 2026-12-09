@@ -27,6 +27,8 @@ The key provider is the `Provider` port. The Windows adapter answers it with the
 | P5 | The digest is SHA-256 of the signed text, once. | `tests/reviewed.rs`. The real adapter's side is its machine qualification. |
 | P6 | A document only for a signature that verifies, with the low `s`. | `tests/low_s.rs`: a valid high-s signature still gives the document, with the low `s`; other keys, other bytes and made-up bytes give none. |
 | P9 | A comment stays a comment. | `tests/reviewed.rs`: a comment carries no option whatever the box picked, and the envelope passes the protocol's check. |
+| P7 | A key belongs to one home node and account: its reference never resolves for another pair, and a missing key never falls back to another one. | `tests/key_scope.rs` over generated pairs, through the book's own lookup and the name a pair's key gets (`KeyScope::reference`, made from both parts with their lengths); `tests/lifetime.rs` for the key of another node. |
+| P11 | The key's lifetime: the kept key is opened first and never replaced by the app; a key is made only where none is kept; a reopened key that is not the one kept is refused; the fact that the app generated the key in the provider is recorded at creation and required at each open. | `tests/lifetime.rs` with a fake key store that records every call: open and make over every combination of what is kept and what the provider reports, and a store that has a key under the name. Deciding-line mutants in `ci/decide_mutants.py` (`life-*`, `scope-*`). |
 
 ## Verification
 
@@ -51,3 +53,11 @@ A message is prepared and completed the way a decision is, with the same provide
 | The posted bytes are the bytes signed. | `tests/message.rs`: a property test that the body is exactly the serialized `SignedMessageInput`, that the canonical form of the parsed message is the text that was signed, and that the signature verifies over it. |
 
 No Kani harness runs on `complete_message` yet: the desktop has no Kani job (agency#3701), and the cryptographic binding is the protocol crate's proof above.
+
+## The key's lifetime
+
+`open_device_key` takes the record the `KeyBook` keeps for one node and account and opens the key under its reference through the `KeyStore` port. It gives a `DeviceKey` only when the key is there, its public key is the one kept, and `qualify` accepts what the provider reports of it together with the fact the record holds that the app generated it in the provider. A key that is gone, changed or refused gives none and nothing is made in its place: a new key is a new device, which the person pairs.
+
+`make_device_key` makes a key only for a pair with none kept and under the name `KeyScope::reference` gives that pair, never over a key the provider already has. It keeps the record with the fact set, and deletes a key whose facts `qualify` refuses. The book never replaces a record (`KeyBook::with_new`); a key is taken out with `without`, which the person decides.
+
+`DeviceKey` has no constructor outside these two functions, and both go through `qualify`: it is the one value a key can be signed with, and its custody request is a method of the `Qualified` it holds.
