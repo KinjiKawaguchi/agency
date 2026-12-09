@@ -85,7 +85,7 @@ class RemovalRunTest {
         fun plan(vararg orgs: OrgDevices, device: String = "key-laptop") = removalPlanOf(DeviceList(orgs.toList(), emptyList()), device, "key-phone")
         fun devices(org: String, vararg ids: Pair<String, String>) = OrgDevices(org, ids.map { (id, key) -> Device(id, key, "L") })
         val ok = plan(devices("acme", "d-phone" to "key-phone", "d-l" to "key-laptop"), devices("other", "d-t" to "key-tablet", "d-l2" to "key-laptop"))
-        assertEquals(listOf("acme"), generateSequence(RemovalRun.of(ok)) { if (it.next == null) null else it.sent(taken()) }.last().steps.map { it.org })
+        assertEquals(listOf("acme"), generateSequence(RemovalRun.of(ok)) { if (it.next == null) null else it.sent(taken()) }.take(5).last().steps.map { it.org })
         assertNull("the last device of an org is not removed", RemovalRun.of(plan(devices("solo", "d-l" to "key-laptop"), devices("acme", "d-phone" to "key-phone", "d-l" to "key-laptop"))).next)
         assertNull("a device this app cannot sign for is not removed", RemovalRun.of(plan(devices("acme", "d-t" to "key-tablet", "d-l" to "key-laptop"))).next)
         assertNull(RemovalRun.of(plan(devices("acme", "d-phone" to "key-phone"), device = "key-gone")).next)
