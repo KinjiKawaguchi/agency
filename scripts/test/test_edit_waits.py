@@ -102,6 +102,10 @@ class TheWaitOfALongRun(unittest.TestCase):
 
         return asked, read, lambda seconds: now.__setitem__(0, now[0] + seconds)
 
+    def test_the_wait_and_its_pace_are_the_decided_ones(self) -> None:
+        """Three hours (an Apple change's run takes up to an hour and more), 15 s for the first 5 minutes, a minute after, and three failed reads in a row."""
+        self.assertEqual((RESULT.WAIT_SECONDS, RESULT.WAIT_EVERY, RESULT.SLOW_AFTER, RESULT.SLOW_EVERY, RESULT.MAX_FAILED_READS), (10_800, 15, 300, 60, 3))
+
     def test_the_wait_is_longer_than_the_longest_job_a_run_holds_and_the_jobs_that_wait_allow_it_with_a_margin(self) -> None:
         self.assertGreaterEqual(RESULT.WAIT_SECONDS, 3 * 60 * 60)
         for name, job in (('pr.yml', 'pr-result'), ('pr-changes.yml', 'pr-changes')):

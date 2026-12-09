@@ -195,7 +195,9 @@ def wait_for_earlier_runs(read: Callable[[], list[dict]], own_run_id: str, workf
     ended meanwhile counts. Over a wait of hours a read that fails after others have succeeded is asked again at the next time, up to `MAX_FAILED_READS` in a row: one
     blip of the network is not the end of the wait. The first read that fails, and the read at the limit, are errors: without them nothing is known of the runs.
     """
-    waited, failed_in_a_row, has_read = 0, 0, False
+    waited, has_read = 0, False
+    # mutants: skip next line: a failure before the first read that succeeded is an error whatever the count is, and the count is reset by that read
+    failed_in_a_row = 0
     while True:
         step = every if waited < slow_after else slow_every
         is_last = waited + step > limit
