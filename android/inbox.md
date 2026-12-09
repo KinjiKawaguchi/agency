@@ -232,6 +232,17 @@ as the composer, check the current service package before recording consent and
 never create a recognizer. Home-node and sign-in actions retain their existing
 locations until their settings rows exist.
 
+The settings tab is a list of rows in groups (`SettingsScreen`): a row is one
+`SettingsRow` and one line in `HostSettings`, and a group is drawn only when it
+has a row. A row's value is a `Reading` of the text the app or the node gave: a
+whole one is drawn as text, a bar stands while it is read, and the web's "could not
+be read" stands for one that failed or is only in part; it is never a stand-in for
+an answer. A row opens under the way back, its name and the line the web says of
+it; the open row is looked up among the rows given now, so one that is gone is not
+drawn open. The voice row is the first. `VoiceSettingsPane` draws its own header
+only outside this frame (in the composer). The words are the web's
+(`settingsScreen`), read by `android/tools/settings-words.mjs`.
+
 The tree destination supplies no unit-page callback: names have no click action.
 Only the separate 44 dp chevron folds a row. A unit-page slice must provide its
 navigation callback together with the actual page. Paging and ancestor scrolling

@@ -1,0 +1,11 @@
+{
+  "back": "設定",
+  "groups.security": "セキュリティ",
+  "groups.connections": "つながり",
+  "groups.org": "組織",
+  "groups.notices": "通知",
+  "groups.input": "入力",
+  "groups.look": "表示",
+  "about.voice": "話した言葉を、入力欄に文字で書き込みます。送るまで、何も送られません。",
+  "values.unreadable": "読み込めません"
+}
