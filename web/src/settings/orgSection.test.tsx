@@ -54,14 +54,14 @@ describe('the old addresses of the members and the history', () => {
     expect(await screen.findByText('Version 3')).toBeInTheDocument()
   })
 
-  it('keep the org the old address names: it is the row’s starting choice', async () => {
+  it('keep the org the old address names: it is shown alone, as the pressed chip of the filter', async () => {
     const node = createTestNode({ members: true, moreOrgs: true })
     const labMembers = { ...sampleMembers, org: 'lab' }
     const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/lab/members' ? new Response(JSON.stringify(labMembers), { headers: { 'content-type': 'application/json' } }) : node.handle(request)))
     const { history } = renderApp({ path: '/members?org=lab', node, client, moreOrgs: true, enrolled: true })
     await waitFor(() => expect(history.location.pathname).toBe('/settings'))
     expect(history.location.search).toBe('?item=members&org=lab')
-    expect(await screen.findByRole('combobox')).toHaveValue('lab')
+    expect(await screen.findByRole('button', { name: 'Lab', pressed: true })).toBeInTheDocument()
   })
 
   it('keep the org of /history the same way', async () => {
