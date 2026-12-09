@@ -3,6 +3,7 @@ package agency.android.client.node
 import agency.android.client.inbox.*
 import agency.android.client.notices.*
 import agency.android.client.organization.OrganizationClient
+import agency.android.client.organization.plugins.*
 import agency.android.client.pairing.*
 import agency.android.client.talk.ConversationClient
 import kotlinx.serialization.SerializationException
@@ -53,6 +54,23 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     }
 
     fun devices(): DeviceList = decode(get("/api/devices"))
+
+    /**
+     * The plugins the node can run, the owner's alone. A guest is not asked, and a node that answers 403 (the viewer is not the owner) or 404 (a node without the route) has none to give: that is
+     * remembered for this client, so that it is not asked again, and a refusal of the owner's route is never taken for the end of the sign-in.
+     */
+    fun plugins(): PluginListRead {
+        if (pluginsDenied.get()) return PluginListRead.Denied
+        if (me().isGuest) return deniedPlugins()
+        val response = transport.exchange("/api/plugins", headers, null)
+        return if (response.status == 403 || response.status == 404) deniedPlugins() else PluginListRead.Ready(readPluginEntries(accepted(response)))
+    }
+
+    private val pluginsDenied = java.util.concurrent.atomic.AtomicBoolean(false)
+    private fun deniedPlugins(): PluginListRead { pluginsDenied.set(true); return PluginListRead.Denied }
+
+    /** Turns a plugin on or off, bound to the admitted account; recreate it when admission changes. */
+    fun pluginSwitches(): PluginSwitches = PluginSwitchClient(me(), writeChannel())
 
     /**
      * The browsers and the apps the node sends notices to, the owner's alone. A node without Web Push, or without push to apps, answers 404 for that list: it sends nowhere of that kind, which is
