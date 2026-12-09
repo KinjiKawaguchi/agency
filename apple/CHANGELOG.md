@@ -1,5 +1,102 @@
 # Changelog
 
+## [0.6.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.5.0...apple-v0.6.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **node:** drop the app handoff form that put the token in a URL ([#3002](https://github.com/KinjiKawaguchi/agency/issues/3002))
+
+### Features
+
+* **apple:** a person page opened from a member row, with the web's presence states ([#2813](https://github.com/KinjiKawaguchi/agency/issues/2813)) ([ea62813](https://github.com/KinjiKawaguchi/agency/commit/ea6281329d34fde61af7b5b6b103fa4ede212ec8))
+* **apple:** a project's aim and the target it aims at ([#3788](https://github.com/KinjiKawaguchi/agency/issues/3788)) ([89ae84b](https://github.com/KinjiKawaguchi/agency/commit/89ae84b5a8e735512215acf4af6046bf0e6fab7f))
+* **apple:** approve an org's first device with the phone's key ([#2947](https://github.com/KinjiKawaguchi/agency/issues/2947)) ([f66cf25](https://github.com/KinjiKawaguchi/agency/commit/f66cf25b2f555b3f1a160687909c53586c197807))
+* **apple:** ask a unit's plugin panels in the screens' language ([#3552](https://github.com/KinjiKawaguchi/agency/issues/3552)) ([afabdff](https://github.com/KinjiKawaguchi/agency/commit/afabdff163b9aa80dab66dbb61ffa5c2cd310c24))
+* **apple:** ask for a new task from a unit's page head ([#3168](https://github.com/KinjiKawaguchi/agency/issues/3168)) ([9539b73](https://github.com/KinjiKawaguchi/agency/commit/9539b732a5b297b7d0eeee21515b18ace2936f9c))
+* **apple:** ask MetricKit for crashes and hangs and report them ([#3176](https://github.com/KinjiKawaguchi/agency/issues/3176)) ([2cb807f](https://github.com/KinjiKawaguchi/agency/commit/2cb807f0945b87240649c072160889c17de0e433))
+* **apple:** clear a task's priority and say when work is not handed out ([#3233](https://github.com/KinjiKawaguchi/agency/issues/3233)) ([5117f4e](https://github.com/KinjiKawaguchi/agency/commit/5117f4e0c72efd05825255ae4071029e444302c5))
+* **apple:** draw a plugin's tones and the items that break a rule, as the mock does ([#3563](https://github.com/KinjiKawaguchi/agency/issues/3563)) ([6260c9b](https://github.com/KinjiKawaguchi/agency/commit/6260c9bb48f83c5d66a6ca987f97069b6a96b792))
+* **apple:** each project's progress as bars on a unit's tasks ([#3192](https://github.com/KinjiKawaguchi/agency/issues/3192)) ([5959d94](https://github.com/KinjiKawaguchi/agency/commit/5959d94bb25fbb7c6f9967b5479207219fe815cd))
+* **apple:** enter a KPI's number and read its history on the goal tab ([#3245](https://github.com/KinjiKawaguchi/agency/issues/3245)) ([4896884](https://github.com/KinjiKawaguchi/agency/commit/4896884cc8c94ab5dd67acf26cceffdd1ce22a77))
+* **apple:** keep crash and hang reports and send them to the home node ([#3080](https://github.com/KinjiKawaguchi/agency/issues/3080)) ([ca90d6d](https://github.com/KinjiKawaguchi/agency/commit/ca90d6d1e7c8844c8d61b563a2d77077c4801fdb))
+* **apple:** move a Face ID-only key to one that takes the passcode ([#2801](https://github.com/KinjiKawaguchi/agency/issues/2801)) ([01b2df3](https://github.com/KinjiKawaguchi/agency/commit/01b2df3c9161b2bea68e8d46267a835c7ff73358))
+* **apple:** plugin panels, rules and a mark on a unit's pages ([#3541](https://github.com/KinjiKawaguchi/agency/issues/3541)) ([8f500fe](https://github.com/KinjiKawaguchi/agency/commit/8f500fe8b98bbfd095fba3ac9edb15167f218bb1))
+* **apple:** read a unit's plugins and decide what their panels and rules say ([#3466](https://github.com/KinjiKawaguchi/agency/issues/3466)) ([fc6234a](https://github.com/KinjiKawaguchi/agency/commit/fc6234a90a083578081a65cdcd2e505138d9ed9f))
+* **apple:** register for and show an agent's change of a unit ([#2024](https://github.com/KinjiKawaguchi/agency/issues/2024)) ([#3369](https://github.com/KinjiKawaguchi/agency/issues/3369)) ([4e1cfb1](https://github.com/KinjiKawaguchi/agency/commit/4e1cfb1ca27ddb9b1b40da1599cc38168cb6d658))
+* **apple:** register for the push kind rule, with its switch ([#3773](https://github.com/KinjiKawaguchi/agency/issues/3773)) ([0877a08](https://github.com/KinjiKawaguchi/agency/commit/0877a08f7cb025f95e8d8f18d3609956d844aa39))
+* **apple:** rename a device from the Devices screen ([#3453](https://github.com/KinjiKawaguchi/agency/issues/3453)) ([1f05d62](https://github.com/KinjiKawaguchi/agency/commit/1f05d62efea81281893ab3304aa3fd4be2256d4d))
+* **apple:** say a failed device removal by what the node answered ([#2926](https://github.com/KinjiKawaguchi/agency/issues/2926)) ([0706873](https://github.com/KinjiKawaguchi/agency/commit/07068739802b87f7c1ebaf9666498e6786b7d5cb)), closes [#2888](https://github.com/KinjiKawaguchi/agency/issues/2888)
+* **apple:** say that a reply was written again after a held one ([#3007](https://github.com/KinjiKawaguchi/agency/issues/3007)) ([e17f547](https://github.com/KinjiKawaguchi/agency/commit/e17f547f37e240714e175d11f1debf1e9bf6e6c1)), closes [#2894](https://github.com/KinjiKawaguchi/agency/issues/2894)
+* **apple:** say which way is better and how a KPI moved on the results tab ([#3220](https://github.com/KinjiKawaguchi/agency/issues/3220)) ([31fa3d0](https://github.com/KinjiKawaguchi/agency/commit/31fa3d0831da3f13c5e31665308c06c29aa21fae))
+* **apple:** say why the node refused a message, in the web's words ([#3213](https://github.com/KinjiKawaguchi/agency/issues/3213)) ([5b374e0](https://github.com/KinjiKawaguchi/agency/commit/5b374e057bbcd2b61c364eab44a8483ece793f78))
+* **apple:** show a talk row's state by its mark alone ([#2898](https://github.com/KinjiKawaguchi/agency/issues/2898)) ([66664bb](https://github.com/KinjiKawaguchi/agency/commit/66664bb908b132466ea6e5a6e626fe72e9a558a9))
+* **apple:** show how to fix a key the team does not take ([#3254](https://github.com/KinjiKawaguchi/agency/issues/3254)) ([542a3b3](https://github.com/KinjiKawaguchi/agency/commit/542a3b3edce8bdf8c0b45d9fa1ca1ca6f619b349))
+* **apple:** show the home node's subscriptions in the settings ([#3190](https://github.com/KinjiKawaguchi/agency/issues/3190)) ([3b81e57](https://github.com/KinjiKawaguchi/agency/commit/3b81e578590c480bcaad2aa048c634137238706b))
+* **apple:** show the readings of each aim on the goal tab ([#3262](https://github.com/KinjiKawaguchi/agency/issues/3262)) ([37ba14f](https://github.com/KinjiKawaguchi/agency/commit/37ba14f62119ba89a5c6f78b39d42d1600f1c8d0))
+* **apple:** stop a message the node did not take in the hour it is tried for ([#2913](https://github.com/KinjiKawaguchi/agency/issues/2913)) ([b6cb1bc](https://github.com/KinjiKawaguchi/agency/commit/b6cb1bc23fc48b152a5a2fd0ede255ee66fcd0d2)), closes [#1576](https://github.com/KinjiKawaguchi/agency/issues/1576)
+* **apple:** the budget tab says this week's spend against the budget ([#2872](https://github.com/KinjiKawaguchi/agency/issues/2872)) ([858baaf](https://github.com/KinjiKawaguchi/agency/commit/858baaf8daf29e1cc5179791d1da2e6c9e854750))
+* **apple:** the budget tab says what the unit gave to the units below ([#3011](https://github.com/KinjiKawaguchi/agency/issues/3011)) ([a99eae8](https://github.com/KinjiKawaguchi/agency/commit/a99eae835fd8d5d5fd4c9c9676e714352f291271))
+* **apple:** the budget tab says where the spend went, by team ([#2973](https://github.com/KinjiKawaguchi/agency/issues/2973)) ([6270d3a](https://github.com/KinjiKawaguchi/agency/commit/6270d3aa446cc37eea7c7c8e7f5458017681c2df))
+* **apple:** the budget tab tells the subscriptions by node ([#3025](https://github.com/KinjiKawaguchi/agency/issues/3025)) ([a5d2223](https://github.com/KinjiKawaguchi/agency/commit/a5d2223788a3f80adce54cef9757eb0442f61c2d))
+* **apple:** the goal tab says a unit's targets and its numbers ([#3034](https://github.com/KinjiKawaguchi/agency/issues/3034)) ([66ee8e3](https://github.com/KinjiKawaguchi/agency/commit/66ee8e30b2bd288b218ad88e807df62659d4bb4e))
+* **apple:** the owner sets and removes a unit's budget from its budget tab ([#3111](https://github.com/KinjiKawaguchi/agency/issues/3111)) ([8897892](https://github.com/KinjiKawaguchi/agency/commit/88978920f78a1abe615c3920078b80df0c61c9d7))
+* **apple:** the participants of a unit on its state tab ([#2664](https://github.com/KinjiKawaguchi/agency/issues/2664)) ([72ce3b8](https://github.com/KinjiKawaguchi/agency/commit/72ce3b888e40a62e6d50cdb957128669ad68f2c8))
+* **apple:** the project detail, the twin of the web's ([#3780](https://github.com/KinjiKawaguchi/agency/issues/3780)) ([0f25b29](https://github.com/KinjiKawaguchi/agency/commit/0f25b295f21be7e54ff044a61b72de8988c4c7cb)), closes [#3779](https://github.com/KinjiKawaguchi/agency/issues/3779)
+* **apple:** the screens of the settings rows in the flat look ([#3437](https://github.com/KinjiKawaguchi/agency/issues/3437)) ([5e183e7](https://github.com/KinjiKawaguchi/agency/commit/5e183e7cbd7222d34db0093f10ece56a2f4c267e))
+* **apple:** the settings of a plugin on a unit: its interval and the mark ([#3579](https://github.com/KinjiKawaguchi/agency/issues/3579)) ([3ee66b8](https://github.com/KinjiKawaguchi/agency/commit/3ee66b85647a559e9f63bca78355fe2e2e56ede6))
+* **apple:** the settings' organization group and its members row ([#3632](https://github.com/KinjiKawaguchi/agency/issues/3632)) ([5f5f4dd](https://github.com/KinjiKawaguchi/agency/commit/5f5f4dde59dc9358cd80eca2b95ddb1c467bee26))
+* **apple:** the settings' row for the org's change history ([#3657](https://github.com/KinjiKawaguchi/agency/issues/3657)) ([4353db3](https://github.com/KinjiKawaguchi/agency/commit/4353db3d0275f44349e05a0b4b037741804872ca))
+* **apple:** the settings' row for the plugins the node can run ([#3668](https://github.com/KinjiKawaguchi/agency/issues/3668)) ([d63fe93](https://github.com/KinjiKawaguchi/agency/commit/d63fe93655383a90084b38323f0c72096918d5b5))
+* **apple:** the store that keeps what moved in the teams ([#3805](https://github.com/KinjiKawaguchi/agency/issues/3805)) ([45857ac](https://github.com/KinjiKawaguchi/agency/commit/45857aca6862aa624a0d6a2daf630036c9cf07f2))
+* **apple:** the tasks a member holds, on their page (part 2) ([#2876](https://github.com/KinjiKawaguchi/agency/issues/2876)) ([82af360](https://github.com/KinjiKawaguchi/agency/commit/82af360415575d1c6680d232146d42ee48f04ba1))
+* **apple:** what a member is doing now, on their page (part 1) ([#2854](https://github.com/KinjiKawaguchi/agency/issues/2854)) ([4132b9b](https://github.com/KinjiKawaguchi/agency/commit/4132b9b7546c5320fe7050666510018f1d9b56f2))
+* **apple:** what a member may do, on their page ([#3798](https://github.com/KinjiKawaguchi/agency/issues/3798)) ([300592f](https://github.com/KinjiKawaguchi/agency/commit/300592f6beec6318ef557ec78079810d1e33bb97)), closes [#2290](https://github.com/KinjiKawaguchi/agency/issues/2290)
+* **apple:** what moved under a member's name, on their page ([#3806](https://github.com/KinjiKawaguchi/agency/issues/3806)) ([4e56d0c](https://github.com/KinjiKawaguchi/agency/commit/4e56d0cb9783677e02e3256560d8cda2f1b051d2))
+* **apple:** where a member is, on their page ([#3792](https://github.com/KinjiKawaguchi/agency/issues/3792)) ([0c4ede2](https://github.com/KinjiKawaguchi/agency/commit/0c4ede2ea8644e159494e409ccf3d5b37d4a8ec2))
+* **apple:** word the alert of a plugin's broken rule ([#3726](https://github.com/KinjiKawaguchi/agency/issues/3726)) ([fd2ab1c](https://github.com/KinjiKawaguchi/agency/commit/fd2ab1c75b56d380041dac7bfed52fd53b87e6fe))
+* **devices:** a first device approved from another org's hardware key ([#2863](https://github.com/KinjiKawaguchi/agency/issues/2863)) ([d4f711a](https://github.com/KinjiKawaguchi/agency/commit/d4f711a650bd48c5de25b71fbee31fe0e035d0e1))
+
+
+### Bug fixes
+
+* **adapters:** an unverifiable sign-in answers 401 signInAgain ([#3750](https://github.com/KinjiKawaguchi/agency/issues/3750)) ([f3b187d](https://github.com/KinjiKawaguchi/agency/commit/f3b187de6192fd2d78076331abed2e64ecf44565))
+* **apple:** a day's cost the node leaves out is not known, not 0 ([#3565](https://github.com/KinjiKawaguchi/agency/issues/3565)) ([d23f099](https://github.com/KinjiKawaguchi/agency/commit/d23f0999178f5738be6a8b52c0d9d8672f8bc841))
+* **apple:** a history version with a valid signature and no signer refuses the answer ([#3855](https://github.com/KinjiKawaguchi/agency/issues/3855)) ([f895c4a](https://github.com/KinjiKawaguchi/agency/commit/f895c4a8689adac798d893b38df951952bb27dc3))
+* **apple:** a history version's signer, unit or agent given empty refuses the answer ([#3848](https://github.com/KinjiKawaguchi/agency/issues/3848)) ([6337e27](https://github.com/KinjiKawaguchi/agency/commit/6337e277f1bcc659108ea2d3623863741bf0f53a))
+* **apple:** a read of a dropped team says nothing of it ([#3812](https://github.com/KinjiKawaguchi/agency/issues/3812)) ([8b9f4a9](https://github.com/KinjiKawaguchi/agency/commit/8b9f4a9c9bf70c12129f5fcea9e92a782e96252a))
+* **apple:** a read records only into the feed it began on ([#3837](https://github.com/KinjiKawaguchi/agency/issues/3837)) ([ddea004](https://github.com/KinjiKawaguchi/agency/commit/ddea004a82f11623d4de341b914b26b16ce2a0bb))
+* **apple:** a version's signer is drawn beside its valid signature, and an unknown signature word refuses the answer ([#3843](https://github.com/KinjiKawaguchi/agency/issues/3843)) ([f2b804c](https://github.com/KinjiKawaguchi/agency/commit/f2b804c823c0420ac11b546518b2b9c1c845baa1))
+* **apple:** delete the earlier key's handle once its row is removed ([#3771](https://github.com/KinjiKawaguchi/agency/issues/3771)) ([1285e51](https://github.com/KinjiKawaguchi/agency/commit/1285e51eef31a4d9524be9fb8191a5eeb995ac61))
+* **apple:** device add and remove say a signing failure in the signing words ([#3442](https://github.com/KinjiKawaguchi/agency/issues/3442)) ([172ea53](https://github.com/KinjiKawaguchi/agency/commit/172ea53a985f1a3f100b65615b97af561aad8f31))
+* **apple:** drop the capture the desk-reading task of the Mac app never uses ([#3392](https://github.com/KinjiKawaguchi/agency/issues/3392)) ([5f2f926](https://github.com/KinjiKawaguchi/agency/commit/5f2f926b9a0cb82dbb435f4c8b52455c9acaf3e3))
+* **apple:** every system callback enters through SystemCallback ([#2444](https://github.com/KinjiKawaguchi/agency/issues/2444)) ([cd91dd7](https://github.com/KinjiKawaguchi/agency/commit/cd91dd71e924aa3297ad51e781942efc53565f5c))
+* **apple:** name only the teams on another week in the budget notice ([#3382](https://github.com/KinjiKawaguchi/agency/issues/3382)) ([1a882a3](https://github.com/KinjiKawaguchi/agency/commit/1a882a3690a6803f62da96e52ab3271741b28ff4))
+* **apple:** one rule for the viewer's own state, in the tree and on the page ([#3800](https://github.com/KinjiKawaguchi/agency/issues/3800)) ([e6cbf7e](https://github.com/KinjiKawaguchi/agency/commit/e6cbf7eebdbecdf7c21d93953312ed18c5c29c2c)), closes [#2294](https://github.com/KinjiKawaguchi/agency/issues/2294)
+* **apple:** print an access token as redacted ([#2991](https://github.com/KinjiKawaguchi/agency/issues/2991)) ([f80b39a](https://github.com/KinjiKawaguchi/agency/commit/f80b39a5ceae37adc5840e28a176c4addb6e3b35))
+* **apple:** read a file's time without the float of uutils stat ([#3775](https://github.com/KinjiKawaguchi/agency/issues/3775)) ([ecd4089](https://github.com/KinjiKawaguchi/agency/commit/ecd408940a6263fc1eb3ca2059a696303e9d1146))
+* **apple:** say the end of a budget split's bars once ([#3400](https://github.com/KinjiKawaguchi/agency/issues/3400)) ([01e5897](https://github.com/KinjiKawaguchi/agency/commit/01e589705d40806f5681bf3e536f531c778bb147))
+* **apple:** say what happens when the sign-in ended before a decision was signed ([#2940](https://github.com/KinjiKawaguchi/agency/issues/2940)) ([72c20b3](https://github.com/KinjiKawaguchi/agency/commit/72c20b33e5b60e6caca6f81d6dc5f26b3b81a693)), closes [#2900](https://github.com/KinjiKawaguchi/agency/issues/2900)
+* **apple:** show a board item once on a unit's tasks tab ([#3553](https://github.com/KinjiKawaguchi/agency/issues/3553)) ([ee41062](https://github.com/KinjiKawaguchi/agency/commit/ee4106291f129395a48adc4ac14308eb5a547d06))
+* **apple:** tell a letter from a block's edge in the flat settings check ([#3732](https://github.com/KinjiKawaguchi/agency/issues/3732)) ([fa759d8](https://github.com/KinjiKawaguchi/agency/commit/fa759d809741333653e8dfcd433f092c7b69a77c))
+* **apple:** the confirmation before a decision names how the device confirms ([#3586](https://github.com/KinjiKawaguchi/agency/issues/3586)) ([77495d7](https://github.com/KinjiKawaguchi/agency/commit/77495d7981b2da9ad65eaed3b51def0fef5bc72e))
+* **apple:** the funding cards draw the node's window forecast ([#3660](https://github.com/KinjiKawaguchi/agency/issues/3660)) ([5536e31](https://github.com/KinjiKawaguchi/agency/commit/5536e317527f9a1f5428dc27b3836d8ba6ec1976))
+* **apple:** wait for a state by its questions, not by the wall clock ([#3368](https://github.com/KinjiKawaguchi/agency/issues/3368)) ([cee4123](https://github.com/KinjiKawaguchi/agency/commit/cee412301e4b723f6e6c684cb594d13eb4920c7a))
+* **apple:** write a change as the web does, and pin it to a shared table ([#3288](https://github.com/KinjiKawaguchi/agency/issues/3288)) ([5057f22](https://github.com/KinjiKawaguchi/agency/commit/5057f229b5ce8c3d8082567d94c74e616c5701b1))
+* **web:** say in the words that a pace's time to a line is expected ([#3395](https://github.com/KinjiKawaguchi/agency/issues/3395)) ([3725b31](https://github.com/KinjiKawaguchi/agency/commit/3725b313cc7999dd99abac6cd38eec8b253e9bf1))
+* **web:** the off note says a changed explanation is confirmed anyway ([#3511](https://github.com/KinjiKawaguchi/agency/issues/3511)) ([9709dc7](https://github.com/KinjiKawaguchi/agency/commit/9709dc73c175166b7f4abdf5ee44afd22c1664ed))
+
+
+### Refactoring
+
+* **apple:** approve the plan the request card shows ([#3252](https://github.com/KinjiKawaguchi/agency/issues/3252)) ([410c4c8](https://github.com/KinjiKawaguchi/agency/commit/410c4c82a4795ad81a751f5cf8293572d398b902))
+* **apple:** carry a conversation reply as one struct ([#3033](https://github.com/KinjiKawaguchi/agency/issues/3033)) ([522845c](https://github.com/KinjiKawaguchi/agency/commit/522845cd97d508aafea573a384d078325e191900))
+* **apple:** hand the unit page's reads down as one kit ([#3285](https://github.com/KinjiKawaguchi/agency/issues/3285)) ([2ff12a9](https://github.com/KinjiKawaguchi/agency/commit/2ff12a99893e8f8bd5091705d8d03915d7577afb))
+* **apple:** remove the costs page from the organization entry ([#3208](https://github.com/KinjiKawaguchi/agency/issues/3208)) ([53694c6](https://github.com/KinjiKawaguchi/agency/commit/53694c61dffecf2d7d962c631f5837d782e1e22a))
+* **apple:** remove the model code and words of the removed old screens ([#3276](https://github.com/KinjiKawaguchi/agency/issues/3276)) ([64e8ecf](https://github.com/KinjiKawaguchi/agency/commit/64e8ecfe2c4df09a87dc6bd8df800e7dcc7fccb7))
+* **node:** drop the app handoff form that put the token in a URL ([#3002](https://github.com/KinjiKawaguchi/agency/issues/3002)) ([7c71c87](https://github.com/KinjiKawaguchi/agency/commit/7c71c87d9cdcc889aab7644ba9f30dc1132f861f)), closes [#335](https://github.com/KinjiKawaguchi/agency/issues/335)
+* **web:** devices and notices say a failed write in our words ([#2882](https://github.com/KinjiKawaguchi/agency/issues/2882)) ([92e01e9](https://github.com/KinjiKawaguchi/agency/commit/92e01e9feba38f9ff5cb8ce00931a301e933e17b))
+
 ## [0.5.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.4.0...apple-v0.5.0) (2026-12-03)
 
 
