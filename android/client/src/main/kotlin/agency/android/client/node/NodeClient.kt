@@ -55,6 +55,9 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
 
     fun devices(): DeviceList = decode(get("/api/devices"))
 
+    /** The account's signed changes of its devices, sent to this home node; recreate it when admission changes. */
+    fun deviceChanges(): DeviceChanges = DeviceChangeClient(writeChannel())
+
     /** The account's newest decisions as the count of undelivered ones reads them; a log that cannot be read whole is a failure, never a count of some. */
     fun decisionLog(): DecisionLog = readDecisionLog(get("/api/decisions?limit=$MOST_LOGGED_DECISIONS"))
 

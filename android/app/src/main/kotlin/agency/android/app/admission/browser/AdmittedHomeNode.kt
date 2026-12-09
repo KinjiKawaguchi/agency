@@ -9,6 +9,8 @@ import agency.android.app.admission.OrganizationHomeNode
 import agency.android.app.admission.DecisionLogHomeNode
 import agency.android.app.admission.DestinationsHomeNode
 import agency.android.client.pairing.DecisionLog
+import agency.android.app.admission.DeviceChangesHomeNode
+import agency.android.client.pairing.DeviceChangeResult
 import agency.android.app.admission.NodeFactsHomeNode
 import agency.android.app.admission.PluginsHomeNode
 import agency.android.client.organization.plugins.PluginSwitch
@@ -24,7 +26,7 @@ import agency.android.client.pairing.PairingIdentity
 internal class AdmittedHomeNode(
     val lease: CredentialLease, private val lifecycle: CredentialLifecycle,
     private var account: String?,
-) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PluginsHomeNode, DestinationsHomeNode, DecisionLogHomeNode {
+) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PluginsHomeNode, DestinationsHomeNode, DeviceChangesHomeNode, DecisionLogHomeNode {
     private val readSession = MutableStateFlow<Any>(Any())
     override val organizationSession: StateFlow<Any> = readSession.asStateFlow()
     private val lock = Any()
@@ -129,23 +131,33 @@ internal class AdmittedHomeNode(
      * admission is checked (a failure then is a failure: nothing was sent); after it, a replaced delegate or a disconnect makes it [PluginSwitch.NotKnown]. A switch the node did not take
      * because the sign-in ended ends the admission. A switch is never sent again by this wrapper.
      */
-    override fun switchPlugin(plugin: String, on: Boolean): PluginSwitch {
-        var sent: PluginSwitch? = null
+    override fun switchPlugin(plugin: String, on: Boolean): PluginSwitch = admittedWrite(
+        send = { node -> (node as? PluginsHomeNode ?: throw NodeFailure(Failure.UPDATE_NODE)).switchPlugin(plugin, on) },
+        isSignInEnd = { it is PluginSwitch.Failed && it.reason == Failure.NOT_ADMITTED }, failed = PluginSwitch::Failed, notKnown = PluginSwitch.NotKnown,
+    )
+
+    /** A signed device change is the same: the admission it was sent under, nothing sent twice, one that may have gone out is not known, a sign-in end ends the admission. */
+    override fun sendDeviceChange(signedChange: String): DeviceChangeResult = admittedWrite(
+        send = { node -> (node as? DeviceChangesHomeNode ?: throw NodeFailure(Failure.UPDATE_NODE)).sendDeviceChange(signedChange) },
+        isSignInEnd = { it is DeviceChangeResult.Failed && it.reason == Failure.NOT_ADMITTED }, failed = DeviceChangeResult::Failed, notKnown = DeviceChangeResult.NotKnown,
+    )
+
+    private fun <R : Any> admittedWrite(send: (HomeNode) -> R, isSignInEnd: (R) -> Boolean, failed: (Failure) -> R, notKnown: R): R {
+        var sent: R? = null
         return try {
             call { node ->
-                val host = node as? PluginsHomeNode ?: throw NodeFailure(Failure.UPDATE_NODE)
-                host.switchPlugin(plugin, on).also {
+                send(node).also {
                     sent = it
-                    if (it is PluginSwitch.Failed && it.reason == Failure.NOT_ADMITTED) throw NodeFailure(Failure.NOT_ADMITTED)
+                    if (isSignInEnd(it)) throw NodeFailure(Failure.NOT_ADMITTED)
                     requireDelegate(node)
                 }
             }
         } catch (failure: NodeFailure) {
             val done = sent
             when {
-                done == null -> PluginSwitch.Failed(failure.reason)
-                done is PluginSwitch.Failed && done.reason == Failure.NOT_ADMITTED -> done
-                else -> PluginSwitch.NotKnown
+                done == null -> failed(failure.reason)
+                isSignInEnd(done) -> done
+                else -> notKnown
             }
         }
     }
