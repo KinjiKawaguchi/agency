@@ -1,5 +1,6 @@
 //! The repositories an entry of the maintenance plugin lists. A repository is the only thing a request's path is made
 //! of, so it holds no character that could change where the request goes.
+use super::host::API_ORIGIN;
 use agency_proto::plugin::SettingValue;
 use std::collections::BTreeMap;
 
@@ -53,7 +54,8 @@ impl Repository {
 /// The repositories the settings name, or why they cannot be read (the words continue `settings`: `.repos[1] is not
 /// owner/name`).
 pub fn repositories(settings: &BTreeMap<String, SettingValue>) -> Result<Vec<Repository>, String> {
-    if let Some(unknown) = settings.keys().find(|name| name.as_str() != REPOSITORIES) {
+    let is_known = |name: &str| name == REPOSITORIES || name == API_ORIGIN;
+    if let Some(unknown) = settings.keys().find(|name| !is_known(name)) {
         return Err(format!(".{unknown} is not a setting of this plugin"));
     }
     let lines = match settings.get(REPOSITORIES) {

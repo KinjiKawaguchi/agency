@@ -23,6 +23,10 @@ pub(super) struct Seen {
 }
 
 impl Seen {
+    pub(super) fn authorizations(&self) -> Vec<Option<String>> {
+        self.authorizations.lock().unwrap().clone()
+    }
+
     pub(super) fn targets(&self) -> Vec<String> {
         self.targets.lock().unwrap().clone()
     }
@@ -429,7 +433,12 @@ fn it_is_known_by_its_reserved_id_with_one_key_and_offers_two_rules() {
     assert_eq!(maintenance.key_count(), 1);
     let described = maintenance.describe();
     assert!(described.speaks_protocol());
-    assert_eq!(described.settings.len(), 1);
+    let names: Vec<&str> = described
+        .settings
+        .iter()
+        .map(|setting| setting.name.as_str())
+        .collect();
+    assert_eq!(names, ["repos", "api-origin"]);
     let limits: Vec<(&str, &str)> = described
         .rules
         .iter()

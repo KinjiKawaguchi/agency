@@ -4,9 +4,13 @@
 //!
 //! The token is the value of the one key of the entry. It is given to the API of GitHub at one origin and to nothing
 //! else (`Https`): it is in no request but the header of a call to that origin, and in no log line, error or answer.
-//! The repositories are the entry's settings, which no request can change.
+//! The origin is GitHub's, or the one the entry's `api-origin` names, which is connected to only at addresses on the
+//! public internet. The repositories and the origin are the entry's settings, which no request can change.
 mod answer;
 mod github;
+mod host;
+#[cfg(test)]
+mod host_tests;
 #[cfg(test)]
 mod paging_tests;
 mod repository;
@@ -15,6 +19,7 @@ mod spec;
 mod tests;
 
 use crate::built_in_http::{Https, Origin};
+use crate::public_address::{system_lookup, Lookup};
 use agency_core::ports::{BuiltInKey, BuiltInPlugin, PluginFailure};
 use agency_proto::plugin::{Description, ReadRequest, SettingValue};
 use agency_proto::{clock, Id};
@@ -22,6 +27,7 @@ use answer::{Alerts, RepositoryRead, Updates};
 use async_trait::async_trait;
 use futures_util::StreamExt;
 use github::{GitHub, NotRead};
+use host::named_origin;
 use repository::{repositories, Repository};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -39,22 +45,72 @@ const CALL_SECONDS: u64 = 15;
 const UPDATE_AUTHORS: [&str; 2] = ["dependabot[bot]", "renovate[bot]"];
 
 pub struct Maintenance {
-    github: Option<GitHub>,
+    /// The origin read when the entry names none.
+    default_origin: Origin,
+    lookup: Lookup,
+    /// The loopback ports a test's fake hosts listen on, by the host name an entry names.
+    #[cfg(any(test, feature = "test-origins"))]
+    stand_ins: BTreeMap<String, u16>,
 }
 
 impl Maintenance {
-    /// The plugin reading the API of GitHub.
+    /// The plugin reading the API of GitHub, or of the origin an entry names.
     pub fn of_github() -> Self {
         let origin = Origin::https(GITHUB_HOST).expect("the host of GitHub is a host");
         Self::reading(origin)
     }
 
-    /// The plugin reading the API at `origin`.
+    /// The plugin reading the API at `origin` when an entry names none.
     pub fn reading(origin: Origin) -> Self {
-        let https = Https::new(origin, Duration::from_secs(CALL_SECONDS));
         Self {
-            github: https.map(GitHub::new),
+            default_origin: origin,
+            lookup: system_lookup(),
+            #[cfg(any(test, feature = "test-origins"))]
+            stand_ins: BTreeMap::new(),
         }
+    }
+
+    /// The plugin resolving names with `lookup`: a test's stand-in for the system's resolver.
+    #[cfg(any(test, feature = "test-origins"))]
+    pub fn with_lookup(mut self, lookup: Lookup) -> Self {
+        self.lookup = lookup;
+        self
+    }
+
+    /// The plugin connecting to a fake host on `port` of the loopback address where an entry names `host`, so that a
+    /// test shows which host a call went to without a certificate or a name of the internet.
+    #[cfg(any(test, feature = "test-origins"))]
+    pub fn with_stand_in(mut self, host: &str, port: u16) -> Self {
+        self.stand_ins.insert(host.to_owned(), port);
+        self
+    }
+
+    /// The client for the origin the settings name, or the default one: connected only to addresses on the public
+    /// internet, resolved once for this read.
+    async fn client(
+        &self,
+        settings: &BTreeMap<String, SettingValue>,
+    ) -> Result<GitHub, PluginFailure> {
+        let origin = match named_origin(settings).map_err(|_| PluginFailure::Failed)? {
+            Some(named) => self.stand_in_of(named),
+            None => self.default_origin.clone(),
+        };
+        let within = Duration::from_secs(CALL_SECONDS);
+        let https = Https::to_public(origin, &self.lookup, within).await;
+        https.map(GitHub::new).ok_or(PluginFailure::Failed)
+    }
+
+    #[cfg(any(test, feature = "test-origins"))]
+    fn stand_in_of(&self, named: Origin) -> Origin {
+        match self.stand_ins.get(named.host()) {
+            Some(port) => Origin::loopback_for_tests(*port),
+            None => named,
+        }
+    }
+
+    #[cfg(not(any(test, feature = "test-origins")))]
+    fn stand_in_of(&self, named: Origin) -> Origin {
+        named
     }
 }
 
@@ -81,7 +137,8 @@ impl BuiltInPlugin for Maintenance {
     }
 
     fn check_settings(&self, settings: &BTreeMap<String, SettingValue>) -> Result<(), String> {
-        repositories(settings).map(|_| ())
+        repositories(settings)?;
+        named_origin(settings).map(|_| ())
     }
 
     async fn read(
@@ -90,9 +147,10 @@ impl BuiltInPlugin for Maintenance {
         keys: &[BuiltInKey],
     ) -> Result<Vec<u8>, PluginFailure> {
         let key = keys.first().ok_or(PluginFailure::KeyMissing)?;
-        let github = self.github.as_ref().ok_or(PluginFailure::Failed)?;
         let repositories = repositories(&request.settings).map_err(|_| PluginFailure::Failed)?;
         let now = clock::parse(request.now.as_str()).ok_or(PluginFailure::Failed)?;
+        let github = self.client(&request.settings).await?;
+        let github = &github;
         let reads: Vec<RepositoryRead> = futures_util::stream::iter(repositories)
             .map(|repository| read_repository(github, key, repository))
             .buffered(AT_ONCE)
