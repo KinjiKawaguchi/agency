@@ -48,14 +48,26 @@ class PluginsReadingStepsTest {
         assertEquals(known.answers, done.answers)
     }
 
-    @Test fun anAnswerForAListThatHasBeenAnsweredSinceIsDroppedAndOnlyTheSwitchIsSettled() {
+    @Test fun anAnswerForAListThatHasBeenAnsweredSinceIsNeverTakenAndASwitchThatMayHaveTakenEffectMakesTheListReadAgain() {
         val newer = known.afterRead(Reading.Complete(PluginListRead.Ready(listOf(a, entry("b", true)))), false)
-        val late = newer.asked("b", true).afterSwitch("b", PluginSwitch.Done(entry("b", false)), known.answers)
-        assertEquals(newer.known(), late.known())
-        assertTrue(late.pending.isEmpty() && late.failed.isEmpty())
-        val lateFailure = newer.asked("b", true).afterSwitch("b", PluginSwitch.NotKnown, known.answers)
-        assertEquals(newer.reading, lateFailure.reading)
-        assertEquals(newer.rereads, lateFailure.rereads)
+        for (result in listOf(PluginSwitch.Done(entry("b", false)), PluginSwitch.NotKnown, PluginSwitch.Refused(404, ""))) {
+            val late = newer.asked("b", true).afterSwitch("b", result, known.answers)
+            assertNull(result.toString(), late.known())
+            assertEquals(result.toString(), Reading.Loading, late.reading)
+            assertEquals(newer.rereads + 1, late.rereads)
+            assertTrue(late.pending.isEmpty() && late.failed.isEmpty())
+            assertTrue("an answer for the list asked before can no longer be taken", late.answers > newer.answers)
+        }
+    }
+
+    @Test fun anAnswerForAListThatHasBeenAnsweredSinceThatSaysTheSwitchDidNotTakeEffectOnlySettlesTheSwitch() {
+        val newer = known.afterRead(Reading.Complete(PluginListRead.Ready(listOf(a, entry("b", true)))), false)
+        for (result in listOf(PluginSwitch.Refused(409, "x"), PluginSwitch.Refused(403, ""), PluginSwitch.Failed(Failure.TRANSPORT), PluginSwitch.Failed(Failure.NOT_ADMITTED))) {
+            val late = newer.asked("b", true).afterSwitch("b", result, known.answers)
+            assertEquals(result.toString(), newer.reading, late.reading)
+            assertEquals(newer.rereads, late.rereads)
+            assertTrue(late.pending.isEmpty() && late.failed.isEmpty())
+        }
     }
 
     @Test fun aRefusalKeepsTheLineAsItWasAndSaysSo() {

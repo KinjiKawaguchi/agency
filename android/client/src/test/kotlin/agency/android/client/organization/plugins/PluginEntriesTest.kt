@@ -75,6 +75,15 @@ class PluginEntriesTest {
         assertEquals(Failure.INVALID_RESPONSE, refused(body(*(1..201).map { entry("p$it") }.toTypedArray())))
     }
 
+    @Test fun theOrgAndTheUnitAPluginIsAttachedToAreIdsInTheFormOfAPathPartAndNoOtherAnswerIsRead() {
+        fun at(org: String, unit: String) = body(entry("p", attached = """[{"org":"$org","unit":"$unit"}]"""))
+        assertEquals(listOf(UnitRef("acme", "app-1")), readPluginEntries(at("acme", "app-1")).single().attachedTo)
+        for ((org, unit) in listOf("A" to "app", "acme" to "App", "a/b" to "app", "acme" to "a/b", "" to "app", "acme" to "", ".." to "app", "acme" to "..", "a b" to "app", "acme" to "a\u202eb",
+            "-a" to "app", "acme" to "-a", "x".repeat(41) to "app", "acme" to "x".repeat(41), "acme?x=1" to "app", "ac\nme" to "app"))
+            assertEquals("$org $unit", Failure.INVALID_RESPONSE, refused(at(org, unit)))
+        assertEquals(40, readPluginEntries(at("x".repeat(40), "y".repeat(40))).single().attachedTo.single().org.length)
+    }
+
     @Test fun anEntryAttachedToAtMostOneHundredPlacesIsRead() {
         fun at(count: Int) = body(entry("p", attached = (1..count).joinToString(",", "[", "]") { """{"org":"acme","unit":"u$it"}""" }))
         assertEquals(100, readPluginEntries(at(100)).single().attachedTo.size)

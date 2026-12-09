@@ -53,11 +53,12 @@ internal fun PluginsHeld.asked(plugin: String, on: Boolean): PluginsHeld = copy(
 
 /**
  * What the held state becomes when a switch asked of the list at [startedAt] came to [result]. An answer for a list that has been answered since is dropped: the newer answer is what the
- * node said. A switch that may have taken effect is not the old state: the list is not known until it is read again. Only a refusal keeps the line as it was.
+ * node said, unless the switch may have taken effect: the list that came in between may have been answered before it did, so it is read again. A switch that may have taken effect is not the
+ * old state: the list is not known until it is read again. Only a refusal keeps the line as it was.
  */
 internal fun PluginsHeld.afterSwitch(plugin: String, result: PluginSwitch, startedAt: Int): PluginsHeld {
     val settled = copy(pending = pending - plugin)
-    if (startedAt != answers) return settled
+    if (startedAt != answers) return if (result.mayHaveTakenEffect()) settled.reread(plugin, null) else settled
     return when (result) {
         is PluginSwitch.Done -> settled.copy(
             reading = Reading.Complete(PluginListRead.Ready(known().orEmpty().map { if (it.id == result.plugin.id) result.plugin else it })),
@@ -72,6 +73,8 @@ internal fun PluginsHeld.afterSwitch(plugin: String, result: PluginSwitch, start
         PluginSwitch.NotKnown -> settled.reread(plugin, SwitchFailure.COULD_NOT_ANSWER)
     }
 }
+
+private fun PluginSwitch.mayHaveTakenEffect(): Boolean = this is PluginSwitch.Done || this == PluginSwitch.NotKnown || (this is PluginSwitch.Refused && status == 404)
 
 private fun PluginsHeld.reread(plugin: String, failure: SwitchFailure?): PluginsHeld =
     copy(reading = Reading.Loading, answers = answers + 1, rereads = rereads + 1, failed = if (failure == null) failed - plugin else failed + (plugin to failure))
