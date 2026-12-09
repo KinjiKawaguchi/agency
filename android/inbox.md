@@ -264,6 +264,17 @@ address, an email or a phone is never kept), checks that the answer is for the o
 and every time is a time, makes each text someone wrote printable and cuts it to 200 code points, and refuses the answer whole
 otherwise. Text is drawn plain, with no link. The changes that wait for the root key's signature are listed with the node's own words (English, as on the web), each made printable and cut like any other text.
 
+The row of the orgs' change histories is the owner's too (`GET /api/orgs/{org}/history`, the capability `history`), read and
+kept like the people row, and it has no value at its end: the node does not say which version is the latest. The first page of
+each readable org is read when the settings are shown; later pages are asked for after the last version held, never from text,
+and one that fails says so and can be asked again (it never reads as the end). The reader refuses a page whose versions are not
+consecutive from the one after the page before, a kept version without a time or a signature word it knows (`valid`,
+`invalid`, `notChecked`; any other word refuses the page, and nothing reads as valid unless the node said so), a version the
+node does not keep that carries any of a kept one's fields, `more` on an empty page, and more than 200 changes in a version. A key is
+named only beside a valid signature (a valid signature without its key refuses the page), exactly as the node gives it; a fork is drawn whatever the signature says, and an absent
+`follows` says nothing. The unit, the agent and the agent's note are not read. See #3831 for how a version signed by an agent's or
+a unit's key is told apart from the root's.
+
 The tree destination supplies no unit-page callback: names have no click action.
 Only the separate 44 dp chevron folds a row. A unit-page slice must provide its
 navigation callback together with the actual page. Paging and ancestor scrolling
