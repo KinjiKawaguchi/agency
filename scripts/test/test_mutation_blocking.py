@@ -16,7 +16,7 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 # (workflow, job, the variable the tool of its steps reads)
 STEPS = [
     ('mutation-rust.yml', 'mutation-rust', 'MUTANTS_BLOCKING'),
-    ('mutation-rust.yml', 'client-protocol', 'MUTANTS_BLOCKING'),
+    ('mutation-client-protocol.yml', 'mutation-client-protocol', 'MUTANTS_BLOCKING'),
 ]
 
 
