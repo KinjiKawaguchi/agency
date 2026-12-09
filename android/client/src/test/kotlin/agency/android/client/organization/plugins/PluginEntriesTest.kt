@@ -30,6 +30,23 @@ class PluginEntriesTest {
             assertEquals(answer, Failure.INVALID_RESPONSE, refused(answer))
     }
 
+    @Test fun theWordsAPluginWroteArePrintableAndAtMostTwoHundredCodePointsEach() {
+        val entries = readPluginEntries(entry("p").replace("\"Maintenance\"", "\"A\\u202eB\"").replace("\"alerts\"", "\"C\\u202eD\"").let { body(it) })
+        assertEquals("A?B", entries.single().label)
+        assertEquals("C?D", entries.single().reads)
+        val longest = "\uD83D\uDE00".repeat(200)
+        assertEquals("200 code points are 400 characters and are read", longest, readPluginEntries(body(entry("p").replace("Maintenance", longest))).single().label)
+        assertEquals(Failure.INVALID_RESPONSE, refused(body(entry("p").replace("Maintenance", longest + "x"))))
+        assertEquals(Failure.INVALID_RESPONSE, refused(body(entry("p").replace("alerts", "x".repeat(201)))))
+    }
+
+    @Test fun aTextIsAStringThatIsNotEmptyAndWhetherItIsOnIsABooleanThatIsThere() {
+        assertEquals(Failure.INVALID_RESPONSE, refused(body(entry("p").replace("\"id\":\"p\"", "\"id\":5"))))
+        assertEquals(Failure.INVALID_RESPONSE, refused(body(entry("p", isOn = "\"true\""))))
+        assertEquals(Failure.INVALID_RESPONSE, refused(body(entry("p", isOn = "null"))))
+        assertEquals(Failure.INVALID_RESPONSE, refused(body(entry("p").replace("\"isOn\":true,", ""))))
+    }
+
     @Test fun anIdThatIsNotRepeatedAndAtMostTwoHundredPluginsAreRead() {
         assertEquals(Failure.INVALID_RESPONSE, refused(body(entry("a"), entry("a"))))
         assertEquals(200, readPluginEntries(body(*(1..200).map { entry("p$it") }.toTypedArray())).size)
