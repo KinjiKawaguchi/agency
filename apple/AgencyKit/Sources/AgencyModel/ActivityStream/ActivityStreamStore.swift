@@ -58,6 +58,7 @@ public final class ActivityStreamStore {
     @ObservationIgnored private let sleep: @Sendable (TimeInterval) async throws -> Void
     @ObservationIgnored let options: Options
     @ObservationIgnored private var feeds: [String: ActivityFeed] = [:]
+    @ObservationIgnored private var feedCount = 0
     @ObservationIgnored private var failingKeys: Set<String> = []
     @ObservationIgnored private var unreportedKeys: Set<String> = []
     /// The teams whose node refused the viewer the activity (403): the same answer comes at every read.
@@ -95,7 +96,10 @@ public final class ActivityStreamStore {
 
     private func follow(_ teams: [StreamTeam]) {
         let keys = Set(teams.map(\.key))
-        for key in keys where feeds[key] == nil { feeds[key] = ActivityFeed() }
+        for key in keys where feeds[key] == nil {
+            feedCount += 1
+            feeds[key] = ActivityFeed(id: feedCount)
+        }
         for key in feeds.keys where !keys.contains(key) { feeds[key] = nil }
         failingKeys.formIntersection(keys)
         unreportedKeys.formIntersection(keys)
@@ -120,10 +124,11 @@ public final class ActivityStreamStore {
         feed.lastRoundAt = startedAt
         let isFirstRead = feed.isFirstRead
         feeds[name] = feed
-        let read = await readTeam(team)
+        let read = await readTeam(team, on: feed.id)
+        // A team the account dropped while it was being read has no feed any more, and one it listed again has another: what the read found is no one's, and it clears no mark of the new feed.
+        guard feeds[name]?.id == feed.id else { return }
         feeds[name]?.isReading = false
-        // A team the account dropped while it was being read has no feed any more: what the read found is no one's.
-        guard let read, feeds[name] != nil else { return }
+        guard let read else { return }
         let added = read.added
         record(read.outcome, of: name)
         let arrivedAt = now()
@@ -157,7 +162,7 @@ public final class ActivityStreamStore {
     }
 
     /// The events a read of a team brought that were not kept yet and what it came to, or `nil` when it was cancelled, which says nothing of the team.
-    private func readTeam(_ team: StreamTeam) async -> (added: [TaggedActivity], outcome: Outcome)? {
+    private func readTeam(_ team: StreamTeam, on feedId: Int) async -> (added: [TaggedActivity], outcome: Outcome)? {
         let name = team.key
         var added: [TaggedActivity] = []
         let outcome: Outcome
@@ -165,6 +170,7 @@ public final class ActivityStreamStore {
             for _ in 0..<Self.maxPages {
                 let from = feeds[name]?.cursor.map { $0.addingTimeInterval(-Self.overlap) } ?? now().addingTimeInterval(-options.firstWindow)
                 let activity = try await readOnce(team, since: from)
+                guard feeds[name]?.id == feedId else { return nil }
                 for event in activity.events where feeds[name]?.seen.insert(event.id).inserted == true {
                     added.append(TaggedActivity(org: team.org, team: team.team, event: event))
                 }
