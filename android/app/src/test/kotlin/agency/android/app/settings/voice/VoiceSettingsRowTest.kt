@@ -43,7 +43,7 @@ class VoiceSettingsRowTest {
         lateinit var view: View
         compose.setContent {
             view = LocalView.current
-            InboxTheme { VoiceSettingsDestination(preferences, availability, null, true) { null } }
+            InboxTheme { VoiceSettingsScreen(preferences, availability, null, true) { null } }
         }
         compose.onNodeWithText(if (ja) "設定" else "Settings").assertDoesNotExist()
         compose.onAllNodes(isHeading()).assertCountEquals(1)
