@@ -171,6 +171,48 @@ class OrgMembersClientTest {
         assertTrue(Fixture().ask(body(members = "", seats = "")) is MembersRead.Ready)
     }
 
+    private fun held(id: String = "h1", org: String = "acme", what: String = "add member carol (Carol)", at: String = day, extra: String = "") =
+        """{"id":"$id","org":"$org","kind":"addMember","member":"carol","what":"$what","receivedAt":"$at"$extra}"""
+
+    @Test fun theChangesThatWaitForTheRootKeyAreReadWithTheirWordsAndTime() {
+        val none = (Fixture().ask(body()) as MembersRead.Ready).people
+        assertEquals(emptyList<HeldChange>(), none.held)
+        val read = Fixture().ask(body(extra = ""","held":[${held()},${held("h2", what = "add device iPhone for bob", at = "2026-11-03T00:00:00Z")}]"""))
+        val people = (read as MembersRead.Ready).people
+        assertEquals(listOf("h1", "h2"), people.held.map { it.id })
+        assertEquals("add member carol (Carol)", people.held[0].what)
+        assertEquals(Instant.parse(day), people.held[0].receivedAt)
+        assertEquals(Instant.parse("2026-11-03T00:00:00Z"), people.held[1].receivedAt)
+        assertEquals(emptyList<HeldChange>(), ((Fixture().ask(body(extra = ""","held":[]"""))) as MembersRead.Ready).people.held)
+    }
+
+    @Test fun aHeldChangeIsOfTheOrgAskedAndNamesNothingButItsWordsAndTime() {
+        assertTrue(refused(body(extra = ""","held":[${held(org = "globex")}]""")))
+        val text = ((Fixture().ask(body(extra = ""","held":[${held(extra = ""","device":"d9","label":"Phone","key":"AAAA","after":3""")}]"""))) as MembersRead.Ready).people.toString()
+        listOf("AAAA", "Phone", "d9").forEach { assertFalse("$it is not kept", text.contains(it)) }
+    }
+
+    @Test fun everyHeldChangeIsCheckedAndTheListIsBoundedAndWithoutRepeats() {
+        assertTrue(refused(body(extra = ""","held":{}""")))
+        assertTrue(refused(body(extra = ""","held":[${held(id = "")}]""")))
+        assertTrue(refused(body(extra = ""","held":[${held(id = "h".repeat(201))}]""")))
+        assertTrue(refused(body(extra = ""","held":[${held(what = "")}]""")))
+        assertTrue(refused(body(extra = ""","held":[${held(at = "soon")}]""")))
+        assertTrue(refused(body(extra = ""","held":[${held(at = "2026-11-02T09:30:00+09:00")}]""")))
+        assertTrue(refused(body(extra = ""","held":[{"id":"h1","org":"acme","kind":"addMember","member":"Carol!","what":"x","receivedAt":"$day"}]""")))
+        assertTrue(refused(body(extra = ""","held":[{"id":"h1","org":"acme","member":"carol","what":"x","receivedAt":"$day"}]""")))
+        assertTrue(refused(body(extra = ""","held":[${held("h1")},${held("h1")}]""")))
+        assertTrue(Fixture().ask(body(extra = ""","held":[${(1..200).joinToString(",") { held("h$it") }}]""")) is MembersRead.Ready)
+        assertTrue(refused(body(extra = ""","held":[${(1..201).joinToString(",") { held("h$it") }}]""")))
+    }
+
+    @Test fun theWordsOfAHeldChangeAreMadePrintableAndCutLikeEveryOtherText() {
+        val read = Fixture().ask(body(extra = ""","held":[${held(what = "add\\u202E member")}]"""))
+        assertEquals("add? member", (read as MembersRead.Ready).people.held.single().what)
+        val long = (Fixture().ask(body(extra = ""","held":[${held(what = "w".repeat(500))}]""")) as MembersRead.Ready).people.held.single().what
+        assertEquals(200, long.length)
+    }
+
     @Test fun anAnswerThatIsNotAnObjectOrHasNoOrgIsRefused() {
         assertTrue(refused("[]"))
         assertTrue(refused("{}"))

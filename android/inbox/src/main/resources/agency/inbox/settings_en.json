@@ -40,5 +40,9 @@
   "members.askAbout": "Ask about: {topics}",
   "members.noTopics": "Nothing to ask about is stated.",
   "members.answeredBy": "Answered by {names}",
-  "members.ownerAnswers": "The team’s owner answers."
+  "members.ownerAnswers": "The team’s owner answers.",
+  "members.held": "Waiting for the root key",
+  "members.heldLead": "These changes reached this node and wait for its owner to sign them:",
+  "members.noneHeld": "Nothing waits for the root key.",
+  "members.heldAt": "{what}, received {when}"
 }

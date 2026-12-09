@@ -20,8 +20,14 @@ data class OrgMember(
 /** A seat no one has taken yet, or an external party: what to ask them about and the members who answer for them. */
 data class OrgParty(val id: String, val label: String, val department: String?, val askAbout: List<String>, val answeredBy: List<String>)
 
-/** What the node says of one org's people (`GET /api/orgs/{org}/members`), the owner's alone. */
-data class OrgPeople(val org: String, val members: List<OrgMember>, val seats: List<OrgParty>, val externals: List<OrgParty>)
+/** A change that waits for the root key's node to sign it: the node's own words for it (`what`, English) and when it arrived. */
+data class HeldChange(val id: String, val what: String, val receivedAt: Instant)
+
+/** What the node says of one org's people (`GET /api/orgs/{org}/members`), the owner's alone. `held` is empty when none waits. */
+data class OrgPeople(
+    val org: String, val members: List<OrgMember>, val seats: List<OrgParty>, val externals: List<OrgParty>,
+    val held: List<HeldChange> = emptyList(),
+)
 
 fun interface OrgMembersSource { fun read(org: String): MembersRead }
 

@@ -262,7 +262,7 @@ readable; it stays when a read failed, so that an outage does not take it away. 
 readable org: a read that is only in part says it could not be read. The reader reads only the fields it lists (a key, an
 address, an email or a phone is never kept), checks that the answer is for the org asked, that every id has the form of an id
 and every time is a time, makes each text someone wrote printable and cuts it to 200 code points, and refuses the answer whole
-otherwise. Text is drawn plain, with no link. The changes that wait for the root key's signature are not drawn yet.
+otherwise. Text is drawn plain, with no link. The changes that wait for the root key's signature are listed with the node's own words (English, as on the web), each made printable and cut like any other text.
 
 The tree destination supplies no unit-page callback: names have no click action.
 Only the separate 44 dp chevron folds a row. A unit-page slice must provide its

@@ -40,5 +40,9 @@
   "members.askAbout": "質問すること: {topics}",
   "members.noTopics": "質問することは書かれていません。",
   "members.answeredBy": "答える人: {names}",
-  "members.ownerAnswers": "既定の回答者が答えます。"
+  "members.ownerAnswers": "既定の回答者が答えます。",
+  "members.held": "組織の鍵の署名待ち",
+  "members.heldLead": "このノードに届き、組織の鍵の署名を待っている変更です:",
+  "members.noneHeld": "組織の鍵の署名を待つ変更はありません。",
+  "members.heldAt": "{what}({when}に受信)"
 }

@@ -1,6 +1,7 @@
 package agency.android.client.organization.members
 
 import agency.android.client.node.*
+import agency.android.client.text.hasHidden
 import agency.android.client.text.shownLabel
 import java.time.Instant
 import kotlinx.serialization.json.*
@@ -10,6 +11,7 @@ internal const val MOST_DEVICES = 100
 internal const val MOST_PARTIES = 1000
 internal const val MOST_TOPICS = 20
 internal const val MOST_ANSWERERS = 10
+internal const val MOST_HELD = 200
 
 /** The most code points of a text someone else wrote that is kept: the rest is cut, never drawn. */
 internal const val MOST_TEXT = 200
@@ -31,7 +33,20 @@ internal fun readPeople(body: String, org: String): OrgPeople {
     val externals = raw.list("externals", MOST_PARTIES).map(::party)
     requireNode(seats.map { it.id }.distinct().size == seats.size)
     requireNode(externals.map { it.id }.distinct().size == externals.size)
-    return OrgPeople(org, members, seats, externals)
+    val held = if (raw.present("held")) raw.list("held", MOST_HELD).map { held(it, org) } else emptyList()
+    requireNode(held.map { it.id }.distinct().size == held.size)
+    return OrgPeople(org, members, seats, externals, held)
+}
+
+/** A held change of the org asked: its id, kind and member are checked and its words are made printable and cut; it names no key. */
+private fun held(element: JsonElement, org: String): HeldChange {
+    val raw = element.obj()
+    requireNode(raw.text("org") == org)
+    requireNode(raw.text("kind").length <= MOST_TEXT)
+    raw.id("member")
+    val id = raw.text("id")
+    requireNode(id.length <= MOST_TEXT && !hasHidden(id))
+    return HeldChange(id, raw.label("what"), raw.time("receivedAt"))
 }
 
 private fun member(element: JsonElement): OrgMember {

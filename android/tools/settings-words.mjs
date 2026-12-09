@@ -51,6 +51,10 @@ for (const language of ['en', 'ja']) {
     'members.noTopics': members.noTopics,
     'members.answeredBy': members.answeredBy('{names}'),
     'members.ownerAnswers': members.ownerAnswers,
+    'members.held': members.held,
+    'members.heldLead': members.heldLead,
+    'members.noneHeld': members.noneHeld,
+    'members.heldAt': members.heldAt('{what}', '{when}'),
   }
   assert(Object.values(expected).every(value => typeof value === 'string' && value !== ''))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/settings_${language}.json`, import.meta.url)

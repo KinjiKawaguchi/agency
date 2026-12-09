@@ -45,6 +45,7 @@ fun MembersPane(orgs: List<OrgPeople>, orgNames: Map<String, String>, words: Set
         val names = shown.members.associate { it.id to it.label }
         Section(words.text("members.seats")) { PartyList(shown.seats, names, words.text("members.noSeats"), words) }
         Section(words.text("members.externals")) { PartyList(shown.externals, names, words.text("members.noExternals"), words) }
+        Section(words.text("members.held")) { HeldList(shown.held, words, at) }
     }
 }
 

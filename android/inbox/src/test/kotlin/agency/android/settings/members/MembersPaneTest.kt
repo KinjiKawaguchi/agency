@@ -27,7 +27,8 @@ class MembersPaneTest {
     private val carol = OrgMember("carol", "Carol", MemberRole.MEMBER, null, true, true, emptyList())
     private val seat = OrgParty("seat1", "Seat", "ops", listOf("billing", "scope"), listOf("alice", "ghost"))
     private val vendor = OrgParty("ext", "Vendor", null, emptyList(), emptyList())
-    private val acme = OrgPeople("acme", listOf(alice, bob, carol), listOf(seat), listOf(vendor))
+    private val waiting = HeldChange("h1", "add member dave (Dave)", Instant.parse("2026-11-10T09:00:00Z"))
+    private val acme = OrgPeople("acme", listOf(alice, bob, carol), listOf(seat), listOf(vendor), listOf(waiting))
     private val globex = OrgPeople("globex", emptyList(), emptyList(), emptyList())
 
     private fun show(vararg orgs: OrgPeople) = compose.setContent {
@@ -55,6 +56,29 @@ class MembersPaneTest {
         compose.onNodeWithText("Vendor").assertExists()
         compose.onNodeWithText("Nothing to ask about is stated.").assertExists()
         compose.onNodeWithText("The team’s owner answers.").assertExists()
+    }
+
+    @Test fun theChangesThatWaitForTheRootKeyAreListedWithTheirWordsAndHowLongAgo() {
+        show(acme)
+        compose.onNodeWithText("Waiting for the root key").assertExists()
+        compose.onNodeWithText("These changes reached this node and wait for its owner to sign them:").assertExists()
+        compose.onNodeWithText("add member dave (Dave), received 3 hours ago").assertExists()
+        compose.onNodeWithText("Nothing waits for the root key.").assertDoesNotExist()
+    }
+
+    @Test fun whenNothingWaitsTheSectionSaysSo() {
+        show(globex)
+        compose.onNodeWithText("Waiting for the root key").assertExists()
+        compose.onNodeWithText("Nothing waits for the root key.").assertExists()
+        compose.onNodeWithText("These changes reached this node and wait for its owner to sign them:").assertDoesNotExist()
+    }
+
+    @Test fun theWordsOfAHeldChangeAreDrawnAsPlainTextWithNoLink() {
+        val link = HeldChange("h2", "see https://evil.example now", Instant.parse("2026-11-10T11:59:40Z"))
+        show(OrgPeople("acme", emptyList(), emptyList(), emptyList(), listOf(link)))
+        val node = compose.onNodeWithTag("held-h2").fetchSemanticsNode()
+        assertFalse(node.config.contains(SemanticsActions.OnClick))
+        assertFalse(node.config.contains(SemanticsActions.OnLongClick))
     }
 
     @Test fun anEmptyListSaysSoInItsOwnWords() {

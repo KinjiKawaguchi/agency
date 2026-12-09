@@ -57,5 +57,20 @@ internal fun PartyList(parties: List<OrgParty>, names: Map<String, String>, empt
     }
 }
 
+/** The changes that wait for the root key's signature: the node's words for each and when it arrived, as plain text. */
+@Composable
+internal fun HeldList(held: List<HeldChange>, words: SettingsWords, now: Instant) {
+    val locale = LocalConfiguration.current.locales[0]
+    if (held.isEmpty()) {
+        Text(words.text("members.noneHeld"), color = muted(), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    Text(words.text("members.heldLead"), color = muted(), style = MaterialTheme.typography.bodyMedium)
+    held.forEach { change ->
+        Text(words.text("members.heldAt", "what" to change.what, "when" to relativeTime(change.receivedAt, now, locale, words)),
+            Modifier.testTag("held-${change.id}"), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 @Composable
 private fun muted() = MaterialTheme.colorScheme.onSurfaceVariant
