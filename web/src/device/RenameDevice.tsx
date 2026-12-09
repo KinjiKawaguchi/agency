@@ -11,10 +11,9 @@ import { answerOf } from '../rootchange/changes'
 import { useToast } from '../shared/Toasts'
 import { signChange } from './changes'
 import type { DeviceKey } from './deviceKey'
+import { deviceWriteReason } from './deviceWriteFailure'
 import { labelOf, labelProblem, labelsApart, renameChangeFor, renamePlanOf, stillOldIn, type RenameOutcome } from './rename'
 import '../i18n/areas/devicesPage'
-
-const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
 interface Props {
   device: Device
@@ -86,7 +85,7 @@ function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (m
           else if (answer.status === 'pending') held.push(org)
           else failed.push({ org, message: answer.message })
         } catch (failure) {
-          failed.push({ org, message: messageOf(failure) })
+          failed.push({ org, message: deviceWriteReason(t, failure) })
         }
       }
       return { renamed, held, failed, notSigned: fresh.unsignedIn }
@@ -102,7 +101,7 @@ function Editor({ device, list, ownKey, onDone, onCancel }: Props & { onDone: (m
         ...(behind.length > 0 ? [words.stillOld(behind.join(', '))] : []),
       ])
     },
-    onError: (failure) => toast(words.failed(messageOf(failure)), 'error'),
+    onError: (failure) => toast(words.failed(deviceWriteReason(t, failure)), 'error'),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   const save = (event: FormEvent): void => {
