@@ -1,8 +1,6 @@
 package agency.android.client.organization.history
 
 import agency.android.client.node.*
-import agency.android.client.text.shownLabel
-import java.time.Instant
 import kotlinx.serialization.json.*
 
 /** The most entries a page of the history holds (the page the app asks for); the node's own cap is larger. */
@@ -14,7 +12,6 @@ internal const val MOST_CHANGES = 200
 /** The most code points of a text the node wrote that is kept: the rest is cut. */
 internal const val MOST_HISTORY_TEXT = 200
 
-private val WIRE_TIME = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z")
 private const val MOST_VERSION = 9_007_199_254_740_991L
 
 /**
@@ -54,13 +51,7 @@ private fun entry(element: JsonElement, expected: Long): HistoryEntry {
     return HistoryEntry(version, true, raw.time("at"), signature, signedBy, follows, compared, changes)
 }
 
-private fun JsonObject.present(key: String): Boolean = this[key].let { it != null && it !is JsonNull }
-private fun JsonElement.string(): String {
-    val raw = this as? JsonPrimitive ?: throw NodeFailure(Failure.INVALID_RESPONSE)
-    requireNode(raw.isString && raw.content.isNotEmpty())
-    return raw.content
-}
-private fun JsonObject.string(key: String): String = (this[key] ?: throw NodeFailure(Failure.INVALID_RESPONSE)).string()
+private fun JsonObject.string(key: String): String = text(key)
 private fun JsonObject.number(key: String): Long {
     val raw = this[key] as? JsonPrimitive ?: throw NodeFailure(Failure.INVALID_RESPONSE)
     requireNode(!raw.isString)
@@ -68,19 +59,6 @@ private fun JsonObject.number(key: String): Long {
     requireNode(value in 1..MOST_VERSION)
     return value
 }
-private fun JsonObject.boolean(key: String): Boolean {
-    val raw = this[key] as? JsonPrimitive ?: throw NodeFailure(Failure.INVALID_RESPONSE)
-    requireNode(!raw.isString)
-    return raw.booleanOrNull ?: throw NodeFailure(Failure.INVALID_RESPONSE)
-}
 /** A flag that is a boolean when it is there and false when it is not (the node leaves `more` out when false). */
 private fun JsonObject.flag(key: String): Boolean = if (present(key)) boolean(key) else false
-private fun JsonObject.time(key: String): Instant {
-    val value = string(key)
-    requireNode(value.matches(WIRE_TIME))
-    return try { Instant.parse(value) } catch (_: java.time.format.DateTimeParseException) { throw NodeFailure(Failure.INVALID_RESPONSE) }
-}
-private fun shown(raw: String): String = shownLabel(raw).let { text ->
-    val cut = if (text.codePointCount(0, text.length) > MOST_HISTORY_TEXT) text.substring(0, text.offsetByCodePoints(0, MOST_HISTORY_TEXT)) else text
-    cut.also { requireNode(it.isNotBlank()) }
-}
+private fun shown(raw: String): String = printable(raw, MOST_HISTORY_TEXT)
