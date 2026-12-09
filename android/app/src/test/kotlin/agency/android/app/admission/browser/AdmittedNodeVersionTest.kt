@@ -28,12 +28,15 @@ class AdmittedNodeVersionTest {
         assertFalse(active.needsSignIn())
     }
 
-    @Test fun aDisconnectedLeaseIsNotAskedAndCannotFinishARead() {
+    @Test fun aDisconnectedLeaseIsNotAsked() {
         var asked = 0
         install { asked++; "0.8.0" }
         lifecycle.forget(address)
         rejected { active.nodeVersion() }
         assertEquals(0, asked)
+    }
+
+    @Test fun aDisconnectDuringTheReadCannotPublishItsAnswer() {
         install { lifecycle.forget(address); "0.8.0" }
         rejected { active.nodeVersion() }
     }
