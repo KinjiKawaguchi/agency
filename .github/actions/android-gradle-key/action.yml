@@ -1,0 +1,58 @@
+name: The key of a Gradle dependency cache of the Android jobs
+description: >-
+  The key and the restore prefixes of the Gradle dependencies (`$GRADLE_USER_HOME/caches`) of an Android project: `inbox` is the entry that compose-inbox, compose-previews and mock-webview of
+  android-inbox.yml, the Kotlin client and its mutation testing share, `protocol` the probe's. They are computed here and nowhere else (agency#3557). A job passes them to cache-on-main, since the
+  save of a cache action that another composite action calls is skipped (agency#3454).
+
+inputs:
+  project:
+    description: '`inbox` or `protocol`.'
+    default: inbox
+  saves:
+    description: >-
+      'true' for the job that saves the entry on main (it does not set `save: 'false'` on its cache-on-main step). Only that run must not restore the entry of another generation.
+    default: 'false'
+
+outputs:
+  key:
+    description: The key to save under and to look up first.
+    value: ${{ steps.key.outputs.key }}
+  restore-keys:
+    description: The prefixes to fall back to, one on each line, the first the generation's.
+    value: ${{ steps.key.outputs.restore-keys }}
+
+runs:
+  using: composite
+  steps:
+    # The key starts with the generation, the Gradle version and the plugin versions (the wrapper's properties and the root build file), and a run restores the entry of its own generation by
+    # prefix first: what an entry of another one holds (Gradle's directory of its version, the transforms of the plugin) is read by nothing, and the save that followed a bump carried it along,
+    # 960 MB after a Gradle bump and 570 MB after a plugin bump, until the caches passed the repository's budget (agency#3927). A bump starts from nothing once; any other change of a Gradle file
+    # still starts from the entry before. A run that saves nothing (a pull request, a job that only restores) falls back to the entry of any generation as well, since nothing it restores is saved
+    # again: until main has saved the new generation it starts from the entry before, and not from nothing, where Maven Central answers 429 to the fetches of a cold build.
+    #
+    # The rest of the key reads the Gradle files, and for `inbox` the workflow whose fetch steps decide what the entry holds: a key that stayed the same when they changed kept the entry saved
+    # before (a key is saved once), so the WebView and client jobs fetched what it lacked from Maven Central and a 429 reddened them (agency#2400).
+    - id: key
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        SAVES: ${{ inputs.saves }}
+        PLATFORM: ${{ runner.os }}-${{ runner.arch }}
+        GENERATION: ${{ inputs.project == 'protocol' && hashFiles('android/protocol-probe/gradle/wrapper/gradle-wrapper.properties', 'android/protocol-probe/build.gradle.kts') || hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}
+        FILES: ${{ inputs.project == 'protocol' && hashFiles('android/protocol-probe/**/*.gradle.kts', 'android/protocol-probe/gradle.properties', 'android/protocol-probe/gradle/wrapper/gradle-wrapper.properties') || hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
+      run: |
+        set -euo pipefail
+        case "$PROJECT" in inbox | protocol) ;; *) echo "::error::project is inbox or protocol, not '$PROJECT'"; exit 1 ;; esac
+        if [ -z "$GENERATION" ] || [ -z "$FILES" ]; then
+          echo "::error::hashFiles found no file of the key: the generation '$GENERATION', the files '$FILES'"
+          exit 1
+        fi
+        base="android-$PROJECT-gradle-$PLATFORM-"
+        {
+          printf 'key=%s%s-%s\n' "$base" "$GENERATION" "$FILES"
+          printf 'restore-keys<<END_OF_KEYS\n%s%s-\n' "$base" "$GENERATION"
+          if [ "$SAVES" != true ] || [ "$GITHUB_REF" != refs/heads/main ]; then
+            printf '%s\n' "$base"
+          fi
+          printf 'END_OF_KEYS\n'
+        } >> "$GITHUB_OUTPUT"
