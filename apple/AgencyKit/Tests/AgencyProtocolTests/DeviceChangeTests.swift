@@ -149,6 +149,20 @@ struct DeviceChangeTests {
         #expect(try DevicePublicKey(string: vectors.deviceChangeSignerKey).verifies(vector.signature, over: text))
     }
 
+    @Test("the removal of a device listed under a pairing-code id encodes to the vector the Android library signs, for the Ed25519 and the P-256 device")
+    func removeByPairingCodeVectors() throws {
+        let removal = DeviceChange(org: "acme", account: "alice", operation: .remove("d-71857d1d2d3d"), at: at)
+        try removal.validate()
+        let text = try signedText(kind: .device, body: removal.json)
+        let ed25519 = vectors.deviceChangeRemoveBareIdEd25519
+        #expect(try CanonicalJSON.encode(removal.json) == ed25519.canonical)
+        #expect(Vectors.verifies(vectors.devicePublicKey, signature: ed25519.signature, kind: "device", canonical: ed25519.canonical))
+        let p256 = vectors.deviceChangeRemoveBareIdP256
+        #expect(p256.canonical == ed25519.canonical)
+        #expect(try DevicePublicKey(string: p256.publicKey).verifies(p256.signature, over: text))
+        #expect(!(try DevicePublicKey(string: p256.publicKey).verifies(p256.signature, over: Data("agency/v1/envelope\n\(p256.canonical)".utf8))))
+    }
+
     @Test("a rename names the device by its id and carries the new label, and encodes to the node's vector for the P-256 and the Ed25519 device")
     func renameVectors() throws {
         let p256 = vectors.deviceChangeRenameP256
