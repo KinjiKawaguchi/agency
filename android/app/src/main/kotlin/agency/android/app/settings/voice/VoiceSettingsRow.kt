@@ -3,7 +3,7 @@ package agency.android.app.settings.voice
 import agency.android.app.AgencyApplication
 import agency.android.app.talk.voice.AndroidVoiceFactory
 import agency.android.settings.SettingsRow
-import agency.android.settings.SettingsValue
+import agency.android.client.reading.Reading
 import agency.android.settings.SettingsWords
 import agency.android.talk.TalkWords
 import agency.android.talk.voice.*
@@ -54,7 +54,7 @@ internal fun voiceSettingsRow(preferences: VoicePreferences, availability: Voice
         else -> "${words.text("voice.value.on")} · ${words.text(if (choices.spokenLanguage(language) == VoiceLanguage.JAPANESE)
             "voice.japanese" else "voice.english")}"
     }
-    return SettingsRow("voice", words.text("voice.use"), SettingsWords.forLanguage(language).text("about.voice"), SettingsValue.Text(value)) {
+    return SettingsRow("voice", words.text("voice.use"), SettingsWords.forLanguage(language).text("about.voice"), Reading.Complete(value)) {
         VoiceSettingsPane(choices, availability, words, language,
             onEnabled = { if (enabled) preferences.setEnabled(it) },
             onLanguage = { if (enabled) preferences.setLanguage(it) },

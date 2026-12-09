@@ -1,5 +1,6 @@
 package agency.android.settings
 
+import agency.android.client.reading.Reading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -52,10 +53,10 @@ private fun SettingsRowLine(row: SettingsRow, words: SettingsWords, enabled: Boo
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(row.title, Modifier.weight(1f))
         when (val value = row.value) {
-            is SettingsValue.Text -> ValueText(value.text)
-            SettingsValue.Loading -> Box(Modifier.testTag("settings-value-loading-${row.id}").width(88.dp).height(14.dp)
+            is Reading.Complete -> ValueText(value.value)
+            Reading.Loading -> Box(Modifier.testTag("settings-value-loading-${row.id}").width(88.dp).height(14.dp)
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .12f), RoundedCornerShape(4.dp)))
-            SettingsValue.Unreadable -> ValueText(words.text("values.unreadable"))
+            is Reading.Partial, is Reading.Unreadable -> ValueText(words.text("values.unreadable"))
         }
     }
 }

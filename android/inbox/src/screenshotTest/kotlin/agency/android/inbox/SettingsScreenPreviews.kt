@@ -1,5 +1,6 @@
 package agency.android.inbox
 
+import agency.android.client.reading.Reading
 import agency.android.settings.*
 import agency.android.talk.TalkWords
 import agency.android.talk.voice.*
@@ -23,7 +24,7 @@ private val words = SettingsWords.forLanguage("ja")
 private val talk = TalkWords.forLanguage("ja")
 
 private fun voiceRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {}) =
-    SettingsRow("voice", "声で入力", words.text("about.voice"), SettingsValue.Text("オン · 日本語"), detail)
+    SettingsRow("voice", "声で入力", words.text("about.voice"), Reading.Complete("オン · 日本語"), detail)
 
 @Composable
 private fun Frame(content: @Composable () -> Unit) = InboxTheme {
@@ -41,8 +42,8 @@ fun SettingsListWithTheVoiceRow() = Frame {
 fun SettingsListWithValuesBeingRead() = Frame {
     SettingsList(listOf(
         SettingsSection(SettingsGroup.CONNECTIONS, listOf(
-            SettingsRow("node", "ホームノード", null, SettingsValue.Loading) {},
-            SettingsRow("speed", "ノードの応答速度", null, SettingsValue.Unreadable) {},
+            SettingsRow("node", "ホームノード", null, Reading.Loading) {},
+            SettingsRow("speed", "ノードの応答速度", null, Reading.Unreadable<Nothing>(emptyList())) {},
         )),
         SettingsSection(SettingsGroup.INPUT, listOf(voiceRow())),
     ), words, true, {}, Modifier.widthIn(max = 460.dp))

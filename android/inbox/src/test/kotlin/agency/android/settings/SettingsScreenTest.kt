@@ -1,5 +1,6 @@
 package agency.android.settings
 
+import agency.android.client.reading.Reading
 import agency.android.inbox.InboxTheme
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -22,7 +23,7 @@ class SettingsScreenTest {
     @get:Rule val compose = createComposeRule()
     private val words = SettingsWords.forLanguage("en")
 
-    private fun row(id: String, title: String, value: SettingsValue = SettingsValue.Text("$id value"), about: String? = "$id about") =
+    private fun row(id: String, title: String, value: Reading<String, Nothing> = Reading.Complete("$id value"), about: String? = "$id about") =
         SettingsRow(id, title, about, value) { Column { Text("$id screen") } }
 
     private fun show(sections: List<SettingsSection>, enabled: Boolean = true, onBack: (OnBackPressedDispatcher) -> Unit = {}) {
@@ -96,7 +97,7 @@ class SettingsScreenTest {
     }
 
     @Test fun aValueNotYetReadIsABarAndTheRowsOwnWordsStay() {
-        show(listOf(SettingsSection(SettingsGroup.CONNECTIONS, listOf(row("node", "Home node", SettingsValue.Loading)))))
+        show(listOf(SettingsSection(SettingsGroup.CONNECTIONS, listOf(row("node", "Home node", Reading.Loading)))))
         compose.onNodeWithText("Home node").assertExists()
         compose.onNodeWithTag("settings-value-loading-node", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("node value", useUnmergedTree = true).assertDoesNotExist()
@@ -104,7 +105,7 @@ class SettingsScreenTest {
     }
 
     @Test fun aValueThatCouldNotBeReadSaysSoAndNeverShowsABar() {
-        show(listOf(SettingsSection(SettingsGroup.CONNECTIONS, listOf(row("node", "Home node", SettingsValue.Unreadable)))))
+        show(listOf(SettingsSection(SettingsGroup.CONNECTIONS, listOf(row("node", "Home node", Reading.Unreadable<Nothing>(emptyList()))))))
         compose.onNodeWithText("Could not be read", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("settings-value-loading-node", useUnmergedTree = true).assertDoesNotExist()
     }
