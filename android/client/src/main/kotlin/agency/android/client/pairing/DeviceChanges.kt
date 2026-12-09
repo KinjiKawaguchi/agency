@@ -5,7 +5,7 @@ import agency.android.client.node.Failure
 /** What the node says of a device change it took: it was written by this node (the root's), delivered to the root's node, held there for its owner's signature, or queued. */
 enum class DeviceChangeOutcome { APPLIED, DELIVERED, PENDING, QUEUED }
 
-/** The owner's own signed change of the account's devices, sent to the admitted home node only (`POST /api/devices/changes`). The body is the signed document as the signing library gave it. */
+/** The account's own signed change of its devices, sent to the admitted home node only (`POST /api/devices/changes`). The body is the signed document as the signing library gave it. */
 interface DeviceChanges {
     fun send(signedChange: String): DeviceChangeResult
 }

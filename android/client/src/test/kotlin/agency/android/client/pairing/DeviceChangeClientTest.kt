@@ -1,6 +1,5 @@
 package agency.android.client.pairing
 
-import agency.android.client.inbox.*
 import agency.android.client.node.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -13,7 +12,7 @@ class DeviceChangeClientTest {
     private val MOST_BYTES = 16 * 1024
     private val change = """{"body":{"account":"alice","at":"2026-12-10T09:00:00Z","op":"remove","device":"d-demo","org":"acme"},"signer":"d-demo2","signature":"demo"}"""
 
-    private class Fixture(guest: Boolean = false) {
+    private class Fixture {
         val calls = mutableListOf<String>()
         var status = 200
         var answer = ""
@@ -22,8 +21,7 @@ class DeviceChangeClientTest {
         var sessionStatus = 200
         var sessionFailure: Failure? = null
         var sendFailure: Failure? = null
-        private val viewer = Me(Account("alice", "Alice"), listOf(Org("acme", "Acme", emptyList())), emptyList(), guest)
-        val client = DeviceChangeClient(viewer, object : WriteChannel {
+        val client = DeviceChangeClient(object : WriteChannel {
             override fun session(): NodeResponse {
                 calls += "session"
                 sessionFailure?.let { throw NodeFailure(it) }
@@ -38,13 +36,11 @@ class DeviceChangeClientTest {
     }
     private fun fixture(answer: String = """{"outcome":"applied"}""") = Fixture().also { it.answer = answer }
 
-    @Test fun aGuestIsRefusedBeforeTheNetworkAndABodyThatIsNoBoundedObjectIsAFailureBeforeIt() {
-        val guest = Fixture(guest = true)
-        assertEquals(DeviceChangeResult.Refused(403, ""), guest.client.send(change))
+    @Test fun aBodyThatIsNoBoundedObjectIsAFailureBeforeTheNetwork() {
         val f = fixture()
         for (body in listOf("", "[]", "null", "\"x\"", "7", "not json", "{", "{\"a\":\"" + "x".repeat(MOST_BYTES) + "\"}"))
             assertEquals(body.take(20), DeviceChangeResult.Failed(Failure.INVALID_INPUT), f.client.send(body))
-        assertTrue(guest.calls.isEmpty() && f.calls.isEmpty())
+        assertTrue(f.calls.isEmpty())
     }
 
     @Test fun theBodyIsSentAsItIsToTheOnePathAndNeverTwice() {
