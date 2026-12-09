@@ -7,7 +7,7 @@ use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Custody, Id, PublicKey};
 use desktop_decide::{
     AskedFor, DeviceKey, DeviceNode, KeyBook, KeyRecord, KeyScope, ListedOrg, Listing, NodeFailure,
-    NotPaired, Pairing, PairingStage, device_request, open_device_key,
+    NotPaired, Pairing, PairingStage, device_request, make_device_key, open_device_key,
 };
 use proptest::prelude::*;
 use support::{FakeStore, GOOD_FACTS, id, public, signing_key};
@@ -114,7 +114,7 @@ impl DeviceNode for FakeNode {
 }
 
 fn waiting(node: &mut FakeNode, byte: u8) -> Pairing {
-    Pairing::ask(node, &here(), &device_key(&here(), byte), "Work laptop")
+    Pairing::ask(node, &device_key(&here(), byte), "Work laptop")
         .expect("a node that answers for the key takes the request")
 }
 
@@ -146,7 +146,7 @@ fn a_request_the_node_took_is_waiting_and_not_added() {
 fn the_code_is_computed_from_the_key() {
     let key = device_key(&here(), 7);
     let mut node = FakeNode::new(here());
-    let pairing = Pairing::ask(&mut node, &here(), &key, "Work laptop").unwrap();
+    let pairing = Pairing::ask(&mut node, &key, "Work laptop").unwrap();
     assert_eq!(pairing.code(), key.public().pairing_code());
     assert_ne!(
         pairing.code(),
@@ -163,7 +163,7 @@ fn an_answer_for_another_key_or_another_device_id_is_not_a_waiting_request() {
     ] {
         let mut node = FakeNode::new(here());
         node.answer = answer;
-        let result = Pairing::ask(&mut node, &here(), &device_key(&here(), 7), "Work laptop");
+        let result = Pairing::ask(&mut node, &device_key(&here(), 7), "Work laptop");
         assert_eq!(
             result.err(),
             Some(NotPaired::AnswerForAnotherKey),
@@ -181,7 +181,7 @@ fn a_node_that_cannot_be_asked_leaves_no_pairing_and_says_why() {
     ] {
         let mut node = FakeNode::new(here());
         node.failure = Some(failure);
-        let result = Pairing::ask(&mut node, &here(), &device_key(&here(), 7), "Work laptop");
+        let result = Pairing::ask(&mut node, &device_key(&here(), 7), "Work laptop");
         assert_eq!(result.err(), Some(NotPaired::Node(failure)));
     }
 }
@@ -228,13 +228,44 @@ fn a_pairing_belongs_to_the_pair_it_was_asked_under() {
         Some(NotPaired::WrongNode)
     );
     // And no request is made at a node that is not the pair of the key.
-    let result = Pairing::ask(&mut other, &here(), &device_key(&here(), 7), "Work laptop");
+    let result = Pairing::ask(&mut other, &device_key(&here(), 7), "Work laptop");
     assert_eq!(result.err(), Some(NotPaired::WrongNode));
     assert!(
         other.asked.is_empty(),
         "nothing was asked of the other node"
     );
     assert_eq!(pairing.scope(), &here());
+}
+
+/// A key is for one pair of home node and account, and the key says which: the one the app opened for a pair is never
+/// asked to be added at the node of another, whatever scope that node holds.
+#[test]
+fn a_key_of_one_pair_is_never_asked_for_under_another() {
+    let key = device_key(&here(), 7);
+    let mut node = FakeNode::new(elsewhere());
+    assert_eq!(
+        Pairing::ask(&mut node, &key, "Laptop").err(),
+        Some(NotPaired::WrongNode)
+    );
+    assert!(node.asked.is_empty(), "no request left the app");
+    assert_eq!(key.scope(), &here());
+    let mut own = FakeNode::new(here());
+    assert!(Pairing::ask(&mut own, &key, "Laptop").is_ok());
+    assert_eq!(own.asked.len(), 1);
+}
+
+#[test]
+fn a_key_made_for_a_pair_is_for_that_pair() {
+    let (_, key) = make_device_key(&mut FakeStore::new(), &KeyBook::default(), &elsewhere())
+        .expect("a key that qualifies is made");
+    assert_eq!(key.scope(), &elsewhere());
+    let mut node = FakeNode::new(here());
+    assert_eq!(
+        Pairing::ask(&mut node, &key, "Laptop").err(),
+        Some(NotPaired::WrongNode)
+    );
+    let pairing = Pairing::ask(&mut FakeNode::new(elsewhere()), &key, "Laptop").unwrap();
+    assert_eq!(pairing.scope(), &elsewhere());
 }
 
 #[test]

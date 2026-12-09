@@ -71,15 +71,21 @@ pub enum Unavailable {
     Failed,
 }
 
-/// A key the app may sign with: its public key and the provider that holds the private one. Only `qualify` makes one,
-/// from `open_device_key` and `make_device_key`.
+/// A key the app may sign with: its public key, the provider that holds the private one, and the pair of home node and
+/// account it was opened or made for. Only `qualify` makes one, from `open_device_key` and `make_device_key`.
 pub struct DeviceKey<K> {
     key: K,
     public: PublicKey,
     qualified: Qualified,
+    scope: KeyScope,
 }
 
 impl<K> DeviceKey<K> {
+    /// The pair of home node and account the key is for.
+    pub fn scope(&self) -> &KeyScope {
+        &self.scope
+    }
+
     pub fn public(&self) -> &PublicKey {
         &self.public
     }
@@ -128,6 +134,7 @@ pub fn open_device_key<S: KeyStore>(
         key: held.key,
         public: held.public,
         qualified,
+        scope: scope.clone(),
     })
 }
 
@@ -166,6 +173,7 @@ pub fn make_device_key<S: KeyStore>(
             key: held.key,
             public: held.public,
             qualified,
+            scope: scope.clone(),
         },
     ))
 }

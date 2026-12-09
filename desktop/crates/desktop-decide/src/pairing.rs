@@ -101,15 +101,14 @@ fn lists(listing: &Listing, public: &PublicKey) -> bool {
 }
 
 impl Pairing {
-    /// Asks `node` to add `key`, a key opened or made for `scope`. The request is waiting only when the node's answer
-    /// is for this key.
+    /// Asks `node` to add `key`, which is for the pair of home node and account the key itself names: a node of another
+    /// pair is not asked. The request is waiting only when the node's answer is for this key.
     pub fn ask<K: RawKey>(
         node: &mut impl DeviceNode,
-        scope: &KeyScope,
         key: &DeviceKey<K>,
         label: &str,
     ) -> Result<Self, NotPaired> {
-        if node.scope() != scope {
+        if node.scope() != key.scope() {
             return Err(NotPaired::WrongNode);
         }
         let answer = node
@@ -119,7 +118,7 @@ impl Pairing {
             return Err(NotPaired::AnswerForAnotherKey);
         }
         Ok(Self {
-            scope: scope.clone(),
+            scope: key.scope().clone(),
             public: key.public().clone(),
             stage: PairingStage::Waiting,
         })
