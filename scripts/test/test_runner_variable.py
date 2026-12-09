@@ -52,6 +52,12 @@ CARRIERS = {
     ('web.yml', 'test'): 'ubuntu-latest', ('workflows.yml', 'workflow-lint'): 'ubuntu-latest',
     ('mutation-nightly.yml', 'plan'): 'ubuntu-latest', ('mutation-nightly.yml', 'rust'): 'ubuntu-latest', ('mutation-nightly.yml', 'web'): 'ubuntu-latest',
 }
+# The jobs whose run only waits when the event is a plain edit (they wait for the run they follow, up to three hours, pr_result.py WAIT_SECONDS): that event stays on the
+# hosted runner, so that the wait holds no small slot. The condition is added to the expression before the label (scripts/test/test_edit_events.py runs it).
+EDIT_STAYS_HOSTED = {
+    ('pr.yml', 'pr-result'): "!(github.event.action == 'edited' && !github.event.changes.base)",
+    ('pr-changes.yml', 'pr-changes'): "!((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !(startsWith(github.event.label.name, 'area:') || github.event.label.name == 'reversal:intended')))",
+}
 REPO = 'acme/app'
 
 
@@ -66,7 +72,11 @@ def jobs() -> list[tuple[str, str, object]]:
 
 def expression(job: tuple[str, str], hosted: str) -> str:
     variable = HEAVY_VARIABLE if job in HEAVY else 'LINUX_RUNNER'
-    return EXPRESSION % (variable, SMALL_LABEL if job in SMALL else MUTANTS_LABEL if job in MUTANTS else MOVED, hosted)
+    label = SMALL_LABEL if job in SMALL else MUTANTS_LABEL if job in MUTANTS else MOVED
+    text = EXPRESSION % (variable, label, hosted)
+    if job in EDIT_STAYS_HOSTED:
+        text = text.replace(f" && '{label}' ||", f" && {EDIT_STAYS_HOSTED[job]} && '{label}' ||", 1)
+    return text
 
 
 def where(label: str, moved: str = MOVED, variable: str = 'LINUX_RUNNER', **context: str) -> object:
@@ -88,6 +98,15 @@ class TheJobsThatCarryTheVariable(unittest.TestCase):
                 continue
             with self.subTest(workflow=workflow, job=job):
                 self.assertRegex(str(value), r'^(ubuntu-(latest|\d\d\.\d\d)|windows-[\w.-]+|macos-[\w.-]+|xcode-[\w.-]+|\$\{\{ matrix\.(os|runner) \}\})$')
+
+
+class TheJobsThatOnlyWait(unittest.TestCase):
+    def test_they_are_small_jobs_and_their_runner_names_the_edit_it_leaves_on_the_hosted_runner(self):
+        self.assertLessEqual(set(EDIT_STAYS_HOSTED), SMALL)
+        for key, condition in EDIT_STAYS_HOSTED.items():
+            with self.subTest(job=key):
+                value = next(value for workflow, job, value in jobs() if (workflow, job) == key)
+                self.assertIn(f" && {condition} && '{SMALL_LABEL}' || 'ubuntu-latest' }}}}", value)
 
 
 class TheProofs(unittest.TestCase):
