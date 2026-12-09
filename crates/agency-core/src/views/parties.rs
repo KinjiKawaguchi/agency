@@ -47,7 +47,8 @@ pub struct AgentJoin {
 ///
 /// `entries` is what the team says, all of it as it came (its `people` entries, or the `agentParties` its node named,
 /// before any filter): an entry counts only when its id is an agent in the team's reach, and the participant and the
-/// agent an entry names, kept or not, are never matched by label or id. A participant of kind agent that no entry names
+/// agent an entry names, kept or not, are never matched by label or id, and neither is a participant that
+/// `person_parties` names (one participant is one party). A participant of kind agent that no entry names
 /// is the agent in the reach, that no entry names, whose label or id is its name, when each is the only one that matches
 /// the other (counted over agents, and over participants): two agents that one name matches, or two participants that
 /// match one agent, join nothing. An agent in the reach that no entry names and no participant (of any kind) matches
@@ -62,6 +63,10 @@ pub fn join_agents(
     let reach = agents_in_reach(definition, team);
     let named_agents: BTreeSet<&Id> = entries.iter().map(|entry| &entry.id).collect();
     let spoken_for: BTreeSet<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+    let persons: BTreeSet<&str> = person_parties
+        .iter()
+        .map(|party| party.name.as_str())
+        .collect();
     let is_named_by = |agent: &Agent, person: &PersonStatus| {
         agent.label == person.id || agent.id.as_str() == person.id
     };
@@ -80,7 +85,9 @@ pub fn join_agents(
     let candidates: Vec<&PersonStatus> = people
         .iter()
         .filter(|person| {
-            person.kind == PersonKind::Agent && !spoken_for.contains(person.id.as_str())
+            person.kind == PersonKind::Agent
+                && !spoken_for.contains(person.id.as_str())
+                && !persons.contains(person.id.as_str())
         })
         .collect();
     for person in &candidates {
@@ -107,7 +114,7 @@ pub fn join_agents(
         .iter()
         .map(|person| person.id.as_str())
         .chain(spoken_for.iter().copied())
-        .chain(person_parties.iter().map(|party| party.name.as_str()))
+        .chain(persons.iter().copied())
         .collect();
     let mut not_running: Vec<&Agent> = reach
         .iter()
@@ -131,11 +138,16 @@ pub fn join_agents(
 }
 
 impl AgentJoin {
-    /// `parties` without every agent that more than one participant names (`unshared`), and the party of each
-    /// participant of `absent` (its own id for the name), at most `limits::PEOPLE`, ordered by name: what the reader's
+    /// What the reader says of `parties` (`unshared`): no agent two participants name and no participant that names
+    /// two agents. The conversation list reads the join through it too, so that it and the chart agree.
+    pub fn said(&self) -> Vec<AgentParty> {
+        unshared(self.parties.clone())
+    }
+
+    /// What `said` says, and the party of each participant of `absent` (its own id for the name), at most `limits::PEOPLE`, ordered by name: what the reader's
     /// snapshot says of the team beside the view it holds.
     pub fn parties_with_absent(&self) -> Vec<AgentParty> {
-        let mut parties = unshared(self.parties.clone());
+        let mut parties = self.said();
         parties.extend(self.absent.iter().filter_map(|person| {
             let id = Id::parse(&person.id).ok()?;
             Some(AgentParty {
@@ -147,6 +159,34 @@ impl AgentJoin {
         parties.truncate(limits::PEOPLE);
         parties
     }
+}
+
+/// The join of a team on this node: its participants, its `people` entries and the people of the org it names.
+pub fn join_hosted(
+    definition: &OrgDefinition,
+    hosted: &HostedTeam,
+    people: &[PersonStatus],
+) -> AgentJoin {
+    join_agents(
+        definition,
+        &hosted.team,
+        people,
+        &entries_of(hosted),
+        &person_parties(definition, hosted),
+    )
+}
+
+/// The join of a team on another node, from what its node named (`agent_parties`, `person_parties`: never taken on
+/// its word, only the ones this node's definition puts in the team).
+pub fn join_replica(
+    definition: &OrgDefinition,
+    team: &Id,
+    people: &[PersonStatus],
+    agent_parties: &[AgentParty],
+    person_parties: &[PersonParty],
+) -> AgentJoin {
+    let known = known_person_parties(definition, team, person_parties);
+    join_agents(definition, team, people, agent_parties, &known)
 }
 
 /// `view` with the participants that say an agent is away after the ones the runtime listed. It is the reader's own
@@ -183,20 +223,12 @@ pub fn agents_in_reach<'a>(definition: &'a OrgDefinition, team: &Id) -> Vec<&'a 
         .collect()
 }
 
-/// `parties` without every org agent that more than one participant names (RED-80): which of them is the agent is not
-/// known, so neither is said, as the list of conversations does not offer either. A team's node could otherwise make
-/// such a pair for any agent of the team's unit and have a client put two states on one agent.
+/// `parties` without every org agent that more than one participant names (RED-80), and without every participant
+/// that names more than one agent: which of them is meant is not known, so none is said, as the list of
+/// conversations does not offer either. A team's node could otherwise make such a pair for any agent of the team's
+/// reach and have a client put two states on one agent, or one state on two.
 pub fn unshared(parties: Vec<AgentParty>) -> Vec<AgentParty> {
-    let named = |id: &Id| parties.iter().filter(|party| &party.id == id).count();
-    let shared: Vec<Id> = parties
-        .iter()
-        .filter(|party| named(&party.id) > 1)
-        .map(|party| party.id.clone())
-        .collect();
-    parties
-        .into_iter()
-        .filter(|party| !shared.contains(&party.id))
-        .collect()
+    only_pairs(parties, |party| party.name.as_str(), |party| &party.id)
 }
 
 /// The team's participants that are people of the org (`personParties`): its `people` entries, and `owner` for the
@@ -235,18 +267,26 @@ pub fn known_person_parties(
         .collect()
 }
 
-/// `parties` without every person that more than one participant names: which of them is the person is not known, so
-/// neither is said (as `unshared` does for the org's agents).
+/// `parties` without every person that more than one participant names, and without every participant that names
+/// more than one person (as `unshared` does for the org's agents).
 pub fn unshared_persons(parties: Vec<PersonParty>) -> Vec<PersonParty> {
-    let named = |id: &Id| parties.iter().filter(|party| &party.id == id).count();
-    let shared: Vec<Id> = parties
+    only_pairs(parties, |party| party.name.as_str(), |party| &party.id)
+}
+
+/// The pairs of `pairs` whose name is in no other pair and whose id is in no other pair.
+fn only_pairs<T>(pairs: Vec<T>, name: impl Fn(&T) -> &str, id: impl Fn(&T) -> &Id) -> Vec<T> {
+    let kept: Vec<bool> = pairs
         .iter()
-        .filter(|party| named(&party.id) > 1)
-        .map(|party| party.id.clone())
+        .map(|pair| {
+            let same_name = pairs.iter().filter(|other| name(other) == name(pair));
+            let same_id = pairs.iter().filter(|other| id(other) == id(pair));
+            same_name.count() == 1 && same_id.count() == 1
+        })
         .collect();
-    parties
+    pairs
         .into_iter()
-        .filter(|party| !shared.contains(&party.id))
+        .zip(kept)
+        .filter_map(|(pair, is_kept)| is_kept.then_some(pair))
         .collect()
 }
 
