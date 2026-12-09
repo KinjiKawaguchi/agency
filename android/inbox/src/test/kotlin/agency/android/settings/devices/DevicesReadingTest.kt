@@ -18,6 +18,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -106,15 +107,19 @@ class DevicesReadingTest {
     }
 
     @Test fun theAnswerOfAnotherSourceIsNeverShownWhileTheNewOnesReadIsStillPending() {
+        val queue = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
+        val reads = java.util.concurrent.Executor { queue.add(it) }.asCoroutineDispatcher()
+        fun runAll() { while (true) (queue.poll() ?: return).run() }
         val old = Source({ devicesOf("a") })
-        val release = java.util.concurrent.CountDownLatch(1)
-        val pending = Source({ check(release.await(10, java.util.concurrent.TimeUnit.SECONDS)); devicesOf("a", "b", "c") })
+        val fresh = Source({ devicesOf("a", "b", "c") })
         var current by mutableStateOf<() -> DeviceList>(old)
-        show(lifecycleOwner(), { current }, kotlinx.coroutines.Dispatchers.IO)
-        compose.waitUntil(5000) { runCatching { assertReading("whole:1") }.isSuccess }
-        compose.runOnIdle { current = pending }
-        compose.waitUntil(5000) { runCatching { assertReading("loading") }.isSuccess }
-        release.countDown()
-        compose.waitUntil(5000) { runCatching { assertReading("whole:3") }.isSuccess }
+        show(lifecycleOwner(), { current }, reads)
+        compose.waitForIdle(); runAll(); compose.waitForIdle()
+        assertReading("whole:1")
+        compose.runOnIdle { current = fresh }
+        compose.waitForIdle()
+        assertReading("loading")
+        runAll(); compose.waitForIdle()
+        assertReading("whole:3")
     }
 }
