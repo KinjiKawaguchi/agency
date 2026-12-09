@@ -57,6 +57,15 @@ class HostSettingsTest {
         assertEquals(emptyList<String>(), rows(settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, SettingsReads()), SettingsGroup.NOTICES))
     }
 
+    @Test fun thePluginsFollowTheHistoryInTheOrgGroupAndOnlyWhenTheirReadIsThere() {
+        val list = agency.android.client.organization.plugins.PluginListRead.Ready(emptyList())
+        val plugins = agency.android.settings.plugins.PluginsState(agency.android.client.reading.Reading.Complete(list), emptyMap(), emptyMap(), {}) { _, _ -> }
+        val history = agency.android.settings.history.HistoryState(agency.android.client.reading.Reading.Complete(listOf(agency.android.client.organization.history.HistoryPage("acme", emptyList(), false))), emptyMap(), null) {}
+        val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, SettingsReads(history = history, plugins = plugins))
+        assertEquals(listOf("history", "plugins"), rows(sections, SettingsGroup.ORG))
+        assertEquals(emptyList<String>(), rows(settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, SettingsReads()), SettingsGroup.ORG))
+    }
+
     @Test fun aGuestHasNoNodeRowAndNoPeopleRowAndItsGroupsHaveNoRow() {
         val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = null), words, voice, SettingsReads())
         assertEquals(emptyList<String>(), rows(sections, SettingsGroup.SECURITY))

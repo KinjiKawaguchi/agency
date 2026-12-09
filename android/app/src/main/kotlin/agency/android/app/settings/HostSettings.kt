@@ -4,6 +4,9 @@ import agency.android.app.desk.HostState
 import agency.android.app.settings.history.hostHistory
 import agency.android.app.settings.history.historySettingsRow
 import agency.android.app.settings.notices.hostDestinations
+import agency.android.app.settings.plugins.hostPlugins
+import agency.android.app.settings.plugins.pluginsSettingsRow
+import agency.android.app.settings.plugins.unitLoader
 import agency.android.app.settings.notices.noticesSettingsRow
 import agency.android.settings.devices.DevicesState
 import agency.android.settings.history.HistoryState
@@ -26,13 +29,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 internal class SettingsReads(
     val devices: DevicesState? = null, val members: MembersState? = null, val history: HistoryState? = null,
     val destinations: agency.android.settings.HomeReadState<agency.android.client.notices.DestinationList>? = null,
+    val plugins: agency.android.settings.plugins.PluginsState? = null, val unitLoader: () -> agency.android.client.organization.Organizations? = { null },
 )
 
 /** The settings tab: each group lists the rows the app has built for it. */
 @Composable
 internal fun HostSettings(enabled: Boolean, state: HostState) {
     val words = SettingsWords.forLanguage(LocalConfiguration.current.locales[0].language)
-    val reads = SettingsReads(hostDevices(state), hostMembers(state), hostHistory(state), hostDestinations(state))
+    val reads = SettingsReads(hostDevices(state), hostMembers(state), hostHistory(state), hostDestinations(state), hostPlugins(state), unitLoader(state))
     SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads), words, enabled)
 }
 
@@ -42,7 +46,7 @@ internal fun HostSettings(enabled: Boolean, state: HostState) {
 internal fun settingsSections(state: HostState, words: SettingsWords, voice: SettingsRow, reads: SettingsReads): List<SettingsSection> = listOf(
     SettingsSection(SettingsGroup.SECURITY, listOfNotNull(devicesSettingsRow(reads.devices, words))),
     SettingsSection(SettingsGroup.CONNECTIONS, listOfNotNull(nodeSettingsRow(state, words))),
-    SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words), historySettingsRow(reads.history, words))),
+    SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words), historySettingsRow(reads.history, words), pluginsSettingsRow(reads.plugins, reads.unitLoader, words))),
     SettingsSection(SettingsGroup.NOTICES, listOfNotNull(noticesSettingsRow(reads.destinations, words))),
     SettingsSection(SettingsGroup.INPUT, listOf(voice)),
 )

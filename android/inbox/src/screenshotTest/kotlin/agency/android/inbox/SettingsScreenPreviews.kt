@@ -158,3 +158,21 @@ fun SettingsNoticesRowOpen() = Frame {
         place(agency.android.client.notices.DestinationKind.APP, "a1", "iPhone", "2026-10-20T09:30:00Z")))
     SettingsDetail(noticesRow { agency.android.settings.notices.DestinationsPane(list, words, Modifier.weight(1f), now = { shotNow }) }, words, {}, Modifier.widthIn(max = 460.dp))
 }
+
+private fun pluginsRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    SettingsRow("plugins", words.text("rows.plugins"), words.text("about.plugins"), Reading.Complete(words.text("values.pluginsOn", "count" to 2)), detail)
+
+/** The plugins the node can run, open: the ones that are on with where they are attached and their keys, one that can be turned on, one switch out and one that failed. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsPluginsRowOpen() = Frame {
+    val unit = { id: String -> agency.android.client.organization.plugins.UnitRef("acme", id) }
+    val key = { name: String, isSet: Boolean -> agency.android.client.organization.plugins.PluginKey(name, isSet) }
+    val plugins = listOf(
+        agency.android.client.organization.plugins.PluginEntry("maintenance", "保守の状態", "GitHub の保守の状態", true, listOf(unit("app"), unit("site")), true, listOf(key("GITHUB_TOKEN", true))),
+        agency.android.client.organization.plugins.PluginEntry("delivery", "届けるまでの時間", "マージまでの時間", true, emptyList(), true, emptyList()),
+        agency.android.client.organization.plugins.PluginEntry("evaluation", "開発の数字", "チームの数字", false, emptyList(), true, null))
+    SettingsDetail(pluginsRow {
+        agency.android.settings.plugins.PluginsPane(plugins, mapOf("delivery" to false),
+            mapOf("evaluation" to agency.android.settings.plugins.SwitchFailure.REFUSED), { _, _ -> }, { null }, words, Modifier.weight(1f))
+    }, words, {}, Modifier.widthIn(max = 460.dp))
+}

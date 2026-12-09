@@ -141,6 +141,47 @@ class HostShellTest {
         compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("Where notices are sent").assertDoesNotExist()
     }
+    @Test fun aMemberOfANodeThatSaysItsPluginsHasTheRowAndTurnsOneOnThroughTheNodesAnswer() {
+        var isOn = false
+        fun entry() = agency.android.client.organization.plugins.PluginEntry("maintenance", "Maintenance", "alerts", isOn, emptyList(), true, emptyList())
+        val member = object : HomeNode by FakeNode(), PluginsHomeNode {
+            override fun plugins() = agency.android.client.organization.plugins.PluginListRead.Ready(listOf(entry()))
+            override fun switchPlugin(plugin: String, on: Boolean): agency.android.client.organization.plugins.PluginSwitch { isOn = on; return agency.android.client.organization.plugins.PluginSwitch.Done(entry()) }
+        }
+        open(member)
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("0 on").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Plugins").performClick()
+        compose.onNodeWithText("Maintenance").assertExists()
+        compose.onNodeWithTag("plugin-switch-maintenance").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Turn off Maintenance").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(isOn)
+    }
+    @Test fun aGuestHasNoPluginsRowAndTheNodeIsNotAsked() {
+        val fake = FakeNode()
+        fake.snapshot = agency.android.client.inbox.InboxSnapshot(
+            agency.android.client.inbox.Me(agency.android.client.inbox.Account("alice", "Alice"), emptyList(), emptyList(), true), emptyList())
+        var asked = 0
+        val node = object : HomeNode by fake, PluginsHomeNode {
+            override fun plugins(): agency.android.client.organization.plugins.PluginListRead { asked++; return agency.android.client.organization.plugins.PluginListRead.Denied }
+            override fun switchPlugin(plugin: String, on: Boolean) = agency.android.client.organization.plugins.PluginSwitch.NotKnown
+        }
+        open(node)
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+        compose.onNodeWithText("Plugins").assertDoesNotExist()
+        assertEquals(0, asked)
+    }
+    @Test fun aNodeThatHasNoPluginsToGiveHasNoPluginsRow() {
+        val node = object : HomeNode by FakeNode(), PluginsHomeNode {
+            override fun plugins() = agency.android.client.organization.plugins.PluginListRead.Denied
+            override fun switchPlugin(plugin: String, on: Boolean) = agency.android.client.organization.plugins.PluginSwitch.NotKnown
+        }
+        open(node)
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Plugins").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Plugins").assertDoesNotExist()
+    }
     @Test fun aGuestHasNoDevicesRow() {
         val fake = FakeNode()
         fake.snapshot = agency.android.client.inbox.InboxSnapshot(
