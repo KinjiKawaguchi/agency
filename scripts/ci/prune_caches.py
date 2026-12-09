@@ -7,8 +7,8 @@ rust-cache saves a new entry for each hash of the lock files and the environment
 files, and the others a new one for each version, week or hash in their key; none of them deletes the old ones: GitHub removes them only when the repository's caches pass
 10 GB, oldest read first, and takes whatever is oldest, not what is of no use. A Cargo.lock that changes twice a day fills the limit with generations nobody reads. A pull
 request or a train builds on a merge with today's main, so it restores the newest entry of its kind (its own key, or the newest of the key's prefix); the second one serves only
-a run on an older main. For each Rust cache (a key `v0-rust-<job>-<os>-<arch>-<hash>-<hash>`), each Gradle cache (`android-<job>-gradle|wrapper-<os>-<arch>-<hash>`,
-`gradle-wrapper-<os>-<arch>-<hash>`, `setup-java-<os>-<arch>-gradle[-wrapper]-<hash>`), and the caches of `apple-package`, `robolectric-sdk`, `kani-build` and the native outputs (`android-native-host|android-<hash>`:
+a run on an older main. For each Rust cache (a key `v0-rust-<job>-<os>-<arch>-<hash>-<hash>`), each Gradle cache (`android-<job>-gradle|wrapper-<os>-<arch>-<hash>[-<hash>]`, the first hash being the generation, the Gradle and plugin versions, that the entries of every generation are one kind of,
+`gradle-wrapper-<os>-<arch>-<hash>`, `setup-java-<os>-<arch>-gradle[-wrapper]-<hash>`), and the caches of `apple-package`, `robolectric-sdk`, `playwright-<os>-<hash>`, `kani-build` and the native outputs (`android-native-host|android-<hash>`:
 two are kept, they are a megabyte a generation) on each ref, the newest `--keep` entries are kept; the rest are deleted. Other caches are not touched. A cache that is gone
 already (404) is not an error.
 
@@ -36,10 +36,12 @@ BUDGET_GB = 8
 LIMIT_GB = 10
 RUST_KEY = re.compile(r'^(v0-rust-.+)-[0-9a-f]{8}-[0-9a-f]{8}$')
 GRADLE_KEY = re.compile(
-    r'^((?:android-(?:inbox|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|gradle-wrapper-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))-[0-9a-f]{64}$'
+    r'^((?:android-(?:inbox|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|gradle-wrapper-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))(?:-[0-9a-f]{64}){1,2}$'
 )
 # The tree of apple/AgencyKit ends the key (a week did before: the entries of the weeks that are left go as the newer ones come).
 APPLE_KEY = re.compile(r'^(apple-package-[A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9a-f]{16}-[0-9a-f]{64}-(?:[0-9a-f]{40}|\d{4}-W\d{2})$')
+# The browsers of the end-to-end job, under the hash of web/package-lock.json: a new entry for each change of the lock file, read by the runs of that lock file alone.
+PLAYWRIGHT_KEY = re.compile(r'^(playwright-[A-Za-z0-9]+)-[0-9a-f]{64}$')
 ROBOLECTRIC_KEY = re.compile(r'^(robolectric-sdk)-\d+-robolectric-\d+-i\d+$')
 KANI_KEY = re.compile(r'^(kani-build-[A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9][0-9.]*-\d{4}-W\d{2}$')
 PLAYWRIGHT_DEBS_KEY = re.compile(r'^(playwright-debs-[A-Za-z0-9]+-[A-Za-z0-9]+-(?:engines|shell))-\d{4}-W\d{2}$')
@@ -47,7 +49,7 @@ PLAYWRIGHT_DEBS_KEY = re.compile(r'^(playwright-debs-[A-Za-z0-9]+-[A-Za-z0-9]+-(
 RETIRED_KEYS = tuple(re.compile(rf'^android-{job}-gradle-[A-Za-z0-9]+-[A-Za-z0-9]+-[0-9a-f]{{64}}$') for job in ('mock', 'client'))
 NATIVE_KEY = re.compile(r'^(android-native-(?:host|android))-[0-9a-f]{24}$')
 # Each kind with the least it keeps: the native outputs are a megabyte a generation, and a pull request on an older main may still read the one before.
-KINDS = ((RUST_KEY, 1), (GRADLE_KEY, 1), (APPLE_KEY, 1), (ROBOLECTRIC_KEY, 1), (KANI_KEY, 1), (PLAYWRIGHT_DEBS_KEY, 1), (NATIVE_KEY, 2))
+KINDS = ((RUST_KEY, 1), (GRADLE_KEY, 1), (APPLE_KEY, 1), (ROBOLECTRIC_KEY, 1), (PLAYWRIGHT_KEY, 1), (KANI_KEY, 1), (PLAYWRIGHT_DEBS_KEY, 1), (NATIVE_KEY, 2))
 
 
 def kind_of(cache: dict) -> tuple[str, int] | None:

@@ -83,7 +83,7 @@ class TwoJobs(unittest.TestCase):
 
     def test_the_jobs_share_one_gradle_cache_entry(self) -> None:
         # The repository's cache is over its 10 GB: an entry of its own for the previews (over a gigabyte) would evict others.
-        caches = [{key: step['with'][key] for key in ('path', 'key', 'restore-keys')}
+        caches = [{key: step['with'][key] for key in ('path', 'key')} | {'generation': step['with']['restore-keys'].splitlines()[0]}
                   for name in JOBS for step in jobs()[name]['steps'] if step.get('name') == 'Cache Compose dependencies']
         self.assertEqual(len(caches), 2)
         self.assertEqual(caches[0], caches[1])
@@ -122,7 +122,8 @@ class TwoJobs(unittest.TestCase):
         # in the repository's 10 GB (agency#3471).
         shared = self.cache_step('compose-inbox')['with']
         step = next(step for step in jobs()['mock-webview']['steps'] if step.get('name') == 'Cache WebView test dependencies')
-        self.assertEqual(step['with'], {**shared, 'save': 'false', 'restore-keys': shared['restore-keys']})
+        self.assertEqual(step['with'], {**shared, 'save': 'false', 'restore-keys': step['with']['restore-keys']})
+        self.assertEqual(step['with']['restore-keys'].splitlines()[0], shared['restore-keys'].splitlines()[0], 'the same generation first: the one the entry is saved under')
         self.assertNotIn('mock-gradle', WORKFLOW.read_text())
         steps = jobs()['compose-inbox']['steps']
         names = [step.get('name') for step in steps]
@@ -153,7 +154,8 @@ class TwoJobs(unittest.TestCase):
         shared = self.cache_step('compose-inbox')['with']
         client = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-client.yml').read_text())['jobs']['kotlin-client']['steps']
         step = next(step for step in client if step.get('name') == 'Cache the Gradle dependencies')
-        self.assertEqual(step['with'], {**shared, 'save': 'false'}, 'the same key and the same path as written: a cache is found by both')
+        self.assertEqual(step['with'], {**shared, 'save': 'false', 'restore-keys': step['with']['restore-keys']}, 'the same key and the same path as written: a cache is found by both')
+        self.assertEqual(step['with']['restore-keys'].splitlines()[0], shared['restore-keys'].splitlines()[0], 'the same generation first: the one the entry is saved under')
         self.assertNotIn('client-gradle', (ROOT / '.github' / 'workflows' / 'android-client.yml').read_text())
 
     def test_the_test_job_sets_up_no_node(self) -> None:

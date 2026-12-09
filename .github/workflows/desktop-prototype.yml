@@ -96,9 +96,6 @@ jobs:
       - name: Check the smoke run's limit on stand-in runs
         if: runner.os == 'Linux'
         run: python ci/test_smoke.py
-      - name: Check the build for the mutants names each package they test
-        if: runner.os == 'Linux'
-        run: python ci/test_warm_mutants.py
       - name: Check the mutants' legs run every case once, each test from its targets
         if: runner.os == 'Linux'
         run: python ci/test_mutant_legs.py
@@ -149,35 +146,3 @@ jobs:
           path: desktop/artifacts/
           if-no-files-found: warn
           retention-days: 14
-
-  # A deciding-line mutant builds one package (`cargo test -p <package>`), with the features that package alone asks for, which are not the workspace's: its
-  # dependencies are built again for it, 112 of the 215 s of the mutants job. A run of main builds each package here, in a cache of its own that only
-  # desktop-mutants.yml restores (shared-key desktop-mutants): the entry of the `inbox` job, which every pull request restores, stays the build of the workspace.
-  warm-mutants:
-    if: ${{ github.ref == 'refs/heads/main' && (inputs.os || 'ubuntu-latest') == 'ubuntu-latest' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: desktop
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.15'
-      - uses: ./.github/actions/setup-rust
-        with:
-          workspaces: desktop -> ../../desktop-target
-          shared-key: desktop-mutants
-      - uses: ./.github/actions/apt-setup
-      - name: Install Linux build and display dependencies
-        timeout-minutes: 10
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools
-      - name: Build what each deciding-line mutant tests
-        run: python ci/warm_mutants.py

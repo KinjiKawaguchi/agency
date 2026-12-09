@@ -131,6 +131,36 @@ class TheGradleCaches(unittest.TestCase):
         self.assertEqual(pc.stale(caches), [])
 
 
+class TheGradleCachesOfAGeneration(unittest.TestCase):
+    """The key starts with the generation (the Gradle and plugin versions) and the hash of the Gradle files follows: two hashes, one kind (agency#3927)."""
+
+    def test_entries_of_two_generations_are_one_kind_and_only_the_newest_stays(self) -> None:
+        caches = [cache(1, f'android-inbox-gradle-Linux-X64-{gradle("g", 1)[2:]}-{gradle("h", 1)[2:]}', 1), cache(2, f'android-inbox-gradle-Linux-X64-{gradle("g", 1)[2:]}-{gradle("h", 2)[2:]}', 2),
+                  cache(3, f'android-inbox-gradle-Linux-X64-{gradle("g", 2)[2:]}-{gradle("h", 3)[2:]}', 3)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2])
+
+    def test_an_entry_of_the_key_before_the_generation_and_one_of_the_key_after_it_are_one_kind(self) -> None:
+        caches = [cache(1, gradle('android-protocol-gradle-Linux-X64', 1), 1), cache(2, f'android-protocol-gradle-Linux-X64-{HASH}-{HASH}', 2)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1])
+
+    def test_a_key_with_three_hashes_is_left_alone(self) -> None:
+        caches = [cache(1, f'android-inbox-gradle-Linux-X64-{HASH}-{HASH}-{HASH}', 1), cache(2, f'android-inbox-gradle-Linux-X64-{HASH}-{HASH}-{HASH}', 2)]
+        self.assertEqual(pc.stale(caches), [])
+
+
+class ThePlaywrightCaches(unittest.TestCase):
+    """The browsers are saved under the hash of the lock file: a new entry for each change of it, which only the runs of that lock file read (agency#3927)."""
+
+    def test_the_newest_entry_of_each_system_stays_and_the_ones_before_it_go(self) -> None:
+        caches = [cache(n, f'playwright-Linux-{n:x}{HASH[1:]}', n) for n in (1, 2, 3)] + [cache(4, f'playwright-macOS-{HASH}', 1), cache(5, f'playwright-macOS-{HASH[:-1]}0', 2)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2, 4])
+
+    def test_the_debs_and_a_key_that_only_looks_like_one_are_left_alone(self) -> None:
+        caches = [cache(1, 'playwright-debs-Linux-X64-engines-2026-W50', 1), cache(2, 'playwright-debs-Linux-X64-engines-2026-W51', 2), cache(3, f'playwright-Linux-{HASH[:63]}', 3),
+                  cache(4, f'playwright-Linux-{HASH[:63]}', 4), cache(5, f'playwright-Linux-{HASH}-extra', 5), cache(6, f'playwright-Linux-{HASH}-extra', 6)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1])
+
+
 class TheRetiredCaches(unittest.TestCase):
     def test_every_entry_of_a_cache_no_job_uses_any_more_goes_the_newest_too_on_every_ref(self) -> None:
         caches = [cache(1, gradle('android-mock-gradle-Linux-X64', 1), 1), cache(2, gradle('android-mock-gradle-Linux-X64', 2), 2), cache(3, gradle('android-mock-gradle-Linux-X64', 3), 3, ref='refs/pull/9/merge'),

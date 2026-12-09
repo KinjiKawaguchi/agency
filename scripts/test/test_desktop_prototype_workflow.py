@@ -56,7 +56,7 @@ def packages(job: dict) -> list[str]:
 
 class WhatEachWorkflowRuns(unittest.TestCase):
     def test_the_check_of_a_pull_request_runs_neither_the_deciding_line_mutants_nor_the_captures(self) -> None:
-        self.assertEqual(set(PROTOTYPE['jobs']), {'inbox', 'warm-mutants'})
+        self.assertEqual(set(PROTOTYPE['jobs']), {'inbox'})
         self.assertNotIn('ci/mutants.py', runs(PROTOTYPE))
         self.assertNotIn('screenshots.sh', runs(PROTOTYPE))
 
@@ -84,36 +84,25 @@ class WhatEachWorkflowRuns(unittest.TestCase):
         self.assertEqual(run['env']['MUTANTS_SHARD'], '${{ matrix.shard }}')
         self.assertIn('workflow_call', triggers(MUTANTS))
 
-    def test_the_run_of_main_builds_the_packages_the_mutants_test_in_a_job_and_a_cache_of_its_own(self) -> None:
-        job = PROTOTYPE['jobs']['warm-mutants']
-        self.assertIn("github.ref == 'refs/heads/main'", job['if'], 'a pull request does not save a cache, so it would only spend the time')
-        self.assertIn("(inputs.os || 'ubuntu-latest') == 'ubuntu-latest'", job['if'], 'the mutants run on Linux')
-        self.assertEqual(job['runs-on'], 'ubuntu-latest')
-        self.assertEqual([candidate['run'] for candidate in job['steps'] if 'warm_mutants' in candidate.get('run', '')], ['python ci/warm_mutants.py'])
-        setup = next(candidate for candidate in job['steps'] if candidate.get('uses') == './.github/actions/setup-rust')['with']
-        self.assertEqual(setup['shared-key'], 'desktop-mutants')
-        self.assertNotIn('save-cache', setup, 'the run of main saves it')
-
     def setup_key(self, job: dict) -> str:
         return next(candidate for candidate in job['steps'] if candidate.get('uses') == './.github/actions/setup-rust')['with']['shared-key']
 
-    def test_the_mutants_restore_that_cache_and_the_inbox_job_does_not(self) -> None:
-        # The entry of the inbox job is restored by every pull request and by the Windows run: it holds the build of the workspace and nothing else.
-        key = 'desktop-mutants'
-        restored = [candidate['with']['shared-key'] for candidate in MUTANTS['jobs']['mutants']['steps'] if candidate.get('uses') == './.github/actions/setup-rust']
-        self.assertEqual(restored, [key])
-        self.assertNotIn(key, yaml.safe_dump(INBOX), 'the inbox job names neither the key nor the script that builds for it')
-        self.assertNotIn('python ci/warm_mutants.py', runs({'jobs': {'inbox': INBOX}}), 'what the inbox job builds stays the workspace')
+    def test_the_mutants_restore_the_entry_of_the_inbox_job_and_save_none_of_their_own(self) -> None:
+        # The deciding-line mutants build the workspace's dependencies from the entry of main, and each package's own features on top of it: a cache of their own (1.5 GB beside the
+        # workspace's 1.7 GB) pushed the repository's caches past their budget (agency#3927).
+        restored = [candidate['with'] for candidate in MUTANTS['jobs']['mutants']['steps'] if candidate.get('uses') == './.github/actions/setup-rust']
+        self.assertEqual([with_['shared-key'] for with_ in restored], ['desktop-prototype'])
+        self.assertEqual([with_['save-cache'] for with_ in restored], ['never'])
         self.assertEqual(self.setup_key(INBOX), 'desktop-prototype')
+        self.assertNotIn('shared-key: desktop-mutants', (WORKFLOWS / 'desktop-prototype.yml').read_text() + (WORKFLOWS / 'desktop-mutants.yml').read_text(), 'no entry is named for the mutants any more')
 
     def test_the_mutants_job_links_against_what_the_build_it_restores_was_built_with(self) -> None:
         # The mutants' tests draw on GPUI's test platform, which opens no display and shapes no text: the legs leave out what only runs the app.
-        built, linked = packages(PROTOTYPE['jobs']['warm-mutants']), packages(MUTANTS['jobs']['mutants'])
+        built, linked = packages(INBOX), packages(MUTANTS['jobs']['mutants'])
         self.assertEqual(linked, [name for name in built if name not in RUNTIME_ONLY])
         self.assertTrue(RUNTIME_ONLY <= set(built), 'each package left out is one the build installs')
 
-    def test_every_job_that_builds_installs_the_same_packages_and_the_inbox_job_waits_for_them_before_the_build(self) -> None:
-        self.assertEqual(packages(INBOX), packages(PROTOTYPE['jobs']['warm-mutants']))
+    def test_the_inbox_job_waits_for_its_packages_before_the_build(self) -> None:
         names = [candidate.get('name') for candidate in INBOX['steps']]
         start, wait = names.index('Install the Linux build and display dependencies'), names.index('Wait for the Linux build and display dependencies')
         self.assertLess(start, wait)
@@ -201,7 +190,7 @@ class TheBuildCacheOfTheDesktopWorkspace(unittest.TestCase):
     def test_only_the_check_saves_the_cache_on_main_and_the_others_read_it(self) -> None:
         self.assertNotIn('save-cache', self.setup_step(INBOX)['with'])
         self.assertEqual(SETUP_RUST['inputs']['save-cache']['default'], 'main')
-        for document, saved_by in ((MUTANTS, PROTOTYPE['jobs']['warm-mutants']), (CAPTURES, INBOX)):
+        for document, saved_by in ((MUTANTS, INBOX), (CAPTURES, INBOX)):
             for job in document['jobs'].values():
                 self.assertEqual(self.setup_step(job)['with']['save-cache'], 'never')
                 self.assertEqual(self.setup_step(job)['with']['shared-key'], self.setup_step(saved_by)['with']['shared-key'])
