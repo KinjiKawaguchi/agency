@@ -13,6 +13,7 @@ mod deciding;
 mod keys;
 mod lifetime;
 mod message;
+mod pairing;
 mod prepare;
 mod provider;
 mod qualification;
@@ -29,6 +30,10 @@ pub use lifetime::{
 };
 pub use message::{
     MessageTarget, PreparedMessage, complete_message, message_body, prepare_message,
+};
+pub use pairing::{
+    AskedFor, DeviceNode, ListedOrg, Listing, NodeFailure, NotPaired, Pairing, PairingStage,
+    device_request,
 };
 pub use prepare::{NotPrepared, Prepared, prepare};
 pub use provider::{Outcome, Provider, RawKey, SignRequest};
