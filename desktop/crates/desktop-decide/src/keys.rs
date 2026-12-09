@@ -9,6 +9,16 @@ use agency_proto::{Id, PublicKey};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
+/// What every device key's reference starts with.
+const REFERENCE_PREFIX: &str = "agency-desktop-";
+
+/// Whether `name` is of the form a device key's reference has. The provider compares names without regard to case, so
+/// this does not either: a name that differs from a reference only in case, or by a letter that lowercases into one of
+/// its letters, is of the form too. Whatever may overwrite a key under a name it is given asks this first.
+pub fn is_device_reference(name: &str) -> bool {
+    name.to_lowercase().starts_with(REFERENCE_PREFIX)
+}
+
 /// Where a key is used: the home node as the app checked it, and the account on it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct KeyScope {
@@ -37,7 +47,7 @@ impl KeyScope {
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
-        format!("agency-desktop-{hex}")
+        format!("{REFERENCE_PREFIX}{hex}")
     }
 }
 

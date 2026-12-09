@@ -6,7 +6,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use desktop_decide::{
     Decidable, Draft, ExplanationKey, HeldKey, KeyStore, Outcome, Provider, ProviderFacts,
-    ProviderKind, SignRequest, Signer, StoreFailure,
+    ProviderKind, RawKey, SignRequest, Signer, StoreFailure,
 };
 use p256::ecdsa::signature::hazmat::PrehashSigner;
 use p256::ecdsa::{Signature, SigningKey};
@@ -85,6 +85,12 @@ impl RecordingProvider {
             answer,
             requests: Vec::new(),
         }
+    }
+}
+
+impl RawKey for RecordingProvider {
+    fn sign_raw(&mut self, request: &SignRequest) -> Outcome {
+        self.sign(request)
     }
 }
 
