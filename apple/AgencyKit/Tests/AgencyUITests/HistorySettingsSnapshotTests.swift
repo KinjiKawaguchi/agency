@@ -47,7 +47,14 @@ struct HistorySettingsSnapshotTests {
             HistoryEntry(version: 3, at: "2026-11-02T01:00:00Z", signature: .notChecked, comparedWith: 1, changes: ["メンバーの alice を足した。"]),
             HistoryEntry(version: 4, at: "2026-11-03T01:00:00Z", signature: .invalid, follows: false, changes: []),
         ]
+        let signers: [HistoryEntry] = [
+            HistoryEntry(version: 1, at: "2026-11-24T12:00:00Z", signature: .valid, signedBy: "root key 3f9c-a1b2-77d0-e4c5", changes: ["組織を作った。"]),
+            HistoryEntry(version: 2, at: "2026-11-25T12:00:00Z", signature: .valid, signedBy: "agent scout, with key 3f9c-a1b2 of unit dev, marked by the root’s node, asked as \"staffing\"", unit: "dev", agent: "scout", changes: ["エージェントを足した。"]),
+            HistoryEntry(version: 3, at: "2026-11-26T12:00:00Z", signature: .valid, signedBy: "alice, with key 77d0-e4c5 of unit dev, marked by the root’s node", unit: "dev", changes: ["メンバーの alice を足した。"]),
+            HistoryEntry(version: 4, at: "2026-11-27T12:00:00Z", signature: .invalid, signedBy: "root key 9a9a-1111", changes: ["鍵を移した。"]),
+        ]
         let states: [(String, [OrgHistoryReading])] = [
+            ("history-signers", [history("acme", label: "Acme", signers)]),
             ("history-sample", [history("acme", label: "Acme", sample)]),
             ("history-states", [history("acme", label: "Acme", odd)]),
             ("history-empty", [history("acme", label: "Acme", [])]),
