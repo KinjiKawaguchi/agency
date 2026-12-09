@@ -149,8 +149,8 @@ class OrgMarksReadingTest {
         compose.setContent { InboxTheme { Marks(source, listOf("acme"), Dispatchers.IO) } }
         compose.waitUntil(5000) { compose.onAllNodesWithText("acme:old").fetchSemanticsNodes().isNotEmpty() }
         compose.runOnIdle { source = fresh }
-        assertTrue(started.await(5, TimeUnit.SECONDS))
         compose.waitForIdle()
+        compose.waitUntil(5000) { started.count == 0L }
         // The new source has not answered: what the old one said is not what is shown.
         assertMarks("acme:")
         release.countDown()
