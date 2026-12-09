@@ -373,6 +373,27 @@ To keep an `.ipa` instead of uploading, set `destination` to `export` in `Export
 
 `MARKETING_VERSION` (the version the owner sees) is set in `project.yml`.
 
+### Release in a workflow
+
+`.github/workflows/apple-testflight.yml` makes the TestFlight builds of the iPhone app and the Mac app on GitHub's image of Xcode 27 (agency#3941), so that they have the iOS 27 SDK the App Store asks for from April 2027, and no Mac of ours needs that Xcode. It runs `apple/scripts/testflight.sh` for each app (`--platform ios`, then `--platform macos`, which is built also when the iPhone app failed), and the line each upload adds to `apple/uploads.log` is the run's summary, since the runner's disk does not last. The checkout has its tags, so that the build says its commit and `git describe`.
+
+It runs by hand (`workflow_dispatch`, with `platform` `both`, `ios` or `macos`) or on a push of a tag `apple-v*`, and never on a pull request or a push of a branch. A run is never cancelled by another. The build number is the UTC minute, and App Store Connect refuses a second upload of one number, so two runs approved within one minute would fail the second.
+
+The job names the GitHub environment `apple-release`, which has a required reviewer and allows only `main` and the tags `apple-v*`; only this job reads its secrets, and a run waits for the reviewer to approve it. The environment holds six secrets, and the workflow uses exactly these names:
+
+| Secret | What it holds |
+| --- | --- |
+| `ASC_API_KEY_P8` | The App Store Connect API key, the text of the `.p8` file. It is written under the runner's temporary directory (the script refuses a key file inside the checkout), its lines are masked in the log, and it is deleted at the end of the job. |
+| `ASC_API_KEY_ID` | Its key ID. |
+| `ASC_API_ISSUER_ID` | Its issuer ID. |
+| `APPLE_TEAM_ID` | `DEVELOPMENT_TEAM` of `apple/Local.xcconfig`. |
+| `APPLE_BUNDLE_ID` | `PRODUCT_BUNDLE_IDENTIFIER` of `apple/Local.xcconfig`. |
+| `APPLE_ASSOCIATED_HOST` | `AGENCY_ASSOCIATED_HOST` of `apple/Local.xcconfig`. |
+
+The job writes `apple/Local.xcconfig` from the last three at run time and deletes it with the key. Signing is the script's: automatic, with `-allowProvisioningUpdates` and the API key, so the job imports no certificate. Whether that makes a new distribution certificate on each fresh runner, and whether the Mac app's installer certificate needs the same, is what the first run shows; if either does not work, the job needs two more secrets, a `.p12` and its password, for a temporary keychain.
+
+`scripts/test/test_apple_testflight_workflow.py` holds that the workflow runs on no pull request, names the environment, writes the key outside the checkout, reads each secret only in the step that needs it and prints none.
+
 ### Tests for the scripts
 
 ```sh

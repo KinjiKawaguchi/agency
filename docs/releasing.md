@@ -100,7 +100,13 @@ The iPhone app and the Mac app have the same name and bundle ID (one App Store C
 
 release-please keeps a second pull request open, **chore: release apple X.Y.Z**, that raises `MARKETING_VERSION` in `apple/project.yml` (the version the App Store shows) and adds the section of `apple/CHANGELOG.md`. The numbers move as for the node, from the titles of the commits that touch `apple/`. Merging it tags `apple-vX.Y.Z` and makes a GitHub Release with the changelog as its notes. The apps are delivered through TestFlight, so that release has no files.
 
-The build number stays the UTC time of the upload (`apple/scripts/testflight.sh`), so it rises with each upload of any version. To send a release to TestFlight, check out its tag and run the script:
+The build number stays the UTC time of the upload (`apple/scripts/testflight.sh`), so it rises with each upload of any version. The builds are made by the workflow `apple-testflight.yml` on GitHub's image of Xcode 27, which runs the same script; see "Release in a workflow" in [apple.md](apple.md). Start it by hand on the tag of the release, which makes the iPhone app and the Mac app, and approve the run in the environment `apple-release`:
+
+```sh
+gh workflow run apple-testflight.yml --ref apple-vX.Y.Z
+```
+
+A tag that release-please makes with the workflow's own token starts no workflow, so the run is started by hand; a tag pushed by a person also starts it. The script can still be run on a Mac of ours: check out the tag and run it.
 
 ```sh
 git fetch --tags
