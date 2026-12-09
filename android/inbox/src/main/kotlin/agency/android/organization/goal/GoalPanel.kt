@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
  * above. The targets are in the signed definition the chart carries, so there is nothing to read apart from the chart: no loading, no failure.
  */
 @Composable
-internal fun UnitGoalPanel(chart: OrganizationChart, unit: String) {
+internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agency.android.organization.plugins.PluginsReading? = null) {
     val locale = LocalConfiguration.current.locales[0]
     val words = remember(locale) { OrganizationWords.forLanguage(locale.language) }
     val format = remember(locale, words) { GoalFormat(locale, words) }
@@ -32,6 +32,8 @@ internal fun UnitGoalPanel(chart: OrganizationChart, unit: String) {
             goals.forEach { GoalCard(it, words, format) }
             if (goals.any { it.above != null }) Muted(words.text("goal.aboutAbove"), Modifier.testTag("goal-about-above"))
         }
+        val rules = agency.android.organization.plugins.rulesOfReading(plugins, unit)
+        if (rules.isNotEmpty()) agency.android.organization.plugins.RulesToKeepSection(rules, chart, goals.isNotEmpty(), words)
     }
 }
 

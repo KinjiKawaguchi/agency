@@ -49,6 +49,29 @@ class PluginsPageTest {
         compose.onNodeWithText("Maintenance").assertExists()
     }
 
+    @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
+    @Test fun theGoalTabDrawsTheRulesOfThePanelsTheStateTabReadAndAsksNothingMore() {
+        val source = object : UnitPlugins {
+            val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+            override fun read(org: String, unit: String, lang: String): PluginsRead {
+                asked += "$org/$unit/$lang"
+                return PluginsRead.Ready(UnitPanels(org, unit, listOf(PluginPanel("maintenance", "Maintenance", "alerts", unit, 3600, PanelState.OK, emptyList(),
+                    listOf(PanelRule("alerts", "No alert", RuleState.BROKEN, RuleUnit.COUNT, "3", "0", Beyond(3, listOf("web"))))))))
+            }
+        }
+        compose.setContent { InboxTheme { UnitPageRoute(memberChart(), "App", UnitPageReads(states, plugins = source), true, EmptyCoroutineContext) {} } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Targets").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("rules-to-keep").assertExists()
+        compose.onNodeWithTag("rule-state-maintenance-alerts").assertTextEquals("3 in all")
+        assertEquals(listOf("acme/App/en"), source.asked)
+        // While the goal tab is the one shown the panels its rules come from are read again, as they are on the state tab.
+        compose.mainClock.advanceTimeBy(31_000)
+        compose.waitForIdle()
+        assertEquals(listOf("acme/App/en", "acme/App/en"), source.asked)
+    }
+
     @Config(sdk = [35], qualifiers = "ja-w390dp-h844dp")
     @Test fun theJapaneseScreenAsksInJapanese() {
         val source = Source()
