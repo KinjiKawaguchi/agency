@@ -177,13 +177,11 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
           fi
       # One Gradle call: one start and one configuration, and with --parallel the inbox compiles and runs its tests while the protocol's Rust builds.
-      # --continue runs every check even when one fails, so a run names every failure. The release admission check is the one test of the release
-      # variant: --tests applies to the task just before it.
-      - name: Build and test the Compose inbox and app, and check release admission and merged network security settings
+      # --continue runs every check even when one fails, so a run names every failure. The release variant is compiled and checked by release-admission, beside this job.
+      - name: Build and test the Compose inbox and app
         run: >-
           python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true --parallel --continue
-          :inbox:assembleDebug :inbox:testDebugUnitTest :app:testDebugUnitTest
-          :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
+          :inbox:assembleDebug :inbox:testDebugUnitTest :app:testDebugUnitTest --console=plain
       # The cache of Gradle's dependencies that main saves is shared with compose-previews, which does not save it (the entry of the job that ended first was the one kept,
       # and the previews do not resolve the unit tests' classpaths, so a pull request's tests fetched them from Maven Central on every run: agency#2826). A run of main
       # and a run by hand resolve the previews' dependencies as well, so that this one entry holds both jobs' needs; a failure here leaves the entry smaller and fails nothing.
@@ -203,6 +201,14 @@ jobs:
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: python3 android/tools/gradle_retry.py android/gradlew -p android :client:pitest "-PpitestClasses=agency.android.client.NoClassOfThisName" --console=plain
+      # The same for release-admission, which restores this entry and does not save one of its own: the release variant's classpaths are resolved only by its call, and
+      # a run of main is where they are fetched for the entry. A failure here leaves the entry smaller and fails nothing.
+      - name: Fetch what the release admission check needs, for the cache that main saves
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: >-
+          python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true
+          :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
       - name: Keep test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -213,6 +219,183 @@ jobs:
           path: |
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/inbox/reports/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/inbox/test-results/**
+            ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/reports/**
+            ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/test-results/**
+            ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**
+
+  # The release variant of the app: its three admission tests (what a release refuses, that the development adapter is not on its classpath, and the merged network
+  # security settings) need the release variant of the protocol, the inbox and the app to compile, which the unit tests of compose-inbox do not. Here it runs beside
+  # compose-inbox and compose-previews, and pr-result holds this job as it does them (it waits for the whole call of this workflow).
+  # The steps down to the Gradle call are compose-inbox's, and test_android_inbox_workflow.py holds them equal.
+  release-admission:
+    # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: UTC
+      CARGO_INCREMENTAL: 0
+      CARGO_BUILD_JOBS: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use disposable build outputs
+        run: |
+          {
+            printf 'ANDROID_OUTPUT_DIR=%s/android-release\n' "$RUNNER_TEMP"
+            printf 'CARGO_TARGET_DIR=%s/android-native/cargo\n' "$RUNNER_TEMP"
+            printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
+            printf 'NATIVE_OUTPUT_DIR=%s/android-native-outputs\n' "$HOME"
+          } >> "$GITHUB_ENV"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      # The key reads this file: the fetch steps of compose-inbox below decide what the entry holds, and a key that stayed the same when they changed kept the entry saved before
+      # (a key is saved once), so the WebView and client jobs fetched what it lacked from Maven Central and a 429 reddened them (agency#2400).
+      - name: Cache Compose dependencies
+        uses: ./.github/actions/cache-on-main
+        with:
+          save: 'false'
+          path: ${{ env.GRADLE_USER_HOME }}/caches
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
+          restore-keys: |
+            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache Gradle wrapper
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ${{ env.GRADLE_USER_HOME }}/wrapper
+          key: gradle-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+      # The toolchain first, for the key of the native outputs (which names it); the build cache of the dependencies is restored only when the outputs are not.
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: 'false'
+      # What the Rust crates build into (the library for this machine and the Kotlin made from it) is the same for the same inputs (android/tools/native_key.py), and
+      # native-protocol-16k (android-protocol.yml) saves it on main, in a directory of the home that a cache is found by. This job only restores it, with the restore step
+      # itself: a step that saves would leave an entry without the file that says it is whole (`host/complete`), and a run that finds one without it builds as before.
+      - name: Name the native outputs
+        id: native
+        run: python3 android/tools/native_key.py >> "$GITHUB_OUTPUT"
+      - name: Restore the native outputs for this machine
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.NATIVE_OUTPUT_DIR }}/host
+          key: android-native-host-${{ steps.native.outputs.key }}
+      # Gradle's protocol module is told that the outputs are there (ORG_GRADLE_PROJECT_protocolNativePrebuilt) and then does not run the Rust build.
+      - name: Use the native outputs that were cached
+        id: cached
+        env:
+          NATIVE_KEY: ${{ steps.native.outputs.key }}
+        run: |
+          if [ -e "$NATIVE_OUTPUT_DIR/host/complete" ]; then
+            mkdir -p "$ANDROID_OUTPUT_DIR/gradle/protocol-native"
+            cp -a "$NATIVE_OUTPUT_DIR/host/host-libs" "$NATIVE_OUTPUT_DIR/host/generated" "$ANDROID_OUTPUT_DIR/gradle/protocol-native/"
+            # The probe of the 16 KB job keeps its own test vectors beside the generated Kotlin (android/protocol-probe/tools/fixtures.py): they are not the protocol's.
+            rm -rf "$ANDROID_OUTPUT_DIR/gradle/protocol-native/generated/org/example/protocolprobe"
+            echo 'ORG_GRADLE_PROJECT_protocolNativePrebuilt=true' >> "$GITHUB_ENV"
+            echo 'hit=true' >> "$GITHUB_OUTPUT"
+            echo "The native outputs of $NATIVE_KEY come from the cache: no Rust build in this run." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'hit=false' >> "$GITHUB_OUTPUT"
+          fi
+      # The cache native-protocol-16k saves: the same crate built into the same directory. It names the crate's own workspace, since the cache keeps only the
+      # dependencies of the workspace it is told (UniFFI and its generator are not ones of the repository's), and where cargo builds (the cache joins the target
+      # to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's). This job builds only the library for this machine
+      # and never saves: a save of its own under the shared key would leave out the Android targets the other job builds.
+      - if: steps.cached.outputs.hit != 'true'
+        uses: ./.github/actions/setup-rust
+        with:
+          shared-key: android-native
+          workspaces: crates/agency-client-protocol -> ../../../../_temp/android-native/cargo
+          save-cache: never
+      # The tests' Android runtime (a jar of Maven Central) is kept apart from the Gradle cache, under a key of its version: a run that finds it makes no
+      # request to Central for it, and one that does not fetches it once. Every run, from the cache or not, checks the jar against the sha256 pinned in
+      # android/gradle/robolectric-sdk.sha256 and stops on a mismatch: with -ProbolectricSdkDir Gradle does not resolve the jar, so its own checks do not
+      # cover it. The cache is saved when the run passes, and a pull request reads the one main saved.
+      - name: Read the version of the Robolectric runtime the tests pin
+        id: robolectric-version
+        run: |
+          set -euo pipefail
+          versions="$(sed -n 's/.*robolectricSdk("org.robolectric:android-all-instrumented:\([^"]*\)").*/\1/p' android/app/build.gradle.kts android/inbox/build.gradle.kts | sort -u)"
+          test -n "$versions"
+          test "$(printf '%s\n' "$versions" | wc -l)" -eq 1
+          printf 'version=%s\n' "$versions" >> "$GITHUB_OUTPUT"
+      # Under GRADLE_USER_HOME, a cache is found only by the same path (runner.temp is not).
+      - name: Cache the Robolectric runtime
+        id: robolectric-cache
+        uses: ./.github/actions/cache-on-main
+        with:
+          save: 'false'
+          path: ${{ env.GRADLE_USER_HOME }}/robolectric-sdk
+          key: robolectric-sdk-${{ steps.robolectric-version.outputs.version }}
+      - name: Fetch the Robolectric runtime that is not cached
+        env:
+          VERSION: ${{ steps.robolectric-version.outputs.version }}
+        run: |
+          set -euo pipefail
+          directory="$GRADLE_USER_HOME/robolectric-sdk"
+          name="android-all-instrumented-$VERSION.jar"
+          pin="$PWD/android/gradle/robolectric-sdk.sha256"
+          mkdir -p "$directory"
+          if [[ -f "$directory/$name" ]] && (cd "$directory" && sha256sum --check --strict --quiet "$pin"); then
+            printf 'ROBOLECTRIC_SOURCE=cache\n' >> "$GITHUB_ENV"
+            exit 0
+          fi
+          rm -f "$directory/$name"
+          # Maven Central, then Google's mirror of it: Central answers HTTP 429 to a runner address that asks too often, the mirror does not. A jar counts only
+          # when it is the pinned one, so where it came from does not matter.
+          for repository in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+            if curl --fail --silent --show-error --location --max-time 300 --retry 2 --retry-max-time 60 --output "$directory/$name" \
+                "$repository/org/robolectric/android-all-instrumented/$VERSION/$name" \
+              && (cd "$directory" && sha256sum --check --strict --quiet "$pin"); then
+              printf 'ROBOLECTRIC_SOURCE=download\n' >> "$GITHUB_ENV"
+              exit 0
+            fi
+            rm -f "$directory/$name"
+          done
+          if grep -Fq "  $name" "$pin"; then
+            echo "::error title=Robolectric runtime::no repository served the jar that the pin names"
+          else
+            echo "::error title=Robolectric runtime::the pin names another version; set it to the sha256 that Maven Central publishes for $name"
+          fi
+          exit 1
+      - name: Check the Robolectric runtime against its pinned checksum and point the tests at it
+        env:
+          VERSION: ${{ steps.robolectric-version.outputs.version }}
+        run: |
+          set -euo pipefail
+          directory="$GRADLE_USER_HOME/robolectric-sdk"
+          pin="$PWD/android/gradle/robolectric-sdk.sha256"
+          test "$(wc -l < "$pin")" -eq 1
+          (cd "$directory" && sha256sum --check --strict "$pin")
+          printf 'ORG_GRADLE_PROJECT_robolectricSdkDir=%s\n' "$directory" >> "$GITHUB_ENV"
+          if [[ "${ROBOLECTRIC_SOURCE:-}" == cache || "${CACHE_HIT:-}" == true ]]; then
+            printf 'Robolectric runtime %s, checked against the pinned checksum: from the cache, no request to Maven Central.\n' "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Robolectric runtime %s, checked against the pinned checksum: fetched from a repository.\n' "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      # The runner image has both packages, and sdkmanager spends ten seconds reading its package lists before it finds nothing to do: it runs only when
+      # one of them is missing (a package sdkmanager installed whole has its source.properties).
+      - name: Install the Android compile packages the image lacks
+        run: |
+          if [ -f "$ANDROID_HOME/platforms/android-36/source.properties" ] && [ -f "$ANDROID_HOME/build-tools/36.0.0/source.properties" ]; then
+            echo "platforms;android-36 and build-tools;36.0.0 are in the image"
+          else
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          fi
+      # The release variant only: the unit tests of the debug variant run in compose-inbox.
+      - name: Check release admission and merged network security settings
+        run: >-
+          python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true
+          :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
+      - name: Keep test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-release-admission-tests
+          if-no-files-found: error
+          retention-days: 7
+          path: |
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/reports/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/test-results/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**

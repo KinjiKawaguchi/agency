@@ -20,7 +20,7 @@ macOS, Windows and Xcode jobs name their image the same way (`macos-15`, `macos-
   plain edit of a pull request's title or body (`pr-result` of `pr.yml`, `pr-changes` of `pr-changes.yml`) only waits for the run of the same commit that it follows, for as long as that run lasts
   (up to three hours, `WAIT_SECONDS` of `scripts/ci/pr_result.py`: a run of an Apple change takes more than a quarter of an hour, agency#2222), and its job allows 200 minutes.
 - **Maven Central answers `429 Too Many Requests`** to an address that asks too often, and a hosted runner's address is shared. A job that runs Gradle therefore reads the cache of the dependencies that
-  `compose-inbox` saves on main (`android-inbox.yml`), holding what each Gradle job needs (the previews, the WebView tests and PIT among them), and runs through `android/tools/gradle_retry.py`, which
+  `compose-inbox` saves on main (`android-inbox.yml`), holding what each Gradle job needs (the previews, the release admission check, the WebView tests and PIT among them), and runs through `android/tools/gradle_retry.py`, which
   waits as the repository asks (`Retry-After`, at most three minutes) and tries again. Caching one artifact does not help: any artifact the cache lacks fails the same way.
 - **A hosted runner has root, Docker and the packages of its image**, and nothing it writes outlives the job. A job that needs a package installs it (`.github/actions/apt-setup`).
 

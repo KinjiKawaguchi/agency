@@ -1,6 +1,7 @@
-"""The Compose inbox checks run in two jobs side by side and keep every check (agency#2562).
+"""The Compose inbox checks run in three jobs side by side and keep every check (agency#2562).
 
 compose-inbox builds and unit-tests the inbox and the app, which needs the protocol's generated Kotlin and its library for this machine;
+release-admission checks the release variant of the app, which needs the same and compiles the release variant of three modules that compose-inbox does not;
 compose-previews compares the previews, which needs neither. The protocol's Android libraries (the NDK's part, and the longest) are built
 only for a build that packs them, and the library for this machine is not shipped, so it is built with the manifest's `host` profile,
 without whole-program optimization.
@@ -22,16 +23,16 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / '.github' / 'workflows' / 'android-inbox.yml'
 NATIVE = ROOT / 'android' / 'tools' / 'native_protocol.py'
 MANIFEST = ROOT / 'crates' / 'agency-client-protocol' / 'Cargo.toml'
-JOBS = ('compose-inbox', 'compose-previews')
+JOBS = ('compose-inbox', 'release-admission', 'compose-previews')
 NDK = 'ndk;'
 
-# What the two jobs check, each by the Gradle task or command that checks it, with the job it runs in.
+# What the jobs check, each by the Gradle task or command that checks it, with the job it runs in.
 CHECKS = {
     'node android/tools/inbox-words.mjs': 'compose-previews',
     ':inbox:assembleDebug': 'compose-inbox',
     ':inbox:testDebugUnitTest': 'compose-inbox',
     ':app:testDebugUnitTest': 'compose-inbox',
-    ':app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest': 'compose-inbox',
+    ':app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest': 'release-admission',
     ':inbox:validateDebugScreenshotTest': 'compose-previews',
 }
 
@@ -73,20 +74,23 @@ class TwoJobs(unittest.TestCase):
         steps = jobs()['compose-previews']['steps']
         self.assertFalse([step for step in steps if 'setup-rust' in step.get('uses', '')])
 
-    def test_the_test_job_restores_the_shared_rust_cache_and_never_saves_it(self) -> None:
+    def test_the_test_jobs_restore_the_shared_rust_cache_and_never_save_it(self) -> None:
         # Saved under the shared key, a cache without the Android targets would take the place of the one native-protocol-16k saves.
         # The first setup-rust is the toolchain alone, for the key of the native outputs (test_compose_inbox_native.py).
-        rust = [step for step in jobs()['compose-inbox']['steps'] if 'setup-rust' in step.get('uses', '') and step['with'].get('cache') != 'false']
-        self.assertEqual(len(rust), 1)
-        self.assertEqual(rust[0]['with']['shared-key'], 'android-native')
-        self.assertEqual(rust[0]['with']['save-cache'], 'never')
+        for name in ('compose-inbox', 'release-admission'):
+            with self.subTest(name):
+                rust = [step for step in jobs()[name]['steps'] if 'setup-rust' in step.get('uses', '') and step['with'].get('cache') != 'false']
+                self.assertEqual(len(rust), 1)
+                self.assertEqual(rust[0]['with']['shared-key'], 'android-native')
+                self.assertEqual(rust[0]['with']['save-cache'], 'never')
 
     def test_the_jobs_share_one_gradle_cache_entry(self) -> None:
         # The repository's cache is over its 10 GB: an entry of its own for the previews (over a gigabyte) would evict others.
         caches = [{key: step['with'][key] for key in ('path', 'key', 'restore-keys')}
                   for name in JOBS for step in jobs()[name]['steps'] if step.get('name') == 'Cache Compose dependencies']
-        self.assertEqual(len(caches), 2)
+        self.assertEqual(len(caches), 3)
         self.assertEqual(caches[0], caches[1])
+        self.assertEqual(caches[0], caches[2])
 
     def test_the_key_of_the_shared_entry_reads_this_workflow_so_that_a_change_of_what_the_fetch_steps_fetch_saves_it_again(self) -> None:
         # The entry is saved once per key. The fetch steps for the WebView tests came in with no change of the Gradle files, so the key stayed and the entry
@@ -95,7 +99,7 @@ class TwoJobs(unittest.TestCase):
         keys = [self.cache_step(name)['with']['key'] for name in JOBS]
         keys += [step['with']['key'] for name in ('mock-webview',) for step in jobs()[name]['steps'] if step.get('name') == 'Cache WebView test dependencies']
         keys += [step['with']['key'] for step in client if step.get('name') == 'Cache the Gradle dependencies']
-        self.assertEqual(len(keys), 4)
+        self.assertEqual(len(keys), 5)
         for key in keys:
             self.assertIn("'.github/workflows/android-inbox.yml'", key)
 
@@ -116,6 +120,32 @@ class TwoJobs(unittest.TestCase):
         self.assertIs(steps[fetch]['continue-on-error'], True)
         previews = next(step for step in jobs()['compose-previews']['steps'] if step.get('name') == 'Compare the Compose previews')
         self.assertEqual(steps[fetch]['run'], previews['run'], 'the same Gradle call as the previews job: what it fetches is what that job reads')
+
+    def test_release_admission_restores_the_shared_entry_and_compose_inbox_fetches_what_it_needs(self) -> None:
+        # compose-inbox no longer resolves the release variant's classpaths in a pull request, so a run of main has to, for the entry that release-admission restores:
+        # without them the job fetched its dependencies from Maven Central in each run and a 429 reddened it (agency#2826 was this, for the unit tests).
+        shared = self.cache_step('compose-inbox')['with']
+        self.assertEqual(self.cache_step('release-admission')['with'], {**shared, 'save': 'false'})
+        robolectric = next(step for step in jobs()['release-admission']['steps'] if step.get('id') == 'robolectric-cache')
+        self.assertEqual(robolectric['with']['save'], 'false', 'compose-inbox saves the runtime')
+        steps = jobs()['compose-inbox']['steps']
+        fetch = next(step for step in steps if step.get('name') == 'Fetch what the release admission check needs, for the cache that main saves')
+        check = next(step for step in jobs()['release-admission']['steps'] if ':app:testReleaseUnitTest' in step.get('run', ''))
+        self.assertEqual(fetch['run'], check['run'], 'the same Gradle call as release-admission makes')
+        self.assertEqual(fetch['if'], "github.event_name != 'pull_request'")
+        self.assertIs(fetch['continue-on-error'], True)
+
+    def test_release_admission_sets_up_as_compose_inbox_does(self) -> None:
+        # The native outputs, the Robolectric runtime and the caches are restored the same way (test_compose_inbox_native.py and test_robolectric_runtime.py hold compose-inbox's):
+        # a step that one job changed and the other did not is a job that builds with other inputs, and so cannot be told to pass for the same reason.
+        different = {'Use disposable build outputs', 'Cache Compose dependencies', 'Cache the Robolectric runtime'}
+        mine, theirs = jobs()['release-admission']['steps'], jobs()['compose-inbox']['steps']
+        shared = [step for step in mine if step.get('name') not in different and step.get('name') != 'Check release admission and merged network security settings'
+                  and step.get('name') != 'Keep test reports']
+        self.assertGreater(len(shared), 10)
+        self.assertEqual(shared, [step for step in theirs[:len(theirs)] if step in shared])
+        self.assertEqual(jobs()['release-admission']['env'], jobs()['compose-inbox']['env'])
+        self.assertEqual(jobs()['release-admission']['timeout-minutes'], jobs()['compose-inbox']['timeout-minutes'])
 
     def test_the_webview_job_restores_the_shared_entry_and_never_saves_one_and_compose_inbox_fetches_what_it_builds(self) -> None:
         # One entry of the Gradle dependencies for the three jobs of this workflow, saved by compose-inbox alone: the separate entry of the WebView job was 407 MB of the same files
