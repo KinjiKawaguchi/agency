@@ -133,6 +133,21 @@ class TwoJobs(unittest.TestCase):
         self.assertIs(fetch['continue-on-error'], True)
         self.assertLess(names.index('Fetch what the previews need, for the cache that main saves'), names.index('Fetch what the WebView tests need, for the cache that main saves'))
 
+    def test_compose_inbox_fetches_what_the_mutation_testing_needs_so_that_it_asks_maven_central_for_nothing(self) -> None:
+        # PIT's command line is a configuration no other job resolves, so the entry lacked it and mutation-kotlin fetched it on every run: Central answered 429 four times
+        # in a row, over six minutes, on three pull requests in one day (agency#3840). The call is the job's own, with a class that names nothing.
+        steps = jobs()['compose-inbox']['steps']
+        names = [step.get('name') for step in steps]
+        fetch = steps[names.index('Fetch what the mutation testing needs, for the cache that main saves')]
+        self.assertEqual(fetch['if'], "github.event_name != 'pull_request'")
+        self.assertIs(fetch['continue-on-error'], True)
+        self.assertLess(names.index('Fetch what the WebView tests need, for the cache that main saves'), names.index('Fetch what the mutation testing needs, for the cache that main saves'))
+        workflow = yaml.safe_load((ROOT / '.github' / 'workflows' / 'mutation-kotlin.yml').read_text())['jobs']['mutation-kotlin']['steps']
+        theirs = next(step for step in workflow if step.get('name') == 'Put the changed Kotlin lines wrong, one at a time')['run']
+        ours = ' '.join(fetch['run'].split())
+        self.assertEqual(ours.replace('agency.android.client.NoClassOfThisName', '${CLASSES}'), ' '.join(theirs.split()), 'the same Gradle call as the mutation job makes, with other classes')
+        self.assertNotIn('agency.android.client.NoClassOfThisName', yaml.safe_dump(steps[:names.index(fetch.get('name'))]), 'no other step uses the class that names nothing')
+
     def test_the_client_job_restores_the_shared_entry_and_never_saves_one(self) -> None:
         # The Kotlin client job reads the entry of compose-inbox as the WebView job does: a build of the client with it restored downloads nothing (agency#3471).
         shared = self.cache_step('compose-inbox')['with']
