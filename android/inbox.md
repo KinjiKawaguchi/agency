@@ -283,6 +283,14 @@ devices by their names (made printable and cut to 200 code points, plain text) a
 browser in the same row; Android keeps it in the inbox where it is built. No mark is drawn for which device is this one, and asking to
 remove a device is not here: the web's word for the mark is about a browser, and removing is a change that needs a way to sign it.
 
+The row of where notices are sent is the account's own too (any member; no guest), in the notices group. It reads the two lists the node keeps of its destinations
+(`GET /api/push/subscriptions`, the browsers, and `GET /api/push/tokens`, the apps; a node that answers 404 for one sends nowhere of that kind, which is an answer),
+when the settings are shown and again when the app returns to them, never in the background; a sign-in end stops the reads (the same lifecycle as the devices row:
+`rememberHomeRead`). Its value is how many places there are, from a whole read only. Opened, it lists each place by the name it registered with (made printable and cut to
+200 code points), its kind and when it registered; the endpoint, the token, the keys and the device it names are not read. The row is named by the pane's own words, not by
+the web's 「通知とウィジェット」, since Android has no widgets. A switch for each kind of notice waits for a way for this app to receive them (the node sends to APNs and to
+Web Push only), and stopping a place is its own change.
+
 The tree destination supplies no unit-page callback: names have no click action.
 Only the separate 44 dp chevron folds a row. A unit-page slice must provide its
 navigation callback together with the actual page. Paging and ancestor scrolling

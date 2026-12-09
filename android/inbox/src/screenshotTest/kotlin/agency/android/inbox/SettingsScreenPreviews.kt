@@ -143,3 +143,18 @@ fun SettingsDevicesRowOpen() = Frame {
         listOf(device("d1", "Chrome (MacBook)"), device("d2", "Safari (MacBook)"), device("d3", "Agency (Pixel)")))), emptyList())
     SettingsDetail(devicesRow { agency.android.settings.devices.DevicesPane(list, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
 }
+
+private fun noticesRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    SettingsRow("notices", words.text("notices.title"), words.text("about.notices"), Reading.Complete(words.text("values.count", "count" to 3)), detail)
+
+/** Where notices are sent, open: each browser and app by its name, its kind and when it registered; nothing that identifies an endpoint or a token. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsNoticesRowOpen() = Frame {
+    val place = { kind: agency.android.client.notices.DestinationKind, id: String, name: String, at: String ->
+        agency.android.client.notices.Destination(kind, id, name, java.time.Instant.parse(at)) }
+    val list = agency.android.client.notices.DestinationList(listOf(
+        place(agency.android.client.notices.DestinationKind.BROWSER, "b1", "Chrome (MacBook)", "2026-11-10T09:30:00Z"),
+        place(agency.android.client.notices.DestinationKind.BROWSER, "b2", "Safari (MacBook)", "2026-11-05T09:30:00Z"),
+        place(agency.android.client.notices.DestinationKind.APP, "a1", "iPhone", "2026-10-20T09:30:00Z")))
+    SettingsDetail(noticesRow { agency.android.settings.notices.DestinationsPane(list, words, Modifier.weight(1f), now = { shotNow }) }, words, {}, Modifier.widthIn(max = 460.dp))
+}
