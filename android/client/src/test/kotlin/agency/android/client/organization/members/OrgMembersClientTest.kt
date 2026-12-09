@@ -73,7 +73,7 @@ class OrgMembersClientTest {
         val people = (read as MembersRead.Ready).people
         val text = people.toString()
         listOf("a@b.example", "node.example", "AAAA", "BBBB", "+1", "signInAddress").forEach { assertFalse("$it is not kept", text.contains(it)) }
-        assertEquals(setOf("org", "members", "seats", "externals"), OrgPeople::class.java.declaredFields.map { it.name }.toSet() - setOf("Companion"))
+        assertEquals(setOf("org", "members", "seats", "externals", "held"), OrgPeople::class.java.declaredFields.map { it.name }.toSet() - setOf("Companion"))
     }
 
     @Test fun anAnswerIsForTheOrgAskedAndAnotherOrgsAnswerIsRefused() {
@@ -188,8 +188,8 @@ class OrgMembersClientTest {
 
     @Test fun aHeldChangeIsOfTheOrgAskedAndNamesNothingButItsWordsAndTime() {
         assertTrue(refused(body(extra = ""","held":[${held(org = "globex")}]""")))
-        val text = ((Fixture().ask(body(extra = ""","held":[${held(extra = ""","device":"d9","label":"Phone","key":"AAAA","after":3""")}]"""))) as MembersRead.Ready).people.toString()
-        listOf("AAAA", "Phone", "d9").forEach { assertFalse("$it is not kept", text.contains(it)) }
+        val text = ((Fixture().ask(body(extra = ""","held":[${held(extra = ""","device":"d9","label":"Zeta","key":"AAAA","after":3""")}]"""))) as MembersRead.Ready).people.toString()
+        listOf("AAAA", "Zeta", "d9").forEach { assertFalse("$it is not kept", text.contains(it)) }
     }
 
     @Test fun everyHeldChangeIsCheckedAndTheListIsBoundedAndWithoutRepeats() {
