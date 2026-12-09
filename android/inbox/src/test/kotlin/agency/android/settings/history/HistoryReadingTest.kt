@@ -92,8 +92,8 @@ class HistoryReadingTest {
     @get:Rule val compose = createComposeRule()
     private var retry: () -> Unit = {}
 
-    @Composable private fun Show(session: Any, load: () -> Organizations) {
-        val history = rememberHistory(session, load, EmptyCoroutineContext)
+    @Composable private fun Show(session: Any, load: () -> Organizations, reads: kotlin.coroutines.CoroutineContext = EmptyCoroutineContext) {
+        val history = rememberHistory(session, load, reads)
         val text = when (val reading = history.reading) {
             Reading.Loading -> "loading"
             is Reading.Complete -> "whole:" + reading.value.joinToString("|") { it.org }
@@ -107,8 +107,8 @@ class HistoryReadingTest {
         val registry = LifecycleRegistry(this).also { it.currentState = Lifecycle.State.RESUMED }
         override val lifecycle: Lifecycle get() = registry
     }
-    private fun show(owner: LifecycleOwner, session: () -> Any, load: () -> Organizations) = compose.setContent {
-        CompositionLocalProvider(LocalLifecycleOwner provides owner) { InboxTheme { Show(session(), load) } }
+    private fun show(owner: LifecycleOwner, session: () -> Any, reads: kotlin.coroutines.CoroutineContext = EmptyCoroutineContext, load: () -> Organizations) = compose.setContent {
+        CompositionLocalProvider(LocalLifecycleOwner provides owner) { InboxTheme { Show(session(), load, reads) } }
     }
     private fun assertReading(text: String) = compose.onNodeWithTag("reading").assertTextEquals(text)
 
@@ -139,6 +139,7 @@ class HistoryReadingTest {
         compose.waitForIdle()
         compose.runOnIdle { retry() }
         compose.waitForIdle()
+        assertReading("failed")
         assertEquals(1, node.asked.size)
     }
 
@@ -164,5 +165,18 @@ class HistoryReadingTest {
         compose.waitForIdle()
         assertReading("whole:b")
         assertEquals(1, old.asked.size)
+    }
+
+    @Test fun theAnswerOfAnotherSessionIsNeverShownWhileTheNewOnesReadIsStillPending() {
+        val old = Node("a" to listOf(HistoryRead.Ready(firstPage("a"))))
+        val release = java.util.concurrent.CountDownLatch(1)
+        val pending = OrgHistorySource { _, _ -> check(release.await(10, java.util.concurrent.TimeUnit.SECONDS)); HistoryRead.Ready(firstPage("b")) }
+        var session by mutableStateOf("s1")
+        show(lifecycleOwner(), { session }, kotlinx.coroutines.Dispatchers.IO) { if (session == "s1") Orgs(old, "a") else Orgs(pending, "b") }
+        compose.waitUntil(5000) { runCatching { assertReading("whole:a") }.isSuccess }
+        compose.runOnIdle { session = "s2" }
+        compose.waitUntil(5000) { runCatching { assertReading("loading") }.isSuccess }
+        release.countDown()
+        compose.waitUntil(5000) { runCatching { assertReading("whole:b") }.isSuccess }
     }
 }
