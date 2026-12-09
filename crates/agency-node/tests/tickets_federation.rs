@@ -71,6 +71,15 @@ fn reason_of(answer: &Value, team: &str) -> String {
         .to_owned()
 }
 
+/// The code of the reason team `team` has none, if the answer gives one.
+fn code_of(answer: &Value, team: &str) -> Option<String> {
+    let unavailable = answer["unavailable"].as_array().unwrap();
+    let found = unavailable.iter().find(|one| one["team"] == team);
+    found.unwrap_or_else(|| panic!("{team} is unavailable: {answer}"))["code"]
+        .as_str()
+        .map(str::to_owned)
+}
+
 #[tokio::test]
 async fn a_team_on_another_node_is_read_live_from_its_node() {
     let (mut alice, memory) = alice().await;
@@ -87,10 +96,12 @@ async fn a_team_on_another_node_is_read_live_from_its_node() {
     let (status, answer) = org_tickets(&bob).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(reason_of(&answer, "app"), NODE_GIVES_NONE);
+    assert_eq!(code_of(&answer, "app").as_deref(), Some("notServed"));
 
     alice.stop().await;
     let (_, answer) = org_tickets(&bob).await;
     assert_eq!(reason_of(&answer, "app"), NODE_SILENT);
+    assert_eq!(code_of(&answer, "app").as_deref(), Some("couldNotReach"));
     assert!(!answer.to_string().contains("127.0.0.1"), "no address");
 }
 
@@ -259,6 +270,7 @@ async fn a_node_that_was_not_read_is_asked_and_what_it_says_is_checked_and_made_
         let alice = alice_with_ext(&url, None).await;
         let (_, answer) = org_tickets(&alice).await;
         assert_eq!(reason_of(&answer, "ext"), NODE_WRONG, "{what}");
+        assert_eq!(code_of(&answer, "ext").as_deref(), Some("badAnswer"), "{what}");
     }
 }
 

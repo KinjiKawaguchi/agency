@@ -317,10 +317,7 @@ mod tests {
                 team_effort("app", [10.0, 0.0, 5.0, 0.0, 0.0, 5.0]),
                 team_effort("web", [2.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
             ],
-            vec![TeamUnavailable {
-                team: id("far"),
-                reason: "its node did not answer".into(),
-            }],
+            vec![TeamUnavailable::new(id("far"), "its node did not answer")],
         );
         let spends: BTreeMap<Id, Option<f64>> = [
             (id("app"), Some(44.0)),
@@ -405,14 +402,8 @@ mod tests {
         let none_known = effort(
             vec![],
             vec![
-                TeamUnavailable {
-                    team: id("app"),
-                    reason: "its node did not answer".into(),
-                },
-                TeamUnavailable {
-                    team: id("web"),
-                    reason: "its node did not answer".into(),
-                },
+                TeamUnavailable::new(id("app"), "its node did not answer"),
+                TeamUnavailable::new(id("web"), "its node did not answer"),
             ],
         );
         add_plans(
@@ -439,14 +430,8 @@ mod tests {
         let known_effort = effort(
             vec![team_effort("known", [0.0; 6])],
             vec![
-                TeamUnavailable {
-                    team: id("far"),
-                    reason: "its runtime reports no usage".into(),
-                },
-                TeamUnavailable {
-                    team: id("paid"),
-                    reason: "its node does not serve effort".into(),
-                },
+                TeamUnavailable::new(id("far"), "its runtime reports no usage"),
+                TeamUnavailable::new(id("paid"), "its node does not serve effort"),
             ],
         );
         add_plans(
@@ -472,10 +457,10 @@ mod tests {
         let mut answer = progress_with_merges(&[("app", 2, 10.0), ("far", 8, 0.0)]);
         let one = effort(
             vec![team_effort("app", [10.0, 0.0, 0.0, 0.0, 0.0, 0.0])],
-            vec![TeamUnavailable {
-                team: id("far"),
-                reason: "its runtime reports no usage".into(),
-            }],
+            vec![TeamUnavailable::new(
+                id("far"),
+                "its runtime reports no usage",
+            )],
         );
         add_plans(
             &mut answer,
