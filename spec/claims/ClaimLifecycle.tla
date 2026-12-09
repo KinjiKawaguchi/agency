@@ -8,20 +8,23 @@
 (*                                                                         *)
 (* Two seats: a key and a claim of one are seen by the other, and a new   *)
 (* link takes the place of the older one of its own seat only. Time is     *)
-(* whole days.                                                             *)
+(* whole days, kept as the days left (see "Time" below).                   *)
 (*                                                                         *)
 (* Names in this model, and what they are in the code (`claims.rs` of      *)
 (* agency-core, and `pending_root.rs` for the held confirmation):          *)
 (*   st[l]        the `ClaimState` of the record of link l: "open"         *)
 (*                (`Open`), "redeemed" (`Redeemed`), "confirmed"           *)
 (*                (`Confirmed`), or "none" (no record: `remove_claim`)     *)
-(*   madeAt[l]    when the link was made: `expires_at` is `CLAIM_DAYS`     *)
-(*                after it                                                 *)
-(*   redeemedAt[l], key[l]   the `Redemption`: `redeemed_at`, `public_key` *)
+(*   mLeft[l]     the days left of the link's life: `expires_at` is        *)
+(*                `CLAIM_DAYS` after it was made, and the link is expired  *)
+(*                when none is left                                        *)
+(*   eLeft[l], key[l]   the `Redemption`: the days left of the owner's     *)
+(*                time to confirm (`redeemed_at` and `CLAIM_DAYS`), and    *)
+(*                `public_key`                                             *)
 (*   Days         `CLAIM_DAYS` (7 in the code)                             *)
 (*   Ended(l)     `Redemption::has_ended`: the time the owner has to       *)
 (*                confirm is `CLAIM_DAYS` after the redeem, the end itself *)
-(*                included                                                 *)
+(*                included (no day left)                                   *)
 (*   IsWaiting    `is_waiting`: redeemed, and not ended                    *)
 (*   CanHost      `waiting_with`, which `can_host` and `keep_sign_in`      *)
 (*                read: the claim waits, redeemed with that key            *)
@@ -74,6 +77,24 @@
 (* mark is mended by the node's own pass (NodeMarks), and by `confirm`     *)
 (* again for the owner who asks first, with no end to look at.             *)
 (*                                                                         *)
+(* Time. A time is read in one way only: a link is expired, and a claim   *)
+(* has ended, when `Days` days have passed since it was made, or since it  *)
+(* was redeemed, the day itself included. So the model keeps the days that *)
+(* are left of each (`mLeft`, `eLeft`, from `Days` down to 0), and a day   *)
+(* (`Tick`) takes one off each, none going below 0; it keeps no clock and  *)
+(* no time of its own, so time has no end and two states that differ only  *)
+(* in how long ago the same days began are one. What else a time says is   *)
+(* a yes or no that is settled when the second time is known, and kept as  *)
+(* it is: `inTime[l]` (the redeem found a day left of the link: the link   *)
+(* was not expired), and `inTime` of a member and of a run (the claim      *)
+(* still waited when it was last looked at: not ended). The days left of a *)
+(* link that was never made, and of a claim that was never redeemed, are   *)
+(* not counted down: they are given when the link is made and when the     *)
+(* claim is redeemed. A model that keeps the times themselves, with `now`  *)
+(* bounded for TLC, maps to this one by those days left, and every step of *)
+(* it is a step of this one (a day that changes nothing is no step), so    *)
+(* nothing that model can reach is left out here.                          *)
+(*                                                                         *)
 (* What it leaves out: the address and the sign-in (an address the claim   *)
 (* is not for is refused without spending the link), the key's checks      *)
 (* (device key, label), the pairing code's text (a key stands for its      *)
@@ -86,17 +107,16 @@ CONSTANTS
     SeatA,    \* the links the owner may make for one seat, each one new
     SeatB,    \* and for the other
     Keys,     \* the device keys a browser may make
-    Days,     \* CLAIM_DAYS, scaled down
-    MaxNow    \* bound on the time, for TLC
+    Days      \* CLAIM_DAYS, scaled down
 
 Links == SeatA \cup SeatB
 
 (* Two links are for the same seat. *)
 SameSeat(l, o) == (l \in SeatA /\ o \in SeatA) \/ (l \in SeatB /\ o \in SeatB)
 
-VARIABLES now, st, madeAt, redeemedAt, key, redeems, made, held, run, members
+VARIABLES mLeft, st, eLeft, inTime, key, redeems, made, held, run, members
 
-vars == <<now, st, madeAt, redeemedAt, key, redeems, made, held, run, members>>
+vars == <<mLeft, st, eLeft, inTime, key, redeems, made, held, run, members>>
 
 NoKey == "none"
 
@@ -104,11 +124,14 @@ NoKey == "none"
    order of them. The liveness configuration does not use this: TLC's check of a property is not sound with symmetry. *)
 KeySymmetry == Permutations(Keys)
 
-(* The time the owner has to confirm a redeemed claim has run out, the end itself included. *)
-Ended(l) == redeemedAt[l] + Days <= now
+(* One day less, and none when none is left. *)
+Dec(n) == IF n = 0 THEN 0 ELSE n - 1
 
 (* A link made `Days` ago is expired, the end itself included. *)
-Expired(l) == madeAt[l] + Days <= now
+Expired(l) == mLeft[l] = 0
+
+(* The time the owner has to confirm a redeemed claim has run out, the end itself included. *)
+Ended(l) == eLeft[l] = 0
 
 IsWaiting(l) == st[l] = "redeemed" /\ ~Ended(l)
 
@@ -133,13 +156,13 @@ Told(l) ==
     ELSE IF st[l] = "confirmed" THEN "in"
     ELSE "nothing"
 
-IdleRun == [pc |-> "idle", l |-> 0, k |-> NoKey, seen |-> NoKey, keptAt |-> 0]
+IdleRun == [pc |-> "idle", l |-> 0, k |-> NoKey, seen |-> NoKey, inTime |-> TRUE]
 
 Init ==
-    /\ now = 0
+    /\ mLeft = [l \in Links |-> Days]
     /\ st = [l \in Links |-> "none"]
-    /\ madeAt = [l \in Links |-> 0]
-    /\ redeemedAt = [l \in Links |-> 0]
+    /\ eLeft = [l \in Links |-> 0]
+    /\ inTime = [l \in Links |-> TRUE]
     /\ key = [l \in Links |-> NoKey]
     /\ redeems = [l \in Links |-> 0]
     /\ made = {}
@@ -155,8 +178,7 @@ SeatInvite(l) ==
     /\ l \notin made
     /\ made' = made \cup {l}
     /\ st' = [o \in Links |-> IF o = l THEN "open" ELSE IF SameSeat(o, l) THEN "none" ELSE st[o]]
-    /\ madeAt' = [madeAt EXCEPT ![l] = now]
-    /\ UNCHANGED <<now, redeemedAt, key, redeems, held, run, members>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, held, run, members>>
 
 (* The code is spent once: a link that is not open is unknown. Nothing is kept for an expired link, nor for a key
    another claim holds. *)
@@ -166,9 +188,10 @@ Redeem(l, k) ==
     /\ ~HeldBy(k)
     /\ st' = [st EXCEPT ![l] = "redeemed"]
     /\ key' = [key EXCEPT ![l] = k]
-    /\ redeemedAt' = [redeemedAt EXCEPT ![l] = now]
+    /\ eLeft' = [eLeft EXCEPT ![l] = Days]
+    /\ inTime' = [inTime EXCEPT ![l] = ~Expired(l)]
     /\ redeems' = [redeems EXCEPT ![l] = @ + 1]
-    /\ UNCHANGED <<now, madeAt, made, held, run, members>>
+    /\ UNCHANGED <<mLeft, made, held, run, members>>
 
 ----------------------------------------------------------------------------
 (* The owner confirms, from the terminal, with the pairing code of the key it saw on the person's screen: the claim
@@ -179,10 +202,9 @@ ConfirmNow(l, s) ==
     /\ IsWaiting(l)
     /\ s = key[l]
     /\ ~KeyIsMember(key[l])
-    /\ members' = members \cup {[l |-> l, k |-> key[l], seen |-> s, keptAt |-> now, redeemedAt |-> redeemedAt[l],
-                                  cut |-> FALSE]}
+    /\ members' = members \cup {[l |-> l, k |-> key[l], seen |-> s, inTime |-> ~Ended(l), cut |-> FALSE]}
     /\ st' = [st EXCEPT ![l] = "confirmed"]
-    /\ UNCHANGED <<now, madeAt, redeemedAt, key, redeems, made, held, run>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run>>
 
 (* The claim `confirm` finds when the seat is a member with its key already: redeemed, the end ignored, as
    `mark_confirmed` finds it. *)
@@ -195,7 +217,7 @@ ConfirmAgain(l, s) ==
     /\ s = key[l]
     /\ \E m \in members : m.l = l /\ m.k = key[l]
     /\ st' = [st EXCEPT ![l] = "confirmed"]
-    /\ UNCHANGED <<now, madeAt, redeemedAt, key, redeems, made, held, run, members>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run, members>>
 
 (* The node marks, by itself, the claim of a seat that is a member with its key: a run that stopped before the mark,
    whichever way the owner confirmed. A run that has marked it first finds it marked (`mark_confirmed`). *)
@@ -204,13 +226,13 @@ NodeMarks(l) ==
     /\ st[l] = "redeemed"
     /\ \E m \in members : m.l = l /\ m.k = key[l]
     /\ st' = [st EXCEPT ![l] = "confirmed"]
-    /\ UNCHANGED <<now, madeAt, redeemedAt, key, redeems, made, held, run, members>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run, members>>
 
 (* The owner refuses it: the record is removed, and the link stays spent. *)
 Reject(l) ==
     /\ IsWaiting(l)
     /\ st' = [st EXCEPT ![l] = "none"]
-    /\ UNCHANGED <<now, madeAt, redeemedAt, key, redeems, made, held, run, members>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, held, run, members>>
 
 ----------------------------------------------------------------------------
 (* The owner confirms from the client, and the root key asks for presence: the confirmation is held, and signed in
@@ -221,7 +243,7 @@ Hold(l, s) ==
     /\ IsWaiting(l)
     /\ s = key[l]
     /\ held' = {h \in held : ~SameSeat(h.l, l)} \cup {[l |-> l, k |-> key[l], seen |-> s, signed |-> FALSE]}
-    /\ UNCHANGED <<now, st, madeAt, redeemedAt, key, redeems, made, run, members>>
+    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, run, members>>
 
 (* The held change the run has. *)
 RunsHeld == [l |-> run.l, k |-> run.k, seen |-> run.seen, signed |-> FALSE]
@@ -233,26 +255,26 @@ RunCheck(h) ==
     /\ h \in held
     /\ ~h.signed
     /\ IF CanHost(h.l, h.k) /\ ~KeyIsMember(h.k)
-       THEN run' = [pc |-> "checked", l |-> h.l, k |-> h.k, seen |-> h.seen, keptAt |-> 0] /\ UNCHANGED held
+       THEN run' = [pc |-> "checked", l |-> h.l, k |-> h.k, seen |-> h.seen, inTime |-> TRUE] /\ UNCHANGED held
        ELSE held' = held \ {h} /\ UNCHANGED run
-    /\ UNCHANGED <<now, st, madeAt, redeemedAt, key, redeems, made, members>>
+    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, members>>
 
-(* Once more before the version is published: the person's address becomes the member's sign-in. *)
+(* Once more before the version is published: the person's address becomes the member's sign-in. The run keeps
+   whether the claim still waited at this moment. *)
 RunKeep ==
     /\ run.pc = "checked"
     /\ IF CanHost(run.l, run.k)
-       THEN run' = [run EXCEPT !.pc = "kept", !.keptAt = now]
+       THEN run' = [run EXCEPT !.pc = "kept", !.inTime = ~Ended(run.l)]
        ELSE run' = IdleRun
-    /\ UNCHANGED <<now, st, madeAt, redeemedAt, key, redeems, made, held, members>>
+    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, held, members>>
 
 (* orgs::publish: the seat is a member, and the held change reads as signed (its `SigningMark`). *)
 RunPublish ==
     /\ run.pc = "kept"
-    /\ members' = members \cup {[l |-> run.l, k |-> run.k, seen |-> run.seen, keptAt |-> run.keptAt,
-                                  redeemedAt |-> redeemedAt[run.l], cut |-> FALSE]}
+    /\ members' = members \cup {[l |-> run.l, k |-> run.k, seen |-> run.seen, inTime |-> run.inTime, cut |-> FALSE]}
     /\ run' = [run EXCEPT !.pc = "published"]
     /\ held' = IF RunsHeld \in held THEN (held \ {RunsHeld}) \cup {[RunsHeld EXCEPT !.signed = TRUE]} ELSE held
-    /\ UNCHANGED <<now, st, madeAt, redeemedAt, key, redeems, made>>
+    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made>>
 
 (* The claim is marked confirmed. It has no end to look at: the root has signed and the version is out. A claim that
    is no longer there to mark ends the run with an error. *)
@@ -262,7 +284,7 @@ RunMark ==
        THEN st' = [st EXCEPT ![run.l] = "confirmed"] /\ held' = held \ {[RunsHeld EXCEPT !.signed = TRUE]}
        ELSE UNCHANGED <<st, held>>
     /\ run' = IdleRun
-    /\ UNCHANGED <<now, madeAt, redeemedAt, key, redeems, made, members>>
+    /\ UNCHANGED <<mLeft, eLeft, inTime, key, redeems, made, members>>
 
 (* The node stops: the run in memory is lost, the files stay. A member the run had made is not marked. *)
 Stop ==
@@ -270,14 +292,15 @@ Stop ==
     /\ run' = IdleRun
     /\ members' = {IF run.pc = "published" /\ m.l = run.l /\ m.k = run.k THEN [m EXCEPT !.cut = TRUE] ELSE m :
                     m \in members}
-    /\ UNCHANGED <<now, st, madeAt, redeemedAt, key, redeems, made, held>>
+    /\ UNCHANGED <<mLeft, st, eLeft, inTime, key, redeems, made, held>>
 
 ----------------------------------------------------------------------------
-(* Time passes, at any moment. *)
+(* A day passes, at any moment: a made link and a redeemed claim have one day less. A day that finds none left changes
+   nothing, so the time has no end and the days that are left are all there is of it. *)
 Tick ==
-    /\ now < MaxNow
-    /\ now' = now + 1
-    /\ UNCHANGED <<st, madeAt, redeemedAt, key, redeems, made, held, run, members>>
+    /\ mLeft' = [l \in Links |-> IF l \in made THEN Dec(mLeft[l]) ELSE mLeft[l]]
+    /\ eLeft' = [l \in Links |-> Dec(eLeft[l])]
+    /\ UNCHANGED <<st, inTime, key, redeems, made, held, run, members>>
 
 Next ==
     \/ \E l \in Links : SeatInvite(l) \/ Reject(l) \/ NodeMarks(l)
@@ -296,18 +319,24 @@ Fairness ==
 
 Spec == Init /\ [][Next]_vars /\ Fairness
 
+(* What the refinement check of the module's comment follows: the steps without the fairness. *)
+Machine == Init /\ [][Next]_vars
+
 ----------------------------------------------------------------------------
 (* The properties. *)
 
 TypeOK ==
-    /\ now \in 0..MaxNow
     /\ \A l \in Links :
+         /\ mLeft[l] \in 0..Days
+         /\ eLeft[l] \in 0..Days
+         /\ inTime[l] \in BOOLEAN
          /\ st[l] \in {"none", "open", "redeemed", "confirmed"}
          /\ key[l] \in Keys \cup {NoKey}
          /\ redeems[l] \in 0..1
     /\ run.pc \in {"idle", "checked", "kept", "published"}
+    /\ run.inTime \in BOOLEAN
     /\ \A h \in held : h.l \in Links /\ h.k \in Keys /\ h.seen \in Keys /\ h.signed \in BOOLEAN
-    /\ \A m \in members : m.l \in Links /\ m.k \in Keys /\ m.seen \in Keys /\ m.cut \in BOOLEAN
+    /\ \A m \in members : m.l \in Links /\ m.k \in Keys /\ m.seen \in Keys /\ m.inTime \in BOOLEAN /\ m.cut \in BOOLEAN
 
 (* One waiting claim for a seat: a new link takes the place of the older record. *)
 OneWaitingClaimPerSeat ==
@@ -317,9 +346,9 @@ OneWaitingClaimPerSeat ==
 LinkRedeemedOnce == \A l \in Links : redeems[l] <= 1
 
 (* A link that was not redeemed within its seven days is never redeemed: a claim, waiting or not, was redeemed
-   before its link expired. *)
+   before its link expired. `inTime` is kept by `Redeem`: the link had a day left. *)
 RedeemedWithinLinkLife ==
-    \A l \in Links : st[l] \in {"redeemed", "confirmed"} => redeemedAt[l] < madeAt[l] + Days
+    \A l \in Links : st[l] \in {"redeemed", "confirmed"} => inTime[l]
 
 (* A seat has one held confirmation at most: `held_claim` finds the one for a seat, and a new one replaces it. *)
 OneHeldPerSeat == \A h, o \in held : h # o => ~SameSeat(h.l, o.l)
@@ -337,8 +366,9 @@ NoTwoMembersHoldOneKey == \A m, n \in members : m # n => m.k # n.k
 ConfirmedWhatTheOwnerSaw == \A m \in members : m.seen = m.k
 
 (* A claim makes the seat a member only if it still waited when it was last looked at, before the version was
-   published: one that had ended signs nothing. The version may be published after the end. *)
-NothingSignedAfterTheEnd == \A m \in members : m.keptAt < m.redeemedAt + Days
+   published: one that had ended signs nothing. The version may be published after the end. `inTime` of a member is
+   kept by `ConfirmNow` and `RunKeep`: the claim had a day left when it was looked at. *)
+NothingSignedAfterTheEnd == \A m \in members : m.inTime
 
 (* A claim is marked confirmed only for a seat that is a member with its key: the node's pass does not mark a claim
    that nothing made a member. *)
