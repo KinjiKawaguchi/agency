@@ -15,7 +15,6 @@ from pr_areas import WORKFLOWS, WorkflowError  # noqa: E402
 
 # The `area-` jobs of pr.yml that no area of main.yml stands for, each with the reason main has none: a test holds that this is the whole list.
 PR_ONLY = {
-    'area-desktop-installer': 'a stand-in that runs the words check again, kept so that the pr_result.py of main before it accepts a pull request (agency#2342); main runs the check once, as desktop-words',
     'area-mutation-python': 'it judges the lines a pull request changes, and a push to main has none (mutation-nightly.yml judges main)',
 }
 
@@ -69,9 +68,9 @@ class TheShapes(unittest.TestCase):
     def test_the_jobs_of_an_area_are_its_own_and_its_suffixed_ones_that_call_the_same_workflow(self) -> None:
         areas = read(main_text(skip('proofs-tla'), skip('desktop-words')),
                      pr_text(pr_job('area-proofs-tla', 'proofs-tla'), pr_job('area-proofs-tla-rules', 'proofs-tla'), pr_job('area-proofs-tla-other', 'something'),
-                             pr_job('area-desktop-words', 'desktop-words'), pr_job('area-desktop-installer', 'desktop-words')))
+                             pr_job('area-desktop-words', 'desktop-words')))
         self.assertEqual(areas.pr_jobs, {'proofs-tla': ('area-proofs-tla', 'area-proofs-tla-rules'), 'desktop-words': ('area-desktop-words',)})
-        self.assertEqual(areas.pr_only, ('area-proofs-tla-other', 'area-desktop-installer'))
+        self.assertEqual(areas.pr_only, ('area-proofs-tla-other',))
 
     def test_a_job_whose_name_only_begins_with_the_area_is_not_a_part_of_it(self) -> None:
         areas = read(main_text(skip('rust')), pr_text(pr_job('area-rust', 'rust'), pr_job('area-rustic', 'rust')))

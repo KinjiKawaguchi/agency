@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.14.0](https://github.com/KinjiKawaguchi/agency/compare/v0.13.0...v0.14.0) (2026-12-09)
+
+
+### Features
+
+* **client-protocol:** prepare the signing text of a device removal for Android ([#3905](https://github.com/KinjiKawaguchi/agency/issues/3905)) ([6177b2c](https://github.com/KinjiKawaguchi/agency/commit/6177b2c586a8bcfbbd80735f9e24c39b29950691))
+* **node:** code why a team has no numbers when its node is the reason ([#3901](https://github.com/KinjiKawaguchi/agency/issues/3901)) ([5d11e10](https://github.com/KinjiKawaguchi/agency/commit/5d11e10aa7e50d38a77a0e1bd48deccbe03fc512))
+* **web:** talk and the settings history and members list every org, narrowed by the one kept choice ([#3891](https://github.com/KinjiKawaguchi/agency/issues/3891)) ([cbc0fc5](https://github.com/KinjiKawaguchi/agency/commit/cbc0fc590cd0d452a7a036e1fb22207cfef2e25c))
+
+
+### Bug fixes
+
+* **web:** fail a plugin list with an unreadable entry instead of shortening it ([#3910](https://github.com/KinjiKawaguchi/agency/issues/3910)) ([bb31840](https://github.com/KinjiKawaguchi/agency/commit/bb31840c60f7e078877b9c3432e24c0e897fb113))
+* **web:** one whole-list reader for the plugin list, refusing a repeated id ([#3916](https://github.com/KinjiKawaguchi/agency/issues/3916)) ([ee776e4](https://github.com/KinjiKawaguchi/agency/commit/ee776e4ec95f2747420901c378a92ad7f19ae1a2))
+* **web:** word a failed rename like a failed removal ([#3892](https://github.com/KinjiKawaguchi/agency/issues/3892)) ([6ff4ceb](https://github.com/KinjiKawaguchi/agency/commit/6ff4ceb3cebc0188a5499e7dc6f8bf1b18944a52))
+
 ## [0.13.0](https://github.com/KinjiKawaguchi/agency/compare/v0.12.0...v0.13.0) (2026-12-09)
 
 
