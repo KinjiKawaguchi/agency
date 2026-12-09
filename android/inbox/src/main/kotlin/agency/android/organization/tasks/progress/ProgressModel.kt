@@ -42,8 +42,10 @@ internal fun progressRows(projects: List<ListedProject>, answer: ProjectsProgres
     val generated = Instant.parse(answer.generatedAt).epochSecond
     val rows = projects.map { listed ->
         val key = TaskKey(listed.team, listed.project.item.ref)
-        val found = moved[key]
-        val isRead = listed.team !in unread
+        // A project that several teams list is read when any of them was, and has the counts of the first of them, in the unit's order, whose answer lists it.
+        val readBy = listed.teams.filter { it !in unread }
+        val found = readBy.firstNotNullOfOrNull { moved[TaskKey(it, listed.project.item.ref)] }
+        val isRead = readBy.isNotEmpty()
         // A project the node does not list had no item in any window: its zeros are the node's answer, not a stand-in.
         val counts = if (!isRead) null else found?.counts ?: answer.windowHours.map { 0 }
         val since = found?.let { maxOf(0L, generated - Instant.parse(it.lastAt).epochSecond) }
