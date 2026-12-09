@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import sample from '../../../testdata/plugins.sample.json' with { type: 'json' }
 import { MalformedAnswer } from './malformedAnswer'
 import { readPlugins, readSwitched } from './pluginsAnswers'
@@ -29,8 +30,29 @@ describe('the plugin list as the settings read it', () => {
     ['a key with no name', { ...deps, keys: [{ isSet: true }] }],
     ['a key whose set is not true or false', { ...deps, keys: [{ name: 'Repository token', isSet: 'yes' }] }],
     ['not an object', 'uptime'],
-  ])('leaves out a plugin with %s, and keeps the others', (_what, bad) => {
-    expect(readPlugins({ plugins: [bad, deps] }).map((plugin) => plugin.id)).toEqual(['deps'])
+  ])('refuses the whole list when one plugin has %s, so the others are never shown as the node\'s list', (_what, bad) => {
+    expect(() => readPlugins({ plugins: [bad, deps] })).toThrow(MalformedAnswer)
+    expect(() => readPlugins({ plugins: [deps, bad] })).toThrow(MalformedAnswer)
+  })
+
+  it('is the node’s whole list or a failed read, never a shorter list, for any mix of readable and unreadable entries', () => {
+    const readable = [uptime, deps, releaseDate]
+    const unreadable = [{ ...uptime, id: undefined }, { ...uptime, isOn: 'yes' }, { ...deps, keys: 'none' }, 'uptime', null, 7, []]
+    const entry = fc.oneof(fc.constantFrom(...readable).map((plugin) => ({ plugin, isReadable: true })), fc.constantFrom(...unreadable).map((plugin) => ({ plugin, isReadable: false })))
+    fc.assert(
+      fc.property(fc.array(entry, { maxLength: 12 }), (entries) => {
+        const raw = { plugins: entries.map((one) => one.plugin) }
+        if (entries.some((one) => !one.isReadable)) {
+          expect(() => readPlugins(raw)).toThrow(MalformedAnswer)
+        } else {
+          expect(readPlugins(raw).map((plugin) => plugin.id)).toEqual(entries.map((one) => (one.plugin as { id: string }).id))
+        }
+      }),
+    )
+  })
+
+  it('reads an empty list as a list with no plugin', () => {
+    expect(readPlugins({ plugins: [] })).toEqual([])
   })
 
   it('ignores a member it does not know, so a value the answer should not hold is never kept', () => {
