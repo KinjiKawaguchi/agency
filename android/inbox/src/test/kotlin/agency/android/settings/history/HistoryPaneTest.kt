@@ -128,6 +128,44 @@ class HistoryPaneTest {
         compose.onNodeWithText("Version 5").assertDoesNotExist()
     }
 
+    @Test fun aPageOfAnotherOrgIsNotTakenWhateverItsVersionsAre() {
+        show(page("acme", kept(1), more = true), readPage = { _, _ -> HistoryRead.Ready(page("globex", kept(2))) })
+        compose.onNodeWithTag("history-more").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Version 2").assertDoesNotExist()
+    }
+
+    @Test fun anEmptyPageIsNotTakenAndReadsAsAFailureNeverAsTheEnd() {
+        show(page("acme", kept(1), more = true), readPage = { org, _ -> HistoryRead.Ready(page(org, more = true)) })
+        compose.onNodeWithTag("history-more").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("history-more").assertExists()
+    }
+
+    @Test fun aLaterPageWithNoEntriesAndNoMoreLeavesThePaneFailedWithItsRetryNeverAtTheEnd() {
+        show(page("acme", kept(1), more = true), readPage = { org, _ -> HistoryRead.Ready(page(org, more = false)) })
+        compose.onNodeWithTag("history-more").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("history-more").assertExists()
+        compose.onNodeWithText("Try again").assertExists()
+    }
+
+    @Test fun aVersionTheNodeDoesNotKeepDrawsNothingOfASignatureAFlagOrChangesWhateverItCarries() {
+        show(page("acme", gap(1), HistoryEntry(2, false, null, SignatureCheck.VALID, "root key zz", false, 1, listOf("a change"))))
+        compose.onNodeWithText("This node does not keep this version.").assertCountEquals(2)
+        compose.onNodeWithTag("signature-1").assertDoesNotExist()
+        compose.onNodeWithTag("signature-2").assertDoesNotExist()
+        compose.onNodeWithTag("fork-2").assertDoesNotExist()
+        compose.onNodeWithText("No change is listed.").assertDoesNotExist()
+        compose.onNodeWithText("• a change").assertDoesNotExist()
+        compose.onNodeWithText("by root key zz").assertDoesNotExist()
+    }
+
+    @Test fun aPickerStandsOnlyWhereThereIsMoreThanOneOrg() {
+        show(page("acme", kept(1)))
+        compose.onNodeWithTag("history-org-acme").assertDoesNotExist()
+    }
+
     @Test fun aPageThatWouldGoPastTheBoundOfVersionsHeldIsNotTaken() {
         show(page("acme", kept(1), kept(2), more = true), mostHeld = 3, readPage = { org, _ -> HistoryRead.Ready(page(org, kept(3), kept(4))) })
         compose.onNodeWithTag("history-more").performClick()
