@@ -1,7 +1,7 @@
 // The node's plugin list (`GET /api/plugins`) is read once, here, before the settings see it. What the screen draws of a plugin is its id, its name, what it
 // reads, whether it is on, its keys by name and whether each is set, and the units it is attached to; the settings and the rules are the unit page's and
-// are not read here. A plugin this client cannot read (a member missing, a value of another type) is left out and the others stay; a member it does not know is
-// ignored. A list that is not a list fails the whole answer. `keys` left out means the node could not tell, never that the plugin has none, and stays left out.
+// are not read here. A list with a plugin this client cannot read (a member missing, a value of another type) fails the whole answer, as a list that is not a
+// list does, so that the plugins on screen are always the node's whole list; a member it does not know is ignored. `keys` left out means the node could not tell, never that the plugin has none, and stays left out.
 import type { PluginEntry } from '../../../bindings/PluginEntry'
 import type { PluginKey } from '../../../bindings/PluginKey'
 import type { UnitOf } from '../../../bindings/UnitOf'
@@ -42,13 +42,12 @@ export function pluginOf(raw: unknown): ShownPlugin | undefined {
   return keys === undefined ? undefined : { id: raw.id, label: raw.label, reads: raw.reads, isOn: raw.isOn, keys, attachedTo }
 }
 
-/** The node's list, with the plugins this client can read, in the node's order. */
+/** The node's list in the node's order: every plugin of it, or a failed read when one of them cannot be read, never a shorter list. */
 export function readPlugins(raw: unknown): ShownPlugin[] {
   if (!isObject(raw) || !Array.isArray(raw.plugins)) throw new MalformedAnswer('plugin list')
-  return raw.plugins.flatMap((entry) => {
-    const plugin = pluginOf(entry)
-    return plugin === undefined ? [] : [plugin]
-  })
+  const plugins = everyOf(raw.plugins, pluginOf)
+  if (plugins === undefined) throw new MalformedAnswer('plugin list')
+  return plugins
 }
 
 /** The answer of a switch: the plugin as it is now. One the client cannot read is a bad answer, since there is no list to leave it out of. */
