@@ -3,8 +3,8 @@
 
     night_started.py            # reads REPO and RUN_ID of the environment; exit 0: a start of the night run succeeded within WINDOW_HOURS, so this one does nothing; exit 1: none did
 
-main-full-start.yml is started by GitHub's clock (late by hours, sometimes dropped) and by a timer on the lab machine (on time). Whichever is first starts the night run, and the other
-finds its run here and does nothing. Only a successful run of the start counts: one that failed started nothing. Any doubt (the API does not answer) answers 1, since two night runs cost
+main-full-start.yml is started by GitHub's clock (late by hours, sometimes dropped) or by hand. A start that comes after another one's, within the window, finds that run here and does
+nothing. Only a successful run of the start counts: one that failed started nothing. Any doubt (the API does not answer) answers 1, since two night runs cost
 minutes and none costs the caches that only a full run of main saves.
 """
 from __future__ import annotations

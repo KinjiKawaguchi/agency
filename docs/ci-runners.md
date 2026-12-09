@@ -24,6 +24,11 @@ macOS, Windows and Xcode jobs name their image the same way (`macos-15`, `macos-
   waits as the repository asks (`Retry-After`, at most three minutes) and tries again. Caching one artifact does not help: any artifact the cache lacks fails the same way.
 - **A hosted runner has root, Docker and the packages of its image**, and nothing it writes outlives the job. A job that needs a package installs it (`.github/actions/apt-setup`).
 
+## Nightly runs
+
+The two nightly runs start from a `schedule` of their own: `main-full-start.yml` (20:00 UTC, the full run of `main.yml` with `night` set) and `mutation-nightly.yml` (18:00 UTC, 03:00 JST). GitHub may start a scheduled run late, by
+hours at times, and may drop one when it is busy. For a nightly run that is acceptable: the next night does the work of a missed one (the nightly mutants keep what they did not judge in `state.json`).
+
 ## Caches
 
 The cache of the repository is 10 GB. A cache that every run restores is saved by a run of main only (`.github/actions/cache-on-main`), so that a copy per pull request never evicts the ones main saved;
