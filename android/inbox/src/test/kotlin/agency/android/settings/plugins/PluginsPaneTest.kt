@@ -39,13 +39,17 @@ class PluginsPaneTest {
         compose.onNodeWithText("To attach a plugin to a unit, open the unit’s State on the org screen.").assertExists()
     }
 
-    @Test fun theSecondHeadingWaitsForAPluginThatIsOffAndTheFirstSaysWhenNoneIsOn() {
+    @Test fun theSecondHeadingWaitsForAPluginThatIsOff() {
         show(listOf(entry("a", true)))
         compose.onNodeWithText("Can be turned on").assertDoesNotExist()
         compose.onNodeWithTag("plugins-none-on").assertDoesNotExist()
-        compose.setContent { InboxTheme { PluginsPane(listOf(entry("b", false)), emptyMap(), emptyMap(), { _, _ -> }, noNames, words) } }
+    }
+
+    @Test fun theFirstHeadingSaysWhenNoneIsOn() {
+        show(listOf(entry("b", false)))
         compose.onNodeWithTag("plugins-none-on").assertExists()
         compose.onNodeWithText("None.").assertExists()
+        compose.onNodeWithText("Can be turned on").assertExists()
     }
 
     @Test fun aSwitchIsPressedForTheOtherStateThanTheOneItHas() {
