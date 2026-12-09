@@ -111,6 +111,36 @@ class HostShellTest {
         compose.onNodeWithText("Laptop").assertExists()
         compose.onNodeWithText("k1").assertDoesNotExist()
     }
+    @Test fun aMemberOfANodeThatSaysWhereItSendsNoticesHasTheRowWithTheCountAndAGuestHasNone() {
+        val places = agency.android.client.notices.DestinationList(listOf(
+            agency.android.client.notices.Destination(agency.android.client.notices.DestinationKind.BROWSER, "b1", "Chrome (MacBook)", java.time.Instant.now().minusSeconds(7200)),
+            agency.android.client.notices.Destination(agency.android.client.notices.DestinationKind.APP, "a1", "Pixel", java.time.Instant.now().minusSeconds(86_400))))
+        val member = object : HomeNode by FakeNode(), DestinationsHomeNode { override fun destinations() = places }
+        open(member)
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Where notices are sent").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Where notices are sent").performClick()
+        compose.onNodeWithText("Chrome (MacBook)").assertExists()
+        compose.onNodeWithText("Pixel").assertExists()
+    }
+    @Test fun aGuestHasNoNoticesRowEvenOnANodeThatSaysWhereItSendsThem() {
+        val fake = FakeNode()
+        fake.snapshot = agency.android.client.inbox.InboxSnapshot(
+            agency.android.client.inbox.Me(agency.android.client.inbox.Account("alice", "Alice"), emptyList(), emptyList(), true), emptyList())
+        var asked = 0
+        val node = object : HomeNode by fake, DestinationsHomeNode { override fun destinations(): agency.android.client.notices.DestinationList { asked++; return agency.android.client.notices.DestinationList(emptyList()) } }
+        open(node)
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+        compose.onNodeWithText("Where notices are sent").assertDoesNotExist()
+        assertEquals(0, asked)
+    }
+    @Test fun aNodeThatCannotSayWhereItSendsNoticesHasNoNoticesRow() {
+        open(FakeNode())
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Where notices are sent").assertDoesNotExist()
+    }
     @Test fun aGuestHasNoDevicesRow() {
         val fake = FakeNode()
         fake.snapshot = agency.android.client.inbox.InboxSnapshot(
