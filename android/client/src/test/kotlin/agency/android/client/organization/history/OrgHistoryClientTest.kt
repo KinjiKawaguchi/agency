@@ -94,10 +94,11 @@ class OrgHistoryClientTest {
     }
 
     @Test fun aKeptVersionNeedsItsTimeAndAKnownSignatureWordAndAnUnknownOneRefusesThePage() {
-        assertTrue(refused(page("""{"version":1,"isKept":true,"signature":"valid","changes":[]}""")))
+        assertTrue(refused(page("""{"version":1,"isKept":true,"signature":"invalid","changes":[]}""")))
         assertTrue(refused(page("""{"version":1,"isKept":true,"at":"$day","changes":[]}""")))
         for (word in listOf("VALID", "Valid", "ok", "trusted", "", "verified", "notchecked", "not_checked")) {
             assertTrue("signature '$word'", refused(page(kept(1, word))))
+            assertTrue("signature '$word' with a key is not valid either", refused(page(kept(1, word, extra = ""","signedBy":"root key ab12""""))))
         }
         assertTrue(refused(page("""{"version":1,"isKept":true,"at":"$day","signature":true,"changes":[]}""")))
     }
@@ -110,7 +111,9 @@ class OrgHistoryClientTest {
         assertTrue(refused(page(kept(5)), after = 7))
         assertTrue(refused(page(kept(9)), after = 7))
         assertEquals(listOf(8L, 9L), entries(page(kept(8), kept(9)), after = 7).map { it.version })
-        assertTrue(refused(page("""{"version":"1","isKept":true,"at":"$day","signature":"valid","changes":[]}""")))
+        assertTrue(refused(page("""{"version":"1","isKept":true,"at":"$day","signature":"invalid","changes":[]}""")))
+        assertTrue(refused(page("""{"version":"1","isKept":true,"at":"$day","signature":"valid","signedBy":"root key ab12","changes":[]}""")))
+        assertTrue(refused(page("""{"version":1.5,"isKept":true,"at":"$day","signature":"invalid","changes":[]}""")))
         assertTrue(refused(page(kept(0))))
     }
 
@@ -152,7 +155,7 @@ class OrgHistoryClientTest {
         listOf("", "yesterday", "2026-13-02T09:30:00Z", "2026-11-02T09:30:00", "2026-11-02T09:30:00+09:00", "2026-02-30T09:30:00Z").forEach { bad ->
             assertTrue("time '$bad'", refused(page(kept(1, at = bad))))
         }
-        assertTrue(refused(page("""{"version":1,"isKept":true,"at":1762075800,"signature":"valid","changes":[]}""")))
+        assertTrue(refused(page("""{"version":1,"isKept":true,"at":1762075800,"signature":"invalid","changes":[]}""")))
     }
 
     @Test fun theComparisonIsAWholeNumberBelowTheVersion() {

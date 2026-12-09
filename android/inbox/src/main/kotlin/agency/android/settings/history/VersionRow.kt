@@ -27,9 +27,9 @@ internal fun VersionRow(entry: HistoryEntry, words: SettingsWords, now: Instant)
     Column(Modifier.fillMaxWidth().testTag("version-${entry.version}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(words.text("history.version", "number" to entry.version), fontWeight = FontWeight.Bold)
-            entry.at?.let { Text(words.text("history.signed", "when" to relativeTime(it, now, locale, words)), color = muted) }
+            entry.at?.takeIf { entry.isKept }?.let { Text(words.text("history.signed", "when" to relativeTime(it, now, locale, words)), color = muted) }
         }
-        entry.signedBy?.takeIf { entry.signature == SignatureCheck.VALID }?.let {
+        entry.signedBy?.takeIf { entry.isKept && entry.signature == SignatureCheck.VALID }?.let {
             Text(words.text("history.signedBy", "key" to it), color = muted, style = MaterialTheme.typography.bodyMedium)
         }
         if (!entry.isKept) {

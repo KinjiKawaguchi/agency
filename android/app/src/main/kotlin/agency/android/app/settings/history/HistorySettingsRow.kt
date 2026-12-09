@@ -34,10 +34,12 @@ internal fun historySettingsRow(history: HistoryState?, words: SettingsWords): S
     return when (reading) {
         Reading.Loading -> null
         is Reading.Complete -> if (reading.value.isEmpty() || source == null) null else SettingsRow("history", title, about, null) {
-            HistoryPane(reading.value, history.orgNames, words, { org, after -> source.read(org, after) }, Modifier.weight(1f))
+            HistoryPane(reading.value, history.orgNames, words, { org, after -> source.read(org, after) }, Modifier.weight(1f),
+                isEnded = history.isEnded, onSignInEnded = history.end)
         }
         is Reading.Partial -> SettingsRow("history", title, about, null) {
-            if (source != null) HistoryPane(reading.readSoFar, history.orgNames, words, { org, after -> source.read(org, after) }, Modifier.weight(1f))
+            if (source != null) HistoryPane(reading.readSoFar, history.orgNames, words, { org, after -> source.read(org, after) }, Modifier.weight(1f),
+                isEnded = history.isEnded, onSignInEnded = history.end)
             SettingsReadFailed(words, history.retry)
         }
         is Reading.Unreadable -> SettingsRow("history", title, about, null) {

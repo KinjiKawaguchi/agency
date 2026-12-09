@@ -1,4 +1,4 @@
-"""mutation-nightly.yml judges the lines `main` changed within the night's budget, and mutation-nightly-start.yml starts it (agency#3083)."""
+"""mutation-nightly.yml judges the lines `main` changed within the night's budget, and starts itself by its own schedule (agency#3083)."""
 
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 NIGHTLY = yaml.safe_load((ROOT / '.github' / 'workflows' / 'mutation-nightly.yml').read_text())
-START = yaml.safe_load((ROOT / '.github' / 'workflows' / 'mutation-nightly-start.yml').read_text())
 JOBS = NIGHTLY['jobs']
-# A run takes at most this many minutes: what the lead asked for (10 hours) with a half hour of set-up and the report.
-MOST_MINUTES = 10 * 60 + 30
+# A hosted job ends at six hours: the longest a shard may be allowed. A run takes at most this many minutes, the plan, the shards, the web mutants and the report one after the other.
+HOSTED_MOST_MINUTES = 360
+MOST_MINUTES = 8 * 60 + 30
 
 
 def triggers(document: dict) -> dict:
@@ -30,27 +30,15 @@ def step_named(job: dict, fragment: str) -> dict:
     return next(step for step in job['steps'] if fragment in step.get('name', ''))
 
 
-class TheStart(unittest.TestCase):
-    def test_it_is_started_by_dispatch_only_since_a_timer_on_the_build_machine_keeps_the_time(self) -> None:
-        self.assertEqual(set(triggers(START)), {'workflow_dispatch'})
-
-    def test_it_starts_the_nightly_workflow_on_main_from_a_hosted_runner_that_may_start_workflows_only(self) -> None:
-        job = START['jobs']['start']
-        self.assertEqual(job['runs-on'], 'ubuntu-latest')
-        self.assertEqual(job['permissions'], {'actions': 'write'})
-        self.assertEqual(job['if'], "github.ref == 'refs/heads/main'")
-        self.assertEqual(step_named(job, 'Start')['run'], 'gh workflow run mutation-nightly.yml --repo "${REPO}" --ref main')
-
-    def test_the_workflow_it_starts_exists(self) -> None:
-        self.assertTrue((ROOT / '.github' / 'workflows' / 'mutation-nightly.yml').is_file())
-
-    def test_two_starts_do_not_cancel_each_other(self) -> None:
-        self.assertEqual(START['concurrency'], {'group': 'mutation-nightly-start', 'cancel-in-progress': False})
-
-
 class TheRun(unittest.TestCase):
-    def test_it_is_started_by_hand_or_by_the_start_and_by_no_schedule_of_its_own(self) -> None:
-        self.assertEqual(set(triggers(NIGHTLY)), {'workflow_dispatch'})
+    def test_it_is_started_by_its_own_schedule_at_three_in_the_morning_in_japan_or_by_hand(self) -> None:
+        self.assertEqual(set(triggers(NIGHTLY)), {'schedule', 'workflow_dispatch'})
+        self.assertEqual(triggers(NIGHTLY)['schedule'], [{'cron': '0 18 * * *'}], '18:00 UTC is 03:00 JST')
+
+    def test_no_workflow_starts_it_by_a_dispatch_of_its_own_any_more(self) -> None:
+        self.assertFalse((ROOT / '.github' / 'workflows' / 'mutation-nightly-start.yml').exists())
+        for path in (ROOT / '.github' / 'workflows').glob('*.y*ml'):
+            self.assertNotIn('gh workflow run mutation-nightly', path.read_text(), path.name)
 
     def test_the_budget_defaults_to_six_hundred_mutants_and_is_the_input_of_the_run_by_hand(self) -> None:
         self.assertEqual(triggers(NIGHTLY)['workflow_dispatch']['inputs']['budget']['default'], '600')
@@ -63,21 +51,22 @@ class TheRun(unittest.TestCase):
     def test_the_plan_runs_only_for_the_default_branch(self) -> None:
         self.assertEqual(JOBS['plan']['if'], "${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}")
 
-    def test_the_rust_run_has_three_shards_of_the_pool_and_the_time_of_the_night(self) -> None:
+    def test_the_rust_run_has_six_shards_that_fit_a_hosted_job_and_the_time_of_the_night(self) -> None:
         job = JOBS['rust']
-        self.assertEqual(job['strategy']['matrix']['shard'], ['0/3', '1/3', '2/3'])
+        self.assertEqual(job['strategy']['matrix']['shard'], [f'{k}/6' for k in range(6)])
         self.assertFalse(job['strategy']['fail-fast'])
         env = step_named(job, 'Put the lines wrong')['env']
-        self.assertEqual((env['MUTANTS_MINUTES'], env['MUTANTS_SECOND_PASS_MINUTES']), (520, 240))
+        self.assertEqual((env['MUTANTS_MINUTES'], env['MUTANTS_SECOND_PASS_MINUTES']), (320, 150))
         self.assertGreaterEqual(job['timeout-minutes'], env['MUTANTS_MINUTES'] + 10)
+        self.assertLessEqual(job['timeout-minutes'], HOSTED_MOST_MINUTES, 'a hosted job is ended at six hours whatever it asks for')
         self.assertEqual(env['MUTANTS_SHARD'], '${{ matrix.shard }}')
         self.assertEqual(env['MUTANTS_DIFF'], '${{ github.workspace }}/plan/judged.diff')
         self.assertNotIn('MUTANTS_BLOCKING', env)
 
-    def test_the_whole_night_fits_in_ten_hours_and_a_half(self) -> None:
+    def test_the_whole_night_fits_in_eight_hours_and_a_half(self) -> None:
         total = sum(JOBS[name]['timeout-minutes'] for name in ('rust', 'web')) + JOBS['plan']['timeout-minutes'] + JOBS['report']['timeout-minutes']
         self.assertLessEqual(total, MOST_MINUTES + 60)
-        self.assertLessEqual(JOBS['rust']['timeout-minutes'] + JOBS['web']['timeout-minutes'], 10 * 60)
+        self.assertLessEqual(JOBS['rust']['timeout-minutes'] + JOBS['web']['timeout-minutes'], 8 * 60)
 
     def test_the_shard_is_judged_against_the_base_the_plan_set_and_on_the_commit_it_planned(self) -> None:
         job = JOBS['rust']
@@ -91,16 +80,16 @@ class TheRun(unittest.TestCase):
         self.assertEqual(env, {'MUTATION_BASE': '${{ needs.plan.outputs.base }}', 'MUTATION_MOST_LINES': 100})
         self.assertNotIn('MUTATION_BLOCKING', env)
 
-    def test_the_web_job_comes_after_the_rust_shards_so_that_the_three_runners_are_not_shared(self) -> None:
+    def test_the_web_job_comes_after_the_rust_shards(self) -> None:
         self.assertEqual(JOBS['web']['needs'], ['plan', 'rust'])
         self.assertIn('!cancelled()', JOBS['web']['if'])
 
-    def test_every_job_on_the_pool_has_a_read_only_token(self) -> None:
+    def test_every_job_that_judges_has_a_read_only_token_and_a_hosted_runner(self) -> None:
         for name in ('plan', 'rust', 'web'):
             with self.subTest(name):
                 grants = JOBS[name].get('permissions', NIGHTLY['permissions'])
                 self.assertTrue(set(grants.values()) <= {'read'}, grants)
-                self.assertIn("'agency-mutants'", JOBS[name]['runs-on'])
+                self.assertEqual(JOBS[name]['runs-on'], 'ubuntu-latest')
 
     def test_the_job_that_writes_is_hosted_and_may_write_issues_only(self) -> None:
         job = JOBS['report']
@@ -123,11 +112,10 @@ class TheRun(unittest.TestCase):
                     self.assertTrue((ROOT / script).is_file(), script)
 
     def test_no_script_of_a_step_has_an_expression_in_its_text_and_takes_values_from_its_environment(self) -> None:
-        for workflow in (NIGHTLY, START):
-            for name, job in workflow['jobs'].items():
-                for step in job.get('steps', []):
-                    with self.subTest(job=name, step=step.get('name')):
-                        self.assertNotIn('${{', step.get('run', ''), 'a value goes in through env: and is read as a shell variable')
+        for name, job in NIGHTLY['jobs'].items():
+            for step in job.get('steps', []):
+                with self.subTest(job=name, step=step.get('name')):
+                    self.assertNotIn('${{', step.get('run', ''), 'a value goes in through env: and is read as a shell variable')
 
     def test_the_report_keeps_the_head_the_plan_judged(self) -> None:
         step = next(step for step in JOBS['report']['steps'] if step.get('name') == 'The files left for the next night')

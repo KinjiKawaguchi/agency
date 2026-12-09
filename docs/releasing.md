@@ -92,7 +92,7 @@ The repository makes more than one artifact. The node is its main one, and its t
 
 The `scrum-harness` repository has one artifact, so its tags are plain `vX.Y.Z`.
 
-Each artifact is versioned from the commits that touch its own files. A commit that touches the node and the Apple apps (a change to a type that both use, for example) is in both changelogs. The `apple/`, `android/` and `desktop/` folders are left out of the node's releases, so a change to the apps alone does not call for a node release.
+Each artifact is versioned from the commits that touch its own files. A commit that touches the node and the Apple apps (a change to a type that both use, for example) is in both changelogs. The `apple/`, `android/` and `desktop/` folders are left out of the node's releases, so a change to the apps alone does not call for a node release. So are the files that describe or check the apps and the CI rather than the node: `.github/`, `scripts/ci/`, `scripts/test/`, `spec/`, and the apps' own pages in `docs/` (`apple.md`, `android-signing.md` and the `desktop-*.md` pages). An app's change that also touches those files is in the app's notes only; one that also changes the web client or the node's own docs is in the node's notes too, since the node serves the web client.
 
 ## The Apple apps
 

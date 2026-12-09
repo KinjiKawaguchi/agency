@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   mutation-kotlin:
-    # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
+    # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
     runs-on: ubuntu-latest
     # The mutants of a module take seconds (agency#3673: 71 mutants of two files in 1 s, the task in 18 s); the build of the module is most of the job.
     timeout-minutes: 10

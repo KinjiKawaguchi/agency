@@ -13,7 +13,10 @@ use agency_proto::evaluation::{
 use agency_proto::{Date, Id};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Everything one team's numbers are worked out from.
+/// Everything one team's numbers are worked out from. Built with `Input::new` and its `with_` methods, never as a struct
+/// literal, so that a field added later gets its default in one place and not in every place that builds one.
+#[derive(Clone, Copy)]
+#[non_exhaustive]
 pub struct Input<'a> {
     pub now: OffsetDateTime,
     /// The node's time zone: the days are its calendar days.
@@ -24,6 +27,46 @@ pub struct Input<'a> {
     /// The cost of each day's tokens as the team's token usage reports it; days without use may be left out.
     /// `None` when the team's runtime reports no usage: the cost is then not known, which is not a cost of 0.
     pub cost_by_day: Option<&'a [(Date, f64)]>,
+}
+
+impl<'a> Input<'a> {
+    /// A period of `days` days that ends at `now`, in `offset`'s calendar days, with no pull requests, no runs of
+    /// main, and no known cost: the cost of a team's tokens is not known until `with_cost_by_day` says it.
+    pub fn new(now: OffsetDateTime, offset: UtcOffset, days: u32) -> Self {
+        Self {
+            now,
+            offset,
+            days,
+            pull_requests: &[],
+            runs: &[],
+            cost_by_day: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_days(mut self, days: u32) -> Self {
+        self.days = days;
+        self
+    }
+
+    #[must_use]
+    pub fn with_pull_requests(mut self, pull_requests: &'a [MergedPullRequest]) -> Self {
+        self.pull_requests = pull_requests;
+        self
+    }
+
+    #[must_use]
+    pub fn with_runs(mut self, runs: &'a [MainRun]) -> Self {
+        self.runs = runs;
+        self
+    }
+
+    /// The cost of each day's tokens, or `None` when the team's runtime reports no usage.
+    #[must_use]
+    pub fn with_cost_by_day(mut self, cost_by_day: Option<&'a [(Date, f64)]>) -> Self {
+        self.cost_by_day = cost_by_day;
+        self
+    }
 }
 
 /// One calendar day, as it is added up.
@@ -236,12 +279,10 @@ fn by_repository(input: &Input, period: &Period) -> Vec<RepositoryEvaluation> {
                 .filter(|one| &one.repo == repo)
                 .cloned()
                 .collect();
-            let own = Input {
-                pull_requests: &pull_requests,
-                runs: &runs,
-                cost_by_day: None,
-                ..*input
-            };
+            let own = input
+                .with_pull_requests(&pull_requests)
+                .with_runs(&runs)
+                .with_cost_by_day(None);
             let mut days = BTreeMap::new();
             add_pull_requests(&mut days, period, &own);
             let longest = add_red(&mut days, period, &own);

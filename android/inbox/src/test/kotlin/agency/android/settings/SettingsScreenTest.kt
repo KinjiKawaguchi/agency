@@ -104,6 +104,15 @@ class SettingsScreenTest {
         compose.onNodeWithText("Could not be read", useUnmergedTree = true).assertDoesNotExist()
     }
 
+    @Test fun aRowWithNoValueSaysNothingAtItsEndNeitherABarNorAFailure() {
+        show(listOf(SettingsSection(SettingsGroup.ORG, listOf(SettingsRow("history", "History", null, null) { Text("history screen") }))))
+        compose.onNodeWithText("History").assertExists()
+        compose.onNodeWithTag("settings-value-loading-history", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Could not be read", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("History").performClick()
+        compose.onNodeWithText("history screen").assertExists()
+    }
+
     @Test fun aValueThatCouldNotBeReadSaysSoAndNeverShowsABar() {
         show(listOf(SettingsSection(SettingsGroup.CONNECTIONS, listOf(row("node", "Home node", Reading.Unreadable<Nothing>(emptyList()))))))
         compose.onNodeWithText("Could not be read", useUnmergedTree = true).assertExists()
