@@ -6,9 +6,11 @@ import io
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ci'))
 
@@ -132,6 +134,44 @@ class TheRunGitHubCannotAnswerFor(unittest.TestCase):
         gh.answers.pop(jobs_path(PULL))
         with self.assertRaises(KeyError):
             mr.measure_run(gh, REPO, PULL)
+
+
+class TheBoundOnCalls(unittest.TestCase):
+    def run_main(self, *argv: str) -> tuple[dict, list[list[str]]]:
+        commands: list[list[str]] = []
+        answers = fake().answers
+
+        def through_gh(command, **_):
+            commands.append(command)
+            return subprocess.CompletedProcess(command, 0, stdout=json.dumps(answers[command[-1]]), stderr='')
+
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, mock.patch('subprocess.run', through_gh):
+            mr.main(['--repo', REPO, '--json', '--cache', folder, *argv], now=NOW, out=out)
+        return json.loads(out.getvalue()), commands
+
+    def test_no_call_passes_the_bound_and_what_was_read_is_called_partial(self) -> None:
+        for most in (1, 2, 3):
+            answer, commands = self.run_main('--max-calls', str(most))
+            self.assertLessEqual(len(commands), most)
+            self.assertEqual((answer['calls'], answer['maxCalls'], answer['partial']), (len(commands), most, True))
+
+    def test_where_it_stopped_is_said(self) -> None:
+        self.assertEqual(self.run_main('--max-calls', '0')[0]['stoppedWhile'], 'while it listed the runs')
+        self.assertEqual(self.run_main('--max-calls', '1')[0]['stoppedWhile'], 'after 0 of the 3 runs it chose')
+        self.assertEqual(self.run_main('--max-calls', '2')[0]['stoppedWhile'], 'after 1 of the 3 runs it chose')
+
+    def test_a_count_that_needed_no_more_is_whole(self) -> None:
+        answer, commands = self.run_main()
+        self.assertEqual((answer['partial'], answer['calls'], len(commands), len(answer['runs'])), (False, 4, 4, 2))
+
+    def test_the_text_report_says_it_is_partial_first(self) -> None:
+        out = io.StringIO()
+        with mock.patch('subprocess.run', side_effect=lambda command, **_: subprocess.CompletedProcess(command, 0, stdout=json.dumps(fake().answers[command[-1]]), stderr='')), \
+                tempfile.TemporaryDirectory() as folder:
+            mr.main(['--repo', REPO, '--cache', folder, '--max-calls', '2'], now=NOW, out=out)
+        self.assertTrue(out.getvalue().splitlines()[2].startswith('**Partial: stopped after 2 of the 2 calls allowed, '))
+        self.assertIn('Calls to GitHub: 2 of at most 2', out.getvalue())
 
 
 class TheReport(unittest.TestCase):

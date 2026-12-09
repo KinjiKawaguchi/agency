@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How long the checks of a pull request or a merge train take: from the start of a run of `pr.yml` to its `pr-result` (agency#2400).
 
-    measure_runs.py --repo OWNER/NAME [--hours 24 | --from DATE --to DATE] [--sample N] [--cache DIR] [--json]
+    measure_runs.py --repo OWNER/NAME [--hours 24 | --from DATE --to DATE] [--sample N] [--max-calls N] [--cache DIR] [--json]
 
 For the completed runs of `pr.yml` on a pull request in the window, apart for the pull requests of people and the train's drafts (`train/...`), it reads
 the jobs of each run (the latest attempt) and reports, for each kind of run:
@@ -14,6 +14,7 @@ the jobs of each run (the latest attempt) and reports, for each kind of run:
 
 A job is judged when it is `changes` or a job of an area that `scripts/ci/pr_result.py` judges. `--sample` reads the newest N runs of each kind: a run
 costs one call, and the REST API only is used, never GraphQL. What is known of a finished run is kept in `--cache`.
+`--max-calls` (300) stops the script before the call that would pass it; the report then says it is partial and how far it got, and ends with the calls made.
 """
 from __future__ import annotations
 
@@ -30,7 +31,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from github_api import Gh  # noqa: E402
-from measure_ci import CachedGh, instant, median, minutes_between, number_text, percentile  # noqa: E402
+from github_api import Calls, CallsExhausted  # noqa: E402
+from measure_ci import DEFAULT_MAX_CALLS, CachedGh, calls_text, instant, median, minutes_between, number_text, partial_notice, percentile  # noqa: E402
 
 _SPEC = importlib.util.spec_from_file_location('pr_result', HERE / 'pr_result.py')
 RESULT = importlib.util.module_from_spec(_SPEC)
@@ -137,8 +139,8 @@ def waits_by_runner(measured: list[Measured]) -> list[tuple[str, int, float, flo
     return rows
 
 
-def report(measured: list[Measured], repo: str, start: datetime, end: datetime, left_out: int) -> str:
-    lines = [f'### How long the checks take in {repo}', '', f'Window: {start.isoformat()} up to {end.isoformat()}. {left_out} runs had no finished `pr-result`, or their jobs could not be read, and are left out.', '']
+def report(measured: list[Measured], repo: str, start: datetime, end: datetime, left_out: int, notice: str = '', calls_line: str = '') -> str:
+    lines = [f'### How long the checks take in {repo}', '', *([notice, ''] if notice else []), f'Window: {start.isoformat()} up to {end.isoformat()}. {left_out} runs had no finished `pr-result`, or their jobs could not be read, and are left out.', '']
     for kind in KINDS:
         own = [one for one in measured if one.kind == kind]
         lines += [f'**{kind} runs** ({len(own)} measured)', '']
@@ -154,7 +156,7 @@ def report(measured: list[Measured], repo: str, start: datetime, end: datetime, 
         lines += ['', '| every job, by runner | jobs | wait median (minutes) | wait 90th percentile | longest wait |', '| --- | --- | --- | --- | --- |']
         lines += [f'| {runner} | {count} | {number_text(middle)} | {number_text(high)} | {number_text(most)} |' for runner, count, middle, high, most in waits_by_runner(own)]
         lines += ['']
-    lines += ['Method: `scripts/ci/measure_runs.py`; a job is judged when `scripts/ci/pr_result.py` waits for it.']
+    lines += ['Method: `scripts/ci/measure_runs.py`; a job is judged when `scripts/ci/pr_result.py` waits for it.', *([calls_line] if calls_line else [])]
     return '\n'.join(lines) + '\n'
 
 
@@ -166,6 +168,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument('--to', dest='end', type=datetime.fromisoformat)
     parser.add_argument('--sample', type=int, help='read the newest N runs of each kind only')
     parser.add_argument('--cache', type=Path, default=Path.home() / '.cache' / 'agency-measure-runs')
+    parser.add_argument('--max-calls', type=int, default=DEFAULT_MAX_CALLS, help='stop before the call that would pass this many calls to GitHub, and say how far it got')
     parser.add_argument('--json', action='store_true')
     return parser.parse_args(argv)
 
@@ -181,20 +184,31 @@ def main(argv: list[str], gh=None, now: datetime | None = None, out: TextIO | No
         end, start = end.replace(tzinfo=timezone.utc), start.replace(tzinfo=timezone.utc)
     if end <= start:
         raise SystemExit('--to must be after --from')
-    gh = gh or CachedGh(Gh(), args.cache)
-    runs = sorted(runs_in(gh, args.repo, start, end), key=lambda run: run['created_at'], reverse=True)
+    calls = Calls(args.max_calls)
+    gh = gh or CachedGh(Gh(calls), args.cache)
     chosen: list[dict] = []
-    for kind in KINDS:
-        own = [run for run in runs if kind_of(run) == kind]
-        chosen += own[:args.sample] if args.sample else own
-    results = [measure_run(gh, args.repo, run) for run in chosen]
+    results: list[Measured | None] = []
+    stopped_while = None
+    try:
+        stopped_while = 'while it listed the runs'
+        runs = sorted(runs_in(gh, args.repo, start, end), key=lambda run: run['created_at'], reverse=True)
+        for kind in KINDS:
+            own = [run for run in runs if kind_of(run) == kind]
+            chosen += own[:args.sample] if args.sample else own
+        for run in chosen:
+            stopped_while = f'after {len(results)} of the {len(chosen)} runs it chose'
+            results.append(measure_run(gh, args.repo, run))
+        stopped_while = None
+    except CallsExhausted:
+        pass
     measured = [one for one in results if one is not None]
     if args.json:
         json.dump({'repo': args.repo, 'from': start.isoformat(), 'to': end.isoformat(), 'leftOut': len(results) - len(measured),
+                   'partial': stopped_while is not None, 'stoppedWhile': stopped_while, 'calls': calls.made, 'maxCalls': calls.most,
                    'runs': [{'kind': one.kind, 'toPrResultMinutes': round(one.to_pr_result, 1), 'jobs': one.jobs} for one in measured]}, out, indent=2)
         out.write('\n')
     else:
-        out.write(report(measured, args.repo, start, end, len(results) - len(measured)))
+        out.write(report(measured, args.repo, start, end, len(results) - len(measured), partial_notice(calls, stopped_while) if stopped_while else '', calls_text(calls)))
     return 0
 
 
