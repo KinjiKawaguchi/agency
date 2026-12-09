@@ -201,7 +201,7 @@ async fn a_claim_whose_end_falls_between_the_publish_and_the_mark_is_still_marke
         .store()
         .claims().unwrap()
         .into_iter()
-        .find(|(_, record)| record.email == CAROL)
+        .find(|(_, record)| record.seat == id("carol"))
         .expect("carol's claim");
     assert!(
         matches!(record.state, claims::ClaimState::Confirmed(_)),
@@ -251,7 +251,7 @@ fn state_of_carols_claim(alice: &Running) -> claims::ClaimState {
         .store()
         .claims().unwrap()
         .into_iter()
-        .find(|(_, record)| record.email == CAROL)
+        .find(|(_, record)| record.seat == id("carol"))
         .expect("carol's claim")
         .1
         .state
@@ -263,7 +263,7 @@ fn has_carols_claim(alice: &Running) -> bool {
         .store()
         .claims().unwrap()
         .into_iter()
-        .any(|(_, record)| record.email == CAROL)
+        .any(|(_, record)| record.seat == id("carol"))
 }
 
 #[tokio::test]
