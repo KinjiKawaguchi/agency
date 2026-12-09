@@ -54,6 +54,12 @@ class HistoryPaneTest {
         compose.onNodeWithText("by root key ef56").assertDoesNotExist()
     }
 
+    @Test fun aVersionSignedByAnAgentIsDrawnWithTheNodesLineAsItIsSoThatItStartsWithAgent() {
+        show(page("acme", kept(1, signedBy = "agent builder-7 (root key ab12)")))
+        compose.onNodeWithText("by agent builder-7 (root key ab12)").assertExists()
+        compose.onNodeWithText("by root key ab12").assertDoesNotExist()
+    }
+
     @Test fun aForkIsDrawnWhateverTheSignatureIsAndAnAbsentFlagSaysNothing() {
         show(page("acme", kept(1, follows = false), kept(2, SignatureCheck.INVALID, follows = false), kept(3, follows = null), kept(4, follows = true)))
         compose.onNodeWithTag("fork-1").assertExists()

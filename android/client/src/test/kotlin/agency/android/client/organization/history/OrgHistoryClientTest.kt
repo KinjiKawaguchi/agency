@@ -128,6 +128,15 @@ class OrgHistoryClientTest {
         assertTrue(refused(page(kept(1, changes = "7"))))
     }
 
+    @Test fun aVersionSignedByAnAgentKeepsTheStartOfTheNodesLineWhoseFirstWordNamesTheAgentEvenWhenTheRestIsCut() {
+        val long = "agent builder-7, asked: " + "x".repeat(500)
+        val read = entries(page(kept(1, extra = ""","signedBy":"$long"""")))
+        assertEquals(200, read[0].signedBy!!.length)
+        assertTrue("the drawn line starts with the node's own word for who signed", read[0].signedBy!!.startsWith("agent builder-7, asked: "))
+        val plain = entries(page(kept(1, extra = ""","signedBy":"agent builder-7 (root key ab12)"""")))
+        assertEquals("agent builder-7 (root key ab12)", plain[0].signedBy)
+    }
+
     @Test fun aTimeMustBeATimeAndIsNeverAnotherOne() {
         listOf("", "yesterday", "2026-13-02T09:30:00Z", "2026-11-02T09:30:00", "2026-11-02T09:30:00+09:00", "2026-02-30T09:30:00Z").forEach { bad ->
             assertTrue("time '$bad'", refused(page(kept(1, at = bad))))
