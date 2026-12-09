@@ -2,6 +2,7 @@ package agency.android.client.node
 
 import agency.android.client.inbox.*
 import agency.android.client.organization.OrganizationClient
+import agency.android.client.organization.plugins.*
 import agency.android.client.pairing.*
 import agency.android.client.talk.ConversationClient
 import kotlinx.serialization.SerializationException
@@ -52,6 +53,14 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     }
 
     fun devices(): DeviceList = decode(get("/api/devices"))
+
+    /** The plugins the node can run, the owner's alone; a node without the route (404) has none to give. */
+    fun plugins(): PluginsRead = transport.exchange("/api/plugins", headers, null).let { response ->
+        if (response.status == 404) PluginsRead.Denied else PluginsRead.Ready(readPluginEntries(accepted(response)))
+    }
+
+    /** Turns a plugin on or off, bound to the admitted account; recreate it when admission changes. */
+    fun pluginSwitches(): PluginSwitches = PluginSwitchClient(me(), writeChannel())
 
     /** A talk session bound to the admitted account; recreate it when admission changes. */
     fun conversations(): ConversationClient {

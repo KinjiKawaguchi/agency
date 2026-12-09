@@ -7,6 +7,9 @@ import agency.android.app.admission.ConversationHomeNode
 import agency.android.client.talk.*
 import agency.android.app.admission.OrganizationHomeNode
 import agency.android.app.admission.NodeFactsHomeNode
+import agency.android.app.admission.PluginsHomeNode
+import agency.android.client.organization.plugins.PluginSwitch
+import agency.android.client.organization.plugins.PluginsRead
 import agency.android.client.organization.Organizations
 import agency.android.app.admission.credentials.*
 import agency.android.app.enrollment.AccountChanged
@@ -17,7 +20,7 @@ import agency.android.client.pairing.PairingIdentity
 internal class AdmittedHomeNode(
     val lease: CredentialLease, private val lifecycle: CredentialLifecycle,
     private var account: String?,
-) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode {
+) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PluginsHomeNode {
     private val readSession = MutableStateFlow<Any>(Any())
     override val organizationSession: StateFlow<Any> = readSession.asStateFlow()
     private val lock = Any()
@@ -110,6 +113,37 @@ internal class AdmittedHomeNode(
     /** The version is the delegate's alone: an answer that comes after the admission changed is not an answer. */
     override fun nodeVersion(): String = call { node ->
         organizationCall(node) { (node as? NodeFactsHomeNode)?.nodeVersion() ?: throw NodeFailure(Failure.UPDATE_NODE) }
+    }
+
+    /** The plugins the node can run are the delegate's alone: an answer that comes after the admission changed is not an answer. */
+    override fun plugins(): PluginsRead = call { node ->
+        organizationCall(node) { (node as? PluginsHomeNode)?.plugins() ?: throw NodeFailure(Failure.UPDATE_NODE) }
+    }
+
+    /**
+     * A switch belongs to the admission it was started under, and one whose admission changed while it was out is not a failure and not done: it may have taken effect. Before it is sent the
+     * admission is checked (a failure then is a failure: nothing was sent); after it, a replaced delegate or a disconnect makes it [PluginSwitch.NotKnown]. A switch the node did not take
+     * because the sign-in ended ends the admission. A switch is never sent again by this wrapper.
+     */
+    override fun switchPlugin(plugin: String, on: Boolean): PluginSwitch {
+        var sent: PluginSwitch? = null
+        return try {
+            call { node ->
+                val host = node as? PluginsHomeNode ?: throw NodeFailure(Failure.UPDATE_NODE)
+                host.switchPlugin(plugin, on).also {
+                    sent = it
+                    if (it is PluginSwitch.Failed && it.reason == Failure.NOT_ADMITTED) throw NodeFailure(Failure.NOT_ADMITTED)
+                    requireDelegate(node)
+                }
+            }
+        } catch (failure: NodeFailure) {
+            val done = sent
+            when {
+                done == null -> PluginSwitch.Failed(failure.reason)
+                done is PluginSwitch.Failed && done.reason == Failure.NOT_ADMITTED -> done
+                else -> PluginSwitch.NotKnown
+            }
+        }
     }
 
     private fun requireDelegate(node: HomeNode) = synchronized(lock) {
