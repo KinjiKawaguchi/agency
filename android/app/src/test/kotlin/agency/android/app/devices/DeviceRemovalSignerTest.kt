@@ -112,6 +112,8 @@ class DeviceRemovalSignerTest {
         assertNull(document)
         val cancelled = runCatching { f.signer { _, _ -> throw DeviceRemovalCancelled() }.sign(f.removal) }
         assertTrue(cancelled.exceptionOrNull() is DeviceRemovalCancelled)
+        val stopped = runCatching { f.signer { _, _ -> throw CancellationException("stop") }.sign(f.removal) }
+        assertTrue("a coroutine's cancellation is not turned into a failure of the removal", stopped.exceptionOrNull() is CancellationException)
     }
 
     @Test fun theFinalContextAndKeyCheckRejectsChangesDuringCompletion() = runTest {
