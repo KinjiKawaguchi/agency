@@ -64,5 +64,7 @@ internal data class HostState(
     val decisions: HostDecisions? = null, val canTalk: Boolean = false,
     val messages: agency.android.app.talk.host.HostMessages? = null,
     val organizations: agency.android.app.admission.OrganizationHomeNode? = null,
+    /** What the node says of itself, for a member whose node can say it. */
+    val nodeFacts: agency.android.app.admission.NodeFactsHomeNode? = null,
     val recoveryAddress: String? = null, val disconnecting: Boolean = false,
 )
