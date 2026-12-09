@@ -6,7 +6,9 @@ import agency.android.app.admission.HomeNode
 import agency.android.app.admission.ConversationHomeNode
 import agency.android.client.talk.*
 import agency.android.app.admission.OrganizationHomeNode
+import agency.android.app.admission.DestinationsHomeNode
 import agency.android.app.admission.NodeFactsHomeNode
+import agency.android.client.notices.DestinationList
 import agency.android.client.organization.Organizations
 import agency.android.app.admission.credentials.*
 import agency.android.app.enrollment.AccountChanged
@@ -17,7 +19,7 @@ import agency.android.client.pairing.PairingIdentity
 internal class AdmittedHomeNode(
     val lease: CredentialLease, private val lifecycle: CredentialLifecycle,
     private var account: String?,
-) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode {
+) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, DestinationsHomeNode {
     private val readSession = MutableStateFlow<Any>(Any())
     override val organizationSession: StateFlow<Any> = readSession.asStateFlow()
     private val lock = Any()
@@ -110,6 +112,11 @@ internal class AdmittedHomeNode(
     /** The version is the delegate's alone: an answer that comes after the admission changed is not an answer. */
     override fun nodeVersion(): String = call { node ->
         organizationCall(node) { (node as? NodeFactsHomeNode)?.nodeVersion() ?: throw NodeFailure(Failure.UPDATE_NODE) }
+    }
+
+    /** The places notices go to are the delegate's alone: an answer that comes after the admission changed is not an answer. */
+    override fun destinations(): DestinationList = call { node ->
+        organizationCall(node) { (node as? DestinationsHomeNode)?.destinations() ?: throw NodeFailure(Failure.UPDATE_NODE) }
     }
 
     private fun requireDelegate(node: HomeNode) = synchronized(lock) {

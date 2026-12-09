@@ -14,6 +14,7 @@ for (const language of ['en', 'ja']) {
   const { members } = await import(new URL(`../../web/src/i18n/${language}/members.ts`, import.meta.url))
   const { history } = await import(new URL(`../../web/src/i18n/${language}/history.ts`, import.meta.url))
   const { time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
+  const { notices } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
   const expected = {
     back: words.back,
     ...Object.fromEntries(['security', 'connections', 'org', 'notices', 'input', 'look'].map(key => [`groups.${key}`, words.groups[key]])),
@@ -71,6 +72,12 @@ for (const language of ['en', 'ja']) {
     'history.more': history.more,
     'history.loadingMore': history.loadingMore,
     'history.retry': history.retry,
+    'about.notices': words.about.notices,
+    'notices.title': notices.destinations.title,
+    'notices.none': notices.destinations.none,
+    'notices.kinds.browser': notices.destinations.kinds.browser,
+    'notices.kinds.app': notices.destinations.kinds.app,
+    'notices.registered': notices.destinations.registered('{when}'),
     'members.held': members.held,
     'members.heldLead': members.heldLead,
     'members.noneHeld': members.noneHeld,
