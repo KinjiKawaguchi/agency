@@ -10,8 +10,8 @@ pub use addressing::{
     viewer_name, waiting_on_viewer, Reader,
 };
 pub use parties::{
-    agents_in_reach, entries_of, join_agents, known_person_parties, person_parties, unshared,
-    unshared_persons, with_absent, AgentJoin,
+    agents_in_reach, entries_of, join_agents, join_hosted, join_replica, known_person_parties,
+    person_parties, unshared, unshared_persons, with_absent, AgentJoin,
 };
 pub(crate) use refresh::reads_teams;
 pub use refresh::{refresh, refresh_now, waiting_lines, READS_AT_ONCE};

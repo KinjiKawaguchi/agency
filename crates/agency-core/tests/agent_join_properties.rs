@@ -10,12 +10,13 @@
 //!
 //! The oracle is written from the rules of the issue, not from the code: it climbs the generated table itself (the
 //! nearest unit at or above the agent's that has a team), counts matches over agents and over participants, and takes
-//! the names an entry speaks for and the agents it names whether the entry is kept or not. The code under test reads
+//! the names an entry speaks for and the agents it names whether the entry is kept or not, and a participant that a person
+//! party names is never matched by label. The code under test reads
 //! the same rules through `OrgDefinition::team_of` and `join_agents`, so a drift of either from the table fails here.
 //!
 //! What is assumed: `Id` and `PersonStatus` parse and serialize as they do in the protocol; the reader's snapshot adds
 //! `with_absent` to the view after the team's answer was read, and nothing here stores it.
-use agency_core::views::{agents_in_reach, join_agents, unshared};
+use agency_core::views::{agents_in_reach, join_agents, unshared, unshared_persons};
 use agency_proto::org::Root;
 use agency_proto::org_units::{lift, Agent, OrgUnit};
 use agency_proto::view::{limits, AgentParty, PersonKind, PersonParty, PersonState, PersonStatus};
@@ -211,7 +212,11 @@ fn entries(case: &Case) -> Vec<AgentParty> {
 }
 
 /// The join as the rules of the issue say it, over the table.
-fn oracle(case: &Case, team: usize) -> (BTreeSet<(String, Id)>, BTreeSet<Id>) {
+fn oracle(
+    case: &Case,
+    team: usize,
+    persons: &BTreeSet<&str>,
+) -> (BTreeSet<(String, Id)>, BTreeSet<Id>) {
     let reach: Vec<usize> = (0..case.agents.len())
         .filter(|index| oracle_team(&case.units, &case.agents[*index]) == Some(team))
         .collect();
@@ -234,7 +239,7 @@ fn oracle(case: &Case, team: usize) -> (BTreeSet<(String, Id)>, BTreeSet<Id>) {
     let candidates: Vec<&str> = case
         .people
         .iter()
-        .filter(|(name, is_agent)| *is_agent && !spoken.contains(name))
+        .filter(|(name, is_agent)| *is_agent && !spoken.contains(name) && !persons.contains(name))
         .map(|(name, _)| *name)
         .collect();
     for name in &candidates {
@@ -259,6 +264,7 @@ fn oracle(case: &Case, team: usize) -> (BTreeSet<(String, Id)>, BTreeSet<Id>) {
         .iter()
         .map(|(name, _)| *name)
         .chain(spoken.iter().copied())
+        .chain(persons.iter().copied())
         .collect();
     let absent: BTreeSet<Id> = free
         .iter()
@@ -270,15 +276,33 @@ fn oracle(case: &Case, team: usize) -> (BTreeSet<(String, Id)>, BTreeSet<Id>) {
     (parties, absent)
 }
 
-fn joined(case: &Case, team: usize) -> agency_core::views::AgentJoin {
+fn person_parties(persons: &BTreeSet<&str>) -> Vec<PersonParty> {
+    persons
+        .iter()
+        .map(|name| PersonParty {
+            name: (*name).into(),
+            id: id("alice"),
+        })
+        .collect()
+}
+
+fn joined_with(
+    case: &Case,
+    team: usize,
+    persons: &BTreeSet<&str>,
+) -> agency_core::views::AgentJoin {
     let definition = definition(&case.units, &case.agents);
     join_agents(
         &definition,
         &unit_id(team),
         &statuses(case),
         &entries(case),
-        &[],
+        &person_parties(persons),
     )
+}
+
+fn joined(case: &Case, team: usize) -> agency_core::views::AgentJoin {
+    joined_with(case, team, &BTreeSet::new())
 }
 
 proptest! {
@@ -311,16 +335,47 @@ proptest! {
     /// agent no entry names joins the one agent in the reach no entry names that its name matches, when each is the
     /// other's only match, and the agents nothing names or matches are the away ones.
     #[test]
-    fn the_join_is_what_the_rules_of_the_issue_say(case in case_strategy()) {
+    fn the_join_is_what_the_rules_of_the_issue_say(
+        case in case_strategy(),
+        persons in prop::collection::btree_set(prop::sample::select(NAMES.to_vec()), 0..=3),
+    ) {
         for team in (0..case.units.len()).filter(|index| case.units[*index].has_team) {
-            let join = joined(&case, team);
-            let (parties, absent) = oracle(&case, team);
+            let join = joined_with(&case, team, &persons);
+            let (parties, absent) = oracle(&case, team, &persons);
             let got: BTreeSet<(String, Id)> = join.parties.iter().map(|party| (party.name.clone(), party.id.clone())).collect();
             prop_assert_eq!(&got, &parties, "team u{}", team);
             prop_assert_eq!(join.parties.len(), got.len(), "no pair twice");
             let away: BTreeSet<Id> = join.absent.iter().map(|one| id(&one.id)).collect();
             prop_assert_eq!(&away, &absent, "team u{}", team);
         }
+    }
+
+    /// The reader says a pair only when its name is in no other pair and its agent is in no other pair, whatever
+    /// the pairs a team's node sent: an agent two names claim and a name that claims two agents are said of none.
+    #[test]
+    fn a_name_and_an_agent_are_each_said_in_one_pair_or_in_none(
+        pairs in prop::collection::vec((prop::sample::select(NAMES.to_vec()), prop::sample::select(vec!["ag0", "ag1", "ag2", "ag3"])), 0..=8),
+    ) {
+        let sent: Vec<AgentParty> = pairs.iter().map(|(name, agent)| AgentParty { name: (*name).into(), id: id(agent) }).collect();
+        let expected: Vec<AgentParty> = sent
+            .iter()
+            .filter(|one| {
+                sent.iter().filter(|other| other.name == one.name).count() == 1
+                    && sent.iter().filter(|other| other.id == one.id).count() == 1
+            })
+            .cloned()
+            .collect();
+        prop_assert_eq!(unshared(sent.clone()), expected);
+        let persons: Vec<PersonParty> = pairs.iter().map(|(name, agent)| PersonParty { name: (*name).into(), id: id(agent) }).collect();
+        let expected: Vec<PersonParty> = persons
+            .iter()
+            .filter(|one| {
+                persons.iter().filter(|other| other.name == one.name).count() == 1
+                    && persons.iter().filter(|other| other.id == one.id).count() == 1
+            })
+            .cloned()
+            .collect();
+        prop_assert_eq!(unshared_persons(persons), expected);
     }
 
     /// Every party names an agent in the team's reach, a participant is one agent and an agent one participant among
@@ -536,4 +591,62 @@ fn an_agent_whose_label_and_id_are_both_the_name_is_one_match_and_two_agents_one
             .all(|one| one.id != "ag0" && one.id != "ag1"),
         "both may be running as ag0: {join:?}"
     );
+}
+
+#[test]
+fn a_participant_that_a_person_party_names_is_never_joined_to_an_agent_by_its_label() {
+    let case = Case {
+        units: vec![UnitRow {
+            parent: None,
+            has_team: true,
+        }],
+        agents: vec![AgentRow {
+            label: "a",
+            unit: Some(0),
+        }],
+        people: vec![("a", true)],
+        entries: vec![],
+    };
+    let alone = joined(&case, 0);
+    assert_eq!(
+        alone.parties,
+        vec![AgentParty {
+            name: "a".into(),
+            id: id("ag0")
+        }]
+    );
+    let named = joined_with(&case, 0, &BTreeSet::from(["a"]));
+    assert!(named.parties.is_empty(), "{named:?}");
+    assert!(
+        named.absent.is_empty(),
+        "the participant still matches it: {named:?}"
+    );
+}
+
+#[test]
+fn a_participant_that_two_entries_give_to_two_agents_is_said_of_neither_and_frees_neither_for_a_label(
+) {
+    let case = Case {
+        units: vec![UnitRow {
+            parent: None,
+            has_team: true,
+        }],
+        agents: vec![
+            AgentRow {
+                label: "a",
+                unit: Some(0),
+            },
+            AgentRow {
+                label: "b",
+                unit: Some(0),
+            },
+        ],
+        people: vec![("x", true), ("a", true)],
+        entries: vec![("x", "ag0"), ("x", "ag1")],
+    };
+    let join = joined(&case, 0);
+    assert_eq!(join.parties.len(), 2, "as the team's node said them");
+    assert!(join.said().is_empty(), "{:?}", join.said());
+    assert!(join.parties_with_absent().is_empty());
+    assert!(join.absent.is_empty(), "both agents are named: {join:?}");
 }
