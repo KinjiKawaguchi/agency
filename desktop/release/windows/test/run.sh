@@ -197,6 +197,8 @@ smoke -- "$fakes/setup"
 [ "$status" -eq 0 ] || echo "$output" >&2
 expect "the stand-in installer installs, starts, upgrades and uninstalls" "$status" 0
 mentions "the app was started" "stand-in app: smoke" "$output"
+mentions "the development signer's flag was refused" "stand-in app: development signer" "$output"
+mentions "it was run with the other arguments valid" "development signer: --development-node http://127.0.0.1:4711 --development-account alice --development-signer" "$output"
 mentions "it says it passed" "windows smoke test passed" "$output"
 
 smoke FAKE_FAIL=install -- "$fakes/setup"
@@ -219,6 +221,13 @@ smoke FAKE_SMOKE_STATUS=3 -- "$fakes/setup"
 expect "an app that exits non-zero fails" "$status" 1
 mentions "it says the status" "--smoke exited 3" "$output"
 mentions "it shows what the app said" "stand-in app: smoke" "$output"
+smoke FAKE_SIGNER_STATUS=0 -- "$fakes/setup"
+expect "an app that takes the development signer's flag fails" "$status" 1
+mentions "it says the status" "--development-signer exited 0, not 2" "$output"
+mentions "it shows what the app said" "stand-in app: development signer" "$output"
+smoke FAKE_SIGNER_HANGS=1 -- "$fakes/setup"
+expect "an app that starts with the development signer's flag fails" "$status" 1
+mentions "it says it ran out of time" "--development-signer exited 124, not 2" "$output"
 smoke FAKE_SMOKE_HANGS=1 -- "$fakes/setup"
 expect "an app that does not exit fails" "$status" 1
 mentions "it says it ran out of time" "exited 124" "$output"
