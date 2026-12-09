@@ -1,5 +1,91 @@
 # Changelog
 
+## [0.13.0](https://github.com/KinjiKawaguchi/agency/compare/v0.12.0...v0.13.0) (2026-12-09)
+
+
+### Features
+
+* **android:** add, set and detach a plugin on a unit ([#3804](https://github.com/KinjiKawaguchi/agency/issues/3804)) ([25e0913](https://github.com/KinjiKawaguchi/agency/commit/25e09135164162bffaae6234848378a6a6d06f3a))
+* **core:** a broken rule's request is filed in the team's runtime ([#3671](https://github.com/KinjiKawaguchi/agency/issues/3671)) ([3fd048a](https://github.com/KinjiKawaguchi/agency/commit/3fd048a81f29655deff8199327635ecc8612d584))
+* **core:** a rule's request keeps its key, first call and words ([#3641](https://github.com/KinjiKawaguchi/agency/issues/3641)) ([f94955d](https://github.com/KinjiKawaguchi/agency/commit/f94955da30757fd2eed82fb8136c14e2f9518ad6))
+* **core:** a team snapshot's rule requests, and those the team closed ([#3717](https://github.com/KinjiKawaguchi/agency/issues/3717)) ([e07fcb0](https://github.com/KinjiKawaguchi/agency/commit/e07fcb04bcb847a49c8f36b00e64bd721f923836))
+* **core:** a team's merges, time to ship and cost per item over 7 days ([#3460](https://github.com/KinjiKawaguchi/agency/issues/3460)) ([0f29287](https://github.com/KinjiKawaguchi/agency/commit/0f29287178660c91e1127e9e92c67209c37f07f4))
+* **core:** keep the record of broken rules and bound what they do ([#3500](https://github.com/KinjiKawaguchi/agency/issues/3500)) ([01d0973](https://github.com/KinjiKawaguchi/agency/commit/01d0973b9c55a288b2bad379e72d1753e6209431))
+* **core:** notify and request for a broken rule ([#3731](https://github.com/KinjiKawaguchi/agency/issues/3731)) ([e77cd8d](https://github.com/KinjiKawaguchi/agency/commit/e77cd8d762bfce373dc17fcb9a28b6a36797c5df))
+* **core:** reads and attachments keep the record of broken rules ([#3574](https://github.com/KinjiKawaguchi/agency/issues/3574)) ([4118739](https://github.com/KinjiKawaguchi/agency/commit/411873957271b51b2fe2ce77061d30eac3a63732))
+* **core:** the node's own runtime writes, one run each ([#3555](https://github.com/KinjiKawaguchi/agency/issues/3555)) ([e6af913](https://github.com/KinjiKawaguchi/agency/commit/e6af913a32d0ad454ead015bcefb21d74c4ffba5))
+* **devices:** rename a device after it is added ([#2765](https://github.com/KinjiKawaguchi/agency/issues/2765)) ([0a50ccb](https://github.com/KinjiKawaguchi/agency/commit/0a50ccb9ef87f0c242a091af2e70f4ad26ec5d36))
+* **node:** a built-in plugin's parts in the viewer's language ([#3534](https://github.com/KinjiKawaguchi/agency/issues/3534)) ([241f587](https://github.com/KinjiKawaguchi/agency/commit/241f587b8ada7c3c2c8a5ccea37388cb9dfa7718))
+* **node:** a unit's own panel gives back what a save needs ([#3481](https://github.com/KinjiKawaguchi/agency/issues/3481)) ([f916797](https://github.com/KinjiKawaguchi/agency/commit/f916797d8cbaf7189f7485d1b4b7a9aee5e96248))
+* **node:** name the maintenance plugin's GitHub host in its entry ([#3875](https://github.com/KinjiKawaguchi/agency/issues/3875)) ([434830e](https://github.com/KinjiKawaguchi/agency/commit/434830e663ab76ac7cd8d84f841eb4868452a6af))
+* **node:** plugins built into the node, with their entries and bounds ([#3491](https://github.com/KinjiKawaguchi/agency/issues/3491)) ([751e91e](https://github.com/KinjiKawaguchi/agency/commit/751e91eefd418b594c1ada67dac7bdec642cce85))
+* **node:** say on a conversation that the node stopped asking ([#1988](https://github.com/KinjiKawaguchi/agency/issues/1988)) ([6108bc1](https://github.com/KinjiKawaguchi/agency/commit/6108bc11ed3566094b70bf62f270102f9cc1c8b2))
+* **node:** sign the macOS node binary, so the keychain's trust stays ([#3417](https://github.com/KinjiKawaguchi/agency/issues/3417)) ([ebf9ff8](https://github.com/KinjiKawaguchi/agency/commit/ebf9ff8defde12dd7ee4e4ed602aafdebdf00585))
+* **node:** the development numbers plugin, built into the node ([#3542](https://github.com/KinjiKawaguchi/agency/issues/3542)) ([2fe2976](https://github.com/KinjiKawaguchi/agency/commit/2fe29760a102659f14437ec2a4905a4b031fe76b))
+* **node:** the maintenance plugin, built into the node ([#3550](https://github.com/KinjiKawaguchi/agency/issues/3550)) ([966dfea](https://github.com/KinjiKawaguchi/agency/commit/966dfea986be9005fa3703bb8bf6824c6bb03a85))
+* **proto:** a broken rule's answer names the items beyond its limit ([#3467](https://github.com/KinjiKawaguchi/agency/issues/3467)) ([5404e0b](https://github.com/KinjiKawaguchi/agency/commit/5404e0b946de24f1ecae45845124ac166eff3238))
+* **proto:** a text part and a table cell may carry a tone ([#3468](https://github.com/KinjiKawaguchi/agency/issues/3468)) ([3562823](https://github.com/KinjiKawaguchi/agency/commit/3562823bc089bdda06ea3223b3fcc21371808821))
+* **proto:** the protocol of a broken rule's notify and request ([#3464](https://github.com/KinjiKawaguchi/agency/issues/3464)) ([bc33fc8](https://github.com/KinjiKawaguchi/agency/commit/bc33fc8cf682ab89574cd3150dc0fd1614427658))
+* **web:** a browser hears of a broken rule ([#3753](https://github.com/KinjiKawaguchi/agency/issues/3753)) ([1c2db53](https://github.com/KinjiKawaguchi/agency/commit/1c2db53e320ef9d785c364617dee03062dab502f))
+* **web:** ask for a unit's panels in the viewer's language ([#3554](https://github.com/KinjiKawaguchi/agency/issues/3554)) ([efd96ca](https://github.com/KinjiKawaguchi/agency/commit/efd96ca1e296ad6695884fd705501ce95bec10eb))
+* **web:** keep the orgs chosen, one choice for every screen ([#3398](https://github.com/KinjiKawaguchi/agency/issues/3398)) ([7962c58](https://github.com/KinjiKawaguchi/agency/commit/7962c5820fdb62f2ba3ecb9e42ab24d5ce992fc2))
+* **web:** name the items that break a rule under it ([#3498](https://github.com/KinjiKawaguchi/agency/issues/3498)) ([06bf2d3](https://github.com/KinjiKawaguchi/agency/commit/06bf2d3b74364b8acf5338f48a8ac2bef52d81bf))
+* **web:** plugin panels on a unit's state tab, and attaching them ([#3483](https://github.com/KinjiKawaguchi/agency/issues/3483)) ([3de1e25](https://github.com/KinjiKawaguchi/agency/commit/3de1e2557a5b89dc4463925d73872630262f774e))
+* **web:** plugin rules on a unit's goal tab and a mark in the tree ([#3465](https://github.com/KinjiKawaguchi/agency/issues/3465)) ([8d03727](https://github.com/KinjiKawaguchi/agency/commit/8d03727639b556684ca2515e501c287bac93bcc3))
+* **web:** read a unit's plugin panels and attach plugins, no screen yet ([#3456](https://github.com/KinjiKawaguchi/agency/issues/3456)) ([fdf9fe1](https://github.com/KinjiKawaguchi/agency/commit/fdf9fe167023339b6e6d6b2985392d61488a811b))
+* **web:** rename a device from its row in settings ([#3410](https://github.com/KinjiKawaguchi/agency/issues/3410)) ([eb35c9b](https://github.com/KinjiKawaguchi/agency/commit/eb35c9ba27ff49b0fc75fe340d9c3c04e8a4a66c))
+* **web:** the 設定 sheet of a plugin on a unit: interval and mark ([#3821](https://github.com/KinjiKawaguchi/agency/issues/3821)) ([08e5d92](https://github.com/KinjiKawaguchi/agency/commit/08e5d9296435de78adc5d5b865cdbbbd6c90ab98))
+
+
+### Bug fixes
+
+* **adapters:** an unverifiable sign-in answers 401 signInAgain ([#3750](https://github.com/KinjiKawaguchi/agency/issues/3750)) ([f3b187d](https://github.com/KinjiKawaguchi/agency/commit/f3b187de6192fd2d78076331abed2e64ecf44565))
+* **adapters:** end a plugin command at once when the node is gone ([#3601](https://github.com/KinjiKawaguchi/agency/issues/3601)) ([7a006e6](https://github.com/KinjiKawaguchi/agency/commit/7a006e69f764032b55deb39767c60fdcdf4da59b))
+* **android:** say why a message to an agent was not delivered, in the web's words ([#3313](https://github.com/KinjiKawaguchi/agency/issues/3313)) ([7b4fa07](https://github.com/KinjiKawaguchi/agency/commit/7b4fa07a27f25c977be4536c87f7503c50685d3f))
+* **ci:** a published release is given no file, by any run for its tag ([#3495](https://github.com/KinjiKawaguchi/agency/issues/3495)) ([e58ff6a](https://github.com/KinjiKawaguchi/agency/commit/e58ff6ab66e81f5adefe3025e092886d61ffd733))
+* **ci:** a release run reads every release and never takes Latest ([#3733](https://github.com/KinjiKawaguchi/agency/issues/3733)) ([d5a67ec](https://github.com/KinjiKawaguchi/agency/commit/d5a67ec2c784aa370831527650eef88a9d419711))
+* **core:** a 401 says whether signing in again helps ([#3730](https://github.com/KinjiKawaguchi/agency/issues/3730)) ([5af7fe2](https://github.com/KinjiKawaguchi/agency/commit/5af7fe236489bbd4110c13a726290ea6ec2ed164))
+* **core:** a rule's request goes to the name the account's views use ([#3684](https://github.com/KinjiKawaguchi/agency/issues/3684)) ([c6ef971](https://github.com/KinjiKawaguchi/agency/commit/c6ef971848a77441e3db7ca39b4ba85d9786847a))
+* **core:** a token is read whole past an escape of no character ([#3688](https://github.com/KinjiKawaguchi/agency/issues/3688)) ([fe81e4c](https://github.com/KinjiKawaguchi/agency/commit/fe81e4c6aba5bc53a2cf5342b81b3a99f3d05ebd))
+* **core:** no rule request in an org that gives anyone the name rules ([#3702](https://github.com/KinjiKawaguchi/agency/issues/3702)) ([e30deec](https://github.com/KinjiKawaguchi/agency/commit/e30deec976c780f000fbcb13e2fed9e9b5703e09))
+* **core:** only the message itself is answered as already kept ([#3708](https://github.com/KinjiKawaguchi/agency/issues/3708)) ([44aed42](https://github.com/KinjiKawaguchi/agency/commit/44aed424050b523d572405ad17f60e1c94f3ee6c))
+* **node:** a node trusts a root for an org only while it holds a copy ([#3435](https://github.com/KinjiKawaguchi/agency/issues/3435)) ([08eef4a](https://github.com/KinjiKawaguchi/agency/commit/08eef4a5ed8ca8339e7359286fe3d903d39a2a31))
+* **node:** an org definition that cannot be read is no missing org ([#3343](https://github.com/KinjiKawaguchi/agency/issues/3343)) ([bf8a675](https://github.com/KinjiKawaguchi/agency/commit/bf8a6754cfa04bcc95bc847a36928d76d4e7edef))
+* **node:** device requests and runtime releases are read whole ([#3370](https://github.com/KinjiKawaguchi/agency/issues/3370)) ([5ae6fa1](https://github.com/KinjiKawaguchi/agency/commit/5ae6fa1c943c764142fb8b9428ee5f0e77e4cb18))
+* **node:** invite-revoke takes a code that begins with a hyphen ([#3463](https://github.com/KinjiKawaguchi/agency/issues/3463)) ([50ca809](https://github.com/KinjiKawaguchi/agency/commit/50ca809b24c0cfa3b31fc738454989dd279a34d0))
+* **node:** keep an invited person's address only while a claim is open ([#3868](https://github.com/KinjiKawaguchi/agency/issues/3868)) ([611136a](https://github.com/KinjiKawaguchi/agency/commit/611136adba7ded7ce847fb12de46148e2d076276)), closes [#3814](https://github.com/KinjiKawaguchi/agency/issues/3814)
+* **node:** members follow the root's node after a recovery ([#3415](https://github.com/KinjiKawaguchi/agency/issues/3415)) ([d718214](https://github.com/KinjiKawaguchi/agency/commit/d718214bcf4eeb2a2103562a1b6f74fad4475fd2))
+* **node:** read a team's replica whole or fail ([#3332](https://github.com/KinjiKawaguchi/agency/issues/3332)) ([fed6915](https://github.com/KinjiKawaguchi/agency/commit/fed69157babde95cc8bd87ddd49a0204d3f28c9c))
+* **node:** read the owner's numbers and ship days whole or fail ([#3323](https://github.com/KinjiKawaguchi/agency/issues/3323)) ([27631de](https://github.com/KinjiKawaguchi/agency/commit/27631de586d6d5f83f2ef91b50729b9a8f3926d6))
+* **node:** the conversations and agent messages are read whole ([#3306](https://github.com/KinjiKawaguchi/agency/issues/3306)) ([6a751bd](https://github.com/KinjiKawaguchi/agency/commit/6a751bd1c44def1df46b2dc42d1679abd731e3ec))
+* **node:** the evaluation gives no cost when usage is not known ([#3566](https://github.com/KinjiKawaguchi/agency/issues/3566)) ([53da81d](https://github.com/KinjiKawaguchi/agency/commit/53da81d548e9aa445ca9891e63681441960fdbc5))
+* **node:** the org overview says a cost is not known, not 0 ([#3606](https://github.com/KinjiKawaguchi/agency/issues/3606)) ([f8d4236](https://github.com/KinjiKawaguchi/agency/commit/f8d423609f4002acdc3ed5f315d78e9e7e0ee726))
+* **node:** the peers' abouts and the apps seen are read whole ([#3330](https://github.com/KinjiKawaguchi/agency/issues/3330)) ([a56ad7b](https://github.com/KinjiKawaguchi/agency/commit/a56ad7b04dfc179a88104c764852e88b5edc1956))
+* **node:** the push store is read whole or the read fails ([#3317](https://github.com/KinjiKawaguchi/agency/issues/3317)) ([e9d1d64](https://github.com/KinjiKawaguchi/agency/commit/e9d1d64c53887a7d6338253610c55bb577cc60ad))
+* **proto:** a team a unit key places off the org waits for the root ([#3587](https://github.com/KinjiKawaguchi/agency/issues/3587)) ([f4a4ed7](https://github.com/KinjiKawaguchi/agency/commit/f4a4ed77840867dd4c9387dc3ac805a890bc0543))
+* **web:** a budget bar says its budget once ([#3388](https://github.com/KinjiKawaguchi/agency/issues/3388)) ([c409521](https://github.com/KinjiKawaguchi/agency/commit/c409521fe6fa1edbeef493587f0d361ad2117745))
+* **web:** a valid signature with no signer refuses the history answer ([#3850](https://github.com/KinjiKawaguchi/agency/issues/3850)) ([6912fb2](https://github.com/KinjiKawaguchi/agency/commit/6912fb22acaae2544d3138aa8e0188f97ea9c09b))
+* **web:** any reply to a read gives a value or the failed-read words ([#2353](https://github.com/KinjiKawaguchi/agency/issues/2353)) ([fc792ca](https://github.com/KinjiKawaguchi/agency/commit/fc792cad64a48cfd4499fa47767af35c5195a85b))
+* **web:** keep a history version's unit and agent, and pin its signer ([#3833](https://github.com/KinjiKawaguchi/agency/issues/3833)) ([f147589](https://github.com/KinjiKawaguchi/agency/commit/f147589373d5e1d4b7679f1e6196bc829d05ceb1))
+* **web:** let the tasks tab's tags give way before the title ([#3581](https://github.com/KinjiKawaguchi/agency/issues/3581)) ([86fca83](https://github.com/KinjiKawaguchi/agency/commit/86fca83eda850fa515b2eb923e32482edc724307))
+* **web:** name only the teams on another week in the budget notice ([#3372](https://github.com/KinjiKawaguchi/agency/issues/3372)) ([06fd67f](https://github.com/KinjiKawaguchi/agency/commit/06fd67f2a33537206020e3400467e7e922ed1e89))
+* **web:** say in English what a cut progress read means ([#3298](https://github.com/KinjiKawaguchi/agency/issues/3298)) ([9aa481e](https://github.com/KinjiKawaguchi/agency/commit/9aa481ec4cff328ef53bf78fc03523f2a89cab96)), closes [#3286](https://github.com/KinjiKawaguchi/agency/issues/3286)
+* **web:** say in the words that a pace's time to a line is expected ([#3395](https://github.com/KinjiKawaguchi/agency/issues/3395)) ([3725b31](https://github.com/KinjiKawaguchi/agency/commit/3725b313cc7999dd99abac6cd38eec8b253e9bf1))
+* **web:** show a board item once on a unit's tasks tab ([#3514](https://github.com/KinjiKawaguchi/agency/issues/3514)) ([cd87bd7](https://github.com/KinjiKawaguchi/agency/commit/cd87bd7cab8c85063cbc2e7b40d9bc9ee95fcb24))
+* **web:** the evaluation legends keep their style on a direct load ([#3594](https://github.com/KinjiKawaguchi/agency/issues/3594)) ([cbf5b27](https://github.com/KinjiKawaguchi/agency/commit/cbf5b278b02482f19ced56e76cdf300f76608ff8)), closes [#3572](https://github.com/KinjiKawaguchi/agency/issues/3572)
+* **web:** the off note says a changed explanation is confirmed anyway ([#3511](https://github.com/KinjiKawaguchi/agency/issues/3511)) ([9709dc7](https://github.com/KinjiKawaguchi/agency/commit/9709dc73c175166b7f4abdf5ee44afd22c1664ed))
+* **web:** the plugins row says 外す for turning a plugin off ([#3647](https://github.com/KinjiKawaguchi/agency/issues/3647)) ([c32d368](https://github.com/KinjiKawaguchi/agency/commit/c32d368360d94d27adc547765bcdbcdc9c1d9a9b))
+
+
+### Refactoring
+
+* **adapters:** split files.rs by store ([#3439](https://github.com/KinjiKawaguchi/agency/issues/3439)) ([ac00601](https://github.com/KinjiKawaguchi/agency/commit/ac00601b5a763f57994a860053d4dd25c6ce94bf)), closes [#2930](https://github.com/KinjiKawaguchi/agency/issues/2930)
+* **core:** build the evaluation Input through a constructor ([#3870](https://github.com/KinjiKawaguchi/agency/issues/3870)) ([d437e78](https://github.com/KinjiKawaguchi/agency/commit/d437e78a5f17e2b0fc8686e13c30ef4e44109870)), closes [#3569](https://github.com/KinjiKawaguchi/agency/issues/3569)
+* **web:** a broken rule's count stands at the right end of its row ([#3561](https://github.com/KinjiKawaguchi/agency/issues/3561)) ([3f842e0](https://github.com/KinjiKawaguchi/agency/commit/3f842e06cab05448e1e29f8f0a32d53887ca5511))
+* **web:** move the chart and duration modules out of the evaluation page's folder ([#3607](https://github.com/KinjiKawaguchi/agency/issues/3607)) ([6bc5b84](https://github.com/KinjiKawaguchi/agency/commit/6bc5b84eba17c806b1205ae4709d3125b147bf85))
+* **web:** remove the evaluation page, keep its address ([#3616](https://github.com/KinjiKawaguchi/agency/issues/3616)) ([3eb08a2](https://github.com/KinjiKawaguchi/agency/commit/3eb08a243e3d53bb901c59a32be50368fc6e7d12))
+* **web:** show a team's line only when it has news ([#3533](https://github.com/KinjiKawaguchi/agency/issues/3533)) ([51cfa97](https://github.com/KinjiKawaguchi/agency/commit/51cfa97fec20b762584df2d6541ad0cfecc26542))
+
 ## [0.12.0](https://github.com/KinjiKawaguchi/agency/compare/v0.11.0...v0.12.0) (2026-12-07)
 
 
