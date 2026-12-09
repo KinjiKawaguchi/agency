@@ -376,9 +376,7 @@ mod tests {
                 team("quiet", [0.0, 0.0, 0.0, 0.0, 0.0, 12.0]),
             ],
         );
-        one.unavailable.push(TeamUnavailable {
-            team: Id::parse("far").unwrap(),
-            reason: "no \u{202e}numbers".into(),
+        one.unavailable.push(TeamUnavailable::new(Id::parse("far").unwrap(), "no \u{202e)numbers".into(),
         });
         let text = render("acme", &one, 25);
         assert!(text.contains("acme, 28 days"), "{text}");

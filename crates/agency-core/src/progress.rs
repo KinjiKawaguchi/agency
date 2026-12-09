@@ -658,10 +658,7 @@ mod sample_tests {
                 },
                 by_day: vec![],
             }],
-            unavailable: vec![TeamUnavailable {
-                team: Id::parse("docs").unwrap(),
-                reason: "its node does not serve effort".into(),
-            }],
+            unavailable: vec![TeamUnavailable::new(Id::parse("docs").unwrap(), "its node does not serve effort")],
         };
         let spends = BTreeMap::from([
             (Id::parse("app").unwrap(), Some(13.3)),

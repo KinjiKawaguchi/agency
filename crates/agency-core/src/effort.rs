@@ -8,16 +8,17 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::evaluation::{OWNER_READ_WAIT, PEER_READ_WAIT};
 use crate::node::Node;
 use crate::peer_about::note_not_found;
-use crate::peer_features::refusal_for_lacking;
+use crate::peer_features::coded_refusal_for_lacking;
 use crate::ports::{DeliveryError, PeerError};
 use crate::read_auth::{sign_team_read, verify_team_read_once};
 use crate::routes;
+use crate::unreached::Unreached;
 use crate::unseen;
 use crate::usage::check_days;
 use agency_proto::about::Capability;
 use agency_proto::effort::Effort;
-use agency_proto::evaluation::TeamUnavailable;
 use agency_proto::org::TeamPlace;
+use agency_proto::reason::ReasonCode;
 use agency_proto::usage::{TokenCounts, DEFAULT_USAGE_DAYS};
 use agency_proto::{Id, Role, Timestamp};
 
@@ -40,10 +41,7 @@ fn unavailable(
         until: period.last(),
         generated_at: generated_at(node),
         teams: vec![],
-        unavailable: vec![TeamUnavailable {
-            team: hosted.team.clone(),
-            reason: reason.to_owned(),
-        }],
+        unavailable: vec![Unreached::said(reason).of_team(hosted.team.clone())],
     }
 }
 
@@ -115,27 +113,31 @@ async fn remote_effort(
     org: &Id,
     place: &TeamPlace,
     days: u32,
-) -> std::result::Result<Effort, String> {
-    if let Some(reason) =
-        refusal_for_lacking(node, org, &place.node, Capability::Effort, "effort numbers")
+) -> std::result::Result<Effort, Unreached> {
+    if let Some(refusal) =
+        coded_refusal_for_lacking(node, org, &place.node, Capability::Effort, "effort numbers")
     {
-        return Err(reason);
+        return Err(refusal);
     }
     let path = routes::effort(org, &place.id, days);
-    let auth = sign_team_read(node, org, place, &path).map_err(|error| error.message)?;
+    let auth = sign_team_read(node, org, place, &path)
+        .map_err(|error| Unreached::said(error.message))?;
     let answer = node
         .peers()
         .get_effort(&place.node, &path, &auth)
         .await
-        .map_err(|error| match error {
-            PeerError::Status { status: 404, .. } => {
-                let _ = note_not_found(node, org, &place.node);
-                "the team's node does not give effort numbers".to_owned()
-            }
-            PeerError::Status { status: 403, .. } => {
-                "the team's node does not give effort numbers to this account".to_owned()
-            }
-            _ => "the team's node did not answer".to_owned(),
+        .map_err(|error| {
+            let reason = match error {
+                PeerError::Status { status: 404, .. } => {
+                    let _ = note_not_found(node, org, &place.node);
+                    "the team's node does not give effort numbers"
+                }
+                PeerError::Status { status: 403, .. } => {
+                    "the team's node does not give effort numbers to this account"
+                }
+                _ => "the team's node did not answer",
+            };
+            Unreached::coded(reason, error.code())
         })?;
     let named: Vec<&Id> = answer
         .teams
@@ -144,7 +146,10 @@ async fn remote_effort(
         .chain(answer.unavailable.iter().map(|team| &team.team))
         .collect();
     if answer.check(org, days).is_err() || named != [&place.id] {
-        return Err("the team's node sent an answer that is not what was asked for".to_owned());
+        return Err(Unreached::coded(
+            "the team's node sent an answer that is not what was asked for",
+            ReasonCode::BadAnswer,
+        ));
     }
     Ok(answer)
 }
@@ -187,10 +192,7 @@ pub async fn org_effort(node: &Node, org: &Id, days: Option<u32>) -> Result<Effo
                 answer.teams.extend(one.teams);
                 answer.unavailable.extend(one.unavailable);
             }
-            Err(reason) => answer.unavailable.push(TeamUnavailable {
-                team: place.id.clone(),
-                reason,
-            }),
+            Err(unreached) => answer.unavailable.push(unreached.of_team(place.id.clone())),
         }
     }
     Ok(answer)

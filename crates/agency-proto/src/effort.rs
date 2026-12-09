@@ -160,10 +160,7 @@ mod tests {
             .unwrap_err()
             .contains("ends before"));
         let mut twice = sample();
-        twice.unavailable.push(TeamUnavailable {
-            team: twice.teams[0].team.clone(),
-            reason: "x".into(),
-        });
+        twice.unavailable.push(TeamUnavailable::new(twice.teams[0].team.clone(), "x"));
         assert!(twice.check(&acme, 14).unwrap_err().contains("twice"));
         let mut long = sample();
         long.until = Date::parse("2030-01-01").unwrap();
