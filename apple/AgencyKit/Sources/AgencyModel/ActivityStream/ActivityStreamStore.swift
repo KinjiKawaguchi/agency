@@ -120,9 +120,12 @@ public final class ActivityStreamStore {
         feed.lastRoundAt = startedAt
         let isFirstRead = feed.isFirstRead
         feeds[name] = feed
-        let added = await readTeam(team)
+        let read = await readTeam(team)
         feeds[name]?.isReading = false
-        guard let added, feeds[name] != nil else { return }
+        // A team the account dropped while it was being read has no feed any more: what the read found is no one's.
+        guard let read, feeds[name] != nil else { return }
+        let added = read.added
+        record(read.outcome, of: name)
         let arrivedAt = now()
         keep(added)
         if !isFirstRead && !isAfterGap { arrivals += added.map { (tagged: $0, at: arrivedAt) } }
@@ -130,10 +133,34 @@ public final class ActivityStreamStore {
         publish(now: arrivedAt)
     }
 
-    /// The events a read of a team brought that were not kept yet, or `nil` when it was cancelled, which says nothing of the team.
-    private func readTeam(_ team: StreamTeam) async -> [TaggedActivity]? {
+    /// What a read of a team came to.
+    private enum Outcome {
+        case read
+        case unreported
+        case failed(isRefused: Bool)
+    }
+
+    private func record(_ outcome: Outcome, of name: String) {
+        switch outcome {
+        case .read:
+            failingKeys.remove(name)
+            unreportedKeys.remove(name)
+            readKeys.insert(name)
+        case .unreported:
+            unreportedKeys.insert(name)
+            failingKeys.remove(name)
+            readKeys.insert(name)
+        case .failed(let isRefused):
+            failingKeys.insert(name)
+            if isRefused { refusedKeys.insert(name) }
+        }
+    }
+
+    /// The events a read of a team brought that were not kept yet and what it came to, or `nil` when it was cancelled, which says nothing of the team.
+    private func readTeam(_ team: StreamTeam) async -> (added: [TaggedActivity], outcome: Outcome)? {
         let name = team.key
         var added: [TaggedActivity] = []
+        let outcome: Outcome
         do {
             for _ in 0..<Self.maxPages {
                 let from = feeds[name]?.cursor.map { $0.addingTimeInterval(-Self.overlap) } ?? now().addingTimeInterval(-options.firstWindow)
@@ -144,20 +171,15 @@ public final class ActivityStreamStore {
                 feeds[name]?.cursor = (activity.events.last?.at ?? activity.generatedAt).date
                 if !activity.isTruncated { break }
             }
-            failingKeys.remove(name)
-            unreportedKeys.remove(name)
-            readKeys.insert(name)
+            outcome = .read
         } catch where DeskStore.isCancelled(error) {
             return nil
         } catch NodeError.http(let status, _) where status == 404 {
-            unreportedKeys.insert(name)
-            failingKeys.remove(name)
-            readKeys.insert(name)
+            outcome = .unreported
         } catch {
-            failingKeys.insert(name)
-            if case NodeError.http(let status, _) = error, status == 403 { refusedKeys.insert(name) }
+            if case NodeError.http(let status, _) = error, status == 403 { outcome = .failed(isRefused: true) } else { outcome = .failed(isRefused: false) }
         }
-        return added
+        return (added, outcome)
     }
 
     /// One read, with the time it may take: when it does not answer in time it is cancelled and counts as a failure of the team.

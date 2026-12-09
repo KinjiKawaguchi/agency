@@ -305,6 +305,24 @@ struct ActivityStreamStoreTests {
         #expect(source.calls.filter { $0.key == "acme/site" }.count == 1)
     }
 
+    @Test("a team dropped while it is being read is not failing, refused or read afterwards: what the read came to is no one's")
+    func droppedWhileRead() async {
+        let source = FakeActivity()
+        let gate = Gate()
+        source.wait(site, gate)
+        source.fail(site, status: 403)
+        let store = make(source)
+        let round = Task { await store.refresh(teams: [acme, site]) }
+        await source.until { store.pending == ["acme/site"] && source.calls.contains { $0.key == "acme/site" } }
+        await store.refresh(teams: [acme])
+        await gate.open()
+        await round.value
+        #expect(store.failing.isEmpty && store.neverRead.isEmpty && store.unreported.isEmpty, "nothing is said of a team that is not followed")
+        await store.refresh(teams: [acme, site])
+        #expect(source.calls.filter { $0.key == "acme/site" }.count == 2, "its 403 was not kept: it is asked again as a team that was never refused")
+        #expect(store.failing.isEmpty && store.pending.isEmpty)
+    }
+
     @Test("a read that was cancelled says nothing of the team")
     func cancelled() async {
         let source = FakeActivity()
