@@ -1,10 +1,8 @@
 //! What the node answered to the two writes of talk, as the app acts on it. Each status has one meaning here, and no
 //! answer carries more than the node's own words: never a token, a key or a request's text.
-use crate::{Error, Result, printable_text};
+use crate::refusal::{code, reason};
+use crate::{Error, Result};
 use serde::Deserialize;
-
-/// The longest reason of a node that is kept, in characters.
-const MOST_REASON_CHARACTERS: usize = 300;
 
 /// The longest wait a node's `Retry-After` can ask for that is kept, in seconds: an hour, the age at which a message
 /// is no longer taken.
@@ -137,23 +135,6 @@ fn taken(status: u16, body: &[u8]) -> MessageAnswer {
         (200, "delivered") => MessageAnswer::Taken(MessageTaken::Delivered),
         _ => MessageAnswer::NotAnswering,
     }
-}
-
-/// The `code` of a node's refusal: what it names the cause of a 401 by, whatever words it gives with it.
-fn code(body: &[u8]) -> Option<String> {
-    let value: serde_json::Value = serde_json::from_slice(body).ok()?;
-    Some(value.get("code")?.as_str()?.to_owned())
-}
-
-/// The node's own words for a refusal, made printable and cut: its `error`, when the body has one.
-fn reason(body: &[u8]) -> Option<String> {
-    let value: serde_json::Value = serde_json::from_slice(body).ok()?;
-    let text = printable_text(value.get("error")?.as_str()?);
-    let text = text.trim();
-    if text.is_empty() {
-        return None;
-    }
-    Some(text.chars().take(MOST_REASON_CHARACTERS).collect())
 }
 
 /// A `Retry-After` of whole seconds, at most an hour. A date, or anything else, is no wait.

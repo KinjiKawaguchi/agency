@@ -28,6 +28,8 @@ pub enum ReadRoute {
         team: String,
         target: TalkWith,
     },
+    /// The account's devices.
+    Devices,
 }
 
 impl ReadRoute {
@@ -41,6 +43,7 @@ impl ReadRoute {
                 Ok(format!("/api/orgs/{org}/teams/{team}/view"))
             }
             Self::Conversations => Ok("/api/conversations".into()),
+            Self::Devices => Ok("/api/devices".into()),
             Self::Conversation { org, team, target } => {
                 path_id(org)?;
                 path_id(team)?;
@@ -70,7 +73,7 @@ pub struct ReadResponse {
     pub body: Vec<u8>,
 }
 
-/// The two writes of talk: a signed message to an agent, and the read mark of a conversation.
+/// The writes: a signed message to an agent, the read mark of a conversation, and a request to add a device.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum WriteRoute {
     /// Where a team takes the signed messages to its agents.
@@ -81,6 +84,8 @@ pub enum WriteRoute {
         team: String,
         target: TalkWith,
     },
+    /// A request that this device be added to the account.
+    DeviceRequest,
 }
 
 impl WriteRoute {
@@ -99,6 +104,7 @@ impl WriteRoute {
                     target.as_str()
                 ))
             }
+            Self::DeviceRequest => Ok("/api/devices/requests".into()),
         }
     }
 }
