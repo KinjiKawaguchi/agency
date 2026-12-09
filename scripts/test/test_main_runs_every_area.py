@@ -35,7 +35,7 @@ def triggers(document: dict) -> dict:
 
 
 # The areas that judge only the lines a pull request changes: a push to main has none, so main would run them to judge nothing.
-PULL_REQUEST_ONLY = {'mutation-python.yml'}
+PULL_REQUEST_ONLY = {'mutation-python.yml', 'mutation-client-protocol.yml'}
 
 
 def not_called(entry: dict, other: dict) -> set[str]:

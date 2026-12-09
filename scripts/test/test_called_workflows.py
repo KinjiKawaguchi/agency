@@ -12,7 +12,7 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 # The checks that chose their own paths before pr.yml picked them. A pull request runs them only through pr.yml now.
 CALLABLE = (
     'android-client.yml', 'android-inbox.yml', 'android-protocol.yml', 'desktop-prototype.yml', 'desktop-windows-installer.yml',
-    'mutation-rust.yml', 'mutation-python.yml', 'proto-kani.yml', 'tla-model.yml',
+    'mutation-rust.yml', 'mutation-python.yml', 'mutation-client-protocol.yml', 'proto-kani.yml', 'tla-model.yml',
 )
 
 
@@ -54,7 +54,7 @@ class CalledWorkflowsTest(unittest.TestCase):
 
     def test_a_mutation_check_cannot_be_run_by_hand(self) -> None:
         # It judges the lines a pull request changes against its base branch: a run by hand has neither.
-        for name in ('mutation-rust.yml', 'mutation-python.yml'):
+        for name in ('mutation-rust.yml', 'mutation-python.yml', 'mutation-client-protocol.yml'):
             with self.subTest(name):
                 self.assertNotIn('workflow_dispatch', triggers(load(name)))
 

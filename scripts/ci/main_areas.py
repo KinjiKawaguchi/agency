@@ -3,7 +3,7 @@
 main.yml calls one job for each area of pr.yml. An area of main that a merge train may have passed on the same tree has `needs: reuse` and the condition that leaves it
 out when `reuse` names it; every other one runs whatever a train passed. `main_reuse.py` reads the train run of pr.yml for the jobs of an area, so the map from an area of
 main to the jobs of pr.yml is needed too: the jobs `area-<area>` and `area-<area>-...` of pr.yml that call the same workflow. The models of main are two jobs of pr.yml
-(`area-proofs-tla` and `area-proofs-tla-rules`); `area-desktop-installer` calls the workflow of `desktop-words` too, and is no part of it, since its name is not `area-desktop-words...`.
+(`area-proofs-tla` and `area-proofs-tla-rules`); a job of pr.yml that calls the same workflow under another name is no part of the area.
 
 Read with the reader of `pr_areas.py` and as strict: a job of main.yml that is none of the two shapes, an area with no job of pr.yml, or a condition that names another area is an
 error naming the file and the line, never an area left out.
