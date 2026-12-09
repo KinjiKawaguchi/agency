@@ -66,22 +66,26 @@ fn of_team(node: &Node, org: &Id, team: &Id, member: &Id) -> crate::error::Resul
 
 /// The label of a team's agent at `talk_with` (`talk_target`, which only an agent has) as the org's signed definition
 /// gives it: the view maps `talk_with` to the participant, the participant is an agent of the org in the team's unit
-/// (`agent_parties` for a team here, `known_parties` of what its node named for one elsewhere), and the label is that
+/// (`join_agents` of the team's `people` here, of what its node named for one elsewhere), and the label is that
 /// agent's in the definition, made printable. Never the label of the view, which for a team on another node is that
 /// node's word. None when the definition gives none: the participant is no agent of the org, none was read, or the
 /// definition cannot be read.
 pub async fn agent_label(node: &Node, org: &Id, team: &Id, talk_with: &str) -> Option<String> {
     let definition = node.store().load_org(org).ok()??.body;
     let (people, parties) = match node.hosted(org, team) {
-        Some(hosted) => (
-            views::runtime_view(node, &hosted).await.ok()?.people,
-            views::agent_parties(&definition, &hosted),
-        ),
+        Some(hosted) => {
+            let people = views::runtime_view(node, &hosted).await.ok()?.people;
+            let entries = views::entries_of(&hosted);
+            let parties = views::join_agents(&definition, team, &people, &entries, &[]).parties;
+            (people, parties)
+        }
         None => {
             // A label only words a notice: a replica that cannot be read leaves the notice without one.
             let replica = node.store().load_replica(org, team).ok()??;
-            let parties = views::known_parties(&definition, team, &replica.agent_parties);
-            (replica.view?.people, parties)
+            let people = replica.view?.people;
+            let parties =
+                views::join_agents(&definition, team, &people, &replica.agent_parties, &[]).parties;
+            (people, parties)
         }
     };
     let name = people

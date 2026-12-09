@@ -204,16 +204,23 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         };
         let viewer = viewer_name(&hosted, &person.id);
         let mine = mine(&view, &reader);
+        let person_parties =
+            crate::views::unshared_persons(crate::views::person_parties(&doc.body, &hosted));
+        let join = crate::views::join_agents(
+            &doc.body,
+            &place.id,
+            &view.people,
+            &crate::views::entries_of(&hosted),
+            &person_parties,
+        );
         return Ok(TeamSnapshot {
             relayed_for: relayed_for(&doc.body, &hosted, &view, &mine),
             mine,
             waiting_on_viewer: waiting_on_viewer(&view, viewer.as_deref()),
-            agent_parties: crate::views::unshared(crate::views::agent_parties(&doc.body, &hosted)),
-            person_parties: crate::views::unshared_persons(crate::views::person_parties(
-                &doc.body, &hosted,
-            )),
+            agent_parties: join.parties_with_absent(),
+            person_parties,
             rule_requests: rule_request_ids(node, org, &place.id),
-            view,
+            view: crate::views::with_absent(view, join.absent),
             viewer,
             source: SnapshotSource::Local,
         });
@@ -259,24 +266,31 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         error,
         error_code,
     };
+    let person_parties = crate::views::unshared_persons(crate::views::known_person_parties(
+        &doc.body,
+        team,
+        &person_parties,
+    ));
+    let join = crate::views::join_agents(
+        &doc.body,
+        team,
+        &view.people,
+        &agent_parties,
+        &person_parties,
+    );
+    let relayed_for = remote_relayed_for(&doc.body, &answers_for, &node.account(), &view, &mine);
+    let waiting_on_viewer = waiting_on_viewer(&view, viewer.as_deref());
     Ok(TeamSnapshot {
-        relayed_for: remote_relayed_for(&doc.body, &answers_for, &node.account(), &view, &mine),
-        waiting_on_viewer: waiting_on_viewer(&view, viewer.as_deref()),
-        // Never on the team node's word: only the parties this node's definition places in the team's unit.
-        agent_parties: crate::views::unshared(crate::views::known_parties(
-            &doc.body,
-            team,
-            &agent_parties,
-        )),
-        person_parties: crate::views::unshared_persons(crate::views::known_person_parties(
-            &doc.body,
-            team,
-            &person_parties,
-        )),
+        relayed_for,
+        waiting_on_viewer,
+        // Never on the team node's word: only the parties this node's definition places in the team's reach, joined
+        // by this node's own reading of the participants.
+        agent_parties: join.parties_with_absent(),
+        person_parties,
         // Never from the team's node: a replica has no place for it, so a node's rule requests never cross nodes.
         rule_requests: Vec::new(),
         mine,
-        view,
+        view: crate::views::with_absent(view, join.absent),
         viewer,
         source,
     })

@@ -136,14 +136,22 @@ pub async fn hosted_view(
         true => hosted.talk_custody(definition).unwrap_or_default(),
         false => vec![],
     };
-    let agent_parties = definition.map_or_else(Vec::new, |definition| {
-        super::parties::agent_parties(definition, &hosted)
-    });
     // A guest answerer's view is cut to what it answers: who the org's people are is not part of it.
     let person_parties = match (reader.role, definition) {
         (Role::Member, Some(definition)) => super::parties::person_parties(definition, &hosted),
         _ => vec![],
     };
+    // The join of the participants this answer carries; the reader joins them again by its own definition.
+    let agent_parties = definition.map_or_else(Vec::new, |definition| {
+        super::parties::join_agents(
+            definition,
+            &hosted.team,
+            &view.people,
+            &super::parties::entries_of(&hosted),
+            &person_parties,
+        )
+        .parties
+    });
     Ok(FederatedView {
         view,
         viewer: viewer_name(&hosted, &reader.id),
