@@ -1,4 +1,4 @@
-"""mutation-nightly.yml judges the lines `main` changed within the night's budget, and mutation-nightly-start.yml starts it (agency#3083)."""
+"""mutation-nightly.yml judges the lines `main` changed within the night's budget, and starts itself by its own schedule (agency#3083)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 NIGHTLY = yaml.safe_load((ROOT / '.github' / 'workflows' / 'mutation-nightly.yml').read_text())
-START = yaml.safe_load((ROOT / '.github' / 'workflows' / 'mutation-nightly-start.yml').read_text())
 JOBS = NIGHTLY['jobs']
 # A hosted job ends at six hours: the longest a shard may be allowed. A run takes at most this many minutes, the plan, the shards, the web mutants and the report one after the other.
 HOSTED_MOST_MINUTES = 360
@@ -31,27 +30,15 @@ def step_named(job: dict, fragment: str) -> dict:
     return next(step for step in job['steps'] if fragment in step.get('name', ''))
 
 
-class TheStart(unittest.TestCase):
-    def test_it_is_started_by_dispatch_only_since_a_timer_on_the_build_machine_keeps_the_time(self) -> None:
-        self.assertEqual(set(triggers(START)), {'workflow_dispatch'})
-
-    def test_it_starts_the_nightly_workflow_on_main_from_a_hosted_runner_that_may_start_workflows_only(self) -> None:
-        job = START['jobs']['start']
-        self.assertEqual(job['runs-on'], 'ubuntu-latest')
-        self.assertEqual(job['permissions'], {'actions': 'write'})
-        self.assertEqual(job['if'], "github.ref == 'refs/heads/main'")
-        self.assertEqual(step_named(job, 'Start')['run'], 'gh workflow run mutation-nightly.yml --repo "${REPO}" --ref main')
-
-    def test_the_workflow_it_starts_exists(self) -> None:
-        self.assertTrue((ROOT / '.github' / 'workflows' / 'mutation-nightly.yml').is_file())
-
-    def test_two_starts_do_not_cancel_each_other(self) -> None:
-        self.assertEqual(START['concurrency'], {'group': 'mutation-nightly-start', 'cancel-in-progress': False})
-
-
 class TheRun(unittest.TestCase):
-    def test_it_is_started_by_hand_or_by_the_start_and_by_no_schedule_of_its_own(self) -> None:
-        self.assertEqual(set(triggers(NIGHTLY)), {'workflow_dispatch'})
+    def test_it_is_started_by_its_own_schedule_at_three_in_the_morning_in_japan_or_by_hand(self) -> None:
+        self.assertEqual(set(triggers(NIGHTLY)), {'schedule', 'workflow_dispatch'})
+        self.assertEqual(triggers(NIGHTLY)['schedule'], [{'cron': '0 18 * * *'}], '18:00 UTC is 03:00 JST')
+
+    def test_no_workflow_starts_it_by_a_dispatch_of_its_own_any_more(self) -> None:
+        self.assertFalse((ROOT / '.github' / 'workflows' / 'mutation-nightly-start.yml').exists())
+        for path in (ROOT / '.github' / 'workflows').glob('*.y*ml'):
+            self.assertNotIn('gh workflow run mutation-nightly', path.read_text(), path.name)
 
     def test_the_budget_defaults_to_six_hundred_mutants_and_is_the_input_of_the_run_by_hand(self) -> None:
         self.assertEqual(triggers(NIGHTLY)['workflow_dispatch']['inputs']['budget']['default'], '600')
@@ -125,11 +112,10 @@ class TheRun(unittest.TestCase):
                     self.assertTrue((ROOT / script).is_file(), script)
 
     def test_no_script_of_a_step_has_an_expression_in_its_text_and_takes_values_from_its_environment(self) -> None:
-        for workflow in (NIGHTLY, START):
-            for name, job in workflow['jobs'].items():
-                for step in job.get('steps', []):
-                    with self.subTest(job=name, step=step.get('name')):
-                        self.assertNotIn('${{', step.get('run', ''), 'a value goes in through env: and is read as a shell variable')
+        for name, job in NIGHTLY['jobs'].items():
+            for step in job.get('steps', []):
+                with self.subTest(job=name, step=step.get('name')):
+                    self.assertNotIn('${{', step.get('run', ''), 'a value goes in through env: and is read as a shell variable')
 
     def test_the_report_keeps_the_head_the_plan_judged(self) -> None:
         step = next(step for step in JOBS['report']['steps'] if step.get('name') == 'The files left for the next night')

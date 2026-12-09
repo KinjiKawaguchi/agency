@@ -2,6 +2,7 @@ name: main-full-start
 
 # Starts a full run of main.yml once a day (20:00 UTC): every area runs, whatever a merge train passed before, so that the caches that only a run of main saves are saved and a test
 # that depends on time is found on main. The run is started the way a person would start it by hand, with `night` set so that a red area opens an issue (agency#3425).
+# GitHub may start a scheduled run hours late, or drop one: a night's run can wait, and the next one saves what a missed one did not.
 
 on:
   schedule:
