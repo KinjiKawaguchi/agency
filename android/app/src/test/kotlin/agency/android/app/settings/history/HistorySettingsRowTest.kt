@@ -63,6 +63,29 @@ class HistorySettingsRowTest {
         assertEquals(1, retried)
     }
 
+    @Test fun aSignInEndSaidByALaterPageReachesTheStateAndAnEndedStateOffersNoMoreToRead() {
+        var ended = 0
+        val more = HistoryPage("acme", listOf(entry), true)
+        val failing = OrgHistorySource { _, _ -> HistoryRead.Failed(agency.android.client.node.Failure.NOT_ADMITTED) }
+        val state = HistoryState(Reading.Complete(listOf(more)), mapOf("acme" to "Acme"), failing, end = { ended++ }) { retried++ }
+        val row = historySettingsRow(state, words)!!
+        compose.setContent { InboxTheme { SettingsScreen(listOf(SettingsSection(SettingsGroup.ORG, listOf(row))), words, true) } }
+        compose.onNodeWithText("History").performClick()
+        compose.onNodeWithTag("history-more").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, ended)
+    }
+
+    @Test fun anEndedStateDrawsNoButtonToReadLaterVersions() {
+        val more = HistoryPage("acme", listOf(entry), true)
+        val state = HistoryState(Reading.Complete(listOf(more)), mapOf("acme" to "Acme"), source, isEnded = true) { retried++ }
+        val row = historySettingsRow(state, words)!!
+        compose.setContent { InboxTheme { SettingsScreen(listOf(SettingsSection(SettingsGroup.ORG, listOf(row))), words, true) } }
+        compose.onNodeWithText("History").performClick()
+        compose.onNodeWithText("Version 1").assertExists()
+        compose.onNodeWithTag("history-more").assertDoesNotExist()
+    }
+
     @Test fun aPartialReadShowsTheOrgsThatWereReadAndSaysTheRestCouldNotBe() {
         val part = row(Reading.Partial(listOf(page("acme")), listOf(Missing("globex", MissingState.Unreadable, "TRANSPORT"))))!!
         compose.setContent { InboxTheme { SettingsScreen(listOf(SettingsSection(SettingsGroup.ORG, listOf(part))), words, true) } }
