@@ -11,13 +11,20 @@ fn at(text: &str, needle: &str) -> usize {
         .unwrap_or_else(|| panic!("the source has `{needle}`"))
 }
 
-/// The text of the function `name` of `CngKey`, from its signature to the closing brace at the function's indent.
-fn function(name: &str) -> &'static str {
-    let start = at(KEY, &format!("fn {name}("));
-    let length = KEY[start..]
+/// The text of the function `name` of `CngKey` in `source`, from its signature to the closing brace at the function's
+/// indent. A source checked out on Windows may end each line with `\r\n`; the text returned ends them with `\n` either
+/// way.
+fn function_of(source: &str, name: &str) -> String {
+    let source = source.replace("\r\n", "\n");
+    let start = at(&source, &format!("fn {name}("));
+    let length = source[start..]
         .find("\n    }\n")
         .unwrap_or_else(|| panic!("{name} ends"));
-    &KEY[start..start + length]
+    source[start..start + length].to_owned()
+}
+
+fn function(name: &str) -> String {
+    function_of(KEY, name)
 }
 
 #[test]
@@ -76,4 +83,13 @@ fn a_raw_key_of_the_store_is_no_provider() {
         .join("\n");
     assert!(code.contains("impl RawKey for CngKey"));
     assert!(!code.contains("Provider for CngKey"));
+}
+
+#[test]
+fn a_source_checked_out_with_crlf_line_endings_reads_as_the_same_function() {
+    let lf = KEY.replace("\r\n", "\n");
+    let crlf = lf.replace('\n', "\r\n");
+    for name in ["create", "make_new"] {
+        assert_eq!(function_of(&crlf, name), function_of(&lf, name), "{name}");
+    }
 }
