@@ -41,8 +41,9 @@ jobs:
         with:
           save: 'false'
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
           restore-keys: |
+            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       # The wrapper (149 MB) is one cache of its own, shared by every Gradle job: it is the same file in each of them, and inside the cache of each job it was a copy of it
       # in the repository's 10 GB. The key names the properties file of the job's project, and the files of the projects are the same.

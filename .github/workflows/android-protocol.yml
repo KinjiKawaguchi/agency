@@ -51,13 +51,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # The key starts with the generation, as the one of android-inbox.yml says: the run of main that saves does not restore the entry of another Gradle or plugin version by prefix (agency#3927).
       - name: Cache protocol dependencies
         uses: ./.github/actions/cache-on-main
         with:
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          key: android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/protocol-probe/**/*.gradle.kts', 'android/protocol-probe/gradle.properties', 'android/protocol-probe/gradle/wrapper/gradle-wrapper.properties') }}
+          key: android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/protocol-probe/gradle/wrapper/gradle-wrapper.properties', 'android/protocol-probe/build.gradle.kts') }}-${{ hashFiles('android/protocol-probe/**/*.gradle.kts', 'android/protocol-probe/gradle.properties', 'android/protocol-probe/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-
+            android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/protocol-probe/gradle/wrapper/gradle-wrapper.properties', 'android/protocol-probe/build.gradle.kts') }}-
+            ${{ github.ref != 'refs/heads/main' && format('android-protocol-gradle-{0}-{1}-', runner.os, runner.arch) || '' }}
       # One cache of the wrapper for every Gradle job (the one in android-client.yml says why).
       - name: Cache the Gradle wrapper
         uses: ./.github/actions/cache-on-main
