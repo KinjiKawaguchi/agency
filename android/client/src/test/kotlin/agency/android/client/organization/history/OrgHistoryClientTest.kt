@@ -57,7 +57,7 @@ class OrgHistoryClientTest {
 
     @Test fun aKeptVersionHasItsTimeItsSignatureAndItsChangesAndNothingTheNodeLeftOutIsInvented() {
         val read = entries(page(kept(1, extra = ""","signedBy":"root key ab12","follows":true,"comparedWith":null,"unit":"u1","agent":"a1","note":"hello""""),
-            kept(2, "invalid", ""","signedBy":"root key cd34","follows":false"""), kept(3, "notChecked", changes = "")))
+            kept(2, "invalid", ""","signedBy":"root key cd34","unit":"u2","agent":"a2","follows":false"""), kept(3, "notChecked", changes = "")))
         assertEquals(listOf(1L, 2L, 3L), read.map { it.version })
         assertEquals(SignatureCheck.VALID, read[0].signature)
         assertEquals("root key ab12", read[0].signedBy)
@@ -66,11 +66,13 @@ class OrgHistoryClientTest {
         assertEquals(listOf("add member carol"), read[0].changes)
         assertEquals(SignatureCheck.INVALID, read[1].signature)
         assertEquals("a key is given only beside a valid signature", null, read[1].signedBy)
+        assertEquals("the unit and the agent are given only beside a valid signature", listOf(null, null), listOf(read[1].unit, read[1].agent))
         assertEquals(false, read[1].follows)
         assertEquals(SignatureCheck.NOT_CHECKED, read[2].signature)
         assertEquals(emptyList<String>(), read[2].changes)
         assertNull("an absent flag is not known, never follows", read[2].follows)
-        listOf("u1", "a1", "hello").forEach { assertFalse("$it is not kept", read.toString().contains(it)) }
+        assertEquals(listOf("u1", "a1"), listOf(read[0].unit, read[0].agent))
+        listOf("hello", "u2", "a2").forEach { assertFalse("$it is not kept", read.toString().contains(it)) }
     }
 
     @Test fun aValidSignatureWithoutTheKeyThatSignedItRefusesThePage() {
@@ -82,12 +84,48 @@ class OrgHistoryClientTest {
         assertTrue(Fixture().ask(page("""{"version":1,"isKept":true,"at":"$day","signature":"notChecked","changes":[]}""")) is HistoryRead.Ready)
     }
 
+    /** The signer lines as the node writes them (crates/agency-core/src/audit.rs): the root's key, the recovery key, a person's unit key, an agent's unit key with the note it wrote. */
+    private val rootLine = "root key 3f9c-a1b2"
+    private val recoveryLine = "recovery key 9a9a-1111"
+    private val unitLine = "alice, with key 77d0-e4c5 of unit dev, marked by the root's node"
+    private val agentLine = "agent scout, with key 3f9c-a1b2 of unit dev, marked by the root's node, asked as \\\"staffing\\\""
+
+    @Test fun eachKindOfSignerKeepsTheNodesLineAndTheUnitAndTheAgentItNamesAndTheRootsNameNeither() {
+        val read = entries(page(
+            kept(1, extra = ""","signedBy":"$rootLine""""),
+            kept(2, extra = ""","signedBy":"$unitLine","unit":"dev""""),
+            kept(3, extra = ""","signedBy":"$agentLine","unit":"dev","agent":"scout","note":"staffing""""),
+            kept(4, extra = ""","signedBy":"$recoveryLine"""")))
+        val asked = "asked as \"staffing\""
+        assertEquals(listOf(rootLine, unitLine, "agent scout, with key 3f9c-a1b2 of unit dev, marked by the root's node, $asked", recoveryLine), read.map { it.signedBy })
+        assertEquals("a root's version names no unit and no agent", listOf(null, null), listOf(read[0].unit, read[0].agent))
+        assertEquals("a unit's key names the unit and no agent", listOf("dev", null), listOf(read[1].unit, read[1].agent))
+        assertEquals("an agent's key names the unit and the agent", listOf("dev", "scout"), listOf(read[2].unit, read[2].agent))
+        assertEquals("the recovery key names neither", listOf(null, null), listOf(read[3].unit, read[3].agent))
+        assertFalse("the agent's note is not kept as a field of its own", read.any { it.toString().contains("note=") })
+    }
+
+    @Test fun aSignerALineOrAUnitOrAnAgentThatIsGivenEmptyOrNotTextRefusesThePageWhateverTheSignatureIs() {
+        for (field in listOf("signedBy", "unit", "agent")) for (bad in listOf("\"\"", "7", "true", "[]", "{}")) for (signature in listOf("valid", "invalid", "notChecked")) {
+            val extra = if (signature == "valid" && field != "signedBy") ""","signedBy":"$rootLine","$field":$bad""" else ""","$field":$bad"""
+            assertTrue("$field $bad beside $signature", refused(page(kept(1, signature, extra = extra))))
+        }
+        assertTrue("a blank text once made printable is not a signer", refused(page(kept(1, extra = ""","signedBy":"$rootLine","unit":"   """"))))
+        assertTrue("an absent and a null field are not given", Fixture().ask(page(kept(1, extra = ""","signedBy":"$rootLine","unit":null,"agent":null"""))) is HistoryRead.Ready)
+    }
+
+    @Test fun theUnitAndTheAgentAreMadePrintableAndCutLikeTheLine() {
+        val read = entries(page(kept(1, extra = ""","signedBy":"$agentLine","unit":"de\u202Ex","agent":"${"a".repeat(500)}"""")))
+        assertEquals("de?x", read[0].unit)
+        assertEquals(200, read[0].agent!!.length)
+    }
+
     @Test fun aVersionTheNodeDoesNotKeepIsListedAsAGapWithNothingOfAKeptOne() {
         val read = entries(page(kept(1), unkept(2), kept(3, extra = ""","comparedWith":1""")))
         assertEquals(listOf(true, false, true), read.map { it.isKept })
         assertNull(read[1].at); assertNull(read[1].signature); assertNull(read[1].signedBy); assertNull(read[1].follows)
         assertEquals(1L, read[2].comparedWith)
-        listOf(""","at":"$day"""", ""","signature":"valid"""", ""","signedBy":"root key x"""", ""","follows":true""", ""","comparedWith":1""").forEach { extra ->
+        listOf(""","at":"$day"""", ""","signature":"valid"""", ""","signedBy":"root key x"""", ""","unit":"dev"""", ""","agent":"scout"""", ""","follows":true""", ""","comparedWith":1""").forEach { extra ->
             assertTrue("an unkept version with $extra", refused(page(unkept(1, extra = extra))))
         }
         assertTrue(refused(page(unkept(1, changes = "\"add member carol\""))))
