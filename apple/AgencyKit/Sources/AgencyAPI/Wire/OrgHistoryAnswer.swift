@@ -48,6 +48,32 @@ public struct HistoryEntry: Decodable, Equatable, Sendable, Identifiable {
 
     public var id: Int { version }
 
+    private enum Keys: String, CodingKey { case version, at, signature, signedBy, unit, agent, follows, comparedWith, changes, isKept }
+
+    /// The signer, the unit and the agent are text when the node gives them: one it gives empty is not a signer, and the whole answer is refused, as the web's is, so that no line
+    /// says whose key signed a version with nothing after it.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: Keys.self)
+        version = try container.decode(Int.self, forKey: .version)
+        at = try container.decodeIfPresent(String.self, forKey: .at)
+        signature = try container.decodeIfPresent(Signature.self, forKey: .signature)
+        _signedBy = try Self.named(container, .signedBy)
+        _unit = try Self.named(container, .unit)
+        _agent = try Self.named(container, .agent)
+        follows = try container.decodeIfPresent(Bool.self, forKey: .follows)
+        comparedWith = try container.decodeIfPresent(Int.self, forKey: .comparedWith)
+        _changes = try container.decode(ShownList.self, forKey: .changes)
+        isKept = try container.decode(Bool.self, forKey: .isKept)
+    }
+
+    private static func named(_ container: KeyedDecodingContainer<Keys>, _ key: Keys) throws -> ShownIfPresent {
+        let field = try container.decode(ShownIfPresent.self, forKey: key)
+        guard field.wrappedValue != "" else {
+            throw DecodingError.dataCorruptedError(forKey: key, in: container, debugDescription: "empty")
+        }
+        return field
+    }
+
     public init(version: Int, at: String? = nil, signature: Signature? = nil, signedBy: String? = nil, unit: String? = nil, agent: String? = nil, follows: Bool? = nil, comparedWith: Int? = nil, changes: [String] = [], isKept: Bool = true) {
         self.version = version
         self.at = at

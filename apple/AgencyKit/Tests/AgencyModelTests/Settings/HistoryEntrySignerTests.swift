@@ -39,6 +39,15 @@ struct HistoryEntrySignerTests {
         #expect(HistoryEntry(version: 2, signature: .valid).validSigner == nil)
     }
 
+    @Test("a signer, a unit or an agent the node gives empty refuses the whole answer, as the web's does, and one that is a hidden character alone is not empty")
+    func emptyName() throws {
+        for field in ["signedBy", "unit", "agent"] {
+            #expect(throws: DecodingError.self, "\(field)") { try answer(entry(signature: "valid", extra: #","\#(field)":"""#)) }
+            #expect(throws: DecodingError.self, "\(field) with another entry") { try answer(entry(signature: "valid") + "," + entry(signature: "valid", extra: #","\#(field)":"""#)) }
+        }
+        #expect(try answer(entry(signature: "valid", extra: #","signedBy":"\#u{202E}""#)).entries[0].signedBy == "?", "a line of one hidden character is drawn as ?, not left out")
+    }
+
     @Test("a signature word the app does not know refuses the whole answer, and is never read as a valid one")
     func unknownWord() {
         for word in ["trusted", "Valid", "", "unknown"] {
