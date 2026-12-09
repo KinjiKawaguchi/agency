@@ -318,3 +318,21 @@ the panels read again just before sending and by the node's list; a save sends t
 just before sending still has all of that as the sheet was opened on it. A write is one at a time, and a write whose answer did not come (a cut connection, a timeout, an admission that
 changed while it was out, a 5xx, a DELETE answered by anything but 204) is said to be not known, never failed and never done, and the panels are read again at once. A failure says the
 screen's sentence and then, in the web's words, what the node answered; the node's reason is quoted with its quotation marks taken out and cut at 200 characters.
+
+## Rules to keep and the mark in the tree
+
+The 目標 tab, under the unit's targets, has 「守る決まり」: the rules of the unit's plugin panels (the nearest attachment first, each plugin's rules as it lists them), each with its label,
+its plugin, where the plugin is attached when that is above the unit, the figures the node gave (「いま」 for the measure, 「上限」 for the limit, and that there is no limit for a rule that is
+off), where it stands as the node says (kept, not kept, no limit set, not read: a word this client does not know is not read, never kept), and for a broken rule the first names that break it
+with how many there are in all. The page reads the same panels as the 状態 tab (when either tab is shown, every 30 seconds, never in the background); nothing is drawn while they are asked, for a
+viewer who has none or when the read failed. A figure is the node's decimal text in its unit and is never turned into another number, except that a span of 60 seconds or more is written in the unit
+that reads best. A rule whose figures are not decimals, or whose names are more than ten or more than the count says, makes its panel one that cannot be read; the names are printable. A rule that is
+not kept has a thin amber rule at its left and its word, so that it is not told by colour alone. What a save of a plugin's attachment sends back is the panel's `limits` (the owner's own caps) and never a
+rule's `limit` (the one in force, a plugin's default included).
+
+The org tree has an amber 「!」 beside a unit that has a rule that is not kept when the node says to mark it: `GET /api/orgs/{org}/plugins` (`UnitPageReads.marks`, through the admission, the owner's
+alone), whose `marked` is the one thing that marks a unit: a count of broken rules marks nothing, and any word of `marked` but `true` is not a mark. The tree reads each org when it is shown and every 30
+seconds while it is (never in the background). Marks are kept for the org they were read for, so the same unit id in another org is another unit; a later failure, refusal or end of the sign-in clears the
+marks (an old 「!」 is never left as the current state); a refusal (403, 404) stops that org only and the end of the sign-in stops every org for good; an answer with more than 100 attachments is not an
+answer and none of it marks a unit; and what is read under a source that was replaced is never shown. Nothing opens from the mark.
+
