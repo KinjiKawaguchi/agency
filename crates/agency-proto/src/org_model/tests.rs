@@ -297,13 +297,14 @@ fn a_person_s_team_is_the_nearest_unit_at_or_above_theirs_that_has_one() {
 }
 
 #[test]
-fn an_agent_s_team_is_its_own_unit_only_and_a_node_account_has_none() {
+fn an_agent_s_team_is_the_nearest_unit_at_or_above_its_own_that_has_one_and_a_node_account_has_none(
+) {
     let org = staffed();
     assert_eq!(org.team_of(&id("helper")), Some(id("app")));
     assert_eq!(
         org.team_of(&id("planner")),
         None,
-        "an agent in a department is in no team"
+        "an agent in a department above teams is in no team"
     );
     assert_eq!(
         org.team_of(&id("erin")),
@@ -315,4 +316,59 @@ fn an_agent_s_team_is_its_own_unit_only_and_a_node_account_has_none() {
         None,
         "an org written with departments has people in departments only"
     );
+}
+
+#[test]
+fn an_agent_in_a_unit_under_a_team_is_in_that_team_and_never_in_one_above_a_team_of_its_own() {
+    use crate::org_units::{Agent, OrgUnit};
+    let mut org = staffed();
+    // app > app-ios > app-ios-ui (no teams below app); web is a team with web-sdk, which has a team of its own, below it.
+    org.units_mut().extend([
+        OrgUnit::new(id("app-ios"), "App iOS").with_parent(Some(id("app"))),
+        OrgUnit::new(id("app-ios-ui"), "App iOS UI").with_parent(Some(id("app-ios"))),
+        OrgUnit::new(id("web-sdk"), "Web SDK")
+            .with_parent(Some(id("web")))
+            .with_team("https://sdk.example.com"),
+        OrgUnit::new(id("web-sdk-docs"), "Web SDK docs").with_parent(Some(id("web-sdk"))),
+    ]);
+    let agents = org.agents().to_vec();
+    let org = org.with_agents(
+        agents
+            .into_iter()
+            .chain([
+                Agent::new(id("ios-bot"), "iOS bot", Some(id("app-ios"))),
+                Agent::new(id("ui-bot"), "UI bot", Some(id("app-ios-ui"))),
+                Agent::new(id("sdk-bot"), "SDK bot", Some(id("web-sdk"))),
+                Agent::new(id("docs-bot"), "Docs bot", Some(id("web-sdk-docs"))),
+                Agent::new(id("lost-bot"), "Lost bot", Some(id("no-such-unit"))),
+                Agent::new(id("loose-bot"), "Loose bot", None),
+            ])
+            .collect(),
+    );
+    assert_eq!(
+        org.team_of(&id("ios-bot")),
+        Some(id("app")),
+        "one level under a team"
+    );
+    assert_eq!(
+        org.team_of(&id("ui-bot")),
+        Some(id("app")),
+        "two levels under a team"
+    );
+    assert_eq!(
+        org.team_of(&id("sdk-bot")),
+        Some(id("web-sdk")),
+        "its own team's unit"
+    );
+    assert_eq!(
+        org.team_of(&id("docs-bot")),
+        Some(id("web-sdk")),
+        "under the sub-unit that has its own team, not under web above it"
+    );
+    assert_eq!(
+        org.team_of(&id("lost-bot")),
+        None,
+        "a unit the definition does not hold"
+    );
+    assert_eq!(org.team_of(&id("loose-bot")), None, "no unit");
 }

@@ -29,7 +29,7 @@ pub struct Replica {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub takes_custody: Vec<agency_proto::Custody>,
     /// The team's participants that are agents of the org, as the team's node named them; read through
-    /// `known_parties`, which keeps only those this node's definition lists.
+    /// `join_agents`, which keeps only those this node's definition puts in the team's reach.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agent_parties: Vec<agency_proto::view::AgentParty>,
     /// The team's participants that are people of the org, as the team's node named them; read through
