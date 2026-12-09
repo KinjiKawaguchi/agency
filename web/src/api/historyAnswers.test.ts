@@ -28,6 +28,13 @@ describe('reading the history answer', () => {
     expect(readHistory({ entries: [entry] }).entries[0]).not.toHaveProperty('agent')
   })
 
+  it('reads a valid signature with its signer, and an invalid or unchecked one with none: the node gives the signer for a valid signature only', () => {
+    expect(readHistory({ entries: [entry] }).entries[0]).toMatchObject({ signature: 'valid', signedBy: 'root key 3f9c' })
+    const { signedBy: _none, ...unsigned } = entry
+    const read = readHistory({ entries: [{ ...unsigned, signature: 'invalid' }, { ...unsigned, version: 2, signature: 'notChecked' }, { version: 3, changes: [], isKept: false }] })
+    expect(read.entries.map((one) => [one.signature, one.signedBy])).toEqual([['invalid', undefined], ['notChecked', undefined], [undefined, undefined]])
+  })
+
   it.each([
     ['no entries', {}],
     ['entries that are not a list', { entries: 'none' }],
@@ -41,6 +48,8 @@ describe('reading the history answer', () => {
     ['a follows flag that is not one', { entries: [{ ...entry, follows: 'yes' }] }],
     ['a compared version that is not one', { entries: [{ ...entry, comparedWith: 0 }] }],
     ['a time that is empty', { entries: [{ ...entry, at: '' }] }],
+    ['a valid signature with no signer', { entries: [{ ...entry, signedBy: undefined }] }],
+    ['a valid signature with a signer that is null', { entries: [{ ...entry, signedBy: null }] }],
     ['a signing unit that is empty', { entries: [{ ...entry, unit: '' }] }],
     ['a signing agent that is not text', { entries: [{ ...entry, agent: 7 }] }],
     ['a `more` that is not a flag', { entries: [], more: 'yes' }],
