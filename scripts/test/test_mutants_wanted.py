@@ -18,7 +18,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
 # The jobs that run on the runners of the mutation jobs and do the work of a mutation run.
-JOBS = (('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client-protocol'))
+JOBS = (('mutation-rust.yml', 'mutation-rust'), ('mutation-client-protocol.yml', 'mutation-client-protocol'))
 HEAD = 'a' * 40
 MOVED = 'b' * 40
 

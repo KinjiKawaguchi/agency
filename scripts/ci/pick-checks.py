@@ -24,7 +24,7 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'proofs-rules', 'kani', 'macos', 'apple-build', 'mutation-python', 'mutation-kotlin', 'apple-mutants')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'proofs-rules', 'kani', 'macos', 'apple-build', 'mutation-python', 'mutation-kotlin', 'apple-mutants', 'mutation-client-protocol')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
@@ -36,6 +36,9 @@ IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 ALSO_RULES = (
     (('scripts/ci/*.py', 'scripts/ci/check-clean-tree.sh'), ('mutation-python',),
      'a Python script of the checks, or the step that looks at the tree the mutants left: the mutants of the changed Python lines run (advisory)'),
+    # The scripts the protocol crate's mutants run (mutation-client-protocol.yml): a rule above gave each its own areas.
+    (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants_unjudged.py', 'scripts/ci/mutants_open.py', 'scripts/ci/rust-items/**'), ('mutation-client-protocol',),
+     "a script the protocol crate's mutants run: they run (a survivor stops the merge)"),
     # The crates of the desktop with Kani harnesses (kani-groups.json, which test_kani_groups.py holds to this rule) and the desktop's dependencies.
     (('desktop/crates/desktop-decide/**', 'desktop/Cargo.toml', 'desktop/Cargo.lock'), ('kani',),
      'a desktop crate with Kani harnesses, or its dependencies: its proofs run'),
@@ -141,6 +144,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/desktop-words.yml',), ('desktop-words', 'workflows', 'repo'), "the desktop's word check workflow: it runs, and is linted"),
     (('.github/workflows/desktop-mutants.yml',), ('desktop-mutants', 'workflows', 'repo'), "the desktop's mutants workflow: it runs, and is linted"),
     (('.github/workflows/mutation-rust.yml',), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
+    (('.github/workflows/mutation-client-protocol.yml',), ('mutation-client-protocol', 'workflows', 'repo'), "the protocol crate's mutants' workflow: it runs, and is linted"),
     (('.github/workflows/mutation-python.yml',), ('mutation-python', 'workflows', 'repo'), "the Python mutants' workflow: it runs, and is linted"),
     (('.github/workflows/mutation-kotlin.yml',), ('mutation-kotlin', 'workflows', 'repo'), "the Kotlin mutants' workflow: it runs, and is linted"),
     (('.github/workflows/proto-kani.yml',), ('kani', 'workflows', 'repo'), "the Kani proofs' workflow: it runs, and is linted"),
@@ -179,10 +183,10 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.
-    (('crates/agency-client-protocol/Cargo.toml',), ('rust', 'mutation', 'repo', 'android-protocol') + CLIENTS, 'the protocol; a test of the mutation workflow names this manifest'),
+    (('crates/agency-client-protocol/Cargo.toml',), ('rust', 'mutation', 'mutation-client-protocol', 'repo', 'android-protocol') + CLIENTS, 'the protocol; a test of the mutation workflow names this manifest'),
     (('crates/agency-proto/**',), ('rust', 'mutation', 'kani', 'desktop', 'android-protocol') + CLIENTS,
      'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it), and which the Kani proofs prove'),
-    (('crates/agency-client-protocol/**',), ('rust', 'mutation', 'android-protocol') + CLIENTS, 'the protocol'),
+    (('crates/agency-client-protocol/**',), ('rust', 'mutation', 'mutation-client-protocol', 'android-protocol') + CLIENTS, 'the protocol'),
     (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'android', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
     (('testdata/vectors.json',), ('rust', 'repo', 'android-protocol') + CLIENTS, 'the test vectors, which the native protocol library is tested against'),
     (('testdata/vectors-changed.txt',), ('rust', 'repo') + CLIENTS, 'the list of the test vectors that changed'),
