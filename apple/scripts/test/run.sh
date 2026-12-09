@@ -383,6 +383,18 @@ check "it fails" [ "$STATUS" -ne 0 ]
 check "it says the pinned versions are missing" contains "$OUTPUT" "Package.resolved is missing"
 check "it does not archive" [ "$(grep -c 'xcodebuild' "$ROOT/../fake/log")" -eq 0 ]
 
+echo "testflight.sh: when the archive changes the pins"
+ROOT=$(new_repository tf-resolved)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_PINS=resolve
+check "another version in the pins fails the script" [ "$STATUS" -ne 0 ]
+check "it says the archive changed the pins" contains "$OUTPUT" "the archive changed the pinned versions"
+check "it archives and then sends nothing" [ "$(grep -c 'xcodebuild -exportArchive' "$ROOT/../fake/log")" -eq 0 ]
+check "it records no upload" [ ! -s "$ROOT/apple/uploads.log" ]
+ROOT=$(new_repository tf-rewritten)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_PINS=rewrite
+check "the same pins in another layout are no change" [ "$STATUS" -eq 0 ]
+check "and the build is sent" [ "$(grep -c 'xcodebuild -exportArchive' "$ROOT/../fake/log")" -eq 1 ]
+
 echo "testflight.sh: the source of a build"
 ROOT=$(new_repository tf-source)
 printf 'settings:\n  base:\n    MARKETING_VERSION: "0.4.2"\n' > "$ROOT/apple/project.yml"

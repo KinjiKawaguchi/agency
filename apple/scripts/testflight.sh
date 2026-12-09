@@ -50,7 +50,7 @@ esac
 
 load_local_config "$APPLE_DIR"
 load_asc_credentials "$REPOSITORY_ROOT"
-for tool in xcodegen xcodebuild; do require_command "$tool"; done
+for tool in xcodegen xcodebuild jq; do require_command "$tool"; done
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 if ! grep -Eq '^[0-9]+(\.[0-9]+){0,2}$' <<<"$BUILD_NUMBER"; then
   problem "BUILD_NUMBER must be numbers separated by dots, for example 202611251830"
@@ -114,6 +114,12 @@ xcodebuild archive -quiet \
   AGENCY_BUILD_COMMIT="$BUILD_COMMIT" \
   AGENCY_BUILD_DESCRIBE="$BUILD_DESCRIBE" \
   "${AUTHENTICATION[@]}" || die "the archive failed"
+
+# A re-resolution during the archive would leave other code in the signed build than the committed pins name. The pins that the archive left in the project (the packages, their versions and
+# their revisions; how Xcode writes the file around them does not matter) must be those of the committed file, or nothing is sent.
+if [ "$(jq -S .pins "$PINS_SOURCE")" != "$(jq -S .pins "$PINS_DIRECTORY/Package.resolved")" ]; then
+  die "the archive changed the pinned versions of the packages (apple/AgencyKit/Package.resolved): nothing is sent"
+fi
 
 printf 'Sending build %s to App Store Connect.\n' "$BUILD_NUMBER"
 xcodebuild -exportArchive -quiet \

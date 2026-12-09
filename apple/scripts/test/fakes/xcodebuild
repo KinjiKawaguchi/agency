@@ -7,6 +7,14 @@ if [ "$1" = archive ]; then
   pins="Agency.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
   if [ -f "$pins" ]; then printf 'archive pins: %s\n' "$(cat "$pins")" >> "$FAKE_LOG"; else printf 'archive pins: none\n' >> "$FAKE_LOG"; fi
 fi
+# FAKE_PINS=resolve leaves another version in the project's pins, as a re-resolution would; FAKE_PINS=rewrite leaves the same pins in another layout and another originHash.
+pins="$PWD/Agency.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+if [ "$1" = archive ] && [ -f "$pins" ]; then
+  case "${FAKE_PINS:-}" in
+    resolve) printf '{"pins":["swift-crypto 5.9.9"]}' > "$pins" ;;
+    rewrite) printf '{\n  "originHash" : "x",\n  "pins" : [ "swift-crypto 5.2.0" ]\n}\n' > "$pins" ;;
+  esac
+fi
 step=""
 case "$1" in
   archive) step=archive ;;
