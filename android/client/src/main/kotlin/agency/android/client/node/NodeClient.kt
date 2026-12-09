@@ -55,6 +55,9 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
 
     fun devices(): DeviceList = decode(get("/api/devices"))
 
+    /** The account's signed changes of its devices, sent to this home node; recreate it when admission changes. */
+    fun deviceChanges(): DeviceChanges = DeviceChangeClient(writeChannel())
+
     /**
      * The plugins the node can run, the owner's alone. A guest is not asked, and a node that answers 403 (the viewer is not the owner) or 404 (a node without the route) has none to give: that is
      * remembered for this client, so that it is not asked again, and a refusal of the owner's route is never taken for the end of the sign-in.
