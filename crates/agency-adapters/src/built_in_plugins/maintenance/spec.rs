@@ -1,5 +1,6 @@
 //! What the maintenance plugin takes and offers: the repositories it reads, and the rules over the figures of its
 //! answer.
+use super::host::API_ORIGIN;
 use super::repository::REPOSITORIES;
 use agency_proto::plugin::{
     Description, RuleKind, RuleSpec, RuleUnit, SettingKind, SettingSpec, PROTOCOL,
@@ -26,13 +27,22 @@ pub fn description() -> Description {
     Description {
         plugins: vec![PROTOCOL.to_owned()],
         version: Some("1".to_owned()),
-        settings: vec![SettingSpec {
-            name: id(REPOSITORIES),
-            label: "Repositories (owner/name, one a line)".to_owned(),
-            kind: SettingKind::Lines,
-            choices: None,
-            default: None,
-        }],
+        settings: vec![
+            SettingSpec {
+                name: id(REPOSITORIES),
+                label: "Repositories (owner/name, one a line)".to_owned(),
+                kind: SettingKind::Lines,
+                choices: None,
+                default: None,
+            },
+            SettingSpec {
+                name: id(API_ORIGIN),
+                label: "GitHub API origin (https://host; GitHub's own when empty)".to_owned(),
+                kind: SettingKind::Url,
+                choices: None,
+                default: None,
+            },
+        ],
         rules: vec![
             RuleSpec {
                 id: id("no-urgent-alerts"),

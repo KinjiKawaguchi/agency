@@ -7,6 +7,7 @@ use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
@@ -181,4 +182,80 @@ async fn an_origin_that_is_not_the_testing_one_is_never_reached_over_plain_http(
     let outcome = https.get(&["x"], &[], None, "application/json").await;
     assert_eq!(outcome.unwrap_err(), Unread::Failed);
     assert!(seen.targets.lock().unwrap().is_empty());
+}
+
+fn lookup_of(addresses: Vec<&'static str>) -> (Lookup, Arc<AtomicUsize>) {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&calls);
+    let lookup: Lookup = Arc::new(move |_, port| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        let answer = addresses
+            .iter()
+            .map(|address| SocketAddr::new(address.parse().unwrap(), port))
+            .collect();
+        Box::pin(async move { Ok(answer) })
+    });
+    (lookup, calls)
+}
+
+fn origin(text: &str) -> Origin {
+    Origin::parse_https(text).unwrap()
+}
+
+#[tokio::test]
+async fn a_client_is_made_only_for_a_name_every_address_of_which_is_public_and_the_name_is_resolved_once(
+) {
+    let within = Duration::from_secs(1);
+    for (answer, is_client) in [
+        (vec!["93.184.216.34"], true),
+        (vec!["93.184.216.34", "2606:4700::1111"], true),
+        (vec!["127.0.0.1"], false),
+        (vec!["93.184.216.34", "10.0.0.5"], false),
+        (vec!["10.0.0.5", "93.184.216.34"], false),
+        (vec!["2606:4700::1111", "::1"], false),
+        (vec!["::ffff:127.0.0.1"], false),
+        (vec![], false),
+    ] {
+        let (lookup, calls) = lookup_of(answer.clone());
+        let client = Https::to_public(origin("https://ghe.example.com"), &lookup, within).await;
+        assert_eq!(client.is_some(), is_client, "{answer:?}");
+        assert_eq!(calls.load(Ordering::SeqCst), 1, "{answer:?}");
+    }
+}
+
+#[tokio::test]
+async fn an_address_the_origin_names_is_checked_without_a_lookup() {
+    let within = Duration::from_secs(1);
+    for (text, is_client) in [
+        ("https://93.184.216.34", true),
+        ("https://[2606:4700::1111]", true),
+        ("https://127.0.0.1", false),
+        ("https://[::1]", false),
+        ("https://[::ffff:93.184.216.34]", false),
+    ] {
+        let (lookup, calls) = lookup_of(vec!["93.184.216.34"]);
+        let client = Https::to_public(origin(text), &lookup, within).await;
+        assert_eq!(client.is_some(), is_client, "{text}");
+        assert_eq!(calls.load(Ordering::SeqCst), 0, "{text}");
+    }
+}
+
+/// The client connects to the addresses it was given and to no second resolution of the name: a name nothing resolves
+/// is reached at the address pinned for it.
+#[tokio::test]
+async fn the_client_connects_to_the_addresses_it_was_given() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&accepted);
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            counted.fetch_add(1, Ordering::SeqCst);
+            drop(stream);
+        }
+    });
+    let named = origin(&format!("https://pinned.invalid:{}", address.port()));
+    let https = Https::connecting_to(named, &[address], Duration::from_secs(2)).unwrap();
+    let _ = https.get(&["repos"], &[], None, "text/plain").await;
+    assert_eq!(accepted.load(Ordering::SeqCst), 1);
 }
