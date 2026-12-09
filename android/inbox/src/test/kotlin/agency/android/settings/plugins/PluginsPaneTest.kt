@@ -23,6 +23,9 @@ class PluginsPaneTest {
     private val pressed = mutableListOf<Pair<String, Boolean>>()
     private fun entry(id: String, isOn: Boolean, attached: List<UnitRef> = emptyList(), keys: List<PluginKey>? = emptyList()) = PluginEntry(id, "Plugin $id", "reads $id", isOn, attached, true, keys)
     private val noNames: () -> Organizations? = { null }
+
+    /** The names are read off the main thread, so the text is there some time after the screen is idle: wait for it, not for idleness. */
+    private fun waitFor(text: String) = compose.waitUntil(5000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun show(plugins: List<PluginEntry>, pending: Map<String, Boolean> = emptyMap(), failed: Map<String, SwitchFailure> = emptyMap(), load: () -> Organizations? = noNames) =
         compose.setContent { InboxTheme { PluginsPane(plugins, pending, failed, { id, on -> pressed += id to on }, load, words) } }
 
@@ -92,14 +95,14 @@ class PluginsPaneTest {
 
     @Test fun whereAPluginIsAttachedIsNamedByTheUnitsNameWhileItIsOnAndNeverWhileItIsOff() {
         show(listOf(entry("a", true, listOf(UnitRef("acme", "app"), UnitRef("acme", "site"))), entry("b", false, listOf(UnitRef("acme", "app")))), load = { Orgs(mapOf("app" to "Application", "site" to "Website")) })
-        compose.waitForIdle()
+        waitFor("reads a · Attached to: Application, Website")
         compose.onNodeWithText("reads a · Attached to: Application, Website").assertExists()
         compose.onNodeWithText("reads b").assertExists()
     }
 
     @Test fun theOrgsNameComesBeforeTheUnitOnlyWhereTheAttachmentsAreInMoreThanOneOrg() {
         show(listOf(entry("a", true, listOf(UnitRef("acme", "app"), UnitRef("globex", "app")))), load = { Orgs(mapOf("app" to "Application")) })
-        compose.waitForIdle()
+        waitFor("reads a · Attached to: Acme / Application, Globex / Application")
         compose.onNodeWithText("reads a · Attached to: Acme / Application, Globex / Application").assertExists()
     }
 
