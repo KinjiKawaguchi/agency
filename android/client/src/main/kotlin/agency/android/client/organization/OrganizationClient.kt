@@ -19,6 +19,9 @@ class OrganizationClient internal constructor(capabilities: Set<String>, viewer:
         budgets = agency.android.client.organization.budget.BudgetClient(capabilities, viewer, get),
         funding = agency.android.client.organization.budget.FundingClient(capabilities, viewer, get),
         outcomes = agency.android.client.organization.outcomes.OutcomesClient(viewer, get))
+    /** The owner's read of an org's people, for a node that serves it (the capability `members`). */
+    override val members: agency.android.client.organization.members.OrgMembersSource? =
+        if ("members" in capabilities) agency.android.client.organization.members.OrgMembersClient(viewer, get) else null
     override val account = viewer.account.id
     override val isGuest = viewer.isGuest
     override val organizations = viewer.orgs.map { OrganizationRef(pathId(it.id), shownLabel(it.label), it.isRoot) }
