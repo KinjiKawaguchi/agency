@@ -18,6 +18,17 @@ generates Kotlin bindings, and measures its release APK on Linux.
   schema and validates its target, text, optional reply id and timestamp. Its
   immutable `PreparedMessage` offers the same two methods, with `Kind::Message`
   signing bytes. A decision signature cannot complete a message.
+- `prepare_device_removal(org, account, device, at, signer, public_key)` makes the
+  change that removes `device` from `account`'s devices in `org`, from typed fields,
+  never from JSON. The body has no unknown or duplicate member, and a device cannot be
+  added or renamed through it. Each id is read by `Id::parse` and `at` by
+  `Timestamp::parse`; a failure is `InvalidDeviceChange` (`InvalidSigner` for the
+  signer). `signer` is the device that signs, as the org lists it: it is not required
+  to equal the key's device id, since the node verifies against the key it lists for
+  that id. The immutable `PreparedDeviceChange` offers the same two methods, with
+  `Kind::Device` signing bytes, and `completed` returns the canonical JSON of the
+  signed change, the body of `POST /api/devices/changes`. A P-256 signature must have
+  a low `s`: a high-`s` one never completes.
 - `PreparedEnvelope.signing_text()` returns a copy of the kind-prefixed UTF-8
   bytes from `Signed::signing_text`. The platform signs those bytes after its
   presence prompt. It must not re-encode the text or hash it twice.
@@ -31,8 +42,8 @@ The signature is standard padded base64 of 64 bytes: Ed25519, or P-256 ECDSA
 with SHA-256 as `r || s`. Android Keystore and Secure Enclave DER signatures must
 be converted by the platform adapter before completion. No private key enters
 this API. It exposes no key generation, arbitrary canonicalization, account or
-root signing, or device changes. Other kinds need their own reviewed
-entry points, including strict validation of flattened device changes.
+root signing, or device changes other than a removal. Other kinds need their own
+reviewed entry points, including strict validation of flattened device changes.
 
 ## Validation and limits
 
@@ -45,6 +56,8 @@ nested payload object: no arrays, arbitrary nested values or numeric fields.
 Malformed identifiers, targets, choices, times and overlong answers fail the
 protocol's own shape checks. The byte limit also accepts a maximum-length
 answer whose Unicode characters are all written as JSON escapes.
+A removal's ids are at most 40 characters of lowercase letters, digits and `-`, and its
+time is an RFC 3339 UTC time; nothing else is read.
 
 Errors are fixed typed variants and contain none of the input. Valid signatures
 do not establish membership, revocation status, key custody, freshness, replay
