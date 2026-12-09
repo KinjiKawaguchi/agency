@@ -54,6 +54,14 @@ extension Ja {
             public static func line(_ label: String, _ value: String) -> String { "\(label): \(value)" }
         }
 
+        /// `recent` of the web's `unitPerson`: what moved under the member's name in the last hours.
+        public enum Recent {
+            public static let title = "最近の動き"
+            public static let empty = "直近 6 時間の動きは、ありません。"
+            public static let noTeam = "所属の単位の下に、動きを知らせるチームがありません。"
+            public static func unread(_ teams: [String]) -> String { "\(teams.joined(separator: "、")) を読めませんでした。最近の動きは分かりません。" }
+        }
+
         /// `where` of the web's `unitPerson`: the units a member is in.
         public enum Where {
             public static let title = "所属"
