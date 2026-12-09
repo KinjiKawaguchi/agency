@@ -12,7 +12,7 @@ permissions:
 jobs:
   # Conflict markers in Markdown build and pass every test, so they are checked on their own.
   conflict-markers:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,7 +22,7 @@ jobs:
 
   # A word the glossary rules out cannot come back in a screen's text.
   words:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,7 +35,7 @@ jobs:
   # A push to main has nothing to compare with; a merge group compares with main.
   vectors-append-only:
     if: github.event_name != 'push'
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,7 +46,7 @@ jobs:
 
   # A translated document must keep the sections of its English source.
   doc-translations:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,7 +58,7 @@ jobs:
   # systemd-analyze, and the scripts that build the release tarball. The macOS deploy and release scripts are
   # tested here too, against stand-ins, since the macOS jobs on GitHub's runners (macos.yml, apple-build.yml) run Rust tests and the Xcode build only.
   linux-scripts:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       # The Python of the script tests writes no .pyc into the tree: the last step finds a file nobody names there and fails (a .gitignore entry
@@ -124,7 +124,7 @@ jobs:
   # The release scripts' tests, in a job of their own: release-workflow.sh is most of it, with its two hundred cases. They run in two shares, one in each job of the
   # matrix, and side by side within a share (scripts/test/test_release_workflow_shards.py holds that the shares together run every case once).
   linux-release-scripts:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -171,7 +171,7 @@ jobs:
 
   # The tests of the Android gate, the desktop packaging, the Windows installer and the deploy scripts, in a job of their own.
   linux-packaging-scripts:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       # The Python of the script tests writes no .pyc into the tree: the last step finds a file nobody names there and fails (a .gitignore entry

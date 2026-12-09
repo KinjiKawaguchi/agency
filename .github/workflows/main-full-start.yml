@@ -1,8 +1,7 @@
 name: main-full-start
 
 # Starts a full run of main.yml once a day (20:00 UTC): every area runs, whatever a merge train passed before, so that the caches that only a run of main saves are saved and a test
-# that depends on time is found on main. The run is started the way a person would start it by hand (a clock does not start a workflow that may reach the lab runners:
-# docs/ci-runners.md), with `night` set so that a red area opens an issue (agency#3425).
+# that depends on time is found on main. The run is started the way a person would start it by hand, with `night` set so that a red area opens an issue (agency#3425).
 
 on:
   schedule:

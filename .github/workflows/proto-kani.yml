@@ -30,8 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         group: [completion, chains, recovery-node, recovery-node-refused, desktop-decide]
-    # A hosted runner, not the slots on freccia: the job waited 64 to 90 s for a slot of `freccia-linux` in 2 of 3 runs while the Rust tests held them, and on a
-    # hosted runner it starts in 2 to 8 s and proves in the same time (job 138 and 142 s, the proof 99 to 107 s; on freccia 151 to 225 s with 94 to 167 s of proof).
+    # A hosted runner starts the job in 2 to 8 s and it runs in 138 to 142 s, the proof 99 to 107 s.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -52,8 +51,7 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           cache: 'false'
-      # The verifier is installed in every job, not cached: restoring its 378 MB entry took 17 to 51 s on thalys (24 s the median) against 30 to 34 s to install it, and
-      # none on freccia, where the install takes 15 to 27 s (docs/proto-proofs.md).
+      # The verifier is installed in every job, not cached: restoring its 378 MB entry took 17 to 51 s (24 s the median) against 30 to 34 s to install it (docs/proto-proofs.md).
       - name: Install the pinned verifier
         run: |
           set -euo pipefail
