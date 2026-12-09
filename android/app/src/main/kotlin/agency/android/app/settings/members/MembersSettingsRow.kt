@@ -1,0 +1,48 @@
+package agency.android.app.settings.members
+
+import agency.android.app.desk.HostState
+import agency.android.client.reading.Reading
+import agency.android.client.reading.countOf
+import agency.android.settings.SettingsReadFailed
+import agency.android.settings.SettingsRow
+import agency.android.settings.SettingsWords
+import agency.android.settings.members.MembersPane
+import agency.android.settings.members.MembersState
+import agency.android.settings.members.rememberMembers
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+
+/** The owner's reads of the orgs' people for this admission, made when the settings are shown; none for a guest or a node that cannot serve them. */
+@Composable
+internal fun hostMembers(state: HostState): MembersState? {
+    val home = state.organizations ?: return null
+    val session by home.organizationSession.collectAsState()
+    return key(home) { rememberMembers(session, home::organizations) }
+}
+
+/**
+ * The row of the orgs' people, the owner's alone. It is left out until the owner's reads have answered and when no org is readable (a guest, or anyone the node refuses); it is kept when a read
+ * failed, so that the owner does not lose it in an outage. Its value is a count of the whole: a read that is only in part says it could not be read.
+ */
+internal fun membersSettingsRow(members: MembersState?, words: SettingsWords): SettingsRow? {
+    val reading = members?.reading ?: return null
+    val title = words.text("rows.members")
+    val about = words.text("about.members")
+    return when (reading) {
+        Reading.Loading -> null
+        is Reading.Complete -> if (reading.value.isEmpty()) null else SettingsRow("members", title, about,
+            Reading.Complete(words.text("values.people", "count" to reading.countOf { people -> people.sumOf { it.members.size } }!!))) {
+            MembersPane(reading.value, members.orgNames, words, Modifier.weight(1f))
+        }
+        is Reading.Partial -> SettingsRow("members", title, about, Reading.Unreadable(emptyList())) {
+            MembersPane(reading.readSoFar, members.orgNames, words, Modifier.weight(1f))
+            SettingsReadFailed(words, members.retry)
+        }
+        is Reading.Unreadable -> SettingsRow("members", title, about, Reading.Unreadable(emptyList())) {
+            SettingsReadFailed(words, members.retry)
+        }
+    }
+}

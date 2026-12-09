@@ -71,6 +71,32 @@ class HostShellTest {
         assertEquals(1, asked)
         compose.onNodeWithText("127.0.0.1:4700").assertExists()
     }
+    @Test fun anOwnerHasThePeopleRowInTheSettingsWithTheirCountAndTheOpenRowShowsThem() {
+        val asked = mutableListOf<String>()
+        val node = object : HomeNode by FakeNode(), OrganizationHomeNode {
+            override val organizationSession = MutableStateFlow<Any>(Any())
+            override fun organizations(): Organizations = object : Organizations {
+                override val account = "alice"
+                override val isGuest = false
+                override val organizations = listOf(OrganizationRef("acme", "Acme"))
+                override val members = agency.android.client.organization.members.OrgMembersSource { org ->
+                    asked += org
+                    val member = { id: String, label: String -> agency.android.client.organization.members.OrgMember(id, label,
+                        agency.android.client.organization.members.MemberRole.MEMBER, null, false, null, emptyList()) }
+                    agency.android.client.organization.members.MembersRead.Ready(agency.android.client.organization.members.OrgPeople(org,
+                        listOf(member("alice", "Alice"), member("bob", "Bob")), emptyList(), emptyList()))
+                }
+                override fun chart(org: String): ChartRead = ChartRead.Unsupported
+            }
+        }
+        open(node)
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("2 people").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("acme"), asked)
+        compose.onNodeWithText("Members").performClick()
+        compose.onNodeWithText("Alice").assertExists()
+        compose.onNodeWithText("Bob").assertExists()
+    }
     @Test fun aNodeThatCannotSayItsVersionHasNoNodeRowAndTheVoiceRowStays() {
         open(FakeNode())
         compose.onNodeWithText("Settings").performClick()

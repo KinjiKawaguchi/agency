@@ -11,6 +11,8 @@ registerHooks({ resolve(specifier, context, next) {
 } })
 for (const language of ['en', 'ja']) {
   const { settingsScreen: words } = await import(new URL(`../../web/src/i18n/${language}/settingsScreen.ts`, import.meta.url))
+  const { members } = await import(new URL(`../../web/src/i18n/${language}/members.ts`, import.meta.url))
+  const { time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const expected = {
     back: words.back,
     ...Object.fromEntries(['security', 'connections', 'org', 'notices', 'input', 'look'].map(key => [`groups.${key}`, words.groups[key]])),
@@ -22,6 +24,33 @@ for (const language of ['en', 'ja']) {
     'node.address': words.node.address,
     'node.version': words.node.version,
     'node.state': words.node.state,
+    'rows.members': words.rows.members,
+    'about.members': words.about.members,
+    'values.people': words.values.people('{count}'),
+    'failed.title': words.failed.title,
+    'failed.retry': words.failed.retry,
+    'time.justNow': time.justNow,
+    'members.org': members.org,
+    'members.heading': members.members,
+    'members.none': members.noMembers,
+    'members.roles.member': members.roles.member,
+    'members.roles.answerer': members.roles.answerer,
+    'members.hosted': members.hosted,
+    'members.hostedSignIn.set': members.hostedSignIn.set,
+    'members.hostedSignIn.unset': members.hostedSignIn.unset,
+    'members.noDevices': members.noDevices,
+    'members.device': members.device('{label}', '{kind}', '{added}'),
+    'members.keyKinds.ed25519': members.keyKinds.ed25519,
+    'members.keyKinds.p256': members.keyKinds.p256,
+    'members.department': members.department('{id}'),
+    'members.seats': members.seats,
+    'members.noSeats': members.noSeats,
+    'members.externals': members.externals,
+    'members.noExternals': members.noExternals,
+    'members.askAbout': members.askAbout('{topics}'),
+    'members.noTopics': members.noTopics,
+    'members.answeredBy': members.answeredBy('{names}'),
+    'members.ownerAnswers': members.ownerAnswers,
   }
   assert(Object.values(expected).every(value => typeof value === 'string' && value !== ''))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/settings_${language}.json`, import.meta.url)

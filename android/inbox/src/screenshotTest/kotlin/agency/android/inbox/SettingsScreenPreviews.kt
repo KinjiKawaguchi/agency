@@ -75,3 +75,33 @@ fun SettingsNodeRowOpen() = Frame {
 fun SettingsNodeRowVersionBeingRead() = Frame {
     SettingsDetail(nodeRow(Reading.Loading), words, {}, Modifier.widthIn(max = 460.dp))
 }
+
+private val shotNow = java.time.Instant.parse("2026-11-10T12:00:00Z")
+
+private fun membersRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    SettingsRow("members", "組織のメンバー", words.text("about.members"), Reading.Complete(words.text("values.people", "count" to 3)), detail)
+
+private fun acmePeople(): agency.android.client.organization.members.OrgPeople {
+    val phone = agency.android.client.organization.members.MemberDevice("d1", "Alice の iPhone", agency.android.client.organization.members.KeyKind.P256, java.time.Instant.parse("2026-11-10T11:55:00Z"))
+    val laptop = agency.android.client.organization.members.MemberDevice("d2", "Chrome", agency.android.client.organization.members.KeyKind.ED25519, java.time.Instant.parse("2026-11-02T09:30:00Z"))
+    val alice = agency.android.client.organization.members.OrgMember("alice", "Alice", agency.android.client.organization.members.MemberRole.MEMBER, "ops", false, null, listOf(phone, laptop))
+    val bob = agency.android.client.organization.members.OrgMember("bob", "Bob", agency.android.client.organization.members.MemberRole.ANSWERER, null, true, true, emptyList())
+    val seat = agency.android.client.organization.members.OrgParty("seat1", "経理", "ops", listOf("請求書", "支払い"), listOf("alice"))
+    val vendor = agency.android.client.organization.members.OrgParty("ext", "取引先", null, emptyList(), emptyList())
+    return agency.android.client.organization.members.OrgPeople("acme", listOf(alice, bob), listOf(seat), listOf(vendor))
+}
+
+/** The org's people open: the members with their devices, the seats no one has taken and the external parties. */
+@PreviewTest @Preview(name = "phone-light", widthDp = 390, heightDp = 900, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "phone-dark", widthDp = 390, heightDp = 900, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_YES) @Composable
+fun SettingsMembersRowOpen() = Frame {
+    SettingsDetail(membersRow {
+        agency.android.settings.members.MembersPane(listOf(acmePeople()), mapOf("acme" to "Acme"), words, Modifier.weight(1f), now = { shotNow })
+    }, words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+/** The same when the read failed: it says so and offers to read again; no people, no count. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsMembersReadFailed() = Frame {
+    SettingsDetail(membersRow { SettingsReadFailed(words, {}) }, words, {}, Modifier.widthIn(max = 460.dp))
+}
