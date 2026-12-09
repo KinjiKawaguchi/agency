@@ -4,7 +4,10 @@ use agency_proto::view::AnswerWith;
 use agency_proto::{EnvelopeId, EnvelopeKind, Id, PublicKey};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use desktop_decide::{Decidable, Draft, ExplanationKey, Outcome, Provider, SignRequest, Signer};
+use desktop_decide::{
+    Decidable, Draft, ExplanationKey, HeldKey, KeyStore, Outcome, Provider, ProviderFacts,
+    ProviderKind, SignRequest, Signer, StoreFailure,
+};
 use p256::ecdsa::signature::hazmat::PrehashSigner;
 use p256::ecdsa::{Signature, SigningKey};
 
@@ -108,4 +111,88 @@ pub fn high(low: &[u8; 64]) -> [u8; 64] {
     let high = Signature::from_scalars(signature.r(), -*signature.s()).unwrap();
     assert_ne!(high, signature, "the high form differs");
     high.to_bytes().into()
+}
+
+/// What a hardware key that is accepted reports.
+pub const GOOD_FACTS: ProviderFacts = ProviderFacts {
+    provider: ProviderKind::Hardware,
+    is_exportable: false,
+    is_archivable: false,
+    asks_presence_each_use: true,
+};
+
+/// One store operation, in the order the fake got them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Call {
+    Open(String),
+    Create(String),
+    Delete(String),
+}
+
+/// A platform key store in memory: keys by reference, each a test key (`byte`) with the facts it reports. It records
+/// every call, makes a key with `made_facts` and never overwrites one.
+pub struct FakeStore {
+    pub keys: std::collections::BTreeMap<String, (u8, ProviderFacts)>,
+    pub calls: Vec<Call>,
+    pub made_facts: ProviderFacts,
+    pub failure: Option<StoreFailure>,
+    next_byte: u8,
+}
+
+impl FakeStore {
+    pub fn new() -> Self {
+        Self {
+            keys: std::collections::BTreeMap::new(),
+            calls: Vec::new(),
+            made_facts: GOOD_FACTS,
+            failure: None,
+            next_byte: 100,
+        }
+    }
+
+    pub fn with_key(mut self, reference: &str, byte: u8, facts: ProviderFacts) -> Self {
+        self.keys.insert(reference.to_owned(), (byte, facts));
+        self
+    }
+
+    fn held(byte: u8, facts: ProviderFacts) -> HeldKey<RecordingProvider> {
+        HeldKey {
+            key: RecordingProvider::new(byte, Answer::Low),
+            public: public(&signing_key(byte)),
+            facts,
+        }
+    }
+}
+
+impl KeyStore for FakeStore {
+    type Key = RecordingProvider;
+
+    fn open(&mut self, reference: &str) -> Result<HeldKey<RecordingProvider>, StoreFailure> {
+        self.calls.push(Call::Open(reference.to_owned()));
+        if let Some(failure) = self.failure {
+            return Err(failure);
+        }
+        let (byte, facts) = *self.keys.get(reference).ok_or(StoreFailure::Missing)?;
+        Ok(Self::held(byte, facts))
+    }
+
+    fn create(&mut self, reference: &str) -> Result<HeldKey<RecordingProvider>, StoreFailure> {
+        self.calls.push(Call::Create(reference.to_owned()));
+        if let Some(failure) = self.failure {
+            return Err(failure);
+        }
+        if self.keys.contains_key(reference) {
+            return Err(StoreFailure::Exists);
+        }
+        let byte = self.next_byte;
+        self.next_byte += 1;
+        self.keys
+            .insert(reference.to_owned(), (byte, self.made_facts));
+        Ok(Self::held(byte, self.made_facts))
+    }
+
+    fn delete(&mut self, reference: &str) {
+        self.calls.push(Call::Delete(reference.to_owned()));
+        self.keys.remove(reference);
+    }
 }

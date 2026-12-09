@@ -1,0 +1,169 @@
+//! The life of the app's device key: it is opened from what is kept, made only where nothing is kept, and never
+//! replaced by the app (`docs/desktop-signing.md`, "Signing and key lifetime"; P11 of #2138).
+//!
+//! The platform is the `KeyStore` port. `open_device_key` finds the record of exactly one home node and account, opens
+//! the key under its reference, and refuses it when its public key is not the one kept, when its facts are refused by
+//! `qualify`, or when the record does not say the app generated it in the provider. A key that is gone is reported as
+//! gone: nothing is made in its place, since a new key is a new device that the person pairs. `make_device_key` makes a
+//! key only for a pair with none kept and under a name the provider has no key of, and deletes one that is refused.
+//!
+//! `DeviceKey` is the one value a key can be signed with, and `qualify` is the only way to one.
+use crate::keys::{KeyBook, KeyRecord, KeyScope};
+use crate::provider::{Outcome, Provider, SignRequest};
+use crate::qualify::{KeyPolicy, ProviderKind, Qualified, Refusal, qualify};
+use agency_proto::PublicKey;
+
+/// What a provider reports of a key it holds, from the key. It does not say whether the app generated the key in the
+/// provider: that is recorded when the key is made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProviderFacts {
+    pub provider: ProviderKind,
+    pub is_exportable: bool,
+    pub is_archivable: bool,
+    pub asks_presence_each_use: bool,
+}
+
+/// A key the provider holds: what signs, its public key and what the provider reports of it.
+pub struct HeldKey<K> {
+    pub key: K,
+    pub public: PublicKey,
+    pub facts: ProviderFacts,
+}
+
+/// Why the platform did not open or make a key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StoreFailure {
+    /// There is no key under that name.
+    Missing,
+    /// There is one already, and the provider did not overwrite it.
+    Exists,
+    /// Any other error of the provider.
+    Failed,
+}
+
+/// The platform's keys: the Windows adapter, or a fake in tests.
+pub trait KeyStore {
+    type Key: Provider;
+    /// Opens the key under `reference`. Never makes one.
+    fn open(&mut self, reference: &str) -> Result<HeldKey<Self::Key>, StoreFailure>;
+    /// Makes a key under `reference`. Never overwrites: a name that has a key answers `Exists`.
+    fn create(&mut self, reference: &str) -> Result<HeldKey<Self::Key>, StoreFailure>;
+    /// Deletes the key under `reference`, one the app made and refused.
+    fn delete(&mut self, reference: &str);
+}
+
+/// Why there is no key to sign with, or none was made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unavailable {
+    /// Nothing is kept for this node and account.
+    NothingKept,
+    /// What is kept names a key the provider no longer has.
+    Gone,
+    /// The key under the kept name has another public key than the one kept.
+    Changed,
+    /// The key's facts or the record are refused (the first reason).
+    Refused(Refusal),
+    /// A key is kept for this node and account, so none is made.
+    AlreadyKept,
+    /// The provider has a key under the name this pair's key would get, and it is not overwritten.
+    NameTaken,
+    /// Any other error of the provider.
+    Failed,
+}
+
+/// A key the app may sign with: its public key and the provider that holds the private one. Only `qualify` makes one,
+/// from `open_device_key` and `make_device_key`.
+pub struct DeviceKey<K> {
+    key: K,
+    public: PublicKey,
+    qualified: Qualified,
+}
+
+impl<K> DeviceKey<K> {
+    pub fn public(&self) -> &PublicKey {
+        &self.public
+    }
+
+    /// The proof that the key was accepted: its custody request is a method of it.
+    pub fn qualified(&self) -> Qualified {
+        self.qualified
+    }
+}
+
+impl<K: Provider> Provider for DeviceKey<K> {
+    fn sign(&mut self, request: &SignRequest) -> Outcome {
+        self.key.sign(request)
+    }
+}
+
+fn policy_of(facts: &ProviderFacts, is_generated_in_provider: bool) -> KeyPolicy {
+    KeyPolicy {
+        provider: facts.provider,
+        is_generated_in_provider,
+        is_exportable: facts.is_exportable,
+        is_archivable: facts.is_archivable,
+        asks_presence_each_use: facts.asks_presence_each_use,
+    }
+}
+
+/// The kept key of `scope`, opened. A key that is gone, changed or refused is not replaced and signs nothing.
+pub fn open_device_key<S: KeyStore>(
+    store: &mut S,
+    book: &KeyBook,
+    scope: &KeyScope,
+) -> Result<DeviceKey<S::Key>, Unavailable> {
+    let record = book.find(scope).ok_or(Unavailable::NothingKept)?;
+    let held = store
+        .open(record.reference())
+        .map_err(|failure| match failure {
+            StoreFailure::Missing => Unavailable::Gone,
+            StoreFailure::Exists | StoreFailure::Failed => Unavailable::Failed,
+        })?;
+    if held.public != *record.public() {
+        return Err(Unavailable::Changed);
+    }
+    let policy = policy_of(&held.facts, record.is_generated_in_provider());
+    let qualified = qualify(&policy).map_err(Unavailable::Refused)?;
+    Ok(DeviceKey {
+        key: held.key,
+        public: held.public,
+        qualified,
+    })
+}
+
+/// A new key for `scope`, which has none kept, and the book that keeps it. The record says the app generated the key
+/// in the provider. A key whose facts are refused is deleted and not kept.
+pub fn make_device_key<S: KeyStore>(
+    store: &mut S,
+    book: &KeyBook,
+    scope: &KeyScope,
+) -> Result<(KeyBook, DeviceKey<S::Key>), Unavailable> {
+    if book.find(scope).is_some() {
+        return Err(Unavailable::AlreadyKept);
+    }
+    let reference = scope.reference();
+    let held = store.create(&reference).map_err(|failure| match failure {
+        StoreFailure::Exists => Unavailable::NameTaken,
+        StoreFailure::Missing | StoreFailure::Failed => Unavailable::Failed,
+    })?;
+    let qualified = match qualify(&policy_of(&held.facts, true)) {
+        Ok(qualified) => qualified,
+        Err(refusal) => {
+            store.delete(&reference);
+            return Err(Unavailable::Refused(refusal));
+        }
+    };
+    let record = KeyRecord::new(reference.clone(), held.public.clone(), true);
+    let Ok(kept) = book.with_new(scope.clone(), record) else {
+        store.delete(&reference);
+        return Err(Unavailable::AlreadyKept);
+    };
+    Ok((
+        kept,
+        DeviceKey {
+            key: held.key,
+            public: held.public,
+            qualified,
+        },
+    ))
+}
