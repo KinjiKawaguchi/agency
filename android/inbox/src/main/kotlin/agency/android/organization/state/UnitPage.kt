@@ -25,7 +25,7 @@ import kotlinx.coroutines.Dispatchers
 /** Selection belongs to this admitted organization session, not to an account-independent shell. */
 @Composable
 internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) -> Unit, page: UnitPageReads,
-    reads: CoroutineContext = Dispatchers.IO, talk: OrganizationTalk? = null) {
+    reads: CoroutineContext = Dispatchers.IO, talk: OrganizationTalk? = null, marks: Map<String, Set<String>> = emptyMap()) {
     val links = rememberUnitTalkLinks(talk, reads)
     var selection by remember { mutableStateOf<TreePosition?>(null) }
     var member by remember(selection) { mutableStateOf<String?>(null) }
@@ -39,7 +39,7 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
         Row(Modifier.fillMaxSize()) {
             if (wide || selection == null) OrganizationTreeScreen(read, onRetry,
                 { org, unit -> selection = TreePosition(org, unit) },
-                Modifier.then(if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()), scroll)
+                Modifier.then(if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()), scroll, marks)
             if (selection != null && chart != null) {
                 key(selection) {
                     val opened = member

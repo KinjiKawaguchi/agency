@@ -86,7 +86,7 @@ class UnitPluginsClientTest {
 
     @Test fun theWordsAPluginWroteArePrintable() {
         val f = PluginsFixture()
-        f.body = pluginsBody(panels = panel("p", label = "A\\u202eB", reads = "C\\u0007D", rules = rule("r", label = "E\\u200bF")))
+        f.body = pluginsBody(panels = panel("p", label = "A\u202eB", reads = "C\\u0007D", rules = rule("r", label = "E\\u200bF")))
         val panel = (f.reader.read("acme", "app", "ja") as PluginsRead.Ready).answer.panels.single()
         assertEquals(listOf("A?B", "C?D", "E?F"), listOf(panel.label, panel.reads, panel.rules.single().label))
     }
@@ -115,6 +115,53 @@ class UnitPluginsClientTest {
             val panel = (f.reader.read("acme", "app", "ja") as PluginsRead.Ready).answer.panels.single()
             assertEquals(parts, PanelState.UNREADABLE to emptyList<Part>(), panel.state to panel.parts)
         }
+    }
+
+    private fun ruleWith(extra: String, unit: String = "count") =
+        """{"rule":"r","label":"No alert","kind":"atMost","unit":"$unit","state":"broken"$extra}"""
+
+    private fun rulesOf(extra: String, unit: String = "count"): PluginPanel {
+        val f = PluginsFixture()
+        f.body = pluginsBody(panels = panel("p", rules = ruleWith(extra, unit)))
+        return (f.reader.read("acme", "app", "ja") as PluginsRead.Ready).answer.panels.single()
+    }
+
+    @Test fun aRuleKeepsItsUnitItsMeasureItsLimitAndWhatBreaksItAsTheNodeWroteThem() {
+        val rule = rulesOf(""","measure":"3","limit":"0.5","beyond":{"count":12,"items":["a","b"]}""", unit = "seconds").rules.single()
+        assertEquals(PanelRule("r", "No alert", RuleState.BROKEN, RuleUnit.SECONDS, "3", "0.5", Beyond(12, listOf("a", "b"))), rule)
+        assertEquals(PanelRule("r", "No alert", RuleState.BROKEN, RuleUnit.COUNT), rulesOf("").rules.single())
+        for ((word, unit) in listOf("count" to RuleUnit.COUNT, "percent" to RuleUnit.PERCENT, "seconds" to RuleUnit.SECONDS, "ratio" to RuleUnit.RATIO, "someday" to RuleUnit.RATIO)) {
+            assertEquals(word, unit, rulesOf("", word).rules.single().unit)
+        }
+    }
+
+    @Test fun aRuleWhoseFiguresDoNotParseMakesItsPanelOneThatCannotBeReadAndNotTheAnswerAFailure() {
+        val bad = listOf(""","measure":3""", ""","measure":"3.50"""", ""","measure":"01"""", ""","measure":"1e3"""", ""","measure":null""", ""","limit":0.5""", ""","limit":"-"""", ""","limit":"1234567890123456"""",
+            ""","beyond":null""", ""","beyond":[]""", ""","beyond":{"count":1}""", ""","beyond":{"items":["a"]}""", ""","beyond":{"count":"1","items":["a"]}""", ""","beyond":{"count":-1,"items":[]}""",
+            ""","beyond":{"count":1,"items":[1]}""", ""","beyond":{"count":0,"items":["a"]}""", ""","beyond":{"count":11,"items":["1","2","3","4","5","6","7","8","9","10","11"]}""",
+            ""","beyond":{"count":1,"items":["${"x".repeat(201)}"]}""")
+        for (extra in bad) {
+            val panel = rulesOf(extra)
+            assertEquals(extra, PanelState.UNREADABLE to emptyList<PanelRule>(), panel.state to panel.rules)
+            assertEquals("Maintenance", panel.label)
+        }
+    }
+
+    @Test fun theNamesThatBreakARuleAreAtMostTenPrintableAndNoMoreThanTheCount() {
+        val ten = List(10) { "n$it" }.joinToString(",") { "\"$it\"" }
+        assertEquals(10, rulesOf(""","beyond":{"count":10,"items":[$ten]}""").rules.single().beyond!!.items.size)
+        assertEquals(10, rulesOf(""","beyond":{"count":4000,"items":[$ten]}""").rules.single().beyond!!.items.size)
+        assertEquals(listOf("A?B"), rulesOf(""","beyond":{"count":1,"items":["A\u202eB"]}""").rules.single().beyond!!.items)
+    }
+
+    @Test fun theLimitsASaveSendsBackAreTheOwnersOwnAndNeverTheLimitInForceOfARule() {
+        val f = PluginsFixture()
+        val ownLimits = ",\"limits\":[{\"rule\":\"r\",\"limit\":\"7\"}]"
+        val withLimit = ruleWith(",\"limit\":\"0\",\"measure\":\"3\"")
+        f.body = pluginsBody(panels = panel("p", rules = withLimit).dropLast(1) + onBroken + ownLimits + settingsMember + "}")
+        val panel = (f.reader.read("acme", "app", "ja") as PluginsRead.Ready).answer.panels.single()
+        assertEquals("0", panel.rules.single().limit)
+        assertEquals(listOf(PluginLimit("r", "7")), panel.held!!.limits)
     }
 
     private val onBroken = ",\"onBroken\":[\"mark\",\"notify\"]"

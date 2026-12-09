@@ -10,6 +10,10 @@
 .plugin-sheet-choice-text strong { font-weight: 650; }
 .plugin-sheet-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; }
 .plugin-sheet-buttons .btn { min-height: 40px; }
+.plugin-sheet-field { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; min-width: 0; }
+.plugin-sheet-field select { min-height: 40px; max-width: 100%; }
+.plugin-sheet-check { flex-direction: row; align-items: center; gap: 12px; }
+.plugin-sheet-check input { flex: none; width: 18px; height: 18px; margin: 0; }
 @media (max-width: 520px) {
   .plugin-sheet { margin: auto 0 0; width: 100%; max-width: none; box-sizing: border-box; max-height: calc(100dvh - 16px); padding: 24px 20px; }
 }

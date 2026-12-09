@@ -47,7 +47,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
     val outcomesRead = rememberOutcomesReading(outcomes, chart.org, outcomesAttempt, reads)
     val language = if (LocalConfiguration.current.locales[0].language == "ja") "ja" else "en"
     var pluginAttempt by remember(plugins, chart.org, unit) { mutableIntStateOf(0) }
-    val pluginsRead = rememberPluginsReading(plugins, chart.org, unit, language, tab == "state", reads, pluginAttempt)
+    val pluginsRead = rememberPluginsReading(plugins, chart.org, unit, language, tab == "state" || tab == "goal", reads, pluginAttempt)
     val specsRead = rememberSpecsReading(page.pluginSpecs, chart.org, unit, tab == "state", pluginAttempt, reads)
     val pluginControls = rememberPluginControls(page, chart.org, unit, language, pluginsRead, specsRead, reads) { pluginAttempt++ }
     // A page opened onto the tasks keeps that tab while the tasks are read, and leaves it as any tab that goes away if they turn out not to be shown.
@@ -89,7 +89,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
         when (selected) {
             "tasks" -> UnitTasksPanel(chart, unit, taskRead, progress, reads, tasksOf) { attempt++ }
             "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
-            "goal" -> UnitGoalPanel(chart, unit)
+            "goal" -> UnitGoalPanel(chart, unit, pluginsRead)
             "results" -> UnitOutcomesPanel(outcomesRead) { outcomesAttempt++ }
             else -> UnitStatePanel(chart, unit, agents, flows, links, pluginsRead, pluginControls, onOpenMember)
         }

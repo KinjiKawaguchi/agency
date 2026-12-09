@@ -23,7 +23,7 @@ class AdmittedUnitPageTest {
     @Test fun everyReadOfTheCarrierIsAnAdmittedOne() {
         val page = Fixture().active.organizations().unitPage!!
         val members = UnitPageReads::class.java.declaredFields.filter { !it.isSynthetic }
-        assertEquals(9, members.size)
+        assertEquals(10, members.size)
         for (member in members) {
             member.isAccessible = true
             val read = member.get(page)
@@ -82,7 +82,8 @@ class AdmittedUnitPageTest {
         "plugins" to { page.plugins!!.read("acme", "app", "ja") },
         "pluginSpecs" to { page.pluginSpecs!!.read() },
         "pluginWrites.attach" to { page.pluginWrites!!.attach("acme", "app", "maintenance", AttachInput()) },
-        "pluginWrites.detach" to { page.pluginWrites!!.detach("acme", "app", "maintenance") })
+        "pluginWrites.detach" to { page.pluginWrites!!.detach("acme", "app", "maintenance") },
+        "marks" to { page.marks!!.read("acme") })
 
     private fun reasonOf(answer: Any): Failure? = when (answer) {
         is UnitRead.Failed -> answer.reason
@@ -93,6 +94,7 @@ class AdmittedUnitPageTest {
         is PluginsRead.Failed -> answer.reason
         is SpecsRead.Failed -> answer.reason
         is PluginWrite.Failed -> answer.reason
+        is MarksRead.Failed -> answer.reason
         else -> null
     }
 
@@ -127,6 +129,7 @@ class AdmittedUnitPageTest {
                     outcomes = OutcomesReads { org, days -> asked(org); assertEquals(90, days); reason?.let { OutcomesRead.Failed(it) } ?: OutcomesRead.Denied },
                     plugins = UnitPlugins { org, unit, lang -> asked(org, unit); assertEquals("ja", lang); reason?.let { PluginsRead.Failed(it) } ?: PluginsRead.Denied },
                     pluginSpecs = UnitPluginSpecs { calls++; reason?.let { SpecsRead.Failed(it) } ?: SpecsRead.Denied },
+                    marks = OrgMarks { org -> asked(org); reason?.let { MarksRead.Failed(it) } ?: MarksRead.Denied },
                     pluginWrites = object : UnitPluginWrites {
                         override fun attach(org: String, unit: String, plugin: String, input: AttachInput): PluginWrite { asked(org, unit); return written() }
                         override fun detach(org: String, unit: String, plugin: String): PluginWrite { asked(org, unit); return written() }

@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
-class VoiceSettingsDestinationTest {
+class VoiceSettingsScreenTest {
     @get:Rule val compose = createComposeRule()
     private var saved: String? = null
     private val preferences = VoicePreferences(object : VoiceChoiceStore {
@@ -25,7 +25,7 @@ class VoiceSettingsDestinationTest {
     @Test fun changesReachTheSharedPreferenceOwnerAndConsentRequiresTheCurrentService() {
         val shown = VoiceService("example.speech")
         var actual: VoiceService? = shown
-        compose.setContent { InboxTheme { VoiceSettingsDestination(preferences, VoiceAvailability.BOTH, shown, true) { actual } } }
+        compose.setContent { InboxTheme { VoiceSettingsScreen(preferences, VoiceAvailability.BOTH, shown, true) { actual } } }
         compose.onNodeWithText(words.text("voice.use")).performClick()
         compose.onNodeWithText(words.text("voice.service")).performScrollTo().performClick()
         compose.runOnIdle { actual = VoiceService("example.other") }
@@ -37,11 +37,12 @@ class VoiceSettingsDestinationTest {
         compose.runOnIdle { assertEquals(VoiceLanguage.JAPANESE, preferences.state.value.language) }
         compose.onNodeWithTag("voice-enabled").performScrollTo().performClick()
         compose.runOnIdle { assertFalse(preferences.state.value.enabled); assertEquals(preferences.state.value, VoiceChoices.decode(saved)) }
-        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithTag("settings-back").performClick()
         compose.onNodeWithTag("voice-enabled").assertDoesNotExist()
+        compose.onNodeWithTag("settings-row-voice").assertExists()
     }
     @Test fun aDisconnectConfirmationCannotChangeVoiceChoices() {
-        compose.setContent { InboxTheme { VoiceSettingsDestination(preferences, VoiceAvailability.BOTH, null, false) { null } } }
+        compose.setContent { InboxTheme { VoiceSettingsScreen(preferences, VoiceAvailability.BOTH, null, false) { null } } }
         compose.onNodeWithText(words.text("voice.use")).assertIsNotEnabled().performClick()
         compose.onNodeWithTag("voice-enabled").assertDoesNotExist()
         assertNull(saved)

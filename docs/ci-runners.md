@@ -29,6 +29,8 @@ shell and Python tests), so that they never wait in the queue behind a Rust or a
 | `criteria-held` | `criteria.yml` |
 | `apple-scripts` | `apple.yml` |
 
+Two of the small jobs stay on a hosted runner for one kind of event: the run of a title or body edit that changes nothing the checks read (`pr-result` of `pr.yml`; `pr-changes` of `pr-changes.yml`, for an edit of the body and a label its report does not read). That run does no check: it waits for the run of the same commit that it follows, for as long as that run lasts (up to three hours, `WAIT_SECONDS` of `scripts/ci/pr_result.py`; a run of an Apple change takes more than a quarter of an hour, agency#2222), and would hold one of the few small slots all that time while the verdict jobs of other pull requests queue behind it. A run that judges (a push, a new pull request, a reopening, a base change, a title or an `area:` label that the report reads) goes to the small label as before. `scripts/test/test_edit_events.py` runs the expression for each event.
+
 A third label, `agency-mutants`, is for the mutation jobs only (the nightly run of `mutation-nightly.yml`, which took over the shards of `mutation-rust` that a pull request does not run any more, agency#3083; `client-protocol`, the mutants of a pull request's lines in the protocol crate, runs on a hosted runner, agency#1736): three runners on freccia carry it and no other label,
 so that these advisory jobs run at most three at a time and never hold the runners the required jobs wait for. The runners that carry `freccia-linux` do not take them.
 Slots with `agency-mutants` have to be online before a job is moved to it, for the same reason as above.
