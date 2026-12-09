@@ -196,17 +196,17 @@ def wait_for_earlier_runs(read: Callable[[], list[dict]], own_run_id: str, workf
     blip of the network is not the end of the wait. The first read that fails, and the read at the limit, are errors: without them nothing is known of the runs.
     """
     waited, has_read = 0, False
-    # mutants: skip next line: a failure before the first read that succeeded is an error whatever the count is, and the count is reset by that read
-    failed_in_a_row = 0
+    failed: list[Exception] = []  # the reads that failed since the last one that did not
     while True:
         step = every if waited < slow_after else slow_every
         is_last = waited + step > limit
         try:
             left: list[dict] | None = unfinished_runs(read(), own_run_id, workflow)
-            has_read, failed_in_a_row = True, 0
-        except (subprocess.CalledProcessError, ValueError):
-            failed_in_a_row += 1
-            if is_last or not has_read or failed_in_a_row >= MAX_FAILED_READS:
+            has_read = True
+            failed.clear()
+        except (subprocess.CalledProcessError, ValueError) as error:
+            failed.append(error)
+            if is_last or not has_read or len(failed) >= MAX_FAILED_READS:
                 raise
             left = None  # not known: asked again at the next time
         if left == [] or is_last:
