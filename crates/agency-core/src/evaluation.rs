@@ -126,14 +126,10 @@ pub async fn evaluate_hosted(
         true => participants_of(node, hosted, days, offset_minutes).await,
         false => None,
     };
-    let input = Input {
-        now,
-        offset: node.utc_offset(),
-        days,
-        pull_requests: &pull_requests,
-        runs: &facts.runs,
-        cost_by_day: costs.as_deref(),
-    };
+    let input = Input::new(now, node.utc_offset(), days)
+        .with_pull_requests(&pull_requests)
+        .with_runs(&facts.runs)
+        .with_cost_by_day(costs.as_deref());
     let mut team = evaluate(hosted.team.clone(), &input);
     team.without_team = without_team;
     // The time the numbers were read is the node's own time less their age, so that it is never after the
@@ -321,14 +317,11 @@ mod tests {
         let day = Date::parse("2026-11-24").unwrap();
         let evaluation = crate::delivery::evaluate(
             Id::parse(name).unwrap(),
-            &crate::delivery::Input {
-                now: clock::parse("2026-11-24T12:00:00Z").unwrap(),
-                offset: agency_proto::clock::UtcOffset::UTC,
-                days: 1,
-                pull_requests: &[],
-                runs: &[],
-                cost_by_day: None,
-            },
+            &crate::delivery::Input::new(
+                clock::parse("2026-11-24T12:00:00Z").unwrap(),
+                agency_proto::clock::UtcOffset::UTC,
+                1,
+            ),
         );
         let _ = day;
         TeamEvaluation {

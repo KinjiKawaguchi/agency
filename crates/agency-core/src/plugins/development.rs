@@ -89,14 +89,10 @@ async fn read_team(node: &Node, org: &Id, team: &Id) -> TeamReading {
     };
     let pull_requests = of_team(hosted.delivery.as_ref(), facts.pull_requests);
     let costs = known_daily_costs(node, &hosted, WINDOW_DAYS).await;
-    let input = Input {
-        now,
-        offset,
-        days: WINDOW_DAYS,
-        pull_requests: &pull_requests,
-        runs: &facts.runs,
-        cost_by_day: costs.as_deref(),
-    };
+    let input = Input::new(now, offset, WINDOW_DAYS)
+        .with_pull_requests(&pull_requests)
+        .with_runs(&facts.runs)
+        .with_cost_by_day(costs.as_deref());
     TeamReading::Read(development_numbers(&input))
 }
 

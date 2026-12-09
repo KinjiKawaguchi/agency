@@ -114,14 +114,10 @@ async fn read(node: &Node, hosted: &HostedTeam, days: u32) -> Result<Read, Strin
         .map_err(|DeliveryError(reason)| reason)?;
     let costs = known_daily_costs(node, hosted, days).await;
     let pull_requests = of_team(hosted.delivery.as_ref(), facts.pull_requests);
-    let input = Input {
-        now: node.now(),
-        offset: node.utc_offset(),
-        days,
-        pull_requests: &pull_requests,
-        runs: &facts.runs,
-        cost_by_day: costs.as_deref(),
-    };
+    let input = Input::new(node.now(), node.utc_offset(), days)
+        .with_pull_requests(&pull_requests)
+        .with_runs(&facts.runs)
+        .with_cost_by_day(costs.as_deref());
     // The numbers may be served from a read made some time ago (they are, while a newer one is made): the time of
     // the read is the node's time less their age, and a day written from them is one that ended before it.
     let read_on = facts

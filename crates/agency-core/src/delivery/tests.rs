@@ -159,14 +159,10 @@ fn scenario() -> (Vec<MergedPullRequest>, Vec<MainRun>, Vec<(Date, f64)>) {
 
 fn evaluate_scenario() -> TeamEvaluation {
     let (pull_requests, runs, cost_by_day) = scenario();
-    let input = Input {
-        now: at("2026-11-24T12:00:00Z"),
-        offset: tokyo(),
-        days: 3,
-        pull_requests: &pull_requests,
-        runs: &runs,
-        cost_by_day: Some(&cost_by_day),
-    };
+    let input = Input::new(at("2026-11-24T12:00:00Z"), tokyo(), 3)
+        .with_pull_requests(&pull_requests)
+        .with_runs(&runs)
+        .with_cost_by_day(Some(&cost_by_day));
     evaluate(team(), &input)
 }
 
@@ -271,14 +267,8 @@ fn the_answer_passes_the_check_of_the_protocol() {
 
 #[test]
 fn a_team_with_nothing_has_a_quiet_report() {
-    let input = Input {
-        now: at("2026-11-24T12:00:00Z"),
-        offset: UtcOffset::UTC,
-        days: 14,
-        pull_requests: &[],
-        runs: &[],
-        cost_by_day: Some(&[]),
-    };
+    let input =
+        Input::new(at("2026-11-24T12:00:00Z"), UtcOffset::UTC, 14).with_cost_by_day(Some(&[]));
     let evaluation = evaluate(team(), &input);
     assert_eq!(
         (evaluation.from.as_str(), evaluation.until.as_str()),
@@ -312,14 +302,8 @@ fn a_team_with_nothing_has_a_quiet_report() {
 #[test]
 fn a_day_with_only_cost_is_listed_and_cost_without_merges_has_no_cost_per_pull_request() {
     let costs = [(date("2026-11-24"), 4.5)];
-    let input = Input {
-        now: at("2026-11-24T12:00:00Z"),
-        offset: UtcOffset::UTC,
-        days: 1,
-        pull_requests: &[],
-        runs: &[],
-        cost_by_day: Some(&costs),
-    };
+    let input =
+        Input::new(at("2026-11-24T12:00:00Z"), UtcOffset::UTC, 1).with_cost_by_day(Some(&costs));
     let evaluation = evaluate(team(), &input);
     assert_eq!(evaluation.by_day.len(), 1);
     assert_eq!(evaluation.by_day[0].cost_usd, Some(4.5));
@@ -361,14 +345,9 @@ fn an_issue_start_that_makes_no_sense_is_not_a_sample() {
             Some("2026-11-24T09:00:00Z"),
         ),
     ];
-    let input = Input {
-        now: at("2026-11-24T12:00:00Z"),
-        offset: UtcOffset::UTC,
-        days: 1,
-        pull_requests: &facts,
-        runs: &[],
-        cost_by_day: Some(&[]),
-    };
+    let input = Input::new(at("2026-11-24T12:00:00Z"), UtcOffset::UTC, 1)
+        .with_pull_requests(&facts)
+        .with_cost_by_day(Some(&[]));
     let day = &evaluate(team(), &input).by_day[0];
     assert_eq!(day.issue_lead_seconds, [10_800]);
     assert_eq!(day.pr_lead_seconds, [7_200, 7_200, 0]);
@@ -377,14 +356,10 @@ fn an_issue_start_that_makes_no_sense_is_not_a_sample() {
 #[test]
 fn the_same_facts_fall_on_other_days_in_another_time_zone() {
     let (pull_requests, runs, cost_by_day) = scenario();
-    let input = Input {
-        now: at("2026-11-24T12:00:00Z"),
-        offset: UtcOffset::UTC,
-        days: 3,
-        pull_requests: &pull_requests,
-        runs: &runs,
-        cost_by_day: Some(&cost_by_day),
-    };
+    let input = Input::new(at("2026-11-24T12:00:00Z"), UtcOffset::UTC, 3)
+        .with_pull_requests(&pull_requests)
+        .with_runs(&runs)
+        .with_cost_by_day(Some(&cost_by_day));
     let evaluation = evaluate(team(), &input);
     assert_eq!(evaluation.from.as_str(), "2026-11-22");
     let merged: Vec<MergedCounts> = evaluation.by_day.iter().map(|day| day.merged).collect();
@@ -431,14 +406,10 @@ fn each_day_has_its_own_numbers_the_empty_ones_a_zero_count_and_no_median() {
         run("b", "2026-11-23T12:00:00Z", Verdict::Passed),
     ];
     let costs = [(date("2026-11-23"), 9.0)];
-    let input = Input {
-        now: at("2026-11-24T12:00:00Z"),
-        offset: UtcOffset::UTC,
-        days: 3,
-        pull_requests: &found,
-        runs: &runs,
-        cost_by_day: Some(&costs),
-    };
+    let input = Input::new(at("2026-11-24T12:00:00Z"), UtcOffset::UTC, 3)
+        .with_pull_requests(&found)
+        .with_runs(&runs)
+        .with_cost_by_day(Some(&costs));
     let days = day_numbers(&input);
     let dates: Vec<&str> = days.iter().map(|day| day.date.as_str()).collect();
     assert_eq!(dates, ["2026-11-22", "2026-11-23", "2026-11-24"]);

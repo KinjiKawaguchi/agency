@@ -340,14 +340,14 @@ async fn real_github() {
         facts.runs.len()
     );
     assert!(!facts.pull_requests.is_empty() && !facts.runs.is_empty());
-    let input = agency_core::delivery::Input {
-        now: clock::OffsetDateTime::now_utc(),
-        offset: clock::UtcOffset::from_hms(9, 0, 0).unwrap(),
-        days: 7,
-        pull_requests: &facts.pull_requests,
-        runs: &facts.runs,
-        cost_by_day: Some(&[]),
-    };
+    let input = agency_core::delivery::Input::new(
+        clock::OffsetDateTime::now_utc(),
+        clock::UtcOffset::from_hms(9, 0, 0).unwrap(),
+        7,
+    )
+    .with_pull_requests(&facts.pull_requests)
+    .with_runs(&facts.runs)
+    .with_cost_by_day(Some(&[]));
     let team = agency_core::delivery::evaluate(agency_proto::Id::parse("app").unwrap(), &input);
     println!("{} to {}", team.from.as_str(), team.until.as_str());
     println!("{:?}", team.summary);
