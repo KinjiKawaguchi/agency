@@ -254,6 +254,16 @@ text of 1 to 64 characters with no hidden character, or it is not shown. The web
 card of push subscriptions and its card of other home nodes are not drawn: Android's
 notices have their own design, and the app's own "change node" does the switching.
 
+The row of the orgs' people is the owner's (`GET /api/orgs/{org}/members`, offered by the node's capability
+`members`); the node says who the owner is by answering 403 or 404 to anyone else, and such an org is left out of the
+reads, the count and the picker. The reads are made when the settings are shown and again when the app returns to them,
+never in the background; a sign-in end stops them for good. The row is left out until they have answered and when no org is
+readable; it stays when a read failed, so that an outage does not take it away. Its value is a count of a whole read of every
+readable org: a read that is only in part says it could not be read. The reader reads only the fields it lists (a key, an
+address, an email or a phone is never kept), checks that the answer is for the org asked, that every id has the form of an id
+and every time is a time, makes each text someone wrote printable and cuts it to 200 code points, and refuses the answer whole
+otherwise. Text is drawn plain, with no link. The changes that wait for the root key's signature are not drawn yet.
+
 The tree destination supplies no unit-page callback: names have no click action.
 Only the separate 44 dp chevron folds a row. A unit-page slice must provide its
 navigation callback together with the actual page. Paging and ancestor scrolling

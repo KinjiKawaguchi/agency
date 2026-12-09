@@ -39,7 +39,7 @@ class MembersPaneTest {
         compose.onNodeWithText("Alice").assertExists()
         compose.onAllNodesWithText("Member").assertCountEquals(2)
         compose.onNodeWithText("Answers only").assertExists()
-        compose.onNodeWithText("Department ops").assertExists()
+        compose.onAllNodesWithText("Department ops").assertCountEquals(2)
         compose.onNodeWithText("Phone, phone or app key, added 5 minutes ago").assertExists()
         compose.onNodeWithText("Laptop, browser or CLI key, added 8 days ago").assertExists()
         compose.onNodeWithText("Hosted by this node · No sign-in is set yet").assertExists()

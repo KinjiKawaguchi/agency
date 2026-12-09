@@ -131,9 +131,10 @@ class OrgMembersClientTest {
         val f = Fixture()
         val read = f.ask(body(members = member(label = "Al\\u202Eice", devices = device(label = "Ph\\u0007one")), seats = party(label = "Se\\u200Bat", topics = "\"bill\\u202Eing\"")))
         val people = (read as MembersRead.Ready).people
-        listOf(people.members.single().label, people.members.single().devices.single().label, people.seats.single().label, people.seats.single().askAbout.single()).forEach { shown ->
-            assertTrue("'$shown' has no hidden character", shown.none { it.code == 0x202E || it.code == 0x07 || it.code == 0x200B })
-        }
+        assertEquals("Al?ice", people.members.single().label)
+        assertEquals("Ph?one", people.members.single().devices.single().label)
+        assertEquals("Se?at", people.seats.single().label)
+        assertEquals("bill?ing", people.seats.single().askAbout.single())
         val long = "x".repeat(500)
         val cut = (Fixture().ask(body(members = member(label = long), seats = party(topics = "\"$long\""))) as MembersRead.Ready).people
         assertEquals(200, cut.members.single().label.length)
@@ -141,7 +142,8 @@ class OrgMembersClientTest {
         val wide = "😀".repeat(300)
         val cutWide = (Fixture().ask(body(members = member(label = wide))) as MembersRead.Ready).people
         assertEquals(200, cutWide.members.single().label.codePointCount(0, cutWide.members.single().label.length))
-        assertTrue(refused(body(members = member(label = "\\u202E\\u200B"))))
+        assertTrue(refused(body(members = member(label = "   "))))
+        assertTrue(refused(body(seats = party(topics = "\" \""))))
     }
 
     @Test fun aRoleAndAKeyKindAreOnesTheClientKnowsAndAFlagIsABoolean() {

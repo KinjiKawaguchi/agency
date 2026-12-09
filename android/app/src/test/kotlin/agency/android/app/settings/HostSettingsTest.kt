@@ -12,11 +12,14 @@ class HostSettingsTest {
     private val voice = SettingsRow("voice", "Voice input", null, Reading.Complete("On")) {}
     private val facts = NodeFactsHomeNode { "0.8.0" }
 
+    private fun rows(sections: List<SettingsSection>, group: SettingsGroup) = sections.single { it.group == group }.rows.map { it.id }
+
     @Test fun aMemberOfANodeThatSaysItsVersionHasTheNodeRowBeforeTheVoiceRow() {
         val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, null)
-        assertEquals(listOf(SettingsGroup.CONNECTIONS, SettingsGroup.INPUT), sections.map { it.group })
-        assertEquals(listOf("node"), sections[0].rows.map { it.id })
-        assertEquals(listOf("voice"), sections[1].rows.map { it.id })
+        assertEquals(listOf(SettingsGroup.CONNECTIONS, SettingsGroup.ORG, SettingsGroup.INPUT), sections.map { it.group })
+        assertEquals(listOf("node"), rows(sections, SettingsGroup.CONNECTIONS))
+        assertEquals(emptyList<String>(), rows(sections, SettingsGroup.ORG))
+        assertEquals(listOf("voice"), rows(sections, SettingsGroup.INPUT))
     }
 
     @Test fun theOwnersPeopleAreInTheOrgGroupBetweenTheNodeAndTheVoiceRows() {
@@ -25,12 +28,13 @@ class HostSettingsTest {
         val members = agency.android.settings.members.MembersState(whole, emptyMap()) {}
         val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, members)
         assertEquals(listOf(SettingsGroup.CONNECTIONS, SettingsGroup.ORG, SettingsGroup.INPUT), sections.map { it.group })
-        assertEquals(listOf("members"), sections[1].rows.map { it.id })
+        assertEquals(listOf("members"), rows(sections, SettingsGroup.ORG))
     }
 
-    @Test fun aGuestHasNoNodeRowAndItsGroupHasNoRow() {
+    @Test fun aGuestHasNoNodeRowAndNoPeopleRowAndItsGroupsHaveNoRow() {
         val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = null), words, voice, null)
-        assertEquals(emptyList<String>(), sections[0].rows.map { it.id })
-        assertEquals(listOf("voice"), sections[1].rows.map { it.id })
+        assertEquals(emptyList<String>(), rows(sections, SettingsGroup.CONNECTIONS))
+        assertEquals(emptyList<String>(), rows(sections, SettingsGroup.ORG))
+        assertEquals(listOf("voice"), rows(sections, SettingsGroup.INPUT))
     }
 }
