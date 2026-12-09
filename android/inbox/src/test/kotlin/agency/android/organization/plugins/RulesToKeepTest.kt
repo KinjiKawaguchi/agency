@@ -55,6 +55,11 @@ class RulesToKeepTest {
         assertEquals("0.8", figureText(RuleUnit.RATIO, "0.8", words))
         assertEquals("-3", figureText(RuleUnit.COUNT, "-3", words))
         assertEquals("45 s", figureText(RuleUnit.SECONDS, "45", words))
+        assertEquals("59 s", figureText(RuleUnit.SECONDS, "59", words))
+        for (seconds in listOf(60L, 61L, 100L, 3599L)) {
+            assertEquals(agency.android.organization.tasks.progress.formatDuration(seconds, words), figureText(RuleUnit.SECONDS, seconds.toString(), words))
+        }
+        assertNotEquals("60 s", figureText(RuleUnit.SECONDS, "60", words))
         assertEquals("1.5 s", figureText(RuleUnit.SECONDS, "1.5", words))
         assertEquals(agency.android.organization.tasks.progress.formatDuration(7200, words), figureText(RuleUnit.SECONDS, "7200", words))
     }

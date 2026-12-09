@@ -141,6 +141,22 @@ class OrgMarksReadingTest {
         assertEquals(emptyList<String>(), node.asked)
     }
 
+    @Test fun theMarksOfASourceThatWasReplacedAreDroppedAtOnceAndNotKeptUntilTheNewOneAnswers() {
+        val started = CountDownLatch(1); val release = CountDownLatch(1)
+        val old = OrgMarks { org -> ready(org, "old") }
+        val fresh = OrgMarks { org -> started.countDown(); check(release.await(10, TimeUnit.SECONDS)); ready(org, "new") }
+        var source: OrgMarks by mutableStateOf(old)
+        compose.setContent { InboxTheme { Marks(source, listOf("acme"), Dispatchers.IO) } }
+        compose.waitUntil(5000) { compose.onAllNodesWithText("acme:old").fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { source = fresh }
+        assertTrue(started.await(5, TimeUnit.SECONDS))
+        compose.waitForIdle()
+        // The new source has not answered: what the old one said is not what is shown.
+        assertMarks("acme:")
+        release.countDown()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("acme:new").fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test fun aReadMadeBeforeASwitchOfSourceIsNeverShown() {
         val started = CountDownLatch(1); val release = CountDownLatch(1); val finished = CountDownLatch(1)
         val old = OrgMarks { org -> started.countDown(); try { check(release.await(10, TimeUnit.SECONDS)); ready(org, "old") } finally { finished.countDown() } }

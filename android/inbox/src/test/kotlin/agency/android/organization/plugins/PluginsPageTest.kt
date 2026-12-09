@@ -66,6 +66,10 @@ class PluginsPageTest {
         compose.onNodeWithTag("rules-to-keep").assertExists()
         compose.onNodeWithTag("rule-state-maintenance-alerts").assertTextEquals("3 in all")
         assertEquals(listOf("acme/App/en"), source.asked)
+        // While the goal tab is the one shown the panels its rules come from are read again, as they are on the state tab.
+        compose.mainClock.advanceTimeBy(31_000)
+        compose.waitForIdle()
+        assertEquals(listOf("acme/App/en", "acme/App/en"), source.asked)
     }
 
     @Config(sdk = [35], qualifiers = "ja-w390dp-h844dp")
