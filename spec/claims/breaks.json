@@ -94,8 +94,8 @@
     "break": "the sign-in is kept for a claim that ended before the version is published (`keep_sign_in` does not look at the end)",
     "edits": [
       [
-        "    /\\ IF CanHost(run.l, run.k)\n       THEN run' = [run EXCEPT !.pc = \"kept\", !.keptAt = now]",
-        "    /\\ IF st[run.l] = \"redeemed\" /\\ key[run.l] = run.k\n       THEN run' = [run EXCEPT !.pc = \"kept\", !.keptAt = now]"
+        "    /\\ IF CanHost(run.l, run.k)\n       THEN run' = [run EXCEPT !.pc = \"kept\", !.inTime = ~Ended(run.l)]",
+        "    /\\ IF st[run.l] = \"redeemed\" /\\ key[run.l] = run.k\n       THEN run' = [run EXCEPT !.pc = \"kept\", !.inTime = ~Ended(run.l)]"
       ]
     ]
   },
