@@ -39,6 +39,6 @@ private val numbers = PluginPanel("numbers", "開発の数字", "マージ、出
 @PreviewTest @PhonePreviews @Composable fun RulesOnAUnitWithATarget() = ShowRules("product", numbers)
 
 @PreviewTest @PhonePreviews @Composable fun TreeWithAMarkedUnit() = InboxTheme {
-    OrganizationTreeScreen(Reading.Complete(listOf(OrganizationBranch(OrganizationRef("acme", "Acme"), Reading.Complete(ChartRead.Ready(rulesChart)))))), {}, null,
+    OrganizationTreeScreen(Reading.Complete(listOf(OrganizationBranch(OrganizationRef("acme", "Acme"), Reading.Complete(ChartRead.Ready(rulesChart))))), {}, null,
         marks = mapOf("acme" to setOf("dev")))
 }
