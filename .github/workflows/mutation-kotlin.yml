@@ -55,9 +55,9 @@ jobs:
         with:
           save: 'false'
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
+          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
           restore-keys: |
-            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
+            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-
       - name: Cache the Gradle wrapper
         if: steps.classes.outputs.classes != ''
         uses: ./.github/actions/cache-on-main
