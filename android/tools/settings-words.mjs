@@ -103,6 +103,19 @@ for (const language of ['en', 'ja']) {
     'members.heldLead': members.heldLead,
     'members.noneHeld': members.noneHeld,
     'members.heldAt': members.heldAt('{what}', '{when}'),
+    // The recovery key row: the owner's words, the same as the web's.
+    'rows.recoveryKey': words.rows.recoveryKey,
+    'about.recoveryKey': words.about.recoveryKey,
+    'values.keyMade': words.values.keyMade,
+    'values.keyNotMade': words.values.keyNotMade,
+    'values.keyNotKnown': words.values.keyNotKnown,
+    'recoveryKey.made': words.recoveryKey.made('{org}'),
+    'recoveryKey.madeOn': words.recoveryKey.madeOn('{org}', '{date}'),
+    'recoveryKey.notMade': words.recoveryKey.notMade('{org}'),
+    'recoveryKey.notKnown': words.recoveryKey.notKnown('{org}'),
+    'recoveryKey.toMake': words.recoveryKey.toMake,
+    'recoveryKey.toReplace': words.recoveryKey.toReplace,
+    'recoveryKey.words': words.recoveryKey.words,
   }
   assert(Object.values(expected).every(value => typeof value === 'string' && value !== ''))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/settings_${language}.json`, import.meta.url)
