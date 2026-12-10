@@ -4,6 +4,13 @@ use crate::Words;
 // words of the same screen (`devicesPage` of the web catalog) with "this browser" said "this app", and four sentences
 // the web has no counterpart for: where the key is kept, and three ways the request fails. The owner approved the
 // table on 2026-12-10. A failure never shows the node's own reason, as the desktop's other lists do not.
+/// The system the app runs on, as far as the first name it asks to be added under goes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PairingSystem {
+    Windows,
+    Linux,
+}
+
 impl Words {
     /// What the screen calls the thing it adds: the mark of this device.
     pub const fn pairing_this_app(self) -> &'static str {
@@ -26,6 +33,45 @@ impl Words {
         match self {
             Self::English => "Name for this app",
             Self::Japanese => "このアプリの名前",
+        }
+    }
+
+    /// The name the field starts with: a fixed one from the system, and never the machine's own name, which can hold a
+    /// person's or a company's name that the approving person would see. The person can change it.
+    pub const fn pairing_first_name(self, system: PairingSystem) -> &'static str {
+        match (self, system) {
+            (Self::English, PairingSystem::Windows) => "Agency on Windows",
+            (Self::English, PairingSystem::Linux) => "Agency on Linux",
+            (Self::Japanese, PairingSystem::Windows) => "Windows の Agency",
+            (Self::Japanese, PairingSystem::Linux) => "Linux の Agency",
+        }
+    }
+
+    /// The line under the field that says where the first name came from.
+    pub const fn pairing_name_help(self) -> &'static str {
+        match self {
+            Self::English => {
+                "The first name comes from the system this app runs on. You can change it (up to 80 characters)."
+            }
+            Self::Japanese => {
+                "はじめの名前は、使っている OS から付けました。変えられます（80 文字まで）。"
+            }
+        }
+    }
+
+    /// The field is empty: nothing is asked for.
+    pub const fn pairing_name_empty(self) -> &'static str {
+        match self {
+            Self::English => "Write a name.",
+            Self::Japanese => "名前を入力してください。",
+        }
+    }
+
+    /// The name is longer than a device's label may be: nothing is asked for.
+    pub const fn pairing_name_long(self) -> &'static str {
+        match self {
+            Self::English => "Use at most 80 characters.",
+            Self::Japanese => "80 文字以内にしてください。",
         }
     }
 
@@ -145,7 +191,7 @@ impl Words {
 
 #[cfg(test)]
 mod tests {
-    use super::Words;
+    use super::{PairingSystem, Words};
 
     fn every_sentence(words: Words) -> Vec<String> {
         vec![
@@ -164,6 +210,11 @@ mod tests {
             words.pairing_signed_out().to_owned(),
             words.pairing_refused().to_owned(),
             words.pairing_ask_failed().to_owned(),
+            words.pairing_first_name(PairingSystem::Windows).to_owned(),
+            words.pairing_first_name(PairingSystem::Linux).to_owned(),
+            words.pairing_name_help().to_owned(),
+            words.pairing_name_empty().to_owned(),
+            words.pairing_name_long().to_owned(),
         ]
     }
 
@@ -232,6 +283,32 @@ mod tests {
                 words.pairing_ask_failed(),
             ] {
                 assert!(!text.contains('{') && !text.contains(':'), "{text}");
+            }
+        }
+    }
+
+    /// The first name is the system's and nothing of this machine: it names no host, user or company.
+    #[test]
+    fn the_first_name_is_the_systems_and_never_the_machines() {
+        assert_eq!(
+            Words::Japanese.pairing_first_name(PairingSystem::Windows),
+            "Windows の Agency"
+        );
+        assert_eq!(
+            Words::Japanese.pairing_first_name(PairingSystem::Linux),
+            "Linux の Agency"
+        );
+        assert_eq!(
+            Words::English.pairing_first_name(PairingSystem::Windows),
+            "Agency on Windows"
+        );
+        assert_eq!(
+            Words::English.pairing_first_name(PairingSystem::Linux),
+            "Agency on Linux"
+        );
+        for words in [Words::English, Words::Japanese] {
+            for system in [PairingSystem::Windows, PairingSystem::Linux] {
+                assert!(words.pairing_first_name(system).chars().count() <= 80);
             }
         }
     }
