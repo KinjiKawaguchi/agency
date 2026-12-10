@@ -124,6 +124,17 @@ fn listed(list: &[(&str, &str)]) -> Vec<(String, String)> {
     listed
 }
 
+/// A `DeviceKey` is not `Clone`: the page that asks to be added only borrows the key and the key then moves into the signing
+/// state, so no second handle to it can exist. This does not compile when it is `Clone` (the call is ambiguous).
+const _: fn() = || {
+    trait AmbiguousIfClone<A> {
+        fn some_item() {}
+    }
+    impl<T> AmbiguousIfClone<()> for T {}
+    impl<T: Clone> AmbiguousIfClone<u8> for T {}
+    let _ = <desktop_decide::DeviceKey<()> as AmbiguousIfClone<_>>::some_item;
+};
+
 #[test]
 fn only_the_listed_types_are_providers_outside_tests() {
     assert_eq!(

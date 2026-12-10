@@ -5,14 +5,14 @@ use crate::talk::{PostMessage, PostOpener, TalkSigning};
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use desktop_decide::{
-    AskedFor, DeviceNode, HeldKey, KeyBook, KeyScope, KeyStore, ListedOrg, Listing, NodeFailure,
-    Outcome, ProviderFacts, ProviderKind, RawKey, SignRequest, StoreFailure, make_device_key,
-};
 use desktop_client::{
     NodeOrigin,
     signin::{KeptFor, TokenKey},
     talk::{MessageAnswer, TalkWith},
+};
+use desktop_decide::{
+    AskedFor, DeviceNode, HeldKey, KeyBook, KeyScope, KeyStore, ListedOrg, Listing, NodeFailure,
+    Outcome, ProviderFacts, ProviderKind, RawKey, SignRequest, StoreFailure, make_device_key,
 };
 use desktop_pairing::{Failure, Screen};
 use desktop_talk::Place;
@@ -182,15 +182,8 @@ fn open(cx: &mut TestAppContext, words: Words) -> Page<'_> {
         (back.clone(), added.clone(), sign_in.clone());
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let page = cx.new(|cx| {
-            PairView::new(
-                Box::new(backend),
-                PairingSystem::Windows,
-                words,
-                window,
-                cx,
-            )
-        });
+        let page = cx
+            .new(|cx| PairView::new(Box::new(backend), PairingSystem::Windows, words, window, cx));
         cx.subscribe(&page, move |_, _, _: &Back, _| {
             counted_back.fetch_add(1, Ordering::SeqCst);
         })
@@ -425,6 +418,64 @@ fn going_back_is_told_to_the_app_and_nothing_is_asked(cx: &mut TestAppContext) {
     assert!(page.asked().is_empty());
 }
 
+impl Page<'_> {
+    fn take_signing(&mut self) -> bool {
+        self.view
+            .update(self.visual, |view, _| view.take_signing())
+            .is_some()
+    }
+
+    fn holds_key(&mut self) -> bool {
+        self.view.read_with(self.visual, |view, _| view.holds_key())
+    }
+}
+
+#[gpui::test]
+fn the_key_is_given_up_for_signing_only_once_the_page_is_added_and_nothing_of_it_stays(
+    cx: &mut TestAppContext,
+) {
+    let mut page = open(cx, Words::English);
+    assert!(!page.take_signing(), "not asked yet");
+    page.click("pair-ask");
+    assert!(!page.take_signing(), "waiting is not added");
+    assert!(page.holds_key(), "the page still holds the key it borrows");
+    page.node.lock().unwrap().lists_the_key = true;
+    page.wait(6);
+    assert!(matches!(page.screen(), Screen::Added { .. }));
+    assert!(
+        page.take_signing(),
+        "added: the key moves into the signing state"
+    );
+    assert!(!page.holds_key(), "the page's handle reads as gone");
+    assert!(!page.take_signing(), "the key moves once");
+    page.node.lock().unwrap().lists_the_key = false;
+    page.wait(30);
+    assert!(
+        matches!(page.screen(), Screen::Added { .. }),
+        "nothing is asked of a node that is gone"
+    );
+}
+
+#[gpui::test]
+fn a_key_the_node_says_was_removed_is_never_added_and_never_signs(cx: &mut TestAppContext) {
+    let mut page = open(cx, Words::English);
+    page.node.lock().unwrap().ask_failure = Some(NodeFailure::KeyRevoked);
+    page.click("pair-ask");
+    assert!(matches!(
+        page.screen(),
+        Screen::NotAdded {
+            failure: Some(Failure::KeyRemoved),
+            ..
+        }
+    ));
+    // Even a list that shows the key (which a node that removed it does not give) reads nothing for a page not waiting.
+    page.node.lock().unwrap().lists_the_key = true;
+    page.wait(30);
+    assert!(matches!(page.screen(), Screen::NotAdded { .. }));
+    assert!(!page.take_signing());
+    assert!(page.holds_key());
+}
+
 fn the_lead() -> Place {
     Place {
         org: "acme".into(),
@@ -460,10 +511,22 @@ fn the_signing_and_the_post_are_one_clients_and_a_key_of_another_pair_is_refused
         scope: scope(),
         kept: kept_for("https://node.example", "bob"),
     };
-    assert!(Box::new(backend_of(bobs)).into_signing().is_none(), "a key of alice's pair is not bob's signer");
-    let signers = Box::new(backend_of(alices)).into_signing().expect("the pair the client says");
+    assert!(
+        Box::new(backend_of(bobs)).into_signing().is_none(),
+        "a key of alice's pair is not bob's signer"
+    );
+    let signers = Box::new(backend_of(alices))
+        .into_signing()
+        .expect("the pair the client says");
     assert!(matches!(signers.signing, TalkSigning::Ready(_)));
     let _ = (signers.post)(&the_lead())(b"{}");
-    assert_eq!(first.lock().unwrap().posts.len(), 1, "the post goes through the client the key's pair came from");
-    assert!(second.lock().unwrap().posts.is_empty(), "and through no other");
+    assert_eq!(
+        first.lock().unwrap().posts.len(),
+        1,
+        "the post goes through the client the key's pair came from"
+    );
+    assert!(
+        second.lock().unwrap().posts.is_empty(),
+        "and through no other"
+    );
 }
