@@ -28,6 +28,9 @@ export const notices = {
   devicesUnread: 'The browsers and apps waiting to be approved cannot be read yet.',
   requestsMark: (count: number) => `${count} waiting for your answer`,
   requestsUnread: 'The requests waiting for your answer cannot be read yet.',
+  /** The name of the talk entry with a number is its word and `desk.inbox.card.newReplies`; this is the sentence for a number that cannot be read, and what joins it to the word. */
+  newRepliesUnread: 'The number of new replies cannot be read yet.',
+  newRepliesJoin: ', ',
   destinations: {
     title: 'Where notices are sent',
     lead: 'Every browser and app this node sends notices to. When a device is removed, the notices to it stop by themselves; a registration that names no device stays until you stop it here, or until notices are turned off in that browser or app.',
