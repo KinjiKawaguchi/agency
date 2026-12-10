@@ -196,7 +196,8 @@ systemctl --user enable --now agency-node
 
 The unit starts `agency serve` when you log in (at boot, with lingering, below) and starts it again 10 seconds after it stops.
 It holds the node and everything the node starts, team runtimes and plugins included, to 4,096 tasks (`TasksMax=4096`), so that a plugin that starts processes without end uses up the node's tasks and not the machine's.
-When the node ends, however it ends (stopped, crashed or killed), systemd ends every process still in the unit: team runtimes, plugins and what they started (`KillMode=control-group`). The node ends what its plugins started itself too, and systemd ends what is left in the unit after that. So on Linux, run the node as this unit.
+When the node ends, however it ends (stopped, crashed or killed), systemd ends every process still in the unit: team runtimes, plugins and what they started (`KillMode=control-group`), with TERM and, 10 seconds later, KILL (`TimeoutStopSec=10`). The node ends what its plugins started itself too, and systemd ends what is left in the unit after that. So on Linux, run the node as this unit, or as the system unit below.
+This holds a plugin that stays where the node put it. A plugin that works against the node can get a process out of a user unit, since your account owns the control groups of its user manager; to hold that one too, run the node as a system unit ([Run it as a system unit](#run-it-as-a-system-unit-linux)).
 The node's log is `~/.agency/logs/node.jsonl` (see [The log](#the-log)); `~/.agency/logs/serve.log` keeps what the unit catches: the start lines and a crash. `journalctl --user -u agency-node` shows when systemd started and stopped it.
 
 | To | Run |
@@ -216,6 +217,37 @@ loginctl show-user "$USER" --property=Linger
 
 The second command must print `Linger=yes`. Without it, logging out of your last session stops the node.
 Run `systemctl --user` in a login session (a terminal or an SSH login). From `su` or `sudo -u`, it cannot reach your services and says `Failed to connect to bus`.
+
+### Run it as a system unit (Linux)
+
+A plugin runs with the node's account. In a user unit, that account owns the control groups of its user manager, so a plugin that works against the node can move a process into a group of its own, or have the user manager start one (`systemd-run --user`), and that process outlives the node.
+To have every process a plugin starts end with the node, whatever the plugin does (`docs/protocol.md`, "How a command is run"), run the node as a system unit under an account of its own. That unit runs the node as the account with `NoNewPrivileges=yes`, so no program a plugin runs (`sudo`, `crontab`, `at`) gains privileges for it, keeps it off the system bus, so that a plugin cannot ask a service to start a process for it (logind would let the account turn on lingering for itself, which starts its user manager), and keeps every process of the node in the unit's control group, which only root can move a process out of. When the node ends, however it ends, systemd sends TERM to every process left in the unit and KILL 10 seconds later.
+
+Make the account, with no password and no login shell, and create the node as that account: run the commands of [Create the node, the org, and the team](#create-the-node-the-org-and-the-team) with `sudo -u agency -H` in front of `agency` and with `--dir /var/lib/agency`. The account must be able to run the binary: use `/usr/bin/agency` of the Debian package, or copy yours to `/usr/local/bin`.
+
+```sh
+sudo useradd --system --create-home --home-dir /var/lib/agency --shell /usr/sbin/nologin agency
+sudo -u agency -H agency --dir /var/lib/agency init --account <your id> --label "<your name>" --url http://127.0.0.1:4400
+```
+
+Then write the unit, with the `PATH` of your shell (`sudo` would give the script its own), and start it:
+
+```sh
+sudo env "PATH=$PATH" scripts/systemd-unit.sh --system agency --agency /usr/bin/agency --dir /var/lib/agency \
+  --out /etc/systemd/system/agency-node.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now agency-node
+```
+
+The unit starts the node when the machine boots, with no session and no lingering, and starts it again 10 seconds after it stops. `sudo systemctl status agency-node` and `sudo systemctl restart agency-node` manage it, and `sudo journalctl -u agency-node` shows when systemd started and stopped it, and what the node printed at its start and a crash; the node's log is `/var/lib/agency/logs/node.jsonl`. The unit has systemd open no file in a directory the account can write: systemd opens such a file as root, and the account could put a link there to a file it may not write.
+The tools the team runtime runs log in as the account: run their login with `sudo -u agency -H` (for example `sudo -u agency -H gh auth login`).
+
+This holds as long as the account is the node's alone:
+
+- Nothing else runs as it and nobody logs in as it, SSH included: the account can write its own `authorized_keys`, so put `DenyUsers agency` in `sshd_config`. Do not turn on lingering for it. A session or lingering starts a user manager for the account, and a plugin can ask that manager to start a process outside the unit.
+- It is in no group that has processes started for it elsewhere or lets it act as root, such as `docker`, `sudo` or `wheel`.
+
+The system unit holds the plugin's processes; it does not narrow what the account may read, write or reach on the network.
 
 ### A machine that other accounts log in to
 

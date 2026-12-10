@@ -183,6 +183,10 @@ jobs:
           shared-key: e2e-nodes
       - name: Build the node
         run: cargo build -p agency-node --locked
+      # A plugin's command that works against the node ends with it when the node runs as the system unit of docs/install.md: the test adds an
+      # account and a unit, so it runs as root, which the runner allows.
+      - name: Run a plugin that works against the node in a system unit
+        run: sudo AGENCY_BIN="$GITHUB_WORKSPACE/target/debug/agency" scripts/test/systemd-holds-plugins.sh
       - name: Type-check the tests
         working-directory: web
         run: npx tsc --noEmit -p e2e-nodes
