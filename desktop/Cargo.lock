@@ -1604,6 +1604,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "desktop-keybook"
+version = "0.1.0"
+dependencies = [
+ "agency-proto",
+ "base64 0.23.1",
+ "desktop-decide",
+ "p256",
+ "serde",
+ "serde_json",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
 name = "desktop-pairing"
 version = "0.1.0"
 dependencies = [

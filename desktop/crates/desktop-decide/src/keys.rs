@@ -49,6 +49,11 @@ impl KeyScope {
         &self.account
     }
 
+    /// The home node, as the app checked it.
+    pub fn node(&self) -> &str {
+        &self.node
+    }
+
     /// The name the provider keeps this pair's key under. It is made from the whole pair, each part with its length, so
     /// that two pairs never share a name and the key of one is never opened for the other.
     pub fn reference(&self) -> String {
@@ -85,6 +90,8 @@ pub struct KeyRecord {
     reference: String,
     public: PublicKey,
     is_generated_in_provider: bool,
+    /// The generation the key's name was made with (`KeyScope::reference_at`): 0 for the first key of a pair.
+    generation: u32,
 }
 
 impl KeyRecord {
@@ -105,7 +112,27 @@ impl KeyRecord {
             reference: reference.into(),
             public,
             is_generated_in_provider,
+            generation: 0,
         }
+    }
+
+    /// The same, for a key of a later generation, as the file says it: `KeyBook::restore` checks that the key's name is the
+    /// pair's name of that generation before it keeps the record.
+    fn loaded_at(
+        reference: impl Into<String>,
+        public: PublicKey,
+        is_generated_in_provider: bool,
+        generation: u32,
+    ) -> Self {
+        Self {
+            generation,
+            ..Self::loaded(reference, public, is_generated_in_provider)
+        }
+    }
+
+    /// The generation the key's name was made with.
+    pub fn generation(&self) -> u32 {
+        self.generation
     }
 
     pub fn is_generated_in_provider(&self) -> bool {
@@ -203,7 +230,7 @@ impl KeyBook {
             .entry(scope.clone())
             .or_default()
             .push(current.clone());
-        records.insert(scope.clone(), new);
+        records.insert(scope.clone(), KeyRecord { generation, ..new });
         let mut generations = self.generations.clone();
         generations.insert(scope.clone(), generation);
         Ok(Self {
@@ -224,5 +251,135 @@ impl KeyBook {
             retired,
             generations: self.generations.clone(),
         }
+    }
+}
+
+/// A key as the book keeps it in a file, in plain data.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoredKey {
+    pub reference: String,
+    pub public: String,
+    pub is_generated_in_provider: bool,
+    pub generation: u32,
+}
+
+/// What the book keeps for one pair, in plain data: the key that is current (none after it was taken out), the keys a new
+/// one replaced, oldest first, and the highest generation any key of the pair was named with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoredPair {
+    pub node: String,
+    pub account: String,
+    pub mark: u32,
+    pub current: Option<StoredKey>,
+    pub retired: Vec<StoredKey>,
+}
+
+/// A file does not describe a key book the app could have written. The first reason found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotABook {
+    /// An account that is no identifier of the protocol.
+    Account(String),
+    /// The same pair twice.
+    PairTwice,
+    /// A public key that cannot be read.
+    Public(String),
+    /// A key whose name is not the pair's name of its generation, or whose generation is above the pair's highest: a file
+    /// that was edited, for instance to point a pair at another pair's key.
+    Reference(String),
+    /// Two keys of the pair with one generation, retired keys out of order, or a current key that is not the highest.
+    Generations,
+}
+
+impl KeyBook {
+    /// The book as plain data, pair by pair, for a file.
+    pub fn snapshot(&self) -> Vec<StoredPair> {
+        let mut scopes: Vec<&KeyScope> = self
+            .records
+            .keys()
+            .chain(self.retired.keys())
+            .chain(self.generations.keys())
+            .collect();
+        scopes.sort();
+        scopes.dedup();
+        let stored = |record: &KeyRecord| StoredKey {
+            reference: record.reference.clone(),
+            public: String::from(record.public.clone()),
+            is_generated_in_provider: record.is_generated_in_provider,
+            generation: record.generation,
+        };
+        scopes
+            .into_iter()
+            .map(|scope| StoredPair {
+                node: scope.node.clone(),
+                account: scope.account.as_str().to_owned(),
+                mark: self.generation(scope),
+                current: self.find(scope).map(stored),
+                retired: self.retired(scope).iter().map(stored).collect(),
+            })
+            .collect()
+    }
+
+    /// The book that `pairs` describe, or why they describe none the app could have written. Nothing a file says is taken
+    /// as it is: each key's name must be the pair's own name of its generation (so no edited file can point a pair at
+    /// another pair's key), generations are distinct, the retired ones in order, and the current one is the highest.
+    pub fn restore(pairs: &[StoredPair]) -> Result<Self, NotABook> {
+        let mut book = Self::default();
+        let mut seen = std::collections::BTreeSet::new();
+        for pair in pairs {
+            let account =
+                Id::parse(&pair.account).map_err(|_| NotABook::Account(pair.account.clone()))?;
+            let scope = KeyScope::new(pair.node.clone(), account);
+            if !seen.insert(scope.clone()) {
+                return Err(NotABook::PairTwice);
+            }
+            let record = |stored: &StoredKey| -> Result<KeyRecord, NotABook> {
+                let public = PublicKey::try_from(stored.public.clone())
+                    .map_err(|_| NotABook::Public(stored.public.clone()))?;
+                if stored.generation > pair.mark
+                    || stored.reference != scope.reference_at(stored.generation)
+                {
+                    return Err(NotABook::Reference(stored.reference.clone()));
+                }
+                Ok(KeyRecord::loaded_at(
+                    stored.reference.clone(),
+                    public,
+                    stored.is_generated_in_provider,
+                    stored.generation,
+                ))
+            };
+            let retired = pair
+                .retired
+                .iter()
+                .map(&record)
+                .collect::<Result<Vec<_>, _>>()?;
+            let current = pair.current.as_ref().map(&record).transpose()?;
+            let in_order = retired
+                .windows(2)
+                .all(|two| two[0].generation < two[1].generation);
+            let below = retired.last().is_none_or(|last| {
+                current
+                    .as_ref()
+                    .map_or(last.generation <= pair.mark, |kept| {
+                        last.generation < kept.generation
+                    })
+            });
+            let is_highest = current
+                .as_ref()
+                .is_none_or(|kept| kept.generation == pair.mark);
+            if !(in_order && below && is_highest) {
+                return Err(NotABook::Generations);
+            }
+            // A mark of 0 is what a pair with no replacement has: the book keeps no entry for it, so a book read back is the book written.
+            if pair.mark > 0 {
+                book.generations.insert(scope.clone(), pair.mark);
+            }
+            if !retired.is_empty() {
+                book.retired.insert(scope.clone(), retired);
+            }
+            if let Some(kept) = current {
+                book.records.insert(scope, kept);
+            }
+        }
+        Ok(book)
     }
 }
