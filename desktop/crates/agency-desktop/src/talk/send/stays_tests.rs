@@ -1,7 +1,8 @@
 //! A message that was written is on the screen from the press to the node's own copy: in the box while the key and the
 //! node are asked, and in the conversation, said to be on its way, from the moment the node took it until the
 //! conversation read holds the copy. The page and the box are the real ones; the key signs for real, and the node and
-//! the reads are answered as each test says.
+//! the reads are answered as each test says. A selector that was drawn once stays in the window's map of drawn bounds, so
+//! what goes away is checked by the state it was drawn from, and what appears by the selector it first draws.
 use super::ComposerView;
 use super::tests::{FakeNode, QUEUED, input_of, parts};
 use crate::talk::conversation::{ConversationRead, ConversationView};
@@ -190,8 +191,7 @@ fn a_message_the_node_took_stays_in_the_conversation_until_its_copy_takes_its_pl
         "it says where it stands, as the node does"
     );
     assert!(!stage.is_drawn("entry-2"), "one message, not two");
-    assert!(!stage.is_drawn("entry-1-sending"));
-    assert!(stage.kept().is_empty());
+    assert!(stage.kept().is_empty(), "nothing is drawn from the box now");
 }
 
 #[gpui::test]
@@ -199,10 +199,9 @@ fn a_read_that_fails_leaves_the_message_where_it_is(cx: &mut TestAppContext) {
     let mut stage = stage(cx, vec![QUEUED], conversation(vec![]));
     stage.write(WORDS);
     stage.click("composer-send");
-    assert!(
-        !stage.is_drawn("conversation-empty"),
-        "a conversation with a message in it is not one with nothing written"
-    );
+    // A conversation with a message in it is not one with nothing written: the message is drawn as the first entry.
+    assert!(stage.is_drawn("entry-0-text"));
+    assert!(stage.is_drawn("entry-0-sending"));
     *stage.heard.lock().unwrap() = Err(Error::Transport);
     stage.wait(15);
     assert!(stage.is_drawn("conversation-stale"), "the read failed");
@@ -211,8 +210,8 @@ fn a_read_that_fails_leaves_the_message_where_it_is(cx: &mut TestAppContext) {
     let id = stage.posted_id();
     *stage.heard.lock().unwrap() = Ok(Some(conversation(vec![copy_of(&id)])));
     stage.wait(15);
-    assert!(!stage.is_drawn("entry-0-sending"));
     assert!(stage.is_drawn("entry-0-status"));
+    assert!(stage.kept().is_empty());
 }
 
 #[gpui::test]

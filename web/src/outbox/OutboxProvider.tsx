@@ -66,6 +66,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
   /** The requests of decisions the node has taken, while what it says of them is being read. */
   const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set())
   /** The messages the node has taken, until the conversation that holds them has been read. */
+  // stand-in-ok(device): the messages this device sent and the node took, drawn only until its own copy of each is read; no value of the node's
   const [takenMessages, setTakenMessages] = useState<readonly KeptMessage[]>([])
   // A counter that wakes the effect that starts what is due; never drawn.
   const [tick, wake] = useReducer((count: number) => count + 1, 1)
