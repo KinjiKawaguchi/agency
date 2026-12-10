@@ -114,6 +114,33 @@ async fn a_renamed_own_origin_is_no_move() {
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
 }
 
+/// However many times the node's origin changed, the one the team was placed under is still the node's own: a move
+/// away from it is a move away from this node.
+#[tokio::test]
+async fn a_move_away_from_the_first_origin_is_refused_after_many_renames() {
+    let (alice, memory, phone) = with_phone().await;
+    for n in 0..30 {
+        alice
+            .node
+            .update_config(|config| config.url = format!("https://node-{n}.example"))
+            .unwrap();
+    }
+    alice.clock.advance(Duration::minutes(1));
+    move_team(&alice.node, &id("acme"), &id("app"), ELSEWHERE.into()).unwrap();
+    alice.clock.advance(Duration::minutes(1));
+    let envelope = signed_answer(&alice, &phone, "r-1", "a");
+
+    let refused = accept_envelope(&alice.node, &id("acme"), &id("app"), envelope)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code, Some(RefusalCode::TeamMovedAway), "{refused:?}");
+    assert!(memory.lock().unwrap().applied.is_empty(), "nothing was applied");
+    assert_eq!(
+        alice.node.team_moved_to(&id("acme"), &id("app")).unwrap().as_deref(),
+        Some(ELSEWHERE)
+    );
+}
+
 #[tokio::test]
 async fn a_team_that_moved_away_and_came_back_is_served() {
     let (alice, _, phone) = with_phone().await;
