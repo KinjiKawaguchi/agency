@@ -20,16 +20,21 @@ import './shell.css'
 /** The width below which the entries are a bar at the foot of the screen; from it they are a rail at the side. Width only, no device check. */
 export const PHONE = '(max-width: 719px)'
 
-/** The count an entry carries, if it has one: the inbox's requests and the settings' approvals. */
+/** The count an entry carries, if it has one: the inbox's requests, talk's new replies and the settings' approvals. */
 function countOf(group: Group, counts: ReturnType<typeof useEntryCounts>): NavCount | undefined {
   if (group.key === 'desk') return counts.inbox
+  if (group.key === 'talk') return counts.talk
   return group.key === 'settings' ? counts.approvals : undefined
 }
 
+function saysOf(group: Group, t: Messages): { known: (count: number) => string; unreadable: string; join?: string } {
+  if (group.key === 'desk') return { known: t.notices.requestsMark, unreadable: t.notices.requestsUnread }
+  if (group.key === 'talk') return { known: t.desk.inbox.card.newReplies, unreadable: t.notices.newRepliesUnread, join: t.notices.newRepliesJoin }
+  return { known: t.notices.devicesMark, unreadable: t.notices.devicesUnread }
+}
+
 function nameOf(group: Group, count: NavCount | undefined, t: Messages): string | undefined {
-  if (count === undefined) return undefined
-  const says = group.key === 'desk' ? { known: t.notices.requestsMark, unreadable: t.notices.requestsUnread } : { known: t.notices.devicesMark, unreadable: t.notices.devicesUnread }
-  return entryName(group.label(t), count, says)
+  return count === undefined ? undefined : entryName(group.label(t), count, saysOf(group, t))
 }
 
 /** The viewer's face at the foot of the rail: it opens the account's row of the settings. */
@@ -45,7 +50,7 @@ export function AccountFace() {
 }
 
 /**
- * The four entries of the main menu: a rail at the side from 720 px wide, a bar at the foot of the screen below it. An entry has its icon and its word and, for the two that
+ * The four entries of the main menu: a rail at the side from 720 px wide, a bar at the foot of the screen below it. An entry has its icon and its word and, for the three that
  * have one, a badge in a room that is kept whether or not there is a count, so that a count coming or going moves nothing.
  */
 export function MainNav() {
