@@ -48,7 +48,7 @@ for (const theme of ['light', 'dark'] as const) {
         `<span class="participant-mark is-away">${icon('agent')}${mark('away')}</span>`,
         `<span class="participant-mark">${icon('person')}${mark('working')}</span>`,
       ].join('')
-      host.style.cssText = 'position:fixed;left:16px;top:70px;z-index:9;display:flex;flex-wrap:wrap;gap:10px;max-width:640px;padding:16px;background:var(--panel);color:var(--ink);border:1px solid var(--border)'
+      host.style.cssText = 'position:fixed;left:180px;top:70px;z-index:99;display:flex;flex-wrap:wrap;gap:10px;max-width:640px;padding:16px;background:var(--panel);color:var(--ink);border:1px solid var(--border)'
       document.body.appendChild(host)
       return Array.from(host.querySelectorAll('svg.icon')).map((svg) => {
         const box = (svg as SVGGraphicsElement).getBoundingClientRect()
@@ -59,6 +59,12 @@ for (const theme of ['light', 'dark'] as const) {
     // Every drawing has something to draw: a stroke or a fill that the browser painted (its instance has a box).
     const empty = await page.evaluate(() => Array.from(document.querySelectorAll('#catalog button svg.icon')).filter((svg) => (svg.querySelector('use') as SVGUseElement).getBBox().width === 0).length)
     expect(empty).toBe(0)
+    // The catalog is seen whole: nothing of it is behind the page's own parts (a screenshot that hides an icon shows nothing of it).
+    const covered = await page.evaluate(() => Array.from(document.querySelectorAll('#catalog button svg.icon')).filter((svg) => {
+      const box = svg.getBoundingClientRect()
+      return !document.getElementById('catalog')!.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+    }).length)
+    expect(covered).toBe(0)
     await page.waitForTimeout(300)
     await screenshot(page, { path: `${DIRECTORY}/icons-${theme}.png`, animations: 'disabled' })
   })
