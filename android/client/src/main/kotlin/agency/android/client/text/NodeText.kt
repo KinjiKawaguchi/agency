@@ -62,3 +62,23 @@ private fun printable(raw: String, keepLines: Boolean): String = buildString {
         appendCodePoint(if ((!keep && hidden[at]) || code in 0xD800..0xDFFF) '?'.code else code)
     }
 }
+
+/** How many characters of a sentence another node wrote are drawn; the rest is an ellipsis. */
+const val PEER_TEXT_MOST = 200
+
+/**
+ * A sentence another node wrote about a node or a team (why a copy could not be renewed), as it is drawn until the node gives a code the app says in its own words: one line (the characters
+ * that hide or reorder text, and a line break, are `?`, as in every label), at most [PEER_TEXT_MOST] characters as a person counts them, so a letter with its accent is not cut in the middle,
+ * then an ellipsis.
+ */
+fun peerText(raw: String): String {
+    val label = shownLabel(raw)
+    val breaks = java.text.BreakIterator.getCharacterInstance().apply { setText(label) }
+    var end = breaks.first()
+    var count = 0
+    while (count < PEER_TEXT_MOST && breaks.next() != java.text.BreakIterator.DONE) {
+        end = breaks.current()
+        count += 1
+    }
+    return if (end >= label.length) label else label.substring(0, end).trimEnd() + "…"
+}
