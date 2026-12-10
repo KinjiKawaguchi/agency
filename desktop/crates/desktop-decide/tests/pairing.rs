@@ -1,0 +1,310 @@
+//! P10 of #2138: pairing binds the request, the code and "added" to one key and one pair of home node and account. The
+//! request carries the public key of the qualified key, the code is the key's own, and the app is added only when the
+//! node's device list holds that exact public key: not a label, and not an answer to the request.
+mod support;
+
+use agency_proto::client::DeviceRequestInput;
+use agency_proto::{Custody, Id, PublicKey};
+use desktop_decide::{
+    AskedFor, DeviceKey, DeviceNode, KeyBook, KeyRecord, KeyScope, ListedOrg, Listing, NodeFailure,
+    NotPaired, Pairing, PairingStage, device_request, make_device_key, open_device_key,
+};
+use proptest::prelude::*;
+use support::{FakeStore, GOOD_FACTS, id, public, signing_key};
+
+fn scope(node: &str) -> KeyScope {
+    KeyScope::new(node, id("alice"))
+}
+
+fn here() -> KeyScope {
+    scope("https://node.example")
+}
+
+fn elsewhere() -> KeyScope {
+    scope("https://other.example")
+}
+
+/// The app's key `byte` for `scope`, opened as the app opens a kept key.
+fn device_key(scope: &KeyScope, byte: u8) -> DeviceKey<support::RecordingProvider> {
+    let reference = scope.reference();
+    let mut store = FakeStore::new().with_key(&reference, byte, GOOD_FACTS);
+    let record = KeyRecord::loaded(reference, public(&signing_key(byte)), true);
+    let book = KeyBook::default().with_new(scope.clone(), record).unwrap();
+    open_device_key(&mut store, &book, scope).expect("a key that qualifies opens")
+}
+
+/// What the node answers to a request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Answer {
+    AsAsked,
+    /// The request of another key.
+    AnotherKey,
+    /// The request of another key, under the device id of the key asked for.
+    AnotherKeyRightId,
+    /// The right key under another device id.
+    AnotherDeviceId,
+}
+
+/// A node for one signed-in account: what it lists, what it was asked, and how it answers.
+struct FakeNode {
+    scope: KeyScope,
+    orgs: Vec<ListedOrg>,
+    asked: Vec<DeviceRequestInput>,
+    answer: Answer,
+    failure: Option<NodeFailure>,
+}
+
+impl FakeNode {
+    fn new(scope: KeyScope) -> Self {
+        Self {
+            scope,
+            orgs: Vec::new(),
+            asked: Vec::new(),
+            answer: Answer::AsAsked,
+            failure: None,
+        }
+    }
+
+    /// The node lists these keys (the test keys `bytes`) under `org`.
+    fn listing(mut self, org: &str, bytes: &[u8]) -> Self {
+        self.orgs.push(ListedOrg {
+            org: id(org),
+            keys: bytes
+                .iter()
+                .map(|byte| public(&signing_key(*byte)))
+                .collect(),
+        });
+        self
+    }
+}
+
+impl DeviceNode for FakeNode {
+    fn scope(&self) -> &KeyScope {
+        &self.scope
+    }
+
+    fn ask(&mut self, input: &DeviceRequestInput) -> Result<AskedFor, NodeFailure> {
+        if let Some(failure) = self.failure {
+            return Err(failure);
+        }
+        self.asked.push(input.clone());
+        let key: PublicKey = match self.answer {
+            Answer::AnotherKey | Answer::AnotherKeyRightId => public(&signing_key(250)),
+            _ => input.public_key.clone(),
+        };
+        let device_id: Id = match self.answer {
+            Answer::AnotherDeviceId => id("d-000000000000"),
+            Answer::AnotherKeyRightId => input.public_key.device_id(),
+            _ => key.device_id(),
+        };
+        Ok(AskedFor {
+            public_key: key,
+            device_id,
+        })
+    }
+
+    fn devices(&mut self) -> Result<Listing, NodeFailure> {
+        match self.failure {
+            Some(failure) => Err(failure),
+            None => Ok(Listing {
+                orgs: self.orgs.clone(),
+            }),
+        }
+    }
+}
+
+fn waiting(node: &mut FakeNode, byte: u8) -> Pairing {
+    Pairing::ask(node, &device_key(&here(), byte), "Work laptop")
+        .expect("a node that answers for the key takes the request")
+}
+
+#[test]
+fn the_request_carries_the_public_key_of_the_key_with_the_custody_only_a_qualified_key_asks() {
+    let key = device_key(&here(), 7);
+    let input = device_request(&key, "Work laptop");
+    assert_eq!(input.label, "Work laptop");
+    assert_eq!(input.public_key, public(&signing_key(7)));
+    assert_eq!(input.custody, Some(Custody::Hardware));
+    let mut node = FakeNode::new(here());
+    waiting(&mut node, 7);
+    assert_eq!(node.asked, vec![input], "that request is what the node got");
+}
+
+#[test]
+fn a_request_the_node_took_is_waiting_and_not_added() {
+    let mut node = FakeNode::new(here());
+    let pairing = waiting(&mut node, 7);
+    assert_eq!(pairing.stage(), PairingStage::Waiting);
+    assert_eq!(
+        pairing.checked(&mut node).unwrap().stage(),
+        PairingStage::Waiting,
+        "the node holds the request and lists no such device"
+    );
+}
+
+#[test]
+fn the_code_is_computed_from_the_key() {
+    let key = device_key(&here(), 7);
+    let mut node = FakeNode::new(here());
+    let pairing = Pairing::ask(&mut node, &key, "Work laptop").unwrap();
+    assert_eq!(pairing.code(), key.public().pairing_code());
+    assert_ne!(
+        pairing.code(),
+        device_key(&here(), 8).public().pairing_code()
+    );
+}
+
+#[test]
+fn an_answer_for_another_key_or_another_device_id_is_not_a_waiting_request() {
+    for answer in [
+        Answer::AnotherKey,
+        Answer::AnotherKeyRightId,
+        Answer::AnotherDeviceId,
+    ] {
+        let mut node = FakeNode::new(here());
+        node.answer = answer;
+        let result = Pairing::ask(&mut node, &device_key(&here(), 7), "Work laptop");
+        assert_eq!(
+            result.err(),
+            Some(NotPaired::AnswerForAnotherKey),
+            "{answer:?}"
+        );
+    }
+}
+
+#[test]
+fn a_node_that_cannot_be_asked_leaves_no_pairing_and_says_why() {
+    for failure in [
+        NodeFailure::Unreachable,
+        NodeFailure::Refused,
+        NodeFailure::Other,
+    ] {
+        let mut node = FakeNode::new(here());
+        node.failure = Some(failure);
+        let result = Pairing::ask(&mut node, &device_key(&here(), 7), "Work laptop");
+        assert_eq!(result.err(), Some(NotPaired::Node(failure)));
+    }
+}
+
+#[test]
+fn the_list_that_holds_the_key_adds_it_in_any_org_and_beside_other_devices() {
+    let lists: [Vec<(&str, Vec<u8>)>; 3] = [
+        vec![("acme", vec![7])],
+        vec![("acme", vec![3, 7])],
+        vec![("acme", vec![3]), ("other", vec![7])],
+    ];
+    for orgs in lists {
+        let mut node = FakeNode::new(here());
+        let pairing = waiting(&mut node, 7);
+        for (org, bytes) in orgs {
+            node = node.listing(org, &bytes);
+        }
+        assert_eq!(
+            pairing.checked(&mut node).unwrap().stage(),
+            PairingStage::Added
+        );
+    }
+}
+
+#[test]
+fn a_list_that_holds_only_other_keys_does_not_add_it() {
+    let mut node = FakeNode::new(here());
+    let pairing = waiting(&mut node, 7);
+    node = node.listing("acme", &[8, 3]).listing("other", &[9]);
+    assert_eq!(
+        pairing.checked(&mut node).unwrap().stage(),
+        PairingStage::Waiting
+    );
+}
+
+#[test]
+fn a_pairing_belongs_to_the_pair_it_was_asked_under() {
+    let mut node = FakeNode::new(here());
+    let pairing = waiting(&mut node, 7);
+    // Another home node, whose list holds this very key.
+    let mut other = FakeNode::new(elsewhere()).listing("acme", &[7]);
+    assert_eq!(
+        pairing.checked(&mut other).err(),
+        Some(NotPaired::WrongNode)
+    );
+    // And no request is made at a node that is not the pair of the key.
+    let result = Pairing::ask(&mut other, &device_key(&here(), 7), "Work laptop");
+    assert_eq!(result.err(), Some(NotPaired::WrongNode));
+    assert!(
+        other.asked.is_empty(),
+        "nothing was asked of the other node"
+    );
+    assert_eq!(pairing.scope(), &here());
+}
+
+/// A key is for one pair of home node and account, and the key says which: the one the app opened for a pair is never
+/// asked to be added at the node of another, whatever scope that node holds.
+#[test]
+fn a_key_of_one_pair_is_never_asked_for_under_another() {
+    let key = device_key(&here(), 7);
+    let mut node = FakeNode::new(elsewhere());
+    assert_eq!(
+        Pairing::ask(&mut node, &key, "Laptop").err(),
+        Some(NotPaired::WrongNode)
+    );
+    assert!(node.asked.is_empty(), "no request left the app");
+    assert_eq!(key.scope(), &here());
+    let mut own = FakeNode::new(here());
+    assert!(Pairing::ask(&mut own, &key, "Laptop").is_ok());
+    assert_eq!(own.asked.len(), 1);
+}
+
+#[test]
+fn a_key_made_for_a_pair_is_for_that_pair() {
+    let (_, key) = make_device_key(&mut FakeStore::new(), &KeyBook::default(), &elsewhere())
+        .expect("a key that qualifies is made");
+    assert_eq!(key.scope(), &elsewhere());
+    let mut node = FakeNode::new(here());
+    assert_eq!(
+        Pairing::ask(&mut node, &key, "Laptop").err(),
+        Some(NotPaired::WrongNode)
+    );
+    let pairing = Pairing::ask(&mut FakeNode::new(elsewhere()), &key, "Laptop").unwrap();
+    assert_eq!(pairing.scope(), &elsewhere());
+}
+
+#[test]
+fn a_node_that_does_not_answer_leaves_the_pairing_as_it_was() {
+    let mut node = FakeNode::new(here());
+    let pairing = waiting(&mut node, 7);
+    node.failure = Some(NodeFailure::Unreachable);
+    assert_eq!(
+        pairing.checked(&mut node).err(),
+        Some(NotPaired::Node(NodeFailure::Unreachable))
+    );
+    assert_eq!(pairing.stage(), PairingStage::Waiting);
+}
+
+#[test]
+fn a_key_that_the_list_no_longer_holds_is_not_added() {
+    let mut node = FakeNode::new(here()).listing("acme", &[7]);
+    let added = waiting(&mut node, 7).checked(&mut node).unwrap();
+    assert_eq!(added.stage(), PairingStage::Added);
+    let mut node = FakeNode::new(here()).listing("acme", &[3]);
+    assert_eq!(
+        added.checked(&mut node).unwrap().stage(),
+        PairingStage::Waiting
+    );
+}
+
+proptest! {
+    #[test]
+    fn added_exactly_when_the_list_holds_the_key(
+        own in 1u8..=100,
+        listed in prop::collection::vec((prop::sample::select(vec!["acme", "other"]), 1u8..=100), 0..6),
+    ) {
+        let mut node = FakeNode::new(here());
+        let pairing = waiting(&mut node, own);
+        for (org, byte) in &listed {
+            node = node.listing(org, &[*byte]);
+        }
+        let expected = listed.iter().any(|(_, byte)| *byte == own);
+        let stage = pairing.checked(&mut node).unwrap().stage();
+        prop_assert_eq!(stage == PairingStage::Added, expected);
+    }
+}
