@@ -12,7 +12,10 @@ use desktop_client::{
     Error,
     talk::{Custody, MessageAnswer, MessageTaken, TalkWith},
 };
-use desktop_decide::{Outcome, Provider, SignRequest};
+use desktop_decide::{
+    HeldKey, KeyBook, KeyScope, KeyStore, Outcome, Provider, ProviderFacts, ProviderKind, RawKey,
+    SignRequest, StoreFailure, make_device_key,
+};
 use desktop_talk::{CustodyNote, DraftRefusal, Failure, Place, Sending, Unposted, Unsigned};
 use desktop_words::{Words, integer};
 use gpui::{AppContext, Entity, Focusable, Modifiers, TestAppContext, VisualTestContext};
@@ -507,6 +510,76 @@ fn a_signer_is_the_device_its_key_names_and_no_other() {
     );
     let other = Id::parse("another-device").unwrap();
     assert!(TalkReady::new(account, other, public, provider).is_none());
+}
+
+/// A key store of one key (the test key 9), as the platform's would hold it.
+struct OneKeyStore;
+
+struct RawFake(SigningKey);
+
+impl RawKey for RawFake {
+    fn sign_raw(&mut self, request: &SignRequest) -> Outcome {
+        let signature: Signature = self.0.sign_prehash(&request.digest).unwrap();
+        Outcome::Signed(signature.normalize_s().to_bytes().to_vec())
+    }
+}
+
+impl KeyStore for OneKeyStore {
+    type Key = RawFake;
+
+    fn open(&mut self, _: &str) -> Result<HeldKey<RawFake>, StoreFailure> {
+        Err(StoreFailure::Missing)
+    }
+
+    fn create(&mut self, _: &str) -> Result<HeldKey<RawFake>, StoreFailure> {
+        Ok(HeldKey {
+            key: RawFake(SigningKey::from_slice(&[9; 32]).unwrap()),
+            public: public_key(),
+            facts: ProviderFacts {
+                provider: ProviderKind::Hardware,
+                is_exportable: false,
+                is_archivable: false,
+                asks_presence_each_use: true,
+            },
+        })
+    }
+
+    fn delete(&mut self, _: &str) {}
+}
+
+/// The signer of the app's own key is the key's account, device and public key, for the sign-in it was made for and no
+/// other, and the provider that signs is that key: nothing of the signer is given beside the key.
+#[test]
+fn the_app_s_device_key_signs_for_its_own_sign_in_as_the_device_it_names() {
+    let scope = KeyScope::new("https://node.example", Id::parse("alice").unwrap());
+    let key = |_: ()| {
+        make_device_key(&mut OneKeyStore, &KeyBook::default(), &scope)
+            .map(|(_, key)| key)
+            .unwrap_or_else(|refused| panic!("a key is made: {refused:?}"))
+    };
+    let ready = TalkReady::of(key(()), "https://node.example", "alice").unwrap();
+    assert_eq!(ready.signer.account, Id::parse("alice").unwrap());
+    assert_eq!(ready.signer.device, public_key().device_id());
+    assert_eq!(ready.signer.key, public_key());
+    let request = desktop_decide::SignRequest {
+        key: public_key(),
+        digest: [4; 32],
+        silent: false,
+    };
+    assert!(matches!(
+        ready.provider.lock().unwrap().sign(&request),
+        Outcome::Signed(_)
+    ));
+    for (origin, account) in [
+        ("https://other.example", "alice"),
+        ("https://node.example", "bob"),
+        ("https://node.example", "Alice"),
+    ] {
+        assert!(
+            TalkReady::of(key(()), origin, account).is_err(),
+            "{origin} {account}"
+        );
+    }
 }
 
 #[gpui::test]

@@ -1,8 +1,7 @@
 //! What the app signs and posts a message with: the key's provider for the device, and the one request that takes the
 //! signed message to the home node.
-use agency_proto::PublicKey;
 use desktop_client::{Error, talk::MessageAnswer};
-use desktop_decide::{Provider, Signer};
+use desktop_decide::{DeviceKey, NotForThisSignIn, Provider, RawKey, Signer};
 use std::sync::{Arc, Mutex};
 
 /// Posts the body of a signed message to the home node and says what came of it. The same bytes are given for every
@@ -14,7 +13,7 @@ pub type PostMessage = Arc<dyn Fn(&[u8]) -> Result<MessageAnswer, Error> + Send 
 pub enum TalkSigning {
     /// No key provider that is qualified to sign is here, so the app shows no send button that cannot work and says why.
     Unavailable,
-    /// The device whose key signs, and the provider that asks the person for each signature (#2138; until it exists only
+    /// The device whose key signs, and the key that asks the person for each signature (#2138; until it is wired only
     /// tests have one).
     #[cfg_attr(
         not(test),
@@ -31,17 +30,35 @@ pub struct TalkReady {
 }
 
 impl TalkReady {
-    /// The device `device` of the account, whose key is `key`, and the provider that signs with it. The device is the one
-    /// the key names: a signer whose device and key were two independent things could ask for the signature of one
-    /// device's key and name another device as the signer, which no node takes.
+    /// The device of `key`, signing for the sign-in whose token is kept under `origin` and `account`. The signer is
+    /// made from the key (its account, its device, its public key) and the provider is the key itself, so that no
+    /// caller can pair a signer with a provider of another key, or with another sign-in's account: a key of another
+    /// pair is refused.
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "made by the platform's key provider (#2138)")
+        expect(
+            dead_code,
+            reason = "made from the app's device key once it is wired (#2138)"
+        )
     )]
+    pub fn of<K: RawKey + Send + 'static>(
+        key: DeviceKey<K>,
+        origin: &str,
+        account: &str,
+    ) -> Result<Self, NotForThisSignIn> {
+        let signer = key.signer_for_sign_in(origin, account)?;
+        Ok(Self {
+            signer,
+            provider: Arc::new(Mutex::new(key)),
+        })
+    }
+
+    /// A device and a provider of a test's own making: no key of the app's.
+    #[cfg(test)]
     pub fn new(
         account: agency_proto::Id,
         device: agency_proto::Id,
-        key: PublicKey,
+        key: agency_proto::PublicKey,
         provider: Arc<Mutex<dyn Provider + Send>>,
     ) -> Option<Self> {
         if device != key.device_id() {

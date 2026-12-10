@@ -23,10 +23,10 @@ mod store_checks;
 
 pub use complete::{NoDocument, complete, low_s};
 pub use deciding::{Deciding, Notice, SendFailure, Stage};
-pub use keys::{AlreadyKept, KeyBook, KeyRecord, KeyScope, is_device_reference};
+pub use keys::{AlreadyKept, KeyBook, KeyRecord, KeyScope, NotAnAccountId, is_device_reference};
 pub use lifetime::{
-    DeviceKey, HeldKey, KeyStore, ProviderFacts, StoreFailure, Unavailable, make_device_key,
-    open_device_key,
+    DeviceKey, HeldKey, KeyStore, NotForThisSignIn, ProviderFacts, StoreFailure, Unavailable,
+    make_device_key, open_device_key,
 };
 pub use message::{
     MessageTarget, PreparedMessage, complete_message, message_body, prepare_message,

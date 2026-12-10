@@ -11,6 +11,7 @@
 use crate::keys::{KeyBook, KeyRecord, KeyScope};
 use crate::provider::{Outcome, Provider, RawKey, SignRequest};
 use crate::qualify::{KeyPolicy, ProviderKind, Qualified, Refusal, qualify};
+use crate::request::Signer;
 use agency_proto::PublicKey;
 
 /// What a provider reports of a key it holds, from the key. It does not say whether the app generated the key in the
@@ -80,10 +81,34 @@ pub struct DeviceKey<K> {
     scope: KeyScope,
 }
 
+/// The key is not for the sign-in a signer was asked for: another home node, another account, or an account that is no
+/// identifier of the protocol.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotForThisSignIn;
+
 impl<K> DeviceKey<K> {
     /// The pair of home node and account the key is for.
     pub fn scope(&self) -> &KeyScope {
         &self.scope
+    }
+
+    /// The device this key signs as, for the sign-in whose token is kept under `origin` and `account`, and only for
+    /// that one: the account is the key's own, the device and the key are the ones the key names, and none of them is
+    /// given by the caller. A key of another pair, or an account that is no identifier, is no signer.
+    pub fn signer_for_sign_in(
+        &self,
+        origin: &str,
+        account: &str,
+    ) -> Result<Signer, NotForThisSignIn> {
+        let named = KeyScope::of_sign_in(origin, account).map_err(|_| NotForThisSignIn)?;
+        if named != self.scope {
+            return Err(NotForThisSignIn);
+        }
+        Ok(Signer {
+            account: self.scope.account().clone(),
+            device: self.public.device_id(),
+            key: self.public.clone(),
+        })
     }
 
     pub fn public(&self) -> &PublicKey {

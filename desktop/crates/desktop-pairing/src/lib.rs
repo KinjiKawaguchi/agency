@@ -20,8 +20,8 @@ impl<T: ReadTransport + KeptFor> HttpDeviceNode<T> {
     /// identifier of the protocol cannot name a pair a key is kept for, so it gives no node.
     pub fn new(client: ReadClient<T>) -> Result<Self, NodeFailure> {
         let kept = client.transport().kept_for();
-        let account = Id::parse(kept.account()).map_err(|_| NodeFailure::Other)?;
-        let scope = KeyScope::new(kept.origin(), account);
+        let scope =
+            KeyScope::of_sign_in(kept.origin(), kept.account()).map_err(|_| NodeFailure::Other)?;
         Ok(Self { client, scope })
     }
 }

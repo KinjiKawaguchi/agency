@@ -26,12 +26,27 @@ pub struct KeyScope {
     account: Id,
 }
 
+/// The account of a sign-in is not an identifier of the protocol, so no key is kept for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotAnAccountId;
+
 impl KeyScope {
     pub fn new(node: impl Into<String>, account: Id) -> Self {
         Self {
             node: node.into(),
             account,
         }
+    }
+
+    /// The pair a sign-in was made for, from the origin and the account its token is kept under: the one way a sign-in
+    /// names a scope, so that a node, a key and a signer are never given a pair two ways.
+    pub fn of_sign_in(origin: &str, account: &str) -> Result<Self, NotAnAccountId> {
+        let account = Id::parse(account).map_err(|_| NotAnAccountId)?;
+        Ok(Self::new(origin, account))
+    }
+
+    pub fn account(&self) -> &Id {
+        &self.account
     }
 
     /// The name the provider keeps this pair's key under. It is made from the whole pair, each part with its length, so
