@@ -105,6 +105,15 @@ test('on a phone is a tab above the bars, and opens as a sheet from below, 76% h
   const bar = await boxOf(page, '.inbox-bar')
   expect(pill.y + pill.height).toBeLessThanOrEqual(bar.y)
   await screenshot(page, { path: `${DIRECTORY}/talk-window-tab-light-phone.png`, animations: 'disabled' })
+  // The tab may stand over the end of a row of the page: the part of the row that is not under it still takes a tap.
+  const row = page.locator('summary', { hasText: 'Read the document' })
+  const rowBox = await boxOf(page, 'summary:has-text("Read the document")')
+  await row.scrollIntoViewIfNeeded()
+  const covered = await page.evaluate(([x, y]) => document.elementFromPoint(x as number, y as number)?.closest('.tw-pill') !== null, [pill.x + 4, pill.y + pill.height / 2])
+  expect(covered).toBe(true)
+  const beside = await boxOf(page, 'summary:has-text("Read the document")')
+  await page.mouse.click(rowBox.x + 12, beside.y + beside.height / 2)
+  await expect(page.locator('details:has(> summary:has-text("Read the document"))')).toHaveAttribute('open', '')
   await page.locator('.tw-pill').click()
   const rail = await boxOf(page, '.rail')
   // The sheet rises into place: it is measured once it is there.
