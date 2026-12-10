@@ -236,12 +236,17 @@ async fn after_a_decision_readers_share_the_refresh_that_starts_at_once() {
 
 #[tokio::test]
 async fn a_failing_refresh_keeps_the_last_good_view_until_it_is_too_old() {
+    // The window is wide so that a busy machine, which can stall the reads and the failing run for
+    // hundreds of milliseconds, does not push the reads that must be served past it; the last read
+    // waits for the window measured from when the good answer was kept.
+    let max_stale = Duration::from_secs(2);
     let fake = Fake::new();
     let runtime = CommandRuntime::default()
         .keeping(Duration::from_millis(50), Duration::from_secs(60))
-        .serving_stale_for(Duration::from_millis(600));
+        .serving_stale_for(max_stale);
     let team = fake.team("app");
     runtime.view(&team).await.unwrap();
+    let kept_at = Instant::now();
     fake.answer("view", "not json", 1);
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(
@@ -254,7 +259,7 @@ async fn a_failing_refresh_keeps_the_last_good_view_until_it_is_too_old() {
         runtime.view(&team).await.is_ok(),
         "the refresh failed; the last good answer is kept"
     );
-    tokio::time::sleep(Duration::from_millis(700)).await;
+    tokio::time::sleep_until((kept_at + max_stale + Duration::from_millis(100)).into()).await;
     assert!(
         runtime.view(&team).await.is_err(),
         "too old to serve: the read runs the command and fails"
