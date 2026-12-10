@@ -2,7 +2,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { Me } from '../api/clientApi'
 
 /** The screens that remember which orgs the account looks at: each keeps a choice of its own, so that narrowing one does not narrow another. */
-export type OrgScreen = 'inbox' | 'talk' | 'history' | 'members'
+export type OrgScreen = 'inbox' | 'talk' | 'history' | 'members' | 'org'
 
 /**
  * The orgs the account looks at on a screen: one choice for each screen, kept in the browser for each account. None chosen is every org the account belongs to,
