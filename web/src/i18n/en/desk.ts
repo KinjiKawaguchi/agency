@@ -31,11 +31,20 @@ export const desk = {
     answerFor: (label: string) => `Answer for ${label}`,
     showMore: (count: number) => `Show ${count} more`,
   },
-  // What a kept decision or message that did not go says: sending it again, discarding it, the home node not answering, and the node’s refusals of a priority or a new task in the words of this page.
-  kept: {
+  tray: {
+    title: 'Sending decisions',
+    titleMessages: 'Sending messages',
+    titleBoth: 'Sending decisions and messages',
+    sending: 'Sending…',
+    // `retry` is when the next try is, as the log words it ("in under a minute", "in 4 minutes"), and null when it is now.
+    retrying: (retry: string | null) => `Not sent yet. ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
     sendAgain: 'Send again',
+    sendAgainFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',
     unreachable: 'Not sent. The home node cannot be reached.',
+    discardFor: (title: string) => `Discard: ${title}`,
+    notSent: 'Not sent',
+    more: (count: number) => `+${count} more`,
     // What the team's node said when it refused a priority, in words of this page.
     priorityRefusals: {
       harness: 'The team’s harness cannot take priorities yet.',

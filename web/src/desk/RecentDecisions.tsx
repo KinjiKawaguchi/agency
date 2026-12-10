@@ -92,7 +92,7 @@ function KeptRow({ entry, teamLabel, saysPause }: { entry: KeptDecision; teamLab
   const isAnswer = entry.kind === 'answer'
   // A refusal that the page has words for is told in them (a task's priority, a new task); any other is told by what the node answered.
   const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason, entry.code)
-  const refusalWords: Readonly<Record<string, string>> = entry.kind === 'ticket' ? t.desk.kept.ticketRefusals : t.desk.kept.priorityRefusals
+  const refusalWords: Readonly<Record<string, string>> = entry.kind === 'ticket' ? t.desk.tray.ticketRefusals : t.desk.tray.priorityRefusals
   const failedReason = (refusal === undefined ? undefined : refusalWords[refusal]) ?? writeTail(t, entry.status, entry.reason, entry.code)
   return (
     <li className={`decided is-kept${isFailed ? ' is-failed' : ''}`}>
