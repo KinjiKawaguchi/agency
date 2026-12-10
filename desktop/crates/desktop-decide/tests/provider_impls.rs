@@ -18,6 +18,15 @@ const PROVIDERS: &[(&str, &str)] = &[
 /// The `RawKey`s outside tests: the keys of the platform's key store.
 const RAW_KEYS: &[(&str, &str)] = &[("desktop-cng/src/key.rs", "CngKey")];
 
+/// The `KeptFor`s outside tests: what says which home node and account a token was kept for. A key is made a signer for the
+/// pair a client says (`TalkReady::of`), so a second type that says a pair is a way to name one that its token was not kept
+/// for.
+const KEPT_FOR: &[(&str, &str)] = &[("desktop-client/src/signin/bound.rs", "StoredTransport")];
+
+/// Where a `DeviceKey` is made by its fields outside tests, and how many times: the two ways `qualify` makes one, which is
+/// to open the kept key and to make a new one. Its fields are private to the module, so this is the whole of it.
+const DEVICE_KEY_LITERALS: &[(&str, usize)] = &[("desktop-decide/src/lifetime.rs", 2)];
+
 fn crates() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -127,6 +136,62 @@ fn only_the_stores_keys_are_raw_keys_outside_tests() {
         listed(RAW_KEYS),
         "an `impl RawKey for` outside a test is added or gone: a raw key is no `Provider`"
     );
+}
+
+#[test]
+fn only_the_stored_transport_says_which_pair_a_token_was_kept_for_outside_tests() {
+    assert_eq!(
+        sites("KeptFor"),
+        listed(KEPT_FOR),
+        "an `impl KeptFor for` outside a test is added or gone: `TalkReady::of` takes its pair from the sending client"
+    );
+}
+
+/// The struct literals of `type_name` in `text`: its name followed by a brace, where the name is no declaration.
+fn literals(text: &str, type_name: &str) -> usize {
+    let needle = format!("{type_name} {{");
+    text.match_indices(&needle)
+        .filter(|(at, _)| {
+            let before = text[..*at].chars().next_back();
+            let is_name_part = before.is_some_and(|c| c.is_alphanumeric() || c == '_');
+            !is_name_part && !text[..*at].ends_with("struct ")
+        })
+        .count()
+}
+
+#[test]
+fn only_qualify_makes_a_device_key_outside_tests() {
+    let root = crates();
+    let mut found = Vec::new();
+    for path in all_sources() {
+        let text = code(&fs::read_to_string(&path).expect("a source is readable"));
+        let count = literals(&text, "DeviceKey");
+        if count > 0 {
+            let relative = path
+                .strip_prefix(&root)
+                .expect("a source is in the crates folder")
+                .to_string_lossy()
+                .replace('\\', "/");
+            found.push((relative, count));
+        }
+    }
+    found.sort();
+    let listed: Vec<(String, usize)> = DEVICE_KEY_LITERALS
+        .iter()
+        .map(|(file, count)| ((*file).to_owned(), *count))
+        .collect();
+    assert_eq!(
+        found, listed,
+        "a `DeviceKey {{ .. }}` outside the two makers of `qualify` is added or gone: only a qualified key is a device's"
+    );
+}
+
+#[test]
+fn the_literal_finder_reads_a_construction_and_not_a_declaration_or_a_longer_name() {
+    let text = code(
+        "pub struct DeviceKey<K> { key: K }\nstruct DeviceKey { key: () }\nOk(DeviceKey {\n key,\n })\nlet a = OtherDeviceKey { key };\nlet b = DeviceKey { key };\nimpl<K> DeviceKey<K> {}",
+    );
+    assert_eq!(literals(&text, "DeviceKey"), 2);
 }
 
 #[test]
