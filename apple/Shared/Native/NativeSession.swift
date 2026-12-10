@@ -47,6 +47,7 @@ final class NativeSession {
     /// How fast the home node answers, for the settings' row of the node's speed.
     let nodeSpeed: NodeSpeedStore
     let orgPeople: OrgPeopleStore
+    let recoveryKeys: OrgRecoveryKeysStore
     let orgHistory: OrgHistoryStore
     let pluginsSettings: PluginsSettingsStore
     /// The org chart: every org under the account, as the tree of units draws it, with what each team's view says its members are doing.
@@ -155,6 +156,7 @@ final class NativeSession {
         nodeSubscriptions = NodeSubscriptionsStore(source: client)
         nodeSpeed = NodeSpeedStore(source: client)
         orgPeople = OrgPeopleStore(source: client)
+        recoveryKeys = OrgRecoveryKeysStore(source: client)
         orgHistory = OrgHistoryStore(source: client)
         pluginsSettings = PluginsSettingsStore(source: client)
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
