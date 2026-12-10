@@ -1,0 +1,141 @@
+//! What the screen where this app asks to be added shows, without the window: the name asked under, each stage of
+//! the request, and why a request did not go. The window draws what this says and does nothing of its own, so the
+//! rules of the screen are the ones checked here.
+//!
+//! The request is made for one key and one pair of home node and account (`Pairing`), and the screen counts the app
+//! added only when the node lists that key. Nothing is asked for a name the node would refuse, and a failure to read the
+//! node's list leaves the screen as it was.
+use agency_proto::org::label_ok_to_write;
+use desktop_decide::{
+    DeviceKey, DeviceNode, NodeFailure, NotPaired, Pairing, PairingStage, RawKey,
+};
+
+/// Why the name cannot be asked under: a person is told what to change, and nothing is asked.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NameProblem {
+    Empty,
+    TooLong,
+}
+
+/// The longest name a device may have, in characters (the protocol's rule for a device's label).
+pub const MOST_NAME_CHARACTERS: usize = 80;
+
+/// What is wrong with `name` as the name of this app, if anything. A name the node would not write is a problem even when
+/// it is neither empty nor too long (a control or hidden character): the screen says it as an empty one, since it has no
+/// words for a character the person cannot see.
+pub fn name_problem(name: &str) -> Option<NameProblem> {
+    let name = name.trim();
+    if name.chars().count() > MOST_NAME_CHARACTERS {
+        return Some(NameProblem::TooLong);
+    }
+    if label_ok_to_write(name) {
+        None
+    } else {
+        Some(NameProblem::Empty)
+    }
+}
+
+/// Why a request did not go, in the three ways the screen says apart and the one it says as the web does.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Failure {
+    /// The node did not answer: nothing was requested.
+    Unreachable,
+    /// The sign-in is gone: sign in again, then add the app.
+    SignedOut,
+    /// The node answered and did not take the request.
+    Refused,
+    /// An org of the account removed a device with this key: the key is never added again, and the app makes a new one
+    /// when the person asks (a step of its own).
+    KeyRemoved,
+    /// Anything else: the node's answer was not one for this key, or could not be read.
+    NotAsked,
+}
+
+/// Where the screen stands.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Screen {
+    /// Not added: the name the person may change, and why the last try did not go, if one did not.
+    NotAdded {
+        name: String,
+        problem: Option<NameProblem>,
+        failure: Option<Failure>,
+    },
+    /// Asked, and no device of the account is this key yet: the code the person compares on the approving device.
+    Waiting { pairing: Pairing },
+    /// The node lists this key as a device of the account.
+    Added { device_id: String },
+}
+
+fn failure_of(not_paired: NotPaired) -> Failure {
+    match not_paired {
+        NotPaired::Node(NodeFailure::Unreachable) => Failure::Unreachable,
+        NotPaired::Node(NodeFailure::SignInGone) => Failure::SignedOut,
+        NotPaired::Node(NodeFailure::Refused) => Failure::Refused,
+        NotPaired::Node(NodeFailure::KeyRevoked) => Failure::KeyRemoved,
+        NotPaired::Node(NodeFailure::Other)
+        | NotPaired::WrongNode
+        | NotPaired::AnswerForAnotherKey => Failure::NotAsked,
+    }
+}
+
+impl Screen {
+    /// Not added, with `name` in the field (the first name, or what the person wrote).
+    pub fn start(name: &str) -> Self {
+        Self::NotAdded {
+            name: name.to_owned(),
+            problem: None,
+            failure: None,
+        }
+    }
+
+    /// The code to compare, while the request waits.
+    pub fn code(&self) -> Option<String> {
+        match self {
+            Self::Waiting { pairing } => Some(pairing.code()),
+            Self::NotAdded { .. } | Self::Added { .. } => None,
+        }
+    }
+
+    /// The person pressed the button with `name` in the field. A name that is a problem asks nothing; any other asks `node`
+    /// to add `key`, and the screen waits for the node's list to hold it, or says why it did not go and keeps the name.
+    pub fn ask<K: RawKey>(
+        &self,
+        node: &mut impl DeviceNode,
+        key: &DeviceKey<K>,
+        name: &str,
+    ) -> Self {
+        let Self::NotAdded { .. } = self else {
+            return self.clone();
+        };
+        if let Some(problem) = name_problem(name) {
+            return Self::NotAdded {
+                name: name.to_owned(),
+                problem: Some(problem),
+                failure: None,
+            };
+        }
+        match Pairing::ask(node, key, name.trim()) {
+            Ok(pairing) => Self::Waiting { pairing },
+            Err(not_paired) => Self::NotAdded {
+                name: name.to_owned(),
+                problem: None,
+                failure: Some(failure_of(not_paired)),
+            },
+        }
+    }
+
+    /// The screen after reading the node's list: added when it lists this key, waiting when it does not, and as it was when
+    /// the list cannot be read.
+    pub fn read(&self, node: &mut impl DeviceNode) -> Self {
+        let Self::Waiting { pairing } = self else {
+            return self.clone();
+        };
+        match pairing.checked(node) {
+            Ok(checked) if checked.stage() == PairingStage::Added => Self::Added {
+                device_id: checked.device_id().to_string(),
+            },
+            Ok(checked) => Self::Waiting { pairing: checked },
+            Err(_) => self.clone(),
+        }
+    }
+}

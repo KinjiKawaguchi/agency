@@ -1,12 +1,16 @@
 //! The home node as pairing sees it (`DeviceNode` of `desktop-decide`), over the Client API: `POST /api/devices/requests`
 //! and `GET /api/devices` through the signed-in client. Only keys and one device id leave the node's answers, so a field
 //! a newer node adds changes nothing, and a value that cannot be read is a failure, never a stand-in.
+mod screen;
+
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
 use desktop_client::devices::{DeviceListing, RequestAnswer, RequestKept};
 use desktop_client::signin::KeptFor;
 use desktop_client::{Error, ReadClient, ReadTransport, WriteTransport};
 use desktop_decide::{AskedFor, DeviceNode, KeyScope, ListedOrg, Listing, NodeFailure};
+
+pub use screen::{Failure, MOST_NAME_CHARACTERS, NameProblem, Screen, name_problem};
 
 /// A signed-in client of one home node and account. The pair is the one the client's token was kept for (`KeptFor`),
 /// and no caller gives it: a scope that is not the token's would let a request go out under a pair the key is not for.

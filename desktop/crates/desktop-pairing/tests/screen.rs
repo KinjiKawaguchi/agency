@@ -1,0 +1,254 @@
+//! The screen where this app asks to be added, without its window: the name asked under, the request, the wait, and why a
+//! request did not go. The app counts itself added only when the node lists its key, a name the node would refuse asks
+//! nothing, and a failure to read the list leaves the screen as it was.
+use agency_proto::client::DeviceRequestInput;
+use agency_proto::{Id, PublicKey};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use desktop_decide::{
+    AskedFor, DeviceKey, DeviceNode, HeldKey, KeyBook, KeyScope, KeyStore, ListedOrg, Listing,
+    NodeFailure, Outcome, ProviderFacts, ProviderKind, RawKey, SignRequest, StoreFailure,
+    make_device_key,
+};
+use desktop_pairing::{Failure, MOST_NAME_CHARACTERS, NameProblem, Screen, name_problem};
+use p256::ecdsa::SigningKey;
+
+fn scope() -> KeyScope {
+    KeyScope::new("https://node.example", Id::parse("alice").unwrap())
+}
+
+fn public_of(byte: u8) -> PublicKey {
+    let key = SigningKey::from_slice(&[byte; 32]).unwrap();
+    let point = key.verifying_key().to_sec1_point(false);
+    PublicKey::try_from(format!("p256:{}", STANDARD.encode(point.as_bytes()))).unwrap()
+}
+
+struct Raw;
+
+impl RawKey for Raw {
+    fn sign_raw(&mut self, _: &SignRequest) -> Outcome {
+        Outcome::Failed
+    }
+}
+
+/// A key store that makes the test key `byte`, as the platform's would.
+struct Store(u8);
+
+impl KeyStore for Store {
+    type Key = Raw;
+
+    fn open(&mut self, _: &str) -> Result<HeldKey<Raw>, StoreFailure> {
+        Err(StoreFailure::Missing)
+    }
+
+    fn create(&mut self, _: &str) -> Result<HeldKey<Raw>, StoreFailure> {
+        Ok(HeldKey {
+            key: Raw,
+            public: public_of(self.0),
+            facts: ProviderFacts {
+                provider: ProviderKind::Hardware,
+                is_exportable: false,
+                is_archivable: false,
+                asks_presence_each_use: true,
+            },
+        })
+    }
+
+    fn delete(&mut self, _: &str) {}
+}
+
+fn key(byte: u8) -> DeviceKey<Raw> {
+    make_device_key(&mut Store(byte), &KeyBook::default(), &scope())
+        .map(|(_, key)| key)
+        .unwrap_or_else(|refused| panic!("a key is made: {refused:?}"))
+}
+
+/// A node that answers the request as set, lists the keys it lists, and keeps what it was asked.
+struct Node {
+    asked: Vec<DeviceRequestInput>,
+    ask_failure: Option<NodeFailure>,
+    listed: Result<Vec<PublicKey>, NodeFailure>,
+    scope: KeyScope,
+}
+
+impl Node {
+    fn new() -> Self {
+        Self {
+            asked: Vec::new(),
+            ask_failure: None,
+            listed: Ok(Vec::new()),
+            scope: scope(),
+        }
+    }
+}
+
+impl DeviceNode for Node {
+    fn scope(&self) -> &KeyScope {
+        &self.scope
+    }
+
+    fn ask(&mut self, input: &DeviceRequestInput) -> Result<AskedFor, NodeFailure> {
+        self.asked.push(input.clone());
+        match self.ask_failure {
+            Some(failure) => Err(failure),
+            None => Ok(AskedFor {
+                public_key: input.public_key.clone(),
+                device_id: input.public_key.device_id(),
+            }),
+        }
+    }
+
+    fn devices(&mut self) -> Result<Listing, NodeFailure> {
+        self.listed.clone().map(|keys| Listing {
+            orgs: vec![ListedOrg {
+                org: Id::parse("acme").unwrap(),
+                keys,
+            }],
+        })
+    }
+}
+
+const NAME: &str = "Agency on Windows";
+
+#[test]
+fn the_screen_starts_not_added_with_the_name_it_is_given_and_nothing_wrong() {
+    assert_eq!(
+        Screen::start(NAME),
+        Screen::NotAdded {
+            name: NAME.to_owned(),
+            problem: None,
+            failure: None,
+        }
+    );
+    assert_eq!(Screen::start(NAME).code(), None);
+}
+
+#[test]
+fn a_name_the_node_would_refuse_asks_nothing_and_says_which_problem_it_is() {
+    let too_long = "a".repeat(MOST_NAME_CHARACTERS + 1);
+    for (name, problem) in [
+        ("", NameProblem::Empty),
+        ("   ", NameProblem::Empty),
+        ("a\u{7}b", NameProblem::Empty),
+        ("a\u{202e}b", NameProblem::Empty),
+        (too_long.as_str(), NameProblem::TooLong),
+    ] {
+        let mut node = Node::new();
+        let screen = Screen::start(NAME).ask(&mut node, &key(1), name);
+        assert!(node.asked.is_empty(), "{name:?} asks nothing");
+        assert_eq!(
+            screen,
+            Screen::NotAdded {
+                name: name.to_owned(),
+                problem: Some(problem),
+                failure: None,
+            },
+            "{name:?}"
+        );
+    }
+    assert_eq!(name_problem(&"a".repeat(MOST_NAME_CHARACTERS)), None);
+    assert_eq!(name_problem("Windows の Agency"), None);
+}
+
+#[test]
+fn the_request_carries_the_trimmed_name_and_the_key_it_is_for_and_then_the_screen_waits_with_the_keys_own_code()
+ {
+    let mut node = Node::new();
+    let key = key(1);
+    let screen = Screen::start(NAME).ask(&mut node, &key, "  Desk app  ");
+    assert_eq!(node.asked.len(), 1);
+    assert_eq!(node.asked[0].label, "Desk app");
+    assert_eq!(node.asked[0].public_key, public_of(1));
+    assert!(matches!(screen, Screen::Waiting { .. }));
+    assert_eq!(screen.code(), Some(public_of(1).pairing_code()));
+}
+
+#[test]
+fn each_way_the_request_does_not_go_is_said_and_the_name_is_kept() {
+    for (node_failure, failure) in [
+        (NodeFailure::Unreachable, Failure::Unreachable),
+        (NodeFailure::SignInGone, Failure::SignedOut),
+        (NodeFailure::Refused, Failure::Refused),
+        (NodeFailure::KeyRevoked, Failure::KeyRemoved),
+        (NodeFailure::Other, Failure::NotAsked),
+    ] {
+        let mut node = Node::new();
+        node.ask_failure = Some(node_failure);
+        let screen = Screen::start(NAME).ask(&mut node, &key(1), "Desk app");
+        assert_eq!(
+            screen,
+            Screen::NotAdded {
+                name: "Desk app".to_owned(),
+                problem: None,
+                failure: Some(failure),
+            },
+            "{node_failure:?}"
+        );
+    }
+}
+
+#[test]
+fn a_node_of_another_pair_is_not_asked_and_says_it_was_not_asked() {
+    let mut node = Node::new();
+    node.scope = KeyScope::new("https://other.example", Id::parse("alice").unwrap());
+    let screen = Screen::start(NAME).ask(&mut node, &key(1), "Desk app");
+    assert!(node.asked.is_empty());
+    assert_eq!(
+        screen,
+        Screen::NotAdded {
+            name: "Desk app".to_owned(),
+            problem: None,
+            failure: Some(Failure::NotAsked),
+        }
+    );
+}
+
+#[test]
+fn the_app_is_added_only_when_the_node_lists_its_own_key() {
+    let mut node = Node::new();
+    let key = key(1);
+    let waiting = Screen::start(NAME).ask(&mut node, &key, "Desk app");
+    // Nothing listed, then another key listed: still waiting, and the code is the same.
+    assert!(matches!(waiting.read(&mut node), Screen::Waiting { .. }));
+    node.listed = Ok(vec![public_of(2)]);
+    let still = waiting.read(&mut node);
+    assert!(matches!(still, Screen::Waiting { .. }));
+    assert_eq!(still.code(), waiting.code());
+    node.listed = Ok(vec![public_of(2), public_of(1)]);
+    assert_eq!(
+        waiting.read(&mut node),
+        Screen::Added {
+            device_id: public_of(1).device_id().to_string(),
+        }
+    );
+}
+
+#[test]
+fn a_list_that_cannot_be_read_leaves_the_screen_as_it_was() {
+    let mut node = Node::new();
+    let waiting = Screen::start(NAME).ask(&mut node, &key(1), "Desk app");
+    for failure in [
+        NodeFailure::Unreachable,
+        NodeFailure::SignInGone,
+        NodeFailure::Other,
+    ] {
+        node.listed = Err(failure);
+        assert_eq!(waiting.read(&mut node), waiting, "{failure:?}");
+    }
+}
+
+#[test]
+fn only_a_screen_not_added_asks_and_only_one_waiting_reads() {
+    let mut node = Node::new();
+    let key = key(1);
+    let waiting = Screen::start(NAME).ask(&mut node, &key, "Desk app");
+    assert_eq!(waiting.ask(&mut node, &key, "Another"), waiting);
+    assert_eq!(node.asked.len(), 1, "a waiting request is not asked again");
+    let not_added = Screen::start(NAME);
+    assert_eq!(not_added.read(&mut node), not_added);
+    node.listed = Ok(vec![public_of(1)]);
+    let added = waiting.read(&mut node);
+    assert_eq!(added.read(&mut node), added);
+    assert_eq!(added.ask(&mut node, &key, "Another"), added);
+    assert_eq!(node.asked.len(), 1);
+}
