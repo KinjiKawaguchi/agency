@@ -51,6 +51,11 @@ impl<T: ReadTransport> ReadClient<T> {
         }
     }
 
+    /// The transport the reads and writes go through.
+    pub fn transport(&self) -> &T {
+        &self.transport
+    }
+
     /// The account the node answers `/api/me` for, with its orgs.
     pub fn me(&self) -> Result<Me> {
         Me::read(&accepted(self.get(&ReadRoute::Me)?)?)
