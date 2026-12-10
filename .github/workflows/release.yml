@@ -261,7 +261,7 @@ jobs:
     needs: [resolve, attach]
     if: inputs.tag != ''
     # Pinned until a release has run on the latest image: this job runs only for a tag, so no other run shows it works there.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write
