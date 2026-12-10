@@ -18,8 +18,8 @@ const SCREENS = [
   { name: 'org', path: '/org', ready: '.unit-tree [data-unit]' },
   // An org of many units.
   { name: 'org-large', path: '/org', ready: '.unit-tree [data-unit]' },
-  // The account has several orgs: the org screen has a select of them (for as long as the tree has one root).
-  { name: 'org-orgs', path: '/org', ready: '.units-org select' },
+  // The account has several orgs: the org screen has the chips of them above one tree for each.
+  { name: 'org-orgs', path: '/org', ready: '.units-orgs button' },
   { name: 'devices', path: '/devices', ready: '.pairing-code' },
 ] as const
 
