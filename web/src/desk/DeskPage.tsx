@@ -84,8 +84,8 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const signingNow = useRef(new Set<string>())
   const isConfirmBefore = useConfirmBefore()
   const [confirming, setConfirming] = useState<{ key: string; asComment: boolean } | null>(null)
-  // The orgs are chosen for every screen and kept (`useOrgChoice`); the teams, the people, the words and the order are this page's, until it is left.
-  const orgChoice = useOrgChoice(me)
+  // The orgs are chosen for the inbox and kept (`useOrgChoice`); the teams, the people, the words and the order are this page's, until it is left.
+  const orgChoice = useOrgChoice(me, 'inbox')
   const [held, setHeld] = useState<Conditions>(NO_CONDITIONS)
   const conditions = useMemo<Conditions>(() => ({ ...held, places: [...orgChoice.chosen, ...held.places] }), [held, orgChoice.chosen])
   const setConditions = useCallback(

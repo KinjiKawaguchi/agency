@@ -85,7 +85,7 @@ function Agents({ answer }: { answer: ConversationListAnswer }) {
   const { t } = useI18n()
   const { canSearch } = useTalkCapabilities()
   const [filter, setFilter] = useState<AgentFilter>(NO_FILTER)
-  // Every org the account belongs to is listed, unless some are chosen (for every screen).
+  // Every org the account belongs to is listed, unless some are chosen (on this screen).
   const { orgs, orgChoice, inShownOrgs, markOf } = useTalkOrgs()
   const search = useNodeSearch(filter.query, canSearch)
   // What the rows were before a search that has not answered (or failed): they stay, and are not emptied for it.
