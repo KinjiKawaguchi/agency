@@ -27,11 +27,7 @@
 .us-talk { margin-left: auto; }
 .us-note-line { font-size: 13px; overflow-wrap: anywhere; }
 
-/* The participants column: a line for each team, then a lane for each state, told apart by a hairline under its heading. */
-.us-teams { display: flex; flex-direction: column; gap: 4px; padding: 8px 0 4px; }
-.us-team { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
-.us-team-count, .us-team-waiting { font-size: 13px; color: var(--ink-2); }
-.us-team-waiting { text-decoration: underline; }
+/* The participants column: a lane for each state, told apart by a hairline under its heading. */
 .us-lane { margin-top: 12px; }
 .us-lane-h { padding-bottom: 4px; border-bottom: 1px solid var(--border); color: var(--ink-2); font-size: 12px; font-weight: 700; }
 .us-lane.lane-needs-you .us-lane-h { color: var(--accent, var(--ink)); }

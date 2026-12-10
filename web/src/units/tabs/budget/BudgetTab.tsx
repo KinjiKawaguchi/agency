@@ -1,5 +1,4 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { lazy, Suspense } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { TabProps } from '..'
 import { useApi } from '../../../api/context'
@@ -13,7 +12,6 @@ import { useBudgetParts } from './useBudgetAccess'
 import { spendQuery } from './spend'
 import { Subscriptions } from './Subscriptions'
 import { Allocation } from './Allocation'
-const TokenUse = lazy(() => import('./TokenUse'))
 import { UnitWeekly } from './UnitWeekly'
 import '../../../i18n/areas/unitBudget'
 import './budget.css'
@@ -42,7 +40,6 @@ function BudgetParts(props: TabProps) {
     {allocation === 'none' ? null : <Allocation {...props} />}
     {spend !== 'available' ? null : <Region what={t.unitBudget.breakdown} skeleton={<Loading><Skeleton kind="short" /></Loading>}><BreakdownRead {...props} /></Region>}
     {funding === 'none' || amount === 0 ? null : <Subscriptions org={props.org} teams={teamsOf(props.chart, props.unit)} />}
-    <Suspense fallback={null}><TokenUse org={props.org} teams={teamsOf(props.chart, props.unit)} /></Suspense>
   </>
 }
 

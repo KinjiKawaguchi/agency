@@ -10,7 +10,6 @@ import { FlowFeed } from './FlowFeed'
 import { OrgProgress } from './progress/OrgProgress'
 import { ParticipantLanes } from './ParticipantLanes'
 import { participantsOf } from './participants'
-import { TeamLines } from './TeamLines'
 import { TalkCustodyActions } from './talk/TalkCustodyActions'
 import './state.css'
 import '../../../i18n/areas/unitParticipants'
@@ -53,7 +52,6 @@ export default function StateTab(props: TabProps) {
       <div className="us-grid">
         <div className="us-col">
           <div className="us-h">{t.unitParticipants.title}</div>
-          <TeamLines lines={participants.teams} />
           <ParticipantLanes participants={participants} isTeamShown={participants.teams.length > 1} />
           <BlockedWork rows={participants.blocked} />
           <TalkCustodyActions {...props} />
