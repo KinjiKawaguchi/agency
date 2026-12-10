@@ -59,6 +59,7 @@ fn an_origin_is_https_with_a_host_and_nothing_after_it() {
         "https://api.acme.ghe.com",
         "https://93.184.216.34",
         "https://[2606:4700::1111]",
+        "https://ghe.example.com/api/v3",
     ] {
         assert!(matches!(named(good), Ok(Some(_))), "{good}");
     }
@@ -72,7 +73,6 @@ fn an_origin_is_https_with_a_host_and_nothing_after_it() {
         "https:///",
         "https://user@ghe.example.com",
         "https://user:pass@ghe.example.com",
-        "https://ghe.example.com/api/v3",
         "https://ghe.example.com//",
         "https://ghe.example.com/.",
         "https://ghe.example.com/..",
@@ -177,7 +177,8 @@ proptest! {
         prop_assert!(named(&text).is_err());
     }
 
-    /// A text with anything after the host (a path, a query, a fragment, user information) is no origin.
+    /// A text with anything after the host (a path, a query, a fragment, user information) is no origin, but for the
+    /// one base path of an Enterprise Server's API.
     #[test]
     fn a_host_with_anything_after_it_is_no_origin(
         tail in "[/?#@:\\\\][a-z0-9/._-]{0,12}"
@@ -191,7 +192,8 @@ proptest! {
                 && digits.parse::<u32>().is_ok_and(|number| number <= 65535)
         });
         let is_slash = tail == "/";
-        prop_assert_eq!(named(&text).is_ok(), is_port || is_slash, "{}", text);
+        let is_api_path = tail == "/api/v3";
+        prop_assert_eq!(named(&text).is_ok(), is_port || is_slash || is_api_path, "{}", text);
     }
 }
 
@@ -375,7 +377,7 @@ fn the_entry_is_checked_for_its_origin_when_the_node_starts() {
         plugin.check_settings(&off),
         Err(".api-origin names an address that is not on the public internet".to_owned())
     );
-    let path = origin_setting("https://ghe.example.com/api/v3");
+    let path = origin_setting("https://ghe.example.com/api/v4");
     assert!(plugin
         .check_settings(&path)
         .unwrap_err()

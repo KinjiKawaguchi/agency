@@ -259,3 +259,78 @@ async fn the_client_connects_to_the_addresses_it_was_given() {
     let _ = https.get(&["repos"], &[], None, "text/plain").await;
     assert_eq!(accepted.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn a_url_is_held_only_when_its_path_starts_with_the_base_path_segment_by_segment() {
+    let origin = Origin::https("ghe.example.com")
+        .unwrap()
+        .under(&["api", "v3"]);
+    let url = |raw: &str| Url::parse(raw).unwrap();
+    for held in [
+        "https://ghe.example.com/api/v3",
+        "https://ghe.example.com/api/v3/",
+        "https://ghe.example.com/api/v3/repos/acme/app/pulls?page=2",
+    ] {
+        assert!(origin.holds(&url(held)), "{held}");
+    }
+    for outside in [
+        "https://ghe.example.com/",
+        "https://ghe.example.com/repos/acme/app/pulls",
+        "https://ghe.example.com/api",
+        "https://ghe.example.com/api/repos",
+        "https://ghe.example.com/api/v3x/repos",
+        "https://ghe.example.com/api/v30/repos",
+        "https://ghe.example.com/API/v3/repos",
+        "https://ghe.example.com/v3/api/repos",
+        "https://ghe.example.com/x/api/v3/repos",
+        "https://ghe.example.com/api%2Fv3/repos",
+        "https://ghe.example.com/api/v3/../../repos",
+        "https://ghe.example.org/api/v3/repos",
+        "https://user@ghe.example.com/api/v3/repos",
+    ] {
+        assert!(!origin.holds(&url(outside)), "{outside}");
+    }
+}
+
+#[tokio::test]
+async fn a_call_goes_under_the_base_path_of_its_origin() {
+    let (port, seen) = host(|_| "{}".into_response()).await;
+    let origin = Origin::loopback_for_tests(port).under(&["api", "v3"]);
+    let https = Https::new(origin, Duration::from_secs(5)).unwrap();
+    https
+        .get(
+            &["repos", "..", "x"],
+            &[("page", "1")],
+            None,
+            "application/json",
+        )
+        .await
+        .unwrap();
+    assert_eq!(*seen.targets.lock().unwrap(), ["/api/v3/repos/x?page=1"]);
+}
+
+/// The calls of GitHub's own API, with no base path: `https://api.github.com/repos/...`.
+#[test]
+fn the_calls_of_api_github_com_are_at_the_root() {
+    let https = Https::new(
+        Origin::https("api.github.com").unwrap(),
+        Duration::from_secs(1),
+    )
+    .unwrap();
+    let alerts = https.url(
+        &["repos", "acme", "app", "dependabot", "alerts"],
+        &[("state", "open"), ("per_page", "20"), ("after", "c1")],
+    );
+    assert_eq!(
+        alerts.unwrap().as_str(),
+        "https://api.github.com/repos/acme/app/dependabot/alerts?state=open&per_page=20&after=c1"
+    );
+    let pulls = https.url(
+        &["repos", "acme", "app", "pulls"],
+        &[("state", "open"), ("per_page", "10"), ("page", "1")],
+    );
+    assert_eq!(
+        pulls.unwrap().as_str(),
+        "https://api.github.com/repos/acme/app/pulls?state=open&per_page=10&page=1"
+    );
+}

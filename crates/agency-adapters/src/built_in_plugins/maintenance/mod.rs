@@ -5,8 +5,10 @@
 //! The token is the value of the one key of the entry. It is given to the API of GitHub at one origin and to nothing
 //! else (`Https`): it is in no request but the header of a call to that origin, and in no log line, error or answer.
 //! The origin is GitHub's, or the one the entry's `api-origin` names, which is connected to only at addresses on the
-//! public internet. The repositories and the origin are the entry's settings, which no request can change.
+//! public internet; on it, every call goes under the base path the entry names (`/api/v3`, or none). The repositories and the origin are the entry's settings, which no request can change.
 mod answer;
+#[cfg(test)]
+mod base_path_tests;
 mod github;
 mod host;
 #[cfg(test)]
@@ -77,8 +79,9 @@ impl Maintenance {
         self
     }
 
-    /// The plugin connecting to a fake host on `port` of the loopback address where an entry names `host`, so that a
-    /// test shows which host a call went to without a certificate or a name of the internet.
+    /// The plugin connecting to a fake host on `port` of the loopback address where an entry names `host`, under the
+    /// base path the entry names, so that a test shows which host and path a call went to without a certificate or a
+    /// name of the internet.
     #[cfg(any(test, feature = "test-origins"))]
     pub fn with_stand_in(mut self, host: &str, port: u16) -> Self {
         self.stand_ins.insert(host.to_owned(), port);
@@ -103,7 +106,7 @@ impl Maintenance {
     #[cfg(any(test, feature = "test-origins"))]
     fn stand_in_of(&self, named: Origin) -> Origin {
         match self.stand_ins.get(named.host()) {
-            Some(port) => Origin::loopback_for_tests(*port),
+            Some(port) => Origin::loopback_for_tests(*port).under(&named.base_path()),
             None => named,
         }
     }
