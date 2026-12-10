@@ -70,6 +70,7 @@ jobs:
       android-protocol: ${{ steps.pick.outputs.android-protocol }}
       desktop: ${{ steps.pick.outputs.desktop }}
       desktop-words: ${{ steps.pick.outputs.desktop-words }}
+      desktop-on-windows: ${{ steps.pick.outputs.desktop-on-windows }}
       proofs: ${{ steps.pick.outputs.proofs }}
       proofs-rules: ${{ steps.pick.outputs.proofs-rules }}
       kani: ${{ steps.pick.outputs.kani }}
@@ -152,11 +153,27 @@ jobs:
     if: needs.changes.outputs.android-protocol == 'true'
     uses: ./.github/workflows/android-protocol.yml
 
-  # The desktop client on Linux (desktop-prototype.yml); its Windows checks and installer run off pull requests (desktop-windows.yml).
+  # The desktop client on Linux (desktop-prototype.yml). Its Windows checks run beside it for a change to what only they build or run (area-desktop-on-windows
+  # and its installer below); a push to main runs them for the rest of the desktop (desktop-windows.yml).
   area-desktop-prototype:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
     uses: ./.github/workflows/desktop-prototype.yml
+
+  # The desktop's checks on windows-2022 (desktop-prototype.yml) and the installer built with a stand-in app (desktop-windows-installer.yml), picked by what the Windows checks build
+  # or run that the Linux ones do not (DESKTOP_WINDOWS in scripts/ci/pick-checks.py), by a train as by a pull request. The two run side by side, and the rest of a pull request does not wait for
+  # them: a change to nothing of the list does not pick them.
+  area-desktop-on-windows:
+    needs: changes
+    if: needs.changes.outputs.desktop-on-windows == 'true'
+    uses: ./.github/workflows/desktop-prototype.yml
+    with:
+      os: windows-2022
+
+  area-desktop-on-windows-installer:
+    needs: changes
+    if: needs.changes.outputs.desktop-on-windows == 'true'
+    uses: ./.github/workflows/desktop-windows-installer.yml
 
   # The desktop's words against the web's (desktop-words.yml): Node only, picked by a change to the desktop or to the web's words it reads.
   area-desktop-words:
@@ -214,7 +231,7 @@ jobs:
   # for, not the tip now: this file and the scripts are then always of one moment, however many changes to either landed since the run began, and
   # a run that is run again judges as it did.
   pr-result:
-    needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-words, area-proofs-kani, area-proofs-tla, area-proofs-tla-rules, area-mutation-python, area-mutation-client-protocol]
+    needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-words, area-desktop-on-windows, area-desktop-on-windows-installer, area-proofs-kani, area-proofs-tla, area-proofs-tla-rules, area-mutation-python, area-mutation-client-protocol]
     if: always()
     # A run that judges takes seconds. The run of a plain edit of the title or body only waits, for as long as the run it follows lasts (up to three hours, below;
     # agency#2222).
