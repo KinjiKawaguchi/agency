@@ -19,8 +19,8 @@ internal class RecoveryKeysClient(viewer: Me, private val get: (String) -> NodeR
     } catch (failure: NodeFailure) { RecoveryKeysRead.Failed(failure.reason) }
 
     private fun answer(response: NodeResponse): RecoveryKeysRead = when (response.status) {
-        in 300..399, 401 -> RecoveryKeysRead.Failed(Failure.NOT_ADMITTED)
         in 200..299 -> RecoveryKeysRead.Ready(keysOf(response.body))
+        in 300..399, 401 -> RecoveryKeysRead.Failed(Failure.NOT_ADMITTED)
         else -> RecoveryKeysRead.Failed(Failure.REJECTED)
     }
 
