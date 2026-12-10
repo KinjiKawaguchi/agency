@@ -35,7 +35,7 @@ test('decides a proposal: picks an option, moves on at once, and the node has it
   await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
   await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
 
-  // The answered request leaves the pile and the next one opens at once; the decision is sent from the tray.
+  // The answered request leaves the pile and the next one opens at once; the decision is sent in the background.
   await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
   await expect(paper.getByRole('heading', { level: 2 })).toHaveText(PENDING)
   await decisionsTaken(page, request)
@@ -81,7 +81,7 @@ test('reports a decision the node queued for later', async ({ page, request }) =
   await page.goto('/desk')
   await page.getByRole('article').locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await page.getByRole('button', { name: 'Decide with “Approve”' }).click()
-  // The node took it (queued): the tray is empty and the request does not come back while the log says it waits.
+  // The node took it (queued): the node has it and the request does not come back while the log says it waits.
   await decisionsTaken(page, request)
   await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
   // The node holds it: nothing of that is said.
@@ -94,7 +94,7 @@ test('answers a pending decision in free text', async ({ page, request }) => {
   await page.getByRole('option', { name: /Drop support for the old export format/ }).click()
   await page.getByRole('textbox', { name: 'Your answer' }).fill('Drop it in the next release.')
   await page.getByRole('button', { name: 'Decide' }).click()
-  // The request leaves the pile at once; the node has the decision once the tray is empty.
+  // The request leaves the pile at once; the node has the decision once it has been taken.
   await expect(page.getByRole('option', { name: /Drop support for the old export format/ })).toHaveCount(0)
   await decisionsTaken(page, request)
   expect(((await (await request.get('/__mock/envelopes')).json()) as unknown[]).length).toBe(1)

@@ -28,9 +28,9 @@ interface EntryBase {
   team: string
   /** The request it answers, as the desk keys it (`org:team:request`), so that the request stays off the pile. */
   itemKey: string
-  /** The request's title as the owner saw it, for the tray. */
+  /** The request's title as the owner saw it, for the row of a decision that did not go. */
   itemTitle: string
-  /** What was decided, for the tray: the label of the option chosen and the words, as the owner gave them. */
+  /** What was decided, for that row: the label of the option chosen and the words, as the owner gave them. */
   chosenLabel?: string
   text: string
   draft: DecisionDraft
@@ -74,7 +74,7 @@ export interface KeptMessage extends EntryBase {
 
 export type OutboxEntry = KeptDecision | KeptMessage
 
-/** The anchor of a kept message in its conversation (`#sent-<id>`), which the tray's row for a message that did not go opens the conversation at. */
+/** The anchor of a kept message in its conversation (`#sent-<id>`), which a link to a message that did not go opens the conversation at. */
 export const MESSAGE_ANCHOR = 'sent-'
 
 /** The key of a message entry: what it is filed under, which no request has. */
