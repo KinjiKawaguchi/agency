@@ -40,7 +40,7 @@ EXAMPLES = {
     'it decides what runs': ('.github/workflows/pr.yml', ALL),
     'an Android check workflow: it runs, and is linted': ('.github/workflows/android-inbox.yml', {'android', 'workflows', 'repo'}),
     'the native protocol workflow: it runs, and is linted': ('.github/workflows/android-protocol.yml', {'android-protocol', 'workflows', 'repo'}),
-    'a desktop check workflow: it runs, and is linted': ('.github/workflows/desktop-windows-installer.yml', {'desktop', 'workflows', 'repo'}),
+    'a desktop check workflow: it runs, and is linted': ('.github/workflows/desktop-windows-installer.yml', {'desktop', 'desktop-on-windows', 'workflows', 'repo'}),
     "the desktop's word check workflow: it runs, and is linted": ('.github/workflows/desktop-words.yml', {'desktop-words', 'workflows', 'repo'}),
     "the desktop's mutants workflow: it runs, and is linted": ('.github/workflows/desktop-mutants.yml', {'desktop-mutants', 'workflows', 'repo'}),
     'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-rust.yml', {'mutation', 'workflows', 'repo'}),
@@ -136,7 +136,7 @@ EXAMPLES = {
     'the disconnect confirmation lifecycle': ('android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt', {'android', 'proofs'}),
     'the voice capture lifecycle': ('android/app/src/main/kotlin/agency/android/app/talk/voice/VoiceCapture.kt', {'android', 'proofs'}),
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
-    'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'repo'}),
+    'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'desktop-on-windows', 'repo'}),
     "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads": ('desktop/tools/inbox-words.mjs', {'desktop', 'desktop-words', 'repo'}),
     "the desktop client's code and its deciding-line mutants (advisory)": ('desktop/crates/desktop-client/src/lib.rs', {'desktop', 'desktop-mutants'}),
     'the desktop client': ('desktop/README.md', {'desktop'}),
@@ -210,7 +210,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected('crates/agency-core/src/lib.rs'), {'rust', 'e2e', 'mutation'})
         self.assertEqual(selected('apple/App/Main.swift'), {'apple', 'apple-build'})
         self.assertEqual(selected('android/app/build.gradle.kts'), {'android'})
-        self.assertEqual(selected('desktop/Cargo.toml'), {'desktop', 'desktop-words', 'kani'})
+        self.assertEqual(selected('desktop/Cargo.toml'), {'desktop', 'desktop-words', 'desktop-on-windows', 'kani'})
         self.assertEqual(selected('docs/security.md'), {'repo'})
         self.assertEqual(selected('web/e2e/a.spec.ts'), {'e2e'})
         self.assertEqual(selected('.github/workflows/release.yml'), {'workflows', 'repo'})
@@ -303,7 +303,7 @@ class RulesTest(unittest.TestCase):
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'apple-mutants', 'mutation-python', 'mutation-kotlin', 'mutation-client-protocol', 'proofs', 'proofs-rules'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'desktop-on-windows', 'apple-build', 'apple-mutants', 'mutation-python', 'mutation-kotlin', 'mutation-client-protocol', 'proofs', 'proofs-rules'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
         self.assertNotIn('desktop', selected('crates/agency-client-protocol/src/lib.rs'), 'the desktop builds no other crate of the repository')
 
     def test_the_kani_proofs_run_for_what_they_read_and_for_nothing_else(self):
@@ -526,7 +526,7 @@ class RulesTest(unittest.TestCase):
         }.items():
             for workflow in workflows:
                 with self.subTest(workflow=workflow):
-                    also = {'proofs-rules'} if area == 'proofs' else set()
+                    also = {'proofs-rules'} if area == 'proofs' else {'desktop-on-windows'} if area == 'desktop' else set()
                     self.assertEqual(selected(f'.github/workflows/{workflow}.yml') - {PICK.IMPLIES.get(area)}, {area, 'workflows', 'repo'} | also)
 
     def test_the_native_protocol_check_is_picked_by_the_files_that_build_its_outputs_and_by_no_other_android_change(self):

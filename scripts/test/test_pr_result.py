@@ -36,12 +36,18 @@ WORKFLOW_OF = {
     'area-android-protocol': 'android-protocol.yml',
     'area-desktop-prototype': 'desktop-prototype.yml',
     'area-desktop-words': 'desktop-words.yml',
+    'area-desktop-on-windows': 'desktop-prototype.yml',
+    'area-desktop-on-windows-installer': 'desktop-windows-installer.yml',
     'area-mutation-rust': 'mutation-rust.yml',
     'area-proofs-kani': 'proto-kani.yml',
     'area-proofs-tla': 'tla-model.yml',
     'area-proofs-tla-rules': 'tla-model.yml',
     'area-macos': 'macos.yml',
 }
+
+
+# The inputs a job of pr.yml passes to the workflow it calls: the desktop's checks run on the Windows runner.
+PR_INPUTS_OF = {'area-desktop-on-windows': {'os': 'windows-2022'}}
 
 
 # The shards of check_tla.py each job of pr.yml that calls the TLA+ workflow runs (agency#3713).
@@ -270,6 +276,9 @@ class PrYml(unittest.TestCase):
                     if job in SHARDS_OF:
                         self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses', 'with'})
                         self.assertEqual(json.loads(self.jobs[job]['with']['shards']), SHARDS_OF[job])
+                    elif job in PR_INPUTS_OF:
+                        self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses', 'with'})
+                        self.assertEqual(self.jobs[job]['with'], PR_INPUTS_OF[job])
                     else:
                         self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
 
