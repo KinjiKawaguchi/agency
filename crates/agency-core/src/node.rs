@@ -94,10 +94,6 @@ fn unreadable_line(error: &crate::error::Error) -> String {
     )
 }
 
-/// How many of the origins the node has been configured with are kept: the most recent. A node is renamed
-/// rarely, and a version of the org that names an origin older than these is read as naming another node.
-pub const MOST_OWN_ORIGINS: usize = 20;
-
 /// What the journal and `agency status` say of the file of the origins this node has had when it cannot be read.
 pub fn own_origins_unreadable_line(error: &crate::error::Error) -> String {
     format!(
@@ -148,8 +144,10 @@ impl Node {
         Ok(node)
     }
 
-    /// Adds the origin this node is configured with now to those it has been configured with (kept: see
-    /// `own_origins`). A `url` that is no origin a client could use is not kept.
+    /// Adds the origin this node is configured with now to those it has been configured with, which are all kept:
+    /// a team placed here under any of them, however long ago, is still known to have been here (see
+    /// `team_moves::moved_to`). Each origin is kept once, so the list grows only with a new one. A `url` that is no
+    /// origin a client could use is not kept.
     fn remember_own_origin(&self) -> Result<()> {
         let Some(origin) = agency_proto::client::home_node_origin(&self.url()) else {
             return Ok(());
@@ -162,8 +160,7 @@ impl Node {
             return Ok(());
         }
         kept.push(origin);
-        let start = kept.len().saturating_sub(MOST_OWN_ORIGINS);
-        self.store().save_own_origins(&kept[start..])
+        self.store().save_own_origins(&kept)
     }
 
     /// The origins this node has been configured with, as `home_node_origin` writes them: the ones kept at each

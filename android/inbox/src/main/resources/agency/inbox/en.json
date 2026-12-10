@@ -126,5 +126,13 @@
   "detail.blocked.one": "1 participant cannot go on until this is decided",
   "detail.blocked.many": "{count} participants cannot go on until this is decided",
   "replica.staleCopy": "Showing a copy of this team from {when}. Its node could not be reached: {reason}",
-  "replica.neverRead": "This team’s node has not been read yet: {reason}"
+  "replica.neverRead": "This team’s node has not been read yet: {reason}",
+  "replica.staleCopyFor": "Showing a copy of this team from {when}. {cause}",
+  "replica.neverReadFor": "This team has not been read yet. {cause}",
+  "reasonCode.couldNotReach": "This node could not get an answer from the team’s node.",
+  "reasonCode.refused": "The team’s node answered with an error.",
+  "reasonCode.notServed": "The team’s node does not offer what was asked.",
+  "reasonCode.badAnswer": "The team’s node gave an answer that could not be used.",
+  "reasonCode.notAsked": "This node has not asked the team’s node yet.",
+  "reasonCode.unknown": "The reason is not known."
 }

@@ -34,6 +34,9 @@ internal const val ID_PATTERN = "[a-z0-9][a-z0-9-]{0,39}"
  */
 val ID_FORM = Regex(ID_PATTERN)
 
+/** The pattern of the form of the name a talk is with (an agent), written once: the path of a conversation and its read mark is matched as a whole against it, and a message's `to` is checked by it. */
+internal const val TALK_WITH_PATTERN = "[A-Za-z0-9][A-Za-z0-9_-]{0,119}"
+
 /** An id this client is about to build into a path; another form is an input it refuses. */
 internal fun pathId(value: String): String {
     requireNode(value.matches(ID_FORM), Failure.INVALID_INPUT)

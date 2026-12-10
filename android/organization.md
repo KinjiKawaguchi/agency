@@ -312,7 +312,7 @@ chosen), and on a panel attached to the unit itself 「設定」 (how often it i
 
 These are the first PUT and DELETE of the Android client: `PUT|DELETE /api/orgs/{org}/units/{unit}/plugins/{plugin}`, plain writes of the account session (the write token of
 `/api/session`, asked for again once for the node's own refusal of a stale one, and for no other 403), not signed envelopes. The transport sends a PUT or a DELETE to that one path
-form only (three ids that are path parts, no query, no extra segment, no escape), a PUT with a body and a DELETE with none, to the admitted origin, and follows no redirect: a 3xx is the
+form only (three ids that are path parts, no query, no extra segment, no escape; the list of the writes it sends is `WRITE_ROUTES`), a PUT with a body and a DELETE with none, to the admitted origin, and follows no redirect: a 3xx is the
 sign-in ending. A PUT attaches again, so what it does not send goes back to its default: an add sends `{}` and only for a plugin that is not attached to the unit, by the panels shown, by
 the panels read again just before sending and by the node's list; a save sends the interval and the mark with the rest of the attachment exactly as the panel gave it, and only if a read
 just before sending still has all of that as the sheet was opened on it. A write is one at a time, and a write whose answer did not come (a cut connection, a timeout, an admission that
