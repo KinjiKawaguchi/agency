@@ -5,8 +5,7 @@ import agency.android.client.text.*
 import agency.android.inbox.InboxWords
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -34,11 +33,11 @@ internal fun ItemDecideBox(item: RequestItem, draft: ItemDraft, canSend: Boolean
 
 @Composable
 private fun ItemOptions(item: RequestItem, draft: ItemDraft, words: InboxWords, onChange: (ItemDraft) -> Unit) {
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(words.text("box.options"), style = MaterialTheme.typography.labelLarge)
         item.request.options.forEachIndexed { index, option ->
             ItemOption(option, index + 1, draft.choice == option.key, item.canAnswer, words) {
-                onChange(draft.copy(choice = option.key))
+                onChange(draft.afterPress(option.key))
             }
         }
     }
@@ -50,7 +49,7 @@ private fun ItemOption(option: RequestOption, number: Int, selected: Boolean, en
     val colors = MaterialTheme.colorScheme
     Surface(contentColor = colors.onSurface, color = if (selected) colors.primaryContainer else colors.surface,
         shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, if (selected) colors.tertiary else colors.outlineVariant)) {
-        Row(Modifier.fillMaxWidth().selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onPick)
+        Row(Modifier.fillMaxWidth().toggleable(selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onPick() })
             .testTag("option:${option.key}").padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(number.toString(), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

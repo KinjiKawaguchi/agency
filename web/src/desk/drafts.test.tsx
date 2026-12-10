@@ -1,25 +1,25 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test/render'
-import { draftOf, loadDrafts, readStoredDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from './drafts'
+import { choiceAfterPress, draftOf, loadDrafts, readStoredDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from './drafts'
 
 describe('drafts', () => {
   it('survive a reload of the page, so signing in again does not cost what was written', async () => {
     const user = userEvent.setup()
     const first = renderApp()
-    await user.click(await screen.findByRole('radio', { name: /Reject/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not this quarter.')
     first.unmount()
 
     renderApp()
     expect(await screen.findByRole('textbox', { name: /^Comment/ })).toHaveValue('Not this quarter.')
-    expect(screen.getByRole('radio', { name: /Reject/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Reject/ })).toBeChecked()
   })
 
   it('are forgotten once sent', async () => {
     const user = userEvent.setup()
     const first = renderApp()
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Go.')
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     // The decision is kept and the desk has moved on: what was typed is forgotten, so that a reload does not bring it back.
@@ -102,5 +102,13 @@ describe('drafts of two fields of one tab', () => {
     expect(saveDrafts(withDraft(none, 'one', { text: 'a' }), none)).toBe(false)
     vi.restoreAllMocks()
     expect(saveDrafts(withDraft(none, 'one', { text: 'a' }), none)).toBe(true)
+  })
+})
+
+describe('the choice after an option is pressed', () => {
+  it('is the option when none or another is chosen, and nothing when it was the chosen one', () => {
+    expect(choiceAfterPress(null, 'approve')).toBe('approve')
+    expect(choiceAfterPress('reject', 'approve')).toBe('approve')
+    expect(choiceAfterPress('approve', 'approve')).toBeNull()
   })
 })

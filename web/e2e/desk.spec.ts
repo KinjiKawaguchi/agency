@@ -58,7 +58,7 @@ test('works from the keyboard: j and k move, a number picks, Control+Enter sends
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(PENDING)
   await page.keyboard.press('k')
   await page.keyboard.press('2')
-  await expect(page.getByRole('radio', { name: /Reject/ })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: /Reject/ })).toBeChecked()
   await page.keyboard.press('Control+Enter')
   await decisionsTaken(page, request)
   const snapshot = (await (await request.get('/api/orgs/acme/teams/app/view')).json()) as { view: { requests: Array<{ id: string }> } }
