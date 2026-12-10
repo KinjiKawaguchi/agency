@@ -7,6 +7,7 @@ import { Notices } from '../notifications/Notices'
 import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { SendingTray } from '../outbox/SendingTray'
+import { TalkWindowProvider } from '../talkwindow/TalkWindowProvider'
 import { MainNav } from './MainNav'
 import { NodeNoticeLine } from './NodeNoticeLine'
 import { ShellTop } from './ShellTop'
@@ -41,27 +42,29 @@ function AppShell({ path }: { path: string }) {
   // The desk and the devices are the guest's own, so they open at once; the owner's pages wait to learn who is asking.
   const isWaiting = (standing.status === 'loading' || standing.status === 'guest') && !isGuestPage(shown)
   return (
-    <div className="shell">
-      <MainNav />
-      <div className="shell-body">
-        <NodeNoticeLine />
-        <ShellTop />
-        <Notices />
-        <main className="page">
-          <SignInExpiredBanner />
-          <AddDeviceNotice />
-          {isWaiting ? (
-            <Loading>
-              <Skeleton kind="title" />
-              <Skeleton />
-            </Loading>
-          ) : (
-            <Outlet />
-          )}
-        </main>
+    <TalkWindowProvider>
+      <div className="shell">
+        <MainNav />
+        <div className="shell-body">
+          <NodeNoticeLine />
+          <ShellTop />
+          <Notices />
+          <main className="page">
+            <SignInExpiredBanner />
+            <AddDeviceNotice />
+            {isWaiting ? (
+              <Loading>
+                <Skeleton kind="title" />
+                <Skeleton />
+              </Loading>
+            ) : (
+              <Outlet />
+            )}
+          </main>
+        </div>
+        <SendingTray />
       </div>
-      <SendingTray />
-    </div>
+    </TalkWindowProvider>
   )
 }
 

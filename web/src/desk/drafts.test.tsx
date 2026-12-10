@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test/render'
-import { draftOf, loadDrafts, readStoredDrafts } from './drafts'
+import { draftOf, loadDrafts, readStoredDrafts, saveDrafts, withDraft, withoutDraft, type Drafts } from './drafts'
 
 describe('drafts', () => {
   it('survive a reload of the page, so signing in again does not cost what was written', async () => {
@@ -58,5 +58,49 @@ describe('drafts', () => {
     window.sessionStorage.setItem('agency.drafts', '{"not":"a list"}')
     renderApp()
     expect(await screen.findByRole('textbox', { name: /^Comment/ })).toHaveValue('')
+  })
+})
+
+describe('drafts of two fields of one tab', () => {
+  const none: Drafts = new Map()
+
+  it('are written as what changed, so a field does not put back what another field of the tab changed', () => {
+    const mine = withDraft(none, 'request', { text: 'my comment' })
+    saveDrafts(mine)
+    // Another field of the tab (the talk window's) wrote its own draft over the same store, which this field's copy knows nothing of.
+    saveDrafts(withDraft(loadDrafts(), 'talk:acme:app:lead', { text: 'is the build green' }))
+    saveDrafts(withDraft(mine, 'request', { text: 'my comment, longer' }), mine)
+    expect(draftOf(loadDrafts(), 'request').text).toBe('my comment, longer')
+    expect(draftOf(loadDrafts(), 'talk:acme:app:lead').text).toBe('is the build green')
+  })
+
+  it('forgets a draft that the field forgot, and only that one', () => {
+    const both = withDraft(withDraft(none, 'one', { text: 'a' }), 'two', { text: 'b' })
+    saveDrafts(both)
+    saveDrafts(withoutDraft(both, 'one'), both)
+    expect([...loadDrafts().keys()]).toEqual(['two'])
+  })
+
+  it('leaves what it did not change as it is, even where the field’s copy was out of date', () => {
+    const stale = withDraft(none, 'one', { text: 'old' })
+    saveDrafts(withDraft(none, 'one', { text: 'newer, from another field' }))
+    saveDrafts(withDraft(stale, 'two', { text: 'b' }), stale)
+    expect(draftOf(loadDrafts(), 'one').text).toBe('newer, from another field')
+    expect(draftOf(loadDrafts(), 'two').text).toBe('b')
+  })
+
+  it('is written as it is when the field has written nothing before', () => {
+    saveDrafts(withDraft(none, 'one', { text: 'a' }))
+    saveDrafts(withDraft(none, 'two', { text: 'b' }))
+    expect([...loadDrafts().keys()]).toEqual(['two'])
+  })
+
+  it('says whether the write worked', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full')
+    })
+    expect(saveDrafts(withDraft(none, 'one', { text: 'a' }), none)).toBe(false)
+    vi.restoreAllMocks()
+    expect(saveDrafts(withDraft(none, 'one', { text: 'a' }), none)).toBe(true)
   })
 })

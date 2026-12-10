@@ -46,8 +46,11 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await stickingOut(page)).toEqual([])
       await screenshot(page, { path: `${DIRECTORY}/talk-from-chart-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
 
+      // The conversation opens in the talk window and the page stays where it is; the same link, asked for in another tab, is the conversation's page.
+      await expect(chartLink).toHaveAttribute('href', '/talk/acme/app/lead')
       await chartLink.click()
-      await expect(page).toHaveURL(/\/talk\/acme\/app\/lead$/)
+      await expect(page.getByRole(viewport.name === 'phone' ? 'dialog' : 'complementary', { name: 'Talk' })).toBeVisible()
+      await expect(page).toHaveURL(/\/org\?theme=/)
     })
   }
 }
