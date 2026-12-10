@@ -1,4 +1,4 @@
-"""Run small, explicit behavior mutations of the app, its components and the model in CI and restore every source.
+"""Run small, explicit behavior mutations of the app's words and components in CI and restore every source.
 
 The client's, the inbox's and the deciding model's mutants are client_mutants.py, inbox_mutants.py and decide_mutants.py, run beside
 this in their own jobs.
@@ -9,25 +9,13 @@ import subprocess
 
 import mutant_legs
 
-assert os.environ.get("CI") == "true", "Prototype tests run in GitHub CI only"
+assert os.environ.get("CI") == "true", "These mutations run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
 output = root / "artifacts"
 output.mkdir(exist_ok=True)
-cases = [
-    ("query", "search.rs", "&& query_matches(request, &self.query)", "&& true",
-     "search_reads_posts_and_returns_a_matching_unicode_excerpt"),
-    ("scope", "search.rs", "scope_matches && author_matches", "true && author_matches",
-     "combined_filters_intersect_while_multiple_values_are_unioned"),
-    ("author", "search.rs", "scope_matches && author_matches", "scope_matches && true",
-     "combined_filters_intersect_while_multiple_values_are_unioned"),
-    ("reply", "state.rs", "row.new_reply && !self.acknowledged.contains(&row.id)", "row.new_reply",
-     "opening_acknowledges_only_the_opened_request"),
-    ("expansion", "state.rs", "!self.filters.query.trim().is_empty() ||", "false ||",
-     "search_expands_groups_without_losing_the_previous_collapsed_state"),
-]
 
 
-def run_case(case, package="inbox-model"):
+def run_case(case, package):
     name, file, deciding, replacement, test = case
     path = root / "crates" / package / "src" / file
     original = path.read_text()
@@ -46,21 +34,6 @@ def run_case(case, package="inbox-model"):
         path.write_text(original)
 
 
-for case in cases:
-    run_case(case)
-run_case(("failure", "ui/read_region.rs",
-          "ReadState::Failed(reason) => self.failure(reason, cx).into_any_element(),",
-          "ReadState::Failed(_) => self.empty(cx).into_any_element(),",
-          "failed_read_renders_retry_region_instead_of_empty"), "inbox-prototype")
-run_case(("open-row", "ui/grouped_list.rs", "this.state = this.state.open(&id);",
-          "let _ = &id;", "opening_a_row_removes_its_rendered_new_reply_marker"), "inbox-prototype")
-run_case(("row-layout", "ui/grouped_list.rs",
-          "ListItem::new(SharedString::from(id.clone()))\n                .selected(self.state.selected.as_ref() == Some(&id))",
-          "gpui_component::Selectable::selected(Button::new(SharedString::from(id.clone())), self.state.selected.as_ref() == Some(&id))",
-          "row_content_stays_inside_its_clickable_bounds"), "inbox-prototype")
-
-run_case(("result-count", "ui/filter_bar.rs", "ReadState::Ready(rows) if self.state.filters.count() > 0 =>",
-          "ReadState::Ready(rows) =>", "result_count_appears_only_while_conditions_apply"), "inbox-prototype")
 run_case(("japanese-failure", "labels.rs",
           'Self::Japanese => "リクエストを読み込めませんでした",',
           'Self::Japanese => "リクエストはありません",',
@@ -324,12 +297,6 @@ for name, deciding, replacement in [
               "filter_slots_keep_their_order_and_call_the_supplied_action"), "desktop-components")
 run_case(("filter-search-width", "filter_bar.rs", ".flex_1()", "",
           "filter_search_fills_the_space_left_by_the_trigger"), "desktop-components")
-for name, deciding, replacement in [
-    ("filter-open-action", "this.filters_open = !this.filters_open;", ""),
-    ("filter-remove-query", 'input.set_value("", window, cx)', 'input.set_value("unchanged", window, cx)'),
-]:
-    run_case((name, "ui/filter_bar.rs", deciding, replacement,
-              "filter_controls_keep_the_search_entity_and_dispatch_actions"), "inbox-prototype")
 
 SEND_CASES = [
     ('send-signed-age', 'talk/send/flow.rs', '.signed(message_body(signed), self.age_seconds());', '.signed(message_body(signed), 0);', 'a_signature_that_comes_back_past_the_hour_posts_nothing_and_says_it_expired'),

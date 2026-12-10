@@ -46,6 +46,7 @@ dependencies = [
  "getrandom 0.4.3",
  "gpui",
  "gpui-component",
+ "libc",
  "log",
  "p256",
  "serde_json",
@@ -3231,25 +3232,6 @@ name = "imgref"
 version = "1.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e44b0a4eaa4c82f441d50a963f2d5f05a787240aeee097597033e72accfd22f"
-
-[[package]]
-name = "inbox-model"
-version = "0.1.0"
-dependencies = [
- "regex",
-]
-
-[[package]]
-name = "inbox-prototype"
-version = "0.1.0"
-dependencies = [
- "desktop-components",
- "desktop-words",
- "gpui",
- "gpui-component",
- "inbox-model",
- "libc",
-]
 
 [[package]]
 name = "indexmap"

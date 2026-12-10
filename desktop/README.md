@@ -6,13 +6,12 @@ This Cargo workspace holds the Agency desktop app and the parts it is built from
 |---|---|
 | [`agency-desktop`](#the-app) | The app the release builds package. It opens its window and, for a disposable node, the inbox; the sign-in comes next. |
 | [`desktop-client`](crates/desktop-client/README.md) | The Client API read boundary and startup compatibility check. The app uses discovery in its explicit development mode. |
-| [`desktop-components`](crates/desktop-components/README.md) | Reusable filter bars, read messages and skeleton bars. The caller owns policy, words and actions; the prototype is their rendering harness. |
+| [`desktop-components`](crates/desktop-components/README.md) | Reusable filter bars, read messages and skeleton bars. The caller owns policy, words and actions; the app's inbox and talk screens compose them. |
 | [`desktop-decide`](crates/desktop-decide/README.md) | Deciding with the app's own device key: the prepared decision, the one request to the platform's key provider, and the document made only from a signature that verifies. No platform code; a recording fake provider in tests. |
 | [`desktop-inbox`](crates/desktop-inbox/README.md) | The production inbox adapter and state: scoped identity, filters, reply acknowledgement and refresh completion. Independent of GPUI; shell wiring follows. |
 | [`desktop-pairing`](crates/desktop-pairing/README.md) | The home node as pairing sees it, over the Client API: the request to add this device and the keys the node lists, as `desktop-decide`'s `DeviceNode`. Holds no key and signs nothing. |
 | [`desktop-talk`](crates/desktop-talk/README.md) | The talk state: whether the account has talk, the list of agents and its filters, the totals the node gave, when the read mark moves, the custody note, the text of a message and one send (asked once, posted again as the same bytes, written again as a new message). Independent of GPUI; the screens follow. |
-| [`desktop-words`](crates/desktop-words/README.md) | The inbox's English and Japanese words, generated from and checked against the web's. The prototype uses them (`PROTOTYPE_LOCALE=en` or `ja`). |
-| `inbox-model`, `inbox-prototype` | A **disposable prototype** of the approved inbox list on fictional data only. Delete these two crates and their CI steps to discard it; nothing else depends on them. |
+| [`desktop-words`](crates/desktop-words/README.md) | The inbox's English and Japanese words, generated from and checked against the web's. |
 
 ## The app
 
@@ -66,7 +65,7 @@ Signing adapters follow the reviewed [device-key design](../docs/desktop-signing
 4. Record the new pins, reason, compatibility evidence and any migration work here. When an official extracted GPUI release becomes available, evaluate it through the same process instead of changing sources automatically. Native IME and assistive-technology qualification remains separate from CI.
 
 The component library supplies retained text input, focus handling, list items, buttons and themes.
-The prototype composes a read region, filter bar and grouped list in private modules; it does not create the proposed public library or promise to keep these APIs.
+The app composes them in its own modules; this workspace promises no public library or stable API for them.
 Original code uses MIT OR Apache-2.0; dependencies keep their own licences. No upstream source or assets are copied here.
 
 ## Behavior
@@ -88,12 +87,12 @@ The fixture's Read again actions (in the header and in the failure region) resto
 
 GPUI builds and tests run **only in GitHub Linux and Windows CI** for this workspace.
 A pull request runs them on Linux: `desktop-prototype` builds the native executable, runs the workspace's behavior and GPUI interaction tests and checks formatting and clippy, and `desktop-mutants` (advisory) runs explicit deciding-line mutants. Windows runs `desktop-prototype` after a push to main, each night, by hand and before a release (`desktop-windows`, `desktop-release`).
-The mutants remove search, scope or author predicates, reply acknowledgement, search expansion and the row-opening callback, replace the failed-read presentation with empty, and replace the bounded list item with a button. Their logs are uploaded as review artifacts.
-The `desktop-captures` workflow (run by hand from the Actions tab) captures light/dark rendering at three widths and loading/empty/failure states in an isolated display on Linux.
+The mutants put the deciding lines of the app's words and of its components wrong (the client's, the inbox's, the deciding model's and the talk's have their own scripts). Their logs are uploaded as review artifacts.
+The `desktop-captures` workflow (run by hand from the Actions tab) captures the app's screens in light and dark, at several widths, in an isolated display on Linux.
 The workflow's artifact is review evidence, not a release or an installation package.
 
 CI compilation, simulated input and screenshots do not establish native screen-reader or Japanese IME behavior.
-Those platform observations remain required before production; this prototype does not claim them.
+Those platform observations remain required before production; this workspace does not claim them.
 There are no locally recorded GPUI build/test results.
 
 For a CI display run, `PROTOTYPE_WIDTH` accepts 360–2,400, `PROTOTYPE_THEME=dark` selects dark mode, `PROTOTYPE_STATE` selects `ready`, `loading`, `empty` or `failed`, and `PROTOTYPE_LOCALE` selects `en` or `ja`.
