@@ -274,6 +274,12 @@ cases = [
      "the_devices_are_the_keys_each_org_lists_and_a_key_of_a_kind_the_app_cannot_read_is_left_out"),
     ("http-org", "desktop-pairing:lib.rs", [('org: Id::parse(&org.org).map_err(|_| NodeFailure::Other)?,', 'org: Id::parse("acme").unwrap(),')],
      "the_devices_are_the_keys_each_org_lists_and_a_key_of_a_kind_the_app_cannot_read_is_left_out"),
+    ("http-scope-account", "desktop-pairing:lib.rs", [('let account = Id::parse(kept.account()).map_err(|_| NodeFailure::Other)?;', 'let account = Id::parse("alice").map_err(|_| NodeFailure::Other)?;')],
+     "the_node_is_the_pair_the_token_was_kept_for"),
+    ("http-scope-node", "desktop-pairing:lib.rs", [('let scope = KeyScope::new(kept.origin(), account);', 'let scope = KeyScope::new("https://node.example", account);')],
+     "the_node_is_the_pair_the_token_was_kept_for"),
+    ("http-scope-account-unchecked", "desktop-pairing:lib.rs", [('let account = Id::parse(kept.account()).map_err(|_| NodeFailure::Other)?;', 'let account = Id::parse(kept.account()).unwrap_or_else(|_| Id::parse("a").unwrap());')],
+     "an_account_that_is_no_identifier_of_the_protocol_gives_no_node"),
 ]
 
 

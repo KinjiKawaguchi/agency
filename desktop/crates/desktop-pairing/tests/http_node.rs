@@ -4,9 +4,10 @@ use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Custody, Id, PublicKey};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use desktop_client::signin::{KeptFor, TokenKey};
 use desktop_client::{
-    ClientIdentity, Error, ReadClient, ReadResponse, ReadRoute, ReadTransport, WriteResponse,
-    WriteRoute, WriteTransport,
+    ClientIdentity, Error, NodeOrigin, ReadClient, ReadResponse, ReadRoute, ReadTransport,
+    WriteResponse, WriteRoute, WriteTransport,
 };
 use desktop_decide::{AskedFor, DeviceNode, KeyScope, ListedOrg, Listing, NodeFailure};
 use desktop_pairing::HttpDeviceNode;
@@ -25,6 +26,7 @@ struct Node {
     posted: Posted,
     post_answer: Answer,
     list_answer: Answer,
+    kept: TokenKey,
 }
 
 impl Node {
@@ -33,6 +35,7 @@ impl Node {
             posted: Arc::new(Mutex::new(Vec::new())),
             post_answer: Ok((200, String::new())),
             list_answer: Ok((200, r#"{"orgs":[]}"#.to_owned())),
+            kept: kept_for("https://node.example", "alice"),
         }
     }
 
@@ -51,13 +54,25 @@ impl Node {
     }
 
     fn node(&self) -> HttpDeviceNode<Node> {
-        HttpDeviceNode::new(
-            ReadClient::new(
-                self.clone(),
-                ClientIdentity::current("0.1.0", Some(7)).unwrap(),
-            ),
-            scope(),
-        )
+        self.try_node().expect("an account that is an identifier")
+    }
+
+    fn try_node(&self) -> Result<HttpDeviceNode<Node>, NodeFailure> {
+        HttpDeviceNode::new(ReadClient::new(
+            self.clone(),
+            ClientIdentity::current("0.1.0", Some(7)).unwrap(),
+        ))
+    }
+}
+
+/// The token of `account` at `origin`, as the secret store keeps it.
+fn kept_for(origin: &str, account: &str) -> TokenKey {
+    TokenKey::new(&NodeOrigin::new(origin).unwrap(), account).unwrap()
+}
+
+impl KeptFor for Node {
+    fn kept_for(&self) -> &TokenKey {
+        &self.kept
     }
 }
 
@@ -121,9 +136,33 @@ fn kept(byte: u8, device_id: &str) -> String {
     )
 }
 
+/// The pair of a node is the one the client's token was kept for: no caller gives it, so a request cannot go out under a
+/// pair the token is not for.
 #[test]
-fn the_node_is_the_pair_it_was_given() {
+fn the_node_is_the_pair_the_token_was_kept_for() {
     assert_eq!(Node::new().node().scope(), &scope());
+    let other = Node {
+        kept: kept_for("https://other.example:8443", "bob-2"),
+        ..Node::new()
+    };
+    assert_eq!(
+        other.node().scope(),
+        &KeyScope::new("https://other.example:8443", Id::parse("bob-2").unwrap())
+    );
+}
+
+#[test]
+fn an_account_that_is_no_identifier_of_the_protocol_gives_no_node() {
+    for account in ["Alice", "a/b", "-a", "a_b"] {
+        let node = Node {
+            kept: kept_for("https://node.example", account),
+            ..Node::new()
+        };
+        assert!(
+            matches!(node.try_node(), Err(NodeFailure::Other)),
+            "{account}"
+        );
+    }
 }
 
 #[test]
