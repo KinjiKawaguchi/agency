@@ -301,7 +301,7 @@ cases = [
     ('screen-name-limit', 'desktop-pairing:screen.rs', [('if name.chars().count() > MOST_NAME_CHARACTERS {', 'if name.chars().count() > MOST_NAME_CHARACTERS + 1 {')],
      'a_name_the_node_would_refuse_asks_nothing_and_says_which_problem_it_is'),
     ('screen-name-trim', 'desktop-pairing:screen.rs', [('Pairing::ask(node, key, name.trim())', 'Pairing::ask(node, key, name)')],
-     'the_request_carries_the_trimmed_name_and_the_key_it_is_for'),
+     'the_request_carries_the_trimmed_name_and_the_key_it_is_for_and_then_the_screen_waits_with_the_keys_own_code'),
     ('screen-signed-out', 'desktop-pairing:screen.rs', [('NotPaired::Node(NodeFailure::SignInGone) => Failure::SignedOut,', 'NotPaired::Node(NodeFailure::SignInGone) => Failure::Refused,')],
      'each_way_the_request_does_not_go_is_said_and_the_name_is_kept'),
     ('screen-key-removed', 'desktop-pairing:screen.rs', [('NotPaired::Node(NodeFailure::KeyRevoked) => Failure::KeyRemoved,', 'NotPaired::Node(NodeFailure::KeyRevoked) => Failure::NotAsked,')],

@@ -61,7 +61,7 @@ pub enum Screen {
         failure: Option<Failure>,
     },
     /// Asked, and no device of the account is this key yet: the code the person compares on the approving device.
-    Waiting { pairing: Pairing },
+    Waiting { pairing: Box<Pairing> },
     /// The node lists this key as a device of the account.
     Added { device_id: String },
 }
@@ -115,7 +115,9 @@ impl Screen {
             };
         }
         match Pairing::ask(node, key, name.trim()) {
-            Ok(pairing) => Self::Waiting { pairing },
+            Ok(pairing) => Self::Waiting {
+                pairing: Box::new(pairing),
+            },
             Err(not_paired) => Self::NotAdded {
                 name: name.to_owned(),
                 problem: None,
@@ -134,7 +136,9 @@ impl Screen {
             Ok(checked) if checked.stage() == PairingStage::Added => Self::Added {
                 device_id: checked.device_id().to_string(),
             },
-            Ok(checked) => Self::Waiting { pairing: checked },
+            Ok(checked) => Self::Waiting {
+                pairing: Box::new(checked),
+            },
             Err(_) => self.clone(),
         }
     }
