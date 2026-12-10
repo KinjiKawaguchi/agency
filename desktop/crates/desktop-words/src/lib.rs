@@ -3,6 +3,7 @@
 mod ago;
 mod composer;
 mod labels;
+mod pairing;
 mod relative;
 mod signin;
 mod signing;
