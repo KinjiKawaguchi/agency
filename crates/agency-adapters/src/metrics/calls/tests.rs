@@ -2,7 +2,7 @@ use super::*;
 use crate::memory::ManualClock;
 use agency_core::config::RuntimeCommand;
 use agency_core::funding_overview::PeerFunding;
-use agency_core::ports::DefinitionAccess;
+use agency_core::ports::{DefinitionAccess, PartialRuntime};
 use agency_proto::runtime::RuntimeError;
 use agency_proto::{EnvelopeKind, Id, RuntimeDecision};
 use std::sync::Mutex;
@@ -287,7 +287,7 @@ struct FakeRuntime {
 }
 
 #[async_trait]
-impl TeamRuntime for FakeRuntime {
+impl PartialRuntime for FakeRuntime {
     async fn view(&self, _: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.fail().await
     }
