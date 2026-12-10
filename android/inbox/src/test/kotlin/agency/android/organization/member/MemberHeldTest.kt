@@ -1,5 +1,6 @@
 package agency.android.organization.member
 
+import agency.android.organization.teamViewOf
 import agency.android.client.node.Failure
 import agency.android.client.organization.state.ActivityPage
 import agency.android.client.organization.state.AgentState
@@ -30,9 +31,7 @@ class MemberHeldTest {
     private val bob = AgentState("bob", "bob-rt", "working", "2026-12-08T11:00:00Z", "Writing the plan")
 
     private class Team(var agents: UnitRead<List<AgentState>>, var people: UnitRead<List<AgentState>> = UnitRead.Denied) : UnitStates {
-        override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
-        override fun people(org: String, team: String, viewer: String?) = people
-        override fun agents(org: String, team: String) = agents
+        override fun view(org: String, team: String) = teamViewOf(agents = { agents }, people = { people })
         override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> = UnitRead.Unavailable
     }
 

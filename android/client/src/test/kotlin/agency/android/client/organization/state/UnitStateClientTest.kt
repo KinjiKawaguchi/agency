@@ -26,7 +26,7 @@ class UnitStateClientTest {
         assertTrue(f.paths.isEmpty()); assertTrue(guest.paths.isEmpty())
     }
     @Test fun refusalStopsOnlyThisTeamsThisResourceUntilANewSession() {
-        val f = Fixture(status = 403)
+        val f = Fixture(firstStatus = 403)
         repeat(2) { assertEquals(UnitRead.Denied, f.client.agents("acme", "app")) }
         assertEquals(1, f.paths.size)
         f.status = 200; f.body = page
@@ -36,7 +36,7 @@ class UnitStateClientTest {
     }
     @Test fun unsupportedActivityAndFailureAreNotAnEmptySuccess() {
         for (status in listOf(302, 401, 404, 429, 500, 503)) {
-            val f = Fixture(status = status, body = "private node text")
+            val f = Fixture(firstStatus = status, firstBody = "private node text")
             val answer = f.client.activity("acme", "app", since)
             val expected = when (status) {
                 302, 401 -> UnitRead.Failed(Failure.NOT_ADMITTED)
@@ -50,7 +50,7 @@ class UnitStateClientTest {
         assertTrue(f.paths.isEmpty())
     }
     @Test fun checksScopeAndMalformedFieldsWithoutLosingFutureEventKinds() {
-        val f = Fixture(body = page)
+        val f = Fixture(firstBody = page)
         val result = (f.client.activity("acme", "app", since) as UnitRead.Ready).value
         assertEquals(1, result.events.size); assertEquals("event-1", result.events.single().id)
         assertFalse(result.truncated)
@@ -63,7 +63,7 @@ class UnitStateClientTest {
         }
     }
     @Test fun validatesSinceBeforeItBecomesAQueryAndRetriesTransientFailures() {
-        val f = Fixture(body = page)
+        val f = Fixture(firstBody = page)
         for (bad in listOf("x&limit=1", "2026-12-04T10:00:00+00:00", "2026-12-04t10:00:00z")) {
             assertEquals(UnitRead.Failed(Failure.INVALID_INPUT), f.client.activity("acme", "app", bad))
         }
@@ -86,7 +86,7 @@ class UnitStateClientTest {
         }
     }
     @Test fun aReadEmptyPageIsEmptyAndAnUnknownLastEventStillMovesTheCursor() {
-        val f = Fixture(body = page)
+        val f = Fixture(firstBody = page)
         assertEquals("2026-12-04T10:02:00Z", (f.client.activity("acme", "app", since) as UnitRead.Ready).value.through)
         f.body = """{"org":"acme","team":"app","generatedAt":"2026-12-04T11:00:00Z","events":[],"truncated":false}"""
         val empty = (f.client.activity("acme", "app", since) as UnitRead.Ready).value
@@ -103,10 +103,16 @@ class UnitStateClientTest {
             assertEquals(UnitRead.Failed(Failure.INVALID_RESPONSE), f.client.activity("acme", "app", since))
         }
     }
-    private class Fixture(var status: Int = 200, var body: String = view, capable: Boolean = true, guest: Boolean = false) {
+    private class Fixture(firstStatus: Int = 200, firstBody: String = view, capable: Boolean = true, guest: Boolean = false) {
         val paths = mutableListOf<String>()
+        val clock = SteppingClock()
+        /** What the node answers: a new answer is read at once, so a change of it moves the clock past the time a read of a view is kept. */
+        var body: String = firstBody
+            set(value) { field = value; clock.pastSharedView() }
+        var status: Int = firstStatus
+            set(value) { field = value; clock.pastSharedView() }
         val client = UnitStateClient(if (capable) setOf("activity") else emptySet(),
-            Me(Account("alice", "Alice"), listOf(Org("acme", "Acme", listOf(Team("app", "App"), Team("site", "Site")))), emptyList(), guest)) {
+            Me(Account("alice", "Alice"), listOf(Org("acme", "Acme", listOf(Team("app", "App"), Team("site", "Site")))), emptyList(), guest), clock) {
             paths += it; NodeResponse(status, body)
         }
     }

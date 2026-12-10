@@ -1,5 +1,6 @@
 package agency.android.organization.plugins
 
+import agency.android.organization.teamViewOf
 import agency.android.client.organization.UnitPageReads
 import agency.android.client.organization.plugins.*
 import agency.android.client.organization.state.*
@@ -22,9 +23,7 @@ class PluginsPageTest {
     @get:Rule val compose = createComposeRule()
 
     private val states = object : UnitStates {
-        override fun waiting(org: String, team: String) = UnitRead.Denied
-        override fun people(org: String, team: String, viewer: String?) = UnitRead.Denied
-        override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
+        override fun view(org: String, team: String) = teamViewOf(agents = { UnitRead.Ready(emptyList()) })
         override fun activity(org: String, team: String, since: String) = UnitRead.Unavailable
     }
 
