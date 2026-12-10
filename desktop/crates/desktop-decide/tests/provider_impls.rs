@@ -21,7 +21,11 @@ const RAW_KEYS: &[(&str, &str)] = &[("desktop-cng/src/key.rs", "CngKey")];
 /// The `KeptFor`s outside tests: what says which home node and account a token was kept for. A key is made a signer for the
 /// pair a client says (`TalkReady::of`), so a second type that says a pair is a way to name one that its token was not kept
 /// for.
-const KEPT_FOR: &[(&str, &str)] = &[("desktop-client/src/signin/bound.rs", "StoredTransport")];
+const KEPT_FOR: &[(&str, &str)] = &[
+    ("desktop-client/src/signin/bound.rs", "StoredTransport"),
+    // Says the pair of the transport it was built with, and has no constructor that takes a pair as text.
+    ("desktop-pairing/src/lib.rs", "HttpDeviceNode"),
+];
 
 /// Where a `DeviceKey` is made by its fields outside tests, and how many times: the two ways `qualify` makes one, which is
 /// to open the kept key and to make a new one. Its fields are private to the module, so this is the whole of it.

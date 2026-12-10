@@ -1,6 +1,7 @@
 //! The page where this app asks to be added: what a press does, once, and what is said of each way the request ends. The
 //! key is a fake store's, the node a fake that answers what the test says and keeps what it was asked.
-use super::{Added, Back, KeyAndNode, PairView, SignInAgain};
+use super::{Added, Back, KeyAndNode, PairView, Posts, SignInAgain};
+use crate::talk::{PostMessage, PostOpener, TalkSigning};
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -8,7 +9,13 @@ use desktop_decide::{
     AskedFor, DeviceNode, HeldKey, KeyBook, KeyScope, KeyStore, ListedOrg, Listing, NodeFailure,
     Outcome, ProviderFacts, ProviderKind, RawKey, SignRequest, StoreFailure, make_device_key,
 };
+use desktop_client::{
+    NodeOrigin,
+    signin::{KeptFor, TokenKey},
+    talk::{MessageAnswer, TalkWith},
+};
 use desktop_pairing::{Failure, Screen};
+use desktop_talk::Place;
 use desktop_words::{PairingSystem, Words};
 use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::Root;
@@ -71,12 +78,40 @@ struct NodeState {
     ask_failure: Option<NodeFailure>,
     lists_the_key: bool,
     reads: usize,
+    /// What was posted through the node's own client, as the app's talk box posts a message.
+    posts: Vec<Vec<u8>>,
 }
 
 /// A node the test keeps hold of.
 struct Node {
     state: Arc<Mutex<NodeState>>,
     scope: KeyScope,
+    /// The pair this node's client says its token was kept for.
+    kept: TokenKey,
+}
+
+fn kept_for(origin: &str, account: &str) -> TokenKey {
+    TokenKey::new(&NodeOrigin::new(origin).unwrap(), account).unwrap()
+}
+
+impl KeptFor for Node {
+    fn kept_for(&self) -> &TokenKey {
+        &self.kept
+    }
+}
+
+impl Posts for Node {
+    fn post_opener(self) -> PostOpener {
+        let state = self.state;
+        Arc::new(move |_: &Place| {
+            let state = state.clone();
+            let post: PostMessage = Arc::new(move |body: &[u8]| {
+                state.lock().unwrap().posts.push(body.to_vec());
+                Ok(MessageAnswer::SignInGone)
+            });
+            post
+        })
+    }
 }
 
 impl DeviceNode for Node {
@@ -135,6 +170,7 @@ fn open(cx: &mut TestAppContext, words: Words) -> Page<'_> {
         Node {
             state: node.clone(),
             scope: scope(),
+            kept: kept_for("https://node.example", "alice"),
         },
     );
     let (back, added, sign_in) = (
@@ -148,7 +184,7 @@ fn open(cx: &mut TestAppContext, words: Words) -> Page<'_> {
     let (_, visual) = cx.add_window_view(|window, cx| {
         let page = cx.new(|cx| {
             PairView::new(
-                Arc::new(Mutex::new(backend)),
+                Box::new(backend),
                 PairingSystem::Windows,
                 words,
                 window,
@@ -355,4 +391,47 @@ fn going_back_is_told_to_the_app_and_nothing_is_asked(cx: &mut TestAppContext) {
     page.click("pair-back");
     assert_eq!(page.back.load(Ordering::SeqCst), 1);
     assert!(page.asked().is_empty());
+}
+
+fn the_lead() -> Place {
+    Place {
+        org: "acme".into(),
+        team: "app".into(),
+        talk_with: TalkWith::new("lead").unwrap(),
+    }
+}
+
+fn backend_of(node: Node) -> KeyAndNode<Raw, Node> {
+    let key = make_device_key(&mut Store, &KeyBook::default(), &scope())
+        .map(|(_, key)| key)
+        .unwrap_or_else(|refused| panic!("a key is made: {refused:?}"));
+    KeyAndNode::new(key, node)
+}
+
+/// The key moves into the signing state only for the pair its node's client says, and the post it gives goes through that
+/// client and no other: two signed-in clients are never crossed.
+#[test]
+fn the_signing_and_the_post_are_one_clients_and_a_key_of_another_pair_is_refused() {
+    use super::Backend;
+    let (first, second) = (
+        Arc::new(Mutex::new(NodeState::default())),
+        Arc::new(Mutex::new(NodeState::default())),
+    );
+    // The first client is signed in as alice at this node, for whom the key was made; the second as bob.
+    let alices = Node {
+        state: first.clone(),
+        scope: scope(),
+        kept: kept_for("https://node.example", "alice"),
+    };
+    let bobs = Node {
+        state: second.clone(),
+        scope: scope(),
+        kept: kept_for("https://node.example", "bob"),
+    };
+    assert!(Box::new(backend_of(bobs)).into_signing().is_none(), "a key of alice's pair is not bob's signer");
+    let signers = Box::new(backend_of(alices)).into_signing().expect("the pair the client says");
+    assert!(matches!(signers.signing, TalkSigning::Ready(_)));
+    let _ = (signers.post)(&the_lead())(b"{}");
+    assert_eq!(first.lock().unwrap().posts.len(), 1, "the post goes through the client the key's pair came from");
+    assert!(second.lock().unwrap().posts.is_empty(), "and through no other");
 }

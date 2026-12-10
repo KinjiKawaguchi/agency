@@ -10,6 +10,13 @@
         reason = "the page is opened from the decide box and the talk box once the app has a key it may sign with (#2138)"
     )
 )]
+use crate::talk::{PostMessage, PostOpener, TalkReady, TalkSigning};
+use desktop_client::{
+    ReadTransport, WriteTransport,
+    signin::KeptFor,
+};
+use desktop_pairing::HttpDeviceNode;
+use desktop_talk::Place;
 use desktop_components::Prose;
 use desktop_decide::{DeviceKey, DeviceNode, RawKey};
 use desktop_pairing::{Failure, NameProblem, Screen, name_problem};
@@ -36,6 +43,24 @@ pub trait Backend: Send {
     fn ask(&mut self, screen: &Screen, name: &str) -> Screen;
     /// Reads the node's list for a request that waits.
     fn read(&mut self, screen: &Screen) -> Screen;
+    /// Gives the key up to sign with, once the app is added: the key moves into the signing state, and the post goes
+    /// through the node's own client, which says the pair the key signs for. Consumes the backend, so nothing of the key
+    /// stays behind. Only a page that says it is added calls it (`PairView::take_signing`).
+    fn into_signing(self: Box<Self>) -> Option<TalkSigners>;
+}
+
+/// What the app writes to agents with, once the app is added: the key's signing state and the post of the client that
+/// the key's pair came from. They are made together, from one node, so the signer of a message and the client that posts
+/// it are one sign-in's.
+pub struct TalkSigners {
+    pub signing: TalkSigning,
+    pub post: PostOpener,
+}
+
+/// A node whose own client posts what the key signs, and which gives its client up for that.
+pub trait Posts {
+    /// The post of the node's client, for the place of each conversation. Consumes the node.
+    fn post_opener(self) -> PostOpener;
 }
 
 /// The app's own key and the node of its sign-in, as pairing sees them: the key is borrowed for each step.
@@ -50,13 +75,42 @@ impl<K, N> KeyAndNode<K, N> {
     }
 }
 
-impl<K: RawKey + Send, N: DeviceNode + Send> Backend for KeyAndNode<K, N> {
+impl<K, N> Backend for KeyAndNode<K, N>
+where
+    K: RawKey + Send + 'static,
+    N: DeviceNode + KeptFor + Posts + Send,
+{
     fn ask(&mut self, screen: &Screen, name: &str) -> Screen {
         screen.ask(&mut self.node, &self.key, name)
     }
 
     fn read(&mut self, screen: &Screen) -> Screen {
         screen.read(&mut self.node)
+    }
+
+    fn into_signing(self: Box<Self>) -> Option<TalkSigners> {
+        let Self { key, node } = *self;
+        // The pair is the node's (`KeptFor`), and a key of another pair is refused.
+        let ready = TalkReady::of(key, &node).ok()?;
+        Some(TalkSigners {
+            signing: TalkSigning::Ready(Box::new(ready)),
+            post: node.post_opener(),
+        })
+    }
+}
+
+impl<T> Posts for HttpDeviceNode<T>
+where
+    T: ReadTransport + WriteTransport + Send + Sync + 'static,
+{
+    fn post_opener(self) -> PostOpener {
+        let client = Arc::new(self.into_client());
+        Arc::new(move |place: &Place| {
+            let (client, org, team) = (client.clone(), place.org.clone(), place.team.clone());
+            let post: PostMessage =
+                Arc::new(move |body: &[u8]| client.post_message(&org, &team, body));
+            post
+        })
     }
 }
 
@@ -76,7 +130,8 @@ pub struct PairView {
     words: Words,
     screen: Screen,
     input: Entity<InputState>,
-    backend: Arc<Mutex<dyn Backend>>,
+    /// The key and the node: the page's steps lock it, and `take_signing` takes it out for good.
+    backend: Arc<Mutex<Option<Box<dyn Backend>>>>,
     /// A step waits on the node.
     is_working: bool,
     task: Option<Task<()>>,
@@ -91,7 +146,7 @@ impl PairView {
     /// The page for the app on `system`, asking with `backend`. The name starts as the system's, which the person may
     /// change.
     pub fn new(
-        backend: Arc<Mutex<dyn Backend>>,
+        backend: Box<dyn Backend>,
         system: PairingSystem,
         words: Words,
         window: &mut Window,
@@ -108,11 +163,27 @@ impl PairView {
             words,
             screen: Screen::start(first),
             input,
-            backend,
+            backend: Arc::new(Mutex::new(Some(backend))),
             is_working: false,
             task: None,
             _changes: changes,
         }
+    }
+
+    /// The key and the node, handed to the app for signing: only once the node lists the key, and once. The page keeps
+    /// nothing of the key afterwards (its backend is empty), so a later step asks nothing.
+    pub fn take_signing(&mut self) -> Option<TalkSigners> {
+        let Screen::Added { .. } = self.screen else {
+            return None;
+        };
+        let backend = self.backend.lock().ok()?.take()?;
+        backend.into_signing()
+    }
+
+    /// Whether the page still holds a key.
+    #[cfg(test)]
+    pub(crate) fn holds_key(&self) -> bool {
+        self.backend.lock().is_ok_and(|backend| backend.is_some())
     }
 
     /// What the page shows now.
@@ -137,9 +208,10 @@ impl PairView {
         self.is_working = true;
         let (backend, screen) = (self.backend.clone(), self.screen.clone());
         let next = cx.background_executor().spawn(async move {
-            match backend.lock() {
-                Ok(mut backend) => backend.ask(&screen, &name),
-                Err(_) => screen,
+            match backend.lock().as_deref_mut() {
+                Ok(Some(backend)) => backend.ask(&screen, &name),
+                // Taken out for signing, or poisoned: nothing is asked.
+                Ok(None) | Err(_) => screen,
             }
         });
         self.task = Some(cx.spawn(async move |this, cx| {
@@ -170,9 +242,9 @@ impl PairView {
         let timer = cx.background_executor().timer(READ_EVERY);
         let read = cx.background_executor().spawn(async move {
             timer.await;
-            match backend.lock() {
-                Ok(mut backend) => backend.read(&screen),
-                Err(_) => screen,
+            match backend.lock().as_deref_mut() {
+                Ok(Some(backend)) => backend.read(&screen),
+                Ok(None) | Err(_) => screen,
             }
         });
         self.task = Some(cx.spawn(async move |this, cx| {
