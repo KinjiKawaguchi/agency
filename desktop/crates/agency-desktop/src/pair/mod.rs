@@ -11,15 +11,12 @@
     )
 )]
 use crate::talk::{PostMessage, PostOpener, TalkReady, TalkSigning};
-use desktop_client::{
-    ReadTransport, WriteTransport,
-    signin::KeptFor,
-};
-use desktop_pairing::HttpDeviceNode;
-use desktop_talk::Place;
+use desktop_client::{ReadTransport, WriteTransport, signin::KeptFor};
 use desktop_components::Prose;
 use desktop_decide::{DeviceKey, DeviceNode, RawKey};
+use desktop_pairing::HttpDeviceNode;
 use desktop_pairing::{Failure, NameProblem, Screen, name_problem};
+use desktop_talk::Place;
 use desktop_words::{PairingSystem, Words};
 use gpui::{Context, Entity, EventEmitter, Subscription, Task, Window, div, prelude::*, px};
 use gpui_component::{
@@ -180,7 +177,9 @@ impl PairView {
         let Screen::Added { .. } = self.screen else {
             return None;
         };
-        let backend = self.backend.lock().ok()?.take()?;
+        // Never waits on the window's thread: a step that holds the backend (none does once the page is added, as none is
+        // started) leaves the key where it is, and the app asks again.
+        let backend = self.backend.try_lock().ok()?.take()?;
         backend.into_signing()
     }
 
