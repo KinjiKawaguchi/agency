@@ -6,7 +6,6 @@ import { isGuestPage, useStanding } from '../guest/useStanding'
 import { Notices } from '../notifications/Notices'
 import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
-import { SendingTray } from '../outbox/SendingTray'
 import { TalkWindowProvider } from '../talkwindow/TalkWindowProvider'
 import { MainNav } from './MainNav'
 import { NodeNoticeLine } from './NodeNoticeLine'
@@ -62,7 +61,6 @@ function AppShell({ path }: { path: string }) {
             )}
           </main>
         </div>
-        <SendingTray />
       </div>
     </TalkWindowProvider>
   )

@@ -135,7 +135,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
         const chosen = chosenOf(item, draft)
         const signed = await sign({ org: item.view.org, team: item.view.team, answerWith: item.request.answerWith, title: asGiven(item.request, 'title') ?? item.request.title, text: draft.text.trim(), ...chosen })
         const chosenLabel = chosen.choice === undefined ? undefined : item.request.options.find((one) => one.key === chosen.choice)?.text
-        // The decision is signed and kept: the request leaves the pile and the next one is open at once, and the tray sends it.
+        // The decision is signed and kept: the request leaves the pile and the next one is open at once, and it is sent in the background.
         outbox.enqueue({
           kind: 'answer',
           id: signed.envelope.body.id,

@@ -9,7 +9,8 @@ import { writeTail } from '../api/writeFailure'
 import { errorOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { printable } from '../shared/printable'
-import type { OutboxEntry } from '../outbox/entry'
+import type { KeptDecision } from '../outbox/entry'
+import { behaviorOf } from '../outbox/kinds'
 import { nextTryIn } from '../outbox/nextTry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { isWaitingForSignIn, pauseSaid } from '../outbox/signInPause'
@@ -81,30 +82,37 @@ function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: str
 }
 
 /** A decision of this browser that the node has not taken: told as the other decisions are, at once, with nothing of how far it has got; only one that cannot go is said: that the node refused it, with its reason, and that discarding it gives the request back. Sending the same decision again would be refused again, so it is not offered. */
-function KeptRow({ entry, teamLabel, saysPause }: { entry: OutboxEntry; teamLabel: string; saysPause: boolean }) {
+function KeptRow({ entry, teamLabel, saysPause }: { entry: KeptDecision; teamLabel: string; saysPause: boolean }) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.decided
   const outbox = useOutbox()
   const isFailed = entry.phase === 'failed'
   const retryLine = (when: string | null): string => (when === null ? text.retryingNow : text.retryingAt(when))
   const title = printable(entry.itemTitle)
+  const isAnswer = entry.kind === 'answer'
+  // A refusal that the page has words for is told in them (a task's priority, a new task); any other is told by what the node answered.
+  const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason, entry.code)
+  const refusalWords: Readonly<Record<string, string>> = entry.kind === 'ticket' ? t.desk.kept.ticketRefusals : t.desk.kept.priorityRefusals
+  const failedReason = (refusal === undefined ? undefined : refusalWords[refusal]) ?? writeTail(t, entry.status, entry.reason, entry.code)
   return (
     <li className={`decided is-kept${isFailed ? ' is-failed' : ''}`}>
       <div className="decided-top">
         <span className="decided-title">{title}</span>
         {isFailed ? <span className="decided-tag tag-failed">{text.failed}</span> : null}
       </div>
-      <p className="decided-answer">
-        <b>{entry.chosenLabel === undefined ? text.commentOnly : t.desk.recent.chose(entry.chosenLabel)}</b>
-        {entry.text === '' ? null : ` ${entry.text}`}
-      </p>
+      {isAnswer || entry.chosenLabel !== undefined ? (
+        <p className="decided-answer">
+          <b>{entry.chosenLabel === undefined ? text.commentOnly : t.desk.recent.chose(entry.chosenLabel)}</b>
+          {entry.text === '' ? null : ` ${entry.text}`}
+        </p>
+      ) : null}
       {/* While the sign-in is gone no time is told (nothing is sent before it is back): a decision that waits alone says why, a group says it once at its head. */}
       {isWaitingForSignIn(outbox.isPaused, entry) ? (saysPause ? <p className="decided-detail">{text.signInEnded}</p> : null) : entry.phase === 'retrying' ? <p className="decided-detail">{retryLine(nextTryIn(entry, t, fmt.relative))}</p> : null}
       {isFailed ? (
         <>
           <p className="decided-detail">{entry.isExpired === true ? text.expired : text.refusedLead}</p>
-          {entry.isExpired === true ? null : <p className="decided-detail">{writeTail(t, entry.status, entry.reason, entry.code)}</p>}
-          <p className="decided-detail">{text.discardNote}</p>
+          {entry.isExpired === true ? null : <p className="decided-detail">{failedReason}</p>}
+          {isAnswer ? <p className="decided-detail">{text.discardNote}</p> : null}
           <div className="decided-acts">
             <button className="btn primary" type="button" aria-label={text.discardFor(title)} onClick={() => outbox.discard(entry.id)}>
               {text.discard}
@@ -121,7 +129,7 @@ function KeptRow({ entry, teamLabel, saysPause }: { entry: OutboxEntry; teamLabe
 }
 
 /** Whether a kept decision meets the conditions: the same as a decision of the log, and one that cannot go stays in sight. */
-function keptMeetsConditions(me: Me, entry: OutboxEntry, conditions: Conditions): boolean {
+function keptMeetsConditions(me: Me, entry: KeptDecision, conditions: Conditions): boolean {
   if (entry.phase === 'failed') return true
   if (conditions.kind !== 'all' || conditions.froms.length > 0 || !isInPlaces(conditions.places, entry.org, entry.team)) return false
   const needle = needleOf(conditions.query)
@@ -158,7 +166,8 @@ export function RecentDecisions({ me, conditions, isFolded, onToggle }: RecentDe
   if (log.status === 'unreadable') return <p className="muted" role="alert">{t.desk.recent.unavailable(failureText(t, errorOf(log.failures)))}</p>
   if (log.status !== 'complete') return <Loading quiet><Skeleton kind="box" /></Loading>
   // A decision kept here is in the log as soon as the node takes it: it is told once, as the kept one while it is kept.
-  const kept = outbox.entries.filter((entry) => entry.kind === 'answer' && keptMeetsConditions(me, entry, conditions))
+  // A task's priority or a new task is told only when it cannot go: while it is on its way the page shows nothing of it. A message that did not go is told in its conversation.
+  const kept = outbox.entries.filter((entry): entry is KeptDecision => entry.kind !== 'message' && (entry.kind === 'answer' || entry.phase === 'failed') && keptMeetsConditions(me, entry, conditions))
   const keptIds = new Set(outbox.entries.map((entry) => entry.id))
   const entries = log.value.entries.filter((entry) => !keptIds.has(entry.id) && meetsConditions(me, entry, conditions))
   const count = kept.length + entries.length

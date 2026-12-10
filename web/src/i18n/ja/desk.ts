@@ -29,19 +29,11 @@ export const desk: Messages['desk'] = {
     answerFor: (label) => `${label} の代理回答`,
     showMore: (count) => `あと ${count} 件を表示`,
   },
-  tray: {
-    title: '送信中の決定',
-    titleMessages: '送信中のメッセージ',
-    titleBoth: '送信中の決定とメッセージ',
-    sending: '送信中…',
-    retrying: (retry: string | null) => `まだ送れていません。${retry === null ? 'まもなく再送します。' : `次の再送は ${retry} です。`}`,
+  // 届かなかった決定やメッセージの言葉: 再送信、破棄、ホームノードに届かないこと、優先度や新しいタスクをノードが断ったときの言葉(この画面の言葉で)。
+  kept: {
     sendAgain: '再送信',
-    sendAgainFor: (title: string) => `再送信: ${title}`,
     discard: '破棄',
     unreachable: '送れませんでした。ホームノードに届きません。',
-    discardFor: (title: string) => `破棄: ${title}`,
-    notSent: '送れませんでした',
-    more: (count: number) => `ほか ${count} 件`,
     // チームのノードが優先度を断ったときの言葉(この画面の言葉で)。
     priorityRefusals: {
       harness: 'このチームは、まだ優先度を受け付けません。',
