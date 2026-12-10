@@ -21,18 +21,15 @@ public struct TalkTarget: Hashable, Sendable {
     }
 }
 
-/// "Talk to": the button on an agent's card, drawn only for an agent the node says may be written to (no entry in the list, no button, and never a
-/// disabled one that implies it will work).
+/// "Talk to": the button beside an agent, drawn only for an agent the node says may be written to (no entry in the list, no button, and never a
+/// disabled one that implies it will work). It is the icon of talking alone, 44 points across; the word and the agent's name are what VoiceOver
+/// reads and what the pointer shows.
 struct TalkToButton: View {
     let agentLabel: String
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Label(Ja.Talk.talkTo, systemImage: "bubble.left")
-        }
-        .font(.subheadline.weight(.semibold))
-        .accessibilityLabel(Ja.Talk.talkToAgent(agentLabel))
+        IconButton(name: .chat, word: Ja.Talk.talkToAgent(agentLabel), action: action)
     }
 }
 #endif
