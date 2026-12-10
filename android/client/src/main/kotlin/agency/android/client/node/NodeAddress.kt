@@ -26,7 +26,9 @@ class NodeAddress private constructor(val origin: String) {
 }
 
 /** The form of the id of an org, a team, a unit, a device or a plugin: what is built into a path and what is taken from an answer as an id. */
-internal val ID_FORM = Regex("[a-z0-9][a-z0-9-]{0,39}")
+/** The pattern of [ID_FORM], written once: a path that is matched as a whole is built from it. */
+internal const val ID_PATTERN = "[a-z0-9][a-z0-9-]{0,39}"
+internal val ID_FORM = Regex(ID_PATTERN)
 
 /** An id this client is about to build into a path; another form is an input it refuses. */
 internal fun pathId(value: String): String {
