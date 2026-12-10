@@ -271,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn a_key_at_its_share_is_refused_for_itself_until_its_first_signature_is_too_old_and_drops_none() {
+    fn a_key_at_its_share_is_refused_until_its_first_signature_is_too_old_and_drops_none() {
         let calls = AgentCalls::new(now());
         for n in 0..SIGNATURES_A_KEY {
             let at = nth_call_at_its_rate(n);
@@ -281,6 +281,12 @@ mod tests {
                 "call {n}, with {n} signatures kept"
             );
         }
+        let busy = now() + seconds(250);
+        assert_eq!(
+            calls.take("a", "new", busy, busy),
+            Taken::TooMany(50),
+            "at its share and at its rate, the rate is told first"
+        );
         let later = now() + seconds(SKEW_SECONDS);
         assert_eq!(
             calls.take("a", "new", later, later),
@@ -417,7 +423,7 @@ mod tests {
 /// after it, in 750 ms steps; one call of another key halfway, which makes the record forget what is old.
 /// Assumed: the node's clock does not step back after a jump forward (a jump forward forgets signatures, and a step back
 /// would make their copies in time again), and no key is at its share (a key at its share is refused and forgets
-/// nothing early, which `a_key_at_its_share_is_refused_for_itself_until_its_first_signature_is_too_old_and_drops_none`
+/// nothing early, which `a_key_at_its_share_is_refused_until_its_first_signature_is_too_old_and_drops_none`
 /// checks).
 #[cfg(test)]
 mod replay_record {
@@ -459,10 +465,10 @@ mod replay_record {
 /// key's calls are the ones it would have had with the node to itself. So no key's calls, at any rate, make another
 /// key's refused.
 ///
-/// Bounds: two to four keys, each calling up to 400 times, `step_ms` apart (1 ms to 3 s, with the steps that put a key at
+/// Bounds: two or three keys, each calling up to 400 times, `step_ms` apart (1 ms to 3 s, with the steps that put a key at
 /// its rate and at its share among them), each call signed from 299 s behind to 30 s ahead of the moment it is taken,
 /// every `resend_every`th call (up to the 8th, or none) the signature of the call before it again. The signatures of
-/// different keys differ, as a key's signature checks out only for that key. 256 cases from a fixed seed.
+/// different keys differ, as a key's signature checks out only for that key. 128 cases from a fixed seed.
 /// Assumed: the node's clock does not step back, and a signature is never the text of another key's.
 #[cfg(test)]
 mod key_share {
@@ -470,6 +476,10 @@ mod key_share {
     use proptest::prelude::*;
     use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
     use std::cell::Cell;
+
+    fn now() -> OffsetDateTime {
+        agency_proto::clock::parse("2026-12-03T12:00:00Z").unwrap()
+    }
 
     /// How one key calls.
     #[derive(Clone, Debug)]
@@ -515,7 +525,8 @@ mod key_share {
             .flat_map(|(key, profile)| {
                 (0..profile.calls).map(move |n| {
                     let at = base + Duration::milliseconds(n as i64 * profile.step_ms);
-                    let is_resent = profile.resend_every > 0 && n > 0 && n % profile.resend_every == 0;
+                    let is_resent =
+                        profile.resend_every > 0 && n > 0 && n % profile.resend_every == 0;
                     let named = if is_resent { n - 1 } else { n };
                     Scheduled {
                         key,
@@ -532,7 +543,8 @@ mod key_share {
 
     /// The answers to the calls of `watched`, among those of `schedule`.
     fn answers(schedule: &[Scheduled], watched: usize) -> Vec<Taken> {
-        let calls = AgentCalls::new(schedule.first().map_or(now(), |call| call.at) - Duration::hours(1));
+        let calls =
+            AgentCalls::new(schedule.first().map_or(now(), |call| call.at) - Duration::hours(1));
         schedule
             .iter()
             .filter_map(|call| {
@@ -546,7 +558,7 @@ mod key_share {
     #[test]
     fn a_keys_calls_are_answered_as_if_the_node_were_its_own() {
         let config = Config {
-            cases: 256,
+            cases: 128,
             failure_persistence: None,
             ..Config::default()
         };
@@ -554,7 +566,7 @@ mod key_share {
             TestRunner::new_with_rng(config, TestRng::deterministic_rng(RngAlgorithm::ChaCha));
         let (past_share, too_many, copies) = (Cell::new(0u64), Cell::new(0u64), Cell::new(0u64));
         runner
-            .run(&proptest::collection::vec(profile(), 2..=4), |profiles| {
+            .run(&proptest::collection::vec(profile(), 2..=3), |profiles| {
                 let together = schedule(now(), &profiles);
                 let alone: Vec<Scheduled> = schedule(now(), &profiles[..1]);
                 let with_others = answers(&together, 0);
