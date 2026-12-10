@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { FRAME, REQUEST, startSinks, watch, withPage, type Sinks } from './pageHarness'
+import { resetNode } from './helpers'
 
 // Where the browser runs the app and the relay's frame on one thread (site isolation off, which Playwright's own launch does and some browsers do), a page that hangs would freeze the app. The app asks the
 // relay's thread before it sends the page, finds it is its own, and sends the page with its scripts off: the page's markup and styles are drawn, and nothing of it runs (docs/protocol.md, "Request pages").
@@ -11,6 +12,8 @@ test.beforeAll(async () => {
   sinks = await startSinks()
 })
 test.afterAll(async () => sinks.close())
+// The node that lists a request's page is the one this spec asks for, whichever spec ran before it.
+test.beforeEach(async ({ request }) => resetNode(request, { richRequests: true }))
 
 /** A page with markup, a style, a handler and scripts that would reach the network; `say` reports to the test, as the harness's pages do. */
 const markupWith = (sinkOrigin: string): string =>
