@@ -27,11 +27,9 @@ class UnitPageHostTest {
             override val organizations = listOf(OrganizationRef("acme", "Acme"))
             override fun chart(org: String) = ChartRead.Ready(chart().copy(units = listOf(unit("App").copy(team = ChartTeam("node")))))
             private val states = object : UnitStates {
-                override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
-                override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
-                override fun agents(org: String, team: String): UnitRead<List<AgentState>> {
+                override fun view(org: String, team: String): UnitRead<TeamView> {
                     assertEquals("acme", org); assertEquals("App", team)
-                    reads.incrementAndGet(); return UnitRead.Ready(emptyList())
+                    reads.incrementAndGet(); return teamViewOf(agents = { UnitRead.Ready(emptyList()) })
                 }
                 override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> {
                     assertEquals("acme", org); assertEquals("App", team)

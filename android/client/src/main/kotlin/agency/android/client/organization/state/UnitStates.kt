@@ -4,18 +4,53 @@ import agency.android.client.node.Failure
 
 /** Reads stay on the admitted home node, including teams hosted elsewhere. */
 interface UnitStates {
-    fun agents(org: String, team: String): UnitRead<List<AgentState>>
+    /**
+     * One read of a team's view, which every page takes what it needs from (the agents, the people, the requests that wait for the viewer), as the web's pages take theirs from one
+     * answer. The reads of a team made within a short time are one request to the node. A page asks for a part of it with [agents], [people] and [waiting], so that a new use of the
+     * view is a new part of [TeamView] and no new read.
+     */
+    fun view(org: String, team: String): UnitRead<TeamView>
     fun activity(org: String, team: String, since: String): UnitRead<ActivityPage>
+}
+
+/**
+ * What one read of a team's view says, part by part: each part is judged on its own, so an answer that is wrong in one part (its requests, say) does not take away another (its
+ * agents), as it did when each part was a read of its own. A part is worked out from the answer already read, never from the node.
+ */
+class TeamView(
+    private val agentsRead: () -> UnitRead<List<AgentState>>,
+    private val waitingRead: () -> UnitRead<Int>,
+    private val peopleRead: (viewer: String?) -> UnitRead<List<AgentState>>,
+) {
+    /** The org agents the team names, by the node's join through `agentParties`, never by label. */
+    fun agents(): UnitRead<List<AgentState>> = agentsRead()
+
     /**
-     * The state a team's view gives the people of the org it names, from the same view as [agents]: [AgentState.id] is the org person's id and
-     * [AgentState.name] the team's name for them. `viewer` is the viewer's own org person id, for the one participant the team addresses as the viewer.
+     * How many requests of the team wait for the viewer's answer: the ones the node lists as the viewer's to decide (`mine`) whose turn is the viewer's, the rule the inbox lists them by.
      */
-    fun people(org: String, team: String, viewer: String?): UnitRead<List<AgentState>>
+    fun waiting(): UnitRead<Int> = waitingRead()
+
     /**
-     * How many requests of the team wait for the viewer's answer, from the same view as [agents]: the ones the node lists as the viewer's to decide
-     * (`mine`) whose turn is the viewer's, the rule the inbox lists them by.
+     * The state the view gives the people of the org it names: [AgentState.id] is the org person's id and [AgentState.name] the team's name for them. `viewer` is the viewer's own org
+     * person id, for the one participant the team addresses as the viewer.
      */
-    fun waiting(org: String, team: String): UnitRead<Int>
+    fun people(viewer: String?): UnitRead<List<AgentState>> = peopleRead(viewer)
+}
+
+/** The agents a team's view names, from the one read of it. */
+fun UnitStates.agents(org: String, team: String): UnitRead<List<AgentState>> = view(org, team).part { it.agents() }
+
+/** The people of the org a team's view names, from the one read of it. */
+fun UnitStates.people(org: String, team: String, viewer: String?): UnitRead<List<AgentState>> = view(org, team).part { it.people(viewer) }
+
+/** How many requests of the team wait for the viewer's answer, from the one read of the view. */
+fun UnitStates.waiting(org: String, team: String): UnitRead<Int> = view(org, team).part { it.waiting() }
+
+private inline fun <T> UnitRead<TeamView>.part(of: (TeamView) -> UnitRead<T>): UnitRead<T> = when (this) {
+    is UnitRead.Ready -> of(value)
+    UnitRead.Denied -> UnitRead.Denied
+    UnitRead.Unavailable -> UnitRead.Unavailable
+    is UnitRead.Failed -> this
 }
 
 sealed interface UnitRead<out T> {

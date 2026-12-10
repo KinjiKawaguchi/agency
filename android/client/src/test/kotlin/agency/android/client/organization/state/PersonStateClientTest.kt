@@ -98,7 +98,7 @@ class PersonStateClientTest {
     }
 
     @Test fun theViewResourceIsReadAndItsRefusalIsSharedWithTheAgentsRead() {
-        val f = Fixture(body(parties = """[{"name":"ann-rt","id":"ann"}]"""), status = 403)
+        val f = Fixture(body(parties = """[{"name":"ann-rt","id":"ann"}]"""), firstStatus = 403)
         assertEquals(UnitRead.Denied, f.client.agents("acme", "app"))
         assertEquals(UnitRead.Denied, f.client.people("acme", "app", "alice"))
         assertEquals(listOf("/api/orgs/acme/teams/app/view"), f.paths)
@@ -116,7 +116,7 @@ class PersonStateClientTest {
 
     @Test fun aFailureIsNotAnEmptyListAndASignInEndIsOne() {
         for ((status, expected) in listOf(302 to Failure.NOT_ADMITTED, 401 to Failure.NOT_ADMITTED, 429 to Failure.REJECTED, 500 to Failure.REJECTED)) {
-            assertEquals(UnitRead.Failed(expected), Fixture("private node text", status = status).client.people("acme", "app", "alice"))
+            assertEquals(UnitRead.Failed(expected), Fixture("private node text", firstStatus = status).client.people("acme", "app", "alice"))
         }
     }
 
@@ -137,10 +137,16 @@ class PersonStateClientTest {
         append("}")
     }
 
-    private class Fixture(var body: String, var status: Int = 200, guest: Boolean = false) {
+    private class Fixture(firstBody: String, firstStatus: Int = 200, guest: Boolean = false) {
         val paths = mutableListOf<String>()
+        val clock = SteppingClock()
+        /** What the node answers: a new answer is read at once, so a change of it moves the clock past the time a read of a view is kept. */
+        var body: String = firstBody
+            set(value) { field = value; clock.pastSharedView() }
+        var status: Int = firstStatus
+            set(value) { field = value; clock.pastSharedView() }
         val client = UnitStateClient(emptySet(),
-            Me(Account("alice", "Alice"), listOf(Org("acme", "Acme", listOf(Team("app", "App"), Team("site", "Site")))), emptyList(), guest)) {
+            Me(Account("alice", "Alice"), listOf(Org("acme", "Acme", listOf(Team("app", "App"), Team("site", "Site")))), emptyList(), guest), clock) {
             paths += it; NodeResponse(status, body)
         }
     }
