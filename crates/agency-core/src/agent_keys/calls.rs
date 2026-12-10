@@ -2,6 +2,9 @@
 //! is good (so that a copy is refused), and each key's calls of the last minute (so that a key makes at most
 //! `CALLS_A_MINUTE`). A restart forgets both; a call signed before `AHEAD_SECONDS` after the node started is refused
 //! instead, so that a copy taken before the restart is no good after it.
+//!
+//! Each key keeps at most `SIGNATURES_A_KEY` signatures, its own share: what other keys keep neither fills it nor is held
+//! by it, so one key's calls never leave another key's refused.
 use crate::read_auth::SKEW_SECONDS;
 use agency_proto::clock::{Duration, OffsetDateTime};
 use std::collections::{HashMap, VecDeque};
@@ -14,9 +17,11 @@ pub const AHEAD_SECONDS: i64 = 30;
 /// The most calls one key makes in a minute.
 pub const CALLS_A_MINUTE: usize = 60;
 
-/// The most signatures kept. A full record refuses new calls until its first one is too old to keep, rather than drop
-/// one whose copy could then be taken again.
-const SIGNATURES_KEPT: usize = 10_000;
+/// The most signatures one key keeps: what a key at its rate takes in for as long as a signature is kept, `CALLS_A_MINUTE`
+/// a minute for `SKEW_SECONDS`. A key at its share is refused until the first signature it keeps is too old to keep,
+/// rather than drop one whose copy could then be taken again. The record holds this for each key granted at most, and
+/// nothing for a key that makes no calls.
+pub const SIGNATURES_A_KEY: usize = CALLS_A_MINUTE * (SKEW_SECONDS as usize) / 60;
 
 /// Whether a call signed at `signed_at` is in time at `now`: at most `SKEW_SECONDS` old and at most `AHEAD_SECONDS`
 /// ahead, exactly. The age is the one bound for both the time check and how long a taken signature is kept, so that a
@@ -39,9 +44,9 @@ pub enum Taken {
     /// Its key made `CALLS_A_MINUTE` calls in the last minute: neither taken nor counted, so it may be sent again after
     /// the seconds given.
     TooMany(u64),
-    /// The node keeps `SIGNATURES_KEPT` signatures already: neither taken nor counted, so it may be sent again after the
-    /// seconds given, when the first one kept is too old to keep.
-    Full(u64),
+    /// Its key keeps `SIGNATURES_A_KEY` signatures already: neither taken nor counted, so it may be sent again after the
+    /// seconds given, when the first one the key keeps is too old to keep.
+    PastShare(u64),
 }
 
 /// Whole seconds from `now` until `then`, rounded up, and at least 1: what a `Retry-After` says.
@@ -50,10 +55,16 @@ fn seconds_until(then: OffsetDateTime, now: OffsetDateTime) -> u64 {
     u64::try_from((milliseconds + 999) / 1000).unwrap_or(1)
 }
 
+/// A signature taken: the fingerprint of the key whose call it came with, and its signed time.
+struct Kept {
+    key: String,
+    signed_at: OffsetDateTime,
+}
+
 #[derive(Default)]
 struct Seen {
-    /// Each signature taken, with its signed time.
-    signatures: HashMap<String, OffsetDateTime>,
+    /// Each signature taken, whichever key it came with: a copy is known by the signature alone.
+    signatures: HashMap<String, Kept>,
     /// Each key's calls of the last minute, by fingerprint, oldest first.
     recent: HashMap<String, VecDeque<OffsetDateTime>>,
 }
@@ -61,7 +72,8 @@ struct Seen {
 impl Seen {
     fn forget_old(&mut self, now: OffsetDateTime) {
         let minute = Duration::minutes(1);
-        self.signatures.retain(|_, at| !is_stale(*at, now));
+        self.signatures
+            .retain(|_, kept| !is_stale(kept.signed_at, now));
         self.recent.retain(|_, calls| {
             while calls.front().is_some_and(|first| now - *first >= minute) {
                 calls.pop_front();
@@ -70,13 +82,20 @@ impl Seen {
         });
     }
 
-    /// When the record has room again: once the first signature kept is too old to keep. `None` while it has room.
-    fn room_at(&self) -> Option<OffsetDateTime> {
-        if self.signatures.len() < SIGNATURES_KEPT {
+    /// When `key` has room again: once the first signature it keeps is too old to keep. `None` while it keeps fewer than
+    /// its share. Only the signatures of `key` are looked at, so what other keys keep changes nothing here.
+    fn room_at(&self, key: &str) -> Option<OffsetDateTime> {
+        let signed_ats: Vec<OffsetDateTime> = self
+            .signatures
+            .values()
+            .filter(|kept| kept.key == key)
+            .map(|kept| kept.signed_at)
+            .collect();
+        if signed_ats.len() < SIGNATURES_A_KEY {
             return None;
         }
-        let first = self.signatures.values().min()?;
-        Some(*first + Duration::seconds(SKEW_SECONDS) + Duration::milliseconds(1))
+        let first = signed_ats.into_iter().min()?;
+        Some(first + Duration::seconds(SKEW_SECONDS) + Duration::milliseconds(1))
     }
 }
 
@@ -106,8 +125,8 @@ impl AgentCalls {
     }
 
     /// Takes the call of the key `fingerprint` signed with `signature`, under one lock: first the rate, without
-    /// counting, then the signature once, then the room to keep it, then the count. Only a signature that checked out is offered, so only granted
-    /// keys fill this.
+    /// counting, then the signature once, then the key's share to keep it in, then the count. Only a signature that
+    /// checked out is offered, so only granted keys fill this, each its own share.
     pub fn take(
         &self,
         fingerprint: &str,
@@ -128,10 +147,16 @@ impl AgentCalls {
         if seen.signatures.contains_key(signature) {
             return Taken::Copy;
         }
-        if let Some(room_at) = seen.room_at() {
-            return Taken::Full(seconds_until(room_at, now));
+        if let Some(room_at) = seen.room_at(fingerprint) {
+            return Taken::PastShare(seconds_until(room_at, now));
         }
-        seen.signatures.insert(signature.to_owned(), signed_at);
+        seen.signatures.insert(
+            signature.to_owned(),
+            Kept {
+                key: fingerprint.to_owned(),
+                signed_at,
+            },
+        );
         seen.recent
             .entry(fingerprint.to_owned())
             .or_default()
@@ -237,38 +262,144 @@ mod tests {
         );
     }
 
+    /// The moment of the `n`th call of a key that calls at its rate, the first at `now()`: `CALLS_A_MINUTE` calls, a
+    /// millisecond apart, at the start of each minute.
+    fn nth_call_at_its_rate(n: usize) -> OffsetDateTime {
+        now()
+            + Duration::minutes((n / CALLS_A_MINUTE) as i64)
+            + Duration::milliseconds((n % CALLS_A_MINUTE) as i64)
+    }
+
     #[test]
-    fn a_full_record_refuses_a_new_call_until_its_first_signature_is_too_old_and_drops_none() {
+    fn a_key_at_its_share_is_refused_until_its_first_signature_is_too_old_and_drops_none() {
         let calls = AgentCalls::new(now());
-        {
-            let mut seen = calls.seen();
-            for n in 0..SIGNATURES_KEPT {
-                let at = now() + Duration::milliseconds(n as i64);
-                seen.signatures.insert(format!("s{n}"), at);
-            }
+        for n in 0..SIGNATURES_A_KEY {
+            let at = nth_call_at_its_rate(n);
+            assert_eq!(
+                calls.take("a", &format!("s{n}"), at, at),
+                Taken::Once,
+                "call {n}, with {n} signatures kept"
+            );
         }
-        let later = now() + seconds(10);
+        let busy = now() + seconds(250);
+        assert_eq!(
+            calls.take("a", "new", busy, busy),
+            Taken::TooMany(50),
+            "at its share and at its rate, the rate is told first"
+        );
+        let later = now() + seconds(SKEW_SECONDS);
         assert_eq!(
             calls.take("a", "new", later, later),
-            Taken::Full(291),
-            "until the first one kept, signed 10 s before, is more than 300 s old"
+            Taken::PastShare(1),
+            "its first signature is as old as it is kept, and the calls of the last minute are fewer than its rate"
+        );
+        assert_eq!(
+            calls.take("a", "new", later, later),
+            Taken::PastShare(1),
+            "refused again: it was not taken"
         );
         assert_eq!(
             calls.take("a", "s0", later, later),
             Taken::Copy,
             "the first one is still known"
         );
+        assert_eq!(
+            calls.take("b", "other", later, later),
+            Taken::Once,
+            "another key is not held by it"
+        );
         {
             let seen = calls.seen();
-            assert_eq!(seen.signatures.len(), SIGNATURES_KEPT, "none dropped");
+            assert_eq!(
+                seen.signatures.len(),
+                SIGNATURES_A_KEY + 1,
+                "none dropped, and the other key's added"
+            );
             assert!(!seen.signatures.contains_key("new"));
-            assert!(seen.recent.is_empty(), "a refused call is not counted");
+            assert_eq!(
+                seen.recent["a"].len(),
+                CALLS_A_MINUTE - 1,
+                "a refused call is not counted: the minute holds the last burst but its first call"
+            );
         }
-        let room = now() + seconds(SKEW_SECONDS) + Duration::milliseconds(1);
+        let room = later + Duration::milliseconds(1);
         assert_eq!(
             calls.take("a", "new", room, room),
             Taken::Once,
-            "once the first one is too old"
+            "once its first one is too old"
+        );
+    }
+
+    #[test]
+    fn a_key_past_its_share_is_told_to_wait_until_its_first_signature_is_too_old() {
+        let calls = AgentCalls::new(now());
+        {
+            let mut seen = calls.seen();
+            for key in ["a", "b"] {
+                for n in 0..SIGNATURES_A_KEY {
+                    let signed_at = now() + Duration::milliseconds(n as i64);
+                    let kept = Kept {
+                        key: key.to_owned(),
+                        signed_at,
+                    };
+                    seen.signatures.insert(format!("{key}{n}"), kept);
+                }
+            }
+            let one_short = Kept {
+                key: "c".to_owned(),
+                signed_at: now(),
+            };
+            seen.signatures.insert("c0".to_owned(), one_short);
+        }
+        let later = now() + seconds(10);
+        for key in ["a", "b"] {
+            assert_eq!(
+                calls.take(key, &format!("{key}-new"), later, later),
+                Taken::PastShare(291),
+                "until the first one the key keeps, signed 10 s before, is more than 300 s old"
+            );
+        }
+        assert_eq!(
+            calls.take("c", "c-new", later, later),
+            Taken::Once,
+            "a key below its share, whatever the others keep"
+        );
+        let seen = calls.seen();
+        assert_eq!(
+            seen.recent.keys().collect::<Vec<_>>(),
+            ["c"],
+            "a refused call is not counted"
+        );
+    }
+
+    /// The size of one record that all keys together would share.
+    const SHARED_RECORD: usize = 10_000;
+
+    #[test]
+    fn keys_at_full_rate_as_many_as_fill_a_record_of_ten_thousand_leave_another_keys_call_taken() {
+        let calls = AgentCalls::new(now());
+        let keys = SHARED_RECORD / SIGNATURES_A_KEY + 1;
+        for n in 0..SIGNATURES_A_KEY {
+            let at = nth_call_at_its_rate(n);
+            for key in 0..keys {
+                assert_eq!(
+                    calls.take(&format!("k{key}"), &format!("k{key}-{n}"), at, at),
+                    Taken::Once,
+                    "key {key}, call {n}"
+                );
+            }
+        }
+        let later = now() + seconds(SKEW_SECONDS);
+        assert!(calls.seen().signatures.len() > SHARED_RECORD);
+        assert_eq!(
+            calls.take("other", "o0", later, later),
+            Taken::Once,
+            "another key's call"
+        );
+        assert_eq!(
+            calls.take("k0", "k0-new", later, later),
+            Taken::PastShare(1),
+            "a key at its share is refused for itself"
         );
     }
 
@@ -291,8 +422,9 @@ mod tests {
 /// Bounds: signed times from 300 s before to 30 s after the first take, in 250 ms steps; every later time up to 700 s
 /// after it, in 750 ms steps; one call of another key halfway, which makes the record forget what is old.
 /// Assumed: the node's clock does not step back after a jump forward (a jump forward forgets signatures, and a step back
-/// would make their copies in time again), and the record is not full (a full record refuses new calls and forgets
-/// nothing early, which `a_full_record_refuses_a_new_call_until_its_first_signature_is_too_old_and_drops_none` checks).
+/// would make their copies in time again), and no key is at its share (a key at its share is refused and forgets
+/// nothing early, which `a_key_at_its_share_is_refused_until_its_first_signature_is_too_old_and_drops_none`
+/// checks).
 #[cfg(test)]
 mod replay_record {
     use super::*;
@@ -326,5 +458,133 @@ mod replay_record {
             }
         }
         assert!(checked > 100_000, "{checked}");
+    }
+}
+
+/// A key's calls are answered by what that key did alone: whatever other keys call, in whatever order, the answers to one
+/// key's calls are the ones it would have had with the node to itself. So no key's calls, at any rate, make another
+/// key's refused.
+///
+/// Bounds: two or three keys, each calling up to 400 times, `step_ms` apart (1 ms to 3 s, with the steps that put a key at
+/// its rate and at its share among them), each call signed from 299 s behind to 30 s ahead of the moment it is taken,
+/// every `resend_every`th call (up to the 8th, or none) the signature of the call before it again. The signatures of
+/// different keys differ, as a key's signature checks out only for that key. 128 cases from a fixed seed.
+/// Assumed: the node's clock does not step back, and a signature is never the text of another key's.
+#[cfg(test)]
+mod key_share {
+    use super::*;
+    use proptest::prelude::*;
+    use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+    use std::cell::Cell;
+
+    fn now() -> OffsetDateTime {
+        agency_proto::clock::parse("2026-12-03T12:00:00Z").unwrap()
+    }
+
+    /// How one key calls.
+    #[derive(Clone, Debug)]
+    struct Profile {
+        calls: usize,
+        step_ms: i64,
+        ahead_ms: i64,
+        resend_every: usize,
+    }
+
+    /// A call of a schedule: the key's index, the moment it is taken, its signature and the time it was signed.
+    struct Scheduled {
+        key: usize,
+        at: OffsetDateTime,
+        signature: String,
+        signed_at: OffsetDateTime,
+    }
+
+    fn profile() -> impl Strategy<Value = Profile> {
+        (
+            prop_oneof![2 => Just(400usize), 1 => 0usize..=400],
+            prop_oneof![3 => 990i64..=1100, 2 => 1i64..=3000, 1 => Just(1i64)],
+            prop_oneof![
+                2 => Just(0i64),
+                2 => Just(AHEAD_SECONDS * 1000),
+                1 => -(SKEW_SECONDS - 1) * 1000..=AHEAD_SECONDS * 1000,
+            ],
+            0usize..=8,
+        )
+            .prop_map(|(calls, step_ms, ahead_ms, resend_every)| Profile {
+                calls,
+                step_ms,
+                ahead_ms,
+                resend_every,
+            })
+    }
+
+    /// Every call of every profile, in the order they are taken, a tie going to the lower key.
+    fn schedule(base: OffsetDateTime, profiles: &[Profile]) -> Vec<Scheduled> {
+        let mut all: Vec<Scheduled> = profiles
+            .iter()
+            .enumerate()
+            .flat_map(|(key, profile)| {
+                (0..profile.calls).map(move |n| {
+                    let at = base + Duration::milliseconds(n as i64 * profile.step_ms);
+                    let is_resent =
+                        profile.resend_every > 0 && n > 0 && n % profile.resend_every == 0;
+                    let named = if is_resent { n - 1 } else { n };
+                    Scheduled {
+                        key,
+                        at,
+                        signature: format!("key{key}-call{named}"),
+                        signed_at: at + Duration::milliseconds(profile.ahead_ms),
+                    }
+                })
+            })
+            .collect();
+        all.sort_by_key(|call| (call.at, call.key));
+        all
+    }
+
+    /// The answers to the calls of `watched`, among those of `schedule`.
+    fn answers(schedule: &[Scheduled], watched: usize) -> Vec<Taken> {
+        let calls =
+            AgentCalls::new(schedule.first().map_or(now(), |call| call.at) - Duration::hours(1));
+        schedule
+            .iter()
+            .filter_map(|call| {
+                let fingerprint = format!("key{}", call.key);
+                let taken = calls.take(&fingerprint, &call.signature, call.signed_at, call.at);
+                (call.key == watched).then_some(taken)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_keys_calls_are_answered_as_if_the_node_were_its_own() {
+        let config = Config {
+            cases: 128,
+            failure_persistence: None,
+            ..Config::default()
+        };
+        let mut runner =
+            TestRunner::new_with_rng(config, TestRng::deterministic_rng(RngAlgorithm::ChaCha));
+        let (past_share, too_many, copies) = (Cell::new(0u64), Cell::new(0u64), Cell::new(0u64));
+        runner
+            .run(&proptest::collection::vec(profile(), 2..=3), |profiles| {
+                let together = schedule(now(), &profiles);
+                let alone: Vec<Scheduled> = schedule(now(), &profiles[..1]);
+                let with_others = answers(&together, 0);
+                let on_its_own = answers(&alone, 0);
+                for taken in &on_its_own {
+                    match taken {
+                        Taken::PastShare(_) => past_share.set(past_share.get() + 1),
+                        Taken::TooMany(_) => too_many.set(too_many.get() + 1),
+                        Taken::Copy => copies.set(copies.get() + 1),
+                        Taken::Once => {}
+                    }
+                }
+                prop_assert_eq!(with_others, on_its_own, "{:?}", profiles);
+                Ok(())
+            })
+            .unwrap();
+        assert!(past_share.get() > 0, "no case reached a key's share");
+        assert!(too_many.get() > 0, "no case reached a key's rate");
+        assert!(copies.get() > 0, "no case sent a copy");
     }
 }
