@@ -418,7 +418,7 @@ require "the 'desktop-builds' job of release-please.yml does not give id-token: 
 # The Windows installer: built from the commit of the tag, signed only when the owner has turned signing on and only in a
 # run of a tag, started after a real install before the checksums are signed.
 require "the 'build-windows' job of release-desktop.yml does not build only when the app crate is there, and it must wait for the 'crate' job." "$desktop_build_windows" "needs: [resolve, crate]"
-require "the 'build-windows' job of release-desktop.yml does not run on a hosted Windows runner." "$desktop_build_windows" "runs-on: windows-2022"
+require "the 'build-windows' job of release-desktop.yml does not run on a hosted Windows runner." "$desktop_build_windows" "runs-on: windows-2025"
 require "the 'build-windows' job of release-desktop.yml does not build the app with cargo build --release --locked -p agency-desktop." "$desktop_build_windows" "cargo build --release --locked -p agency-desktop"
 require "the 'build-windows' job of release-desktop.yml does not make the installer (desktop/release/windows/package-installer.sh)." "$desktop_build_windows" "desktop/release/windows/package-installer.sh"
 require "the 'build-windows' job of release-desktop.yml does not pass --release to the packaging of a release, which is what ties the installer to its tag." "$desktop_build_windows" "inputs.tag != '' && '--release'"
@@ -464,7 +464,7 @@ for job in resolve crate build smoke sign build-windows smoke-windows; do
   fi
 done
 require "the 'smoke-windows' job of release-desktop.yml does not wait for the 'sign-windows' job (needs): it must start the installer that goes on to the release, signed or not." "$desktop_smoke_windows" "needs: [resolve, sign-windows]"
-require "the 'smoke-windows' job of release-desktop.yml does not run on a hosted Windows runner." "$desktop_smoke_windows" "runs-on: windows-2022"
+require "the 'smoke-windows' job of release-desktop.yml does not run on a hosted Windows runner." "$desktop_smoke_windows" "runs-on: windows-2025"
 require "the 'smoke-windows' job of release-desktop.yml does not start the installer that was passed on (candidate-windows)." "$desktop_smoke_windows" "name: candidate-windows"
 require "the 'smoke-windows' job of release-desktop.yml does not install and start the installer (desktop/release/windows/smoke-windows.sh)." "$desktop_smoke_windows" "desktop/release/windows/smoke-windows.sh"
 # shellcheck disable=SC2016  # the text of the workflow
