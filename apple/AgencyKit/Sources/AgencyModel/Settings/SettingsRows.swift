@@ -1,3 +1,4 @@
+import AgencyAPI
 import Foundation
 
 /// One screen of the settings, as a row of the list: the rows the app has, which the web's seven (and the two it has and this app has not: the key's backup, the colour and
@@ -7,6 +8,8 @@ public enum SettingsRow: String, CaseIterable, Identifiable, Sendable {
     case devices
     /// Whether the owner is asked to confirm before a decision is signed and sent.
     case confirm
+    /// Whether the key that gets an org back when its root key is lost exists, for the orgs this node holds the root key of.
+    case recoveryKey
     /// The home node, the others this device knows, and the way to leave.
     case node
     /// How fast the node answers.
@@ -40,22 +43,26 @@ public struct SettingsGroup: Identifiable, Equatable, Sendable {
 
 /// How the rows are put under headings: the one place to change when a row moves. A heading with no row the app has is not drawn.
 public enum SettingsGroups {
-    public static let standard: [SettingsGroup] = offering(isSpeedOffered: true, isPeopleOffered: true, isHistoryOffered: true, isPluginsOffered: true)
+    public static let standard: [SettingsGroup] = offering(isSpeedOffered: true, isPeopleOffered: true, isHistoryOffered: true, isPluginsOffered: true, isRecoveryKeyOffered: true)
 
     /// The groups for the node's stores: the speed row and the people row are the owner's, so each is left out when there is no store, and when the node has refused it (the speeds)
     /// or has no org of the viewer's to give (the people).
     @MainActor
-    public static func offering(speed: NodeSpeedStore?, people: OrgPeopleStore?, history: OrgHistoryStore?, plugins: PluginsSettingsStore?) -> [SettingsGroup] {
+    public static func offering(
+        speed: NodeSpeedStore?, people: OrgPeopleStore?, history: OrgHistoryStore?, plugins: PluginsSettingsStore?, recoveryKeys: OrgRecoveryKeysStore? = nil
+    ) -> [SettingsGroup] {
         offering(
             isSpeedOffered: speed.map { !$0.isHidden } ?? false, isPeopleOffered: people?.isOffered ?? false, isHistoryOffered: history?.isOffered ?? false,
-            isPluginsOffered: plugins?.isOffered ?? false)
+            isPluginsOffered: plugins?.isOffered ?? false, isRecoveryKeyOffered: recoveryKeys?.isOffered ?? false)
     }
 
     /// The groups, with the node's speeds left out when the node says they are not the viewer's (the row is the owner's, as the section is), and the group of the org left out when
     /// there is no org whose people are the viewer's: a heading with no row is not drawn.
-    public static func offering(isSpeedOffered: Bool, isPeopleOffered: Bool = false, isHistoryOffered: Bool = false, isPluginsOffered: Bool = false) -> [SettingsGroup] {
+    public static func offering(
+        isSpeedOffered: Bool, isPeopleOffered: Bool = false, isHistoryOffered: Bool = false, isPluginsOffered: Bool = false, isRecoveryKeyOffered: Bool = false
+    ) -> [SettingsGroup] {
         [
-            SettingsGroup(heading: Ja.Settings.security, rows: [.devices, .confirm]),
+            SettingsGroup(heading: Ja.Settings.security, rows: [.devices, .confirm] + (isRecoveryKeyOffered ? [.recoveryKey] : [])),
             SettingsGroup(heading: Ja.Settings.connections, rows: isSpeedOffered ? [.node, .speed] : [.node]),
             SettingsGroup(heading: Ja.Settings.organization, rows: (isPeopleOffered ? [.members] : []) + (isHistoryOffered ? [.history] : []) + (isPluginsOffered ? [.plugins] : [])),
             SettingsGroup(heading: Ja.Settings.notifications, rows: [.notice]),
@@ -149,6 +156,26 @@ public enum SettingsHistory: Equatable, Sendable {
     }
 }
 
+/// What the recovery key row says at its right end: the worst of the orgs' keys (a missing key is what the owner has to act on), or nothing while the node has not answered.
+public enum SettingsRecoveryKey: Equatable, Sendable {
+    /// The node has not answered yet: nothing is said, which is not "no key".
+    case unsaid
+    case state(RecoveryKeyState.State)
+
+    @MainActor
+    public init(_ store: OrgRecoveryKeysStore?) {
+        guard let keys = store?.keys, let worst = OrgRecoveryKey.worst(of: keys) else { self = .unsaid; return }
+        self = .state(worst)
+    }
+
+    public var text: String? {
+        switch self {
+        case .unsaid: nil
+        case .state(let state): Ja.Settings.RecoveryKey.value(state)
+        }
+    }
+}
+
 /// What the plugins row says at its right end: how many are on, from a list the node gave; nothing before it answered, and that it could not be read.
 public enum SettingsPlugins: Equatable, Sendable {
     case unsaid
@@ -186,10 +213,11 @@ public struct SettingsValues: Equatable, Sendable {
     public let people: SettingsPeople
     public let history: SettingsHistory
     public let plugins: SettingsPlugins
+    public let recoveryKey: SettingsRecoveryKey
 
     public init(
         deviceCount: Int?, isConfirmationRequired: Bool, isNoticeOn: Bool, homeNodeHost: String, speed: SettingsSpeed = .unread, voice: SettingsVoice = .on(.japanese),
-        people: SettingsPeople = .unread, history: SettingsHistory = .unsaid, plugins: SettingsPlugins = .unsaid
+        people: SettingsPeople = .unread, history: SettingsHistory = .unsaid, plugins: SettingsPlugins = .unsaid, recoveryKey: SettingsRecoveryKey = .unsaid
     ) {
         self.deviceCount = deviceCount
         self.isConfirmationRequired = isConfirmationRequired
@@ -200,6 +228,7 @@ public struct SettingsValues: Equatable, Sendable {
         self.people = people
         self.history = history
         self.plugins = plugins
+        self.recoveryKey = recoveryKey
     }
 
     /// The words at the right of a row; none when there is nothing true to say yet (a count that has not been read is not 0).
@@ -207,6 +236,7 @@ public struct SettingsValues: Equatable, Sendable {
         switch row {
         case .devices: deviceCount.map(Ja.Settings.devicesCount)
         case .confirm: isConfirmationRequired ? Ja.InboxItem.confirmShown : Ja.InboxItem.confirmHidden
+        case .recoveryKey: recoveryKey.text
         case .node: homeNodeHost
         case .speed: speed.text
         case .members: people.text
