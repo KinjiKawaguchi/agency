@@ -133,6 +133,11 @@ impl Pairing {
         self.public.pairing_code()
     }
 
+    /// The device id the key has as a device, which the node derives from it too.
+    pub fn device_id(&self) -> Id {
+        self.public.device_id()
+    }
+
     pub fn stage(&self) -> PairingStage {
         self.stage
     }

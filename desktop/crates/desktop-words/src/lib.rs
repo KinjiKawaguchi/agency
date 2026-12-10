@@ -12,6 +12,7 @@ mod talk;
 mod templates;
 
 pub use ago::integer;
+pub use pairing::PairingSystem;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Words {

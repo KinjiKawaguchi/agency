@@ -296,6 +296,22 @@ cases = [
      'the_node_is_the_pair_the_token_was_kept_for'),
     ('http-scope-account-unchecked', 'desktop-pairing:lib.rs', [('kept.account()).map_err(|_| NodeFailure::Other)?;', 'kept.account()).unwrap_or_else(|_| KeyScope::new(kept.origin(), Id::parse("a").unwrap()));')],
      'an_account_that_is_no_identifier_of_the_protocol_gives_no_node'),
+    ('screen-name-unchecked', 'desktop-pairing:screen.rs', [('if let Some(problem) = name_problem(name) {', 'if let Some(problem) = name_problem(name).filter(|_| false) {')],
+     'a_name_the_node_would_refuse_asks_nothing_and_says_which_problem_it_is'),
+    ('screen-name-limit', 'desktop-pairing:screen.rs', [('if name.chars().count() > MOST_NAME_CHARACTERS {', 'if name.chars().count() > MOST_NAME_CHARACTERS + 1 {')],
+     'a_name_the_node_would_refuse_asks_nothing_and_says_which_problem_it_is'),
+    ('screen-name-trim', 'desktop-pairing:screen.rs', [('Pairing::ask(node, key, name.trim())', 'Pairing::ask(node, key, name)')],
+     'the_request_carries_the_trimmed_name_and_the_key_it_is_for_and_then_the_screen_waits_with_the_keys_own_code'),
+    ('screen-signed-out', 'desktop-pairing:screen.rs', [('NotPaired::Node(NodeFailure::SignInGone) => Failure::SignedOut,', 'NotPaired::Node(NodeFailure::SignInGone) => Failure::Refused,')],
+     'each_way_the_request_does_not_go_is_said_and_the_name_is_kept'),
+    ('screen-key-removed', 'desktop-pairing:screen.rs', [('NotPaired::Node(NodeFailure::KeyRevoked) => Failure::KeyRemoved,', 'NotPaired::Node(NodeFailure::KeyRevoked) => Failure::NotAsked,')],
+     'each_way_the_request_does_not_go_is_said_and_the_name_is_kept'),
+    ('screen-added-unchecked', 'desktop-pairing:screen.rs', [('Ok(checked) if checked.stage() == PairingStage::Added =>', 'Ok(checked) if true =>')],
+     'the_app_is_added_only_when_the_node_lists_its_own_key'),
+    ('screen-read-failure', 'desktop-pairing:screen.rs', [('Err(_) => self.clone(),', 'Err(_) => Self::start(""),')],
+     'a_list_that_cannot_be_read_leaves_the_screen_as_it_was'),
+    ('screen-asks-once', 'desktop-pairing:screen.rs', [('let Self::NotAdded { .. } = self else {', 'let Self::NotAdded { .. } = Self::start("") else {')],
+     'only_a_screen_not_added_asks_and_only_one_waiting_reads'),
 ]
 
 
