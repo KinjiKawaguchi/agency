@@ -2,7 +2,7 @@
 enum IconSheetSource {
     static let svg = ##"""
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Icon set, 32 symbols. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
+<!-- Icon set, 36 symbols. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
      Use: <svg width="20" height="20"><use href="icons.svg#i-search"/></svg>; colour comes from currentColor. -->
 <svg xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -136,6 +136,22 @@ enum IconSheetSource {
   <symbol id="i-key-revoked" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>エージェントの鍵（取り消し済み）</title><desc>Agent key (revoked): the same key with its shaft cut by one long slanted line that leaves the shaft on both sides, longer than the teeth; a different shape, never a colour change</desc>
     <circle fill="currentColor" fill-opacity="0.13" cx="7" cy="12" r="3.8"/><path d="M10.8 12h1.5"/><path d="M14.7 12H21"/><path d="M18.3 12v3"/><path d="M20.7 12v2"/><path d="M11.8 4.5l3.4 15"/>
+  </symbol>
+  <symbol id="i-dock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>横に固定</title><desc>Dock to the side: the talk window becomes a panel at the right edge of the page</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M14.5 4.5h4a2 2 0 012 2v11a2 2 0 01-2 2h-4z"/><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/>
+  </symbol>
+  <symbol id="i-float" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>浮かせる</title><desc>Float: the talk window becomes a small window above the page, which can be moved</desc>
+    <path d="M9.5 13.5h-4a2 2 0 01-2-2v-5a2 2 0 012-2h7a2 2 0 012 2V10"/><rect fill="currentColor" fill-opacity="0.13" x="9.5" y="10" width="11" height="9.5" rx="2"/><path d="M9.5 13.2h11"/>
+  </symbol>
+  <symbol id="i-minimize" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>小さくする</title><desc>Minimize: the talk window becomes its pill at the bottom right</desc>
+    <path d="M6 18h12"/>
+  </symbol>
+  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>上へ</title><desc>Up: the opposite of i-open; opens the talk window again from its pill</desc>
+    <path d="M6 14.5l6-6 6 6"/>
   </symbol>
 </svg>
 """##

@@ -114,39 +114,6 @@ button.tw-who:focus-visible {
   white-space: nowrap;
 }
 
-/* The two drawings of the layout button, which the icon set does not have: a window with a side panel, and a window floating over another. */
-.tw-glyph {
-  position: relative;
-  display: inline-block;
-  box-sizing: border-box;
-  width: 16px;
-  height: 14px;
-  border: 1.5px solid currentColor;
-  border-radius: 2px;
-}
-
-.tw-glyph.is-dock::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 4px;
-  bottom: 0;
-  border-left: 1.5px solid currentColor;
-}
-
-.tw-glyph.is-float::after {
-  content: '';
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  box-sizing: border-box;
-  width: 9px;
-  height: 8px;
-  border: 1.5px solid currentColor;
-  border-radius: 2px;
-  background: var(--panel);
-}
-
 /* The conversation, or the choice of one: it scrolls by itself, and the box to write stays at its foot. */
 .tw-body {
   display: flex;
