@@ -1,14 +1,21 @@
 //! The page where this app asks to be added: what a press does, once, and what is said of each way the request ends. The
 //! key is a fake store's, the node a fake that answers what the test says and keeps what it was asked.
-use super::{Added, Back, KeyAndNode, PairView, SignInAgain};
+use super::{Added, Back, KeyAndNode, PairView, Posts, SignInAgain};
+use crate::talk::{PostMessage, PostOpener, TalkSigning};
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
 use base64::{Engine, engine::general_purpose::STANDARD};
+use desktop_client::{
+    NodeOrigin,
+    signin::{KeptFor, TokenKey},
+    talk::{MessageAnswer, TalkWith},
+};
 use desktop_decide::{
     AskedFor, DeviceNode, HeldKey, KeyBook, KeyScope, KeyStore, ListedOrg, Listing, NodeFailure,
     Outcome, ProviderFacts, ProviderKind, RawKey, SignRequest, StoreFailure, make_device_key,
 };
 use desktop_pairing::{Failure, Screen};
+use desktop_talk::Place;
 use desktop_words::{PairingSystem, Words};
 use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::Root;
@@ -71,12 +78,40 @@ struct NodeState {
     ask_failure: Option<NodeFailure>,
     lists_the_key: bool,
     reads: usize,
+    /// What was posted through the node's own client, as the app's talk box posts a message.
+    posts: Vec<Vec<u8>>,
 }
 
 /// A node the test keeps hold of.
 struct Node {
     state: Arc<Mutex<NodeState>>,
     scope: KeyScope,
+    /// The pair this node's client says its token was kept for.
+    kept: TokenKey,
+}
+
+fn kept_for(origin: &str, account: &str) -> TokenKey {
+    TokenKey::new(&NodeOrigin::new(origin).unwrap(), account).unwrap()
+}
+
+impl KeptFor for Node {
+    fn kept_for(&self) -> &TokenKey {
+        &self.kept
+    }
+}
+
+impl Posts for Node {
+    fn post_opener(self) -> PostOpener {
+        let state = self.state;
+        Arc::new(move |_: &Place| {
+            let state = state.clone();
+            let post: PostMessage = Arc::new(move |body: &[u8]| {
+                state.lock().unwrap().posts.push(body.to_vec());
+                Ok(MessageAnswer::SignInGone)
+            });
+            post
+        })
+    }
 }
 
 impl DeviceNode for Node {
@@ -136,6 +171,7 @@ fn open(cx: &mut TestAppContext, words: Words) -> Page<'_> {
         Node {
             state: node.clone(),
             scope: scope(),
+            kept: kept_for("https://node.example", "alice"),
         },
     );
     let (back, added, sign_in) = (
@@ -147,15 +183,8 @@ fn open(cx: &mut TestAppContext, words: Words) -> Page<'_> {
         (back.clone(), added.clone(), sign_in.clone());
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let page = cx.new(|cx| {
-            PairView::new(
-                Arc::new(Mutex::new(backend)),
-                PairingSystem::Windows,
-                words,
-                window,
-                cx,
-            )
-        });
+        let page = cx
+            .new(|cx| PairView::new(Box::new(backend), PairingSystem::Windows, words, window, cx));
         cx.subscribe(&page, move |_, _, _: &Back, _| {
             counted_back.fetch_add(1, Ordering::SeqCst);
         })
@@ -209,6 +238,11 @@ impl Page<'_> {
         self.visual
             .simulate_click(bounds.center(), Modifiers::default());
         self.visual.run_until_parked();
+    }
+
+    fn approval_open(&mut self) -> bool {
+        self.view
+            .read_with(self.visual, |view, _| view.is_approval_open())
     }
 
     fn screen(&mut self) -> Screen {
@@ -273,6 +307,33 @@ fn a_press_asks_once_for_the_key_under_the_name_in_the_field_and_the_page_waits_
     page.wait(1);
     assert_eq!(page.asked().len(), 1);
     assert_eq!(page.added.load(Ordering::SeqCst), 0);
+}
+
+#[gpui::test]
+fn the_explanation_of_how_it_gets_approved_opens_and_closes_under_the_code_and_only_while_waiting(
+    cx: &mut TestAppContext,
+) {
+    let mut page = open(cx, Words::English);
+    assert!(
+        !page.is_drawn("pair-how"),
+        "nothing to approve before it is asked"
+    );
+    page.click("pair-ask");
+    assert!(page.is_drawn("pair-how"));
+    assert!(!page.approval_open());
+    page.click("pair-how");
+    assert!(page.approval_open());
+    assert!(page.is_drawn("pair-approval"));
+    assert!(page.is_drawn("pair-command"));
+    page.click("pair-how");
+    assert!(!page.approval_open());
+    page.click("pair-how");
+    assert!(page.approval_open());
+    // Once the node lists the key it is added, and the explanation goes with the wait.
+    page.node.lock().unwrap().lists_the_key = true;
+    page.wait(6);
+    assert!(matches!(page.screen(), Screen::Added { .. }));
+    assert!(!page.approval_open());
 }
 
 #[gpui::test]
@@ -356,4 +417,117 @@ fn going_back_is_told_to_the_app_and_nothing_is_asked(cx: &mut TestAppContext) {
     page.click("pair-back");
     assert_eq!(page.back.load(Ordering::SeqCst), 1);
     assert!(page.asked().is_empty());
+}
+
+impl Page<'_> {
+    fn take_signing(&mut self) -> bool {
+        self.view
+            .update(self.visual, |view, _| view.take_signing())
+            .is_some()
+    }
+
+    fn holds_key(&mut self) -> bool {
+        self.view.read_with(self.visual, |view, _| view.holds_key())
+    }
+}
+
+#[gpui::test]
+fn the_key_is_given_up_for_signing_only_once_the_page_is_added_and_nothing_of_it_stays(
+    cx: &mut TestAppContext,
+) {
+    let mut page = open(cx, Words::English);
+    assert!(!page.take_signing(), "not asked yet");
+    page.click("pair-ask");
+    assert!(!page.take_signing(), "waiting is not added");
+    assert!(page.holds_key(), "the page still holds the key it borrows");
+    page.node.lock().unwrap().lists_the_key = true;
+    page.wait(6);
+    assert!(matches!(page.screen(), Screen::Added { .. }));
+    assert!(
+        page.take_signing(),
+        "added: the key moves into the signing state"
+    );
+    assert!(!page.holds_key(), "the page's handle reads as gone");
+    assert!(!page.take_signing(), "the key moves once");
+    page.node.lock().unwrap().lists_the_key = false;
+    page.wait(30);
+    assert!(
+        matches!(page.screen(), Screen::Added { .. }),
+        "nothing is asked of a node that is gone"
+    );
+}
+
+#[gpui::test]
+fn a_key_the_node_says_was_removed_is_never_added_and_never_signs(cx: &mut TestAppContext) {
+    let mut page = open(cx, Words::English);
+    page.node.lock().unwrap().ask_failure = Some(NodeFailure::KeyRevoked);
+    page.click("pair-ask");
+    assert!(matches!(
+        page.screen(),
+        Screen::NotAdded {
+            failure: Some(Failure::KeyRemoved),
+            ..
+        }
+    ));
+    // Even a list that shows the key (which a node that removed it does not give) reads nothing for a page not waiting.
+    page.node.lock().unwrap().lists_the_key = true;
+    page.wait(30);
+    assert!(matches!(page.screen(), Screen::NotAdded { .. }));
+    assert!(!page.take_signing());
+    assert!(page.holds_key());
+}
+
+fn the_lead() -> Place {
+    Place {
+        org: "acme".into(),
+        team: "app".into(),
+        talk_with: TalkWith::new("lead").unwrap(),
+    }
+}
+
+fn backend_of(node: Node) -> KeyAndNode<Raw, Node> {
+    let key = make_device_key(&mut Store, &KeyBook::default(), &scope())
+        .map(|(_, key)| key)
+        .unwrap_or_else(|refused| panic!("a key is made: {refused:?}"));
+    KeyAndNode::new(key, node)
+}
+
+/// The key moves into the signing state only for the pair its node's client says, and the post it gives goes through that
+/// client and no other: two signed-in clients are never crossed.
+#[test]
+fn the_signing_and_the_post_are_one_clients_and_a_key_of_another_pair_is_refused() {
+    use super::Backend;
+    let (first, second) = (
+        Arc::new(Mutex::new(NodeState::default())),
+        Arc::new(Mutex::new(NodeState::default())),
+    );
+    // The first client is signed in as alice at this node, for whom the key was made; the second as bob.
+    let alices = Node {
+        state: first.clone(),
+        scope: scope(),
+        kept: kept_for("https://node.example", "alice"),
+    };
+    let bobs = Node {
+        state: second.clone(),
+        scope: scope(),
+        kept: kept_for("https://node.example", "bob"),
+    };
+    assert!(
+        Box::new(backend_of(bobs)).into_signing().is_none(),
+        "a key of alice's pair is not bob's signer"
+    );
+    let signers = Box::new(backend_of(alices))
+        .into_signing()
+        .expect("the pair the client says");
+    assert!(matches!(signers.signing, TalkSigning::Ready(_)));
+    let _ = (signers.post)(&the_lead())(b"{}");
+    assert_eq!(
+        first.lock().unwrap().posts.len(),
+        1,
+        "the post goes through the client the key's pair came from"
+    );
+    assert!(
+        second.lock().unwrap().posts.is_empty(),
+        "and through no other"
+    );
 }

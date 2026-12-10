@@ -21,7 +21,11 @@ const RAW_KEYS: &[(&str, &str)] = &[("desktop-cng/src/key.rs", "CngKey")];
 /// The `KeptFor`s outside tests: what says which home node and account a token was kept for. A key is made a signer for the
 /// pair a client says (`TalkReady::of`), so a second type that says a pair is a way to name one that its token was not kept
 /// for.
-const KEPT_FOR: &[(&str, &str)] = &[("desktop-client/src/signin/bound.rs", "StoredTransport")];
+const KEPT_FOR: &[(&str, &str)] = &[
+    ("desktop-client/src/signin/bound.rs", "StoredTransport"),
+    // Says the pair of the transport it was built with, and has no constructor that takes a pair as text.
+    ("desktop-pairing/src/lib.rs", "HttpDeviceNode"),
+];
 
 /// Where a `DeviceKey` is made by its fields outside tests, and how many times: the three ways `qualify` makes one, which
 /// is to open the kept key, to make a new one, and to replace the key the node removed (`replace_device_key`). Its fields
@@ -120,6 +124,17 @@ fn listed(list: &[(&str, &str)]) -> Vec<(String, String)> {
     listed.sort();
     listed
 }
+
+/// A `DeviceKey` is not `Clone`: the page that asks to be added only borrows the key and the key then moves into the signing
+/// state, so no second handle to it can exist. This does not compile when it is `Clone` (the call is ambiguous).
+const _: fn() = || {
+    trait AmbiguousIfClone<A> {
+        fn some_item() {}
+    }
+    impl<T> AmbiguousIfClone<()> for T {}
+    impl<T: Clone> AmbiguousIfClone<u8> for T {}
+    let _ = <desktop_decide::DeviceKey<()> as AmbiguousIfClone<_>>::some_item;
+};
 
 #[test]
 fn only_the_listed_types_are_providers_outside_tests() {

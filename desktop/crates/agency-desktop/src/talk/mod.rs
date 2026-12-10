@@ -22,7 +22,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use conversation::Back;
 pub use conversation::{ConversationRead, ConversationView};
-pub use send::{ComposerView, Drafts, PostMessage};
+pub use send::{ComposerView, Drafts, PostMessage, TalkReady, TalkSigning};
 pub use writes::{PostOpener, Writes};
 
 /// One read of the agents the account may talk to; `None` is a node that has no talk.
