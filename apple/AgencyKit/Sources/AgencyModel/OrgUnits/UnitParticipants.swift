@@ -119,12 +119,22 @@ public struct UnitParticipants: Equatable, Sendable {
 }
 
 extension TeamSnapshot.Source {
-    /// What a team's tab says of a copy that could not be renewed: when it was read, or that it never was. Nothing for the team's own view, for a copy that was renewed, and for a
-    /// source a newer node names.
+    /// What a team's tab says of a copy that could not be renewed: when it was read, or that it never was, and why. When the node gave a code this app knows, the cause is the code's
+    /// own sentence and none of the node's text is drawn; with no code, or one this app does not know, it is the node's text (one line, cut short), and a code that is not known with
+    /// no text is "the reason is not known". Nothing for the team's own view, for a copy that was renewed, and for a source a newer node names.
     public func staleNotice(now: Date) -> String? {
-        guard case .replica(let fetchedAt, _, let error?) = self else { return nil }
-        guard let fetchedAt else { return Ja.Desk.neverRead(reason: error) }
-        return Ja.Desk.staleCopy(when: Ago.text(from: fetchedAt.date, now: now), reason: error)
+        guard case .replica(let fetchedAt, _, let error, let code) = self, error != nil || code != nil else { return nil }
+        let known = code.flatMap { $0 == .unknown ? nil : $0 }
+        let text = known == nil ? error : nil
+        let said = known.map(Ja.ReasonCodes.words) ?? (text == nil ? Ja.ReasonCodes.words(.unknown) : nil)
+        let when = fetchedAt.map { Ago.text(from: $0.date, now: now) }
+        switch (when, text, said) {
+        case (nil, let text?, _): return Ja.Desk.neverRead(reason: text)
+        case (let when?, let text?, _): return Ja.Desk.staleCopy(when: when, reason: text)
+        case (nil, nil, let said?): return Ja.Desk.neverReadFor(cause: said)
+        case (let when?, nil, let said?): return Ja.Desk.staleCopyFor(when: when, cause: said)
+        case (_, nil, nil): return nil
+        }
     }
 }
 
