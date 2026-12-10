@@ -71,6 +71,33 @@ class TeamViewTest {
         assertEquals(1, f.paths.size)
     }
 
+    @Test fun aViewThatIsNotReadyGivesEveryPartTheSameAnswer() {
+        for (answer in listOf(UnitRead.Denied, UnitRead.Unavailable, UnitRead.Failed(Failure.TRANSPORT))) {
+            val states = object : UnitStates {
+                override fun view(org: String, team: String): UnitRead<TeamView> = answer
+                override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> = UnitRead.Unavailable
+            }
+            assertEquals(answer, states.agents("acme", "app"))
+            assertEquals(answer, states.people("acme", "app", "alice"))
+            assertEquals(answer, states.waiting("acme", "app"))
+        }
+    }
+
+    @Test fun aReadyViewGivesEachPartItsOwnAnswer() {
+        val states = object : UnitStates {
+            override fun view(org: String, team: String): UnitRead<TeamView> = UnitRead.Ready(TeamView(
+                agentsRead = { UnitRead.Ready(listOf(AgentState("a", "a-rt", "idle", null, ""))) },
+                waitingRead = { UnitRead.Ready(4) },
+                peopleRead = { viewer -> UnitRead.Failed(if (viewer == "alice") Failure.REJECTED else Failure.TRANSPORT) },
+            ))
+            override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> = UnitRead.Unavailable
+        }
+        assertEquals(UnitRead.Ready(listOf(AgentState("a", "a-rt", "idle", null, ""))), states.agents("acme", "app"))
+        assertEquals(UnitRead.Ready(4), states.waiting("acme", "app"))
+        assertEquals(UnitRead.Failed(Failure.REJECTED), states.people("acme", "app", "alice"))
+        assertEquals(UnitRead.Failed(Failure.TRANSPORT), states.people("acme", "app", null))
+    }
+
     @Test fun aRefusedViewIsNotReadAgainByAnotherPart() {
         val f = Fixture(snapshot, status = 403)
         assertEquals(UnitRead.Denied, f.client.waiting("acme", "app"))

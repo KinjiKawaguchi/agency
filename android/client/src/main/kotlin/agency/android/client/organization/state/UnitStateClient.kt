@@ -58,7 +58,6 @@ internal class UnitStateClient(capabilities: Set<String>, viewer: Me, private va
         synchronized(entry) {
             val kept = entry.body
             if (kept != null && clock.millis() - entry.readAt in 0 until SHARED_VIEW_MILLIS) return UnitRead.Ready(parse(kept))
-            entry.body = null
             return fetch(path, query, resource) { body -> entry.body = body; entry.readAt = clock.millis(); parse(body) }
         }
     }
