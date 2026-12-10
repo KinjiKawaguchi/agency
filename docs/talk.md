@@ -53,11 +53,11 @@ In the iPhone and Mac apps the field has a **声で入力** (Speak) button and a
 
 ## What you see
 
-After you press send, the message is kept on your device until your node has taken it, then the node says where it is.
+After you press send, the message is in the conversation at once, at the end, marked **Sending…**, and the field is empty. It is kept on your device until your node has taken it. When the node's own copy of the message is read, it takes the place of the one shown, without a jump, and the mark goes away; then the node says where it is. A message that cannot go stays where it is, with the reason. In the desktop app the words stay in the field, held, while the key is asked and the node answers, and move to the conversation, marked **Sending…**, when the node has taken the message.
 
 | What the screen says | What it means |
 |---|---|
-| Sending… | Being signed or sent to your node. |
+| Sending… | On its way to your node, or taken by it and waiting for its copy to be read in the conversation. |
 | Not sent yet. Next try … | Your node did not answer; the same signed message is sent again by itself, and **Send again** sends it at once. |
 | Not sent: <reason> | Your node refused it for good. **Discard** puts the words back in the field. |
 | Waiting for <agent> | The team's node holds it and the agent's session does not have it yet. |

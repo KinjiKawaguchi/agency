@@ -64,6 +64,15 @@ class MessageRefusalTest {
         assertNull(statusLine(refused(null).copy(state = "delivered"), conversation(), en))
     }
 
+    @Test fun aMessageKeptHereSaysItIsBeingSentUntilTheNodeHoldsItAndThenSaysWhatTheNodeSays() {
+        val mine = ConversationEntry("m1", "2026-12-07T00:00:00Z", "message", "Please read")
+        assertEquals("Sending…", statusLine(mine, conversation(), en, "QUEUED"))
+        assertEquals("送信中…", statusLine(mine, conversation(), ja, "QUEUED"))
+        assertEquals("Waiting for Writer", statusLine(mine.copy(state = "queued"), conversation(), en, "QUEUED"))
+        assertNull(statusLine(mine.copy(state = "delivered"), conversation(), en, "QUEUED"))
+        assertNotEquals("Sending…", statusLine(mine, conversation(), en))
+    }
+
     private fun refused(reason: String?) = ConversationEntry("m1", "2026-12-07T00:00:00Z", "message", "Please read", "refused", reason)
     private fun conversation() = Conversation("acme", "app", "App", "writer", "Writer", false, emptyList())
 }

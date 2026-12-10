@@ -59,7 +59,7 @@ fn public_key() -> PublicKey {
 }
 
 /// A key that signs for the tests, as a platform provider would; it keeps what it was asked.
-struct FakeKey {
+pub(super) struct FakeKey {
     key: SigningKey,
     answer: Option<Outcome>,
     asked: Vec<SignRequest>,
@@ -80,8 +80,8 @@ impl Provider for FakeKey {
 }
 
 /// What the node was sent, and what it answers next (the last answer stays).
-struct FakeNode {
-    posted: Vec<Vec<u8>>,
+pub(super) struct FakeNode {
+    pub(super) posted: Vec<Vec<u8>>,
     answers: Vec<Result<MessageAnswer, Error>>,
 }
 
@@ -94,7 +94,8 @@ struct Rig<'a> {
     gone: Arc<AtomicUsize>,
 }
 
-const QUEUED: Result<MessageAnswer, Error> = Ok(MessageAnswer::Taken(MessageTaken::Queued));
+pub(super) const QUEUED: Result<MessageAnswer, Error> =
+    Ok(MessageAnswer::Taken(MessageTaken::Queued));
 
 fn place() -> Place {
     Place {
@@ -104,13 +105,12 @@ fn place() -> Place {
     }
 }
 
-fn rig(
-    cx: &mut TestAppContext,
+/// What a box is made of for a test: its parts, with the key that signs for real and the node that answers `answers`.
+pub(super) fn parts(
     answers: Vec<Result<MessageAnswer, Error>>,
     can_sign: bool,
     custody: Option<CustodyNote>,
-) -> Rig<'_> {
-    cx.update(gpui_component::init);
+) -> (Parts, Arc<Mutex<FakeKey>>, Arc<Mutex<FakeNode>>) {
     NOW.with(|now| now.set(START));
     NEXT_ID.with(|next| next.set(1));
     let key = Arc::new(Mutex::new(FakeKey {
@@ -143,19 +143,30 @@ fn rig(
             _ => node.answers.remove(0),
         }
     });
+    let parts = Parts {
+        place: place(),
+        label: "Lead".into(),
+        signing,
+        post,
+        custody,
+        sources: Sources { millis, random },
+        drafts: Drafts::default(),
+    };
+    (parts, key, node)
+}
+
+fn rig(
+    cx: &mut TestAppContext,
+    answers: Vec<Result<MessageAnswer, Error>>,
+    can_sign: bool,
+    custody: Option<CustodyNote>,
+) -> Rig<'_> {
+    cx.update(gpui_component::init);
+    let (parts, key, node) = parts(answers, can_sign, custody);
     let (taken, gone) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
     let (counted_taken, counted_gone) = (taken.clone(), gone.clone());
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let parts = Parts {
-            place: place(),
-            label: "Lead".into(),
-            signing,
-            post,
-            custody,
-            sources: Sources { millis, random },
-            drafts: Drafts::default(),
-        };
         let composer = cx.new(|cx| ComposerView::new(parts, Words::English, window, cx));
         cx.subscribe(&composer, move |_, _, _: &Sent, _| {
             counted_taken.fetch_add(1, Ordering::SeqCst);
@@ -222,7 +233,7 @@ impl Rig<'_> {
     }
 }
 
-fn input_of(body: &[u8]) -> SignedMessageInput {
+pub(super) fn input_of(body: &[u8]) -> SignedMessageInput {
     serde_json::from_slice(body).unwrap()
 }
 

@@ -20,6 +20,8 @@ internal class MessageDelivery(
     private var saved = initial
     private var broken = false
     private var needsSignIn = initial.entries.any { it.phase == MessagePhase.SIGN_IN }
+    /** The messages the node accepted, kept in memory only until the caller sees their copy in the conversation: the store has already let go of them. */
+    private var taken = emptyList<KeptMessage>()
 
     suspend fun keep(entry: KeptMessage) = locked {
         fresh()
@@ -29,6 +31,14 @@ internal class MessageDelivery(
     }
 
     suspend fun entries(): List<KeptMessage> = locked { fresh(); saved.entries.toList() }
+
+    /** Accepted by the node and not yet settled, oldest first. They are as they were when first kept: a try that did not take is no part of how they stand. */
+    suspend fun taken(): List<KeptMessage> = locked { taken.toList() }
+
+    /** Lets go of the accepted messages that `isShownFromTheNode` says the conversation holds now. */
+    suspend fun settleTaken(isShownFromTheNode: (KeptMessage) -> Boolean) = locked {
+        taken = taken.filterNot(isShownFromTheNode)
+    }
 
     /** One attempt per call; the host owns the cancellable timer and then reads the updated entries. */
     suspend fun advance(): Boolean = locked {
@@ -91,6 +101,10 @@ internal class MessageDelivery(
         persist(if (result == MessageSendResult.SignInRequired) completed.map {
             if (it.phase == MessagePhase.QUEUED) it.copy(phase = MessagePhase.SIGN_IN, nextAtEpochMillis = null) else it
         } else completed)
+        if (result == MessageSendResult.Accepted) {
+            taken = taken.filterNot { it.document == entry.document } +
+                entry.copy(phase = MessagePhase.QUEUED, attempts = 0, nextAtEpochMillis = null, status = null)
+        }
         if (result == MessageSendResult.SignInRequired) needsSignIn = true
         return true
     }

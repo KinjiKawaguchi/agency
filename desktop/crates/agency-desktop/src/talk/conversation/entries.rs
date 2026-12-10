@@ -4,7 +4,9 @@ use super::ConversationView;
 use desktop_client::talk::{AgentState, Conversation, Entry, MessageState};
 use desktop_components::Prose;
 use desktop_inbox::utc_millis;
-use desktop_talk::{message_line, message_line_words, refusal_of, refusal_sentence};
+use desktop_talk::{
+    SentMessage, SentMessages, message_line, message_line_words, refusal_of, refusal_sentence,
+};
 use gpui::{AnyElement, Div, FontWeight, div, prelude::*};
 use gpui_component::{ActiveTheme, button::*};
 
@@ -46,12 +48,26 @@ impl ConversationView {
         notes
     }
 
+    /// The messages the node took whose copies `conversation` does not hold: they are drawn after its entries.
+    pub(super) fn sent_messages(
+        &self,
+        conversation: &Conversation,
+        cx: &Context<Self>,
+    ) -> SentMessages {
+        self.composer
+            .as_ref()
+            .map_or_else(SentMessages::new, |composer| {
+                composer.read(cx).sent().awaiting(&conversation.entries)
+            })
+    }
+
     /// The thread: the earlier ones folded away, or what is not read yet, or that nothing is written.
     pub(super) fn body(
         &self,
         conversation: &Conversation,
         hidden: usize,
         shown: &[Entry],
+        sent: &SentMessages,
         cx: &Context<Self>,
     ) -> AnyElement {
         let words = self.words;
@@ -64,7 +80,7 @@ impl ConversationView {
                 .child(Prose::new(words.talk_reading()))
                 .into_any_element();
         }
-        if conversation.entries.is_empty() {
+        if conversation.entries.is_empty() && sent.is_empty() {
             return div()
                 .debug_selector(|| "conversation-empty".into())
                 .text_color(muted)
@@ -110,6 +126,11 @@ impl ConversationView {
                     .iter()
                     .enumerate()
                     .map(|(index, entry)| self.entry(index, conversation, entry, now, cx)),
+            )
+            .children(
+                sent.as_slice().iter().enumerate().map(|(offset, message)| {
+                    self.sent_entry(shown.len() + offset, message, now, cx)
+                }),
             )
             .into_any_element()
     }
@@ -233,6 +254,36 @@ impl ConversationView {
                         .child(Prose::new(text.clone())),
                 ),
         }
+    }
+
+    /// A message the node took, drawn where it was written from until its copy is read: it says it is being sent, and
+    /// the copy takes its place in the thread, with the line the node's state gives it.
+    fn sent_entry(&self, index: usize, message: &SentMessage, now: i64, cx: &Context<Self>) -> Div {
+        let words = self.words;
+        div()
+            .debug_selector(move || format!("entry-{index}"))
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(self.entry_head(
+                index,
+                words.talk_you_wrote().to_owned(),
+                &message.at,
+                now,
+                cx,
+            ))
+            .child(
+                div()
+                    .debug_selector(move || format!("entry-{index}-text"))
+                    .child(Prose::new(message.text.clone())),
+            )
+            .child(
+                div()
+                    .debug_selector(move || format!("entry-{index}-sending"))
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(Prose::new(words.sending())),
+            )
     }
 
     /// The line under a message that did not arrive: that it was not delivered and why, in the app's words.

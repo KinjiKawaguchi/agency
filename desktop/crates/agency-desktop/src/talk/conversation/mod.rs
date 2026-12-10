@@ -136,6 +136,11 @@ impl ConversationView {
     fn apply(&mut self, answer: Result<Option<Conversation>>, cx: &mut Context<Self>) {
         match answer {
             Ok(Some(conversation)) => {
+                if let Some(composer) = &self.composer {
+                    composer.update(cx, |composer, cx| {
+                        composer.settle(&conversation.entries, cx);
+                    });
+                }
                 self.known = Known::Read(conversation);
                 self.failure = None;
                 self.has_stopped = false;
@@ -264,9 +269,10 @@ impl ConversationView {
     fn thread(&self, conversation: &Conversation, cx: &Context<Self>) -> Div {
         let words = self.words;
         let shown = shown(&conversation.entries, self.is_all_shown);
-        let total = conversation.entries.len();
+        let sent = self.sent_messages(conversation, cx);
+        let total = conversation.entries.len() + sent.as_slice().len();
         // What comes at the bottom takes the person there: the first time the thread is drawn and each entry that
-        // arrives after.
+        // arrives after. A message that was sent counts at once, and its copy from the node in its place counts the same.
         if total != self.drawn_entries.get() && conversation.read_at.is_some() {
             self.drawn_entries.set(total);
             self.scroll.scroll_to_bottom();
@@ -288,7 +294,7 @@ impl ConversationView {
                     .gap_2()
                     .p_3()
                     .children(self.notes(conversation, cx))
-                    .child(self.body(conversation, shown.hidden, shown.entries, cx)),
+                    .child(self.body(conversation, shown.hidden, shown.entries, &sent, cx)),
             )
             .when(conversation.is_awaiting_reply, |page| {
                 page.child(
