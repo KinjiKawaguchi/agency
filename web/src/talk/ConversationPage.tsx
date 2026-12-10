@@ -29,21 +29,23 @@ interface PageProps {
   org: string
   team: string
   talkWith: string
+  /** Drawn in the talk window, which has its own head (the name, the team and the buttons) and its own scrolling: the conversation then draws no head of its own. */
+  isInWindow?: boolean
 }
 
 /** One conversation with an agent, to read: the owner's messages and where each stands, and the agent's replies, oldest first. The pane that holds it has the way back and says nothing of the list. */
-export function ConversationPage({ org, team, talkWith }: PageProps) {
-  return <Conversation org={org} team={team} talkWith={talkWith} />
+export function ConversationPage({ org, team, talkWith, isInWindow = false }: PageProps) {
+  return <Conversation org={org} team={team} talkWith={talkWith} isInWindow={isInWindow} />
 }
 
-function Conversation({ org, team, talkWith }: PageProps) {
+function Conversation({ org, team, talkWith, isInWindow }: PageProps) {
   const { t } = useI18n()
   const api = useApi()
   const read = useRead({ ...conversationQuery(api, org, team, talkWith), refetchInterval: (query) => readInterval(query.state.data?.isAwaitingReply) })
   if (read.status === 'unreadable') return <p className="empty" role="alert">{readFailure(t, errorOf(read.failures))}</p>
   if (read.status !== 'complete') return <Loading><Skeleton kind="title" /><Skeleton /></Loading>
   // What was read stays on the screen when a later read fails, and says so.
-  return <ConversationOf conversation={read.value} isStale={read.refreshFailed !== undefined} org={org} team={team} talkWith={talkWith} />
+  return <ConversationOf conversation={read.value} isStale={read.refreshFailed !== undefined} org={org} team={team} talkWith={talkWith} isInWindow={isInWindow === true} />
 }
 
 /** A conversation the node says it has none of (404) is a missing conversation, whatever else is wrong with a read is the node being out of reach. */
@@ -56,7 +58,7 @@ const SHOWN_AT_FIRST = 8
  * The conversation as it was read, in the order of a chat: the oldest entry on top and the newest at the bottom, with the messages kept on this device that
  * the node has not taken yet after it, and the box to write fixed at the foot of the page. Opening it, a message sent and a reply that comes go to the bottom.
  */
-function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProps & { conversation: ConversationAnswer; isStale: boolean }) {
+function ConversationOf({ conversation, isStale, org, team, talkWith, isInWindow }: PageProps & { conversation: ConversationAnswer; isStale: boolean; isInWindow: boolean }) {
   const { t } = useI18n()
   const known = new Set(conversation.entries.map((entry) => entry.id))
   // A kept message the node has already taken is in the conversation, which is where it is shown from then on.
@@ -78,7 +80,7 @@ function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProp
   useReadMark({ place: { org, team, talkWith }, newest: conversation.entries.at(-1)?.id, isOnScreen: isEndOnScreen && conversation.readAt !== undefined, isOffered: canCountUnread })
   return (
     <div className="talk-chat" ref={chat}>
-      <Header conversation={conversation} org={org} team={team} />
+      {isInWindow ? null : <Header conversation={conversation} org={org} team={team} />}
       {conversation.state === 'away' ? (
         <p className="talk-rule is-warn talk-away">
           <strong>{t.talk.awayTitle(conversation.label)}</strong>

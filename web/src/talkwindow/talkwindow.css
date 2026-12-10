@@ -1,0 +1,293 @@
+/*
+ * The talk window: the conversation that stays on every page. It floats at the bottom right, or is docked at the right edge (the page then leaves it the room), or is a tab, or on a phone a
+ * sheet from below. Flat: an outline and no shadow. Above the page and the rail (20), below the sheets and the tray of what is being sent (30).
+ */
+.tw-window {
+  position: fixed;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.tw-window:focus-visible,
+.tw-sheet:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.tw-window.is-floating {
+  border-radius: var(--radius-panel);
+}
+
+.tw-window.is-docked {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 330px;
+  border-width: 0 0 0 1px;
+}
+
+/* The page leaves the docked window its room, and what floats at the right edge beside it. */
+html[data-talk-docked] .shell-body {
+  margin-right: 330px;
+}
+
+html[data-talk-docked] .tray {
+  right: calc(16px + 330px);
+}
+
+/* Where the window was before it was picked up. */
+.tw-ghost {
+  position: fixed;
+  z-index: 24;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-panel);
+  pointer-events: none;
+}
+
+.tw-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* The head of a floating window is the part that it is moved by. */
+.tw-head.is-grip {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.tw-head.is-grip:active {
+  cursor: grabbing;
+}
+
+.tw-who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.3;
+  text-align: left;
+}
+
+button.tw-who {
+  cursor: pointer;
+}
+
+button.tw-who:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tw-who b {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tw-who span {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The two drawings of the layout button, which the icon set does not have: a window with a side panel, and a window floating over another. */
+.tw-glyph {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  width: 16px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+
+.tw-glyph.is-dock::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 4px;
+  bottom: 0;
+  border-left: 1.5px solid currentColor;
+}
+
+.tw-glyph.is-float::after {
+  content: '';
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  box-sizing: border-box;
+  width: 9px;
+  height: 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  background: var(--panel);
+}
+
+/* The conversation, or the choice of one: it scrolls by itself, and the box to write stays at its foot. */
+.tw-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tw-body .talk-chat {
+  flex: 1;
+  max-width: none;
+  padding-top: 12px;
+}
+
+.tw-body .talk-dock {
+  bottom: 0;
+  margin: 0 -14px;
+  padding: 0.75rem 14px 0.75rem;
+  background: var(--panel);
+}
+
+.tw-body .talk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-top: 0.5rem;
+  background: var(--panel);
+}
+
+.tw-body .talk-link {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+/* A row of the choice is a button here (the list's rows are links on the talk page). */
+button.talk-link {
+  width: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The tab: the minimized window, and what is left after it was closed. */
+.tw-pill {
+  position: fixed;
+  right: 16px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.tw-pill:hover {
+  background: var(--hover);
+}
+
+.tw-pill:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tw-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-control);
+  background: var(--seal);
+  color: var(--on-seal);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* On a phone: a sheet from below, a little short of the bar of the entries, over a veil. */
+.tw-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.tw-sheet {
+  position: fixed;
+  right: 0;
+  bottom: var(--tabbar-h);
+  left: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  height: 76dvh;
+  max-height: calc(100dvh - var(--tabbar-h));
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-bottom: none;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.tw-handle {
+  flex: none;
+  align-self: center;
+  width: 36px;
+  height: 4px;
+  margin: 8px 0 0;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+@media (max-width: 719px) {
+  .tw-pill {
+    right: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tw-sheet {
+    animation: tw-rise 0.18s ease-out;
+  }
+}
+
+@keyframes tw-rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}

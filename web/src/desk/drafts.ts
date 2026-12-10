@@ -60,10 +60,27 @@ const parsed = (raw: string): unknown => {
   }
 }
 
-/** Whether the drafts were stored: false when the write failed, and the drafts then stay in memory only (a reload loses them). */
-export function saveDrafts(drafts: Drafts): boolean {
+const isSameDraft = (one: Draft | undefined, other: Draft | undefined): boolean => one === other || (one !== undefined && other !== undefined && one.text === other.text && one.choice === other.choice)
+
+/**
+ * What the store holds after the drafts changed from `before` to `after`: the stored drafts with only those changes made to them. Two fields of one tab (a request's and the talk
+ * window's) each hold their own copy of the drafts, and one that writes its whole copy would put back what the other had already changed.
+ */
+function changedOver(stored: Drafts, before: Drafts, after: Drafts): Drafts {
+  const kept = new Map(stored)
+  for (const key of before.keys()) if (!after.has(key)) kept.delete(key)
+  for (const [key, draft] of after) if (!isSameDraft(before.get(key), draft)) kept.set(key, draft)
+  return kept
+}
+
+/**
+ * Whether the drafts were stored: false when the write failed, and the drafts then stay in memory only (a reload loses them). Given the drafts as they were before this change, only what
+ * changed is written over what is stored; without them, the drafts are written as they are.
+ */
+export function saveDrafts(drafts: Drafts, before?: Drafts): boolean {
   try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...drafts]))
+    const kept = before === undefined ? drafts : changedOver(readStoredDrafts().drafts, before, drafts)
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...kept]))
     return true
   } catch {
     return false
