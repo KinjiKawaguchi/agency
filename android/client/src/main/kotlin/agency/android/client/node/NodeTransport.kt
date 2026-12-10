@@ -14,8 +14,8 @@ internal fun interface NodeTransport {
     fun exchange(path: String, headers: Map<String, String>, body: String?): NodeResponse
 
     /**
-     * A request with a method of its own. PUT and DELETE are sent for the plugin paths only (`isPluginWritePath`), a DELETE with no body and a PUT with one; a transport that does not
-     * send them refuses before anything is sent.
+     * A request with a method of its own. A write (POST, PUT, DELETE) goes only to a method and a path that `WRITE_ROUTES` names, a PUT and a POST with a body and a DELETE with none; a
+     * transport that does not send PUT and DELETE refuses before anything is sent.
      */
     fun send(method: HttpMethod, path: String, headers: Map<String, String>, body: String?): NodeResponse = when (method) {
         HttpMethod.GET, HttpMethod.POST -> exchange(path, headers, body)
@@ -23,17 +23,14 @@ internal fun interface NodeTransport {
     }
 }
 
-/** Blocking I/O for the app's I/O dispatcher. Redirects are refused. */
+/** Blocking I/O for the app's I/O dispatcher. Redirects are refused, and a write is sent only to a method and a path of `WRITE_ROUTES`. */
 internal class HttpNodeTransport(private val address: NodeAddress) : NodeTransport {
     override fun exchange(path: String, headers: Map<String, String>, body: String?): NodeResponse =
         send(if (body == null) HttpMethod.GET else HttpMethod.POST, path, headers, body)
 
     override fun send(method: HttpMethod, path: String, headers: Map<String, String>, body: String?): NodeResponse {
-        // Checked before a connection is opened: nothing of a PUT or a DELETE is sent for a path that is not a plugin's, and the origin is never the path's to name.
-        if (method == HttpMethod.PUT || method == HttpMethod.DELETE) {
-            requireNode(isPluginWritePath(path) && (method == HttpMethod.PUT) == (body != null), Failure.INVALID_INPUT)
-        }
-        requireNode(path.startsWith("/") && !path.startsWith("//"), Failure.INVALID_INPUT)
+        // Checked before a connection is opened: nothing of a write is sent unless its method and path are a line of `WRITE_ROUTES`, and the origin is never the path's to name.
+        requireSendable(method, path, body)
         val connection = URL(address.origin + path).openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false

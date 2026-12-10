@@ -24,7 +24,7 @@ private fun messageRoute(document: String): MessageRoute {
     pathId(signed.string("signer"))
     val body = signed["body"] as? JsonObject ?: throw NodeFailure(Failure.INVALID_INPUT)
     requireNode("kind" !in body, Failure.INVALID_INPUT)
-    requireNode(body.string("to").matches(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,119}")), Failure.INVALID_INPUT)
+    requireNode(body.string("to").matches(Regex(TALK_WITH_PATTERN)), Failure.INVALID_INPUT)
     return MessageRoute(pathId(body.string("org")), pathId(body.string("team")), pathId(body.string("account")))
 }
 
