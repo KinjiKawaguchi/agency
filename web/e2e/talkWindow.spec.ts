@@ -23,7 +23,9 @@ async function withLongThread(page: Page): Promise<void> {
 }
 
 /** What the window was left as, before the page loads. */
-const keptAs = (page: Page, state: object): Promise<void> => page.addInitScript(([key, value]) => window.localStorage.setItem(key as string, value as string), [KEY, JSON.stringify(state)])
+async function keptAs(page: Page, state: object): Promise<void> {
+  await page.addInitScript(([key, value]) => window.localStorage.setItem(key as string, value as string), [KEY, JSON.stringify(state)])
+}
 
 async function start(page: Page, request: Parameters<typeof resetNode>[0], size: { width: number; height: number }, state: object, theme = 'light'): Promise<void> {
   await resetNode(request, { conversations: true, conversationUnread: true, unreadCounts: { lead: 3, 'swe-1': 2 } })
