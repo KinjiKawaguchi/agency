@@ -47,9 +47,6 @@ private fun JsonObject.keys(): List<PluginKey>? {
     }
 }
 
-/** An org's or a unit's id as the node writes it, the form of a path part: it is drawn in place of a name, so it is not a text someone wrote. */
-private fun JsonObject.id(key: String): String = text(key).also { requireNode(it.matches(Regex("[a-z0-9][a-z0-9-]{0,39}"))) }
-
 private fun JsonElement.obj() = this as? JsonObject ?: throw NodeFailure(Failure.INVALID_RESPONSE)
 private fun JsonObject.list(key: String) = this[key] as? JsonArray ?: throw NodeFailure(Failure.INVALID_RESPONSE)
 private fun JsonObject.text(key: String): String {

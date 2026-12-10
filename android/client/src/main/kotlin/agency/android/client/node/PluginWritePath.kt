@@ -1,7 +1,6 @@
 package agency.android.client.node
 
-private const val ID = "[a-z0-9][a-z0-9-]{0,39}"
-private val PLUGIN_WRITE_PATH = Regex("/api/orgs/$ID/units/$ID/plugins/$ID")
+private val PLUGIN_WRITE_PATH = Regex("/api/orgs/$ID_PATTERN/units/$ID_PATTERN/plugins/$ID_PATTERN")
 
 /** The one path a plugin is attached to a unit and detached from it on, built from three ids that are checked as path parts. */
 internal fun pluginWritePath(org: String, unit: String, plugin: String): String = "/api/orgs/${pathId(org)}/units/${pathId(unit)}/plugins/${pathId(plugin)}"
