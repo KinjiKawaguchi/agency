@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.15.0](https://github.com/KinjiKawaguchi/agency/compare/v0.14.1...v0.15.0) (2026-12-10)
+
+
+### Features
+
+* **web:** a talk window that stays on every page ([#4017](https://github.com/KinjiKawaguchi/agency/issues/4017)) ([d326d6b](https://github.com/KinjiKawaguchi/agency/commit/d326d6ba1d0002087bba870b4a42385fcebfdfc9))
+* **web:** keep the org choice for each screen, not for all of them ([#3998](https://github.com/KinjiKawaguchi/agency/issues/3998)) ([a611251](https://github.com/KinjiKawaguchi/agency/commit/a611251321ac345074fb0c875e51b53e3937cb8b))
+* **web:** the org screen draws one tree for each org under its name ([#4002](https://github.com/KinjiKawaguchi/agency/issues/4002)) ([2a28b3b](https://github.com/KinjiKawaguchi/agency/commit/2a28b3bbeaa862f5ca9d413498aad536aea34ef6))
+* **web:** the Talk entry carries the count of new replies ([#4018](https://github.com/KinjiKawaguchi/agency/issues/4018)) ([9993b12](https://github.com/KinjiKawaguchi/agency/commit/9993b12e95e1f22e4b0f8208b9f38b4b15e20d5a)), closes [#4013](https://github.com/KinjiKawaguchi/agency/issues/4013)
+
+
+### Bug fixes
+
+* **android:** keep a history version's unit and agent, pin its signer ([#3982](https://github.com/KinjiKawaguchi/agency/issues/3982)) ([5f2c3de](https://github.com/KinjiKawaguchi/agency/commit/5f2c3de48bcee3f64940c132e1642bca312d5144))
+* **core:** a name that both lists give is said in neither ([#3960](https://github.com/KinjiKawaguchi/agency/issues/3960)) ([c7da772](https://github.com/KinjiKawaguchi/agency/commit/c7da772704575b3668c3ff17872bdbfaaa1fff91))
+* **core:** a participant is one party, and a person's name is no agent's label ([#3952](https://github.com/KinjiKawaguchi/agency/issues/3952)) ([45a70d9](https://github.com/KinjiKawaguchi/agency/commit/45a70d9410b57fa8bc20bcba9635be326945dc31))
+* **node:** a replica its node no longer serves offers nothing to answer ([#4006](https://github.com/KinjiKawaguchi/agency/issues/4006)) ([9e862c3](https://github.com/KinjiKawaguchi/agency/commit/9e862c3ddedb30d53eda5ba7e0125b1507424700))
+
 ## [0.14.1](https://github.com/KinjiKawaguchi/agency/compare/v0.14.0...v0.14.1) (2026-12-09)
 
 
