@@ -13,10 +13,14 @@ use crate::provider::RawKey;
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
 
-/// Why the node gave no answer: it could not be reached, it refused, or anything else.
+/// Why the node gave no answer: it could not be reached, the sign-in is gone, the node refused, an org of the account has
+/// removed a device with this key (a removed device's key is never added again, so the app makes a new key), or anything
+/// else.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NodeFailure {
     Unreachable,
+    SignInGone,
+    KeyRevoked,
     Refused,
     Other,
 }
