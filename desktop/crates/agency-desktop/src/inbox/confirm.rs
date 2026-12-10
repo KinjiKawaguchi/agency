@@ -22,6 +22,16 @@ pub enum Signing {
     /// No key provider that is qualified to sign is on this machine, so the app shows no button that cannot work
     /// and says why (`docs/desktop-signing.md`).
     Unavailable,
+    /// A key the app may sign with, and the app is not yet a device of the account: the box says so and offers the page
+    /// where it asks to be added (#2138).
+    #[cfg_attr(
+        not(any(test, feature = "capture-fixtures")),
+        expect(
+            dead_code,
+            reason = "made once the app has a key it may sign with (#2138)"
+        )
+    )]
+    NotAdded,
     /// A key that signs and a way to deliver what it signed; the platform's key provider (#2138) gives the first,
     /// and until it exists only tests have one.
     #[cfg_attr(

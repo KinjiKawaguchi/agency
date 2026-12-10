@@ -4,6 +4,7 @@
 //! reason stands in their place.
 use super::InboxView;
 use super::confirm::Signing;
+use crate::pair::AddThisApp;
 use agency_proto::EnvelopeId;
 use desktop_components::Prose;
 use desktop_decide::{Deciding, Draft, SendKind, Stage};
@@ -115,6 +116,7 @@ impl InboxView {
             .children(self.notice_line(deciding, cx))
             .child(match &self.signing {
                 Signing::Unavailable => self.cannot_sign(cx),
+                Signing::NotAdded => self.not_added(cx),
                 Signing::Ready(_) => self.buttons(detail, draft, is_held, cx),
             })
     }
@@ -307,6 +309,28 @@ impl InboxView {
                 .text_color(cx.theme().danger)
                 .child(Prose::new(words)),
         )
+    }
+
+    /// The key is there and the app is not added: what to do, with the button that opens the page for it.
+    fn not_added(&self, cx: &mut Context<Self>) -> Div {
+        div()
+            .debug_selector(|| "decide-not-added".into())
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap_2()
+            .p_3()
+            .rounded_md()
+            .bg(cx.theme().muted)
+            .whitespace_normal()
+            .child(Prose::new(self.words.pairing_entry_decide()))
+            .child(
+                Button::new("decide-add")
+                    .debug_selector(|| "decide-add".into())
+                    .primary()
+                    .label(self.words.pairing_ask())
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(AddThisApp))),
+            )
     }
 
     fn cannot_sign(&self, cx: &Context<Self>) -> Div {

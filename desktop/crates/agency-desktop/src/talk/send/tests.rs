@@ -4,6 +4,7 @@
 use super::lines::{custody_line, draft_line, failure_line};
 use super::{ComposerView, Drafts, Parts, PostMessage, Sent, Sources, TalkReady, TalkSigning};
 use crate::inbox::SignInGone;
+use crate::pair::AddThisApp;
 use agency_proto::{
     Id, Kind, Message, PublicKey, Signed, conversation_answers::SignedMessageInput,
 };
@@ -413,6 +414,36 @@ fn without_a_key_that_can_sign_there_is_no_send_and_the_box_says_why(cx: &mut Te
     assert!(box_.is_drawn("composer-no-key"));
     assert!(!box_.is_drawn("composer-send"));
     assert_eq!(box_.asked(), 0);
+    assert!(box_.posted().is_empty());
+}
+
+#[gpui::test]
+fn a_key_that_is_not_added_says_to_add_this_app_keeps_the_words_and_the_button_asks_for_the_page(
+    cx: &mut TestAppContext,
+) {
+    let mut box_ = rig(cx, vec![QUEUED], false, None);
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    box_.view.update(box_.visual, |view, cx| {
+        view.signing = TalkSigning::NotAdded;
+        cx.notify();
+    });
+    let view = box_.view.clone();
+    box_.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, _: &AddThisApp, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+        })
+        .detach();
+    });
+    box_.write("hello");
+    assert!(box_.is_drawn("composer-not-added"));
+    assert!(box_.is_drawn("composer-add"));
+    assert!(!box_.is_drawn("composer-send"));
+    assert!(!box_.is_drawn("composer-no-key"));
+    assert_eq!(box_.field(), "hello", "what was written is kept");
+    box_.click("composer-add");
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    assert_eq!(box_.asked(), 0, "nothing is signed");
     assert!(box_.posted().is_empty());
 }
 
