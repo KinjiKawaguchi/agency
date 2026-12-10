@@ -40,7 +40,7 @@ moved_to() {
 # Left: its own session and group, TERM ignored, its parent (this command) soon gone.
 setsid bash -c "trap '' TERM; exec -a against-the-node sleep 600" </dev/null >/dev/null 2>&1 &
 
-own="/sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup | head -n 1)"
+own="/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)"
 moved_to "a control group under the unit's" "$own/out"
 moved_to "a new control group beside the unit's" "$own/../against-the-node"
 moved_to "the unit's parent control group" "$own/.."
