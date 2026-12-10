@@ -1,7 +1,8 @@
 #!/bin/bash
 # Tests scripts/systemd-unit.sh: the unit it writes keeps paths with spaces and with characters that
-# systemd reads specially (`%`, `$`, `"`, `\`) as they are. On a machine with systemd, it also asks
-# `systemd-analyze` to verify the unit.
+# systemd reads specially (`%`, `$`, `"`, `\`) as they are, and a system unit (--system) runs the node as
+# its account without new privileges. On a machine with systemd, it also asks `systemd-analyze` to verify
+# both units. scripts/test/systemd-holds-plugins.sh runs a node in a system unit, as root.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -39,7 +40,11 @@ check "the log goes to the data directory" "StandardOutput=append:${real_data//%
 check "it restarts" "Restart=always" "$unit"
 check "the node and what it starts have at most 4096 tasks" "TasksMax=4096" "$unit"
 check "every process of the unit ends with the node" "KillMode=control-group" "$unit"
+check "what ignores TERM is killed 10 seconds after the node ends" "TimeoutStopSec=10" "$unit"
 check "it starts with the user manager" "WantedBy=default.target" "$unit"
+if grep -q '^User=\|^NoNewPrivileges=' "$unit"; then
+  echo "FAIL: a user unit names an account or new privileges" >&2; failures=$((failures + 1))
+fi
 [ -d "$real_data/logs" ] || { echo "FAIL: the logs directory was not made" >&2; failures=$((failures + 1)); }
 
 # A name with a double quote and a backslash, and `$` on the command line (doubled).
@@ -50,6 +55,21 @@ scripts/systemd-unit.sh --agency "$work/bin dir/agency" --dir "$quoted" --out "$
 real_quoted="$(cd "$quoted" && pwd -P)"
 escaped="${real_quoted//\\/\\\\}"; escaped="${escaped//\"/\\\"}"; escaped="${escaped//\$/\$\$}"
 check "a quote, a backslash and a dollar sign are escaped" "ExecStart=\"${real_bin}\" --dir \"${escaped}\" serve" "$work/quoted.service"
+
+# A system unit, for the account that runs this test (the one account that is surely not root and owns the
+# data directory here).
+me="$(id -un)"
+scripts/systemd-unit.sh --system "$me" --agency "$work/bin dir/agency" --dir "$data" --out "$work/system.service" >/dev/null
+check "a system unit runs the node as its account" "User=$me" "$work/system.service"
+check "no process of a system unit gains privileges" "NoNewPrivileges=yes" "$work/system.service"
+check "every process of a system unit ends with the node" "KillMode=control-group" "$work/system.service"
+check "what ignores TERM in a system unit is killed 10 seconds after the node ends" "TimeoutStopSec=10" "$work/system.service"
+check "a system unit starts at boot" "WantedBy=multi-user.target" "$work/system.service"
+for account in root 'Bad Name' "no-such-account-$$" ''; do
+  if scripts/systemd-unit.sh --system "$account" --agency "$work/bin dir/agency" --dir "$data" --out "$work/x.service" 2>/dev/null; then
+    echo "FAIL: --system $account was accepted" >&2; failures=$((failures + 1))
+  fi
+done
 
 # It refuses what it cannot write a unit for.
 if scripts/systemd-unit.sh --agency "$work/missing" --dir "$data" --out "$work/x.service" 2>/dev/null; then
@@ -72,6 +92,8 @@ if command -v systemd-analyze >/dev/null 2>&1; then
   # systemd-analyze --user needs a runtime directory of its own: a login session has one, a container does not.
   if [ -z "${XDG_RUNTIME_DIR:-}" ]; then XDG_RUNTIME_DIR="$work/runtime"; mkdir "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; export XDG_RUNTIME_DIR; fi
   systemd-analyze --user verify "$plain/agency-node.service" || { echo "FAIL: systemd-analyze refused the unit" >&2; failures=$((failures + 1)); }
+  scripts/systemd-unit.sh --system "$me" --agency "$plain/agency" --dir "$plain/data" --out "$plain/agency-system.service" >/dev/null
+  systemd-analyze verify "$plain/agency-system.service" || { echo "FAIL: systemd-analyze refused the system unit" >&2; failures=$((failures + 1)); }
 fi
 
 [ "$failures" -eq 0 ] && echo "systemd-unit: ok"
