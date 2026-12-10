@@ -20,14 +20,28 @@ fn two_pairs() -> KeyBook {
     let first = KeyRecord::loaded(alice.reference(), key(1), true);
     let book = KeyBook::default().with_new(alice.clone(), first).unwrap();
     let book = book
-        .replace(&alice, &key(1), KeyRecord::loaded(alice.reference_at(1), key(2), true), 1)
+        .replace(
+            &alice,
+            &key(1),
+            KeyRecord::loaded(alice.reference_at(1), key(2), true),
+            1,
+        )
         .unwrap();
     let book = book
-        .replace(&alice, &key(2), KeyRecord::loaded(alice.reference_at(2), key(3), true), 2)
+        .replace(
+            &alice,
+            &key(2),
+            KeyRecord::loaded(alice.reference_at(2), key(3), true),
+            2,
+        )
         .unwrap();
     let book = book.without_retired(&alice, &key(1));
     let bob = scope("bob");
-    book.with_new(bob.clone(), KeyRecord::loaded(bob.reference(), key(9), true)).unwrap()
+    book.with_new(
+        bob.clone(),
+        KeyRecord::loaded(bob.reference(), key(9), true),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -41,7 +55,11 @@ fn a_book_is_written_as_data_and_read_back_whole() {
     assert_eq!(alice.current.as_ref().unwrap().generation, 2);
     assert_eq!(alice.retired.len(), 1, "the forgotten key is not kept");
     assert_eq!(alice.retired[0].generation, 1);
-    assert_eq!(book.generation(&scope("alice")), 2, "the mark survives the forget");
+    assert_eq!(
+        book.generation(&scope("alice")),
+        2,
+        "the mark survives the forget"
+    );
     let restored = KeyBook::restore(&data).unwrap();
     assert_eq!(restored.generation(&scope("alice")), 2);
     assert_eq!(restored.find(&scope("alice")).unwrap().generation(), 2);
@@ -69,7 +87,10 @@ fn a_file_that_points_a_pair_at_another_pairs_key_is_not_a_book() {
     let mut data = pairs();
     let bobs = current_of(&mut data, "bob").reference.clone();
     current_of(&mut data, "alice").reference = bobs;
-    assert!(matches!(KeyBook::restore(&data), Err(NotABook::Reference(_))));
+    assert!(matches!(
+        KeyBook::restore(&data),
+        Err(NotABook::Reference(_))
+    ));
     // Both swapped.
     let mut data = pairs();
     let (a, b) = (
@@ -78,21 +99,30 @@ fn a_file_that_points_a_pair_at_another_pairs_key_is_not_a_book() {
     );
     current_of(&mut data, "alice").reference = b;
     current_of(&mut data, "bob").reference = a;
-    assert!(matches!(KeyBook::restore(&data), Err(NotABook::Reference(_))));
+    assert!(matches!(
+        KeyBook::restore(&data),
+        Err(NotABook::Reference(_))
+    ));
 }
 
 #[test]
 fn a_name_of_another_generation_or_above_the_mark_is_not_a_book() {
     let mut data = pairs();
     current_of(&mut data, "alice").generation = 1;
-    assert!(matches!(KeyBook::restore(&data), Err(NotABook::Reference(_))), "the name is generation 2's");
+    assert!(
+        matches!(KeyBook::restore(&data), Err(NotABook::Reference(_))),
+        "the name is generation 2's"
+    );
     let mut data = pairs();
     let alice = scope("alice");
     let high = alice.reference_at(7);
     let key = current_of(&mut data, "alice");
     key.generation = 7;
     key.reference = high;
-    assert!(matches!(KeyBook::restore(&data), Err(NotABook::Reference(_))), "above the mark");
+    assert!(
+        matches!(KeyBook::restore(&data), Err(NotABook::Reference(_))),
+        "above the mark"
+    );
 }
 
 #[test]
@@ -100,13 +130,19 @@ fn generations_must_be_distinct_in_order_and_the_current_key_the_highest() {
     let mut data = pairs();
     // The retired key claims the current key's generation.
     let alice = scope("alice");
-    let pair = data.iter_mut().find(|pair| pair.account == "alice").unwrap();
+    let pair = data
+        .iter_mut()
+        .find(|pair| pair.account == "alice")
+        .unwrap();
     pair.retired[0].generation = 2;
     pair.retired[0].reference = alice.reference_at(2);
     assert_eq!(KeyBook::restore(&data), Err(NotABook::Generations));
     // A current key below the mark.
     let mut data = pairs();
-    let pair = data.iter_mut().find(|pair| pair.account == "alice").unwrap();
+    let pair = data
+        .iter_mut()
+        .find(|pair| pair.account == "alice")
+        .unwrap();
     pair.mark = 3;
     assert_eq!(KeyBook::restore(&data), Err(NotABook::Generations));
 }
