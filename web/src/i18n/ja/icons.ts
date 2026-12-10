@@ -33,6 +33,10 @@ export const icons: Messages['icons'] = {
     plug: 'プラグイン',
     key: 'エージェントの鍵',
     'key-revoked': 'エージェントの鍵（取り消し済み）',
+    dock: '横に固定',
+    float: '浮かせる',
+    minimize: '小さくする',
+    up: '上へ',
   },
   states: { working: '作業中', idle: '待機中', away: '起動していません' },
 }

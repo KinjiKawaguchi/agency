@@ -3,9 +3,6 @@ import type { Messages } from '../en'
 
 export const talkWindow: Messages['talkWindow'] = {
   name: '会話',
-  dock: '横に固定',
-  float: '浮かせる',
-  minimize: '小さくする',
   close: '閉じる',
   choose: '会話を選ぶ',
 }
