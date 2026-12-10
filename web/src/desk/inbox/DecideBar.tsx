@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import { useI18n } from '../../i18n'
+import { useReserveBottom } from '../../shared/reservedBottom'
 import type { Draft } from '../drafts'
 import type { DeskItem } from '../items'
 import { actionsOf } from './DecideBox'
@@ -24,8 +26,11 @@ export function DecideBar({ item, draft, onSend, onOpen, isHeld = false }: Decid
   const actions = actionsOf(item, draft)
   const chosen = item.request.options.find((option) => option.key === draft.choice)
   const verb = actions.primary === 'reply' ? box.reply : box.decide
+  // What floats over the page (the talk window) keeps above this bar, and says so by its height.
+  const bar = useRef<HTMLDivElement>(null)
+  useReserveBottom(bar)
   return (
-    <div className="inbox-bar" role="group" aria-label={text.bar.label}>
+    <div className="inbox-bar" ref={bar} role="group" aria-label={text.bar.label}>
       {actions.isPrimaryReady ? (
         <>
           <button type="button" className="btn primary" disabled={isHeld} onClick={() => onSend(false)}>
