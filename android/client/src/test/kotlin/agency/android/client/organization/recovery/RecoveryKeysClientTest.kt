@@ -86,6 +86,25 @@ class RecoveryKeysClientTest {
         assertEquals(RecoveryKeysRead.Failed(Failure.TRANSPORT), f.client.read())
     }
 
+    @Test fun theStatusRangesAreExactAtTheirEdges() {
+        val answer = body(org("acme", key = """{"isSet":true}"""))
+        for (status in listOf(200, 204, 299)) assertTrue("$status", Fixture(status = status, answer = answer).client.read() is RecoveryKeysRead.Ready)
+        for (status in listOf(300, 301, 399, 401)) assertEquals("$status", RecoveryKeysRead.Failed(Failure.NOT_ADMITTED), Fixture(status = status, answer = answer).client.read())
+        for (status in listOf(100, 199, 400, 402, 403, 404, 499, 500, 599)) {
+            assertEquals("$status", RecoveryKeysRead.Failed(Failure.REJECTED), Fixture(status = status, answer = answer).client.read())
+        }
+    }
+
+    @Test fun anAdapterThatDoesNotSayHasNoReader() {
+        val orgs = object : agency.android.client.organization.Organizations {
+            override val account = "owner"
+            override val isGuest = false
+            override val organizations = emptyList<agency.android.client.organization.OrganizationRef>()
+            override fun chart(org: String) = agency.android.client.organization.ChartRead.Unsupported
+        }
+        assertNull(orgs.recoveryKeys)
+    }
+
     @Test fun theReaderIsThereForEveryAdmittedSessionAndAsksTheNodeEachTimeItIsRead() {
         val asked = mutableListOf<String>()
         val source = OrganizationClient(emptySet(), viewer) { path -> asked += path; NodeResponse(200, body(org("acme", key = """{"isSet":false}"""))) }.recoveryKeys!!
