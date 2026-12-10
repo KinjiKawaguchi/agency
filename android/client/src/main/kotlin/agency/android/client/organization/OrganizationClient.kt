@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicReference
 class OrganizationClient internal constructor(capabilities: Set<String>, viewer: Me, write: WriteChannel? = null,
     private val get: (String) -> NodeResponse) : Organizations {
     override val unitPage = UnitPageReads(
-        states = agency.android.client.organization.state.UnitStateClient(capabilities, viewer, get),
+        states = agency.android.client.organization.state.UnitStateClient(capabilities, viewer, get = get),
         tasks = agency.android.client.organization.tasks.UnitTasksClient(capabilities, viewer, get),
         plugins = agency.android.client.organization.plugins.UnitPluginsClient(viewer, get),
         pluginSpecs = agency.android.client.organization.plugins.UnitPluginSpecsClient(viewer, get),

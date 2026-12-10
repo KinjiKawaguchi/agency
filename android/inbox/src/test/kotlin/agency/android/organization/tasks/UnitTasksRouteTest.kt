@@ -1,5 +1,6 @@
 package agency.android.organization.tasks
 
+import agency.android.organization.teamViewOf
 import agency.android.client.organization.UnitPageReads
 import agency.android.client.organization.state.*
 import agency.android.client.organization.tasks.*
@@ -86,9 +87,7 @@ class UnitTasksRouteTest {
     private fun readyAnswer(title: String) = TasksRead.Ready(emptyAnswer().copy(teams = listOf(
         TeamTasks("app", emptyList(), listOf(item("1").copy(title = title))))))
     private val states = object : UnitStates {
-        override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
-        override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
-        override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
+        override fun view(org: String, team: String) = teamViewOf(agents = { UnitRead.Ready(emptyList()) })
         override fun activity(org: String, team: String, since: String) = UnitRead.Unavailable
     }
 }
