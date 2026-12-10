@@ -163,6 +163,12 @@ pub fn open_device_key<S: KeyStore>(
     })
 }
 
+/// The record of a key the app made now: the one place a record that says the app generated the key in the provider is built,
+/// for the first key and for a replacement alike.
+fn new_record(reference: &str, public: &PublicKey) -> KeyRecord {
+    KeyRecord::created(reference, public.clone())
+}
+
 /// A new key for `scope`, which has none kept, and the book that keeps it. The record says the app generated the key
 /// in the provider. A key whose facts are refused is deleted and not kept.
 pub fn make_device_key<S: KeyStore>(
@@ -187,7 +193,7 @@ pub fn make_device_key<S: KeyStore>(
             return Err(Unavailable::Refused(refusal));
         }
     };
-    let record = KeyRecord::created(reference.clone(), held.public.clone());
+    let record = new_record(&reference, &held.public);
     let Ok(kept) = book.with_new(scope.clone(), record) else {
         store.delete(&reference);
         return Err(Unavailable::AlreadyKept);
@@ -286,7 +292,7 @@ pub fn replace_device_key<S: KeyStore, B: BookStore>(
             return Err(NotReplaced::Refused(refusal));
         }
     };
-    let record = KeyRecord::created(reference.as_str(), held.public.clone());
+    let record = new_record(&reference, &held.public);
     let kept = match book.replace(scope, removed, record, generation) {
         Ok(kept) => kept,
         Err(_) => {
