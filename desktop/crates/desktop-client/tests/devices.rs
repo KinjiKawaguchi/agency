@@ -25,10 +25,11 @@ fn asked(status: u16, body: &str) -> desktop_client::Result<RequestAnswer> {
         .post_device_request(BODY)
 }
 
-fn org(name: &str, keys: &[&str]) -> ListedOrg {
+fn org(name: &str, keys: &[&str], labels: &[&str]) -> ListedOrg {
     ListedOrg {
         org: name.to_owned(),
         keys: keys.iter().map(|key| (*key).to_owned()).collect(),
+        labels: labels.iter().map(|label| (*label).to_owned()).collect(),
     }
 }
 
@@ -48,9 +49,10 @@ fn the_devices_are_read_by_org_as_the_keys_the_node_lists() {
         listing(body),
         Ok(DeviceListing {
             orgs: vec![
-                org("acme", &["p256:AAAA", "p256:BBBB"]),
-                org("other", &["p256:CCCC"])
-            ]
+                org("acme", &["p256:AAAA", "p256:BBBB"], &["Phone", "Mac"]),
+                org("other", &["p256:CCCC"], &["Desk"])
+            ],
+            node_command: None,
         }),
         "the requests that wait are not devices"
     );
@@ -69,7 +71,8 @@ fn a_device_with_more_fields_is_read_and_one_with_no_key_is_left_out() {
     assert_eq!(
         read,
         Ok(DeviceListing {
-            orgs: vec![org("acme", &["p256:AAAA"])]
+            orgs: vec![org("acme", &["p256:AAAA"], &[])],
+            node_command: None,
         })
     );
 }
@@ -89,7 +92,10 @@ fn an_answer_that_is_not_a_device_list_is_not_read() {
     }
     assert_eq!(
         listing(r#"{"orgs":[]}"#),
-        Ok(DeviceListing { orgs: vec![] })
+        Ok(DeviceListing {
+            orgs: vec![],
+            node_command: None
+        })
     );
 }
 
@@ -181,4 +187,49 @@ fn the_request_is_posted_as_it_was_given_byte_for_byte() {
     let node = FixtureTransport::new().with(REQUESTS, 200, "{}");
     node.client().post_device_request(BODY).unwrap();
     assert_eq!(node.posts(), vec![(REQUESTS.to_owned(), BODY.to_vec())]);
+}
+
+#[test]
+fn a_label_is_read_as_a_person_may_read_it_and_only_for_a_device_with_a_key() {
+    let body = format!(
+        r#"{{"orgs":[{{"org":"acme","devices":[
+            {{"label":"  Phone  ","publicKey":"p256:AAAA"}},
+            {{"label":"a{}b","publicKey":"p256:BBBB"}},
+            {{"label":"","publicKey":"p256:CCCC"}},
+            {{"label":7,"publicKey":"p256:DDDD"}},
+            {{"publicKey":"p256:EEEE"}},
+            {{"label":"No key"}}
+        ]}}]}}"#,
+        '\u{202e}'
+    );
+    let read = listing(&body).unwrap();
+    assert_eq!(read.orgs.len(), 1);
+    assert_eq!(read.orgs[0].keys.len(), 5);
+    assert_eq!(read.orgs[0].labels, vec!["Phone", "a?b"]);
+}
+
+#[test]
+fn the_nodes_command_is_read_only_when_it_gives_one_and_as_a_person_may_read_it() {
+    for (node, expected) in [
+        (
+            r#""node":{"url":"https://n.example","dataDir":"/d","command":"agency device-add"}"#,
+            Some("agency device-add"),
+        ),
+        (
+            r#""node":{"command":"  /opt/agency --dir /d device-add  "}"#,
+            Some("/opt/agency --dir /d device-add"),
+        ),
+        (r#""node":{"command":""}"#, None),
+        (r#""node":{"command":7}"#, None),
+        (r#""node":{}"#, None),
+        (r#""node":null"#, None),
+    ] {
+        let body = format!(r#"{{"orgs":[],"requests":[],{node}}}"#);
+        assert_eq!(
+            listing(&body).unwrap().node_command.as_deref(),
+            expected,
+            "{node}"
+        );
+    }
+    assert_eq!(listing(r#"{"orgs":[]}"#).unwrap().node_command, None);
 }
