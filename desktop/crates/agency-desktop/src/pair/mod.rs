@@ -30,6 +30,7 @@ use gpui_component::{
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+mod approval;
 #[cfg(test)]
 mod tests;
 
@@ -134,6 +135,8 @@ pub struct PairView {
     backend: Arc<Mutex<Option<Box<dyn Backend>>>>,
     /// A step waits on the node.
     is_working: bool,
+    /// The explanation of how the request gets approved is open, under the code.
+    is_approval_open: bool,
     task: Option<Task<()>>,
     _changes: Subscription,
 }
@@ -165,6 +168,7 @@ impl PairView {
             input,
             backend: Arc::new(Mutex::new(Some(backend))),
             is_working: false,
+            is_approval_open: false,
             task: None,
             _changes: changes,
         }
@@ -190,6 +194,12 @@ impl PairView {
     #[cfg(test)]
     pub(crate) fn screen(&self) -> &Screen {
         &self.screen
+    }
+
+    /// Whether the explanation of how the request gets approved is open.
+    #[cfg(test)]
+    pub(crate) fn is_approval_open(&self) -> bool {
+        self.is_approval_open
     }
 
     fn name(&self, cx: &gpui::App) -> String {
@@ -224,6 +234,7 @@ impl PairView {
     /// A step ended: the screen is what it said, and a request that waits is read again after a while.
     fn stepped(&mut self, screen: Screen, cx: &mut Context<Self>) {
         self.is_working = false;
+        self.is_approval_open = self.is_approval_open && matches!(screen, Screen::Waiting { .. });
         let was_added = matches!(self.screen, Screen::Added { .. });
         self.screen = screen;
         match self.screen {
@@ -235,6 +246,49 @@ impl PairView {
             Screen::Added { .. } | Screen::NotAdded { .. } => self.task = None,
         }
         cx.notify();
+    }
+
+    /// The person pressed the button that opens or closes the explanation.
+    fn press_how(&mut self, cx: &mut Context<Self>) {
+        self.is_approval_open = !self.is_approval_open;
+        cx.notify();
+    }
+
+    /// The explanation, under the code: why the codes are compared, where each org's request is approved, and the command
+    /// that approves on the node's machine, which is drawn as it is.
+    fn approval_block(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let words = self.words;
+        let muted = cx.theme().muted_foreground;
+        let text = approval::approval_text(words, self.screen.approval());
+        div()
+            .debug_selector(|| "pair-approval".into())
+            .max_w(px(560.))
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Prose::new(text.why))
+            .children(text.orgs.into_iter().map(|(org, sentence)| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(div().font_weight(gpui::FontWeight::BOLD).child(org))
+                    .child(Prose::new(sentence))
+            }))
+            .child(
+                div()
+                    .debug_selector(|| "pair-command".into())
+                    .p_2()
+                    .rounded_md()
+                    .bg(cx.theme().muted)
+                    .font_family("monospace")
+                    .child(text.command),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(muted)
+                    .child(Prose::new(text.note)),
+            )
     }
 
     fn wait_and_read(&mut self, cx: &mut Context<Self>) {
@@ -360,7 +414,17 @@ impl Render for PairView {
                         .debug_selector(|| "pair-code".into())
                         .text_2xl()
                         .child(self.screen.code().unwrap_or_default()),
-                ),
+                )
+                .child(
+                    Button::new("pair-how")
+                        .debug_selector(|| "pair-how".into())
+                        .ghost()
+                        .label(words.pairing_how_approved())
+                        .on_click(cx.listener(|this, _, _, cx| this.press_how(cx))),
+                )
+                .when(self.is_approval_open, |fields| {
+                    fields.child(self.approval_block(cx))
+                }),
             Screen::Added { device_id } => div()
                 .debug_selector(|| "pair-id".into())
                 .text_sm()
