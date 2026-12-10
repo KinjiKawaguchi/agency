@@ -15,6 +15,7 @@ desktop-components = { path = "../desktop-components" }
 agency-proto = { path = "../../../crates/agency-proto" }
 desktop-decide = { path = "../desktop-decide" }
 desktop-inbox = { path = "../desktop-inbox" }
+desktop-pairing = { path = "../desktop-pairing" }
 desktop-talk = { path = "../desktop-talk" }
 desktop-words = { path = "../desktop-words" }
 gpui.workspace = true

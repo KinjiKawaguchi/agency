@@ -7,6 +7,7 @@ mod tests;
 use super::send::{ComposerView, Sent};
 use super::status::failure_line;
 use crate::inbox::SignInGone;
+use crate::pair::AddThisApp;
 use desktop_client::{Error, Result, talk::Conversation};
 use desktop_components::{Prose, ReadMessage, skeleton_bar};
 use desktop_inbox::{Failure, SignInScreen};
@@ -56,6 +57,7 @@ pub struct ConversationView {
 
 impl EventEmitter<Back> for ConversationView {}
 impl EventEmitter<SignInGone> for ConversationView {}
+impl EventEmitter<AddThisApp> for ConversationView {}
 
 impl ConversationView {
     /// The conversation with `label`, with its first read started.
@@ -89,6 +91,7 @@ impl ConversationView {
         self._composer_events = vec![
             cx.subscribe(&composer, |this, _, _: &Sent, cx| this.start_reading(cx)),
             cx.subscribe(&composer, |_, _, _: &SignInGone, cx| cx.emit(SignInGone)),
+            cx.subscribe(&composer, |_, _, _: &AddThisApp, cx| cx.emit(AddThisApp)),
         ];
         self.composer = Some(composer);
         self

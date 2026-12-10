@@ -40,6 +40,7 @@ dependencies = [
  "desktop-components",
  "desktop-decide",
  "desktop-inbox",
+ "desktop-pairing",
  "desktop-talk",
  "desktop-words",
  "futures",
