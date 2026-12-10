@@ -23,9 +23,7 @@ class UnitPageBackTest {
     @Test fun androidBackReturnsFromThePageToTheTree() {
         lateinit var back: OnBackPressedDispatcher
         val source = object : UnitStates {
-            override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
-            override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
-            override fun agents(org: String, team: String) = UnitRead.Denied
+            override fun view(org: String, team: String) = UnitRead.Denied
             override fun activity(org: String, team: String, since: String) = UnitRead.Denied
         }
         val tree = Reading.Complete(listOf(OrganizationBranch(OrganizationRef("acme", "Acme"),

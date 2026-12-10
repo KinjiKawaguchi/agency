@@ -6,6 +6,8 @@ import agency.android.client.organization.ChartMemberKind
 import agency.android.client.organization.state.AgentState
 import agency.android.client.organization.state.UnitRead
 import agency.android.client.organization.state.UnitStates
+import agency.android.client.organization.state.agents
+import agency.android.client.organization.state.people
 import agency.android.organization.state.FlowReading
 import agency.android.organization.state.readActivityRound
 import androidx.compose.runtime.*

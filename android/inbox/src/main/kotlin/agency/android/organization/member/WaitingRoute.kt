@@ -3,6 +3,7 @@ package agency.android.organization.member
 import agency.android.client.node.Failure
 import agency.android.client.organization.state.UnitRead
 import agency.android.client.organization.state.UnitStates
+import agency.android.client.organization.state.waiting
 import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
