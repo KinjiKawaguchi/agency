@@ -306,7 +306,7 @@ cases = [
      'each_way_the_request_does_not_go_is_said_and_the_name_is_kept'),
     ('screen-key-removed', 'desktop-pairing:screen.rs', [('NotPaired::Node(NodeFailure::KeyRevoked) => Failure::KeyRemoved,', 'NotPaired::Node(NodeFailure::KeyRevoked) => Failure::NotAsked,')],
      'each_way_the_request_does_not_go_is_said_and_the_name_is_kept'),
-    ('screen-added-unchecked', 'desktop-pairing:screen.rs', [('Ok(checked) if checked.stage() == PairingStage::Added =>', 'Ok(_checked) =>')],
+    ('screen-added-unchecked', 'desktop-pairing:screen.rs', [('Ok(checked) if checked.stage() == PairingStage::Added =>', 'Ok(checked) if true =>')],
      'the_app_is_added_only_when_the_node_lists_its_own_key'),
     ('screen-read-failure', 'desktop-pairing:screen.rs', [('Err(_) => self.clone(),', 'Err(_) => Self::start(""),')],
      'a_list_that_cannot_be_read_leaves_the_screen_as_it_was'),
