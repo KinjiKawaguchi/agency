@@ -1,17 +1,19 @@
 use super::FrameView;
 use crate::inbox::{InboxView, Read, SignInGone};
+use crate::pair::{AddThisApp, Backend, PairView};
 use crate::talk::{ConversationOpener, ConversationRead, TalkRead, TalkView, no_conversation};
 use desktop_client::{
     Error,
     talk::{Agent, Conversation, ConversationList, Custody, TalkWith},
 };
 use desktop_inbox::AccountKey;
+use desktop_pairing::Screen;
 use desktop_talk::Page;
-use desktop_words::Words;
+use desktop_words::{PairingSystem, Words};
 use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 use gpui_component::Root;
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicUsize, Ordering},
 };
 use std::time::Duration;
@@ -39,7 +41,21 @@ fn answer(unread: Vec<Option<u32>>) -> ConversationList {
     }
 }
 
+/// A page backend that asks nothing and reads nothing: the frame only shows the page.
+struct Still;
+
+impl Backend for Still {
+    fn ask(&mut self, screen: &Screen, _: &str) -> Screen {
+        screen.clone()
+    }
+
+    fn read(&mut self, screen: &Screen) -> Screen {
+        screen.clone()
+    }
+}
+
 struct Harness<'a> {
+    inbox: Entity<InboxView>,
     talk: Entity<TalkView>,
     frame: Entity<FrameView>,
     visual: &'a mut VisualTestContext,
@@ -90,6 +106,16 @@ fn open_with(
     result: impl Fn() -> Result<Option<ConversationList>, Error> + Send + Sync + 'static,
     opener: ConversationOpener,
 ) -> Harness<'_> {
+    open_with_page(cx, result, opener, false)
+}
+
+/// The same, with the page where the app asks to be added when `has_page`.
+fn open_with_page(
+    cx: &mut TestAppContext,
+    result: impl Fn() -> Result<Option<ConversationList>, Error> + Send + Sync + 'static,
+    opener: ConversationOpener,
+    has_page: bool,
+) -> Harness<'_> {
     cx.update(gpui_component::init);
     let reads = Arc::new(AtomicUsize::new(0));
     let counted = reads.clone();
@@ -101,6 +127,7 @@ fn open_with(
     let gone = Arc::new(AtomicUsize::new(0));
     let mut shown = None;
     let mut talk_view = None;
+    let mut inbox_view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
         let read: Read = Arc::new(|| Err(Error::Transport));
         let inbox = cx.new(|cx| InboxView::new(account.clone(), read, Words::English, window, cx));
@@ -111,13 +138,26 @@ fn open_with(
             counted.fetch_add(1, Ordering::SeqCst);
         })
         .detach();
-        let frame = cx.new(|cx| FrameView::new(inbox, talk.clone(), Words::English, cx));
+        let add = has_page.then(|| {
+            cx.new(|cx| {
+                PairView::new(
+                    Arc::new(Mutex::new(Still)),
+                    PairingSystem::Windows,
+                    Words::English,
+                    window,
+                    cx,
+                )
+            })
+        });
+        inbox_view = Some(inbox.clone());
+        let frame = cx.new(|cx| FrameView::new(inbox, talk.clone(), add, Words::English, cx));
         shown = Some(frame.clone());
         talk_view = Some(talk);
         Root::new(frame, window, cx)
     });
     visual.run_until_parked();
     Harness {
+        inbox: inbox_view.unwrap(),
         talk: talk_view.unwrap(),
         frame: shown.unwrap(),
         visual,
@@ -324,4 +364,60 @@ fn a_conversation_is_not_read_while_the_person_is_on_another_page_and_is_when_ba
     );
     frame.wait(3);
     assert_eq!(reads.load(Ordering::SeqCst), 4);
+}
+
+impl Harness<'_> {
+    fn is_adding(&mut self) -> bool {
+        self.visual.run_until_parked();
+        self.frame
+            .read_with(self.visual, |frame, _| frame.is_adding())
+    }
+
+    fn ask_for_the_page_from_the_inbox(&mut self) {
+        self.inbox.update(self.visual, |_, cx| cx.emit(AddThisApp));
+        self.visual.run_until_parked();
+    }
+
+    fn ask_for_the_page_from_talk(&mut self) {
+        self.talk.update(self.visual, |_, cx| cx.emit(AddThisApp));
+        self.visual.run_until_parked();
+    }
+}
+
+#[gpui::test]
+fn a_notice_in_the_inbox_opens_the_page_that_adds_the_app_and_going_back_closes_it(
+    cx: &mut TestAppContext,
+) {
+    let mut frame = open_with_page(cx, || Ok(None), no_conversation(), true);
+    assert!(!frame.is_adding());
+    frame.ask_for_the_page_from_the_inbox();
+    assert!(frame.is_adding());
+    assert!(frame.is_drawn("pair"));
+    frame.click("pair-back");
+    assert!(!frame.is_adding());
+    assert_eq!(frame.page(), Page::Inbox);
+}
+
+#[gpui::test]
+fn a_notice_in_talk_opens_it_too_and_a_page_of_the_rail_leaves_it(cx: &mut TestAppContext) {
+    let mut frame = open_with_page(cx, || Ok(Some(answer(vec![None]))), no_conversation(), true);
+    assert!(frame.is_drawn("rail-talk"));
+    frame.ask_for_the_page_from_talk();
+    assert!(frame.is_adding());
+    assert!(frame.is_drawn("pair"));
+    frame.click("rail-talk");
+    assert!(!frame.is_adding());
+    assert_eq!(frame.page(), Page::Talk);
+}
+
+#[gpui::test]
+fn a_frame_without_the_page_ignores_the_ask_and_keeps_the_page_the_person_was_on(
+    cx: &mut TestAppContext,
+) {
+    let mut frame = open_with_page(cx, || Ok(None), no_conversation(), false);
+    frame.ask_for_the_page_from_the_inbox();
+    frame.ask_for_the_page_from_talk();
+    assert!(!frame.is_adding());
+    assert!(!frame.is_drawn("pair"));
+    assert!(frame.is_drawn("inbox-loading"));
 }
