@@ -157,6 +157,7 @@ fn two_writers_make_one_new_key_and_the_one_that_loses_its_key_deletes_it() {
             &scope(),
             &removed(7),
             KeyRecord::loaded(scope().reference_at(1), removed(200), true),
+            1,
         )
         .unwrap();
     let mut books = Books::of(book);
@@ -172,17 +173,40 @@ fn two_writers_make_one_new_key_and_the_one_that_loses_its_key_deletes_it() {
 }
 
 #[test]
-fn a_name_the_provider_already_holds_is_not_overwritten_nor_deleted() {
+fn a_name_the_provider_already_holds_is_left_alone_and_the_next_name_is_used() {
     let (book, store) = kept(7);
     let mut store = store.with_key(&scope().reference_at(1), 9, GOOD_FACTS);
-    let mut books = Books::of(book.clone());
-    let result = replace_device_key(&mut store, &mut books, &scope(), &removed(7));
-    assert!(matches!(result, Err(NotReplaced::NameTaken)));
-    assert_eq!(books.book, book);
+    let mut books = Books::of(book);
+    let key =
+        replace_device_key(&mut store, &mut books, &scope(), &removed(7)).expect("a replacement");
+    assert_eq!(
+        books.book.find(&scope()).unwrap().reference(),
+        scope().reference_at(2)
+    );
+    assert_eq!(books.book.find(&scope()).unwrap().public(), key.public());
     assert!(
         store.keys.contains_key(&scope().reference_at(1)),
         "a key it did not make stays"
     );
+    assert!(
+        !store
+            .calls
+            .iter()
+            .any(|call| matches!(call, Call::Delete(_)))
+    );
+}
+
+#[test]
+fn a_provider_that_holds_every_name_tried_blocks_the_replacement_and_nothing_is_overwritten() {
+    let (book, store) = kept(7);
+    let mut store = store;
+    for generation in 1..=16 {
+        store = store.with_key(&scope().reference_at(generation), 9, GOOD_FACTS);
+    }
+    let mut books = Books::of(book.clone());
+    let result = replace_device_key(&mut store, &mut books, &scope(), &removed(7));
+    assert!(matches!(result, Err(NotReplaced::NameTaken)));
+    assert_eq!(books.book, book);
     assert!(
         !store
             .calls
@@ -347,17 +371,27 @@ fn the_book_replaces_only_the_key_it_names_and_keeps_the_replaced_one_retired_in
     let record =
         |byte: u8| KeyRecord::loaded(scope().reference_at(u32::from(byte)), removed(byte), true);
     assert_eq!(
-        book.replace(&scope(), &removed(8), record(20)),
+        book.replace(&scope(), &removed(8), record(20), 1),
         Err(desktop_decide::NotTheKeyKept),
         "not the key the book names"
     );
     assert_eq!(
-        KeyBook::default().replace(&scope(), &removed(7), record(20)),
+        KeyBook::default().replace(&scope(), &removed(7), record(20), 1),
         Err(desktop_decide::NotTheKeyKept),
         "no key kept"
     );
-    let once = book.replace(&scope(), &removed(7), record(20)).unwrap();
-    let twice = once.replace(&scope(), &removed(20), record(21)).unwrap();
+    assert_eq!(
+        book.replace(&scope(), &removed(7), record(20), 0),
+        Err(desktop_decide::NotTheKeyKept),
+        "a generation the pair has already used"
+    );
+    let once = book.replace(&scope(), &removed(7), record(20), 1).unwrap();
+    assert_eq!(
+        once.replace(&scope(), &removed(20), record(21), 1),
+        Err(desktop_decide::NotTheKeyKept),
+        "the generation of the key that is current is used"
+    );
+    let twice = once.replace(&scope(), &removed(20), record(21), 2).unwrap();
     let kept_in_order: Vec<&PublicKey> = twice
         .retired(&scope())
         .iter()
@@ -370,5 +404,56 @@ fn the_book_replaces_only_the_key_it_names_and_keeps_the_replaced_one_retired_in
         book.generation(&scope()),
         0,
         "the book it was given is untouched"
+    );
+}
+
+/// Property: a pair can be given a new key every time the node removes its key. A forgotten retired key does not make
+/// the name of a later key collide with the current one (AgencyRed's proof for #4143).
+#[test]
+fn a_key_removed_again_after_the_old_one_was_forgotten_is_replaced() {
+    let (book, mut store) = kept(7);
+    let mut books = Books::of(book);
+    let first = replace_device_key(&mut store, &mut books, &scope(), &removed(7)).unwrap();
+    let before = books.book.clone();
+    let forgetting = forget_retired_key(
+        &before,
+        &scope(),
+        &removed(7),
+        &complete(&["acme"], &[1], &[2]),
+        &orgs(&["acme"]),
+    )
+    .unwrap();
+    let after = forgetting.book().clone();
+    books.swap(&before, &after).unwrap();
+    forgetting.finish(&mut store, &after).unwrap();
+    assert_eq!(
+        after.generation(&scope()),
+        1,
+        "forgetting a key does not lower the generation"
+    );
+
+    // The node removes the first replacement too.
+    let second = replace_device_key(&mut store, &mut books, &scope(), first.public());
+    assert!(second.is_ok(), "{:?}", second.as_ref().err());
+    assert_eq!(
+        books.book.find(&scope()).unwrap().reference(),
+        scope().reference_at(2)
+    );
+}
+
+/// Property: a key the provider holds under the next name, which the book does not name (a run that stopped between
+/// making the key and keeping the book), neither blocks every later replacement nor is deleted.
+#[test]
+fn a_key_left_by_a_run_that_stopped_does_not_block_the_replacement_for_good() {
+    let (book, store) = kept(7);
+    let mut store = store.with_key(&scope().reference_at(1), 9, GOOD_FACTS);
+    let mut books = Books::of(book);
+
+    let replaced = replace_device_key(&mut store, &mut books, &scope(), &removed(7));
+
+    assert!(replaced.is_ok(), "{:?}", replaced.as_ref().err());
+    assert!(
+        store.keys.contains_key(&scope().reference_at(1)),
+        "the key it did not name stays"
     );
 }

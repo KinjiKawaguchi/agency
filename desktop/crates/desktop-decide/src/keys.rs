@@ -128,9 +128,12 @@ pub struct KeyBook {
     /// The keys that a new one replaced for a pair, oldest first: kept until the node's evidence says nobody holds them
     /// (`forget_retired_key`), never signed with.
     retired: BTreeMap<KeyScope, Vec<KeyRecord>>,
+    /// The highest generation a key of the pair was named with. It only grows: a retired key that is forgotten does not
+    /// lower it, so the name of a later key never falls on the name of one that was.
+    generations: BTreeMap<KeyScope, u32>,
 }
 
-/// The pair has no key kept, or the key kept is not the one that was to be replaced.
+/// The pair has no key kept, the key kept is not the one that was to be replaced, or the generation is not a new one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotTheKeyKept;
 
@@ -149,6 +152,7 @@ impl KeyBook {
         Ok(Self {
             records,
             retired: self.retired.clone(),
+            generations: self.generations.clone(),
         })
     }
 
@@ -159,6 +163,7 @@ impl KeyBook {
         Self {
             records,
             retired: self.retired.clone(),
+            generations: self.generations.clone(),
         }
     }
 
@@ -167,11 +172,10 @@ impl KeyBook {
         self.records.get(scope)
     }
 
-    /// The generation the pair's current key is: how many keys it has replaced.
+    /// The highest generation a key of the pair was named with (0 for the first key). It never goes down, so a key's name
+    /// is never used twice, and a key that was forgotten does not free its name.
     pub fn generation(&self, scope: &KeyScope) -> u32 {
-        self.retired.get(scope).map_or(0, |retired| {
-            u32::try_from(retired.len()).unwrap_or(u32::MAX)
-        })
+        self.generations.get(scope).copied().unwrap_or(0)
     }
 
     /// The keys that replaced ones are kept for the pair, oldest first.
@@ -179,16 +183,18 @@ impl KeyBook {
         self.retired.get(scope).map_or(&[], Vec::as_slice)
     }
 
-    /// The book with `new` as the pair's key and the key it was, which must be the one with public key `replaced`, kept as
-    /// retired. The one place a pair's key changes: the book never gives a pair a second current key.
+    /// The book with `new` as the pair's key, named with `generation`, and the key it was, which must be the one with public
+    /// key `replaced`, kept as retired. The generation must be one the pair has not used. The one place a pair's key changes:
+    /// the book never gives a pair a second current key.
     pub fn replace(
         &self,
         scope: &KeyScope,
         replaced: &PublicKey,
         new: KeyRecord,
+        generation: u32,
     ) -> Result<Self, NotTheKeyKept> {
         let current = self.find(scope).ok_or(NotTheKeyKept)?;
-        if current.public() != replaced {
+        if current.public() != replaced || generation <= self.generation(scope) {
             return Err(NotTheKeyKept);
         }
         let mut records = self.records.clone();
@@ -198,7 +204,13 @@ impl KeyBook {
             .or_default()
             .push(current.clone());
         records.insert(scope.clone(), new);
-        Ok(Self { records, retired })
+        let mut generations = self.generations.clone();
+        generations.insert(scope.clone(), generation);
+        Ok(Self {
+            records,
+            retired,
+            generations,
+        })
     }
 
     /// The book without the retired key with public key `public` of `scope`.
@@ -210,6 +222,7 @@ impl KeyBook {
         Self {
             records: self.records.clone(),
             retired,
+            generations: self.generations.clone(),
         }
     }
 }

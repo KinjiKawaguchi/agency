@@ -229,7 +229,7 @@ pub enum NotReplaced {
     NotTheRemovedKey,
     /// The new key's facts are refused (the first reason).
     Refused(Refusal),
-    /// The provider has a key under the name the new key would get, and it is not overwritten.
+    /// The provider holds a key under every name tried, and none is overwritten.
     NameTaken,
     /// Another writer changed the book first: one new key is made, and it is theirs.
     Changed,
@@ -237,9 +237,14 @@ pub enum NotReplaced {
     Failed,
 }
 
+/// How many names after the book's own a replacement tries before it gives up: a key the provider holds under each is left as it is.
+const MOST_NAMES_TRIED: u32 = 16;
+
 /// A new key for `scope`, which the node removed the old one of (`removed` is the public key it said was removed), and
 /// the book that keeps it. It happens only here, and only for a pair whose kept key is `removed`:
-/// - the new key is made under a name of its own and qualified as any key is. A qualified key is held in hardware
+/// - the new key is made under a name of its own (the generation after the highest the pair has used, which never goes down;
+///   a key the provider holds under a name the book does not, which a stopped run left, is not touched and the next name
+///   is tried) and qualified as any key is. A qualified key is held in hardware
 ///   (`qualify` refuses any other and `requested_custody` says no other), so the new key is never held lower than the
 ///   old one, which was qualified the same way: there is no comparison of custody to get wrong;
 /// - the book names it only by a swap that succeeds when the book is still the one that was read, so two windows that ask
@@ -257,11 +262,22 @@ pub fn replace_device_key<S: KeyStore, B: BookStore>(
     if current.public() != removed {
         return Err(NotReplaced::NotTheRemovedKey);
     }
-    let reference = scope.reference_at(book.generation(scope) + 1);
-    let held = store.create(&reference).map_err(|failure| match failure {
-        StoreFailure::Exists => NotReplaced::NameTaken,
-        StoreFailure::Missing | StoreFailure::Failed => NotReplaced::Failed,
-    })?;
+    // A name the provider already holds, and the book does not, is a key this run did not make or one a stopped run left: it is
+    // left as it is and the next name is tried, so no such key blocks a replacement for good.
+    let mut made = None;
+    let first = book.generation(scope) + 1;
+    for generation in first..first.saturating_add(MOST_NAMES_TRIED) {
+        let name = scope.reference_at(generation);
+        match store.create(&name) {
+            Ok(held) => {
+                made = Some((held, name, generation));
+                break;
+            }
+            Err(StoreFailure::Exists) => {}
+            Err(StoreFailure::Missing | StoreFailure::Failed) => return Err(NotReplaced::Failed),
+        }
+    }
+    let (held, reference, generation) = made.ok_or(NotReplaced::NameTaken)?;
     let qualified = match qualify(&policy_of(&held.facts, true)) {
         Ok(qualified) => qualified,
         Err(refusal) => {
@@ -271,7 +287,7 @@ pub fn replace_device_key<S: KeyStore, B: BookStore>(
         }
     };
     let record = KeyRecord::created(reference.as_str(), held.public.clone());
-    let kept = match book.replace(scope, removed, record) {
+    let kept = match book.replace(scope, removed, record, generation) {
         Ok(kept) => kept,
         Err(_) => {
             drop(held);
