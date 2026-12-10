@@ -152,6 +152,27 @@ impl Words {
         }
     }
 
+    /// Said in the decide box, instead of its buttons, where the app has a key it may sign with and is not added as a
+    /// device: what to do, and that what the person wrote is kept.
+    pub const fn pairing_entry_decide(self) -> &'static str {
+        match self {
+            Self::English => "Add this app to decide or comment. What you wrote is kept.",
+            Self::Japanese => {
+                "決めたりコメントしたりするには、このアプリを追加してください。書いた内容は残してあります。"
+            }
+        }
+    }
+
+    /// The same in the box that writes to an agent.
+    pub const fn pairing_entry_talk(self) -> &'static str {
+        match self {
+            Self::English => "Add this app to write to an agent. What you wrote is kept.",
+            Self::Japanese => {
+                "エージェントにメッセージを送るには、このアプリを追加してください。書いた内容は残してあります。"
+            }
+        }
+    }
+
     /// The node did not answer: nothing was asked.
     pub const fn pairing_unreachable(self) -> &'static str {
         match self {
@@ -210,6 +231,8 @@ mod tests {
             words.pairing_signed_out().to_owned(),
             words.pairing_refused().to_owned(),
             words.pairing_ask_failed().to_owned(),
+            words.pairing_entry_decide().to_owned(),
+            words.pairing_entry_talk().to_owned(),
             words.pairing_first_name(PairingSystem::Windows).to_owned(),
             words.pairing_first_name(PairingSystem::Linux).to_owned(),
             words.pairing_name_help().to_owned(),
