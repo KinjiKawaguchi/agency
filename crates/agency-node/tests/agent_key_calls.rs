@@ -1,10 +1,13 @@
 //! Calls with an agent key (agency#1167, step 2; docs/protocol.md, "Agent keys"): the holder of a key the node's owner
 //! granted to `backend` of acme/app uses `backend`'s own tools on `/fed/v1/teams/acme/app/agents/backend/…`, and
-//! nothing else. Each failed check gets the answer an unauthenticated federation request gets (404); the rate is 429.
+//! nothing else. Each failed check gets the answer an unauthenticated federation request gets (404); the rate and a key's
+//! share of signatures kept are 429.
 mod common;
 
 use agency_adapters::files::DataDir;
-use agency_core::agent_keys::{self, admit, Call, CallAuth, AHEAD_SECONDS, CALLS_A_MINUTE};
+use agency_core::agent_keys::{
+    self, admit, Call, CallAuth, AHEAD_SECONDS, CALLS_A_MINUTE, SIGNATURES_A_KEY,
+};
 use agency_core::ports::AgentKeyStore;
 use agency_proto::agent_call::AgentCall;
 use agency_proto::clock::{self, Duration};
@@ -612,6 +615,40 @@ async fn a_call_refused_for_the_rate_is_taken_when_sent_again_a_minute_later() {
     );
     let (status, _) = send(&alice, "GET", &target, b"", &signed).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "and taken once then");
+}
+
+#[tokio::test]
+async fn a_key_at_its_share_of_signatures_is_refused_with_a_wait_and_another_keys_calls_go_on() {
+    let (alice, _) = team().await;
+    grant(&alice, 1, "backend");
+    grant(&alice, 2, "frontend");
+    let backend = format!("{BACKEND}/directory");
+    let frontend = "/fed/v1/teams/acme/app/agents/frontend/directory";
+    for minute in 0..SIGNATURES_A_KEY / CALLS_A_MINUTE {
+        for n in 0..CALLS_A_MINUTE {
+            let (status, said) = call(&alice, 1, "GET", &backend, &Value::Null).await;
+            assert_eq!(status, StatusCode::OK, "minute {minute}, call {n}: {said}");
+        }
+        alice.clock.advance(Duration::minutes(1));
+    }
+    // 300 s after the first calls, none of the last minute's: the rate allows the call, the key's share does not.
+    let signed = sign(&alice, &key(1), "GET", &backend, b"");
+    let refused = answer_to(&alice, "GET", &backend, b"", &signed, &[]).await;
+    assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        refused.headers()["retry-after"],
+        "1",
+        "until the first signature the key keeps is more than 300 s old"
+    );
+    let (status, said) = call(&alice, 2, "GET", frontend, &Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "another key: {said}");
+    alice.clock.advance(Duration::seconds(1));
+    let (status, said) = send(&alice, "GET", &backend, b"", &signed).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "sent again after the wait the answer gave: {said}"
+    );
 }
 
 #[tokio::test]

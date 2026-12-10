@@ -9,13 +9,13 @@
 //! 4. the path's org, team and agent are the grant's, and the caller's address is one the grant accepts calls from,
 //!    when it names any (`callers`);
 //! 5. the key made fewer than `CALLS_A_MINUTE` calls in the last minute (429), the signature was not taken before,
-//!    and the record of taken signatures is not full (429). A call refused with 429 is not taken, so it may be sent
-//!    again after the `Retry-After` the answer gives.
+//!    and the key keeps fewer than `SIGNATURES_A_KEY` signatures (429): what other keys keep does not count. A call
+//!    refused with 429 is not taken and not counted, so it may be sent again after the `Retry-After` the answer gives.
 //!
-//! A call that fails any of them but the rate gets the answer an unauthenticated federation request gets (404, `unseen`); the
+//! A call that fails any of them but the rate and the share gets the answer an unauthenticated federation request gets (404, `unseen`); the
 //! node's log names the key by its fingerprint, never the key or the signature. Then the tools check that the agent is
 //! an agent of the team (404).
-use super::calls::{Taken, AHEAD_SECONDS, CALLS_A_MINUTE};
+use super::calls::{Taken, AHEAD_SECONDS, CALLS_A_MINUTE, SIGNATURES_A_KEY};
 use super::{AgentKeyGrant, GrantState};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
@@ -113,7 +113,7 @@ pub fn admit(node: &Node, auth: &CallAuth, call: &Call) -> Result<AgentKeyGrant>
 }
 
 /// What the answer says of a call `AgentCalls::take` did not take: a copy is unseen (404), and a call over the rate or
-/// past a full record is `429` with the seconds to wait in `Retry-After`.
+/// past its key's share is `429` with the seconds to wait in `Retry-After`.
 fn refusal_of(taken: Taken, fingerprint: &str) -> Result<()> {
     let wait =
         |text: String, seconds: u64| Err(Error::new(ErrorKind::TooMany, text).retry_after(seconds));
@@ -126,8 +126,8 @@ fn refusal_of(taken: Taken, fingerprint: &str) -> Result<()> {
             format!("an agent key makes at most {CALLS_A_MINUTE} calls a minute; call again in {seconds} seconds"),
             seconds,
         ),
-        Taken::Full(seconds) => wait(
-            format!("this node holds as many agent calls as it keeps for now; call again in {seconds} seconds"),
+        Taken::PastShare(seconds) => wait(
+            format!("this node keeps at most {SIGNATURES_A_KEY} calls of an agent key at a time; call again in {seconds} seconds"),
             seconds,
         ),
     }
@@ -195,9 +195,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_call_not_taken_for_the_rate_or_a_full_record_is_429_with_its_wait_and_a_copy_is_unseen() {
+    fn a_call_not_taken_for_the_rate_or_the_share_is_429_with_its_wait_and_a_copy_is_unseen() {
         assert!(refusal_of(Taken::Once, "f").is_ok());
-        for (taken, seconds) in [(Taken::TooMany(37), 37), (Taken::Full(291), 291)] {
+        for (taken, seconds) in [(Taken::TooMany(37), 37), (Taken::PastShare(291), 291)] {
             let refused = refusal_of(taken, "f").unwrap_err();
             assert_eq!(
                 (refused.kind, refused.retry_after),
