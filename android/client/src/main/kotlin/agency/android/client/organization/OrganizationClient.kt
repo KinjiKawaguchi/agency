@@ -25,6 +25,9 @@ class OrganizationClient internal constructor(capabilities: Set<String>, viewer:
     /** The owner's read of an org's history, for a node that serves it (the capability `history`). */
     override val history: agency.android.client.organization.history.OrgHistorySource? =
         if ("history" in capabilities) agency.android.client.organization.history.OrgHistoryClient(viewer, get) else null
+    /** The owner's read of whether each org has a recovery key: the node's answer about the viewer, read when it is asked for. */
+    override val recoveryKeys: agency.android.client.organization.recovery.RecoveryKeysSource =
+        agency.android.client.organization.recovery.RecoveryKeysClient(viewer, get)
     override val account = viewer.account.id
     override val isGuest = viewer.isGuest
     override val organizations = viewer.orgs.map { OrganizationRef(pathId(it.id), shownLabel(it.label), it.isRoot) }
