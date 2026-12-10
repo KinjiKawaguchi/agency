@@ -124,6 +124,10 @@ pub struct Added;
 /// The sign-in is gone and the person asked to sign in again.
 pub struct SignInAgain;
 
+/// The person pressed the button that makes a new key, after the node said an org removed the app's key. Only this press
+/// asks for it: the page never makes a key by itself, and the key is the app's to make (`replace_device_key`).
+pub struct MakeNewKey;
+
 pub struct PairView {
     words: Words,
     screen: Screen,
@@ -134,6 +138,10 @@ pub struct PairView {
     is_working: bool,
     /// The explanation of how the request gets approved is open, under the code.
     is_approval_open: bool,
+    /// The person asked for a new key and the app has not answered yet.
+    is_making_key: bool,
+    /// The new key could not be made: the old one is as it was.
+    is_new_key_failed: bool,
     task: Option<Task<()>>,
     _changes: Subscription,
 }
@@ -141,6 +149,7 @@ pub struct PairView {
 impl EventEmitter<Back> for PairView {}
 impl EventEmitter<Added> for PairView {}
 impl EventEmitter<SignInAgain> for PairView {}
+impl EventEmitter<MakeNewKey> for PairView {}
 
 impl PairView {
     /// The page for the app on `system`, asking with `backend`. The name starts as the system's, which the person may
@@ -166,6 +175,8 @@ impl PairView {
             backend: Arc::new(Mutex::new(Some(backend))),
             is_working: false,
             is_approval_open: false,
+            is_making_key: false,
+            is_new_key_failed: false,
             task: None,
             _changes: changes,
         }
@@ -193,6 +204,12 @@ impl PairView {
     #[cfg(test)]
     pub(crate) fn screen(&self) -> &Screen {
         &self.screen
+    }
+
+    /// Whether a new key was asked for and not yet answered.
+    #[cfg(test)]
+    pub(crate) fn is_making_key(&self) -> bool {
+        self.is_making_key
     }
 
     /// Whether the explanation of how the request gets approved is open.
@@ -316,12 +333,42 @@ impl PairView {
                 Failure::Unreachable => words.pairing_unreachable(),
                 Failure::SignedOut => words.pairing_signed_out(),
                 Failure::Refused => words.pairing_refused(),
-                Failure::KeyRemoved | Failure::NotAsked => words.pairing_ask_failed(),
+                Failure::KeyRemoved => words.pairing_key_removed(),
+                Failure::NotAsked => words.pairing_ask_failed(),
             },
             Screen::NotAdded { failure: None, .. } => words.pairing_not_added(),
             Screen::Waiting { .. } => words.pairing_waiting(),
             Screen::Added { .. } => words.pairing_added(),
         }
+    }
+
+    /// Whether the node said the app's key was removed: the only state where the page offers a new key.
+    fn is_key_removed(&self) -> bool {
+        matches!(
+            self.screen,
+            Screen::NotAdded {
+                failure: Some(Failure::KeyRemoved),
+                ..
+            }
+        )
+    }
+
+    /// The person pressed the button for a new key: one press is told to the app, which makes it (or says it could not).
+    fn press_new_key(&mut self, cx: &mut Context<Self>) {
+        if !self.is_key_removed() || self.is_making_key {
+            return;
+        }
+        self.is_making_key = true;
+        self.is_new_key_failed = false;
+        cx.emit(MakeNewKey);
+        cx.notify();
+    }
+
+    /// The app could not make the new key: the page says so, and the person may press again.
+    pub fn new_key_failed(&mut self, cx: &mut Context<Self>) {
+        self.is_making_key = false;
+        self.is_new_key_failed = self.is_key_removed();
+        cx.notify();
     }
 
     fn problem_line(&self, name: &str) -> Option<&'static str> {
@@ -344,6 +391,21 @@ impl PairView {
                     .primary()
                     .label(words.sign_in_button())
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SignInAgain))),
+            ),
+            Screen::NotAdded {
+                failure: Some(Failure::KeyRemoved),
+                ..
+            } => Some(
+                Button::new("pair-new-key")
+                    .debug_selector(|| "pair-new-key".into())
+                    .primary()
+                    .label(if self.is_making_key {
+                        words.pairing_making_new_key()
+                    } else {
+                        words.pairing_make_new_key()
+                    })
+                    .disabled(self.is_making_key)
+                    .on_click(cx.listener(|this, _, _, cx| this.press_new_key(cx))),
             ),
             Screen::NotAdded { .. } => Some(
                 Button::new("pair-ask")
@@ -368,6 +430,22 @@ impl Render for PairView {
         let name = self.name(cx);
         let muted = cx.theme().muted_foreground;
         let fields = match &self.screen {
+            Screen::NotAdded {
+                failure: Some(Failure::KeyRemoved),
+                ..
+            } => div()
+                .debug_selector(|| "pair-key-removed".into())
+                .max_w(px(560.))
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(Prose::new(words.pairing_key_removed_every_org()))
+                .children(self.is_new_key_failed.then(|| {
+                    div()
+                        .debug_selector(|| "pair-new-key-failed".into())
+                        .text_color(cx.theme().danger)
+                        .child(Prose::new(words.pairing_new_key_failed()))
+                })),
             Screen::NotAdded { .. } => {
                 let problem = self.problem_line(&name);
                 div()
