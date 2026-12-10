@@ -1,5 +1,6 @@
 import { useI18n } from '../../../i18n'
 import { Icon } from '../../../icons/Icon'
+import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { ParticipantMark } from '../../../icons/StateMark'
 import { TalkToParticipant } from '../../../talk/TalkTo'
 import type { Presence } from '../../../people/state'
@@ -41,8 +42,10 @@ function Row({ row, isTeamShown }: { row: ParticipantRow; isTeamShown: boolean }
 export function ParticipantLanes({ participants, isTeamShown }: { participants: UnitParticipants; isTeamShown: boolean }) {
   const { t } = useI18n()
   const words = t.unitParticipants
-  const { lanes, isComplete } = participants
-  if (lanes.length === 0) return isComplete ? <p className="muted">{words.none}</p> : null
+  const { lanes, isComplete, teams } = participants
+  // A team still being read has its place in the lanes as bars, and is never taken for nobody: "nobody" is what a read team that lists no one says.
+  const isReading = teams.some((line) => line.status === 'loading')
+  if (lanes.length === 0 && !isReading) return isComplete ? <p className="muted">{words.none}</p> : null
   return (
     <>
       {lanes.map(({ presence, rows }) => (
@@ -56,6 +59,16 @@ export function ParticipantLanes({ participants, isTeamShown }: { participants: 
           </ul>
         </div>
       ))}
+      {isReading ? (
+        <Loading>
+          <div className="us-reading">
+            <Skeleton kind="short" />
+            <Skeleton />
+            <Skeleton kind="short" />
+            <Skeleton />
+          </div>
+        </Loading>
+      ) : null}
     </>
   )
 }
