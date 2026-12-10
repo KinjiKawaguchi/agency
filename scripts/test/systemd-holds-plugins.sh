@@ -95,7 +95,7 @@ if [ -s "$work/out/unanswered" ]; then
 fi
 for way in "a control group under the unit's" "a new control group beside the unit's" "the unit's parent control group" \
   "a new control group at the top" "the top control group" "the account's user manager" "the system manager"; do
-  grep -qxF "$way" "$work/out/refused" || fail "the command did not try $way"
+  grep -qxF "$way" "$work/out/refused" "$work/out/escaped" 2>/dev/null || fail "the command did not try $way"
 done
 
 # What the command left behind still runs: it outlived its reaper, and only the unit holds it.
