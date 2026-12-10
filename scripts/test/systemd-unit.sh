@@ -42,7 +42,7 @@ check "the node and what it starts have at most 4096 tasks" "TasksMax=4096" "$un
 check "every process of the unit ends with the node" "KillMode=control-group" "$unit"
 check "what ignores TERM is killed 10 seconds after the node ends" "TimeoutStopSec=10" "$unit"
 check "it starts with the user manager" "WantedBy=default.target" "$unit"
-if grep -q '^User=\|^NoNewPrivileges=' "$unit"; then
+if grep -q '^User=\|^NoNewPrivileges=\|^InaccessiblePaths=' "$unit"; then
   echo "FAIL: a user unit names an account or new privileges" >&2; failures=$((failures + 1))
 fi
 [ -d "$real_data/logs" ] || { echo "FAIL: the logs directory was not made" >&2; failures=$((failures + 1)); }
@@ -62,6 +62,7 @@ me="$(id -un)"
 scripts/systemd-unit.sh --system "$me" --agency "$work/bin dir/agency" --dir "$data" --out "$work/system.service" >/dev/null
 check "a system unit runs the node as its account" "User=$me" "$work/system.service"
 check "no process of a system unit gains privileges" "NoNewPrivileges=yes" "$work/system.service"
+check "no process of a system unit reaches the system bus" "InaccessiblePaths=/run/dbus/system_bus_socket" "$work/system.service"
 check "every process of a system unit ends with the node" "KillMode=control-group" "$work/system.service"
 check "what ignores TERM in a system unit is killed 10 seconds after the node ends" "TimeoutStopSec=10" "$work/system.service"
 check "a system unit starts at boot" "WantedBy=multi-user.target" "$work/system.service"

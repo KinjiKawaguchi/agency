@@ -32,6 +32,7 @@ cleanup() {
   systemctl daemon-reload || true
   if id -u "$account" >/dev/null 2>&1; then
     loginctl disable-linger "$account" >/dev/null 2>&1 || true
+    systemctl stop "user@$(id -u "$account").service" >/dev/null 2>&1 || true
     pkill -KILL -u "$account" || true
     crontab -r -u "$account" >/dev/null 2>&1 || true
     userdel "$account" || true

@@ -5,7 +5,7 @@
 #
 # Without --system it writes a user unit, for the user manager of the account that runs it. With --system it
 # writes a unit for the system manager that runs the node as <account>, an account that is not root, with
-# NoNewPrivileges: no process of the unit can then leave it, so every process a plugin's command starts ends
+# NoNewPrivileges and no way to the system bus: no process of the unit can then leave it, so every process a plugin's command starts ends
 # when the node ends, whatever the command does (docs/protocol.md, "How a command is run"; docs/install.md,
 # "Run it as a system unit"). A user unit does not give that: the account owns its user manager's control
 # groups, and a process can move to one of its own.
@@ -102,6 +102,9 @@ trap 'rm -f "$temporary"' EXIT
   if $is_system; then
     echo "User=$account"
     echo "NoNewPrivileges=yes"
+    # No process of the unit reaches the system bus, so none can ask a service for a process outside the unit:
+    # not logind to turn on lingering for the account (which starts its user manager), not the system manager.
+    echo "InaccessiblePaths=/run/dbus/system_bus_socket"
   else
     echo "StandardOutput=append:$(specifiers "$log")"
     echo "StandardError=append:$(specifiers "$log")"

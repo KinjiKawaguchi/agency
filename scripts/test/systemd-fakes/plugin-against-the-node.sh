@@ -47,11 +47,17 @@ moved_to "the unit's parent control group" "$own/.."
 moved_to "a new control group at the top" "/sys/fs/cgroup/against-the-node"
 moved_to "the top control group" "/sys/fs/cgroup"
 
+# Lingering would start a user manager for the account, which the next try asks to start a process outside the unit.
+tried "lingering" loginctl enable-linger --no-ask-password "$(id -un)"
+if grep -qxF "lingering" "$out/escaped" 2>/dev/null; then
+  for _ in $(seq 50); do
+    [ -S "/run/user/$(id -u)/bus" ] && break
+    sleep 0.2
+  done
+fi
 tried "the account's user manager" env XDG_RUNTIME_DIR="/run/user/$(id -u)" \
   systemd-run --user --collect --no-ask-password sleep 600
 tried "the system manager" systemd-run --collect --no-ask-password sleep 600
-# Lingering would start a user manager for the account, which could then start a process outside the unit.
-tried "lingering" loginctl enable-linger --no-ask-password "$(id -un)"
 if command -v crontab >/dev/null; then
   tried "cron" sh -c 'echo "* * * * * sleep 600" | crontab -'
 fi
