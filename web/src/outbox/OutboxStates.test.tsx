@@ -35,7 +35,7 @@ function clientWith(node: ReturnType<typeof createMockNode>, answer: (attempt: n
 }
 
 async function approve(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+  await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
   await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 }
 

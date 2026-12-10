@@ -91,6 +91,8 @@ struct DeskWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/ConfirmSheet.swift", "Text(Ja.InboxItem.confirmHint(protection))", "the confirmation before a decision names how this device confirms, so that a key that takes the passcode never says Face ID alone"),
         ("AgencyKit/Sources/AgencyUI/Desk/ConfirmSheet.swift", "@Environment(\\.keyProtection) private var protection", "the confirmation reads the protection of this device's key, as the box to decide does"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if layout.hasBoxColumn, let item = store.item(itemID) { columns(item) }", "the widest layout has the box to decide in a column of its own"),
+        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "onPick: { store.toggleOption($0, for: itemID) },", "pressing the picked option again lets go of it, wherever the box is drawn"),
+        ("AgencyKit/Sources/AgencyUI/Desk/OptionCard.swift", ".accessibilityAddTraits(isPicked ? [.isToggle, .isSelected] : .isToggle)", "VoiceOver says an option is a toggle that is picked or not"),
     ]
 
     /// Lines that must not come back, each with why.

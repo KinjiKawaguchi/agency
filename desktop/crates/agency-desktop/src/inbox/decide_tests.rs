@@ -251,6 +251,50 @@ fn the_options_are_drawn_and_a_click_or_a_number_key_picks_one(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn pressing_the_picked_option_again_lets_go_of_it_by_a_click_or_a_number_key(
+    cx: &mut TestAppContext,
+) {
+    let mut app = start(cx, Words::English, decision("one"));
+    can_sign(&mut app);
+    open_first(&mut app);
+    app.click("decide-option-2");
+    assert_eq!(draft(&mut app).choice.as_deref(), Some("b"));
+    assert!(!app.shows("decide-need-option"));
+    app.click("decide-option-2");
+    assert_eq!(draft(&mut app).choice, None);
+    assert!(app.shows("decide-need-option"));
+    press(&mut app, "2");
+    assert_eq!(draft(&mut app).choice.as_deref(), Some("b"));
+    press(&mut app, "2");
+    assert_eq!(draft(&mut app).choice, None);
+    app.click("decide-primary");
+    assert!(
+        matches!(stage(&mut app), Stage::Reviewing { .. }),
+        "nothing is picked, so there is nothing to decide with"
+    );
+}
+
+#[gpui::test]
+fn pressing_another_option_moves_the_pick_and_letting_go_keeps_the_words(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    open_first(&mut app);
+    focus_note(&mut app);
+    app.visual.simulate_input("why");
+    app.visual.run_until_parked();
+    app.click("decide-option-1");
+    app.click("decide-option-2");
+    assert_eq!(draft(&mut app).choice.as_deref(), Some("b"));
+    app.click("decide-option-2");
+    assert_eq!(
+        draft(&mut app),
+        Draft {
+            choice: None,
+            text: "why".into()
+        }
+    );
+}
+
+#[gpui::test]
 fn a_number_typed_in_the_note_is_text_and_picks_nothing(cx: &mut TestAppContext) {
     let mut app = start(cx, Words::English, decision("one"));
     open_first(&mut app);

@@ -155,7 +155,7 @@ describe('what the window keeps', () => {
     keep(OPEN_LEAD)
     const first = renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     const field = await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })
-    await user.click(await screen.findByRole('radio', { name: /Reject/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not this quarter.')
     await user.type(field, 'one more thing')
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), ' Later.')

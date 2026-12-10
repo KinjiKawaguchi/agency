@@ -13,7 +13,7 @@ async function decideWhileNodeAnswers(status: number) {
   const node = createTestNode()
   const client = createApiClient(async (request) => (isDevices(request) ? new Response(JSON.stringify({ error: PROBE }), { status }) : node.handle(request)))
   renderApp({ node, client, enrolled: true })
-  await user.click(await screen.findByRole('radio', { name: /Reject/ }))
+  await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
   await user.click(screen.getByRole('button', { name: /^Decide with/ }))
 }
 
