@@ -59,7 +59,7 @@ describe('the participants on the 状態 tab of a unit', () => {
 
   it('names the team on each row when it has several, and draws no line for a team read from its own node', async () => {
     openWithTwoTeams('/org/acme/dev?tab=state')
-    expect(document.querySelector('.us-team')).toBeNull()
+    expect(document.querySelector('.us-notices')).toBeNull()
     await waitFor(() => expect([...document.querySelectorAll('.us-lane .us-tag')].map((tag) => tag.textContent)).toContain('Web'))
   })
 
