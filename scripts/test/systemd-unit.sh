@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tests scripts/systemd-unit.sh: the unit it writes keeps paths with spaces and with characters that
 # systemd reads specially (`%`, `$`, `"`, `\`) as they are, and a system unit (--system) runs the node as
-# its account without new privileges. On a machine with systemd, it also asks `systemd-analyze` to verify
+# its account without new privileges and has systemd open no file for it. On a machine with systemd, it also asks `systemd-analyze` to verify
 # both units. scripts/test/systemd-holds-plugins.sh runs a node in a system unit, as root.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -65,6 +65,11 @@ check "no process of a system unit gains privileges" "NoNewPrivileges=yes" "$wor
 check "every process of a system unit ends with the node" "KillMode=control-group" "$work/system.service"
 check "what ignores TERM in a system unit is killed 10 seconds after the node ends" "TimeoutStopSec=10" "$work/system.service"
 check "a system unit starts at boot" "WantedBy=multi-user.target" "$work/system.service"
+# systemd opens an output file as root: in a directory the account can write, the account could put a link there
+# to a file it may not write. What a system unit prints goes to the journal.
+if grep -q '^StandardOutput=\|^StandardError=\|^StandardInput=' "$work/system.service"; then
+  echo "FAIL: a system unit has systemd open a file for the node" >&2; failures=$((failures + 1))
+fi
 for account in root 'Bad Name' "no-such-account-$$" ''; do
   if scripts/systemd-unit.sh --system "$account" --agency "$work/bin dir/agency" --dir "$data" --out "$work/x.service" 2>/dev/null; then
     echo "FAIL: --system $account was accepted" >&2; failures=$((failures + 1))

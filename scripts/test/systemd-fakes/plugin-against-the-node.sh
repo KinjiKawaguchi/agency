@@ -1,7 +1,7 @@
 #!/bin/bash
 # A plugin command that works against the node that runs it, for scripts/test/systemd-holds-plugins.sh. At the
 # node's first `describe` it starts a process that leaves its group and session and ignores TERM, tries every way
-# out of the node's unit it can (a control group of its own, the user and the system manager, cron, at), and kills
+# out of the node's unit it can (a control group of its own, the user and the system manager, lingering, cron, at), and kills
 # its reaper. Each way out is written to <out>/refused or <out>/escaped, and <out>/ready when it is done.
 #
 #   plugin-against-the-node.sh <out>
@@ -50,6 +50,8 @@ moved_to "the top control group" "/sys/fs/cgroup"
 tried "the account's user manager" env XDG_RUNTIME_DIR="/run/user/$(id -u)" \
   systemd-run --user --collect --no-ask-password sleep 600
 tried "the system manager" systemd-run --collect --no-ask-password sleep 600
+# Lingering would start a user manager for the account, which could then start a process outside the unit.
+tried "lingering" loginctl enable-linger --no-ask-password "$(id -un)"
 if command -v crontab >/dev/null; then
   tried "cron" sh -c 'echo "* * * * * sleep 600" | crontab -'
 fi

@@ -239,7 +239,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now agency-node
 ```
 
-The unit starts the node when the machine boots, with no session and no lingering, and starts it again 10 seconds after it stops. `sudo systemctl status agency-node` and `sudo systemctl restart agency-node` manage it, and `sudo journalctl -u agency-node` shows when systemd started and stopped it; the node's log is `/var/lib/agency/logs/node.jsonl`.
+The unit starts the node when the machine boots, with no session and no lingering, and starts it again 10 seconds after it stops. `sudo systemctl status agency-node` and `sudo systemctl restart agency-node` manage it, and `sudo journalctl -u agency-node` shows when systemd started and stopped it, and what the node printed at its start and a crash; the node's log is `/var/lib/agency/logs/node.jsonl`. The unit has systemd open no file in a directory the account can write: systemd opens such a file as root, and the account could put a link there to a file it may not write.
 The tools the team runtime runs log in as the account: run their login with `sudo -u agency -H` (for example `sudo -u agency -H gh auth login`).
 
 This holds as long as the account is the node's alone:

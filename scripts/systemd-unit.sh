@@ -11,9 +11,11 @@
 # groups, and a process can move to one of its own.
 #
 # The unit runs with the PATH of the shell that runs this script, so the team runtime finds the same
-# tools as your terminal does (a systemd user service otherwise gets a short default PATH). What it prints
-# at start and a crash go to <data directory>/logs/serve.log; the node's own log is
-# <data directory>/logs/node.jsonl. The unit holds the node and everything it starts (team runtimes and
+# tools as your terminal does (a systemd user service otherwise gets a short default PATH). What a user unit
+# prints at start and a crash go to <data directory>/logs/serve.log. What a system unit prints goes to the
+# journal: systemd opens an output file as root, so a system unit names no file in a directory the account can
+# write, where the account could put a link to a file it may not write. The node's own log is
+# <data directory>/logs/node.jsonl, which the node makes as its account. The unit holds the node and everything it starts (team runtimes and
 # plugins) to 4096 tasks (TasksMax), the one bound on the number of processes: a plugin's command has none
 # of its own. When the node ends, systemd sends TERM to what is left in the unit and KILL 10 seconds later
 # (TimeoutStopSec). This script only writes the file; docs/install.md says how to load it and, for a user
@@ -54,9 +56,10 @@ dir="$(absolute_dir "$dir")"
 # The node of a system unit writes its data directory as the account, so the directory must be the account's.
 if $is_system; then
   [ "$(stat -c %u "$dir")" = "$uid" ] || { echo "$dir does not belong to $account: run \`agency --dir $dir init\` as $account" >&2; exit 1; }
-  [ -d "$dir/logs" ] || install -d -o "$uid" -g "$(id -g "$account")" "$dir/logs"
+else
+  mkdir -p "$dir/logs"
 fi
-mkdir -p "$dir/logs" "$(dirname "$out")"
+mkdir -p "$(dirname "$out")"
 log="$dir/logs/serve.log"
 
 # A newline would end the line it is in.
@@ -99,9 +102,10 @@ trap 'rm -f "$temporary"' EXIT
   if $is_system; then
     echo "User=$account"
     echo "NoNewPrivileges=yes"
+  else
+    echo "StandardOutput=append:$(specifiers "$log")"
+    echo "StandardError=append:$(specifiers "$log")"
   fi
-  echo "StandardOutput=append:$(specifiers "$log")"
-  echo "StandardError=append:$(specifiers "$log")"
   echo
   echo "[Install]"
   if $is_system; then echo "WantedBy=multi-user.target"; else echo "WantedBy=default.target"; fi
@@ -109,4 +113,4 @@ trap 'rm -f "$temporary"' EXIT
 mv "$temporary" "$out"
 trap - EXIT
 
-echo "Wrote $out (log $log)"
+if $is_system; then echo "Wrote $out (log: journalctl -u $(basename "$out"))"; else echo "Wrote $out (log $log)"; fi

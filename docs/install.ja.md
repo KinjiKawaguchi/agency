@@ -247,7 +247,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now agency-node
 ```
 
-ユニットはマシンの起動時に、セッションも linger もなしでノードを起動し、止まったら 10 秒後に起動し直します。`sudo systemctl status agency-node` と `sudo systemctl restart agency-node` で管理でき、systemd が起動と停止をいつ行ったかは `sudo journalctl -u agency-node` でわかります。ノードのログは `/var/lib/agency/logs/node.jsonl` です。
+ユニットはマシンの起動時に、セッションも linger もなしでノードを起動し、止まったら 10 秒後に起動し直します。`sudo systemctl status agency-node` と `sudo systemctl restart agency-node` で管理でき、systemd が起動と停止をいつ行ったかと、ノードが起動時とクラッシュ時に出力したものは、`sudo journalctl -u agency-node` でわかります。ノードのログは `/var/lib/agency/logs/node.jsonl` です。このユニットでは、systemd はアカウントが書き込めるディレクトリのファイルを開きません。systemd はそのファイルを root として開くので、アカウントがそこに、自分では書き込めないファイルへのリンクを置けてしまうからです。
 チームランタイムが実行するツールには、このアカウントでログインします。ログインのコマンドを `sudo -u agency -H` を付けて実行してください（たとえば `sudo -u agency -H gh auth login`）。
 
 これが成り立つのは、そのアカウントをノードだけが使うあいだです。

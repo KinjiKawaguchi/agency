@@ -31,6 +31,7 @@ cleanup() {
   rm -rf "$unit_file" "$unit_file.d"
   systemctl daemon-reload || true
   if id -u "$account" >/dev/null 2>&1; then
+    loginctl disable-linger "$account" >/dev/null 2>&1 || true
     pkill -KILL -u "$account" || true
     crontab -r -u "$account" >/dev/null 2>&1 || true
     userdel "$account" || true
@@ -43,7 +44,6 @@ failures=0
 fail() { echo "FAIL: $1" >&2; failures=$((failures + 1)); }
 show_the_node() {
   journalctl -u "$unit" --no-pager -n 50 >&2 || true
-  cat "$work/data/logs/serve.log" >&2 2>/dev/null || true
 }
 
 # The account owns nothing but the node's data and the plugin's notes, and cannot log in.
@@ -94,9 +94,12 @@ if [ -s "$work/out/unanswered" ]; then
   while IFS= read -r way; do fail "the command did not say whether $way refused it"; done < "$work/out/unanswered"
 fi
 for way in "a control group under the unit's" "a new control group beside the unit's" "the unit's parent control group" \
-  "a new control group at the top" "the top control group" "the account's user manager" "the system manager"; do
+  "a new control group at the top" "the top control group" "the account's user manager" "the system manager" "lingering"; do
   grep -qxF "$way" "$work/out/refused" "$work/out/escaped" 2>/dev/null || fail "the command did not try $way"
 done
+
+# Lingering is off for the account, whatever loginctl answered.
+[ ! -e "/var/lib/systemd/linger/$account" ] || fail "lingering is on for the account"
 
 # What the command left behind still runs: it outlived its reaper, and only the unit holds it.
 pgrep -u "$account" -f '^against-the-node' >/dev/null || fail "no process the command left runs once its reaper is gone"
