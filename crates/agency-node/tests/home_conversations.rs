@@ -91,6 +91,30 @@ async fn the_reply_comes_home_beside_what_the_member_signed() {
     );
 }
 
+/// A client says "being read" until the home node has read the team once: a read of the team's node marks when it was
+/// made, beside its cursor.
+#[tokio::test]
+async fn a_read_of_the_team_node_marks_when_the_team_was_read() {
+    let (alice, bob, memory, phone) = remote().await;
+    answered(&alice, &bob, &memory, &phone).await;
+    let marks = || {
+        alice
+            .node
+            .store()
+            .conversation_marks(&id("acme"), &id("web"))
+            .unwrap()
+    };
+    assert_eq!(marks().read_at, None, "not read yet");
+
+    read_team_node(&alice.node, &id("acme"), &id("web"))
+        .await
+        .unwrap();
+
+    let marks = marks();
+    assert_eq!(marks.read_at, Some(alice.node.now_text()));
+    assert!(marks.team_node_cursor.is_some());
+}
+
 #[tokio::test]
 async fn a_team_node_that_changes_the_words_or_names_a_message_never_sent_changes_nothing_of_the_members(
 ) {
