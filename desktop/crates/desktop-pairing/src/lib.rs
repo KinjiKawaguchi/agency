@@ -92,8 +92,16 @@ fn listing_of(listing: DeviceListing) -> Result<Listing, NodeFailure> {
             })
         })
         .collect::<Result<Vec<_>, NodeFailure>>()?;
+    // A key this app cannot read cannot be its own, so a request that holds one is left out, as a listed device is.
+    let requests = listing.requests.map(|asked| {
+        asked
+            .into_iter()
+            .filter_map(|request| PublicKey::try_from(request).ok())
+            .collect()
+    });
     Ok(Listing {
         orgs,
         node_command: listing.node_command,
+        requests,
     })
 }
