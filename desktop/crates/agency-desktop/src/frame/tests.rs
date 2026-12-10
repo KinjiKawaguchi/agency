@@ -13,7 +13,7 @@ use desktop_words::{PairingSystem, Words};
 use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 use gpui_component::Root;
 use std::sync::{
-    Arc, Mutex,
+    Arc,
     atomic::{AtomicUsize, Ordering},
 };
 use std::time::Duration;
@@ -51,6 +51,10 @@ impl Backend for Still {
 
     fn read(&mut self, screen: &Screen) -> Screen {
         screen.clone()
+    }
+
+    fn into_signing(self: Box<Self>) -> Option<crate::pair::TalkSigners> {
+        None
     }
 }
 
@@ -141,7 +145,7 @@ fn open_with_page(
         let add = has_page.then(|| {
             cx.new(|cx| {
                 PairView::new(
-                    Arc::new(Mutex::new(Still)),
+                    Box::new(Still),
                     PairingSystem::Windows,
                     Words::English,
                     window,
