@@ -160,7 +160,7 @@ jobs:
     if: needs.changes.outputs.desktop == 'true'
     uses: ./.github/workflows/desktop-prototype.yml
 
-  # The desktop's checks on windows-2022 (desktop-prototype.yml) and the installer built with a stand-in app (desktop-windows-installer.yml), picked by what the Windows checks build
+  # The desktop's checks on windows-2025 (desktop-prototype.yml) and the installer built with a stand-in app (desktop-windows-installer.yml), picked by what the Windows checks build
   # or run that the Linux ones do not (DESKTOP_WINDOWS in scripts/ci/pick-checks.py), by a train as by a pull request. The two run side by side, and the rest of a pull request does not wait for
   # them: a change to nothing of the list does not pick them.
   area-desktop-on-windows:
@@ -168,7 +168,7 @@ jobs:
     if: needs.changes.outputs.desktop-on-windows == 'true'
     uses: ./.github/workflows/desktop-prototype.yml
     with:
-      os: windows-2022
+      os: windows-2025
 
   area-desktop-on-windows-installer:
     needs: changes
