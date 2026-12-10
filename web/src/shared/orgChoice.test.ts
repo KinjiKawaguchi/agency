@@ -9,7 +9,7 @@ const me = (account: string, orgs: readonly string[]): Me => ({
   funding: [],
 }) as unknown as Me
 
-const SCREENS: readonly OrgScreen[] = ['inbox', 'talk', 'history', 'members']
+const SCREENS: readonly OrgScreen[] = ['inbox', 'talk', 'history', 'members', 'org']
 
 beforeEach(() => window.localStorage.clear())
 
@@ -51,13 +51,14 @@ describe('the orgs an account looks at', () => {
       talk: renderHook(() => useOrgChoice(alice, 'talk')),
       history: renderHook(() => useOrgChoice(alice, 'history')),
       members: renderHook(() => useOrgChoice(alice, 'members')),
+      org: renderHook(() => useOrgChoice(alice, 'org')),
     }
     act(() => views.inbox.result.current.choose(['lab']))
     for (const screen of SCREENS) expect(views[screen].result.current.shown).toEqual(screen === 'inbox' ? ['lab'] : ['acme', 'lab', 'shop'])
     act(() => views.talk.result.current.choose(['shop', 'acme']))
     expect(views.talk.result.current.shown).toEqual(['acme', 'shop'])
     expect(views.inbox.result.current.shown).toEqual(['lab'])
-    for (const screen of ['history', 'members'] as const) expect(views[screen].result.current.chosen).toEqual([])
+    for (const screen of ['history', 'members', 'org'] as const) expect(views[screen].result.current.chosen).toEqual([])
     act(() => views.talk.result.current.clear())
     expect(views.talk.result.current.shown).toEqual(['acme', 'lab', 'shop'])
     expect(views.inbox.result.current.shown).toEqual(['lab'])
