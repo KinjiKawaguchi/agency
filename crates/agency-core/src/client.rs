@@ -254,10 +254,8 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
     };
     let tried_at = timestamp(Some(&tried_at))
         .ok_or_else(|| Error::internal("the replica's time is malformed"))?;
-    let reader = Reader::Remote {
-        viewer: viewer.as_deref(),
-        answers_for: &answers_for,
-    };
+    // A team whose node answered 404 offers nothing to answer: `Reader::Unserved` is nobody's request and nobody's wait.
+    let reader = Reader::remote(viewer.as_deref(), &answers_for, is_not_found);
     let mine = mine(&view, &reader);
     let source = SnapshotSource::Replica {
         fetched_at: timestamp(fetched_at.as_deref()),
@@ -274,7 +272,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         &person_parties,
     );
     let relayed_for = remote_relayed_for(&doc.body, &answers_for, &node.account(), &view, &mine);
-    let waiting_on_viewer = waiting_on_viewer(&view, viewer.as_deref());
+    let waiting_on_viewer = waiting_on_viewer(&view, reader.viewer_name());
     Ok(TeamSnapshot {
         relayed_for,
         waiting_on_viewer,
