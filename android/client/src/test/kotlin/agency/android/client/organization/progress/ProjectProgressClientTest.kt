@@ -101,6 +101,22 @@ class ProjectProgressClientTest {
         }
     }
 
+    @Test fun aTeamLeftOutOrCutThatIsNoIdFailsTheAnswerWhole() {
+        val noIds = listOf("Site", "-site", "si/te", "../site", "si.te", "si te", "x".repeat(41))
+        val f = Fixture()
+        for (team in noIds) {
+            val unavailable = ANSWER.replace("{\"team\":\"site\",", "{\"team\":\"$team\",")
+            val cut = ANSWER.replace("\"unavailable\"", "\"cut\":[\"$team\"],\"unavailable\"")
+            for ((name, body) in mapOf("an unavailable team $team" to unavailable, "a cut team $team" to cut)) {
+                assertNotEquals(name, ANSWER, body)
+                f.body = body
+                assertEquals(name, ProgressRead.Failed(Failure.INVALID_RESPONSE), f.client.read("acme"))
+            }
+        }
+        f.body = ANSWER.replace("{\"team\":\"site\",", "{\"team\":\"${"x".repeat(40)}\",")
+        assertEquals(listOf("x".repeat(40)), (f.client.read("acme") as ProgressRead.Ready).answer.unavailable)
+    }
+
     @Test fun everyGeneratedAnswerIsReadAsGivenAndOneCountOutOfBoundsFailsItWhole() {
         val random = java.util.Random(3155)
         repeat(300) { round ->
