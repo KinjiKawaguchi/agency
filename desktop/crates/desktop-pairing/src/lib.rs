@@ -4,19 +4,25 @@
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
 use desktop_client::devices::{DeviceListing, RequestAnswer, RequestKept};
+use desktop_client::signin::KeptFor;
 use desktop_client::{Error, ReadClient, ReadTransport, WriteTransport};
 use desktop_decide::{AskedFor, DeviceNode, KeyScope, ListedOrg, Listing, NodeFailure};
 
-/// A signed-in client of one home node and account: the pair its scope names.
+/// A signed-in client of one home node and account. The pair is the one the client's token was kept for (`KeptFor`),
+/// and no caller gives it: a scope that is not the token's would let a request go out under a pair the key is not for.
 pub struct HttpDeviceNode<T> {
     client: ReadClient<T>,
     scope: KeyScope,
 }
 
-impl<T> HttpDeviceNode<T> {
-    /// `client` is signed in to the home node and account of `scope`.
-    pub fn new(client: ReadClient<T>, scope: KeyScope) -> Self {
-        Self { client, scope }
+impl<T: ReadTransport + KeptFor> HttpDeviceNode<T> {
+    /// The node of `client`, scoped to the origin and account its token was kept for. An account that is no
+    /// identifier of the protocol cannot name a pair a key is kept for, so it gives no node.
+    pub fn new(client: ReadClient<T>) -> Result<Self, NodeFailure> {
+        let kept = client.transport().kept_for();
+        let account = Id::parse(kept.account()).map_err(|_| NodeFailure::Other)?;
+        let scope = KeyScope::new(kept.origin(), account);
+        Ok(Self { client, scope })
     }
 }
 
