@@ -87,6 +87,24 @@ describe('the participants of a unit, in lanes', () => {
     expect(screen.queryByText('No team of this unit lists a participant.')).toBeNull()
   })
 
+  it('shows bars where a team still being read will list its agents, and never says nobody while one is', () => {
+    const reading: UnitParticipants = { ...lanesOf([], false), teams: [{ status: 'loading', org: 'acme', team: 'app', label: 'App' }] }
+    const { unmount } = show(reading)
+    expect(document.querySelectorAll('.skeleton').length).toBeGreaterThan(0)
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByText('No team of this unit lists a participant.')).toBeNull()
+    unmount()
+    // The teams that have answered are listed, with bars after them for the one that has not.
+    show({ ...lanesOf([row('working', { id: 'w', label: 'Wes' })], false), teams: [{ status: 'loading', org: 'acme', team: 'web', label: 'Web' }] })
+    expect(rowOf('Wes')).toBeInTheDocument()
+    expect(document.querySelectorAll('.skeleton').length).toBeGreaterThan(0)
+  })
+
+  it('shows no bars once every team has answered', () => {
+    show(lanesOf([row('working', { id: 'w', label: 'Wes' })]))
+    expect(document.querySelectorAll('.skeleton')).toHaveLength(0)
+  })
+
   it('says it in Japanese', () => {
     show(lanesOf([row('needs-you', { id: 'n', label: 'Nan', state: 'away' })]), { locale: 'ja' })
     expect(screen.getByText('あなたの返信待ち')).toBeInTheDocument()
