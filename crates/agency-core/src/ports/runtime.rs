@@ -14,20 +14,20 @@ use async_trait::async_trait;
 
 /// The runtimes of the teams this node hosts (agency-runtime/1).
 ///
-/// The decorator that times these calls (`TimedRuntime` in `agency-adapters`) must forward every method,
-/// those with a default body too, or the node would run the default instead of the adapter.
+/// No method has a default body, so every runtime and every decorator of one (`TimedRuntime` in `agency-adapters`)
+/// names each op: a decorator that does not forward one does not compile, where a default would have answered in
+/// place of the runtime it wraps (agency#3540). A runtime that offers only part of the ops implements
+/// [`PartialRuntime`](super::PartialRuntime), whose defaults answer as a runtime that does not list the op.
 #[async_trait]
 pub trait TeamRuntime: Send + Sync {
     /// The org's definition this node holds now (the root's latest version), offered before a read of a team, for
     /// the runtime to be handed with its next `view` (agency#2834). A runtime that takes none ignores it.
-    fn offer_definition(&self, _definition: std::sync::Arc<agency_proto::org::SignedOrg>) {}
+    fn offer_definition(&self, definition: std::sync::Arc<agency_proto::org::SignedOrg>);
     /// The team's view as its people read it: the open requests whose turn is the addressee's only.
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     /// The team's view with the open requests in both turns (`Request::waiting`), for an agent's own tools only. A
     /// runtime that lists one turn answers what `view` answers.
-    async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
-        self.view(team).await
-    }
+    async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     async fn decide(
         &self,
         team: &HostedTeam,
@@ -37,28 +37,18 @@ pub trait TeamRuntime: Send + Sync {
     /// answers 404.
     async fn token_usage(&self, team: &HostedTeam, days: u32) -> Result<TokenUsage, RuntimeError>;
     /// The team's participants over the last `days` days, with the days cut at `utc_offset_minutes` (minutes
-    /// east of UTC). A runtime that does not report them answers 404, which is what a runtime that does not
-    /// implement this answers.
+    /// east of UTC). A runtime that does not report them answers 404, as a `PartialRuntime` that does not
+    /// implement it does.
     async fn participant_metrics(
         &self,
-        _team: &HostedTeam,
-        _days: u32,
-        _utc_offset_minutes: i32,
-    ) -> Result<ParticipantMetrics, RuntimeError> {
-        Err(RuntimeError {
-            status: 404,
-            message: "the team runtime does not report participant metrics".into(),
-        })
-    }
+        team: &HostedTeam,
+        days: u32,
+        utc_offset_minutes: i32,
+    ) -> Result<ParticipantMetrics, RuntimeError>;
 
     /// The team's members, each with whether its session runs, the funding source it runs on and its standby: what the
     /// funding forecast counts its sessions from. A runtime that does not report them answers 404.
-    async fn members(&self, _team: &HostedTeam) -> Result<RuntimeMembers, RuntimeError> {
-        Err(RuntimeError {
-            status: 404,
-            message: "the team runtime does not report its members".into(),
-        })
-    }
+    async fn members(&self, team: &HostedTeam) -> Result<RuntimeMembers, RuntimeError>;
 
     /// At most `limit` events of the team's activity after `since`, oldest first. A runtime that does not
     /// report activity answers 404.
@@ -76,136 +66,97 @@ pub trait TeamRuntime: Send + Sync {
         team: &HostedTeam,
     ) -> Result<crate::talk_check::TalkSetup, RuntimeError>;
     /// The team's tickets: the epics it answers for with every child, and its tickets in no epic, checked
-    /// and printable. A runtime that does not report them answers 404, which is what a runtime that does not
-    /// implement this answers.
-    async fn tickets(&self, _team: &HostedTeam) -> Result<Tickets, RuntimeError> {
-        Err(RuntimeError {
-            status: 404,
-            message: "the team runtime does not report tickets".into(),
-        })
-    }
+    /// and printable. A runtime that does not report them answers 404, as a `PartialRuntime` that does not
+    /// implement it does.
+    async fn tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError>;
 
     /// Sets the board's Priority of the ticket `target` names to `priority`, or clears it, as `by` (the org
     /// member who decided; `by_participant` is their name in the team's runtime). A runtime that cannot take a
-    /// priority answers 404, which is what a runtime that does not implement this answers.
+    /// priority answers 404, as a `PartialRuntime` that does not implement it does.
     async fn prioritize(
         &self,
-        _team: &HostedTeam,
-        _target: &str,
-        _priority: PriorityChoice,
-        _by: &Id,
-        _by_participant: Option<&str>,
-    ) -> Result<(), RuntimeError> {
-        Err(RuntimeError {
-            status: 404,
-            message: "the team runtime does not take priorities".into(),
-        })
-    }
+        team: &HostedTeam,
+        target: &str,
+        priority: PriorityChoice,
+        by: &Id,
+        by_participant: Option<&str>,
+    ) -> Result<(), RuntimeError>;
 
     /// Makes one ticket on the team's board, as `ticket.by` (the team's owner), and gives its item reference. The
     /// runtime makes at most one ticket for `ticket.id`: a call again with the same id gives the same reference
-    /// and makes nothing. A runtime that does not take new tickets answers 404, which is what a runtime that does
-    /// not implement this answers.
+    /// and makes nothing. A runtime that does not take new tickets answers 404, as a `PartialRuntime` that does
+    /// not implement it does.
     async fn create_ticket(
         &self,
-        _team: &HostedTeam,
-        _ticket: NewTicket,
-    ) -> Result<TicketCreated, RuntimeError> {
-        Err(RuntimeError {
-            status: 404,
-            message: "the team runtime does not take new tickets".into(),
-        })
-    }
+        team: &HostedTeam,
+        ticket: NewTicket,
+    ) -> Result<TicketCreated, RuntimeError>;
 
     /// Hands a message the node has checked to the team's runtime, which stores it and puts it into the agent's
     /// session before it expires (`{}` never means it was read). A runtime that takes no messages (it does not list
-    /// both `message` and `conversation`) answers 404, which is what a runtime that does not implement this answers.
+    /// both `message` and `conversation`) answers 404, as a `PartialRuntime` that does not implement it does.
     async fn message(
         &self,
-        _team: &HostedTeam,
-        _message: agency_proto::conversation::RuntimeMessage,
-    ) -> Result<(), RuntimeError> {
-        Err(RuntimeError {
-            status: 404,
-            message: "the team runtime takes no messages".into(),
-        })
-    }
+        team: &HostedTeam,
+        message: agency_proto::conversation::RuntimeMessage,
+    ) -> Result<(), RuntimeError>;
 
     /// What became of the messages, and the agents' replies, after the cursor `after`, checked
     /// (`ConversationFeed::check`): at most `limit` entries, the runtime holding its answer up to `wait_seconds`
     /// for one. A runtime that takes no messages answers 404.
     async fn conversation(
         &self,
-        _team: &HostedTeam,
-        _after: Option<String>,
-        _limit: u32,
-        _wait_seconds: u32,
-    ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
-        Err(RuntimeError {
-            status: 404,
-            message: "the team runtime takes no messages".into(),
-        })
-    }
+        team: &HostedTeam,
+        after: Option<String>,
+        limit: u32,
+        wait_seconds: u32,
+    ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError>;
 
     /// Files a request from the participant `from`, as the harness's own command does (agency#1167). A runtime that
-    /// does not list `ask` answers 404, which is what a runtime that does not implement this answers.
-    async fn ask(&self, _team: &HostedTeam, _from: &str, _ask: Ask) -> Result<Asked, RuntimeError> {
-        Err(not_offered(agency_proto::agent_tools::ASK_OP))
-    }
+    /// does not list `ask` answers 404, as a `PartialRuntime` that does not implement it does.
+    async fn ask(&self, team: &HostedTeam, from: &str, ask: Ask) -> Result<Asked, RuntimeError>;
 
     /// A reply from `from` in the thread of its own request. A runtime that does not list `reply` answers 404.
     async fn reply(
         &self,
-        _team: &HostedTeam,
-        _from: &str,
-        _reply: AgentReply,
-    ) -> Result<(), RuntimeError> {
-        Err(not_offered(agency_proto::agent_tools::REPLY_OP))
-    }
+        team: &HostedTeam,
+        from: &str,
+        reply: AgentReply,
+    ) -> Result<(), RuntimeError>;
 
     /// `from` closes its own answered request. A runtime that does not list `close` answers 404.
     async fn close(
         &self,
-        _team: &HostedTeam,
-        _from: &str,
-        _close: AgentClose,
-    ) -> Result<(), RuntimeError> {
-        Err(not_offered(agency_proto::agent_tools::CLOSE_OP))
-    }
+        team: &HostedTeam,
+        from: &str,
+        close: AgentClose,
+    ) -> Result<(), RuntimeError>;
 
     /// Hands an agent message the node has checked to the team's runtime, which stores it and puts it into the
     /// addressee's session before it expires, or drops it (agency#1373). A runtime that does not list `agentMessage`
     /// answers 404.
     async fn agent_message(
         &self,
-        _team: &HostedTeam,
-        _message: agency_proto::agent_message::RuntimeMessageFromAgent,
-    ) -> Result<(), RuntimeError> {
-        Err(not_offered(agency_proto::agent_message::AGENT_MESSAGE_OP))
-    }
+        team: &HostedTeam,
+        message: agency_proto::agent_message::RuntimeMessageFromAgent,
+    ) -> Result<(), RuntimeError>;
 
     /// `from`'s answer to a message the node handed to it. A runtime that does not list `talkReply` answers 404.
     async fn talk_reply(
         &self,
-        _team: &HostedTeam,
-        _from: &str,
-        _reply: AgentTalkReply,
-    ) -> Result<TalkReplied, RuntimeError> {
-        Err(not_offered(agency_proto::agent_tools::TALK_REPLY_OP))
-    }
+        team: &HostedTeam,
+        from: &str,
+        reply: AgentTalkReply,
+    ) -> Result<TalkReplied, RuntimeError>;
 
     /// What the team's runtime says of itself in `describe`, as the node keeps it (described again when it is old, or
     /// lacks what the node's own writes want: `ask` and `close`). A runtime that cannot be described answers its failure.
-    async fn described(&self, _team: &HostedTeam) -> Result<Describe, RuntimeError> {
-        Err(not_offered("describe"))
-    }
+    async fn described(&self, team: &HostedTeam) -> Result<Describe, RuntimeError>;
 
     /// The team's runtime described now, never from what the node keeps: what a call that sends a `writeId` again is
     /// decided by (agency#3449), since a runtime that stopped listing `writeId` since may file the write again. A describe
     /// that fails answers its failure, never the kept description.
-    async fn described_now(&self, _team: &HostedTeam) -> Result<Describe, RuntimeError> {
-        Err(not_offered("describe"))
-    }
+    async fn described_now(&self, team: &HostedTeam) -> Result<Describe, RuntimeError>;
 
     /// The node's own request, filed from `from` (agency#3449): one run of the command, under `write_id` as given, with
     /// no look at the view and no second run; the caller keeps the attempt and decides any next call. `write_id` is
@@ -213,28 +164,20 @@ pub trait TeamRuntime: Send + Sync {
     /// `writeId` for a call that sends one, is not run (`NotListed`).
     async fn node_ask(
         &self,
-        _team: &HostedTeam,
-        _from: &str,
-        _ask: Ask,
-        _write_id: Option<WriteId>,
-    ) -> Result<Asked, NodeWriteError> {
-        Err(NodeWriteError::NotListed(not_offered(
-            agency_proto::agent_tools::ASK_OP,
-        )))
-    }
+        team: &HostedTeam,
+        from: &str,
+        ask: Ask,
+        write_id: Option<WriteId>,
+    ) -> Result<Asked, NodeWriteError>;
 
     /// The node's own close of a request it filed, as `node_ask` writes: one run, `write_id` as given.
     async fn node_close(
         &self,
-        _team: &HostedTeam,
-        _from: &str,
-        _close: AgentClose,
-        _write_id: Option<WriteId>,
-    ) -> Result<(), NodeWriteError> {
-        Err(NodeWriteError::NotListed(not_offered(
-            agency_proto::agent_tools::CLOSE_OP,
-        )))
-    }
+        team: &HostedTeam,
+        from: &str,
+        close: AgentClose,
+        write_id: Option<WriteId>,
+    ) -> Result<(), NodeWriteError>;
 }
 
 /// How a write of the node's own failed (agency#3449): what tells whether the runtime may have done it.
@@ -258,81 +201,5 @@ pub fn not_offered(op: &str) -> RuntimeError {
     RuntimeError {
         status: 404,
         message: format!("this team's harness does not take {op} yet"),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::config::RuntimeCommand;
-    use futures_util::FutureExt;
-
-    /// A runtime that implements only what every runtime must: the node's own writes are its defaults.
-    struct Bare;
-
-    #[async_trait]
-    impl TeamRuntime for Bare {
-        async fn view(&self, _: &HostedTeam) -> Result<TeamView, RuntimeError> {
-            Err(not_offered("view"))
-        }
-        async fn decide(&self, _: &HostedTeam, _: RuntimeDecision) -> Result<(), RuntimeError> {
-            Err(not_offered("decide"))
-        }
-        async fn token_usage(&self, _: &HostedTeam, _: u32) -> Result<TokenUsage, RuntimeError> {
-            Err(not_offered("tokenUsage"))
-        }
-        async fn activity(
-            &self,
-            _: &HostedTeam,
-            _: &Timestamp,
-            _: u32,
-        ) -> Result<Activity, RuntimeError> {
-            Err(not_offered("activity"))
-        }
-        async fn talk_setup(
-            &self,
-            _: &HostedTeam,
-        ) -> Result<crate::talk_check::TalkSetup, RuntimeError> {
-            Err(not_offered("talkSetup"))
-        }
-    }
-
-    #[test]
-    fn a_runtime_that_does_not_implement_the_nodes_writes_runs_none_of_them() {
-        let id = |text: &str| Id::parse(text).expect("an id");
-        let team = HostedTeam::new(
-            id("acme"),
-            id("app"),
-            id("alice"),
-            RuntimeCommand::of(vec![]),
-        );
-        let ask = serde_json::from_value(
-            serde_json::json!({ "kind": "question", "title": "t", "context": "c" }),
-        )
-        .expect("an ask");
-        let close = AgentClose {
-            request: "r-1".into(),
-            note: None,
-        };
-        let not_listed = |op: &str| NodeWriteError::NotListed(not_offered(op));
-        let asked = Bare.node_ask(&team, "rules", ask, None).now_or_never();
-        assert_eq!(
-            asked,
-            Some(Err(not_listed(agency_proto::agent_tools::ASK_OP)))
-        );
-        let closed = Bare.node_close(&team, "rules", close, None).now_or_never();
-        assert_eq!(
-            closed,
-            Some(Err(not_listed(agency_proto::agent_tools::CLOSE_OP)))
-        );
-        for described in [
-            Bare.described(&team).now_or_never(),
-            Bare.described_now(&team).now_or_never(),
-        ] {
-            assert_eq!(
-                described.map(|one| one.map_err(|error| error.status)),
-                Some(Err(404))
-            );
-        }
     }
 }
