@@ -3,7 +3,7 @@
 mod common;
 
 use agency_core::config::HostedTeam;
-use agency_core::ports::TeamRuntime;
+use agency_core::ports::{PartialRuntime, TeamRuntime};
 use agency_proto::org::SignedOrg;
 use agency_proto::runtime::RuntimeError;
 use async_trait::async_trait;
@@ -17,7 +17,7 @@ struct Spy {
 }
 
 #[async_trait]
-impl TeamRuntime for Spy {
+impl PartialRuntime for Spy {
     fn offer_definition(&self, definition: Arc<SignedOrg>) {
         self.offered.lock().unwrap().push(definition);
     }

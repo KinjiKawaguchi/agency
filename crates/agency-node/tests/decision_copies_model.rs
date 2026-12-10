@@ -18,7 +18,7 @@ mod common;
 use agency_adapters::memory::MemoryRuntimeState;
 use agency_core::config::HostedTeam;
 use agency_core::decisions::Accepted;
-use agency_core::ports::TeamRuntime;
+use agency_core::ports::{PartialRuntime, TeamRuntime};
 use agency_core::ErrorKind;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::RuntimeDecision;
@@ -52,7 +52,7 @@ struct Scripted {
 }
 
 #[async_trait]
-impl TeamRuntime for Scripted {
+impl PartialRuntime for Scripted {
     async fn view(&self, team: &HostedTeam) -> Result<agency_proto::TeamView, RuntimeError> {
         let mut view = self.inner.view(team).await?;
         if self.has_taken.load(Ordering::SeqCst) {
