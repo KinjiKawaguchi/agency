@@ -1603,6 +1603,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "desktop-pairing"
+version = "0.1.0"
+dependencies = [
+ "agency-proto",
+ "base64 0.23.1",
+ "desktop-client",
+ "desktop-decide",
+ "p256",
+ "serde_json",
+]
+
+[[package]]
 name = "desktop-talk"
 version = "0.1.0"
 dependencies = [
