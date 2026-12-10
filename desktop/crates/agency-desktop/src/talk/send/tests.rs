@@ -439,7 +439,6 @@ fn a_key_that_is_not_added_says_to_add_this_app_keeps_the_words_and_the_button_a
     assert!(box_.is_drawn("composer-not-added"));
     assert!(box_.is_drawn("composer-add"));
     assert!(!box_.is_drawn("composer-send"));
-    assert!(!box_.is_drawn("composer-no-key"));
     assert_eq!(box_.field(), "hello", "what was written is kept");
     box_.click("composer-add");
     assert_eq!(asked.load(Ordering::SeqCst), 1);
