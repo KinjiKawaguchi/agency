@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import type { Connect, Plugin } from 'vite'
 import { optionsFromQuery } from '../src/mock/features/index.ts'
 import { createMockNode, MOCK_TOKEN } from '../src/mock/node.ts'
+import { LIBRARY_HEADERS, MOCK_LIBRARIES } from '../src/mock/pageLibraries.ts'
 
 async function readBody(message: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = []
@@ -146,16 +147,45 @@ const RELAY_HEADERS: Record<string, string> = {
   'cache-control': 'no-store',
 }
 
-const RELAY_PATH = '/frame/mock.html'
+/**
+ * The page that draws a request's page (`/frame/page.html`, docs/protocol.md, "Request pages") runs the page's own scripts, so its policy lets inline script and `unsafe-eval` through, which a nested
+ * frame inherits, and still lists no host, no network and no frame; the nested frame's own policy narrows it further. It carries no token either, and every feature a page can ask for is given to no one.
+ */
+const PAGE_RELAY_HEADERS: Record<string, string> = {
+  ...RELAY_HEADERS,
+  'content-security-policy':
+    "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts",
+  'permissions-policy':
+    'accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), usb=(), web-share=(), xr-spatial-tracking=()',
+}
 
-/** Answers the relay page with its own headers, from the folder that holds it (the built client, or the public folder of the dev server). */
+/** The relay pages the node serves with a policy of their own, by path: the file they are, and the headers they come with. */
+const RELAYS: Record<string, { file: string; headers: Record<string, string> }> = {
+  '/frame/mock.html': { file: 'frame/mock.html', headers: RELAY_HEADERS },
+  '/frame/page.html': { file: 'frame/page.html', headers: PAGE_RELAY_HEADERS },
+}
+
+/** Answers a relay page with its own headers, from the folder that holds it (the built client, or the public folder of the dev server). */
 const relayMiddleware =
   (folder: string) =>
   async (message: IncomingMessage, response: ServerResponse, next: () => void): Promise<void> => {
-    if (message.method !== 'GET' || message.url?.split('?')[0] !== RELAY_PATH) return next()
-    for (const [name, value] of Object.entries(RELAY_HEADERS)) response.setHeader(name, value)
-    response.end(await readFile(resolve(folder, 'frame/mock.html'), 'utf8'))
+    const relay = message.method === 'GET' ? RELAYS[message.url?.split('?')[0] ?? ''] : undefined
+    if (relay === undefined) return next()
+    for (const [name, value] of Object.entries(relay.headers)) response.setHeader(name, value)
+    response.end(await readFile(resolve(folder, relay.file), 'utf8'))
   }
+
+const LIBRARY_PATH = '/api/page-libs'
+
+/** The route that gives one library of the list by its exact address: a fixture of the mock for the address, or 404. It never reaches a public host. */
+const libraryMiddleware = async (message: IncomingMessage, response: ServerResponse, next: () => void): Promise<void> => {
+  const url = new URL(message.url ?? '/', 'http://localhost')
+  if (message.method !== 'GET' || url.pathname !== LIBRARY_PATH) return next()
+  const text = MOCK_LIBRARIES[url.searchParams.get('url') ?? '']
+  for (const [name, value] of Object.entries(LIBRARY_HEADERS)) response.setHeader(name, value)
+  response.statusCode = text === undefined ? 404 : 200
+  response.end(text ?? '')
+}
 
 const isPageRequest = (message: IncomingMessage): boolean =>
   message.method === 'GET' && message.url !== undefined && !message.url.startsWith('/api/') && !/\.[a-z0-9]+$/i.test(message.url.split('?')[0] ?? '')
@@ -165,11 +195,13 @@ export function mockNodePlugin(): Plugin {
   return {
     name: 'agency-mock-node',
     configureServer: (server) => {
+      server.middlewares.use(libraryMiddleware)
       server.middlewares.use(apiMiddleware())
       server.middlewares.use(relayMiddleware(resolve(server.config.root, 'public')))
     },
     transformIndexHtml: { order: 'post', handler: (html, context) => (context.server === undefined ? html : withToken(html)) },
     configurePreviewServer: (server) => {
+      server.middlewares.use(libraryMiddleware)
       server.middlewares.use(apiMiddleware())
       server.middlewares.use(relayMiddleware(resolve(server.config.root, server.config.build.outDir)))
       server.middlewares.use(async (message, response, next) => {

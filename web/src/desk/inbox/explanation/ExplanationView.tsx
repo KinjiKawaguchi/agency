@@ -1,6 +1,7 @@
 import { useI18n } from '../../../i18n'
 import { LinkedText } from '../../../links/LinkedText'
 import { wideFlagsOf, type BackgroundModel, type ExplanationModel } from './model'
+import { PageFrame } from '../page/PageFrame'
 import { PartView } from './PartViews'
 
 function Background({ background }: { background: BackgroundModel }) {
@@ -64,6 +65,7 @@ export function ExplanationView({ model, author }: ExplanationViewProps) {
           <LinkedText text={model.summary} />
         </p>
       )}
+      {model.page === undefined ? null : <PageFrame author={author} html={model.page.html} fallback={model.page.fallback} />}
       <Background background={model.background} />
       {model.parts.length === 0 ? null : (
         <div className="inbox-exp-parts">

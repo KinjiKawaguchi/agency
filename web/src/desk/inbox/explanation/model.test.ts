@@ -135,3 +135,26 @@ describe('the tone of a text and of a table’s cells', () => {
     expect(tableOf(modelOf(tableWith('warn'))).tones).toEqual([[undefined, undefined, undefined], [undefined, undefined, undefined]])
   })
 })
+
+describe('the page of an explanation', () => {
+  const withPage = (page: unknown): ReturnType<typeof modelOf> => modelOf(base([], { page } as Partial<Explanation>))
+
+  it('is its HTML as written, with its words, and counts as something to draw even when nothing else is', () => {
+    const model = modelOf({ summary: '', background: { about: '', whyNow: '', ifNobodyDecides: '' }, parts: [], page: { html: '  <p>Hi</p>\n', fallback: 'In words.' } } as Explanation)
+    expect(model?.page).toEqual({ html: '  <p>Hi</p>\n', fallback: 'In words.' })
+  })
+
+  it('has no HTML, and keeps its words, when the HTML is empty, too long, or not text', () => {
+    expect(withPage({ html: '   ', fallback: 'In words.' })?.page).toEqual({ html: undefined, fallback: 'In words.' })
+    expect(withPage({ html: 'x'.repeat(200_001), fallback: 'In words.' })?.page).toEqual({ html: undefined, fallback: 'In words.' })
+    expect(withPage({ html: 'x'.repeat(200_000), fallback: 'In words.' })?.page?.html).toHaveLength(200_000)
+    expect(withPage({ html: 7, fallback: 'In words.' })?.page).toEqual({ html: undefined, fallback: 'In words.' })
+    expect(withPage({ fallback: 'In words.' })?.page).toEqual({ html: undefined, fallback: 'In words.' })
+  })
+
+  it('is nothing when it has no words to stand in for it: a page that cannot be drawn must still say what it shows', () => {
+    for (const page of [{ html: '<p>Hi</p>' }, { html: '<p>Hi</p>', fallback: '  ' }, { html: '<p>Hi</p>', fallback: 3 }, 'text', null, [], 7]) {
+      expect(withPage(page)?.page, JSON.stringify(page)).toBeUndefined()
+    }
+  })
+})

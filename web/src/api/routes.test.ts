@@ -12,6 +12,7 @@ import { ticketsCalls } from './calls/tickets'
 import { usageCalls } from './calls/usage'
 import { destinationCalls } from './calls/destinations'
 import { deviceChangeCalls } from './calls/deviceChanges'
+import { pageLibraryCalls } from './calls/pageLibraries'
 
 describe('the target of a route template', () => {
   it('builds the path from the template, each value as one path segment, and keeps the template for what is reported', () => {
@@ -158,6 +159,7 @@ describe('what each call of the client asks the node for', () => {
     ['claimState', (api) => api.calls(claimCalls).claimState(), 'GET /api/claim'],
     ['about', (api) => api.about(), 'GET /api/about'],
     ['removePushToken', (api) => api.calls(destinationCalls).removePushToken('0123456789abcdef'), 'DELETE /api/push/tokens/0123456789abcdef'],
+    ['pageLibrary', (api) => api.calls(pageLibraryCalls).pageLibrary('https://unpkg.com/acme@1.0.0/a.js', new AbortController().signal), 'GET /api/page-libs?url=https%3A%2F%2Funpkg.com%2Facme%401.0.0%2Fa.js'],
   ]
   it.each(cases)('%s', async (_name, call, expected) => {
     expect(await asked(call)).toBe(expected)
