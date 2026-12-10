@@ -1,0 +1,157 @@
+//! Pairing: the app, with the key it holds, asks its home node to be added as a device of the account, shows the
+//! person the code to compare, waits, and counts itself added only when the node lists the key.
+//!
+//! P10 of #2138. Everything is bound to one key and one pair of home node and account: the request carries the public
+//! key read from the qualified key, the code on screen is computed from that same key and never from what the node
+//! answered, and "added" is the node's device list for the account holding that exact public key. A label is no
+//! match, and neither is an answer to the request: a node that took the request has asked someone to approve it, and
+//! that is waiting. Nothing is signed at pairing, because the request has no signature (`DeviceRequestInput` is the
+//! label, the public key and the custody), so the key signs only what `qualify` and the deciding steps ask of it.
+use crate::keys::KeyScope;
+use crate::lifetime::DeviceKey;
+use crate::provider::RawKey;
+use agency_proto::client::DeviceRequestInput;
+use agency_proto::{Id, PublicKey};
+
+/// Why the node gave no answer: it could not be reached, it refused, or anything else.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NodeFailure {
+    Unreachable,
+    Refused,
+    Other,
+}
+
+/// What the node says it kept of a request: the key and the device id it would give the device. Nothing else of the
+/// node's answer is read, so a field a newer node adds changes nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AskedFor {
+    pub public_key: PublicKey,
+    pub device_id: Id,
+}
+
+/// The keys of the devices one org lists for the account.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedOrg {
+    pub org: Id,
+    pub keys: Vec<PublicKey>,
+}
+
+/// The account's devices as the node lists them, by org: only the keys, which are what "added" is decided on.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Listing {
+    pub orgs: Vec<ListedOrg>,
+}
+
+/// The app's home node as one signed-in account sees it, and no other: the two routes of the Client API that pairing
+/// uses (`POST /api/devices/requests` and `GET /api/devices`).
+pub trait DeviceNode {
+    /// The home node and account this client is signed in to.
+    fn scope(&self) -> &KeyScope;
+    /// Asks to add a device. The node keeps the request and answers it as it kept it.
+    fn ask(&mut self, input: &DeviceRequestInput) -> Result<AskedFor, NodeFailure>;
+    /// The account's devices, by org.
+    fn devices(&mut self) -> Result<Listing, NodeFailure>;
+}
+
+/// Why the request was not made or the list not read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotPaired {
+    /// The node gave no answer.
+    Node(NodeFailure),
+    /// The node is another home node or account than the one the key is for.
+    WrongNode,
+    /// The node answered a request for another key than the one the app asked for.
+    AnswerForAnotherKey,
+}
+
+/// Where a pairing stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PairingStage {
+    /// Asked, and no device of the account is this key yet.
+    Waiting,
+    /// The node lists this key as a device of the account.
+    Added,
+}
+
+/// One key asking to be added to one account on one home node.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pairing {
+    scope: KeyScope,
+    public: PublicKey,
+    stage: PairingStage,
+}
+
+/// The request the app makes for `key`: its label, the public key read from the key itself and the custody only a
+/// qualified key can ask for.
+pub fn device_request<K: RawKey>(key: &DeviceKey<K>, label: &str) -> DeviceRequestInput {
+    DeviceRequestInput {
+        label: label.to_owned(),
+        public_key: key.public().clone(),
+        custody: Some(key.qualified().requested_custody()),
+    }
+}
+
+/// Whether the account's devices, in any org, include a device with exactly this public key.
+fn lists(listing: &Listing, public: &PublicKey) -> bool {
+    listing
+        .orgs
+        .iter()
+        .flat_map(|org| &org.keys)
+        .any(|key| key == public)
+}
+
+impl Pairing {
+    /// Asks `node` to add `key`, which is for the pair of home node and account the key itself names: a node of another
+    /// pair is not asked. The request is waiting only when the node's answer is for this key.
+    pub fn ask<K: RawKey>(
+        node: &mut impl DeviceNode,
+        key: &DeviceKey<K>,
+        label: &str,
+    ) -> Result<Self, NotPaired> {
+        if node.scope() != key.scope() {
+            return Err(NotPaired::WrongNode);
+        }
+        let answer = node
+            .ask(&device_request(key, label))
+            .map_err(NotPaired::Node)?;
+        if answer.public_key != *key.public() || answer.device_id != key.public().device_id() {
+            return Err(NotPaired::AnswerForAnotherKey);
+        }
+        Ok(Self {
+            scope: key.scope().clone(),
+            public: key.public().clone(),
+            stage: PairingStage::Waiting,
+        })
+    }
+
+    /// The code the person compares on the other device: the key's own, never one the node says.
+    pub fn code(&self) -> String {
+        self.public.pairing_code()
+    }
+
+    pub fn stage(&self) -> PairingStage {
+        self.stage
+    }
+
+    pub fn scope(&self) -> &KeyScope {
+        &self.scope
+    }
+
+    /// The pairing after reading `node`'s list: added when the list holds this key, waiting when it does not. A node
+    /// that is not this pairing's, or that gives no answer, leaves the pairing as it was.
+    pub fn checked(&self, node: &mut impl DeviceNode) -> Result<Self, NotPaired> {
+        if node.scope() != &self.scope {
+            return Err(NotPaired::WrongNode);
+        }
+        let list = node.devices().map_err(NotPaired::Node)?;
+        let stage = if lists(&list, &self.public) {
+            PairingStage::Added
+        } else {
+            PairingStage::Waiting
+        };
+        Ok(Self {
+            stage,
+            ..self.clone()
+        })
+    }
+}
