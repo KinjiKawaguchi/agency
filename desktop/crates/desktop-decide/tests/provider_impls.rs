@@ -23,9 +23,10 @@ const RAW_KEYS: &[(&str, &str)] = &[("desktop-cng/src/key.rs", "CngKey")];
 /// for.
 const KEPT_FOR: &[(&str, &str)] = &[("desktop-client/src/signin/bound.rs", "StoredTransport")];
 
-/// Where a `DeviceKey` is made by its fields outside tests, and how many times: the two ways `qualify` makes one, which is
-/// to open the kept key and to make a new one. Its fields are private to the module, so this is the whole of it.
-const DEVICE_KEY_LITERALS: &[(&str, usize)] = &[("desktop-decide/src/lifetime.rs", 2)];
+/// Where a `DeviceKey` is made by its fields outside tests, and how many times: the three ways `qualify` makes one, which
+/// is to open the kept key, to make a new one, and to replace the key the node removed (`replace_device_key`). Its fields
+/// are private to the module, so this is the whole of it.
+const DEVICE_KEY_LITERALS: &[(&str, usize)] = &[("desktop-decide/src/lifetime.rs", 3)];
 
 fn crates() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

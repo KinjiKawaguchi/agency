@@ -202,3 +202,95 @@ pub fn make_device_key<S: KeyStore>(
         },
     ))
 }
+
+/// Where the app's key book is kept: read whole, and written only when it is still what the writer read, so that two
+/// writers never both win (a file written to a temporary name and renamed under a lock, as the app makes it).
+pub trait BookStore {
+    fn load(&mut self) -> Result<KeyBook, BookFailure>;
+    /// Replaces the book with `new` when it is still `expected`; any other book answers `Changed`.
+    fn swap(&mut self, expected: &KeyBook, new: &KeyBook) -> Result<(), BookFailure>;
+}
+
+/// Why the book was not read or not written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BookFailure {
+    /// The book is not what the writer read: another writer was first.
+    Changed,
+    /// Any other error of the store.
+    Failed,
+}
+
+/// Why the pair's key was not replaced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotReplaced {
+    /// No key is kept for the pair.
+    NothingKept,
+    /// The key kept is not the one the node said was removed.
+    NotTheRemovedKey,
+    /// The new key's facts are refused (the first reason).
+    Refused(Refusal),
+    /// The provider has a key under the name the new key would get, and it is not overwritten.
+    NameTaken,
+    /// Another writer changed the book first: one new key is made, and it is theirs.
+    Changed,
+    /// Any other error of the provider or the book.
+    Failed,
+}
+
+/// A new key for `scope`, which the node removed the old one of (`removed` is the public key it said was removed), and
+/// the book that keeps it. It happens only here, and only for a pair whose kept key is `removed`:
+/// - the new key is made under a name of its own and qualified as any key is. A qualified key is held in hardware
+///   (`qualify` refuses any other and `requested_custody` says no other), so the new key is never held lower than the
+///   old one, which was qualified the same way: there is no comparison of custody to get wrong;
+/// - the book names it only by a swap that succeeds when the book is still the one that was read, so two windows that ask
+///   at once make one new key and the other's is deleted before it is ever named;
+/// - the old key is not deleted: the book keeps it as retired, and it goes only on the node's evidence
+///   (`forget_retired_key`), as any key the app made and the node might still list.
+pub fn replace_device_key<S: KeyStore, B: BookStore>(
+    store: &mut S,
+    books: &mut B,
+    scope: &KeyScope,
+    removed: &PublicKey,
+) -> Result<DeviceKey<S::Key>, NotReplaced> {
+    let book = books.load().map_err(|_| NotReplaced::Failed)?;
+    let current = book.find(scope).ok_or(NotReplaced::NothingKept)?;
+    if current.public() != removed {
+        return Err(NotReplaced::NotTheRemovedKey);
+    }
+    let reference = scope.reference_at(book.generation(scope) + 1);
+    let held = store.create(&reference).map_err(|failure| match failure {
+        StoreFailure::Exists => NotReplaced::NameTaken,
+        StoreFailure::Missing | StoreFailure::Failed => NotReplaced::Failed,
+    })?;
+    let qualified = match qualify(&policy_of(&held.facts, true)) {
+        Ok(qualified) => qualified,
+        Err(refusal) => {
+            drop(held);
+            store.delete(&reference);
+            return Err(NotReplaced::Refused(refusal));
+        }
+    };
+    let record = KeyRecord::created(reference.as_str(), held.public.clone());
+    let kept = match book.replace(scope, removed, record) {
+        Ok(kept) => kept,
+        Err(_) => {
+            drop(held);
+            store.delete(&reference);
+            return Err(NotReplaced::NotTheRemovedKey);
+        }
+    };
+    if let Err(failure) = books.swap(&book, &kept) {
+        drop(held);
+        store.delete(&reference);
+        return Err(match failure {
+            BookFailure::Changed => NotReplaced::Changed,
+            BookFailure::Failed => NotReplaced::Failed,
+        });
+    }
+    Ok(DeviceKey {
+        scope: scope.clone(),
+        qualified,
+        public: held.public,
+        key: held.key,
+    })
+}
