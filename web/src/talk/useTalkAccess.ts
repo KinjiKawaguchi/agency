@@ -17,7 +17,7 @@ export type TalkAccess = { status: 'loading' } | { status: 'none' } | { status: 
 
 const isNotTheOwner = (error: unknown): boolean => error instanceof ApiError && (error.status === 403 || error.status === 404)
 
-export function useTalkAccess(): TalkAccess {
+export function useTalkAccess(options: { pollMs?: number } = {}): TalkAccess {
   const api = useApi()
   const me = useRead(meQuery(api))
   const viewer = completeOf(me)
@@ -25,7 +25,7 @@ export function useTalkAccess(): TalkAccess {
   // A member the node hosts is never asked anything of it here, what it says of itself included: nothing below is enabled for them.
   const about = useRead({ ...aboutQuery(api), enabled: viewer !== undefined && !isGuest })
   const hasConversations = completeOf(about)?.capabilities.includes('agentMessages') === true
-  const list = useRead({ ...conversationsQuery(api), enabled: hasConversations })
+  const list = useRead({ ...conversationsQuery(api), enabled: hasConversations, ...(options.pollMs === undefined ? {} : { refetchInterval: options.pollMs }) })
   if (me.status === 'unreadable') return { status: 'unknown', error: errorOf(me.failures) }
   if (isGuest) return { status: 'none' }
   // While the viewer is being read what the node lists is not asked, and is not known either, which is the same `loading`.
