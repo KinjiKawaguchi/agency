@@ -97,8 +97,12 @@ pub struct KeyRecord {
 impl KeyRecord {
     /// The record of a key the app has just made in the provider: the one place the fact is set from the creation, and
     /// only `make_device_key` calls it.
-    pub(crate) fn created(reference: impl Into<String>, public: PublicKey) -> Self {
-        Self::loaded(reference, public, true)
+    pub(crate) fn created(
+        reference: impl Into<String>,
+        public: PublicKey,
+        generation: u32,
+    ) -> Self {
+        Self::loaded_at(reference, public, true, generation)
     }
 
     /// A record read back from storage, with the fact as the file holds it. The file is where that fact is trusted
@@ -175,11 +179,16 @@ impl KeyBook {
             return Err(AlreadyKept);
         }
         let mut records = self.records.clone();
+        let mut generations = self.generations.clone();
+        // A key named with a generation above the pair's highest raises it: the book never holds a key above its own mark.
+        if record.generation > self.generation(&scope) {
+            generations.insert(scope.clone(), record.generation);
+        }
         records.insert(scope, record);
         Ok(Self {
             records,
             retired: self.retired.clone(),
-            generations: self.generations.clone(),
+            generations,
         })
     }
 
@@ -245,6 +254,10 @@ impl KeyBook {
         let mut retired = self.retired.clone();
         if let Some(kept) = retired.get_mut(scope) {
             kept.retain(|record| record.public() != public);
+            // A pair with no retired key has no entry, as a book read back from a file has none.
+            if kept.is_empty() {
+                retired.remove(scope);
+            }
         }
         Self {
             records: self.records.clone(),

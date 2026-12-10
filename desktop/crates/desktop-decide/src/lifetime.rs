@@ -165,8 +165,35 @@ pub fn open_device_key<S: KeyStore>(
 
 /// The record of a key the app made now: the one place a record that says the app generated the key in the provider is built,
 /// for the first key and for a replacement alike.
-fn new_record(reference: &str, public: &PublicKey) -> KeyRecord {
-    KeyRecord::created(reference, public.clone())
+fn new_record(reference: &str, public: &PublicKey, generation: u32) -> KeyRecord {
+    KeyRecord::created(reference, public.clone(), generation)
+}
+
+/// No key could be made under any name tried.
+enum NoName {
+    /// The provider holds a key under every name tried.
+    Taken,
+    /// Any other error of the provider.
+    Failed,
+}
+
+/// A key made under the first free name of `scope` from generation `first` on: a name the provider already holds, and the
+/// book does not, is a key this run did not make or one a stopped run left, so it is left as it is and the next name is
+/// tried, and no such key blocks a new key for good.
+fn create_under_a_free_name<S: KeyStore>(
+    store: &mut S,
+    scope: &KeyScope,
+    first: u32,
+) -> Result<(HeldKey<S::Key>, String, u32), NoName> {
+    for generation in first..first.saturating_add(MOST_NAMES_TRIED) {
+        let name = scope.reference_at(generation);
+        match store.create(&name) {
+            Ok(held) => return Ok((held, name, generation)),
+            Err(StoreFailure::Exists) => {}
+            Err(StoreFailure::Missing | StoreFailure::Failed) => return Err(NoName::Failed),
+        }
+    }
+    Err(NoName::Taken)
 }
 
 /// A new key for `scope`, which has none kept, and the book that keeps it. The record says the app generated the key
@@ -179,11 +206,23 @@ pub fn make_device_key<S: KeyStore>(
     if book.find(scope).is_some() {
         return Err(Unavailable::AlreadyKept);
     }
-    let reference = scope.reference();
-    let held = store.create(&reference).map_err(|failure| match failure {
-        StoreFailure::Exists => Unavailable::NameTaken,
-        StoreFailure::Missing | StoreFailure::Failed => Unavailable::Failed,
-    })?;
+    // The first key of a pair is named `reference`, and a name the provider holds is never overwritten. A pair that has named a
+    // key beyond the first (it was replaced, and the keys were forgotten since) names the next one above its highest, as a
+    // replacement does, so that the book it makes is one the file gives back and a name never meets a key that is kept.
+    let mark = book.generation(scope);
+    let (held, reference, generation) = if mark == 0 {
+        let reference = scope.reference();
+        let held = store.create(&reference).map_err(|failure| match failure {
+            StoreFailure::Exists => Unavailable::NameTaken,
+            StoreFailure::Missing | StoreFailure::Failed => Unavailable::Failed,
+        })?;
+        (held, reference, 0)
+    } else {
+        create_under_a_free_name(store, scope, mark + 1).map_err(|failure| match failure {
+            NoName::Taken => Unavailable::NameTaken,
+            NoName::Failed => Unavailable::Failed,
+        })?
+    };
     let qualified = match qualify(&policy_of(&held.facts, true)) {
         Ok(qualified) => qualified,
         Err(refusal) => {
@@ -193,7 +232,7 @@ pub fn make_device_key<S: KeyStore>(
             return Err(Unavailable::Refused(refusal));
         }
     };
-    let record = new_record(&reference, &held.public);
+    let record = new_record(&reference, &held.public, generation);
     let Ok(kept) = book.with_new(scope.clone(), record) else {
         store.delete(&reference);
         return Err(Unavailable::AlreadyKept);
@@ -268,22 +307,12 @@ pub fn replace_device_key<S: KeyStore, B: BookStore>(
     if current.public() != removed {
         return Err(NotReplaced::NotTheRemovedKey);
     }
-    // A name the provider already holds, and the book does not, is a key this run did not make or one a stopped run left: it is
-    // left as it is and the next name is tried, so no such key blocks a replacement for good.
-    let mut made = None;
     let first = book.generation(scope) + 1;
-    for generation in first..first.saturating_add(MOST_NAMES_TRIED) {
-        let name = scope.reference_at(generation);
-        match store.create(&name) {
-            Ok(held) => {
-                made = Some((held, name, generation));
-                break;
-            }
-            Err(StoreFailure::Exists) => {}
-            Err(StoreFailure::Missing | StoreFailure::Failed) => return Err(NotReplaced::Failed),
-        }
-    }
-    let (held, reference, generation) = made.ok_or(NotReplaced::NameTaken)?;
+    let (held, reference, generation) =
+        create_under_a_free_name(store, scope, first).map_err(|failure| match failure {
+            NoName::Taken => NotReplaced::NameTaken,
+            NoName::Failed => NotReplaced::Failed,
+        })?;
     let qualified = match qualify(&policy_of(&held.facts, true)) {
         Ok(qualified) => qualified,
         Err(refusal) => {
@@ -292,7 +321,7 @@ pub fn replace_device_key<S: KeyStore, B: BookStore>(
             return Err(NotReplaced::Refused(refusal));
         }
     };
-    let record = new_record(&reference, &held.public);
+    let record = new_record(&reference, &held.public, generation);
     let kept = match book.replace(scope, removed, record, generation) {
         Ok(kept) => kept,
         Err(_) => {
