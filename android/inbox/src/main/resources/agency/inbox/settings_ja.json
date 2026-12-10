@@ -89,5 +89,17 @@
   "members.held": "組織の鍵の署名待ち",
   "members.heldLead": "このノードに届き、組織の鍵の署名を待っている変更です:",
   "members.noneHeld": "組織の鍵の署名を待つ変更はありません。",
-  "members.heldAt": "{what}({when}に受信)"
+  "members.heldAt": "{what}({when}に受信)",
+  "rows.recoveryKey": "復旧の鍵",
+  "about.recoveryKey": "組織の鍵をなくしたときに、組織を取り戻す鍵があるかどうかです。",
+  "values.keyMade": "あります",
+  "values.keyNotMade": "まだありません",
+  "values.keyNotKnown": "分かりません",
+  "recoveryKey.made": "{org} の復旧の鍵があります。",
+  "recoveryKey.madeOn": "{org} の復旧の鍵があります。{date} に作りました。",
+  "recoveryKey.notMade": "{org} の復旧の鍵はまだありません。",
+  "recoveryKey.notKnown": "このノードは、{org} の復旧の鍵があるかどうかを答えませんでした。",
+  "recoveryKey.toMake": "作るには、組織の鍵のノードで、次を実行します。",
+  "recoveryKey.toReplace": "取り替えるには、組織の鍵のノードで、次を実行します。",
+  "recoveryKey.words": "24 語のリカバリーフレーズは、コマンドを実行した画面にだけ出ます。ここには出しません。"
 }
