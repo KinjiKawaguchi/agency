@@ -34,7 +34,10 @@ pub struct HistoryEntry {
     /// What its signature showed; absent for a version this node does not keep.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<SignatureCheck>,
-    /// Which key signed it, by fingerprint (`root key ...` or `recovery key ...`), when the signature is valid.
+    /// Which key signed it, as the node names it, when the signature is valid. The root's key or the recovery key is
+    /// `root key <fingerprint>` or `recovery key <fingerprint>`. A unit's key (a person's) is `<account>, with key
+    /// <fingerprint> of unit <unit>, marked by the root's node`. An agent's key is `agent <agent>, with key <fingerprint>
+    /// of unit <unit>, marked by the root's node`, followed by `, asked as "<note>"` when the agent wrote a note.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signed_by: Option<String>,
     /// Whether its `prev` is the digest of the version just before it (a version with another `prev` is a fork of the
