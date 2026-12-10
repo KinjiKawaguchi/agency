@@ -13,7 +13,7 @@ packages and the NDK by version, so the image gives the host's own tools only). 
 glibc of the image, and `smoke` starts them in an `ubuntu:24.04` container; a newer image would raise what the desktop needs, which is a decision for the project, not an update. The jobs that no pull request run
 can show on a newer image stay on `ubuntu-24.04` until a run has: `publish` of `release.yml` runs for a tag only, and `verify` and `publish` of `android-play-internal.yml` run from main with the Play credentials.
 Each pin has a comment that says why.
-macOS, Windows and Xcode jobs name their image the same way (`macos-26`, `macos-latest`, `windows-2022`, `xcode-27`, and `macos-15` for the Muter run of `apple-mutants.yml`).
+macOS, Windows and Xcode jobs name their image the same way (`macos-26`, `macos-latest`, `windows-2025`, `xcode-27`, and `macos-15` for the Muter run of `apple-mutants.yml`).
 
 ## What a hosted runner limits
 

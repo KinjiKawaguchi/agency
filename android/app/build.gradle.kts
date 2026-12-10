@@ -31,7 +31,7 @@ require(appLinkHost.isEmpty() || (appLinkHost.length <= 253 &&
 val robolectricSdk by configurations.creating { isTransitive = false; isCanBeConsumed = false }
 android {
     namespace = "agency.android.app"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     buildToolsVersion = "36.0.0"
     ndkVersion = "28.2.13676358"
     defaultConfig {
@@ -89,7 +89,7 @@ androidComponents {
 dependencies {
     implementation(project(":inbox"))
     implementation(project(":protocol"))
-    implementation(platform("androidx.compose:compose-bom:2026.03.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")

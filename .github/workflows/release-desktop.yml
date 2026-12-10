@@ -182,13 +182,13 @@ jobs:
     if: needs.crate.outputs.present == 'true' && inputs.tag != ''
     uses: ./.github/workflows/desktop-prototype.yml
     with:
-      os: windows-2022
+      os: windows-2025
       ref: ${{ needs.resolve.outputs.sha }}
 
   build-windows:
     needs: [resolve, crate]
     if: needs.crate.outputs.present == 'true'
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 60
     defaults:
       run:
@@ -317,7 +317,7 @@ jobs:
   # runner has a desktop session and draws in software (Direct3D 11 on the Basic Render Driver).
   smoke-windows:
     needs: [resolve, sign-windows]
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 30
     defaults:
       run:

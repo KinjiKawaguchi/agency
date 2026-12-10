@@ -94,7 +94,7 @@ jobs:
           targets: aarch64-linux-android,x86_64-linux-android
           cache: 'false'
       - name: Install the Android build packages
-        run: python3 android/tools/sdkmanager_retry.py "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+        run: python3 android/tools/sdkmanager_retry.py "platforms;android-37.1" "build-tools;36.0.0" "ndk;28.2.13676358"
       # No cache of dependencies or of Cargo: what a release is made of is what the lock files name.
       - name: Build the release APK and AAB
         shell: bash
