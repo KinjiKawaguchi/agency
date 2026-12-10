@@ -87,7 +87,7 @@ private fun accepted(response: NodeResponse): String {
 private const val MAX_UNREAD = 4_294_967_295L
 
 private fun ConversationKey.path(): String {
-    requireNode(talkWith.matches(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,119}")), Failure.INVALID_INPUT)
+    requireNode(talkWith.matches(Regex(TALK_WITH_PATTERN)), Failure.INVALID_INPUT)
     return "/api/orgs/${pathId(org)}/teams/${pathId(team)}/conversations/$talkWith"
 }
 

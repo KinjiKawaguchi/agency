@@ -16,7 +16,7 @@ enum DeskReading {
             guard case .success(let snapshot) = result else { return }
             // A copy of a remote team's view that was never fetched holds nothing yet: that is not a read, and its 0
             // would be a number nothing explains.
-            if case .replica(nil, _, _) = snapshot.source { return }
+            if case .replica(nil, _, _, _) = snapshot.source { return }
             teams.append(Team(snapshot: snapshot))
         }
         // A team that failed, was never fetched, or whose read was cancelled is missing from `teams`: that is an incomplete desk.

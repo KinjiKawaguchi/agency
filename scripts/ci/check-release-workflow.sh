@@ -109,9 +109,9 @@ require "the 'linux' job of release.yml does not name bash as its shell: the ste
 require "the 'linux' job of release.yml does not check the glibc floor (scripts/release/glibc-floor.sh), so a build could need a newer glibc than the release promises." "$linux" "scripts/release/glibc-floor.sh target/release/agency"
 require_no_kept_token "linux" "$linux"
 require_no_kept_token "macos" "$macos"
-# The whole line: macos-15-intel is another runner than macos-15 (Apple silicon), which a release has the build for.
-if ! grep -qx '    runs-on: macos-15' <<<"$macos"; then
-  echo "release.yml has no job 'macos' that runs on an Apple silicon runner (runs-on: macos-15): the macOS build would not be made by the workflow, and so would not be listed in SHA256SUMS and signed." >&2
+# The whole line: macos-15-intel is another runner than macos-26 (Apple silicon), which a release has the build for.
+if ! grep -qx '    runs-on: macos-26' <<<"$macos"; then
+  echo "release.yml has no job 'macos' that runs on an Apple silicon runner (runs-on: macos-26): the macOS build would not be made by the workflow, and so would not be listed in SHA256SUMS and signed." >&2
   failures=$((failures + 1))
 fi
 require "the 'macos' job of release.yml does not check that the runner is Apple silicon (Darwin-arm64): a release has the macOS build for Apple silicon only." "$macos" "Darwin-arm64"

@@ -4,7 +4,7 @@ name: apple-build
 # generated project are Apple's alone. A renamed property that a screen still reads fails here and nowhere else. It builds Debug, with no signing and no secrets, for the
 # simulator (iPhone) and for the Mac, and runs no test (the steps are .github/actions/build-apple-app).
 # A pull request runs it through pr.yml (`area-apple-build`) when a file that the apps are built from changes (`apple/` but its tests, scripts, release files and notes: the
-# picker's rules), on `macos-15`, whose queue is the short one. `pr-result` judges it. Each night and by hand it runs on `macos-latest`, the newest image and its Xcode,
+# picker's rules), on `macos-26`, a named image, so that a pull request's result does not change on the day GitHub moves `macos-latest`. `pr-result` judges it. Each night and by hand it runs on `macos-latest`, the newest image and its Xcode,
 # to show what a newer SDK says before a release, and on `xcode-27`, GitHub's image of Xcode 27 (the iOS 27 and macOS 27 SDKs, which App Store Connect asks for from April 2027,
 # agency#248), whose warnings each build writes to the log and the run's summary (the package's tests on that image are `optimized-xcode-27` of apple-optimized.yml). Nothing is cached: the build products did not save more than two runs of the same job differ among themselves.
 # The two runners are two jobs, each with a literal label (a test of the repository holds that every job names a GitHub-hosted label).
@@ -12,15 +12,15 @@ on:
   workflow_call:
     inputs:
       runner:
-        description: The runner label, macos-15 or macos-latest; a pull request uses the default.
+        description: The runner label, macos-26 or macos-latest; a pull request uses the default.
         type: string
-        default: macos-15
+        default: macos-26
   workflow_dispatch:
     inputs:
       runner:
         description: The runner label.
         type: choice
-        options: [macos-latest, macos-15, xcode-27]
+        options: [macos-latest, macos-26, xcode-27]
         default: macos-latest
   schedule:
     - cron: '41 18 * * *'
@@ -29,14 +29,14 @@ permissions:
   contents: read
 
 jobs:
-  # What a pull request runs, and a run by hand that asks for macos-15.
+  # What a pull request runs, and a run by hand that asks for macos-26.
   build:
-    if: github.event_name != 'schedule' && inputs.runner == 'macos-15'
+    if: github.event_name != 'schedule' && inputs.runner == 'macos-26'
     strategy:
       fail-fast: false
       matrix:
         app: [ios, mac]
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

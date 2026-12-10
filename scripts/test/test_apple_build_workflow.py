@@ -44,15 +44,15 @@ class AppleBuildWorkflow(unittest.TestCase):
         (entry,) = on['schedule']
         self.assertRegex(entry['cron'], r'^\d+ \d+ \* \* \*$', 'once a day')
 
-    def test_a_call_from_pr_yml_builds_on_macos_15_and_a_night_or_a_run_by_hand_on_the_newest_image_and_the_image_of_xcode_27(self) -> None:
+    def test_a_call_from_pr_yml_builds_on_macos_26_and_a_night_or_a_run_by_hand_on_the_newest_image_and_the_image_of_xcode_27(self) -> None:
         on = triggers(self.document)
-        self.assertEqual(on['workflow_call']['inputs']['runner']['default'], 'macos-15')
+        self.assertEqual(on['workflow_call']['inputs']['runner']['default'], 'macos-26')
         self.assertEqual(on['workflow_dispatch']['inputs']['runner']['default'], 'macos-latest')
-        self.assertEqual(self.jobs['build']['runs-on'], 'macos-15')
+        self.assertEqual(self.jobs['build']['runs-on'], 'macos-26')
         self.assertEqual(self.jobs['build-latest']['runs-on'], 'macos-latest')
         self.assertEqual(self.jobs['build-xcode-27']['runs-on'], 'xcode-27')
-        self.assertEqual(on['workflow_dispatch']['inputs']['runner']['options'], ['macos-latest', 'macos-15', 'xcode-27'])
-        cases = {('pull_request', 'macos-15'): (True, False, False), ('workflow_dispatch', 'macos-15'): (True, False, False),
+        self.assertEqual(on['workflow_dispatch']['inputs']['runner']['options'], ['macos-latest', 'macos-26', 'xcode-27'])
+        cases = {('pull_request', 'macos-26'): (True, False, False), ('workflow_dispatch', 'macos-26'): (True, False, False),
                  ('workflow_dispatch', 'macos-latest'): (False, True, False), ('workflow_dispatch', 'xcode-27'): (False, False, True),
                  ('schedule', None): (False, True, True)}
         for (event, runner), (on_15, on_latest, on_27) in cases.items():
@@ -193,7 +193,7 @@ class LaunchOnXcode27(unittest.TestCase):
     def test_it_runs_each_night_and_by_hand_on_the_image_of_xcode_27_and_on_no_pull_request(self) -> None:
         self.assertEqual(self.job['runs-on'], 'xcode-27')
         for event, runner, expected in (('schedule', None, True), ('workflow_dispatch', 'xcode-27', True), ('workflow_dispatch', 'macos-latest', False),
-                                        ('workflow_dispatch', 'macos-15', False), ('pull_request', 'macos-15', False)):
+                                        ('workflow_dispatch', 'macos-26', False), ('pull_request', 'macos-26', False)):
             self.assertEqual(evaluate(self.job['if'], event, runner), expected, (event, runner))
 
     def test_both_apps_are_built_with_xcode_27_before_they_are_started(self) -> None:

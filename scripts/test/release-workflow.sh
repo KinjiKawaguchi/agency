@@ -122,7 +122,7 @@ spawn broken "the lists are not uploaded" release-sbom.yml 's|actions/upload-art
 spawn broken "attach does not wait for the SBOMs" release.yml 's|needs: \[resolve, linux, macos, sbom\]|needs: [resolve, linux, macos]|' "does not wait for the 'linux', 'macos' and 'sbom' jobs"
 spawn broken "attach does not wait for the macOS build" release.yml 's|needs: \[resolve, linux, macos, sbom\]|needs: [resolve, linux, sbom]|' "does not wait for the 'linux', 'macos' and 'sbom' jobs"
 spawn broken "the macOS build is gone" release.yml '/^  macos:/,/^  sbom:/{/^  macos:/s|macos:|mac:|}' "no job 'macos' that runs on an Apple silicon runner"
-spawn broken "the macOS build runs on another runner" release.yml '/^  macos:/,/^  sbom:/ s|runs-on: macos-15|runs-on: macos-15-intel|' "no job 'macos' that runs on an Apple silicon runner"
+spawn broken "the macOS build runs on another runner" release.yml '/^  macos:/,/^  sbom:/ s|runs-on: macos-26|runs-on: macos-15-intel|' "no job 'macos' that runs on an Apple silicon runner"
 spawn broken "the macOS runner is not checked" release.yml '/^  macos:/,/^  sbom:/ s|Darwin-arm64|Darwin-x86_64|' "does not check that the runner is Apple silicon"
 spawn broken "the macOS build does not wait for the commit" release.yml '/^  macos:/,/^  sbom:/ s|needs: resolve|needs: []|' "'macos' job of release.yml does not wait for the 'resolve' job"
 spawn broken "the macOS node is not built from the lockfile" release.yml '/^  macos:/,/^  sbom:/ s|cargo build --release --locked|cargo build --release|' "does not build the node from the lockfile"
