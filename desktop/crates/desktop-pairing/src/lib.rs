@@ -10,6 +10,7 @@ use desktop_client::signin::KeptFor;
 use desktop_client::{Error, ReadClient, ReadTransport, WriteTransport};
 use desktop_decide::{AskedFor, DeviceNode, KeyScope, ListedOrg, Listing, NodeFailure};
 
+pub use desktop_decide::{Approval, ApprovalOrg};
 pub use screen::{Failure, MOST_NAME_CHARACTERS, NameProblem, Screen, name_problem};
 
 /// A signed-in client of one home node and account. The pair is the one the client's token was kept for (`KeptFor`),
@@ -73,7 +74,7 @@ fn asked_for(answer: RequestAnswer) -> Result<AskedFor, NodeFailure> {
     }
 }
 
-/// The keys each org lists. A key this app cannot read (one of a kind a newer node has) is left out, as it can never be
+/// The keys and the labels each org lists, and the command the node gave for approving on its machine. A key this app cannot read (one of a kind a newer node has) is left out, as it can never be
 /// the app's own; an org the node names with something that is no identifier makes the list unreadable.
 fn listing_of(listing: DeviceListing) -> Result<Listing, NodeFailure> {
     let orgs = listing
@@ -87,8 +88,12 @@ fn listing_of(listing: DeviceListing) -> Result<Listing, NodeFailure> {
                     .into_iter()
                     .filter_map(|key| PublicKey::try_from(key).ok())
                     .collect(),
+                labels: org.labels,
             })
         })
         .collect::<Result<Vec<_>, NodeFailure>>()?;
-    Ok(Listing { orgs })
+    Ok(Listing {
+        orgs,
+        node_command: listing.node_command,
+    })
 }

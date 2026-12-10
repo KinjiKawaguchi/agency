@@ -108,7 +108,9 @@ impl DeviceNode for Node {
             orgs: vec![ListedOrg {
                 org: Id::parse("acme").unwrap(),
                 keys,
+                labels: Vec::new(),
             }],
+            node_command: None,
         })
     }
 }

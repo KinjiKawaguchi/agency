@@ -25,7 +25,7 @@ pub enum Signing {
     /// A key the app may sign with, and the app is not yet a device of the account: the box says so and offers the page
     /// where it asks to be added (#2138).
     #[cfg_attr(
-        not(any(test, feature = "capture-fixtures")),
+        not(test),
         expect(
             dead_code,
             reason = "made once the app has a key it may sign with (#2138)"
