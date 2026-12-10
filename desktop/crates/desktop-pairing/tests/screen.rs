@@ -106,6 +106,7 @@ impl DeviceNode for Node {
                 labels: Vec::new(),
             }],
             node_command: None,
+            requests: Some(Vec::new()),
         })
     }
 }

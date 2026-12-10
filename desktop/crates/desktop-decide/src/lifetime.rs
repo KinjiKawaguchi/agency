@@ -49,7 +49,7 @@ pub trait KeyStore {
     fn open(&mut self, reference: &str) -> Result<HeldKey<Self::Key>, StoreFailure>;
     /// Makes a key under `reference`. Never overwrites: a name that has a key answers `Exists`.
     fn create(&mut self, reference: &str) -> Result<HeldKey<Self::Key>, StoreFailure>;
-    /// Deletes the key under `reference`, one the app made and refused.
+    /// Deletes the key under `reference`: one the app made and refused, or a pending one it forgets (`forget_pending_key`).
     fn delete(&mut self, reference: &str);
 }
 
