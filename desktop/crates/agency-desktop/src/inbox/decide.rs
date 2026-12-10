@@ -320,7 +320,9 @@ impl InboxView {
             .child(Prose::new(self.words.signing_unavailable()))
     }
 
-    /// The person picked the option at `index` (the number key's, counted from 0).
+    /// The person pressed the option at `index` (the number key's, counted from 0): it is picked, or let go of when it
+    /// is the one picked. Only while the box is open does a press change the draft (`Deciding::edit`), so a decision
+    /// that has been sent for confirmation or signing is not taken back by it.
     pub(super) fn pick(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
             return;
@@ -332,10 +334,7 @@ impl InboxView {
             return;
         };
         self.decisions = self.decisions.step(&key, |deciding| {
-            let draft = Draft {
-                choice: Some(option.key),
-                ..deciding.draft().clone()
-            };
+            let draft = deciding.draft().after_press(&option.key);
             deciding.edit(draft)
         });
         cx.notify();

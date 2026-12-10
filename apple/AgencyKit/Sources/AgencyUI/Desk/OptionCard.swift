@@ -37,7 +37,8 @@ struct OptionCard: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .accessibilityAddTraits(isPicked ? .isSelected : [])
+        // A toggle: VoiceOver says the option is picked or not, and pressing the picked one lets go of it.
+        .accessibilityAddTraits(isPicked ? [.isToggle, .isSelected] : .isToggle)
     }
 }
 #endif

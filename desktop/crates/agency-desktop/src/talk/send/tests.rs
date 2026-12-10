@@ -9,7 +9,8 @@ use agency_proto::{
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use desktop_client::{
-    Error,
+    Error, NodeOrigin,
+    signin::{KeptFor, TokenKey},
     talk::{Custody, MessageAnswer, MessageTaken, TalkWith},
 };
 use desktop_decide::{
@@ -547,6 +548,20 @@ impl KeyStore for OneKeyStore {
     fn delete(&mut self, _: &str) {}
 }
 
+/// A client that says which home node and account its token was kept for, as a signed-in client does.
+struct SendingFor(TokenKey);
+
+impl KeptFor for SendingFor {
+    fn kept_for(&self) -> &TokenKey {
+        &self.0
+    }
+}
+
+fn sending_for(origin: &str, account: &str) -> SendingFor {
+    let origin = NodeOrigin::new(origin).expect("an origin");
+    SendingFor(TokenKey::new(&origin, account).expect("an account"))
+}
+
 /// The signer of the app's own key is the key's account, device and public key, for the sign-in it was made for and no
 /// other, and the provider that signs is that key: nothing of the signer is given beside the key.
 #[test]
@@ -557,7 +572,7 @@ fn the_app_s_device_key_signs_for_its_own_sign_in_as_the_device_it_names() {
             .map(|(_, key)| key)
             .unwrap_or_else(|refused| panic!("a key is made: {refused:?}"))
     };
-    let ready = TalkReady::of(key(()), "https://node.example", "alice").unwrap();
+    let ready = TalkReady::of(key(()), &sending_for("https://node.example", "alice")).unwrap();
     assert_eq!(ready.signer.account, Id::parse("alice").unwrap());
     assert_eq!(ready.signer.device, public_key().device_id());
     assert_eq!(ready.signer.key, public_key());
@@ -576,7 +591,7 @@ fn the_app_s_device_key_signs_for_its_own_sign_in_as_the_device_it_names() {
         ("https://node.example", "Alice"),
     ] {
         assert!(
-            TalkReady::of(key(()), origin, account).is_err(),
+            TalkReady::of(key(()), &sending_for(origin, account)).is_err(),
             "{origin} {account}"
         );
     }

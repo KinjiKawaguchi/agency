@@ -3,7 +3,7 @@ import { useI18n } from '../../i18n'
 import { charactersOver, MAX_MESSAGE_CHARACTERS } from '../../device/messageText'
 import { printable } from '../../shared/printable'
 import { Link } from '@tanstack/react-router'
-import type { Draft } from '../drafts'
+import { choiceAfterPress, type Draft } from '../drafts'
 import { DraftStorageNote } from '../draftStorage'
 import type { DeskItem } from '../items'
 import { listKindOf } from './kinds'
@@ -20,7 +20,7 @@ interface DecideBoxProps {
   onSend: (asComment: boolean) => void
   /** The explanation is not the one the owner was shown: nothing sends until they have read it (picking and typing stay). */
   isHeld?: boolean
-  /** Tells this box from another of the same request (the one in the sheet), whose controls must not share ids or radio names with it. */
+  /** Tells this box from another of the same request (the one in the sheet), whose controls must not share ids with it. */
   idPrefix?: string
 }
 
@@ -76,10 +76,11 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
   return (
     <div className="inbox-box">
       {options.length === 0 ? null : (
-        <div className="inbox-options" role="radiogroup" aria-label={text.options}>
+        <div className="inbox-options" role="group" aria-label={text.options}>
           {options.map((option, index) => (
             <label key={option.key} className={`inbox-option${draft.choice === option.key ? ' is-picked' : ''}`}>
-              <input className="sr-only" type="radio" name={`${idPrefix}choice-${item.key}`} value={option.key} checked={draft.choice === option.key} onChange={() => onChange({ choice: option.key })} />
+              {/* A checkbox: pressing the chosen option again takes the choice back, and a screen reader says each option is chosen or not, as a toggle. */}
+              <input className="sr-only" type="checkbox" value={option.key} checked={draft.choice === option.key} onChange={() => onChange({ choice: choiceAfterPress(draft.choice, option.key) })} />
               <span className="inbox-option-key" aria-hidden="true">
                 {index + 1}
               </span>
