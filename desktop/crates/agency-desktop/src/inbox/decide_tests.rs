@@ -4,6 +4,7 @@ use super::confirm::{Ready, Signing};
 use super::element_ids::row_ending;
 use super::item_tests::team;
 use super::tests::{Answer, Harness, fixture, inbox, start};
+use crate::pair::AddThisApp;
 use agency_proto::{Envelope, Id, PublicKey, Signed};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -14,7 +15,10 @@ use gpui::{Focusable, TestAppContext};
 use p256::ecdsa::signature::hazmat::PrehashSigner;
 use p256::ecdsa::{Signature, SigningKey};
 use serde_json::json;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
 
 /// The device of a key made for the tests, deciding for alice.
 pub(super) fn signer() -> Signer {
@@ -171,6 +175,45 @@ fn with_no_key_that_can_sign_the_request_says_why_instead_of_showing_a_box(
             "and no button that cannot work"
         );
     }
+}
+
+#[gpui::test]
+fn a_key_that_is_not_added_says_to_add_this_app_and_the_button_asks_for_the_page(
+    cx: &mut TestAppContext,
+) {
+    let mut app = start(cx, Words::English, inbox(vec!["r-1"]));
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    app.view.update(&mut *app.visual, |view, cx| {
+        view.signing = Signing::NotAdded;
+        cx.notify();
+    });
+    let view = app.view.clone();
+    app.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, _: &AddThisApp, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+        })
+        .detach();
+    });
+    open_first(&mut app);
+    assert!(app.shows("decide-not-added"));
+    assert!(app.shows("decide-add"));
+    assert!(!app.shows("decide-unavailable"), "a key exists");
+    assert!(
+        !app.shows("decide-primary"),
+        "and no button that cannot work"
+    );
+    assert!(
+        app.shows("decide-box"),
+        "what is to be decided is still read"
+    );
+    app.click("decide-add");
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        stage(&mut app),
+        Stage::Reviewing { notice: None },
+        "nothing was sent"
+    );
 }
 
 #[gpui::test]

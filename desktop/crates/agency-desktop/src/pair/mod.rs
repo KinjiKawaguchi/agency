@@ -60,6 +60,9 @@ impl<K: RawKey + Send, N: DeviceNode + Send> Backend for KeyAndNode<K, N> {
     }
 }
 
+/// The person pressed the button of a notice that says the app is not added: the page where it asks to be added is wanted.
+pub struct AddThisApp;
+
 /// The person went back to where they came from.
 pub struct Back;
 
