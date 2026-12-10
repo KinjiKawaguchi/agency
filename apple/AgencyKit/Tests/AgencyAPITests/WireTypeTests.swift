@@ -52,7 +52,7 @@ struct WireTypeTests {
     @Test("a team snapshot from a replica: when it was read and why it is old")
     func snapshotReplica() throws {
         let snapshot = try decode(TeamSnapshot.self, "team-snapshot-replica")
-        guard case .replica(let fetchedAt, let triedAt, let error) = snapshot.source else {
+        guard case .replica(let fetchedAt, let triedAt, let error, _) = snapshot.source else {
             Issue.record("the source should be a replica")
             return
         }

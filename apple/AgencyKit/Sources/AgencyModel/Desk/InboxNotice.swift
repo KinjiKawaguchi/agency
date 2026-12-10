@@ -15,12 +15,12 @@ public enum InboxNotice: Equatable, Sendable {
         var failedSince: [Date] = []
         var isUnread = false
         for team in teams {
-            guard case .replica(let fetchedAt, _, let error) = team.source else { continue }
+            guard case .replica(let fetchedAt, _, _, _) = team.source else { continue }
             guard let fetchedAt else {
                 isUnread = true
                 continue
             }
-            if error != nil { failedSince.append(fetchedAt.date) }
+            if team.isUnreachable { failedSince.append(fetchedAt.date) }
         }
         if let oldest = failedSince.min() {
             self = .copy(since: oldest)

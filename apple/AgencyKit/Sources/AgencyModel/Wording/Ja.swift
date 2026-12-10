@@ -32,10 +32,15 @@ public enum Ja {
 
         /// The reason sits inside the sentence, so it is one line: a line break of the node's is `?`, as in every label (`NodeLabel.shown`).
         public static func staleCopy(when: String, reason: String) -> String {
-            "このチームは \(when) に読んだ写しを表示しています。チームのノードに接続できません: \(NodeLabel.shown(reason))"
+            "このチームは \(when) に読んだ写しを表示しています。チームのノードに接続できません: \(PeerText.shown(reason))"
         }
 
-        public static func neverRead(reason: String) -> String { "このチームのノードはまだ読めていません: \(NodeLabel.shown(reason))" }
+        public static func neverRead(reason: String) -> String { "このチームのノードはまだ読めていません: \(PeerText.shown(reason))" }
+
+        /// The same two lines when the node gave a code the app knows: the cause is the code's own sentence (`Ja.ReasonCodes`), and none of the node's text is drawn.
+        public static func staleCopyFor(when: String, cause: String) -> String { "このチームは \(when) に読んだ写しを表示しています。\(cause)" }
+
+        public static func neverReadFor(cause: String) -> String { "このチームは、まだ読めていません。\(cause)" }
 
         /// The one line over the inbox (`InboxNotice`), the web's words.
         public static func noticeCopy(when: String) -> String { "\(when) に読んだ写し" }
