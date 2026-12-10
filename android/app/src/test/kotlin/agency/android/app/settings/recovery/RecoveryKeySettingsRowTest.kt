@@ -50,16 +50,18 @@ class RecoveryKeySettingsRowTest {
         compose.onNodeWithTag("recovery-command-lab").assertExists()
     }
 
-    @Test fun aReadThatFailedKeepsTheRowSaysSoAndOffersToReadAgain() {
-        for (reading in listOf<Reading<List<OrgRecoveryKey>, Nothing>>(Reading.Unreadable(emptyList()), Reading.Partial(listOf(acme), emptyList()))) {
-            val row = recoveryKeySettingsRow(state(reading), words)!!
-            assertEquals(Reading.Unreadable<Nothing>(emptyList()), row.value)
-            compose.setContent { InboxTheme { Column { row.detail(this) } } }
-            compose.onNodeWithText(words.text("failed.title")).assertExists()
-            compose.onNodeWithText(words.text("failed.retry")).performClick()
-        }
-        assertEquals(2, retried)
+    private fun failedRowIsDrawnAndReadsAgainOnRequest(reading: Reading<List<OrgRecoveryKey>, Nothing>) {
+        val row = recoveryKeySettingsRow(state(reading), words)!!
+        assertEquals(Reading.Unreadable<Nothing>(emptyList()), row.value)
+        compose.setContent { InboxTheme { Column { row.detail(this) } } }
+        compose.onNodeWithText(words.text("failed.title")).assertExists()
+        compose.onNodeWithText(words.text("failed.retry")).performClick()
+        assertEquals(1, retried)
     }
+
+    @Test fun anUnreadableReadKeepsTheRowSaysSoAndOffersToReadAgain() = failedRowIsDrawnAndReadsAgainOnRequest(Reading.Unreadable(emptyList()))
+
+    @Test fun aReadOnlyInPartKeepsTheRowSaysSoAndOffersToReadAgain() = failedRowIsDrawnAndReadsAgainOnRequest(Reading.Partial(listOf(acme), emptyList()))
 
     @Test fun aReadIsTheOrgsKeysNothingForAGuestOrANodeThatCannotSayItAndAFailureIsRaised() {
         fun load(source: RecoveryKeysSource?) = readKeys { object : Organizations {
