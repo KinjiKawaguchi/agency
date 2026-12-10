@@ -308,7 +308,7 @@ mod removed;
 pub use admission::{admit, Call, CallAuth};
 pub use asks::{marked, note_ask, AgentAsk, Filed};
 pub use callers::{accepts, CallerRange, MAX_CALLERS};
-pub use calls::{AgentCalls, AHEAD_SECONDS, CALLS_A_MINUTE};
+pub use calls::{AgentCalls, AHEAD_SECONDS, CALLS_A_MINUTE, SIGNATURES_A_KEY};
 pub use removed::{mapping_here, mapping_of, Mapping};
 
 #[cfg(test)]
