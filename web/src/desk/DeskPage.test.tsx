@@ -32,6 +32,25 @@ describe('decision desk filtered to an org', () => {
     expect(await (await inbox()).findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
     expect(Object.keys(window.localStorage).filter((key) => key.startsWith('agency.orgs.chosen'))).toEqual([])
   })
+
+  it('keeps its choice for the inbox alone: an org chosen on another screen does not narrow it', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', moreOrgs: true })
+    expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    await user.click(await screen.findByRole('button', { name: 'Lab (all)' }))
+    expect(await screen.findByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
+    const kept = Object.keys(window.localStorage).filter((key) => key.startsWith('agency.orgs.chosen.'))
+    expect(kept.map((key) => key.split('.').at(-1))).toEqual(['inbox'])
+    cleanup()
+
+    const [inboxKey] = kept
+    for (const other of ['talk', 'history', 'members']) window.localStorage.setItem(inboxKey!.replace(/inbox$/, other), '["lab"]')
+    window.localStorage.removeItem(inboxKey!)
+    renderApp({ path: '/desk', moreOrgs: true })
+    expect(await (await inbox()).findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
+  })
 })
 
 describe('decision desk filtered to a team', () => {
