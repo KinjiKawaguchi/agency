@@ -39,7 +39,7 @@ export function Pill({ agent, style, takesFocus, onPress }: PillProps) {
           <span className="sr-only">{t.desk.inbox.card.newReplies(unread)}</span>
         </>
       )}
-      {agent === undefined ? null : <Icon name="open" />}
+      {agent === undefined ? null : <Icon name="up" />}
     </button>
   )
 }

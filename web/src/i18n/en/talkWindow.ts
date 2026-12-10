@@ -2,9 +2,6 @@
 export const talkWindow = {
   /** What a screen reader says of the window; also the word of the launcher that stays after the window is closed. */
   name: 'Talk',
-  dock: 'Dock to the side',
-  float: 'Float',
-  minimize: 'Minimize',
   close: 'Close',
   choose: 'Choose a conversation',
 } as const

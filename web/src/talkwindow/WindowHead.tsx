@@ -50,11 +50,9 @@ export function WindowHead({ agent, isChoosing, canGoBack, layout, grip, onChoos
         </>
       )}
       {layout === null || isChoosing ? null : (
-        <button type="button" className="icon-button tw-button" title={layout === 'floating' ? words.dock : words.float} aria-label={layout === 'floating' ? words.dock : words.float} onClick={onLayout}>
-          <span className={`tw-glyph is-${layout === 'floating' ? 'dock' : 'float'}`} aria-hidden="true" />
-        </button>
+        <IconButton icon={layout === 'floating' ? 'dock' : 'float'} className="tw-button" onClick={onLayout} />
       )}
-      <IconButton icon="open" label={words.minimize} className="tw-button" onClick={onMinimize} />
+      <IconButton icon="minimize" className="tw-button" onClick={onMinimize} />
       <IconButton icon="close" label={words.close} className="tw-button" onClick={onClose} />
     </header>
   )

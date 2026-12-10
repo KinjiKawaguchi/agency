@@ -31,6 +31,10 @@ export const icons = {
     plug: 'Plugin',
     key: 'Agent key',
     'key-revoked': 'Agent key (revoked)',
+    dock: 'Dock to the side',
+    float: 'Float',
+    minimize: 'Minimize',
+    up: 'Up',
   },
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
 } as const
