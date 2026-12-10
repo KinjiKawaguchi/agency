@@ -46,7 +46,7 @@ fun UnitStates.people(org: String, team: String, viewer: String?): UnitRead<List
 /** How many requests of the team wait for the viewer's answer, from the one read of the view. */
 fun UnitStates.waiting(org: String, team: String): UnitRead<Int> = view(org, team).part { it.waiting() }
 
-private inline fun <T> UnitRead<TeamView>.part(of: (TeamView) -> UnitRead<T>): UnitRead<T> = when (this) {
+private fun <T> UnitRead<TeamView>.part(of: (TeamView) -> UnitRead<T>): UnitRead<T> = when (this) {
     is UnitRead.Ready -> of(value)
     UnitRead.Denied -> UnitRead.Denied
     UnitRead.Unavailable -> UnitRead.Unavailable
