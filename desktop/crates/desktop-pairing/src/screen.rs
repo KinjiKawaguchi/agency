@@ -7,7 +7,7 @@
 //! node's list leaves the screen as it was.
 use agency_proto::org::label_ok_to_write;
 use desktop_decide::{
-    DeviceKey, DeviceNode, NodeFailure, NotPaired, Pairing, PairingStage, RawKey,
+    Approval, DeviceKey, DeviceNode, NodeFailure, NotPaired, Pairing, PairingStage, RawKey,
 };
 
 /// Why the name cannot be asked under: a person is told what to change, and nothing is asked.
@@ -85,6 +85,15 @@ impl Screen {
             name: name.to_owned(),
             problem: None,
             failure: None,
+        }
+    }
+
+    /// Where the request is approved, while it waits and once the node's list has been read: the orgs that do not list the
+    /// key and the devices that can approve in each, and the command to approve on the node's machine.
+    pub fn approval(&self) -> Option<&Approval> {
+        match self {
+            Self::Waiting { pairing } => pairing.approval(),
+            Self::NotAdded { .. } | Self::Added { .. } => None,
         }
     }
 
