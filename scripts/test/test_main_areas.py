@@ -17,6 +17,8 @@ from pr_areas import WORKFLOWS, WorkflowError  # noqa: E402
 PR_ONLY = {
     'area-mutation-python': 'it judges the lines a pull request changes, and a push to main has none (mutation-nightly.yml judges main)',
     'area-mutation-client-protocol': 'it judges the lines a pull request changes, and a push to main has none (mutation-nightly.yml judges main)',
+    'area-desktop-on-windows': 'a push to main that changes the desktop runs the Windows checks in desktop-windows.yml, which reports a failure as an issue',
+    'area-desktop-on-windows-installer': 'a push to main that changes the desktop runs the installer check in desktop-windows.yml, which reports a failure as an issue',
 }
 
 REUSE = '''  reuse:

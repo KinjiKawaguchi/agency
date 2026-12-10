@@ -1,9 +1,9 @@
 name: desktop-prototype
 
 # The desktop client's own checks: format, build, tests, lint, the start test and its mutants (the `inbox` job). Pull requests and the merge
-# train reach it through pr.yml (area-desktop-prototype), on Linux only. The same job runs on Windows from desktop-windows.yml (a push to main,
-# each night, and by hand) and from release-desktop.yml before a release; the lint runs on Linux only (desktop/ has no code that only Windows
-# compiles). The deciding-line mutants are desktop-mutants.yml (advisory, Linux), the words the desktop generates from the web desktop-words.yml,
+# train reach it through pr.yml (area-desktop-prototype) on Linux, and on Windows (area-desktop-on-windows) for a change to what only the Windows checks build
+# or run, and for every merge train. The same job runs on Windows from desktop-windows.yml (a push to main, each night, and by hand) and from release-desktop.yml
+# before a release; the lint runs on Linux only (desktop/ has no code that only Windows compiles). The deciding-line mutants are desktop-mutants.yml (advisory, Linux), the words the desktop generates from the web desktop-words.yml,
 # and the rendering captures desktop-captures.yml (by hand only).
 #
 # Linux restores the build of the dependencies from the cache of main, keyed by desktop/Cargo.lock; a run on main saves it (the run after each push to main is main.yml's,
