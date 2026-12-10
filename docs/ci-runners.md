@@ -7,9 +7,12 @@ expression, and it does not name a label of ours, a runner group or `self-hosted
 
 ## Which image
 
-A hosted job names `ubuntu-latest`, so that its image moves when GitHub moves it. Only a job whose output is a released binary or package is pinned to `ubuntu-24.04` (`linux` of `release.yml`,
-`build` of `release-desktop.yml` and of `release-android.yml`: what they build refers to the image's glibc and toolchain), and the jobs that no pull request run has shown on the latest image yet
-(`publish` of `release.yml`, `verify` and `publish` of `android-play-internal.yml`, `gate` and `sign` of `release-android.yml`), until a run has. Each pin has a comment that says why.
+A hosted job names `ubuntu-latest`, so that its image moves when GitHub moves it. Only a job whose output is a released binary or package names an image, so that it moves in a pull request that has
+shown a run on the next one: `linux` of `release.yml` and `build` of `release-android.yml` name `ubuntu-26.04` (the first builds in an Ubuntu 22.04 container, and the second installs the JDK, the Android
+packages and the NDK by version, so the image gives the host's own tools only). `build` of `release-desktop.yml` stays on `ubuntu-24.04`: it builds on the runner itself, so its Debian package and AppImage need the
+glibc of the image, and `smoke` starts them in an `ubuntu:24.04` container; a newer image would raise what the desktop needs, which is a decision for the project, not an update. The jobs that no pull request run
+can show on a newer image stay on `ubuntu-24.04` until a run has: `publish` of `release.yml` runs for a tag only, and `verify` and `publish` of `android-play-internal.yml` run from main with the Play credentials.
+Each pin has a comment that says why.
 macOS, Windows and Xcode jobs name their image the same way (`macos-26`, `macos-latest`, `windows-2025`, `xcode-27`, and `macos-15` for the Muter run of `apple-mutants.yml`).
 
 ## What a hosted runner limits
