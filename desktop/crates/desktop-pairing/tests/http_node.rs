@@ -256,13 +256,16 @@ fn the_devices_are_the_keys_each_org_lists_and_a_key_of_a_kind_the_app_cannot_re
             orgs: vec![
                 ListedOrg {
                     org: Id::parse("acme").unwrap(),
-                    keys: vec![key(7), key(8)]
+                    keys: vec![key(7), key(8)],
+                    labels: vec![]
                 },
                 ListedOrg {
                     org: Id::parse("other").unwrap(),
-                    keys: vec![]
+                    keys: vec![],
+                    labels: vec![]
                 },
-            ]
+            ],
+            node_command: None
         })
     );
 }
