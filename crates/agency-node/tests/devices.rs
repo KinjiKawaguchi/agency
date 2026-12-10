@@ -656,6 +656,53 @@ async fn an_approver_may_lower_the_custody_a_device_asked_with_but_never_raise_i
     assert_eq!(kept.custody, Some(agency_proto::Custody::File));
 }
 
+/// The devices the account has in `org`, as the org's definition says.
+fn devices_in(alice: &Running, org: &str) -> Vec<Device> {
+    let doc = alice.node.store().load_org(&id(org)).unwrap().unwrap();
+    doc.body.member(&id("alice")).unwrap().devices.clone()
+}
+
+#[tokio::test]
+async fn a_key_that_is_a_device_in_one_org_is_asked_for_and_added_to_another_by_the_terminal() {
+    let (alice, _) = alice().await;
+    let phone = AccountKey::generate();
+    // The phone is a device in acme, which is the only org yet.
+    let first = add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
+    assert!(matches!(&first[..], [(org, Added::Done(_))] if org == &id("acme")), "{first:?}");
+    // A second org of the same account, where the account has no device.
+    agency_core::orgs::create(&alice.node, id("beta"), "Beta".into()).unwrap();
+    let acme_before = devices_in(&alice, "acme");
+
+    // The node takes a request for a key that is a device already, and it waits: it is not in every org.
+    let request = ask_to_add(&alice, "Phone", &phone).await;
+    assert_eq!(request["pairingCode"], phone.public().pairing_code());
+    assert_eq!(
+        devices(&alice).await["requests"][0]["label"],
+        "Phone",
+        "a key that lacks one org still waits"
+    );
+
+    // The terminal adds it where the account has no device, and leaves acme as it is.
+    let waiting = agency_core::devices::pending_requests(&alice.node).unwrap().remove(0);
+    let added = agency_core::devices::add_requested_device(&alice.node, &waiting, None).await.unwrap();
+    let outcome = |org: &str| &added.iter().find(|(name, _)| name == &id(org)).unwrap().1;
+    assert!(matches!(outcome("acme"), Added::NeedsDevice), "an org that has a device is approved from it: {added:?}");
+    assert!(
+        matches!(outcome("beta"), Added::Done(result) if result.outcome == DeviceChangeOutcome::Applied),
+        "{added:?}"
+    );
+    assert_eq!(devices_in(&alice, "acme"), acme_before, "acme is as it was");
+    let in_beta = devices_in(&alice, "beta");
+    assert_eq!(in_beta.len(), 1, "{in_beta:?}");
+    assert_eq!(in_beta[0].public_key, phone.public());
+    assert_eq!(in_beta[0].label, "Phone");
+    assert_eq!(
+        devices(&alice).await["requests"],
+        json!([]),
+        "a key that is a device in every org stops waiting"
+    );
+}
+
 #[tokio::test]
 async fn a_requested_device_is_added_with_the_custody_it_asked_with() {
     let (alice, _) = alice().await;
