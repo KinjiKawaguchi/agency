@@ -365,6 +365,23 @@ describe('decision desk', () => {
     expect(screen.queryByText(/connection refused/)).not.toBeInTheDocument()
   })
 
+  it('offers nothing to answer from a team whose node no longer serves it, and says so, as the node lists none of its requests as the viewer’s', async () => {
+    const node = createTestNode()
+    const client = createApiClient(async (request) => {
+      const response = await node.handle(request)
+      if (new URL(request.url, 'http://mock.local').pathname !== '/api/orgs/acme/teams/app/view') return response
+      const snapshot = (await response.json()) as Record<string, unknown>
+      const notServed = { ...snapshot, mine: [], waitingOnViewer: [], source: { kind: 'replica', fetchedAt: '2026-11-24T10:00:00Z', triedAt: '2026-11-24T12:00:00Z', errorCode: 'notServed' } }
+      return new Response(JSON.stringify(notServed), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    renderApp({ node, client })
+    expect(await screen.findByText(/Showing a copy of this team from .*The team’s node does not offer what was asked\.$/)).toBeInTheDocument()
+    await inbox()
+    expect(screen.queryByRole('radio', { name: /Approve/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Decide/ })).not.toBeInTheDocument()
+    expect((await inbox()).queryByRole('heading', { level: 2, name: /^(Needs a decision|Questions)/ })).not.toBeInTheDocument()
+  })
+
   it('says nothing about a copy that was refreshed fine', async () => {
     renderApp()
     await screen.findByRole('article')
