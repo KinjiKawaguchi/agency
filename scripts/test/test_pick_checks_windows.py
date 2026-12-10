@@ -1,4 +1,4 @@
-"""The Windows checks of the desktop run before a change merges when it changes what only they build or run, and for every merge train; no other change waits for them."""
+"""The Windows checks of the desktop run before a change merges when it changes what only they build or run, and so does a merge train that holds such a change; no other change waits for them."""
 
 from __future__ import annotations
 
@@ -100,11 +100,10 @@ class WhichChangesRunThem(unittest.TestCase):
         flags, _ = PICK.pick(['desktop/release/windows/smoke-windows.sh'])
         self.assertTrue(flags['desktop'] and flags[AREA])
 
-    def test_every_merge_train_picks_them_whatever_it_changes(self) -> None:
-        flags, chosen = PICK.pick(['docs/install.md'], train=True)
-        self.assertTrue(flags[AREA])
-        self.assertIn('a merge train', chosen[AREA][0])
-        self.assertFalse(picks('docs/install.md'))
+    def test_a_merge_train_picks_them_by_its_files_as_a_pull_request_does(self) -> None:
+        self.assertTrue(picks('docs/install.md', 'desktop/release/windows/smoke-windows.sh', train=True))
+        self.assertFalse(picks('docs/install.md', 'desktop/crates/desktop-client/src/lib.rs', train=True), 'a train with no Windows input does not wait for Windows')
+        self.assertFalse(picks('docs/install.md', train=True))
         self.assertTrue(PICK.is_train('train/2026-12-10-0500'))
         self.assertFalse(PICK.is_train('ci/train/windows'))
 

@@ -38,7 +38,8 @@ WINDOWS_MARKER = re.compile(r'cfg\(windows\)|target_os\s*=\s*"windows"')
 # What the Windows checks of the desktop build or run that the Linux checks do not: the Windows key provider (a crate that is empty on every other system), the sources
 # that hold a Windows branch of their own, the installer with its stand-in app and its icon, the Windows-only import check, the lock the Windows build resolves, and the
 # workflows that run them. A pull request that changes one of these runs the Windows checks (`desktop-on-windows`: the desktop's checks on windows-2022 and the installer), and so does
-# every merge train. A change to anything else of the desktop waits for Linux only, and the push to main (desktop-windows.yml) runs the Windows checks of it.
+# a merge train whose pull requests changed one (a train picks by the files it changes, as a pull request does). A change to anything else of the desktop waits for Linux only, and the
+# push to main (desktop-windows.yml) runs the Windows checks of it.
 DESKTOP_WINDOWS = (
     'desktop/crates/desktop-cng/**',
     'desktop/crates/desktop-client/src/identity.rs', 'desktop/crates/desktop-client/tests/compatibility.rs', 'desktop/crates/agency-desktop/src/startup_tests.rs',
@@ -332,11 +333,10 @@ def areas_of(path: str) -> tuple[frozenset[str], str]:
 
 def pick(paths: list[str], from_lines: list[tuple[str, frozenset[str], str]] = (), train: bool = False) -> tuple[dict[str, bool], dict[str, list[str]]]:
     """For each area whether the change selects it, and the first paths that selected it. `from_lines` is what lines_selected found: (path, areas, why).
-    A merge train (`train`) always selects the Kani proofs and the Windows checks of the desktop: it is the last check before main."""
+    A merge train (`train`) always selects the Kani proofs: it is the last check before main."""
     chosen: dict[str, list[str]] = {}
     if train:
         chosen['kani'] = ['a merge train (its branch is train/...): the proofs run whatever the paths']
-        chosen['desktop-on-windows'] = ['a merge train (its branch is train/...): the Windows checks run whatever the paths']
     for path in paths:
         selected, why = areas_of(path)
         for area in selected:

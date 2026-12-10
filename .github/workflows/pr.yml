@@ -153,7 +153,7 @@ jobs:
     if: needs.changes.outputs.android-protocol == 'true'
     uses: ./.github/workflows/android-protocol.yml
 
-  # The desktop client on Linux (desktop-prototype.yml). Its Windows checks run beside it for a change to what only they build or run, and for every merge train (area-desktop-on-windows
+  # The desktop client on Linux (desktop-prototype.yml). Its Windows checks run beside it for a change to what only they build or run (area-desktop-on-windows
   # and its installer below); a push to main runs them for the rest of the desktop (desktop-windows.yml).
   area-desktop-prototype:
     needs: changes
@@ -161,7 +161,7 @@ jobs:
     uses: ./.github/workflows/desktop-prototype.yml
 
   # The desktop's checks on windows-2022 (desktop-prototype.yml) and the installer built with a stand-in app (desktop-windows-installer.yml), picked by what the Windows checks build
-  # or run that the Linux ones do not (DESKTOP_WINDOWS in scripts/ci/pick-checks.py) and by every merge train. The two run side by side, and the rest of a pull request does not wait for
+  # or run that the Linux ones do not (DESKTOP_WINDOWS in scripts/ci/pick-checks.py), by a train as by a pull request. The two run side by side, and the rest of a pull request does not wait for
   # them: a change to nothing of the list does not pick them.
   area-desktop-on-windows:
     needs: changes

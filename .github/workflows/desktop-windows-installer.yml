@@ -6,7 +6,7 @@ name: desktop-windows-installer
 # What the packaging scripts' own tests cannot say (they run on stand-ins for the compiler and the installer) is said
 # here: that the compiler accepts the script, that the installer installs where it is told to, and that an upgrade and
 # an uninstall work. The release workflow (release-desktop.yml) runs the same two scripts on the real app.
-# pr.yml calls it for a change to what the installer is built from and run with, and for every merge train (area-desktop-on-windows-installer);
+# pr.yml calls it for a change to what the installer is built from and run with, (area-desktop-on-windows-installer; a merge train picks by the files of its pull requests);
 # desktop-windows.yml calls it with the Windows checks of the app: after a push to main, each night and by hand.
 on:
   workflow_call:
