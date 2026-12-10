@@ -193,6 +193,22 @@ smoke() {
   set -e
 }
 
+# The stand-in app that the Windows runner builds (standin-app.rs) must answer what smoke-windows.sh asks of the app: --smoke with 0, and the
+# development signer's flag, with the other arguments valid, with 2. The Windows installer check runs it on main only, so a pull request
+# is not shown the step failing; this pins the two answers in the source, and a compiler, where there is one, runs them.
+standin="$src/windows/test/standin-app.rs"
+mentions "the stand-in refuses the development signer's flag" 'any(|argument| argument == "--development-signer")' "$(cat "$standin")"
+mentions "with the status the smoke test requires" "std::process::exit(2);" "$(cat "$standin")"
+if command -v rustc >/dev/null 2>&1; then
+  rustc -O -o "$work/standin-app" "$standin" 2>/dev/null
+  set +e
+  "$work/standin-app" --development-node http://127.0.0.1:4711 --development-account alice --development-signer >/dev/null 2>&1
+  expect "the compiled stand-in exits 2 for the development signer's flag" "$?" 2
+  "$work/standin-app" --smoke >/dev/null 2>&1
+  expect "and 0 for --smoke" "$?" 0
+  set -e
+fi
+
 smoke -- "$fakes/setup"
 [ "$status" -eq 0 ] || echo "$output" >&2
 expect "the stand-in installer installs, starts, upgrades and uninstalls" "$status" 0
