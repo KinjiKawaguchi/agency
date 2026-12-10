@@ -76,7 +76,8 @@ jobs:
   build:
     needs: [resolve, crate]
     if: needs.crate.outputs.present == 'true'
-    # Pinned: this job builds the Debian package and the AppImage that people install, which refer to the glibc and the toolchain of the image.
+    # Pinned to Ubuntu 24.04: this job builds on the runner itself, so the Debian package and the AppImage that people install need the glibc of the image, and `smoke` starts them in an `ubuntu:24.04` container.
+    # A newer image would raise what the desktop needs: that is a decision for the project, not an update of the image.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
