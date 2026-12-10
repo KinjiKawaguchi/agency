@@ -23,7 +23,7 @@ interface Props {
   isNodeSearch: boolean
   /** The replies not read in the whole list, as the node counts them (`totalUnread`): none when the node did not give every count, a team could not be read, or there are none. */
   unread: number | undefined
-  /** The orgs of the account, and the choice of orgs that every screen shares (`useOrgChoice`): none chosen is every org, and the chips of the orgs chosen come off here. */
+  /** The orgs of the account, and the choice of orgs kept for this screen (`useOrgChoice`): none chosen is every org, and the chips of the orgs chosen come off here. */
   orgs: Me['orgs']
   orgChoice: Pick<OrgChoice, 'chosen' | 'choose'>
 }

@@ -16,7 +16,7 @@ import '../i18n/areas/members'
 interface SectionProps {
   /** What the owner's read of the org's members has shown so far: the settings row reads it, for the list and for this. */
   access: MembersAccess
-  /** The org the address names: shown alone until an org is chosen in the filter. Every org the owner can read is shown when absent or unknown, or the orgs chosen for every screen. */
+  /** The org the address names: shown alone until an org is chosen in the filter. Every org the owner can read is shown when absent or unknown, or the orgs chosen on this screen. */
   org: string | undefined
 }
 
@@ -25,7 +25,7 @@ export function MembersSection({ access, org }: SectionProps) {
   const { t } = useI18n()
   const api = useApi()
   const me = completeOf(useRead(meQuery(api)))
-  const scope = useOrgScope(me, access.status === 'available' ? access.orgs : [], org)
+  const scope = useOrgScope(me, 'members', access.status === 'available' ? access.orgs : [], org)
   if (access.status === 'loading') return <Loading><Skeleton kind="short" /></Loading>
   if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>
   if (access.status === 'none') return <p className="empty">{t.members.unavailable}</p>

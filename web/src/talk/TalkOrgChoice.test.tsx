@@ -42,4 +42,24 @@ describe('the agents of an account that belongs to more than one org', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove the organization filter Lab' }))
     expect(await rowNames()).toEqual(['Lead', 'SWE 1', 'Designer', 'Scout'])
   })
+
+  it('keeps its choice for this screen alone: a choice made on another screen does not narrow it, and one made here narrows no other', async () => {
+    const user = userEvent.setup()
+    const { node, client } = twoOrgs()
+    const first = renderApp({ path: '/talk', node, client, enrolled: true })
+    await rowNames()
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    await user.click(within(screen.getByRole('group', { name: 'Organizations' })).getByRole('button', { name: 'Lab' }))
+    expect(await rowNames()).toEqual(['Scout'])
+    const kept = Object.keys(window.localStorage).filter((key) => key.startsWith('agency.orgs.chosen.'))
+    expect(kept.map((key) => key.split('.').at(-1))).toEqual(['talk'])
+    first.unmount()
+
+    const [talkKey] = kept
+    window.localStorage.setItem(talkKey!.replace(/talk$/, 'inbox'), '["lab"]')
+    window.localStorage.setItem(talkKey!.replace(/talk$/, 'members'), '["lab"]')
+    window.localStorage.removeItem(talkKey!)
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    expect(await rowNames()).toEqual(['Lead', 'SWE 1', 'Designer', 'Scout'])
+  })
 })

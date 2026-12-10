@@ -8,7 +8,7 @@ import '../../i18n/areas/settingsScreen'
 /** The versions are fetched when the row is opened: the code of the settings is the part every row shares. */
 const HistorySection = lazyPage(() => import('../../history/HistorySection').then((section) => ({ default: section.HistorySection })))
 
-/** The org's change history, for its owner: the org the address names is shown alone until an org is chosen; otherwise the orgs chosen for every screen, or all. */
+/** The org's change history, for its owner: the org the address names is shown alone until an org is chosen; otherwise the orgs chosen on this row's screen, or all. */
 function Detail({ context }: { context: SettingsContext }) {
   const access = useHistoryAccess()
   const readAgain = useReadAgain(['me', 'about', 'history', 'history-access'])
