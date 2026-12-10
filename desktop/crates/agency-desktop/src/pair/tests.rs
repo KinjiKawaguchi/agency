@@ -210,6 +210,11 @@ impl Page<'_> {
         self.visual.run_until_parked();
     }
 
+    fn approval_open(&mut self) -> bool {
+        self.view
+            .read_with(self.visual, |view, _| view.is_approval_open())
+    }
+
     fn screen(&mut self) -> Screen {
         self.view
             .read_with(self.visual, |view, _| view.screen().clone())
@@ -272,6 +277,33 @@ fn a_press_asks_once_for_the_key_under_the_name_in_the_field_and_the_page_waits_
     page.wait(1);
     assert_eq!(page.asked().len(), 1);
     assert_eq!(page.added.load(Ordering::SeqCst), 0);
+}
+
+#[gpui::test]
+fn the_explanation_of_how_it_gets_approved_opens_and_closes_under_the_code_and_only_while_waiting(
+    cx: &mut TestAppContext,
+) {
+    let mut page = open(cx, Words::English);
+    assert!(
+        !page.is_drawn("pair-how"),
+        "nothing to approve before it is asked"
+    );
+    page.click("pair-ask");
+    assert!(page.is_drawn("pair-how"));
+    assert!(!page.approval_open());
+    page.click("pair-how");
+    assert!(page.approval_open());
+    assert!(page.is_drawn("pair-approval"));
+    assert!(page.is_drawn("pair-command"));
+    page.click("pair-how");
+    assert!(!page.approval_open());
+    page.click("pair-how");
+    assert!(page.approval_open());
+    // Once the node lists the key it is added, and the explanation goes with the wait.
+    page.node.lock().unwrap().lists_the_key = true;
+    page.wait(6);
+    assert!(matches!(page.screen(), Screen::Added { .. }));
+    assert!(!page.approval_open());
 }
 
 #[gpui::test]
