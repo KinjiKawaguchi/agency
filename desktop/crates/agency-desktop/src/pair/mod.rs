@@ -1,0 +1,330 @@
+//! The page where this app asks to be added as a device of the account (agency#2138, 4c): the name it asks under, the
+//! request, the wait with the code to compare, and why a request did not go. What the page says is `desktop-pairing`'s
+//! `Screen`; this draws it, and runs the two steps that wait on the node (the request and the read of the list) off the
+//! window's thread. The page exists only where the app has a key it may sign with, and the key is the backend's: the page
+//! borrows it for each step and never holds it.
+#![cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the page is opened from the decide box and the talk box once the app has a key it may sign with (#2138)"
+    )
+)]
+use desktop_components::Prose;
+use desktop_decide::{DeviceKey, DeviceNode, RawKey};
+use desktop_pairing::{Failure, NameProblem, Screen, name_problem};
+use desktop_words::{PairingSystem, Words};
+use gpui::{Context, Entity, EventEmitter, Subscription, Task, Window, div, prelude::*, px};
+use gpui_component::{
+    ActiveTheme, Disableable,
+    button::*,
+    input::{Input, InputEvent, InputState},
+};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+#[cfg(test)]
+mod tests;
+
+/// How long the page waits before it reads the node's list again while a request waits to be approved.
+const READ_EVERY: Duration = Duration::from_secs(5);
+
+/// The key and the node the page asks with: the request for the key, and the read of the list that says whether it was
+/// added. Both are blocking, and run off the window's thread.
+pub trait Backend: Send {
+    /// Asks the node to add the key under `name`, from a screen that is not added.
+    fn ask(&mut self, screen: &Screen, name: &str) -> Screen;
+    /// Reads the node's list for a request that waits.
+    fn read(&mut self, screen: &Screen) -> Screen;
+}
+
+/// The app's own key and the node of its sign-in, as pairing sees them: the key is borrowed for each step.
+pub struct KeyAndNode<K, N> {
+    key: DeviceKey<K>,
+    node: N,
+}
+
+impl<K, N> KeyAndNode<K, N> {
+    pub fn new(key: DeviceKey<K>, node: N) -> Self {
+        Self { key, node }
+    }
+}
+
+impl<K: RawKey + Send, N: DeviceNode + Send> Backend for KeyAndNode<K, N> {
+    fn ask(&mut self, screen: &Screen, name: &str) -> Screen {
+        screen.ask(&mut self.node, &self.key, name)
+    }
+
+    fn read(&mut self, screen: &Screen) -> Screen {
+        screen.read(&mut self.node)
+    }
+}
+
+/// The person went back to where they came from.
+pub struct Back;
+
+/// The node lists the app's key: it is added.
+pub struct Added;
+
+/// The sign-in is gone and the person asked to sign in again.
+pub struct SignInAgain;
+
+pub struct PairView {
+    words: Words,
+    screen: Screen,
+    input: Entity<InputState>,
+    backend: Arc<Mutex<dyn Backend>>,
+    /// A step waits on the node.
+    is_working: bool,
+    task: Option<Task<()>>,
+    _changes: Subscription,
+}
+
+impl EventEmitter<Back> for PairView {}
+impl EventEmitter<Added> for PairView {}
+impl EventEmitter<SignInAgain> for PairView {}
+
+impl PairView {
+    /// The page for the app on `system`, asking with `backend`. The name starts as the system's, which the person may
+    /// change.
+    pub fn new(
+        backend: Arc<Mutex<dyn Backend>>,
+        system: PairingSystem,
+        words: Words,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let first = words.pairing_first_name(system);
+        let input = cx.new(|cx| InputState::new(window, cx).default_value(first));
+        let changes = cx.subscribe_in(&input, window, |_, _, event, _, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        });
+        Self {
+            words,
+            screen: Screen::start(first),
+            input,
+            backend,
+            is_working: false,
+            task: None,
+            _changes: changes,
+        }
+    }
+
+    /// What the page shows now.
+    #[cfg(test)]
+    pub(crate) fn screen(&self) -> &Screen {
+        &self.screen
+    }
+
+    fn name(&self, cx: &gpui::App) -> String {
+        self.input.read(cx).value().to_string()
+    }
+
+    /// The person pressed the button: a request is asked for, unless the name is a problem or a step waits.
+    fn press_ask(&mut self, cx: &mut Context<Self>) {
+        let name = self.name(cx);
+        let Screen::NotAdded { .. } = self.screen else {
+            return;
+        };
+        if self.is_working || name_problem(&name).is_some() {
+            return;
+        }
+        self.is_working = true;
+        let (backend, screen) = (self.backend.clone(), self.screen.clone());
+        let next = cx.background_executor().spawn(async move {
+            match backend.lock() {
+                Ok(mut backend) => backend.ask(&screen, &name),
+                Err(_) => screen,
+            }
+        });
+        self.task = Some(cx.spawn(async move |this, cx| {
+            let screen = next.await;
+            this.update(cx, |this, cx| this.stepped(screen, cx)).ok();
+        }));
+        cx.notify();
+    }
+
+    /// A step ended: the screen is what it said, and a request that waits is read again after a while.
+    fn stepped(&mut self, screen: Screen, cx: &mut Context<Self>) {
+        self.is_working = false;
+        let was_added = matches!(self.screen, Screen::Added { .. });
+        self.screen = screen;
+        match self.screen {
+            Screen::Waiting { .. } => self.wait_and_read(cx),
+            Screen::Added { .. } if !was_added => {
+                self.task = None;
+                cx.emit(Added);
+            }
+            Screen::Added { .. } | Screen::NotAdded { .. } => self.task = None,
+        }
+        cx.notify();
+    }
+
+    fn wait_and_read(&mut self, cx: &mut Context<Self>) {
+        let (backend, screen) = (self.backend.clone(), self.screen.clone());
+        let timer = cx.background_executor().timer(READ_EVERY);
+        let read = cx.background_executor().spawn(async move {
+            timer.await;
+            match backend.lock() {
+                Ok(mut backend) => backend.read(&screen),
+                Err(_) => screen,
+            }
+        });
+        self.task = Some(cx.spawn(async move |this, cx| {
+            let screen = read.await;
+            this.update(cx, |this, cx| this.stepped(screen, cx)).ok();
+        }));
+    }
+
+    fn state_line(&self) -> &'static str {
+        let words = self.words;
+        match &self.screen {
+            Screen::NotAdded {
+                failure: Some(failure),
+                ..
+            } => match failure {
+                Failure::Unreachable => words.pairing_unreachable(),
+                Failure::SignedOut => words.pairing_signed_out(),
+                Failure::Refused => words.pairing_refused(),
+                Failure::KeyRemoved | Failure::NotAsked => words.pairing_ask_failed(),
+            },
+            Screen::NotAdded { failure: None, .. } => words.pairing_not_added(),
+            Screen::Waiting { .. } => words.pairing_waiting(),
+            Screen::Added { .. } => words.pairing_added(),
+        }
+    }
+
+    fn problem_line(&self, name: &str) -> Option<&'static str> {
+        name_problem(name).map(|problem| match problem {
+            NameProblem::Empty => self.words.pairing_name_empty(),
+            NameProblem::TooLong => self.words.pairing_name_long(),
+        })
+    }
+
+    /// The button under the state line: to ask, or after a sign-in that is gone, to sign in.
+    fn control(&self, name: &str, cx: &mut Context<Self>) -> Option<Button> {
+        let words = self.words;
+        match &self.screen {
+            Screen::NotAdded {
+                failure: Some(Failure::SignedOut),
+                ..
+            } => Some(
+                Button::new("pair-sign-in")
+                    .debug_selector(|| "pair-sign-in".into())
+                    .primary()
+                    .label(words.sign_in_button())
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SignInAgain))),
+            ),
+            Screen::NotAdded { .. } => Some(
+                Button::new("pair-ask")
+                    .debug_selector(|| "pair-ask".into())
+                    .primary()
+                    .label(if self.is_working {
+                        words.pairing_asking()
+                    } else {
+                        words.pairing_ask()
+                    })
+                    .disabled(self.is_working || name_problem(name).is_some())
+                    .on_click(cx.listener(|this, _, _, cx| this.press_ask(cx))),
+            ),
+            Screen::Waiting { .. } | Screen::Added { .. } => None,
+        }
+    }
+}
+
+impl Render for PairView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let words = self.words;
+        let name = self.name(cx);
+        let muted = cx.theme().muted_foreground;
+        let fields = match &self.screen {
+            Screen::NotAdded { .. } => {
+                let problem = self.problem_line(&name);
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(muted)
+                            .child(words.pairing_name_label()),
+                    )
+                    .child(
+                        div()
+                            .max_w(px(420.))
+                            .child(Input::new(&self.input).disabled(self.is_working)),
+                    )
+                    .child(match problem {
+                        Some(problem) => div()
+                            .debug_selector(|| "pair-problem".into())
+                            .text_sm()
+                            .text_color(cx.theme().danger)
+                            .child(problem),
+                        None => div()
+                            .debug_selector(|| "pair-help".into())
+                            .text_sm()
+                            .text_color(muted)
+                            .child(words.pairing_name_help()),
+                    })
+            }
+            Screen::Waiting { .. } => div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(muted)
+                        .child(words.pairing_code_label()),
+                )
+                .child(
+                    div()
+                        .debug_selector(|| "pair-code".into())
+                        .text_2xl()
+                        .child(self.screen.code().unwrap_or_default()),
+                ),
+            Screen::Added { device_id } => div()
+                .debug_selector(|| "pair-id".into())
+                .text_sm()
+                .text_color(muted)
+                .child(words.pairing_added_as(device_id)),
+        };
+        div()
+            .debug_selector(|| "pair".into())
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap_3()
+            .p_5()
+            .bg(cx.theme().background)
+            .text_color(cx.theme().foreground)
+            .child(
+                Button::new("pair-back")
+                    .debug_selector(|| "pair-back".into())
+                    .ghost()
+                    .label(format!("‹ {}", words.nav_inbox()))
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(Back))),
+            )
+            .child(div().text_xl().child(words.pairing_ask()))
+            .child(
+                div()
+                    .debug_selector(|| "pair-state".into())
+                    .max_w(px(560.))
+                    .child(Prose::new(self.state_line())),
+            )
+            .child(fields)
+            .child(
+                div()
+                    .debug_selector(|| "pair-key-place".into())
+                    .max_w(px(560.))
+                    .text_sm()
+                    .text_color(muted)
+                    .child(Prose::new(words.pairing_key_place())),
+            )
+            .children(self.control(&name, cx))
+    }
+}
