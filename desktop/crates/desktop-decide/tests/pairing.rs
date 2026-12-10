@@ -56,6 +56,8 @@ struct FakeNode {
     /// The list alone cannot be read; a request is still taken.
     list_failure: Option<NodeFailure>,
     command: Option<String>,
+    /// The keys of the requests the node holds open; None when it does not say.
+    requests: Option<Vec<PublicKey>>,
 }
 
 impl FakeNode {
@@ -68,6 +70,7 @@ impl FakeNode {
             failure: None,
             list_failure: None,
             command: None,
+            requests: Some(Vec::new()),
         }
     }
 
@@ -124,6 +127,7 @@ impl DeviceNode for FakeNode {
             None => Ok(Listing {
                 orgs: self.orgs.clone(),
                 node_command: self.command.clone(),
+                requests: self.requests.clone(),
             }),
         }
     }

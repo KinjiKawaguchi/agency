@@ -265,7 +265,8 @@ fn the_devices_are_the_keys_each_org_lists_and_a_key_of_a_kind_the_app_cannot_re
                     labels: vec![]
                 },
             ],
-            node_command: None
+            node_command: None,
+            requests: None
         })
     );
 }

@@ -47,6 +47,9 @@ pub struct ListedOrg {
 pub struct Listing {
     pub orgs: Vec<ListedOrg>,
     pub node_command: Option<String>,
+    /// The public keys of the requests to add a device that the node holds open for the account. None when the node's answer
+    /// does not say, which is not "none is open".
+    pub requests: Option<Vec<PublicKey>>,
 }
 
 /// An org where the request has still to be approved, and the labels of the devices of the account that can approve it

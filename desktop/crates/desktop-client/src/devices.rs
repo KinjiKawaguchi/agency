@@ -25,6 +25,9 @@ pub struct DeviceListing {
     pub orgs: Vec<ListedOrg>,
     /// Only the node's owner is given it; any other account gives none, and none is made up.
     pub node_command: Option<String>,
+    /// The public keys of the requests to add a device that the node holds open for the account, as the node wrote them.
+    /// None when the answer does not say (an answer with no `requests`): that is not "no request is open".
+    pub requests: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -32,6 +35,15 @@ struct WireList {
     orgs: Vec<WireOrg>,
     #[serde(default)]
     node: Option<WireNode>,
+    #[serde(default)]
+    requests: Option<Vec<WireRequest>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WireRequest {
+    #[serde(default)]
+    public_key: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -93,7 +105,18 @@ impl DeviceListing {
             .and_then(|node| node.command)
             .and_then(|command| command.as_str().map(str::trim).map(str::to_owned))
             .filter(|command| !command.is_empty());
-        Ok(Self { orgs, node_command })
+        // A request that gives no readable key is left out; the list as a whole is still the node's.
+        let requests = list.requests.map(|requests| {
+            requests
+                .into_iter()
+                .filter_map(|request| request.public_key?.as_str().map(str::to_owned))
+                .collect()
+        });
+        Ok(Self {
+            orgs,
+            node_command,
+            requests,
+        })
     }
 }
 
