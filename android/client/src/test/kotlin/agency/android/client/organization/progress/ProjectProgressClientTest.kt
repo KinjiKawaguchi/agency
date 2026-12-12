@@ -59,6 +59,13 @@ class ProjectProgressClientTest {
         assertEquals(emptyList<ProjectProgress>(), (f.client.read("acme") as ProgressRead.Ready).answer.projects)
     }
 
+    @Test fun aNodeOfAnOlderReleaseGivesNoCountOfTheTasksDoneInTheDayAndTheAnswerIsReadWithoutIt() {
+        val f = Fixture(); f.body = ANSWER.replace(",\"doneIn24Hours\":4", "")
+        assertNotEquals(ANSWER, f.body)
+        val answer = (f.client.read("acme") as ProgressRead.Ready).answer
+        assertEquals(listOf(ProjectProgress("app", "app#10", listOf(2, 0, 1, 0, 3), "2026-11-24T11:40:00Z", null)), answer.projects)
+    }
+
     @Test fun anAnswerThatIsNotWhatTheRoutePromisesIsAFailedRead() {
         val bad = mapOf(
             "a count for each window but one" to project("[2,0,1,0]"),
@@ -68,7 +75,7 @@ class ProjectProgressClientTest {
             "a count that is not a whole number" to project("[2,0,1.5,0,3]"),
             "a count that is not a number" to project("[2,0,\"1\",0,3]"),
             "a count above what ten reads of 500 hold" to project("[5001,0,0,0,0]"),
-            "no count of the tasks done in the day" to ANSWER.replace(",\"doneIn24Hours\":4", ""),
+            "a count of the tasks done in the day that is null" to ANSWER.replace("\"doneIn24Hours\":4", "\"doneIn24Hours\":null"),
             "a count of the tasks done in the day below 0" to ANSWER.replace("\"doneIn24Hours\":4", "\"doneIn24Hours\":-1"),
             "a count of the tasks done in the day that is not a whole number" to ANSWER.replace("\"doneIn24Hours\":4", "\"doneIn24Hours\":1.5"),
             "a count of the tasks done in the day that is not a number" to ANSWER.replace("\"doneIn24Hours\":4", "\"doneIn24Hours\":\"4\""),
