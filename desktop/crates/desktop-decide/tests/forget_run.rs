@@ -52,10 +52,10 @@ impl BookStore for Books {
         if let Some(failure) = self.fails {
             return Err(failure);
         }
-        if self.is_stale {
-            if let Some(first) = &self.first_read {
-                return Ok(first.clone());
-            }
+        if self.is_stale
+            && let Some(first) = &self.first_read
+        {
+            return Ok(first.clone());
         }
         let read = self.book.clone();
         self.first_read.get_or_insert_with(|| read.clone());
