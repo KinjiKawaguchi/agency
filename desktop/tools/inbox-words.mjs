@@ -16,6 +16,8 @@ const labels = {
   failed_title: 'failed.title', retry: 'failed.retry', failed_unreachable: 'failed.unreachable',
   failed_refused: 'app.refused', failed_other: 'failed.other', back: 'detail.back', nothing_open: 'detail.nothingOpen',
   theme_light: 'settings.themeLight', theme_dark: 'settings.themeDark',
+  // The hint of the confirmation's row quotes the check box's own words, as the confirmation reads them: the web says them so, and the desktop says what the web says.
+  settings_hint: 'desk.inbox.settings.hint',
   root_unknown_change: 'rootChanges.unknownChange', just_now: 'time.justNow', time_unknown: 'time.unknown',
   only_this_team: 'detail.onlyThisTeam', sign_here: 'detail.signHere', copy: 'detail.copy', copied: 'detail.copied',
   you: 'thread.you', jump_to_first: 'thread.jumpToFirst', fold_older: 'thread.foldOlder',
@@ -45,11 +47,6 @@ const labels = {
 const changed = {
   confirm_hint: ['confirm.hint', [[['this browser', 'this app']], [['このブラウザ', 'このアプリ']]]],
   box_keys: ['box.keys', [[['⌘', 'Ctrl']], [['⌘', 'Ctrl']]]],
-  // The Japanese hint quotes the check box's own words, as the confirmation reads them.
-  settings_hint: ['desk.inbox.settings.hint', [
-    [],
-    [['「次回から表示しない」', '「次回から、この確認を表示しない（設定でいつでも戻せます）」']],
-  ]],
 }
 const templates = {
   write_failure: ['app.writeFailure', ['head', '&str'], ['tail', '&str']],
