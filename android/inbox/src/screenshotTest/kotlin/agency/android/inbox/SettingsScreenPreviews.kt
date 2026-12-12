@@ -159,6 +159,22 @@ fun SettingsDevicesRemovalOpen() = Frame {
     SettingsDetail(devicesRow { agency.android.settings.devices.DevicesRemovalPane(list, words, removal, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
 }
 
+private fun speedRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    SettingsRow("speed", words.text("rows.speed"), words.text("about.speed"), Reading.Complete("5 ミリ秒 以下"), detail)
+
+/** The node's response times open: the period chosen, the in-node reads against the budget (one route over it), an objective, and the routes by group, each with the bucket its percentiles fall in. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsSpeedRowOpen() = Frame {
+    val buckets = { counts: Map<Int, Long> -> List(agency.android.client.metrics.BUCKET_COUNT) { counts[it] ?: 0L } }
+    val serve = { name: String, group: String, counts: Map<Int, Long> -> agency.android.client.metrics.LatencySeries(agency.android.client.metrics.SeriesKind.SERVE, name, "2xx",
+        group, null, null, true, buckets(counts).sum(), 0, 0.0, buckets(counts), null, null, null, emptyList()) }
+    val metrics = agency.android.client.metrics.Metrics(shotNow, shotNow, shotNow, 100.0,
+        listOf(agency.android.client.metrics.Objective("desk", 100.0, agency.android.client.metrics.ObjectiveState.NOT_MET, 500.0)),
+        listOf(serve("GET /api/me", "desk", mapOf(2 to 80L, 4 to 20L)), serve("GET /api/orgs/{org}/teams", "teams", mapOf(3 to 40L, 8 to 10L))))
+    val state = agency.android.settings.speed.SpeedState(1, Reading.Complete(agency.android.client.metrics.MetricsRead.Ready(metrics)), {}, {})
+    SettingsDetail(speedRow { agency.android.settings.speed.SpeedPane(state, words, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
+}
+
 private fun noticesRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
     SettingsRow("notices", words.text("notices.title"), words.text("about.notices"), Reading.Complete(words.text("values.count", "count" to 3)), detail)
 
