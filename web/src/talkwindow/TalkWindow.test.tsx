@@ -221,22 +221,47 @@ describe('the states of the window', () => {
     expect(document.documentElement).not.toHaveAttribute('data-talk-docked')
   })
 
-  it('minimizes to a tab with the other party’s name and the replies of that conversation not read, and opens as it was', async () => {
+  it('minimizes to its head, with the other party’s name and the replies of that conversation not read, and opens as it was', async () => {
     const user = userEvent.setup()
     const { node, client, calls } = watched({ conversationUnread: true, unreadCounts: { lead: 3, 'swe-1': 5 } })
     keep({ ...OPEN_LEAD, layout: 'docked', presence: 'minimized' })
     renderApp({ path: '/desk', node, client, enrolled: true })
-    const pill = await screen.findByRole('button', { name: 'Lead 3 new replies' })
-    expect(pill).toHaveTextContent('Lead')
-    noFrame()
-    // A reply that is not on the screen is not read: nothing is marked while the window is a tab.
+    const window = await frame()
+    expect(window).toHaveClass('is-minimized')
+    const name = await within(window).findByRole('button', { name: 'Lead 3 new replies Team App' })
+    expect(name).toHaveAttribute('title', 'Expand')
+    // Minimized, the window is its head alone: no conversation, no buttons that dock or minimize, and no pill at the bottom right.
+    expect(within(window).queryByRole('textbox')).not.toBeInTheDocument()
+    expect(within(window).queryByRole('button', { name: /Minimize|Dock to the side|Float/ })).not.toBeInTheDocument()
+    expect(document.querySelector('.tw-pill')).toBeNull()
+    // A minimized docked window leaves the page its room.
+    expect(document.documentElement).not.toHaveAttribute('data-talk-docked')
+    // A reply that is not on the screen is not read: nothing is marked while the window is minimized.
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(calls.filter((call) => call.endsWith('/read'))).toEqual([])
-    await user.click(pill)
-    const window = await frame()
+    await user.click(name)
+    expect(window).not.toHaveClass('is-minimized')
     expect(window).toHaveClass('is-docked')
+    expect(await within(window).findByRole('textbox', { name: 'Message to Lead' })).toBeInTheDocument()
     // Once it is on the screen, it is read, and the node moves the mark.
     await waitFor(() => expect(calls).toContain('POST /api/orgs/acme/teams/app/conversations/lead/read'))
+  })
+
+  it('minimizes in place: the head stays where the window’s top was, as wide, and opens again at the same size from "Expand"', async () => {
+    const user = userEvent.setup()
+    const made = { width: 420, height: 500 }
+    keep({ ...OPEN_LEAD, position: { right: 120, bottom: 80 }, size: made })
+    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    const window = await frame()
+    expect(window).toHaveStyle({ right: '120px', bottom: '80px', width: '420px', height: '500px' })
+    await user.click(within(window).getByRole('button', { name: 'Minimize' }))
+    expect(window).toHaveClass('is-minimized')
+    expect(window).toHaveStyle({ right: '120px', top: `${globalThis.innerHeight - 80 - 500}px`, width: '420px' })
+    expect(window.style.height).toBe('')
+    expect(kept()).toMatchObject({ presence: 'minimized', position: { right: 120, bottom: 80 }, size: made })
+    await user.click(within(window).getByRole('button', { name: 'Expand' }))
+    expect(window).toHaveStyle({ right: '120px', bottom: '80px', width: '420px', height: '500px' })
+    expect(kept().presence).toBe('open')
   })
 
   it('names the tab by the word alone, with no count, when it was closed', async () => {
@@ -248,19 +273,26 @@ describe('the states of the window', () => {
   it('does not count what the node does not count', async () => {
     keep({ ...OPEN_LEAD, presence: 'minimized' })
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
-    expect(await screen.findByRole('button', { name: 'Lead' })).toBeInTheDocument()
+    expect(await within(await frame()).findByRole('button', { name: 'Lead Team App' })).toBeInTheDocument()
+    expect(document.querySelector('.tw-count')).toBeNull()
   })
 
-  it('minimizes and closes from its head, and the keyboard goes to the tab', async () => {
+  it('minimizes and closes from its head, and the keyboard goes to what opens it again', async () => {
     const user = userEvent.setup()
     keep(OPEN_LEAD)
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
-    await user.click(await within(await frame()).findByRole('button', { name: 'Minimize' }))
-    const pill = await screen.findByRole('button', { name: /^Lead/ })
-    await waitFor(() => expect(pill).toHaveFocus())
+    const window = await frame()
+    await user.click(await within(window).findByRole('button', { name: 'Minimize' }))
+    const expand = within(window).getByRole('button', { name: 'Expand' })
+    await waitFor(() => expect(expand).toHaveFocus())
     expect(kept().presence).toBe('minimized')
-    await user.click(pill)
-    await user.click(await within(await frame()).findByRole('button', { name: 'Close' }))
+    // Escape does not close a minimized window.
+    await user.keyboard('{Escape}')
+    expect(kept().presence).toBe('minimized')
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(window).toHaveFocus())
+    expect(kept().presence).toBe('open')
+    await user.click(await within(window).findByRole('button', { name: 'Close' }))
     expect(await tab()).toHaveFocus()
     expect(kept().presence).toBe('closed')
   })
@@ -372,10 +404,131 @@ describe('moving the window', () => {
     expect(kept().position).toEqual({ right: window.innerWidth - 340, bottom: 16 })
   })
 
-  it('is moved by its head only while it floats: a docked window has none to hold', async () => {
+  it('is moved by holding the other party’s name too, which a press alone still opens the choice from', async () => {
+    keep(OPEN_LEAD)
+    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    const name = await within(await frame()).findByRole('button', { name: 'Lead Team App' })
+    fireEvent.pointerDown(name, { button: 0, clientX: 600, clientY: 400, pointerId: 1 })
+    fireEvent.pointerMove(name, { clientX: 560, clientY: 380, pointerId: 1 })
+    fireEvent.pointerUp(name, { clientX: 560, clientY: 380, pointerId: 1 })
+    fireEvent.click(name, { detail: 1 })
+    expect(kept().position).toEqual({ right: 56, bottom: 36 })
+    expect(screen.queryByRole('heading', { name: 'Choose a conversation' })).not.toBeInTheDocument()
+    // A press that does not move is the name's.
+    fireEvent.pointerDown(name, { button: 0, clientX: 560, clientY: 380, pointerId: 1 })
+    fireEvent.pointerMove(name, { clientX: 561, clientY: 381, pointerId: 1 })
+    fireEvent.pointerUp(name, { clientX: 561, clientY: 381, pointerId: 1 })
+    fireEvent.click(name, { detail: 1 })
+    expect(await screen.findByRole('heading', { name: 'Choose a conversation' })).toBeInTheDocument()
+    expect(kept().position).toEqual({ right: 56, bottom: 36 })
+  })
+
+  it('docks when it is let go at the right edge of the screen, with the place it docks into shown while it is held there', async () => {
+    keep(OPEN_LEAD)
+    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    const grip = await head()
+    fireEvent.pointerDown(grip, { button: 0, clientX: 700, clientY: 400, pointerId: 1 })
+    fireEvent.pointerMove(grip, { clientX: 800, clientY: 400, pointerId: 1 })
+    expect(document.querySelector('.tw-dock-target')).toBeNull()
+    fireEvent.pointerMove(grip, { clientX: window.innerWidth - 4, clientY: 400, pointerId: 1 })
+    expect(document.querySelector('.tw-dock-target')).not.toBeNull()
+    fireEvent.pointerUp(grip, { clientX: window.innerWidth - 4, clientY: 400, pointerId: 1 })
+    expect(document.querySelector('.tw-dock-target')).toBeNull()
+    expect(await frame()).toHaveClass('is-docked')
+    expect(kept()).toMatchObject({ layout: 'docked', position: null })
+    expect(document.documentElement).toHaveAttribute('data-talk-docked')
+  })
+
+  it('floats again when a docked window’s head is taken away from the side, where it is let go', async () => {
     keep({ ...OPEN_LEAD, layout: 'docked' })
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
-    expect(await head()).not.toHaveClass('is-grip')
+    const grip = await head()
+    expect(grip).toHaveClass('is-grip')
+    fireEvent.pointerDown(grip, { button: 0, clientX: window.innerWidth - 100, clientY: 20, pointerId: 1 })
+    fireEvent.pointerMove(grip, { clientX: window.innerWidth - 400, clientY: 220, pointerId: 1 })
+    // Held, it is drawn floating; the page keeps the room until it is let go.
+    expect(await frame()).toHaveClass('is-floating')
+    fireEvent.pointerUp(grip, { clientX: window.innerWidth - 400, clientY: 220, pointerId: 1 })
+    expect(await frame()).toHaveClass('is-floating')
+    expect(kept().layout).toBe('floating')
+    expect(kept().position).not.toBeNull()
+    expect(document.documentElement).not.toHaveAttribute('data-talk-docked')
+  })
+
+  it('stays docked when its head is pressed and let go at the side', async () => {
+    keep({ ...OPEN_LEAD, layout: 'docked' })
+    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    const grip = await head()
+    fireEvent.pointerDown(grip, { button: 0, clientX: window.innerWidth - 100, clientY: 20, pointerId: 1 })
+    fireEvent.pointerUp(grip, { clientX: window.innerWidth - 100, clientY: 20, pointerId: 1 })
+    expect(await frame()).toHaveClass('is-docked')
+    expect(kept().layout).toBe('docked')
+  })
+})
+
+describe('making the window bigger or smaller', () => {
+  const handle = async (name: string): Promise<HTMLElement> => (await frame()).querySelector(`.tw-resize-${name}`) as HTMLElement
+
+  it('follows the pointer by an edge or a corner, and keeps the size it was let go at, over a page change too', async () => {
+    keep(OPEN_LEAD)
+    const { history } = renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    const corner = await handle('nw')
+    fireEvent.pointerDown(corner, { button: 0, clientX: 600, clientY: 300, pointerId: 1 })
+    fireEvent.pointerMove(corner, { clientX: 520, clientY: 250, pointerId: 1 })
+    expect(await frame()).toHaveStyle({ width: '420px', height: '480px', right: '16px', bottom: '16px' })
+    fireEvent.pointerUp(corner, { clientX: 520, clientY: 250, pointerId: 1 })
+    expect(kept().size).toEqual({ width: 420, height: 480 })
+    await act(async () => history.push('/settings'))
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
+    expect(await frame()).toHaveStyle({ width: '420px', height: '480px' })
+  })
+
+  it('cannot be made smaller than the least or bigger than the most it can be', async () => {
+    keep(OPEN_LEAD)
+    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    const side = await handle('w')
+    fireEvent.pointerDown(side, { button: 0, clientX: 600, clientY: 300, pointerId: 1 })
+    fireEvent.pointerUp(side, { clientX: 2000, clientY: 300, pointerId: 1 })
+    expect(kept().size?.width).toBe(280)
+    fireEvent.pointerDown(side, { button: 0, clientX: 600, clientY: 300, pointerId: 1 })
+    fireEvent.pointerUp(side, { clientX: -4000, clientY: 300, pointerId: 1 })
+    expect(kept().size?.width).toBe(Math.min(720, window.innerWidth - 16))
+  })
+
+  it('is made bigger or smaller with the arrow keys on its left side and its top, which say the width and the height', async () => {
+    const user = userEvent.setup()
+    keep(OPEN_LEAD)
+    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    const window = await frame()
+    const [height, width] = within(window).getAllByRole('separator', { name: 'Talk' }) as [HTMLElement, HTMLElement]
+    expect(width).toHaveAttribute('aria-orientation', 'vertical')
+    expect(width).toHaveAttribute('aria-valuenow', '340')
+    expect(height).toHaveAttribute('aria-orientation', 'horizontal')
+    expect(height).toHaveAttribute('aria-valuenow', '430')
+    width.focus()
+    await user.keyboard('{ArrowLeft}{ArrowLeft}')
+    expect(kept().size).toEqual({ width: 372, height: 430 })
+    expect(width).toHaveAttribute('aria-valuenow', '372')
+    await user.keyboard('{ArrowRight}{ArrowUp}')
+    expect(kept().size).toEqual({ width: 356, height: 430 })
+    height.focus()
+    await user.keyboard('{ArrowUp}')
+    expect(kept().size).toEqual({ width: 356, height: 446 })
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(kept().size).toEqual({ width: 356, height: 414 })
+  })
+
+  it('has no edges to hold while it is docked or minimized', async () => {
+    const user = userEvent.setup()
+    keep(OPEN_LEAD)
+    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    const window = await frame()
+    expect(window.querySelectorAll('.tw-resize')).toHaveLength(8)
+    await user.click(within(window).getByRole('button', { name: 'Minimize' }))
+    expect(window.querySelector('.tw-resize')).toBeNull()
+    await user.click(within(window).getByRole('button', { name: 'Expand' }))
+    await user.click(within(window).getByRole('button', { name: 'Dock to the side' }))
+    expect(window.querySelector('.tw-resize')).toBeNull()
   })
 })
 
@@ -448,10 +601,10 @@ describe('the bar of the inbox’s sign buttons', () => {
   it('is kept above by the tab too', async () => {
     stubIntersectionObserver()
     barIs56()
-    keep({ ...OPEN_LEAD, presence: 'minimized' })
+    keep({ ...OPEN_LEAD, presence: 'closed' })
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
-    const pill = await screen.findByRole('button', { name: 'Lead' })
+    const pill = await tab()
     expect(pill.style.bottom).toBe('calc(var(--tabbar-h) + 16px)')
     setBoxInView(false)
     await screen.findByRole('group', { name: 'Decide or comment' })
@@ -462,12 +615,15 @@ describe('the bar of the inbox’s sign buttons', () => {
 describe('on a phone', () => {
   const PHONE = '(max-width: 719px)'
 
-  it('is a tab above the bars, and opens as a sheet from below with a veil that minimizes it, and no button to dock', async () => {
+  it('is a head above the bars when minimized, and opens as a sheet from below with a veil that minimizes it, and no button to dock', async () => {
     stubMatchMedia([PHONE])
     const user = userEvent.setup()
     keep({ ...OPEN_LEAD, layout: 'docked', presence: 'minimized' })
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
-    await user.click(await screen.findByRole('button', { name: 'Lead' }))
+    const minimizedSheet = await screen.findByRole('region', { name: 'Talk' })
+    expect(minimizedSheet).toHaveClass('is-minimized')
+    expect(document.querySelector('.tw-scrim')).toBeNull()
+    await user.click(within(minimizedSheet).getByRole('button', { name: 'Lead Team App' }))
     const sheet = await screen.findByRole('dialog', { name: 'Talk' })
     expect(sheet).toHaveAttribute('aria-modal', 'true')
     expect(await within(sheet).findByRole('textbox', { name: 'Message to Lead' })).toBeInTheDocument()
@@ -476,8 +632,9 @@ describe('on a phone', () => {
     // The layout that was kept is not changed by looking at the phone.
     expect(kept().layout).toBe('docked')
     fireEvent.click(document.querySelector('.tw-scrim') as HTMLElement)
-    expect(await screen.findByRole('button', { name: 'Lead' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Talk' })).toHaveClass('is-minimized')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.querySelector('.tw-pill')).toBeNull()
   })
 
   it('chooses a conversation in the sheet as in the window', async () => {
