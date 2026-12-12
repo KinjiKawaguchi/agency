@@ -19,7 +19,7 @@ const text = (value: unknown, what: string): string => {
   if (typeof value !== 'string' || value === '') throw new MalformedAnswer(`progress ${what}`)
   return printable(value)
 }
-/** The most items a window can hold: ten reads of 500 events, the node's cut (`cut`). */
+/** The most items a window can hold, and so the most tasks that became done: ten reads of 500 events, the node's cut (`cut`). */
 const MOST_IN_A_WINDOW = 5000
 const count = (value: unknown, most: number, what: string): number => {
   if (!Number.isInteger(value)) throw new MalformedAnswer(`progress ${what}`)
@@ -46,7 +46,7 @@ function projectOf(value: unknown, windows: number): ProjectProgress {
   const counts = list(raw.counts, 'counts').map((one) => count(one, MOST_IN_A_WINDOW, 'count'))
   // A project is listed because it moved: one count for each window, and at least one item.
   if (counts.length !== windows || counts.every((one) => one === 0)) throw new MalformedAnswer('progress counts')
-  return { team: text(raw.team, 'team'), project: text(raw.project, 'project'), counts, lastAt: timestamp(raw.lastAt, 'last move') }
+  return { team: text(raw.team, 'team'), project: text(raw.project, 'project'), counts, lastAt: timestamp(raw.lastAt, 'last move'), doneIn24Hours: count(raw.doneIn24Hours, MOST_IN_A_WINDOW, 'done tasks') }
 }
 
 function unavailableOf(value: unknown): TeamUnavailable {
