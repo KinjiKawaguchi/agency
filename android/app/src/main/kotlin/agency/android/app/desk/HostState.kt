@@ -72,5 +72,7 @@ internal data class HostState(
     val destinations: (() -> agency.android.client.notices.DestinationList)? = null,
     /** The plugins the admitted node can run and the switch of each, for a member whose node can say them; none for a guest. */
     val plugins: agency.android.app.admission.PluginsHomeNode? = null,
+    /** The node's own measurements of itself, for a member whose node can give them (the owner's alone: a node may still refuse); none for a guest. */
+    val metrics: agency.android.app.admission.MetricsHomeNode? = null,
     val recoveryAddress: String? = null, val disconnecting: Boolean = false,
 )
