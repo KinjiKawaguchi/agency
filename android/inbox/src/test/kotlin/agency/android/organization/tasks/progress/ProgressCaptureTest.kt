@@ -94,9 +94,9 @@ class ProgressCaptureTest {
             else listOf(project("app", "#10", "Readable screens", 2, 9, 5, "highest"), project("app", "#20", "Search results", 1, 4, 8, "high"),
             project("site", "#30", "Site pages", 0, 2, 3, "medium"), project("site", "#31", "Contact form", 0))
         fun answer(cut: List<String>, unread: Boolean = false) = ProjectsProgress("acme", NOW, listOf(1, 3, 5, 12, 24), listOf(
-            ProjectProgress("app", "#10", listOf(2, 1, 3, 0, 1), ago(900), 3),
-            ProjectProgress("app", "#20", listOf(0, 0, 0, 4, 2), ago(7 * 3600), 5),
-            ProjectProgress("site", "#30", listOf(0, 1, 0, 0, 0), ago(5400), 0),
+            ProjectProgress("app", "#10", listOf(2, 1, 3, 0, 1), ago(900), 3, listOf(1, 0, 2, 0, 0)),
+            ProjectProgress("app", "#20", listOf(0, 0, 0, 4, 2), ago(7 * 3600), 4, listOf(0, 0, 0, 1, 3)),
+            ProjectProgress("site", "#30", listOf(0, 1, 0, 0, 0), ago(5400), 0, listOf(0, 0, 0, 0, 0)),
         ).filter { !unread || it.team != "site" }, if (unread) listOf("site") else emptyList(), cut)
     }
 }
