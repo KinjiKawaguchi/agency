@@ -35,9 +35,13 @@ pub const MAX_RETIRED_AGENTS: usize = 500;
 pub const MAX_NOTE_CHARS: usize = 200;
 /// How deep delegations hand a sub-unit on.
 pub const MAX_DEPTH: usize = 4;
-/// The most a key's versions an hour and a day, as for a person's key.
-pub const MAX_PER_HOUR: u32 = 30;
-pub const MAX_PER_DAY: u32 = 200;
+/// The limits a node that does not list `agentUnitLimitsOptional` takes, and only these: each limit set, versions an
+/// hour and a day at most these, removals in a version and in an hour at most these. A delegation past them is written
+/// only once every node of the org lists the capability.
+pub const BOUNDED_PER_HOUR: u32 = 30;
+pub const BOUNDED_PER_DAY: u32 = 200;
+pub const BOUNDED_REMOVALS_PER_VERSION: u32 = 50;
+pub const BOUNDED_REMOVALS_PER_HOUR: u32 = 100;
 /// The words an agent's label never passes for.
 pub const RESERVED_WORDS: [&str; 6] = ["owner", "root", "admin", "security", "support", "system"];
 
@@ -69,14 +73,22 @@ pub struct AgentDelegation {
     pub until: Option<String>,
     /// The most the weekly budgets of the subtree may total after a version of this key, in whole US dollars.
     pub weekly_budget_ceiling_usd: u32,
-    pub per_hour: u32,
-    pub per_day: u32,
-    pub removals_per_version: u32,
-    pub removals_per_hour: u32,
+    /// The most versions of this key the root's node marks in an hour, and in a day. Left out, there is no limit: the
+    /// one who delegates sets a limit or none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub per_hour: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub per_day: Option<u32>,
+    /// The most removals in one version of this key, and in an hour of its versions, past which the root's node holds
+    /// the version for the owner. Left out, removals are never held for their number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub removals_per_version: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub removals_per_hour: Option<u32>,
 }
 
 impl AgentDelegation {
-    /// A delegation of `unit` to `agent`, with an empty reach, no end, no budget to raise and the tightest limits.
+    /// A delegation of `unit` to `agent`, with an empty reach, no end, no budget to raise and no limits on counts.
     /// Built through this and its `with_` methods, never by a struct literal.
     pub fn new(unit: Id, agent: Id, public_key: PublicKey) -> Self {
         Self {
@@ -89,10 +101,10 @@ impl AgentDelegation {
             externals: vec![],
             until: None,
             weekly_budget_ceiling_usd: 0,
-            per_hour: 1,
-            per_day: 1,
-            removals_per_version: 0,
-            removals_per_hour: 0,
+            per_hour: None,
+            per_day: None,
+            removals_per_version: None,
+            removals_per_hour: None,
         }
     }
 
@@ -127,7 +139,7 @@ impl AgentDelegation {
         }
     }
 
-    /// The same delegation with these limits: versions an hour and a day, removals in a version and in an hour.
+    /// The same delegation with all four limits set: versions an hour and a day, removals in a version and in an hour.
     #[must_use]
     pub fn with_limits(
         self,
@@ -136,6 +148,23 @@ impl AgentDelegation {
         removals_per_version: u32,
         removals_per_hour: u32,
     ) -> Self {
+        self.with_optional_limits(
+            Some(per_hour),
+            Some(per_day),
+            Some(removals_per_version),
+            Some(removals_per_hour),
+        )
+    }
+
+    /// The same delegation with these limits, each one set or left out (no limit).
+    #[must_use]
+    pub fn with_optional_limits(
+        self,
+        per_hour: Option<u32>,
+        per_day: Option<u32>,
+        removals_per_version: Option<u32>,
+        removals_per_hour: Option<u32>,
+    ) -> Self {
         Self {
             per_hour,
             per_day,
@@ -143,6 +172,16 @@ impl AgentDelegation {
             removals_per_hour,
             ..self
         }
+    }
+
+    /// Whether a node that does not list `agentUnitLimitsOptional` takes these limits: each set, and within the
+    /// `BOUNDED_` values.
+    pub fn has_bounded_limits(&self) -> bool {
+        let within = |limit: Option<u32>, bound: u32| limit.is_some_and(|one| one <= bound);
+        within(self.per_hour, BOUNDED_PER_HOUR)
+            && within(self.per_day, BOUNDED_PER_DAY)
+            && within(self.removals_per_version, BOUNDED_REMOVALS_PER_VERSION)
+            && within(self.removals_per_hour, BOUNDED_REMOVALS_PER_HOUR)
     }
 }
 
