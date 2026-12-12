@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useI18n } from '../../i18n'
 import { describeChange } from '../../rootchange/describe'
+import { useHeldNames } from '../../rootchange/useHeldNames'
 import { placeLabelOf } from './entries'
 import type { SignEntry } from './entries'
 
@@ -8,6 +9,7 @@ import type { SignEntry } from './entries'
 export function SignDetail({ entry }: { entry: SignEntry }) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox
+  const names = useHeldNames([entry.change])
   const [isCopied, setIsCopied] = useState(false)
   const copy = () => {
     void navigator.clipboard?.writeText('agency root-sign').then(() => setIsCopied(true), () => undefined)
@@ -19,7 +21,7 @@ export function SignDetail({ entry }: { entry: SignEntry }) {
           <span className="inbox-kind">{text.kinds.sign}</span>
           <span className="inbox-tag">{placeLabelOf(entry)}</span>
         </div>
-        <h2 id={`sign-title-${entry.key}`}>{describeChange(entry.change, t.desk.rootChanges)}</h2>
+        <h2 id={`sign-title-${entry.key}`}>{describeChange(entry.change, t.desk.rootChanges, names)}</h2>
         <p className="inbox-item-meta">{fmt.relative(entry.change.receivedAt, t.time.justNow)}</p>
       </header>
       <div className="inbox-box">
