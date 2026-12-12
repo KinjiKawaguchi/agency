@@ -9,6 +9,7 @@ import agency.android.organization.tasks.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -118,6 +119,17 @@ class ProjectsWithProgressTest {
         compose.onNodeWithText("The progress could not be read.").assertDoesNotExist()
     }
 
+    @Test fun theTasksOfAProjectAreOneBarWithTheDoneInTheDayHeldToTheDoneTasksAndNoneForAProjectWithNoTasksOrATeamNotRead() {
+        show(ProjectProgressReads { ProgressRead.Ready(answer()) })
+        compose.onAllNodesWithTag("progress-tasks").assertCountEquals(1)
+        compose.onNodeWithContentDescription("Readable screens: 2 of 3 tasks done, 2 of them in the last 24 hours").assertExists()
+        // The words of the bar and its parts are under the one description a screen reader gets, so they are found in the unmerged tree.
+        compose.onNodeWithText("2 of 3 done (2 in the last 24 hours)", useUnmergedTree = true).assertExists()
+        // 5 in the day was held to the 2 done tasks, so nothing is drawn before it.
+        compose.onNodeWithTag("progress-tasks-before", useUnmergedTree = true).assertWidthIsEqualTo(0.dp)
+        compose.onNodeWithTag("progress-tasks-day", useUnmergedTree = true).assertWidthIsAtLeast(1.dp)
+    }
+
     @Test fun aSignInFailureAfterTheBarsEndsTheReads() {
         val calls = AtomicInteger()
         show(ProjectProgressReads { if (calls.incrementAndGet() == 1) ProgressRead.Ready(answer()) else ProgressRead.Failed(Failure.NOT_ADMITTED) })
@@ -136,12 +148,15 @@ class ProjectsWithProgressTest {
     private companion object {
         const val NOW = "2026-11-24T12:00:00Z"
         const val CUT = "A team had more progress than the node returns in one read, so the oldest hours show less than happened."
-        fun project(team: String, ref: String, title: String, pulls: List<Long> = emptyList()) = ListedProject(team,
-            TaskProject(TaskItem(ref, title, "inProgress", null, null, pulls.map { TaskPull("acme/app", it, "change $it") }), emptyList()))
-        fun projects() = listOf(project("app", "app#1", "Readable screens", listOf(7, 8)), project("app", "app#2", "Search results"),
+        fun project(team: String, ref: String, title: String, pulls: List<Long> = emptyList(), children: List<TaskItem> = emptyList()) = ListedProject(team,
+            TaskProject(TaskItem(ref, title, "inProgress", null, null, pulls.map { TaskPull("acme/app", it, "change $it") }), children))
+        /** Two tasks done and one open: the node says 5 became done in the day, more than the tickets' 2 done. */
+        fun tasks() = listOf(TaskItem("app#11", "one", "done", null, null, emptyList()), TaskItem("app#12", "two", "done", null, null, emptyList()),
+            TaskItem("app#13", "three", "next", null, null, emptyList()))
+        fun projects() = listOf(project("app", "app#1", "Readable screens", listOf(7, 8), tasks()), project("app", "app#2", "Search results"),
             project("site", "site#1", "Site pages"))
         fun answer(cut: List<String> = emptyList()) = ProjectsProgress("acme", NOW, listOf(1, 3, 5, 12, 24),
-            listOf(ProjectProgress("app", "app#1", listOf(1, 0, 2, 0, 0), Instant.parse(NOW).minusSeconds(5400).toString())),
+            listOf(ProjectProgress("app", "app#1", listOf(1, 0, 2, 0, 0), Instant.parse(NOW).minusSeconds(5400).toString(), 5)),
             listOf("site"), cut)
     }
 }

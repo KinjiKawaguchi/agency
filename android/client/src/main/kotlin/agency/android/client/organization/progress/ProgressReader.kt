@@ -36,7 +36,9 @@ private fun project(raw: JsonObject, windows: Int): ProjectProgress {
     requireNode(counts.size == windows && counts.any { it > 0 })
     val lastAt = raw.string("lastAt")
     requireNode(wireInstant(lastAt) != null)
-    return ProjectProgress(nodeId(raw.string("team")), reference(raw.string("project")), counts, lastAt)
+    // The tasks done in the day are tasks, so no more than the items a window holds is as likely as any count here.
+    val doneIn24Hours = whole(raw["doneIn24Hours"] ?: throw NodeFailure(Failure.INVALID_RESPONSE), MOST_IN_A_WINDOW).toInt()
+    return ProjectProgress(nodeId(raw.string("team")), reference(raw.string("project")), counts, lastAt, doneIn24Hours)
 }
 
 /** The epic's reference joins the project with the tickets, so it is kept as the node wrote it, or refused. */

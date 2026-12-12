@@ -71,7 +71,7 @@ class UnitTasksHostTest {
             private val progress = ProjectProgressReads { org ->
                 assertEquals("acme", org); reads.incrementAndGet()
                 ProgressRead.Ready(ProjectsProgress("acme", "2026-11-24T12:00:00Z", listOf(1, 3, 5, 12, 24),
-                    listOf(ProjectProgress("app", "10", listOf(1, 0, 2, 0, 0), "2026-11-24T11:00:00Z")), emptyList(), emptyList()))
+                    listOf(ProjectProgress("app", "10", listOf(1, 0, 2, 0, 0), "2026-11-24T11:00:00Z", 0)), emptyList(), emptyList()))
             }
             private val states = object : UnitStates {
                 override fun view(org: String, team: String) = teamViewOf(agents = { UnitRead.Ready(emptyList()) })
