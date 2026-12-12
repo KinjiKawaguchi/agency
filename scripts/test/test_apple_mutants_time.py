@@ -151,6 +151,19 @@ class OnATerminal(unittest.TestCase):
                     reader.join()
                     os.close(master)
 
+    def test_the_run_waits_for_the_copy_of_the_terminal_to_end_before_it_reads_the_log(self) -> None:
+        copy = AM.copy_terminal
+
+        def late(master: int, into, finished: threading.Event) -> None:
+            time.sleep(0.6)
+            copy(master, into, finished)
+
+        with tempfile.TemporaryDirectory() as directory:
+            out = io.StringIO()
+            with mock.patch.object(AM, 'copy_terminal', late), contextlib.redirect_stdout(out):
+                AM.run_muter(['sh', '-c', 'echo printed'], directory, 30, Path(directory) / 'log')
+            self.assertEqual(out.getvalue().split(), ['printed'])
+
     def test_a_run_on_a_terminal_leaves_no_descriptor_open(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             before = len(os.listdir('/dev/fd'))
