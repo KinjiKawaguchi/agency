@@ -62,9 +62,9 @@ struct ProjectProgressSkeleton: View {
     }
 }
 
-/// Each project of the unit as one bar of its progress items over the windows the node counted, the oldest on the left and the most recent on the right, drawn against the longest bar
-/// so that lengths compare. Touching a part of a bar picks its window; touching the ring of a stalled project picks the projects that stalled. A pick fades what is not in it and hides
-/// nothing.
+/// Each project of the unit as one bar of its tasks: the dotted frame is all of them, the done ones fill it from the left, gray the ones done before the last 24 hours and then one part for
+/// each window the node counted, the oldest first. Touching a part picks its window; touching the ring of a stalled project picks the projects that stalled. A pick fades what is not in it and
+/// hides nothing.
 struct ProjectProgressBars: View {
     let rows: [ProjectProgressRow]
     let answer: ProjectsProgress
@@ -82,14 +82,13 @@ struct ProjectProgressBars: View {
 
     var body: some View {
         let names = ProjectProgressRows.windowNames(answer.windowHours)
-        let scale = ProjectProgressRows.scale(of: rows)
         let reach = JaFormat.integer(answer.reachHours)
         VStack(alignment: .leading, spacing: 0) {
             top(names: names, reach: reach)
             if !cut.isEmpty { Text(Ja.ProjectProgress.cut).font(.footnote).foregroundStyle(.secondary).wrapping().padding(.horizontal, Theme.rowInset).padding(.bottom, 6) }
             ForEach(rows) { row in
                 Theme.hairline.frame(height: 1)
-                ProjectProgressRowView(row: row, scale: scale, names: names, reach: reach, picked: $picked)
+                ProjectProgressRowView(row: row, names: names, reach: reach, picked: $picked)
             }
         }
         .accessibilityElement(children: .contain)
@@ -122,13 +121,14 @@ struct ProjectProgressBars: View {
             Text(Ja.ProjectProgress.pickedStalled(JaFormat.integer(rows.filter(\.isStalled).count), JaFormat.integer(ProjectProgressRows.stalledHours))).font(.subheadline.weight(.semibold)).wrapping()
         case .window(let index)?:
             let sum = ProjectProgressRows.windowSum(of: rows, index: index)
-            Text(Ja.ProjectProgress.picked(names[index], JaFormat.integer(sum.items), JaFormat.integer(sum.projects))).font(.subheadline.weight(.semibold)).wrapping()
+            Text(Ja.ProjectProgress.pickedDone(names[index], JaFormat.integer(sum.tasks), JaFormat.integer(sum.projects))).font(.subheadline.weight(.semibold)).wrapping()
         }
     }
 
     /// The shades from the oldest window to the most recent, with the words of both ends.
     private func ramp(count: Int, reach: String) -> some View {
         HStack(spacing: 4) {
+            Capsule().fill(ProjectProgressShade.before).frame(width: 14, height: 6)
             Text(Ja.ProjectProgress.rampFrom(reach))
             ForEach((0..<count).reversed(), id: \.self) { index in
                 Capsule().fill(ProjectProgressShade.color(index, of: count)).frame(width: 14, height: 6)
@@ -143,6 +143,9 @@ struct ProjectProgressBars: View {
 
 /// The colour of a window: the most recent the strongest and the oldest the palest, each a step between.
 enum ProjectProgressShade {
+    /// The gray of the tasks done before the last 24 hours.
+    static let before = Color.secondary.opacity(0.3)
+
     static func color(_ index: Int, of count: Int) -> Color {
         let steps = max(1, count - 1)
         return Color.accentColor.opacity(1 - 0.6 * Double(index) / Double(steps))
@@ -151,7 +154,6 @@ enum ProjectProgressShade {
 
 private struct ProjectProgressRowView: View {
     let row: ProjectProgressRow
-    let scale: Int
     let names: [String]
     let reach: String
     @Binding var picked: ProjectProgressPick?
@@ -165,10 +167,10 @@ private struct ProjectProgressRowView: View {
                 Text(row.ref).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 0)
                 opener
-                if row.counts != nil { Text(JaFormat.integer(row.total)).font(.subheadline.weight(.semibold)).monospacedDigit() }
+                if row.isRead { Text(ProjectProgressRows.caption(of: row.bar)).font(.subheadline.weight(.semibold)).monospacedDigit() }
             }
-            if let counts = row.counts {
-                ProjectProgressBar(row: row, counts: counts, scale: scale, names: names, picked: $picked)
+            if row.isRead {
+                ProjectProgressBar(row: row, names: names, picked: $picked)
                 HStack {
                     Text(row.sinceSeconds.map { Ja.ProjectProgress.lastMove(ProjectProgressRows.duration(seconds: $0)) } ?? Ja.ProjectProgress.noMove(reach))
                         .font(.subheadline)
@@ -233,46 +235,69 @@ private struct ProjectProgressRowView: View {
     }
 }
 
-/// One project's bar: its windows from the oldest on the left to the most recent on the right, each as long as its share of the longest bar. A project with nothing in the windows is an
-/// empty dashed track.
+/// One project's bar. The dotted frame is all of its tasks; the done ones fill it from the left: gray the ones done before the last 24 hours, then one part for each window the node counted,
+/// the oldest first, in the colour of that window. Touching a part of a window picks it. A node that does not count by window gives one striped part of the done tasks, in no window's colour,
+/// and nothing is said of the day.
 private struct ProjectProgressBar: View {
     let row: ProjectProgressRow
-    let counts: [Int]
-    let scale: Int
     let names: [String]
     @Binding var picked: ProjectProgressPick?
 
     var body: some View {
-        if row.total == 0 {
-            Capsule()
-                .strokeBorder(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                .frame(height: 22)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Ja.ProjectProgress.bar(row.title, JaFormat.integer(0)))
-        } else {
-            GeometryReader { proxy in
-                HStack(spacing: 2) {
-                    ForEach(Array(counts.enumerated()).reversed().filter { $0.element > 0 }, id: \.offset) { index, items in
-                        Button { picked = picked == .window(index) ? nil : .window(index) } label: {
-                            Rectangle().fill(ProjectProgressShade.color(index, of: counts.count)).opacity(isDimmed(index) ? 0.3 : 1)
-                        }
-                        .buttonStyle(.plain)
-                        .frame(width: max(2, proxy.size.width * Double(items) / Double(scale)))
-                        .accessibilityLabel(Ja.ProjectProgress.segment(names[index], JaFormat.integer(items)))
-                    }
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                ForEach(Array(ProjectProgressRows.parts(of: row.bar).enumerated()), id: \.offset) { _, part in
+                    partView(part)
+                        .frame(width: row.bar.whole == 0 ? 0 : proxy.size.width * Double(part.tasks) / Double(row.bar.whole))
                 }
-                .clipShape(Capsule())
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(height: 22)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(Ja.ProjectProgress.bar(row.title, JaFormat.integer(row.total)))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .clipShape(Capsule())
+        }
+        .frame(height: 26)
+        .overlay(
+            Capsule().strokeBorder(Color.secondary.opacity(0.7), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [0.5, 5]))
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(ProjectProgressRows.barLabel(of: row))
+    }
+
+    @ViewBuilder
+    private func partView(_ part: ProjectBarPart) -> some View {
+        switch part {
+        case .before(let tasks):
+            Rectangle().fill(ProjectProgressShade.before)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Ja.ProjectProgress.doneBefore(JaFormat.integer(tasks)))
+        case .unsplit:
+            ProjectProgressStripes().stroke(Color.secondary.opacity(0.55), lineWidth: 2).clipped()
+                .accessibilityHidden(true)
+        case .window(let index, let tasks):
+            Button { picked = picked == .window(index) ? nil : .window(index) } label: {
+                Rectangle().fill(ProjectProgressShade.color(index, of: row.bar.byWindow?.count ?? 1)).opacity(isDimmed(index) ? 0.3 : 1)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Ja.ProjectProgress.doneSegment(names[index], JaFormat.integer(tasks)))
         }
     }
 
     private func isDimmed(_ index: Int) -> Bool {
         if case .window(let picked)? = picked { return picked != index }
         return false
+    }
+}
+
+/// Diagonal stripes: the part of the done tasks that no window is known for.
+private struct ProjectProgressStripes: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        var x = -rect.height
+        while x < rect.width {
+            path.move(to: CGPoint(x: x, y: rect.height))
+            path.addLine(to: CGPoint(x: x + rect.height, y: 0))
+            x += 8
+        }
+        return path
     }
 }
 #endif
