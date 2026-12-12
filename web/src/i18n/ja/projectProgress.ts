@@ -19,8 +19,9 @@ export const projectProgress: Messages['projectProgress'] = {
   stalled: (hours) => `${hours} 時間、進みがありません`,
   waiting: (count) => `待っているプルリクエスト: ${count}`,
   tasksCaption: (done, total) => `完了 ${done} / ${total}`,
-  tasksOf: (title, done, total, inDay) =>
-    inDay === undefined ? `${title}、タスク ${total} 件のうち ${done} 件が完了` : `${title}、タスク ${total} 件のうち ${done} 件が完了、うち ${inDay} 件はこの 24 時間`,
+  tasksDone: (done, total, inDay) => `完了 ${done} / ${total}（この 24 時間に ${inDay}）`,
+  tasksOf: (title, done, total, inDay) => `${title}、タスク ${total} 件のうち ${done} 件が完了、うち ${inDay} 件はこの 24 時間`,
+  doneOf: (title, done, total) => `${title}、タスク ${total} 件のうち ${done} 件が完了`,
   doneSegment: (window, tasks) => `${window}、完了 ${tasks} 件`,
   doneBefore: (tasks) => `24 時間より前、完了 ${tasks} 件`,
   pickedDone: (window, tasks, projects) => `${window}、完了 ${tasks} 件、${projects} プロジェクト`,

@@ -21,8 +21,10 @@ export const projectProgress = {
   stalled: (hours: number) => `No progress for ${hours} hours`,
   waiting: (count: number) => `Pull requests waiting: ${count}`,
   tasksCaption: (done: number, total: number) => `${done} of ${total} done`,
-  tasksOf: (title: string, done: number, total: number, inDay: number | undefined) =>
-    inDay === undefined ? `${title}: ${done} of ${total} tasks done` : `${title}: ${done} of ${total} tasks done, ${inDay} of them in the last 24 hours`,
+  // `tasksDone` and `tasksOf` are the Android bar's: its words check (`android/tools/org-words.mjs`) reads them from here.
+  tasksDone: (done: number, total: number, inDay: number) => `${done} of ${total} done (${inDay} in the last 24 hours)`,
+  tasksOf: (title: string, done: number, total: number, inDay: number) => `${title}: ${done} of ${total} tasks done, ${inDay} of them in the last 24 hours`,
+  doneOf: (title: string, done: number, total: number) => `${title}: ${done} of ${total} tasks done`,
   doneSegment: (window: string, tasks: number) => `${window}: ${plural(tasks, 'task', 'tasks')} done`,
   doneBefore: (tasks: number) => `Before the last 24 hours: ${plural(tasks, 'task', 'tasks')} done`,
   pickedDone: (window: string, tasks: number, projects: number) => `${window}: ${plural(tasks, 'task', 'tasks')} done in ${plural(projects, 'project', 'projects')}`,

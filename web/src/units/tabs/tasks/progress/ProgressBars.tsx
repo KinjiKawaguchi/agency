@@ -132,7 +132,7 @@ function Bar({ row, names, picked, onPick }: { row: ProgressRow; names: readonly
   // The oldest window on the left, the most recent on the right.
   const parts = bar.byWindow === undefined ? [] : bar.byWindow.map((tasks, index) => ({ tasks, index })).reverse()
   return (
-    <span className="pp-track" role="group" aria-label={words.tasksOf(row.title, bar.done, bar.whole, inDay)}>
+    <span className="pp-track" role="group" aria-label={inDay === undefined ? words.doneOf(row.title, bar.done, bar.whole) : words.tasksOf(row.title, bar.done, bar.whole, inDay)}>
       {bar.before === 0 ? null : (
         <i
           className={bar.byWindow === undefined ? 'pp-part pp-unsplit' : 'pp-part pp-before'}
