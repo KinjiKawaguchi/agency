@@ -120,6 +120,7 @@ for (const language of ['en', 'ja']) {
     'progress.rampFrom': progress.rampFrom('{hours}'), 'progress.lastMove': progress.lastMove('{duration}'),
     'progress.noMove': progress.noMove('{hours}'), 'progress.stalled': progress.stalled('{hours}'),
     'progress.waiting': progress.waiting('{count}'),
+    'progress.tasksDone': progress.tasksDone('{done}', '{total}', '{day}'), 'progress.tasksOf': progress.tasksOf('{title}', '{done}', '{total}', '{day}'),
     ...counted('progress.bar', count => progress.bar('{title}', count)),
     ...counted('progress.segment', count => progress.segment('{window}', count)),
     ...Object.fromEntries(Object.entries(durationUnits).map(([key, value]) => [`duration.${key}`, value])),

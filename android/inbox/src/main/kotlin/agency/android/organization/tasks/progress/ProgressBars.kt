@@ -7,11 +7,13 @@ import agency.android.organization.OrganizationWords
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
@@ -101,6 +103,7 @@ private fun BarRow(row: ProgressRow, scale: Int, names: List<String>, reach: Int
                 ?: words.text("progress.noMove", "hours" to reach),
                 style = MaterialTheme.typography.bodySmall, color = if (row.isStalled) LocalInboxWarningColor.current else muted)
         }
+        TasksBar(row, words)
         Row(Modifier.clearAndSetSemantics { contentDescription = words.text("progress.waiting", "count" to row.waiting) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(painterResource(R.drawable.talk_clock), null, Modifier.size(16.dp), tint = muted)
@@ -140,5 +143,33 @@ private fun Bar(row: ProgressRow, counts: List<Int>, scale: Int, names: List<Str
                     .semantics { contentDescription = words.counted("progress.segment", counts[index], "window" to names[index]); selected = picked == Picked.Window(index) })
             }
         }
+    }
+}
+
+/**
+ * The project's tasks as one bar under its items: the outline is all of them, the gray part the ones done before the last 24
+ * hours, the colour the ones done in them. Nothing is drawn for a team whose progress was not read, nor for a project with no tasks.
+ */
+@Composable
+private fun TasksBar(row: ProgressRow, words: OrganizationWords) {
+    val inDay = row.doneIn24Hours ?: return
+    if (row.tasksTotal == 0) return
+    val parts = taskParts(row.tasksDone, row.tasksTotal, inDay)
+    val shape = RoundedCornerShape(4.dp)
+    val description = words.text("progress.tasksOf", "title" to shownLabel(row.title), "done" to row.tasksDone, "total" to parts.whole, "day" to parts.day)
+    Row(Modifier.fillMaxWidth().testTag("progress-tasks").clearAndSetSemantics {
+        contentDescription = description
+        progressBarRangeInfo = ProgressBarRangeInfo(row.tasksDone.toFloat(), 0f..parts.whole.toFloat())
+    }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BoxWithConstraints(Modifier.weight(1f).height(8.dp).clip(shape).border(1.dp, MaterialTheme.colorScheme.outline, shape)) {
+            val full = maxWidth
+            Row(Modifier.fillMaxHeight()) {
+                Box(Modifier.width(full * parts.before / parts.whole).fillMaxHeight().testTag("progress-tasks-before")
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)))
+                Box(Modifier.width(full * parts.day / parts.whole).fillMaxHeight().testTag("progress-tasks-day").background(MaterialTheme.colorScheme.primary))
+            }
+        }
+        Text(words.text("progress.tasksDone", "done" to row.tasksDone, "total" to parts.whole, "day" to parts.day),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
