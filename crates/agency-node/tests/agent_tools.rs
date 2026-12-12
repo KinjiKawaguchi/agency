@@ -263,6 +263,66 @@ async fn an_explanation_that_does_not_fit_is_refused_before_the_runtime_is_run()
     );
 }
 
+/// An explanation with `page` as its page.
+fn with_page(page: Value) -> Value {
+    let mut ask = explained(None);
+    ask["explanation"]["page"] = page;
+    ask
+}
+
+#[tokio::test]
+async fn a_request_with_a_page_at_its_bounds_reaches_the_runtime_with_its_fallback_in_context() {
+    let (alice, memory) = team().await;
+    // The page at its bound in characters of three bytes each: far beyond the Client API's 64 KiB.
+    let html = "頁".repeat(agency_proto::page::limits::HTML);
+    let fallback = "A chart of the spread at 10% and at 25%.";
+    let (status, said) = ask(&alice, "backend", with_page(json!({ "html": html, "fallback": fallback }))).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    let kept = memory.lock().unwrap().asked.clone();
+    let page = kept[0].explanation.as_ref().unwrap().page.as_ref().unwrap();
+    assert_eq!(page.html.chars().count(), agency_proto::page::limits::HTML);
+    assert_eq!(
+        kept[0].context.lines().take(2).collect::<Vec<_>>(),
+        ["Raise the sampling rate from 10% to 25%?", fallback],
+        "the summary, then the fallback"
+    );
+}
+
+#[tokio::test]
+async fn a_page_past_a_bound_is_refused_naming_the_bound_before_the_runtime_is_run() {
+    let (alice, memory) = team().await;
+    let limits = (
+        agency_proto::page::limits::HTML,
+        agency_proto::page::limits::FALLBACK,
+    );
+    for (page, refusal) in [
+        (
+            json!({ "html": "a".repeat(limits.0 + 1), "fallback": "A chart." }),
+            "a request's page is longer than 200000 characters",
+        ),
+        (
+            json!({ "html": "<p>x</p>", "fallback": "b".repeat(limits.1 + 1) }),
+            "a page's fallback is longer than 2000 characters",
+        ),
+        (
+            json!({ "html": "  ", "fallback": "A chart." }),
+            "a request's page is empty",
+        ),
+        (
+            json!({ "html": "<p>x</p>", "fallback": "A chart.", "libraries": [] }),
+            "explanation.page.libraries is not understood",
+        ),
+    ] {
+        let (status, said) = ask(&alice, "backend", with_page(page)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{refusal}: {said}");
+        assert!(said.to_string().contains(refusal), "{refusal}: {said}");
+    }
+    assert!(
+        memory.lock().unwrap().agent_calls.is_empty(),
+        "the runtime was never run"
+    );
+}
+
 #[tokio::test]
 async fn an_agent_reads_only_its_own_requests_and_the_messages_written_to_it() {
     let (alice, _) = team().await;
