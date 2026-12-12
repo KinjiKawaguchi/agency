@@ -29,6 +29,8 @@ internal data class ProgressRow(
     val tasksTotal: Int,
     /** The tasks that became done in the 24 hours, as the node gave them; null when its team's progress could not be read. */
     val doneIn24Hours: Int?,
+    /** The priority the node gave the project (its epic's effective priority), as the tasks list shows it; null when it gave none. */
+    val priority: String?,
 )
 
 /** A project's tasks as the parts of one bar: the ones done before the last 24 hours, the ones done in it, the rest, and the whole. */
@@ -71,7 +73,7 @@ internal fun progressRows(projects: List<ListedProject>, answer: ProjectsProgres
         val inDay = if (!isRead) null else found?.doneIn24Hours ?: 0
         ProgressRow(key, listed.project.item.title, counts, counts?.sum() ?: 0, since,
             isRead && (since == null || since >= STALLED_HOURS * HOUR_SECONDS), waiting(listed),
-            listed.project.children.count { it.status == "done" }, listed.project.children.size, inDay)
+            listed.project.children.count { it.status == "done" }, listed.project.children.size, inDay, listed.project.item.priority)
     }
     // A stable sort: rows that did not move keep the order of the Projects view.
     return rows.sortedBy { it.sinceSeconds ?: Long.MAX_VALUE }

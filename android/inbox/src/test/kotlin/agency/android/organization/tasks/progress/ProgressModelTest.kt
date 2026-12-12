@@ -16,7 +16,7 @@ class ProgressModelTest {
             ProjectProgress("app", "app#3", listOf(0, 2, 0, 0, 0), ago(7200), 0),
             ProjectProgress("web", "web#1", listOf(1, 0, 0, 0, 1), ago(60), 0))))
         assertEquals(listOf("web#1", "app#3", "app#2", "app#1"), rows.map { it.key.ref })
-        assertEquals(ProgressRow(TaskKey("web", "web#1"), "web#1 title", listOf(1, 0, 0, 0, 1), 2, 60, false, 0, 0, 0, 0), rows[0])
+        assertEquals(ProgressRow(TaskKey("web", "web#1"), "web#1 title", listOf(1, 0, 0, 0, 1), 2, 60, false, 0, 0, 0, 0, null), rows[0])
         assertEquals(listOf(0, 0, 0, 0, 0), rows[2].counts)
         assertEquals(0, rows[2].total); assertNull(rows[2].sinceSeconds); assertTrue(rows[2].isStalled)
     }
@@ -60,6 +60,11 @@ class ProgressModelTest {
         assertEquals("a project the node does not list had none become done: its 0", 0, progressRows(listOf(one), answerOf(emptyList())).single().doneIn24Hours)
         assertNull("a team that was not read has no count of the day", progressRows(listOf(one), answerOf(emptyList(), listOf("app"))).single().doneIn24Hours)
     }
+    @Test fun carriesThePriorityTheNodeGaveEachProjectAndNoneForOneItGaveNone() {
+        val high = project("app", "app#1").let { it.copy(project = it.project.copy(item = it.project.item.copy(priority = "high"))) }
+        val rows = progressRows(listOf(high, project("app", "app#2")), answerOf(emptyList()))
+        assertEquals(listOf("app#1" to "high", "app#2" to null), rows.map { it.key.ref to it.priority })
+    }
     @Test fun theTasksOfAProjectAreTheDoneOnesBeforeTheDayTheOnesInItAndTheRest() {
         assertEquals(TaskParts(6, 3, 5, 14), taskParts(9, 14, 3))
         assertEquals(TaskParts(4, 0, 0, 4), taskParts(4, 4, 0))
@@ -99,6 +104,6 @@ class ProgressModelTest {
         fun child(ref: String, vararg numbers: Long) = TaskItem(ref, ref, "next", null, null, numbers.map(::pull))
         fun project(team: String, ref: String, status: String = "inProgress", children: List<TaskItem> = emptyList(), numbers: List<Long> = emptyList()) =
             ListedProject(team, TaskProject(TaskItem(ref, "$ref title", status, null, null, numbers.map(::pull)), children))
-        fun row(counts: List<Int>?, stalled: Boolean = false) = ProgressRow(TaskKey("app", "r"), "t", counts, counts?.sum() ?: 0, null, stalled, 0, 0, 0, null)
+        fun row(counts: List<Int>?, stalled: Boolean = false) = ProgressRow(TaskKey("app", "r"), "t", counts, counts?.sum() ?: 0, null, stalled, 0, 0, 0, null, null)
     }
 }
