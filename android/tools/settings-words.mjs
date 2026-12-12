@@ -16,6 +16,37 @@ for (const language of ['en', 'ja']) {
   const { time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const { notices } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
   const { settingsPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/settingsPlugins.ts`, import.meta.url))
+  const { devicesPage } = await import(new URL(`../../web/src/i18n/${language}/devicesPage.ts`, import.meta.url))
+  const remove = devicesPage.remove
+  // The web's word for this browser is 「この端末」 on Android (xweg, the owner's answer); the rest of the sentence is the web's.
+  const thisDevice = text => language === 'ja' ? text.replaceAll('このブラウザ', 'この端末') : text.replaceAll('this browser', 'this device')
+  // What the owner agreed in the pictures of the removal (t945, lhja) and of the node's speed row (xweg) and the web does not say: Japanese as drawn. The English is a plain rendering of the
+  // same sentences, until the owner says it.
+  const native = language === 'ja' ? {
+    'devices.thisDevice': 'この端末',
+    'devices.remove.joinTwo': ' と ',
+    'devices.remove.joinMany': '、',
+    'devices.remove.authCount': 'この端末の認証（指紋か顔）が、組織ごとに 1 回あります。{orgs} で、{count} 回です。',
+    'devices.remove.waitingFor': '{orgs} の分は、署名を待っています。もう一度「外す」を押すと、続けます。',
+    'devices.remove.authTitle': 'ブラウザやアプリを外します',
+    'devices.remove.authSubtitle': '{org}({position} / {total})',
+    'devices.remove.authDescription': '{label}(照合コード {code})を外します。二度と署名できません。',
+    'devices.requests.title': '追加の申し出',
+    'devices.requests.lead': '新しいブラウザやアプリを追加したいという申し出は、インボックスに届きます。',
+    'devices.requests.open': 'インボックスで確かめる',
+  } : {
+    'devices.thisDevice': 'this device',
+    'devices.remove.joinTwo': ' and ',
+    'devices.remove.joinMany': ', ',
+    'devices.remove.authCount': 'This device asks for your fingerprint or face once for each org: {orgs}, {count} in all.',
+    'devices.remove.waitingFor': 'The removal from {orgs} waits for your signature. Press Remove again to go on.',
+    'devices.remove.authTitle': 'Removing a browser or app',
+    'devices.remove.authSubtitle': '{org} ({position} / {total})',
+    'devices.remove.authDescription': '{label} (pairing code {code}) is removed. It can never sign again.',
+    'devices.requests.title': 'Requests to add',
+    'devices.requests.lead': 'A request to add a new browser or app reaches your inbox.',
+    'devices.requests.open': 'Check in the inbox',
+  }
   const expected = {
     back: words.back,
     ...Object.fromEntries(['security', 'connections', 'org', 'notices', 'input', 'look'].map(key => [`groups.${key}`, words.groups[key]])),
@@ -103,6 +134,29 @@ for (const language of ['en', 'ja']) {
     'members.heldLead': members.heldLead,
     'members.noneHeld': members.noneHeld,
     'members.heldAt': members.heldAt('{what}', '{when}'),
+    // The list of the browsers and apps and their removal (agency#3635 row 10, the owner's answers to t945, lhja and xweg): the web's words, with 「この端末」 (xweg) where the web says this browser.
+    // Counts are said exactly or as a floor ("以上"), which the web's sentence chooses by a flag: each is made both ways.
+    'devices.addedOn': devicesPage.addedOn('{when}'),
+    'devices.remove.button': remove.button,
+    'devices.remove.buttonFor': remove.buttonFor('{label}'),
+    'devices.remove.title': remove.title('{label}'),
+    'devices.remove.body': remove.body('{label}', '{code}'),
+    'devices.remove.fromOrgs': remove.fromOrgs('{orgs}'),
+    'devices.remove.cancel': remove.cancel,
+    'devices.remove.removing': remove.removing,
+    'devices.remove.removed': remove.removed('{label}'),
+    'devices.remove.removedFrom': remove.removedFrom('{label}', '{orgs}'),
+    'devices.remove.stillIn': thisDevice(remove.stillIn('{orgs}')),
+    'devices.remove.last': remove.last('{label}', '{orgs}'),
+    'devices.remove.failed': remove.failed,
+    'devices.remove.pendingRoot': `${remove.pendingRoot[0]}agency root-sign${remove.pendingRoot[1]}`,
+    'devices.remove.signedBy.exact': remove.signedBy('{count}', false, '{label}'),
+    'devices.remove.signedBy.atLeast': remove.signedBy('{count}', true, '{label}'),
+    'devices.remove.notRecordedBy.exact': remove.notRecordedBy('{count}', false, '{label}'),
+    'devices.remove.notRecordedBy.atLeast': remove.notRecordedBy('{count}', true, '{label}'),
+    'devices.remove.queuedOther.exact': remove.queuedOther('{count}', false, '{label}'),
+    'devices.remove.queuedOther.atLeast': remove.queuedOther('{count}', true, '{label}'),
+    ...native,
     // The recovery key row: the owner's words, the same as the web's.
     'rows.recoveryKey': words.rows.recoveryKey,
     'about.recoveryKey': words.about.recoveryKey,
