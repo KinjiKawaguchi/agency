@@ -48,6 +48,9 @@ for (const language of ['en', 'ja']) {
     'devices.requests.lead': 'A request to add a new browser or app reaches your inbox.',
     'devices.requests.open': 'Check in the inbox',
   }
+  const { metrics } = await import(new URL(`../../web/src/i18n/${language}/metrics.ts`, import.meta.url))
+  // The node's speed row: the web's words for what the node measured; the row's own line is the first half of the web's (the owner's answer to xweg: Android measures nothing of its own).
+  const speedAbout = language === 'ja' ? 'ノードが測った速さです。' : 'The speeds the node measured.'
   const expected = {
     back: words.back,
     ...Object.fromEntries(['security', 'connections', 'org', 'notices', 'input', 'look'].map(key => [`groups.${key}`, words.groups[key]])),
@@ -180,6 +183,40 @@ for (const language of ['en', 'ja']) {
     'confirm.onNote': inbox.settings.onNote,
     'confirm.offNote': inbox.settings.offNote,
     'confirm.hint': inbox.settings.hint,
+    // The node's speed row.
+    'rows.speed': words.rows.speed,
+    'about.speed': speedAbout,
+    'values.notMeasured': words.values.notMeasured,
+    'speed.bounds': metrics.bounds,
+    'speed.period': metrics.period,
+    'speed.daysOne': metrics.days(1),
+    'speed.days': metrics.days('{count}'),
+    'speed.unavailable': metrics.unavailable,
+    'speed.couldNotAnswer': metrics.couldNotAnswer,
+    'speed.none': metrics.none,
+    'speed.atMost': metrics.atMost('{value}'),
+    'speed.slowerThan': metrics.slowerThan('{value}'),
+    'speed.ms': metrics.ms('{count}'),
+    'speed.seconds': metrics.seconds('{count}'),
+    'speed.budget.title': metrics.budget.title,
+    'speed.budget.lead': metrics.budget.lead('{bound}'),
+    'speed.budget.noReads': metrics.budget.noReads,
+    'speed.budget.within': metrics.budget.within('{bound}'),
+    'speed.budget.over': metrics.budget.over('{bound}'),
+    'speed.budget.undetermined': metrics.budget.undetermined('{bound}', '{budget}'),
+    'speed.budget.requests': metrics.budget.requests('{count}'),
+    'speed.budget.overRoutes': metrics.budget.overRoutes,
+    'speed.groups.title': metrics.groups.title,
+    'speed.groups.group': metrics.groups.group,
+    'speed.groups.requests': metrics.groups.requests,
+    'speed.groups.errors': metrics.groups.errors,
+    'speed.groups.inNodeRead': metrics.groups.inNodeRead,
+    ...Object.fromEntries(Object.entries(metrics.groups.names).map(([name, text]) => [`speed.groups.names.${name}`, text])),
+    'speed.objectives.title': metrics.objectives.title,
+    'speed.objectives.lead': metrics.objectives.lead,
+    'speed.objectives.target': metrics.objectives.target('{group}', '{bound}'),
+    'speed.objectives.measured': metrics.objectives.measured('{value}'),
+    ...Object.fromEntries(Object.entries(metrics.objectives.states).map(([state, text]) => [`speed.objectives.states.${state}`, text])),
   }
   assert(Object.values(expected).every(value => typeof value === 'string' && value !== ''))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/settings_${language}.json`, import.meta.url)
