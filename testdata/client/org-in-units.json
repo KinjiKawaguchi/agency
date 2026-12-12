@@ -35,6 +35,7 @@
       "devices": [
         {
           "addedAt": "2026-11-24T12:00:00Z",
+          "custody": "hardware",
           "id": "d-dbc298251c51",
           "label": "Laptop",
           "publicKey": "/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg="
@@ -90,7 +91,7 @@
       "role": "member"
     }
   ],
-  "prev": "a02555121798b3b230d78b35922badc1d200dcad303d75f2868f524f80841e01",
+  "prev": "61625138324e0acdd1efae3e336249b3eaadc334b00aacba284e655e537a9436",
   "revoked": [],
   "root": {
     "account": "alice",

@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 148e25bf5f569ba05e018b14baf5a8999d0f573a1335afa4b590fbfea0c0c2a9 # shrinks to kind = Judge, text = " ", choice = None, custody = Hardware, setting = None
+cc eb7baf832fe95b345a90d33e936886069b10cd04dc97c946ec588eadca55f1b6 # shrinks to kind = Answer, text = "", choice = None, custody = Hardware, setting = None

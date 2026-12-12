@@ -11,7 +11,7 @@ use agency_core::outbox::pending;
 use agency_core::signed_decisions::decide_with_device;
 use agency_core::views::refresh;
 use agency_core::ErrorKind;
-use agency_proto::{AccountKey, EnvelopeKind, Payload};
+use agency_proto::{AccountKey, EnvelopeKind};
 use common::{
     alice, alice_placed_elsewhere, body, get, id, joined_bob, post, signed_answer, ENVELOPES, TOKEN,
 };
@@ -84,10 +84,7 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
         id: &signer,
         key: &phone,
     };
-    let payload = Payload {
-        text: "Go".into(),
-        choice: None,
-    };
+    let payload = common::answer("b");
     let (org, team) = (id("acme"), id("app"));
     let decided = decide_with_device(
         &alice.node,

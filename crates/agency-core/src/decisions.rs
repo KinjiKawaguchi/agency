@@ -7,7 +7,6 @@ use crate::outbox::{deliver, enqueue, Outcome, Parcel, ParcelBody};
 use crate::unseen;
 use crate::views::{self, is_addressed_to, Reader};
 use agency_proto::client::RelayedFor;
-use agency_proto::device::envelope_key;
 use agency_proto::org::SignedOrg;
 use agency_proto::refusal::RefusalCode;
 use agency_proto::runtime::RuntimeError;
@@ -244,7 +243,8 @@ fn check_choice_is_offered(
 }
 
 /// Verifies an envelope sent to a team on this node and applies it. Checked in order: shape, where it
-/// was sent, membership and signature, expiry, replay, and that the decider is the request's addressee.
+/// was sent, membership and signature, expiry, replay, for an answer with text the custody of the signing
+/// device (`answer_custody`), and that the decider is the request's addressee.
 /// An unknown org or team, a non-member, an unknown device, and a wrong signature are all refused like
 /// an unknown team (see `unseen`).
 pub async fn accept_envelope(
@@ -274,10 +274,15 @@ pub(crate) async fn accept_envelope_for(
     let hosted = node.hosted(org, team);
     let doc = node.store().load_org(org)?;
     let definition = doc.as_ref().map(|doc| &doc.body);
-    let found = definition.and_then(|definition| envelope_key(definition, &signed));
-    let is_valid = unseen::check(&signed, Kind::Envelope, found.map(|(_, key)| key));
+    let found =
+        definition.and_then(|definition| definition.device(&envelope.account, &signed.signer));
+    let is_valid = unseen::check(
+        &signed,
+        Kind::Envelope,
+        found.map(|(_, device)| &device.public_key),
+    );
     let (account, signer) = (&envelope.account, &signed.signer);
-    let person = match (definition, found) {
+    let (person, custody) = match (definition, found) {
         (None, _) => {
             return Err(unseen::refused(format!(
                 "an envelope from {account} for {org}, an org this node does not have"
@@ -298,7 +303,7 @@ pub(crate) async fn accept_envelope_for(
                 "an envelope from {account} whose signature does not match device {signer}"
             )))
         }
-        (Some(_), Some((person, _))) => person,
+        (Some(_), Some((person, device))) => (person, device.custody()),
     };
     let Some(hosted) = hosted else {
         return Err(unseen::refused_member(format!(
@@ -338,6 +343,7 @@ pub(crate) async fn accept_envelope_for(
         return Ok((Accepted::Applied, None));
     }
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
+    crate::answer_custody::check(&hosted, definition, envelope, custody)?;
     let on_behalf_of = check_addressee(node, &hosted, definition, envelope, &person.id).await?;
     let decision = RuntimeDecision {
         kind: envelope.kind,

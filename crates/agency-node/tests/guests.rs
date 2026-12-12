@@ -230,8 +230,8 @@ async fn a_guest_decides_only_as_its_member_and_never_as_the_owner() {
         kind: EnvelopeKind::Answer,
         target: target.into(),
         payload: Payload {
-            text: "ok".into(),
-            choice: None,
+            text: String::new(),
+            choice: Some("ok".into()),
         },
         account: id(account),
         at: alice.node.now_text(),
@@ -327,8 +327,8 @@ async fn a_guest_decides_in_no_team_on_another_node_so_nothing_is_logged_for_a_s
         kind: EnvelopeKind::Answer,
         target: "r-9".into(),
         payload: Payload {
-            text: "ok".into(),
-            choice: None,
+            text: String::new(),
+            choice: Some("ok".into()),
         },
         account: id("carol"),
         at: alice.node.now_text(),
@@ -380,8 +380,8 @@ async fn an_envelope_of_another_account_under_a_kept_id_is_a_conflict_even_after
         kind: EnvelopeKind::Answer,
         target: "r-2".into(),
         payload: Payload {
-            text: "ok".into(),
-            choice: None,
+            text: String::new(),
+            choice: Some("ok".into()),
         },
         account: id(account),
         at: alice.node.now_text(),

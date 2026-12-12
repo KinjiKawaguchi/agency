@@ -67,7 +67,7 @@ struct WireTypeTests {
     func decisionLog() throws {
         let log = try decode(DecisionLog.self, "decision-log")
         #expect(log.entries.count == 3)
-        let comment = try #require(log.entries.first { $0.id == "00000000000000000000000000000003" })
+        let comment = try #require(log.entries.first { $0.id == "00000000000000000000000000000005" })
         #expect(comment.text == "リリースは来週にしてください 🚀 \"quoted\" \\ /")
         #expect(comment.choice == nil)
         #expect(comment.isComment)

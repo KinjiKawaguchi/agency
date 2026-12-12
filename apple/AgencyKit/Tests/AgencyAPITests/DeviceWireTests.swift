@@ -55,7 +55,7 @@ struct DeviceWireTests {
         #expect(try device(nil).custody == nil, "a device added before the field has none")
         #expect(try device("tpm").custody == .unknown)
         let list = try JSONDecoder().decode(DeviceList.self, from: Fixtures.data("device-list"))
-        #expect(list.orgs[0].devices[0].custody == nil, "the node's own recording has none")
+        #expect(list.orgs[0].devices[0].custody == .hardware, "the node records the custody a device was added with")
     }
 
     @Test("a request says where its key is kept when the node gave it")
