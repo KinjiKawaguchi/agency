@@ -31,7 +31,8 @@ fun describeHeldChange(change: HeldFields, names: HeldNames?, words: HeldWords):
 
 private fun held(change: HeldFields, read: HeldNames?, words: HeldWords): String? {
     val kind = change.kind ?: return null
-    if (!words.has("root.$kind")) return null
+    // A talk custody change has two sentences, by whether the browser is in the list; the kind itself has no key.
+    if (!words.has(if (kind == "setTalkCustody") "root.talkWithBrowsers" else "root.$kind")) return null
     val names = read ?: if (HeldNames.needsNames(kind)) return null else HeldNames.NONE
     val org = change.org
     fun shown(text: String?) = text?.let(::shownLabel)
