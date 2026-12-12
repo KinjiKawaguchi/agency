@@ -170,9 +170,14 @@ impl ComposerView {
         cx: &mut Context<Self>,
     ) {
         let answer = post_answer(result);
+        let on_its_way = self.sending.on_its_way();
         self.sending = self.sending.posted(answer.clone());
         match answer {
             PostAnswer::Taken(_) => {
+                // The words leave the field for the conversation, where they stay until the node's copy is read.
+                if let Some(message) = on_its_way {
+                    self.sent = self.sent.with(message);
+                }
                 // Words written since the send began were never sent: they stay.
                 if self.text(cx) == self.sent_words {
                     self.input

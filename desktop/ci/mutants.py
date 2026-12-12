@@ -345,6 +345,11 @@ SEND_CASES = [
     ('send-begin-only', 'talk/send/flow.rs', 'if !matches!(effect, Effect::Ask { .. }) {', 'if false {', 'a_press_while_a_send_is_under_way_moves_neither_its_time_nor_its_words'),
     ('send-account-clear', 'app.rs', 'if self.drafts_account.as_deref() != Some(key.account()) {', 'if false {', 'words_in_a_box_are_not_shown_to_another_account_that_signs_in'),
     ('send-account-same', 'app.rs', 'if self.drafts_account.as_deref() != Some(key.account()) {', 'if true {', 'the_words_in_a_talk_box_are_still_there_after_the_sign_in_ended_and_came_back'),
+    ('stays-keeps', 'talk/send/flow.rs', 'self.sent = self.sent.with(message);', '', 'a_message_the_node_took_stays_in_the_conversation_until_its_copy_takes_its_place'),
+    ('stays-settles', 'talk/conversation/mod.rs', 'composer.settle(&conversation.entries, cx);', '', 'a_message_the_node_took_stays_in_the_conversation_until_its_copy_takes_its_place'),
+    ('stays-at-the-end', 'talk/conversation/entries.rs', 'self.sent_entry(shown.len() + offset, message, now, cx)', 'self.sent_entry(offset, message, now, cx)', 'a_message_the_node_took_stays_in_the_conversation_until_its_copy_takes_its_place'),
+    ('stays-not-empty', 'talk/conversation/entries.rs', 'if conversation.entries.is_empty() && sent.is_empty() {', 'if conversation.entries.is_empty() {', 'a_read_that_fails_leaves_the_message_where_it_is'),
+    ('stays-marked', 'talk/conversation/entries.rs', '.debug_selector(move || format!("entry-{index}-sending"))', '.debug_selector(move || format!("entry-{index}-sent"))', 'a_message_the_node_took_stays_in_the_conversation_until_its_copy_takes_its_place'),
 ]
 for case in SEND_CASES:
     run_case(case, "agency-desktop")

@@ -1,4 +1,4 @@
-use crate::Draft;
+use crate::{Draft, SentMessage};
 use agency_proto::message::MAX_AGE_SECONDS;
 
 /// What became of the signature the person was asked for.
@@ -136,6 +136,18 @@ impl Sending {
     /// The signed message is on its way to the node, and its answer has not come.
     pub fn is_posting(&self) -> bool {
         matches!(self, Self::Posting { .. })
+    }
+
+    /// The message that is on its way to the node, as it will stand once the node takes it.
+    pub fn on_its_way(&self) -> Option<SentMessage> {
+        let Self::Posting { id, at, draft, .. } = self else {
+            return None;
+        };
+        Some(SentMessage {
+            id: id.clone(),
+            at: at.clone(),
+            text: draft.text().to_owned(),
+        })
     }
 
     /// Starts a send of `draft` under a new `id` made for it and the time `at` it was written. Nothing starts while

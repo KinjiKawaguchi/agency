@@ -25,6 +25,7 @@ public final class MessageOutbox: KeptOutbox<PendingMessage> {
         super.init(
             store: KeptStore(load: { try storage.load() }, save: { try storage.save($0) }),
             submit: { message in _ = try await submitter.submit(message.signed, org: message.org, team: message.team) },
+            keepsTaken: true,
             now: now
         )
     }
@@ -32,6 +33,12 @@ public final class MessageOutbox: KeptOutbox<PendingMessage> {
     /// The kept messages of one conversation, oldest first.
     public func entries(org: String, team: String, talkWith: String) -> [PendingMessage] {
         entries.filter { $0.isIn(org: org, team: team, talkWith: talkWith) }
+    }
+
+    /// The messages of one conversation that the node took and whose conversation has not been read since, oldest first: the conversation shows them where they were written
+    /// until the node's own copy is read, and then shows that.
+    public func taken(org: String, team: String, talkWith: String) -> [PendingMessage] {
+        takenItems.filter { $0.isIn(org: org, team: team, talkWith: talkWith) }
     }
 }
 

@@ -27,6 +27,38 @@ class MessageDeliveryCriteriaTest {
         assertEquals(listOf(second), f.delivery.entries())
     }
 
+    @Test fun `an accepted message is let go of by the store and kept in memory until its copy is settled`() = runTest {
+        val f = DeliveryFixture(StandardTestDispatcher(testScheduler))
+        val entry = f.material.entry()
+        f.delivery.keep(entry)
+        f.onSend = { MessageSendResult.Retryable() }
+        assertTrue(f.delivery.advance())
+        assertTrue(f.delivery.taken().isEmpty())
+        f.now += 5_000
+        f.onSend = { MessageSendResult.Accepted }
+        assertTrue(f.delivery.advance())
+        assertTrue(f.delivery.entries().isEmpty())
+        assertTrue(f.store.read(f.material.scope).entries.isEmpty())
+        // It is as it was first kept: the try before it is no part of how it stands.
+        val taken = f.delivery.taken().single()
+        assertEquals(listOf(entry.document, entry.document), f.sent)
+        assertEquals(entry, taken)
+        f.delivery.settleTaken { false }
+        assertEquals(1, f.delivery.taken().size)
+        f.delivery.settleTaken { it.document == entry.document }
+        assertTrue(f.delivery.taken().isEmpty())
+    }
+
+    @Test fun `a message the node refused or did not answer is not taken`() = runTest {
+        for (result in listOf(MessageSendResult.Refused(403), MessageSendResult.Unexpected(502), MessageSendResult.Retryable(), MessageSendResult.SignInRequired)) {
+            val f = DeliveryFixture(StandardTestDispatcher(testScheduler))
+            f.delivery.keep(f.material.entry())
+            f.onSend = { result }
+            assertTrue(f.delivery.advance())
+            assertTrue("$result", f.delivery.taken().isEmpty())
+        }
+    }
+
     @Test fun `backoff and Retry-After keep the exact signed message until due`() = runTest {
         val f = DeliveryFixture(StandardTestDispatcher(testScheduler))
         val entry = f.material.entry()

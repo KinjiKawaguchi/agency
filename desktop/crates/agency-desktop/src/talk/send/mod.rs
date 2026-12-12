@@ -7,12 +7,15 @@ mod flow;
 mod lines;
 mod signing;
 #[cfg(test)]
+mod stays_tests;
+#[cfg(test)]
 mod tests;
 
 use agency_proto::Id;
+use desktop_client::talk::Entry;
 use desktop_components::Prose;
 use desktop_decide::MessageTarget;
-use desktop_talk::{CustodyNote, Draft, MOST_CHARACTERS, Place, Sending};
+use desktop_talk::{CustodyNote, Draft, MOST_CHARACTERS, Place, Sending, SentMessages};
 use desktop_words::{Words, integer};
 pub use drafts::Drafts;
 use gpui::{App, Context, Entity, EventEmitter, Subscription, Task, Window, div, prelude::*};
@@ -62,6 +65,8 @@ pub struct ComposerView {
     post: PostMessage,
     custody: Option<CustodyNote>,
     sending: Sending,
+    /// The messages the node took, kept on the page until the conversation read holds their copies.
+    sent: SentMessages,
     /// When the message of the send under way was made, in the clock's milliseconds.
     started: i64,
     /// The words of the send under way, as they were when it began: what leaves the field when the node takes it.
@@ -121,6 +126,7 @@ impl ComposerView {
             post: parts.post,
             custody: parts.custody,
             sending: Sending::new(),
+            sent: SentMessages::new(),
             started: 0,
             sent_words: String::new(),
             sources: parts.sources,
@@ -133,6 +139,20 @@ impl ComposerView {
     /// The words in the field now.
     pub(in crate::talk) fn text(&self, cx: &App) -> String {
         self.input.read(cx).value().to_string()
+    }
+
+    /// The messages the node took whose copies the conversation has not been read with yet.
+    pub(in crate::talk) fn sent(&self) -> &SentMessages {
+        &self.sent
+    }
+
+    /// The conversation was read: the messages it holds are the node's now, and are no longer drawn from here.
+    pub(in crate::talk) fn settle(&mut self, entries: &[Entry], cx: &mut Context<Self>) {
+        let awaiting = self.sent.awaiting(entries);
+        if awaiting != self.sent {
+            self.sent = awaiting;
+            cx.notify();
+        }
     }
 
     #[cfg(test)]
