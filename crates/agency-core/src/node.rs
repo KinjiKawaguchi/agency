@@ -80,6 +80,9 @@ pub struct Node {
     plugin_descriptions: crate::plugins::Descriptions,
     /// How the last read of each plugin attachment since the start ended (see `plugins::read_due`), in memory only.
     plugin_readings: crate::plugins::Readings,
+    /// What each team's harness answered for the settings the node last handed it (see `harness_settings`), in memory
+    /// only: they are handed again at every start.
+    harness_settings: crate::harness_settings::Answers,
 }
 
 /// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
@@ -138,6 +141,7 @@ impl Node {
             outbox_lanes: crate::outbox::LanesInFlight::default(),
             plugin_descriptions: crate::plugins::Descriptions::default(),
             plugin_readings: crate::plugins::Readings::default(),
+            harness_settings: crate::harness_settings::Answers::default(),
         };
         node.remember_own_origin()?;
         crate::conversations::begin_reads(&node)?;
@@ -382,6 +386,11 @@ impl Node {
 
     pub(crate) fn plugin_readings(&self) -> &crate::plugins::Readings {
         &self.plugin_readings
+    }
+
+    /// What each team's harness answered for the settings the node last handed it.
+    pub fn harness_settings(&self) -> &crate::harness_settings::Answers {
+        &self.harness_settings
     }
 
     pub(crate) fn held_answers(&self) -> &crate::agent_tools::HeldAnswers {

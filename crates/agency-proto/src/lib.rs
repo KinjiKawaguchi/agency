@@ -59,6 +59,7 @@ pub mod seat;
 pub mod signed;
 pub mod talk_settings;
 pub mod target;
+pub mod team_settings;
 pub mod team_talk;
 pub mod telemetry;
 pub mod tickets;
