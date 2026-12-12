@@ -5,6 +5,7 @@ import { failureText } from '../../api/failure'
 import { useI18n } from '../../i18n'
 import { rootChangesOf } from '../../rootchange/changes'
 import { describeChange } from '../../rootchange/describe'
+import { useHeldNames } from '../../rootchange/useHeldNames'
 import { Loading, Skeleton } from '../../shared/Skeleton'
 import type { DeskItem } from '../items'
 import { RecentDecisions } from '../RecentDecisions'
@@ -86,10 +87,11 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const isManyOrgs = me.orgs.length > 1
   const requests = useMemo(() => items.map((item) => requestEntryOf(me, item)), [me, items])
   const signs = useMemo(() => rootChangesOf(me).map((change) => signEntryOf(me, change)), [me])
+  const names = useHeldNames(signs.map((entry) => entry.change))
   const seen = useSeen(requests, selected, !isLoading)
   const needle = needleOf(conditions.query)
   const visible = sortedEntries(requests.filter((entry) => matchesRequest(entry, conditions)), conditions.sort)
-  const visibleSigns = signs.filter((entry) => matchesSign(entry, describeChange(entry.change, t.desk.rootChanges), conditions))
+  const visibleSigns = signs.filter((entry) => matchesSign(entry, describeChange(entry.change, t.desk.rootChanges, names), conditions))
   const shownCount = visible.filter((entry) => entry.isMine).length + visibleSigns.length
   const mine = requests.filter((entry) => entry.isMine)
   const allCount = mine.length + signs.length
