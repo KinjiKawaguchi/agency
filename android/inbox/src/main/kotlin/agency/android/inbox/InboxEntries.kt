@@ -19,7 +19,7 @@ data class InboxEntry(
             it.thread.orEmpty().map { post -> shownText(post.text) } }.orEmpty() + explanationTexts
 }
 
-fun InboxSnapshot.entries(words: InboxWords = InboxWords.forLanguage("en")): List<InboxEntry> {
+fun InboxSnapshot.entries(words: InboxWords = InboxWords.forLanguage("en"), names: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE): List<InboxEntry> {
     val requests = requests.map { item ->
         val team = teams.single { it.view.org == item.key.org && it.view.team == item.key.team }.view
         val request = item.request
@@ -32,25 +32,9 @@ fun InboxSnapshot.entries(words: InboxWords = InboxWords.forLanguage("en")): Lis
     val signs = me.rootChanges.map { change ->
         InboxEntry("sign:${change.org}:${change.id}", InboxGroup.SIGNATURES, change.org, null,
             shownLabel(me.orgs.firstOrNull { it.id == change.org }?.label ?: change.org), null,
-            describeChange(change, words), null, change.receivedAt, null, 0, change)
+            agency.android.client.held.describeHeldChange(change.fields, names, words.held), null, change.receivedAt, null, 0, change)
     }
     return requests + signs
-}
-
-private fun describeChange(change: RootChange, words: InboxWords): String {
-    val member = change.member
-    val label = change.label
-    val device = change.device
-    val values = when {
-        change.kind in setOf("addMember", "addDevice") && member != null && label != null ->
-            arrayOf("label" to shownLabel(label), "member" to shownLabel(member))
-        change.kind == "removeDevice" && member != null && device != null ->
-            arrayOf("device" to shownLabel(device), "member" to shownLabel(member))
-        change.kind == "renameDevice" && member != null && device != null && label != null ->
-            arrayOf("device" to shownLabel(device), "label" to shownLabel(label), "member" to shownLabel(member))
-        else -> return shownLabel(change.what)
-    }
-    return words.text("root.${change.kind}", *values)
 }
 
 /** Opening a request acknowledges team replies; a first sight establishes the baseline. */
