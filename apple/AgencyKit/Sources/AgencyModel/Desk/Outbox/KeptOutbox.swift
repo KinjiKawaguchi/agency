@@ -70,8 +70,12 @@ open class KeptOutbox<Item: KeptItem> {
     /// The items whose document the node took in the flush going on: they stay off the pile until the desk has been read again, so that a
     /// taken request does not come back for the length of a round trip.
     public private(set) var justTaken: Set<String> = []
+    /// The items the node took, for an outbox that keeps them (`keepsTaken`): each stays here, as it was when sent, until the caller says its document is shown
+    /// from where the node holds it (`settle`). Nothing here is written to the store: the node has them.
+    public private(set) var takenItems: [Item] = []
 
     @ObservationIgnored private let store: KeptStore<Item>
+    @ObservationIgnored private let keepsTaken: Bool
     @ObservationIgnored private let submit: @Sendable (Item) async throws -> Void
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private var isFlushing = false
@@ -81,9 +85,11 @@ open class KeptOutbox<Item: KeptItem> {
     /// Runs once after a flush in which the node took something: the desk is read again.
     @ObservationIgnored public var didTake: (@MainActor () async -> Void)?
 
-    public init(store: KeptStore<Item>, submit: @escaping @Sendable (Item) async throws -> Void, now: @escaping @Sendable () -> Date = { Date() }) {
+    /// - Parameter keepsTaken: an item the node took is kept in `takenItems` until `settle`, so that what shows it does not lose it for the time the node's own copy takes to be read.
+    public init(store: KeptStore<Item>, submit: @escaping @Sendable (Item) async throws -> Void, keepsTaken: Bool = false, now: @escaping @Sendable () -> Date = { Date() }) {
         self.store = store
         self.submit = submit
+        self.keepsTaken = keepsTaken
         self.now = now
         let stored = try? store.load()
         entries = stored.map { $0 } ?? []
@@ -233,9 +239,24 @@ open class KeptOutbox<Item: KeptItem> {
     }
 
     private func took(_ id: String) {
-        if let entry = entries.first(where: { $0.id == id }) { justTaken.insert(entry.itemID) }
+        if let entry = entries.first(where: { $0.id == id }) {
+            justTaken.insert(entry.itemID)
+            if keepsTaken {
+                // What it went through to be taken is no part of how it stands now: it was sent.
+                var sent = entry
+                sent.readyToSendAgain()
+                takenItems.removeAll { $0.id == id }
+                takenItems.append(sent)
+            }
+        }
         entries.removeAll { $0.id == id }
         persist()
+    }
+
+    /// The caller shows these items from where the node holds them: they are let go of here.
+    public func settle(_ ids: Set<String>) {
+        guard takenItems.contains(where: { ids.contains($0.id) }) else { return }
+        takenItems.removeAll { ids.contains($0.id) }
     }
 
     /// The HTTP status the node answered with, when it answered.

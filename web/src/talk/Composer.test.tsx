@@ -154,7 +154,7 @@ describe('writing to an agent', () => {
     expect(await field()).toHaveValue('half a thought')
   })
 
-  it('keeps a message the node did not take and tries again, saying nothing of it in the conversation or the tray while it is on its way', async () => {
+  it('keeps a message the node did not take and tries again, saying it is being sent and nothing of a failure, in the conversation and not in the tray, while it is on its way', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true })
     let sends = 0
@@ -171,7 +171,8 @@ describe('writing to an agent', () => {
     const mine = await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')
     await waitFor(() => expect(sends).toBeGreaterThanOrEqual(1))
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying' }))
-    expect(mine.closest('li')).not.toHaveTextContent(/Not sent|Sending|Next try/)
+    expect(mine.closest('li')).toHaveTextContent('Sending…')
+    expect(mine.closest('li')).not.toHaveTextContent(/Not sent|Next try/)
     expect(within(mine.closest('li') as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
     expect(node.messages()).toHaveLength(0)

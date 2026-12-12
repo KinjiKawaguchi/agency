@@ -67,6 +67,7 @@
   "host.sendAgain": "再送信",
   "host.discard": "破棄",
   "host.stopped": "送れませんでした。ホームノードに届きません。",
+  "host.sending": "送信中…",
   "message.queued": "{label}に届くのを待っています",
   "message.queuedAway": "{label}に届くのを待っています。起動する前に 1 時間たつと、期限切れになります。",
   "message.unknown": "今どこにあるか分かりません",
