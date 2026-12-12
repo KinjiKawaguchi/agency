@@ -597,7 +597,12 @@ fn a_key_the_node_says_was_removed_offers_a_new_key_and_one_press_makes_one_for_
         Screen::NotAdded { failure: None, .. }
     ));
     assert!(page.is_drawn("pair-ask"));
-    assert!(!page.is_drawn("pair-key-removed"));
+    // What the page draws is a function of its screen: with the screen started again, the refused request's sentence has no place.
+    assert!(
+        !page
+            .view
+            .read_with(page.visual, |view, _| view.is_key_removed())
+    );
     // The next request is a fresh one, for the new key and its own code.
     page.node.lock().unwrap().ask_failure = None;
     page.click("pair-ask");
@@ -677,7 +682,12 @@ fn no_request_goes_while_a_new_key_is_made_and_a_key_that_could_not_be_made_may_
     page.keys.fails.store(false, Ordering::SeqCst);
     page.click("pair-new-key");
     assert_eq!(page.keys.made.load(Ordering::SeqCst), 2);
-    assert!(!page.is_drawn("pair-new-key-failed"));
+    assert!(
+        !page
+            .view
+            .read_with(page.visual, |view, _| view.is_new_key_failed),
+        "a key that was made takes the failed sentence away"
+    );
 }
 
 fn numbered_backend(keys: &Keys, node: &Arc<Mutex<NodeState>>) -> KeyAndNode<Counted, Node> {
