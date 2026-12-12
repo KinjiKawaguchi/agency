@@ -68,6 +68,7 @@ describe('the progress bars', () => {
     const icon = (title: string) => within(rowOf(title)).getByRole('img', { name: /^Priority / })
     expect(icon('Project app#1')).toHaveAccessibleName('Priority Highest')
     expect(icon('Project app#2')).toHaveAccessibleName('Priority None')
+    expect(within(rowOf('Project app#1')).getByTitle('Priority Highest')).toBeInTheDocument()
     const name = rowOf('Project app#1').querySelector('.pp-name') as HTMLElement
     expect([...name.children].map((child) => child.tagName.toLowerCase())).toEqual(['span', 'svg', 'strong', 'span'])
   })
