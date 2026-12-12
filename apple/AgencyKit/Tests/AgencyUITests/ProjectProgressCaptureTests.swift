@@ -20,23 +20,27 @@ struct ProjectProgressCaptureTests {
         func projectsProgress(org: String) async throws -> ProjectsProgress { try result.get() }
     }
 
-    private static func project(_ team: String, _ ref: String, _ title: String, pulls: Int = 0) -> UnitProject {
+    /// A project with `total` tasks of which `done` are done.
+    private static func project(_ team: String, _ ref: String, _ title: String, pulls: Int = 0, done: Int = 0, total: Int = 0) -> UnitProject {
         let requests = (0..<pulls).map { OpenPullRequest(repo: "acme/app", number: 100 + $0, title: "t") }
-        return UnitProject(key: UnitTaskItems.key(team: team, ref: ref), team: team, epic: TicketEpic(ticket: Ticket(ref: ref, title: "Epic: \(title)", status: .inProgress, pullRequests: requests), children: []))
+        let tasks = (0..<total).map { Ticket(ref: "\(ref)-\($0)", title: "Task \($0)", status: $0 < done ? .done : .next, pullRequests: []) }
+        return UnitProject(key: UnitTaskItems.key(team: team, ref: ref), team: team, epic: TicketEpic(ticket: Ticket(ref: ref, title: "Epic: \(title)", status: .inProgress, pullRequests: requests), children: tasks))
     }
 
+    // app#1: 9 of 14 done, 3 of them in the day; app#2: the node says 9 in the day but the tickets have 4 done, so the colour is all 4; app#3 is not listed by the node, so none in the day; app#4 has no
+    // tasks and web#1's team was not read: no bar for either.
     private static let projects = [
-        project("app", "app#1", "Sign-in forms", pulls: 2), project("app", "app#2", "Billing export", pulls: 1), project("app", "app#3", "Release checklist"),
-        project("app", "app#4", "A project whose title is long enough to need more than one line on a phone"), project("web", "web#1", "Landing page"),
+        project("app", "app#1", "Sign-in forms", pulls: 2, done: 9, total: 14), project("app", "app#2", "Billing export", pulls: 1, done: 4, total: 10), project("app", "app#3", "Release checklist", done: 2, total: 6),
+        project("app", "app#4", "A project whose title is long enough to need more than one line on a phone"), project("web", "web#1", "Landing page", done: 1, total: 3),
     ]
 
     private static func answer(cut: [String] = []) -> ProjectsProgress {
         let json = #"""
         {"org":"acme","generatedAt":"2026-12-07T12:00:00Z","windowHours":[1,3,5,12,24],"cut":\#(cut.map { "\"\($0)\"" }),
          "projects":[
-          {"team":"app","project":"app#1","counts":[3,2,1,0,2],"lastAt":"2026-12-07T11:50:00Z"},
-          {"team":"app","project":"app#2","counts":[0,0,1,6,4],"lastAt":"2026-12-07T08:20:00Z"},
-          {"team":"app","project":"app#4","counts":[0,1,0,0,0],"lastAt":"2026-12-07T10:00:00Z"}],
+          {"team":"app","project":"app#1","counts":[3,2,1,0,2],"lastAt":"2026-12-07T11:50:00Z","doneIn24Hours":3},
+          {"team":"app","project":"app#2","counts":[0,0,1,6,4],"lastAt":"2026-12-07T08:20:00Z","doneIn24Hours":9},
+          {"team":"app","project":"app#4","counts":[0,1,0,0,0],"lastAt":"2026-12-07T10:00:00Z","doneIn24Hours":0}],
          "unavailable":[{"team":"web","reason":"the node did not answer"}]}
         """#
         return try! JSONDecoder().decode(ProjectsProgress.self, from: Data(json.utf8))

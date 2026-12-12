@@ -16,8 +16,21 @@ public struct ProjectProgressRow: Equatable, Sendable, Identifiable {
     public let isStalled: Bool
     /// The open pull requests of the project and its tasks.
     public let waiting: Int
+    /// The project's tasks that are done, and all of them, as the tickets give them.
+    public let tasksDone: Int
+    public let tasksTotal: Int
+    /// The tasks of the project that became done in the 24 hours, as the progress answer gives them (0 for a project it does not list); `nil` when its team could not be read.
+    public let doneIn24Hours: Int?
 
     public var id: String { key }
+}
+
+/// A project's tasks as the parts of one bar: the done ones before the last 24 hours, the done ones in it, and the rest, out of `whole`.
+public struct ProjectTaskParts: Equatable, Sendable {
+    public let before: Int
+    public let day: Int
+    public let rest: Int
+    public let whole: Int
 }
 
 /// What the owner picked on the bars: one window, or the projects that stalled.
@@ -44,10 +57,14 @@ public enum ProjectProgressRows {
             // The zeros of a project the node does not list are the node's answer: it lists every project that moved.
             let counts: [Int]? = !isRead ? nil : (found?.counts ?? answer.windowHours.map { _ in 0 })
             let since = found.map { max(0, WireNumber.rounded(answer.generatedAt.date.timeIntervalSince($0.lastAt.date))) }
+            let tasks = TicketsOrder.progress(of: project.epic)
             return ProjectProgressRow(
                 key: project.key, team: project.team, ref: project.epic.ticket.ref, title: UnitTaskItems.shortTitle(project.epic.ticket.title),
                 counts: counts, total: WireNumber.sum(counts ?? []), sinceSeconds: since,
-                isStalled: isRead && (since.map { $0 >= stalledHours * hourSeconds } ?? true), waiting: openPullRequests(of: project)
+                isStalled: isRead && (since.map { $0 >= stalledHours * hourSeconds } ?? true), waiting: openPullRequests(of: project),
+                tasksDone: tasks.done, tasksTotal: tasks.total,
+                // The node lists only a project with a progress item in the 24 hours, so one it does not list had no task become done in them: 0 is what it says.
+                doneIn24Hours: isRead ? (found?.doneIn24Hours ?? 0) : nil
             )
         }
         // Sorted by how long ago the last item was; rows that did not move keep the list's order.
@@ -55,6 +72,14 @@ public enum ProjectProgressRows {
             let (one, other) = (first.element.sinceSeconds ?? Int.max, second.element.sinceSeconds ?? Int.max)
             return one == other ? first.offset < second.offset : one < other
         }.map(\.element)
+    }
+
+    /// A project's tasks as the parts of one bar. The tickets and the progress answer are read at different times, so the part done in the day is held to the tasks that are done, and the whole
+    /// to at least those.
+    public static func taskParts(done: Int, total: Int, inDay: Int) -> ProjectTaskParts {
+        let day = min(inDay, done)
+        let whole = max(total, done)
+        return ProjectTaskParts(before: done - day, day: day, rest: whole - done, whole: whole)
     }
 
     private static func openPullRequests(of project: UnitProject) -> Int {

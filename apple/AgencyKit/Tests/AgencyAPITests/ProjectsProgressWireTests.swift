@@ -12,15 +12,16 @@ struct ProjectsProgressWireTests {
         #"{"org":"acme","generatedAt":"2026-12-07T12:00:00Z","windowHours":\#(windows),"projects":[\#(projects)],\#(rest)}"#
     }
 
-    private func project(_ fields: String = #""team":"app","project":"app#1","counts":[2,0,1,0,0],"lastAt":"2026-12-07T11:30:00Z""#) -> String { "{\(fields)}" }
+    private func project(_ fields: String = #""team":"app","project":"app#1","counts":[2,0,1,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":3"#) -> String { "{\(fields)}" }
 
     @Test("an answer is read as the node wrote it: the windows, each project's counts and last move, the teams not read and the teams cut")
     func read() throws {
         let rest = #""unavailable":[{"team":"web","reason":"the node did not answer"}],"cut":["app"]"#
-        let read = try decode(answer(projects: project() + "," + project(#""team":"app","project":"app#2","counts":[0,0,0,0,4],"lastAt":"2026-12-07T01:00:00Z""#), rest: rest))
+        let read = try decode(answer(projects: project() + "," + project(#""team":"app","project":"app#2","counts":[0,0,0,0,4],"lastAt":"2026-12-07T01:00:00Z","doneIn24Hours":0"#), rest: rest))
         #expect(read.org == "acme" && read.windowHours == [1, 3, 5, 12, 24])
         #expect(read.projects.map(\.project) == ["app#1", "app#2"] && read.projects[0].counts == [2, 0, 1, 0, 0])
         #expect(read.projects[1].lastAt.text == "2026-12-07T01:00:00Z")
+        #expect(read.projects.map(\.doneIn24Hours) == [3, 0], "the tasks done in the day, as the node counted them")
         #expect(read.unavailable.map(\.team) == ["web"] && read.cut == ["app"])
     }
 
@@ -39,15 +40,20 @@ struct ProjectsProgressWireTests {
     }
 
     @Test("a project is listed because it moved, with one count for each window", arguments: [
-        #""team":"app","project":"app#1","counts":[0,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z""#,
-        #""team":"app","project":"app#1","counts":[1,2],"lastAt":"2026-12-07T11:30:00Z""#,
-        #""team":"app","project":"app#1","counts":[1,0,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z""#,
-        #""team":"app","project":"app#1","counts":[-1,1,0,0,0],"lastAt":"2026-12-07T11:30:00Z""#,
-        #""team":"app","project":"app#1","counts":[5001,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z""#,
-        #""team":"app","project":"app#1","counts":[1,0,0,0,0],"lastAt":"yesterday""#,
-        #""team":"","project":"app#1","counts":[1,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z""#,
-        #""team":"app","project":"","counts":[1,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z""#,
-        #""team":"app","project":"app#1","counts":[1,0,0,0,0]"#,
+        #""team":"app","project":"app#1","counts":[0,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":0"#,
+        #""team":"app","project":"app#1","counts":[1,2],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":0"#,
+        #""team":"app","project":"app#1","counts":[1,0,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":0"#,
+        #""team":"app","project":"app#1","counts":[-1,1,0,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":0"#,
+        #""team":"app","project":"app#1","counts":[5001,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":0"#,
+        #""team":"app","project":"app#1","counts":[1,0,0,0,0],"lastAt":"yesterday","doneIn24Hours":0"#,
+        #""team":"","project":"app#1","counts":[1,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":0"#,
+        #""team":"app","project":"","counts":[1,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":0"#,
+        #""team":"app","project":"app#1","counts":[1,0,0,0,0],"doneIn24Hours":0"#,
+        // the tasks done in the day: not given, negative, more than the node counts, not a count
+        #""team":"app","project":"app#1","counts":[1,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z""#,
+        #""team":"app","project":"app#1","counts":[1,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":-1"#,
+        #""team":"app","project":"app#1","counts":[1,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":5001"#,
+        #""team":"app","project":"app#1","counts":[1,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":"3""#,
     ])
     func projects(fields: String) {
         #expect(throws: DecodingError.self) { try decode(answer(projects: project(fields))) }
@@ -55,7 +61,8 @@ struct ProjectsProgressWireTests {
 
     @Test("the most a window holds is the node's cut, and no more is a count")
     func mostInAWindow() throws {
-        #expect(try decode(answer(projects: project(#""team":"app","project":"app#1","counts":[5000,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z""#))).projects[0].counts[0] == 5000)
+        #expect(try decode(answer(projects: project(#""team":"app","project":"app#1","counts":[5000,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":0"#))).projects[0].counts[0] == 5000)
+        #expect(try decode(answer(projects: project(#""team":"app","project":"app#1","counts":[1,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":5000"#))).projects[0].doneIn24Hours == 5000)
     }
 
     @Test("a project twice, and a team with no name in `cut`, are refused")

@@ -49,7 +49,7 @@ struct ProjectsProgressStoreTests {
     private let source = Source()
 
     private func answer(org: String = "acme", counts: String = "[1,0,0,0,0]") -> ProjectsProgress {
-        let json = #"{"org":"\#(org)","generatedAt":"2026-12-07T12:00:00Z","windowHours":[1,3,5,12,24],"projects":[{"team":"app","project":"app#1","counts":\#(counts),"lastAt":"2026-12-07T11:30:00Z"}],"unavailable":[]}"#
+        let json = #"{"org":"\#(org)","generatedAt":"2026-12-07T12:00:00Z","windowHours":[1,3,5,12,24],"projects":[{"team":"app","project":"app#1","counts":\#(counts),"lastAt":"2026-12-07T11:30:00Z","doneIn24Hours":0}],"unavailable":[]}"#
         return try! JSONDecoder().decode(ProjectsProgress.self, from: Data(json.utf8))
     }
 

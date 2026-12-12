@@ -18,8 +18,8 @@ struct ProjectProgressRowsTests {
         return try JSONDecoder().decode(ProjectsProgress.self, from: Data(json.utf8))
     }
 
-    private static func moved(_ team: String, _ ref: String, _ counts: [Int], at last: String) -> String {
-        #"{"team":"\#(team)","project":"\#(ref)","counts":\#(counts),"lastAt":"\#(last)"}"#
+    private static func moved(_ team: String, _ ref: String, _ counts: [Int], at last: String, doneIn24Hours: Int = 0) -> String {
+        #"{"team":"\#(team)","project":"\#(ref)","counts":\#(counts),"lastAt":"\#(last)","doneIn24Hours":\#(doneIn24Hours)}"#
     }
 
     @Test("the projects that moved come first, the most recent first, then the others in the list's order; a project the node does not list has zeros in every window")
@@ -112,6 +112,41 @@ struct ProjectProgressRowsTests {
         let sum1 = ProjectProgressRows.windowSum(of: rows, index: 1)
         #expect(sum0.items == 2 && sum0.projects == 1 && sum1.items == 4 && sum1.projects == 1)
         #expect(ProjectProgressRows.windowSum(of: rows, index: 3) == (0, 0))
+    }
+
+    @Test("a row has the tasks the tickets give and the tasks done in the day as the node gave them: 0 for a project it does not list, nothing for a team it could not read")
+    func tasks() throws {
+        let tasks = [Ticket(ref: "app#2", title: "t", status: .done, pullRequests: []), Ticket(ref: "app#3", title: "t", status: .done, pullRequests: []), Ticket(ref: "app#4", title: "t", status: .next, pullRequests: [])]
+        let one = Self.project("app", "app#1", children: tasks)
+        let listed = try Self.answer([Self.moved("app", "app#1", [1, 0, 0, 0, 0], at: "2026-12-07T11:59:00Z", doneIn24Hours: 2)])
+        let row = ProjectProgressRows.rows(of: [one], answer: listed)[0]
+        #expect((row.tasksDone, row.tasksTotal, row.doneIn24Hours) == (2, 3, 2))
+        let unlisted = ProjectProgressRows.rows(of: [one], answer: try Self.answer([]))[0]
+        #expect((unlisted.tasksDone, unlisted.tasksTotal, unlisted.doneIn24Hours) == (2, 3, 0), "the node lists only a project that moved: one it does not list had no task become done")
+        let unread = ProjectProgressRows.rows(of: [one], answer: try Self.answer([], unavailable: ["app"]))[0]
+        #expect(unread.doneIn24Hours == nil && unread.tasksTotal == 3)
+        let shared = UnitProject(key: "app/app#1", team: "app", teams: ["app", "web"], epic: one.epic)
+        let both = try Self.answer([Self.moved("app", "app#1", [1, 0, 0, 0, 0], at: "2026-12-07T11:00:00Z", doneIn24Hours: 1), Self.moved("web", "app#1", [1, 0, 0, 0, 0], at: "2026-12-07T11:30:00Z", doneIn24Hours: 2)])
+        #expect(ProjectProgressRows.rows(of: [shared], answer: both)[0].doneIn24Hours == 1, "the first team that lists it, as with the counts")
+    }
+
+    @Test("the done tasks split into the ones before the day and the ones in it, and the rest is what is left")
+    func taskParts() {
+        #expect(ProjectProgressRows.taskParts(done: 9, total: 14, inDay: 3) == ProjectTaskParts(before: 6, day: 3, rest: 5, whole: 14))
+        #expect(ProjectProgressRows.taskParts(done: 4, total: 4, inDay: 0) == ProjectTaskParts(before: 4, day: 0, rest: 0, whole: 4))
+        #expect(ProjectProgressRows.taskParts(done: 0, total: 5, inDay: 0) == ProjectTaskParts(before: 0, day: 0, rest: 5, whole: 5))
+    }
+
+    @Test("the part in the day is held to the tasks that are done, since the two answers are read at different times")
+    func taskPartsClamp() {
+        #expect(ProjectProgressRows.taskParts(done: 2, total: 5, inDay: 7) == ProjectTaskParts(before: 0, day: 2, rest: 3, whole: 5))
+        #expect(ProjectProgressRows.taskParts(done: 2, total: 5, inDay: 2) == ProjectTaskParts(before: 0, day: 2, rest: 3, whole: 5), "as many in the day as done is not more")
+        #expect(ProjectProgressRows.taskParts(done: 0, total: 5, inDay: 3) == ProjectTaskParts(before: 0, day: 0, rest: 5, whole: 5), "nothing done is nothing in the day")
+    }
+
+    @Test("no more than the whole is drawn when more tasks are done than the tickets count")
+    func taskPartsWhole() {
+        #expect(ProjectProgressRows.taskParts(done: 6, total: 4, inDay: 1) == ProjectTaskParts(before: 5, day: 1, rest: 0, whole: 6))
     }
 
     @Test("the windows are named from the ends the node gave: the first is the last hour, the others spans of hours")

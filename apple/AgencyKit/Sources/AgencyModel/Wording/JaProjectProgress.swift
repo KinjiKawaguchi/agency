@@ -21,6 +21,8 @@ extension Ja {
         public static func noMove(_ hours: String) -> String { "\(hours) 時間より前" }
         public static func stalled(_ hours: String) -> String { "\(hours) 時間、進みがありません" }
         public static func waiting(_ count: String) -> String { "待っているプルリクエスト: \(count)" }
+        public static func tasksDone(_ done: String, _ total: String, _ inDay: String) -> String { "完了 \(done) / \(total)（この 24 時間に \(inDay)）" }
+        public static func tasksOf(_ title: String, _ done: String, _ total: String, _ inDay: String) -> String { "\(title)、タスク \(total) 件のうち \(done) 件が完了、うち \(inDay) 件はこの 24 時間" }
         public static func bar(_ title: String, _ total: String) -> String { "\(title)、進み \(total) 件" }
         public static func segment(_ window: String, _ items: String) -> String { "\(window)、進み \(items) 件" }
         public static let failed = "進みを読み込めませんでした。"

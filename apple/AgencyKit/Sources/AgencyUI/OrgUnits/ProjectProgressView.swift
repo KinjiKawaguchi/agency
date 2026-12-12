@@ -169,6 +169,7 @@ private struct ProjectProgressRowView: View {
             }
             if let counts = row.counts {
                 ProjectProgressBar(row: row, counts: counts, scale: scale, names: names, picked: $picked)
+                ProjectTasksBar(row: row)
                 HStack {
                     Text(row.sinceSeconds.map { Ja.ProjectProgress.lastMove(ProjectProgressRows.duration(seconds: $0)) } ?? Ja.ProjectProgress.noMove(reach))
                         .font(.subheadline)
@@ -273,6 +274,36 @@ private struct ProjectProgressBar: View {
     private func isDimmed(_ index: Int) -> Bool {
         if case .window(let picked)? = picked { return picked != index }
         return false
+    }
+}
+
+/// The project's tasks as one thin bar under its progress bar (`TasksBar` in `web/src/units/tabs/tasks/progress/ProgressBars.tsx`): the outline is all of them, gray the ones done before the
+/// last 24 hours, the colour the ones done in them, and the words say how many. Nothing is drawn for a team that was not read, or a project with no tasks.
+private struct ProjectTasksBar: View {
+    let row: ProjectProgressRow
+
+    var body: some View {
+        if let inDay = row.doneIn24Hours, row.tasksTotal > 0 {
+            let parts = ProjectProgressRows.taskParts(done: row.tasksDone, total: row.tasksTotal, inDay: inDay)
+            let done = JaFormat.integer(row.tasksDone), whole = JaFormat.integer(parts.whole), day = JaFormat.integer(parts.day)
+            HStack(spacing: 8) {
+                GeometryReader { proxy in
+                    HStack(spacing: 0) {
+                        Rectangle().fill(Color.secondary.opacity(0.55)).frame(width: proxy.size.width * Double(parts.before) / Double(parts.whole))
+                        Rectangle().fill(Color.accentColor).frame(width: proxy.size.width * Double(parts.day) / Double(parts.whole))
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+                }
+                .frame(height: 8)
+                .frame(minWidth: 40)
+                Text(Ja.ProjectProgress.tasksDone(done, whole, day)).font(.footnote).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).fixedSize()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Ja.ProjectProgress.tasksOf(row.title, done, whole, day))
+        }
     }
 }
 #endif

@@ -65,8 +65,11 @@ public struct ProjectProgress: Decodable, Equatable, Sendable {
     /// One count for each window, the most recent first.
     public let counts: [Int]
     public let lastAt: Instant
+    /// How many of the project's tasks became done in the last 24 hours and are done at `generatedAt`, as the node counted them. It is not the project's done tasks in all: the org's tickets
+    /// have those, and the part done in the 24 hours is the smaller of the two (`ProjectProgressRows.taskParts`).
+    public let doneIn24Hours: Int
 
-    private enum Keys: String, CodingKey { case team, project, counts, lastAt }
+    private enum Keys: String, CodingKey { case team, project, counts, lastAt, doneIn24Hours }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
@@ -74,17 +77,22 @@ public struct ProjectProgress: Decodable, Equatable, Sendable {
         project = try container.decode(String.self, forKey: .project)
         counts = try container.decode([Int].self, forKey: .counts)
         lastAt = try container.decode(Instant.self, forKey: .lastAt)
+        doneIn24Hours = try container.decode(Int.self, forKey: .doneIn24Hours)
         guard !team.isEmpty, !project.isEmpty else { throw DecodingError.dataCorruptedError(forKey: .team, in: container, debugDescription: "no name") }
         // A project is listed because it moved: every count is a count the node can give, and one is not 0.
         guard counts.allSatisfy({ (0...ProjectsProgress.mostInAWindow).contains($0) }), counts.contains(where: { $0 > 0 }) else {
             throw DecodingError.dataCorruptedError(forKey: .counts, in: container, debugDescription: "not the counts of a project that moved")
         }
+        guard (0...ProjectsProgress.mostInAWindow).contains(doneIn24Hours) else {
+            throw DecodingError.dataCorruptedError(forKey: .doneIn24Hours, in: container, debugDescription: "not a count of tasks the node can give")
+        }
     }
 
-    public init(team: String, project: String, counts: [Int], lastAt: Instant) {
+    public init(team: String, project: String, counts: [Int], lastAt: Instant, doneIn24Hours: Int) {
         self.team = team
         self.project = project
         self.counts = counts
         self.lastAt = lastAt
+        self.doneIn24Hours = doneIn24Hours
     }
 }
