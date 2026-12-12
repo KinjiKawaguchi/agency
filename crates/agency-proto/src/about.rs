@@ -281,6 +281,7 @@ capabilities! {
     TalkCustodyChanges "talkCustodyChanges" Feature r#"The owner's app says which devices may write to a team's agents (`units[].team.talk`): `POST /api/orgs/<org>/teams/<team>/talk-custody`, which the root's node holds for `agency root-sign` as it does a target, and always when it lets browsers write (see "Who may write, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; the signing also needs `teamTalkCustody` of every node of the org."#;
     TargetChanges "targetChanges" Feature r#"The owner's app sets, changes or takes out a unit's target (`units[].targets`): `POST /api/orgs/<org>/units/<unit>/targets` and `POST …/targets/clear`, which the root's node holds for `agency root-sign` as it does an aim (see "A target, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `unitTargets`, which says that every node of the org reads targets in a version."#;
     TeamNodeNotices "teamNodeNotices" Feature r#"The push kind `teamNode`: a team's node that has not answered the owner's node for 24 hours, and the same node answering again (see "Push notifications" in protocol.md). A client registers `teamNode` in `events` only toward a node that lists it; an older node refuses it in `events` (400)."#;
+    TeamParticipants "teamParticipants" SignedField r#"`units[].team.owner` and `units[].team.participants`: the member a team's unaddressed requests go to, and the participant name of each agent and party of the org in the team, set by the root key alone and read by the team's node in place of its own `teams[].owner` and `teams[].people` (see "A team's owner and participants" in protocol.md). The root's node sets them only when every node of the org lists it."#;
     TeamTalkCustody "teamTalkCustody" SignedField r#"`units[].team.talk.custody`: which devices may write to a team's agents, `["hardware"]` or `["hardware", "browser"]`, set by the root key alone and read by the team's node and its harness (see "Who may write to a team's agents" in protocol.md). The root's node sets it only when every node of the org lists it."#;
     Tickets "tickets" Feature r#"A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it."#;
     UnitBudgetChanges "unitBudgetChanges" Feature r#"The owner's app sets, changes or takes away a unit's weekly budget (`units[].weeklyBudgetUsd`): `POST /api/orgs/<org>/units/<unit>/budget` and `POST …/budget/clear`, which the root's node holds for `agency root-sign` as it does a target (see "A unit's budget, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; the signing also needs `unitBudgets` of every node of the org."#;
@@ -332,6 +333,13 @@ impl Capability {
             .any(|unit| unit.team.as_ref().is_some_and(|team| team.talk.is_some()))
         {
             used.insert(Capability::TeamTalkCustody);
+        }
+        if definition
+            .units
+            .iter()
+            .any(|unit| unit.team.as_ref().is_some_and(|team| team.owner.is_some()))
+        {
+            used.insert(Capability::TeamParticipants);
         }
         let root = &definition.root;
         let has_added = definition.units.iter().any(|one| one.added_by().is_some())
@@ -514,6 +522,8 @@ mod tests {
         ("units[].head", Capability::UnitShape),
         ("units[].team", Capability::UnitShape),
         ("units[].team.node", Capability::UnitShape),
+        ("units[].team.owner", Capability::TeamParticipants),
+        ("units[].team.participants", Capability::TeamParticipants),
         ("units[].team.talk", Capability::TeamTalkCustody),
         ("units[].team.talk.custody", Capability::TeamTalkCustody),
         ("units[].weeklyBudgetUsd", Capability::UnitBudgets),
@@ -579,8 +589,12 @@ mod tests {
         }
     }
 
+    /// The objects of the definition whose keys are names someone chose, not fields: a path ends at them.
+    const KEYED_BY_NAME: [&str; 1] = ["units[].team.participants"];
+
     fn paths(value: &Value, prefix: &str, found: &mut BTreeSet<String>) {
         match value {
+            Value::Object(_) if KEYED_BY_NAME.contains(&prefix) => {}
             Value::Object(fields) => {
                 for (name, inner) in fields {
                     let path = if prefix.is_empty() {
@@ -825,6 +839,11 @@ mod tests {
             "a team that says who may write to its agents needs every node to read it"
         );
         assert!(!used("orgInUnits").contains(&Capability::TeamTalkCustody));
+        assert!(
+            used("orgWithTeamParticipants").contains(&Capability::TeamParticipants),
+            "a team that names its owner and participants needs every node to read them"
+        );
+        assert!(!used("orgInUnits").contains(&Capability::TeamParticipants));
         assert_eq!(
             used("orgWithOutcomes"),
             BTreeSet::from([

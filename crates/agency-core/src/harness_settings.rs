@@ -7,8 +7,9 @@
 //! (`Answers`), for the app to show which version each harness runs (agency#4221). A failure is handed again later:
 //! a refusal, which the same settings would get again, only after `AFTER_REFUSAL`, in case the harness was mended.
 //!
-//! The participant names still come from the node's own `teams[].people`: the definition names none yet (agency#4217).
-//! Only those whose id the definition has, as a member or as an agent, are handed.
+//! The owner and the participant names are the ones `Node::hosted` gives: the definition's when it names them, the
+//! node's own `teams[].owner` and `teams[].people` only for a team it does not describe yet (agency#4217). Only the
+//! participants whose id the definition has, as a member or as an agent, are handed.
 use crate::config::HostedTeam;
 use crate::node::Node;
 use agency_proto::clock::{Duration, OffsetDateTime};

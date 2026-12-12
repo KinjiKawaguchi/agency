@@ -1,5 +1,6 @@
 //! What this node's own configuration says that the org's definition does not agree with: teams that run here while the
-//! org places them elsewhere, and the people entries of a team that name no one who could answer.
+//! org places them elsewhere, and the people entries of a team that name no one who could answer (a team's owner and
+//! people as the node reads them: the definition's when it names them, `HostedTeam::as_defined`).
 use crate::error::Result;
 use crate::node::Node;
 use agency_proto::Id;
@@ -58,6 +59,7 @@ pub fn unknown_addressees(node: &Node) -> Result<Vec<UnknownAddressee>> {
             continue;
         };
         let body = &doc.body;
+        let hosted = hosted.clone().as_defined(Some(body));
         for (name, id) in &hosted.people {
             let is_known = body
                 .people
@@ -89,6 +91,7 @@ pub fn addressees_that_sign_nothing(node: &Node) -> Result<Vec<UnknownAddressee>
         let Some(doc) = node.store().load_org(&hosted.org)? else {
             continue;
         };
+        let hosted = hosted.clone().as_defined(Some(&doc.body));
         for (name, id) in &hosted.people {
             if doc.body.signs_no_decision(id) {
                 found.push(UnknownAddressee {
@@ -109,7 +112,9 @@ pub fn teams_owned_by_node_accounts(node: &Node) -> Result<Vec<(Id, Id, Id)>> {
     let config = node.config();
     let mut found = vec![];
     for hosted in &config.teams {
-        let is_node_owned = node.store().load_org(&hosted.org)?.is_some_and(|doc| {
+        let doc = node.store().load_org(&hosted.org)?;
+        let hosted = hosted.clone().as_defined(doc.as_ref().map(|doc| &doc.body));
+        let is_node_owned = doc.is_some_and(|doc| {
             doc.body
                 .people
                 .iter()

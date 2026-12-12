@@ -139,6 +139,10 @@ fn vectors_match_testdata() {
                 "orgWithTeamTalk",
                 org_with_team_talk(&key, &in_units_signed),
             ),
+            (
+                "orgWithTeamParticipants",
+                org_with_team_participants(&key, &in_units_signed),
+            ),
             ("rootRecoveryNode", root_recovery_node(&key, &org)),
             ("pluginRuleItems", plugin_rule_items()),
             ("partTones", part_tones()),

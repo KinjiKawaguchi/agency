@@ -199,6 +199,29 @@ fn catalogue() -> Vec<(&'static str, Outcome, Edit)> {
         }),
     );
     add(
+        "names the owner of a team in the reach, which the root alone names",
+        Refused,
+        Box::new(|b| {
+            *unit_mut(b, "night") = unit_mut(b, "night")
+                .clone()
+                .with_team("https://night.example")
+                .with_parties(Some((id("erin"), Default::default())))
+        }),
+    );
+    add(
+        "makes a participant of a team in the reach its own agent",
+        Refused,
+        Box::new(|b| {
+            *unit_mut(b, "night") = unit_mut(b, "night")
+                .clone()
+                .with_team("https://night.example")
+                .with_parties(Some((
+                    id("erin"),
+                    std::collections::BTreeMap::from([(id("lead"), id("scout"))]),
+                )))
+        }),
+    );
+    add(
         "adds a member in its place",
         Arming,
         Box::new(|b| {
