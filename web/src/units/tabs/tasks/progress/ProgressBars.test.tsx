@@ -1,28 +1,27 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../../../../api/client'
-import type { ProjectsProgress } from '../../../../../../bindings/ProjectsProgress'
 import { createTestNode } from '../../../../test/testDevice'
 import { TabProviders } from '../TabProviders'
 import { ProgressBars } from './ProgressBars'
 import type { ProgressRow } from './progressModel'
+import type { ReadProjectsProgress } from './projectsProgressAnswers'
 
-const answer: ProjectsProgress = { org: 'acme', generatedAt: '2026-11-24T12:00:00Z', windowHours: [1, 3, 5, 12, 24], projects: [], unavailable: [] }
-const row = (key: string, counts: number[] | undefined, sinceSeconds: number | undefined, isStalled: boolean): ProgressRow => ({
+const NONE = [0, 0, 0, 0, 0]
+const answer: ReadProjectsProgress = { org: 'acme', generatedAt: '2026-11-24T12:00:00Z', windowHours: [1, 3, 5, 12, 24], projects: [], unavailable: [] }
+const row = (key: string, byWindow: number[] | undefined, sinceSeconds: number | undefined, isStalled: boolean, before = 0, whole = 14): ProgressRow => ({
   key,
   team: 'app',
   ref: key,
   title: `Project ${key}`,
   priority: key === 'app#1' ? 'highest' : undefined,
-  counts,
-  total: (counts ?? []).reduce((sum, one) => sum + one, 0),
+  isRead: byWindow !== undefined,
   sinceSeconds,
   isStalled,
   waiting: 0,
-  tasks: { done: 0, total: 0 },
-  doneIn24Hours: undefined,
+  bar: { whole, done: before + (byWindow ?? []).reduce((sum, one) => sum + one, 0), byWindow, before },
 })
-const moving = row('app#1', [2, 0, 1, 0, 3], 1200, false)
+const moving = row('app#1', [1, 0, 2, 0, 3], 1200, false, 3)
 const stalled = row('app#2', [0, 0, 0, 0, 4], 13 * 3600, true)
 const unread = row('site#1', undefined, undefined, false)
 
@@ -42,14 +41,44 @@ const bars = () => within(screen.getByRole('region', { name: 'Progress of each p
 afterEach(cleanup)
 
 describe('the progress bars', () => {
-  it('draw each part as long as its share of the longest bar, shaded by its window, the oldest darkest', () => {
+  it('draw the done tasks from the left as parts of the frame, gray before the day, then each window shaded, the oldest darkest', () => {
     const { view, rowOf } = show()
-    const parts = within(rowOf('Project app#1')).getAllByRole('button', { name: /progress item/ })
-    // 3, 1 and 2 items of the longest bar's 6, to the four places the page keeps.
-    expect(parts.map((part) => part.style.width)).toEqual(['50%', '16.6667%', '33.3333%'])
-    expect(parts.map((part) => part.className)).toEqual(['pp-part pp-shade-4', 'pp-part pp-shade-2', 'pp-part pp-shade-0'])
+    const bar = within(rowOf('Project app#1')).getByRole('group', { name: 'Project app#1: 9 of 14 tasks done, 6 of them in the last 24 hours' })
+    // 3 before the day, then 3, 2 and 1 tasks of the frame's 14, to the four places the page keeps.
+    expect([...bar.children].map((part) => (part as HTMLElement).style.width)).toEqual(['21.4286%', '21.4286%', '14.2857%', '7.14286%'])
+    expect([...bar.children].map((part) => part.className)).toEqual(['pp-part pp-before', 'pp-part pp-shade-4', 'pp-part pp-shade-2', 'pp-part pp-shade-0'])
+    expect(within(bar).getByRole('img')).toHaveAccessibleName('Before the last 24 hours: 3 tasks done')
+    expect(within(bar).getAllByRole('button').map((part) => part.getAttribute('aria-label'))).toEqual(['12–24 hours ago: 3 tasks done', '3–5 hours ago: 2 tasks done', 'In the last hour: 1 task done'])
     const ramp = [...view.container.querySelectorAll('.pp-ramp i')].map((swatch) => swatch.className)
-    expect(ramp).toEqual(['pp-shade-4', 'pp-shade-3', 'pp-shade-2', 'pp-shade-1', 'pp-shade-0'])
+    expect(ramp).toEqual(['pp-before', 'pp-shade-4', 'pp-shade-3', 'pp-shade-2', 'pp-shade-1', 'pp-shade-0'])
+  })
+
+  it('say each row’s done tasks as a short caption, and draw the whole frame with nothing in it for a project with none done', () => {
+    const { rowOf } = show()
+    expect(within(rowOf('Project app#1')).getByText('9 of 14 done')).toBeInTheDocument()
+    const none = within(rowOf('Project app#2')).getByRole('group')
+    expect(none.children).toHaveLength(1)
+    const empty = row('app#3', NONE, 60, false, 0)
+    cleanup()
+    render(
+      <TabProviders client={createApiClient(createTestNode().handle)}>
+        <ProgressBars rows={[empty]} answer={answer} cut={[]} selected={undefined} onSelect={() => undefined} />
+      </TabProviders>,
+    )
+    expect(screen.getByRole('group', { name: 'Project app#3: 0 of 14 tasks done, 0 of them in the last 24 hours' }).children).toHaveLength(0)
+  })
+
+  it('draw the done tasks as one part in no window’s colour when the node gave no split, and say nothing of the day', () => {
+    const unsplit: ProgressRow = { ...moving, bar: { whole: 14, done: 9, byWindow: undefined, before: 9 } }
+    cleanup()
+    render(
+      <TabProviders client={createApiClient(createTestNode().handle)}>
+        <ProgressBars rows={[unsplit]} answer={answer} cut={[]} selected={undefined} onSelect={() => undefined} />
+      </TabProviders>,
+    )
+    const bar = screen.getByRole('group', { name: 'Project app#1: 9 of 14 tasks done' })
+    expect([...bar.children].map((part) => [part.className, (part as HTMLElement).style.width])).toEqual([['pp-part pp-unsplit', '64.2857%']])
+    expect(within(bar).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('mark the open project, say a late last move in amber only, and say nothing picked nor cut until there is', () => {
@@ -75,28 +104,6 @@ describe('the progress bars', () => {
     expect([...name.children].map((child) => child.tagName.toLowerCase())).toEqual(['span', 'svg', 'strong', 'span'])
   })
 
-  it('draw the tasks of a project as one bar: gray the ones done before the day, colour the ones done in it, the outline all of them', () => {
-    const withTasks = (one: ProgressRow, doneIn24Hours: number | undefined): ProgressRow => ({ ...one, tasks: { done: 9, total: 14 }, doneIn24Hours })
-    render(
-      <TabProviders client={createApiClient(createTestNode().handle)}>
-        <ProgressBars rows={[withTasks(moving, 3), withTasks(stalled, 20), withTasks(unread, undefined)]} answer={answer} cut={[]} selected="app#1" onSelect={() => undefined} />
-      </TabProviders>,
-    )
-    const meterOf = (title: string) => within(screen.getByText(title).closest('li') as HTMLElement).queryByRole('meter')
-    const normal = meterOf('Project app#1') as HTMLElement
-    expect(normal).toHaveAccessibleName('Project app#1: 9 of 14 tasks done, 3 of them in the last 24 hours')
-    expect(normal).toHaveTextContent('9 of 14 done (3 in the last 24 hours)')
-    const widths = (meter: HTMLElement) => ['.pp-tasks-before', '.pp-tasks-day'].map((part) => (meter.querySelector(part) as HTMLElement).style.width)
-    // 6 and 3 of the 14 tasks, to the four places the page keeps.
-    expect(widths(normal)).toEqual(['42.8571%', '21.4286%'])
-    // More done in the day than done in all: the part in the day is the done tasks, and nothing is drawn before it.
-    const clamped = meterOf('Project app#2') as HTMLElement
-    expect(clamped).toHaveAccessibleName('Project app#2: 9 of 14 tasks done, 9 of them in the last 24 hours')
-    expect(widths(clamped)).toEqual(['0%', '64.2857%'])
-    // A team that was not read has no count of the day, so no bar of it.
-    expect(meterOf('Project site#1')).toBeNull()
-  })
-
   it('say a cut team above the rows', () => {
     show(['app'])
     expect(screen.getByText(/the oldest hours show less than happened/)).toBeInTheDocument()
@@ -114,16 +121,16 @@ describe('the progress bars', () => {
     expect(rowOf('Project app#2')).not.toHaveClass('pp-faded')
   })
 
-  it('pick a window by its part: the other parts dim, and the rows with nothing in it fade', async () => {
+  it('pick a window by its part: the other parts dim, and the rows with nothing done in it fade', async () => {
     const user = userEvent.setup()
     const { rowOf } = show()
-    await user.click(screen.getByRole('button', { name: 'In the last hour: 2 progress items' }))
-    const parts = within(rowOf('Project app#1')).getAllByRole('button', { name: /progress item/ })
+    await user.click(screen.getByRole('button', { name: 'In the last hour: 1 task done' }))
+    const parts = within(rowOf('Project app#1')).getAllByRole('button', { name: /tasks? done/ })
     expect(parts.map((part) => part.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true'])
     expect(parts.map((part) => part.classList.contains('pp-dim'))).toEqual([true, true, false])
     expect(rowOf('Project app#1')).not.toHaveClass('pp-faded')
     expect(rowOf('Project app#2')).toHaveClass('pp-faded')
     expect(rowOf('Project site#1')).toHaveClass('pp-faded')
-    expect(bars().getByRole('status')).toHaveTextContent('In the last hour: 2 progress items in 1 project')
+    expect(bars().getByRole('status')).toHaveTextContent('In the last hour: 1 task done in 1 project')
   })
 })
