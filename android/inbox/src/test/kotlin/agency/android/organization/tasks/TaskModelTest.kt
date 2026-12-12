@@ -23,19 +23,18 @@ class TaskModelTest {
         val absent = scopeTasks(chart(), "app", OrgTasks("acme", emptyList(), emptySet()))
         assertEquals(listOf(MissingTasks("app", false)), absent.missing)
     }
-    @Test fun projectMembershipIsStructuralAndNeverJoinsAcrossTeamsOnTwoNodes() {
+    @Test fun aProjectAndATaskTeamsOnTwoNodesListAreOneRowThatNamesThemAll() {
         val project = TaskProject(item("P"), listOf(item("1")))
         val a = OrgTasks("acme", listOf(TeamTasks("app", listOf(project), listOf(item("2"))),
             TeamTasks("site", listOf(project), emptyList())), emptySet())
         val scoped = scopeTasks(chart(siteNode = "away"), "root", a)
-        assertEquals(listOf("app", "site"), scoped.projects.map { it.team })
-        assertEquals(listOf("1", "1", "2"), scoped.tasks.map { it.item.ref }.sorted())
-        assertEquals(2, scoped.projects.size)
+        assertEquals(listOf(listOf("app", "site")), scoped.projects.map { it.teams })
+        assertEquals(listOf("1", "2"), scoped.tasks.map { it.item.ref })
+        assertEquals(listOf(listOf("app", "site"), listOf("app")), scoped.tasks.map { it.teams })
         assertEquals(listOf("1"), filterTasks(scoped.tasks, TaskFilters(project = TaskKey("app", "P"))).map { it.item.ref })
-        assertEquals(listOf("app"), filterTasks(scoped.tasks, TaskFilters(project = TaskKey("app", "P"))).map { it.team })
         assertEquals(listOf("2"), filterTasks(scoped.tasks, TaskFilters(noProject = true)).map { it.item.ref })
     }
-    @Test fun aProjectAndATaskSeveralTeamsOfOneNodeListAreOneRowThatNamesThemAll() {
+    @Test fun aProjectAndATaskSeveralTeamsListAreOneRowThatNamesThemAll() {
         val shared = TaskProject(item("P", state = "inProgress"), listOf(item("1"), item("2")))
         val partOfIt = TaskProject(item("P", state = "backlog").copy(title = "Epic: other"), listOf(item("2"), item("3")))
         val answer = OrgTasks("acme", listOf(TeamTasks("app", listOf(shared), listOf(item("4"))),
@@ -50,24 +49,15 @@ class TaskModelTest {
         assertEquals(listOf("1", "2", "3"), filterTasks(scoped.tasks, TaskFilters(project = TaskKey("app", "P"))).map { it.item.ref })
         assertEquals(listOf("4", "5"), filterTasks(scoped.tasks, TaskFilters(noProject = true)).map { it.item.ref })
     }
-    @Test fun anItemOfATeamWhoseNodeTheChartDoesNotGiveIsSharedWithNoOtherTeam() {
-        val project = TaskProject(item("P"), listOf(item("1")))
-        val teams = listOf(TeamTasks("app", listOf(project), emptyList()), TeamTasks("site", listOf(project), emptyList()), TeamTasks("blog", listOf(project), emptyList()))
-        val board = boardOf(teams) { team -> if (team == "blog") null else "home" }
-        assertEquals(listOf("app", "blog"), board.projects.map { it.team })
-        assertEquals(listOf(listOf("app", "site"), listOf("blog")), board.projects.map { it.teams })
-        assertEquals(listOf("app", "blog"), board.tasks.map { it.team })
-        assertEquals("with no node known to any, nothing is shared", 3, boardOf(teams) { null }.projects.size)
-    }
     @Test fun aTaskOneTeamHoldsInAProjectAndAnotherInNoneStaysAsTheFirstTeamGaveIt() {
         val inProject = TaskProject(item("P"), listOf(item("1")))
-        val board = boardOf(listOf(TeamTasks("app", emptyList(), listOf(item("1"))), TeamTasks("site", listOf(inProject), emptyList()))) { "home" }
+        val board = boardOf(listOf(TeamTasks("app", emptyList(), listOf(item("1"))), TeamTasks("site", listOf(inProject), emptyList())))
         assertNull(board.tasks.single().project)
         assertEquals(listOf("app", "site"), board.tasks.single().teams)
         assertEquals(listOf(TaskKey("site", "P")), board.projects.map { TaskKey(it.team, it.project.item.ref) })
     }
     @Test fun aTeamThatListsAnItemTwiceNamesItOnce() {
-        val board = boardOf(listOf(TeamTasks("app", emptyList(), listOf(item("1"), item("1"))))) { "home" }
+        val board = boardOf(listOf(TeamTasks("app", emptyList(), listOf(item("1"), item("1")))))
         assertEquals(listOf("app"), board.tasks.single().teams)
     }
     @Test fun filtersUseEffectivePriorityUnknownMeansNoneAndNamesStayExact() {

@@ -110,6 +110,11 @@ pub struct MemoryRuntimeState {
     pub message_gate: Option<(agency_proto::Id, AgentMessageGate)>,
     /// The node's own writes: what the runtime describes itself as, how each write comes to, and what was sent.
     pub node_writes: NodeWrites,
+    /// The settings it was handed (`applySettings`), in order. It applies each one, unless `refuses_settings` is set;
+    /// whether it is handed them at all is what `node_writes.description` lists.
+    pub settings_handed: Vec<agency_proto::team_settings::ApplySettings>,
+    /// What `applySettings` answers instead of applying them, when set: the harness's own failure.
+    pub refuses_settings: Option<RuntimeError>,
 }
 
 /// The two sides of a held `agentMessage` or `ask`: the runtime notifies `entered` once the call is in its hands, and
@@ -718,6 +723,20 @@ impl TeamRuntime for MemoryRuntime {
             status: 404,
             message: "the memory runtime does not report participant metrics".into(),
         })
+    }
+
+    async fn apply_settings(
+        &self,
+        _team: &HostedTeam,
+        settings: agency_proto::team_settings::ApplySettings,
+    ) -> Result<agency_proto::team_settings::SettingsApplied, RuntimeError> {
+        let mut state = self.0.lock().map_err(|_| poisoned())?;
+        let applied = settings.version();
+        state.settings_handed.push(settings);
+        match &state.refuses_settings {
+            Some(error) => Err(error.clone()),
+            None => Ok(agency_proto::team_settings::SettingsApplied { applied }),
+        }
     }
 
     async fn talk_setup(

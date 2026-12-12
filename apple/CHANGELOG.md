@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.7.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.6.0...apple-v0.7.0) (2026-12-12)
+
+
+### Features
+
+* **apple:** a 復旧の鍵 row in settings says if the recovery key exists ([#4055](https://github.com/KinjiKawaguchi/agency/issues/4055)) ([7ddce07](https://github.com/KinjiKawaguchi/agency/commit/7ddce07b8248252190ae548ee36148e2eebd0c69))
+* **apple:** say a held change in Japanese by its kind and its fields ([#4268](https://github.com/KinjiKawaguchi/agency/issues/4268)) ([0364d01](https://github.com/KinjiKawaguchi/agency/commit/0364d010af39579c16611098c0abae3892ab10ff))
+* **apple:** say why a copy could not be renewed by the reason's code ([#4027](https://github.com/KinjiKawaguchi/agency/issues/4027)) ([1850e2f](https://github.com/KinjiKawaguchi/agency/commit/1850e2f03ed7eab76416be1e6f1acbb187771ff7))
+* **client-protocol:** prepare the signing text of a device removal for Android ([#3905](https://github.com/KinjiKawaguchi/agency/issues/3905)) ([6177b2c](https://github.com/KinjiKawaguchi/agency/commit/6177b2c586a8bcfbbd80735f9e24c39b29950691))
+* **clients:** a chosen option can be cleared before deciding ([#4102](https://github.com/KinjiKawaguchi/agency/issues/4102)) ([5bc9bfa](https://github.com/KinjiKawaguchi/agency/commit/5bc9bfa5f68b5115940c95099c9681b4b3c452b3))
+* **clients:** the org screen's talk button is a speech-bubble icon ([#4108](https://github.com/KinjiKawaguchi/agency/issues/4108)) ([15dca34](https://github.com/KinjiKawaguchi/agency/commit/15dca345385951b592e91552f4b66c8f35355771))
+* **clients:** word the confirmation setting alike; add Android's row ([#4252](https://github.com/KinjiKawaguchi/agency/issues/4252)) ([2cfc3e4](https://github.com/KinjiKawaguchi/agency/commit/2cfc3e4e89be1f6a46c94a65d5c55e77352bdab7))
+* **design:** dock, float, minimize and up join the icon set ([#4021](https://github.com/KinjiKawaguchi/agency/issues/4021)) ([05c5bbf](https://github.com/KinjiKawaguchi/agency/commit/05c5bbf333daf8a7b822b7de5047c85439e326d3))
+* **talk:** a sent message stays on screen from the moment it is sent ([#4138](https://github.com/KinjiKawaguchi/agency/issues/4138)) ([2219c6a](https://github.com/KinjiKawaguchi/agency/commit/2219c6a0e98808b7da5c9566272fe7581cb39243))
+
+
+### Bug fixes
+
+* **apple:** a project whose tasks are all done is not in the projects list ([#4278](https://github.com/KinjiKawaguchi/agency/issues/4278)) ([cf24d6f](https://github.com/KinjiKawaguchi/agency/commit/cf24d6f70e513f4c598c93c1860c42995e084d2b))
+* **node:** an answer with written text follows the team's custody ([#4197](https://github.com/KinjiKawaguchi/agency/issues/4197)) ([99932f5](https://github.com/KinjiKawaguchi/agency/commit/99932f58fdee7ddf589848334a29bf38526a641a))
+
 ## [0.6.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.5.0...apple-v0.6.0) (2026-12-09)
 
 

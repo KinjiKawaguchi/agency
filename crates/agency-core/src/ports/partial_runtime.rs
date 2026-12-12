@@ -10,6 +10,7 @@ use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::{Describe, RuntimeError, WriteId};
 use agency_proto::runtime_members::RuntimeMembers;
+use agency_proto::team_settings::{ApplySettings, SettingsApplied, APPLY_SETTINGS_OP};
 use agency_proto::tickets::Tickets;
 use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
 use async_trait::async_trait;
@@ -62,6 +63,14 @@ pub trait PartialRuntime: Send + Sync {
         &self,
         team: &HostedTeam,
     ) -> Result<crate::talk_check::TalkSetup, RuntimeError>;
+    async fn apply_settings(
+        &self,
+        _team: &HostedTeam,
+        _settings: ApplySettings,
+    ) -> Result<SettingsApplied, RuntimeError> {
+        Err(not_offered(APPLY_SETTINGS_OP))
+    }
+
     async fn tickets(&self, _team: &HostedTeam) -> Result<Tickets, RuntimeError> {
         Err(RuntimeError {
             status: 404,
@@ -244,6 +253,14 @@ impl<T: PartialRuntime> TeamRuntime for T {
         team: &HostedTeam,
     ) -> Result<crate::talk_check::TalkSetup, RuntimeError> {
         PartialRuntime::talk_setup(self, team).await
+    }
+
+    async fn apply_settings(
+        &self,
+        team: &HostedTeam,
+        settings: ApplySettings,
+    ) -> Result<SettingsApplied, RuntimeError> {
+        PartialRuntime::apply_settings(self, team, settings).await
     }
 
     async fn tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError> {
