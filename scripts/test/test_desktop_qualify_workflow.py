@@ -43,7 +43,7 @@ class TheQualifyBuildIsRunByHandOnMainOnly(unittest.TestCase):
         self.assertIs(checkout['with']['persist-credentials'], False)
 
     def test_it_builds_windows_on_a_windows_runner_in_release_from_the_lock_file(self) -> None:
-        self.assertEqual(JOB['runs-on'], 'windows-2022')
+        self.assertEqual(JOB['runs-on'], 'windows-2025')
         builds = [step['run'] for step in STEPS if 'cargo build' in step.get('run', '')]
         self.assertEqual(builds, ['cargo build --release --locked -p desktop-cng --bin qualify'])
 

@@ -22,6 +22,29 @@ extension DeskStoreTests {
         #expect(storage.drafts.isEmpty)
     }
 
+    @Test("pressing the picked option again lets go of it, and the main button is off again as before anything was picked")
+    func optionPressedAgain() throws {
+        let store = makeStore()
+        let question = try #require(Desk.openItems([Teams.team()]).first { $0.request.id == Teams.questionID })
+        let option = try #require(question.request.options.first)
+        let other = try #require(question.request.options.last)
+        #expect(option.key != other.key)
+        func canDecide() -> Bool {
+            ReplyControls(item: question, draft: store.draft(for: question.id), isSending: false, isDeviceReady: true).canDecide
+        }
+        #expect(!canDecide())
+        store.toggleOption(option.key, for: question.id)
+        #expect(store.draft(for: question.id).optionKey == option.key && canDecide())
+        store.toggleOption(other.key, for: question.id)
+        #expect(store.draft(for: question.id).optionKey == other.key && canDecide(), "another option moves the pick")
+        store.setText("もう少し待って", for: question.id)
+        store.toggleOption(other.key, for: question.id)
+        #expect(store.draft(for: question.id) == DeskDraft(text: "もう少し待って", optionKey: nil), "the words stay")
+        #expect(!canDecide())
+        store.toggleOption(other.key, for: question.id)
+        #expect(canDecide(), "the option can be picked again")
+    }
+
     @Test("drafts come back from the storage at the next launch")
     func draftsReload() {
         let kept = MemoryStorage([first: DeskDraft(text: "x", optionKey: "b")])

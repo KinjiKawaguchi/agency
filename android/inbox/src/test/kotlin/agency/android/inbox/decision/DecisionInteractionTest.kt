@@ -61,7 +61,7 @@ class DecisionInteractionTest {
         compose.onNodeWithContentDescription("Discard: Release the update?").performScrollTo().performClick()
         compose.onNodeWithTag("recent-decisions").assertDoesNotExist()
         compose.runOnIdle { session.change(session.state.open(item)); assertEquals(draft, session.state.draft(item)) }
-        compose.onNodeWithTag("option:go").assertIsSelected()
+        compose.onNodeWithTag("option:go").assertIsOn()
         compose.onNodeWithTag("answer-text").assertTextContains("My comment")
     }
 
@@ -160,7 +160,7 @@ class DecisionInteractionTest {
         compose.onNodeWithTag("inbox-list-scroll").performScrollToNode(card)
         compose.onNode(card).performClick()
         compose.onNodeWithTag("item-scroll").assertExists()
-        compose.onNodeWithTag("option:go").performScrollTo().performClick()
+        compose.onNodeWithTag("option:wait").performScrollTo().performClick().assertIsOn()
         compose.onNodeWithTag("decide").performScrollTo().assertIsEnabled()
     }
 }

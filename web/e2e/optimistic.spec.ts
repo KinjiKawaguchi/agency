@@ -79,7 +79,7 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
     await expect(failed).toContainText('the team’s node refused: That request is not open.')
     await expect(failed.getByRole('button', { name: `Send again: ${PROPOSAL}` })).toHaveCount(0)
     await expect(failed.getByRole('button', { name: `Discard: ${PROPOSAL}` })).toBeVisible()
-    await screenshot(page, { path: `${DIRECTORY}/tray-failed-${theme}-${width}.png`, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/recent-failed-${theme}-${width}.png`, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     // Discarding gives the request back to the pile.
     await failed.getByRole('button', { name: `Discard: ${PROPOSAL}` }).click()

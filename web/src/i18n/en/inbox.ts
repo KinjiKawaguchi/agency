@@ -89,6 +89,8 @@ export const inbox = {
     replyWith: (option: string) => `Reply with “${option}”`,
     comment: 'Send a comment',
     needOption: 'To decide, choose an option.',
+    /** Under what is written, while there is any: words reach the team's agents, so the team's node takes them only from a browser or app it lets write to its agents (agency#3526). */
+    wordsCustody: 'Words reach the team’s agents, so the team takes them only from a browser or app it lets write to its agents. A choice alone is taken from any of yours.',
     overLimit: (most: string, over: string) => `A comment is at most ${most} characters. It is over by ${over}.`,
     keys: 'Choose an option with a number key, and send with ⌘ + Enter.',
   },

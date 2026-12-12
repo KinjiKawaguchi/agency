@@ -1,5 +1,6 @@
 package agency.android.organization.member
 
+import agency.android.organization.teamViewOf
 import agency.android.client.node.Failure
 import agency.android.client.organization.ChartTeam
 import agency.android.client.organization.state.ActivityPage
@@ -34,9 +35,7 @@ class MemberWaitingTest {
 
     private class Team(val answers: Map<String, UnitRead<Int>>) : UnitStates {
         val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
-        override fun waiting(org: String, team: String): UnitRead<Int> { asked += "$org/$team"; return answers.getValue(team) }
-        override fun people(org: String, team: String, viewer: String?): UnitRead<List<AgentState>> = UnitRead.Denied
-        override fun agents(org: String, team: String): UnitRead<List<AgentState>> = UnitRead.Denied
+        override fun view(org: String, team: String) = teamViewOf(waiting = { asked += "$org/$team"; answers.getValue(team) })
         override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> = UnitRead.Unavailable
     }
 

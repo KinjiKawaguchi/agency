@@ -12,7 +12,7 @@ describe('the confirmation before deciding', () => {
   it('says back what is about to be signed, and sends it only when it is confirmed', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ confirmBefore: true })
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     const sheet = await dialog()
@@ -28,10 +28,24 @@ describe('the confirmation before deciding', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('keeps what it says back when a number key is pressed under it, the chosen option’s number too', async () => {
+    const user = userEvent.setup()
+    const { node } = renderApp({ confirmBefore: true })
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+    const sheet = await dialog()
+    await user.keyboard('1')
+    await user.keyboard('2')
+    expect(sheet).toHaveTextContent('You chose “Approve”.')
+    await user.click(within(sheet).getByRole('button', { name: 'Sign and send' }))
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]).toMatchObject({ choice: 'approve' })
+  })
+
   it('puts the focus on the button that signs, so that Enter sends and does not close', async () => {
     const user = userEvent.setup()
     renderApp({ confirmBefore: true })
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     expect(within(await dialog()).getByRole('button', { name: 'Sign and send' })).toHaveFocus()
   })
@@ -39,7 +53,7 @@ describe('the confirmation before deciding', () => {
   it('sends nothing when it is cancelled, by its button or by Escape, and keeps what was picked and written', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ confirmBefore: true })
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Wait.')
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await user.click(within(await dialog()).getByRole('button', { name: 'Cancel' }))
@@ -49,20 +63,20 @@ describe('the confirmation before deciding', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(node.decisions()).toHaveLength(0)
-    expect(screen.getByRole('radio', { name: /Approve/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Approve/ })).toBeChecked()
     expect(screen.getByRole('textbox', { name: /^Comment/ })).toHaveValue('Wait.')
   })
 
   it('is asked each time until it is turned off, and "do not ask again" turns it off for the next decision', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ confirmBefore: true })
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await user.click(within(await dialog()).getByRole('button', { name: 'Sign and send' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     // The next request asks again: the first was not turned off.
     await user.click(await screen.findByRole('option', { name: new RegExp(QUESTION) }))
-    await user.click(await screen.findByRole('radio', { name: /SQLite/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /SQLite/ }))
     await user.click(screen.getByRole('button', { name: 'Reply with “SQLite”' }))
     const sheet = await dialog()
     await user.click(within(sheet).getByRole('checkbox', { name: /Do not ask again/ }))
@@ -98,7 +112,7 @@ describe('the confirmation before deciding', () => {
   it('is asked for by the keys as it is by the button', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ confirmBefore: true })
-    await user.click(await screen.findByRole('radio', { name: /Reject/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     await dialog()
     expect(node.decisions()).toHaveLength(0)
@@ -126,7 +140,7 @@ describe('the confirmation before deciding', () => {
   it('says it is asked every time until the choice below is made, and that choice sits below the sentence', async () => {
     const user = userEvent.setup()
     renderApp({ confirmBefore: true })
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     const sheet = await dialog()
     const sentence = within(sheet).getByText(/This is asked every time you decide, until you choose below not to be asked again\./)

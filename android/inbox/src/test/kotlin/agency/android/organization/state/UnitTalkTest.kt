@@ -11,6 +11,7 @@ import agency.android.organization.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +41,9 @@ class UnitTalkTest {
         compose.onNodeWithContentDescription("Talk to Reviewer").assertDoesNotExist()
 
         compose.runOnIdle { targets = Reading.Complete(listOf(reviewer, reviewer.copy(org = "other", talkWith = "w", orgAgent = "b"))) }
+        // The speech-bubble icon alone: no word on the screen, the word and the agent's name as its name, and a target of 44 dp.
+        compose.onAllNodesWithText("Talk to", substring = true).assertCountEquals(0)
+        compose.onNodeWithContentDescription("Talk to Reviewer").assertHasClickAction().assertWidthIsAtLeast(44.dp).assertHeightIsAtLeast(44.dp)
         compose.onNodeWithContentDescription("Talk to Reviewer").performClick()
         assertEquals(reviewer.key, opened)
         compose.onNodeWithText("Writer").assertExists()
@@ -88,9 +92,7 @@ class UnitTalkTest {
     private fun member(id: String, label: String) = ChartMember(id, label, ChartMemberKind.AGENT, null, "App", null, emptyList(), "App")
     private fun ready() = Reading.Complete(listOf(OrganizationBranch(OrganizationRef("acme", "Acme"), Reading.Complete(ChartRead.Ready(chart())))))
     private object States : UnitStates {
-        override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
-        override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
-        override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
+        override fun view(org: String, team: String) = teamViewOf(agents = { UnitRead.Ready(emptyList()) })
         override fun activity(org: String, team: String, since: String) = UnitRead.Ready(UnitPageTest.emptyPage)
     }
 }

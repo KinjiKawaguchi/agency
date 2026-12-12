@@ -70,7 +70,7 @@ struct MemberPageView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text(member.label).font(.title3.weight(.semibold)).wrapping()
-                    if let talk { IconButton(name: .chat) { onTalk(talk) }.accessibilityLabel(Ja.Talk.talkToAgent(member.label)) }
+                    if let talk { TalkToButton(agentLabel: member.label) { onTalk(talk) } }
                 }
                 Text(Ja.UnitPerson.headLine(kind: isAgent ? Ja.UnitPerson.kindAgent : Ja.UnitPerson.kindPerson, head: page.head))
                     .font(.subheadline).foregroundStyle(.secondary).wrapping()

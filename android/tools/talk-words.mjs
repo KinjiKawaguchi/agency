@@ -107,6 +107,8 @@ for (const language of ['en', 'ja']) {
       .map(key => [key, lookup(talk, key)])),
     ...Object.fromEntries(icons), ...native[language],
     'host.sendAgain': tray.sendAgain, 'host.discard': tray.discard, 'host.stopped': tray.unreachable,
+    // A message that is on its way to the home node, or taken by it and not yet read back in its conversation: the web's word for it.
+    'host.sending': talk.keptState.sending,
     'message.queued': talk.message.queued('{label}'), 'message.queuedAway': talk.message.queuedAway('{label}'),
     'message.unknown': talk.message.unknown,
     // A send the home node turned down, with no reason kept: the web's line for a write it did not accept.

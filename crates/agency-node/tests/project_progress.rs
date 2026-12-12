@@ -83,12 +83,33 @@ async fn the_owner_reads_each_project_that_moved_in_five_windows_the_most_recent
     assert_eq!(
         answer["projects"],
         json!([
-            { "team": "app", "project": "app#1", "counts": [1, 0, 1, 0, 0], "lastAt": ago(&alice, 600).as_str() },
-            { "team": "app", "project": "app#2", "counts": [0, 1, 0, 0, 0], "lastAt": ago(&alice, 2 * 3600).as_str() },
+            { "team": "app", "project": "app#1", "counts": [1, 0, 1, 0, 0], "lastAt": ago(&alice, 600).as_str(), "doneIn24Hours": 0 },
+            { "team": "app", "project": "app#2", "counts": [0, 1, 0, 0, 0], "lastAt": ago(&alice, 2 * 3600).as_str(), "doneIn24Hours": 0 },
         ])
     );
     assert_eq!(answer["unavailable"], json!([]));
     assert!(answer.get("cut").is_none(), "{answer}");
+}
+
+#[tokio::test]
+async fn a_task_that_became_done_counts_for_the_project_of_its_last_move_in_the_answer() {
+    let (alice, _) = reporting(|alice| {
+        vec![
+            moved(alice, "x", 3 * 3600, "app#3", WorkStatus::Done),
+            moved(alice, "y", 600, "app#4", WorkStatus::Done),
+        ]
+    })
+    .await;
+    let (status, answer) = call(&alice, Method::GET, ROUTE, OWNER, None).await;
+    assert_eq!(status, 200, "{answer}");
+    let done: Vec<(&str, u64)> = answer["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| (one["project"].as_str().unwrap(), one["doneIn24Hours"].as_u64().unwrap()))
+        .collect();
+    // Both moves are of one task (`app#20`): only its last, the one for `app#4`, counts as done; `app#3` still moved.
+    assert_eq!(done, vec![("app#4", 1), ("app#3", 0)]);
 }
 
 /// A refusal in exactly `words`: the guard's, before any team is read, so it can name no project.

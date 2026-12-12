@@ -12,6 +12,7 @@ mod read_mark;
 mod refusal;
 mod rows;
 mod send;
+mod sent;
 mod thread;
 
 pub use access::{Access, ListVersion, Place, Refresh, Talk};
@@ -27,6 +28,7 @@ pub use read_mark::{Outcome, ReadMarks, mark_outcome};
 pub use refusal::{Refusal, RuntimeReason, refusal_of, refusal_sentence};
 pub use rows::{LastLine, Summary, last_line, state_words, summary, unread_badge};
 pub use send::{Effect, Failure, PostAnswer, Sending, Taken, Unposted, Unsigned};
+pub use sent::{SentMessage, SentMessages};
 pub use thread::{
     AWAITING_INTERVAL, MessageLine, QUIET_INTERVAL, SHOWN_AT_FIRST, Shown, message_line,
     message_line_words, newest_entry_id, read_interval, shown,

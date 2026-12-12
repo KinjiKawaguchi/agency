@@ -147,9 +147,75 @@ fn progress_of<'a>(happened: &'a Happened, merged: &HashSet<&str>) -> Option<&'a
     }
 }
 
+/// What one project has so far: the progress items in each window, its last move, and the tasks that became done.
+struct Tallied<'a> {
+    counts: Vec<u32>,
+    last: (OffsetDateTime, &'a Timestamp),
+    done: u32,
+}
+
+impl<'a> Tallied<'a> {
+    fn first(at: OffsetDateTime, text: &'a Timestamp) -> Self {
+        Self {
+            counts: vec![0; WINDOW_HOURS.len()],
+            last: (at, text),
+            done: 0,
+        }
+    }
+}
+
+/// The tasks that became done in the 24 hours before `now`, as the project each belongs to (the epic its event names)
+/// and the moment each became done. A task counts through its last move in the 24 hours (a move to the status it has is
+/// none), and only when that move is to done, so a task done twice counts once and one moved on from done again not at all. The
+/// last move is the latest (moment, text, id), so that the answer is the same in any order of the events. An event
+/// with no project, one that is not a move, and one 24 hours old or older count nowhere.
+fn done_tasks(
+    events: &[ActivityEvent],
+    now: OffsetDateTime,
+) -> Vec<(&str, OffsetDateTime, &Timestamp)> {
+    let mut last: BTreeMap<&str, (OffsetDateTime, &Timestamp, &str, &Happened)> = BTreeMap::new();
+    for event in events {
+        let Happened::StatusChanged {
+            reference,
+            from,
+            to,
+            ..
+        } = &event.happened
+        else {
+            continue;
+        };
+        // A move to the status the task has is no move: it neither makes the task done nor hides how it became so.
+        if from == to {
+            continue;
+        }
+        let at = moment(&event.at);
+        if window_of((now - at).whole_seconds()).is_none() {
+            continue;
+        }
+        let key = (at, event.at.as_str(), event.id.as_str());
+        let is_later = last
+            .get(reference.as_str())
+            .is_none_or(|(was, text, id, _)| key > (*was, text.as_str(), *id));
+        if is_later {
+            last.insert(reference, (at, &event.at, &event.id, &event.happened));
+        }
+    }
+    last.into_values()
+        .filter_map(|(at, text, _, happened)| match happened {
+            Happened::StatusChanged {
+                to: WorkStatus::Done,
+                epic: Some(epic),
+                ..
+            } => Some((epic.as_str(), at, text)),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The projects of one team that moved in the 24 hours before `now`, from its events in any order: the count of
-/// progress items in each window and the time of the last one, the most recent project first (then by reference).
-/// An event with no project, one that is not progress, and one 24 hours old or older count nowhere.
+/// progress items in each window and the time of the last one, and the tasks that became done, the most recent
+/// project first (then by reference). An event with no project, one that is not progress, and one 24 hours old or
+/// older count nowhere.
 pub fn tally(team: &Id, events: &[ActivityEvent], now: OffsetDateTime) -> Vec<ProjectProgress> {
     let merged: HashSet<&str> = events
         .iter()
@@ -160,7 +226,7 @@ pub fn tally(team: &Id, events: &[ActivityEvent], now: OffsetDateTime) -> Vec<Pr
         .collect();
     // The last move of each project is the latest (moment, text): two texts of one moment (`12:00:00Z` and
     // `12:00:00.000Z`) are told apart by their text, so the answer is the same in any order of the events.
-    let mut by_project: BTreeMap<&str, (Vec<u32>, (OffsetDateTime, &Timestamp))> = BTreeMap::new();
+    let mut by_project: BTreeMap<&str, Tallied> = BTreeMap::new();
     for event in events {
         let Some(project) = progress_of(&event.happened, &merged) else {
             continue;
@@ -171,20 +237,31 @@ pub fn tally(team: &Id, events: &[ActivityEvent], now: OffsetDateTime) -> Vec<Pr
         };
         let entry = by_project
             .entry(project)
-            .or_insert_with(|| (vec![0; WINDOW_HOURS.len()], (at, &event.at)));
-        entry.0[window] += 1;
-        entry.1 = max_by_key(entry.1, (at, &event.at), |(at, text)| (*at, text.as_str()));
+            .or_insert_with(|| Tallied::first(at, &event.at));
+        entry.counts[window] += 1;
+        entry.last = max_by_key(entry.last, (at, &event.at), |(at, text)| {
+            (*at, text.as_str())
+        });
+    }
+    // Only a project that is listed has a count of done tasks: a task counts for the epic its move names when another
+    // item lists that epic, also when its own done move was not progress for it (the merge of its pull request was
+    // counted for another), and for no project when nothing else lists the epic.
+    for (project, _, _) in done_tasks(events, now) {
+        if let Some(entry) = by_project.get_mut(project) {
+            entry.done += 1;
+        }
     }
     let mut projects: Vec<(OffsetDateTime, ProjectProgress)> = by_project
         .into_iter()
-        .map(|(project, (counts, (at, last_at)))| {
+        .map(|(project, tallied)| {
             let one = ProjectProgress {
                 team: team.clone(),
                 project: project.to_owned(),
-                counts,
-                last_at: last_at.clone(),
+                counts: tallied.counts,
+                last_at: tallied.last.1.clone(),
+                done_in_24_hours: tallied.done,
             };
-            (at, one)
+            (tallied.last.0, one)
         })
         .collect();
     projects.sort_by(|(a, one), (b, other)| b.cmp(a).then_with(|| one.project.cmp(&other.project)));

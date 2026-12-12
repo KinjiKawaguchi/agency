@@ -1,6 +1,6 @@
 name: desktop-windows
 
-# The desktop app's checks on Windows: the build, tests, lint, start test and mutants on windows-2022, the check that the app imports no Visual C++
+# The desktop app's checks on Windows: the build, tests, lint, start test and mutants on windows-2025, the check that the app imports no Visual C++
 # runtime, and the installer built and run with a stand-in app (desktop-windows-installer.yml). A pull request runs them (pr.yml, area-desktop-on-windows)
 # when it changes what only they build or run (DESKTOP_WINDOWS in scripts/ci/pick-checks.py), and so does a merge train whose pull requests changed one of them; any other change to the desktop waits
 # for Linux only (desktop-prototype.yml). They run here after a push to main that changes the desktop, each night, and by hand; release-desktop.yml runs
@@ -40,7 +40,7 @@ jobs:
   app:
     uses: ./.github/workflows/desktop-prototype.yml
     with:
-      os: windows-2022
+      os: windows-2025
 
   installer:
     uses: ./.github/workflows/desktop-windows-installer.yml

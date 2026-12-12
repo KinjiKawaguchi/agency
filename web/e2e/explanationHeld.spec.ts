@@ -43,7 +43,7 @@ for (const width of WIDTHS) {
       await page.clock.install()
       await page.goto(`/desk?theme=${theme}&item=acme:app:${PROPOSAL_ID}`)
       await expect(page.locator('.inbox-explanation')).toBeVisible()
-      await page.getByRole('radio', { name: /Approve/ }).check({ force: true })
+      await page.getByRole('checkbox', { name: /Approve/ }).check({ force: true })
       const decide = page.getByRole('button', { name: 'Decide with “Approve”' })
       await expect(decide).toBeEnabled()
       // The runtime replaces the explanation; the page reads the team again at its next poll.

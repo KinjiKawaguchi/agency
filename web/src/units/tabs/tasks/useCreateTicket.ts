@@ -5,7 +5,7 @@ import { useOutbox } from '../../../outbox/OutboxProvider'
 import { createTicketAnswer, type NewTicketPriority } from './createTicket'
 import type { TicketScope } from './priorityDecision'
 
-/** What a new ticket is asked with: where (the node's `createWith`), the title the owner typed, and a priority when the owner chose one (with its words, for the tray). */
+/** What a new ticket is asked with: where (the node's `createWith`), the title the owner typed, and a priority when the owner chose one (with its words, for the row that tells it if it cannot go). */
 export interface NewTicket {
   scope: TicketScope
   place: string
@@ -14,7 +14,7 @@ export interface NewTicket {
 }
 
 /**
- * Making a ticket as a decision of the owner: signed by this device and kept like any decision (the sending tray), and told in the log once the node has it.
+ * Making a ticket as a decision of the owner: signed by this device and kept like any decision, told among the recent decisions only if it cannot go, and told in the log once the node has it.
  * Whether to offer it is `useCanCreateTicket`'s to say, and a caller offers it only for a place the node gave. A failure of signing is thrown to the caller, which keeps what was typed.
  */
 export function useCreateTicket(): { create: (ticket: NewTicket) => Promise<string> } {

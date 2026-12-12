@@ -7,7 +7,7 @@ import { decisionsQuery, meQuery, TEAM_KEY, TICKETS_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
-import { afterFailure, classify, dueEntries, expired, isExpiredDecision, nextDueAt, priorityKey, sendAgain, ticketKey, type OutboxEntry } from './entry'
+import { afterFailure, classify, dueEntries, expired, isExpiredDecision, nextDueAt, priorityKey, sendAgain, takenMessage, ticketKey, type KeptMessage, type OutboxEntry } from './entry'
 import { behaviorOf } from './kinds'
 import { loadOutbox, OUTBOX_STORAGE_KEY, saveOutbox } from './storage'
 
@@ -21,9 +21,13 @@ export interface Outbox {
   entries: readonly OutboxEntry[]
   /** The requests decided and not yet done with, as the desk keys them: kept here, or queued at the node. They stay off the pile. */
   hiddenKeys: ReadonlySet<string>
+  /** The messages the node has taken and whose conversation has not been read since: kept only in memory, so that a message stays where it was written until the node's own copy takes its place. */
+  takenMessages: readonly KeptMessage[]
   /** Whether all sending waits for the person to sign in again. */
   isPaused: boolean
   enqueue: (entry: OutboxEntry) => void
+  /** The conversation holds these messages now: they are shown from it, and not from here. */
+  settle: (ids: readonly string[]) => void
   /** Sends a kept decision again, the same envelope, at once. */
   sendAgain: (id: string) => void
   /** Gives up a decision that has not been taken: the request comes back on the pile, and the desk is told so that it can give the draft back. */
@@ -31,7 +35,7 @@ export interface Outbox {
   onDiscard: (listener: (entry: OutboxEntry) => void) => () => void
 }
 
-const NONE: Outbox = { entries: [], hiddenKeys: new Set(), isPaused: false, enqueue: () => undefined, sendAgain: () => undefined, discard: () => undefined, onDiscard: () => () => undefined }
+const NONE: Outbox = { entries: [], hiddenKeys: new Set(), takenMessages: [], isPaused: false, enqueue: () => undefined, settle: () => undefined, sendAgain: () => undefined, discard: () => undefined, onDiscard: () => () => undefined }
 
 const OutboxContext = createContext<Outbox>(NONE)
 
@@ -61,6 +65,9 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
   const [isPaused, setIsPaused] = useState(false)
   /** The requests of decisions the node has taken, while what it says of them is being read. */
   const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set())
+  /** The messages the node has taken, until the conversation that holds them has been read. */
+  // stand-in-ok(device): the messages this device sent and the node took, drawn only until its own copy of each is read; no value of the node's
+  const [takenMessages, setTakenMessages] = useState<readonly KeptMessage[]>([])
   // A counter that wakes the effect that starts what is due; never drawn.
   const [tick, wake] = useReducer((count: number) => count + 1, 1)
   const inFlight = useRef(new Set<string>())
@@ -127,6 +134,8 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
         // The node has it: the entry is done at once. The request stays off the pile until what the node says of it has been read, so that it does
         // not come back for the moment between (a slow team node makes that moment long).
         update(entry.id, () => undefined)
+        // A message does not leave the screen with the outbox: it stays, as written, until the conversation read after this holds it.
+        if (entry.kind === 'message') setTakenMessages((taken) => [...taken.filter((one) => one.id !== entry.id), takenMessage(entry)])
         setSettling((keys) => new Set([...keys, entry.itemKey]))
         void Promise.all(behaviorOf(entry).invalidates().map((queryKey) => queryClient.invalidateQueries({ queryKey }))).finally(() => setSettling((keys) => new Set([...keys].filter((key) => key !== entry.itemKey))))
       } catch (error) {
@@ -167,14 +176,20 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
     wasQueued.current = queuedKeys
   }, [queryClient, queuedKeys])
 
+  const settle = useCallback((ids: readonly string[]) => {
+    setTakenMessages((taken) => (taken.some((one) => ids.includes(one.id)) ? taken.filter((one) => !ids.includes(one.id)) : taken))
+  }, [])
+
   const value = useMemo<Outbox>(
     () => ({
       entries,
       hiddenKeys,
+      takenMessages,
       isPaused,
       enqueue: (entry) => {
         if (!entriesRef.current.some((one) => one.id === entry.id)) commit([...entriesRef.current, entry])
       },
+      settle,
       sendAgain: (id) => {
         update(id, sendAgain)
         wake()
@@ -189,7 +204,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
         return () => void listeners.current.delete(listener)
       },
     }),
-    [commit, entries, hiddenKeys, isPaused, update],
+    [commit, entries, hiddenKeys, isPaused, settle, takenMessages, update],
   )
   return <OutboxContext.Provider value={value}>{children}</OutboxContext.Provider>
 }

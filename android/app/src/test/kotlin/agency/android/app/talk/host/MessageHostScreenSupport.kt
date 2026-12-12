@@ -63,6 +63,11 @@ abstract class MessageHostScreenSupport {
     internal val drafts get() = FileMessageDraftStore(File(temporary.root, "drafts"), syncDirectory = {})
     internal var conversation = Conversation("acme", "app", "App", "worker-7", "Research agent", false,
         emptyList(), readAt = "2026-12-04T00:00:01Z")
+    /** What the node answered to the last read of the conversation: a test changes it to say a later read came. */
+    internal var heard by mutableStateOf(conversation)
+    /** What the node answers to a send, and a gate that holds the answer until a test completes it. */
+    internal var sendResult: MessageSendResult = MessageSendResult.Accepted
+    internal var sendGate: CompletableDeferred<Unit>? = null
 
     @After fun close() { compose.runOnIdle { host?.close(); jobs.cancel() } }
 
@@ -86,11 +91,12 @@ abstract class MessageHostScreenSupport {
             }
             override suspend fun sign(submission: MessageSubmission): KeptMessage { beforeSign(); signs++; return f.entry(text = submission.text) }
             override suspend fun authorized(message: KeptMessage) = authorized
-            override suspend fun send(message: KeptMessage): MessageSendResult { posts++; return MessageSendResult.Accepted }
+            override suspend fun send(message: KeptMessage): MessageSendResult { posts++; sendGate?.await(); return sendResult }
         }
         compose.runOnIdle { host = HostMessages(f.scope, jobs, storage, port,
             Clock.fixed(Instant.parse("2026-12-04T00:00:01Z"), ZoneOffset.UTC), Dispatchers.Main.immediate, { true }, {}) }
         val model = requireNotNull(host)
+        heard = conversation
         compose.setContent { InboxTheme {
             val registryOwner = registry?.let { one -> object : ActivityResultRegistryOwner {
                 override val activityResultRegistry = one
@@ -99,7 +105,7 @@ abstract class MessageHostScreenSupport {
             val writing = hostMessageWriting(model, conversation, null, true,
                 { reads++; model.refresh() }, {}, visible = { voiceVisible },
                 onNavigation = { stop -> stopForNavigation = stop; { stopForNavigation = {} } })
-            ConversationScreen(ConversationState(read = agency.android.client.reading.Reading.Complete(conversation)), {}, {}, {}, writing = writing)
+            ConversationScreen(ConversationState(read = agency.android.client.reading.Reading.Complete(heard)), {}, {}, {}, writing = writing)
             }
         } }
     }
