@@ -49,7 +49,7 @@ impl RuntimeRequest {
 }
 
 /// The operation and its input. `describe`, `view`, and `decide` are required; `tokenUsage`, `activity`,
-/// `participantMetrics`, `members`, `tickets`, `prioritize`, and `createTicket` are optional, and the node calls one only when `Describe::ops` lists it.
+/// `participantMetrics`, `members`, `tickets`, `prioritize`, `createTicket`, `applySettings` and the others are optional, and the node calls one only when `Describe::ops` lists it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "op", rename_all = "camelCase")]
 #[ts(export)]
@@ -97,6 +97,9 @@ pub enum RuntimeCall {
     Tickets,
     /// Answered with `TalkSettingsReport` (`talk_settings`): the runtime's own setting for messages to its agents.
     TalkSettings,
+    /// Answered with `SettingsApplied`: the harness has brought its own configuration to the team's settings as the
+    /// handed definition gives them (agency#4218), or answers an error that says why it could not.
+    ApplySettings(Box<crate::team_settings::ApplySettings>),
     /// Answered with `Decided`: sets the board's Priority of the ticket `target` names (a ticket's
     /// `prioritizeWith`), or clears it. `by` and `byParticipant` are as in `RuntimeDecision`. A priority
     /// never goes through `Decide`.

@@ -44,6 +44,7 @@ pub mod funding_window;
 pub mod guest_push;
 pub mod guest_reads;
 pub mod guests;
+pub mod harness_settings;
 pub mod invites;
 pub mod kept;
 mod kept_versions;

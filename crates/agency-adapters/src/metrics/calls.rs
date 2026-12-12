@@ -461,6 +461,18 @@ impl TeamRuntime for TimedRuntime {
         self.call("runtime tickets", self.inner.tickets(team)).await
     }
 
+    async fn apply_settings(
+        &self,
+        team: &HostedTeam,
+        settings: agency_proto::team_settings::ApplySettings,
+    ) -> Result<agency_proto::team_settings::SettingsApplied, RuntimeError> {
+        self.call(
+            "runtime applySettings",
+            self.inner.apply_settings(team, settings),
+        )
+        .await
+    }
+
     async fn talk_setup(
         &self,
         team: &HostedTeam,
