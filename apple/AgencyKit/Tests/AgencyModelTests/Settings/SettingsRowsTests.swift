@@ -9,7 +9,7 @@ struct SettingsRowsTests {
     @Test("the headings and rows are in the owner's order, with only the rows this app has")
     func order() {
         #expect(SettingsGroups.standard.map(\.heading) == ["セキュリティ", "つながり", "組織", "通知", "入力"])
-        #expect(SettingsGroups.standard.map(\.rows) == [[.devices, .confirm], [.node, .speed], [.members, .history, .plugins], [.notice], [.voice]])
+        #expect(SettingsGroups.standard.map(\.rows) == [[.devices, .confirm, .recoveryKey], [.node, .speed], [.members, .history, .plugins], [.notice], [.voice]])
         #expect(SettingsGroups.first == .devices)
     }
 
@@ -17,7 +17,7 @@ struct SettingsRowsTests {
     func complete() {
         let placed = SettingsGroups.standard.flatMap(\.rows)
         #expect(Set(placed) == Set(SettingsRow.allCases) && placed.count == SettingsRow.allCases.count)
-        #expect(SettingsRow.allCases.map(Ja.Settings.title(of:)) == ["署名に使うブラウザとアプリ", "決める前の確認", "ホームノード", "ノードの応答速度", "組織のメンバー", "組織の変更履歴", "プラグイン", "通知とウィジェット", "声で入力"])
+        #expect(SettingsRow.allCases.map(Ja.Settings.title(of:)) == ["署名に使うブラウザとアプリ", "決める前の確認", "復旧の鍵", "ホームノード", "ノードの応答速度", "組織のメンバー", "組織の変更履歴", "プラグイン", "通知とウィジェット", "声で入力"])
     }
 
     @Test("a row says at its right end only what the app knows")
@@ -71,7 +71,7 @@ struct SettingsRowsTests {
         #expect(SettingsGroups.offering(speed: store, people: nil, history: nil, plugins: nil).flatMap(\.rows).contains(.speed), "until the node has said no")
         await store.refresh()
         #expect(store.isHidden && !SettingsGroups.offering(speed: store, people: nil, history: nil, plugins: nil).flatMap(\.rows).contains(.speed))
-        #expect(SettingsGroups.offering(isSpeedOffered: true, isPeopleOffered: true, isHistoryOffered: true, isPluginsOffered: true) == SettingsGroups.standard)
+        #expect(SettingsGroups.offering(isSpeedOffered: true, isPeopleOffered: true, isHistoryOffered: true, isPluginsOffered: true, isRecoveryKeyOffered: true) == SettingsGroups.standard)
         #expect(SettingsGroups.offering(isSpeedOffered: false).flatMap(\.rows) == [.devices, .confirm, .node, .notice, .voice])
     }
 

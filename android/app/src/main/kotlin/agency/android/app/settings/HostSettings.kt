@@ -15,6 +15,8 @@ import agency.android.app.settings.devices.hostDevices
 import agency.android.app.settings.members.hostMembers
 import agency.android.app.settings.members.membersSettingsRow
 import agency.android.app.settings.node.nodeSettingsRow
+import agency.android.app.settings.recovery.hostRecoveryKeys
+import agency.android.app.settings.recovery.recoveryKeySettingsRow
 import agency.android.settings.members.MembersState
 import agency.android.app.settings.voice.hostVoiceRow
 import agency.android.settings.SettingsGroup
@@ -30,13 +32,14 @@ internal class SettingsReads(
     val devices: DevicesState? = null, val members: MembersState? = null, val history: HistoryState? = null,
     val destinations: agency.android.settings.HomeReadState<agency.android.client.notices.DestinationList>? = null,
     val plugins: agency.android.settings.plugins.PluginsState? = null, val unitLoader: () -> agency.android.client.organization.Organizations? = { null },
+    val recoveryKeys: agency.android.settings.HomeReadState<List<agency.android.client.organization.recovery.OrgRecoveryKey>>? = null,
 )
 
 /** The settings tab: each group lists the rows the app has built for it. */
 @Composable
 internal fun HostSettings(enabled: Boolean, state: HostState) {
     val words = SettingsWords.forLanguage(LocalConfiguration.current.locales[0].language)
-    val reads = SettingsReads(hostDevices(state), hostMembers(state), hostHistory(state), hostDestinations(state), hostPlugins(state), unitLoader(state))
+    val reads = SettingsReads(hostDevices(state), hostMembers(state), hostHistory(state), hostDestinations(state), hostPlugins(state), unitLoader(state), hostRecoveryKeys(state))
     SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads), words, enabled)
 }
 
@@ -44,7 +47,7 @@ internal fun HostSettings(enabled: Boolean, state: HostState) {
  * The groups in the order the list draws them, and the rows each has: the account's devices, the node's for a member whose node can say its version, the owner's people and history, where notices are sent, the voice row.
  */
 internal fun settingsSections(state: HostState, words: SettingsWords, voice: SettingsRow, reads: SettingsReads): List<SettingsSection> = listOf(
-    SettingsSection(SettingsGroup.SECURITY, listOfNotNull(devicesSettingsRow(reads.devices, words))),
+    SettingsSection(SettingsGroup.SECURITY, listOfNotNull(devicesSettingsRow(reads.devices, words), recoveryKeySettingsRow(reads.recoveryKeys, words))),
     SettingsSection(SettingsGroup.CONNECTIONS, listOfNotNull(nodeSettingsRow(state, words))),
     SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words), historySettingsRow(reads.history, words), pluginsSettingsRow(reads.plugins, reads.unitLoader, words))),
     SettingsSection(SettingsGroup.NOTICES, listOfNotNull(noticesSettingsRow(reads.destinations, words))),

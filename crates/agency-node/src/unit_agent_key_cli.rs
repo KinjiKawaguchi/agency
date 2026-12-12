@@ -1,18 +1,14 @@
 //! `agency unit-key-set --agent`, on the root key's node (agency#2024): delegates a unit to an agent of it, which signs
 //! the changes below the unit with a key it holds where it runs. What the delegation hands over is what its reach and
-//! limits say: with no reach named it is the whole unit (the units below it and its agents), and nothing else is
-//! imposed beyond what only the root signs.
+//! limits say: with no reach named it is the whole unit (the units below it and its agents), with no limit named there
+//! is none, and nothing else is imposed beyond what only the root signs.
 use crate::dept_cli::{id, report};
 use agency_core::unit_delegations::{set_agent_delegation, whole_unit};
 use agency_core::Node;
-use agency_proto::agent_unit_keys::{AgentDelegation, MAX_PER_DAY, MAX_PER_HOUR};
+use agency_proto::agent_unit_keys::AgentDelegation;
 use agency_proto::{Id, PublicKey};
 use anyhow::{anyhow, Result};
 use clap::Args;
-
-/// The versions an hour and a day a delegation allows when the delegator names none.
-const DEFAULT_PER_HOUR: u32 = 6;
-const DEFAULT_PER_DAY: u32 = 50;
 
 /// What `unit-key-set --agent` may name besides the key; each is refused without `--agent`.
 #[derive(Args, Default)]
@@ -35,16 +31,16 @@ pub struct AgentDelegationArgs {
     /// The most, in whole US dollars a week, that the budget of the unit and below may be raised to (default 0: no raise)
     #[arg(long)]
     budget_ceiling_usd: Option<u32>,
-    /// The most versions the key may sign in an hour (1 to 30, default 6)
-    #[arg(long, value_parser = clap::value_parser!(u32).range(1..=i64::from(MAX_PER_HOUR)))]
+    /// The most versions the key may sign in an hour (at least 1; default: no limit)
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
     per_hour: Option<u32>,
-    /// The most versions the key may sign in a day (1 to 200, default 50)
-    #[arg(long, value_parser = clap::value_parser!(u32).range(1..=i64::from(MAX_PER_DAY)))]
+    /// The most versions the key may sign in a day (at least 1 and the hour's limit; default: no limit)
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
     per_day: Option<u32>,
-    /// The most removals one version may make (default 0: none)
+    /// The most removals one version may make before it is held for the owner (default: no limit)
     #[arg(long)]
     removals_per_version: Option<u32>,
-    /// The most removals the key may make in an hour (default 0: none)
+    /// The most removals the key may make in an hour before its versions are held for the owner (default: no limit)
     #[arg(long)]
     removals_per_hour: Option<u32>,
 }
@@ -63,14 +59,14 @@ impl AgentDelegationArgs {
             && self.removals_per_version.is_none()
             && self.removals_per_hour.is_none())
     }
+}
 
-    fn per_hour(&self) -> u32 {
-        self.per_hour.unwrap_or(DEFAULT_PER_HOUR)
-    }
-
-    fn per_day(&self) -> u32 {
-        self.per_day.unwrap_or(DEFAULT_PER_DAY)
-    }
+/// How a limit is said: its number of `what`, or that there is none.
+fn limit_words(limit: Option<u32>, what: &str) -> String {
+    limit.map_or_else(
+        || format!("no limit of {what}"),
+        |one| format!("{one} {what}"),
+    )
 }
 
 fn ids(raw: &[String]) -> Result<Vec<Id>> {
@@ -100,11 +96,11 @@ fn delegation_from(
             .with_under(args.under.as_deref().map(id).transpose()?)
             .with_reach(units, agents, externals)
             .with_ceiling(args.budget_ceiling_usd.unwrap_or_default())
-            .with_limits(
-                args.per_hour(),
-                args.per_day(),
-                args.removals_per_version.unwrap_or_default(),
-                args.removals_per_hour.unwrap_or_default(),
+            .with_optional_limits(
+                args.per_hour,
+                args.per_day,
+                args.removals_per_version,
+                args.removals_per_hour,
             ),
     )
 }
@@ -133,9 +129,9 @@ pub fn unit_key_set_agent(
     let doc = set_agent_delegation(node, org, delegation)?;
     report(
         format!(
-            "{agent} now signs the changes below unit {unit} of org {org} with its own key, within a reach of {units} units, {agents} agents and {externals} external parties, {} versions an hour and {} a day, {}",
-            args.per_hour(),
-            args.per_day(),
+            "{agent} now signs the changes below unit {unit} of org {org} with its own key, within a reach of {units} units, {agents} agents and {externals} external parties, {} and {}, {}",
+            limit_words(args.per_hour, "versions an hour"),
+            limit_words(args.per_day, "versions a day"),
             args.until
                 .as_deref()
                 .map_or_else(|| "with no end".to_owned(), |until| format!("until {until}")),
@@ -224,7 +220,7 @@ mod tests {
     }
 
     #[test]
-    fn with_no_reach_named_the_agent_gets_the_whole_unit_and_the_tightest_useful_limits() {
+    fn with_no_reach_named_the_agent_gets_the_whole_unit_and_no_limits_on_counts() {
         let delegation = build(&["--agent", "scout"]);
         assert_eq!(ids_of(&delegation.units), ["qa"]);
         assert_eq!(ids_of(&delegation.agents), ["scout"]);
@@ -241,7 +237,7 @@ mod tests {
                 delegation.removals_per_hour,
                 delegation.weekly_budget_ceiling_usd
             ),
-            (6, 50, 0, 0, 0)
+            (None, None, None, None, 0)
         );
     }
 
@@ -292,7 +288,7 @@ mod tests {
                 delegation.removals_per_hour,
                 delegation.weekly_budget_ceiling_usd
             ),
-            (2, 9, 3, 4, 100)
+            (Some(2), Some(9), Some(3), Some(4), 100)
         );
     }
 
@@ -335,11 +331,10 @@ mod tests {
     }
 
     #[test]
-    fn the_limits_are_within_what_a_delegation_may_hold() {
+    fn a_limit_that_is_set_lets_a_version_through_and_has_no_upper_bound() {
         assert!(parse(&["--agent", "scout", "--per-hour", "0"]).is_err());
-        assert!(parse(&["--agent", "scout", "--per-hour", "31"]).is_err());
-        assert!(parse(&["--agent", "scout", "--per-hour", "30", "--per-day", "200"]).is_ok());
-        assert!(parse(&["--agent", "scout", "--per-day", "201"]).is_err());
+        assert!(parse(&["--agent", "scout", "--per-day", "0"]).is_err());
+        assert!(parse(&["--agent", "scout", "--per-hour", "31", "--per-day", "5000"]).is_ok());
     }
 
     fn ids_of(list: &[Id]) -> Vec<String> {

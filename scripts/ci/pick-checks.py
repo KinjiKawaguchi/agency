@@ -35,13 +35,14 @@ IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 # test_pick_checks_windows.py, which reads them for this.
 WINDOWS_MARKER = re.compile(r'cfg\(windows\)|target_os\s*=\s*"windows"')
 
-# What the Windows checks of the desktop build or run that the Linux checks do not: the Windows key provider (a crate that is empty on every other system), the sources
+# What the Windows checks of the desktop build or run that the Linux checks do not: the Windows key provider (a crate that is empty on every other system), the key book's file store (its replacement of a file is Windows code), the sources
 # that hold a Windows branch of their own, the installer with its stand-in app and its icon, the Windows-only import check, the lock the Windows build resolves, and the
-# workflows that run them. A pull request that changes one of these runs the Windows checks (`desktop-on-windows`: the desktop's checks on windows-2022 and the installer), and so does
+# workflows that run them. A pull request that changes one of these runs the Windows checks (`desktop-on-windows`: the desktop's checks on windows-2025 and the installer), and so does
 # a merge train whose pull requests changed one (a train picks by the files it changes, as a pull request does). A change to anything else of the desktop waits for Linux only, and the
 # push to main (desktop-windows.yml) runs the Windows checks of it.
 DESKTOP_WINDOWS = (
     'desktop/crates/desktop-cng/**',
+    'desktop/crates/desktop-keybook/**',
     'desktop/crates/desktop-client/src/identity.rs', 'desktop/crates/desktop-client/tests/compatibility.rs', 'desktop/crates/agency-desktop/src/startup_tests.rs',
     'desktop/release/**', 'desktop/packaging/**', 'desktop/ci/check_windows_imports.py',
     'desktop/Cargo.toml', 'desktop/Cargo.lock',
@@ -198,6 +199,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/ci/check-e2e-screenshots.sh', 'scripts/test/test_check_e2e_screenshots.py'), ('e2e', 'repo'), 'a step of the end-to-end runs: the check of the screenshots taken outside the switch'),
     (('scripts/ci/install-playwright.sh', 'scripts/test/install-playwright.sh', 'scripts/ci/run-e2e-leg.sh', 'scripts/test/test_run_e2e_leg.py', 'scripts/test/test_e2e_workflow.py'),
      ('e2e', 'repo'), 'installs the browsers of the end-to-end runs and runs the legs of the browser tests'),
+    (('scripts/systemd-unit.sh', 'scripts/test/systemd-holds-plugins.sh', 'scripts/test/systemd-fakes/**'), ('e2e', 'repo'),
+     'a step of the end-to-end runs: a node in the system unit the script writes, with a plugin that works against it'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.

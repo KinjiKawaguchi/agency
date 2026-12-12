@@ -53,8 +53,8 @@ class ExplanationInteractionTest {
             JsonObject(part.jsonObject + ("recommended" to JsonPrimitive(2))) else part }
         item = item.copy(request = item.request.copy(explanation = JsonObject(item.request.explanation!!.jsonObject + ("parts" to JsonArray(changed)))))
         compose.setContent { InboxTheme { InboxItemScreen(item, ItemDraft(item.key), false, {}, {}, {}, {}, {}) } }
-        compose.onNodeWithTag("option:approve").assertIsNotSelected().assert(hasText(InboxWords.forLanguage("en").text("box.recommended")))
-        compose.onNodeWithTag("option:reject").assertIsNotSelected().assert(!hasText(InboxWords.forLanguage("en").text("box.recommended")))
+        compose.onNodeWithTag("option:approve").assertIsOff().assert(hasText(InboxWords.forLanguage("en").text("box.recommended")))
+        compose.onNodeWithTag("option:reject").assertIsOff().assert(!hasText(InboxWords.forLanguage("en").text("box.recommended")))
         compose.onNodeWithTag("item-scroll").performScrollToNode(hasTestTag("first-explanation"))
         compose.onNodeWithTag("rich-explanation").assert(hasAnyAncestor(hasTestTag("first-explanation")))
         compose.onNodeWithText("61.2%").assertExists()

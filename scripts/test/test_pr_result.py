@@ -47,7 +47,7 @@ WORKFLOW_OF = {
 
 
 # The inputs a job of pr.yml passes to the workflow it calls: the desktop's checks run on the Windows runner.
-PR_INPUTS_OF = {'area-desktop-on-windows': {'os': 'windows-2022'}}
+PR_INPUTS_OF = {'area-desktop-on-windows': {'os': 'windows-2025'}}
 
 
 # The shards of check_tla.py each job of pr.yml that calls the TLA+ workflow runs (agency#3713).

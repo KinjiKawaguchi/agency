@@ -15,7 +15,7 @@ on:
   workflow_call:
     inputs:
       os:
-        description: The runner to check on (ubuntu-latest or windows-2022).
+        description: The runner to check on (ubuntu-latest or windows-2025).
         required: false
         default: ubuntu-latest
         type: string
@@ -48,9 +48,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-2022]
+        os: [ubuntu-latest, windows-2025]
         exclude:
-          - os: ${{ (inputs.os || 'ubuntu-latest') == 'windows-2022' && 'ubuntu-latest' || 'windows-2022' }}
+          - os: ${{ (inputs.os || 'ubuntu-latest') == 'windows-2025' && 'ubuntu-latest' || 'windows-2025' }}
     defaults:
       run:
         working-directory: desktop

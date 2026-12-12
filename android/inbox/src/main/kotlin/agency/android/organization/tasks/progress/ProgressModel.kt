@@ -24,7 +24,27 @@ internal data class ProgressRow(
     val isStalled: Boolean,
     /** The open pull requests of the project and its tasks, each once. */
     val waiting: Int,
+    /** The tasks of the project that are done and all of them, as the tickets give them. */
+    val tasksDone: Int,
+    val tasksTotal: Int,
+    /** The tasks that became done in the 24 hours, as the node gave them; null when its team's progress could not be read. */
+    val doneIn24Hours: Int?,
+    /** The priority the node gave the project (its epic's effective priority), as the tasks list shows it; null when it gave none. */
+    val priority: String?,
 )
+
+/** A project's tasks as the parts of one bar: the ones done before the last 24 hours, the ones done in it, the rest, and the whole. */
+internal data class TaskParts(val before: Int, val day: Int, val rest: Int, val whole: Int)
+
+/**
+ * The two answers are read at different times, so the part in the day is held to the tasks that are done, and the whole to at
+ * least the tasks that are done: neither lets the bar draw more than the tickets say.
+ */
+internal fun taskParts(done: Int, total: Int, inDay: Int): TaskParts {
+    val day = minOf(inDay, done)
+    val whole = maxOf(total, done)
+    return TaskParts(done - day, day, whole - done, whole)
+}
 
 /** What the owner picked on the bars: one window, or the projects that stalled. */
 internal sealed interface Picked {
@@ -38,6 +58,8 @@ internal sealed interface Picked {
  */
 internal fun progressRows(projects: List<ListedProject>, answer: ProjectsProgress): List<ProgressRow> {
     val unread = answer.unavailable.toSet()
+    // A node of an older release gives no count of the tasks done in the day for any project: then no row has one, since a 0 for a project it does not list would be a guess.
+    val isDayCounted = answer.projects.all { it.doneIn24Hours != null }
     val moved = answer.projects.associateBy { TaskKey(it.team, it.project) }
     val generated = Instant.parse(answer.generatedAt).epochSecond
     val rows = projects.map { listed ->
@@ -49,8 +71,11 @@ internal fun progressRows(projects: List<ListedProject>, answer: ProjectsProgres
         // A project the node does not list had no item in any window: its zeros are the node's answer, not a stand-in.
         val counts = if (!isRead) null else found?.counts ?: answer.windowHours.map { 0 }
         val since = found?.let { maxOf(0L, generated - Instant.parse(it.lastAt).epochSecond) }
+        // A project the node does not list had no task become done in the window either: its 0 is the node's answer.
+        val inDay = if (!isRead || !isDayCounted) null else found?.doneIn24Hours ?: 0
         ProgressRow(key, listed.project.item.title, counts, counts?.sum() ?: 0, since,
-            isRead && (since == null || since >= STALLED_HOURS * HOUR_SECONDS), waiting(listed))
+            isRead && (since == null || since >= STALLED_HOURS * HOUR_SECONDS), waiting(listed),
+            listed.project.children.count { it.status == "done" }, listed.project.children.size, inDay, listed.project.item.priority)
     }
     // A stable sort: rows that did not move keep the order of the Projects view.
     return rows.sortedBy { it.sinceSeconds ?: Long.MAX_VALUE }

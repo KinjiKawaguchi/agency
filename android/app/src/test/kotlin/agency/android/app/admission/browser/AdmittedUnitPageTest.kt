@@ -114,9 +114,7 @@ class AdmittedUnitPageTest {
                 override fun chart(org: String) = ChartRead.Unsupported
                 override val unitPage = UnitPageReads(
                     states = object : UnitStates {
-                        override fun people(org: String, team: String, viewer: String?) = unit(org, team).also { assertEquals("alice", viewer) }
-                        override fun waiting(org: String, team: String) = unit(org, team)
-                        override fun agents(org: String, team: String) = unit(org, team)
+                        override fun view(org: String, team: String) = unit(org, team)
                         override fun activity(org: String, team: String, since: String) = unit(org, team)
                     },
                     tasks = UnitTasks { asked(it); reason?.let { TasksRead.Failed(it) } ?: TasksRead.Denied },

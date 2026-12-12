@@ -172,10 +172,10 @@ jobs:
       # one of them is missing (a package sdkmanager installed whole has its source.properties).
       - name: Install the Android compile packages the image lacks
         run: |
-          if [ -f "$ANDROID_HOME/platforms/android-36/source.properties" ] && [ -f "$ANDROID_HOME/build-tools/36.0.0/source.properties" ]; then
-            echo "platforms;android-36 and build-tools;36.0.0 are in the image"
+          if [ -f "$ANDROID_HOME/platforms/android-37.1/source.properties" ] && [ -f "$ANDROID_HOME/build-tools/36.0.0/source.properties" ]; then
+            echo "platforms;android-37.1 and build-tools;36.0.0 are in the image"
           else
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0"
           fi
       # One Gradle call: one start and one configuration, and with --parallel the inbox compiles and runs its tests while the protocol's Rust builds.
       # --continue runs every check even when one fails, so a run names every failure. The release admission check is the one test of the release
@@ -261,10 +261,10 @@ jobs:
       # one of them is missing (a package sdkmanager installed whole has its source.properties).
       - name: Install the Android compile packages the image lacks
         run: |
-          if [ -f "$ANDROID_HOME/platforms/android-36/source.properties" ] && [ -f "$ANDROID_HOME/build-tools/36.0.0/source.properties" ]; then
-            echo "platforms;android-36 and build-tools;36.0.0 are in the image"
+          if [ -f "$ANDROID_HOME/platforms/android-37.1/source.properties" ] && [ -f "$ANDROID_HOME/build-tools/36.0.0/source.properties" ]; then
+            echo "platforms;android-37.1 and build-tools;36.0.0 are in the image"
           else
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0"
           fi
       # The words check needs only Node; it is here, in the shorter of the two jobs, so that compose-inbox does not set Node up.
       - uses: ./.github/actions/setup-web
@@ -336,7 +336,7 @@ jobs:
           test -c /dev/kvm
           sudo chmod 666 /dev/kvm
       - name: Install build packages
-        run: python3 android/tools/sdkmanager_retry.py "platforms;android-36" "build-tools;36.0.0"
+        run: python3 android/tools/sdkmanager_retry.py "platforms;android-37.1" "build-tools;36.0.0"
       - name: Check the emulator script
         run: shellcheck android/inbox/tools/mock-emulator.sh
       # The emulator and its system image are not needed to build the tests: they install and the emulator boots beside the build, and

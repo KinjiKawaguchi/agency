@@ -3,7 +3,8 @@ import type { Id } from "./Id.js";
 import type { Timestamp } from "./Timestamp.js";
 
 /**
- * One project that moved: how many progress items fell in each window, and when the last one did.
+ * One project that moved: how many progress items fell in each window, when the last one did, and how many of its
+ * tasks became done.
  */
 export type ProjectProgress = { team: Id, 
 /**
@@ -17,4 +18,10 @@ counts: Array<number>,
 /**
  * When its last progress item happened.
  */
-lastAt: Timestamp, };
+lastAt: Timestamp, 
+/**
+ * How many tasks of the project became done in the 24 hours and are done at `generatedAt`: a task counts once,
+ * and not when it was moved on from done again. It is not the project's done tasks in all (the org's tickets
+ * have those), and a reader that joins the two takes the smaller of the two as the part done in the 24 hours.
+ */
+doneIn24Hours: number, };

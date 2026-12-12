@@ -183,7 +183,7 @@ and **Sub-task**. It checks the fixed inbox wording and the app's string and plu
 resources. Authored request text and wire names such as `tickets`, `epic` and
 `WorkItem` are preserved; the shared explanation sample is request content.
 
-All modules are included with JDK 17 and SDK 36:
+All modules are included with JDK 17 and SDK 37.1:
 
 ```sh
 android/gradlew -p android :inbox:testDebugUnitTest

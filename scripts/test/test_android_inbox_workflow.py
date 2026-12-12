@@ -161,7 +161,7 @@ class TwoJobs(unittest.TestCase):
 class TheCompilePackages(unittest.TestCase):
     """The runner image has the compile packages: sdkmanager, which takes ten seconds to find nothing to do, runs only when one is missing."""
 
-    PACKAGES = ('platforms/android-36', 'build-tools/36.0.0')
+    PACKAGES = ('platforms/android-37.1', 'build-tools/36.0.0')
 
     def run_install(self, name: str, present: tuple[str, ...]) -> list[str]:
         step = next(step for step in jobs()[name]['steps'] if step.get('name') == 'Install the Android compile packages the image lacks')
@@ -186,7 +186,7 @@ class TheCompilePackages(unittest.TestCase):
         for name in JOBS:
             for present in ((), self.PACKAGES[:1], self.PACKAGES[1:]):
                 with self.subTest(name, present=present):
-                    self.assertEqual(self.run_install(name, present), ['platforms;android-36 build-tools;36.0.0'])
+                    self.assertEqual(self.run_install(name, present), ['platforms;android-37.1 build-tools;36.0.0'])
 
 
 class TheLibraryForThisMachine(unittest.TestCase):

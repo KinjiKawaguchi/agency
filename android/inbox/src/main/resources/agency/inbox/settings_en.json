@@ -89,5 +89,17 @@
   "members.held": "Waiting for the root key",
   "members.heldLead": "These changes reached this node and wait for its owner to sign them:",
   "members.noneHeld": "Nothing waits for the root key.",
-  "members.heldAt": "{what}, received {when}"
+  "members.heldAt": "{what}, received {when}",
+  "rows.recoveryKey": "Recovery key",
+  "about.recoveryKey": "Whether the org has the key that takes it back if its root key is lost.",
+  "values.keyMade": "Made",
+  "values.keyNotMade": "Not made yet",
+  "values.keyNotKnown": "Not known",
+  "recoveryKey.made": "{org} has a recovery key.",
+  "recoveryKey.madeOn": "{org} has a recovery key. Made on {date}.",
+  "recoveryKey.notMade": "{org} has no recovery key yet.",
+  "recoveryKey.notKnown": "This node did not say whether {org} has a recovery key.",
+  "recoveryKey.toMake": "To make it, run this on the root key’s node:",
+  "recoveryKey.toReplace": "To replace it, run this on the root key’s node:",
+  "recoveryKey.words": "The 24 recovery words appear only on the screen where the command runs. They are never shown here."
 }

@@ -47,14 +47,7 @@
   },
   "packageRules": [
     {
-    "description": "Compose BOM 2026.12.00 requires Android Gradle Plugin 9.1.0 and compile SDK 37.1; see agency#2541 for the coordinated Android toolchain migration before enabling this update.",
-      "matchPackageNames": [
-        "androidx.compose:compose-bom"
-      ],
-      "enabled": false
-    },
-    {
-      "description": "AndroidX Lifecycle 2.11 requires Android Gradle Plugin 9.1.0 and compile SDK 37 (the build fails at checkDebugAarMetadata); see agency#2680 (and agency#2541 for the Compose BOM) for the coordinated Android toolchain migration before enabling its minor and major updates. Patch updates of the version in use still come.",
+      "description": "AndroidX Lifecycle 2.11 requires Android Gradle Plugin 9.1.0 and compile SDK 37 (the build fails at checkDebugAarMetadata); see agency#2680 for the coordinated Android toolchain migration before enabling its minor and major updates. Patch updates of the version in use still come.",
       "matchPackageNames": [
         "androidx.lifecycle:**"
       ],
@@ -289,7 +282,7 @@
       "allowedVersions": "/^22\\.04$/"
     },
     {
-      "description": "The desktop app keeps libc below 0.2.190 (the `=0.2.183` pin in desktop/crates/inbox-prototype/Cargo.toml): GPUI, at the zed revision the desktop builds, brings async-tar 0.5, whose xattr 0.2 uses the Linux ENOATTR alias that libc 0.2.190 removed, so a newer libc does not build. It ends when GPUI moves to zed a1230fc5847e or later (async-tar 0.6, xattr 1.6), agency#2561: then the pin and this rule go together (scripts/test/test_desktop_libc_hold.py fails until they do).",
+      "description": "The desktop app keeps libc below 0.2.190 (the `=0.2.183` pin in desktop/crates/agency-desktop/Cargo.toml): GPUI, at the zed revision the desktop builds, brings async-tar 0.5, whose xattr 0.2 uses the Linux ENOATTR alias that libc 0.2.190 removed, so a newer libc does not build. It ends when GPUI moves to zed a1230fc5847e or later (async-tar 0.6, xattr 1.6), agency#2561: then the pin and this rule go together (scripts/test/test_desktop_libc_hold.py fails until they do).",
       "matchManagers": [
         "cargo"
       ],

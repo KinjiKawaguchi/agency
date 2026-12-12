@@ -182,7 +182,7 @@ button {
 }
 
 /* Initial-script panes use CSS aliases to avoid adding code to that script. */
-:is(.pane-scroll, .tray, .desk-pile, .inbox-item, .inbox-act, .inbox-others, .inbox-cmd, .inbox-sheet, .inbox-exp-scroll, .md pre, .md-table) {
+:is(.pane-scroll, .desk-pile, .inbox-item, .inbox-act, .inbox-others, .inbox-cmd, .inbox-sheet, .inbox-exp-scroll, .md pre, .md-table) {
   --scroll-thumb: transparent;
   scrollbar-gutter: stable;
 }

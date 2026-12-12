@@ -38,6 +38,21 @@ pub async fn delegated_pair(
     per_version: u32,
     removals_per_hour: u32,
 ) -> (Running, Running) {
+    delegated_pair_limited(|delegation| {
+        delegation.with_limits(per_hour, 50, per_version, removals_per_hour)
+    })
+    .await
+}
+
+/// alice's org delegated as `delegated` does, with no limit on counts at all (agency#4216).
+pub async fn delegated_without_limits() -> Running {
+    delegated_pair_limited(|delegation| delegation).await.0
+}
+
+/// As `delegated_pair`, with the limits `limited` gives the delegation.
+async fn delegated_pair_limited(
+    limited: impl FnOnce(AgentDelegation) -> AgentDelegation,
+) -> (Running, Running) {
     let (alice, _) = super::alice().await;
     let bob = joined_bob(&alice).await;
     put_org_in_units(
@@ -52,10 +67,11 @@ pub async fn delegated_pair(
     );
     agency_core::unit_delegations::set_sequencer_key(&alice.node, &acme()).unwrap();
     let until = clock::format(alice.node.now() + Duration::days(30));
-    let delegation = AgentDelegation::new(id("dev"), id("scout"), agent_key().public())
-        .with_until(Some(until))
-        .with_reach(vec![], vec![id("scout")], vec![])
-        .with_limits(per_hour, 50, per_version, removals_per_hour);
+    let delegation = limited(
+        AgentDelegation::new(id("dev"), id("scout"), agent_key().public())
+            .with_until(Some(until))
+            .with_reach(vec![], vec![id("scout")], vec![]),
+    );
     unit_delegations::set_agent_delegation(&alice.node, &acme(), delegation).unwrap();
     take_from(&alice, &bob).await;
     (alice, bob)

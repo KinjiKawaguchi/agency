@@ -112,7 +112,7 @@ struct ParticipantRowView: View {
             }
             Spacer(minLength: 0)
             if let talk, let onTalk {
-                IconButton(name: .chat) { onTalk(talk) }.accessibilityLabel(Ja.Talk.talkToAgent(row.person.label))
+                TalkToButton(agentLabel: row.person.label) { onTalk(talk) }
             }
         }
         .padding(.vertical, 4)

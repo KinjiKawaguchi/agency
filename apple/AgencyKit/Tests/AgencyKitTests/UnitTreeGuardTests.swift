@@ -186,7 +186,7 @@ struct UnitTreeGuardTests {
         ("UnitParticipantsView.swift", "if waitingOnYou > 0 { Button(Ja.UnitParticipants.waitingOnYou(waitingOnYou)) { onOpenTeamDesk(TeamScope(org: place.org, team: place.team)) }", "the ones who wait for the viewer open the requests of their team"),
         ("UnitTreeRows.swift", "if let state = member.state { MarkedIcon(name: name, state: state.mark)", "a dot is drawn only for a state the teams gave"),
         ("UnitTreeRows.swift", "} else if isReadingStates {", "a state that is not there yet is a placeholder only while the teams are read"),
-        ("UnitTreeRows.swift", "if let agent = member.talk { IconButton(name: .chat)", "the talk bubble is only for an agent the node lists a conversation for"),
+        ("UnitTreeRows.swift", "if let agent = member.talk { TalkToButton(agentLabel: member.member.label) { onTalk(agent) } }", "the talk bubble is only for an agent the node lists a conversation for, and it opens that agent's conversation"),
         ("UnitTreeRows.swift", "if depth >= UnitLayout.saysLevelFrom {", "a deep row says its level, since the steps no longer do"),
         ("UnitTreeRows.swift", "case .unknown: Color.clear.frame(width: 20, height: 20)", "a member of a kind this app does not know is not taken for a person"),
     ]

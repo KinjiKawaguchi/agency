@@ -8,13 +8,13 @@ export interface DeskKeyActions {
   onSend: () => void
 }
 
-/** True while focus is in a control that takes typed text. A focused radio does not count. */
+/** True while focus is in a control that takes typed text. A focused checkbox (an option of the box to decide) does not count. */
 function isTextField(target: EventTarget | null): boolean {
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true
-  return target instanceof HTMLInputElement && target.type !== 'radio'
+  return target instanceof HTMLInputElement && target.type !== 'checkbox'
 }
 
-/** j and k move through the pile, 1-9 pick an option, Cmd/Ctrl+Enter sends. */
+/** j and k move through the pile, 1-9 pick an option (or take the choice back, when it is the chosen one), Cmd/Ctrl+Enter sends. */
 export function useDeskKeys(actions: DeskKeyActions): void {
   const latest = useRef(actions)
   useEffect(() => {

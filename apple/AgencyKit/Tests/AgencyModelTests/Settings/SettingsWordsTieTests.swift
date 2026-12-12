@@ -12,10 +12,14 @@ struct SettingsWordsTieTests {
             ("title", [], W.title),
             ("groups.security", [], W.security), ("groups.connections", [], W.connections), ("groups.notices", [], W.notifications), ("groups.look", [], W.display), ("groups.input", [], W.input),
             ("rows.browsers", [], W.title(of: .devices)), ("rows.confirm", [], W.title(of: .confirm)), ("rows.node", [], W.title(of: .node)),
-            ("rows.speed", [], W.title(of: .speed)), ("rows.notices", [], W.title(of: .notice)), ("rows.voice", [], W.title(of: .voice)),
+            ("rows.speed", [], W.title(of: .speed)), ("rows.recoveryKey", [], W.title(of: .recoveryKey)), ("rows.notices", [], W.title(of: .notice)), ("rows.voice", [], W.title(of: .voice)),
             ("about.browsers", [], W.lead(of: .devices)), ("about.confirm", [], W.lead(of: .confirm)), ("about.node", [], W.lead(of: .node)),
-            ("about.speed", [], W.lead(of: .speed)), ("about.notices", [], W.lead(of: .notice)), ("about.voice", [], W.lead(of: .voice)),
+            ("about.speed", [], W.lead(of: .speed)), ("about.recoveryKey", [], W.lead(of: .recoveryKey)), ("about.notices", [], W.lead(of: .notice)), ("about.voice", [], W.lead(of: .voice)),
             ("values.count", ["3"], W.devicesCount(3)), ("values.on", [], W.on), ("values.off", [], W.off), ("values.unreadable", [], W.unreadable), ("values.notMeasured", [], W.notMeasured), ("values.unavailable", [], W.unavailable),
+            ("values.keyMade", [], W.RecoveryKey.value(.made)), ("values.keyNotMade", [], W.RecoveryKey.value(.notMade)), ("values.keyNotKnown", [], W.RecoveryKey.value(.notKnown)),
+            ("recoveryKey.made", ["acme"], W.RecoveryKey.made("acme")), ("recoveryKey.madeOn", ["acme", "2026年12月3日"], W.RecoveryKey.madeOn("acme", "2026年12月3日")),
+            ("recoveryKey.notMade", ["acme"], W.RecoveryKey.notMade("acme")), ("recoveryKey.notKnown", ["acme"], W.RecoveryKey.notKnown("acme")),
+            ("recoveryKey.toMake", [], W.RecoveryKey.toMake), ("recoveryKey.toReplace", [], W.RecoveryKey.toReplace), ("recoveryKey.words", [], W.RecoveryKey.words),
             ("voice.use", [], W.Voice.use), ("voice.language", [], W.Voice.language), ("voice.agree", [], W.Voice.agree), ("voice.agreed", [], W.Voice.agreed),
         ]
     }

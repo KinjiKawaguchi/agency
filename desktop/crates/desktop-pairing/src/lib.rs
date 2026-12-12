@@ -1,12 +1,17 @@
 //! The home node as pairing sees it (`DeviceNode` of `desktop-decide`), over the Client API: `POST /api/devices/requests`
 //! and `GET /api/devices` through the signed-in client. Only keys and one device id leave the node's answers, so a field
 //! a newer node adds changes nothing, and a value that cannot be read is a failure, never a stand-in.
+mod screen;
+
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
 use desktop_client::devices::{DeviceListing, RequestAnswer, RequestKept};
-use desktop_client::signin::KeptFor;
+use desktop_client::signin::{KeptFor, TokenKey};
 use desktop_client::{Error, ReadClient, ReadTransport, WriteTransport};
 use desktop_decide::{AskedFor, DeviceNode, KeyScope, ListedOrg, Listing, NodeFailure};
+
+pub use desktop_decide::{Approval, ApprovalOrg};
+pub use screen::{Failure, MOST_NAME_CHARACTERS, NameProblem, Screen, name_problem};
 
 /// A signed-in client of one home node and account. The pair is the one the client's token was kept for (`KeptFor`),
 /// and no caller gives it: a scope that is not the token's would let a request go out under a pair the key is not for.
@@ -23,6 +28,22 @@ impl<T: ReadTransport + KeptFor> HttpDeviceNode<T> {
         let scope =
             KeyScope::of_sign_in(kept.origin(), kept.account()).map_err(|_| NodeFailure::Other)?;
         Ok(Self { client, scope })
+    }
+}
+
+impl<T> HttpDeviceNode<T> {
+    /// The client the node asked with, to give back what the same sign-in posts once the app is added: the node is
+    /// consumed, so no node keeps a client that something else posts through.
+    pub fn into_client(self) -> ReadClient<T> {
+        self.client
+    }
+}
+
+/// The pair of the node is the one its client's token was kept for, from the transport it was built with: no
+/// constructor takes an origin or an account as text, so this says no pair that the token was not kept for.
+impl<T: ReadTransport + KeptFor> KeptFor for HttpDeviceNode<T> {
+    fn kept_for(&self) -> &TokenKey {
+        self.client.transport().kept_for()
     }
 }
 
@@ -69,7 +90,7 @@ fn asked_for(answer: RequestAnswer) -> Result<AskedFor, NodeFailure> {
     }
 }
 
-/// The keys each org lists. A key this app cannot read (one of a kind a newer node has) is left out, as it can never be
+/// The keys and the labels each org lists, and the command the node gave for approving on its machine. A key this app cannot read (one of a kind a newer node has) is left out, as it can never be
 /// the app's own; an org the node names with something that is no identifier makes the list unreadable.
 fn listing_of(listing: DeviceListing) -> Result<Listing, NodeFailure> {
     let orgs = listing
@@ -83,8 +104,20 @@ fn listing_of(listing: DeviceListing) -> Result<Listing, NodeFailure> {
                     .into_iter()
                     .filter_map(|key| PublicKey::try_from(key).ok())
                     .collect(),
+                labels: org.labels,
             })
         })
         .collect::<Result<Vec<_>, NodeFailure>>()?;
-    Ok(Listing { orgs })
+    // A key this app cannot read cannot be its own, so a request that holds one is left out, as a listed device is.
+    let requests = listing.requests.map(|asked| {
+        asked
+            .into_iter()
+            .filter_map(|request| PublicKey::try_from(request).ok())
+            .collect()
+    });
+    Ok(Listing {
+        orgs,
+        node_command: listing.node_command,
+        requests,
+    })
 }

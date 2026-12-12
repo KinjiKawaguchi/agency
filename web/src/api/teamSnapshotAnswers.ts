@@ -71,6 +71,9 @@ const workItem = obj<Of<TeamView['work']>>({
   eta: maybe(obj({ p50: text, p80: text, basis: text, isOverBudget: flag })),
   workType: maybe(word()),
   doneAt: maybe(text),
+  parents: maybe(list(obj({ ref: text, title: text }))),
+  priority: maybe(word()),
+  effectivePriority: maybe(word()),
 })
 
 const epic = obj<Of<TeamView['epics']>>({

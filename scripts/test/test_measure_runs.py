@@ -59,7 +59,7 @@ def fake() -> FakeGh:
     ]}
     answers[jobs_path(TRAIN)] = {'jobs': [
         job('changes', '2026-12-05T10:30:05Z', '2026-12-05T10:30:10Z', '2026-12-05T10:30:40Z', ('freccia-small',)),
-        job('area-desktop-prototype / inbox (windows-2022)', '2026-12-05T10:30:45Z', '2026-12-05T10:30:50Z', '2026-12-05T10:40:50Z'),
+        job('area-desktop-prototype / inbox (windows-2025)', '2026-12-05T10:30:45Z', '2026-12-05T10:30:50Z', '2026-12-05T10:40:50Z'),
         job('pr-result', '2026-12-05T10:41:00Z', '2026-12-05T10:41:00Z', '2026-12-05T10:41:30Z'),
     ]}
     answers[jobs_path(NO_RESULT)] = {'jobs': [job('changes', '2026-12-05T11:00:05Z', '2026-12-05T11:00:10Z', '2026-12-05T11:00:40Z')]}
@@ -80,7 +80,7 @@ class TheKindOfARun(unittest.TestCase):
     def test_a_judged_job_is_changes_or_a_job_of_a_judged_area_and_not_one_that_only_reports(self) -> None:
         self.assertTrue(mr.is_judged('changes'))
         self.assertTrue(mr.is_judged('area-rust / test'))
-        self.assertTrue(mr.is_judged('area-desktop-prototype / inbox (windows-2022)'))
+        self.assertTrue(mr.is_judged('area-desktop-prototype / inbox (windows-2025)'))
         for name in ('pr-result', 'area-mutation-rust / mutation-rust / plan', 'area-macos / test', 'rust / test'):
             with self.subTest(name):
                 self.assertFalse(mr.is_judged(name))
@@ -181,7 +181,7 @@ class TheReport(unittest.TestCase):
         self.assertIn('**train runs** (1 measured)', text)
         self.assertIn('| start of the run to `pr-result` (minutes) | 12.0 | 12.0 |', text)
         self.assertIn('| start of the run to `pr-result` (minutes) | 11.5 | 11.5 |', text)
-        self.assertIn('| `area-desktop-prototype / inbox (windows-2022)` | 10.0 | 0.1 | 1 | hosted |', text)
+        self.assertIn('| `area-desktop-prototype / inbox (windows-2025)` | 10.0 | 0.1 | 1 | hosted |', text)
         self.assertIn('1 runs had no finished `pr-result`', text)
         self.assertNotIn('mutation', text)
 

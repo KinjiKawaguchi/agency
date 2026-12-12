@@ -290,6 +290,9 @@ cases = [
     ("device-request-route", "transport.rs", 'Self::DeviceRequest => Ok("/api/devices/requests".into()),', 'Self::DeviceRequest => Ok("/api/devices".into()),', "the_routes_are_the_nodes"),
     ("devices-key-string", "devices.rs", "device.public_key?.as_str().map(str::to_owned)", "Some(device.public_key?.to_string())", "a_device_with_more_fields_is_read_and_one_with_no_key_is_left_out"),
     ("devices-by-org", "devices.rs", "org: org.org,", 'org: String::new(),', "the_devices_are_read_by_org_as_the_keys_the_node_lists"),
+    ("devices-label-trim", "devices.rs", "let text = label.as_str()?.trim();", "let text = label.as_str()?;", "a_label_is_read_as_a_person_may_read_it_and_only_for_a_device_with_a_key"),
+    ("devices-command-trim", "devices.rs", "command.as_str().map(str::trim).map(str::to_owned)", "command.as_str().map(str::to_owned)", "the_nodes_command_is_read_only_when_it_gives_one_and_as_a_person_may_read_it"),
+    ("devices-command-empty", "devices.rs", ".filter(|command| !command.is_empty())", ".filter(|_command| true)", "the_nodes_command_is_read_only_when_it_gives_one_and_as_a_person_may_read_it"),
     ("request-kept-status", "devices.rs", "200 => match serde_json::from_slice::<WireKept>(body) {", "200..=299 => match serde_json::from_slice::<WireKept>(body) {", "a_success_that_does_not_say_what_it_kept_leaves_it_unsaid"),
     ("request-signed-out", "devices.rs", "401 => RequestAnswer::SignInGone,", "401 => RequestAnswer::Refused(None),", "each_status_of_a_request_has_one_meaning"),
     ("request-revoked", "devices.rs", 'if code(body).as_deref() == Some("deviceKeyRevoked") =>', "if true =>", "each_status_of_a_request_has_one_meaning"),
@@ -298,7 +301,7 @@ cases = [
     ("request-transport", "lib.rs", "Err(Error::Transport) => Ok(RequestAnswer::NotAnswering),", "Err(Error::Transport) => Err(Error::Transport),", "a_transport_that_fails_is_an_answer_that_did_not_come_and_a_redirect_the_sign_in_gone"),
     ("request-redirect", "lib.rs", "Err(Error::Redirect) => Ok(RequestAnswer::SignInGone),", "Err(Error::Redirect) => Err(Error::Redirect),", "a_transport_that_fails_is_an_answer_that_did_not_come_and_a_redirect_the_sign_in_gone"),
     ("kept-for", "signin/bound.rs", "    fn kept_for(&self) -> &TokenKey {\n        &self.key\n    }", "    fn kept_for(&self) -> &TokenKey {\n        static OTHER: std::sync::OnceLock<TokenKey> = std::sync::OnceLock::new();\n        OTHER.get_or_init(|| TokenKey::new(&NodeOrigin::new(\"https://other.example\").unwrap(), \"mallory\").unwrap())\n    }", "a_stored_transport_says_whom_its_token_was_kept_for"),
-    ("devices-read", "lib.rs", "DeviceListing::read(self.answer(&ReadRoute::Devices)?)", "Ok(DeviceListing { orgs: Vec::new() })", "the_devices_are_read_by_org_as_the_keys_the_node_lists"),
+    ("devices-read", "lib.rs", "DeviceListing::read(self.answer(&ReadRoute::Devices)?)", "Ok(DeviceListing { orgs: Vec::new(), node_command: None, requests: None })", "the_devices_are_read_by_org_as_the_keys_the_node_lists"),
 ]
 
 

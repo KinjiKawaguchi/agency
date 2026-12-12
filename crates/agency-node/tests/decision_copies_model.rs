@@ -24,7 +24,7 @@ use agency_proto::runtime::RuntimeError;
 use agency_proto::RuntimeDecision;
 use agency_proto::{AccountKey, Envelope, EnvelopeId, Kind, Payload, Signed};
 use async_trait::async_trait;
-use common::{alice_on, device, id, memory_runtime, node, Running};
+use common::{alice_on, id, memory_runtime, node, Running};
 use proptest::prelude::*;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -138,7 +138,7 @@ async fn node_with(
     runtime: Arc<Scripted>,
 ) -> (Running, AccountKey) {
     let alice = alice_on(node("alice", runtime).await, runtime_state);
-    let key = device(&alice).await;
+    let key = common::hardware_device(&alice).await;
     (alice, key)
 }
 

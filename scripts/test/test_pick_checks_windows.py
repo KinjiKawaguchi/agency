@@ -152,7 +152,7 @@ class TheEntryRunsWhatTheMainRunRuns(unittest.TestCase):
         app, installer = self.PR['area-desktop-on-windows'], self.PR['area-desktop-on-windows-installer']
         self.assertEqual(app['if'], f"needs.changes.outputs.{AREA} == 'true'")
         self.assertEqual(installer['if'], app['if'])
-        self.assertEqual((app['uses'], app['with']), ('./.github/workflows/desktop-prototype.yml', {'os': 'windows-2022'}))
+        self.assertEqual((app['uses'], app['with']), ('./.github/workflows/desktop-prototype.yml', {'os': 'windows-2025'}))
         self.assertEqual(installer['uses'], './.github/workflows/desktop-windows-installer.yml')
 
     def test_they_are_the_same_calls_as_the_run_after_a_push_to_main(self) -> None:

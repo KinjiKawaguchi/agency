@@ -18,7 +18,7 @@
 //! What is assumed and not proved here: that the caller's address is the one the server gives (the peer's, or the
 //! tunnel's `CF-Connecting-IP` for a peer on the node's machine, `agent_calls.rs`); Ed25519 itself (`verify_strict` and the base64 decoding are the production
 //! ones, run, not modelled), the node's clock (a test clock), a restart (`agent_key_calls.rs` covers the start bound),
-//! the rate and a full record (`calls.rs` and `admission.rs` cover them), and concurrent calls (the record is taken
+//! the rate and a key's share of the record (`calls.rs` and `admission.rs` cover them), and concurrent calls (the record is taken
 //! under one lock). The inputs are drawn from a fixed seed, so a run is the same on every machine; the bounds of the
 //! window are always among the times drawn.
 mod common;

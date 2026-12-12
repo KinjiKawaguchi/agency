@@ -43,7 +43,7 @@ class LayoutInteractionTest {
         compose.runOnIdle { width = 720.dp }
         compose.onNodeWithTag("inbox-list-pane").assertWidthIsEqualTo(340.dp)
         compose.onNodeWithText("‹  Inbox").assertDoesNotExist()
-        compose.onNodeWithTag("option:go").assertIsSelected()
+        compose.onNodeWithTag("option:go").assertIsOn()
         compose.runOnIdle { width = 1400.dp }
         compose.onNodeWithTag("inbox-list-pane").assertWidthIsEqualTo(360.dp)
         compose.onNodeWithTag("decision-column").assertWidthIsEqualTo(390.dp)
@@ -56,7 +56,7 @@ class LayoutInteractionTest {
         compose.runOnIdle { width = 719.dp }
         compose.onNodeWithTag("inbox-list-pane").assertDoesNotExist()
         compose.onNodeWithTag("item-scroll").performScrollToIndex(0)
-        compose.onNodeWithTag("option:go").assertIsSelected()
+        compose.onNodeWithTag("option:go").assertIsOn()
         compose.onNodeWithText("‹  Inbox").performClick()
         compose.onNodeWithTag("inbox-item-pane").assertDoesNotExist()
         compose.onNodeWithText("Make a key?").assertIsDisplayed()
