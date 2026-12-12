@@ -169,8 +169,11 @@ jobs:
           retention-days: ${{ inputs.tag == '' && 1 || 30 }}
 
   # The macOS build, on a hosted Apple silicon runner: the web client, the node from the lockfile, the start-up check, and the tarball with
-  # its checksum file. It is listed in SHA256SUMS and signed with the Linux builds (attach), and no file is made on a person's machine.
+  # its checksum file. It is listed in SHA256SUMS and signed with the Linux builds (attach), and no file is made on a person's machine. This job
+  # is for a build that is not of a release (a pull request, a run by hand with no tag), which signs nothing with Apple's certificate and needs no
+  # secret: the build of a release is `macos-signed`, the same steps with the signing and the notarization added.
   macos:
+    if: inputs.tag == ''
     needs: resolve
     runs-on: macos-26
     timeout-minutes: 45
@@ -206,6 +209,55 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ inputs.tag == '' && 1 || 30 }}
 
+  # The macOS build of a release: the steps of `macos`, with the node signed with the team's Developer ID certificate and notarized by Apple
+  # (docs/releasing.md, "Signing and notarizing the macOS build") before it is packed. It runs in the environment `macos-signing`, which only main
+  # and the tags `v*` may use and whose every use the owner reviews by hand on GitHub's web screen, since the certificate and the notary key are its
+  # secrets and nothing else has them. Until the owner has made them, notarize-macos.sh leaves the binary unsigned and says so, and the release
+  # goes out as before. Keep the two jobs' build steps the same: scripts/ci/check-release-workflow.sh requires each of them in both.
+  macos-signed:
+    if: inputs.tag != ''
+    needs: resolve
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment: macos-signing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - name: Check that this is an Apple silicon runner
+        run: '[ "$(uname -s)-$(uname -m)" = Darwin-arm64 ]'
+      - uses: ./.github/actions/setup-web
+      # The node embeds the web client, so it is built first.
+      - name: Build the web client
+        working-directory: web
+        run: npm run build
+      - uses: ./.github/actions/setup-rust
+      - name: Build the node
+        run: cargo build --release --locked -p agency-node
+      - name: Check that the build runs and serves the web client
+        run: scripts/release/smoke-test.sh target/release/agency
+      - name: Sign the node and have Apple notarize it
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: scripts/release/notarize-macos.sh target/release/agency
+      # The signed binary is the one that is packed, so it is started once more: the hardened runtime must not stop it.
+      - name: Check that the signed build runs and serves the web client
+        run: scripts/release/smoke-test.sh target/release/agency
+      - name: Package
+        id: package
+        run: scripts/release/package.sh target/release/agency macos arm64 dist --release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.tag == '' && format('pr-unverified-{0}', steps.package.outputs.name) || steps.package.outputs.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.tag == '' && 1 || 30 }}
+
   # The lists of what the node is made of, made by release-sbom.yml (which a pull request that changes a lock file runs
   # by itself, without the builds above).
   sbom:
@@ -219,7 +271,7 @@ jobs:
   # signed with this workflow's identity (Sigstore keyless signing: no key is kept anywhere).
   attach:
     if: inputs.tag != ''
-    needs: [resolve, linux, macos, sbom]
+    needs: [resolve, linux, macos-signed, sbom]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:

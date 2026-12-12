@@ -1,0 +1,18 @@
+#!/bin/bash
+# Stand-in for security: records each subcommand (not its arguments, which may hold a password), answers `list-keychains` with a search list and
+# `find-identity` with the identities in $FAKE_IDENTITIES, and fails a subcommand named in FAKE_SECURITY_FAIL.
+echo "$1" >> "$FAKE_STATE/security"
+[ "${FAKE_SECURITY_FAIL:-}" != "$1" ] || { echo "security: $1 failed" >&2; exit 1; }
+case "$1" in
+  list-keychains)
+    if [ "$*" = "list-keychains -d user" ]; then
+      printf '    "%s"\n' /Users/runner/Library/Keychains/login.keychain-db
+    else
+      echo "$*" >> "$FAKE_STATE/search-list"
+    fi ;;
+  find-identity)
+    [ ! -f "${FAKE_IDENTITIES:-}" ] || cat "$FAKE_IDENTITIES"
+    echo "     $(wc -l < "${FAKE_IDENTITIES:-/dev/null}" | tr -d ' ') valid identities found" ;;
+  delete-keychain) echo "$2" >> "$FAKE_STATE/deleted" ;;
+esac
+exit 0

@@ -19,11 +19,14 @@
 #   AGENCY_CODESIGN_KEYCHAIN    the keychain to search and to sign from (default: the user's search list)
 #   AGENCY_CODESIGN_IDENTIFIER  the identifier of the signature (default org.example.agency.node); keep it the same
 #                               across builds, since the keychain's trust is for it
+#   AGENCY_CODESIGN_TIMESTAMP   `apple` asks Apple's timestamp service for a secure timestamp, which notarization requires and which
+#                               needs the network; `none` (the default) signs without one, so that a build on a machine with no
+#                               network, or a test, still signs
 #   AGENCY_CODESIGN_TIMEOUT     seconds codesign has before it is stopped (default 120): a key that asks the keychain
 #                               for permission waits for a person, and a script that waits for one never ends
 #
 # The identity is named only by its kind in what this prints, and a certificate or key is never exported or printed.
-# Notarization is not part of it.
+# Notarization is not part of it: scripts/release/notarize-macos.sh signs with this script, with a secure timestamp, and submits the result.
 set -euo pipefail
 
 usage() {
@@ -37,7 +40,13 @@ binary="$1"
 identifier="${AGENCY_CODESIGN_IDENTIFIER:-org.example.agency.node}"
 timeout="${AGENCY_CODESIGN_TIMEOUT:-120}"
 keychain="${AGENCY_CODESIGN_KEYCHAIN:-}"
+timestamp="${AGENCY_CODESIGN_TIMESTAMP:-none}"
 case "$timeout" in '' | *[!0-9]*) echo "sign: AGENCY_CODESIGN_TIMEOUT is a whole number of seconds" >&2; exit 2 ;; esac
+case "$timestamp" in
+  apple) timestamp_flag=--timestamp ;;
+  none) timestamp_flag=--timestamp=none ;;
+  *) echo "sign: AGENCY_CODESIGN_TIMESTAMP is apple or none" >&2; exit 2 ;;
+esac
 
 say() { echo "sign: $*"; }
 unsigned() { say "$1 The binary is not signed, so the keychain will ask again whether it may read the root key after each update."; exit 0; }
@@ -69,7 +78,7 @@ else
   [ -n "$identity" ] || unsigned "There is no \"Developer ID Application\" or \"Apple Development\" identity in the keychain."
 fi
 
-args=(--force --sign "$identity" --identifier "$identifier" --options runtime --timestamp=none)
+args=(--force --sign "$identity" --identifier "$identifier" --options runtime "$timestamp_flag")
 [ -z "$keychain" ] || args+=(--keychain "$keychain")
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT

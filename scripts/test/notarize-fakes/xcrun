@@ -1,0 +1,15 @@
+#!/bin/bash
+# Stand-in for xcrun notarytool: `submit` records what it was given and answers as FAKE_NOTARY says (accepted, invalid, or fail: no answer at all),
+# and `log` prints a line of Apple's log.
+[ "$1" = notarytool ] || exit 1
+echo "$2 $*" >> "$FAKE_STATE/notarytool"
+case "$2" in
+  submit)
+    case "${FAKE_NOTARY:-accepted}" in
+      accepted) echo '{"id":"11111111-2222-3333-4444-555555555555","message":"Processing complete","status":"Accepted"}' ;;
+      invalid) echo '{"id":"11111111-2222-3333-4444-555555555555","message":"Processing complete","status":"Invalid"}' ;;
+      fail) echo "Error: the service did not answer" >&2; exit 1 ;;
+    esac ;;
+  log) echo '{"issues":[{"message":"The binary is not signed with a valid Developer ID certificate."}]}' ;;
+esac
+exit 0

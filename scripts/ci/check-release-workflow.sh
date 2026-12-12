@@ -79,6 +79,7 @@ sbom="$(job_block "$sbom_workflow" sbom)"
 attach="$(job_block "$release" attach)"
 linux="$(job_block "$release" linux)"
 macos="$(job_block "$release" macos)"
+macos_signed="$(job_block "$release" macos-signed)"
 builds="$(job_block "$caller" builds)"
 android_build="$(job_block "$android_workflow" build)"
 android_gate="$(job_block "$android_workflow" gate)"
@@ -109,17 +110,41 @@ require "the 'linux' job of release.yml does not name bash as its shell: the ste
 require "the 'linux' job of release.yml does not check the glibc floor (scripts/release/glibc-floor.sh), so a build could need a newer glibc than the release promises." "$linux" "scripts/release/glibc-floor.sh target/release/agency"
 require_no_kept_token "linux" "$linux"
 require_no_kept_token "macos" "$macos"
-# The whole line: macos-15-intel is another runner than macos-26 (Apple silicon), which a release has the build for.
-if ! grep -qx '    runs-on: macos-26' <<<"$macos"; then
-  echo "release.yml has no job 'macos' that runs on an Apple silicon runner (runs-on: macos-26): the macOS build would not be made by the workflow, and so would not be listed in SHA256SUMS and signed." >&2
+require_no_kept_token "macos-signed" "$macos_signed"
+# check_macos_build <job> <job block>: the build of the node for macOS, which `macos` (a run with no tag) and `macos-signed` (a release) both make: the same steps.
+check_macos_build() {
+  # The whole line: macos-15-intel is another runner than macos-26 (Apple silicon), which a release has the build for.
+  if ! grep -qx '    runs-on: macos-26' <<<"$2"; then
+    echo "release.yml has no job '$1' that runs on an Apple silicon runner (runs-on: macos-26): the macOS build would not be made by the workflow, and so would not be listed in SHA256SUMS and signed." >&2
+    failures=$((failures + 1))
+  fi
+  require "the '$1' job of release.yml does not check that the runner is Apple silicon (Darwin-arm64): a release has the macOS build for Apple silicon only." "$2" "Darwin-arm64"
+  require "the '$1' job of release.yml does not wait for the 'resolve' job (needs: resolve)." "$2" "needs: resolve"
+  require "the '$1' job of release.yml does not build the node from the lockfile (cargo build --release --locked -p agency-node)." "$2" "cargo build --release --locked -p agency-node"
+  require "the '$1' job of release.yml does not check that the build runs and serves the web client (scripts/release/smoke-test.sh)." "$2" "scripts/release/smoke-test.sh target/release/agency"
+  require "the '$1' job of release.yml does not package the build for macOS on Apple silicon (scripts/release/package.sh ... macos arm64)." "$2" "scripts/release/package.sh target/release/agency macos arm64 dist"
+  require "the '$1' job of release.yml does not upload its files as an artifact, so the release cannot carry them." "$2" "actions/upload-artifact"
+}
+check_macos_build macos "$macos"
+check_macos_build macos-signed "$macos_signed"
+# The build of a run with no tag signs nothing and needs no secret, and the build of a release is signed in the environment that the owner reviews: each is the other's
+# opposite by `if`, so that exactly one of them runs, and the one that has the secrets never runs for a pull request.
+require "the 'macos' job of release.yml does not run only for a run with no tag (if: inputs.tag == ''): a release would have an unsigned build beside the signed one." "$macos" "if: inputs.tag == ''"
+require "the 'macos-signed' job of release.yml does not run only for a release (if: inputs.tag != ''): a pull request would ask for the owner's review of the environment." "$macos_signed" "if: inputs.tag != ''"
+lacks "the 'macos' job of release.yml names an environment: the certificate and the notary key are for the 'macos-signed' job, whose environment the owner reviews." "$macos" "environment:"
+lacks "the 'macos' job of release.yml reads a secret: the certificate and the notary key are for the 'macos-signed' job, whose environment the owner reviews." "$macos" "secrets."
+require "the 'macos-signed' job of release.yml does not run in the environment macos-signing, so the certificate and the notary key would not be held behind the owner's review." "$macos_signed" "environment: macos-signing"
+for secret in MACOS_CERT_P12_BASE64 MACOS_CERT_PASSWORD NOTARY_KEY_P8_BASE64 NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+  require "the 'macos-signed' job of release.yml does not pass the secret $secret to the notarization (the names are the owner's, in docs/releasing.md)." "$macos_signed" "$secret: \${{ secrets.$secret }}"
+done
+require "the 'macos-signed' job of release.yml does not sign and notarize the node (scripts/release/notarize-macos.sh)." "$macos_signed" "scripts/release/notarize-macos.sh target/release/agency"
+require "the 'macos-signed' job of release.yml does not pack a release's build with --release." "$macos_signed" "scripts/release/package.sh target/release/agency macos arm64 dist --release"
+signing_line="$(first_line "$macos_signed" "scripts/release/notarize-macos.sh")"
+packing_line="$(first_line "$macos_signed" "scripts/release/package.sh")"
+if [ "$signing_line" -eq 0 ] || [ "$packing_line" -eq 0 ] || [ "$signing_line" -ge "$packing_line" ]; then
+  echo "the 'macos-signed' job of release.yml does not sign and notarize the node before it packs it: the tarball would hold an unsigned binary." >&2
   failures=$((failures + 1))
 fi
-require "the 'macos' job of release.yml does not check that the runner is Apple silicon (Darwin-arm64): a release has the macOS build for Apple silicon only." "$macos" "Darwin-arm64"
-require "the 'macos' job of release.yml does not wait for the 'resolve' job (needs: resolve)." "$macos" "needs: resolve"
-require "the 'macos' job of release.yml does not build the node from the lockfile (cargo build --release --locked -p agency-node)." "$macos" "cargo build --release --locked -p agency-node"
-require "the 'macos' job of release.yml does not check that the build runs and serves the web client (scripts/release/smoke-test.sh)." "$macos" "scripts/release/smoke-test.sh target/release/agency"
-require "the 'macos' job of release.yml does not package the build for macOS on Apple silicon (scripts/release/package.sh ... macos arm64)." "$macos" "scripts/release/package.sh target/release/agency macos arm64 dist"
-require "the 'macos' job of release.yml does not upload its files as an artifact, so the release cannot carry them." "$macos" "actions/upload-artifact"
 require_no_kept_token "attach" "$attach"
 require_no_kept_token "sbom" "$sbom"
 
@@ -143,14 +168,14 @@ artifact_names_unverified() {
     failures=$((failures + 1))
   fi
 }
-artifact_names_unverified "$release" 2
+artifact_names_unverified "$release" 3
 artifact_names_unverified "$android_workflow" 1
 artifact_names_unverified "$desktop_workflow" 1
 
 require "release.yml has no job 'sbom' that calls release-sbom.yml: a release would carry no SBOM." "$sbom_call" "uses: ./.github/workflows/release-sbom.yml"
 require "release-sbom.yml has no job 'sbom' that runs scripts/release/sbom.sh: a release would carry no SBOM." "$sbom" "scripts/release/sbom.sh"
 require "the 'sbom' job of release-sbom.yml does not upload its lists as an artifact, so the release cannot carry them." "$sbom" "actions/upload-artifact"
-require "the 'attach' job of release.yml does not wait for the 'linux', 'macos' and 'sbom' jobs (needs), so the release could go out without one of them." "$attach" "needs: [resolve, linux, macos, sbom]"
+require "the 'attach' job of release.yml does not wait for the 'linux', 'macos-signed' and 'sbom' jobs (needs), so the release could go out without one of them." "$attach" "needs: [resolve, linux, macos-signed, sbom]"
 require "the 'attach' job of release.yml does not write the checksums (scripts/release/checksums.sh)." "$attach" "scripts/release/checksums.sh"
 require "the 'attach' job of release.yml does not sign SHA256SUMS (cosign sign-blob)." "$attach" "cosign sign-blob"
 require "the 'attach' job of release.yml does not name the signature bundle SHA256SUMS.sigstore.json, which the release's documentation checks." "$attach" "--bundle dist/SHA256SUMS.sigstore.json"
@@ -225,7 +250,7 @@ for file in "$release" "$android_workflow" "$sbom_workflow" "$desktop_workflow";
   forbid "$(basename "$file") checks out a ref made from inputs.tag: a name that is not written in full takes a branch before a tag. Check out needs.resolve.outputs.sha (release-resolve-ref.yml) instead." "$file" 'ref: ${{ inputs.tag'
 done
 # shellcheck disable=SC2016  # the text of the workflow
-for job in linux macos attach; do
+for job in linux macos macos-signed attach; do
   require "the '$job' job of release.yml does not check out the commit that release-resolve-ref.yml named." "$(job_block "$release" "$job")" 'ref: ${{ needs.resolve.outputs.sha }}'
 done
 # shellcheck disable=SC2016
