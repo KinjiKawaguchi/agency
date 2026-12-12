@@ -13,6 +13,9 @@
 //! - A task of a project that is moved to done in the 24 hours (not from done) adds exactly 1 to that project's
 //!   `doneIn24Hours` and to no other project's; moved on from done again afterwards, it adds nothing; moved to done
 //!   twice, it adds 1. A project that is not listed (no item) has no count; one that is, counts every such task the events name for it.
+//! - The same tasks by window (`doneCounts`): every project listed has one count for each window and they add up to its
+//!   `doneIn24Hours`; a task moved to done adds exactly 1 to the window of that move's age and to no other window or
+//!   project; a task counts in the window of its last move to done, and one moved on from done again in none.
 //!
 //! Assumed: the feed gives each event a unique id (pages are joined by it in `project_progress`). An event's time is
 //! RFC 3339 by its type.
@@ -152,6 +155,19 @@ fn done_of(projects: &[ProjectProgress]) -> BTreeMap<String, u32> {
         .collect()
 }
 
+/// The tasks that became done, by project and window; every project the node lists has them.
+fn done_counts_of(projects: &[ProjectProgress]) -> BTreeMap<String, Vec<u32>> {
+    projects
+        .iter()
+        .map(|one| {
+            (
+                one.project.clone(),
+                one.done_counts.clone().expect("the node gives doneCounts"),
+            )
+        })
+        .collect()
+}
+
 fn with(events: &[ActivityEvent], one: ActivityEvent) -> Vec<ActivityEvent> {
     events.iter().cloned().chain([one]).collect()
 }
@@ -284,6 +300,37 @@ proptest! {
             let was = before.get(name).copied().unwrap_or(0);
             let expected = was + u32::from(name == project);
             prop_assert_eq!(after.get(name).copied().unwrap_or(0), expected, "{}", name);
+        }
+    }
+
+    #[test]
+    fn every_project_has_a_done_count_for_each_window_and_they_add_up_to_its_done_in_24_hours(events in events()) {
+        for one in tally(&team(), &events, now()) {
+            let counts = one.done_counts.as_ref().expect("the node gives doneCounts");
+            prop_assert_eq!(counts.len(), 5, "{}", one.project);
+            prop_assert_eq!(counts.iter().sum::<u32>(), one.done_in_24_hours, "{}", one.project);
+        }
+    }
+
+    #[test]
+    fn a_task_moved_to_done_adds_one_to_the_window_of_its_age_and_to_no_other(
+        events in events(),
+        project in 0..PROJECTS.len(),
+        age in -600i64..24 * 3600,
+        from in 0..4usize,
+    ) {
+        let project = PROJECTS[project];
+        let events = with(&events, event("listed".into(), 0, merged(Some(project), None)));
+        let before = done_counts_of(&tally(&team(), &events, now()));
+        let done = event("task".into(), age, moved("app#99".into(), STATUSES[from], WorkStatus::Done, Some(project)));
+        let after = done_counts_of(&tally(&team(), &with(&events, done), now()));
+        let window = window_of(age).unwrap();
+        for name in PROJECTS {
+            let mut expected = before.get(name).cloned().unwrap_or_else(|| vec![0; 5]);
+            if name == project {
+                expected[window] += 1;
+            }
+            prop_assert_eq!(after.get(name).cloned().unwrap_or_else(|| vec![0; 5]), expected, "{}", name);
         }
     }
 
@@ -538,6 +585,53 @@ fn a_task_done_24_hours_ago_or_earlier_is_not_counted_for_a_listed_project() {
             done_of(&tally(&team(), &events, now())),
             BTreeMap::from([("app#1".to_owned(), 0)]),
             "done {age} s ago"
+        );
+    }
+}
+
+/// A task counts in the window of its last move to done: one done 4 hours ago and again 30 minutes ago is in the first
+/// window only, one done and then moved on from done again is in none, and a window ends where the next starts.
+#[test]
+fn a_task_counts_in_the_window_of_its_last_move_to_done_and_a_window_ends_where_the_next_starts() {
+    let listed = event("listed".into(), 0, merged(Some("app#1"), None));
+    let step = |id: &str, age: i64, task: &str, from: WorkStatus, to: WorkStatus| {
+        event(id.into(), age, moved(task.into(), from, to, Some("app#1")))
+    };
+    let done = |id: &str, age: i64, task: &str| {
+        step(id, age, task, WorkStatus::InProgress, WorkStatus::Done)
+    };
+    let events = [
+        listed,
+        // Done in the 3 to 5 hours window, moved back, done again in the last hour: counts in the last hour.
+        done("a1", 4 * 3600, "app#20"),
+        step(
+            "a2",
+            2 * 3600,
+            "app#20",
+            WorkStatus::Done,
+            WorkStatus::InProgress,
+        ),
+        done("a3", 1800, "app#20"),
+        // Done 6 hours ago and moved on from done again an hour ago: counts nowhere.
+        done("b1", 6 * 3600, "app#21"),
+        step("b2", 3600, "app#21", WorkStatus::Done, WorkStatus::Release),
+        // One at each edge: a window ends where the next starts, and the 24 hours end at the last window.
+        done("c", 3600 - 1, "app#22"),
+        done("d", 3600, "app#23"),
+        done("e", 24 * 3600 - 1, "app#24"),
+        done("f", 24 * 3600, "app#25"),
+    ];
+    // In the order of the feed and in the reverse: the last move is the latest in time, not the last one read.
+    let reversed: Vec<ActivityEvent> = events.iter().rev().cloned().collect();
+    for events in [events.to_vec(), reversed] {
+        let projects = tally(&team(), &events, now());
+        assert_eq!(
+            done_counts_of(&projects),
+            BTreeMap::from([("app#1".to_owned(), vec![2, 1, 0, 0, 1])])
+        );
+        assert_eq!(
+            done_of(&projects),
+            BTreeMap::from([("app#1".to_owned(), 4)])
         );
     }
 }

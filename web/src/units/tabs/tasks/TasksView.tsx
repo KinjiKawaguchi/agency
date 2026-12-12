@@ -13,7 +13,7 @@ import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
 import { ProjectsWithProgress } from './progress/ProjectsProgress'
 import { useAskedTasks } from './useAskedTasks'
-import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, nodeOfTeam, openCount, projectRows, projectsMatching, shortTitle, taskKeyOf, tasksMatching, type Filters, type Task } from './taskModel'
+import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectRows, projectsMatching, shortTitle, taskKeyOf, tasksMatching, type Filters, type Task } from './taskModel'
 import '../../../theme/flat.css'
 import './tasks.css'
 import '../../../i18n/areas/unitTasks'
@@ -52,7 +52,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
   const [showDone, setShowDone] = useState(false)
   const scoped = useMemo(() => {
     const unitTasks = tasksOfUnit(answer, teamsOfUnit(treeOf(chart), unit))
-    return { unitTasks, ...itemsOf(answerOfUnit(answer, unitTasks).teams, nodeOfTeam(chart)) }
+    return { unitTasks, ...itemsOf(answerOfUnit(answer, unitTasks).teams, 'merged') }
   }, [answer, chart, unit])
   const { unitTasks, tasks, projects } = scoped
   // An address names a task by the team it asks for, which may be any team that lists it: the row is the one the tab draws for it.

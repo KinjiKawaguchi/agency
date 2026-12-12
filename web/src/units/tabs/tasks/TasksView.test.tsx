@@ -200,11 +200,13 @@ describe('a board that several teams of the unit read', () => {
     expect(screen.getByRole('button', { name: /Alice/ })).toBeInTheDocument()
   })
 
-  it('keeps two rows when the teams run on two nodes, where the same reference can name two items', async () => {
+  it('shows a ticket once, counted once, when the teams that list it run on two nodes', async () => {
     const user = userEvent.setup()
     show(chartOf(onNode('dev', 'https://alice.example'), onNode('mobile', 'https://bob.example', 'dev')), 'dev', sharedBoard())
-    await user.click(screen.getByRole('button', { name: 'Projects 2' }))
-    expect(projectRowsShown()).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Tasks 4' })).toBeInTheDocument()
+    expect(rowsOf(section('Tasks that are in progress'))).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Projects 1' }))
+    expect(projectRowsShown()).toHaveLength(1)
   })
 })
 

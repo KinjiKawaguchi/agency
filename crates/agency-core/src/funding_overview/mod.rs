@@ -7,7 +7,8 @@ mod peer_words;
 mod same_as;
 
 pub use peer_words::{
-    shown_release, PeerFunding, PeerSource, MAX_LABEL_CHARS, MAX_RELEASE_CHARS, MAX_SOURCES,
+    shown_release, Lenient, PeerFunding, PeerSource, MAX_LABEL_CHARS, MAX_RELEASE_CHARS,
+    MAX_SOURCES,
 };
 
 use crate::client::home_nodes;
