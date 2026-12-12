@@ -144,6 +144,21 @@ fun SettingsDevicesRowOpen() = Frame {
     SettingsDetail(devicesRow { agency.android.settings.devices.DevicesPane(list, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
 }
 
+/** The devices with their removal: this app's own row marked 「この端末」 and without a button, the others with 外す and the day they were added where the node gives one, and at the foot the notice of a removal that went through in one org. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsDevicesRemovalOpen() = Frame {
+    val device = { org: String, name: String, key: String, at: String? -> agency.android.client.pairing.Device("$org-${key.lowercase()}", key, name, at) }
+    val list = agency.android.client.pairing.DeviceList(listOf(
+        agency.android.client.pairing.OrgDevices("acme", listOf(device("acme", "Agency (Pixel)", "KEY-own", "2026-12-02T09:30:00Z"),
+            device("acme", "Chrome (MacBook)", "KEY-mac", "2026-12-05T09:30:00Z"), device("acme", "予備のスマホ", "KEY-ph", null))),
+        agency.android.client.pairing.OrgDevices("studio", listOf(device("studio", "Agency (Pixel)", "KEY-own", null), device("studio", "予備のスマホ", "KEY-ph", null))),
+    ), emptyList())
+    val removal = agency.android.settings.devices.DeviceRemovalUi("KEY-own", mapOf("acme" to "Acme", "studio" to "Studio"),
+        agency.android.settings.devices.RemovalUiState(notice = agency.android.settings.devices.RemovalNotice(
+            words.text("devices.remove.removedFrom", "label" to "Safari (MacBook)", "orgs" to "Acme"))), {}, {}, {}, {})
+    SettingsDetail(devicesRow { agency.android.settings.devices.DevicesRemovalPane(list, words, removal, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
+}
+
 private fun noticesRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
     SettingsRow("notices", words.text("notices.title"), words.text("about.notices"), Reading.Complete(words.text("values.count", "count" to 3)), detail)
 

@@ -38,17 +38,20 @@ internal class SettingsReads(
 
 /** The settings tab: each group lists the rows the app has built for it. */
 @Composable
-internal fun HostSettings(enabled: Boolean, state: HostState) {
+internal fun HostSettings(enabled: Boolean, state: HostState, onOpenInbox: () -> Unit = {}) {
     val words = SettingsWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val reads = SettingsReads(hostDevices(state), hostMembers(state), hostHistory(state), hostDestinations(state), hostPlugins(state), unitLoader(state), hostRecoveryKeys(state))
-    SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads), words, enabled)
+    SettingsScreen(settingsSections(state, words, hostVoiceRow(enabled), reads, state.decisions?.removal, onOpenInbox), words, enabled)
 }
 
 /**
  * The groups in the order the list draws them, and the rows each has: the account's devices, the node's for a member whose node can say its version, the owner's people and history, where notices are sent, the voice row.
  */
-internal fun settingsSections(state: HostState, words: SettingsWords, voice: SettingsRow, reads: SettingsReads): List<SettingsSection> = listOf(
-    SettingsSection(SettingsGroup.SECURITY, securityRows(devicesSettingsRow(reads.devices, words), confirmSettingsRow(state.decisions?.session, words), recoveryKeySettingsRow(reads.recoveryKeys, words))),
+internal fun settingsSections(
+    state: HostState, words: SettingsWords, voice: SettingsRow, reads: SettingsReads,
+    removal: agency.android.app.devices.DeviceRemovalController? = null, onOpenInbox: () -> Unit = {},
+): List<SettingsSection> = listOf(
+    SettingsSection(SettingsGroup.SECURITY, securityRows(devicesSettingsRow(reads.devices, words, removal, orgNamesOf(state), onOpenInbox), confirmSettingsRow(state.decisions?.session, words), recoveryKeySettingsRow(reads.recoveryKeys, words))),
     SettingsSection(SettingsGroup.CONNECTIONS, listOfNotNull(nodeSettingsRow(state, words))),
     SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words), historySettingsRow(reads.history, words), pluginsSettingsRow(reads.plugins, reads.unitLoader, words))),
     SettingsSection(SettingsGroup.NOTICES, listOfNotNull(noticesSettingsRow(reads.destinations, words))),
@@ -57,3 +60,6 @@ internal fun settingsSections(state: HostState, words: SettingsWords, voice: Set
 
 /** The security group's rows in the owner's order: the browsers and apps that can sign, then the confirmation before a decision (agency#3635, item F), then the recovery key. A row that is not there is left out. */
 internal fun securityRows(devices: SettingsRow?, confirm: SettingsRow?, recoveryKey: SettingsRow?): List<SettingsRow> = listOfNotNull(devices, confirm, recoveryKey)
+
+/** The orgs of the signed-in account by their names, as the inbox read gave them: what a removal says in place of an org's id. */
+internal fun orgNamesOf(state: HostState): Map<String, String> = (state.read as? agency.android.client.reading.Reading.Complete)?.value?.me?.orgs?.associate { it.id to it.label }.orEmpty()
