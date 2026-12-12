@@ -53,6 +53,35 @@ struct ProjectsProgressWireTests {
         #expect(throws: DecodingError.self) { try decode(answer(projects: project(fields))) }
     }
 
+    @Test("the tasks done in each window are read as given, and are not given when the node gives none: not zeros")
+    func doneCounts() throws {
+        let base = #""team":"app","project":"app#1","counts":[2,0,1,0,0],"lastAt":"2026-12-07T11:30:00Z""#
+        let split = try decode(answer(projects: project(base + #","doneIn24Hours":4,"doneCounts":[1,0,0,3,0]"#))).projects[0]
+        #expect(split.doneCounts == [1, 0, 0, 3, 0] && split.doneIn24Hours == 4)
+        let bare = try decode(answer(projects: project(base + #","doneCounts":[1,0,0,3,0]"#))).projects[0]
+        #expect(bare.doneCounts == [1, 0, 0, 3, 0] && bare.doneIn24Hours == nil, "a split with no sum for the day is read as it is")
+        let none = try decode(answer(projects: project(base))).projects[0]
+        #expect(none.doneCounts == nil && none.doneIn24Hours == nil)
+    }
+
+    @Test("tasks done by window that are not what the route promises are a failed read", arguments: [
+        #","doneIn24Hours":4,"doneCounts":[1,0,0,3]"#,          // one count for each window but one
+        #","doneIn24Hours":4,"doneCounts":[1,0,0,3,0,0]"#,     // one more than there are windows
+        #","doneIn24Hours":4,"doneCounts":[1,0,0,2,0]"#,        // adding up to less than the tasks done in the day
+        #","doneIn24Hours":4,"doneCounts":[1,0,0,4,0]"#,        // adding up to more
+        #","doneIn24Hours":3,"doneCounts":[5,0,0,-2,0]"#,       // a count below 0
+        #","doneIn24Hours":5001,"doneCounts":[5001,0,0,0,0]"#,  // above what ten reads of 500 hold
+        #","doneCounts":[1,0,0,5001,0]"#,
+        #","doneCounts":null"#,
+        #","doneCounts":4"#,
+        #","doneIn24Hours":null"#,
+        #","doneIn24Hours":-1"#,
+    ])
+    func badDoneCounts(extra: String) {
+        let base = #""team":"app","project":"app#1","counts":[2,0,1,0,0],"lastAt":"2026-12-07T11:30:00Z""#
+        #expect(throws: DecodingError.self) { try decode(answer(projects: project(base + extra))) }
+    }
+
     @Test("the most a window holds is the node's cut, and no more is a count")
     func mostInAWindow() throws {
         #expect(try decode(answer(projects: project(#""team":"app","project":"app#1","counts":[5000,0,0,0,0],"lastAt":"2026-12-07T11:30:00Z""#))).projects[0].counts[0] == 5000)
