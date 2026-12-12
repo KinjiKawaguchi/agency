@@ -27,7 +27,7 @@ internal fun hostMembers(state: HostState): MembersState? {
  * The row of the orgs' people, the owner's alone. It is left out until the owner's reads have answered and when no org is readable (a guest, or anyone the node refuses); it is kept when a read
  * failed, so that the owner does not lose it in an outage. Its value is a count of the whole: a read that is only in part says it could not be read.
  */
-internal fun membersSettingsRow(members: MembersState?, words: SettingsWords): SettingsRow? {
+internal fun membersSettingsRow(members: MembersState?, words: SettingsWords, heldNames: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE): SettingsRow? {
     val reading = members?.reading ?: return null
     val title = words.text("rows.members")
     val about = words.text("about.members")
@@ -35,10 +35,10 @@ internal fun membersSettingsRow(members: MembersState?, words: SettingsWords): S
         Reading.Loading -> null
         is Reading.Complete -> if (reading.value.isEmpty()) null else SettingsRow("members", title, about,
             Reading.Complete(words.text("values.people", "count" to reading.countOf { people -> people.sumOf { it.members.size } }!!))) {
-            MembersPane(reading.value, members.orgNames, words, Modifier.weight(1f))
+            MembersPane(reading.value, members.orgNames, words, Modifier.weight(1f), heldNames = heldNames)
         }
         is Reading.Partial -> SettingsRow("members", title, about, Reading.Unreadable(emptyList())) {
-            MembersPane(reading.readSoFar, members.orgNames, words, Modifier.weight(1f))
+            MembersPane(reading.readSoFar, members.orgNames, words, Modifier.weight(1f), heldNames = heldNames)
             SettingsReadFailed(words, members.retry)
         }
         is Reading.Unreadable -> SettingsRow("members", title, about, Reading.Unreadable(emptyList())) {

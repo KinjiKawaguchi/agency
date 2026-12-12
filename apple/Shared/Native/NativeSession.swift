@@ -144,7 +144,8 @@ final class NativeSession {
             afterSend: { await cache.invalidate() },
             standing: standing,
             seen: InboxSeen(storage: InboxSeenDefaultsStorage(host: homeNode.host)),
-            confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults())
+            confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults()),
+            heldNames: client
         )
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry

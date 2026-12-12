@@ -68,6 +68,17 @@ class HostSettingsTest {
         assertEquals(emptyList<String>(), rows(settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, SettingsReads()), SettingsGroup.ORG))
     }
 
+    @Test fun theSecurityGroupIsTheBrowsersThenTheConfirmationThenTheRecoveryKeyAndALeftOutRowLeavesTheOthersInPlace() {
+        val browsers = SettingsRow("browsers", "Browsers and apps", null, Reading.Complete("3")) {}
+        val confirm = SettingsRow("confirm", "Confirm before deciding", null, Reading.Complete("Ask")) {}
+        val recovery = SettingsRow("recoveryKey", "Recovery key", null, Reading.Complete("Made")) {}
+        assertEquals(listOf("browsers", "confirm", "recoveryKey"), securityRows(browsers, confirm, recovery).map { it.id })
+        assertEquals(listOf("browsers", "recoveryKey"), securityRows(browsers, null, recovery).map { it.id })
+        assertEquals(listOf("browsers", "confirm"), securityRows(browsers, confirm, null).map { it.id })
+        assertEquals(listOf("confirm", "recoveryKey"), securityRows(null, confirm, recovery).map { it.id })
+        assertEquals(emptyList<String>(), securityRows(null, null, null).map { it.id })
+    }
+
     @Test fun aGuestHasNoNodeRowAndNoPeopleRowAndItsGroupsHaveNoRow() {
         val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = null), words, voice, SettingsReads())
         assertEquals(emptyList<String>(), rows(sections, SettingsGroup.SECURITY))

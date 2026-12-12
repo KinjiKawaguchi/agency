@@ -197,10 +197,14 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
       throw error
     }
   }
-  const get = <T>(target: Target<`GET ${string}`>, signal?: AbortSignal): Promise<T> => {
-    const request = new Request(url(target.path), { headers: { accept: 'application/json' }, ...(signal === undefined ? {} : { signal }) })
-    return measured(target, request, () => dispatch(request).then((response) => readJson<T>(response, true)))
+  const fetchAnswer = <T>(target: Target<`GET ${string}`>, accept: string, read: (response: Response) => Promise<T>, signal?: AbortSignal): Promise<T> => {
+    const request = new Request(url(target.path), { headers: { accept }, ...(signal === undefined ? {} : { signal }) })
+    return measured(target, request, () => dispatch(request).then(read))
   }
+  /** A file as the node gave it, byte for byte: it is not read as JSON, so no character of it is changed. A refusal is read as any answer's. */
+  const readBytes = (response: Response): Promise<ArrayBuffer> => (response.ok ? response.arrayBuffer() : readJson<never>(response, true))
+  const get = <T>(target: Target<`GET ${string}`>, signal?: AbortSignal, as: 'json' | 'bytes' = 'json'): Promise<T> =>
+    as === 'bytes' ? (fetchAnswer(target, 'application/octet-stream', readBytes, signal) as Promise<T>) : fetchAnswer(target, 'application/json', (response) => readJson<T>(response, true), signal)
   /** The page's token goes stale when the node starts again: a token read from `/api/session` after that is kept for the writes that follow. */
   let renewedToken: string | undefined
 

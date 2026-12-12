@@ -17,6 +17,28 @@ extension Ja {
         public static func removeDevice(device: String, member: String) -> String { "\(member) のブラウザやアプリ \(device) の取り外し" }
         public static func renameDevice(device: String, label: String, member: String) -> String { "\(member) のブラウザやアプリ \(device) の名前を「\(label)」に変える" }
 
+        // The kinds beyond the four above, from the owner's table (the answer to agency#3829): the same words as the web's. A name is said as the org's definition gives it, or its id.
+        public static func claimSeat(seat: String, label: String) -> String { "まだ参加していない人 \(seat) を、組織のメンバーにする（ブラウザやアプリ「\(label)」で参加）" }
+        public static func setAim(team: String, epic: String, kpi: String) -> String { "チーム「\(team)」の方針で、プロジェクト「\(epic)」の狙いを KPI「\(kpi)」にする" }
+        public static func changeAim(team: String, epic: String, from: String, to: String) -> String {
+            "チーム「\(team)」の方針で、プロジェクト「\(epic)」の狙いを KPI「\(from)」から KPI「\(to)」に変える"
+        }
+        public static func clearAim(team: String, epic: String, kpi: String) -> String { "チーム「\(team)」の方針から、プロジェクト「\(epic)」の KPI「\(kpi)」への狙いを外す" }
+        public static func setTarget(unit: String, kpi: String, value: String, by: String) -> String { "単位「\(unit)」の KPI「\(kpi)」の目標を、\(by) までに \(value) にする" }
+        public static func changeTarget(unit: String, kpi: String, currentValue: String, currentBy: String, value: String, by: String) -> String {
+            "単位「\(unit)」の KPI「\(kpi)」の目標を、\(currentBy) までに \(currentValue) から、\(by) までに \(value) に変える"
+        }
+        public static func clearTarget(unit: String, kpi: String) -> String { "単位「\(unit)」から、KPI「\(kpi)」の目標を外す" }
+        public static func setUnitBudget(unit: String, usd: Int) -> String { "単位「\(unit)」の週次予算を \(usd) 米ドルにする" }
+        public static func changeUnitBudget(unit: String, from: Int, to: Int) -> String { "単位「\(unit)」の週次予算を、\(from) 米ドルから \(to) 米ドルに変える" }
+        public static func clearUnitBudget(unit: String, usd: Int) -> String { "単位「\(unit)」の週次予算（\(usd) 米ドル）を取り除く" }
+        public static func talkWithBrowsers(team: String) -> String { "チーム「\(team)」のエージェントに、鍵をハードウェアに置くアプリに加えて、ブラウザからも書けるようにする" }
+        public static func talkWithHardwareOnly(team: String) -> String { "チーム「\(team)」のエージェントに書けるのを、鍵をハードウェアに置くブラウザやアプリだけにする" }
+        /// The frame of a unit's change an agent signed; the node's own English lines (`changes`) follow it, unchanged.
+        public static func unitChange(agent: String, unit: String, changes: [String]) -> String {
+            "エージェント \(agent) が単位「\(unit)」で変えた内容への署名: \(changes.joined(separator: "; "))"
+        }
+
         /// Said on a device's request once this device approved it and the root's node holds the change.
         public static func approvedHere(command: String) -> String {
             "ここでは承認しました。組織の鍵のノードが署名すると有効になります。そのノードで \(command) を実行してください。"

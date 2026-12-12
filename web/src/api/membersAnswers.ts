@@ -63,6 +63,21 @@ function nodeOf(raw: unknown): OrgNodeAccount {
   return { id: text(given.id, 'node account'), label: text(given.label, 'node account label'), account: text(given.account, 'node account id') }
 }
 
+/**
+ * The fields a held change is worded from beyond the four every kind has: read leniently, since a screen words a change from the fields it can read and shows the node's own words for
+ * the rest, so a field that is not in the form expected is left out and does not take the list away.
+ */
+function heldFieldsOf(given: Raw): Partial<Pick<RootChangeRef, 'team' | 'epic' | 'kpi' | 'replaces' | 'unit' | 'value' | 'by' | 'weeklyBudgetUsd' | 'custody' | 'changes'>> {
+  const one = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
+  const many = (value: unknown): string[] | undefined => (Array.isArray(value) && value.length > 0 && value.every((entry) => one(entry) !== undefined) ? (value as string[]) : undefined)
+  const budget = typeof given.weeklyBudgetUsd === 'number' && Number.isSafeInteger(given.weeklyBudgetUsd) && given.weeklyBudgetUsd >= 0 ? given.weeklyBudgetUsd : undefined
+  const fields = {
+    team: one(given.team), epic: one(given.epic), kpi: one(given.kpi), replaces: one(given.replaces), unit: one(given.unit), value: one(given.value), by: one(given.by),
+    weeklyBudgetUsd: budget, custody: many(given.custody), changes: many(given.changes),
+  }
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as ReturnType<typeof heldFieldsOf>
+}
+
 function heldOf(raw: unknown): RootChangeRef {
   const given = asObject(raw)
   return {
@@ -72,6 +87,7 @@ function heldOf(raw: unknown): RootChangeRef {
     member: text(given.member, 'held change member'),
     ...(optionalText(given.label, 'label') as { label?: string }),
     ...(optionalText(given.device, 'device') as { device?: string }),
+    ...heldFieldsOf(given),
     what: text(given.what, 'held change words'),
     receivedAt: text(given.receivedAt, 'held change time'),
   }

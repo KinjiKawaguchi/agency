@@ -16,6 +16,7 @@ for (const language of ['en', 'ja']) {
   const { time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const { notices } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
   const { settingsPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/settingsPlugins.ts`, import.meta.url))
+  const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
   const { devicesPage } = await import(new URL(`../../web/src/i18n/${language}/devicesPage.ts`, import.meta.url))
   const remove = devicesPage.remove
   // The web's word for this browser is 「この端末」 on Android (xweg, the owner's answer); the rest of the sentence is the web's.
@@ -47,6 +48,10 @@ for (const language of ['en', 'ja']) {
     'devices.requests.lead': 'A request to add a new browser or app reaches your inbox.',
     'devices.requests.open': 'Check in the inbox',
   }
+  const { metrics } = await import(new URL(`../../web/src/i18n/${language}/metrics.ts`, import.meta.url))
+  // The node's speed row: the web's words for what the node measured; the row's own line is the first half of the web's (the owner's answer to xweg: Android measures nothing of its own).
+  const speedAbout = language === 'ja' ? 'ノードが測った速さです。' : 'The speeds the node measured.'
+  const { rootChanges } = await import(new URL(`../../web/src/i18n/${language}/rootChanges.ts`, import.meta.url))
   const expected = {
     back: words.back,
     ...Object.fromEntries(['security', 'connections', 'org', 'notices', 'input', 'look'].map(key => [`groups.${key}`, words.groups[key]])),
@@ -170,6 +175,69 @@ for (const language of ['en', 'ja']) {
     'recoveryKey.toMake': words.recoveryKey.toMake,
     'recoveryKey.toReplace': words.recoveryKey.toReplace,
     'recoveryKey.words': words.recoveryKey.words,
+    // The row of the confirmation before a decision, and its screen: the web's words, with the check box's own words quoted exactly in the hint (agency#3635, item F).
+    'rows.confirm': words.rows.confirm,
+    'about.confirm': words.about.confirm,
+    'confirm.on': inbox.settings.on,
+    'confirm.off': inbox.settings.off,
+    'confirm.label': inbox.settings.label,
+    'confirm.onNote': inbox.settings.onNote,
+    'confirm.offNote': inbox.settings.offNote,
+    'confirm.hint': inbox.settings.hint,
+    // The node's speed row.
+    'rows.speed': words.rows.speed,
+    'about.speed': speedAbout,
+    'values.notMeasured': words.values.notMeasured,
+    'speed.bounds': metrics.bounds,
+    'speed.period': metrics.period,
+    'speed.daysOne': metrics.days(1),
+    'speed.days': metrics.days('{count}'),
+    'speed.unavailable': metrics.unavailable,
+    'speed.couldNotAnswer': metrics.couldNotAnswer,
+    'speed.none': metrics.none,
+    'speed.atMost': metrics.atMost('{value}'),
+    'speed.slowerThan': metrics.slowerThan('{value}'),
+    'speed.ms': metrics.ms('{count}'),
+    'speed.seconds': metrics.seconds('{count}'),
+    'speed.budget.title': metrics.budget.title,
+    'speed.budget.lead': metrics.budget.lead('{bound}'),
+    'speed.budget.noReads': metrics.budget.noReads,
+    'speed.budget.within': metrics.budget.within('{bound}'),
+    'speed.budget.over': metrics.budget.over('{bound}'),
+    'speed.budget.undetermined': metrics.budget.undetermined('{bound}', '{budget}'),
+    'speed.budget.requests': metrics.budget.requests('{count}'),
+    'speed.budget.overRoutes': metrics.budget.overRoutes,
+    'speed.groups.title': metrics.groups.title,
+    'speed.groups.group': metrics.groups.group,
+    'speed.groups.requests': metrics.groups.requests,
+    'speed.groups.errors': metrics.groups.errors,
+    'speed.groups.inNodeRead': metrics.groups.inNodeRead,
+    ...Object.fromEntries(Object.entries(metrics.groups.names).map(([name, text]) => [`speed.groups.names.${name}`, text])),
+    'speed.objectives.title': metrics.objectives.title,
+    'speed.objectives.lead': metrics.objectives.lead,
+    'speed.objectives.target': metrics.objectives.target('{group}', '{bound}'),
+    'speed.objectives.measured': metrics.objectives.measured('{value}'),
+    ...Object.fromEntries(Object.entries(metrics.objectives.states).map(([state, text]) => [`speed.objectives.states.${state}`, text])),
+    // The held changes of the members list, worded from their kind and fields as the inbox words them (agency#3829); the kinds beyond the first four are Japanese only, as the web's.
+    'root.addMember': rootChanges.addMember('{label}', '{member}'),
+    'root.addDevice': rootChanges.addDevice('{label}', '{member}'),
+    'root.removeDevice': rootChanges.removeDevice('{device}', '{member}'),
+    'root.renameDevice': rootChanges.renameDevice('{device}', '{label}', '{member}'),
+    ...(rootChanges.held === undefined ? {} : {
+      'root.claimSeat': rootChanges.held.claimSeat('{seat}', '{label}'),
+      'root.setAim': rootChanges.held.setAim('{team}', '{epic}', '{kpi}'),
+      'root.changeAim': rootChanges.held.changeAim('{team}', '{epic}', '{from}', '{to}'),
+      'root.clearAim': rootChanges.held.clearAim('{team}', '{epic}', '{kpi}'),
+      'root.setTarget': rootChanges.held.setTarget('{unit}', '{kpi}', '{value}', '{by}'),
+      'root.changeTarget': rootChanges.held.changeTarget('{unit}', '{kpi}', '{currentValue}', '{currentBy}', '{value}', '{by}'),
+      'root.clearTarget': rootChanges.held.clearTarget('{unit}', '{kpi}'),
+      'root.setUnitBudget': rootChanges.held.setUnitBudget('{unit}', '{usd}'),
+      'root.changeUnitBudget': rootChanges.held.changeUnitBudget('{unit}', '{from}', '{to}'),
+      'root.clearUnitBudget': rootChanges.held.clearUnitBudget('{unit}', '{usd}'),
+      'root.talkWithBrowsers': rootChanges.held.talkWithBrowsers('{team}'),
+      'root.talkWithHardwareOnly': rootChanges.held.talkWithHardwareOnly('{team}'),
+      'root.unitChange': rootChanges.held.unitChange('{agent}', '{unit}', '{changes}'),
+    }),
   }
   assert(Object.values(expected).every(value => typeof value === 'string' && value !== ''))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/settings_${language}.json`, import.meta.url)
