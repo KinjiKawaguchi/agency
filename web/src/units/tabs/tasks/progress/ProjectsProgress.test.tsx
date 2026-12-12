@@ -40,45 +40,52 @@ const bars = () => screen.findByRole('region', { name: 'Progress of each project
 afterEach(cleanup)
 
 describe('the progress of each project on the tasks tab', () => {
-  it('draws each project as a bar of its progress items, oldest on the left, with its total, its last move and its waiting pull requests', async () => {
-    await showProjects({ projectProgress: true })
+  it('draws each project as one bar of its tasks, the done ones filling it by the window they became done in, with its caption, its last move and its waiting pull requests', async () => {
+    await showProjects({ projectProgress: true, projectDoneWindows: true })
     const region = await bars()
     expect(within(region).getByText('1 project')).toBeInTheDocument()
     const row = within(within(region).getByRole('listitem'))
     expect(row.getByText('Sign in with a passkey')).toBeInTheDocument()
     expect(row.getByText('app#10')).toBeInTheDocument()
-    expect(row.getByText('6')).toBeInTheDocument()
+    expect(row.getByText('1 of 3 done')).toBeInTheDocument()
     expect(row.getByText('20m ago')).toBeInTheDocument()
     expect(row.getByLabelText('Pull requests waiting: 1')).toBeInTheDocument()
-    const parts = within(row.getByRole('group', { name: 'Sign in with a passkey: 6 progress items' })).getAllByRole('button')
-    expect(parts.map((part) => part.getAttribute('aria-label'))).toEqual(['12–24 hours ago: 3 progress items', '3–5 hours ago: 1 progress item', 'In the last hour: 2 progress items'])
+    const bar = row.getByRole('group', { name: 'Sign in with a passkey: 1 of 3 tasks done, 1 of them in the last 24 hours' })
+    expect(within(bar).getAllByRole('button').map((part) => part.getAttribute('aria-label'))).toEqual(['3–5 hours ago: 1 task done'])
     expect(row.queryByRole('button', { name: 'No progress for 3 hours' })).not.toBeInTheDocument()
+  })
+
+  it('draws the done tasks as one part, no window’s colour, from a node that does not count them by window', async () => {
+    await showProjects({ projectProgress: true })
+    const bar = within(await bars()).getByRole('group', { name: 'Sign in with a passkey: 1 of 3 tasks done' })
+    expect(bar.querySelector('.pp-unsplit')).not.toBeNull()
+    expect(within(bar).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('picks a window by a touch on its part, says what it holds, and clears it by the round button or a second touch', async () => {
     const user = userEvent.setup()
-    await showProjects({ projectProgress: true })
+    await showProjects({ projectProgress: true, projectDoneWindows: true })
     const region = await bars()
-    await user.click(within(region).getByRole('button', { name: '3–5 hours ago: 1 progress item' }))
-    expect(within(region).getByRole('status')).toHaveTextContent('3–5 hours ago: 1 progress item in 1 project')
-    expect(within(region).getByRole('button', { name: '3–5 hours ago: 1 progress item' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(region).getByRole('button', { name: '3–5 hours ago: 1 task done' }))
+    expect(within(region).getByRole('status')).toHaveTextContent('3–5 hours ago: 1 task done in 1 project')
+    expect(within(region).getByRole('button', { name: '3–5 hours ago: 1 task done' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(within(region).getByRole('button', { name: 'Clear selection' }))
     expect(within(region).getByText('1 project')).toBeInTheDocument()
-    await user.click(within(region).getByRole('button', { name: 'In the last hour: 2 progress items' }))
-    await user.click(within(region).getByRole('button', { name: 'In the last hour: 2 progress items' }))
+    await user.click(within(region).getByRole('button', { name: '3–5 hours ago: 1 task done' }))
+    await user.click(within(region).getByRole('button', { name: '3–5 hours ago: 1 task done' }))
     expect(within(region).queryByRole('status')).not.toBeInTheDocument()
   })
 
   it('opens a project from its row', async () => {
     const user = userEvent.setup()
-    await showProjects({ projectProgress: true })
+    await showProjects({ projectProgress: true, projectDoneWindows: true })
     await user.click(within(await bars()).getByRole('button', { name: 'Open Sign in with a passkey' }))
     expect(await screen.findByRole('button', { name: /^Back/ })).toBeInTheDocument()
   })
 
   it('says a project that has not moved for the stall hours in amber, with a ring that picks the stalled projects', async () => {
     const user = userEvent.setup()
-    const late = { org: 'acme', generatedAt: NOW.toISOString(), windowHours: [1, 3, 5, 12, 24], projects: [{ team: 'app', project: 'app#10', counts: [0, 0, 1, 0, 0], lastAt: '2026-11-24T08:00:00Z', doneIn24Hours: 0 }], unavailable: [] }
+    const late = { org: 'acme', generatedAt: NOW.toISOString(), windowHours: [1, 3, 5, 12, 24], projects: [{ team: 'app', project: 'app#10', counts: [0, 0, 1, 0, 0], lastAt: '2026-11-24T08:00:00Z', doneIn24Hours: 0, doneCounts: [0, 0, 0, 0, 0] }], unavailable: [] }
     await showProjects({ projectProgress: true }, () => json(late))
     const region = await bars()
     expect(within(region).getByText('4h ago')).toHaveClass('pp-late')
@@ -86,11 +93,12 @@ describe('the progress of each project on the tasks tab', () => {
     expect(within(region).getByRole('status')).toHaveTextContent('1 project with no progress for 3 hours')
   })
 
-  it('draws a project that did not move as an empty track with no last move in the windows', async () => {
+  it('draws a project that did not move as its frame with the done tasks before the windows, and no last move in them', async () => {
     const still = { org: 'acme', generatedAt: NOW.toISOString(), windowHours: [1, 3, 5, 12, 24], projects: [], unavailable: [] }
     await showProjects({ projectProgress: true }, () => json(still))
     const row = within(within(await bars()).getByRole('listitem'))
-    expect(row.getByRole('img', { name: 'Sign in with a passkey: 0 progress items' })).toBeInTheDocument()
+    expect(row.getByRole('group', { name: 'Sign in with a passkey: 1 of 3 tasks done, 0 of them in the last 24 hours' })).toBeInTheDocument()
+    expect(row.getByRole('img', { name: 'Before the last 24 hours: 1 task done' })).toBeInTheDocument()
     expect(row.getByText('More than 24 hours ago')).toHaveClass('pp-late')
   })
 
@@ -99,7 +107,7 @@ describe('the progress of each project on the tasks tab', () => {
     await showProjects({ projectProgress: true }, () => json(unread))
     const row = within(within(await bars()).getByRole('listitem'))
     expect(row.getByText('Its team’s progress could not be read.')).toBeInTheDocument()
-    expect(row.queryByText('0')).not.toBeInTheDocument()
+    expect(row.queryByRole('group')).not.toBeInTheDocument()
     expect(row.queryByRole('button', { name: 'No progress for 3 hours' })).not.toBeInTheDocument()
   })
 
@@ -127,12 +135,12 @@ describe('the progress of each project on the tasks tab', () => {
     expect(asked.slice(before)).toEqual(['/api/orgs/acme/progress/projects'])
   })
 
-  it('shows the rows with their names and barred counts while the node is asked', async () => {
+  it('shows the rows with their names, and no bar, while the node is asked', async () => {
     await showProjects({ projectProgress: true }, () => new Promise<Response>(() => undefined))
     const rows = await screen.findByRole('list', { name: 'Progress of each project in the last 24 hours' })
     expect(rows.closest('[aria-busy="true"]')).not.toBeNull()
     expect(within(rows).getByText('Sign in with a passkey')).toBeInTheDocument()
-    expect(within(rows).queryByText('6')).not.toBeInTheDocument()
+    expect(within(rows).queryByText('1 of 3 done')).not.toBeInTheDocument()
   })
 
   it.each([
@@ -146,11 +154,12 @@ describe('the progress of each project on the tasks tab', () => {
 
   it('speaks Japanese with プロジェクト and 進み', async () => {
     const user = userEvent.setup()
-    await showProjects({ projectProgress: true }, undefined, 'ja')
+    await showProjects({ projectProgress: true, projectDoneWindows: true }, undefined, 'ja')
     const region = await screen.findByRole('region', { name: 'プロジェクトごとの、この 24 時間の進み' })
     expect(within(region).getByText('1 プロジェクト')).toBeInTheDocument()
     expect(within(region).getByText('20分前')).toBeInTheDocument()
-    await user.click(within(region).getByRole('button', { name: '1 時間以内、進み 2 件' }))
-    expect(within(region).getByRole('status')).toHaveTextContent('1 時間以内、進み 2 件、1 プロジェクト')
+    expect(within(region).getByText('完了 1 / 3')).toBeInTheDocument()
+    await user.click(within(region).getByRole('button', { name: '3〜5 時間前、完了 1 件' }))
+    expect(within(region).getByRole('status')).toHaveTextContent('3〜5 時間前、完了 1 件、1 プロジェクト')
   })
 })
