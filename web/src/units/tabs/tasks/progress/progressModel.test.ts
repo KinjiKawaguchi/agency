@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProjectsProgress } from '../../../../../../bindings/ProjectsProgress'
 import type { ShownEpic, ShownTicket } from '../../../../api/ticketsAnswers'
 import { keyOf, type Project } from '../taskModel'
+import type { ReadProjectsProgress } from './projectsProgressAnswers'
 import { isInPicked, progressRows, scaleOf, spansOf, STALLED_HOURS, taskParts, windowSum, type ProgressRow } from './progressModel'
 
 const pr = (number: number) => ({ number, repo: 'acme/app', title: `feat: change ${number}` })
@@ -40,6 +41,15 @@ describe('the rows of the progress bars', () => {
     expect(progressRows([one], answerOf([listed]))[0]).toMatchObject({ tasks: { done: 2, total: 3 }, doneIn24Hours: 2 })
     expect(progressRows([one], answerOf([]))[0]).toMatchObject({ tasks: { done: 2, total: 3 }, doneIn24Hours: 0 })
     expect(progressRows([one], answerOf([], [{ team: 'app', reason: 'down' }]))[0]).toMatchObject({ doneIn24Hours: undefined })
+  })
+
+  it('give no count of the day to any row when the node, of an older release, gave none for a project, not a 0 for the ones it does not list', () => {
+    const one = projectOf('app', 'app#1')
+    const { doneIn24Hours: _unused, ...older } = { team: 'app', project: 'app#1', counts: [1, 0, 0, 0, 0], lastAt: ago(60), doneIn24Hours: 0 }
+    const answer: ReadProjectsProgress = { ...answerOf([]), projects: [{ ...older, doneIn24Hours: undefined }] }
+    const rows = progressRows([one, projectOf('app', 'app#2')], answer)
+    expect(rows.map((row) => row.doneIn24Hours)).toEqual([undefined, undefined])
+    expect(rows.map((row) => row.counts)).toEqual([[1, 0, 0, 0, 0], [0, 0, 0, 0, 0]])
   })
 
   it('put the projects that moved first, the most recent first, then the others in the order of the project list, with zeros the node meant', () => {

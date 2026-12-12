@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ProjectsProgress } from '../../../../../../bindings/ProjectsProgress'
+import type { ReadProjectsProgress } from './projectsProgressAnswers'
 import { formatDuration } from '../../../../trends/formatDuration'
 import { useI18n } from '../../../../i18n'
 import { Icon } from '../../../../icons/Icon'
@@ -11,7 +11,7 @@ import '../../../../i18n/areas/projectProgress'
 
 interface BarsProps {
   rows: readonly ProgressRow[]
-  answer: ProjectsProgress
+  answer: ReadProjectsProgress
   /** The teams of the unit that did more than one answer reads: their oldest windows count less. */
   cut: readonly string[]
   selected: string | undefined
