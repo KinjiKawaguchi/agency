@@ -361,6 +361,35 @@ async fn a_member_copy_without_its_parcel_goes_out_again_once_and_is_kept_once()
     assert_eq!(own_copy(&alice).len(), 1);
 }
 
+/// A copy is never left without its parcel: when the parcel cannot be written, the copy just written is taken back, and
+/// only that one; the member's other messages stay as they were.
+#[tokio::test]
+async fn a_copy_whose_parcel_cannot_be_written_is_taken_back_and_the_others_stay() {
+    let (alice, _, phone) = ready().await;
+    place_web_elsewhere(&alice);
+    let (acme, web) = (id("acme"), id("web"));
+    let first = written(&alice, &phone, "web", "First");
+    agency_core::conversations::keep_message(&alice.node, &acme, &web, first.clone()).unwrap();
+    let next = written(&alice, &phone, "web", "Next");
+    // `keep_message` runs on this thread, so the outbox writes the parcel through this temporary path.
+    let parcel = alice
+        .data_dir()
+        .join(format!("outbox/{}.json", next.body.id.as_str()));
+    std::fs::create_dir(agency_adapters::files::temp_path(&parcel)).unwrap();
+
+    let refused =
+        agency_core::conversations::keep_message(&alice.node, &acme, &web, next.clone())
+            .unwrap_err();
+
+    assert_eq!(refused.kind, agency_core::error::ErrorKind::Unavailable);
+    let kept = own_copy(&alice);
+    assert!(
+        matches!(&kept[..], [record] if record.is_message(&first.body.id)),
+        "{kept:?}"
+    );
+    assert!(!parcel.exists());
+}
+
 #[tokio::test]
 async fn at_most_thirty_messages_wait_for_one_team() {
     use agency_core::conversations::MOST_WAITING_PER_TEAM;

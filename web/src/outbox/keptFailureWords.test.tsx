@@ -19,7 +19,15 @@ const TASK = 'Fix the date on the invoice page'
 
 const TASKS = '/org/acme/app?tab=tasks'
 
-/** A priority set in the task's properties on the unit's Tasks tab, answered as `answer` says: a way to its row in the tray, once the try has ended. */
+const DECIDED = { en: 'Recent decisions', ja: '最近の決定' } as const
+
+/** The recent decisions may list others; a task that did not fail is not among them. */
+function expectNoRowFor(title: string): void {
+  const recent = screen.queryByRole('region', { name: DECIDED.en })
+  if (recent !== null) expect(within(recent).queryByText(title)).not.toBeInTheDocument()
+}
+
+/** A priority set in the task's properties on the unit's Tasks tab, answered as `answer` says, and the inbox opened: a way to its row among the recent decisions, which tell it only once it cannot go. */
 async function tried(answer: () => Response | Promise<Response>, locale: 'en' | 'ja' = 'en'): Promise<() => HTMLElement> {
   const user = userEvent.setup()
   const node = createTestNode({ chart: 'sample', tickets: true, prioritize: true })
@@ -28,29 +36,25 @@ async function tried(answer: () => Response | Promise<Response>, locale: 'en' | 
   await user.click(await screen.findByRole('button', { name: new RegExp(TASK) }, { timeout: 5000 }))
   const properties = within(await screen.findByRole('complementary', { name: locale === 'ja' ? '性質' : 'Properties' }))
   await user.selectOptions(await properties.findByRole('combobox', { name: locale === 'ja' ? '優先度' : 'Priority' }), 'high')
-  const tray = await screen.findByRole('region', { name: locale === 'ja' ? /^送信中/ : /^Sending/ })
-  const name = tray.getAttribute('aria-label') ?? ''
+  await user.click(within(screen.getByRole('navigation', { name: locale === 'ja' ? 'メインメニュー' : 'Main menu' })).getByRole('link', { name: locale === 'ja' ? /インボックス/ : /Inbox/ }))
   // The row is drawn again as the try ends, so it is looked up each time it is read.
-  return () => within(screen.getByRole('region', { name })).getByText(TASK).closest('li') as HTMLElement
+  return () => within(screen.getByRole('region', { name: DECIDED[locale] })).getByText(TASK).closest('li') as HTMLElement
 }
 
 afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
 
-describe('what a task that did not go says of why, in the tray', () => {
-  it.each([
-    [503, 'The node could not answer just now. Try again in a moment.'],
-    [429, 'The node is limiting how fast it takes this. Wait a moment, then try again.'],
-    [408, 'The node could not answer just now. Try again in a moment.'],
-  ])('says what the node answered in our words while it waits for the next try (%s)', async (status, words) => {
-    const row = await tried(() => json({ error: PROBE }, status))
-    await waitFor(() => expect(row()).toHaveTextContent(words))
-    expect(row()).toHaveTextContent('Not sent yet.')
+describe('what a task that did not go says of why, among the recent decisions', () => {
+  it.each([503, 429, 408])('says nothing of a try that will be repeated, and nothing of what the node answered (%s)', async (status) => {
+    await tried(() => json({ error: PROBE }, status))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expectNoRowFor(TASK)
     expect(everythingSaid()).not.toContain(PROBE)
   })
 
-  it('says the node cannot be reached when it gave no answer at all', async () => {
-    const row = await tried(() => Promise.reject(new TypeError(PROBE)))
-    await waitFor(() => expect(row()).toHaveTextContent('The node cannot be reached. Try again in a moment.'))
+  it('says nothing while the node has given no answer at all', async () => {
+    await tried(() => Promise.reject(new TypeError(PROBE)))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expectNoRowFor(TASK)
     expect(everythingSaid()).not.toContain(PROBE)
   })
 
@@ -66,6 +70,10 @@ describe('what a task that did not go says of why, in the tray', () => {
   it.each([400, 409])('keeps the node’s reason when it refused with a %s', async (status) => {
     const row = await tried(() => json({ error: PROBE }, status))
     await waitFor(() => expect(row()).toHaveTextContent(`The node did not accept it: “${PROBE}”`))
+    // A task has no request to give back, so only discarding is offered, and the row does not say a request comes back.
+    expect(row()).not.toHaveTextContent('puts the request back')
+    expect(within(row()).getByRole('button', { name: /^Discard/ })).toBeInTheDocument()
+    expect(within(row()).queryByRole('button', { name: /^Send again/ })).not.toBeInTheDocument()
   })
 
   it.each([400, 409])('says the reason of a refusal with a code it knows in our words, and leaves the node’s sentence out (%s)', async (status) => {
@@ -98,8 +106,8 @@ describe('what a task that did not go says of why, in the tray', () => {
     }
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([entry]))
     renderApp({ path: '/desk', node: createTestNode({ tickets: true, prioritize: true }), enrolled: true })
-    const tray = await screen.findByRole('region', { name: /^Sending/ })
-    await waitFor(() => expect(tray.querySelector('.tray-reason')?.textContent).toBe('The org already has a KPI with that id.'))
+    const recent = within(await screen.findByRole('region', { name: DECIDED.en }))
+    expect(await recent.findByText('The org already has a KPI with that id.')).toBeInTheDocument()
     expect(everythingSaid()).not.toContain(PROBE)
   })
 
@@ -109,11 +117,11 @@ describe('what a task that did not go says of why, in the tray', () => {
     expect(everythingSaid()).not.toContain(PROBE)
   })
 
-  it('says only that it is being sent while the node has not answered, and nothing of why', async () => {
-    const row = await tried(() => new Promise<Response>(() => undefined))
-    await waitFor(() => expect(row()).toHaveTextContent('Sending…'))
-    expect(row()).not.toHaveTextContent('Not sent')
-    expect(row().querySelector('.tray-reason')).toBeNull()
+  it('says nothing while the node has not answered', async () => {
+    await tried(() => new Promise<Response>(() => undefined))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expectNoRowFor(TASK)
+    expect(screen.queryByText(/Sending/)).not.toBeInTheDocument()
   })
 
   it('says only that the node did not accept it when a refusal kept no reason', async () => {
@@ -123,7 +131,7 @@ describe('what a task that did not go says of why, in the tray', () => {
     }
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([entry]))
     renderApp({ path: '/desk', node: createTestNode({ tickets: true, prioritize: true }), enrolled: true })
-    const tray = await screen.findByRole('region', { name: /^Sending/ })
-    await waitFor(() => expect(tray.querySelector('.tray-reason')?.textContent).toBe('The node did not accept it.'))
+    const recent = within(await screen.findByRole('region', { name: DECIDED.en }))
+    expect(await recent.findByText('The node did not accept it.')).toBeInTheDocument()
   })
 })

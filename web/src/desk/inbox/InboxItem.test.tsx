@@ -84,7 +84,7 @@ describe('the open request', () => {
   it('is its title, then the box to decide, then the posts', async () => {
     renderApp({ path: '/desk' })
     const title = await screen.findByRole('heading', { level: 2, name: PROPOSAL })
-    const box = screen.getByRole('radiogroup', { name: 'Options' })
+    const box = screen.getByRole('group', { name: 'Options' })
     const posts = screen.getByRole('list', { name: 'The explanation and the replies, newest first' })
     expect(title.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(box.compareDocumentPosition(posts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -160,7 +160,7 @@ describe('the open request', () => {
   it('sends only a comment from the button for it, with what was picked left out, and keeps the pick', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: '/desk' })
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not before December.')
     await user.click(screen.getByRole('button', { name: 'Send a comment' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
@@ -219,7 +219,7 @@ describe('the open request', () => {
     await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
     expect(screen.getByRole('article')).toHaveTextContent('Waiting for Frontend’s reply. You can read it, but not answer it.')
     expect(within(screen.getByRole('article')).queryByRole('textbox')).not.toBeInTheDocument()
-    expect(within(screen.getByRole('article')).queryByRole('radiogroup')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('article')).queryByRole('group')).not.toBeInTheDocument()
   })
 })
 

@@ -22,7 +22,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use conversation::Back;
 pub use conversation::{ConversationRead, ConversationView};
-pub use send::{ComposerView, Drafts, PostMessage};
+pub use send::{ComposerView, Drafts, PostMessage, TalkReady, TalkSigning};
 pub use writes::{PostOpener, Writes};
 
 /// One read of the agents the account may talk to; `None` is a node that has no talk.
@@ -42,7 +42,7 @@ pub struct TalkView {
     read: TalkRead,
     opener: ConversationOpener,
     /// The conversation the person opened, drawn in place of the list until they go back.
-    open: Option<(Entity<ConversationView>, [Subscription; 2])>,
+    open: Option<(Entity<ConversationView>, [Subscription; 3])>,
     /// The boxes the person wrote in, for each conversation opened: kept while the page lives, so that what was written
     /// and a send under way stay with their conversation.
     composers: HashMap<Place, Entity<ComposerView>>,
@@ -57,6 +57,7 @@ pub struct TalkView {
 }
 
 impl EventEmitter<SignInGone> for TalkView {}
+impl EventEmitter<crate::pair::AddThisApp> for TalkView {}
 
 impl TalkView {
     #[cfg(test)]
@@ -162,7 +163,10 @@ impl TalkView {
             this.refresh(cx);
         });
         let gone = cx.subscribe(&view, |_, _, _: &SignInGone, cx| cx.emit(SignInGone));
-        self.open = Some((view, [back, gone]));
+        let add = cx.subscribe(&view, |_, _, _: &crate::pair::AddThisApp, cx| {
+            cx.emit(crate::pair::AddThisApp)
+        });
+        self.open = Some((view, [back, gone, add]));
         cx.notify();
     }
 

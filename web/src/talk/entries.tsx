@@ -93,7 +93,7 @@ export function KeptEntry({ entry }: { entry: KeptMessage }) {
   const outbox = useOutbox()
   const isStopped = entry.phase === 'failed'
   const row = useRef<HTMLLIElement>(null)
-  // The tray's row for a message that did not go opens its conversation at it.
+  // A link to a message that did not go opens its conversation at it.
   useEffect(() => {
     if (window.location.hash === `#${MESSAGE_ANCHOR}${entry.id}`) row.current?.scrollIntoView?.({ block: 'nearest' })
   }, [entry.id])

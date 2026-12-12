@@ -17,7 +17,7 @@ import { useI18n } from '../i18n'
 import { RecoveryNotice } from '../recovery/RecoveryNotice'
 import { ReplicaNotice } from '../shared/ReplicaNotice'
 import { useToast } from '../shared/Toasts'
-import { draftOf, withDraft, withoutDraft, type Draft } from './drafts'
+import { choiceAfterPress, draftOf, withDraft, withoutDraft, type Draft } from './drafts'
 import { DraftStorageProvider, useStoredDrafts } from './draftStorage'
 import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from './items'
 import { actionsOf } from './inbox/DecideBox'
@@ -135,7 +135,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
         const chosen = chosenOf(item, draft)
         const signed = await sign({ org: item.view.org, team: item.view.team, answerWith: item.request.answerWith, title: asGiven(item.request, 'title') ?? item.request.title, text: draft.text.trim(), ...chosen })
         const chosenLabel = chosen.choice === undefined ? undefined : item.request.options.find((one) => one.key === chosen.choice)?.text
-        // The decision is signed and kept: the request leaves the pile and the next one is open at once, and the tray sends it.
+        // The decision is signed and kept: the request leaves the pile and the next one is open at once, and it is sent in the background.
         outbox.enqueue({
           kind: 'answer',
           id: signed.envelope.body.id,
@@ -187,8 +187,10 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       if (next !== undefined) onSelect(next)
     },
     onPick: (position) => {
+      // The confirmation says back what is about to be signed: a number key under it does not change it.
+      if (confirming !== null) return
       const option = current !== undefined && canDecide(current) ? current.request.options[position - 1] : undefined
-      if (current !== undefined && option !== undefined) setDrafts((now) => withDraft(now, current.key, { choice: option.key }))
+      if (current !== undefined && option !== undefined) setDrafts((now) => withDraft(now, current.key, { choice: choiceAfterPress(draftOf(now, current.key).choice, option.key) }))
     },
     onSend: () => {
       if (current !== undefined && canDecide(current) && confirming === null && actionsOf(current, draftOf(drafts, current.key)).isPrimaryReady) requestSend(current, false)

@@ -1,8 +1,10 @@
 //! App-owned inbox wording, checked against the web's English and Japanese sources.
 //! This crate has no GPUI, model or protocol dependency.
 mod ago;
+mod approval;
 mod composer;
 mod labels;
+mod pairing;
 mod relative;
 mod signin;
 mod signing;
@@ -11,6 +13,7 @@ mod talk;
 mod templates;
 
 pub use ago::integer;
+pub use pairing::PairingSystem;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Words {

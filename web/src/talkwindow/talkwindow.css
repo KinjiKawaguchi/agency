@@ -1,6 +1,6 @@
 /*
  * The talk window: the conversation that stays on every page. It floats at the bottom right, or is docked at the right edge (the page then leaves it the room), or is a tab, or on a phone a
- * sheet from below. Flat: an outline and no shadow. Above the page and the rail (20), below the sheets and the tray of what is being sent (30).
+ * sheet from below. Flat: an outline and no shadow. Above the page and the rail (20), below the sheets (30).
  */
 .tw-window {
   position: fixed;
@@ -34,10 +34,6 @@
 /* The page leaves the docked window its room, and what floats at the right edge beside it. */
 html[data-talk-docked] .shell-body {
   margin-right: 330px;
-}
-
-html[data-talk-docked] .tray {
-  right: calc(16px + 330px);
 }
 
 /* Where the window was before it was picked up. */

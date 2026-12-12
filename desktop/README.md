@@ -54,7 +54,7 @@ That crate's source metadata also records a dirty publishing tree, so the publis
 The lockfile records the official source's transitive Git dependencies as well as registry dependencies.
 The Linux constraint `libc =0.2.183` retains the `ENOATTR` alias used by the archive dependency (`zed-async-tar` through `xattr 0.2.3`); libc 0.2.190 removes it on Linux, and `mio` 1.2 (which the current `tokio` needs) asks for 0.2.183 or later.
 
-Production may proceed on this official Git baseline under the [current dependency policy](../docs/desktop-components.md#build-on-the-existing-controls). The app's Client API reads, startup compatibility notice and production inbox are separate changes; `inbox-prototype` remains the disposable UI harness.
+Production may proceed on this official Git baseline under the [current dependency policy](../docs/desktop-components.md#build-on-the-existing-controls). The app's Client API reads, startup compatibility notice and production inbox are separate changes.
 Signing adapters follow the reviewed [device-key design](../docs/desktop-signing.md) and still need provider qualification; read-only UI work can proceed.
 
 ### Upgrading the pins

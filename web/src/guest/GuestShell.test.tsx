@@ -114,7 +114,7 @@ describe('what a member hosted by the node has', () => {
     const keyStore = memoryKeyStore()
     const deviceId = await enrol(node, keyStore)
     renderApp({ node, keyStore })
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Go ahead.')
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
