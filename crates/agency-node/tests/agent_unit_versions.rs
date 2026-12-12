@@ -9,7 +9,9 @@ use agency_proto::org_units::Agent;
 use agency_proto::seat::Seat;
 use agency_proto::{AccountKey, Signed};
 use common::agent_keys::{call, grant_in};
-use common::agent_unit::{acme, agent_key, current, delegated, delegated_with};
+use common::agent_unit::{
+    acme, agent_key, current, delegated, delegated_with, delegated_without_limits,
+};
 use common::{body, id, post, put_org_in_units, Running};
 use reqwest::StatusCode;
 
@@ -328,6 +330,38 @@ async fn a_removal_counts_for_the_hour_it_was_marked_in_to_its_last_second() {
         StatusCode::OK,
         "an hour and a second does not: {answer}"
     );
+}
+
+#[tokio::test]
+async fn a_delegation_with_no_limits_is_marked_past_any_rate_and_its_removals_are_never_held() {
+    let alice = delegated_without_limits().await;
+    let names: Vec<String> = (0..40).map(|n| format!("w{n}")).collect();
+    for name in &names {
+        let added = |body: &mut OrgDefinition| {
+            set_agents(body, |agents| {
+                agents.push(
+                    Agent::new(id(name), name, Some(id("dev"))).with_added_by(Some(id("scout"))),
+                )
+            })
+        };
+        let (status, answer) = send(&alice, &signed_by(&alice, &agent_key(), added)).await;
+        assert_eq!(status, StatusCode::OK, "{name}: {answer}");
+    }
+    let removed = |body: &mut OrgDefinition| {
+        set_agents(body, |agents| {
+            agents.retain(|one| !names.iter().any(|name| one.id == id(name)))
+        });
+        let mut retired = body.retired_agents().to_vec();
+        retired.extend(names.iter().map(|name| id(name)));
+        *body = body.clone().with_retired_agents(retired);
+    };
+    let (status, answer) = send(&alice, &signed_by(&alice, &agent_key(), removed)).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "40 removals in one version, in the hour of 40 versions: {answer}"
+    );
+    assert!(pending_root::waiting(&alice.node).unwrap().is_empty(), "nothing is held");
 }
 
 #[tokio::test]

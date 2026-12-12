@@ -24,11 +24,6 @@ use agency_proto::{clock, Id};
 pub const MARK_FRESH_SECONDS: i64 = 5 * 60;
 /// The most bytes a version this node marks has as it travels.
 pub const MAX_MARKED_BYTES: usize = 512 * 1024;
-/// The most versions of one delegation this node marks in an hour, and in a day; and of all of an org's delegations
-/// in a day.
-pub const MARKS_PER_HOUR: usize = 30;
-pub const MARKS_PER_DAY: usize = 200;
-pub const ORG_MARKS_PER_DAY: usize = 600;
 /// The most requests a delegation's key makes of this route in an hour, taken or not: enough to sign again after a
 /// version the root moved, few enough that a key, even a stolen one, cannot keep the root's node busy.
 pub const REQUESTS_PER_HOUR: usize = 120;
@@ -113,8 +108,12 @@ fn judge(node: &Node, org: &Id, current: &SignedOrg, doc: &SignedOrg) -> Result<
     };
     let (unit, change) = verdict(current, doc).map_err(Error::bad_request)?;
     let removals = change.removals;
-    let is_over_the_limits = removals > delegation.removals_per_version as usize
-        || removed_this_hour(node, org, &unit)? + removals > delegation.removals_per_hour as usize;
+    let is_past = |limit: Option<u32>, count: usize| limit.is_some_and(|one| count > one as usize);
+    let is_over_the_limits = is_past(delegation.removals_per_version, removals)
+        || is_past(
+            delegation.removals_per_hour,
+            removed_this_hour(node, org, &unit)? + removals,
+        );
     let is_for_the_owner = !change.arming.is_empty() || is_over_the_limits;
     Ok(Judged {
         unit,
@@ -180,13 +179,20 @@ pub(crate) fn held_body(
     Ok(held.body.clone())
 }
 
-/// How many versions of `unit`'s key this node marks in an hour and in a day: the delegation's own limits for an
-/// agent's key, and the node's for a person's.
-fn rate_limits(current: &OrgDefinition, unit: &Id) -> (usize, usize) {
-    delegation_of(current, unit).map_or((MARKS_PER_HOUR, MARKS_PER_DAY), |one| {
-        (one.per_hour as usize, one.per_day as usize)
+/// How many versions of `unit`'s key this node marks in an hour and in a day: the limits an agent's delegation sets,
+/// each one left out being none. A person's key has none: a delegation carries no limit on counts unless the one who
+/// delegates sets it (the owner, 12/11).
+fn rate_limits(current: &OrgDefinition, unit: &Id) -> Rates {
+    delegation_of(current, unit).map_or((None, None), |one| {
+        (
+            one.per_hour.map(|limit| limit as usize),
+            one.per_day.map(|limit| limit as usize),
+        )
     })
 }
+
+/// A key's limits of versions an hour and a day, `None` being no limit.
+type Rates = (Option<usize>, Option<usize>);
 
 /// Under the lock: `doc` is the next version. A root change held for the owner is no reason to wait: `sign_held`
 /// applies it to the current version under the same lock, so it never conflicts with a marked one.
@@ -324,29 +330,22 @@ fn day_ago(node: &Node) -> String {
 }
 
 /// The rates, counted from this node's index of the marks it made (`UnitMark`), by when this node marked each: the
-/// signer's own `at` counts for nothing here, and nothing is read but a small file.
-fn check_rates(
-    node: &Node,
-    org: &Id,
-    unit: &Id,
-    (per_hour, per_day): (usize, usize),
-) -> Result<()> {
+/// signer's own `at` counts for nothing here, and nothing is read but a small file. A limit left out is never reached.
+fn check_rates(node: &Node, org: &Id, unit: &Id, (per_hour, per_day): Rates) -> Result<()> {
     let now = node.now();
-    let (mut hour, mut day, mut org_day) = (0, 0, 0);
+    let (mut hour, mut day) = (0, 0);
     for one in node.store().unit_marks(org)? {
         let Some(age) = clock::parse(&one.at).map(|at| (now - at).whole_seconds()) else {
             continue;
         };
-        if age > 24 * 60 * 60 {
+        if &one.unit != unit || age > 24 * 60 * 60 {
             continue;
         }
-        org_day += 1;
-        if &one.unit == unit {
-            day += 1;
-            hour += usize::from(age <= 60 * 60);
-        }
+        day += 1;
+        hour += usize::from(age <= 60 * 60);
     }
-    if hour >= per_hour || day >= per_day || org_day >= ORG_MARKS_PER_DAY {
+    let is_at = |limit: Option<usize>, count: usize| limit.is_some_and(|one| count >= one);
+    if is_at(per_hour, hour) || is_at(per_day, day) {
         return Err(too_many(unit));
     }
     Ok(())
