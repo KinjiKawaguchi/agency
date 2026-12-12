@@ -51,6 +51,7 @@ mod metrics;
 mod orgs;
 mod outcomes;
 mod owners;
+mod page_libs;
 mod pages;
 mod plugins;
 mod progress;
@@ -67,6 +68,7 @@ mod versioned_test_route;
 use admission::{caller_of, guard, is_owner_request};
 pub(crate) use admission::{is_owner, is_same_secret};
 pub use admission::{is_via_cloudflare, SIGN_IN_AGAIN};
+pub use page_libs::LIBRARY_HEADERS;
 pub(crate) use pages::page_response;
 pub use route::Route;
 pub use telemetry::{reportable_routes, route_templates};
@@ -103,6 +105,8 @@ pub struct ClientApi {
     pub claim_attempts: Mutex<crate::attempts::Attempts>,
     /// Where the diagnostics the apps send are kept.
     pub diagnostics: Arc<dyn agency_core::ports::DiagnosticStore>,
+    /// The libraries of requests' pages, which the node fetches once and serves to its members.
+    pub page_libraries: Arc<crate::page_libraries::Libraries>,
 }
 
 pub(crate) type Shared = State<Arc<ClientApi>>;
@@ -174,7 +178,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 25] = [
+const PARTS: [&[Route]; 26] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -200,6 +204,7 @@ const PARTS: [&[Route]; 25] = [
     targets::ROUTES,
     unit_budget_changes::ROUTES,
     talk_custody_changes::ROUTES,
+    page_libs::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -276,6 +281,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(targets::routes())
         .merge(unit_budget_changes::routes())
         .merge(talk_custody_changes::routes())
+        .merge(page_libs::routes())
         .merge(test_routes())
         // After routing, for every route above: a local agent's write reaches only a route that declares it.
         .route_layer(middleware::from_fn(admission::confirm_local_agent))
