@@ -29,6 +29,10 @@ base64 = { version = "0.23", optional = true }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"], optional = true }
 serde_json = "1"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# GPUI's archive dependency uses xattr's Linux ENOATTR alias, which libc removes in 0.2.190.
+libc = "=0.2.189"
+
 [features]
 # The build of hosted captures only: a flag that gives the app a throwaway key, for a disposable node to refuse. The
 # builds that ship never turn it on, and then the flag is not in the program at all.
