@@ -26,7 +26,8 @@ pub use complete::{NoDocument, complete, low_s};
 pub use deciding::{Deciding, Notice, SendFailure, Stage};
 pub use forget::{Forgetting, Kept, RecordStillKept, forget_pending_key, forget_retired_key};
 pub use keys::{
-    AlreadyKept, KeyBook, KeyRecord, KeyScope, NotAnAccountId, NotTheKeyKept, is_device_reference,
+    AlreadyKept, KeyBook, KeyRecord, KeyScope, NotABook, NotAnAccountId, NotTheKeyKept, StoredKey,
+    StoredPair, is_device_reference,
 };
 pub use lifetime::{
     BookFailure, BookStore, DeviceKey, HeldKey, KeyStore, NotForThisSignIn, NotReplaced,
