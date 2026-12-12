@@ -75,6 +75,40 @@ impl FileRootKeys {
             .join(format!("{}.key", key.fingerprint())))
     }
 
+    /// Moves the file of `key` into `<dir>-archive/<name>/`, next to the store and never in it, so no org's folder
+    /// can be taken for the archive and nothing signs from it. The file moves as it is, sealed or not.
+    pub(crate) fn archive_file(
+        &self,
+        org: &Id,
+        key: &PublicKey,
+        name: &str,
+    ) -> Result<String, String> {
+        let from = self.path(org, key)?;
+        let dir = self.dir.as_ref().map_err(Clone::clone)?;
+        let mut archive_dir = dir.clone().into_os_string();
+        archive_dir.push("-archive");
+        let into = PathBuf::from(archive_dir).join(name);
+        let to = into.join(format!("{}.key", key.fingerprint()));
+        if !from.is_file() {
+            return Err(format!("{} is not there", from.display()));
+        }
+        if to.exists() {
+            return Err(format!("{} is in the archive already", to.display()));
+        }
+        private_dir(&into)?;
+        fs::rename(&from, &to)
+            .map_err(|error| format!("cannot move {}: {error}", from.display()))?;
+        let org_dir = dir.join(org.as_str());
+        for folder in [&into, &org_dir] {
+            fs::File::open(folder)
+                .and_then(|one| one.sync_all())
+                .map_err(|error| format!("cannot sync {}: {error}", folder.display()))?;
+        }
+        // The org's folder goes when it is empty; one that still holds another key stays.
+        let _ = fs::remove_dir(&org_dir);
+        Ok(to.display().to_string())
+    }
+
     pub(crate) fn read(&self, org: &Id, key: &PublicKey) -> Result<AccountKey, String> {
         let path = self.path(org, key)?;
         let text = fs::read_to_string(&path).map_err(|_| {
@@ -282,6 +316,10 @@ impl RootKeys for FileRootKeys {
             Err(error) => Err(format!("cannot remove {}: {error}", path.display())),
         }
     }
+
+    fn archive(&self, org: &Id, key: &PublicKey, name: &str) -> Result<String, String> {
+        self.archive_file(org, key, name)
+    }
 }
 
 #[cfg(test)]
@@ -385,6 +423,41 @@ mod tests {
             }
         }
         assert_eq!(written, vec![path]);
+    }
+
+    #[test]
+    fn an_archived_key_moves_next_to_the_store_and_signs_no_more() {
+        let dir = tempfile::tempdir().unwrap();
+        let keys = FileRootKeys::new(dir.path().join("root-keys"));
+        let acme = Id::parse("acme").unwrap();
+        let key = keys.create(&acme).unwrap();
+        let other = keys.create(&Id::parse("acmeco").unwrap()).unwrap();
+
+        let kept = keys.archive(&acme, &key, "20261212T120000Z-acme").unwrap();
+
+        let expected = dir
+            .path()
+            .join("root-keys-archive/20261212T120000Z-acme")
+            .join(format!("{}.key", key.fingerprint()));
+        assert_eq!(kept, expected.display().to_string());
+        assert!(expected.is_file(), "the file is in the archive");
+        assert!(!keys.holds(&acme, &key), "the store no longer holds it");
+        assert!(
+            keys.sign(&acme, &key, b"x", "test").is_err(),
+            "nothing signs from the archive"
+        );
+        assert!(
+            !dir.path().join("root-keys/acme").exists(),
+            "the org's empty folder went"
+        );
+        assert!(
+            keys.holds(&Id::parse("acmeco").unwrap(), &other),
+            "another org's key stays"
+        );
+        assert!(
+            keys.archive(&acme, &key, "20261212T120000Z-acme").is_err(),
+            "a key that is not there is not archived"
+        );
     }
 
     #[test]
