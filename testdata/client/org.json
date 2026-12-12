@@ -10,6 +10,7 @@
       "devices": [
         {
           "addedAt": "2026-11-24T12:00:00Z",
+          "custody": "hardware",
           "id": "d-dbc298251c51",
           "label": "Laptop",
           "publicKey": "/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg="

@@ -100,6 +100,7 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
       </label>
       <textarea id={noteId} className="inbox-note" value={draft.text} aria-invalid={over > 0} aria-describedby={over > 0 ? overId : undefined} onChange={(event) => onChange({ text: event.target.value })} />
       <DraftStorageNote hasText={draft.text !== ''} />
+      {draft.text === '' ? null : <p className="hint">{text.wordsCustody}</p>}
       {over > 0 ? (
         <p id={overId} className="hint is-over" role="status">
           {text.overLimit(fmt.integer(MAX_MESSAGE_CHARACTERS), fmt.integer(over))}

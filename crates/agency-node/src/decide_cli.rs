@@ -21,7 +21,9 @@ pub struct Decide {
     request: String,
     #[arg(long)]
     choice: Option<String>,
-    /// The answer text (text starting with - is taken as is)
+    /// The answer text (text starting with - is taken as is). Words reach the team's agents, so the team's node takes
+    /// them only from a device its talk.custody takes, which the CLI device, a key in a file, never is: answer in words
+    /// from the phone or the app, and here with --choice alone
     #[arg(long, default_value = "", allow_hyphen_values = true)]
     text: String,
 }

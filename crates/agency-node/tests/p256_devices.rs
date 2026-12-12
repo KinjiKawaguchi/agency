@@ -2,7 +2,7 @@
 //! adds it, and its decisions are applied through the Client API like an Ed25519 device's.
 mod common;
 
-use agency_core::devices::{add_device, Added};
+use agency_core::devices::add_device;
 use agency_core::pending_root::{PendingRootChange, RootChange};
 use agency_proto::canonical::canonical_of;
 use agency_proto::{Device, DeviceChange, DeviceOp, Timestamp};
@@ -59,18 +59,13 @@ fn signed_comment(key: &SigningKey, device: &PublicKey, target: &str) -> Signed<
 async fn a_phone_with_a_p256_key_is_added_and_decides() {
     let (alice, memory) = alice().await;
     let (key, phone) = phone_key();
-    let request = json!({ "label": "iPhone", "publicKey": phone.encoded() });
+    let request = json!({ "label": "iPhone", "publicKey": phone.encoded(), "custody": "hardware" });
     let (status, asked) = send(&alice, "/api/devices/requests", &request).await;
     assert_eq!(status, 200, "{asked}");
     assert_eq!(asked["pairingCode"], phone.pairing_code());
 
-    let added = add_device(&alice.node, "iPhone", &phone, None).await.unwrap();
-    assert!(
-        added
-            .iter()
-            .all(|(_, outcome)| matches!(outcome, Added::Done(_))),
-        "{added:?}"
-    );
+    // An iPhone keeps its key in the hardware, so the team takes its answer in words (agency#3526).
+    common::hardware_device_with(&alice, "iPhone", &phone).await;
 
     let mut forged = signed_comment(&key, &phone, "r-1");
     forged.body.payload.text = "Ship it".into();
