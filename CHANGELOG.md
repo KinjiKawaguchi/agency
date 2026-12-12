@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.16.0](https://github.com/KinjiKawaguchi/agency/compare/v0.15.0...v0.16.0) (2026-12-12)
+
+
+### Features
+
+* **clients:** a chosen option can be cleared before deciding ([#4102](https://github.com/KinjiKawaguchi/agency/issues/4102)) ([5bc9bfa](https://github.com/KinjiKawaguchi/agency/commit/5bc9bfa5f68b5115940c95099c9681b4b3c452b3))
+* **clients:** the org screen's talk button is a speech-bubble icon ([#4108](https://github.com/KinjiKawaguchi/agency/issues/4108)) ([15dca34](https://github.com/KinjiKawaguchi/agency/commit/15dca345385951b592e91552f4b66c8f35355771))
+* **design:** dock, float, minimize and up join the icon set ([#4021](https://github.com/KinjiKawaguchi/agency/issues/4021)) ([05c5bbf](https://github.com/KinjiKawaguchi/agency/commit/05c5bbf333daf8a7b822b7de5047c85439e326d3))
+* **node:** a system unit ends a plugin's command with the node ([#4039](https://github.com/KinjiKawaguchi/agency/issues/4039)) ([107e135](https://github.com/KinjiKawaguchi/agency/commit/107e1356d3b82c819b701a51fa4e423f53965849))
+* **node:** count the tasks done in each project's last day ([#4193](https://github.com/KinjiKawaguchi/agency/issues/4193)) ([cdf51fb](https://github.com/KinjiKawaguchi/agency/commit/cdf51fb6c0243e86eaabc40770499d52dcc7cf11))
+* **node:** forget an org that is no longer used ([#4222](https://github.com/KinjiKawaguchi/agency/issues/4222)) ([3982e2a](https://github.com/KinjiKawaguchi/agency/commit/3982e2a1e160194b8efcae9a91499a940385dff8))
+* **node:** read a GitHub Enterprise Server's API under /api/v3 ([#4054](https://github.com/KinjiKawaguchi/agency/issues/4054)) ([da499ba](https://github.com/KinjiKawaguchi/agency/commit/da499badd5b85945a7bdad8bc371cf1eb0ed7181))
+* **proto:** a delegation carries no limits on counts ([#4225](https://github.com/KinjiKawaguchi/agency/issues/4225)) ([b2bccb1](https://github.com/KinjiKawaguchi/agency/commit/b2bccb102975423481ebc4978a1593ad3e55cca4))
+* **proto:** a work item carries its parent chain and priorities ([#4195](https://github.com/KinjiKawaguchi/agency/issues/4195)) ([e9dc2e7](https://github.com/KinjiKawaguchi/agency/commit/e9dc2e7c1a03038f038b1cc193dbd5534840bfaa))
+* **talk:** a sent message stays on screen from the moment it is sent ([#4138](https://github.com/KinjiKawaguchi/agency/issues/4138)) ([2219c6a](https://github.com/KinjiKawaguchi/agency/commit/2219c6a0e98808b7da5c9566272fe7581cb39243))
+* **web:** each project bar shows the project's priority ([#4190](https://github.com/KinjiKawaguchi/agency/issues/4190)) ([83a0171](https://github.com/KinjiKawaguchi/agency/commit/83a01718b62e95e5e2a8f88f5f8f1a8176bbdd83))
+* **web:** show each project's tasks as a bar, gray before the last day ([#4199](https://github.com/KinjiKawaguchi/agency/issues/4199)) ([7059523](https://github.com/KinjiKawaguchi/agency/commit/705952377346bde019732e4c9c3209e437e5d7e7))
+* **web:** the state tab says a team it could not read, and shows bars ([#4098](https://github.com/KinjiKawaguchi/agency/issues/4098)) ([fd278a8](https://github.com/KinjiKawaguchi/agency/commit/fd278a8e36607c6a1956a63f15cc047cda606cf9))
+* **web:** the talk window resizes by dragging, docks to the right sidebar, and minimizes in place ([#4204](https://github.com/KinjiKawaguchi/agency/issues/4204)) ([5a225cf](https://github.com/KinjiKawaguchi/agency/commit/5a225cf378bb327c1cc256f40430af45436fb86c))
+
+
+### Bug fixes
+
+* **core:** give each agent key its own share of the call replay record ([#4038](https://github.com/KinjiKawaguchi/agency/issues/4038)) ([a036fcd](https://github.com/KinjiKawaguchi/agency/commit/a036fcdce027ad027192f35e78124d37bd356dd1))
+* **node:** an answer with written text follows the team's custody ([#4197](https://github.com/KinjiKawaguchi/agency/issues/4197)) ([99932f5](https://github.com/KinjiKawaguchi/agency/commit/99932f58fdee7ddf589848334a29bf38526a641a))
+* **node:** keep every origin the node has had, so a team that moved away stays refused ([#4037](https://github.com/KinjiKawaguchi/agency/issues/4037)) ([04a2de1](https://github.com/KinjiKawaguchi/agency/commit/04a2de1b5a4d9dfa0eb4a3bc1b146c1f64193a0e))
+* **web:** draw no tasks bar for a node that does not count the day ([#4207](https://github.com/KinjiKawaguchi/agency/issues/4207)) ([3da9f63](https://github.com/KinjiKawaguchi/agency/commit/3da9f6352f5537a6ecb59efbed57ba9cd50d1189))
+
+
+### Refactoring
+
+* **core:** TeamRuntime has no default bodies, so a decorator that misses an op does not compile ([#4036](https://github.com/KinjiKawaguchi/agency/issues/4036)) ([ce54bb5](https://github.com/KinjiKawaguchi/agency/commit/ce54bb5c8c4822467cc05f7fe6e3f1ca0fa322e9))
+* **desktop:** remove the disposable inbox prototype ([#4095](https://github.com/KinjiKawaguchi/agency/issues/4095)) ([56aa993](https://github.com/KinjiKawaguchi/agency/commit/56aa9932e767320a7f6914713b08177929574d24))
+* **web:** drop the sending tray; tell a failed task in the inbox ([#4092](https://github.com/KinjiKawaguchi/agency/issues/4092)) ([1142a7f](https://github.com/KinjiKawaguchi/agency/commit/1142a7f1df3a3e135f2f3411c54d3e3b96455b3d))
+* **web:** drop the token use from the org screen's budget tab ([#4088](https://github.com/KinjiKawaguchi/agency/issues/4088)) ([19ebca8](https://github.com/KinjiKawaguchi/agency/commit/19ebca833e5080c3c42c4825ae17959f16dc55e8))
+
 ## [0.15.0](https://github.com/KinjiKawaguchi/agency/compare/v0.14.1...v0.15.0) (2026-12-10)
 
 
