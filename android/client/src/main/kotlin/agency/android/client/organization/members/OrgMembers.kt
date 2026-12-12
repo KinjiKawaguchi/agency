@@ -20,8 +20,8 @@ data class OrgMember(
 /** A seat no one has taken yet, or an external party: what to ask them about and the members who answer for them. */
 data class OrgParty(val id: String, val label: String, val department: String?, val askAbout: List<String>, val answeredBy: List<String>)
 
-/** A change that waits for the root key's node to sign it: the node's own words for it (`what`, English) and when it arrived. */
-data class HeldChange(val id: String, val what: String, val receivedAt: Instant)
+/** A change that waits for the root key's node to sign it: the node's own words for it (`what`, English), when it arrived, and the fields a screen words it from (agency#3829). */
+data class HeldChange(val id: String, val what: String, val receivedAt: Instant, val fields: agency.android.client.held.HeldFields? = null)
 
 /** What the node says of one org's people (`GET /api/orgs/{org}/members`), the owner's alone. `held` is empty when none waits. */
 data class OrgPeople(
