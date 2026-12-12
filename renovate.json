@@ -282,7 +282,7 @@
       "allowedVersions": "/^22\\.04$/"
     },
     {
-      "description": "The desktop app keeps libc below 0.2.190 (the `=0.2.183` pin in desktop/crates/inbox-prototype/Cargo.toml): GPUI, at the zed revision the desktop builds, brings async-tar 0.5, whose xattr 0.2 uses the Linux ENOATTR alias that libc 0.2.190 removed, so a newer libc does not build. It ends when GPUI moves to zed a1230fc5847e or later (async-tar 0.6, xattr 1.6), agency#2561: then the pin and this rule go together (scripts/test/test_desktop_libc_hold.py fails until they do).",
+      "description": "The desktop app keeps libc below 0.2.190 (the `=0.2.183` pin in desktop/crates/agency-desktop/Cargo.toml): GPUI, at the zed revision the desktop builds, brings async-tar 0.5, whose xattr 0.2 uses the Linux ENOATTR alias that libc 0.2.190 removed, so a newer libc does not build. It ends when GPUI moves to zed a1230fc5847e or later (async-tar 0.6, xattr 1.6), agency#2561: then the pin and this rule go together (scripts/test/test_desktop_libc_hold.py fails until they do).",
       "matchManagers": [
         "cargo"
       ],

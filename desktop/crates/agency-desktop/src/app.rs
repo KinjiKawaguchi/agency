@@ -126,7 +126,7 @@ impl AppView {
                 on_gone(this, window, cx)
             }),
         ];
-        let frame = cx.new(|cx| FrameView::new(inbox, talk, words, cx));
+        let frame = cx.new(|cx| FrameView::new(inbox, talk, None, words, cx));
         self.shown = Some(frame.into());
         cx.notify();
     }

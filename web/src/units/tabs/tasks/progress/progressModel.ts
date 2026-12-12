@@ -1,7 +1,8 @@
 // What the bars of the projects say (#2029): each project of the unit with how far it moved in the windows the node counted, joined with the
 // projects of the tickets by team and item reference. Nothing here counts progress; the node did (docs/protocol.md, "Progress by project").
-import type { ProjectsProgress } from '../../../../../../bindings/ProjectsProgress'
-import { keyOf, projectRows, shortTitle, type Project } from '../taskModel'
+import type { ShownPriority } from '../../../../api/ticketsAnswers'
+import type { ReadProjectsProgress } from './projectsProgressAnswers'
+import { keyOf, progressOf, projectRows, shortTitle, type Project } from '../taskModel'
 
 /**
  * How long a project may go without a progress item before its row says so (the amber time and ring). The node gives the windows but not this: it is
@@ -15,6 +16,8 @@ export interface ProgressRow {
   team: string
   ref: string
   title: string
+  /** The priority the node gave the project: the owner's own, or the one it takes from its work. */
+  priority: ShownPriority | undefined
   /** One count for each window, the most recent first; nothing when its team's progress could not be read. */
   counts: readonly number[] | undefined
   total: number
@@ -24,6 +27,17 @@ export interface ProgressRow {
   isStalled: boolean
   /** The open pull requests of the project and its tasks. */
   waiting: number
+  /** The project's tasks that are done, and all of them, as the tickets give them. */
+  tasks: { done: number; total: number }
+  /** The tasks of the project that became done in the 24 hours, as the progress answer gives them (0 for a project it does not list); nothing when its team was not read. */
+  doneIn24Hours: number | undefined
+}
+
+/** A project's tasks as the parts of one bar: the done ones before the last 24 hours, the done ones in it, and the rest. The two answers are read at different times, so the part in the day is held to the done tasks the tickets give, and the whole to at least those. */
+export function taskParts(tasks: { done: number; total: number }, inDay: number): { before: number; day: number; rest: number; whole: number } {
+  const day = Math.min(inDay, tasks.done)
+  const whole = Math.max(tasks.total, tasks.done)
+  return { before: tasks.done - day, day, rest: whole - tasks.done, whole }
 }
 
 /** What the owner picked on the bars: one window, or the projects that stalled. */
@@ -39,7 +53,9 @@ const openPullRequests = (project: Project): number => {
  * then priority). A project the answer does not list moved in none of the windows: the node lists only the ones that did. A project that several teams
  * list is one row: it is read when any of those teams was, and it has the counts of the first of them, in the unit's order, whose answer lists it.
  */
-export function progressRows(projects: readonly Project[], answer: ProjectsProgress): readonly ProgressRow[] {
+export function progressRows(projects: readonly Project[], answer: ReadProjectsProgress): readonly ProgressRow[] {
+  // A node of an older release gives no count of the tasks done in the day for any project: then no row has one, since a 0 for a project it does not list would be a guess.
+  const isDayCounted = answer.projects.every((one) => one.doneIn24Hours !== undefined)
   const unread = new Set(answer.unavailable.map((one) => one.team))
   const moved = new Map(answer.projects.map((one) => [keyOf(one.team, one.project), one]))
   const generated = Date.parse(answer.generatedAt)
@@ -55,11 +71,14 @@ export function progressRows(projects: readonly Project[], answer: ProjectsProgr
       team: project.team,
       ref: project.epic.ref,
       title: shortTitle(project.epic.title),
+      priority: project.epic.effectivePriority,
       counts,
       total: counts === undefined ? 0 : counts.reduce((sum, one) => sum + one, 0),
       sinceSeconds,
       isStalled: isRead && (sinceSeconds === undefined || sinceSeconds >= STALLED_HOURS * HOUR_SECONDS),
       waiting: openPullRequests(project),
+      tasks: progressOf(project.epic),
+      doneIn24Hours: !isRead || !isDayCounted ? undefined : (found?.doneIn24Hours ?? 0), // stand-in-ok(sparse): the node lists only a project with a progress item in the 24 hours, so one it does not list had no task become done in them: 0 is what it says
     }
   })
   const lastOf = (row: ProgressRow): number => (row.sinceSeconds === undefined ? Infinity : row.sinceSeconds)

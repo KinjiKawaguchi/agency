@@ -23,6 +23,9 @@ exclude_re = [
   # Decides only on a kernel built without the list of a process's children (CONFIG_PROC_CHILDREN), where the reaper could
   # not end what a command left and so the command is not run; every kernel CI and the runner's tests run on has it.
   'plugin_runner/reaper\.rs:.*can_list_children',
+  # `done_tasks` picks each task's last move by the latest (moment, text, id); the feed gives every event its own id (`project_progress` joins pages by it), so two
+  # moves of one task never compare equal and `>` and `>=` choose the same move.
+  'project_progress\.rs:.*replace > with >= in done_tasks',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.

@@ -2,6 +2,7 @@
 //! something new (docs/compatibility.md, "Discovery"). Readers ignore what they do not know: an answer is
 //! read without `deny_unknown_fields`, and a capability is a plain string, so a newer node may list a name
 //! this one has never heard of.
+use crate::agent_unit_keys::AgentDelegation;
 use crate::org::OrgDefinition;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -236,6 +237,7 @@ capabilities! {
     AgentMessages "agentMessages" Feature r#"Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations` and one conversation), and the push kind `reply` (see "Messages to agents" and "Push notifications" in protocol.md). A client offers "Talk to" and registers `reply` only toward a node that lists it; an older node refuses `reply` in `events` (400)."#;
     AgentTools "agentTools" Feature r#"An agent's tools on the node's own machine, which `agency mcp` calls over loopback: `POST /api/orgs/<org>/teams/<team>/agents/<name>/ask`, `reply` and `talk-reply`, and `GET .../requests` and `.../directory` (see "Agents' tools" in protocol.md). `agency mcp` refuses to start toward a node that does not list it."#;
     AgentUnitKeys "agentUnitKeys" SignedField r#"An agent-held delegation: `root.agentDelegations` (a unit, the agent that holds its key, the key, the ids in its reach, `until`, the budget ceiling and the limits), `addedBy` on the units, agents and external parties the key adds, `retiredAgents`, and the `note` of the version it signs; the agent-key route `org-version`, the held `unitChange` and the `unit` notice (see "An agent-held delegation" in protocol.md). The root's node sets a delegation only when every node of the org lists it."#;
+    AgentUnitLimitsOptional "agentUnitLimitsOptional" SignedField r#"An agent-held delegation whose limits on counts (`perHour`, `perDay`, `removalsPerVersion`, `removalsPerHour`) are each optional and unbounded: one left out is no limit (agency#4216; see "An agent-held delegation" in protocol.md). A node without it refuses a delegation that leaves one out or sets one past 30, 200, 50 or 100, so the root's node writes such a delegation only when every node of the org lists it."#;
     AgentUnitTeamNodes "agentUnitTeamNodes" SignedField r#"The rule that a version of an agent's unit key which places a team on a node that runs no team of the org (the version it follows decides) is the root's to sign: the node refuses it as a version of that key, however it was marked (agency#3525; see "An agent-held delegation" in protocol.md). It is used by every org with a delegation, so the root's node sets a delegation only when every node of the org lists it: a node without it would take such a version as marked."#;
     AimChanges "aimChanges" Feature r#"The owner's app sets or takes out the aim of a project (`teams[].plan.aims`): `POST /api/orgs/<org>/teams/<team>/aims` and `POST …/aims/clear`, which the root's node holds for `agency root-sign` like a device change (see "An aim, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `orgAims`, which says that every node of the org reads aims in a version."#;
     AndroidAppLinks "androidAppLinks" Feature r#"The Android app's sign-in: `GET /.well-known/assetlinks.json` from `access.androidApp`, and the handoff's `via=link` for it (see "App sign-in" in protocol.md). It says the release knows them, not that the owner set `access.androidApp`: until then the file answers 404 and the link opens in the browser."#;
@@ -345,6 +347,13 @@ impl Capability {
         }
         if !root.agent_delegations.is_empty() {
             used.insert(Capability::AgentUnitTeamNodes);
+        }
+        if !root
+            .agent_delegations
+            .iter()
+            .all(AgentDelegation::has_bounded_limits)
+        {
+            used.insert(Capability::AgentUnitLimitsOptional);
         }
         if root.sequencer.is_some() || !root.delegations.is_empty() {
             used.insert(Capability::UnitKeys);
@@ -859,6 +868,36 @@ mod tests {
             "a delegation: a node without the rule on the placing of teams takes a version that breaks it as marked"
         );
         assert!(!needs_placing(&in_units()), "an org with no delegation");
+        let needs_open_limits = |definition: &OrgDefinition| {
+            Capability::used_by(definition).contains(&Capability::AgentUnitLimitsOptional)
+        };
+        let with_limits = |limits: (Option<u32>, Option<u32>, Option<u32>, Option<u32>)| {
+            let mut one = in_units();
+            one.root.agent_delegations = vec![delegated.root.agent_delegations[0]
+                .clone()
+                .with_optional_limits(limits.0, limits.1, limits.2, limits.3)];
+            one
+        };
+        assert!(
+            !needs_open_limits(&with_limits((Some(30), Some(200), Some(50), Some(100)))),
+            "every limit set, within what any node takes"
+        );
+        for limits in [
+            (None, Some(200), Some(50), Some(100)),
+            (Some(30), None, Some(50), Some(100)),
+            (Some(30), Some(200), None, Some(100)),
+            (Some(30), Some(200), Some(50), None),
+            (Some(31), Some(200), Some(50), Some(100)),
+            (Some(30), Some(201), Some(50), Some(100)),
+            (Some(30), Some(200), Some(51), Some(100)),
+            (Some(30), Some(200), Some(50), Some(101)),
+        ] {
+            assert!(
+                needs_open_limits(&with_limits(limits)),
+                "a limit left out or past a bound: {limits:?}"
+            );
+        }
+        assert!(!needs_open_limits(&in_units()), "an org with no delegation");
         assert!(
             !needs_placing(&in_units().with_retired_agents(vec![id("old")])),
             "a retired agent id alone leaves no version for the rule to judge"

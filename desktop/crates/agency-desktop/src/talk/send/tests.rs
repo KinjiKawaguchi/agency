@@ -4,12 +4,14 @@
 use super::lines::{custody_line, draft_line, failure_line};
 use super::{ComposerView, Drafts, Parts, PostMessage, Sent, Sources, TalkReady, TalkSigning};
 use crate::inbox::SignInGone;
+use crate::pair::AddThisApp;
 use agency_proto::{
     Id, Kind, Message, PublicKey, Signed, conversation_answers::SignedMessageInput,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use desktop_client::{
-    Error,
+    Error, NodeOrigin,
+    signin::{KeptFor, TokenKey},
     talk::{Custody, MessageAnswer, MessageTaken, TalkWith},
 };
 use desktop_decide::{
@@ -57,7 +59,7 @@ fn public_key() -> PublicKey {
 }
 
 /// A key that signs for the tests, as a platform provider would; it keeps what it was asked.
-struct FakeKey {
+pub(super) struct FakeKey {
     key: SigningKey,
     answer: Option<Outcome>,
     asked: Vec<SignRequest>,
@@ -78,8 +80,8 @@ impl Provider for FakeKey {
 }
 
 /// What the node was sent, and what it answers next (the last answer stays).
-struct FakeNode {
-    posted: Vec<Vec<u8>>,
+pub(super) struct FakeNode {
+    pub(super) posted: Vec<Vec<u8>>,
     answers: Vec<Result<MessageAnswer, Error>>,
 }
 
@@ -92,7 +94,8 @@ struct Rig<'a> {
     gone: Arc<AtomicUsize>,
 }
 
-const QUEUED: Result<MessageAnswer, Error> = Ok(MessageAnswer::Taken(MessageTaken::Queued));
+pub(super) const QUEUED: Result<MessageAnswer, Error> =
+    Ok(MessageAnswer::Taken(MessageTaken::Queued));
 
 fn place() -> Place {
     Place {
@@ -102,13 +105,12 @@ fn place() -> Place {
     }
 }
 
-fn rig(
-    cx: &mut TestAppContext,
+/// What a box is made of for a test: its parts, with the key that signs for real and the node that answers `answers`.
+pub(super) fn parts(
     answers: Vec<Result<MessageAnswer, Error>>,
     can_sign: bool,
     custody: Option<CustodyNote>,
-) -> Rig<'_> {
-    cx.update(gpui_component::init);
+) -> (Parts, Arc<Mutex<FakeKey>>, Arc<Mutex<FakeNode>>) {
     NOW.with(|now| now.set(START));
     NEXT_ID.with(|next| next.set(1));
     let key = Arc::new(Mutex::new(FakeKey {
@@ -141,19 +143,30 @@ fn rig(
             _ => node.answers.remove(0),
         }
     });
+    let parts = Parts {
+        place: place(),
+        label: "Lead".into(),
+        signing,
+        post,
+        custody,
+        sources: Sources { millis, random },
+        drafts: Drafts::default(),
+    };
+    (parts, key, node)
+}
+
+fn rig(
+    cx: &mut TestAppContext,
+    answers: Vec<Result<MessageAnswer, Error>>,
+    can_sign: bool,
+    custody: Option<CustodyNote>,
+) -> Rig<'_> {
+    cx.update(gpui_component::init);
+    let (parts, key, node) = parts(answers, can_sign, custody);
     let (taken, gone) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
     let (counted_taken, counted_gone) = (taken.clone(), gone.clone());
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let parts = Parts {
-            place: place(),
-            label: "Lead".into(),
-            signing,
-            post,
-            custody,
-            sources: Sources { millis, random },
-            drafts: Drafts::default(),
-        };
         let composer = cx.new(|cx| ComposerView::new(parts, Words::English, window, cx));
         cx.subscribe(&composer, move |_, _, _: &Sent, _| {
             counted_taken.fetch_add(1, Ordering::SeqCst);
@@ -220,7 +233,7 @@ impl Rig<'_> {
     }
 }
 
-fn input_of(body: &[u8]) -> SignedMessageInput {
+pub(super) fn input_of(body: &[u8]) -> SignedMessageInput {
     serde_json::from_slice(body).unwrap()
 }
 
@@ -416,6 +429,35 @@ fn without_a_key_that_can_sign_there_is_no_send_and_the_box_says_why(cx: &mut Te
 }
 
 #[gpui::test]
+fn a_key_that_is_not_added_says_to_add_this_app_keeps_the_words_and_the_button_asks_for_the_page(
+    cx: &mut TestAppContext,
+) {
+    let mut box_ = rig(cx, vec![QUEUED], false, None);
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    box_.view.update(box_.visual, |view, cx| {
+        view.signing = TalkSigning::NotAdded;
+        cx.notify();
+    });
+    let view = box_.view.clone();
+    box_.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, _: &AddThisApp, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+        })
+        .detach();
+    });
+    box_.write("hello");
+    assert!(box_.is_drawn("composer-not-added"));
+    assert!(box_.is_drawn("composer-add"));
+    assert!(!box_.is_drawn("composer-send"));
+    assert_eq!(box_.field(), "hello", "what was written is kept");
+    box_.click("composer-add");
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    assert_eq!(box_.asked(), 0, "nothing is signed");
+    assert!(box_.posted().is_empty());
+}
+
+#[gpui::test]
 fn words_that_cannot_be_sent_are_not_sent_and_say_what_is_wrong(cx: &mut TestAppContext) {
     let mut box_ = rig(cx, vec![QUEUED], true, None);
     box_.write("   ");
@@ -547,6 +589,20 @@ impl KeyStore for OneKeyStore {
     fn delete(&mut self, _: &str) {}
 }
 
+/// A client that says which home node and account its token was kept for, as a signed-in client does.
+struct SendingFor(TokenKey);
+
+impl KeptFor for SendingFor {
+    fn kept_for(&self) -> &TokenKey {
+        &self.0
+    }
+}
+
+fn sending_for(origin: &str, account: &str) -> SendingFor {
+    let origin = NodeOrigin::new(origin).expect("an origin");
+    SendingFor(TokenKey::new(&origin, account).expect("an account"))
+}
+
 /// The signer of the app's own key is the key's account, device and public key, for the sign-in it was made for and no
 /// other, and the provider that signs is that key: nothing of the signer is given beside the key.
 #[test]
@@ -557,7 +613,7 @@ fn the_app_s_device_key_signs_for_its_own_sign_in_as_the_device_it_names() {
             .map(|(_, key)| key)
             .unwrap_or_else(|refused| panic!("a key is made: {refused:?}"))
     };
-    let ready = TalkReady::of(key(()), "https://node.example", "alice").unwrap();
+    let ready = TalkReady::of(key(()), &sending_for("https://node.example", "alice")).unwrap();
     assert_eq!(ready.signer.account, Id::parse("alice").unwrap());
     assert_eq!(ready.signer.device, public_key().device_id());
     assert_eq!(ready.signer.key, public_key());
@@ -576,7 +632,7 @@ fn the_app_s_device_key_signs_for_its_own_sign_in_as_the_device_it_names() {
         ("https://node.example", "Alice"),
     ] {
         assert!(
-            TalkReady::of(key(()), origin, account).is_err(),
+            TalkReady::of(key(()), &sending_for(origin, account)).is_err(),
             "{origin} {account}"
         );
     }

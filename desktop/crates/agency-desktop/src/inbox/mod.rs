@@ -80,6 +80,7 @@ fn system_millis() -> i64 {
 pub struct SignInGone;
 
 impl EventEmitter<SignInGone> for InboxView {}
+impl EventEmitter<crate::pair::AddThisApp> for InboxView {}
 
 pub struct InboxView {
     inbox: Inbox,

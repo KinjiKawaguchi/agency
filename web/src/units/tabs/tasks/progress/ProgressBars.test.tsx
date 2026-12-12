@@ -13,11 +13,14 @@ const row = (key: string, counts: number[] | undefined, sinceSeconds: number | u
   team: 'app',
   ref: key,
   title: `Project ${key}`,
+  priority: key === 'app#1' ? 'highest' : undefined,
   counts,
   total: (counts ?? []).reduce((sum, one) => sum + one, 0),
   sinceSeconds,
   isStalled,
   waiting: 0,
+  tasks: { done: 0, total: 0 },
+  doneIn24Hours: undefined,
 })
 const moving = row('app#1', [2, 0, 1, 0, 3], 1200, false)
 const stalled = row('app#2', [0, 0, 0, 0, 4], 13 * 3600, true)
@@ -60,6 +63,38 @@ describe('the progress bars', () => {
     expect(screen.queryByRole('button', { name: 'Clear selection' })).not.toBeInTheDocument()
     expect(screen.queryByText(/the oldest hours show less than happened/)).not.toBeInTheDocument()
     expect(screen.getByText('3 projects')).toBeInTheDocument()
+  })
+
+  it('show the priority the node gave each project in its row, before its name, and a project with none as none', () => {
+    const { rowOf } = show()
+    const icon = (title: string) => within(rowOf(title)).getByRole('img', { name: /^Priority / })
+    expect(icon('Project app#1')).toHaveAccessibleName('Priority Highest')
+    expect(icon('Project app#2')).toHaveAccessibleName('Priority None')
+    expect(within(rowOf('Project app#1')).getByTitle('Priority Highest')).toBeInTheDocument()
+    const name = rowOf('Project app#1').querySelector('.pp-name') as HTMLElement
+    expect([...name.children].map((child) => child.tagName.toLowerCase())).toEqual(['span', 'svg', 'strong', 'span'])
+  })
+
+  it('draw the tasks of a project as one bar: gray the ones done before the day, colour the ones done in it, the outline all of them', () => {
+    const withTasks = (one: ProgressRow, doneIn24Hours: number | undefined): ProgressRow => ({ ...one, tasks: { done: 9, total: 14 }, doneIn24Hours })
+    render(
+      <TabProviders client={createApiClient(createTestNode().handle)}>
+        <ProgressBars rows={[withTasks(moving, 3), withTasks(stalled, 20), withTasks(unread, undefined)]} answer={answer} cut={[]} selected="app#1" onSelect={() => undefined} />
+      </TabProviders>,
+    )
+    const meterOf = (title: string) => within(screen.getByText(title).closest('li') as HTMLElement).queryByRole('meter')
+    const normal = meterOf('Project app#1') as HTMLElement
+    expect(normal).toHaveAccessibleName('Project app#1: 9 of 14 tasks done, 3 of them in the last 24 hours')
+    expect(normal).toHaveTextContent('9 of 14 done (3 in the last 24 hours)')
+    const widths = (meter: HTMLElement) => ['.pp-tasks-before', '.pp-tasks-day'].map((part) => (meter.querySelector(part) as HTMLElement).style.width)
+    // 6 and 3 of the 14 tasks, to the four places the page keeps.
+    expect(widths(normal)).toEqual(['42.8571%', '21.4286%'])
+    // More done in the day than done in all: the part in the day is the done tasks, and nothing is drawn before it.
+    const clamped = meterOf('Project app#2') as HTMLElement
+    expect(clamped).toHaveAccessibleName('Project app#2: 9 of 14 tasks done, 9 of them in the last 24 hours')
+    expect(widths(clamped)).toEqual(['0%', '64.2857%'])
+    // A team that was not read has no count of the day, so no bar of it.
+    expect(meterOf('Project site#1')).toBeNull()
   })
 
   it('say a cut team above the rows', () => {

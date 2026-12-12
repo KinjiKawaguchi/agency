@@ -14,7 +14,7 @@ import { priorityAnswer, type TicketScope } from './priorityDecision'
 /**
  * Setting a ticket's priority from a screen: only on a ticket that has `prioritizeWith` and only when the node says it takes priorities (the capability `prioritize`);
  * nothing is offered for a ticket whose runtime did not say it can write one, and no target is made up. The pick is signed by this device and kept like any
- * decision (the sending tray); the ticket shows the new value when the node's answer says it, never before.
+ * decision (told among the recent decisions only if it cannot go); the ticket shows the new value when the node's answer says it, never before.
  */
 export function usePrioritySender(scope: TicketScope, ticket: ShownTicket): { isAvailable: boolean; isKnown: boolean; isSigning: boolean; choose: (choice: PriorityChoice, label: string) => Promise<void> } {
   const { t } = useI18n()

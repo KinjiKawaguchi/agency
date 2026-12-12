@@ -85,15 +85,16 @@ export function Entry({ entry, conversation }: { entry: ShownItem; conversation:
 }
 
 /**
- * A message of the owner's that the node has not taken yet: kept on this device, and sent as often as it takes. It shows as written and says nothing while it is
- * on its way (sending, or waiting for its next try): only when the sending stopped does it say so, with the way to send it again or to discard it.
+ * A message of the owner's that the node's copy has not replaced yet: kept on this device and sent as often as it takes, or taken by the node and waiting for the
+ * conversation to hold it. It shows as written, in its place at the end, and says it is being sent until the node's copy takes its place; when the sending stopped it
+ * says so instead, with the way to send it again or to discard it.
  */
 export function KeptEntry({ entry }: { entry: KeptMessage }) {
   const { t } = useI18n()
   const outbox = useOutbox()
   const isStopped = entry.phase === 'failed'
   const row = useRef<HTMLLIElement>(null)
-  // The tray's row for a message that did not go opens its conversation at it.
+  // A link to a message that did not go opens its conversation at it.
   useEffect(() => {
     if (window.location.hash === `#${MESSAGE_ANCHOR}${entry.id}`) row.current?.scrollIntoView?.({ block: 'nearest' })
   }, [entry.id])
@@ -115,7 +116,9 @@ export function KeptEntry({ entry }: { entry: KeptMessage }) {
               </button>
             </p>
           </>
-        ) : null}
+        ) : (
+          <p className="talk-status is-sending">{t.talk.keptState.sending}</p>
+        )}
       </div>
     </li>
   )

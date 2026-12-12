@@ -88,9 +88,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The runner is pinned: the files of a release are built here, and a newer image changes the toolchain they come from.
-          - { arch: x86_64, runner: ubuntu-24.04 }
-          - { arch: arm64, runner: ubuntu-24.04-arm }
+          # The image is named, not `-latest`: it moves in a pull request that has shown a run on the next one. The toolchain of the files comes from the container below, not from the image.
+          - { arch: x86_64, runner: ubuntu-26.04 }
+          - { arch: arm64, runner: ubuntu-26.04-arm }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     # The build runs in an Ubuntu 22.04 container, not on the system of the runner: a binary refers to the glibc of the system that builds it, and

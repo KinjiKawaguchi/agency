@@ -15,6 +15,7 @@ internal class AdmittedOrganizations(
     override val unitPage get() = boundary.read { source.unitPage?.admitted(boundary) }
     override val members get() = boundary.read { source.members?.let { AdmittedOrgMembers(it, boundary) } }
     override val history get() = boundary.read { source.history?.let { AdmittedOrgHistory(it, boundary) } }
+    override val recoveryKeys get() = boundary.read { source.recoveryKeys?.let { AdmittedRecoveryKeys(it, boundary) } }
     override val account get() = boundary.read { source.account }
     override val isGuest get() = boundary.read { source.isGuest }
     override val organizations get() = boundary.read { source.organizations }

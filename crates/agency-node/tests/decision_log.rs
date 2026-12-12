@@ -20,6 +20,13 @@ fn titled(running: &Running, key: &AccountKey, target: &str, title: &str) -> Val
     json!({ "envelope": envelope, "title": title, "choiceLabel": " Option A " })
 }
 
+/// `titled` with the choice alone, which a device of any custody may send: an answer in words is taken only from one
+/// the team takes messages from (agency#3526).
+fn titled_choice(running: &Running, key: &AccountKey, target: &str, title: &str) -> Value {
+    let envelope = sign_answer(running, key, target, common::answer("a"));
+    json!({ "envelope": envelope, "title": title, "choiceLabel": " Option A " })
+}
+
 /// A second device of the account, added by the first: only a first device is added with the account key.
 async fn second_device(running: &Running, first: &AccountKey) -> AccountKey {
     let key = AccountKey::generate();
@@ -54,7 +61,7 @@ async fn decisions(running: &Running, query: &str) -> Value {
 #[tokio::test]
 async fn logs_local_decisions_as_applied() {
     let (alice, _) = alice().await;
-    let key = device(&alice).await;
+    let key = common::hardware_device(&alice).await;
     let path = ENVELOPES;
     let sent = post(&alice, path, &titled(&alice, &key, "r-1", "Make a key?"))
         .header("x-agency-token", TOKEN)
@@ -155,7 +162,7 @@ async fn logs_sent_decisions_with_their_delivery_state() {
     let path = ENVELOPES;
     alice.stop().await;
     let (status, result) = body(
-        post(&bob, path, &titled(&bob, &key, "r-1", "First"))
+        post(&bob, path, &titled_choice(&bob, &key, "r-1", "First"))
             .header("x-agency-token", TOKEN)
             .send()
             .await
@@ -193,7 +200,7 @@ async fn logs_sent_decisions_with_their_delivery_state() {
     );
 
     let (status, _) = body(
-        post(&bob, path, &titled(&bob, &key, "r-404", "Unknown"))
+        post(&bob, path, &titled_choice(&bob, &key, "r-404", "Unknown"))
             .header("x-agency-token", TOKEN)
             .send()
             .await

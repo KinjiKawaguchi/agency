@@ -81,6 +81,10 @@ impl SequencerKeys for KeychainSequencerKeys {
         self.store.delete(&name(org, key))
     }
 
+    fn archive(&self, org: &Id, key: &PublicKey, name: &str) -> Result<String, String> {
+        crate::keychain_root_keys::archive_item(self.store.as_ref(), org, key, name)
+    }
+
     fn check_readable(&self, org: &Id, key: &PublicKey) -> Result<(), String> {
         self.read(org, key).map(|_| ())
     }

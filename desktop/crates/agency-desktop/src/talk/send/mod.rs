@@ -7,12 +7,15 @@ mod flow;
 mod lines;
 mod signing;
 #[cfg(test)]
+mod stays_tests;
+#[cfg(test)]
 mod tests;
 
 use agency_proto::Id;
+use desktop_client::talk::Entry;
 use desktop_components::Prose;
 use desktop_decide::MessageTarget;
-use desktop_talk::{CustodyNote, Draft, MOST_CHARACTERS, Place, Sending};
+use desktop_talk::{CustodyNote, Draft, MOST_CHARACTERS, Place, Sending, SentMessages};
 use desktop_words::{Words, integer};
 pub use drafts::Drafts;
 use gpui::{App, Context, Entity, EventEmitter, Subscription, Task, Window, div, prelude::*};
@@ -25,6 +28,7 @@ use lines::{custody_line, draft_line, failure_line};
 pub use signing::{PostMessage, TalkReady, TalkSigning};
 
 use crate::inbox::SignInGone;
+use crate::pair::AddThisApp;
 
 /// From this many characters on, the box says how many it holds of the most a message may.
 const COUNT_FROM: usize = 3_600;
@@ -61,6 +65,8 @@ pub struct ComposerView {
     post: PostMessage,
     custody: Option<CustodyNote>,
     sending: Sending,
+    /// The messages the node took, kept on the page until the conversation read holds their copies.
+    sent: SentMessages,
     /// When the message of the send under way was made, in the clock's milliseconds.
     started: i64,
     /// The words of the send under way, as they were when it began: what leaves the field when the node takes it.
@@ -73,6 +79,7 @@ pub struct ComposerView {
 
 impl EventEmitter<Sent> for ComposerView {}
 impl EventEmitter<SignInGone> for ComposerView {}
+impl EventEmitter<AddThisApp> for ComposerView {}
 
 /// What a box is made of: where it writes, how it signs and posts, and what the list said of the team's custody.
 pub struct Parts {
@@ -119,6 +126,7 @@ impl ComposerView {
             post: parts.post,
             custody: parts.custody,
             sending: Sending::new(),
+            sent: SentMessages::new(),
             started: 0,
             sent_words: String::new(),
             sources: parts.sources,
@@ -131,6 +139,20 @@ impl ComposerView {
     /// The words in the field now.
     pub(in crate::talk) fn text(&self, cx: &App) -> String {
         self.input.read(cx).value().to_string()
+    }
+
+    /// The messages the node took whose copies the conversation has not been read with yet.
+    pub(in crate::talk) fn sent(&self) -> &SentMessages {
+        &self.sent
+    }
+
+    /// The conversation was read: the messages it holds are the node's now, and are no longer drawn from here.
+    pub(in crate::talk) fn settle(&mut self, entries: &[Entry], cx: &mut Context<Self>) {
+        let awaiting = self.sent.awaiting(entries);
+        if awaiting != self.sent {
+            self.sent = awaiting;
+            cx.notify();
+        }
     }
 
     #[cfg(test)]
@@ -222,6 +244,25 @@ impl ComposerView {
         let words = self.words;
         let row = div().flex().gap_2();
         let TalkSigning::Ready(_) = &self.signing else {
+            if let TalkSigning::NotAdded = &self.signing {
+                return row
+                    .flex_col()
+                    .items_start()
+                    .gap_2()
+                    .child(
+                        div()
+                            .debug_selector(|| "composer-not-added".into())
+                            .text_color(cx.theme().muted_foreground)
+                            .child(Prose::new(words.pairing_entry_talk())),
+                    )
+                    .child(
+                        Button::new("composer-add")
+                            .debug_selector(|| "composer-add".into())
+                            .primary()
+                            .label(words.pairing_ask())
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(AddThisApp))),
+                    );
+            }
             return row.child(
                 div()
                     .debug_selector(|| "composer-no-key".into())

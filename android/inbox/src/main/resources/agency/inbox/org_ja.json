@@ -268,6 +268,8 @@
   "progress.noMove": "{hours} 時間より前",
   "progress.stalled": "{hours} 時間、進みがありません",
   "progress.waiting": "待っているプルリクエスト: {count}",
+  "progress.tasksDone": "完了 {done} / {total}（この 24 時間に {day}）",
+  "progress.tasksOf": "{title}、タスク {total} 件のうち {done} 件が完了、うち {day} 件はこの 24 時間",
   "progress.bar.one": "{title}、進み 1 件",
   "progress.bar.many": "{title}、進み {count} 件",
   "progress.segment.one": "{window}、進み 1 件",

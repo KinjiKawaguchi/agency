@@ -114,6 +114,16 @@ fn under_the_confirmation_a_number_picks_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn under_the_confirmation_the_number_of_the_picked_option_does_not_let_go_of_it(
+    cx: &mut TestAppContext,
+) {
+    let (mut app, _rig) = confirming(cx, "");
+    press(&mut app, "1");
+    assert_eq!(draft(&mut app).choice.as_deref(), Some("a"));
+    assert!(matches!(stage(&mut app), Stage::Confirming(_)));
+}
+
+#[gpui::test]
 fn a_cancelled_check_says_nothing_and_a_failed_one_says_so(cx: &mut TestAppContext) {
     let (mut app, rig) = confirming(cx, "because");
     rig.key.lock().unwrap().answer = Some(Outcome::Cancelled);

@@ -52,7 +52,7 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
       expect(cells.map((cell) => cell.classList.contains('is-claim'))).toEqual(cells.map((_, index) => index === marked && index > 0))
     }
     // The sample's table recommends the first option column; the option marked as recommended is the one the controls name.
-    const group = screen.getByRole('radiogroup', { name: 'Options' })
+    const group = screen.getByRole('group', { name: 'Options' })
     expect(within(group).getAllByText(/recommend/i)).toHaveLength(1)
   })
 

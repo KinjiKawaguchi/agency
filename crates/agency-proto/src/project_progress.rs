@@ -32,7 +32,8 @@ pub struct ProjectsProgress {
     pub cut: Vec<Id>,
 }
 
-/// One project that moved: how many progress items fell in each window, and when the last one did.
+/// One project that moved: how many progress items fell in each window, when the last one did, and how many of its
+/// tasks became done.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -44,6 +45,10 @@ pub struct ProjectProgress {
     pub counts: Vec<u32>,
     /// When its last progress item happened.
     pub last_at: Timestamp,
+    /// How many tasks of the project became done in the 24 hours and are done at `generatedAt`: a task counts once,
+    /// and not when it was moved on from done again. It is not the project's done tasks in all (the org's tickets
+    /// have those), and a reader that joins the two takes the smaller of the two as the part done in the 24 hours.
+    pub done_in_24_hours: u32,
 }
 
 /// The window an event `age_seconds` old falls in, or none when it is 24 hours old or older. An event the clock puts

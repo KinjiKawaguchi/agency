@@ -26,12 +26,42 @@ class ItemInteractionTest {
         } }
         compose.onNodeWithContentDescription("Show only this team’s requests").performClick()
         compose.runOnIdle { assertTrue(teamOpened) }
-        compose.onNodeWithTag("option:go").performClick().assertIsSelected()
+        compose.onNodeWithTag("option:go").performClick().assertIsOn()
         compose.onNodeWithTag("answer-text").performScrollTo().performTextInput("Please check one detail.")
         compose.onNodeWithTag("comment").performScrollTo().performClick()
         compose.runOnIdle { assertNull(responses.single().choice); assertEquals(draft.text, responses.single().text) }
         compose.onNodeWithTag("decide").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("go", responses.last().choice); assertEquals(2, responses.size) }
+    }
+
+    @Test fun pressingTheChosenOptionAgainClearsItAndDecideIsDisabledAgain() {
+        val item = fixtureItem()
+        var draft by mutableStateOf(ItemDraft(item.key))
+        compose.setContent { InboxTheme {
+            InboxItemScreen(item, draft, true, { draft = it }, {}, {}, {}, {})
+        } }
+        compose.onNodeWithTag("option:go").assertIsToggleable().assertIsOff()
+        compose.onNodeWithTag("decide").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("option:go").performScrollTo().performClick().assertIsOn()
+        compose.onNodeWithTag("decide").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("option:go").performScrollTo().performClick().assertIsOff()
+        compose.onNodeWithTag("option:wait").assertIsOff()
+        compose.onNodeWithTag("decide").performScrollTo().assertIsNotEnabled()
+        compose.runOnIdle { assertNull(draft.choice) }
+    }
+
+    @Test fun pressingAnotherOptionMovesTheChoiceAndKeepsTheWords() {
+        val item = fixtureItem()
+        var draft by mutableStateOf(ItemDraft(item.key, text = "A note"))
+        compose.setContent { InboxTheme {
+            InboxItemScreen(item, draft, true, { draft = it }, {}, {}, {}, {})
+        } }
+        compose.onNodeWithTag("option:go").performScrollTo().performClick().assertIsOn()
+        compose.onNodeWithTag("option:wait").performScrollTo().performClick().assertIsOn()
+        compose.onNodeWithTag("option:go").assertIsOff()
+        compose.onNodeWithTag("option:wait").performClick().assertIsOff()
+        compose.onNodeWithTag("decide").performScrollTo().assertIsNotEnabled()
+        compose.runOnIdle { assertNull(draft.choice); assertEquals("A note", draft.text) }
     }
 
     @Test fun longFeedFoldsAndJumpsToTheFirstExplanation() {
@@ -63,7 +93,7 @@ class ItemInteractionTest {
         compose.onNodeWithTag("document").assertExists()
         compose.runOnIdle { item = item.copy(key = item.key.copy(request = "r-2"), request = item.request.copy(title = "Another request")) }
         compose.onNodeWithText("Another request").assertIsDisplayed()
-        compose.onNodeWithTag("option:go").assertIsNotSelected()
+        compose.onNodeWithTag("option:go").assertIsOff()
         compose.onNodeWithTag("item-scroll").performScrollToNode(hasTestTag("read-document"))
         compose.onNodeWithTag("document").assertDoesNotExist()
     }

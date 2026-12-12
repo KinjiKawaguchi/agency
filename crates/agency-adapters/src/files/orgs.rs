@@ -108,6 +108,10 @@ impl OrgStore for DataDir {
         write_json(&path, &all)
     }
 
+    fn archive_org(&self, org: &Id, name: &str) -> Result<String> {
+        self.archive_org_files(org, name)
+    }
+
     fn read_orgs(&self) -> Result<Vec<SignedOrg>> {
         // An org's file is `<org id>.json`; the folder holds other files too (`<org id>.unit-marks.json`, `<org id>.history/`,
         // `<org id>.lock`), and those are not orgs.
