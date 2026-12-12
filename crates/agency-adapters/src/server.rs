@@ -7,6 +7,7 @@ use crate::peers::{ACCOUNT, AUDIENCE, DATE, INVITE_CODE, SIGNATURE};
 use crate::refusal_log::RefusalLog;
 use agency_core::about::read_about;
 use agency_core::activity::{hosted_activity, Asked};
+use agency_core::convergence::read_convergence;
 use agency_core::decisions::{accept_envelope, Accepted};
 use agency_core::devices::accept_device_change;
 use agency_core::effort::hosted_effort;
@@ -176,6 +177,25 @@ async fn get_about(
         let path = routes::about(&org);
         read_about(&fed.node, &org, &read_auth(&headers), &path)
     });
+    respond(&fed, &method, &uri, result)
+}
+
+/// Which version of the org's definition this node holds, and its teams' state, for a member's signed read of the
+/// org: a stranger learns nothing.
+async fn get_convergence(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path(org): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    let result = match parse_id(&org) {
+        Ok(org) => {
+            let path = routes::convergence(&org);
+            read_convergence(&fed.node, &org, &read_auth(&headers), &path).await
+        }
+        Err(error) => Err(error),
+    };
     respond(&fed, &method, &uri, result)
 }
 
@@ -623,6 +643,7 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
         )
         .route("/fed/v1/orgs/{org}/about", get(get_about))
         .route("/fed/v1/orgs/{org}/funding", get(get_funding))
+        .route("/fed/v1/orgs/{org}/convergence", get(get_convergence))
         .route("/fed/v1/orgs/{org}/versions", get(get_versions))
         .route("/fed/v1/orgs/{org}/join", post(post_join))
         .route("/fed/v1/orgs/{org}/joins/{pending}", get(get_held_join))
