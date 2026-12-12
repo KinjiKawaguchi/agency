@@ -189,5 +189,22 @@
   "speed.objectives.states.met": "達成",
   "speed.objectives.states.notMet": "未達",
   "speed.objectives.states.undetermined": "この応答時間の目標に対して判断できません",
-  "speed.objectives.states.unknown": "まだ判断できません"
+  "speed.objectives.states.unknown": "まだ判断できません",
+  "root.addMember": "組織のメンバー {label}（{member}）の追加",
+  "root.addDevice": "{member} のブラウザやアプリ「{label}」の追加",
+  "root.removeDevice": "{member} のブラウザやアプリ {device} の取り外し",
+  "root.renameDevice": "{member} のブラウザやアプリ {device} の名前を「{label}」に変える",
+  "root.claimSeat": "まだ参加していない人 {seat} を、組織のメンバーにする（ブラウザやアプリ「{label}」で参加）",
+  "root.setAim": "チーム「{team}」の方針で、プロジェクト「{epic}」の狙いを KPI「{kpi}」にする",
+  "root.changeAim": "チーム「{team}」の方針で、プロジェクト「{epic}」の狙いを KPI「{from}」から KPI「{to}」に変える",
+  "root.clearAim": "チーム「{team}」の方針から、プロジェクト「{epic}」の KPI「{kpi}」への狙いを外す",
+  "root.setTarget": "単位「{unit}」の KPI「{kpi}」の目標を、{by} までに {value} にする",
+  "root.changeTarget": "単位「{unit}」の KPI「{kpi}」の目標を、{currentBy} までに {currentValue} から、{by} までに {value} に変える",
+  "root.clearTarget": "単位「{unit}」から、KPI「{kpi}」の目標を外す",
+  "root.setUnitBudget": "単位「{unit}」の週次予算を {usd} 米ドルにする",
+  "root.changeUnitBudget": "単位「{unit}」の週次予算を、{from} 米ドルから {to} 米ドルに変える",
+  "root.clearUnitBudget": "単位「{unit}」の週次予算（{usd} 米ドル）を取り除く",
+  "root.talkWithBrowsers": "チーム「{team}」のエージェントに、鍵をハードウェアに置くアプリに加えて、ブラウザからも書けるようにする",
+  "root.talkWithHardwareOnly": "チーム「{team}」のエージェントに書けるのを、鍵をハードウェアに置くブラウザやアプリだけにする",
+  "root.unitChange": "エージェント {agent} が単位「{unit}」で変えた内容への署名: {changes}"
 }

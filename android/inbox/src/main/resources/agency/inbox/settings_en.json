@@ -189,5 +189,9 @@
   "speed.objectives.states.met": "Met",
   "speed.objectives.states.notMet": "Not met",
   "speed.objectives.states.undetermined": "Cannot be told against this objective",
-  "speed.objectives.states.unknown": "Cannot be told yet"
+  "speed.objectives.states.unknown": "Cannot be told yet",
+  "root.addMember": "Add member {label} ({member})",
+  "root.addDevice": "Add device {label} for {member}",
+  "root.removeDevice": "Remove device {device} of {member}",
+  "root.renameDevice": "Rename device {device} of {member} to {label}"
 }

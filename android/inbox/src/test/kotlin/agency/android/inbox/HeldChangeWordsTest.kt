@@ -1,0 +1,114 @@
+package agency.android.inbox
+
+import agency.android.client.held.HeldFields
+import agency.android.client.held.HeldNames
+import agency.android.client.held.HeldTarget
+import agency.android.client.held.describeHeldChange
+import org.junit.Assert.*
+import org.junit.Test
+
+/**
+ * The kinds of held change beyond the four that name a member or a device (the owner's answer to agency#3829): worded from the kind and the fields in Japanese, by the names the org gives, and
+ * the node's own words where the wire or the org cannot say it. English keeps the node's own English for them.
+ */
+class HeldChangeWordsTest {
+    private val ja = InboxWords.forLanguage("ja").held
+    private val en = InboxWords.forLanguage("en").held
+    private fun change(kind: String, vararg set: Pair<String, Any?>): HeldFields {
+        val given = set.toMap()
+        return HeldFields(kind, "acme", "the node's english", given["member"] as String?, given["label"] as String?, given["device"] as String?,
+            given["team"] as String?, given["epic"] as String?, given["kpi"] as String?, given["replaces"] as String?, given["unit"] as String?,
+            given["value"] as String?, given["by"] as String?, given["weeklyBudgetUsd"] as Long?, given["custody"] as List<String>?, given["changes"] as List<String>?)
+    }
+    private val names = HeldNames(
+        units = mapOf("acme/web" to "Web"), teams = mapOf("acme/app" to "アプリ"), kpis = mapOf("acme/signups" to "Sign-ups", "acme/revenue" to "Revenue"),
+        targets = mapOf("acme/web/signups" to HeldTarget("300", "2026-12-01")), budgets = mapOf("acme/web" to 300L),
+    )
+    private fun said(change: HeldFields, names: HeldNames? = HeldNames.NONE) = describeHeldChange(change, names, ja)
+
+    @Test fun theFourSentencesAreAsTheyWere() {
+        assertEquals("組織のメンバー Carol（carol）の追加", said(change("addMember", "member" to "carol", "label" to "Carol")))
+        assertEquals("bob のブラウザやアプリ「iPhone」の追加", said(change("addDevice", "member" to "bob", "label" to "iPhone")))
+        assertEquals("bob のブラウザやアプリ d1 の取り外し", said(change("removeDevice", "member" to "bob", "device" to "d1")))
+        assertEquals("bob のブラウザやアプリ d1 の名前を「Work」に変える", said(change("renameDevice", "member" to "bob", "device" to "d1", "label" to "Work")))
+    }
+
+    @Test fun aSeatThatBecomesAMember() {
+        assertEquals("まだ参加していない人 s1 を、組織のメンバーにする（ブラウザやアプリ「iPhone」で参加）", said(change("claimSeat", "member" to "s1", "label" to "iPhone")))
+    }
+
+    @Test fun anAimByTheNamesMovedAndTakenOff() {
+        val set = change("setAim", "team" to "app", "epic" to "P-12", "kpi" to "signups")
+        assertEquals("チーム「アプリ」の方針で、プロジェクト「P-12」の狙いを KPI「Sign-ups」にする", said(set, names))
+        assertEquals("チーム「アプリ」の方針で、プロジェクト「P-12」の狙いを KPI「Revenue」から KPI「Sign-ups」に変える", said(set.copy(replaces = "revenue"), names))
+        assertEquals("チーム「アプリ」の方針から、プロジェクト「P-12」の KPI「Sign-ups」への狙いを外す", said(change("clearAim", "team" to "app", "epic" to "P-12", "kpi" to "signups"), names))
+    }
+
+    @Test fun theIdStandsWhereTheOrgGivesNoName() {
+        assertEquals("チーム「app」の方針で、プロジェクト「P-12」の狙いを KPI「signups」にする", said(change("setAim", "team" to "app", "epic" to "P-12", "kpi" to "signups")))
+        assertEquals("単位「other」から、KPI「x」の目標を外す", said(change("clearTarget", "unit" to "other", "kpi" to "x"), names))
+        assertNull("the same id is another unit in another org", HeldNames(units = mapOf("lab/web" to "Lab Web")).unit("acme", "web"))
+    }
+
+    @Test fun aTeamThatIsAUnitIsNamedByItsUnitWhenTheListDoesNotNameIt() {
+        val aim = change("setAim", "team" to "web", "epic" to "P", "kpi" to "signups")
+        assertEquals("チーム「Web」の方針で、プロジェクト「P」の狙いを KPI「Sign-ups」にする", said(aim, HeldNames(units = mapOf("acme/web" to "Web"), kpis = mapOf("acme/signups" to "Sign-ups"))))
+        assertEquals("チーム「ウェブ」の方針で、プロジェクト「P」の狙いを KPI「signups」にする", said(aim, HeldNames(units = mapOf("acme/web" to "Web"), teams = mapOf("acme/web" to "ウェブ"))))
+    }
+
+    @Test fun aTargetWithThePresentOneOnlyWhenTheOrgHoldsIt() {
+        val set = change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "500", "by" to "2026-12-31")
+        assertEquals("単位「web」の KPI「signups」の目標を、2026-12-31 までに 500 にする", said(set))
+        assertEquals("単位「Web」の KPI「Sign-ups」の目標を、2026-12-01 までに 300 から、2026-12-31 までに 500 に変える", said(set, names))
+        assertEquals("単位「Web」の KPI「Revenue」の目標を、2026-12-31 までに 500 にする", said(set.copy(kpi = "revenue"), names))
+        assertEquals("単位「Web」から、KPI「Sign-ups」の目標を外す", said(change("clearTarget", "unit" to "web", "kpi" to "signups"), names))
+    }
+
+    @Test fun aBudgetWithThePresentOneOnlyWhenTheOrgHoldsItAndOneTakenAwayOnlyWithItsAmount() {
+        val set = change("setUnitBudget", "unit" to "web", "weeklyBudgetUsd" to 500L)
+        assertEquals("単位「web」の週次予算を 500 米ドルにする", said(set))
+        assertEquals("単位「Web」の週次予算を、300 米ドルから 500 米ドルに変える", said(set, names))
+        assertEquals("単位「web」の週次予算を 0 米ドルにする", said(set.copy(weeklyBudgetUsd = 0)))
+        val clear = change("clearUnitBudget", "unit" to "web")
+        assertEquals("単位「Web」の週次予算（300 米ドル）を取り除く", said(clear, names))
+        assertEquals("the node's english", said(clear))
+        assertEquals("the node's english", said(clear.copy(unit = "other"), names))
+    }
+
+    @Test fun whoMayWriteToATeamsAgents() {
+        assertEquals("チーム「アプリ」のエージェントに、鍵をハードウェアに置くアプリに加えて、ブラウザからも書けるようにする", said(change("setTalkCustody", "team" to "app", "custody" to listOf("hardware", "browser")), names))
+        assertEquals("チーム「アプリ」のエージェントに書けるのを、鍵をハードウェアに置くブラウザやアプリだけにする", said(change("setTalkCustody", "team" to "app", "custody" to listOf("hardware")), names))
+        assertEquals("the node's english", said(change("setTalkCustody", "team" to "app", "custody" to listOf("file")), names))
+        assertEquals("the node's english", said(change("setTalkCustody", "team" to "app"), names))
+    }
+
+    @Test fun anAgentsChangeIsAJapaneseFrameWithTheNodesEnglishLinesAfterItUnchanged() {
+        assertEquals("エージェント bot-1 が単位「Web」で変えた内容への署名: add member erin (Erin); remove device d2 of bob",
+            said(change("unitChange", "member" to "bot-1", "unit" to "web", "changes" to listOf("add member erin (Erin)", "remove device d2 of bob")), names))
+    }
+
+    @Test fun whatSomebodyWroteIsMadePrintableAndQuoted() {
+        assertTrue(said(change("setAim", "team" to "app", "epic" to "P\u202E-12", "kpi" to "signups"), names).contains("プロジェクト「P?-12」"))
+    }
+
+    @Test fun theNodesOwnWordsStandForAnUnknownKindAndForAKnownKindThatLacksAFieldItsSentenceNeeds() {
+        assertEquals("the node's english", said(change("rotateMoon"), names))
+        val odd = listOf(
+            change("claimSeat", "member" to "s1"), change("setAim", "team" to "app", "kpi" to "k"), change("clearAim", "epic" to "P", "kpi" to "k"),
+            change("setTarget", "unit" to "web", "kpi" to "k", "value" to "1"), change("clearTarget", "unit" to "web"), change("setUnitBudget", "unit" to "web"),
+            change("unitChange", "member" to "b", "unit" to "web"),
+        )
+        for (one in odd) assertEquals(one.kind, "the node's english", said(one, names))
+        assertEquals("", describeHeldChange(HeldFields(null, "acme", null), names, ja))
+    }
+
+    @Test fun whileTheNamesAreReadTheNodesWordsStandAndNoIdStandsForAName() {
+        assertEquals("the node's english", said(change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "5", "by" to "2026-12-31"), null))
+        assertEquals("組織のメンバー Carol（carol）の追加", said(change("addMember", "member" to "carol", "label" to "Carol"), null))
+    }
+
+    @Test fun englishKeepsTheNodesOwnEnglishForTheKindsBeyondTheFour() {
+        assertEquals("Add member Carol (carol)", describeHeldChange(change("addMember", "member" to "carol", "label" to "Carol"), names, en))
+        assertEquals("the node's english", describeHeldChange(change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "5", "by" to "2026-12-31"), names, en))
+    }
+}
