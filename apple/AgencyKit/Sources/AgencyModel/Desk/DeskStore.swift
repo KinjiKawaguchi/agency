@@ -95,6 +95,8 @@ public final class DeskStore {
     /// Whether the owner is asked to confirm before a decision is signed and sent (a setting of this device).
     public let confirmation: DecisionConfirmation
     @ObservationIgnored private let source: any DeskSource
+    /// Where the names a held change refers to are read from; none reads nothing, and a change is then said with ids.
+    @ObservationIgnored private let heldNames: (any HeldChangeNamesSource)?
     @ObservationIgnored private let signer: any DeskSigner
     /// The decisions kept on this device until the node has taken them.
     public let outbox: DecisionOutbox
@@ -107,11 +109,13 @@ public final class DeskStore {
     /// - Parameter afterSend: runs after a decision was sent and before the desk is read again, to drop
     ///   what a shared cache holds from before it.
     /// - Parameter retry: how a team whose view is not ready is asked again, while the others are shown.
+    /// - Parameter heldNames: reads the names a held change refers to (a unit, a team, a KPI) and the present target and budget, so that the change is said by its names.
     public init(
         source: any DeskSource, signer: any DeskSigner, outbox: DecisionOutbox, storage: any DraftStorage,
         afterSend: @escaping @Sendable () async -> Void = {}, retry: RetryPolicy = .standard, standing: Standing = .loading,
-        seen: InboxSeen = InboxSeen(), confirmation: DecisionConfirmation = DecisionConfirmation()
+        seen: InboxSeen = InboxSeen(), confirmation: DecisionConfirmation = DecisionConfirmation(), heldNames: (any HeldChangeNamesSource)? = nil
     ) {
+        self.heldNames = heldNames
         self.seen = seen
         self.confirmation = confirmation
         self.standing = standing
@@ -181,6 +185,12 @@ public final class DeskStore {
 
     // MARK: Reading
 
+    /// The names the held changes refer to, read for the orgs that hold a change that needs them; none when no source was given.
+    private func heldChangeNames(for me: Me) async -> HeldChangeNames {
+        guard let heldNames else { return .none }
+        return await HeldChangeNames.read(for: me, from: heldNames)
+    }
+
     /// Reads every team's view and the recent decisions. A team that cannot be read does not hide the others.
     public func refresh() async {
         let before = readEnd
@@ -190,7 +200,7 @@ public final class DeskStore {
         do {
             let me = try await source.me()
             recoveries = RecoveryNotice.all(in: me.orgs)
-            rootChanges = RootChangeNotice(me: me)
+            rootChanges = RootChangeNotice(me: me, names: await heldChangeNames(for: me))
             standing = Standing(me: me)
             let keys = Set(me.orgs.flatMap { org in org.teams.map { "\(org.id)/\($0.id)" } })
             var snapshots: [(key: String, result: Result<TeamSnapshot, Error>)] = []

@@ -24,11 +24,29 @@ public struct RootChangeRef: Decodable, Equatable, Sendable {
     public let unit: String?
     /// The weekly budget in whole US dollars a `setUnitBudget` asks for.
     public let weeklyBudgetUsd: Int?
+    /// The team an aim or a talk custody is of (`setAim`, `clearAim`, `setTalkCustody`).
+    public let team: String?
+    /// The project an aim is of, as the team's plan has it (`setAim`, `clearAim`): somebody's text.
+    public let epic: String?
+    /// The KPI an aim is at, or taken off, and the KPI of a target (`setAim`, `clearAim`, `setTarget`, `clearTarget`).
+    public let kpi: String?
+    /// The KPI a `setAim` moves the aim away from.
+    public let replaces: String?
+    /// The value a `setTarget` gives the target, as the decimal text the node wrote.
+    public let value: String?
+    /// The day by which a `setTarget` says the value is reached, `YYYY-MM-DD`.
+    public let by: String?
+    /// The custodies a `setTalkCustody` lets write to the team's agents (`hardware`, `browser`, `file`); left out when the node gives none or one that is not a list of texts.
+    public let custody: [String]?
+    /// What a held `unitChange` does, one change to a line, in the node's English; left out when the node gives none or one that is not a list of texts.
+    public let changes: [String]?
 
     public init(
         id: String, org: String, what: String? = nil, receivedAt: String,
         kind: String? = nil, member: String? = nil, label: String? = nil, device: String? = nil,
-        unit: String? = nil, weeklyBudgetUsd: Int? = nil
+        unit: String? = nil, weeklyBudgetUsd: Int? = nil,
+        team: String? = nil, epic: String? = nil, kpi: String? = nil, replaces: String? = nil, value: String? = nil, by: String? = nil,
+        custody: [String]? = nil, changes: [String]? = nil
     ) {
         self.id = id
         self.org = org
@@ -40,9 +58,17 @@ public struct RootChangeRef: Decodable, Equatable, Sendable {
         self.device = device
         self.unit = unit
         self.weeklyBudgetUsd = weeklyBudgetUsd
+        self.team = team
+        self.epic = epic
+        self.kpi = kpi
+        self.replaces = replaces
+        self.value = value
+        self.by = by
+        self.custody = custody
+        self.changes = changes
     }
 
-    private enum Keys: String, CodingKey { case id, org, what, receivedAt, kind, member, label, device, unit, weeklyBudgetUsd }
+    private enum Keys: String, CodingKey { case id, org, what, receivedAt, kind, member, label, device, unit, weeklyBudgetUsd, team, epic, kpi, replaces, value, by, custody, changes }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
@@ -50,13 +76,20 @@ public struct RootChangeRef: Decodable, Equatable, Sendable {
         func text(_ key: Keys) -> String? {
             (try? container.decodeIfPresent(String.self, forKey: key)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : NodeLabel.shown($0) }
         }
+        // A list of texts: left out unless it is a list and every entry is a text, so that a change with a line it cannot read says the node's own words.
+        func texts(_ key: Keys) -> [String]? {
+            guard let list = (try? container.decodeIfPresent([String].self, forKey: key)).flatMap({ $0 }), !list.isEmpty, !list.contains(where: \.isEmpty) else { return nil }
+            return list.map { NodeLabel.shown($0) }
+        }
         guard let id = text(.id), let org = text(.org), let receivedAt = text(.receivedAt) else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "A held root change names no id, org or time."))
         }
         self.init(
             id: id, org: org, what: text(.what), receivedAt: receivedAt,
             kind: text(.kind), member: text(.member), label: text(.label), device: text(.device),
-            unit: text(.unit), weeklyBudgetUsd: (try? container.decodeIfPresent(Int.self, forKey: .weeklyBudgetUsd)).flatMap { $0 }
+            unit: text(.unit), weeklyBudgetUsd: (try? container.decodeIfPresent(Int.self, forKey: .weeklyBudgetUsd)).flatMap { $0 },
+            team: text(.team), epic: text(.epic), kpi: text(.kpi), replaces: text(.replaces), value: text(.value), by: text(.by),
+            custody: texts(.custody), changes: texts(.changes)
         )
     }
 }
