@@ -45,7 +45,7 @@ describe('recently decided', () => {
     renderApp({ earlierDecisions: false })
     await screen.findByRole('article')
     expect(screen.queryByRole('region', { name: /Recent decisions/ })).not.toBeInTheDocument()
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(async () => expect((await recent()).getAllByRole('listitem')).toHaveLength(1))
     const [added] = (await recent()).getAllByRole('listitem')
@@ -57,7 +57,7 @@ describe('recently decided', () => {
   it('shows a decision the node queued as any other: nothing of the wait', async () => {
     const user = userEvent.setup()
     renderApp({ earlierDecisions: false, outcome: 'queued' })
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(async () => expect((await recent()).getAllByRole('listitem')).toHaveLength(1))
     await new Promise((resolve) => setTimeout(resolve, 150))

@@ -213,7 +213,7 @@ describe('removing one of the account’s devices', () => {
     it('does not offer to remove this device, whose key signed them, and says to send or discard them first', async () => {
       window.localStorage.setItem('agency.outbox', JSON.stringify([kept(TEST_DEVICE_ID)]))
       renderApp({ path: '/devices', node: withLaptop(), enrolled: true })
-      expect(await screen.findByText('1 decision has not been sent yet, and removing this device would stop it for good. Send or discard it in the tray first.')).toBeInTheDocument()
+      expect(await screen.findByText('1 decision has not been sent yet, and removing this device would stop it for good. Send or discard it in the recent decisions first.')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Remove Browser' })).not.toBeInTheDocument()
       // Another device's removal is not touched by them.
       expect(await screen.findByRole('button', { name: 'Remove Work laptop' })).toBeInTheDocument()

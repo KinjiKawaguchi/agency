@@ -25,6 +25,7 @@ use lines::{custody_line, draft_line, failure_line};
 pub use signing::{PostMessage, TalkReady, TalkSigning};
 
 use crate::inbox::SignInGone;
+use crate::pair::AddThisApp;
 
 /// From this many characters on, the box says how many it holds of the most a message may.
 const COUNT_FROM: usize = 3_600;
@@ -73,6 +74,7 @@ pub struct ComposerView {
 
 impl EventEmitter<Sent> for ComposerView {}
 impl EventEmitter<SignInGone> for ComposerView {}
+impl EventEmitter<AddThisApp> for ComposerView {}
 
 /// What a box is made of: where it writes, how it signs and posts, and what the list said of the team's custody.
 pub struct Parts {
@@ -222,6 +224,25 @@ impl ComposerView {
         let words = self.words;
         let row = div().flex().gap_2();
         let TalkSigning::Ready(_) = &self.signing else {
+            if let TalkSigning::NotAdded = &self.signing {
+                return row
+                    .flex_col()
+                    .items_start()
+                    .gap_2()
+                    .child(
+                        div()
+                            .debug_selector(|| "composer-not-added".into())
+                            .text_color(cx.theme().muted_foreground)
+                            .child(Prose::new(words.pairing_entry_talk())),
+                    )
+                    .child(
+                        Button::new("composer-add")
+                            .debug_selector(|| "composer-add".into())
+                            .primary()
+                            .label(words.pairing_ask())
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(AddThisApp))),
+                    );
+            }
             return row.child(
                 div()
                     .debug_selector(|| "composer-no-key".into())

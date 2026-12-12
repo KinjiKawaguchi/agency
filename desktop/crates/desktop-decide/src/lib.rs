@@ -10,6 +10,7 @@
 
 mod complete;
 mod deciding;
+mod forget;
 mod keys;
 mod lifetime;
 mod message;
@@ -23,17 +24,21 @@ mod store_checks;
 
 pub use complete::{NoDocument, complete, low_s};
 pub use deciding::{Deciding, Notice, SendFailure, Stage};
-pub use keys::{AlreadyKept, KeyBook, KeyRecord, KeyScope, NotAnAccountId, is_device_reference};
+pub use forget::{Forgetting, Kept, RecordStillKept, forget_pending_key, forget_retired_key};
+pub use keys::{
+    AlreadyKept, KeyBook, KeyRecord, KeyScope, NotABook, NotAnAccountId, NotTheKeyKept, StoredKey,
+    StoredPair, is_device_reference,
+};
 pub use lifetime::{
-    DeviceKey, HeldKey, KeyStore, NotForThisSignIn, ProviderFacts, StoreFailure, Unavailable,
-    make_device_key, open_device_key,
+    BookFailure, BookStore, DeviceKey, HeldKey, KeyStore, NotForThisSignIn, NotReplaced,
+    ProviderFacts, StoreFailure, Unavailable, make_device_key, open_device_key, replace_device_key,
 };
 pub use message::{
     MessageTarget, PreparedMessage, complete_message, message_body, prepare_message,
 };
 pub use pairing::{
-    AskedFor, DeviceNode, ListedOrg, Listing, NodeFailure, NotPaired, Pairing, PairingStage,
-    device_request,
+    Approval, ApprovalOrg, AskedFor, DeviceNode, ListedOrg, Listing, NodeFailure, NotPaired,
+    Pairing, PairingStage, device_request,
 };
 pub use prepare::{NotPrepared, Prepared, prepare};
 pub use provider::{Outcome, Provider, RawKey, SignRequest};

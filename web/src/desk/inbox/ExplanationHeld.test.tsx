@@ -42,7 +42,7 @@ async function openWithAnOptionPicked(confirmBefore = false) {
   renderApp({ node, enrolled: true, confirmBefore })
   await screen.findByRole('heading', { level: 2, name: PROPOSAL })
   await waitFor(() => expect(document.querySelector('.inbox-explanation')).not.toBeNull())
-  await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+  await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
   return { user, node, replaceBy }
 }
 
@@ -86,12 +86,12 @@ describe('an explanation that was replaced after the owner opened the request', 
     await replaceBy('Decide this instead.')
     const note = await screen.findByText(CHANGED)
     expect(await screen.findByText('Decide this instead.')).toBeVisible()
-    expect(note.compareDocumentPosition(screen.getByRole('radiogroup', { name: 'Options' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(note.compareDocumentPosition(screen.getByRole('group', { name: 'Options' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(decide()).toBeDisabled()
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'A note.')
     expect(screen.getByRole('button', { name: 'Send a comment' })).toBeDisabled()
-    await user.click(screen.getByRole('radio', { name: /Reject/ }))
-    expect(screen.getByRole('radio', { name: /Reject/ })).toBeChecked()
+    await user.click(screen.getByRole('checkbox', { name: /Reject/ }))
+    expect(screen.getByRole('checkbox', { name: /Reject/ })).toBeChecked()
   })
 
   it('sends nothing from the keyboard while it is held, and asks nothing', async () => {

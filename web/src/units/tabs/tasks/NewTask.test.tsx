@@ -266,7 +266,7 @@ describe('a new task', () => {
     await waitFor(() => expect(screen.queryByText('Write the changelog')).not.toBeInTheDocument())
   })
 
-  it.each([404, 403, 400])('does not draw a task the node refused (%i) in the list: the tray says it, with the way to send it again or to discard it', async (status) => {
+  it.each([404, 403, 400])('does not draw a task the node refused (%i) in the list: the recent decisions say it, with the way to discard it', async (status) => {
     const user = userEvent.setup()
     show(oneTeam, 'top', answer, 'en', [], { createTicket: true }, false, false, status)
     await makeOne(user, 'Write the changelog')

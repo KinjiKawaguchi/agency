@@ -18,8 +18,8 @@ describe('the rows of the progress bars', () => {
   it('give a project that several teams list the counts of the first of them, in the unit’s order, that was read and lists it', () => {
     const one = projectOf('dev', 'app#1')
     const shared: Project = { ...one, teams: ['dev', 'mobile', 'web'], listings: [...one.listings, { team: 'mobile', epic: one.epic }, { team: 'web', epic: one.epic }] }
-    const mobile = { team: 'mobile', project: 'app#1', counts: [1, 0, 0, 0, 0], lastAt: ago(600) }
-    const web = { team: 'web', project: 'app#1', counts: [0, 4, 0, 0, 0], lastAt: ago(5000) }
+    const mobile = { team: 'mobile', project: 'app#1', counts: [1, 0, 0, 0, 0], lastAt: ago(600), doneIn24Hours: 0 }
+    const web = { team: 'web', project: 'app#1', counts: [0, 4, 0, 0, 0], lastAt: ago(5000), doneIn24Hours: 0 }
     expect(progressRows([shared], answerOf([web, mobile])).map(({ counts }) => counts)).toEqual([[1, 0, 0, 0, 0]])
     expect(progressRows([shared], answerOf([web, mobile], [{ team: 'mobile', reason: 'down' }])).map(({ counts }) => counts)).toEqual([[0, 4, 0, 0, 0]])
     expect(progressRows([shared], answerOf([], [{ team: 'dev', reason: 'down' }])).map(({ counts }) => counts)).toEqual([[0, 0, 0, 0, 0]])
@@ -27,11 +27,17 @@ describe('the rows of the progress bars', () => {
     expect(progressRows([shared], unread).map(({ counts, isStalled }) => [counts, isStalled])).toEqual([[undefined, false]])
   })
 
+  it('carry the priority the node gave each project, and none for one it gave none', () => {
+    const high: Project = { ...projectOf('app', 'app#1'), epic: { ...projectOf('app', 'app#1').epic, effectivePriority: 'high' } }
+    const rows = progressRows([high, projectOf('app', 'app#2')], answerOf([]))
+    expect(rows.map(({ key, priority }) => [key, priority])).toEqual([['app/app#1', 'high'], ['app/app#2', undefined]])
+  })
+
   it('put the projects that moved first, the most recent first, then the others in the order of the project list, with zeros the node meant', () => {
     const projects = [projectOf('app', 'app#1', 'next'), projectOf('app', 'app#2'), projectOf('app', 'app#3'), projectOf('web', 'web#1')]
     const rows = progressRows(projects, answerOf([
-      { team: 'app', project: 'app#3', counts: [0, 2, 0, 0, 0], lastAt: ago(7200) },
-      { team: 'web', project: 'web#1', counts: [1, 0, 0, 0, 1], lastAt: ago(60) },
+      { team: 'app', project: 'app#3', counts: [0, 2, 0, 0, 0], lastAt: ago(7200), doneIn24Hours: 0 },
+      { team: 'web', project: 'web#1', counts: [1, 0, 0, 0, 1], lastAt: ago(60), doneIn24Hours: 0 },
     ]))
     expect(rows.map((row) => row.key)).toEqual(['web/web#1', 'app/app#3', 'app/app#2', 'app/app#1'])
     expect(rows[0]).toMatchObject({ ref: 'web#1', title: 'web#1 title', counts: [1, 0, 0, 0, 1], total: 2, sinceSeconds: 60, isStalled: false })
@@ -39,12 +45,12 @@ describe('the rows of the progress bars', () => {
   })
 
   it('join a project of the answer to the one of the same team and reference only', () => {
-    const rows = progressRows([projectOf('app', 'x#1')], answerOf([{ team: 'web', project: 'x#1', counts: [1, 0, 0, 0, 0], lastAt: ago(60) }]))
+    const rows = progressRows([projectOf('app', 'x#1')], answerOf([{ team: 'web', project: 'x#1', counts: [1, 0, 0, 0, 0], lastAt: ago(60), doneIn24Hours: 0 }]))
     expect(rows[0]?.total).toBe(0)
   })
 
   it('say a project stalled from the stall hours on, not a second before', () => {
-    const at = (seconds: number) => progressRows([projectOf('app', 'app#1')], answerOf([{ team: 'app', project: 'app#1', counts: [0, 0, 1, 0, 0], lastAt: ago(seconds) }]))[0]
+    const at = (seconds: number) => progressRows([projectOf('app', 'app#1')], answerOf([{ team: 'app', project: 'app#1', counts: [0, 0, 1, 0, 0], lastAt: ago(seconds), doneIn24Hours: 0 }]))[0]
     expect(at(STALLED_HOURS * 3600 - 1)?.isStalled).toBe(false)
     expect(at(STALLED_HOURS * 3600)?.isStalled).toBe(true)
   })
@@ -60,7 +66,7 @@ describe('the rows of the progress bars', () => {
   })
 })
 
-const row = (counts: number[] | undefined, isStalled = false): ProgressRow => ({ key: 'k', team: 'app', ref: 'r', title: 't', counts, total: (counts ?? []).reduce((sum, one) => sum + one, 0), sinceSeconds: undefined, isStalled, waiting: 0 })
+const row = (counts: number[] | undefined, isStalled = false): ProgressRow => ({ key: 'k', team: 'app', ref: 'r', title: 't', priority: undefined, counts, total: (counts ?? []).reduce((sum, one) => sum + one, 0), sinceSeconds: undefined, isStalled, waiting: 0 })
 
 describe('a pick on the bars', () => {
   it('keeps the rows with items in the picked window, or the stalled ones, and keeps everything when nothing is picked', () => {

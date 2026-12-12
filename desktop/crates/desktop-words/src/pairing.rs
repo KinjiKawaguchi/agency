@@ -4,6 +4,13 @@ use crate::Words;
 // words of the same screen (`devicesPage` of the web catalog) with "this browser" said "this app", and four sentences
 // the web has no counterpart for: where the key is kept, and three ways the request fails. The owner approved the
 // table on 2026-12-10. A failure never shows the node's own reason, as the desktop's other lists do not.
+/// The system the app runs on, as far as the first name it asks to be added under goes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PairingSystem {
+    Windows,
+    Linux,
+}
+
 impl Words {
     /// What the screen calls the thing it adds: the mark of this device.
     pub const fn pairing_this_app(self) -> &'static str {
@@ -26,6 +33,45 @@ impl Words {
         match self {
             Self::English => "Name for this app",
             Self::Japanese => "このアプリの名前",
+        }
+    }
+
+    /// The name the field starts with: a fixed one from the system, and never the machine's own name, which can hold a
+    /// person's or a company's name that the approving person would see. The person can change it.
+    pub const fn pairing_first_name(self, system: PairingSystem) -> &'static str {
+        match (self, system) {
+            (Self::English, PairingSystem::Windows) => "Agency on Windows",
+            (Self::English, PairingSystem::Linux) => "Agency on Linux",
+            (Self::Japanese, PairingSystem::Windows) => "Windows の Agency",
+            (Self::Japanese, PairingSystem::Linux) => "Linux の Agency",
+        }
+    }
+
+    /// The line under the field that says where the first name came from.
+    pub const fn pairing_name_help(self) -> &'static str {
+        match self {
+            Self::English => {
+                "The first name comes from the system this app runs on. You can change it (up to 80 characters)."
+            }
+            Self::Japanese => {
+                "はじめの名前は、使っている OS から付けました。変えられます（80 文字まで）。"
+            }
+        }
+    }
+
+    /// The field is empty: nothing is asked for.
+    pub const fn pairing_name_empty(self) -> &'static str {
+        match self {
+            Self::English => "Write a name.",
+            Self::Japanese => "名前を入力してください。",
+        }
+    }
+
+    /// The name is longer than a device's label may be: nothing is asked for.
+    pub const fn pairing_name_long(self) -> &'static str {
+        match self {
+            Self::English => "Use at most 80 characters.",
+            Self::Japanese => "80 文字以内にしてください。",
         }
     }
 
@@ -106,6 +152,76 @@ impl Words {
         }
     }
 
+    /// Said in the decide box, instead of its buttons, where the app has a key it may sign with and is not added as a
+    /// device: what to do, and that what the person wrote is kept.
+    pub const fn pairing_entry_decide(self) -> &'static str {
+        match self {
+            Self::English => "Add this app to decide or comment. What you wrote is kept.",
+            Self::Japanese => {
+                "決めたりコメントしたりするには、このアプリを追加してください。書いた内容は残してあります。"
+            }
+        }
+    }
+
+    /// The same in the box that writes to an agent.
+    pub const fn pairing_entry_talk(self) -> &'static str {
+        match self {
+            Self::English => "Add this app to write to an agent. What you wrote is kept.",
+            Self::Japanese => {
+                "エージェントにメッセージを送るには、このアプリを追加してください。書いた内容は残してあります。"
+            }
+        }
+    }
+
+    /// Said when the node answered that an org of the account removed a device with this app's key: a removed device's key is
+    /// never added again, so the app makes a new one when the person asks.
+    pub const fn pairing_key_removed(self) -> &'static str {
+        match self {
+            Self::English => {
+                "This app’s key was removed from an org of your account, so it cannot be added again. Make a new key for this app and ask to add that one."
+            }
+            Self::Japanese => {
+                "このアプリの鍵は、アカウントのある組織から外されたため、もう一度追加することはできません。このアプリで新しい鍵を作り、その鍵の追加をリクエストしてください。"
+            }
+        }
+    }
+
+    /// What the new key will need: it is in no org yet.
+    pub const fn pairing_key_removed_every_org(self) -> &'static str {
+        match self {
+            Self::English => {
+                "The new key is in no org yet: every org this app was in has to add it again, each approved from another device there."
+            }
+            Self::Japanese => {
+                "新しい鍵は、まだどの組織にも追加されていません。このアプリが追加されていたすべての組織で、もう一度追加が必要です。それぞれ、その組織の別の署名に使うブラウザやアプリから承認します。"
+            }
+        }
+    }
+
+    /// The button that makes the new key: only a person's press does.
+    pub const fn pairing_make_new_key(self) -> &'static str {
+        match self {
+            Self::English => "Make a new key for this app",
+            Self::Japanese => "このアプリで新しい鍵を作る",
+        }
+    }
+
+    /// The same button while the key is being made.
+    pub const fn pairing_making_new_key(self) -> &'static str {
+        match self {
+            Self::English => "Making a new key…",
+            Self::Japanese => "新しい鍵を作っています…",
+        }
+    }
+
+    /// The new key could not be made: the old one is as it was.
+    pub const fn pairing_new_key_failed(self) -> &'static str {
+        match self {
+            Self::English => "This app could not make a new key.",
+            Self::Japanese => "このアプリで新しい鍵を作れませんでした。",
+        }
+    }
+
     /// The node did not answer: nothing was asked.
     pub const fn pairing_unreachable(self) -> &'static str {
         match self {
@@ -145,7 +261,7 @@ impl Words {
 
 #[cfg(test)]
 mod tests {
-    use super::Words;
+    use super::{PairingSystem, Words};
 
     fn every_sentence(words: Words) -> Vec<String> {
         vec![
@@ -164,6 +280,18 @@ mod tests {
             words.pairing_signed_out().to_owned(),
             words.pairing_refused().to_owned(),
             words.pairing_ask_failed().to_owned(),
+            words.pairing_key_removed().to_owned(),
+            words.pairing_key_removed_every_org().to_owned(),
+            words.pairing_make_new_key().to_owned(),
+            words.pairing_making_new_key().to_owned(),
+            words.pairing_new_key_failed().to_owned(),
+            words.pairing_entry_decide().to_owned(),
+            words.pairing_entry_talk().to_owned(),
+            words.pairing_first_name(PairingSystem::Windows).to_owned(),
+            words.pairing_first_name(PairingSystem::Linux).to_owned(),
+            words.pairing_name_help().to_owned(),
+            words.pairing_name_empty().to_owned(),
+            words.pairing_name_long().to_owned(),
         ]
     }
 
@@ -188,13 +316,16 @@ mod tests {
         );
     }
 
-    /// The web says "this browser" where the app says "this app"; no sentence of the app's screen says a browser.
+    /// The web says "this browser" where the app says "this app": no sentence of the app's screen calls the app a browser (the
+    /// other devices of the account, which approve it, may be: the browsers and apps that sign).
     #[test]
     fn the_app_is_never_called_a_browser() {
         for words in [Words::English, Words::Japanese] {
             for text in every_sentence(words) {
                 assert!(
-                    !text.contains("browser") && !text.contains("ブラウザ"),
+                    !text.contains("this browser")
+                        && !text.contains("This browser")
+                        && !text.contains("このブラウザ"),
                     "{text}"
                 );
             }
@@ -232,6 +363,32 @@ mod tests {
                 words.pairing_ask_failed(),
             ] {
                 assert!(!text.contains('{') && !text.contains(':'), "{text}");
+            }
+        }
+    }
+
+    /// The first name is the system's and nothing of this machine: it names no host, user or company.
+    #[test]
+    fn the_first_name_is_the_systems_and_never_the_machines() {
+        assert_eq!(
+            Words::Japanese.pairing_first_name(PairingSystem::Windows),
+            "Windows の Agency"
+        );
+        assert_eq!(
+            Words::Japanese.pairing_first_name(PairingSystem::Linux),
+            "Linux の Agency"
+        );
+        assert_eq!(
+            Words::English.pairing_first_name(PairingSystem::Windows),
+            "Agency on Windows"
+        );
+        assert_eq!(
+            Words::English.pairing_first_name(PairingSystem::Linux),
+            "Agency on Linux"
+        );
+        for words in [Words::English, Words::Japanese] {
+            for system in [PairingSystem::Windows, PairingSystem::Linux] {
+                assert!(words.pairing_first_name(system).chars().count() <= 80);
             }
         }
     }

@@ -6,7 +6,6 @@ import { Markdown } from '../markdown/Markdown'
 // Initial-script panes use their existing classes instead of adding pane-scroll to that script.
 // Keep the CSS aliases tied to the elements they style, including each inbox item variant.
 const MARKUP = [
-  ['tray', 'outbox/SendingTray.tsx', 'section'],
   ['desk-pile', 'desk/DeskPage.tsx', 'div'],
   ['inbox-item', 'desk/inbox/InboxItem.tsx', 'article'],
   ['inbox-item', 'desk/inbox/SignDetail.tsx', 'article'],

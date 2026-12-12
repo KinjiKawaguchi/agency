@@ -25,6 +25,15 @@ internal fun fixtureReplicaItem(): RequestItem {
 class RequestItemTest {
     private val words = InboxWords.forLanguage("en")
 
+    @Test fun pressingTheChosenOptionTakesTheChoiceBackAndAnotherOptionMovesIt() {
+        val chosen = ItemDraft(fixtureItem().key, text = "Comment").afterPress("go")
+        assertEquals("go", chosen.choice)
+        assertEquals("wait", chosen.afterPress("wait").choice)
+        assertNull(chosen.afterPress("go").choice)
+        assertEquals("Comment", chosen.afterPress("go").text)
+        assertEquals("go", chosen.afterPress("go").afterPress("go").choice)
+    }
+
     @Test fun targetGuardAppliesToReadinessAndEveryResponse() {
         val base = fixtureItem()
         val draft = ItemDraft(base.key, choice = "go", text = "Comment")

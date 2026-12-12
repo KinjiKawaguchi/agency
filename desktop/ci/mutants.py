@@ -1,4 +1,4 @@
-"""Run small, explicit behavior mutations of the app, its components and the model in CI and restore every source.
+"""Run small, explicit behavior mutations of the app's words and components in CI and restore every source.
 
 The client's, the inbox's and the deciding model's mutants are client_mutants.py, inbox_mutants.py and decide_mutants.py, run beside
 this in their own jobs.
@@ -9,25 +9,13 @@ import subprocess
 
 import mutant_legs
 
-assert os.environ.get("CI") == "true", "Prototype tests run in GitHub CI only"
+assert os.environ.get("CI") == "true", "These mutations run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
 output = root / "artifacts"
 output.mkdir(exist_ok=True)
-cases = [
-    ("query", "search.rs", "&& query_matches(request, &self.query)", "&& true",
-     "search_reads_posts_and_returns_a_matching_unicode_excerpt"),
-    ("scope", "search.rs", "scope_matches && author_matches", "true && author_matches",
-     "combined_filters_intersect_while_multiple_values_are_unioned"),
-    ("author", "search.rs", "scope_matches && author_matches", "scope_matches && true",
-     "combined_filters_intersect_while_multiple_values_are_unioned"),
-    ("reply", "state.rs", "row.new_reply && !self.acknowledged.contains(&row.id)", "row.new_reply",
-     "opening_acknowledges_only_the_opened_request"),
-    ("expansion", "state.rs", "!self.filters.query.trim().is_empty() ||", "false ||",
-     "search_expands_groups_without_losing_the_previous_collapsed_state"),
-]
 
 
-def run_case(case, package="inbox-model"):
+def run_case(case, package):
     name, file, deciding, replacement, test = case
     path = root / "crates" / package / "src" / file
     original = path.read_text()
@@ -46,21 +34,6 @@ def run_case(case, package="inbox-model"):
         path.write_text(original)
 
 
-for case in cases:
-    run_case(case)
-run_case(("failure", "ui/read_region.rs",
-          "ReadState::Failed(reason) => self.failure(reason, cx).into_any_element(),",
-          "ReadState::Failed(_) => self.empty(cx).into_any_element(),",
-          "failed_read_renders_retry_region_instead_of_empty"), "inbox-prototype")
-run_case(("open-row", "ui/grouped_list.rs", "this.state = this.state.open(&id);",
-          "let _ = &id;", "opening_a_row_removes_its_rendered_new_reply_marker"), "inbox-prototype")
-run_case(("row-layout", "ui/grouped_list.rs",
-          "ListItem::new(SharedString::from(id.clone()))\n                .selected(self.state.selected.as_ref() == Some(&id))",
-          "gpui_component::Selectable::selected(Button::new(SharedString::from(id.clone())), self.state.selected.as_ref() == Some(&id))",
-          "row_content_stays_inside_its_clickable_bounds"), "inbox-prototype")
-
-run_case(("result-count", "ui/filter_bar.rs", "ReadState::Ready(rows) if self.state.filters.count() > 0 =>",
-          "ReadState::Ready(rows) =>", "result_count_appears_only_while_conditions_apply"), "inbox-prototype")
 run_case(("japanese-failure", "labels.rs",
           'Self::Japanese => "リクエストを読み込めませんでした",',
           'Self::Japanese => "リクエストはありません",',
@@ -193,7 +166,11 @@ for name, file, deciding, replacement, test in [
      "with_no_key_that_can_sign_the_request_says_why_instead_of_showing_a_box"),
     ("decide-first-index", "inbox/item.rs", "+ usize::from(is_box_in_flow)", "",
      "the_jump_scrolls_to_the_first_explanation"),
-    ("decide-pick", "inbox/decide.rs", "choice: Some(option.key),", "choice: None,", "the_options_are_drawn_and_a_click_or_a_number_key_picks_one"),
+    ("decide-pick", "inbox/decide.rs", "let draft = deciding.draft().after_press(&option.key);", "let draft = deciding.draft().clone();",
+     "the_options_are_drawn_and_a_click_or_a_number_key_picks_one"),
+    ("decide-pick-again", "inbox/decide.rs", "let draft = deciding.draft().after_press(&option.key);",
+     "let draft = Draft { choice: Some(option.key.clone()), ..deciding.draft().clone() };",
+     "pressing_the_picked_option_again_lets_go_of_it_by_a_click_or_a_number_key"),
     ("decide-typing", "inbox/mod.rs", "if modifiers.modified() || self.is_typing(window, cx) {", "if modifiers.modified() {", "a_number_typed_in_the_note_is_text_and_picks_nothing"),
     ("decide-ready", "inbox/decide.rs", "detail.actions(deciding.draft()).is_primary_ready)", "true)", "ctrl_enter_sends_from_anywhere_in_the_open_request_when_the_primary_could_be_pressed"),
     ("decide-ctrl-note", "inbox/decide.rs", '["Input", KEY_CONTEXT].map', "[KEY_CONTEXT, KEY_CONTEXT].map",
@@ -324,12 +301,6 @@ for name, deciding, replacement in [
               "filter_slots_keep_their_order_and_call_the_supplied_action"), "desktop-components")
 run_case(("filter-search-width", "filter_bar.rs", ".flex_1()", "",
           "filter_search_fills_the_space_left_by_the_trigger"), "desktop-components")
-for name, deciding, replacement in [
-    ("filter-open-action", "this.filters_open = !this.filters_open;", ""),
-    ("filter-remove-query", 'input.set_value("", window, cx)', 'input.set_value("unchanged", window, cx)'),
-]:
-    run_case((name, "ui/filter_bar.rs", deciding, replacement,
-              "filter_controls_keep_the_search_entity_and_dispatch_actions"), "inbox-prototype")
 
 SEND_CASES = [
     ('send-signed-age', 'talk/send/flow.rs', '.signed(message_body(signed), self.age_seconds());', '.signed(message_body(signed), 0);', 'a_signature_that_comes_back_past_the_hour_posts_nothing_and_says_it_expired'),
@@ -344,6 +315,17 @@ SEND_CASES = [
     ('send-again-button', 'talk/send/mod.rs', 'if self.sending.can_retry() {\n            return row', 'if false {\n            return row', 'a_busy_node_is_asked_again_with_the_very_bytes_and_the_key_is_not_asked_again'),
     ('send-write-again-button', 'talk/send/mod.rs', 'if self.sending.failure().is_some() {\n            return row', 'if false {\n            return row', 'a_message_the_node_refused_is_dead_and_the_words_come_back_for_a_new_message'),
     ('send-signer-pin', 'talk/send/signing.rs', 'if device != key.device_id() {', 'if false {', 'a_signer_is_the_device_its_key_names_and_no_other'),
+    ('send-pair-origin', 'talk/send/signing.rs', 'key.signer_for_sign_in(kept.origin(), kept.account())?', 'key.signer_for_sign_in(kept.account(), kept.account())?', 'the_app_s_device_key_signs_for_its_own_sign_in_as_the_device_it_names'),
+    ('send-pair-account', 'talk/send/signing.rs', 'key.signer_for_sign_in(kept.origin(), kept.account())?', 'key.signer_for_sign_in(kept.origin(), kept.origin())?', 'the_app_s_device_key_signs_for_its_own_sign_in_as_the_device_it_names'),
+    ('pair-signing-added', 'pair/mod.rs', 'let Screen::Added { .. } = self.screen else {\n            return None;\n        };', 'let _ = &self.screen;', 'the_key_is_given_up_for_signing_only_once_the_page_is_added_and_nothing_of_it_stays'),
+    ('pair-signing-kept', 'pair/mod.rs', 'let backend = self.backend.try_lock().ok()?.take()?;', 'let backend = self.backend.try_lock().ok()?.take()?;\n        if true {\n            return None;\n        }', 'the_key_is_given_up_for_signing_only_once_the_page_is_added_and_nothing_of_it_stays'),
+    ('pair-new-key-removed-only', 'pair/mod.rs', 'if !self.is_key_removed() || self.is_making_key {', 'if self.is_making_key {', 'a_press_for_a_new_key_asks_nothing_unless_the_node_said_the_key_was_removed'),
+    ('pair-new-key-once', 'pair/mod.rs', 'if !self.is_key_removed() || self.is_making_key {', 'if !self.is_key_removed() {', 'a_key_the_node_says_was_removed_offers_a_new_key_and_one_press_makes_one_for_the_next_request'),
+    ('pair-refused-from-answer', 'pair/mod.rs', '        .then(|| self.key.public().clone());', '        .then(|| self.key.public().clone())\n        .or_else(|| self.refused.take());', 'the_backend_makes_a_key_only_after_its_own_key_was_refused_and_the_old_key_is_dropped_by_it'),
+    # No mutant for `self.refused = None` after a replacement: a second attempt with the spent key is refused by `replace_device_key`
+    # (it is no longer the pair's key), so the line decides nothing a test can see; it keeps the backend's own state honest.
+    ('pair-new-key-restarts', 'pair/mod.rs', 'self.screen = Screen::start(&self.name(cx));', '', 'a_key_the_node_says_was_removed_offers_a_new_key_and_one_press_makes_one_for_the_next_request'),
+    ('pair-ask-while-making', 'pair/mod.rs', 'if self.is_working || self.is_making_key || name_problem(&name).is_some() {', 'if self.is_working || name_problem(&name).is_some() {', 'no_request_goes_while_a_new_key_is_made_and_a_key_that_could_not_be_made_may_be_asked_again'),
     ('send-line-device', 'talk/send/lines.rs', 'Unposted::DeviceNotAccepted => words.composer_cannot_add_in(org),', 'Unposted::DeviceNotAccepted => words.composer_not_sent().to_owned(),', 'each_way_a_send_ends_is_said_in_its_own_words'),
     ('send-line-silent', 'talk/send/lines.rs', 'Unposted::NotAnswering => words.composer_not_answering().to_owned(),', 'Unposted::NotAnswering => words.composer_busy().to_owned(),', 'each_way_a_send_ends_is_said_in_its_own_words'),
     ('send-line-refused', 'talk/send/lines.rs', 'refusal_sentence(refusal_of(reason.as_deref()), words)', 'refusal_sentence(refusal_of(None), words)', 'a_refusal_is_told_in_the_apps_words_and_never_the_nodes'),

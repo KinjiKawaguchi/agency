@@ -54,7 +54,7 @@ describe('an expired sign-in', () => {
     const user = userEvent.setup()
     const { client, state, node } = clientWithSignIn()
     renderApp({ client, node, enrolled: true })
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     state.isExpired = true
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
