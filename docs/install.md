@@ -485,6 +485,24 @@ agency guest-remove --org acme --member carol --to-seat --answered-by bob
 
 `--answered-by` names the members who answer for the seat, in order of preference (repeat it for more); without it, the team's owner answers. Their Access email stays in your Access policy until you remove it there: the node does not change Access.
 
+### Forget an org that is no longer used
+
+An org whose teams were all removed and whose people moved to another org stays on its root's node, and every app keeps listing it, until you forget it there:
+
+```sh
+agency org-forget --org old
+```
+
+The command refuses while the org is still used, and names each thing that keeps it: a team, on whichever node it runs; a member other than you, the root's person; a team still in this node's `config.json`; a change held for your signature. Remove those first (`agency team-remove`, `agency member-remove`, `agency root-sign`). Otherwise it says what it will do, asks at the terminal, and asks the root key's own check (Touch ID for a key in the keychain, the passphrase for a sealed file; a key in a plain file asks nothing more).
+
+Forgetting keeps an archive and nothing else:
+
+- The org's definition, every version of its history and its unit marks move to `archive/<date>-<org>/orgs/` in the data directory.
+- Its root key moves to `root-keys-archive/<date>-<org>/` next to `root-keys/` (or, in the keychain, to the account `archive/<date>-<org>/<fingerprint>`), and its sequencer key likewise. A key that cannot be moved stays where it was, and the command names it.
+- This node no longer trusts the org's root key, and the id can be used for a new org.
+
+What cannot be undone: no command puts an archive back, so nothing more is ever signed for the forgotten org, and an app that still lists it drops it at its next read. Delete the archive and the archived keys when you no longer want them; until then they hold the members' names and the root key, as the org's files did.
+
 ## Installing the web client as an app
 
 The web client can be installed as an app, so that Android, Windows, and Linux have one without a native build: it opens in a window of its own, with its own icon, and keeps the sign-in of the browser it was installed from. In **Settings**, under **Notifications and widgets**, **Install Agency** appears where the browser offers it (Chrome and Edge, on Android, Windows, Linux, and Mac); in Safari on a Mac, choose File, then Add to Dock. The iPhone has its own app ([apple.md](apple.md)).

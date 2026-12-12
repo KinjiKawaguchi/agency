@@ -74,6 +74,29 @@ pub(crate) fn name(org: &Id, key: &PublicKey) -> String {
     format!("{org}/{}", key.fingerprint())
 }
 
+/// Moves the item of `key` to `archive/<archive>/<fingerprint>` under the same service, which no read of a key of an org
+/// names (theirs have one slash, an archived one two), and answers that name. The secret is written there before the
+/// item is deleted, so a failure keeps it in one of the two.
+pub(crate) fn archive_item(
+    store: &dyn SecretStore,
+    org: &Id,
+    key: &PublicKey,
+    archive: &str,
+) -> Result<String, String> {
+    let from = name(org, key);
+    let to = format!("archive/{archive}/{}", key.fingerprint());
+    if !store.has(&from)? {
+        return Err(format!("the keychain holds no item {from}"));
+    }
+    if store.has(&to)? {
+        return Err(format!("the keychain holds an item {to} already"));
+    }
+    let secret = zeroize::Zeroizing::new(store.get(&from)?);
+    store.put(&to, &secret)?;
+    store.delete(&from)?;
+    Ok(format!("the login keychain, item {to}"))
+}
+
 impl KeychainRootKeys {
     pub fn new(store: Box<dyn SecretStore>, presence: Box<dyn Presence>) -> Self {
         Self { store, presence }
@@ -166,6 +189,11 @@ impl RootKeys for KeychainRootKeys {
 
     fn forget(&self, org: &Id, key: &PublicKey) -> Result<(), String> {
         self.store.delete(&name(org, key))
+    }
+
+    /// Asks nothing: the caller asked for presence before it archives.
+    fn archive(&self, org: &Id, key: &PublicKey, name: &str) -> Result<String, String> {
+        archive_item(self.store.as_ref(), org, key, name)
     }
 }
 
@@ -461,6 +489,28 @@ mod tests {
             fake.0.lock().unwrap().prompts.is_empty(),
             "no prompt for a key that is not here"
         );
+    }
+
+    #[test]
+    fn an_archived_item_keeps_the_secret_under_its_archive_name_and_signs_nothing() {
+        let fake = Fake::default();
+        let keys = KeychainRootKeys::new(Box::new(fake.clone()), Box::new(fake.clone()));
+        let acme = Id::parse("acme").unwrap();
+        let key = keys.create(&acme).unwrap();
+        let secret = fake.0.lock().unwrap().items[&name(&acme, &key)].clone();
+
+        let kept = keys.archive(&acme, &key, "20261212T120000Z-acme").unwrap();
+
+        let archived = format!("archive/20261212T120000Z-acme/{}", key.fingerprint());
+        assert!(kept.ends_with(&archived), "{kept}");
+        assert_eq!(fake.0.lock().unwrap().items.get(&archived), Some(&secret));
+        assert!(!keys.holds(&acme, &key));
+        assert!(keys.sign(&acme, &key, b"x", "x").is_err());
+        assert!(
+            fake.0.lock().unwrap().prompts.is_empty(),
+            "archiving asks nothing"
+        );
+        assert!(keys.archive(&acme, &key, "20261212T120000Z-acme").is_err());
     }
 
     #[test]
