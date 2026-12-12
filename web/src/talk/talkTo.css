@@ -1,0 +1,5 @@
+/* "Talk to" is the icon of talking alone, so its touch target is 44 px at every width, not 32 px where there is a pointer. */
+.icon-button.talk-to {
+  min-width: 44px;
+  min-height: 44px;
+}
