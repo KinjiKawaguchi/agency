@@ -6,7 +6,7 @@ mod screen;
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
 use desktop_client::devices::{DeviceListing, RequestAnswer, RequestKept};
-use desktop_client::signin::KeptFor;
+use desktop_client::signin::{KeptFor, TokenKey};
 use desktop_client::{Error, ReadClient, ReadTransport, WriteTransport};
 use desktop_decide::{AskedFor, DeviceNode, KeyScope, ListedOrg, Listing, NodeFailure};
 
@@ -28,6 +28,22 @@ impl<T: ReadTransport + KeptFor> HttpDeviceNode<T> {
         let scope =
             KeyScope::of_sign_in(kept.origin(), kept.account()).map_err(|_| NodeFailure::Other)?;
         Ok(Self { client, scope })
+    }
+}
+
+impl<T> HttpDeviceNode<T> {
+    /// The client the node asked with, to give back what the same sign-in posts once the app is added: the node is
+    /// consumed, so no node keeps a client that something else posts through.
+    pub fn into_client(self) -> ReadClient<T> {
+        self.client
+    }
+}
+
+/// The pair of the node is the one its client's token was kept for, from the transport it was built with: no
+/// constructor takes an origin or an account as text, so this says no pair that the token was not kept for.
+impl<T: ReadTransport + KeptFor> KeptFor for HttpDeviceNode<T> {
+    fn kept_for(&self) -> &TokenKey {
+        self.client.transport().kept_for()
     }
 }
 
@@ -92,8 +108,16 @@ fn listing_of(listing: DeviceListing) -> Result<Listing, NodeFailure> {
             })
         })
         .collect::<Result<Vec<_>, NodeFailure>>()?;
+    // A key this app cannot read cannot be its own, so a request that holds one is left out, as a listed device is.
+    let requests = listing.requests.map(|asked| {
+        asked
+            .into_iter()
+            .filter_map(|request| PublicKey::try_from(request).ok())
+            .collect()
+    });
     Ok(Listing {
         orgs,
         node_command: listing.node_command,
+        requests,
     })
 }

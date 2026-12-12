@@ -53,6 +53,7 @@ fn the_devices_are_read_by_org_as_the_keys_the_node_lists() {
                 org("other", &["p256:CCCC"], &["Desk"])
             ],
             node_command: None,
+            requests: Some(vec!["p256:DDDD".to_owned()]),
         }),
         "the requests that wait are not devices"
     );
@@ -73,6 +74,7 @@ fn a_device_with_more_fields_is_read_and_one_with_no_key_is_left_out() {
         Ok(DeviceListing {
             orgs: vec![org("acme", &["p256:AAAA"], &[])],
             node_command: None,
+            requests: None,
         })
     );
 }
@@ -94,7 +96,8 @@ fn an_answer_that_is_not_a_device_list_is_not_read() {
         listing(r#"{"orgs":[]}"#),
         Ok(DeviceListing {
             orgs: vec![],
-            node_command: None
+            node_command: None,
+            requests: None
         })
     );
 }
@@ -232,4 +235,29 @@ fn the_nodes_command_is_read_only_when_it_gives_one_and_as_a_person_may_read_it(
         );
     }
     assert_eq!(listing(r#"{"orgs":[]}"#).unwrap().node_command, None);
+}
+
+#[test]
+fn the_open_requests_are_read_as_keys_and_an_answer_that_does_not_say_is_not_none_open() {
+    let said = listing(
+        r#"{"orgs":[],"requests":[{"publicKey":"p256:AAAA"},{"label":"No key"},{"publicKey":7},{"publicKey":"p256:BBBB","extra":1}]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        said.requests,
+        Some(vec!["p256:AAAA".to_owned(), "p256:BBBB".to_owned()])
+    );
+    assert_eq!(
+        listing(r#"{"orgs":[],"requests":[]}"#).unwrap().requests,
+        Some(vec![])
+    );
+    assert_eq!(
+        listing(r#"{"orgs":[]}"#).unwrap().requests,
+        None,
+        "unsaid is not empty"
+    );
+    assert_eq!(
+        listing(r#"{"orgs":[],"requests":null}"#).unwrap().requests,
+        None
+    );
 }

@@ -10,9 +10,14 @@
         reason = "the page is opened from the decide box and the talk box once the app has a key it may sign with (#2138)"
     )
 )]
+use crate::talk::{PostMessage, PostOpener, TalkReady, TalkSigning};
+use agency_proto::PublicKey;
+use desktop_client::{ReadTransport, WriteTransport, signin::KeptFor};
 use desktop_components::Prose;
-use desktop_decide::{DeviceKey, DeviceNode, RawKey};
+use desktop_decide::{BookStore, DeviceKey, DeviceNode, KeyStore, RawKey, replace_device_key};
+use desktop_pairing::HttpDeviceNode;
 use desktop_pairing::{Failure, NameProblem, Screen, name_problem};
+use desktop_talk::Place;
 use desktop_words::{PairingSystem, Words};
 use gpui::{Context, Entity, EventEmitter, Subscription, Task, Window, div, prelude::*, px};
 use gpui_component::{
@@ -23,6 +28,7 @@ use gpui_component::{
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+mod approval;
 #[cfg(test)]
 mod tests;
 
@@ -36,27 +42,135 @@ pub trait Backend: Send {
     fn ask(&mut self, screen: &Screen, name: &str) -> Screen;
     /// Reads the node's list for a request that waits.
     fn read(&mut self, screen: &Screen) -> Screen;
+    /// Gives the key up to sign with, once the app is added: the key moves into the signing state, and the post goes
+    /// through the node's own client, which says the pair the key signs for. Consumes the backend, so nothing of the key
+    /// stays behind. Only a page that says it is added calls it (`PairView::take_signing`).
+    fn into_signing(self: Box<Self>) -> Option<TalkSigners>;
+    /// Makes the app a new key, in place of the one the node said was removed, and holds it from then on: the old key is
+    /// dropped in the same step and never signs again. Only a backend whose own last request for its pair ended in the
+    /// node saying the key was removed makes one; any other, and one that could not, leaves everything as it was and says
+    /// `false`.
+    fn replace_key(&mut self) -> bool;
+}
+
+/// What the app writes to agents with, once the app is added: the key's signing state and the post of the client that
+/// the key's pair came from. They are made together, from one node, so the signer of a message and the client that posts
+/// it are one sign-in's.
+pub struct TalkSigners {
+    pub signing: TalkSigning,
+    pub post: PostOpener,
+}
+
+/// A node whose own client posts what the key signs, and which gives its client up for that.
+pub trait Posts {
+    /// The post of the node's client, for the place of each conversation. Consumes the node.
+    fn post_opener(self) -> PostOpener;
 }
 
 /// The app's own key and the node of its sign-in, as pairing sees them: the key is borrowed for each step.
 pub struct KeyAndNode<K, N> {
     key: DeviceKey<K>,
     node: N,
+    /// The public key of the key that signed the request the node last answered with "removed": set only from the key this
+    /// backend holds, never from what the node said, and cleared by any other answer.
+    refused: Option<PublicKey>,
+    replacement: Option<Replacement<K>>,
 }
+
+/// What makes the new key of a pair: given the public key that was refused, the key that takes its place, or `None`.
+type Replacement<K> = Box<dyn FnMut(&PublicKey) -> Option<DeviceKey<K>> + Send>;
 
 impl<K, N> KeyAndNode<K, N> {
     pub fn new(key: DeviceKey<K>, node: N) -> Self {
-        Self { key, node }
+        Self {
+            key,
+            node,
+            refused: None,
+            replacement: None,
+        }
+    }
+
+    /// The backend that makes a new key through `store`, kept in `books`, for the pair of its key.
+    #[must_use]
+    pub fn replacing<S, B>(mut self, mut store: S, mut books: B) -> Self
+    where
+        S: KeyStore<Key = K> + Send + 'static,
+        B: BookStore + Send + 'static,
+    {
+        let scope = self.key.scope().clone();
+        self.replacement = Some(Box::new(move |removed| {
+            replace_device_key(&mut store, &mut books, &scope, removed).ok()
+        }));
+        self
+    }
+
+    /// What the node answered: the key that signed the request is the one refused only when the answer says it was removed.
+    fn answered(&mut self, screen: &Screen) {
+        self.refused = matches!(
+            screen,
+            Screen::NotAdded {
+                failure: Some(Failure::KeyRemoved),
+                ..
+            }
+        )
+        .then(|| self.key.public().clone());
     }
 }
 
-impl<K: RawKey + Send, N: DeviceNode + Send> Backend for KeyAndNode<K, N> {
+impl<K, N> Backend for KeyAndNode<K, N>
+where
+    K: RawKey + Send + 'static,
+    N: DeviceNode + KeptFor + Posts + Send,
+{
     fn ask(&mut self, screen: &Screen, name: &str) -> Screen {
-        screen.ask(&mut self.node, &self.key, name)
+        let answer = screen.ask(&mut self.node, &self.key, name);
+        self.answered(&answer);
+        answer
     }
 
     fn read(&mut self, screen: &Screen) -> Screen {
-        screen.read(&mut self.node)
+        let answer = screen.read(&mut self.node);
+        self.answered(&answer);
+        answer
+    }
+
+    fn replace_key(&mut self) -> bool {
+        let (Some(removed), Some(replacement)) = (self.refused.as_ref(), self.replacement.as_mut())
+        else {
+            return false;
+        };
+        let Some(new) = replacement(removed) else {
+            return false;
+        };
+        // The old key is dropped by this assignment: it can sign nothing again, and what was refused is no longer asked about.
+        self.key = new;
+        self.refused = None;
+        true
+    }
+
+    fn into_signing(self: Box<Self>) -> Option<TalkSigners> {
+        let Self { key, node, .. } = *self;
+        // The pair is the node's (`KeptFor`), and a key of another pair is refused.
+        let ready = TalkReady::of(key, &node).ok()?;
+        Some(TalkSigners {
+            signing: TalkSigning::Ready(Box::new(ready)),
+            post: node.post_opener(),
+        })
+    }
+}
+
+impl<T> Posts for HttpDeviceNode<T>
+where
+    T: ReadTransport + WriteTransport + Send + Sync + 'static,
+{
+    fn post_opener(self) -> PostOpener {
+        let client = Arc::new(self.into_client());
+        Arc::new(move |place: &Place| {
+            let (client, org, team) = (client.clone(), place.org.clone(), place.team.clone());
+            let post: PostMessage =
+                Arc::new(move |body: &[u8]| client.post_message(&org, &team, body));
+            post
+        })
     }
 }
 
@@ -76,9 +190,16 @@ pub struct PairView {
     words: Words,
     screen: Screen,
     input: Entity<InputState>,
-    backend: Arc<Mutex<dyn Backend>>,
+    /// The key and the node: the page's steps lock it, and `take_signing` takes it out for good.
+    backend: Arc<Mutex<Option<Box<dyn Backend>>>>,
     /// A step waits on the node.
     is_working: bool,
+    /// The explanation of how the request gets approved is open, under the code.
+    is_approval_open: bool,
+    /// The person asked for a new key and the app has not answered yet.
+    is_making_key: bool,
+    /// The new key could not be made: the old one is as it was.
+    is_new_key_failed: bool,
     task: Option<Task<()>>,
     _changes: Subscription,
 }
@@ -91,7 +212,7 @@ impl PairView {
     /// The page for the app on `system`, asking with `backend`. The name starts as the system's, which the person may
     /// change.
     pub fn new(
-        backend: Arc<Mutex<dyn Backend>>,
+        backend: Box<dyn Backend>,
         system: PairingSystem,
         words: Words,
         window: &mut Window,
@@ -108,17 +229,50 @@ impl PairView {
             words,
             screen: Screen::start(first),
             input,
-            backend,
+            backend: Arc::new(Mutex::new(Some(backend))),
             is_working: false,
+            is_approval_open: false,
+            is_making_key: false,
+            is_new_key_failed: false,
             task: None,
             _changes: changes,
         }
+    }
+
+    /// The key and the node, handed to the app for signing: only once the node lists the key, and once. The page keeps
+    /// nothing of the key afterwards (its backend is empty), so a later step asks nothing.
+    pub fn take_signing(&mut self) -> Option<TalkSigners> {
+        let Screen::Added { .. } = self.screen else {
+            return None;
+        };
+        // Never waits on the window's thread: a step that holds the backend (none does once the page is added, as none is
+        // started) leaves the key where it is, and the app asks again.
+        let backend = self.backend.try_lock().ok()?.take()?;
+        backend.into_signing()
+    }
+
+    /// Whether the page still holds a key.
+    #[cfg(test)]
+    pub(crate) fn holds_key(&self) -> bool {
+        self.backend.lock().is_ok_and(|backend| backend.is_some())
     }
 
     /// What the page shows now.
     #[cfg(test)]
     pub(crate) fn screen(&self) -> &Screen {
         &self.screen
+    }
+
+    /// Whether a new key was asked for and not yet answered.
+    #[cfg(test)]
+    pub(crate) fn is_making_key(&self) -> bool {
+        self.is_making_key
+    }
+
+    /// Whether the explanation of how the request gets approved is open.
+    #[cfg(test)]
+    pub(crate) fn is_approval_open(&self) -> bool {
+        self.is_approval_open
     }
 
     fn name(&self, cx: &gpui::App) -> String {
@@ -131,15 +285,16 @@ impl PairView {
         let Screen::NotAdded { .. } = self.screen else {
             return;
         };
-        if self.is_working || name_problem(&name).is_some() {
+        if self.is_working || self.is_making_key || name_problem(&name).is_some() {
             return;
         }
         self.is_working = true;
         let (backend, screen) = (self.backend.clone(), self.screen.clone());
         let next = cx.background_executor().spawn(async move {
-            match backend.lock() {
-                Ok(mut backend) => backend.ask(&screen, &name),
-                Err(_) => screen,
+            match backend.lock().as_deref_mut() {
+                Ok(Some(backend)) => backend.ask(&screen, &name),
+                // Taken out for signing, or poisoned: nothing is asked.
+                Ok(None) | Err(_) => screen,
             }
         });
         self.task = Some(cx.spawn(async move |this, cx| {
@@ -152,6 +307,7 @@ impl PairView {
     /// A step ended: the screen is what it said, and a request that waits is read again after a while.
     fn stepped(&mut self, screen: Screen, cx: &mut Context<Self>) {
         self.is_working = false;
+        self.is_approval_open = self.is_approval_open && matches!(screen, Screen::Waiting { .. });
         let was_added = matches!(self.screen, Screen::Added { .. });
         self.screen = screen;
         match self.screen {
@@ -165,14 +321,57 @@ impl PairView {
         cx.notify();
     }
 
+    /// The person pressed the button that opens or closes the explanation.
+    fn press_how(&mut self, cx: &mut Context<Self>) {
+        self.is_approval_open = !self.is_approval_open;
+        cx.notify();
+    }
+
+    /// The explanation, under the code: why the codes are compared, where each org's request is approved, and the command
+    /// that approves on the node's machine, which is drawn as it is.
+    fn approval_block(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let words = self.words;
+        let muted = cx.theme().muted_foreground;
+        let text = approval::approval_text(words, self.screen.approval());
+        div()
+            .debug_selector(|| "pair-approval".into())
+            .max_w(px(560.))
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Prose::new(text.why))
+            .children(text.orgs.into_iter().map(|(org, sentence)| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(div().font_weight(gpui::FontWeight::BOLD).child(org))
+                    .child(Prose::new(sentence))
+            }))
+            .child(
+                div()
+                    .debug_selector(|| "pair-command".into())
+                    .p_2()
+                    .rounded_md()
+                    .bg(cx.theme().muted)
+                    .font_family("monospace")
+                    .child(text.command),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(muted)
+                    .child(Prose::new(text.note)),
+            )
+    }
+
     fn wait_and_read(&mut self, cx: &mut Context<Self>) {
         let (backend, screen) = (self.backend.clone(), self.screen.clone());
         let timer = cx.background_executor().timer(READ_EVERY);
         let read = cx.background_executor().spawn(async move {
             timer.await;
-            match backend.lock() {
-                Ok(mut backend) => backend.read(&screen),
-                Err(_) => screen,
+            match backend.lock().as_deref_mut() {
+                Ok(Some(backend)) => backend.read(&screen),
+                Ok(None) | Err(_) => screen,
             }
         });
         self.task = Some(cx.spawn(async move |this, cx| {
@@ -191,12 +390,61 @@ impl PairView {
                 Failure::Unreachable => words.pairing_unreachable(),
                 Failure::SignedOut => words.pairing_signed_out(),
                 Failure::Refused => words.pairing_refused(),
-                Failure::KeyRemoved | Failure::NotAsked => words.pairing_ask_failed(),
+                Failure::KeyRemoved => words.pairing_key_removed(),
+                Failure::NotAsked => words.pairing_ask_failed(),
             },
             Screen::NotAdded { failure: None, .. } => words.pairing_not_added(),
             Screen::Waiting { .. } => words.pairing_waiting(),
             Screen::Added { .. } => words.pairing_added(),
         }
+    }
+
+    /// Whether the node said the app's key was removed: the only state where the page offers a new key.
+    fn is_key_removed(&self) -> bool {
+        matches!(
+            self.screen,
+            Screen::NotAdded {
+                failure: Some(Failure::KeyRemoved),
+                ..
+            }
+        )
+    }
+
+    /// The person pressed the button for a new key: the backend makes one, off the window's thread, once for each press that is
+    /// not yet answered. No request and no read goes while it is made, and the page starts again with the new key.
+    fn press_new_key(&mut self, cx: &mut Context<Self>) {
+        if !self.is_key_removed() || self.is_making_key {
+            return;
+        }
+        self.is_making_key = true;
+        self.is_new_key_failed = false;
+        let backend = self.backend.clone();
+        let made = cx.background_executor().spawn(async move {
+            match backend.lock().as_deref_mut() {
+                Ok(Some(backend)) => backend.replace_key(),
+                Ok(None) | Err(_) => false,
+            }
+        });
+        self.task = Some(cx.spawn(async move |this, cx| {
+            let is_made = made.await;
+            this.update(cx, |this, cx| this.new_key_made(is_made, cx))
+                .ok();
+        }));
+        cx.notify();
+    }
+
+    /// The backend answered: with a new key the page starts again at the name (the next request is a fresh one for the new
+    /// key, and nothing of the refused one is shown again); without, it says so and the person may press again.
+    fn new_key_made(&mut self, is_made: bool, cx: &mut Context<Self>) {
+        self.is_making_key = false;
+        self.task = None;
+        if is_made {
+            self.is_new_key_failed = false;
+            self.screen = Screen::start(&self.name(cx));
+        } else {
+            self.is_new_key_failed = self.is_key_removed();
+        }
+        cx.notify();
     }
 
     fn problem_line(&self, name: &str) -> Option<&'static str> {
@@ -219,6 +467,21 @@ impl PairView {
                     .primary()
                     .label(words.sign_in_button())
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SignInAgain))),
+            ),
+            Screen::NotAdded {
+                failure: Some(Failure::KeyRemoved),
+                ..
+            } => Some(
+                Button::new("pair-new-key")
+                    .debug_selector(|| "pair-new-key".into())
+                    .primary()
+                    .label(if self.is_making_key {
+                        words.pairing_making_new_key()
+                    } else {
+                        words.pairing_make_new_key()
+                    })
+                    .disabled(self.is_making_key)
+                    .on_click(cx.listener(|this, _, _, cx| this.press_new_key(cx))),
             ),
             Screen::NotAdded { .. } => Some(
                 Button::new("pair-ask")
@@ -243,6 +506,22 @@ impl Render for PairView {
         let name = self.name(cx);
         let muted = cx.theme().muted_foreground;
         let fields = match &self.screen {
+            Screen::NotAdded {
+                failure: Some(Failure::KeyRemoved),
+                ..
+            } => div()
+                .debug_selector(|| "pair-key-removed".into())
+                .max_w(px(560.))
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(Prose::new(words.pairing_key_removed_every_org()))
+                .children(self.is_new_key_failed.then(|| {
+                    div()
+                        .debug_selector(|| "pair-new-key-failed".into())
+                        .text_color(cx.theme().danger)
+                        .child(Prose::new(words.pairing_new_key_failed()))
+                })),
             Screen::NotAdded { .. } => {
                 let problem = self.problem_line(&name);
                 div()
@@ -288,7 +567,17 @@ impl Render for PairView {
                         .debug_selector(|| "pair-code".into())
                         .text_2xl()
                         .child(self.screen.code().unwrap_or_default()),
-                ),
+                )
+                .child(
+                    Button::new("pair-how")
+                        .debug_selector(|| "pair-how".into())
+                        .ghost()
+                        .label(words.pairing_how_approved())
+                        .on_click(cx.listener(|this, _, _, cx| this.press_how(cx))),
+                )
+                .when(self.is_approval_open, |fields| {
+                    fields.child(self.approval_block(cx))
+                }),
             Screen::Added { device_id } => div()
                 .debug_selector(|| "pair-id".into())
                 .text_sm()

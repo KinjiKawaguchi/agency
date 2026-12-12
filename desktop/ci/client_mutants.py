@@ -301,7 +301,7 @@ cases = [
     ("request-transport", "lib.rs", "Err(Error::Transport) => Ok(RequestAnswer::NotAnswering),", "Err(Error::Transport) => Err(Error::Transport),", "a_transport_that_fails_is_an_answer_that_did_not_come_and_a_redirect_the_sign_in_gone"),
     ("request-redirect", "lib.rs", "Err(Error::Redirect) => Ok(RequestAnswer::SignInGone),", "Err(Error::Redirect) => Err(Error::Redirect),", "a_transport_that_fails_is_an_answer_that_did_not_come_and_a_redirect_the_sign_in_gone"),
     ("kept-for", "signin/bound.rs", "    fn kept_for(&self) -> &TokenKey {\n        &self.key\n    }", "    fn kept_for(&self) -> &TokenKey {\n        static OTHER: std::sync::OnceLock<TokenKey> = std::sync::OnceLock::new();\n        OTHER.get_or_init(|| TokenKey::new(&NodeOrigin::new(\"https://other.example\").unwrap(), \"mallory\").unwrap())\n    }", "a_stored_transport_says_whom_its_token_was_kept_for"),
-    ("devices-read", "lib.rs", "DeviceListing::read(self.answer(&ReadRoute::Devices)?)", "Ok(DeviceListing { orgs: Vec::new(), node_command: None })", "the_devices_are_read_by_org_as_the_keys_the_node_lists"),
+    ("devices-read", "lib.rs", "DeviceListing::read(self.answer(&ReadRoute::Devices)?)", "Ok(DeviceListing { orgs: Vec::new(), node_command: None, requests: None })", "the_devices_are_read_by_org_as_the_keys_the_node_lists"),
 ]
 
 
