@@ -1,10 +1,11 @@
-//! Who may answer a request in words (agency#3526), over every envelope kind, payload, signing custody and team
-//! setting.
+//! Who may send words to the team's agents in a decision (agency#3526), over every envelope kind, payload, signing
+//! custody and team setting.
 //!
-//! Proved: an `answer` whose text has anything in it is taken only from a device of a custody the team takes messages
-//! from, and is refused otherwise with exactly a message's words (`refusal::CUSTODY`, or `refusal::TAKES_NONE` and why,
-//! while the team's setting is wrong); every other envelope (an answer with empty text, which only picks an option, a
-//! `judge`, a `prioritize`, a `createTicket`) is taken whatever the custody and the setting.
+//! Proved: an `answer` or a `judge` whose text has anything in it is taken only from a device of a custody the team
+//! takes messages from, and is refused otherwise with exactly a message's words (`refusal::CUSTODY`, or
+//! `refusal::TAKES_NONE` and why, while the team's setting is wrong); every other envelope (an answer or a judgement with
+//! empty text, which only picks an option, a `prioritize`, a `createTicket`) is taken whatever the custody and the
+//! setting.
 //! Assumed: the custody given is the signing device's as the definition lists it (`accept_envelope_for` reads it from
 //! the device whose signature it checked), and the team's setting is read by `HostedTeam::talk_custody`, which the
 //! talk check's own tests pin.
@@ -80,7 +81,7 @@ fn settings() -> impl Strategy<Value = Option<Vec<Custody>>> {
 
 proptest! {
     #[test]
-    fn only_an_answer_in_words_follows_the_teams_custody(
+    fn only_an_answer_or_a_judgement_in_words_follows_the_teams_custody(
         kind in kinds(),
         text in prop_oneof![Just(String::new()), Just(" ".to_owned()), "\\PC{1,40}"],
         choice in proptest::option::of("[a-z]{1,8}"),
@@ -89,7 +90,7 @@ proptest! {
     ) {
         let hosted = team(setting);
         let envelope = envelope(kind, text.clone(), choice);
-        let in_words = kind == EnvelopeKind::Answer && !text.is_empty();
+        let in_words = matches!(kind, EnvelopeKind::Answer | EnvelopeKind::Judge) && !text.is_empty();
         prop_assert_eq!(needs_talk_custody(&envelope), in_words);
         let outcome = check(&hosted, &org(), &envelope, custody);
         if !in_words {
