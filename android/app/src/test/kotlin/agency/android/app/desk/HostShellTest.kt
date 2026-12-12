@@ -43,7 +43,7 @@ class HostShellTest {
             }
             val model = open(node)
             compose.onNodeWithText("Organization").performClick()
-            compose.waitUntil(5_000) { compose.onAllNodesWithText("Nothing yet").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForText("Nothing yet")
             compose.onNodeWithText("Make a key?").assertDoesNotExist()
             compose.onNodeWithText("Settings").performClick()
             compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
@@ -67,7 +67,7 @@ class HostShellTest {
         compose.onNodeWithText("Home node").assertExists()
         assertEquals(0, asked)
         compose.onNodeWithText("Home node").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("0.8.0").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("0.8.0")
         assertEquals(1, asked)
         compose.onNodeWithText("127.0.0.1:4700").assertExists()
     }
@@ -91,7 +91,7 @@ class HostShellTest {
         }
         open(node)
         compose.onNodeWithText("Settings").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("2 people").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("2 people")
         assertEquals(listOf("acme"), asked)
         compose.onNodeWithText("Members").performClick()
         compose.onNodeWithText("Alice").assertExists()
@@ -104,8 +104,8 @@ class HostShellTest {
             agency.android.client.pairing.OrgDevices("globex", listOf(agency.android.client.pairing.Device("d1", "k1", "Phone")))), emptyList())
         open(fake)
         compose.onNodeWithText("Settings").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Browsers and apps that sign").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("2").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("Browsers and apps that sign")
+        compose.waitForText("2")
         compose.onNodeWithText("Browsers and apps that sign").performClick()
         compose.onNodeWithText("Phone").assertExists()
         compose.onNodeWithText("Laptop").assertExists()
@@ -118,8 +118,8 @@ class HostShellTest {
         val member = object : HomeNode by FakeNode(), DestinationsHomeNode { override fun destinations() = places }
         open(member)
         compose.onNodeWithText("Settings").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Where notices are sent").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("2").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("Where notices are sent")
+        compose.waitForText("2")
         compose.onNodeWithText("Where notices are sent").performClick()
         compose.onNodeWithText("Chrome (MacBook)").assertExists()
         compose.onNodeWithText("Pixel").assertExists()
@@ -150,11 +150,11 @@ class HostShellTest {
         }
         open(member)
         compose.onNodeWithText("Settings").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("0 on").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("0 on")
         compose.onNodeWithText("Plugins").performClick()
         compose.onNodeWithText("Maintenance").assertExists()
         compose.onNodeWithTag("plugin-switch-maintenance").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Turn off Maintenance").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("Turn off Maintenance")
         assertTrue(isOn)
     }
     @Test fun aGuestHasNoPluginsRowAndTheNodeIsNotAsked() {
@@ -179,7 +179,7 @@ class HostShellTest {
         }
         open(node)
         compose.onNodeWithText("Settings").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Plugins").fetchSemanticsNodes().isEmpty() }
+        compose.waitForText("Plugins", present = false)
         compose.onNodeWithText("Plugins").assertDoesNotExist()
     }
     @Test fun aGuestHasNoDevicesRow() {
