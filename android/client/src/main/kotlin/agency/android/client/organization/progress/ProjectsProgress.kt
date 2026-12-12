@@ -24,5 +24,8 @@ sealed interface ProgressRead {
 data class ProjectsProgress(val org: String, val generatedAt: String, val windowHours: List<Int>,
     val projects: List<ProjectProgress>, val unavailable: List<String>, val cut: List<String>)
 
-/** `project` is the epic's item reference, as the org's tickets name it; `lastAt` the time of its last progress item. */
-data class ProjectProgress(val team: String, val project: String, val counts: List<Int>, val lastAt: String)
+/**
+ * `project` is the epic's item reference, as the org's tickets name it; `lastAt` the time of its last progress item;
+ * `doneIn24Hours` how many of its tasks became done in the 24 hours and are done now, not the tasks it has done in all.
+ */
+data class ProjectProgress(val team: String, val project: String, val counts: List<Int>, val lastAt: String, val doneIn24Hours: Int)
