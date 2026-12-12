@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "agency-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "anyhow",
@@ -1546,7 +1546,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "getrandom 0.4.3",
@@ -1561,7 +1561,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-cng"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "base64 0.23.1",
@@ -1571,14 +1571,14 @@ dependencies = [
 
 [[package]]
 name = "desktop-components"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gpui",
 ]
 
 [[package]]
 name = "desktop-decide"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "base64 0.23.1",
@@ -1591,7 +1591,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-inbox"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "base64 0.23.1",
@@ -1606,7 +1606,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-keybook"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "base64 0.23.1",
@@ -1619,7 +1619,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-pairing"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "base64 0.23.1",
@@ -1631,7 +1631,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-talk"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "desktop-client",
@@ -1643,7 +1643,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-words"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "digest"
