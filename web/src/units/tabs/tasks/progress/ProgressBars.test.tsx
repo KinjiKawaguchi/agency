@@ -13,6 +13,7 @@ const row = (key: string, counts: number[] | undefined, sinceSeconds: number | u
   team: 'app',
   ref: key,
   title: `Project ${key}`,
+  priority: key === 'app#1' ? 'highest' : undefined,
   counts,
   total: (counts ?? []).reduce((sum, one) => sum + one, 0),
   sinceSeconds,
@@ -60,6 +61,15 @@ describe('the progress bars', () => {
     expect(screen.queryByRole('button', { name: 'Clear selection' })).not.toBeInTheDocument()
     expect(screen.queryByText(/the oldest hours show less than happened/)).not.toBeInTheDocument()
     expect(screen.getByText('3 projects')).toBeInTheDocument()
+  })
+
+  it('show the priority the node gave each project in its row, before its name, and a project with none as none', () => {
+    const { rowOf } = show()
+    const icon = (title: string) => within(rowOf(title)).getByRole('img', { name: /^Priority / })
+    expect(icon('Project app#1')).toHaveAccessibleName('Priority Highest')
+    expect(icon('Project app#2')).toHaveAccessibleName('Priority None')
+    const name = rowOf('Project app#1').querySelector('.pp-name') as HTMLElement
+    expect([...name.children].map((child) => child.tagName.toLowerCase())).toEqual(['span', 'svg', 'strong', 'span'])
   })
 
   it('say a cut team above the rows', () => {

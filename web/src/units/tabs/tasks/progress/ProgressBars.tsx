@@ -4,6 +4,7 @@ import { formatDuration } from '../../../../trends/formatDuration'
 import { useI18n } from '../../../../i18n'
 import { Icon } from '../../../../icons/Icon'
 import { IconButton } from '../../../../icons/IconButton'
+import { PriorityIcon } from '../icons'
 import { isInPicked, scaleOf, spansOf, STALLED_HOURS, windowSum, type Picked, type ProgressRow } from './progressModel'
 import '../../../../i18n/areas/durationUnits'
 import '../../../../i18n/areas/projectProgress'
@@ -94,6 +95,7 @@ function BarRow({ row, scale, names, reach, picked, isSelected, onPick, onOpen }
         ) : (
           <span className="pp-ring-space" />
         )}
+        <PriorityIcon priority={row.priority} />
         <strong>{row.title}</strong>
         <span className="muted">{row.ref}</span>
       </span>
