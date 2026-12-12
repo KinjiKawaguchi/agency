@@ -148,7 +148,10 @@ fn a_scoped_name_at_its_bound_is_taken_and_one_byte_more_is_not() {
     taken(&format!("https://unpkg.com/@{scope}/{name}@1.0.0/x.js"));
     let longer = "n".repeat(113);
     let why = refused(&format!("https://unpkg.com/@{scope}/{longer}@1.0.0/x.js"));
-    assert_eq!(why, format!("a library's package name is longer than {NAME} bytes"));
+    assert_eq!(
+        why,
+        format!("a library's package name is longer than {NAME} bytes")
+    );
 }
 
 #[test]

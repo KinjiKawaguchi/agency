@@ -79,7 +79,11 @@ async fn a_library_of_the_list_is_fetched_once_and_then_served_from_what_the_nod
         first.bytes
     );
     let pins = fs::read_to_string(root.path().join(DIR).join(PINS)).unwrap();
-    assert!(pins.contains(&digest) && pins.contains(REACT));    assert!(lock(&libraries.fetching).is_empty(), "the gate of one read is let go");
+    assert!(pins.contains(&digest) && pins.contains(REACT));
+    assert!(
+        lock(&libraries.fetching).is_empty(),
+        "the gate of one read is let go"
+    );
 }
 
 #[tokio::test]
@@ -293,14 +297,20 @@ async fn a_file_read_again_is_served_later_than_one_kept_after_it_and_goes_after
     }
     let (files, _) = files_of(&libraries);
     let used = |byte: u8| files[&hex_digest(&[byte; 10])].1;
-    assert!(used(b'b') > used(b'a'), "the later kept is the later served");
+    assert!(
+        used(b'b') > used(b'a'),
+        "the later kept is the later served"
+    );
     libraries.serve("alice", &address(0)).await.unwrap();
     let (files, _) = files_of(&libraries);
     assert!(files[&hex_digest(&[b'a'; 10])].1 > files[&hex_digest(&[b'b'; 10])].1);
     host.set(Fetched::Bytes(vec![b'c'; 10]));
     libraries.serve("alice", &address(2)).await.unwrap();
     let (files, total) = files_of(&libraries);
-    assert!(files.contains_key(&hex_digest(&[b'a'; 10])), "lib0 was read again and stays");
+    assert!(
+        files.contains_key(&hex_digest(&[b'a'; 10])),
+        "lib0 was read again and stays"
+    );
     assert!(!files.contains_key(&hex_digest(&[b'b'; 10])), "lib1 goes");
     assert_eq!(total, 20);
 }
@@ -319,10 +329,18 @@ async fn files_that_fill_the_bound_exactly_are_all_kept_and_the_total_is_their_s
     host.set(Fetched::Bytes(vec![b'z'; 4]));
     libraries.serve("alice", &address(3)).await.unwrap();
     let (files, total) = files_of(&libraries);
-    assert_eq!((files.len(), total), (3, 24), "one 10-byte file went for the 4-byte one");
+    assert_eq!(
+        (files.len(), total),
+        (3, 24),
+        "one 10-byte file went for the 4-byte one"
+    );
     let (restarted, _) = store_within(root.path(), &host, 30);
     restarted.serve("alice", &address(3)).await.unwrap();
-    assert_eq!(files_of(&restarted).1, 24, "a restart counts the files it finds");
+    assert_eq!(
+        files_of(&restarted).1,
+        24,
+        "a restart counts the files it finds"
+    );
 }
 
 #[tokio::test]
@@ -341,7 +359,11 @@ async fn the_reads_of_members_whose_minute_passed_are_forgotten_beyond_the_most_
     }
     *lock(&later) = Duration::from_secs(60);
     let _ = libraries.serve("one-more", off).await;
-    assert_eq!(lock(&libraries.reads).len(), MOST_READERS + 1, "not beyond the most yet");
+    assert_eq!(
+        lock(&libraries.reads).len(),
+        MOST_READERS + 1,
+        "not beyond the most yet"
+    );
     *lock(&later) = Duration::from_secs(61);
     let _ = libraries.serve("another", off).await;
     assert_eq!(
