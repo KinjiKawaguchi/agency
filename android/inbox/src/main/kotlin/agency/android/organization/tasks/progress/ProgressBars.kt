@@ -3,6 +3,7 @@ package agency.android.organization.tasks.progress
 import agency.android.client.organization.progress.ProjectsProgress
 import agency.android.client.text.shownLabel
 import agency.android.inbox.LocalInboxWarningColor
+import agency.android.organization.tasks.TaskPriority
 import agency.android.organization.OrganizationWords
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -92,6 +93,7 @@ private fun BarRow(row: ProgressRow, scale: Int, names: List<String>, reach: Int
     Column(Modifier.fillMaxWidth().alpha(if (isInPicked(row, picked)) 1f else .4f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Ring(row.isStalled, picked == Picked.Stalled, { pick(Picked.Stalled) }, words)
+            TaskPriority(row.priority, words)
             Text(shownLabel(row.title), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium)
             Text(row.key.ref, style = MaterialTheme.typography.bodySmall, color = muted)
         }

@@ -130,6 +130,12 @@ class ProjectsWithProgressTest {
         compose.onNodeWithTag("progress-tasks-day", useUnmergedTree = true).assertWidthIsAtLeast(1.dp)
     }
 
+    @Test fun eachRowShowsThePriorityTheNodeGaveItsProjectBeforeItsNameAndNoneAsNone() {
+        show(ProjectProgressReads { ProgressRead.Ready(answer()) })
+        compose.onNodeWithContentDescription("Priority High").assertExists()
+        compose.onAllNodesWithContentDescription("Priority None").assertCountEquals(2)
+    }
+
     @Test fun aSignInFailureAfterTheBarsEndsTheReads() {
         val calls = AtomicInteger()
         show(ProjectProgressReads { if (calls.incrementAndGet() == 1) ProgressRead.Ready(answer()) else ProgressRead.Failed(Failure.NOT_ADMITTED) })
@@ -148,12 +154,12 @@ class ProjectsWithProgressTest {
     private companion object {
         const val NOW = "2026-11-24T12:00:00Z"
         const val CUT = "A team had more progress than the node returns in one read, so the oldest hours show less than happened."
-        fun project(team: String, ref: String, title: String, pulls: List<Long> = emptyList(), children: List<TaskItem> = emptyList()) = ListedProject(team,
-            TaskProject(TaskItem(ref, title, "inProgress", null, null, pulls.map { TaskPull("acme/app", it, "change $it") }), children))
+        fun project(team: String, ref: String, title: String, pulls: List<Long> = emptyList(), children: List<TaskItem> = emptyList(), priority: String? = null) = ListedProject(team,
+            TaskProject(TaskItem(ref, title, "inProgress", priority, null, pulls.map { TaskPull("acme/app", it, "change $it") }), children))
         /** Two tasks done and one open: the node says 5 became done in the day, more than the tickets' 2 done. */
         fun tasks() = listOf(TaskItem("app#11", "one", "done", null, null, emptyList()), TaskItem("app#12", "two", "done", null, null, emptyList()),
             TaskItem("app#13", "three", "next", null, null, emptyList()))
-        fun projects() = listOf(project("app", "app#1", "Readable screens", listOf(7, 8), tasks()), project("app", "app#2", "Search results"),
+        fun projects() = listOf(project("app", "app#1", "Readable screens", listOf(7, 8), tasks(), "high"), project("app", "app#2", "Search results"),
             project("site", "site#1", "Site pages"))
         fun answer(cut: List<String> = emptyList()) = ProjectsProgress("acme", NOW, listOf(1, 3, 5, 12, 24),
             listOf(ProjectProgress("app", "app#1", listOf(1, 0, 2, 0, 0), Instant.parse(NOW).minusSeconds(5400).toString(), 5)),
