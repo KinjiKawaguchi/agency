@@ -89,7 +89,7 @@ class UnitTasksHostTest {
         compose.waitUntil(5000) { compose.onAllNodesWithText("Projects 1").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, reads.get())
         compose.onNodeWithText("Projects 1").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithContentDescription("Readable screens: 3 progress items").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5000) { compose.onAllNodesWithContentDescription("Readable screens: 0 of 0 tasks done").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, reads.get())
     }
 }
