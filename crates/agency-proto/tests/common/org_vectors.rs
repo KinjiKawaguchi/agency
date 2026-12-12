@@ -670,3 +670,21 @@ pub fn org_with_team_talk(root: &AccountKey, in_units: &SignedOrg) -> serde_json
     assert!(verify_successor(in_units, &signed).is_ok());
     serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
 }
+
+/// `orgInUnits` with its team `ios` naming its owner and its participants (`units[].team.owner` and
+/// `units[].team.participants`, agency#4217): the agent `lead` and the member `owner`, by the names its harness knows.
+pub fn org_with_team_participants(root: &AccountKey, in_units: &SignedOrg) -> serde_json::Value {
+    let mut body = OrgDefinition::successor_of(in_units, AT.into());
+    let participants =
+        std::collections::BTreeMap::from([(id("lead"), id("lead")), (id("alice"), id("owner"))]);
+    for unit in body.units_mut() {
+        if unit.id == id("ios") {
+            *unit = unit
+                .clone()
+                .with_parties(Some((id("owner"), participants.clone())));
+        }
+    }
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(in_units, &signed).is_ok());
+    serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
+}
