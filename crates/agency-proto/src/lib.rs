@@ -68,6 +68,7 @@ pub mod unit_keys;
 pub mod usage;
 pub mod view;
 pub mod wire;
+pub mod work_parents;
 
 pub use device::{DeviceChange, DeviceOp};
 pub use device_reset::{reset_devices, ResetRefusal};
