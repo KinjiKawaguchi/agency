@@ -79,7 +79,7 @@ android {
         test.maxParallelForks = 2
     }
 }
-kotlin { jvmToolchain(17) }
+kotlin { jvmToolchain(25) }
 // The plugin builds the unit tests of the tested build type only; the release build's own (what a release build admits) run too.
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { builder ->
@@ -92,7 +92,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     testImplementation("junit:junit:4.13.2")
