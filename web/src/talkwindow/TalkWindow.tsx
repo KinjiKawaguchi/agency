@@ -1,0 +1,68 @@
+import { useEffect, useRef, type CSSProperties } from 'react'
+import { useApi } from '../api/context'
+import { conversationsQuery } from '../api/queries'
+import { useRead } from '../reading/useRead'
+import { useMediaQuery } from '../shared/useMediaQuery'
+import { useReservedBottom } from '../shared/reservedBottom'
+import type { WindowProps } from './Content'
+import { Frame } from './Frame'
+import { Pill } from './Pill'
+import { Sheet } from './Sheet'
+import { useViewport } from './useViewport'
+import { lowestBottom } from './windowPlace'
+import { opened, reopened, type Place } from './windowState'
+import './talkwindow.css'
+import '../i18n/areas/talkWindow'
+import '../i18n/areas/talk'
+
+/** The width below which the page has the bar of the entries at the foot (shell.css): there is no room beside the page, so the window is a sheet and not a window. */
+const PHONE = '(max-width: 719px)'
+
+/** How often the list is read again while the window is minimized or closed: the count its head shows is the node's, and nothing else reads the list then. */
+const TAB_READ_MS = 30_000
+
+/** Tells the page that a window is docked at its side (`html[data-talk-docked]`), so that the page leaves it the room. */
+function useDockedMark(isDocked: boolean): void {
+  useEffect(() => {
+    if (!isDocked) return undefined
+    document.documentElement.setAttribute('data-talk-docked', '')
+    return () => document.documentElement.removeAttribute('data-talk-docked')
+  }, [isDocked])
+}
+
+/**
+ * The talk window: the conversation that stays on every page. Open, it floats at the bottom right (moved by its head, made bigger or smaller by its edges), or is docked at the side, or on
+ * a phone is a sheet from below; minimized, it is its head alone where it was, with the other party's name and their replies not read yet; closed, it is a tab that says only "Talk". It
+ * keeps above the bar of the inbox's sign buttons. Escape closes it.
+ */
+export function TalkWindow({ access, state, change, isChoosing, onChoosing }: WindowProps) {
+  const isPhone = useMediaQuery(PHONE)
+  const api = useApi()
+  const viewport = useViewport()
+  const reserved = useReservedBottom()
+  const isOpen = state.presence === 'open'
+  const isClosed = state.presence === 'closed'
+  // Nothing else reads the list while the window is minimized or closed, and its head carries a count that the node gives.
+  useRead({ ...conversationsQuery(api), refetchInterval: isOpen ? false : TAB_READ_MS })
+  const wasClosed = useRef(isClosed)
+  const cameFromWindow = !wasClosed.current && isClosed
+  // A window that is found open when the page is loaded was left open, not opened: it does not take the keyboard from the page.
+  const isRestored = useRef(isOpen)
+  useEffect(() => {
+    wasClosed.current = isClosed
+    if (isClosed) isRestored.current = false
+  }, [isClosed])
+  // A minimized docked window is its head alone: the page has its room back.
+  useDockedMark(isOpen && state.layout === 'docked' && !isPhone)
+  const lowest = lowestBottom(reserved)
+  if (isClosed) {
+    const style: CSSProperties = { bottom: `calc(var(--tabbar-h) + ${lowest}px)` }
+    return <Pill style={style} takesFocus={cameFromWindow} onPress={() => change(reopened)} />
+  }
+  const pick = (place: Place): void => {
+    change((now) => opened(now, place))
+    onChoosing(false)
+  }
+  const frame = { access, state, change, isChoosing, onChoosing, pick, takesFocus: !isRestored.current }
+  return isPhone ? <Sheet {...frame} lowest={lowest} /> : <Frame {...frame} viewport={viewport} reserved={reserved} />
+}

@@ -1,6 +1,6 @@
 package agency.android.client.node
 
-private val PLUGIN_SWITCH_PATH = Regex("/api/plugins/[a-z0-9][a-z0-9-]{0,39}/(on|off)")
+private val PLUGIN_SWITCH_PATH = Regex("/api/plugins/$ID_PATTERN/(on|off)")
 
 /** The one path a plugin is turned on or off on, built from an id that is checked as a path part. */
 internal fun pluginSwitchPath(plugin: String, on: Boolean): String = "/api/plugins/${pathId(plugin)}/${if (on) "on" else "off"}"

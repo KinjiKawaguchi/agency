@@ -28,6 +28,27 @@ describe('an address of a page the unit page took over', () => {
     await waitFor(() => expect(where(history)).toBe('/org/acme/product?tab=results'))
   })
 
+  describe('when the org screen has orgs chosen', () => {
+    beforeEach(() => window.localStorage.clear())
+    const node = () => createTestNode({ chart: 'sample', moreOrgs: true })
+
+    it('opens the first org it shows, and the org the address names before it', async () => {
+      window.localStorage.setItem('agency.orgs.chosen.alice.org', '["club","lab"]')
+      const first = renderApp({ path: '/evaluation', node: node(), enrolled: true })
+      await waitFor(() => expect(where(first.history)).toBe('/org/lab?tab=state'))
+      first.unmount()
+      const second = renderApp({ path: '/evaluation?org=acme', node: node(), enrolled: true })
+      await waitFor(() => expect(where(second.history)).toBe('/org/acme/product?tab=state'))
+    })
+
+    it('does not read an org chosen on another screen', async () => {
+      window.localStorage.setItem('agency.orgs.chosen.alice.inbox', '["lab"]')
+      window.localStorage.setItem('agency.orgs.chosen.alice.talk', '["lab"]')
+      const { history } = renderApp({ path: '/evaluation', node: node(), enrolled: true })
+      await waitFor(() => expect(where(history)).toBe('/org/acme/product?tab=state'))
+    })
+  })
+
   it('opens the org’s tree at the tab when the org has more than one top unit, since no one unit is the whole org', async () => {
     const { history } = renderApp({ path: '/tickets?org=lab', node: createTestNode({ chart: 'sample', moreOrgs: true }), enrolled: true })
     await waitFor(() => expect(where(history)).toBe('/org/lab?tab=tasks'))

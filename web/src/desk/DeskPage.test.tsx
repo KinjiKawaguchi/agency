@@ -32,6 +32,25 @@ describe('decision desk filtered to an org', () => {
     expect(await (await inbox()).findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
     expect(Object.keys(window.localStorage).filter((key) => key.startsWith('agency.orgs.chosen'))).toEqual([])
   })
+
+  it('keeps its choice for the inbox alone: an org chosen on another screen does not narrow it', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', moreOrgs: true })
+    expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    await user.click(await screen.findByRole('button', { name: 'Lab (all)' }))
+    expect(await screen.findByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
+    const kept = Object.keys(window.localStorage).filter((key) => key.startsWith('agency.orgs.chosen.'))
+    expect(kept.map((key) => key.split('.').at(-1))).toEqual(['inbox'])
+    cleanup()
+
+    const [inboxKey] = kept
+    for (const other of ['talk', 'history', 'members']) window.localStorage.setItem(inboxKey!.replace(/inbox$/, other), '["lab"]')
+    window.localStorage.removeItem(inboxKey!)
+    renderApp({ path: '/desk', moreOrgs: true })
+    expect(await (await inbox()).findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
+  })
 })
 
 describe('decision desk filtered to a team', () => {
@@ -176,7 +195,7 @@ describe('decision desk', () => {
   it('sends the chosen option and the note with the request’s own answer target, and opens the next document at once', async () => {
     const user = userEvent.setup()
     const { node } = renderApp()
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 
@@ -209,7 +228,7 @@ describe('decision desk', () => {
     expect(await screen.findByRole('button', { name: 'Decide' })).toBeInTheDocument()
     await user.type(screen.getByLabelText(/^Comment/), 'Soon.')
     expect(screen.getByRole('button', { name: 'Send a comment' })).toBeInTheDocument()
-    await user.click(screen.getByRole('radio', { name: /Approve/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Approve/ }))
     expect(screen.getByRole('button', { name: 'Decide with “Approve”' })).toBeInTheDocument()
   })
 
@@ -249,7 +268,7 @@ describe('decision desk', () => {
   it('takes the answered document off the pile at once, and keeps it off once the node has it', async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.click(await screen.findByRole('radio', { name: /Reject/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     // The answer is signed before the page lets go of the document, so it is waited for: a check right after the click raced
     // the signing on a busy machine.
@@ -264,7 +283,7 @@ describe('decision desk', () => {
     const { node } = renderApp()
     await screen.findByRole('article')
     await user.keyboard('2')
-    expect(screen.getByRole('radio', { name: /Reject/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Reject/ })).toBeChecked()
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ answerWith: { target: 'r-20261124-113000-c3d4' }, choice: 'reject' })
@@ -286,7 +305,7 @@ describe('decision desk', () => {
     await user.type(await screen.findByRole('textbox', { name: /^Comment/ }), 'j2k')
     expect(screen.getByRole('textbox', { name: /^Comment/ })).toHaveValue('j2k')
     expect(screen.getByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /Reject/ })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Reject/ })).not.toBeChecked()
   })
 
   it('refuses to send an empty answer', async () => {
@@ -321,7 +340,7 @@ describe('decision desk', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     renderApp({ node, enrolled: true })
-    await user.click(await screen.findByRole('radio', { name: /Reject/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     // Answer the request behind the viewer's back, so the node no longer has it.
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
@@ -332,7 +351,7 @@ describe('decision desk', () => {
     expect(recent.querySelector('.is-kept.is-failed')).toHaveTextContent('Could not be sent')
     await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await user.click(await pile.findByText(PROPOSAL))
-    expect(await screen.findByRole('radio', { name: /Reject/ })).toBeChecked()
+    expect(await screen.findByRole('checkbox', { name: /Reject/ })).toBeChecked()
   })
 
   it('warns when a team’s data is a copy that could not be refreshed', async () => {
@@ -346,6 +365,23 @@ describe('decision desk', () => {
     expect(screen.queryByText(/connection refused/)).not.toBeInTheDocument()
   })
 
+  it('offers nothing to answer from a team whose node no longer serves it, and says so, as the node lists none of its requests as the viewer’s', async () => {
+    const node = createTestNode()
+    const client = createApiClient(async (request) => {
+      const response = await node.handle(request)
+      if (new URL(request.url, 'http://mock.local').pathname !== '/api/orgs/acme/teams/app/view') return response
+      const snapshot = (await response.json()) as Record<string, unknown>
+      const notServed = { ...snapshot, mine: [], waitingOnViewer: [], source: { kind: 'replica', fetchedAt: '2026-11-24T10:00:00Z', triedAt: '2026-11-24T12:00:00Z', errorCode: 'notServed' } }
+      return new Response(JSON.stringify(notServed), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    renderApp({ node, client })
+    expect(await screen.findByText(/Showing a copy of this team from .*The team’s node does not offer what was asked\.$/)).toBeInTheDocument()
+    await inbox()
+    expect(screen.queryByRole('checkbox', { name: /Approve/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Decide/ })).not.toBeInTheDocument()
+    expect((await inbox()).queryByRole('heading', { level: 2, name: /^(Needs a decision|Questions)/ })).not.toBeInTheDocument()
+  })
+
   it('says nothing about a copy that was refreshed fine', async () => {
     renderApp()
     await screen.findByRole('article')
@@ -355,7 +391,7 @@ describe('decision desk', () => {
   it('takes a queued decision as the node having it', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ outcome: 'queued' })
-    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     // The node took it (queued): nothing of that is said, and the request stays off the pile while the node's log says it is queued.
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
@@ -367,13 +403,13 @@ describe('decision desk', () => {
   it('keeps a refused decision among the recent decisions with the node’s words, and gives the draft back when it is discarded', async () => {
     const user = userEvent.setup()
     renderApp({ refuseDecisionsWith: 'The decision has expired.' })
-    await user.click(await screen.findByRole('radio', { name: /Reject/ }))
+    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     const recent = await screen.findByRole('region', { name: 'Recent decisions' })
     expect(await within(recent).findByText(/The decision has expired\./)).toBeInTheDocument()
     await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await user.click(await pile.findByText(PROPOSAL))
-    expect(await screen.findByRole('radio', { name: /Reject/ })).toBeChecked()
+    expect(await screen.findByRole('checkbox', { name: /Reject/ })).toBeChecked()
   })
 
   it('shows earlier messages on a request', async () => {

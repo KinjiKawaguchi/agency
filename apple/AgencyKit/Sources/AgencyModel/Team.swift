@@ -32,7 +32,7 @@ public struct Team: Equatable, Sendable {
 
     /// The copy could not be renewed: the team's node is out of reach, so nothing more can be asked of it.
     public var isUnreachable: Bool {
-        if case .replica(_, _, let error) = source { error != nil } else { false }
+        if case .replica(_, _, let error, let code) = source { error != nil || code != nil } else { false }
     }
 
     /// `org/team`, unique across the orgs the node can reach.

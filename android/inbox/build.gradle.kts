@@ -41,7 +41,7 @@ val robolectricSdk by configurations.creating { isTransitive = false; isCanBeCon
 
 android {
     namespace = "agency.android.inbox"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     buildToolsVersion = "36.0.0"
     defaultConfig {
         minSdk = 26
@@ -86,7 +86,7 @@ androidComponents {
 dependencies {
     api(project(":client"))
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
-    implementation(platform("androidx.compose:compose-bom:2026.03.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("androidx.activity:activity-compose:1.13.0")

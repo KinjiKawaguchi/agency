@@ -8,6 +8,12 @@ use crate::{
 use serde_json::Value;
 use std::sync::Arc;
 
+/// A transport that holds the token of one home node and account, and says which: the pair is what the token was kept
+/// for, never a value a caller gives.
+pub trait KeptFor {
+    fn kept_for(&self) -> &TokenKey;
+}
+
 pub struct StoredTransport {
     inner: SignedInTransport,
     store: Arc<dyn TokenStore>,
@@ -37,6 +43,12 @@ impl StoredTransport {
     fn answers_for(&self, body: &[u8]) -> bool {
         let value: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
         value.pointer("/account/id").and_then(Value::as_str) == Some(self.key.account())
+    }
+}
+
+impl KeptFor for StoredTransport {
+    fn kept_for(&self) -> &TokenKey {
+        &self.key
     }
 }
 

@@ -30,6 +30,18 @@ pub struct Draft {
     pub text: String,
 }
 
+impl Draft {
+    /// The draft after the option with `option_key` is pressed: that option is picked, or none is when it was the one
+    /// picked. The words written stay.
+    pub fn after_press(&self, option_key: &str) -> Self {
+        let choice = (self.choice.as_deref() != Some(option_key)).then(|| option_key.to_owned());
+        Self {
+            choice,
+            ..self.clone()
+        }
+    }
+}
+
 /// Which of the box's buttons the person pressed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SendKind {

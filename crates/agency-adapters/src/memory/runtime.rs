@@ -339,6 +339,8 @@ impl MemoryRuntime {
 
 #[async_trait]
 impl TeamRuntime for MemoryRuntime {
+    fn offer_definition(&self, _definition: std::sync::Arc<agency_proto::org::SignedOrg>) {}
+
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.stall_if_asked(team).await;
         self.team_view(team, false)

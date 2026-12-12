@@ -63,6 +63,33 @@ public struct OrgRef: Decodable, Equatable, Sendable {
     public let teams: [TeamRef]
     /// A recovery of the org that was started and waits; left out when none does.
     public let recovery: StartedRecovery?
+    /// Whether the org has a recovery key, as the node says it. Left out by an older node and by a guest's `Me`, which means the node did not say, never that there is no key.
+    public let recoveryKey: RecoveryKeyState?
+}
+
+/// What the node says of an org's recovery key: that it is made, that it is not, or (when the answer is not in the form expected) that it did not say. It never carries the key,
+/// its fingerprint or its words (docs/protocol.md, `GET /api/me`).
+public struct RecoveryKeyState: Decodable, Equatable, Sendable {
+    public enum State: Equatable, Sendable { case made, notMade, notKnown }
+
+    public let state: State
+    /// When the version that set the current key was signed; left out when the node did not say, when there is no key, and when the time is not one.
+    public let madeAt: Instant?
+
+    private enum Keys: String, CodingKey { case isSet, madeAt }
+
+    public init(state: State, madeAt: Instant? = nil) {
+        self.state = state
+        self.madeAt = state == .made ? madeAt : nil
+    }
+
+    /// A `recoveryKey` that is not `{ isSet: <bool> }` is a node that did not say: it is read, never refused, so one odd answer cannot take the whole of `Me` away.
+    public init(from decoder: any Decoder) throws {
+        let container = try? decoder.container(keyedBy: Keys.self)
+        let isSet: Bool? = (try? container?.decodeIfPresent(Bool.self, forKey: .isSet)) ?? nil
+        let madeAt: Instant? = (try? container?.decodeIfPresent(Instant.self, forKey: .madeAt)) ?? nil
+        self.init(state: isSet.map { $0 ? .made : .notMade } ?? .notKnown, madeAt: madeAt)
+    }
 }
 
 /// A recovery of an org, started with its recovery key, that waits for its 72 hours: until it takes effect, the root cancels

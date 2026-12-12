@@ -24,11 +24,13 @@ export function useStoredDrafts(): [Drafts, Dispatch<SetStateAction<Drafts>>, Dr
   const [drafts, setDrafts] = useState<Drafts>(initial.drafts)
   const [storage, setStorage] = useState<DraftStorage>({ isKept: true, isUnreadable: initial.isUnreadable })
   const isFirst = useRef(true)
+  const written = useRef<Drafts | undefined>(undefined)
   useEffect(() => {
     const isOpening = isFirst.current
     isFirst.current = false
     if (isOpening && initial.isUnreadable) return
-    const isKept = saveDrafts(drafts)
+    const isKept = saveDrafts(drafts, written.current)
+    written.current = drafts
     setStorage((now) => ({ isKept, isUnreadable: now.isUnreadable && !isKept }))
   }, [drafts, initial.isUnreadable])
   return [drafts, setDrafts, storage]

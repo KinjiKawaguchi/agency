@@ -45,12 +45,12 @@ class MessagePostHttpCriteriaTest {
         for ((header, expected) in listOf(null to null, "0" to 0L, "90" to 90L, "3601" to 3600L,
             "-1" to null, "+1" to null, "1.5" to null, "NaN" to null, "Fri, 04 Dec 2026 00:00:00 GMT" to null)) {
             withServer { server, address ->
-                server.createContext("/retry") { call ->
+                server.createContext("/api/devices/changes") { call ->
                     header?.let { call.responseHeaders.add("Retry-After", it) }
                     call.reply(503, "private node text")
                 }
                 server.start()
-                val response = HttpNodeTransport(address).exchange("/retry", emptyMap(), "{}")
+                val response = HttpNodeTransport(address).exchange("/api/devices/changes", emptyMap(), "{}")
                 assertEquals(503, response.status)
                 assertEquals(header, expected, response.retryAfterSeconds)
             }

@@ -1,5 +1,5 @@
 /**
- * The orgs a screen shows out of those it can read: the one the address names while it is not chosen away, else the orgs chosen for every screen that the screen can read,
+ * The orgs a screen shows out of those it can read: the one the address names while it is not chosen away, else the orgs chosen on the screen that it can read,
  * else every org it can read (nothing chosen, or none of the chosen ones readable here).
  */
 export function scopedOrgs(readable: readonly string[], chosen: readonly string[], pinned?: string): readonly string[] {

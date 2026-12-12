@@ -14,8 +14,6 @@ internal const val MOST_HELD = 200
 /** The most code points of a text someone else wrote that is kept: the rest is cut, never drawn. */
 internal const val MOST_TEXT = 200
 
-private val ID = Regex("[a-z0-9][a-z0-9-]{0,39}")
-
 /**
  * What the node says of one org's people. Only the fields listed are read (an extra one is never kept); the org is the one asked; every list is a list within its bound; an id is of the
  * form an id has; a name or a topic someone wrote is made printable and cut; a role and a key kind are ones this client knows; a time is a time. Any other answer is refused whole, so that
@@ -63,12 +61,10 @@ private fun device(element: JsonElement): MemberDevice {
 private fun party(element: JsonElement): OrgParty {
     val raw = element.obj()
     val topics = raw.list("askAbout", MOST_TOPICS).map { shown(it.string()) }
-    val answerers = raw.list("answeredBy", MOST_ANSWERERS).map { idOf(it.string()) }
+    val answerers = raw.list("answeredBy", MOST_ANSWERERS).map { nodeId(it.string()) }
     return OrgParty(raw.id("id"), raw.label("label"), raw.optionalId("department"), topics, answerers)
 }
 
-private fun idOf(value: String): String = value.also { requireNode(it.matches(ID)) }
-private fun JsonObject.id(key: String): String = idOf(text(key))
 private fun JsonObject.optionalId(key: String): String? = if (present(key)) id(key) else null
 
 private fun shown(raw: String): String = printable(raw, MOST_TEXT)

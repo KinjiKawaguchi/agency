@@ -52,11 +52,18 @@ class ProjectProgressClientTest {
     @Test fun readsTheAnswerAsTheNodeGaveIt() {
         val answer = (Fixture().client.read("acme") as ProgressRead.Ready).answer
         assertEquals(ProjectsProgress("acme", "2026-11-24T12:00:00Z", listOf(1, 3, 5, 12, 24),
-            listOf(ProjectProgress("app", "app#10", listOf(2, 0, 1, 0, 3), "2026-11-24T11:40:00Z")), listOf("site"), emptyList()), answer)
+            listOf(ProjectProgress("app", "app#10", listOf(2, 0, 1, 0, 3), "2026-11-24T11:40:00Z", 4)), listOf("site"), emptyList()), answer)
         val f = Fixture(); f.body = ANSWER.replace("\"unavailable\"", "\"cut\":[\"app\"],\"unavailable\"")
         assertEquals(listOf("app"), (f.client.read("acme") as ProgressRead.Ready).answer.cut)
         f.body = ANSWER.replace(PROJECT, "")
         assertEquals(emptyList<ProjectProgress>(), (f.client.read("acme") as ProgressRead.Ready).answer.projects)
+    }
+
+    @Test fun aNodeOfAnOlderReleaseGivesNoCountOfTheTasksDoneInTheDayAndTheAnswerIsReadWithoutIt() {
+        val f = Fixture(); f.body = ANSWER.replace(",\"doneIn24Hours\":4", "")
+        assertNotEquals(ANSWER, f.body)
+        val answer = (f.client.read("acme") as ProgressRead.Ready).answer
+        assertEquals(listOf(ProjectProgress("app", "app#10", listOf(2, 0, 1, 0, 3), "2026-11-24T11:40:00Z", null)), answer.projects)
     }
 
     @Test fun anAnswerThatIsNotWhatTheRoutePromisesIsAFailedRead() {
@@ -68,6 +75,11 @@ class ProjectProgressClientTest {
             "a count that is not a whole number" to project("[2,0,1.5,0,3]"),
             "a count that is not a number" to project("[2,0,\"1\",0,3]"),
             "a count above what ten reads of 500 hold" to project("[5001,0,0,0,0]"),
+            "a count of the tasks done in the day that is null" to ANSWER.replace("\"doneIn24Hours\":4", "\"doneIn24Hours\":null"),
+            "a count of the tasks done in the day below 0" to ANSWER.replace("\"doneIn24Hours\":4", "\"doneIn24Hours\":-1"),
+            "a count of the tasks done in the day that is not a whole number" to ANSWER.replace("\"doneIn24Hours\":4", "\"doneIn24Hours\":1.5"),
+            "a count of the tasks done in the day that is not a number" to ANSWER.replace("\"doneIn24Hours\":4", "\"doneIn24Hours\":\"4\""),
+            "a count of the tasks done in the day above what ten reads of 500 hold" to ANSWER.replace("\"doneIn24Hours\":4", "\"doneIn24Hours\":5001"),
             "a last move that is no time" to ANSWER.replace("2026-11-24T11:40:00Z", "yesterday"),
             "a last move with an offset" to ANSWER.replace("2026-11-24T11:40:00Z", "2026-11-24T11:40:00+00:00"),
             "a project with no reference" to ANSWER.replace("\"app#10\"", "\"\""),
@@ -101,13 +113,29 @@ class ProjectProgressClientTest {
         }
     }
 
+    @Test fun aTeamLeftOutOrCutThatIsNoIdFailsTheAnswerWhole() {
+        val noIds = listOf("Site", "-site", "si/te", "../site", "si.te", "si te", "x".repeat(41))
+        val f = Fixture()
+        for (team in noIds) {
+            val unavailable = ANSWER.replace("{\"team\":\"site\",", "{\"team\":\"$team\",")
+            val cut = ANSWER.replace("\"unavailable\"", "\"cut\":[\"$team\"],\"unavailable\"")
+            for ((name, body) in mapOf("an unavailable team $team" to unavailable, "a cut team $team" to cut)) {
+                assertNotEquals(name, ANSWER, body)
+                f.body = body
+                assertEquals(name, ProgressRead.Failed(Failure.INVALID_RESPONSE), f.client.read("acme"))
+            }
+        }
+        f.body = ANSWER.replace("{\"team\":\"site\",", "{\"team\":\"${"x".repeat(40)}\",")
+        assertEquals(listOf("x".repeat(40)), (f.client.read("acme") as ProgressRead.Ready).answer.unavailable)
+    }
+
     @Test fun everyGeneratedAnswerIsReadAsGivenAndOneCountOutOfBoundsFailsItWhole() {
         val random = java.util.Random(3155)
         repeat(300) { round ->
             val windows = (1..5).map { it * (1 + random.nextInt(3)) }.runningReduce { sum, next -> sum + next }
             val projects = (0 until random.nextInt(6)).map { index ->
                 val counts = windows.map { random.nextInt(6) }.toMutableList().also { if (it.all { one -> one == 0 }) it[0] = 1 }
-                ProjectProgress(listOf("app", "site", "docs")[index % 3], "repo#${round * 10 + index}", counts.toList(), "2026-11-24T11:00:00Z")
+                ProjectProgress(listOf("app", "site", "docs")[index % 3], "repo#${round * 10 + index}", counts.toList(), "2026-11-24T11:00:00Z", random.nextInt(6))
             }
             val f = Fixture(); f.body = answerOf(windows, projects)
             assertEquals("round $round", ProgressRead.Ready(ProjectsProgress("acme", "2026-11-24T12:00:00Z", windows, projects, emptyList(), emptyList())),
@@ -152,11 +180,11 @@ class ProjectProgressClientTest {
     }
 
     companion object {
-        const val PROJECT = """{"team":"app","project":"app#10","counts":[2,0,1,0,3],"lastAt":"2026-11-24T11:40:00Z"}"""
+        const val PROJECT = """{"team":"app","project":"app#10","counts":[2,0,1,0,3],"lastAt":"2026-11-24T11:40:00Z","doneIn24Hours":4}"""
         const val ANSWER = """{"org":"acme","generatedAt":"2026-11-24T12:00:00Z","windowHours":[1,3,5,12,24],"projects":[$PROJECT],"unavailable":[{"team":"site","reason":"the team node did not answer"}]}"""
         fun project(counts: String) = ANSWER.replace("[2,0,1,0,3]", counts)
         fun answerOf(windows: List<Int>, projects: List<ProjectProgress>): String = """{"org":"acme","generatedAt":"2026-11-24T12:00:00Z","windowHours":$windows,"projects":[""" +
-            projects.joinToString(",") { """{"team":"${it.team}","project":"${it.project}","counts":${it.counts},"lastAt":"${it.lastAt}"}""" } +
+            projects.joinToString(",") { """{"team":"${it.team}","project":"${it.project}","counts":${it.counts},"lastAt":"${it.lastAt}","doneIn24Hours":${it.doneIn24Hours}}""" } +
             """],"unavailable":[]}"""
     }
 }

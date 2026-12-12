@@ -193,6 +193,15 @@ cases = [
     ('answer-reason', 'answers.rs', 'PostAnswer::Failed(Unposted::Refused(reason.clone()))', 'PostAnswer::Failed(Unposted::Refused(None))', 'the_nodes_answers_keep_their_meaning'),
     ('answer-error', 'answers.rs', 'Err(_) => PostAnswer::Failed(Unposted::NotAnswering),', 'Err(_) => PostAnswer::Failed(Unposted::Refused(None)),', 'any_error_that_is_not_an_answer_may_have_kept_the_message'),
     ('answer-error-too-large', 'answers.rs', 'Err(_) => PostAnswer::Failed(Unposted::NotAnswering),', 'Err(Error::ResponseTooLarge) => PostAnswer::Taken(Taken::Queued),\n        Err(_) => PostAnswer::Failed(Unposted::NotAnswering),', 'any_error_that_is_not_an_answer_may_have_kept_the_message'),
+    ('sent-awaits', 'sent.rs', '.filter(|one| entries.iter().all(|entry| entry.id() != one.id))', '.filter(|_| true)',
+     'a_message_is_awaited_until_the_entry_with_its_id_is_read_and_then_no_longer'),
+    ('sent-awaits-all', 'sent.rs', 'entries.iter().all(|entry| entry.id() != one.id)', 'entries.iter().any(|entry| entry.id() != one.id)',
+     'a_message_is_awaited_until_the_entry_with_its_id_is_read_and_then_no_longer'),
+    ('sent-kept-once', 'sent.rs', 'if self.0.iter().any(|one| one.id == message.id) {', 'if false {', 'a_message_is_kept_once'),
+    ('sent-id', 'send.rs', 'Some(SentMessage {\n            id: id.clone(),', 'Some(SentMessage {\n            id: String::new(),',
+     'only_a_message_on_its_way_is_a_message_to_keep_and_it_carries_what_was_written'),
+    ('sent-words', 'send.rs', 'text: draft.text().to_owned(),', 'text: String::new(),',
+     'only_a_message_on_its_way_is_a_message_to_keep_and_it_carries_what_was_written'),
 ]
 
 

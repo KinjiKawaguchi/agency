@@ -3,11 +3,12 @@ package agency.android.app.talk.drafts
 import agency.android.app.talk.storage.HomeContents
 
 import agency.android.app.enrollment.KeyScope
+import agency.android.client.node.ID_FORM
 import agency.android.client.talk.ConversationKey
 
 internal data class DraftScope(val owner: KeyScope, val conversation: ConversationKey) {
     init {
-        require(listOf(conversation.org, conversation.team).all { it.matches(Regex("[a-z0-9][a-z0-9-]{0,39}")) })
+        require(listOf(conversation.org, conversation.team).all { it.matches(ID_FORM) })
         require(conversation.talkWith.matches(Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,119}")))
     }
 }

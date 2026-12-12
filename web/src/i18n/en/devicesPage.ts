@@ -108,7 +108,7 @@ export const devicesPage = {
     notRecordedBy: (count: number, isAtLeast: boolean, label: string) => `For ${isAtLeast ? 'at least ' : ''}${count} of the decisions saved, not delivered, the signer is not recorded. Any that ${label} signed will be refused once it is removed.`,
     notRecordedHere: (count: number, isAtLeast: boolean) => `For ${isAtLeast ? 'at least ' : ''}${count} of the decisions saved, not delivered, the signer is not recorded. Any made in this browser will be refused once it is removed.`,
     removedFrom: (label: string, orgs: string) => `${label} is removed from ${orgs}. It can never sign there again.`,
-    keptFirst: (count: number) => `${count === 1 ? '1 decision has' : `${count} decisions have`} not been sent yet, and removing this device would stop ${count === 1 ? 'it' : 'them'} for good. Send or discard ${count === 1 ? 'it' : 'them'} in the tray first.`,
+    keptFirst: (count: number) => `${count === 1 ? '1 decision has' : `${count} decisions have`} not been sent yet, and removing this device would stop ${count === 1 ? 'it' : 'them'} for good. Send or discard ${count === 1 ? 'it' : 'them'} in the recent decisions first.`,
     last: (label: string, orgs: string) => `${label} is your only device in ${orgs}, so it cannot be removed here: no device there could sign after it. Add another device first. On the machine that runs this node, agency device-add adds one.`,
     failed: 'Could not remove the device.',
     pendingRoot: ['Removal sent here; it takes effect once the root key’s node signs it: run ', ' there.'] satisfies Around,

@@ -109,9 +109,9 @@ require "the 'linux' job of release.yml does not name bash as its shell: the ste
 require "the 'linux' job of release.yml does not check the glibc floor (scripts/release/glibc-floor.sh), so a build could need a newer glibc than the release promises." "$linux" "scripts/release/glibc-floor.sh target/release/agency"
 require_no_kept_token "linux" "$linux"
 require_no_kept_token "macos" "$macos"
-# The whole line: macos-15-intel is another runner than macos-15 (Apple silicon), which a release has the build for.
-if ! grep -qx '    runs-on: macos-15' <<<"$macos"; then
-  echo "release.yml has no job 'macos' that runs on an Apple silicon runner (runs-on: macos-15): the macOS build would not be made by the workflow, and so would not be listed in SHA256SUMS and signed." >&2
+# The whole line: macos-15-intel is another runner than macos-26 (Apple silicon), which a release has the build for.
+if ! grep -qx '    runs-on: macos-26' <<<"$macos"; then
+  echo "release.yml has no job 'macos' that runs on an Apple silicon runner (runs-on: macos-26): the macOS build would not be made by the workflow, and so would not be listed in SHA256SUMS and signed." >&2
   failures=$((failures + 1))
 fi
 require "the 'macos' job of release.yml does not check that the runner is Apple silicon (Darwin-arm64): a release has the macOS build for Apple silicon only." "$macos" "Darwin-arm64"
@@ -418,7 +418,7 @@ require "the 'desktop-builds' job of release-please.yml does not give id-token: 
 # The Windows installer: built from the commit of the tag, signed only when the owner has turned signing on and only in a
 # run of a tag, started after a real install before the checksums are signed.
 require "the 'build-windows' job of release-desktop.yml does not build only when the app crate is there, and it must wait for the 'crate' job." "$desktop_build_windows" "needs: [resolve, crate]"
-require "the 'build-windows' job of release-desktop.yml does not run on a hosted Windows runner." "$desktop_build_windows" "runs-on: windows-2022"
+require "the 'build-windows' job of release-desktop.yml does not run on a hosted Windows runner." "$desktop_build_windows" "runs-on: windows-2025"
 require "the 'build-windows' job of release-desktop.yml does not build the app with cargo build --release --locked -p agency-desktop." "$desktop_build_windows" "cargo build --release --locked -p agency-desktop"
 require "the 'build-windows' job of release-desktop.yml does not make the installer (desktop/release/windows/package-installer.sh)." "$desktop_build_windows" "desktop/release/windows/package-installer.sh"
 require "the 'build-windows' job of release-desktop.yml does not pass --release to the packaging of a release, which is what ties the installer to its tag." "$desktop_build_windows" "inputs.tag != '' && '--release'"
@@ -464,7 +464,7 @@ for job in resolve crate build smoke sign build-windows smoke-windows; do
   fi
 done
 require "the 'smoke-windows' job of release-desktop.yml does not wait for the 'sign-windows' job (needs): it must start the installer that goes on to the release, signed or not." "$desktop_smoke_windows" "needs: [resolve, sign-windows]"
-require "the 'smoke-windows' job of release-desktop.yml does not run on a hosted Windows runner." "$desktop_smoke_windows" "runs-on: windows-2022"
+require "the 'smoke-windows' job of release-desktop.yml does not run on a hosted Windows runner." "$desktop_smoke_windows" "runs-on: windows-2025"
 require "the 'smoke-windows' job of release-desktop.yml does not start the installer that was passed on (candidate-windows)." "$desktop_smoke_windows" "name: candidate-windows"
 require "the 'smoke-windows' job of release-desktop.yml does not install and start the installer (desktop/release/windows/smoke-windows.sh)." "$desktop_smoke_windows" "desktop/release/windows/smoke-windows.sh"
 # shellcheck disable=SC2016  # the text of the workflow

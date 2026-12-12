@@ -53,3 +53,29 @@ describe.each([
     expect(await screen.findByRole('heading', { level: 3, name: 'Club' })).toBeInTheDocument()
   })
 })
+
+describe('the members and the history rows', () => {
+  const marks = { members: 'Open seats', history: 'Version 2' }
+  it.each([
+    { chosenOn: 'members', then: 'history', mark: 'Version 2' },
+    { chosenOn: 'history', then: 'members', mark: 'Open seats' },
+  ] as const)('keep a choice each: an org chosen on the $chosenOn row does not narrow the $then row, and it keeps its own', async ({ chosenOn, then, mark }) => {
+    const user = userEvent.setup()
+    const { node, client } = everyOrgReadable({ members: true, history: 2 })
+    const first = renderApp({ path: `/settings?item=${chosenOn}`, node, client, enrolled: true })
+    await screen.findAllByText(marks[chosenOn])
+    await user.click(orgFilter().getByRole('button', { name: 'Lab' }))
+    expect(screen.queryByRole('heading', { level: 3, name: 'Club' })).not.toBeInTheDocument()
+    first.unmount()
+
+    const other = renderApp({ path: `/settings?item=${then}`, node, client, enrolled: true })
+    await screen.findAllByText(mark)
+    expect(orgFilter().getAllByRole('button').every((chip) => chip.getAttribute('aria-pressed') === 'false')).toBe(true)
+    expect(await screen.findByRole('heading', { level: 3, name: 'Club' })).toBeInTheDocument()
+    other.unmount()
+
+    renderApp({ path: `/settings?item=${chosenOn}`, node, client, enrolled: true })
+    await screen.findAllByText(marks[chosenOn])
+    expect(orgFilter().getByRole('button', { name: 'Lab' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})

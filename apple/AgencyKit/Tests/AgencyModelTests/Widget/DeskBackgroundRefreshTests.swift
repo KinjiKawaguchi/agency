@@ -122,7 +122,7 @@ struct DeskBackgroundRefreshTests {
     @Test("a copy of a remote team's view that was never fetched is not a read: nothing is written")
     func neverFetchedReplica() async {
         source.snapshot = Teams.snapshot(source: ["kind": "replica", "triedAt": "2026-11-24T12:00:00Z", "error": "the team's node did not answer"])
-        guard case .replica(nil, _, _) = source.snapshot.source else { Issue.record("the fixture is not a never-fetched replica"); return }
+        guard case .replica(nil, _, _, _) = source.snapshot.source else { Issue.record("the fixture is not a never-fetched replica"); return }
         let outcome = await refresh().run(now: now, excluding: [])
         #expect(outcome == .notRead)
         #expect(sink.written.isEmpty)

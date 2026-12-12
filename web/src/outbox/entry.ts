@@ -28,9 +28,9 @@ interface EntryBase {
   team: string
   /** The request it answers, as the desk keys it (`org:team:request`), so that the request stays off the pile. */
   itemKey: string
-  /** The request's title as the owner saw it, for the tray. */
+  /** The request's title as the owner saw it, for the row of a decision that did not go. */
   itemTitle: string
-  /** What was decided, for the tray: the label of the option chosen and the words, as the owner gave them. */
+  /** What was decided, for that row: the label of the option chosen and the words, as the owner gave them. */
   chosenLabel?: string
   text: string
   draft: DecisionDraft
@@ -74,7 +74,7 @@ export interface KeptMessage extends EntryBase {
 
 export type OutboxEntry = KeptDecision | KeptMessage
 
-/** The anchor of a kept message in its conversation (`#sent-<id>`), which the tray's row for a message that did not go opens the conversation at. */
+/** The anchor of a kept message in its conversation (`#sent-<id>`), which a link to a message that did not go opens the conversation at. */
 export const MESSAGE_ANCHOR = 'sent-'
 
 /** The key of a message entry: what it is filed under, which no request has. */
@@ -133,6 +133,12 @@ export const isExpiredDecision = (entry: OutboxEntry, nowMs: number): boolean =>
 
 /** The entry stopped for its age: failed, with nothing to wait for and no reason, since no node refused it. */
 export const expired = ({ reason: _reason, ...rest }: OutboxEntry): OutboxEntry => ({ ...withoutNext(rest as OutboxEntry), phase: 'failed', isExpired: true })
+
+/**
+ * A message the node has taken, as its conversation shows it until the node's own copy is read: still on its way as far as the page can tell, with nothing left of
+ * the tries that came before.
+ */
+export const takenMessage = ({ nextAt: _nextAt, status: _status, code: _code, reason: _reason, isUnreachable: _isUnreachable, ...rest }: KeptMessage): KeptMessage => ({ ...rest, phase: 'sending' })
 
 /** "Send again": the same envelope, at once, whatever the wait was. */
 export const sendAgain = (entry: OutboxEntry): OutboxEntry => ({ ...withoutNext(entry), phase: 'sending' })

@@ -18,13 +18,13 @@ mod common;
 use agency_adapters::memory::MemoryRuntimeState;
 use agency_core::config::HostedTeam;
 use agency_core::decisions::Accepted;
-use agency_core::ports::TeamRuntime;
+use agency_core::ports::{PartialRuntime, TeamRuntime};
 use agency_core::ErrorKind;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::RuntimeDecision;
 use agency_proto::{AccountKey, Envelope, EnvelopeId, Kind, Payload, Signed};
 use async_trait::async_trait;
-use common::{alice_on, device, id, memory_runtime, node, Running};
+use common::{alice_on, id, memory_runtime, node, Running};
 use proptest::prelude::*;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -52,7 +52,7 @@ struct Scripted {
 }
 
 #[async_trait]
-impl TeamRuntime for Scripted {
+impl PartialRuntime for Scripted {
     async fn view(&self, team: &HostedTeam) -> Result<agency_proto::TeamView, RuntimeError> {
         let mut view = self.inner.view(team).await?;
         if self.has_taken.load(Ordering::SeqCst) {
@@ -138,7 +138,7 @@ async fn node_with(
     runtime: Arc<Scripted>,
 ) -> (Running, AccountKey) {
     let alice = alice_on(node("alice", runtime).await, runtime_state);
-    let key = device(&alice).await;
+    let key = common::hardware_device(&alice).await;
     (alice, key)
 }
 

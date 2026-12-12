@@ -283,7 +283,7 @@ printf '#!/bin/sh\nshift 3\nexec "$@"\n' > "$shims/xvfb-run"
 printf '#!/bin/sh\nshift\nexec "$@"\n' > "$shims/timeout"
 printf '#!/bin/sh\n[ -z "$FAKE_LDD_FAIL" ] || { echo "ldd: no such file"; exit 1; }\necho "\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x1)"\n[ -z "$FAKE_LDD_MISSING" ] || echo "\tlibvulkan.so.1 => not found"\n' > "$shims/ldd"
 chmod +x "$shims"/*
-printf '#!/bin/sh\necho "the image runs: $*" >> "$FAKE_LOG"\nexit "${FAKE_APP_STATUS:-0}"\n' > "$work/the.AppImage"
+printf '#!/bin/sh\necho "the image runs: $*" >> "$FAKE_LOG"\ncase " $* " in *" --development-signer "*) exit "${FAKE_SIGNER_STATUS:-2}" ;; esac\nexit "${FAKE_APP_STATUS:-0}"\n' > "$work/the.AppImage"
 chmod 644 "$work/the.AppImage" # an artifact's download has lost the executable bit
 : > "$work/package.deb"
 smoke() { # smoke <args...>; the environment is set by the caller with env
@@ -297,6 +297,12 @@ smoke "$src/smoke-linux.sh" appimage "$work/the.AppImage" "$work/package.deb"
 expect "an AppImage that starts passes" "$status" 0
 
 mentions "it is started with --smoke under the runtime's own extraction" "--appimage-extract-and-run --smoke" "$(cat "$work/smoke.log")"
+mentions "it is run with the development signer's flag, with the other arguments valid" "the image runs: --appimage-extract-and-run --development-node http://127.0.0.1:4711 --development-account alice --development-signer" "$(cat "$work/smoke.log")"
+smoke env FAKE_SIGNER_STATUS=0 "$src/smoke-linux.sh" appimage "$work/the.AppImage" "$work/package.deb"
+expect "an AppImage that takes the development signer's flag fails" "$status" 1
+mentions "it says the status" "was run with --development-signer and exited 0, not 2" "$output"
+smoke env FAKE_SIGNER_STATUS=124 "$src/smoke-linux.sh" appimage "$work/the.AppImage" "$work/package.deb"
+expect "an AppImage that starts with the development signer's flag fails" "$status" 1
 mentions "the libraries come from the package" "apt-get install -y -qq --no-install-recommends $work/package.deb" "$(cat "$work/smoke.log")"
 mentions "and the package is removed before the image starts" "dpkg --remove agency-desktop" "$(cat "$work/smoke.log")"
 # The package goes in first, and what the test needs comes after the check of its libraries.
@@ -328,13 +334,17 @@ mentions "it says so" "is not installed at /usr/bin/agency-desktop" "$output"
 mentions "the package is installed with apt" "apt-get install -y -qq --no-install-recommends $work/package.deb" "$(cat "$work/smoke.log")"
 # An installed tree: the package's files, and the app on PATH.
 mkdir -p "$work/installed/usr/bin" "$work/installed/usr/share/applications"
-printf '#!/bin/sh\necho "the app runs: $*" >> "$FAKE_LOG"\nexit "${FAKE_APP_STATUS:-0}"\n' > "$work/installed/usr/bin/agency-desktop"
+printf '#!/bin/sh\necho "the app runs: $*" >> "$FAKE_LOG"\ncase " $* " in *" --development-signer "*) exit "${FAKE_SIGNER_STATUS:-2}" ;; esac\nexit "${FAKE_APP_STATUS:-0}"\n' > "$work/installed/usr/bin/agency-desktop"
 chmod +x "$work/installed/usr/bin/agency-desktop"
 : > "$work/installed/usr/share/applications/agency-desktop.desktop"
 : > "$work/smoke.log"
 smoke env SMOKE_ROOT="$work/installed" PATH="$work/installed/usr/bin:$shims:$PATH" "$src/smoke-linux.sh" deb "$work/package.deb"
 expect "an installed app that starts passes" "$status" 0
 mentions "it is started with --smoke" "the app runs: --smoke" "$(cat "$work/smoke.log")"
+mentions "it is run with the development signer's flag, with the other arguments valid" "the app runs: --development-node http://127.0.0.1:4711 --development-account alice --development-signer" "$(cat "$work/smoke.log")"
+smoke env SMOKE_ROOT="$work/installed" PATH="$work/installed/usr/bin:$shims:$PATH" FAKE_SIGNER_STATUS=0 "$src/smoke-linux.sh" deb "$work/package.deb"
+expect "an installed app that takes the development signer's flag fails" "$status" 1
+mentions "it says the status" "was run with --development-signer and exited 0, not 2" "$output"
 smoke env SMOKE_ROOT="$work/installed" PATH="$work/installed/usr/bin:$shims:$PATH" FAKE_APP_STATUS=3 "$src/smoke-linux.sh" deb "$work/package.deb"
 expect "an installed app that exits non-zero fails" "$status" 3
 smoke env SMOKE_ROOT="$work/installed" "$src/smoke-linux.sh" deb "$work/package.deb"

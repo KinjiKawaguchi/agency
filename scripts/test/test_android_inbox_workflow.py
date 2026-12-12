@@ -88,17 +88,6 @@ class TwoJobs(unittest.TestCase):
         self.assertEqual(len(caches), 2)
         self.assertEqual(caches[0], caches[1])
 
-    def test_the_key_of_the_shared_entry_reads_this_workflow_so_that_a_change_of_what_the_fetch_steps_fetch_saves_it_again(self) -> None:
-        # The entry is saved once per key. The fetch steps for the WebView tests came in with no change of the Gradle files, so the key stayed and the entry
-        # saved before them never held the tests' dependencies: mock-webview fetched them from Maven Central on every run and a 429 reddened it (agency#2400).
-        client = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-client.yml').read_text())['jobs']['kotlin-client']['steps']
-        keys = [self.cache_step(name)['with']['key'] for name in JOBS]
-        keys += [step['with']['key'] for name in ('mock-webview',) for step in jobs()[name]['steps'] if step.get('name') == 'Cache WebView test dependencies']
-        keys += [step['with']['key'] for step in client if step.get('name') == 'Cache the Gradle dependencies']
-        self.assertEqual(len(keys), 4)
-        for key in keys:
-            self.assertIn("'.github/workflows/android-inbox.yml'", key)
-
     def cache_step(self, name: str) -> dict:
         return next(step for step in jobs()[name]['steps'] if step.get('name') == 'Cache Compose dependencies')
 
@@ -172,7 +161,7 @@ class TwoJobs(unittest.TestCase):
 class TheCompilePackages(unittest.TestCase):
     """The runner image has the compile packages: sdkmanager, which takes ten seconds to find nothing to do, runs only when one is missing."""
 
-    PACKAGES = ('platforms/android-36', 'build-tools/36.0.0')
+    PACKAGES = ('platforms/android-37.1', 'build-tools/36.0.0')
 
     def run_install(self, name: str, present: tuple[str, ...]) -> list[str]:
         step = next(step for step in jobs()[name]['steps'] if step.get('name') == 'Install the Android compile packages the image lacks')
@@ -197,7 +186,7 @@ class TheCompilePackages(unittest.TestCase):
         for name in JOBS:
             for present in ((), self.PACKAGES[:1], self.PACKAGES[1:]):
                 with self.subTest(name, present=present):
-                    self.assertEqual(self.run_install(name, present), ['platforms;android-36 build-tools;36.0.0'])
+                    self.assertEqual(self.run_install(name, present), ['platforms;android-37.1 build-tools;36.0.0'])
 
 
 class TheLibraryForThisMachine(unittest.TestCase):

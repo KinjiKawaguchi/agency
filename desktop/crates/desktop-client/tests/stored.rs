@@ -3,7 +3,7 @@ mod support;
 
 use desktop_client::{
     ClientIdentity, Error, NodeOrigin, ReadClient,
-    signin::{StoreError, StoredTransport, TokenKey, TokenStore},
+    signin::{KeptFor, StoreError, StoredTransport, TokenKey, TokenStore},
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -43,6 +43,22 @@ fn a_kept_token_reads_for_its_own_account() {
     assert!(store.kept.lock().unwrap().len() == 1);
     let requests = server.finish();
     assert!(requests[0].contains(&format!("\r\ncf-access-token: {TOKEN}\r\n")));
+}
+
+/// What the transport says it was kept for is the key it was opened with, which is what a device request is scoped by:
+/// the pair is the token's, and no caller gives another.
+#[test]
+fn a_stored_transport_says_whom_its_token_was_kept_for() {
+    let server = Node::signing_in(TOKEN).start();
+    let origin = NodeOrigin::new(&server.address).unwrap();
+    let store = Arc::new(MemoryStore::default());
+    let key = kept(&origin, "alice", &store);
+    let transport = StoredTransport::open(&origin, store, key.clone())
+        .unwrap()
+        .unwrap();
+    assert_eq!(transport.kept_for(), &key);
+    assert_eq!(transport.kept_for().origin(), origin.text());
+    assert_eq!(transport.kept_for().account(), "alice");
 }
 
 proptest! {

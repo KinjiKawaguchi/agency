@@ -31,6 +31,9 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
     private val jobs = CoroutineScope(parent.coroutineContext + job)
     private val mutable = MutableStateFlow<KeptMessagesRead>(Reading.Loading)
     val state = mutable.asStateFlow()
+    private val takenMutable = MutableStateFlow(emptyList<KeptMessage>())
+    /** The messages the home node accepted whose conversation has not been read since: shown where they were written until the node's own copy is. */
+    val taken = takenMutable.asStateFlow()
     private var editors: Map<ConversationKey, MessageDraftSession> = emptyMap()
     private var readiness: Map<String, MessageReadiness>? = null
     private var delivery: MessageDelivery? = null
@@ -128,14 +131,20 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
         requireNotNull(delivery).discard(document)
     }
 
-    /** Only an authoritative copy of this exact signed message settles an unknown POST. */
+    /**
+     * Only an authoritative copy of this exact signed message settles an unknown POST. A message the node accepted is shown from the conversation once it holds it,
+     * and from here until then.
+     */
     fun observed(conversation: Conversation) = mutate {
-        requireNotNull(delivery).entries().filter { kept ->
+        val worker = requireNotNull(delivery)
+        val held = conversation.entries.filter { it.kind == "message" }.map { it.id }.toSet()
+        worker.settleTaken { it.content().let { message -> message.key == conversation.key && message.id in held } }
+        worker.entries().filter { kept ->
             val message = kept.content()
             message.key == conversation.key && conversation.entries.any {
                 it.kind == "message" && it.id == message.id && it.text == message.text
             }
-        }.forEach { requireNotNull(delivery).discard(it.document) }
+        }.forEach { worker.discard(it.document) }
     }
 
     private fun mutate(action: suspend () -> Unit) {
@@ -197,10 +206,12 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
     }
 
     private suspend fun publish() {
-        mutable.value = Reading.Complete(requireNotNull(delivery).entries())
+        val worker = requireNotNull(delivery)
+        takenMutable.value = worker.taken()
+        mutable.value = Reading.Complete(worker.entries())
         updateEditors()
     }
-    private fun unreadable() { delivery = null; mutable.value = KEPT_UNREADABLE; updateEditors() }
+    private fun unreadable() { delivery = null; takenMutable.value = emptyList(); mutable.value = KEPT_UNREADABLE; updateEditors() }
     private fun updateEditors() { editors.forEach { (key, editor) -> editor.readiness(readiness(key)) } }
     private fun readiness(key: ConversationKey): MessageReadiness = when {
         state.value is Reading.Unreadable -> MessageReadiness.KEPT_UNREADABLE

@@ -30,14 +30,42 @@ pub enum Reader<'a> {
         viewer: Option<&'a str>,
         answers_for: &'a [AnswersFor],
     },
+    /// A team on another node that answered the last read with 404: that node runs no such team, so it refuses
+    /// every decision for it, and no request of its last view is the reader's to answer.
+    Unserved,
 }
 
 impl<'a> Reader<'a> {
     /// The reader of a team on another node, from the last replica of it.
     pub fn of_replica(replica: &'a Replica) -> Self {
+        Self::remote(
+            replica.viewer.as_deref(),
+            &replica.answers_for,
+            replica.is_not_found,
+        )
+    }
+
+    /// The reader of a team on another node, from the parts of its replica: `is_not_found` is whether the last read
+    /// ended in the team's node answering 404 (`Replica::is_not_found`).
+    pub fn remote(
+        viewer: Option<&'a str>,
+        answers_for: &'a [AnswersFor],
+        is_not_found: bool,
+    ) -> Self {
+        if is_not_found {
+            return Reader::Unserved;
+        }
         Reader::Remote {
-            viewer: replica.viewer.as_deref(),
-            answers_for: &replica.answers_for,
+            viewer,
+            answers_for,
+        }
+    }
+
+    /// The reader's runtime name on the team's node, which names who waits on them: none on a team that is not served.
+    pub fn viewer_name(&self) -> Option<&'a str> {
+        match self {
+            Reader::Remote { viewer, .. } => *viewer,
+            Reader::Hosted { .. } | Reader::Unserved => None,
         }
     }
 }
@@ -147,6 +175,7 @@ pub fn is_addressed_to(reader: &Reader, request: &Request) -> bool {
             let is_own = viewer.is_some_and(|viewer| to.unwrap_or("owner") == viewer);
             is_own || answers_for.iter().any(|one| Some(one.name.as_str()) == to)
         }
+        Reader::Unserved => false,
     }
 }
 
@@ -340,6 +369,49 @@ mod tests {
             waiting_on_viewer(&team, None).is_empty(),
             "a viewer the team does not address"
         );
+    }
+
+    #[test]
+    fn a_team_that_is_not_served_has_no_request_that_is_mine_and_no_one_waiting_on_the_viewer() {
+        let on_reviewer = Some(WaitingOn::Person {
+            person: "reviewer".into(),
+        });
+        let team = TeamView {
+            requests: vec![request(Some("reviewer")), request(None)],
+            people: vec![person("frontend", on_reviewer)],
+            ..view("acme", "app")
+        };
+        let served = Reader::remote(Some("reviewer"), &[], false);
+        assert_eq!(
+            mine(&team, &served),
+            vec!["r-1"],
+            "a served team's request is its addressee's"
+        );
+        assert_eq!(
+            waiting_on_viewer(&team, served.viewer_name()),
+            vec!["frontend"]
+        );
+
+        let not_served = Reader::remote(Some("reviewer"), &[], true);
+        assert!(
+            mine(&team, &not_served).is_empty(),
+            "its node refuses every answer"
+        );
+        assert!(waiting_on_viewer(&team, not_served.viewer_name()).is_empty());
+    }
+
+    #[test]
+    fn the_reader_of_a_replica_is_not_served_exactly_when_its_last_read_was_a_404() {
+        let served = Replica {
+            viewer: Some("reviewer".into()),
+            ..Replica::default()
+        };
+        let not_found = Replica {
+            is_not_found: true,
+            ..served.clone()
+        };
+        assert!(matches!(Reader::of_replica(&served), Reader::Remote { .. }));
+        assert!(matches!(Reader::of_replica(&not_found), Reader::Unserved));
     }
 
     #[test]

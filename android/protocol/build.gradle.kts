@@ -26,7 +26,7 @@ val buildProtocolLibraries = tasks.register<Exec>("buildProtocolLibraries") {
 
 android {
     namespace = "agency.android.protocol"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     buildToolsVersion = "36.0.0"
     ndkVersion = "28.2.13676358"
     defaultConfig { minSdk = 26; consumerProguardFiles("consumer-rules.pro") }

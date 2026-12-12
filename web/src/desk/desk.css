@@ -29,38 +29,6 @@
   font-size: 13px;
 }
 
-/* ── Trays ── */
-.tray {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-}
-
-.tray summary {
-  cursor: pointer;
-  color: var(--ink-2);
-  font-size: 12.5px;
-  font-weight: 650;
-}
-
-.tray-row {
-  display: flex;
-  gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.tray-title {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: 13.5px;
-}
-
-.tray-sub {
-  color: var(--ink-3);
-  font-size: 12px;
-}
-
 /* ── The open request: see inbox/item.css; what is kept here is shared with it ── */
 .hint {
   color: var(--ink-3);

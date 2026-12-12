@@ -112,7 +112,7 @@ struct ShownLabelsTests {
         #expect(lastError == "down?\nretry")
         guard case .refused(let message) = try read(DecisionState.self, #"{"kind":"refused","message":"no\u200B\nway"}"#) else { Issue.record("should be refused"); return }
         #expect(message == "no?\nway")
-        guard case .replica(_, _, let error) = try read(TeamSnapshot.Source.self, #"{"kind":"replica","triedAt":"2026-11-26T09:00:00Z","error":"unreachable\u202E"}"#) else { Issue.record("should be a replica"); return }
+        guard case .replica(_, _, let error, _) = try read(TeamSnapshot.Source.self, #"{"kind":"replica","triedAt":"2026-11-26T09:00:00Z","error":"unreachable\u202E"}"#) else { Issue.record("should be a replica"); return }
         #expect(error == "unreachable?")
         let observation = try read(KpiObservation.self, #"{"kpi":"k","date":"2026-11-20","value":1,"source":{"kind":"connector","name":"exp\u202Eort"},"enteredAt":"2026-11-24T12:00:00Z","enteredBy":"owner"}"#)
         #expect(observation.source == .connector(name: "exp?ort"))

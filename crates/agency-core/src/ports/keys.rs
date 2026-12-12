@@ -52,6 +52,16 @@ pub trait SequencerKeys: Send + Sync {
     /// Removes `key`, a sequencer key of `org` kept here and named by no version: the one a new key replaced, or
     /// one made for a version that was not written. Removing a key that is not here is not an error.
     fn remove(&self, org: &Id, key: &PublicKey) -> std::result::Result<(), String>;
+    /// Moves `key`, a sequencer key of `org` kept here, into the store's archive `name`, which nothing signs from, and
+    /// answers where it is kept now. A store that keeps no archive refuses and keeps the key.
+    fn archive(
+        &self,
+        _org: &Id,
+        _key: &PublicKey,
+        _name: &str,
+    ) -> std::result::Result<String, String> {
+        Err("this store keeps no archive".into())
+    }
     /// Whether `sign` can read the key now without anybody answering a question, so that a mark finds out before
     /// it takes the org's versions. A store that never asks has nothing to check.
     fn check_readable(&self, _org: &Id, _key: &PublicKey) -> std::result::Result<(), String> {
@@ -84,6 +94,17 @@ pub trait RootKeys: Send + Sync {
     ) -> std::result::Result<String, String>;
     /// Forgets a root key of `org` that no version will be signed with again.
     fn forget(&self, org: &Id, key: &PublicKey) -> std::result::Result<(), String>;
+    /// Moves `key`, a root key of `org` kept here, into the store's archive `name` without asking anyone (the caller
+    /// asked already), and answers where it is kept now. Nothing signs from the archive: the key is kept for the owner
+    /// to copy out or delete. A store that keeps no archive refuses and keeps the key.
+    fn archive(
+        &self,
+        _org: &Id,
+        _key: &PublicKey,
+        _name: &str,
+    ) -> std::result::Result<String, String> {
+        Err("this store keeps no archive".into())
+    }
     /// Whether signing asks for the owner's presence (a keychain). A root's node then never signs because
     /// someone else asked: it holds the change for `agency root-sign`.
     fn needs_presence(&self) -> bool {

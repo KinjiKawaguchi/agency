@@ -24,16 +24,35 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'proofs-rules', 'kani', 'macos', 'apple-build', 'mutation-python', 'mutation-kotlin', 'apple-mutants', 'mutation-client-protocol')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-on-windows', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'proofs-rules', 'kani', 'macos', 'apple-build', 'mutation-python', 'mutation-kotlin', 'apple-mutants', 'mutation-client-protocol')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
 # generated words are checked against the web's whenever the desktop changes.
 IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 
+# What marks a line of code that only Windows compiles or runs: a platform switch, or a dependency of the Windows target. The sources are held to DESKTOP_WINDOWS below by
+# test_pick_checks_windows.py, which reads them for this.
+WINDOWS_MARKER = re.compile(r'cfg\(windows\)|target_os\s*=\s*"windows"')
+
+# What the Windows checks of the desktop build or run that the Linux checks do not: the Windows key provider (a crate that is empty on every other system), the key book's file store (its replacement of a file is Windows code), the sources
+# that hold a Windows branch of their own, the installer with its stand-in app and its icon, the Windows-only import check, the lock the Windows build resolves, and the
+# workflows that run them. A pull request that changes one of these runs the Windows checks (`desktop-on-windows`: the desktop's checks on windows-2025 and the installer), and so does
+# a merge train whose pull requests changed one (a train picks by the files it changes, as a pull request does). A change to anything else of the desktop waits for Linux only, and the
+# push to main (desktop-windows.yml) runs the Windows checks of it.
+DESKTOP_WINDOWS = (
+    'desktop/crates/desktop-cng/**',
+    'desktop/crates/desktop-keybook/**',
+    'desktop/crates/desktop-client/src/identity.rs', 'desktop/crates/desktop-client/tests/compatibility.rs', 'desktop/crates/agency-desktop/src/startup_tests.rs',
+    'desktop/release/**', 'desktop/packaging/**', 'desktop/ci/check_windows_imports.py',
+    'desktop/Cargo.toml', 'desktop/Cargo.lock',
+    '.github/workflows/desktop-windows.yml', '.github/workflows/desktop-windows-installer.yml', '.github/workflows/desktop-prototype.yml',
+)
+
 # Areas that a path selects besides the areas of the first rule that matches it (RULES): (the paths, the areas, why). The mutants of the Python scripts judge the changed
 # lines of any script that a rule above gave to its own areas, so they cannot be one more area of each of those rules.
 ALSO_RULES = (
+    (DESKTOP_WINDOWS, ('desktop-on-windows',), 'what the Windows checks of the desktop build or run: they run before the merge, not after it'),
     (('scripts/ci/*.py', 'scripts/ci/check-clean-tree.sh'), ('mutation-python',),
      'a Python script of the checks, or the step that looks at the tree the mutants left: the mutants of the changed Python lines run (advisory)'),
     # The scripts the protocol crate's mutants run (mutation-client-protocol.yml): a rule above gave each its own areas.
@@ -180,6 +199,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/ci/check-e2e-screenshots.sh', 'scripts/test/test_check_e2e_screenshots.py'), ('e2e', 'repo'), 'a step of the end-to-end runs: the check of the screenshots taken outside the switch'),
     (('scripts/ci/install-playwright.sh', 'scripts/test/install-playwright.sh', 'scripts/ci/run-e2e-leg.sh', 'scripts/test/test_run_e2e_leg.py', 'scripts/test/test_e2e_workflow.py'),
      ('e2e', 'repo'), 'installs the browsers of the end-to-end runs and runs the legs of the browser tests'),
+    (('scripts/systemd-unit.sh', 'scripts/test/systemd-holds-plugins.sh', 'scripts/test/systemd-fakes/**'), ('e2e', 'repo'),
+     'a step of the end-to-end runs: a node in the system unit the script writes, with a plugin that works against it'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.

@@ -10,7 +10,7 @@ mod redeem;
 mod secret;
 mod store;
 
-pub use bound::StoredTransport;
+pub use bound::{KeptFor, StoredTransport};
 pub use credentials::{CredentialStore, Credentials, CredentialsError};
 pub use flow::{Browser, SignInSettings, sign_in};
 pub use loopback::{Cancel, Code, Loopback, SignInError};

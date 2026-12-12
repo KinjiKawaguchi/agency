@@ -126,5 +126,13 @@
   "detail.blocked.one": "メンバー 1 人が、これが決まるまで先に進めません",
   "detail.blocked.many": "メンバー {count} 人が、これが決まるまで先に進めません",
   "replica.staleCopy": "このチームは {when} に読んだ写しを表示しています。チームのノードに接続できません: {reason}",
-  "replica.neverRead": "このチームのノードはまだ読めていません: {reason}"
+  "replica.neverRead": "このチームのノードはまだ読めていません: {reason}",
+  "replica.staleCopyFor": "このチームは {when} に読んだ写しを表示しています。{cause}",
+  "replica.neverReadFor": "このチームは、まだ読めていません。{cause}",
+  "reasonCode.couldNotReach": "このノードは、チームのノードから答えを得られませんでした。",
+  "reasonCode.refused": "チームのノードがエラーを返しました。",
+  "reasonCode.notServed": "チームのノードは、求めたものを提供していません。",
+  "reasonCode.badAnswer": "チームのノードが返した答えは、使えませんでした。",
+  "reasonCode.notAsked": "このノードは、まだチームのノードに問い合わせていません。",
+  "reasonCode.unknown": "理由は分かりません。"
 }

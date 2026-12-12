@@ -28,6 +28,8 @@ data class ItemDraft(val key: RequestKey, val choice: String? = null, val text: 
     val commentText: String get() = trimNodeWhitespace(text)
     val charactersOver: Int get() = commentText.let { (it.codePointCount(0, it.length) - MAX_DECISION_TEXT).coerceAtLeast(0) }
     fun forItem(item: RequestItem): ItemDraft = if (key == item.key) this else ItemDraft(item.key)
+    /** The draft after the option [optionKey] is pressed: that option chosen, or nothing chosen when it was the chosen one. */
+    fun afterPress(optionKey: String): ItemDraft = copy(choice = if (choice == optionKey) null else optionKey)
 }
 
 /** An action for the host to confirm; this screen neither signs nor sends it. */

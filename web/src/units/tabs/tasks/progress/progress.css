@@ -48,3 +48,11 @@ strong.pp-count { color: var(--ink); }
   .pp-top { flex-wrap: wrap; row-gap: 2px; }
   .pp-ramp { order: 3; flex-basis: 100%; }
 }
+/* The tasks of a project as one bar under its progress bar: the whole is every task, gray is what was done before the last 24 hours, the colour what was done in them. */
+.pp-bars { grid-area: bar; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pp-tasks { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--ink-2); }
+.pp-tasks-track { flex: 1; display: flex; height: 8px; min-width: 40px; border: 1px solid var(--border-strong); border-radius: 5px; overflow: hidden; }
+.pp-tasks-track i { display: block; height: 100%; }
+.pp-tasks-before { background: var(--ink-3); opacity: 0.55; }
+.pp-tasks-day { background: var(--flow); }
+.pp-tasks-text { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }

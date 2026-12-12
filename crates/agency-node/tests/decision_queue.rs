@@ -7,7 +7,7 @@ use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::orgs;
 use agency_core::ErrorKind;
 use agency_core::outbox::{deliver_due, Parcel, ParcelBody};
-use agency_core::ports::TeamRuntime;
+use agency_core::ports::{PartialRuntime, TeamRuntime};
 use agency_proto::clock::Duration;
 use agency_proto::org::TeamPlace;
 use agency_proto::runtime::RuntimeError;
@@ -15,7 +15,7 @@ use agency_proto::RuntimeDecision;
 use agency_proto::{AccountKey, Envelope, EnvelopeId, Kind, Payload, Signed};
 use async_trait::async_trait;
 use common::{
-    alice_on, body, device, get, id, memory_runtime, node, post, Running, ENVELOPES, TOKEN,
+    alice_on, body, get, id, memory_runtime, node, post, Running, ENVELOPES, TOKEN,
 };
 use serde_json::{json, Value};
 use std::collections::VecDeque;
@@ -44,7 +44,7 @@ fn failure(status: u16, message: &str) -> RuntimeError {
 }
 
 #[async_trait]
-impl TeamRuntime for Scripted {
+impl PartialRuntime for Scripted {
     async fn view(&self, team: &HostedTeam) -> Result<agency_proto::TeamView, RuntimeError> {
         self.inner.view(team).await
     }
@@ -124,7 +124,7 @@ async fn with_runtime() -> (
         seen: Mutex::new(vec![]),
     });
     let alice = alice_on(node("alice", runtime.clone()).await, &memory);
-    let key = device(&alice).await;
+    let key = common::hardware_device(&alice).await;
     (alice, runtime, memory, key)
 }
 

@@ -8,6 +8,13 @@ import { peerText } from '../../../../shared/peerText'
 // The node's answer to `GET /api/orgs/{org}/progress/projects` (docs/protocol.md, "Progress by project"), checked before the tab draws any of it:
 // a count the node did not give is never drawn, so an answer that is not what the route promises is a failed read.
 
+/**
+ * A project of the answer. `doneIn24Hours` is nothing when the node gave none: a node of an older release does not count the tasks done in the day,
+ * and the screen then draws no bar of them (the item bars stay), never a 0 in place of the count.
+ */
+export type ReadProjectProgress = Omit<ProjectProgress, 'doneIn24Hours'> & { doneIn24Hours: number | undefined }
+export type ReadProjectsProgress = Omit<ProjectsProgress, 'projects'> & { projects: ReadProjectProgress[] }
+
 type Raw = Record<string, unknown>
 /** JSON's objects (and lists, which have none of the fields that are then read and refused); anything else reads as no fields. */
 const object = (value: unknown): Raw => (value instanceof Object ? (value as Raw) : {})
@@ -19,7 +26,7 @@ const text = (value: unknown, what: string): string => {
   if (typeof value !== 'string' || value === '') throw new MalformedAnswer(`progress ${what}`)
   return printable(value)
 }
-/** The most items a window can hold: ten reads of 500 events, the node's cut (`cut`). */
+/** The most items a window can hold, and so the most tasks that became done: ten reads of 500 events, the node's cut (`cut`). */
 const MOST_IN_A_WINDOW = 5000
 const count = (value: unknown, most: number, what: string): number => {
   if (!Number.isInteger(value)) throw new MalformedAnswer(`progress ${what}`)
@@ -41,12 +48,12 @@ function windowHoursOf(value: unknown): number[] {
   return hours
 }
 
-function projectOf(value: unknown, windows: number): ProjectProgress {
+function projectOf(value: unknown, windows: number): ReadProjectProgress {
   const raw = object(value)
   const counts = list(raw.counts, 'counts').map((one) => count(one, MOST_IN_A_WINDOW, 'count'))
   // A project is listed because it moved: one count for each window, and at least one item.
   if (counts.length !== windows || counts.every((one) => one === 0)) throw new MalformedAnswer('progress counts')
-  return { team: text(raw.team, 'team'), project: text(raw.project, 'project'), counts, lastAt: timestamp(raw.lastAt, 'last move') }
+  return { team: text(raw.team, 'team'), project: text(raw.project, 'project'), counts, lastAt: timestamp(raw.lastAt, 'last move'), doneIn24Hours: raw.doneIn24Hours === undefined ? undefined : count(raw.doneIn24Hours, MOST_IN_A_WINDOW, 'done tasks') }
 }
 
 function unavailableOf(value: unknown): TeamUnavailable {
@@ -54,7 +61,7 @@ function unavailableOf(value: unknown): TeamUnavailable {
   return { team: text(raw.team, 'team'), reason: peerText(text(raw.reason, 'reason')) }
 }
 
-export function readProjectsProgress(value: unknown): ProjectsProgress {
+export function readProjectsProgress(value: unknown): ReadProjectsProgress {
   const raw = object(value)
   const windowHours = windowHoursOf(raw.windowHours)
   const projects = list(raw.projects, 'projects').map((one) => projectOf(one, windowHours.length))

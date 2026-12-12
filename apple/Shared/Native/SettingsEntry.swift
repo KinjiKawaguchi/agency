@@ -15,6 +15,7 @@ struct SettingsEntry: View {
     let devices: DevicesStore?
     let nodeSpeed: NodeSpeedStore?
     let orgPeople: OrgPeopleStore?
+    let recoveryKeys: OrgRecoveryKeysStore?
     let orgHistory: OrgHistoryStore?
     let pluginsSettings: PluginsSettingsStore?
     /// The subscriptions the home node runs on, which the home node's page draws.
@@ -36,7 +37,7 @@ struct SettingsEntry: View {
     @State private var cannotStopPush = false
 
     var body: some View {
-        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed, people: orgPeople, history: orgHistory, plugins: pluginsSettings), values: values, open: $open) { row in
+        SettingsScreen(groups: SettingsGroups.offering(speed: nodeSpeed, people: orgPeople, history: orgHistory, plugins: pluginsSettings, recoveryKeys: recoveryKeys), values: values, open: $open) { row in
             detail(row)
         }
         // The speed row says the median of the last day, as the web's does: the node is asked once the settings open.
@@ -47,6 +48,8 @@ struct SettingsEntry: View {
         .task { await orgHistory?.refresh() }
         // So is the plugins row: it is offered once the node lists `plugins` to this viewer.
         .task { await pluginsSettings?.refresh() }
+        // The recovery key row is the owner's too: it is offered once the node has said which orgs' root keys it holds.
+        .task { await recoveryKeys?.refresh() }
         .task { await subscriptions.refresh() }
         .alert(Ja.HomeNodes.stopFailedTitle, isPresented: $cannotStopPush) {
             Button(Ja.HomeNodes.leaveAnyway, role: .destructive, action: onChangeHomeNode)
@@ -65,7 +68,8 @@ struct SettingsEntry: View {
         SettingsValues(
             deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }, isConfirmationRequired: confirmation.isRequired,
             isNoticeOn: !notifications.preferences.pushKinds.isEmpty, homeNodeHost: homeNode.host, speed: SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading), voice: voice.summary,
-            people: SettingsPeople(orgPeople), history: SettingsHistory(orgHistory), plugins: SettingsPlugins(pluginsSettings)
+            people: SettingsPeople(orgPeople), history: SettingsHistory(orgHistory), plugins: SettingsPlugins(pluginsSettings),
+            recoveryKey: SettingsRecoveryKey(recoveryKeys)
         )
     }
 
@@ -76,6 +80,7 @@ struct SettingsEntry: View {
         switch row {
         case .devices: devicesRow
         case .confirm: ConfirmationSettingsPage(confirmation: confirmation)
+        case .recoveryKey: RecoveryKeySettingsPage(store: recoveryKeys)
         case .node: nodeScreen
         case .speed: SpeedSettingsPage(store: nodeSpeed)
         case .members: MembersSettingsPage(store: orgPeople, onOpenOrganization: onOpenOrganization)

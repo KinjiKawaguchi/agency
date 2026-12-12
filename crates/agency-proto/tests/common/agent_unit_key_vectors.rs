@@ -272,3 +272,30 @@ pub fn label_fold_vectors() -> serde_json::Value {
         .collect();
     serde_json::json!({ "lookalikes": table, "spaces": spaces, "folds": rows })
 }
+
+/// The vectors of a delegation with no limits on counts (agency#4216): the root's version after `delegated` that leaves
+/// out every limit of `ops`'s delegation and sets `night`'s past what a node without `agentUnitLimitsOptional` takes,
+/// and a version `scout`'s key signs after it.
+pub fn agent_unit_limits_optional_vectors(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
+    let as_vector = |doc: &SignedOrg| serde_json::json!({ "canonical": canonical_of(&doc.body).unwrap(), "signer": doc.signer, "signature": doc.signature, "unit": doc.unit, "sequence": doc.sequence, "digest": doc.digest() });
+    let delegated = agent_delegated(root, org);
+    let mut body = OrgDefinition::successor_of(&delegated, AT.into());
+    body.root.agent_delegations = vec![
+        scout_delegation().with_optional_limits(None, None, None, None),
+        watch_delegation().with_limits(31, 201, 51, 101),
+    ];
+    let unlimited = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert_eq!(
+        verify_successor(&delegated, &unlimited),
+        Ok(Succession::Root)
+    );
+    let added = agent_signed(&unlimited, None, add_helper);
+    assert_eq!(
+        verify_successor(&unlimited, &added),
+        Ok(Succession::AgentUnit { unit: id("ops") })
+    );
+    serde_json::json!({
+        "unlimited": as_vector(&unlimited),
+        "agentAdded": as_vector(&added),
+    })
+}

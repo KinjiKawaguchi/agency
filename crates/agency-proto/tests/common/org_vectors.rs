@@ -632,6 +632,29 @@ pub fn unit_budget_vectors(
     (as_vector(&with_budgets), as_vector(&refused))
 }
 
+/// Two versions after `orgInUnits`, each refused: one that adds an agent with the id of an agent it has, and one
+/// that adds an agent with the id of a person (`validate`: an id names one person or agent, agency#3945).
+pub fn org_with_repeated_party_id(root: &AccountKey, in_units: &SignedOrg) -> serde_json::Value {
+    use agency_proto::org_units::Agent;
+    let refused = |extra: Agent| {
+        let reason = format!("{} is the id of more than one", extra.id);
+        let mut body = OrgDefinition::successor_of(in_units, AT.into());
+        let mut agents = body.agents().to_vec();
+        agents.push(extra);
+        body = body.with_agents(agents);
+        let why = body.validate().unwrap_err();
+        assert!(why.starts_with(&reason), "refused for another cause: {why}");
+        let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+        let why = verify_successor(in_units, &signed).unwrap_err();
+        assert!(why.contains(&reason), "refused for another cause: {why}");
+        serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
+    };
+    serde_json::json!({
+        "agentIdRepeated": refused(Agent::new(id("lead"), "Lead again", Some(id("app")))),
+        "agentIdIsAPerson": refused(Agent::new(id("owner"), "Owner", Some(id("app")))),
+    })
+}
+
 /// `orgInUnits` with its team `ios` letting browsers write to its agents (`units[].team.talk`, agency#2736).
 pub fn org_with_team_talk(root: &AccountKey, in_units: &SignedOrg) -> serde_json::Value {
     use agency_proto::Custody;

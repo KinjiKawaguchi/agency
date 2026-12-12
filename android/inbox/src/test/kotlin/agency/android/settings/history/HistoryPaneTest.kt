@@ -25,7 +25,7 @@ class HistoryPaneTest {
     private val signed = Instant.parse("2026-11-10T09:00:00Z")
 
     private fun kept(version: Long, signature: SignatureCheck = SignatureCheck.VALID, signedBy: String? = "root key ab12", follows: Boolean? = true,
-        compared: Long? = null, changes: List<String> = emptyList()) = HistoryEntry(version, true, signed, signature, signedBy, follows, compared, changes)
+        compared: Long? = null, changes: List<String> = emptyList(), unit: String? = null, agent: String? = null) = HistoryEntry(version, true, signed, signature, signedBy, follows, compared, changes, unit, agent)
     private fun gap(version: Long) = HistoryEntry(version, false, null, null, null, null, null, emptyList())
     private fun page(org: String, vararg entries: HistoryEntry, more: Boolean = false) = HistoryPage(org, entries.toList(), more)
     private val none = { _: String, _: Long -> HistoryRead.Failed(Failure.TRANSPORT) as HistoryRead }
@@ -62,6 +62,20 @@ class HistoryPaneTest {
         show(page("acme", kept(1, signedBy = "agent builder-7 (root key ab12)")))
         compose.onNodeWithText("by agent builder-7 (root key ab12)").assertExists()
         compose.onNodeWithText("by root key ab12").assertDoesNotExist()
+    }
+
+    @Test fun aVersionAnAgentOrAUnitSignedIsNeverDrawnLikeOneTheRootSignedAndEachIsDrawnWithTheNodesLineAsItIs() {
+        // The lines as the node writes them (crates/agency-core/src/audit.rs). The unit and the agent come with the entry and are not drawn apart from the line: no new words, no new look.
+        val root = "root key 3f9c-a1b2"
+        val unit = "alice, with key 77d0-e4c5 of unit dev, marked by the root’s node"
+        val agent = "agent scout, with key 3f9c-a1b2 of unit dev, marked by the root’s node, asked as \"staffing\""
+        val recovery = "recovery key 9a9a-1111"
+        show(page("acme", kept(1, signedBy = root), kept(2, signedBy = unit, unit = "dev"), kept(3, signedBy = agent, unit = "dev", agent = "scout"), kept(4, signedBy = recovery)))
+        listOf(root, unit, agent, recovery).forEach { compose.onNodeWithText("by $it").assertExists() }
+        assertEquals("four lines, no two alike", 4, listOf(root, unit, agent, recovery).toSet().size)
+        compose.onNodeWithText("dev").assertDoesNotExist()
+        compose.onNodeWithText("scout").assertDoesNotExist()
+        compose.onAllNodesWithText("The signature is valid").assertCountEquals(4)
     }
 
     @Test fun aForkIsDrawnWhateverTheSignatureIsAndAnAbsentFlagSaysNothing() {

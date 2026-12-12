@@ -2,7 +2,6 @@ package agency.android.client.organization.plugins
 
 import agency.android.client.inbox.Me
 import agency.android.client.node.*
-import agency.android.client.text.shownLabel
 import kotlinx.serialization.json.*
 
 /**
@@ -13,6 +12,7 @@ import kotlinx.serialization.json.*
 internal class PluginWriteClient(viewer: Me, private val channel: WriteChannel) : UnitPluginWrites {
     private val allowed = !viewer.isGuest
     private val orgs = viewer.orgs.map { it.id }.toSet()
+    private val write = AccountWrite(channel)
 
     override fun attach(org: String, unit: String, plugin: String, input: AttachInput): PluginWrite = try {
         val body = encode(input)
@@ -29,40 +29,14 @@ internal class PluginWriteClient(viewer: Me, private val channel: WriteChannel) 
     private fun send(method: HttpMethod, org: String, unit: String, plugin: String, body: String?, done: (NodeResponse) -> PluginWrite): PluginWrite {
         val path = pluginWritePath(org, unit, plugin)
         if (!allowed || org !in orgs) return PluginWrite.Refused(403, "")
-        val first = sent(method, path, body)
-        val response = if (isStaleToken(first)) sent(method, path, body) else first
+        val response = write.send(method, path, body)
         return when (response.status) {
             in 300..399, 401 -> PluginWrite.Failed(Failure.NOT_ADMITTED)
             in 200..299 -> try { done(response) } catch (_: NodeFailure) { PluginWrite.NotKnown }
             429 -> PluginWrite.Refused(429, "")
-            in 400..499 -> PluginWrite.Refused(response.status, reasonOf(response.body))
+            in 400..499 -> PluginWrite.Refused(response.status, refusalReason(response.body))
             else -> PluginWrite.NotKnown
         }
-    }
-
-    /** One attempt: the token, then the write. A failure before the write is a failure; the write's own, once it may have gone out, is not known. */
-    private fun sent(method: HttpMethod, path: String, body: String?): NodeResponse {
-        val session = channel.session()
-        if (session.status in 300..399 || session.status == 401) throw NodeFailure(Failure.NOT_ADMITTED)
-        requireNode(session.status in 200..299, Failure.REJECTED)
-        val token = (decode<JsonObject>(session.body)["writeToken"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw NodeFailure(Failure.INVALID_RESPONSE)
-        requireNode(token.isNotEmpty() && token.length <= 4096 && token.all { it in '!'..'~' })
-        return try { channel.send(method, path, token, body) }
-        catch (failure: NodeFailure) {
-            if (failure.reason == Failure.INVALID_INPUT || failure.reason == Failure.REJECTED) throw failure
-            NodeResponse(0, "")
-        }
-    }
-
-    private fun isStaleToken(response: NodeResponse): Boolean = response.status == 403 && reasonOf(response.body) == STALE_WRITE_TOKEN
-
-    private fun reasonOf(body: String): String = try {
-        val text = ((decode<JsonObject>(body)["error"] as? JsonPrimitive)?.takeIf { it.isString }?.content).orEmpty()
-        shownLabel(text).let { if (it.codePointCount(0, it.length) <= MAX_REASON) it else it.substring(0, it.offsetByCodePoints(0, MAX_REASON - 1)).trimEnd() + "…" }
-    } catch (_: NodeFailure) { "" }
-
-    private companion object {
-        const val MAX_REASON = 200
     }
 }
 

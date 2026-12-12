@@ -91,6 +91,30 @@ async fn the_reply_comes_home_beside_what_the_member_signed() {
     );
 }
 
+/// A client says "being read" until the home node has read the team once: a read of the team's node marks when it was
+/// made, beside its cursor.
+#[tokio::test]
+async fn a_read_of_the_team_node_marks_when_the_team_was_read() {
+    let (alice, bob, memory, phone) = remote().await;
+    answered(&alice, &bob, &memory, &phone).await;
+    let marks = || {
+        alice
+            .node
+            .store()
+            .conversation_marks(&id("acme"), &id("web"))
+            .unwrap()
+    };
+    assert_eq!(marks().read_at, None, "not read yet");
+
+    read_team_node(&alice.node, &id("acme"), &id("web"))
+        .await
+        .unwrap();
+
+    let marks = marks();
+    assert_eq!(marks.read_at, Some(alice.node.now_text()));
+    assert!(marks.team_node_cursor.is_some());
+}
+
 #[tokio::test]
 async fn a_team_node_that_changes_the_words_or_names_a_message_never_sent_changes_nothing_of_the_members(
 ) {
@@ -234,6 +258,100 @@ async fn a_team_node_that_names_another_teams_agent_as_its_own_gets_no_label() {
         None,
         "alice's definition places app-lead in app, so web's participant is no agent she knows"
     );
+}
+
+#[tokio::test]
+async fn a_participant_that_a_team_node_names_for_two_agents_gets_no_label() {
+    let (alice, _, _) = common::talk::ready().await;
+    let (origin, answer) = stub_node().await;
+    let mut view: serde_json::Value =
+        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
+    view["team"] = serde_json::json!("web");
+    view["people"][0]["talkWith"] = serde_json::json!("lead");
+    view["people"][1]["talkWith"] = serde_json::json!("backend");
+    let parties = serde_json::json!([
+        { "name": "lead", "id": "web-lead" },
+        { "name": "lead", "id": "web-qa" },
+        { "name": "backend", "id": "web-backend" },
+    ]);
+    let body = serde_json::json!({ "view": view, "agentParties": parties });
+    *answer.lock().unwrap() = (200, body.to_string());
+    common::talk::place_web_at(&alice, &origin);
+    in_units(&alice, Some(&origin));
+    for agent in ["web-qa", "web-backend"] {
+        let mut doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
+        let mut listed = doc.body.agents().to_vec();
+        listed.push(agency_proto::org_units::Agent::new(
+            id(agent),
+            agent,
+            Some(id("web")),
+        ));
+        doc.body = doc.body.with_agents(listed);
+        alice.replace_kept_version(&doc);
+    }
+    agency_core::views::refresh(&alice.node).await.unwrap();
+    assert_eq!(
+        agent_label(&alice.node, &id("acme"), &id("web"), "lead").await,
+        None,
+        "one participant for two agents is said of neither"
+    );
+    assert_eq!(
+        agent_label(&alice.node, &id("acme"), &id("web"), "backend")
+            .await
+            .as_deref(),
+        Some("web-backend")
+    );
+}
+
+#[tokio::test]
+async fn a_person_a_team_node_names_that_this_node_does_not_put_in_the_team_keeps_no_agent_from_its_label() {
+    let (alice, _, _) = common::talk::ready().await;
+    let (origin, answer) = stub_node().await;
+    let mut view: serde_json::Value =
+        serde_json::from_str(include_str!("../../../testdata/teamview.sample.json")).unwrap();
+    view["team"] = serde_json::json!("web");
+    view["people"][1]["talkWith"] = serde_json::json!("backend");
+    // The team's node says `backend` is a person of the org; this node's definition has no such person in web.
+    let body = serde_json::json!({ "view": view, "personParties": [{ "name": "backend", "id": "mallory" }] });
+    *answer.lock().unwrap() = (200, body.to_string());
+    common::talk::place_web_at(&alice, &origin);
+    in_units(&alice, Some(&origin));
+    let mut doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
+    let mut listed = doc.body.agents().to_vec();
+    listed.push(agency_proto::org_units::Agent::new(
+        id("backend"),
+        "Backend",
+        Some(id("web")),
+    ));
+    doc.body = doc.body.with_agents(listed);
+    alice.replace_kept_version(&doc);
+    agency_core::views::refresh(&alice.node).await.unwrap();
+    assert_eq!(
+        agent_label(&alice.node, &id("acme"), &id("web"), "backend")
+            .await
+            .as_deref(),
+        Some("Backend"),
+        "the node's word on a person is not taken, so the participant joins its agent by id"
+    );
+}
+
+#[tokio::test]
+async fn two_participants_that_claim_one_agent_both_go_without_its_label() {
+    let (alice, memory, _) = common::talk::ready().await;
+    memory.lock().unwrap().people = vec![agent("lead"), agent("swe-1")];
+    in_units(&alice, None);
+    with_people(
+        &alice,
+        "app",
+        &[("lead", "app-lead"), ("swe-1", "app-lead")],
+    );
+    for name in ["lead", "swe-1"] {
+        assert_eq!(
+            agent_label(&alice.node, &id("acme"), &id("app"), name).await,
+            None,
+            "{name}"
+        );
+    }
 }
 
 #[tokio::test]

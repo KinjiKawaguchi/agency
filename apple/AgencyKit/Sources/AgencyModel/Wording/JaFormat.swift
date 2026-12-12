@@ -26,6 +26,11 @@ public enum JaFormat {
         formatter("M月d日 H:mm", timeZone).string(from: date)
     }
 
+    /// `2026年12月3日`: a day with its year, as the web's `dayWithYear` says it.
+    public static func dayWithYear(_ date: Date, in timeZone: TimeZone = .current) -> String {
+        formatter("yyyy年M月d日", timeZone).string(from: date)
+    }
+
     /// `12/6 21:10`: a time of the last read of a plugin, as its panel says it.
     public static func slashDateTime(_ date: Date, in timeZone: TimeZone = .current) -> String {
         formatter("M/d H:mm", timeZone).string(from: date)

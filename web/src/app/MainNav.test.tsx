@@ -67,11 +67,11 @@ const entry = (menu: HTMLElement, name: RegExp | string): HTMLElement => within(
 const badgeOf = (link: HTMLElement): Element | null => link.querySelector('.nav-slot > .nav-count')
 
 describe('the counts on the entries', () => {
-  it('has the icon and the word of each entry, and the room of a count only on the two that carry one', async () => {
+  it('has the icon and the word of each entry, and the room of a count only on the three that carry one', async () => {
     renderApp({ path: '/desk' })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     for (const link of within(main).getAllByRole('link')) expect(link.querySelector('svg.icon')).not.toBeNull()
-    expect(within(main).getAllByRole('link').map((link) => link.querySelector('.nav-slot') !== null)).toEqual([true, false, false, true])
+    expect(within(main).getAllByRole('link').map((link) => link.querySelector('.nav-slot') !== null)).toEqual([true, true, false, true])
   })
 
   it('shows a placeholder, never a 0 or a word, while the teams are read, and puts the real number in the name once they answer', async () => {

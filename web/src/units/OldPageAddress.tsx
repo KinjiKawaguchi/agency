@@ -5,6 +5,7 @@ import { meQuery } from '../api/queries'
 import { orgChartQuery } from '../api/lazyQueries/chart'
 import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
+import { useOrgChoice } from '../shared/orgChoice'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import type { UnitTab } from './unitTabs'
 
@@ -35,12 +36,13 @@ function ToTopUnit({ org, tab }: { org: string; tab: UnitTab }) {
 
 /**
  * Where an address of a page the unit page took over leads (`/overview`, `/people`, `/live`, `/tickets`, `/outcomes`): the tab of the org's top unit that has what the page
- * had. The org is the one the address names, else the account's first.
+ * had. The org is the one the address names, else the first of the orgs the org screen shows: the one it has chosen, or the account's first.
  */
 export function OldPageAddress({ org, tab }: { org: string | undefined; tab: UnitTab }) {
   const api = useApi()
   const me = useRead(meQuery(api))
-  const chosen = org ?? completeOf(me)?.orgs[0]?.id
+  const choice = useOrgChoice(completeOf(me), 'org')
+  const chosen = org ?? choice.shown[0]
   if (chosen !== undefined) return <ToTopUnit org={chosen} tab={tab} />
   if (me.status === 'loading' || me.status === 'partial') return <Waiting />
   return <Navigate to="/org/{-$org}/{-$unit}" params={{ org: undefined, unit: undefined }} search={{ tab }} replace />

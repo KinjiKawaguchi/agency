@@ -27,8 +27,8 @@
   .talk-back { display: none; }
   /* Side by side, the list and the open conversation each scroll by themselves, in a page as tall as the screen that does not scroll: the search and the filters stay at the top
      of the list, and the box to write at the foot of the conversation. */
-  body:has(.talk-split) .shell-body { display: flex; flex-direction: column; height: 100dvh; }
-  body:has(.talk-split) .shell-body > main.page { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
+  body:has(main.page .talk-split) .shell-body { display: flex; flex-direction: column; height: 100dvh; }
+  body:has(main.page .talk-split) .shell-body > main.page { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
   .talk-split { min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .talk-list-pane, .talk-detail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .talk-list-pane { padding-bottom: 1.5rem; }
@@ -44,8 +44,8 @@
 
 /* The conversation reads as a chat: the oldest entry on top, the newest at the bottom, and the box to write fixed at the foot of the page. Flat: entries are told apart by a hairline, a notice by a rule at its left, never a box. */
 /* The page is as tall as the screen, so that a short conversation sits at the bottom, next to the box, and the box has no empty padding under it. */
-body:has(.talk-chat) .shell-body { display: flex; flex-direction: column; min-height: 100dvh; }
-body:has(.talk-chat) .shell-body > main.page { flex: 1; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
+body:has(main.page .talk-chat) .shell-body { display: flex; flex-direction: column; min-height: 100dvh; }
+body:has(main.page .talk-chat) .shell-body > main.page { flex: 1; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
 .talk-chat { flex: 1; display: flex; flex-direction: column; gap: 0.75rem; max-width: 51rem; }
 .talk-back { align-self: flex-start; }
 .talk-head { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }

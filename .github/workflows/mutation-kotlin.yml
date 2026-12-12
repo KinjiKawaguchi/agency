@@ -49,16 +49,17 @@ jobs:
           java-version: '17'
       # The entry of compose-inbox, as android-client.yml restores it (agency#3471): the dependencies of the client are in it, and so are PIT and what it needs, which a
       # step of compose-inbox on main fetches for it (agency#3840), so that this job asks Maven Central for nothing.
+      - id: gradle-key
+        if: steps.classes.outputs.classes != ''
+        uses: ./.github/actions/android-gradle-key
       - name: Cache the Gradle dependencies
         if: steps.classes.outputs.classes != ''
         uses: ./.github/actions/cache-on-main
         with:
           save: 'false'
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
-          restore-keys: |
-            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-
-            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
+          key: ${{ steps.gradle-key.outputs.key }}
+          restore-keys: ${{ steps.gradle-key.outputs.restore-keys }}
       - name: Cache the Gradle wrapper
         if: steps.classes.outputs.classes != ''
         uses: ./.github/actions/cache-on-main

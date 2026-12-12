@@ -40,12 +40,13 @@ public struct TeamSnapshot: Decodable, Equatable, Sendable {
 
     public enum Source: Decodable, Equatable, Sendable {
         case local
-        /// A copy from the team's node; `error` says why the last read failed.
-        case replica(fetchedAt: Instant?, triedAt: Instant, error: String?)
+        /// A copy from the team's node; `error` says why the last read failed, and `errorCode` says it as a code the app can put in its own words: `nil` when the node gave none (an older
+        /// node), `unknown` for a code the app does not know.
+        case replica(fetchedAt: Instant?, triedAt: Instant, error: String?, errorCode: ReasonCode?)
         /// A source a newer node names: its view is read and shown as the node gave it, with no word on its age.
         case unknown(String)
 
-        private enum Keys: String, CodingKey { case kind, fetchedAt, triedAt, error }
+        private enum Keys: String, CodingKey { case kind, fetchedAt, triedAt, error, errorCode }
 
         public init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: Keys.self)
@@ -56,7 +57,8 @@ public struct TeamSnapshot: Decodable, Equatable, Sendable {
                 self = .replica(
                     fetchedAt: try container.decodeIfPresent(Instant.self, forKey: .fetchedAt),
                     triedAt: try container.decode(Instant.self, forKey: .triedAt),
-                    error: try container.decodeIfPresent(String.self, forKey: .error).map(NodeLabel.shownText)
+                    error: try container.decodeIfPresent(String.self, forKey: .error).map(NodeLabel.shownText),
+                    errorCode: try container.decodeIfPresent(ReasonCode.self, forKey: .errorCode)
                 )
             case let other:
                 self = .unknown(other)

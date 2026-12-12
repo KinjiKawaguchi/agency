@@ -1,0 +1,392 @@
+/*
+ * The talk window: the conversation that stays on every page. It floats at the bottom right (made bigger or smaller by its edges), or is docked at the right edge (the page then leaves it
+ * the room), or is minimized to its head where it is, or is closed to a tab, or on a phone is a sheet from below. Flat: an outline and no shadow. Above the page and the rail (20), below the sheets (30).
+ */
+.tw-window {
+  position: fixed;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.tw-window:focus-visible,
+.tw-sheet:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.tw-window.is-floating {
+  border-radius: var(--radius-panel);
+}
+
+.tw-window.is-docked {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 330px;
+  border-width: 0 0 0 1px;
+}
+
+/* Minimized: the head alone, as wide as the window and where its top was. A docked one keeps the top of the right edge, over the page, which has its room back. */
+.tw-window.is-minimized {
+  height: auto;
+}
+
+.tw-window.is-docked.is-minimized {
+  bottom: auto;
+  border-width: 0 0 1px 1px;
+  border-radius: 0 0 0 var(--radius-panel);
+}
+
+.tw-window.is-minimized .tw-head {
+  border-bottom: none;
+}
+
+/* Held by its head, it is drawn above the place it may dock into. */
+.tw-window.is-held {
+  z-index: 26;
+}
+
+/* The page leaves the docked window its room, and what floats at the right edge beside it. */
+html[data-talk-docked] .shell-body {
+  margin-right: 330px;
+}
+
+/* The place at the right edge the held window docks into when it is let go there. */
+.tw-dock-target {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 24;
+  width: 330px;
+  border-left: 2px dashed var(--ink-3);
+  background: color-mix(in srgb, var(--hover) 70%, transparent);
+  pointer-events: none;
+}
+
+/*
+ * The edges and corners that make a floating window bigger or smaller: thin bands along the sides and squares at the corners, inside the outline. The left side and the top take the
+ * keyboard too, and show it.
+ */
+.tw-resize {
+  position: absolute;
+  z-index: 3;
+  touch-action: none;
+}
+
+.tw-resize-n,
+.tw-resize-s {
+  right: 10px;
+  left: 10px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.tw-resize-n {
+  top: 0;
+}
+
+.tw-resize-s {
+  bottom: 0;
+}
+
+.tw-resize-w,
+.tw-resize-e {
+  top: 10px;
+  bottom: 10px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.tw-resize-w {
+  left: 0;
+}
+
+.tw-resize-e {
+  right: 0;
+}
+
+.tw-resize-nw,
+.tw-resize-ne,
+.tw-resize-sw,
+.tw-resize-se {
+  width: 12px;
+  height: 12px;
+}
+
+.tw-resize-nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.tw-resize-se {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}
+
+.tw-resize-ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.tw-resize-sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.tw-resize:focus-visible {
+  outline: none;
+  background: var(--ink);
+}
+
+/* Where the window was before it was picked up. */
+.tw-ghost {
+  position: fixed;
+  z-index: 24;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-panel);
+  pointer-events: none;
+}
+
+.tw-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* The head of a floating window is the part that it is moved by. */
+.tw-head.is-grip {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.tw-head.is-grip:active {
+  cursor: grabbing;
+}
+
+.tw-who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.3;
+  text-align: left;
+}
+
+button.tw-who {
+  cursor: pointer;
+}
+
+button.tw-who:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tw-who b {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The count of a minimized window's new replies, after the other party's name. */
+.tw-who b .tw-count {
+  margin-left: 6px;
+}
+
+.tw-who > span {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The conversation, or the choice of one: it scrolls by itself, and the box to write stays at its foot. */
+.tw-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tw-body .talk-chat {
+  flex: 1;
+  max-width: none;
+  padding-top: 12px;
+}
+
+.tw-body .talk-dock {
+  bottom: 0;
+  margin: 0 -14px;
+  padding: 0.75rem 14px 0.75rem;
+  background: var(--panel);
+}
+
+.tw-body .talk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-top: 0.5rem;
+  background: var(--panel);
+}
+
+.tw-body .talk-link {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+/* A row of the choice is a button here (the list's rows are links on the talk page). */
+button.talk-link {
+  width: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The tab: what is left after the window was closed. */
+.tw-pill {
+  position: fixed;
+  right: 16px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.tw-pill-mark {
+  display: inline-flex;
+}
+
+.tw-pill:hover {
+  background: var(--hover);
+}
+
+.tw-pill:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tw-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-control);
+  background: var(--seal);
+  color: var(--on-seal);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* On a phone: a sheet from below, a little short of the bar of the entries, over a veil. */
+.tw-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.tw-sheet {
+  position: fixed;
+  right: 0;
+  bottom: var(--tabbar-h);
+  left: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  height: 76dvh;
+  max-height: calc(100dvh - var(--tabbar-h));
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-bottom: none;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.tw-handle {
+  flex: none;
+  align-self: center;
+  width: 36px;
+  height: 4px;
+  margin: 8px 0 0;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+/* On a phone, minimized: the sheet's head alone, at the bottom right above the bars. */
+.tw-sheet.is-minimized {
+  right: 12px;
+  left: auto;
+  height: auto;
+  max-width: calc(100% - 24px);
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  animation: none;
+}
+
+.tw-sheet.is-minimized .tw-head {
+  border-bottom: none;
+}
+
+@media (max-width: 719px) {
+  .tw-pill {
+    right: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tw-sheet {
+    animation: tw-rise 0.18s ease-out;
+  }
+}
+
+@keyframes tw-rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}

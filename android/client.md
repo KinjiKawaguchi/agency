@@ -23,6 +23,13 @@
   the key. Signing uses that membership's id, including an owner-chosen device id.
   Device labels use the node's Unicode whitespace trimming, 1–80 code point limit
   and hidden-character rules; invalid labels fail locally with a specific message.
+- The transport sends a write (POST, PUT or DELETE) only to a method and a path that
+  `WRITE_ROUTES` lists: the writes of the app, each path matched as a whole (no
+  query, extra segment, escape or dot segment). A POST and a PUT carry a body, a DELETE
+  and a GET none. A request that is not on the list, or whose path names another origin,
+  fails with `INVALID_INPUT` before a connection is opened, so a write client that is
+  added has its line in the list or sends nothing. Each client checks its own path
+  as well; the list is the rule at the one place every write goes through.
 - The module does not persist admission credentials. The sign-in exchange below
   is separate from enrollment. Tests use a disposable loopback fixture node and public pairing data.
   Software key generation and a production fallback are absent.

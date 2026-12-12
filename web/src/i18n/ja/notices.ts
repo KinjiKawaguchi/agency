@@ -31,6 +31,8 @@ export const notices: Messages['notices'] = {
   devicesUnread: '承認待ちのブラウザとアプリは、まだ読めません。',
   requestsMark: (count) => `返事待ち ${count} 件`,
   requestsUnread: 'あなたの返事を待っているリクエストは、まだ読めません。',
+  newRepliesUnread: '新しい返信の数は、まだ読めません。',
+  newRepliesJoin: '、',
   destinations: {
     title: '通知の送信先',
     lead: 'このノードが通知を送るブラウザとアプリの一覧です。ブラウザやアプリを外すと、そこへの通知は自動で止まります。どのブラウザやアプリにも紐づかない登録は、ここで止めるか、そのブラウザやアプリで通知をオフにするまで残ります。',

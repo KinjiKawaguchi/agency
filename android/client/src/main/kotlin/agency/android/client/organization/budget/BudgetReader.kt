@@ -8,7 +8,6 @@ import kotlinx.serialization.json.*
 
 /** The largest whole number the web reads exactly; a budget or a sum beyond it is not one a screen can show. */
 private const val MOST_DOLLARS = 9_007_199_254_740_991L
-private val ID = Regex("[a-z0-9][a-z0-9-]{0,39}")
 private val WEEK = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 /** Checked whole, as the web's `readBudget`: a spend that is not a number refuses the answer, for a bare 0 would say nothing was spent. */
@@ -31,7 +30,7 @@ internal fun readUnitBudgets(body: String, org: String): UnitBudgets {
 private fun part(raw: JsonObject) = BudgetPart(spend(raw["spentUsd"]), raw["capUsd"]?.let(::dollars), state(raw.string("state")), flag(raw["partial"]))
 
 private fun row(raw: JsonObject, total: Boolean): UnitBudget {
-    val unit = raw.optionalString("unit")?.also { requireNode(ID.matches(it)) }
+    val unit = raw.optionalString("unit")?.also { nodeId(it) }
     val capUsd = raw["capUsd"]?.let(::dollars)
     val givenUsd = raw["givenUsd"]?.let(::dollars)
     val exceeded = flag(raw["exceeded"])

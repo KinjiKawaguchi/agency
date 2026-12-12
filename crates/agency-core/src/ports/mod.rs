@@ -9,6 +9,7 @@ mod development_source;
 mod diagnostics;
 mod keys;
 mod notices;
+mod partial_runtime;
 mod peers;
 mod plugin_runner;
 mod runtime;
@@ -20,6 +21,7 @@ pub use development_source::{DevelopmentSource, NotRead, TeamNumbers, TeamReadin
 pub use diagnostics::{Appended, DiagnosticStore, NotAppended};
 pub use keys::{RootKeys, RootSigner, SequencerKeys, UnitMark};
 pub use notices::{Journal, Notifier};
+pub use partial_runtime::PartialRuntime;
 pub use peers::{DefinitionAccess, PeerError, Peers, ViewRead};
 pub use plugin_runner::{PluginFailure, PluginRunner};
 pub use runtime::{not_offered, NodeWriteError, TeamRuntime};

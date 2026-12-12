@@ -1,9 +1,12 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Navigate, useNavigate } from '@tanstack/react-router'
+import type { Me } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { aboutQuery, meQuery } from '../api/queries'
 import { orgChartQuery } from '../api/lazyQueries/chart'
 import { useI18n } from '../i18n'
+import { OrgFilter } from '../shared/OrgFilter'
+import { useOrgChoice } from '../shared/orgChoice'
 import { Region } from '../shared/Region'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { INDENT } from './unitModel'
@@ -56,7 +59,8 @@ function UnitsSkeleton() {
   )
 }
 
-function UnitsOfOrg({ org, unit, tab, person, assignee, asked }: { org: string; unit: string | undefined; tab: UnitTab; person: string | undefined; assignee: string | undefined; asked: AskedTask }) {
+/** The tree of one org: how many units and participants it has, and the tree. An org with no unit says so where its tree would be. */
+function OrgTree({ org, selected, person, tab }: { org: string; selected: string | undefined; person: string | undefined; tab: UnitTab }) {
   const { t } = useI18n()
   const api = useApi()
   const navigate = useNavigate()
@@ -71,15 +75,66 @@ function UnitsOfOrg({ org, unit, tab, person, assignee, asked }: { org: string; 
       </div>
     )
   }
+  return (
+    <>
+      <p className="units-count">{t.orgUnits.count(chart.units.length, chart.members.length)}</p>
+      <UnitTree org={org} chart={chart} agentStates={agentStates} marked={marked} selected={selected} openedPerson={person} onSelect={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: next }, search: { tab } })} onOpenPerson={(member, from) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: from }, search: { tab, person: member } })} />
+    </>
+  )
+}
+
+/** The page on the right: the person or the unit that is open, of the org the address names. */
+function OpenPage({ org, unit, tab, person, assignee, asked }: { org: string; unit: string | undefined; tab: UnitTab; person: string | undefined; assignee: string | undefined; asked: AskedTask }) {
+  const api = useApi()
+  const { data: chart } = useSuspenseQuery(orgChartQuery(api, org))
+  if (person !== undefined) return <PersonPage org={org} chart={chart} unit={unit} member={person} />
+  return unit === undefined ? <ChooseUnit /> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} assignee={assignee} asked={asked} />
+}
+
+function ChooseUnit() {
+  const { t } = useI18n()
+  return <p className="muted units-choose">{t.orgUnits.page.choose}</p>
+}
+
+interface ForestProps {
+  /** The orgs to draw, each with its name, in the order of the account's list. */
+  orgs: Me['orgs']
+  /** Whether each tree has its org's name above it: an account of one org has nothing to tell its org from. */
+  isNamed: boolean
+  /** The org the address names, whose unit or person is open. */
+  open: string | undefined
+  unit: string | undefined
+  tab: UnitTab
+  person: string | undefined
+  assignee: string | undefined
+  asked: AskedTask
+}
+
+/** One tree for each org shown, one under the other, each under its org's name; beside them, the page of the unit that is open (agency#2716). */
+function Forest({ orgs, isNamed, open, unit, tab, person, assignee, asked }: ForestProps) {
+  const { t } = useI18n()
+  const isOpen = unit !== undefined || person !== undefined
   // Wide, the list and the page are side by side; on a phone one is shown at a time, the page once a unit is open.
   return (
-    <div className="units-split" data-open={unit === undefined && person === undefined ? undefined : ''}>
+    <div className="units-split" data-open={isOpen ? '' : undefined}>
       <div className="units-list">
-        <p className="units-count">{t.orgUnits.count(chart.units.length, chart.members.length)}</p>
-        <UnitTree org={org} chart={chart} agentStates={agentStates} marked={marked} selected={unit} openedPerson={person} onSelect={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: next }, search: { tab } })} onOpenPerson={(member, from) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: from }, search: { tab, person: member } })} />
+        {orgs.map((one) => (
+          <section key={one.id} className="units-of-org" aria-label={isNamed ? one.label : undefined}>
+            {isNamed ? <h2 className="units-org-name">{one.label}</h2> : null}
+            <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
+              <OrgTree org={one.id} selected={open === one.id ? unit : undefined} person={open === one.id ? person : undefined} tab={tab} />
+            </Region>
+          </section>
+        ))}
       </div>
       <div className="units-detail">
-        {person !== undefined ? <PersonPage org={org} chart={chart} unit={unit} member={person} /> : unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} assignee={assignee} asked={asked} />}
+        {open === undefined || !isOpen ? (
+          <ChooseUnit />
+        ) : (
+          <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
+            <OpenPage org={open} unit={unit} tab={tab} person={person} assignee={assignee} asked={asked} />
+          </Region>
+        )}
       </div>
     </div>
   )
@@ -96,23 +151,6 @@ function OldNode() {
   )
 }
 
-/** The org to draw is chosen here for as long as the tree has one root: with 2+ orgs, a select above the tree; the address names the org and the unit. */
-function OrgSelect({ orgs, value }: { orgs: ReadonlyArray<{ id: string; label: string }>; value: string }) {
-  const { t } = useI18n()
-  const navigate = useNavigate()
-  if (orgs.length < 2) return null
-  return (
-    <label className="units-org">
-      <span>{t.orgUnits.chooseOrg}</span>
-      <select value={value} onChange={(event) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org: event.target.value, unit: undefined } })}>
-        {orgs.map((one) => (
-          <option key={one.id} value={one.id}>{one.label}</option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
 /** The org screen: the tree of units of an org, the left side, and the page of the unit that is open, the right side (agency#1514). */
 export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit, person: namedPerson, assignee: namedAssignee, task, heldBy, via }: Props) {
   const org = textOf(named)
@@ -121,25 +159,26 @@ export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit, person:
   const api = useApi()
   const { data: me } = useSuspenseQuery(meQuery(api))
   const { data: about } = useSuspenseQuery(aboutQuery(api))
-  const chosen = org ?? me.orgs[0]?.id
+  const choice = useOrgChoice(me, 'org')
+  const first = me.orgs[0]?.id
   // An old address that names a unit and no org is the first org's.
-  if (org === undefined && legacyUnit !== undefined && chosen !== undefined) return <Navigate to="/org/{-$org}/{-$unit}" params={{ org: chosen, unit: legacyUnit }} search={{ tab, ...(textOf(namedPerson) === undefined ? {} : { person: textOf(namedPerson) }) }} replace />
+  if (org === undefined && legacyUnit !== undefined && first !== undefined) return <Navigate to="/org/{-$org}/{-$unit}" params={{ org: first, unit: legacyUnit }} search={{ tab, ...(textOf(namedPerson) === undefined ? {} : { person: textOf(namedPerson) }) }} replace />
+  // The orgs chosen, or every org; and the org whose unit is open, which stays drawn though the choice leaves it out.
+  const shown = me.orgs.filter((one) => choice.shown.includes(one.id) || one.id === org)
   return (
     <section className="units-page" aria-label={t.orgUnits.title}>
       <h1 className="sr-only">{t.orgUnits.title}</h1>
-      {chosen === undefined ? null : <OrgSelect orgs={me.orgs} value={chosen} />}
-      <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
-        {chosen === undefined ? (
-          <div className="empty">
-            <strong>{t.orgUnits.empty.title}</strong>
-            <p className="muted">{t.orgUnits.empty.text}</p>
-          </div>
-        ) : about.capabilities.includes('orgChart') ? (
-          <UnitsOfOrg org={chosen} unit={unit} tab={tab} person={textOf(namedPerson)} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} />
-        ) : (
-          <OldNode />
-        )}
-      </Region>
+      <OrgFilter orgs={me.orgs} chosen={choice.chosen} label={t.orgUnits.chooseOrg} onChoose={choice.choose} className="units-orgs" />
+      {me.orgs.length === 0 ? (
+        <div className="empty">
+          <strong>{t.orgUnits.empty.title}</strong>
+          <p className="muted">{t.orgUnits.empty.text}</p>
+        </div>
+      ) : about.capabilities.includes('orgChart') ? (
+        <Forest orgs={shown} isNamed={me.orgs.length > 1} open={org} unit={unit} tab={tab} person={textOf(namedPerson)} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} />
+      ) : (
+        <OldNode />
+      )}
     </section>
   )
 }

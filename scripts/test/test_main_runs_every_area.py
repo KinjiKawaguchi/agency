@@ -37,6 +37,10 @@ def triggers(document: dict) -> dict:
 # The areas that judge only the lines a pull request changes: a push to main has none, so main would run them to judge nothing.
 PULL_REQUEST_ONLY = {'mutation-python.yml', 'mutation-client-protocol.yml'}
 
+# The workflows a pull request calls that main runs after a push of its own: desktop-windows.yml calls the installer check (and the desktop's checks on Windows, which main.yml
+# calls for Linux), and opens an issue for the desktop when one fails.
+RUN_BY_ANOTHER_WORKFLOW_ON_MAIN = {'desktop-windows-installer.yml'}
+
 
 def not_called(entry: dict, other: dict) -> set[str]:
     """What `entry` calls that `other` does not."""
@@ -74,10 +78,18 @@ class TheChecks(unittest.TestCase):
 
 class MainRunsWhatPullRequestsRun(unittest.TestCase):
     def test_every_workflow_that_pr_yml_calls_is_called_by_main_yml(self) -> None:
-        self.assertEqual(not_called(load('pr.yml'), load('main.yml')) - PULL_REQUEST_ONLY, set(), 'an area of pull requests that the run of main does not call: a break there is red on main and nobody is told')
+        self.assertEqual(not_called(load('pr.yml'), load('main.yml')) - PULL_REQUEST_ONLY - RUN_BY_ANOTHER_WORKFLOW_ON_MAIN, set(), 'an area of pull requests that the run of main does not call: a break there is red on main and nobody is told')
 
     def test_the_areas_main_leaves_out_are_ones_pr_yml_calls(self) -> None:
         self.assertLessEqual(PULL_REQUEST_ONLY, called(load('pr.yml')))
+
+    def test_a_workflow_main_leaves_to_another_workflow_is_called_by_that_one_and_by_pr_yml(self) -> None:
+        for name in RUN_BY_ANOTHER_WORKFLOW_ON_MAIN:
+            with self.subTest(name):
+                self.assertIn(name, called(load('pr.yml')))
+                self.assertIn(name, called(load('desktop-windows.yml')))
+                self.assertNotIn(name, called(load('main.yml')))
+                self.assertIn('push', triggers(load('desktop-windows.yml')))
 
     def test_main_yml_calls_each_area_and_only_the_areas_a_merge_train_may_have_passed_have_a_condition(self) -> None:
         jobs = load('main.yml')['jobs']

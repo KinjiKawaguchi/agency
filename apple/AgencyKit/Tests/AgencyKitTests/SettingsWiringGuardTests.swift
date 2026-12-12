@@ -23,7 +23,7 @@ struct SettingsWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "SettingsRowView(row: row, value: values.text(of: row), isSelected: row == selected) { open(row) }", "a row says its value from the model and is marked when it is the open one"),
         ("Shared/Native/SettingsEntry.swift", "open: $open) { row in detail(row) }", "the settings entry is the screen of rows, with no sheet to close"),
         ("Shared/Native/SettingsEntry.swift", "SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading)", "the speed row says the median of the last day, from what the node answered for it"),
-        ("Shared/Native/SettingsEntry.swift", "SettingsGroups.offering(speed: nodeSpeed, people: orgPeople, history: orgHistory, plugins: pluginsSettings)", "the speed, members, history and plugins rows are the owner's: left out when the node refuses them, and when there is none (the rule is the model's)"),
+        ("Shared/Native/SettingsEntry.swift", "SettingsGroups.offering(speed: nodeSpeed, people: orgPeople, history: orgHistory, plugins: pluginsSettings, recoveryKeys: recoveryKeys)", "the speed, members, history, plugins and recovery key rows are the owner's: left out when the node refuses them, and when there is none (the rule is the model's)"),
         ("Shared/Native/SettingsEntry.swift", ".task { await orgPeople?.refresh() }", "the node is asked for the people of the orgs whose root it holds once the settings open"),
         ("Shared/Native/SettingsEntry.swift", "people: SettingsPeople(orgPeople)", "the members row says the counts from what the node answered"),
         ("Shared/Native/SettingsEntry.swift", "case .members: MembersSettingsPage(store: orgPeople, onOpenOrganization: onOpenOrganization)", "the members row is the people's own screen"),
@@ -53,6 +53,11 @@ struct SettingsWiringGuardTests {
         ("Shared/Native/SettingsEntry.swift", ".task { await subscriptions.refresh() }", "the node is asked for its subscriptions once the settings open"),
         ("Shared/Shell/ShellScreen.swift", "subscriptions: session.nodeSubscriptions,", "the settings are given the session's store of the home node's subscriptions, which reads the home node"),
         ("Shared/Native/NativeSession.swift", "nodeSubscriptions = NodeSubscriptionsStore(source: client)", "the subscriptions of the settings are read from the home node's own client"),
+        ("Shared/Native/SettingsEntry.swift", ".task { await recoveryKeys?.refresh() }", "the node is asked which orgs' root keys it holds, and whether each has a recovery key, once the settings open"),
+        ("Shared/Native/SettingsEntry.swift", "recoveryKey: SettingsRecoveryKey(recoveryKeys)", "the recovery key row says the worst of the orgs' keys from what the node answered"),
+        ("Shared/Native/SettingsEntry.swift", "case .recoveryKey: RecoveryKeySettingsPage(store: recoveryKeys)", "the recovery key row is the keys' own screen"),
+        ("Shared/Shell/ShellScreen.swift", "recoveryKeys: session.recoveryKeys,", "the settings are given the session's store of the orgs' recovery keys, which reads the home node"),
+        ("Shared/Native/NativeSession.swift", "recoveryKeys = OrgRecoveryKeysStore(source: client)", "the recovery keys of the settings are read from the home node's own client"),
         ("App/Native/HomeShell.swift", "Ja.Device.label(isPad: UIDevice.current.userInterfaceIdiom == .pad)", "an iPad is listed as an iPad"),
     ]
 

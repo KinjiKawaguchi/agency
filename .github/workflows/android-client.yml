@@ -36,15 +36,15 @@ jobs:
       # as `/home/runner/.gradle/caches`, and this job fetched everything from the network), which only compose-inbox saves: the dependencies of this job are in it (a build of the client with that entry restored
       # downloads nothing), and an entry of its own was 302 MB of the same files in the repository's 10 GB (agency#3471). The cache that setup-java keeps (`cache: gradle`)
       # is saved by each pull request's merge ref and filled the repository's 10 GB (agency#2400).
+      - id: gradle-key
+        uses: ./.github/actions/android-gradle-key
       - name: Cache the Gradle dependencies
         uses: ./.github/actions/cache-on-main
         with:
           save: 'false'
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-inbox.yml') }}
-          restore-keys: |
-            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle.kts') }}-
-            android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
+          key: ${{ steps.gradle-key.outputs.key }}
+          restore-keys: ${{ steps.gradle-key.outputs.restore-keys }}
       # The wrapper (149 MB) is one cache of its own, shared by every Gradle job: it is the same file in each of them, and inside the cache of each job it was a copy of it
       # in the repository's 10 GB. The key names the properties file of the job's project, and the files of the projects are the same.
       - name: Cache the Gradle wrapper

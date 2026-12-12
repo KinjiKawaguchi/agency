@@ -1,5 +1,6 @@
 package agency.android.app.enrollment
 
+import agency.android.client.node.ID_FORM
 import agency.android.client.node.NodeAddress
 import agency.android.client.pairing.PairingIdentity
 import java.security.MessageDigest
@@ -7,7 +8,7 @@ import java.security.MessageDigest
 internal data class KeyScope(val origin: String, val account: String) {
     init {
         require(origin == NodeAddress.parse(origin).origin)
-        require(account.matches(Regex("[a-z0-9][a-z0-9-]{0,39}")))
+        require(account.matches(ID_FORM))
     }
     val alias: String get() = "agency.device." + MessageDigest.getInstance("SHA-256")
         .digest("$origin\n$account".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }

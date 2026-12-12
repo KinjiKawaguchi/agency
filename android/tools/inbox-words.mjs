@@ -54,6 +54,8 @@ for (const match of appWords.matchAll(/<(string|item)\b[^>]*>([\s\S]*?)<\/\1>/g)
   checkEnglishWorkWords(match[2], 'app English resources')
 }
 
+// The codes of the protocol's list (docs/protocol.md, "Reason codes"), in its order, and `unknown` for a code a newer node writes.
+const reasonCodes = ['couldNotReach', 'refused', 'notServed', 'badAnswer', 'notAsked', 'unknown']
 const lookup = (root, path) => path.split('.').reduce((object, key) => object[key], root)
 for (const locale of ['en', 'ja']) {
   const { inbox: webInbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
@@ -88,6 +90,10 @@ for (const locale of ['en', 'ja']) {
     ['detail.blocked.one', inbox.detail.blocked(1)], ['detail.blocked.many', inbox.detail.blocked('{count}')],
     ['replica.staleCopy', app.replica.staleCopy('{when}', '{reason}')],
     ['replica.neverRead', app.replica.neverRead('{reason}')],
+    // When the node gave a code the app knows, the cause is the code's own sentence (`app.reasonCodes`) and none of the node's text is drawn.
+    ['replica.staleCopyFor', app.replica.staleCopyFor('{when}', '{cause}')],
+    ['replica.neverReadFor', app.replica.neverReadFor('{cause}')],
+    ...reasonCodes.map(code => [`reasonCode.${code}`, app.reasonCodes[code]]),
   ]
   assert(entries.every(([, value]) => typeof value === 'string'))
   if (locale === 'en') for (const [key, value] of entries) checkEnglishWorkWords(value, key)

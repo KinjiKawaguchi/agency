@@ -1,5 +1,5 @@
-//! The origins a node keeps as its own: the ones it was configured with at each start and the last twenty, and
-//! a file of them that cannot be read.
+//! The origins a node keeps as its own: every one it was configured with at each start, however many, and a file of
+//! them that cannot be read.
 mod node_fixture;
 
 use agency_adapters::files::DataDir;
@@ -14,7 +14,7 @@ use std::sync::Arc;
 use tempfile::TempDir;
 
 #[tokio::test]
-async fn a_node_keeps_the_origins_it_was_configured_with_at_each_start_and_the_last_twenty() {
+async fn a_node_keeps_every_origin_it_was_configured_with_at_each_start() {
     use agency_core::ports::ConfigStore as _;
     let dir = TempDir::new().unwrap();
     let data = DataDir::new(dir.path().join("node"));
@@ -72,13 +72,12 @@ async fn a_node_keeps_the_origins_it_was_configured_with_at_each_start_and_the_l
         open(&format!("https://node-{n}.example.com"));
     }
     let kept = open("https://last.example.com").own_origins();
-    assert_eq!(kept.len(), 20, "{kept:?}");
-    assert_eq!(kept[19], "https://last.example.com");
+    assert_eq!(kept.len(), 28, "{kept:?}");
     assert_eq!(
-        kept[0], "https://node-6.example.com",
-        "the oldest are forgotten first"
+        kept[0], "https://one.example.com",
+        "the first is never forgotten"
     );
-    assert!(!kept.contains(&"https://one.example.com".to_owned()));
+    assert_eq!(kept[27], "https://last.example.com");
 }
 
 /// A journal that keeps what it is told, to read back.

@@ -8,11 +8,13 @@ enum class SignatureCheck { VALID, INVALID, NOT_CHECKED }
 
 /**
  * One version of the org as the history shows it. A version the node does not keep ([isKept] false) has no time, no signature, no key, no fork flag and no changes: a gap is listed,
- * never silent. [signedBy] is the node's own name for the key (a fingerprint), given only for a valid signature; [follows] is `null` when the node does not say.
+ * never silent. [signedBy] is the node's own line naming the key that signed it (the root's or the recovery key by fingerprint, a unit's key with the person and the unit, an agent's key with the agent and
+ * its unit), given only for a valid signature; [unit] and [agent] are the unit whose key signed it and the agent that holds that key, as the node gave them and only beside a valid signature, and are
+ * `null` for a version the root's or the recovery key signed. [follows] is `null` when the node does not say.
  */
 data class HistoryEntry(
     val version: Long, val isKept: Boolean, val at: Instant?, val signature: SignatureCheck?, val signedBy: String?, val follows: Boolean?,
-    val comparedWith: Long?, val changes: List<String>,
+    val comparedWith: Long?, val changes: List<String>, val unit: String? = null, val agent: String? = null,
 )
 
 /** One page of an org's history, oldest first, and whether the node left later versions out. */

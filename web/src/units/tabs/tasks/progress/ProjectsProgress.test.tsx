@@ -78,7 +78,7 @@ describe('the progress of each project on the tasks tab', () => {
 
   it('says a project that has not moved for the stall hours in amber, with a ring that picks the stalled projects', async () => {
     const user = userEvent.setup()
-    const late = { org: 'acme', generatedAt: NOW.toISOString(), windowHours: [1, 3, 5, 12, 24], projects: [{ team: 'app', project: 'app#10', counts: [0, 0, 1, 0, 0], lastAt: '2026-11-24T08:00:00Z' }], unavailable: [] }
+    const late = { org: 'acme', generatedAt: NOW.toISOString(), windowHours: [1, 3, 5, 12, 24], projects: [{ team: 'app', project: 'app#10', counts: [0, 0, 1, 0, 0], lastAt: '2026-11-24T08:00:00Z', doneIn24Hours: 0 }], unavailable: [] }
     await showProjects({ projectProgress: true }, () => json(late))
     const region = await bars()
     expect(within(region).getByText('4h ago')).toHaveClass('pp-late')

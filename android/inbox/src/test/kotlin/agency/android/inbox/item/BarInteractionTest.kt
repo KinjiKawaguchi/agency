@@ -55,7 +55,7 @@ class BarInteractionTest {
         compose.runOnIdle { assertEquals("go", responses.last().choice); assertEquals(2, responses.size) }
         scroll.performScrollToIndex(0)
         compose.onNodeWithTag("decide-bar").assertDoesNotExist()
-        compose.onNodeWithTag("option:go").assertIsSelected()
+        compose.onNodeWithTag("option:go").assertIsOn()
     }
 
     @Test fun questionsReplyFromTheBarWithoutACommentActionAndHonorHostReadiness() {
@@ -76,6 +76,22 @@ class BarInteractionTest {
         compose.runOnIdle { assertNull(response); canSend = true }
         compose.onNodeWithTag("bar-primary").performClick()
         compose.runOnIdle { val reply = checkNotNull(response); assertEquals("A written reply", reply.text); assertNull(reply.choice) }
+    }
+
+    @Test fun aChoiceTakenBackInTheSheetLeavesTheBarOpeningTheBoxAgain() {
+        val item = fixtureItem(40)
+        var draft by mutableStateOf(ItemDraft(item.key))
+        compose.setContent { InboxTheme {
+            InboxItemScreen(item, draft, true, { draft = it }, {}, {}, {}, {})
+        } }
+        compose.onNodeWithTag("item-scroll").performScrollToNode(hasTestTag("first-explanation"))
+        compose.onNodeWithTag("bar-primary").assertTextContains("Decide or comment").performClick()
+        compose.onNodeWithTag("option:go").performClick().assertIsOn()
+        compose.onNodeWithTag("option:go").performClick().assertIsOff()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithTag("bar-primary").assertTextContains("Decide or comment")
+        compose.onNodeWithTag("bar-comment").assertDoesNotExist()
+        compose.runOnIdle { assertNull(draft.choice) }
     }
 
     @Test fun unknownKindsOtherReadersAndTheTeamsTurnHaveNoBar() {
@@ -110,7 +126,7 @@ class BarInteractionTest {
         compose.onNodeWithTag("option:go").performClick()
         compose.runOnIdle { layout = InboxLayout.THREE_COLUMNS }
         compose.onNodeWithTag("decide-sheet").assertDoesNotExist()
-        compose.onNodeWithTag("option:go").assertIsSelected()
+        compose.onNodeWithTag("option:go").assertIsOn()
         compose.onNodeWithTag("decide-bar").assertDoesNotExist()
     }
 }

@@ -56,6 +56,11 @@ pub enum Check {
     SilentAttemptMakesNoSignature,
     ReopenedKeySigns,
     KeyLossIsReported,
+    StoreOpensNothingForAMissingName,
+    StoreMakesAKeyThatQualifies,
+    StoreReopensTheSameKey,
+    StoreNeverReplacesAKey,
+    StoreDeletesTheKey,
 }
 
 /// What a check found.
@@ -97,6 +102,17 @@ impl Record {
         self.checks
             .iter()
             .all(|finding| finding.verdict == Verdict::Passed)
+    }
+
+    /// The record with the checks of another part of the run after its own: a record that holds a check that did not
+    /// pass qualifies nothing.
+    pub fn with_checks(&self, more: Vec<Finding>) -> Self {
+        let mut checks = self.checks.clone();
+        checks.extend(more);
+        Self {
+            checks,
+            ..self.clone()
+        }
     }
 
     /// The record as JSON with a final newline.

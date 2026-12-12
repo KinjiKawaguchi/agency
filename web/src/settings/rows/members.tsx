@@ -30,7 +30,7 @@ function Value() {
   return <>{t.settingsScreen.values.people(counts.reduce((sum, count) => sum + count, 0))}</>
 }
 
-/** The org's people, for its owner: the org the address names is shown alone until an org is chosen; otherwise the orgs chosen for every screen, or all. */
+/** The org's people, for its owner: the org the address names is shown alone until an org is chosen; otherwise the orgs chosen on this row's screen, or all. */
 function Detail({ context }: { context: SettingsContext }) {
   const access = useMembersAccess()
   const readAgain = useReadAgain(['me', 'about', 'members'])

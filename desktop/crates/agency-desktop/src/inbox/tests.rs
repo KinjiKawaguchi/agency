@@ -65,7 +65,9 @@ impl ReadTransport for Node {
                     }
                     ReadRoute::Me => fixture("me.json"),
                     ReadRoute::TeamView { .. } => body.clone(),
-                    ReadRoute::Conversations | ReadRoute::Conversation { .. } => {
+                    ReadRoute::Conversations
+                    | ReadRoute::Conversation { .. }
+                    | ReadRoute::Devices => {
                         return Err(Error::Transport);
                     }
                 };
@@ -110,7 +112,7 @@ impl ReadTransport for Node {
                 }
                 team
             }
-            ReadRoute::Conversations | ReadRoute::Conversation { .. } => {
+            ReadRoute::Conversations | ReadRoute::Conversation { .. } | ReadRoute::Devices => {
                 return Err(Error::Transport);
             }
         };

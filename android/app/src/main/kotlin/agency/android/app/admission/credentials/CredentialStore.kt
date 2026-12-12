@@ -1,5 +1,6 @@
 package agency.android.app.admission.credentials
 
+import agency.android.client.node.ID_FORM
 import agency.android.client.node.NodeAddress
 import android.content.Context
 import android.system.Os
@@ -24,7 +25,7 @@ internal class CredentialUnavailable : Exception("The app cannot use its kept si
 internal class KeptCredential(val address: NodeAddress, val account: String, val token: String) {
     init {
         require(address.origin.startsWith("https://"))
-        require(account.matches(Regex("[a-z0-9][a-z0-9-]{0,39}")))
+        require(account.matches(ID_FORM))
         require(token.length in 1..16384 && token.all { it in '!'..'~' })
     }
     override fun toString() = "KeptCredential(redacted)"

@@ -1,8 +1,12 @@
 //! Runs the qualification of the platform key provider on this machine and writes the public record.
-//! Usage: `qualify [record.json]`. The exit status is 0 only when every check passed.
+//! Usage: `qualify [record.json]`. The run makes a key of its own and checks it step by step, with the person at the
+//! keyboard, then checks the app's key store under a name of its own. The exit status is 0 only when every check
+//! passed.
 #[cfg(windows)]
 fn main() {
-    use desktop_cng::{Operator, Qualifying};
+    use agency_proto::Id;
+    use desktop_cng::{CngStore, Operator, Qualifying};
+    use desktop_decide::KeyScope;
     use std::io::{BufRead, Write};
 
     struct Terminal;
@@ -34,6 +38,13 @@ fn main() {
     };
     println!("Each signature asks for your presence; answer what you see.");
     let record = desktop_decide::run_qualification(&mut key);
+    // The key store's checks: the same provider, the app's own steps, one name that no account has, and no prompt.
+    println!("Now the key store is checked; no prompt is expected.");
+    let scope = KeyScope::new(
+        "qualification.invalid",
+        Id::parse("qualification").expect("the name of the qualification account is an id"),
+    );
+    let record = record.with_checks(desktop_decide::run_store_checks(&mut CngStore, &scope));
     if let Err(failure) = desktop_decide::write_record(std::path::Path::new(&path), &record) {
         eprintln!("could not write {path}: {failure}");
         std::process::exit(2);

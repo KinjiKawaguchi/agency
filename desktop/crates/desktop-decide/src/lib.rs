@@ -10,24 +10,41 @@
 
 mod complete;
 mod deciding;
+mod forget;
 mod keys;
+mod lifetime;
 mod message;
+mod pairing;
 mod prepare;
 mod provider;
 mod qualification;
 mod qualify;
 mod request;
+mod store_checks;
 
 pub use complete::{NoDocument, complete, low_s};
 pub use deciding::{Deciding, Notice, SendFailure, Stage};
-pub use keys::{KeyBook, KeyRecord, KeyScope};
+pub use forget::{Forgetting, Kept, RecordStillKept, forget_pending_key, forget_retired_key};
+pub use keys::{
+    AlreadyKept, KeyBook, KeyRecord, KeyScope, NotABook, NotAnAccountId, NotTheKeyKept, StoredKey,
+    StoredPair, is_device_reference,
+};
+pub use lifetime::{
+    BookFailure, BookStore, DeviceKey, HeldKey, KeyStore, NotForThisSignIn, NotReplaced,
+    ProviderFacts, StoreFailure, Unavailable, make_device_key, open_device_key, replace_device_key,
+};
 pub use message::{
     MessageTarget, PreparedMessage, complete_message, message_body, prepare_message,
 };
+pub use pairing::{
+    Approval, ApprovalOrg, AskedFor, DeviceNode, ListedOrg, Listing, NodeFailure, NotPaired,
+    Pairing, PairingStage, device_request,
+};
 pub use prepare::{NotPrepared, Prepared, prepare};
-pub use provider::{Outcome, Provider, SignRequest};
+pub use provider::{Outcome, Provider, RawKey, SignRequest};
 pub use qualification::{
     Check, Finding, KeyUnderTest, Record, Verdict, Versions, run as run_qualification, write_record,
 };
 pub use qualify::{KeyPolicy, ProviderKind, Qualified, Refusal, approved_custody, qualify};
 pub use request::{Confirmation, Decidable, Draft, ExplanationKey, SendKind, Signer};
+pub use store_checks::run as run_store_checks;

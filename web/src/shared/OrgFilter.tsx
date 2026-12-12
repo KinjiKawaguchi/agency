@@ -9,7 +9,7 @@ export interface OrgOption {
 interface OrgFilterProps {
   /** The orgs the screen can show; with one there is nothing to choose, and nothing is drawn. */
   orgs: readonly OrgOption[]
-  /** The orgs chosen for every screen (`useOrgChoice`): none is every org. */
+  /** The orgs chosen on this screen (`useOrgChoice`): none is every org. */
   chosen: readonly string[]
   /** What the chips are called, for a screen reader. */
   label: string

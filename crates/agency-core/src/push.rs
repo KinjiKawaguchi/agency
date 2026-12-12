@@ -258,15 +258,13 @@ async fn waiting_in(
             view,
             viewer,
             answers_for,
+            is_not_found,
             ..
         } = replica;
         let Some(view) = view else {
             return Ok(vec![]);
         };
-        let reader = Reader::Remote {
-            viewer: viewer.as_deref(),
-            answers_for: &answers_for,
-        };
+        let reader = Reader::remote(viewer.as_deref(), &answers_for, is_not_found);
         let mine = mine(&view, &reader);
         (view, mine)
     };
