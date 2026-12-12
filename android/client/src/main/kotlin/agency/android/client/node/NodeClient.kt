@@ -1,6 +1,9 @@
 package agency.android.client.node
 
 import agency.android.client.inbox.*
+import agency.android.client.metrics.METRICS_PERIODS
+import agency.android.client.metrics.MetricsRead
+import agency.android.client.metrics.readMetrics
 import agency.android.client.notices.*
 import agency.android.client.organization.OrganizationClient
 import agency.android.client.organization.plugins.*
@@ -71,6 +74,26 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
         val response = transport.exchange("/api/plugins", headers, null)
         return if (response.status == 403 || response.status == 404) deniedPlugins() else PluginListRead.Ready(readPluginEntries(accepted(response)))
     }
+
+    /**
+     * The node's own measurements over the last `days` days (one of [METRICS_PERIODS]), the owner's alone. A guest is not asked, and a node that answers 403 (the viewer is not the owner) has none
+     * to give: that is remembered for this client, so that it is not asked again, and a refusal of the owner's route is never taken for the end of the sign-in. A node that answers 404 does not
+     * measure: that is an answer, and it is asked again for another period.
+     */
+    fun metrics(days: Int): MetricsRead {
+        require(days in METRICS_PERIODS)
+        if (metricsDenied.get()) return MetricsRead.Denied
+        if (me().isGuest) return deniedMetrics()
+        val response = transport.exchange("/api/metrics?days=$days", headers, null)
+        return when (response.status) {
+            403 -> deniedMetrics()
+            404 -> MetricsRead.Unmeasured
+            else -> MetricsRead.Ready(readMetrics(accepted(response)))
+        }
+    }
+
+    private val metricsDenied = java.util.concurrent.atomic.AtomicBoolean(false)
+    private fun deniedMetrics(): MetricsRead { metricsDenied.set(true); return MetricsRead.Denied }
 
     private val pluginsDenied = java.util.concurrent.atomic.AtomicBoolean(false)
     private fun deniedPlugins(): PluginListRead { pluginsDenied.set(true); return PluginListRead.Denied }
