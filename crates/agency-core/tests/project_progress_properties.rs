@@ -3,7 +3,8 @@
 //!
 //! Proved, for any list of up to 40 events of one team, 3 projects, times from 10 minutes ahead to 30 hours ago, each
 //! written with or without fractional seconds:
-//! - The order of the events does not change the answer, even when two events name one moment in two texts.
+//! - The order of the events does not change the answer, in the reversed order and in any shuffled one, even when two
+//!   events name one moment in two texts.
 //! - An event that is not progress (an added item, an opened pull request, a message, a move back or to the same
 //!   status, a merged revert, an event of no project, one 24 hours old or older) changes no count and no last move.
 //! - A merged pull request of a project adds exactly 1 to that project's window for its age, and nothing elsewhere.
@@ -15,7 +16,10 @@
 //!   twice, it adds 1. A project that is not listed (no item) has no count; one that is, counts every such task the events name for it.
 //! - The same tasks by window (`doneCounts`): every project listed has one count for each window and they add up to its
 //!   `doneIn24Hours`; a task moved to done adds exactly 1 to the window of that move's age and to no other window or
-//!   project; a task counts in the window of its last move to done, and one moved on from done again in none.
+//!   project; a task counts in the window of its last move to done, and one moved on from done again in none. For a task
+//!   with any number of moves between any statuses, at distinct moments from 10 minutes ahead to 30 hours ago, it
+//!   adds exactly 1, in the window of its latest move in the 24 hours, when that move is to done, and nothing when it is
+//!   not or when no move is in the 24 hours.
 //!
 //! Assumed: the feed gives each event a unique id (pages are joined by it in `project_progress`). An event's time is
 //! RFC 3339 by its type.
@@ -235,6 +239,13 @@ proptest! {
     }
 
     #[test]
+    fn the_order_of_the_events_does_not_change_the_answer_in_any_shuffle(
+        (events, shuffled) in events().prop_flat_map(|events| (Just(events.clone()), Just(events).prop_shuffle()))
+    ) {
+        prop_assert_eq!(tally(&team(), &events, now()), tally(&team(), &shuffled, now()));
+    }
+
+    #[test]
     fn an_event_that_is_not_progress_changes_nothing(events in events(), (age, happened) in not_progress()) {
         let more = with(&events, event("extra".into(), age, happened));
         prop_assert_eq!(by_project(&tally(&team(), &events, now())), by_project(&tally(&team(), &more, now())));
@@ -329,6 +340,33 @@ proptest! {
             let mut expected = before.get(name).cloned().unwrap_or_else(|| vec![0; 5]);
             if name == project {
                 expected[window] += 1;
+            }
+            prop_assert_eq!(after.get(name).cloned().unwrap_or_else(|| vec![0; 5]), expected, "{}", name);
+        }
+    }
+
+    #[test]
+    fn a_task_counts_in_the_window_of_its_latest_move_in_the_24_hours_when_that_move_is_to_done(
+        events in events(),
+        project in 0..PROJECTS.len(),
+        ages in proptest::collection::btree_set(-600i64..30 * 3600, 0..7),
+        statuses in proptest::collection::vec((a_status(), a_status()), 7),
+    ) {
+        let project = PROJECTS[project];
+        let events = with(&events, event("listed".into(), 0, merged(Some(project), None)));
+        let before = done_counts_of(&tally(&team(), &events, now()));
+        let moves: Vec<(i64, WorkStatus, WorkStatus)> = ages.iter().copied().zip(statuses).map(|(age, (from, to))| (age, from, to)).collect();
+        let mut after_events = events.clone();
+        for (index, (age, from, to)) in moves.iter().enumerate() {
+            after_events.push(event(format!("task-{index}"), *age, moved("app#99".into(), *from, *to, Some(project))));
+        }
+        let after = done_counts_of(&tally(&team(), &after_events, now()));
+        // The latest move in the 24 hours that is a move at all (a move to the status the task has is none).
+        let latest = moves.iter().filter(|(age, from, to)| from != to && window_of(*age).is_some()).min_by_key(|(age, _, _)| *age);
+        for name in PROJECTS {
+            let mut expected = before.get(name).cloned().unwrap_or_else(|| vec![0; 5]);
+            if let (Some((age, _, WorkStatus::Done)), true) = (latest, name == project) {
+                expected[window_of(*age).unwrap()] += 1;
             }
             prop_assert_eq!(after.get(name).cloned().unwrap_or_else(|| vec![0; 5]), expected, "{}", name);
         }

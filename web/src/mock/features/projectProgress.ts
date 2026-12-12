@@ -8,7 +8,7 @@ import { failure, json, type MockFeature } from './feature.ts'
 export interface ProjectProgressOptions {
   /** A node that counts each project's progress (it lists `projectProgress`); otherwise the route answers 404. */
   projectProgress?: boolean
-  /** A node that also counts each project's done tasks by window: the answer then has `doneCounts`; otherwise it has none, as the answer of an earlier release. The node's capability for it is not listed yet. */
+  /** A node that also counts each project's done tasks by window (it lists `projectDoneWindows`, which `listedFeature` says): the answer then has `doneCounts`; otherwise it has none, as the answer of an earlier release. */
   projectDoneWindows?: boolean
   /** Makes the progress call fail with this status. */
   projectProgressFailsWith?: number
@@ -46,6 +46,6 @@ export const projectProgressFeature: MockFeature<ProjectProgressOptions, Project
     }
   },
   isOwnerRoute: (pathname) => PATH.test(pathname),
-  fromQuery: (query) => (query?.get('projectProgress') === '1' ? { projectProgress: true, ...(query.get('projectDoneWindows') === '1' ? { projectDoneWindows: true } : {}) } : {}),
-  toQuery: ({ projectProgress, projectDoneWindows }) => [...(projectProgress === true ? [['projectProgress', '1']] : []), ...(projectDoneWindows === true ? [['projectDoneWindows', '1']] : [])] as [string, string][],
+  fromQuery: (query) => (query?.get('projectProgress') === '1' ? { projectProgress: true } : {}),
+  toQuery: ({ projectProgress }) => (projectProgress === true ? [['projectProgress', '1']] : []),
 }
