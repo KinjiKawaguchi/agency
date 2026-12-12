@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.2.0](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.1.0...desktop-v0.2.0) (2026-12-12)
+
+
+### Features
+
+* **clients:** a chosen option can be cleared before deciding ([#4102](https://github.com/KinjiKawaguchi/agency/issues/4102)) ([5bc9bfa](https://github.com/KinjiKawaguchi/agency/commit/5bc9bfa5f68b5115940c95099c9681b4b3c452b3))
+* **desktop:** a raw key is no Provider; qualify checks the store ([#3976](https://github.com/KinjiKawaguchi/agency/issues/3976)) ([bbb3d5d](https://github.com/KinjiKawaguchi/agency/commit/bbb3d5de6572c06a2fa701664d496305dfb9ed25))
+* **desktop:** a talk message is signed by the device key of its own sign-in ([#4010](https://github.com/KinjiKawaguchi/agency/issues/4010)) ([4886765](https://github.com/KinjiKawaguchi/agency/commit/488676581bbc7a2371ef469ff2f1f3660ea44e46))
+* **desktop:** forget a pending key only on the node's evidence ([#4139](https://github.com/KinjiKawaguchi/agency/issues/4139)) ([e5f79a2](https://github.com/KinjiKawaguchi/agency/commit/e5f79a26d8b442779bd1b1193347b660a4ad70ab))
+* **desktop:** keep the key book in a compare-and-swap file store ([#4146](https://github.com/KinjiKawaguchi/agency/issues/4146)) ([a6454ff](https://github.com/KinjiKawaguchi/agency/commit/a6454ff4a81667294ea61e1ad26931819ce26e42))
+* **desktop:** open the kept device key first and never replace it ([#3967](https://github.com/KinjiKawaguchi/agency/issues/3967)) ([6827915](https://github.com/KinjiKawaguchi/agency/commit/682791560b02970b57b8daed3b73f7720dfce15d))
+* **desktop:** pairing is added only when the node lists the key ([#3985](https://github.com/KinjiKawaguchi/agency/issues/3985)) ([302c26e](https://github.com/KinjiKawaguchi/agency/commit/302c26e4b1927c796fd7d908f472c6f6df03b8dc))
+* **desktop:** read the account's devices and post a request to add one ([#3983](https://github.com/KinjiKawaguchi/agency/issues/3983)) ([2e6b367](https://github.com/KinjiKawaguchi/agency/commit/2e6b3673bce137cc6ef7371164b7c17fada7061a))
+* **desktop:** replace a key the node removed, forget the old one ([#4143](https://github.com/KinjiKawaguchi/agency/issues/4143)) ([0cb6956](https://github.com/KinjiKawaguchi/agency/commit/0cb6956900f362963f03c3e5d5d72bb8c5b9593e))
+* **desktop:** the frame shows the page that adds the app ([#4132](https://github.com/KinjiKawaguchi/agency/issues/4132)) ([588c7fe](https://github.com/KinjiKawaguchi/agency/commit/588c7fe9778417d5f6340741f51e52014b4e41e4))
+* **desktop:** the home node over the Client API for pairing ([#3997](https://github.com/KinjiKawaguchi/agency/issues/3997)) ([8253fee](https://github.com/KinjiKawaguchi/agency/commit/8253fee03c23e11871a0a60b17237e8fea15f064))
+* **desktop:** the key moves into the signing state once added ([#4140](https://github.com/KinjiKawaguchi/agency/issues/4140)) ([feffe6e](https://github.com/KinjiKawaguchi/agency/commit/feffe6e91c76b8fae6672e462513f511e5291454))
+* **desktop:** the notices that offer the page to add this app ([#4125](https://github.com/KinjiKawaguchi/agency/issues/4125)) ([8b6c31c](https://github.com/KinjiKawaguchi/agency/commit/8b6c31c1f3ba67e6aa8ba46217f9f15805a0de89))
+* **desktop:** the page makes the new key through its backend ([#4189](https://github.com/KinjiKawaguchi/agency/issues/4189)) ([dcbdd64](https://github.com/KinjiKawaguchi/agency/commit/dcbdd645f5eb3e47abf1949290b431880cc0e069))
+* **desktop:** the page offers a new key after the node removed the old ([#4145](https://github.com/KinjiKawaguchi/agency/issues/4145)) ([998556e](https://github.com/KinjiKawaguchi/agency/commit/998556ea06de68a36e4734bd4d068a09f2927f1d))
+* **desktop:** the page says how the request gets approved ([#4133](https://github.com/KinjiKawaguchi/agency/issues/4133)) ([1490d7f](https://github.com/KinjiKawaguchi/agency/commit/1490d7fd43b7bdd31fc9b99d33db8841d6ab891e))
+* **desktop:** the page where this app asks to be added ([#4119](https://github.com/KinjiKawaguchi/agency/issues/4119)) ([f5d7368](https://github.com/KinjiKawaguchi/agency/commit/f5d73687137d2355e8d4bd680e3cee196e05c7f9))
+* **desktop:** the pairing node takes its pair from the token it was kept for ([#4004](https://github.com/KinjiKawaguchi/agency/issues/4004)) ([c0f00b0](https://github.com/KinjiKawaguchi/agency/commit/c0f00b0c82dd25a662b6e25d038686b07cb1cf1b))
+* **desktop:** the state of the add-this-app screen and its first name ([#4106](https://github.com/KinjiKawaguchi/agency/issues/4106)) ([4781e34](https://github.com/KinjiKawaguchi/agency/commit/4781e34910fb132ed35f7d9899a726165a708dfd))
+* **desktop:** the Windows key store, and one maker of the fact ([#3974](https://github.com/KinjiKawaguchi/agency/issues/3974)) ([2bb69d2](https://github.com/KinjiKawaguchi/agency/commit/2bb69d294c09b23b29d2c6ca0b64949fd81a1a44))
+* **desktop:** the words of how this app gets approved ([#4122](https://github.com/KinjiKawaguchi/agency/issues/4122)) ([f886e7d](https://github.com/KinjiKawaguchi/agency/commit/f886e7d9e07389591d1af5f74cd949a04a96f395))
+* **desktop:** the words of the screen where this app asks to be added ([#4087](https://github.com/KinjiKawaguchi/agency/issues/4087)) ([aa94b1d](https://github.com/KinjiKawaguchi/agency/commit/aa94b1d677dfdc4da18458022df29d1f4ae8695b))
+* **desktop:** where to approve, read from the node's list ([#4120](https://github.com/KinjiKawaguchi/agency/issues/4120)) ([f161617](https://github.com/KinjiKawaguchi/agency/commit/f161617cf19ad8e1a70178d626d6dee9ee46d0f5))
+* **talk:** a sent message stays on screen from the moment it is sent ([#4138](https://github.com/KinjiKawaguchi/agency/issues/4138)) ([2219c6a](https://github.com/KinjiKawaguchi/agency/commit/2219c6a0e98808b7da5c9566272fe7581cb39243))
+
+
+### Bug fixes
+
+* **desktop:** read the adapter's source with either line ending ([#3978](https://github.com/KinjiKawaguchi/agency/issues/3978)) ([df45d9b](https://github.com/KinjiKawaguchi/agency/commit/df45d9b07228324d080b701d1cc8c4ce04bfb41a))
+* **desktop:** the installer check's stand-in app refuses the signer flag ([#3990](https://github.com/KinjiKawaguchi/agency/issues/3990)) ([0e3cb5b](https://github.com/KinjiKawaguchi/agency/commit/0e3cb5bb8b7664187c42ff44d326a00a6c9af138))
+
+
+### Refactoring
+
+* **desktop:** remove the disposable inbox prototype ([#4095](https://github.com/KinjiKawaguchi/agency/issues/4095)) ([56aa993](https://github.com/KinjiKawaguchi/agency/commit/56aa9932e767320a7f6914713b08177929574d24))
+* **desktop:** the signer's pair comes from the sending client ([#4103](https://github.com/KinjiKawaguchi/agency/issues/4103)) ([271bd95](https://github.com/KinjiKawaguchi/agency/commit/271bd951dfee53cf133107ee7f7261379cb80c07))
+
 ## 0.1.0 (2026-12-09)
 
 
