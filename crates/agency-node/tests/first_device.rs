@@ -4,7 +4,7 @@
 //! is elsewhere, nor an approval for an org where the account has a device already.
 mod common;
 
-use agency_core::devices::{approve_first_device, request_device};
+use agency_core::devices::{add_requested_device, approve_first_device, pending_requests, request_device, Added};
 use agency_core::{orgs, pending_root, ErrorKind};
 use agency_proto::client::{DeviceChangeOutcome, DeviceRequestInput};
 use agency_proto::{AccountKey, Custody, Device, DeviceChange, DeviceOp, Kind, Signed, Timestamp};
@@ -87,6 +87,35 @@ async fn the_phone_in_acme_approves_the_first_device_in_beta_and_the_root_holds_
     assert_eq!(added[0].public_key, laptop.public());
     assert_eq!(added[0].custody, Some(Custody::Browser));
     assert_eq!(added[0].label, "Laptop", "the request's label");
+}
+
+#[tokio::test]
+async fn a_key_that_is_a_device_in_acme_is_asked_for_and_added_to_beta_by_the_terminal_leaving_acme_as_it_is() {
+    let (alice, phone, _, _) = ready().await;
+    let tablet = AccountKey::generate();
+    // The tablet is a device in acme already (a file key, added by the phone), and the account has no device in beta.
+    add_to_acme(&alice, &tablet, Custody::File, Some(&phone)).await;
+    let acme_before = devices_in(&alice, "acme");
+    let input = DeviceRequestInput { label: "Tablet".into(), public_key: tablet.public(), custody: Some(Custody::File) };
+    // The node takes the request for a key that is a device in one org, and it waits: it is not in every org.
+    let request = request_device(&alice.node, input).unwrap();
+    assert!(pending_requests(&alice.node).unwrap().iter().any(|one| one.public_key == tablet.public()), "still waiting for beta");
+
+    // The terminal adds it where the account has no device, and leaves acme as it is.
+    let added = add_requested_device(&alice.node, &request, None).await.unwrap();
+    let outcome = |org: &str| &added.iter().find(|(name, _)| name == &id(org)).unwrap().1;
+    assert!(matches!(outcome("acme"), Added::NeedsDevice), "an org that has a device is approved from it: {added:?}");
+    assert!(matches!(outcome("beta"), Added::Done(result) if result.outcome == DeviceChangeOutcome::Applied), "{added:?}");
+    assert_eq!(devices_in(&alice, "acme"), acme_before, "acme is as it was");
+    let in_beta = devices_in(&alice, "beta");
+    assert_eq!(in_beta.len(), 1, "{in_beta:?}");
+    assert_eq!(in_beta[0].public_key, tablet.public());
+    assert_eq!(in_beta[0].label, "Tablet", "the request's label");
+    assert_eq!(in_beta[0].custody, Some(Custody::File), "the request's custody");
+    assert!(
+        !pending_requests(&alice.node).unwrap().iter().any(|one| one.public_key == tablet.public()),
+        "a key that is a device in every org stops waiting"
+    );
 }
 
 #[tokio::test]
