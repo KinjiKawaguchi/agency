@@ -98,6 +98,7 @@ pub mod talk_check;
 pub mod talk_custody_changes;
 pub mod targets;
 pub(crate) mod team_moves;
+pub mod team_parties;
 pub mod teams;
 pub(crate) mod ticket_creation;
 pub mod tickets;
