@@ -215,7 +215,7 @@ async fn a_change_outside_the_subtree_is_refused_and_nothing_is_kept() {
 }
 
 #[tokio::test]
-async fn a_unit_key_signs_at_most_its_rate() {
+async fn a_persons_unit_key_has_no_limit_of_versions_an_hour() {
     let (alice, _bob) = delegated().await;
     let rename = |n: usize| {
         move |body: &mut OrgDefinition| {
@@ -233,17 +233,11 @@ async fn a_unit_key_signs_at_most_its_rate() {
             .0,
         StatusCode::OK
     );
-    for n in 1..unit_versions::MARKS_PER_HOUR {
+    // Past the 30 an hour a person's key was once held to: a delegation carries no limit on counts (agency#4216).
+    for n in 1..=40 {
         let version = signed_by(&alice, &unit_key(), rename(n));
         assert_eq!(send(&alice, &version).await.0, StatusCode::OK, "{n}");
     }
-    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), rename(0))).await;
-    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{answer}");
-    alice
-        .clock
-        .advance(agency_proto::clock::Duration::seconds(60 * 60 + 1));
-    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), rename(0))).await;
-    assert_eq!(status, StatusCode::OK, "an hour later: {answer}");
 }
 
 #[tokio::test]
@@ -407,40 +401,13 @@ fn marked_before(alice: &Running, unit: &str, count: usize, ago: impl Fn(usize) 
 }
 
 #[tokio::test]
-async fn a_unit_key_signs_at_most_its_daily_rate_and_an_org_at_most_its_own() {
+async fn neither_a_persons_unit_key_nor_an_org_has_a_limit_of_versions_a_day() {
     let (alice, _bob) = delegated().await;
-    // Spread over the day, each more than an hour ago, so only the daily rate is reached.
-    marked_before(&alice, "dev", unit_versions::MARKS_PER_DAY, |n| {
-        2 * 60 * 60 + n as i64 * 60
-    });
+    // Spread over the day, each more than an hour ago: 200 of the key's and 600 more of the org's.
+    marked_before(&alice, "dev", 200, |n| 2 * 60 * 60 + n as i64 * 60);
+    marked_before(&alice, "other", 600, |n| 2 * 60 * 60 + n as i64 * 30);
     let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
-    assert_eq!(
-        status,
-        StatusCode::TOO_MANY_REQUESTS,
-        "a key's day: {answer}"
-    );
-
-    let (alice, _bob) = delegated().await;
-    marked_before(&alice, "other", unit_versions::ORG_MARKS_PER_DAY, |n| {
-        2 * 60 * 60 + n as i64 * 30
-    });
-    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
-    assert_eq!(
-        status,
-        StatusCode::TOO_MANY_REQUESTS,
-        "the org's day: {answer}"
-    );
-
-    let (alice, _bob) = delegated().await;
-    marked_before(&alice, "dev", unit_versions::MARKS_PER_DAY, |n| {
-        25 * 60 * 60 + n as i64
-    });
-    let (status, answer) = send(&alice, &signed_by(&alice, &unit_key(), add_web)).await;
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "marks older than a day count for nothing: {answer}"
-    );
+    assert_eq!(status, StatusCode::OK, "{answer}");
 }
 
 #[tokio::test]

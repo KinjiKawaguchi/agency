@@ -1,17 +1,11 @@
 //! The rules of agent-held delegations in a definition, which every version keeps.
 use super::change::{holders, reach};
-use super::{
-    AgentDelegation, MAX_DEPTH, MAX_PER_DAY, MAX_PER_HOUR, MAX_REACH_IDS, MAX_RETIRED_AGENTS,
-};
+use super::{AgentDelegation, MAX_DEPTH, MAX_REACH_IDS, MAX_RETIRED_AGENTS};
 use crate::clock;
 use crate::ids::Id;
 use crate::org::OrgDefinition;
 use crate::unit_keys::subtree;
 use std::collections::HashSet;
-
-/// The most removals a delegation may allow in one version, and in an hour.
-const MAX_REMOVALS_PER_VERSION: u32 = 50;
-const MAX_REMOVALS_PER_HOUR: u32 = 100;
 
 pub(crate) fn validate(definition: &OrgDefinition) -> Result<(), String> {
     check_retired(definition)?;
@@ -103,10 +97,10 @@ fn check_one(definition: &OrgDefinition, d: &AgentDelegation) -> Result<(), Stri
     {
         return Err(format!("the reach of unit {}'s delegation names what is not in its subtree, twice, or too much", d.unit));
     }
-    let limits_ok = (1..=MAX_PER_HOUR).contains(&d.per_hour)
-        && (d.per_hour..=MAX_PER_DAY).contains(&d.per_day)
-        && d.removals_per_version <= MAX_REMOVALS_PER_VERSION
-        && d.removals_per_hour <= MAX_REMOVALS_PER_HOUR;
+    // No limit has an upper bound and none is required (the owner, 12/11): a limit that is set lets at least one
+    // version through, and a day's limit is not under the hour's.
+    let limits_ok = d.per_hour.is_none_or(|hour| hour >= 1)
+        && d.per_day.is_none_or(|day| day >= d.per_hour.unwrap_or(1));
     let has_valid_end = d
         .until
         .as_deref()
@@ -177,6 +171,14 @@ fn ends_within(child: Option<&str>, parent: Option<&str>) -> bool {
     child.is_some_and(|child| clock::parse(child) <= clock::parse(parent))
 }
 
+/// Whether a limit of `child` (none counts as more than any) is not above the same limit of `parent`.
+fn limit_within(child: Option<u32>, parent: Option<u32>) -> bool {
+    let Some(parent) = parent else {
+        return true;
+    };
+    child.is_some_and(|child| child <= parent)
+}
+
 fn check_within(
     definition: &OrgDefinition,
     d: &AgentDelegation,
@@ -189,10 +191,10 @@ fn check_within(
         && above.agents.contains(&d.agent)
         && ends_within(d.until.as_deref(), parent.until.as_deref())
         && d.weekly_budget_ceiling_usd <= parent.weekly_budget_ceiling_usd
-        && d.per_hour <= parent.per_hour
-        && d.per_day <= parent.per_day
-        && d.removals_per_version <= parent.removals_per_version
-        && d.removals_per_hour <= parent.removals_per_hour;
+        && limit_within(d.per_hour, parent.per_hour)
+        && limit_within(d.per_day, parent.per_day)
+        && limit_within(d.removals_per_version, parent.removals_per_version)
+        && limit_within(d.removals_per_hour, parent.removals_per_hour);
     if !is_within {
         return Err(format!(
             "unit {}'s delegation is wider than the one it is handed on from",

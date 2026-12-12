@@ -779,26 +779,19 @@ fn a_delegation_the_root_writes_keeps_to_its_rules() {
         b.root.agent_delegations[0] = scout_delegation().with_reach(vec![], vec![], vec![])
     };
     assert!(refused_root_version(holder_outside).contains("not in it"));
-    let rate = |b: &mut OrgDefinition| {
-        b.root.agent_delegations[0] = scout_delegation().with_limits(31, 50, 2, 4)
+    let day_under_hour = |b: &mut OrgDefinition| {
+        b.root.agent_delegations[0] = scout_delegation().with_limits(5, 4, 2, 4)
     };
-    assert!(refused_root_version(rate).contains("limits"));
-    let day = |b: &mut OrgDefinition| {
-        b.root.agent_delegations[0] = scout_delegation().with_limits(5, 201, 2, 4)
-    };
-    assert!(refused_root_version(day).contains("limits"));
+    assert!(refused_root_version(day_under_hour).contains("limits"));
     let no_hour = |b: &mut OrgDefinition| {
         b.root.agent_delegations[0] = scout_delegation().with_limits(0, 50, 2, 4)
     };
     assert!(refused_root_version(no_hour).contains("limits"));
-    let removals = |b: &mut OrgDefinition| {
-        b.root.agent_delegations[0] = scout_delegation().with_limits(5, 50, 51, 4)
+    let no_day = |b: &mut OrgDefinition| {
+        b.root.agent_delegations[0] =
+            scout_delegation().with_optional_limits(None, Some(0), None, None)
     };
-    assert!(refused_root_version(removals).contains("limits"));
-    let removals_hour = |b: &mut OrgDefinition| {
-        b.root.agent_delegations[0] = scout_delegation().with_limits(5, 50, 2, 101)
-    };
-    assert!(refused_root_version(removals_hour).contains("limits"));
+    assert!(refused_root_version(no_day).contains("limits"));
     let when = |b: &mut OrgDefinition| b.root.agent_delegations[0].until = Some("soon".into());
     assert!(refused_root_version(when).contains("limits or the end"));
     let no_sequencer = |b: &mut OrgDefinition| b.root.sequencer = None;
@@ -1281,8 +1274,17 @@ fn a_device_under_the_same_id_with_another_key_is_a_new_device() {
 
 #[test]
 fn the_limits_and_sizes_a_delegation_may_have_are_taken_up_to_their_ends() {
+    // A limit on counts has no end: none is required and none is bounded (the owner, 12/11; agency#4216).
     taken_root_version(|b| {
-        b.root.agent_delegations[0] = scout_delegation().with_limits(30, 200, 50, 100)
+        b.root.agent_delegations[0] = scout_delegation().with_limits(31, 201, 51, 101)
+    });
+    taken_root_version(|b| {
+        b.root.agent_delegations[0] =
+            scout_delegation().with_limits(u32::MAX, u32::MAX, u32::MAX, u32::MAX)
+    });
+    taken_root_version(|b| {
+        b.root.agent_delegations[0] =
+            scout_delegation().with_optional_limits(None, None, None, None)
     });
     let retired = |count: usize| {
         move |b: &mut OrgDefinition| {
