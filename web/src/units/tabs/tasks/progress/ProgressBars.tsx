@@ -5,7 +5,7 @@ import { useI18n } from '../../../../i18n'
 import { Icon } from '../../../../icons/Icon'
 import { IconButton } from '../../../../icons/IconButton'
 import { PriorityIcon } from '../icons'
-import { isInPicked, scaleOf, spansOf, STALLED_HOURS, windowSum, type Picked, type ProgressRow } from './progressModel'
+import { isInPicked, scaleOf, spansOf, STALLED_HOURS, taskParts, windowSum, type Picked, type ProgressRow } from './progressModel'
 import '../../../../i18n/areas/durationUnits'
 import '../../../../i18n/areas/projectProgress'
 
@@ -103,7 +103,10 @@ function BarRow({ row, scale, names, reach, picked, isSelected, onPick, onOpen }
         <span className="pp-unread muted">{words.teamUnread}</span>
       ) : (
         <>
-          <Bar row={row} counts={row.counts} scale={scale} names={names} picked={picked} onPick={onPick} />
+          <span className="pp-bars">
+            <Bar row={row} counts={row.counts} scale={scale} names={names} picked={picked} onPick={onPick} />
+            <TasksBar row={row} />
+          </span>
           <span className="pp-total">{row.total}</span>
           <span className={row.isStalled ? 'pp-since pp-late' : 'pp-since'}>
             {row.sinceSeconds === undefined ? words.noMove(reach) : words.lastMove(formatDuration(row.sinceSeconds, t.durationUnits))}
@@ -139,6 +142,26 @@ function Bar({ row, counts, scale, names, picked, onPick }: { row: ProgressRow; 
           />
         ),
       )}
+    </span>
+  )
+}
+
+/** The project's tasks as one bar: the outline is all of them, gray the ones done before the last 24 hours, the colour the ones done in them. */
+function TasksBar({ row }: { row: ProgressRow }) {
+  const { t } = useI18n()
+  const words = t.projectProgress
+  if (row.doneIn24Hours === undefined || row.tasks.total === 0) return null
+  const { before, day, whole } = taskParts(row.tasks, row.doneIn24Hours)
+  const share = (tasks: number): string => `${(tasks / whole) * 100}%`
+  return (
+    <span className="pp-tasks" role="meter" aria-label={words.tasksOf(row.title, row.tasks.done, whole, day)} aria-valuemin={0} aria-valuemax={whole} aria-valuenow={row.tasks.done}>
+      <span className="pp-tasks-track" aria-hidden="true">
+        <i className="pp-tasks-before" style={{ width: share(before) }} />
+        <i className="pp-tasks-day" style={{ width: share(day) }} />
+      </span>
+      <span className="pp-tasks-text" aria-hidden="true">
+        {words.tasksDone(row.tasks.done, whole, day)}
+      </span>
     </span>
   )
 }

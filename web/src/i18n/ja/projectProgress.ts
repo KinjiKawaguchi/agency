@@ -18,6 +18,8 @@ export const projectProgress: Messages['projectProgress'] = {
   noMove: (hours) => `${hours} 時間より前`,
   stalled: (hours) => `${hours} 時間、進みがありません`,
   waiting: (count) => `待っているプルリクエスト: ${count}`,
+  tasksDone: (done, total, inDay) => `完了 ${done} / ${total}（この 24 時間に ${inDay}）`,
+  tasksOf: (title, done, total, inDay) => `${title}、タスク ${total} 件のうち ${done} 件が完了、うち ${inDay} 件はこの 24 時間`,
   bar: (title, total) => `${title}、進み ${total} 件`,
   segment: (window, items) => `${window}、進み ${items} 件`,
   failed: '進みを読み込めませんでした。',
