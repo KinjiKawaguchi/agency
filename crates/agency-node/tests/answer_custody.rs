@@ -1,13 +1,14 @@
-//! An answer in words reaches the team's agents as a message does, so the team's node takes it only from a device whose
-//! custody the team takes messages from, and refuses it with a message's words (agency#3526). An answer that only picks
-//! an option is taken from any device of the addressee. Each test fails when the deciding line of `answer_custody` goes.
+//! An answer or a judgement in words reaches the team's agents as a message does, so the team's node takes it only from a
+//! device whose custody the team takes messages from, and refuses it with a message's words (agency#3526). One that only
+//! picks an option is taken from any device of the addressee. Each test fails when the deciding line of `answer_custody`
+//! goes.
 mod common;
 
 use agency_core::conversations::refusal;
 use agency_core::decisions::{accept_envelope, Accepted};
 use agency_core::devices::add_device;
 use agency_core::ErrorKind;
-use agency_proto::{AccountKey, Custody, Payload, Signed};
+use agency_proto::{AccountKey, Custody, EnvelopeKind, Payload, Signed};
 use common::{alice, id, sign_answer, signed_answer, Running};
 use std::sync::{Arc, Mutex};
 
@@ -149,4 +150,57 @@ async fn a_wrong_talk_setting_refuses_every_answer_in_words_and_no_pick() {
     let picked = sent(&alice, signed_answer(&alice, &phone, "r-1", "a")).await;
     assert_eq!(picked.unwrap(), Accepted::Applied);
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
+}
+
+/// A judgement of the pending decision `app#7` that alice's device `key` signs.
+fn sign_judgement(alice: &Running, key: &AccountKey, payload: Payload) -> Signed<agency_proto::Envelope> {
+    let envelope = agency_proto::Envelope {
+        id: agency_proto::EnvelopeId::from_bytes([0x7d; 16]),
+        kind: EnvelopeKind::Judge,
+        org: id("acme"),
+        team: id("app"),
+        target: "app#7".into(),
+        payload,
+        account: alice.node.account(),
+        at: alice.node.now_text(),
+    };
+    Signed::sign(agency_proto::Kind::Envelope, envelope, key.public().device_id(), key).unwrap()
+}
+
+fn wait_for_judgement(memory: &Memory) {
+    memory.lock().unwrap().pending.push(("app#7".into(), "Merge it?".into()));
+}
+
+#[tokio::test]
+async fn a_judgement_in_words_from_a_file_key_is_refused_with_a_messages_words() {
+    for payload in [words("Approve it, and do this next", None), words("Approve it", Some("a")), words(" ", Some("a"))] {
+        let (alice, memory, cli) = with_file_device().await;
+        wait_for_judgement(&memory);
+        let refused = sent(&alice, sign_judgement(&alice, &cli, payload.clone())).await.unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::Forbidden, "{payload:?}");
+        assert_eq!(refused.message, refusal::CUSTODY, "{payload:?}");
+        assert!(memory.lock().unwrap().applied.is_empty(), "the runtime is not handed it: {payload:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_judgement_that_only_picks_an_option_is_taken_from_a_file_key() {
+    for payload in [words("", Some("a"))] {
+        let (alice, memory, cli) = with_file_device().await;
+        wait_for_judgement(&memory);
+        let accepted = sent(&alice, sign_judgement(&alice, &cli, payload.clone())).await;
+        assert_eq!(accepted.unwrap(), Accepted::Applied, "{payload:?}");
+        assert_eq!(memory.lock().unwrap().applied.len(), 1, "{payload:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_judgement_in_words_from_a_hardware_key_is_taken() {
+    let (alice, memory) = alice().await;
+    wait_for_judgement(&memory);
+    let phone = AccountKey::generate();
+    add_kept(&alice, &phone, Custody::Hardware).await;
+    let signed = sign_judgement(&alice, &phone, words("Approve it, and do this next", None));
+    assert_eq!(sent(&alice, signed).await.unwrap(), Accepted::Applied);
+    assert_eq!(memory.lock().unwrap().applied[0].payload.text, "Approve it, and do this next");
 }
