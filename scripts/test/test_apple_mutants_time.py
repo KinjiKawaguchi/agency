@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -129,6 +130,33 @@ class OnATerminal(unittest.TestCase):
                 AM.run_muter([sys.executable, '-c', 'for number in range(20000): print(number)'], directory, 60, log)
             self.assertEqual(log.read_text().split()[-1], '19999')
             self.assertEqual(len(log.read_text().split()), 20000)
+
+    def test_what_is_read_from_the_terminal_is_in_the_file_while_the_terminal_is_open(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / 'log'
+            master, slave = os.pipe()
+            finished = threading.Event()
+            with open(log, 'wb') as printed:
+                reader = threading.Thread(target=AM.copy_terminal, args=(master, printed, finished), daemon=True)
+                reader.start()
+                try:
+                    os.write(slave, b'found 4 mutants\n')
+                    deadline = time.monotonic() + 10
+                    while time.monotonic() < deadline and log.read_bytes() != b'found 4 mutants\n':
+                        time.sleep(0.05)
+                    self.assertEqual(log.read_bytes(), b'found 4 mutants\n', 'the text waited in the buffer of the file while the process still held the terminal')
+                finally:
+                    os.close(slave)
+                    finished.set()
+                    reader.join()
+                    os.close(master)
+
+    def test_a_run_on_a_terminal_leaves_no_descriptor_open(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            before = len(os.listdir('/dev/fd'))
+            with contextlib.redirect_stdout(io.StringIO()):
+                AM.run_muter(['sh', '-c', 'echo done'], directory, 30, Path(directory) / 'log')
+            self.assertEqual(len(os.listdir('/dev/fd')), before)
 
     def test_the_processes_below_a_process_include_the_ones_below_those(self) -> None:
         process = subprocess.Popen(['sh', '-c', 'sh -c "sleep 5 & wait" & wait'])
