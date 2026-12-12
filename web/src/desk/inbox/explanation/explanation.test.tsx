@@ -110,6 +110,26 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
     expect(within(first).queryByText('The list screen')).toBeNull()
   })
 
+  it('draws a page under a heading that says whose it is, in a frame that names it by the same words, before the background, and its words only in the frame’s place', async () => {
+    const view = withExplanation({ ...explanationOf([]), page: { html: '<p>Two rows</p>', fallback: 'A list of two rows.' } } as Explanation)
+    const first = await openProposal({ richRequests: true, view })
+    const heading = within(first).getByText('Lead’s page', { selector: 'p' })
+    expect(heading).toHaveClass('inbox-exp-title')
+    const frame = within(first).getByTitle('Lead’s page')
+    expect(frame.tagName).toBe('IFRAME')
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
+    expect(within(first).queryByText('A list of two rows.')).toBeNull()
+    const background = within(first).getByText('Background')
+    expect(heading.compareDocumentPosition(background) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('draws the words of a page that has no HTML to draw, with no frame, and a request with only a page is still an explanation', async () => {
+    const view = withExplanation({ summary: '', background: { about: '', whyNow: '', ifNobodyDecides: '' }, parts: [], page: { fallback: 'A list of two rows.' } } as unknown as Explanation)
+    const first = await openProposal({ richRequests: true, view })
+    expect(await within(first).findByText('A list of two rows.')).toBeVisible()
+    expect(within(first).queryByTitle('Lead’s page')).toBeNull()
+  })
+
   it('leaves out an unknown part, an empty text with its heading, and fills a bar that is over its `max`', async () => {
     const view = withExplanation(explanationOf([{ type: 'hologram', title: 'From a later release' }, { type: 'text', title: 'Heading of nothing', text: '' }, { type: 'bars', title: 'Over', items: [{ label: 'Big', value: 3000 }], max: 1000 }]))
     const first = await openProposal({ richRequests: true, view })
