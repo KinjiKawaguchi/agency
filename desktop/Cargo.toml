@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/agency-desktop", "crates/desktop-client", "crates/desktop-cng", "crates/desktop-components", "crates/desktop-decide", "crates/desktop-inbox", "crates/desktop-pairing", "crates/desktop-talk", "crates/desktop-words", "crates/inbox-model", "crates/inbox-prototype"]
+members = ["crates/agency-desktop", "crates/desktop-client", "crates/desktop-cng", "crates/desktop-components", "crates/desktop-decide", "crates/desktop-inbox", "crates/desktop-keybook", "crates/desktop-pairing", "crates/desktop-talk", "crates/desktop-words", "crates/inbox-model", "crates/inbox-prototype"]
 resolver = "2"
 
 [workspace.package]
