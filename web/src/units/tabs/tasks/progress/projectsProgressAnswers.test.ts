@@ -14,6 +14,12 @@ describe('the answer of the progress of each project', () => {
     expect(readProjectsProgress(withChange({ projects: [] })).projects).toEqual([])
   })
 
+  it('is read from a node of an older release, which gives no count of the tasks done in the day, as having none', () => {
+    const { doneIn24Hours: _unused, ...older } = project
+    expect(readProjectsProgress(withChange({ projects: [older] })).projects).toEqual([{ ...older, doneIn24Hours: undefined }])
+    expect(readProjectsProgress(withChange({ projects: [older] })).projects[0]).not.toHaveProperty('doneIn24Hours', 0)
+  })
+
   it.each([
     ['a count for each window but one', withProject({ counts: [2, 0, 1, 0] }), 'progress counts'],
     ['a project listed with nothing in any window', withProject({ counts: [0, 0, 0, 0, 0] }), 'progress counts'],
@@ -22,7 +28,7 @@ describe('the answer of the progress of each project', () => {
     ['a count that is not a whole number', withProject({ counts: [2, 0, 1.5, 0, 3] }), 'progress count'],
     ['a count that is not a number', withProject({ counts: [2, 0, '1', 0, 3] }), 'progress count'],
     ['a count above what ten reads of 500 hold', withProject({ counts: [5001, 0, 0, 0, 0] }), 'progress count'],
-    ['no count of the tasks done in the day', withProject({ doneIn24Hours: undefined }), 'progress done tasks'],
+    ['a count of done tasks that is null', withProject({ doneIn24Hours: null }), 'progress done tasks'],
     ['a count of done tasks below 0', withProject({ doneIn24Hours: -1 }), 'progress done tasks'],
     ['a count of done tasks that is not a whole number', withProject({ doneIn24Hours: 1.5 }), 'progress done tasks'],
     ['a count of done tasks above what ten reads of 500 hold', withProject({ doneIn24Hours: 5001 }), 'progress done tasks'],

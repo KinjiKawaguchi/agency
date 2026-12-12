@@ -1,6 +1,6 @@
 /*
- * The talk window: the conversation that stays on every page. It floats at the bottom right, or is docked at the right edge (the page then leaves it the room), or is a tab, or on a phone a
- * sheet from below. Flat: an outline and no shadow. Above the page and the rail (20), below the sheets (30).
+ * The talk window: the conversation that stays on every page. It floats at the bottom right (made bigger or smaller by its edges), or is docked at the right edge (the page then leaves it
+ * the room), or is minimized to its head where it is, or is closed to a tab, or on a phone is a sheet from below. Flat: an outline and no shadow. Above the page and the rail (20), below the sheets (30).
  */
 .tw-window {
   position: fixed;
@@ -31,9 +31,121 @@
   border-width: 0 0 0 1px;
 }
 
+/* Minimized: the head alone, as wide as the window and where its top was. A docked one keeps the top of the right edge, over the page, which has its room back. */
+.tw-window.is-minimized {
+  height: auto;
+}
+
+.tw-window.is-docked.is-minimized {
+  bottom: auto;
+  border-width: 0 0 1px 1px;
+  border-radius: 0 0 0 var(--radius-panel);
+}
+
+.tw-window.is-minimized .tw-head {
+  border-bottom: none;
+}
+
+/* Held by its head, it is drawn above the place it may dock into. */
+.tw-window.is-held {
+  z-index: 26;
+}
+
 /* The page leaves the docked window its room, and what floats at the right edge beside it. */
 html[data-talk-docked] .shell-body {
   margin-right: 330px;
+}
+
+/* The place at the right edge the held window docks into when it is let go there. */
+.tw-dock-target {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 24;
+  width: 330px;
+  border-left: 2px dashed var(--ink-3);
+  background: color-mix(in srgb, var(--hover) 70%, transparent);
+  pointer-events: none;
+}
+
+/*
+ * The edges and corners that make a floating window bigger or smaller: thin bands along the sides and squares at the corners, inside the outline. The left side and the top take the
+ * keyboard too, and show it.
+ */
+.tw-resize {
+  position: absolute;
+  z-index: 3;
+  touch-action: none;
+}
+
+.tw-resize-n,
+.tw-resize-s {
+  right: 10px;
+  left: 10px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.tw-resize-n {
+  top: 0;
+}
+
+.tw-resize-s {
+  bottom: 0;
+}
+
+.tw-resize-w,
+.tw-resize-e {
+  top: 10px;
+  bottom: 10px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.tw-resize-w {
+  left: 0;
+}
+
+.tw-resize-e {
+  right: 0;
+}
+
+.tw-resize-nw,
+.tw-resize-ne,
+.tw-resize-sw,
+.tw-resize-se {
+  width: 12px;
+  height: 12px;
+}
+
+.tw-resize-nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.tw-resize-se {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}
+
+.tw-resize-ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.tw-resize-sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.tw-resize:focus-visible {
+  outline: none;
+  background: var(--ink);
 }
 
 /* Where the window was before it was picked up. */
@@ -101,7 +213,12 @@ button.tw-who:focus-visible {
   white-space: nowrap;
 }
 
-.tw-who span {
+/* The count of a minimized window's new replies, after the other party's name. */
+.tw-who b .tw-count {
+  margin-left: 6px;
+}
+
+.tw-who > span {
   max-width: 100%;
   overflow: hidden;
   color: var(--ink-3);
@@ -158,7 +275,7 @@ button.talk-link {
   cursor: pointer;
 }
 
-/* The tab: the minimized window, and what is left after it was closed. */
+/* The tab: what is left after the window was closed. */
 .tw-pill {
   position: fixed;
   right: 16px;
@@ -175,6 +292,10 @@ button.talk-link {
   font: inherit;
   font-weight: 650;
   cursor: pointer;
+}
+
+.tw-pill-mark {
+  display: inline-flex;
 }
 
 .tw-pill:hover {
@@ -234,6 +355,21 @@ button.talk-link {
   margin: 8px 0 0;
   border-radius: 2px;
   background: var(--border-strong);
+}
+
+/* On a phone, minimized: the sheet's head alone, at the bottom right above the bars. */
+.tw-sheet.is-minimized {
+  right: 12px;
+  left: auto;
+  height: auto;
+  max-width: calc(100% - 24px);
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  animation: none;
+}
+
+.tw-sheet.is-minimized .tw-head {
+  border-bottom: none;
 }
 
 @media (max-width: 719px) {

@@ -19,6 +19,8 @@ export const projectProgress = {
   noMove: (hours: number) => `More than ${hours} hours ago`,
   stalled: (hours: number) => `No progress for ${hours} hours`,
   waiting: (count: number) => `Pull requests waiting: ${count}`,
+  tasksDone: (done: number, total: number, inDay: number) => `${done} of ${total} done (${inDay} in the last 24 hours)`,
+  tasksOf: (title: string, done: number, total: number, inDay: number) => `${title}: ${done} of ${total} tasks done, ${inDay} of them in the last 24 hours`,
   bar: (title: string, total: number) => `${title}: ${plural(total, 'progress item', 'progress items')}`,
   segment: (window: string, items: number) => `${window}: ${plural(items, 'progress item', 'progress items')}`,
   failed: 'The progress could not be read.',

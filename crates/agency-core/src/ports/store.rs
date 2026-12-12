@@ -62,6 +62,10 @@ pub trait OrgStore {
     fn add_unit_mark(&self, org: &Id, mark: &UnitMark, since: &str) -> Result<()>;
     /// Suspends the key of `unit` of `org` here, or lets it be marked again.
     fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()>;
+    /// Moves `org`'s definition, the history of its versions, its recovery notes and its unit marks into the archive
+    /// `name`, and drops its units' suspensions: the node then no longer has the org. Answers where the archive is. The
+    /// definition moves last, so a failure on the way leaves the org in place, and a second run moves what is left.
+    fn archive_org(&self, org: &Id, name: &str) -> Result<String>;
     /// Every org of the node, or an error when the orgs cannot all be read: nothing is left out silently. A node with
     /// no orgs yet has none.
     fn read_orgs(&self) -> Result<Vec<SignedOrg>>;

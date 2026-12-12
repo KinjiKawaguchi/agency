@@ -67,6 +67,7 @@
   "host.sendAgain": "Send again",
   "host.discard": "Discard",
   "host.stopped": "Not sent. The home node cannot be reached.",
+  "host.sending": "Sending…",
   "message.queued": "Waiting for {label}",
   "message.queuedAway": "Waiting for {label}. It expires if an hour passes before it starts.",
   "message.unknown": "Where it is is not known",

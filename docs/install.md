@@ -485,6 +485,24 @@ agency guest-remove --org acme --member carol --to-seat --answered-by bob
 
 `--answered-by` names the members who answer for the seat, in order of preference (repeat it for more); without it, the team's owner answers. Their Access email stays in your Access policy until you remove it there: the node does not change Access.
 
+### Forget an org that is no longer used
+
+An org whose teams were all removed and whose people moved to another org stays on its root's node, and every app keeps listing it, until you forget it there:
+
+```sh
+agency org-forget --org old
+```
+
+The command refuses while the org is still used, and names each thing that keeps it: a team, on whichever node it runs; a member other than you, the root's person; a team still in this node's `config.json`; a change held for your signature. Remove those first (`agency team-remove`, `agency member-remove`, `agency root-sign`). Otherwise it says what it will do, asks at the terminal, and asks the root key's own check (Touch ID for a key in the keychain, the passphrase for a sealed file; a key in a plain file asks nothing more).
+
+Forgetting keeps an archive and nothing else:
+
+- The org's definition, every version of its history and its unit marks move to `archive/<date>-<org>/orgs/` in the data directory.
+- Its root key moves to `root-keys-archive/<date>-<org>/` next to `root-keys/` (or, in the keychain, to the account `archive/<date>-<org>/<fingerprint>`), and its sequencer key likewise. A key that cannot be moved stays where it was, and the command names it.
+- This node no longer trusts the org's root key, and the id can be used for a new org.
+
+What cannot be undone: no command puts an archive back, so nothing more is ever signed for the forgotten org, and an app that still lists it drops it at its next read. Delete the archive and the archived keys when you no longer want them; until then they hold the members' names and the root key, as the org's files did.
+
 ## Installing the web client as an app
 
 The web client can be installed as an app, so that Android, Windows, and Linux have one without a native build: it opens in a window of its own, with its own icon, and keeps the sign-in of the browser it was installed from. In **Settings**, under **Notifications and widgets**, **Install Agency** appears where the browser offers it (Chrome and Edge, on Android, Windows, Linux, and Mac); in Safari on a Mac, choose File, then Add to Dock. The iPhone has its own app ([apple.md](apple.md)).
@@ -799,7 +817,7 @@ Once the org is in units:
   - Removing a member or a unit that a delegation names is refused until the delegation is removed.
   - On the member's own node, `unit-key-create --org acme --unit dev` makes the key and prints its public key, for `unit-key-set` on the root's node. It is kept as a root key is, and the prompt names the change each time, removals always. In the keychain (`rootKeys: keychain`) each signature asks for your presence. In files it signs without asking, whenever a program of your OS user asks, so the command says so, and on a system other than Linux it refuses unless you set `AGENCY_UNIT_KEYS_IN_FILES=1`.
   - `unit-apply --org acme --unit dev --file changes.json` then signs a list of changes below `dev` with that key, in the same file format as `org-apply`, and sends it to the root's node. The root's node marks it and sends it out, with no root key and no prompt on its side. If the root's node has a newer version, your node takes it and signs the change again once. A root's node of an older release answers that it does not take it.
-  - **Delegating a unit to an agent** (an agent-held delegation, for an agent of the unit that signs without you each time): on the root's node, `unit-key-set --org acme --unit dev --agent scout --public-key <key>` hands over the whole unit (the units below it and its agents) unless you name less with `--reach-units`, `--reach-agents` and `--reach-externals`. `--until` sets an end, `--per-hour` and `--per-day` the versions the key may sign (default 6 and 50), `--removals-per-version` and `--removals-per-hour` the removals it may make (default none), `--budget-ceiling-usd` how far it may raise the weekly budgets, and `--under` hands the delegation on from the one above. A change that gives a person or a device a key, or sets a delegation, is never marked for an agent's key: your node holds it for you to sign.
+  - **Delegating a unit to an agent** (an agent-held delegation, for an agent of the unit that signs without you each time): on the root's node, `unit-key-set --org acme --unit dev --agent scout --public-key <key>` hands over the whole unit (the units below it and its agents) unless you name less with `--reach-units`, `--reach-agents` and `--reach-externals`. `--until` sets an end, `--per-hour` and `--per-day` the most versions the key may sign, `--removals-per-version` and `--removals-per-hour` the most removals it may make before a version waits for you (each optional: one you leave out is no limit), `--budget-ceiling-usd` how far it may raise the weekly budgets, and `--under` hands the delegation on from the one above. A change that gives a person or a device a key, or sets a delegation, is never marked for an agent's key: your node holds it for you to sign.
   - Where the agent runs, `unit-key-create --org acme --unit dev --agent scout` makes its key in a file only that account reads (`$XDG_CONFIG_HOME/agency/agent-keys/`, never inside a git work tree) and prints the public key for the command above. Every process of that OS account can use the file: run each agent that holds one under an account of its own. `unit-apply --org acme --unit dev --agent scout --key-file <file> --file changes.json [--note "<words of whoever asked>"]` signs a list of changes below `dev` as that agent and sends it to the root's node, which marks it, or tells you it holds it for the owner.
   - **Taking back.** On the root's node, `unit-take-back --org acme --unit dev [--version <n>]` shows what returning everything the key may change to version `n` (default: the version before the newest the key signed) would do, signs it with the root key, and in the same step suspends the key of `dev` and of every delegation below it; `unit-key-resume` lets one again. `unit-key-suspend` alone stops marking without a version. `agent-key revoke`, run on the root's node, also suspends a delegation whose key is the revoked grant's key; run on another node it says that the delegation goes on until the root suspends or removes it.
 - `dept-add`, `dept-set`, `dept-remove`, `team-add`, `team-dept`, `team-set`, `team-move`, `team-plan` and `team-remove` keep working on both shapes. In units a team may be put under another team (`team-dept --dept <a team's id>`).
