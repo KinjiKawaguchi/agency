@@ -11,7 +11,8 @@ describe('the answer box says who takes an answer in words', () => {
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     expect(screen.queryByText(WORDS)).not.toBeInTheDocument()
 
-    const box = screen.getAllByRole('textbox')[0]
+    const [box] = screen.getAllByRole('textbox')
+    if (box === undefined) throw new Error('the answer box has no text field')
     await user.type(box, 'Ship it on Friday')
     expect(screen.getByText(WORDS)).toBeInTheDocument()
 
