@@ -4,7 +4,7 @@ import type { Timestamp } from "./Timestamp.js";
 
 /**
  * One project that moved: how many progress items fell in each window, when the last one did, and how many of its
- * tasks became done.
+ * tasks became done, in all and in each window.
  */
 export type ProjectProgress = { team: Id, 
 /**
@@ -24,4 +24,11 @@ lastAt: Timestamp,
  * and not when it was moved on from done again. It is not the project's done tasks in all (the org's tickets
  * have those), and a reader that joins the two takes the smaller of the two as the part done in the 24 hours.
  */
-doneIn24Hours: number, };
+doneIn24Hours: number, 
+/**
+ * The same tasks by the window each became done in, one count for each of `windowHours`, the most recent first:
+ * they add up to `doneIn24Hours`. A task counts once, in the window of its last move to done. Given only
+ * by a node that lists the capability `projectDoneWindows`; left out, never null, by one that does not, which a
+ * reader takes as "not given", never as zeros.
+ */
+doneCounts?: Array<number>, };
