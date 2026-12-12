@@ -65,6 +65,12 @@ class ProgressModelTest {
         val rows = progressRows(listOf(high, project("app", "app#2")), answerOf(emptyList()))
         assertEquals(listOf("app#1" to "high", "app#2" to null), rows.map { it.key.ref to it.priority })
     }
+    @Test fun noRowHasACountOfTheDayWhenTheNodeOfAnOlderReleaseGaveNoneForAProjectNotEvenForTheOnesItDoesNotList() {
+        val older = answerOf(listOf(ProjectProgress("app", "app#1", listOf(1, 0, 0, 0, 0), ago(60), null)))
+        val rows = progressRows(listOf(project("app", "app#1"), project("app", "app#2")), older)
+        assertEquals(listOf(null, null), rows.map { it.doneIn24Hours })
+        assertEquals(listOf(listOf(1, 0, 0, 0, 0), listOf(0, 0, 0, 0, 0)), rows.map { it.counts })
+    }
     @Test fun theTasksOfAProjectAreTheDoneOnesBeforeTheDayTheOnesInItAndTheRest() {
         assertEquals(TaskParts(6, 3, 5, 14), taskParts(9, 14, 3))
         assertEquals(TaskParts(4, 0, 0, 4), taskParts(4, 4, 0))

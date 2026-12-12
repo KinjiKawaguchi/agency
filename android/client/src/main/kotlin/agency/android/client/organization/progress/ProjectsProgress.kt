@@ -26,6 +26,7 @@ data class ProjectsProgress(val org: String, val generatedAt: String, val window
 
 /**
  * `project` is the epic's item reference, as the org's tickets name it; `lastAt` the time of its last progress item;
- * `doneIn24Hours` how many of its tasks became done in the 24 hours and are done now, not the tasks it has done in all.
+ * `doneIn24Hours` how many of its tasks became done in the 24 hours and are done now, not the tasks it has done in all; null when
+ * the node gave none (a node of an older release does not count them), which is not 0.
  */
-data class ProjectProgress(val team: String, val project: String, val counts: List<Int>, val lastAt: String, val doneIn24Hours: Int)
+data class ProjectProgress(val team: String, val project: String, val counts: List<Int>, val lastAt: String, val doneIn24Hours: Int?)
