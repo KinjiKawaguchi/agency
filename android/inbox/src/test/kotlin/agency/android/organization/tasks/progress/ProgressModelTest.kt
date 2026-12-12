@@ -13,31 +13,31 @@ class ProgressModelTest {
         val projects = listOf(project("app", "app#1", "next"), project("app", "app#2"), project("app", "app#3"), project("web", "web#1"))
         // In the Projects view's order (state, then priority), as the panel hands them over.
         val rows = progressRows(filterProjects(projects, TaskFilters()), answerOf(listOf(
-            ProjectProgress("app", "app#3", listOf(0, 2, 0, 0, 0), ago(7200), 0),
-            ProjectProgress("web", "web#1", listOf(1, 0, 0, 0, 1), ago(60), 0))))
+            ProjectProgress("app", "app#3", listOf(0, 2, 0, 0, 0), ago(7200), 0, null),
+            ProjectProgress("web", "web#1", listOf(1, 0, 0, 0, 1), ago(60), 0, null))))
         assertEquals(listOf("web#1", "app#3", "app#2", "app#1"), rows.map { it.key.ref })
         assertEquals(ProgressRow(TaskKey("web", "web#1"), "web#1 title", listOf(1, 0, 0, 0, 1), 2, 60, false, 0, 0, 0, 0, null), rows[0])
         assertEquals(listOf(0, 0, 0, 0, 0), rows[2].counts)
         assertEquals(0, rows[2].total); assertNull(rows[2].sinceSeconds); assertTrue(rows[2].isStalled)
     }
     @Test fun joinsAProjectOfTheAnswerOnlyToTheSameTeamAndReference() {
-        val rows = progressRows(listOf(project("app", "x#1")), answerOf(listOf(ProjectProgress("web", "x#1", listOf(1, 0, 0, 0, 0), ago(60), 0))))
+        val rows = progressRows(listOf(project("app", "x#1")), answerOf(listOf(ProjectProgress("web", "x#1", listOf(1, 0, 0, 0, 0), ago(60), 0, null))))
         assertEquals(0, rows[0].total)
     }
     @Test fun aProjectStallsFromTheStallHoursOnNotASecondBefore() {
         fun at(seconds: Long) = progressRows(listOf(project("app", "app#1")),
-            answerOf(listOf(ProjectProgress("app", "app#1", listOf(0, 0, 1, 0, 0), ago(seconds), 0)))).single()
+            answerOf(listOf(ProjectProgress("app", "app#1", listOf(0, 0, 1, 0, 0), ago(seconds), 0, null)))).single()
         assertFalse(at(STALLED_HOURS * 3600L - 1).isStalled)
         assertTrue(at(STALLED_HOURS * 3600L).isStalled)
     }
     @Test fun aProjectSeveralTeamsListIsReadWhenAnyOfThemWasAndHasTheCountsOfTheFirstWhoseAnswerListsIt() {
         val shared = project("app", "x#1").copy(teams = listOf("app", "site"))
-        val both = answerOf(listOf(ProjectProgress("app", "x#1", listOf(1, 0, 0, 0, 0), ago(60), 0), ProjectProgress("site", "x#1", listOf(0, 4, 0, 0, 0), ago(600), 0)))
+        val both = answerOf(listOf(ProjectProgress("app", "x#1", listOf(1, 0, 0, 0, 0), ago(60), 0, null), ProjectProgress("site", "x#1", listOf(0, 4, 0, 0, 0), ago(600), 0, null)))
         assertEquals(listOf(1, 0, 0, 0, 0), progressRows(listOf(shared), both).single().counts)
-        val second = answerOf(listOf(ProjectProgress("site", "x#1", listOf(0, 4, 0, 0, 0), ago(600), 0)))
+        val second = answerOf(listOf(ProjectProgress("site", "x#1", listOf(0, 4, 0, 0, 0), ago(600), 0, null)))
         assertEquals(listOf(0, 4, 0, 0, 0), progressRows(listOf(shared), second).single().counts)
         assertEquals(600L, progressRows(listOf(shared), second).single().sinceSeconds)
-        val firstUnread = answerOf(listOf(ProjectProgress("app", "x#1", listOf(9, 0, 0, 0, 0), ago(60), 0), ProjectProgress("site", "x#1", listOf(0, 4, 0, 0, 0), ago(600), 0)), listOf("app"))
+        val firstUnread = answerOf(listOf(ProjectProgress("app", "x#1", listOf(9, 0, 0, 0, 0), ago(60), 0, null), ProjectProgress("site", "x#1", listOf(0, 4, 0, 0, 0), ago(600), 0, null)), listOf("app"))
         assertEquals("a team that was not read gives no counts", listOf(0, 4, 0, 0, 0), progressRows(listOf(shared), firstUnread).single().counts)
         val unread = progressRows(listOf(shared), answerOf(emptyList(), listOf("app", "site"))).single()
         assertNull(unread.counts); assertFalse(unread.isStalled)
@@ -55,7 +55,7 @@ class ProgressModelTest {
     @Test fun carriesTheTasksAsTheTicketsGiveThemAndTheTasksDoneInTheDayAsTheNodeGaveThem() {
         fun done(ref: String) = child(ref).copy(status = "done")
         val one = project("app", "app#1", children = listOf(done("app#2"), done("app#3"), child("app#4")))
-        val listed = answerOf(listOf(ProjectProgress("app", "app#1", listOf(1, 0, 0, 0, 0), ago(60), 2)))
+        val listed = answerOf(listOf(ProjectProgress("app", "app#1", listOf(1, 0, 0, 0, 0), ago(60), 2, null)))
         assertEquals(Triple(2, 3, 2), progressRows(listOf(one), listed).single().let { Triple(it.tasksDone, it.tasksTotal, it.doneIn24Hours) })
         assertEquals("a project the node does not list had none become done: its 0", 0, progressRows(listOf(one), answerOf(emptyList())).single().doneIn24Hours)
         assertNull("a team that was not read has no count of the day", progressRows(listOf(one), answerOf(emptyList(), listOf("app"))).single().doneIn24Hours)
@@ -66,7 +66,7 @@ class ProgressModelTest {
         assertEquals(listOf("app#1" to "high", "app#2" to null), rows.map { it.key.ref to it.priority })
     }
     @Test fun noRowHasACountOfTheDayWhenTheNodeOfAnOlderReleaseGaveNoneForAProjectNotEvenForTheOnesItDoesNotList() {
-        val older = answerOf(listOf(ProjectProgress("app", "app#1", listOf(1, 0, 0, 0, 0), ago(60), null)))
+        val older = answerOf(listOf(ProjectProgress("app", "app#1", listOf(1, 0, 0, 0, 0), ago(60), null, null)))
         val rows = progressRows(listOf(project("app", "app#1"), project("app", "app#2")), older)
         assertEquals(listOf(null, null), rows.map { it.doneIn24Hours })
         assertEquals(listOf(listOf(1, 0, 0, 0, 0), listOf(0, 0, 0, 0, 0)), rows.map { it.counts })

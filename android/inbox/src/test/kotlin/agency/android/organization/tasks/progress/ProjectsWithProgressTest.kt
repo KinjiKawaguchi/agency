@@ -162,7 +162,7 @@ class ProjectsWithProgressTest {
         fun projects() = listOf(project("app", "app#1", "Readable screens", listOf(7, 8), tasks(), "high"), project("app", "app#2", "Search results"),
             project("site", "site#1", "Site pages"))
         fun answer(cut: List<String> = emptyList()) = ProjectsProgress("acme", NOW, listOf(1, 3, 5, 12, 24),
-            listOf(ProjectProgress("app", "app#1", listOf(1, 0, 2, 0, 0), Instant.parse(NOW).minusSeconds(5400).toString(), 5)),
+            listOf(ProjectProgress("app", "app#1", listOf(1, 0, 2, 0, 0), Instant.parse(NOW).minusSeconds(5400).toString(), 5, null)),
             listOf("site"), cut)
     }
 }

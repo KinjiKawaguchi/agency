@@ -38,7 +38,14 @@ private fun project(raw: JsonObject, windows: Int): ProjectProgress {
     requireNode(wireInstant(lastAt) != null)
     // A node of an older release gives none, and the answer is read without it; one that is given is checked as any count here.
     val doneIn24Hours = raw["doneIn24Hours"]?.let { whole(it, MOST_IN_A_WINDOW).toInt() }
-    return ProjectProgress(nodeId(raw.string("team")), reference(raw.string("project")), counts, lastAt, doneIn24Hours)
+    return ProjectProgress(nodeId(raw.string("team")), reference(raw.string("project")), counts, lastAt, doneIn24Hours, doneCounts(raw, windows, doneIn24Hours))
+}
+
+/** The tasks done in each window: one count for each window and, when the node also gave their sum for the day, the same sum; none when the node gave none. */
+private fun doneCounts(raw: JsonObject, windows: Int, inDay: Int?): List<Int>? {
+    val counts = raw["doneCounts"]?.let { given -> (given as? JsonArray ?: throw NodeFailure(Failure.INVALID_RESPONSE)).map { whole(it, MOST_IN_A_WINDOW).toInt() } } ?: return null
+    requireNode(counts.size == windows && (inDay == null || counts.sum() == inDay))
+    return counts
 }
 
 /** The epic's reference joins the project with the tickets, so it is kept as the node wrote it, or refused. */
