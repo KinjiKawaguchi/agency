@@ -48,6 +48,7 @@ for (const language of ['en', 'ja']) {
     'devices.requests.lead': 'A request to add a new browser or app reaches your inbox.',
     'devices.requests.open': 'Check in the inbox',
   }
+  const { rootChanges } = await import(new URL(`../../web/src/i18n/${language}/rootChanges.ts`, import.meta.url))
   const expected = {
     back: words.back,
     ...Object.fromEntries(['security', 'connections', 'org', 'notices', 'input', 'look'].map(key => [`groups.${key}`, words.groups[key]])),
@@ -180,6 +181,26 @@ for (const language of ['en', 'ja']) {
     'confirm.onNote': inbox.settings.onNote,
     'confirm.offNote': inbox.settings.offNote,
     'confirm.hint': inbox.settings.hint,
+    // The held changes of the members list, worded from their kind and fields as the inbox words them (agency#3829); the kinds beyond the first four are Japanese only, as the web's.
+    'root.addMember': rootChanges.addMember('{label}', '{member}'),
+    'root.addDevice': rootChanges.addDevice('{label}', '{member}'),
+    'root.removeDevice': rootChanges.removeDevice('{device}', '{member}'),
+    'root.renameDevice': rootChanges.renameDevice('{device}', '{label}', '{member}'),
+    ...(rootChanges.held === undefined ? {} : {
+      'root.claimSeat': rootChanges.held.claimSeat('{seat}', '{label}'),
+      'root.setAim': rootChanges.held.setAim('{team}', '{epic}', '{kpi}'),
+      'root.changeAim': rootChanges.held.changeAim('{team}', '{epic}', '{from}', '{to}'),
+      'root.clearAim': rootChanges.held.clearAim('{team}', '{epic}', '{kpi}'),
+      'root.setTarget': rootChanges.held.setTarget('{unit}', '{kpi}', '{value}', '{by}'),
+      'root.changeTarget': rootChanges.held.changeTarget('{unit}', '{kpi}', '{currentValue}', '{currentBy}', '{value}', '{by}'),
+      'root.clearTarget': rootChanges.held.clearTarget('{unit}', '{kpi}'),
+      'root.setUnitBudget': rootChanges.held.setUnitBudget('{unit}', '{usd}'),
+      'root.changeUnitBudget': rootChanges.held.changeUnitBudget('{unit}', '{from}', '{to}'),
+      'root.clearUnitBudget': rootChanges.held.clearUnitBudget('{unit}', '{usd}'),
+      'root.talkWithBrowsers': rootChanges.held.talkWithBrowsers('{team}'),
+      'root.talkWithHardwareOnly': rootChanges.held.talkWithHardwareOnly('{team}'),
+      'root.unitChange': rootChanges.held.unitChange('{agent}', '{unit}', '{changes}'),
+    }),
   }
   assert(Object.values(expected).every(value => typeof value === 'string' && value !== ''))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/settings_${language}.json`, import.meta.url)

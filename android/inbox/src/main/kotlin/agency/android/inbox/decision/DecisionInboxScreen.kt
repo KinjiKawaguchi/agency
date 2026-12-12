@@ -24,7 +24,7 @@ data class DecisionInboxRead(val scope: DecisionScope, val read: InboxReading)
 @Composable
 fun DecisionInboxScreen(session: DecisionSession, source: DecisionInboxRead, ready: Boolean, onRetry: () -> Unit,
     onRootChange: (InboxEntry) -> Unit, modifier: Modifier = Modifier, canSign: (RequestKey) -> Boolean = { ready },
-    extraSelection: (@Composable () -> Unit)? = null, onRequestOpen: () -> Unit = {}) {
+    extraSelection: (@Composable () -> Unit)? = null, onRequestOpen: () -> Unit = {}, heldNames: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE) {
     key(session.state.session) {
         ObserveDecisionExpiry(session)
         val read = if (source.scope == session.state.scope) source.read else Reading.Loading
@@ -49,7 +49,7 @@ private fun DecisionInboxContent(session: DecisionSession, read: InboxReading, r
     val recent = RecentDecisionGroup(if (validScope) state.recent else emptyList(), ready && validScope,
         { session.retry(it, ready && validScope) }, { session.discard(it) })
     InboxLayoutScreen(item != null || extraSelection != null, list = {
-        InboxScreen(read, list, { list = it }, onRetry, { entry ->
+        InboxScreen(read, list, { list = it }, onRetry, heldNames = heldNames, onOpen = { entry ->
             if (entry.change != null) onRootChange(entry)
             else if (validScope) entry.request?.let { request ->
                 snapshot.requestItem(RequestKey(entry.org, checkNotNull(entry.team), request.id))?.let { onRequestOpen(); session.change(session.state.open(it)) }
