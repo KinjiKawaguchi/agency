@@ -149,7 +149,7 @@ export const inbox = {
     label: 'Ask for a confirmation before deciding',
     onNote: 'Pressing Decide shows a confirmation.',
     offNote: 'Pressing Decide signs and sends at once, except after you have read a changed explanation: then the confirmation is asked anyway.',
-    hint: 'It cannot be taken back once signed. Choosing “Do not ask again” in the confirmation turns this off.',
+    hint: 'It cannot be taken back once signed. Choosing “Do not ask again (you can turn it back on in the settings)” in the confirmation turns this off.',
   },
   explanation: {
     background: 'Background',

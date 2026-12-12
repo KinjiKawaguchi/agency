@@ -10,6 +10,7 @@ import agency.android.app.settings.plugins.unitLoader
 import agency.android.app.settings.notices.noticesSettingsRow
 import agency.android.settings.devices.DevicesState
 import agency.android.settings.history.HistoryState
+import agency.android.app.settings.confirm.confirmSettingsRow
 import agency.android.app.settings.devices.devicesSettingsRow
 import agency.android.app.settings.devices.hostDevices
 import agency.android.app.settings.members.hostMembers
@@ -47,9 +48,12 @@ internal fun HostSettings(enabled: Boolean, state: HostState) {
  * The groups in the order the list draws them, and the rows each has: the account's devices, the node's for a member whose node can say its version, the owner's people and history, where notices are sent, the voice row.
  */
 internal fun settingsSections(state: HostState, words: SettingsWords, voice: SettingsRow, reads: SettingsReads): List<SettingsSection> = listOf(
-    SettingsSection(SettingsGroup.SECURITY, listOfNotNull(devicesSettingsRow(reads.devices, words), recoveryKeySettingsRow(reads.recoveryKeys, words))),
+    SettingsSection(SettingsGroup.SECURITY, securityRows(devicesSettingsRow(reads.devices, words), confirmSettingsRow(state.decisions?.session, words), recoveryKeySettingsRow(reads.recoveryKeys, words))),
     SettingsSection(SettingsGroup.CONNECTIONS, listOfNotNull(nodeSettingsRow(state, words))),
     SettingsSection(SettingsGroup.ORG, listOfNotNull(membersSettingsRow(reads.members, words), historySettingsRow(reads.history, words), pluginsSettingsRow(reads.plugins, reads.unitLoader, words))),
     SettingsSection(SettingsGroup.NOTICES, listOfNotNull(noticesSettingsRow(reads.destinations, words))),
     SettingsSection(SettingsGroup.INPUT, listOf(voice)),
 )
+
+/** The security group's rows in the owner's order: the browsers and apps that can sign, then the confirmation before a decision (agency#3635, item F), then the recovery key. A row that is not there is left out. */
+internal fun securityRows(devices: SettingsRow?, confirm: SettingsRow?, recoveryKey: SettingsRow?): List<SettingsRow> = listOfNotNull(devices, confirm, recoveryKey)

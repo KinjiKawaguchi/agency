@@ -16,6 +16,7 @@ for (const language of ['en', 'ja']) {
   const { time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const { notices } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
   const { settingsPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/settingsPlugins.ts`, import.meta.url))
+  const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
   const expected = {
     back: words.back,
     ...Object.fromEntries(['security', 'connections', 'org', 'notices', 'input', 'look'].map(key => [`groups.${key}`, words.groups[key]])),
@@ -116,6 +117,15 @@ for (const language of ['en', 'ja']) {
     'recoveryKey.toMake': words.recoveryKey.toMake,
     'recoveryKey.toReplace': words.recoveryKey.toReplace,
     'recoveryKey.words': words.recoveryKey.words,
+    // The row of the confirmation before a decision, and its screen: the web's words, with the check box's own words quoted exactly in the hint (agency#3635, item F).
+    'rows.confirm': words.rows.confirm,
+    'about.confirm': words.about.confirm,
+    'confirm.on': inbox.settings.on,
+    'confirm.off': inbox.settings.off,
+    'confirm.label': inbox.settings.label,
+    'confirm.onNote': inbox.settings.onNote,
+    'confirm.offNote': inbox.settings.offNote,
+    'confirm.hint': inbox.settings.hint,
   }
   assert(Object.values(expected).every(value => typeof value === 'string' && value !== ''))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/settings_${language}.json`, import.meta.url)

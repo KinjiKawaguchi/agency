@@ -176,3 +176,26 @@ fun SettingsPluginsRowOpen() = Frame {
             mapOf("delivery" to agency.android.settings.plugins.SwitchFailure.REFUSED), { _, _ -> }, { null }, words, Modifier.weight(1f))
     }, words, {}, Modifier.widthIn(max = 460.dp))
 }
+
+private fun confirmRow(isOn: Boolean, detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {}) =
+    SettingsRow("confirm", words.text("rows.confirm"), words.text("about.confirm"), Reading.Complete(agency.android.settings.confirm.confirmValue(isOn, words)), detail)
+
+/** The security group once the confirmation's box is ticked: the row stands after the browsers and apps and says 表示しない. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsListWithTheConfirmRowOff() = Frame {
+    SettingsList(listOf(SettingsSection(SettingsGroup.SECURITY, listOf(
+        SettingsRow("browsers", "署名に使うブラウザとアプリ", words.text("about.browsers"), Reading.Complete(words.text("values.count", "count" to 3))) {},
+        confirmRow(false)))), words, true, {}, Modifier.widthIn(max = 460.dp))
+}
+
+/** The confirmation before a decision, open with its switch off: what pressing 決める does, and the hint that quotes the box's own words. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsConfirmRowOpenOff() = Frame {
+    SettingsDetail(confirmRow(false) { agency.android.settings.confirm.ConfirmPane(false, {}, words, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+/** The same with the switch on: a confirmation comes before every decision. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsConfirmRowOpenOn() = Frame {
+    SettingsDetail(confirmRow(true) { agency.android.settings.confirm.ConfirmPane(true, {}, words, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
+}
