@@ -1,6 +1,6 @@
 //! The address of a library a request's page may load: one file of one exact version of a package, on one of three
 //! public CDNs, in the one path form each has for it. The owner's home node fetches it by this address and serves it to
-//! the clients, so that no client reaches a library host (`docs/protocol.md`, "Pages", "Libraries"). An address is
+//! the clients, so that no client reaches a library's CDN (`docs/protocol.md`, "Request pages"). An address is
 //! taken only when it matches the grammar below whole; it is never repaired, decoded or completed.
 //!
 //! - `https://cdn.jsdelivr.net/npm/<name>@<version>/<file>`

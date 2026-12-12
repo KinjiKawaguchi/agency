@@ -145,7 +145,7 @@ fn the_pages_of_a_view_are_kept_in_order_while_they_fit_and_the_rest_keep_their_
 fn the_pages_html_is_not_counted_in_the_whole_explanation() {
     let mut explanation = sample_request().explanation.unwrap();
     explanation.page = Some(page_of("a".repeat(limits::HTML), "A chart."));
-    assert!(limits::HTML > explanation_limits::WHOLE);
+    const { assert!(limits::HTML > explanation_limits::WHOLE) };
     assert_eq!(explanation.check_limits(), Ok(()));
 }
 

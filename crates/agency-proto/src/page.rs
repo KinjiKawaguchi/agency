@@ -31,7 +31,7 @@ pub mod limits {
     pub const LIBRARY_CACHE_BYTES: u64 = 256 * 1024 * 1024;
     /// The reads of `GET /api/page-libs` one member makes in a minute: those beyond are refused (429).
     pub const LIBRARY_READS_PER_MINUTE: u32 = 60;
-    /// How long the home node waits to connect to a library host, in seconds.
+    /// How long the home node waits to connect to a library's CDN, in seconds.
     pub const LIBRARY_CONNECT_SECONDS: u64 = 5;
     /// How long the home node waits for a whole library file, in seconds.
     pub const LIBRARY_FETCH_SECONDS: u64 = 20;
