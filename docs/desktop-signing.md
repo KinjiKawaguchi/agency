@@ -98,6 +98,11 @@ Never store a private scalar or an authorization PIN with that reference, and ne
 Keep authentication secrets and their access controls separate from this public metadata.
 A missing or invalidated key leads to explicit pairing and revocation of the lost device; no replacement silently inherits its identity or custody.
 Deleting local metadata does not revoke the device on the node, and a key reference must never resolve to another key unnoticed.
+A key the app made for a pair and never got added stays kept as the pair's pending key and is reused at the next open; closing the page deletes nothing.
+A separate run forgets it, and only when nothing in the app holds the pair (a page that may ask with the key, or an ask in flight) and a complete read of the node shows no device and no open request with its public key.
+The account's orgs for that read come from the node's own answer for the account (`/api/me`), never from the device listing, and every one of them must be in the listing: an unreadable answer, a missing org, a node that does not say which requests it holds open, or an account of no known org keeps the key.
+The record is removed first, by a swap that succeeds only on the book that was read, and the key is deleted after, once the book read again no longer names it.
+A request held at another node's root is not visible here, so a key forgotten this way and added later is a device no one holds, which the node's owner removes.
 Decisions signed before key loss and kept by the app or queued at the node stay valid while the device remains listed; removing it causes those pending decisions to be refused.
 Before offering removal, send what the app still holds, or count and identify what will be refused so the person can resolve it.
 Do not offer removal of this device while it holds its own decisions the node has not taken; those held decisions must be resolved first.
