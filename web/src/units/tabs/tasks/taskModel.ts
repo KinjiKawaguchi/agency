@@ -209,9 +209,16 @@ export function columnsOf(tasks: readonly Task[], showDone: boolean): readonly S
 /** The tasks of a project, in the order the nodes gave (a task has the project of its parent epic). */
 export const tasksOfProject = (tasks: readonly Task[], project: string): readonly Task[] => tasks.filter((task) => task.project?.key === project)
 
-/** The projects by state, then by priority, highest first. */
+/** Whether every task of a project is done (n of n, with at least one task): a finished project is in no list of projects. */
+export const isFinished = (project: Project): boolean => {
+  const { done, total } = progressOf(project.epic)
+  return total > 0 && done === total
+}
+
+/** The projects by state, then by priority, highest first, without the finished ones. Every list of projects goes through it. */
 export const projectRows = (projects: readonly Project[]): readonly Project[] =>
-  [...projects]
+  projects
+    .filter((project) => !isFinished(project))
     .map((project, index) => ({ project, index }))
     .sort((a, b) => rankOf(a.project.epic.status) - rankOf(b.project.epic.status) || levelOf(b.project.epic.effectivePriority) - levelOf(a.project.epic.effectivePriority) || a.index - b.index)
     .map(({ project }) => project)

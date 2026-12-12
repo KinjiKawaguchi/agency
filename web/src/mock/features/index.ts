@@ -28,6 +28,8 @@ const unitNoticesFeature = listedFeature('unitNotices', 'unitNotices')
 const ruleActionsFeature = listedFeature('ruleActions', 'ruleActions')
 /** A node that takes a device change that renames a device: the change is an op of the device changes route, which a node without the capability refuses. */
 const deviceRenameFeature = listedFeature('deviceRename', 'deviceRename')
+/** A node that counts a project's done tasks by window: its progress answer then carries `doneCounts`, which the progress feature reads from the option of the same name. */
+const projectDoneCountsFeature = listedFeature('projectDoneCounts', 'projectDoneCounts')
 /** A node that takes a priority decision, and one that serves a request's explanation: what each changes is read by the node where it happens. */
 const prioritizeFeature = listedFeature('prioritize', 'prioritize')
 const richRequestsFeature = listedFeature('richRequests', 'richRequests')
@@ -38,7 +40,7 @@ const conversationSearchFeature = listedFeature('conversationSearch', 'conversat
 const conversationUnreadFeature = listedFeature('conversationUnread', 'conversationUnread')
 
 /** The features, each with what it says of itself. */
-const FEATURES = [activityFeature, budgetFeature, chartFeature, conversationsFeature, conversationSearchFeature, conversationUnreadFeature, createTicketFeature, deviceRenameFeature, evaluationFeature, historyFeature, membersFeature, outcomesFeature, pluginsFeature, prioritizeFeature, progressFeature, projectProgressFeature, pushDeviceFeature, pushTokensFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, unitNoticesFeature, ruleActionsFeature, usageFeature, webPushFeature] as const
+const FEATURES = [activityFeature, budgetFeature, chartFeature, conversationsFeature, conversationSearchFeature, conversationUnreadFeature, createTicketFeature, deviceRenameFeature, evaluationFeature, historyFeature, membersFeature, outcomesFeature, pluginsFeature, prioritizeFeature, progressFeature, projectDoneCountsFeature, projectProgressFeature, pushDeviceFeature, pushTokensFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, unitNoticesFeature, ruleActionsFeature, usageFeature, webPushFeature] as const
 
 /** The options of every feature, as one object type (each module declares its own). */
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never
