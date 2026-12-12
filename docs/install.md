@@ -834,6 +834,7 @@ Once the org is in units:
 
   What is removed goes last, so one file can move a head off an agent and remove the agent.
 - A team's `people` map in `config.json` may name an agent, so that the chart says who the team's harness calls its lead.
+- Once the org is written in units, the root can name a team's owner and its participants in the definition instead: `agency team-parties --org acme --team app --owner alice --participant lead=planner` (the name the team's harness knows a participant by, then the id of the agent or party of the org it is; repeat `--participant` for each, and `--clear` takes them out again). The team's node then reads them from the definition, with no restart, and its own `owner` and `people` in `config.json` are no longer read: `agency status` names the entries there that differ. Every node of the org must list the capability `teamParticipants` first.
 
 When a team's runtime names a lead who is not the unit's head, or names one while the unit has none, `agency status` says so under the org, with the command that fixes it. The node never changes the definition itself: the org's word wins, and the chart draws the head.
 

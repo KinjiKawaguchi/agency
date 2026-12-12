@@ -524,15 +524,28 @@ impl Node {
     /// org's definition when the node has one. The org's `TeamPlace.node` never decides, since it is only
     /// where other nodes reach the team and can lag behind a change of this node's URL. A team the org
     /// removed stays in the configuration until its owner takes it out, and is not served meanwhile. Nor is a team
-    /// whose org's definition the node keeps and cannot read: whether the org still lists it is not known.
+    /// whose org's definition the node keeps and cannot read: whether the org still lists it is not known. Its owner
+    /// and participants are the definition's when it names them (`HostedTeam::as_defined`).
     pub fn hosted(&self, org: &Id, team: &Id) -> Option<HostedTeam> {
         let hosted = self.config().hosted(org, team).cloned()?;
-        let is_listed = self
-            .store()
-            .load_org_shared(org)
-            .ok()?
-            .is_none_or(|doc| doc.body.team(team).is_some());
-        is_listed.then_some(hosted)
+        let doc = self.store().load_org_shared(org).ok()?;
+        let definition = doc.as_ref().map(|doc| &doc.body);
+        let is_listed = definition.is_none_or(|body| body.team(team).is_some());
+        is_listed.then(|| hosted.as_defined(definition))
+    }
+
+    /// Every team of this node's configuration, with the owner and participants its org's definition names for it
+    /// (`HostedTeam::as_defined`), whether or not it is served. A team whose org's definition cannot be read keeps this
+    /// node's own: what the definition says of it is not known.
+    pub fn hosted_teams(&self) -> Vec<HostedTeam> {
+        self.config()
+            .teams
+            .into_iter()
+            .map(|hosted| {
+                let doc = self.store().load_org_shared(&hosted.org).ok().flatten();
+                hosted.as_defined(doc.as_ref().map(|doc| &doc.body))
+            })
+            .collect()
     }
 
     pub fn runs_here(&self, org: &Id, team: &Id) -> bool {

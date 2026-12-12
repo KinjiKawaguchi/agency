@@ -6,6 +6,7 @@ mod funding;
 mod plugins;
 mod progress;
 mod push;
+mod team_parties;
 mod teams;
 
 pub use access::{AccessConfig, AndroidApp};

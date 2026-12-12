@@ -138,7 +138,11 @@ pub fn add(
     new: NewGrant,
     now: OffsetDateTime,
 ) -> Result<(Vec<AgentKeyGrant>, AgentKeyGrant)> {
-    let Some(hosted) = config.hosted(&new.org, &new.team) else {
+    let hosted = config
+        .hosted(&new.org, &new.team)
+        .cloned()
+        .map(|hosted| hosted.as_defined(definition));
+    let Some(hosted) = &hosted else {
         return Err(Error::not_found(format!(
             "this node runs no team {}/{}",
             new.org, new.team
