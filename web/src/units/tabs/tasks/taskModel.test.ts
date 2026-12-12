@@ -1,6 +1,6 @@
 import sample from '../../../../../testdata/client/tickets.json' with { type: 'json' }
 import { readTickets, type ShownTicket, type TeamTickets } from '../../../api/ticketsAnswers'
-import { assigneesOf, BOARD_MOST, BOARD_STATES, columnsOf, creatableOf, groupsOf, tasksOfProject, itemsOf, keyOf, levelOf, NO_FILTERS, openCount, pageOf, PAGE, projectRows, projectsMatching, shortTitle, STATE_ORDER, taskKeyOf, tasksMatching, type NodeOf, type Task } from './taskModel'
+import { assigneesOf, BOARD_MOST, BOARD_STATES, columnsOf, creatableOf, groupsOf, tasksOfProject, itemsOf, keyOf, levelOf, NO_FILTERS, openCount, pageOf, PAGE, isFinished, projectRows, projectsMatching, shortTitle, STATE_ORDER, taskKeyOf, tasksMatching, type NodeOf, type Task } from './taskModel'
 
 const answer = readTickets(sample)
 const ticket = (ref: string, extra: Partial<ShownTicket> = {}): Task => ({ key: keyOf('app', ref), team: 'app', teams: ['app'], ticket: { ref, title: ref, status: 'next', pullRequests: [], ...extra } })
@@ -193,6 +193,24 @@ describe('the rows of the projects', () => {
     }
     const rows = projectRows([epic('a', 'done', 'highest'), epic('b', 'next'), epic('c', 'inProgress', 'low'), epic('d', 'inProgress', 'high'), epic('e', 'next')])
     expect(rows.map(({ key }) => key)).toEqual(['d', 'c', 'b', 'e', 'a'])
+  })
+
+
+  describe('a project whose tasks are all done', () => {
+    const task = (ref: string, status: ShownTicket['status']): ShownTicket => ({ ref, title: ref, status, pullRequests: [] })
+    const project = (key: string, statuses: ShownTicket['status'][]) => {
+      const shown = { ref: key, title: key, status: 'inProgress' as const, pullRequests: [], children: statuses.map((status, index) => task(`${key}-${index}`, status)) }
+      return { key, team: 'app', teams: ['app'], epic: shown, listings: [{ team: 'app', epic: shown }] }
+    }
+    const all = [project('none', []), project('some', ['done', 'next']), project('one', ['done']), project('many', ['done', 'done', 'done']), project('open', ['next', 'inProgress'])]
+
+    it('is in no list: n of n done, for any n above 0', () => {
+      expect(projectRows(all).map(({ key }) => key)).toEqual(['none', 'some', 'open'])
+    })
+
+    it('is told apart from one with no task and from one with a task left', () => {
+      expect(all.map(isFinished)).toEqual([false, false, true, true, false])
+    })
   })
 })
 
