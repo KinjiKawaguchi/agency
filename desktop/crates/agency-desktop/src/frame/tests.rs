@@ -56,6 +56,10 @@ impl Backend for Still {
     fn into_signing(self: Box<Self>) -> Option<crate::pair::TalkSigners> {
         None
     }
+
+    fn replace_key(&mut self) -> bool {
+        false
+    }
 }
 
 struct Harness<'a> {

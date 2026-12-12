@@ -11,9 +11,10 @@
     )
 )]
 use crate::talk::{PostMessage, PostOpener, TalkReady, TalkSigning};
+use agency_proto::PublicKey;
 use desktop_client::{ReadTransport, WriteTransport, signin::KeptFor};
 use desktop_components::Prose;
-use desktop_decide::{DeviceKey, DeviceNode, RawKey};
+use desktop_decide::{BookStore, DeviceKey, DeviceNode, KeyStore, RawKey, replace_device_key};
 use desktop_pairing::HttpDeviceNode;
 use desktop_pairing::{Failure, NameProblem, Screen, name_problem};
 use desktop_talk::Place;
@@ -45,6 +46,11 @@ pub trait Backend: Send {
     /// through the node's own client, which says the pair the key signs for. Consumes the backend, so nothing of the key
     /// stays behind. Only a page that says it is added calls it (`PairView::take_signing`).
     fn into_signing(self: Box<Self>) -> Option<TalkSigners>;
+    /// Makes the app a new key, in place of the one the node said was removed, and holds it from then on: the old key is
+    /// dropped in the same step and never signs again. Only a backend whose own last request for its pair ended in the
+    /// node saying the key was removed makes one; any other, and one that could not, leaves everything as it was and says
+    /// `false`.
+    fn replace_key(&mut self) -> bool;
 }
 
 /// What the app writes to agents with, once the app is added: the key's signing state and the post of the client that
@@ -65,11 +71,49 @@ pub trait Posts {
 pub struct KeyAndNode<K, N> {
     key: DeviceKey<K>,
     node: N,
+    /// The public key of the key that signed the request the node last answered with "removed": set only from the key this
+    /// backend holds, never from what the node said, and cleared by any other answer.
+    refused: Option<PublicKey>,
+    replacement: Option<Replacement<K>>,
 }
+
+/// What makes the new key of a pair: given the public key that was refused, the key that takes its place, or `None`.
+type Replacement<K> = Box<dyn FnMut(&PublicKey) -> Option<DeviceKey<K>> + Send>;
 
 impl<K, N> KeyAndNode<K, N> {
     pub fn new(key: DeviceKey<K>, node: N) -> Self {
-        Self { key, node }
+        Self {
+            key,
+            node,
+            refused: None,
+            replacement: None,
+        }
+    }
+
+    /// The backend that makes a new key through `store`, kept in `books`, for the pair of its key.
+    #[must_use]
+    pub fn replacing<S, B>(mut self, mut store: S, mut books: B) -> Self
+    where
+        S: KeyStore<Key = K> + Send + 'static,
+        B: BookStore + Send + 'static,
+    {
+        let scope = self.key.scope().clone();
+        self.replacement = Some(Box::new(move |removed| {
+            replace_device_key(&mut store, &mut books, &scope, removed).ok()
+        }));
+        self
+    }
+
+    /// What the node answered: the key that signed the request is the one refused only when the answer says it was removed.
+    fn answered(&mut self, screen: &Screen) {
+        self.refused = matches!(
+            screen,
+            Screen::NotAdded {
+                failure: Some(Failure::KeyRemoved),
+                ..
+            }
+        )
+        .then(|| self.key.public().clone());
     }
 }
 
@@ -79,15 +123,33 @@ where
     N: DeviceNode + KeptFor + Posts + Send,
 {
     fn ask(&mut self, screen: &Screen, name: &str) -> Screen {
-        screen.ask(&mut self.node, &self.key, name)
+        let answer = screen.ask(&mut self.node, &self.key, name);
+        self.answered(&answer);
+        answer
     }
 
     fn read(&mut self, screen: &Screen) -> Screen {
-        screen.read(&mut self.node)
+        let answer = screen.read(&mut self.node);
+        self.answered(&answer);
+        answer
+    }
+
+    fn replace_key(&mut self) -> bool {
+        let (Some(removed), Some(replacement)) = (self.refused.as_ref(), self.replacement.as_mut())
+        else {
+            return false;
+        };
+        let Some(new) = replacement(removed) else {
+            return false;
+        };
+        // The old key is dropped by this assignment: it can sign nothing again, and what was refused is no longer asked about.
+        self.key = new;
+        self.refused = None;
+        true
     }
 
     fn into_signing(self: Box<Self>) -> Option<TalkSigners> {
-        let Self { key, node } = *self;
+        let Self { key, node, .. } = *self;
         // The pair is the node's (`KeptFor`), and a key of another pair is refused.
         let ready = TalkReady::of(key, &node).ok()?;
         Some(TalkSigners {
@@ -124,10 +186,6 @@ pub struct Added;
 /// The sign-in is gone and the person asked to sign in again.
 pub struct SignInAgain;
 
-/// The person pressed the button that makes a new key, after the node said an org removed the app's key. Only this press
-/// asks for it: the page never makes a key by itself, and the key is the app's to make (`replace_device_key`).
-pub struct MakeNewKey;
-
 pub struct PairView {
     words: Words,
     screen: Screen,
@@ -149,7 +207,6 @@ pub struct PairView {
 impl EventEmitter<Back> for PairView {}
 impl EventEmitter<Added> for PairView {}
 impl EventEmitter<SignInAgain> for PairView {}
-impl EventEmitter<MakeNewKey> for PairView {}
 
 impl PairView {
     /// The page for the app on `system`, asking with `backend`. The name starts as the system's, which the person may
@@ -228,7 +285,7 @@ impl PairView {
         let Screen::NotAdded { .. } = self.screen else {
             return;
         };
-        if self.is_working || name_problem(&name).is_some() {
+        if self.is_working || self.is_making_key || name_problem(&name).is_some() {
             return;
         }
         self.is_working = true;
@@ -353,21 +410,40 @@ impl PairView {
         )
     }
 
-    /// The person pressed the button for a new key: one press is told to the app, which makes it (or says it could not).
+    /// The person pressed the button for a new key: the backend makes one, off the window's thread, once for each press that is
+    /// not yet answered. No request and no read goes while it is made, and the page starts again with the new key.
     fn press_new_key(&mut self, cx: &mut Context<Self>) {
         if !self.is_key_removed() || self.is_making_key {
             return;
         }
         self.is_making_key = true;
         self.is_new_key_failed = false;
-        cx.emit(MakeNewKey);
+        let backend = self.backend.clone();
+        let made = cx.background_executor().spawn(async move {
+            match backend.lock().as_deref_mut() {
+                Ok(Some(backend)) => backend.replace_key(),
+                Ok(None) | Err(_) => false,
+            }
+        });
+        self.task = Some(cx.spawn(async move |this, cx| {
+            let is_made = made.await;
+            this.update(cx, |this, cx| this.new_key_made(is_made, cx))
+                .ok();
+        }));
         cx.notify();
     }
 
-    /// The app could not make the new key: the page says so, and the person may press again.
-    pub fn new_key_failed(&mut self, cx: &mut Context<Self>) {
+    /// The backend answered: with a new key the page starts again at the name (the next request is a fresh one for the new
+    /// key, and nothing of the refused one is shown again); without, it says so and the person may press again.
+    fn new_key_made(&mut self, is_made: bool, cx: &mut Context<Self>) {
         self.is_making_key = false;
-        self.is_new_key_failed = self.is_key_removed();
+        self.task = None;
+        if is_made {
+            self.is_new_key_failed = false;
+            self.screen = Screen::start(&self.name(cx));
+        } else {
+            self.is_new_key_failed = self.is_key_removed();
+        }
         cx.notify();
     }
 
