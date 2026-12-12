@@ -6,7 +6,9 @@
 use crate::envelope::EnvelopeKind;
 use crate::explanation::Explanation;
 use crate::ids::Id;
+use crate::tickets::Priority;
 use crate::timestamp::{Date, Timestamp};
+use crate::work_parents::{settled_parents, ParentItem};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -249,6 +251,19 @@ pub struct WorkItem {
     /// when the runtime first saw it. Absent while the item is not done, and when it is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_at: Option<Timestamp>,
+    /// The items it sits under through the tracker's sub-issue links, the nearest first and the top-most last: the
+    /// runtime follows the links until an item has no parent, and ends the chain where a link loops. Absent when it
+    /// has no parent. A node keeps each item once and not the item itself (`work_parents::settled_parents`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<ParentItem>>", optional)]
+    pub parents: Vec<ParentItem>,
+    /// The item's own priority on the board.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<Priority>,
+    /// What its work is ordered by: its own priority, else that of its nearest parent that has one. The runtime
+    /// works it out, since its dispatch orders work by the same rule; a node passes it on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effective_priority: Option<Priority>,
 }
 
 /// What a piece of work is for (docs/glossary.md, "Work type").
@@ -607,6 +622,10 @@ impl WorkItem {
             [&self.reference].into_iter().chain(optional),
         )?;
         within("a work item's title", &self.title, limits::TITLE)?;
+        for parent in &self.parents {
+            within("a parent's ref", &parent.reference, limits::NAME)?;
+            within("a parent's title", &parent.title, limits::TITLE)?;
+        }
         match &self.eta {
             Some(eta) => within("an estimate's basis", &eta.basis, limits::LINE),
             None => Ok(()),
@@ -634,9 +653,13 @@ impl TeamView {
     /// The view as a node keeps it. A request with an explanation and no `context` is given the plain text of the
     /// explanation as its `context`. A request whose explanation does not fit (its `context` does not begin with the
     /// summary, or the explanation is beyond its limits) keeps its `context` and loses the explanation, so that one
-    /// request never hides a whole team: the answer says which, and why, for the node to log.
+    /// request never hides a whole team: the answer says which, and why, for the node to log. A work item's chain of
+    /// parents ends where it names an item a second time, as a loop in the links does (`work_parents::settled_parents`).
     #[must_use]
     pub fn settled(mut self) -> (Self, Vec<LeftOut>) {
+        for item in &mut self.work {
+            item.parents = settled_parents(&item.reference, std::mem::take(&mut item.parents));
+        }
         let mut left_out = Vec::new();
         for request in &mut self.requests {
             request.fill_context();

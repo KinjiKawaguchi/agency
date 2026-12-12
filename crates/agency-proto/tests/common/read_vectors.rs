@@ -106,6 +106,44 @@ pub fn view_tag_with_via_vector() -> serde_json::Value {
     serde_json::json!({ "answer": answer, "tag": answer.tag() })
 }
 
+/// `view_tag_vector` with the sample's first work item under a chain of two parents, with no priority of its own and
+/// one inherited from its top-most parent (`parents`, `effectivePriority`, agency#3931), so that the fields are in a
+/// tag another implementation makes. They are skipped when absent, so `viewTag` stays the tag of a view without them.
+pub fn view_tag_with_parents_vector() -> serde_json::Value {
+    use agency_proto::work_parents::ParentItem;
+    let sample = sample_answer();
+    let parent = |reference: &str, title: &str| ParentItem {
+        reference: reference.into(),
+        title: title.into(),
+    };
+    let work = sample
+        .view
+        .work
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(at, item)| match at {
+            0 => agency_proto::view::WorkItem {
+                parents: vec![
+                    parent("app#10", "Persistent sessions"),
+                    parent("app#1", "Accounts"),
+                ],
+                effective_priority: Some(agency_proto::tickets::Priority::High),
+                ..item
+            },
+            _ => item,
+        })
+        .collect();
+    let answer = FederatedView {
+        view: agency_proto::TeamView {
+            work,
+            ..sample.view
+        },
+        ..sample
+    };
+    serde_json::json!({ "answer": answer, "tag": answer.tag() })
+}
+
 /// What a node keeps of a funding source's account (`funding::subscription_hash`) and what it tells one reader of it
 /// (`funding::account_for`), for a fixed tool, id and reader key, so that another implementation makes the same values.
 pub fn funding_account_vector() -> serde_json::Value {

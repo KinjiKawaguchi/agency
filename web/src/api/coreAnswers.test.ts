@@ -116,6 +116,18 @@ describe('a team’s snapshot', () => {
     expect(isRefused(readTeamSnapshot, changed('client/team-snapshot-local.json', (snapshot) => (snapshot.view.people[0].waitingOn = { kind: 'lead' })))).toBe(false)
   })
 
+  it('takes a work item’s chain of parents and its priorities, and refuses a parent without its title', () => {
+    const withItem = (item: Record<string, unknown>) => (snapshot: Record<string, any>): void => {
+      snapshot.view.work = [{ ref: 'a#3', title: 'T', status: 'inProgress', ...item }]
+    }
+    const file = 'client/team-snapshot-local.json'
+    const chain = [{ ref: 'a#2', title: 'Parent' }, { ref: 'a#1', title: 'Top' }]
+    expect(isRefused(readTeamSnapshot, changed(file, withItem({ parents: chain, effectivePriority: 'high' })))).toBe(false)
+    expect(isRefused(readTeamSnapshot, changed(file, withItem({ parents: [{ ref: 'a#2' }] })))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withItem({ parents: 'a#2' })))).toBe(true)
+    expect(isRefused(readTeamSnapshot, changed(file, withItem({ priority: 1 })))).toBe(true)
+  })
+
   it('checks the parts of an explanation by their type and lets one of a type it does not know through', () => {
     const withPart = (part: unknown) => (snapshot: Record<string, any>): void => {
       snapshot.view.requests[0] = { ...fixture('request-explanation.sample.json'), answerWith: { kind: 'answer', target: 'r-1' }, explanation: { summary: 's', background: { about: 'a', whyNow: 'w', ifNobodyDecides: 'i' }, parts: [part] } }
