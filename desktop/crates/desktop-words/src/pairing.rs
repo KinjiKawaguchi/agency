@@ -173,6 +173,55 @@ impl Words {
         }
     }
 
+    /// Said when the node answered that an org of the account removed a device with this app's key: a removed device's key is
+    /// never added again, so the app makes a new one when the person asks.
+    pub const fn pairing_key_removed(self) -> &'static str {
+        match self {
+            Self::English => {
+                "This app’s key was removed from an org of your account, so it cannot be added again. Make a new key for this app and ask to add that one."
+            }
+            Self::Japanese => {
+                "このアプリの鍵は、アカウントのある組織から外されたため、もう一度追加することはできません。このアプリで新しい鍵を作り、その鍵の追加をリクエストしてください。"
+            }
+        }
+    }
+
+    /// What the new key will need: it is in no org yet.
+    pub const fn pairing_key_removed_every_org(self) -> &'static str {
+        match self {
+            Self::English => {
+                "The new key is in no org yet: every org this app was in has to add it again, each approved from another device there."
+            }
+            Self::Japanese => {
+                "新しい鍵は、まだどの組織にも追加されていません。このアプリが追加されていたすべての組織で、もう一度追加が必要です。それぞれ、その組織の別の署名に使うブラウザやアプリから承認します。"
+            }
+        }
+    }
+
+    /// The button that makes the new key: only a person's press does.
+    pub const fn pairing_make_new_key(self) -> &'static str {
+        match self {
+            Self::English => "Make a new key for this app",
+            Self::Japanese => "このアプリで新しい鍵を作る",
+        }
+    }
+
+    /// The same button while the key is being made.
+    pub const fn pairing_making_new_key(self) -> &'static str {
+        match self {
+            Self::English => "Making a new key…",
+            Self::Japanese => "新しい鍵を作っています…",
+        }
+    }
+
+    /// The new key could not be made: the old one is as it was.
+    pub const fn pairing_new_key_failed(self) -> &'static str {
+        match self {
+            Self::English => "This app could not make a new key.",
+            Self::Japanese => "このアプリで新しい鍵を作れませんでした。",
+        }
+    }
+
     /// The node did not answer: nothing was asked.
     pub const fn pairing_unreachable(self) -> &'static str {
         match self {
@@ -231,6 +280,11 @@ mod tests {
             words.pairing_signed_out().to_owned(),
             words.pairing_refused().to_owned(),
             words.pairing_ask_failed().to_owned(),
+            words.pairing_key_removed().to_owned(),
+            words.pairing_key_removed_every_org().to_owned(),
+            words.pairing_make_new_key().to_owned(),
+            words.pairing_making_new_key().to_owned(),
+            words.pairing_new_key_failed().to_owned(),
             words.pairing_entry_decide().to_owned(),
             words.pairing_entry_talk().to_owned(),
             words.pairing_first_name(PairingSystem::Windows).to_owned(),
@@ -262,13 +316,16 @@ mod tests {
         );
     }
 
-    /// The web says "this browser" where the app says "this app"; no sentence of the app's screen says a browser.
+    /// The web says "this browser" where the app says "this app": no sentence of the app's screen calls the app a browser (the
+    /// other devices of the account, which approve it, may be: the browsers and apps that sign).
     #[test]
     fn the_app_is_never_called_a_browser() {
         for words in [Words::English, Words::Japanese] {
             for text in every_sentence(words) {
                 assert!(
-                    !text.contains("browser") && !text.contains("ブラウザ"),
+                    !text.contains("this browser")
+                        && !text.contains("This browser")
+                        && !text.contains("このブラウザ"),
                     "{text}"
                 );
             }
