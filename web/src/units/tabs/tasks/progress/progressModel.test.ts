@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProjectsProgress } from '../../../../../../bindings/ProjectsProgress'
 import type { ShownEpic, ShownTicket } from '../../../../api/ticketsAnswers'
 import { keyOf, type Project } from '../taskModel'
-import { isInPicked, progressRows, scaleOf, spansOf, STALLED_HOURS, windowSum, type ProgressRow } from './progressModel'
+import { isInPicked, progressRows, scaleOf, spansOf, STALLED_HOURS, taskParts, windowSum, type ProgressRow } from './progressModel'
 
 const pr = (number: number) => ({ number, repo: 'acme/app', title: `feat: change ${number}` })
 const child = (ref: string, numbers: number[] = []): ShownTicket => ({ ref, title: ref, status: 'next', pullRequests: numbers.map(pr) })
@@ -31,6 +31,15 @@ describe('the rows of the progress bars', () => {
     const high: Project = { ...projectOf('app', 'app#1'), epic: { ...projectOf('app', 'app#1').epic, effectivePriority: 'high' } }
     const rows = progressRows([high, projectOf('app', 'app#2')], answerOf([]))
     expect(rows.map(({ key, priority }) => [key, priority])).toEqual([['app/app#1', 'high'], ['app/app#2', undefined]])
+  })
+
+  it('carry the tasks of each project as the tickets give them and the tasks done in the day as the node gave them, 0 for a project it does not list and nothing for a team it could not read', () => {
+    const done = (ref: string): ShownTicket => ({ ...child(ref), status: 'done' })
+    const one = projectOf('app', 'app#1', 'inProgress', [done('app#2'), done('app#3'), child('app#4')])
+    const listed = { team: 'app', project: 'app#1', counts: [1, 0, 0, 0, 0], lastAt: ago(60), doneIn24Hours: 2 }
+    expect(progressRows([one], answerOf([listed]))[0]).toMatchObject({ tasks: { done: 2, total: 3 }, doneIn24Hours: 2 })
+    expect(progressRows([one], answerOf([]))[0]).toMatchObject({ tasks: { done: 2, total: 3 }, doneIn24Hours: 0 })
+    expect(progressRows([one], answerOf([], [{ team: 'app', reason: 'down' }]))[0]).toMatchObject({ doneIn24Hours: undefined })
   })
 
   it('put the projects that moved first, the most recent first, then the others in the order of the project list, with zeros the node meant', () => {
@@ -66,7 +75,22 @@ describe('the rows of the progress bars', () => {
   })
 })
 
-const row = (counts: number[] | undefined, isStalled = false): ProgressRow => ({ key: 'k', team: 'app', ref: 'r', title: 't', priority: undefined, counts, total: (counts ?? []).reduce((sum, one) => sum + one, 0), sinceSeconds: undefined, isStalled, waiting: 0 })
+const row = (counts: number[] | undefined, isStalled = false): ProgressRow => ({ key: 'k', team: 'app', ref: 'r', title: 't', priority: undefined, counts, total: (counts ?? []).reduce((sum, one) => sum + one, 0), sinceSeconds: undefined, isStalled, waiting: 0, tasks: { done: 0, total: 0 }, doneIn24Hours: undefined })
+
+describe('the tasks of a project as the parts of one bar', () => {
+  it('split the done tasks into the ones before the day and the ones in it, and leave the rest', () => {
+    expect(taskParts({ done: 9, total: 14 }, 3)).toEqual({ before: 6, day: 3, rest: 5, whole: 14 })
+    expect(taskParts({ done: 4, total: 4 }, 0)).toEqual({ before: 4, day: 0, rest: 0, whole: 4 })
+  })
+
+  it('hold the part in the day to the tasks that are done, since the two answers are read at different times', () => {
+    expect(taskParts({ done: 2, total: 5 }, 7)).toEqual({ before: 0, day: 2, rest: 3, whole: 5 })
+  })
+
+  it('draw no more than the whole when more tasks are done than the tickets count', () => {
+    expect(taskParts({ done: 6, total: 4 }, 1)).toEqual({ before: 5, day: 1, rest: 0, whole: 6 })
+  })
+})
 
 describe('a pick on the bars', () => {
   it('keeps the rows with items in the picked window, or the stalled ones, and keeps everything when nothing is picked', () => {
