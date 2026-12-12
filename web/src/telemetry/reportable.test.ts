@@ -26,6 +26,7 @@ const usedTemplates = (): Set<string> => {
  */
 const NOT_REPORTED: Readonly<Record<string, string>> = {
   'POST /api/telemetry': 'the report itself is never timed',
+  'GET /api/page-libs': 'a library of a request’s page, read as bytes; the node’s table of reportable routes is the node’s to extend',
   // The plugins are the owner's alone, and the node's table of reportable routes leaves them out: a sample of one would only be dropped and counted.
   'GET /api/plugins': 'the owner’s alone, and not in the node’s table of reportable routes',
   'POST /api/plugins/{plugin}/on': 'the owner’s alone, and not in the node’s table of reportable routes',

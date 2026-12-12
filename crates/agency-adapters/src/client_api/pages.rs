@@ -20,6 +20,13 @@ const MOCK_RELAY_PATH: &str = "frame/mock.html";
 const MOCK_RELAY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts";
 /// Every feature a page can ask for is named and given to no one (a bare `()` is not a header a browser reads).
 const MOCK_RELAY_PERMISSIONS_POLICY: &str = "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), usb=(), web-share=(), xr-spatial-tracking=()";
+/// The page that draws a request's page (`web/public/frame/page.html`) is framed in the same way and runs
+/// the page's own scripts, so its policy lets inline script and `eval` through, which the frame the page runs
+/// in inherits: nothing in it names a host, a connection, a frame or a form, and the page's own policy narrows
+/// it further. The libraries a page names reach it through the home node, put in the page by the web client,
+/// so no host is listed. Every feature is given to no one, as for the mock's relay.
+const PAGE_RELAY_PATH: &str = "frame/page.html";
+const PAGE_RELAY_POLICY: &str = "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts";
 const NOT_BUILT: &str = "<!doctype html><meta charset=\"utf-8\"><title>Agency</title><p>The web client is not built into this node. Run <code>npm run build</code> in <code>web/</code>, then rebuild the node.</p>";
 
 fn content_type(path: &str) -> &'static str {
@@ -66,17 +73,26 @@ fn response_with(
     response
 }
 
-/// A built file under its own policy when it is the mock's relay, under the page's otherwise.
+/// The policy of a relay page by its path, when the path is one.
+fn relay_policy(path: &str) -> Option<&'static str> {
+    match path {
+        MOCK_RELAY_PATH => Some(MOCK_RELAY_POLICY),
+        PAGE_RELAY_PATH => Some(PAGE_RELAY_POLICY),
+        _ => None,
+    }
+}
+
+/// A built file under its own policy when it is the relay of a mock or of a page, under the page's otherwise.
 fn file_response(path: &str, body: Body) -> Response {
-    if path == MOCK_RELAY_PATH {
-        return response_with(
+    match relay_policy(path) {
+        Some(policy) => response_with(
             content_type(path),
             body,
-            MOCK_RELAY_POLICY,
+            policy,
             MOCK_RELAY_PERMISSIONS_POLICY,
-        );
+        ),
+        None => page_response(content_type(path), body),
     }
-    page_response(content_type(path), body)
 }
 
 /// `index.html` with the write token in place of the built page's placeholder meta tag.
