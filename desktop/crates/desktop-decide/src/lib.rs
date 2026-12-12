@@ -11,6 +11,8 @@
 mod complete;
 mod deciding;
 mod forget;
+mod forget_run;
+mod holds;
 mod keys;
 mod lifetime;
 mod message;
@@ -25,6 +27,8 @@ mod store_checks;
 pub use complete::{NoDocument, complete, low_s};
 pub use deciding::{Deciding, Notice, SendFailure, Stage};
 pub use forget::{Forgetting, Kept, RecordStillKept, forget_pending_key, forget_retired_key};
+pub use forget_run::{AccountOrgs, NotForgotten, forget_unheld_pending_key};
+pub use holds::{Hold, Holds};
 pub use keys::{
     AlreadyKept, KeyBook, KeyRecord, KeyScope, NotABook, NotAnAccountId, NotTheKeyKept, StoredKey,
     StoredPair, is_device_reference,

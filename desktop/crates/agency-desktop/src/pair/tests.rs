@@ -1,5 +1,7 @@
 //! The page where this app asks to be added: what a press does, once, and what is said of each way the request ends. The
 //! key is a fake store's, the node a fake that answers what the test says and keeps what it was asked.
+mod hold;
+
 use super::{Added, Back, Backend, KeyAndNode, PairView, Posts, SignInAgain};
 use crate::talk::{PostMessage, PostOpener, TalkSigning};
 use agency_proto::client::DeviceRequestInput;
@@ -229,6 +231,11 @@ impl DeviceNode for Node {
         } else {
             Vec::new()
         };
+        let requests = state
+            .asked
+            .iter()
+            .map(|asked| asked.public_key.clone())
+            .collect();
         Ok(Listing {
             orgs: vec![ListedOrg {
                 org: Id::parse("acme").unwrap(),
@@ -236,7 +243,7 @@ impl DeviceNode for Node {
                 labels: Vec::new(),
             }],
             node_command: None,
-            requests: Some(Vec::new()),
+            requests: Some(requests),
         })
     }
 }

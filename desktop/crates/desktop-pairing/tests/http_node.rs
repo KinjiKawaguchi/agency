@@ -9,10 +9,15 @@ use desktop_client::{
     ClientIdentity, Error, NodeOrigin, ReadClient, ReadResponse, ReadRoute, ReadTransport,
     WriteResponse, WriteRoute, WriteTransport,
 };
-use desktop_decide::{AskedFor, DeviceNode, KeyScope, ListedOrg, Listing, NodeFailure};
+use desktop_decide::{
+    AccountOrgs, AskedFor, DeviceNode, KeyScope, ListedOrg, Listing, NodeFailure,
+};
 use desktop_pairing::HttpDeviceNode;
 use p256::ecdsa::SigningKey;
 use std::sync::{Arc, Mutex};
+
+/// What `/api/me` answers for the account: two orgs, none of them the listing's business.
+const ME: &str = r#"{"account":{"fingerprint":"f","id":"alice","label":"ALICE"},"orgs":[{"id":"acme","label":"Acme","teams":[]},{"id":"lab","label":"Lab","teams":[]}]}"#;
 
 /// The status and body a node answers with, or the error its transport fails with.
 type Answer = Result<(u16, String), Error>;
@@ -26,6 +31,7 @@ struct Node {
     posted: Posted,
     post_answer: Answer,
     list_answer: Answer,
+    me_answer: Answer,
     kept: TokenKey,
 }
 
@@ -35,6 +41,7 @@ impl Node {
             posted: Arc::new(Mutex::new(Vec::new())),
             post_answer: Ok((200, String::new())),
             list_answer: Ok((200, r#"{"orgs":[]}"#.to_owned())),
+            me_answer: Ok((200, ME.to_owned())),
             kept: kept_for("https://node.example", "alice"),
         }
     }
@@ -49,6 +56,13 @@ impl Node {
     fn listing(self, status: u16, body: &str) -> Self {
         Self {
             list_answer: Ok((status, body.to_owned())),
+            ..self
+        }
+    }
+
+    fn me(self, status: u16, body: &str) -> Self {
+        Self {
+            me_answer: Ok((status, body.to_owned())),
             ..self
         }
     }
@@ -78,8 +92,15 @@ impl KeptFor for Node {
 
 impl ReadTransport for Node {
     fn get(&self, route: &ReadRoute, _: &ClientIdentity) -> desktop_client::Result<ReadResponse> {
-        assert_eq!(route.path().unwrap(), "/api/devices");
-        self.list_answer.clone().map(|(status, body)| ReadResponse {
+        let path = route.path().unwrap();
+        let answer = match path.as_str() {
+            "/api/me" => &self.me_answer,
+            other => {
+                assert_eq!(other, "/api/devices");
+                &self.list_answer
+            }
+        };
+        answer.clone().map(|(status, body)| ReadResponse {
             status,
             body: body.into_bytes(),
         })
@@ -293,4 +314,29 @@ fn a_list_that_cannot_be_read_is_the_failure_pairing_tells() {
         ..Node::new()
     };
     assert_eq!(failing.node().devices(), Err(NodeFailure::Unreachable));
+}
+
+#[test]
+fn the_orgs_are_the_ones_the_node_names_for_the_account_and_not_the_ones_it_lists_devices_for() {
+    // The listing names one org and /api/me two: the orgs of the account are /api/me's.
+    let listing = r#"{"orgs":[{"org":"acme","devices":[]}]}"#;
+    let mut node = Node::new().listing(200, listing).node();
+    assert_eq!(
+        node.orgs(),
+        Ok(vec![Id::parse("acme").unwrap(), Id::parse("lab").unwrap()])
+    );
+    assert_eq!(node.devices().unwrap().orgs.len(), 1);
+}
+
+#[test]
+fn an_answer_for_the_account_that_cannot_be_read_is_the_failure_pairing_tells_and_no_org() {
+    let read = |status, body: &str| Node::new().me(status, body).node().orgs();
+    assert_eq!(read(401, ""), Err(NodeFailure::SignInGone));
+    assert_eq!(read(403, ""), Err(NodeFailure::Refused));
+    assert_eq!(read(200, "[]"), Err(NodeFailure::Other));
+    let failing = Node {
+        me_answer: Err(Error::Transport),
+        ..Node::new()
+    };
+    assert_eq!(failing.node().orgs(), Err(NodeFailure::Unreachable));
 }
