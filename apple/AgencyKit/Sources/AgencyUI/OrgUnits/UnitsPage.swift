@@ -153,6 +153,7 @@ struct UnitsPage: View {
             split(
                 UnitTreeView(
                     tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org), isMarked: { plugins?.isMarked($0, in: org) == true },
+                    footer: unitPage.convergence.map { AnyView(ConvergenceSection(store: $0, org: org)) },
                     onSelect: { choose($0) },
                     onToggleFold: { toggle($0, in: org) },
                     onShowMore: { more($0, in: org) },
@@ -181,6 +182,13 @@ struct UnitsPage: View {
         .task(id: org) {
             while !Task.isCancelled {
                 await plugins?.refresh(org: org)
+                try? await Task.sleep(for: .seconds(Ja.Loading.pollSeconds))
+            }
+        }
+        // The versions the org's nodes hold are the node's word, read again while the tree is shown.
+        .task(id: org) {
+            while !Task.isCancelled {
+                await unitPage.convergence?.refresh(org: org)
                 try? await Task.sleep(for: .seconds(Ja.Loading.pollSeconds))
             }
         }
