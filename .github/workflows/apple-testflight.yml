@@ -3,7 +3,7 @@ name: apple-testflight
 # The TestFlight builds of the iPhone app and the Mac app, made on GitHub's image of Xcode 27 (agency#3941): the App Store takes only builds of the iOS 27 SDK from April 2027 (agency#1488).
 # It does what apple/scripts/testflight.sh does by hand: generates the project, archives Release, and exports to App Store Connect, which is the upload. By hand (`workflow_dispatch`, from main) or on a tag
 # `apple-v*`, and never on a pull request or a push of a branch: the job names the environment `apple-release`, which has a required reviewer and allows only main and those tags, and only this job reads its six
-# secrets (docs/apple.md, "Release in a workflow"). The first run waits for the owner to approve the environment.
+# secrets (docs/apple.md, "Release in a workflow"). A run waits for the owner to approve the environment, by hand on GitHub's web screen: an agent never approves it (docs/releasing.md, "Who approves a deployment").
 on:
   workflow_dispatch:
     inputs:

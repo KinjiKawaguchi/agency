@@ -379,7 +379,7 @@ To keep an `.ipa` instead of uploading, set `destination` to `export` in `Export
 
 It runs by hand (`workflow_dispatch`, with `platform` `both`, `ios` or `macos`) or on a push of a tag `apple-v*`, and never on a pull request or a push of a branch. A run that has started is never cancelled. Each commit has its own concurrency group, so that a waiting run for one commit is not replaced by a run for another; a second run for the same commit replaces one that still waits, and then needs its approval again. The build number is the UTC minute, and App Store Connect refuses a second upload of one number, so two runs approved within one minute would fail the second.
 
-The job names the GitHub environment `apple-release`, which has a required reviewer and allows only `main` and the tags `apple-v*`; only this job reads its secrets, and a run waits for the reviewer to approve it. The environment holds six secrets, and the workflow uses exactly these names:
+The job names the GitHub environment `apple-release`, which has a required reviewer and allows only `main` and the tags `apple-v*`; only this job reads its secrets, and a run waits for the reviewer to approve it. The reviewer is the owner, who approves by hand on GitHub's web screen; an agent never approves a deployment, and Claude Code refuses its call to the endpoint that does ("Who approves a deployment" in [releasing.md](releasing.md)). The environment holds six secrets, and the workflow uses exactly these names:
 
 | Secret | What it holds |
 | --- | --- |

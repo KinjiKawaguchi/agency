@@ -100,7 +100,7 @@ The iPhone app and the Mac app have the same name and bundle ID (one App Store C
 
 release-please keeps a second pull request open, **chore: release apple X.Y.Z**, that raises `MARKETING_VERSION` in `apple/project.yml` (the version the App Store shows) and adds the section of `apple/CHANGELOG.md`. The numbers move as for the node, from the titles of the commits that touch `apple/`. Merging it tags `apple-vX.Y.Z` and makes a GitHub Release with the changelog as its notes. The apps are delivered through TestFlight, so that release has no files.
 
-The build number stays the UTC time of the upload (`apple/scripts/testflight.sh`), so it rises with each upload of any version. The builds are made by the workflow `apple-testflight.yml` on GitHub's image of Xcode 27, which runs the same script; see "Release in a workflow" in [apple.md](apple.md). Start it by hand on the tag of the release, which makes the iPhone app and the Mac app, and approve the run in the environment `apple-release`:
+The build number stays the UTC time of the upload (`apple/scripts/testflight.sh`), so it rises with each upload of any version. The builds are made by the workflow `apple-testflight.yml` on GitHub's image of Xcode 27, which runs the same script; see "Release in a workflow" in [apple.md](apple.md). Start it by hand on the tag of the release, which makes the iPhone app and the Mac app. The run waits in the environment `apple-release` for the owner, who approves it by hand on GitHub's web screen (the run's page, Review deployments); an agent never approves or rejects a deployment, of this environment or of any other, and tells the owner which run waits, with its link (see "Who approves a deployment" below):
 
 ```sh
 gh workflow run apple-testflight.yml --ref apple-vX.Y.Z
@@ -259,3 +259,7 @@ Before launching sign-in, the app requires Android's verified association and li
 handling enabled; a user-selected but unverified association does not qualify.
 Changing the configured host requires rebuilding the app. It is not a runtime
 allowlist for arbitrary home nodes.
+
+## Who approves a deployment
+
+A run that waits on an environment with a required reviewer (`apple-release`, `play-internal`) is approved or rejected by the owner, by hand, on GitHub's web screen. The agents of this repository work with the owner's GitHub account, so GitHub cannot tell an agent's review from the owner's, and the rule is kept on the agent's side: an agent never calls the endpoint that reviews a pending deployment (`.../actions/runs/<id>/pending_deployments`), with `gh api`, `curl` or any other tool. `.claude/settings.json` makes Claude Code refuse such a call: the hook `scripts/hooks/refuse-deployment-review.py` before every `Bash` call, and a permission rule for `gh api` and `curl` as a second layer. `scripts/test/test_refuse_deployment_review.py` holds the refusal, and the wiring of the settings. The hook stops a slip, not a command built to hide the name of the endpoint: the environment's required reviewer and the owner's hands are what hold a release back.

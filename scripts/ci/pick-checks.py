@@ -154,7 +154,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/apple-mutants.yml',), ('apple-mutants', 'workflows', 'repo'), "the Apple mutants' workflow: it runs, and is linted"),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
     (('.github/actionlint.yaml', '.github/zizmor.yml', '.github/actionlint/**'), ('workflows',), 'the settings of the workflow linters'),
-    (('.github/**',), ('repo',), 'repository settings'),
+    (('.github/**', '.claude/**'), ('repo',), 'repository settings, and the settings of the agents that work in it'),
 
     # Git attributes change how every check reads the files below them (what `git grep` skips, line endings, filters).
     (('.gitattributes', '**/.gitattributes'), AREAS, 'attributes change how every check reads the files below'),
