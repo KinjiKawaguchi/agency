@@ -104,6 +104,31 @@
       writable: false,
       configurable: false,
     })
+    // A shadow root the parser makes (`<template shadowrootmode>`) is made without `attachShadow`, and a frame in it is in no tree that `watch` observes. The parsers a page can call that make one are
+    // given the parser that does not (`setHTMLUnsafe`, `parseHTMLUnsafe`). `DOMParser` makes one only through an option that the browsers the page runs scripts in do not have. The stream of `document.write` makes one too, and it needs no guard: a document that is written again loads again, and the relay takes a frame that loads twice away.
+    var Parser = DOMParser
+    var parse = Parser.prototype.parseFromString
+    ;[Element, ShadowRoot].forEach(function (kind) {
+      if (typeof kind.prototype.setHTMLUnsafe !== 'function') return
+      define(kind.prototype, 'setHTMLUnsafe', {
+        // The markup is parsed by the parser that makes no shadow root, and what it makes replaces what the element holds.
+        value: function (markup) {
+          var body = parse.call(new Parser(), '<!doctype html><body>' + String(markup), 'text/html').body
+          this.replaceChildren.apply(this, Array.prototype.slice.call(body.childNodes))
+        },
+        writable: false,
+        configurable: false,
+      })
+    })
+    if (typeof Document.parseHTMLUnsafe === 'function') {
+      define(Document, 'parseHTMLUnsafe', {
+        value: function (markup) {
+          return parse.call(new Parser(), String(markup), 'text/html')
+        },
+        writable: false,
+        configurable: false,
+      })
+    }
     // The clipboard: a press in the page may copy with `execCommand`, which no policy governs, so the command is refused here; and the owner's own copy is the owner's, with no handler of the page's
     // between the selection and the clipboard.
     var execute = Document.prototype.execCommand
@@ -150,9 +175,9 @@
     return map
   }
 
-  /** The scripts and the styles the page names by address: a listed library becomes inline code, and every other one is taken out. */
-  function settleCode(doc, libraries, scripts) {
-    each(doc.querySelectorAll('script'), function (element) {
+  /** The scripts and the styles the page names by address: a listed library becomes inline code, and every other one is taken out. `root` is the document or the content of a template in it. */
+  function settleCode(doc, root, libraries, scripts) {
+    each(root.querySelectorAll('script'), function (element) {
       var address = element.getAttribute('src')
       var type = (element.getAttribute('type') || '').trim().toLowerCase()
       if (!scripts || CODE_TYPES.indexOf(type) < 0) return element.remove()
@@ -164,7 +189,7 @@
       inline.textContent = library.text
       element.replaceWith(inline)
     })
-    each(doc.querySelectorAll('link'), function (element) {
+    each(root.querySelectorAll('link'), function (element) {
       var relations = (element.getAttribute('rel') || '').toLowerCase().split(/\s+/).filter(Boolean)
       var library = libraries[(element.getAttribute('href') || '').trim()]
       if (!scripts || relations.join(' ') !== 'stylesheet' || library === undefined || library.kind !== 'style') return element.remove()
@@ -174,16 +199,29 @@
     })
   }
 
-  function cleanAttributes(doc, scripts) {
-    each(doc.querySelectorAll('*'), function (element) {
+  function cleanAttributes(root, scripts) {
+    each(root.querySelectorAll('*'), function (element) {
       each(element.attributes, function (attribute) {
         var name = attribute.name.toLowerCase()
         var isImage = name === 'src' && /^data:image\//i.test(attribute.value.trim())
         var isHandler = !scripts && name.indexOf('on') === 0
         var isAddress = ADDRESSES.indexOf(name) >= 0 && !((name === 'href' || name === 'xlink:href') && isLocal(attribute.value))
-        if (isHandler || isAddress || (name === 'src' && !isImage)) element.removeAttribute(attribute.name)
+        // A template that says `shadowrootmode` (or the older `shadowroot`) is turned into a shadow root by the parser of the frame, with whatever is in it: no element of the page is one.
+        var isShadow = name.indexOf('shadowroot') === 0
+        if (isHandler || isAddress || isShadow || (name === 'src' && !isImage)) element.removeAttribute(attribute.name)
       })
     })
+  }
+
+  /** The document, and the content of every template in it, however deep: what a query on the document does not reach, and what a frame makes of a template when it parses the page again. */
+  function rootsOf(doc) {
+    var roots = [doc]
+    for (var index = 0; index < roots.length; index += 1) {
+      each(roots[index].querySelectorAll('template'), function (template) {
+        roots.push(template.content)
+      })
+    }
+    return roots
   }
 
   /** The author's HTML in a document that is not drawn, with what is above taken out, and the policy, the DNS prefetch switch and (with scripts) the guard put first in its head. */
@@ -193,11 +231,14 @@
     each(doc.querySelectorAll('script[data-agency-guard]'), function (element) {
       element.remove()
     })
-    settleCode(doc, libraries, scripts)
-    each(doc.querySelectorAll(REMOVED), function (element) {
-      element.remove()
+    // Every part of the page is cleaned alike: the content of a template is not in the document's own tree, so a query on the document never reaches it.
+    rootsOf(doc).forEach(function (root) {
+      settleCode(doc, root, libraries, scripts)
+      each(root.querySelectorAll(REMOVED), function (element) {
+        element.remove()
+      })
+      cleanAttributes(root, scripts)
     })
-    cleanAttributes(doc, scripts)
     var policy = doc.createElement('meta')
     policy.setAttribute('http-equiv', 'Content-Security-Policy')
     policy.setAttribute('content', scripts ? POLICY : STATIC_POLICY)

@@ -183,7 +183,7 @@ describe('the relay page of a request’s page', () => {
       const scripts = Array.from(doc.querySelectorAll('script'))
       expect(scripts.map((script) => script.hasAttribute('data-agency-guard'))).toEqual([true, false])
       const guard = scripts[0]?.textContent ?? ''
-      for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'RTCIceTransport', 'RTCSctpTransport', 'attachShadow', 'MutationObserver', 'iframe,frame,object,embed,portal,fencedframe', 'execCommand', 'stopImmediatePropagation', 'agency-page-pong']) {
+      for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'RTCIceTransport', 'RTCSctpTransport', 'attachShadow', 'MutationObserver', 'iframe,frame,object,embed,portal,fencedframe', 'execCommand', 'stopImmediatePropagation', 'agency-page-pong', 'parseFromString', 'setHTMLUnsafe', 'parseHTMLUnsafe']) {
         expect(guard, name).toContain(name)
       }
       expect(guard).not.toContain('forged')
@@ -220,6 +220,49 @@ describe('the relay page of a request’s page', () => {
       expect(doc.documentElement.outerHTML).not.toMatch(/evil\.test\/[^"']*"/)
       // The words stay: what is left is the page without what reaches out.
       expect(doc.body.textContent).toContain('go')
+    })
+
+    describe('the content of a template', () => {
+      const inTemplate = '<p id="stay">kept</p><iframe id="f" srcdoc="x"></iframe><a id="a" href="http://evil.test/">go</a><object data="http://evil.test/"></object><script id="s" src="http://evil.test/x.js"></script><img id="i" src="http://evil.test/p.png"><div id="h" onclick="x()">h</div>'
+      const contentOf = (doc: Document, selector: string): DocumentFragment => (doc.querySelector(selector) as HTMLTemplateElement).content
+
+      it.each([true, false])('is cleaned as the page is, with the scripts on or off (%s)', (scripts) => {
+        const content = contentOf(drawn(`<template id="t">${inTemplate}</template>`, { scripts }), '#t')
+        for (const tag of ['iframe', 'object', 'script']) expect(content.querySelectorAll(tag), tag).toHaveLength(0)
+        expect(content.getElementById('stay')?.textContent).toBe('kept')
+        expect(content.getElementById('a')?.hasAttribute('href')).toBe(false)
+        expect(content.getElementById('i')?.hasAttribute('src')).toBe(false)
+        expect(content.getElementById('h')?.hasAttribute('onclick')).toBe(scripts)
+      })
+
+      it('is cleaned in a template within a template, however deep', () => {
+        const doc = drawn(`<template id="t"><template id="u"><template id="v">${inTemplate}</template></template></template>`)
+        const deepest = contentOf(doc, '#t').querySelector('#u') as HTMLTemplateElement
+        const content = (deepest.content.querySelector('#v') as HTMLTemplateElement).content
+        expect(content.querySelectorAll('iframe,object,script')).toHaveLength(0)
+        expect(content.getElementById('a')?.hasAttribute('href')).toBe(false)
+      })
+
+      it.each([['shadowrootmode="open"'], ['shadowrootmode="closed"'], ['SHADOWROOTMODE=open'], ['shadowroot="open"'], ['shadowrootmode=open shadowrootclonable shadowrootserializable shadowrootdelegatesfocus']])(
+        'is never a shadow root the parser makes: a template with %s has none of the attributes that make one',
+        (attributes) => {
+          const doc = drawn(`<div><template id="t" ${attributes}><iframe srcdoc="x"></iframe></template></div>`)
+          const names = Array.from(doc.querySelectorAll('template')).flatMap((template) => template.getAttributeNames())
+          expect(names.filter((name) => name.startsWith('shadowroot'))).toEqual([])
+          expect(doc.documentElement.outerHTML.toLowerCase()).not.toContain('<iframe')
+        },
+      )
+
+      it('loses only the attribute that makes a shadow root: the template and what is in it stay', () => {
+        const doc = drawn('<template id="t" shadowrootmode="open" data-keep="1"><p id="stay">kept</p></template>')
+        expect(doc.getElementById('t')?.getAttribute('data-keep')).toBe('1')
+        expect(contentOf(doc, '#t').getElementById('stay')?.textContent).toBe('kept')
+      })
+
+      it('takes out a script in a template that names an address the app did not bring, and puts a library in as it does elsewhere', () => {
+        const doc = drawn(`<template id="t"><script src="${SCRIPT}"></script></template>`, { libraries: libraries({ url: SCRIPT, kind: 'script', text: 'var lib = 1' }) })
+        expect(Array.from(contentOf(doc, '#t').querySelectorAll('script')).map((script) => script.textContent)).toEqual(['var lib = 1'])
+      })
     })
 
     it('keeps `on...` handlers while scripts are on (they are the page’s own code, under its policy) and takes them out when they are off', () => {
