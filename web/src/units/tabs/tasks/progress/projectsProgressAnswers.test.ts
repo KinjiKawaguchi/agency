@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MalformedAnswer } from '../../../../api/malformedAnswer'
 import { readProjectsProgress } from './projectsProgressAnswers'
 
-const project = { team: 'app', project: 'app#10', counts: [2, 0, 1, 0, 3], lastAt: '2026-11-24T11:40:00Z' }
+const project = { team: 'app', project: 'app#10', counts: [2, 0, 1, 0, 3], lastAt: '2026-11-24T11:40:00Z', doneIn24Hours: 2 }
 const answer = { org: 'acme', generatedAt: '2026-11-24T12:00:00Z', windowHours: [1, 3, 5, 12, 24], projects: [project], unavailable: [{ team: 'site', reason: 'the team node did not answer' }] }
 const withChange = (change: Record<string, unknown>) => ({ ...answer, ...change })
 const withProject = (change: Record<string, unknown>) => withChange({ projects: [{ ...project, ...change }] })
@@ -22,6 +22,10 @@ describe('the answer of the progress of each project', () => {
     ['a count that is not a whole number', withProject({ counts: [2, 0, 1.5, 0, 3] }), 'progress count'],
     ['a count that is not a number', withProject({ counts: [2, 0, '1', 0, 3] }), 'progress count'],
     ['a count above what ten reads of 500 hold', withProject({ counts: [5001, 0, 0, 0, 0] }), 'progress count'],
+    ['no count of the tasks done in the day', withProject({ doneIn24Hours: undefined }), 'progress done tasks'],
+    ['a count of done tasks below 0', withProject({ doneIn24Hours: -1 }), 'progress done tasks'],
+    ['a count of done tasks that is not a whole number', withProject({ doneIn24Hours: 1.5 }), 'progress done tasks'],
+    ['a count of done tasks above what ten reads of 500 hold', withProject({ doneIn24Hours: 5001 }), 'progress done tasks'],
     ['a last move that is no time', withProject({ lastAt: 'yesterday' }), 'progress last move'],
     ['a project with no reference', withProject({ project: '' }), 'progress project'],
     ['a project of no team', withProject({ team: undefined }), 'progress team'],
