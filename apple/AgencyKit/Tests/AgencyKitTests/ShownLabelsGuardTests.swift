@@ -146,6 +146,16 @@ struct ShownLabelsGuardTests {
     /// A field with one of these names is an id, a key, a time or a code the node writes for the app, in every wire type that has one: it is matched, sent back or read, and never drawn
     /// as it is. A new field of one of these names is trusted to be that; a new name is not.
     private static let namedStrings: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let epic: String?":
+            "the project an aim is of, somebody's text: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let replaces: String?":
+            "what a held change names: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let value: String?":
+            "the value a target is given, as the node wrote it: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let custody: [String]?":
+            "the custodies a held change lets write, each shown: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let changes: [String]?":
+            "the lines of an agent's held change, each shown: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:Beyond.public let items: [String]":
             "the names of what breaks a rule, each shown as it decodes (`Beyond.init(from:)` reads them as `Shown`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:RuleLimit.public let rule: String":
