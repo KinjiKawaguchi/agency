@@ -79,6 +79,27 @@ class UnitTasksPanelTest {
         compose.onNodeWithText("1 of 2").assertExists()
         compose.onNodeWithText("Task P").assertHasNoClickAction()
     }
+    @Test fun aProjectWhoseTasksAreAllDoneIsNeitherCountedNorShownInTheProjectsList() {
+        val finished = TaskProject(item("F"), listOf(item("1", state = "done"), item("2", state = "done")))
+        val open = TaskProject(item("P"), listOf(item("3", state = "done"), item("4")))
+        val answer = OrgTasks("acme", listOf(TeamTasks("app", listOf(finished, open), emptyList())), emptySet())
+        compose.setContent { InboxTheme { Column { UnitTasksPanel(chart(), "app", ready(answer)) {} } } }
+        compose.onNodeWithText("Projects 1").performClick()
+        compose.onNodeWithText("Projects 2").assertDoesNotExist()
+        compose.onNodeWithText("Task P").assertExists()
+        compose.onNodeWithText("Task F").assertDoesNotExist()
+        compose.onNodeWithText("2 of 2").assertDoesNotExist()
+    }
+    @Test fun theAssigneesOfferedForTheProjectsListAreThoseOfTheListedProjectsOnly() {
+        val finished = TaskProject(item("F", assignee = "zed"), listOf(item("1", state = "done")))
+        val open = TaskProject(item("P", assignee = "amy"), listOf(item("2")))
+        val answer = OrgTasks("acme", listOf(TeamTasks("app", listOf(finished, open), emptyList())), emptySet())
+        compose.setContent { InboxTheme { Column { UnitTasksPanel(chart(), "app", ready(answer)) {} } } }
+        compose.onNodeWithText("Projects 1").performClick()
+        compose.onNodeWithTag("tasks-filters").performClick()
+        assertTrue("the open project's assignee is offered", compose.onAllNodesWithText("amy").fetchSemanticsNodes().isNotEmpty())
+        compose.onAllNodesWithText("zed").assertCountEquals(0)
+    }
     @Test fun aProjectAndATaskSeveralTeamsOfOneNodeReadAreShownAndCountedOnceAndNameEveryTeam() {
         val project = TaskProject(item("P"), listOf(item("1", state = "done"), item("2")))
         val answer = OrgTasks("acme", listOf(TeamTasks("app", listOf(project), emptyList()), TeamTasks("site", listOf(project), emptyList())), emptySet())
