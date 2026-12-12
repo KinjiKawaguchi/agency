@@ -30,6 +30,8 @@ const DIR: &str = "page-libs";
 const PINS: &str = "pins.json";
 /// The most addresses the node pins: one beyond is not fetched, so that the pins stay a bounded file.
 pub const MOST_PINS: usize = 4_096;
+/// The members whose reads of the minute the store counts before it forgets those whose minute has passed.
+const MOST_READERS: usize = 10_000;
 
 /// What a library's CDN answered for an address.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -222,7 +224,7 @@ impl Libraries {
     fn count_read(&self, account: &str) -> Result<(), NotServed> {
         let now = (self.clock)();
         let mut reads = lock(&self.reads);
-        if reads.len() > 10_000 {
+        if reads.len() > MOST_READERS {
             reads.retain(|_, one| now.duration_since(one.since) < Duration::from_secs(60));
         }
         let one = reads.entry(account.to_owned()).or_insert(Reads {

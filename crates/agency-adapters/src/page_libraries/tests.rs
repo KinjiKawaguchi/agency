@@ -79,7 +79,7 @@ async fn a_library_of_the_list_is_fetched_once_and_then_served_from_what_the_nod
         first.bytes
     );
     let pins = fs::read_to_string(root.path().join(DIR).join(PINS)).unwrap();
-    assert!(pins.contains(&digest) && pins.contains(REACT));
+    assert!(pins.contains(&digest) && pins.contains(REACT));    assert!(lock(&libraries.fetching).is_empty(), "the gate of one read is let go");
 }
 
 #[tokio::test]
@@ -271,6 +271,86 @@ async fn the_least_recently_served_files_go_first_beyond_the_bound_and_their_pin
     assert!(kept.total <= 25);
 }
 
+fn address(at: usize) -> String {
+    format!("https://unpkg.com/lib{at}@1.0.0/x.js")
+}
+
+/// The digests kept, with their sizes and when each was last served.
+fn files_of(libraries: &Libraries) -> (HashMap<String, (u64, u64)>, u64) {
+    let guard = lock(&libraries.kept);
+    let kept = guard.as_ref().unwrap();
+    (kept.files.clone(), kept.total)
+}
+
+#[tokio::test]
+async fn a_file_read_again_is_served_later_than_one_kept_after_it_and_goes_after_it() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Unavailable);
+    let (libraries, _) = store_within(root.path(), &host, 20);
+    for at in 0..2 {
+        host.set(Fetched::Bytes(vec![b'a' + at as u8; 10]));
+        libraries.serve("alice", &address(at)).await.unwrap();
+    }
+    let (files, _) = files_of(&libraries);
+    let used = |byte: u8| files[&hex_digest(&[byte; 10])].1;
+    assert!(used(b'b') > used(b'a'), "the later kept is the later served");
+    libraries.serve("alice", &address(0)).await.unwrap();
+    let (files, _) = files_of(&libraries);
+    assert!(files[&hex_digest(&[b'a'; 10])].1 > files[&hex_digest(&[b'b'; 10])].1);
+    host.set(Fetched::Bytes(vec![b'c'; 10]));
+    libraries.serve("alice", &address(2)).await.unwrap();
+    let (files, total) = files_of(&libraries);
+    assert!(files.contains_key(&hex_digest(&[b'a'; 10])), "lib0 was read again and stays");
+    assert!(!files.contains_key(&hex_digest(&[b'b'; 10])), "lib1 goes");
+    assert_eq!(total, 20);
+}
+
+#[tokio::test]
+async fn files_that_fill_the_bound_exactly_are_all_kept_and_the_total_is_their_sizes() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Unavailable);
+    let (libraries, _) = store_within(root.path(), &host, 30);
+    for at in 0..3 {
+        host.set(Fetched::Bytes(vec![b'a' + at as u8; 10]));
+        libraries.serve("alice", &address(at)).await.unwrap();
+    }
+    let (files, total) = files_of(&libraries);
+    assert_eq!((files.len(), total), (3, 30));
+    host.set(Fetched::Bytes(vec![b'z'; 4]));
+    libraries.serve("alice", &address(3)).await.unwrap();
+    let (files, total) = files_of(&libraries);
+    assert_eq!((files.len(), total), (3, 24), "one 10-byte file went for the 4-byte one");
+    let (restarted, _) = store_within(root.path(), &host, 30);
+    restarted.serve("alice", &address(3)).await.unwrap();
+    assert_eq!(files_of(&restarted).1, 24, "a restart counts the files it finds");
+}
+
+#[tokio::test]
+async fn the_reads_of_members_whose_minute_passed_are_forgotten_beyond_the_most_readers() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Unavailable);
+    let start = Instant::now();
+    let later = Arc::new(Mutex::new(Duration::ZERO));
+    let read = later.clone();
+    let (libraries, _) = store(root.path(), &host);
+    let libraries = libraries.with_clock(Arc::new(move || start + *lock(&read)));
+    // An address off the list counts the read and fetches nothing.
+    let off = "https://esm.sh/x@1.0.0/x.js";
+    for at in 0..MOST_READERS {
+        let _ = libraries.serve(&format!("member-{at}"), off).await;
+    }
+    *lock(&later) = Duration::from_secs(60);
+    let _ = libraries.serve("one-more", off).await;
+    assert_eq!(lock(&libraries.reads).len(), MOST_READERS + 1, "not beyond the most yet");
+    *lock(&later) = Duration::from_secs(61);
+    let _ = libraries.serve("another", off).await;
+    assert_eq!(
+        lock(&libraries.reads).len(),
+        2,
+        "the members whose minute has passed are forgotten, and the one within its minute stays"
+    );
+}
+
 #[tokio::test]
 async fn no_address_is_pinned_beyond_the_most_pins() {
     let root = tempfile::tempdir().unwrap();
@@ -307,6 +387,9 @@ async fn the_cdn_is_asked_the_path_of_the_address_and_its_answer_is_read_within_
                 p if p.ends_with("/big.js") => {
                     (StatusCode::OK, vec![b'a'; limits::LIBRARY_FILE_BYTES + 1]).into_response()
                 }
+                p if p.ends_with("/at.js") => {
+                    (StatusCode::OK, vec![b'a'; limits::LIBRARY_FILE_BYTES]).into_response()
+                }
                 p if p.ends_with("/missing.js") => StatusCode::NOT_FOUND.into_response(),
                 p if p.ends_with("/moved.js") => (
                     StatusCode::FOUND,
@@ -337,9 +420,15 @@ async fn the_cdn_is_asked_the_path_of_the_address_and_its_answer_is_read_within_
         "the path as the address has it, byte for byte"
     );
     assert_eq!(cdn.fetch(&url("big.js")).await, Fetched::TooLarge);
+    let at = cdn.fetch(&url("at.js")).await;
+    assert_eq!(
+        at,
+        Fetched::Bytes(vec![b'a'; limits::LIBRARY_FILE_BYTES]),
+        "a file of the bound, far beyond the plugins' 256 KiB, is read whole"
+    );
     assert_eq!(cdn.fetch(&url("missing.js")).await, Fetched::NotFound);
     assert_eq!(cdn.fetch(&url("moved.js")).await, Fetched::Unavailable);
-    assert_eq!(lock(&asked).len(), 4, "the redirect is not followed");
+    assert_eq!(lock(&asked).len(), 5, "the redirect is not followed");
 }
 
 proptest::proptest! {

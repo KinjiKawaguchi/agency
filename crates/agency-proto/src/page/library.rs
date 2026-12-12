@@ -87,16 +87,6 @@ impl LibraryKind {
             _ => None,
         }
     }
-
-    /// The media type a client gives the file to its page with. The node never serves it as this type (see
-    /// "Libraries" in protocol.md).
-    pub fn media_type(self) -> &'static str {
-        match self {
-            Self::Script => "text/javascript",
-            Self::Style => "text/css",
-            Self::Font => "font/woff2",
-        }
-    }
 }
 
 /// An address that matched the grammar whole. It holds the text as given, and the segments it was read into, which

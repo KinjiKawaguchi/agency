@@ -127,6 +127,40 @@ fn a_refusal_names_the_bound_it_passed() {
 }
 
 #[test]
+fn an_address_of_the_longest_length_is_taken_and_one_byte_more_is_not() {
+    let prefix = "https://unpkg.com/react@18.3.1/";
+    let segment = "a".repeat(SEGMENT);
+    let last = LIBRARY_URL - prefix.len() - 2 * (SEGMENT + 1) - ".js".len();
+    let at = format!("{prefix}{segment}/{segment}/{}.js", "a".repeat(last));
+    assert_eq!(at.len(), LIBRARY_URL);
+    taken(&at);
+    let over = format!("{prefix}{segment}/{segment}/{}.js", "a".repeat(last + 1));
+    assert_eq!(
+        refused(&over),
+        format!("a library's address is longer than {LIBRARY_URL} bytes")
+    );
+}
+
+#[test]
+fn a_scoped_name_at_its_bound_is_taken_and_one_byte_more_is_not() {
+    // `@` + scope + `/` + name: 1 + 100 + 1 + 112 = 214.
+    let (scope, name) = ("s".repeat(100), "n".repeat(112));
+    taken(&format!("https://unpkg.com/@{scope}/{name}@1.0.0/x.js"));
+    let longer = "n".repeat(113);
+    let why = refused(&format!("https://unpkg.com/@{scope}/{longer}@1.0.0/x.js"));
+    assert_eq!(why, format!("a library's package name is longer than {NAME} bytes"));
+}
+
+#[test]
+fn a_version_at_its_bound_is_taken_and_one_byte_more_is_not() {
+    let at = format!("1.0.0-{}", "a".repeat(SEGMENT - "1.0.0-".len()));
+    assert_eq!(at.len(), SEGMENT);
+    taken(&format!("https://unpkg.com/react@{at}/x.js"));
+    let why = refused(&format!("https://unpkg.com/react@{at}a/x.js"));
+    assert!(why.contains("version"), "{why}");
+}
+
+#[test]
 fn ten_file_segments_are_taken_and_a_name_at_its_bound_is_taken() {
     taken(&format!(
         "https://unpkg.com/react@18.3.1/{}x.js",

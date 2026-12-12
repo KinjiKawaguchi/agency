@@ -116,3 +116,17 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn the_limits_are_the_protocols_numbers() {
+    assert_eq!(limits::HTML, 200_000);
+    assert_eq!(limits::FALLBACK, 2_000);
+    assert_eq!(limits::LIBRARIES, 8);
+    assert_eq!(limits::PAGES_IN_VIEW_BYTES, 1_048_576);
+    assert_eq!(limits::LIBRARY_FILE_BYTES, 4_194_304);
+    assert_eq!(limits::LIBRARIES_PER_PAGE_BYTES, 8_388_608);
+    assert_eq!(limits::LIBRARY_CACHE_BYTES, 268_435_456);
+    assert_eq!(limits::LIBRARY_READS_PER_MINUTE, 60);
+    assert_eq!(limits::LIBRARY_CONNECT_SECONDS, 5);
+    assert_eq!(limits::LIBRARY_FETCH_SECONDS, 20);
+}
