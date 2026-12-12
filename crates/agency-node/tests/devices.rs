@@ -218,9 +218,10 @@ async fn the_cli_device_decides_only_once_added() {
             &team,
             EnvelopeKind::Answer,
             "r-1".into(),
+            // The CLI device is a key in a file: it picks an option, and never answers in words (agency#3526).
             Payload {
-                text: "Go".into(),
-                choice: None,
+                text: String::new(),
+                choice: Some("go".into()),
             },
         )
     };
@@ -230,7 +231,10 @@ async fn the_cli_device_decides_only_once_added() {
     );
     add_device(&alice.node, "CLI", &cli.public(), None).await.unwrap();
     decide().await.unwrap();
-    assert_eq!(memory.lock().unwrap().applied[0].payload.text, "Go");
+    assert_eq!(
+        memory.lock().unwrap().applied[0].payload.choice.as_deref(),
+        Some("go")
+    );
 
     let phone = AccountKey::generate();
     let stranger = AccountKey::generate();

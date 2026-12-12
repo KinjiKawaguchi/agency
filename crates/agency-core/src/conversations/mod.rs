@@ -2,7 +2,7 @@
 //! writer. It takes a member's message only after its own checks (`accept`), hands it to the team's runtime, and keeps
 //! what became of it with the agent's replies, for each member, team and agent: the last `MOST_PER_CONVERSATION` entries
 //! and at most `KEPT_DAYS` days. No log line, metric or error carries a message's or a reply's text.
-mod accept;
+pub(crate) mod accept;
 mod answered;
 mod client_reads;
 mod feed;
