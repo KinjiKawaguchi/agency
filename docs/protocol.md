@@ -855,7 +855,10 @@ Part          { type: "text", title?, text, tone?: "good" | "warn" }
 WorkItem      { ref /* item reference */, title, status: "backlog" | "next" | "inProgress" | "release" | "done",
                 assignee?: string, blocked?: { reason: BlockedReason, since: Date }, epic?: string,
                 points?: number, eta?: { p50: Timestamp, p80: Timestamp, basis, isOverBudget: boolean },
-                workType?: WorkType, doneAt?: Timestamp }
+                workType?: WorkType, doneAt?: Timestamp,
+                parents?: { ref, title }[] /* nearest first, top-most last */,
+                priority?: Priority, effectivePriority?: Priority }
+Priority      "highest" | "high" | "medium" | "low" | "deferred"
 WorkType      "newFeature" | "improvement" | "maintenance" | "debt" | "incident"
 BlockedReason "needsDecision" | "external" | "waitingOnPrevious" | "timeOrEquipment"
 EpicForecast  { ref, title, total, done, doing, remainingPoints, blocked: { reason: BlockedReason, count }[],
@@ -889,6 +892,8 @@ Work items:
 
 - `workType` is the board's "Work type" field of the item (see "Work type" in the glossary), as the team's runtime reads it. It is left out when the board has none; a runtime never guesses it, and whoever needs a type for an item without one (the node, when it splits effort by work type) works it out from the item's pull request itself. A value outside the five names fails the view's parse, like any other malformed field.
 - `doneAt` is when the item first reached `done`: the board's own time when the tracker has one, otherwise when the runtime first saw it (up to one refresh late). It is left out while the item is not done and when it is not known; an item that goes back and is done again keeps the first time. `EpicForecast.doneAt` is when the epic's last child reached `done`, present only once `done` equals `total`. A runtime may keep a finished epic in `epics` for a while so that this time can be read (the scrum harness keeps it 30 days): it has `done` equal to `total`, nothing `doing`, nothing remaining, and no `forecast`, and a client shows it as finished, after the open epics, and does not count it in what remains. `work` lists open items only, so `WorkItem.doneAt` appears only on an item still in the view. The node passes both on unchanged.
+- `parents` is the chain of items the item sits under through the tracker's sub-issue links (for a board on GitHub, an issue's parent issue, its parent, and so on), each with its item reference and its title, the nearest first and the top-most last (agency#3931). There is no fixed depth: the runtime follows the links until an item has no parent, and ends the chain at a link that leads back to an item already in it or to the item itself, so that a loop ends the chain instead of hanging; nothing says that it did. It is left out when the item has no parent. A node keeps the chain up to, and without, the first parent that names the item or a parent already in it, and at most 100 parents, the nearest ones (`TeamView::settled`), so that a client reads each parent once; a parent's `ref` and `title` are held to the limits of a work item's, and one beyond them fails the view. `epic`, where it is given, stays the item's project.
+- `priority` is the item's own priority on the board, and `effectivePriority` what its work is ordered by: its own priority, else that of its nearest parent that has one, however far up (see "Effective priority" in the glossary). The runtime works it out, since its dispatch orders work by the same rule; a node passes both on unchanged and never works one out, and a client shows the priority as inherited when there is an effective priority and no own one. Both are left out when absent.
 
 Requests:
 
