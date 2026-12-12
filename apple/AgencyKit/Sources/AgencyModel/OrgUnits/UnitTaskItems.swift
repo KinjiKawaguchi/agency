@@ -57,6 +57,10 @@ public struct UnitProject: Equatable, Sendable, Identifiable {
     /// The team a row names: the last of those that list the project (see `UnitTask.nearestTeam`).
     public var nearestTeam: String { teams.last ?? team }
 
+    /// Whether the projects list has it. A project whose tasks are all done (n of n, with at least one task) is finished and is not in the list: this is the one rule of what the list leaves out, and
+    /// every list of projects (its count, its names, its rows, its bars) comes from `UnitTaskList.listed`, so that no list has a finished project by anyone's care.
+    public var isListed: Bool { epic.children.isEmpty || epic.children.contains { $0.status != .done } }
+
     func listed(by other: String) -> UnitProject {
         teams.contains(other) ? self : UnitProject(key: key, team: team, teams: teams + [other], epic: epic)
     }
