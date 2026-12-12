@@ -243,8 +243,9 @@ pub fn tally(team: &Id, events: &[ActivityEvent], now: OffsetDateTime) -> Vec<Pr
             (*at, text.as_str())
         });
     }
-    // Only a project that is listed has a count of done tasks: a task whose done move was not progress for its project
-    // (the merge of its pull request was counted for another) is in none.
+    // Only a project that is listed has a count of done tasks: a task counts for the epic its move names when another
+    // item lists that epic, also when its own done move was not progress for it (the merge of its pull request was
+    // counted for another), and for no project when nothing else lists the epic.
     for (project, _, _) in done_tasks(events, now) {
         if let Some(entry) = by_project.get_mut(project) {
             entry.done += 1;

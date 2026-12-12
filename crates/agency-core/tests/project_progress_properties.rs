@@ -415,7 +415,8 @@ fn a_task_done_one_second_inside_the_24_hours_counts_and_one_at_24_hours_does_no
 }
 
 #[test]
-fn a_task_done_for_a_project_whose_merge_was_counted_elsewhere_is_in_no_count() {
+fn a_task_whose_merge_was_counted_for_another_project_counts_for_no_project_when_its_epic_is_not_listed(
+) {
     let events = [
         event(
             "m".into(),
@@ -474,4 +475,69 @@ fn a_move_to_the_status_a_task_has_makes_it_neither_done_nor_hides_that_it_becam
         done_of(&tally(&team(), &both, now())),
         BTreeMap::from([("app#1".to_owned(), 1)])
     );
+}
+
+/// A task whose move to done was not progress for its epic (the merge of its pull request was counted for another)
+/// still counts for that epic when another item lists it, and for no project when nothing else does.
+#[test]
+fn a_task_whose_merge_was_counted_for_another_project_counts_for_its_epic_when_another_item_lists_it(
+) {
+    let events = [
+        event(
+            "m".into(),
+            600,
+            merged(Some("app#1"), Some("app#20".into())),
+        ),
+        event(
+            "d".into(),
+            600,
+            moved(
+                "app#20".into(),
+                WorkStatus::InProgress,
+                WorkStatus::Done,
+                Some("app#2"),
+            ),
+        ),
+        // app#2 is listed by a move of another of its tasks.
+        event(
+            "other".into(),
+            300,
+            moved(
+                "app#21".into(),
+                WorkStatus::Next,
+                WorkStatus::InProgress,
+                Some("app#2"),
+            ),
+        ),
+    ];
+    let done = done_of(&tally(&team(), &events, now()));
+    assert_eq!(done.get("app#2").copied(), Some(1));
+    assert_eq!(done.get("app#1").copied(), Some(0));
+}
+
+/// A task of a listed project that became done 24 hours ago or earlier, and did not move since, is not counted:
+/// the window check of `done_tasks` is what keeps it out (deleting that `if` makes this fail).
+#[test]
+fn a_task_done_24_hours_ago_or_earlier_is_not_counted_for_a_listed_project() {
+    let listed = event("m".into(), 0, merged(Some("app#1"), None));
+    for age in [24 * 3600, 30 * 3600] {
+        let events = [
+            listed.clone(),
+            event(
+                "old".into(),
+                age,
+                moved(
+                    "app#20".into(),
+                    WorkStatus::InProgress,
+                    WorkStatus::Done,
+                    Some("app#1"),
+                ),
+            ),
+        ];
+        assert_eq!(
+            done_of(&tally(&team(), &events, now())),
+            BTreeMap::from([("app#1".to_owned(), 0)]),
+            "done {age} s ago"
+        );
+    }
 }
