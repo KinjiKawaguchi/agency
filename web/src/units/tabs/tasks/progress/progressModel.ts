@@ -1,6 +1,7 @@
 // What the bars of the projects say (#2029): each project of the unit with how far it moved in the windows the node counted, joined with the
 // projects of the tickets by team and item reference. Nothing here counts progress; the node did (docs/protocol.md, "Progress by project").
 import type { ProjectsProgress } from '../../../../../../bindings/ProjectsProgress'
+import type { ShownPriority } from '../../../../api/ticketsAnswers'
 import { keyOf, projectRows, shortTitle, type Project } from '../taskModel'
 
 /**
@@ -15,6 +16,8 @@ export interface ProgressRow {
   team: string
   ref: string
   title: string
+  /** The priority the node gave the project: the owner's own, or the one it takes from its work. */
+  priority: ShownPriority | undefined
   /** One count for each window, the most recent first; nothing when its team's progress could not be read. */
   counts: readonly number[] | undefined
   total: number
@@ -55,6 +58,7 @@ export function progressRows(projects: readonly Project[], answer: ProjectsProgr
       team: project.team,
       ref: project.epic.ref,
       title: shortTitle(project.epic.title),
+      priority: project.epic.effectivePriority,
       counts,
       total: counts === undefined ? 0 : counts.reduce((sum, one) => sum + one, 0),
       sinceSeconds,

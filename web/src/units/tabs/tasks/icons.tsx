@@ -6,7 +6,7 @@ import '../../../i18n/areas/unitTasks'
 
 /**
  * A priority as an icon: "!" for the highest, three bars with 3, 2 or 1 of them dark for high, medium and low, and three light bars for deferred and none.
- * Drawn from the priority the node gave; named for a screen reader by the same words.
+ * Drawn from the priority the node gave; named by the same words for a screen reader and as the hover text, so that nobody has to guess what the bars mean.
  */
 export function PriorityIcon({ priority }: { priority: ShownPriority | undefined }) {
   const { t } = useI18n()
@@ -15,6 +15,7 @@ export function PriorityIcon({ priority }: { priority: ShownPriority | undefined
   if (level >= 4) {
     return (
       <svg className="ut-icon ut-priority" role="img" aria-label={label} viewBox="0 0 16 16" width="16" height="16">
+        <title>{label}</title>
         <rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="currentColor" />
         <path d="M8 4.2v5" stroke="var(--bg)" strokeWidth="1.8" strokeLinecap="round" />
         <circle cx="8" cy="11.7" r="1" fill="var(--bg)" />
@@ -23,6 +24,7 @@ export function PriorityIcon({ priority }: { priority: ShownPriority | undefined
   }
   return (
     <svg className="ut-icon ut-priority" role="img" aria-label={label} viewBox="0 0 16 16" width="16" height="16">
+      <title>{label}</title>
       {[0, 1, 2].map((bar) => (
         <rect key={bar} x={2 + bar * 4.5} y={10 - bar * 3.5} width="3" height={4 + bar * 3.5} rx="0.6" fill="currentColor" opacity={bar < Math.max(0, level) ? 1 : 0.25} />
       ))}
