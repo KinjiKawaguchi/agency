@@ -355,7 +355,8 @@ SEND_CASES = [
     ('pair-new-key-removed-only', 'pair/mod.rs', 'if !self.is_key_removed() || self.is_making_key {', 'if self.is_making_key {', 'a_press_for_a_new_key_asks_nothing_unless_the_node_said_the_key_was_removed'),
     ('pair-new-key-once', 'pair/mod.rs', 'if !self.is_key_removed() || self.is_making_key {', 'if !self.is_key_removed() {', 'a_key_the_node_says_was_removed_offers_a_new_key_and_one_press_makes_one_for_the_next_request'),
     ('pair-refused-from-answer', 'pair/mod.rs', '        .then(|| self.key.public().clone());', '        .then(|| self.key.public().clone())\n        .or_else(|| self.refused.take());', 'the_backend_makes_a_key_only_after_its_own_key_was_refused_and_the_old_key_is_dropped_by_it'),
-    ('pair-refused-spent', 'pair/mod.rs', '        self.refused = None;\n        true', '        true', 'the_backend_makes_a_key_only_after_its_own_key_was_refused_and_the_old_key_is_dropped_by_it'),
+    # No mutant for `self.refused = None` after a replacement: a second attempt with the spent key is refused by `replace_device_key`
+    # (it is no longer the pair's key), so the line decides nothing a test can see; it keeps the backend's own state honest.
     ('pair-new-key-restarts', 'pair/mod.rs', 'self.screen = Screen::start(&self.name(cx));', '', 'a_key_the_node_says_was_removed_offers_a_new_key_and_one_press_makes_one_for_the_next_request'),
     ('pair-ask-while-making', 'pair/mod.rs', 'if self.is_working || self.is_making_key || name_problem(&name).is_some() {', 'if self.is_working || name_problem(&name).is_some() {', 'no_request_goes_while_a_new_key_is_made_and_a_key_that_could_not_be_made_may_be_asked_again'),
     ('send-line-device', 'talk/send/lines.rs', 'Unposted::DeviceNotAccepted => words.composer_cannot_add_in(org),', 'Unposted::DeviceNotAccepted => words.composer_not_sent().to_owned(),', 'each_way_a_send_ends_is_said_in_its_own_words'),

@@ -624,6 +624,12 @@ fn a_press_for_a_new_key_asks_nothing_unless_the_node_said_the_key_was_removed(
     let mut page = open_replacing(cx, Words::English);
     page.view
         .update(page.visual, |view, cx| view.press_new_key(cx));
+    assert!(
+        !page
+            .view
+            .read_with(page.visual, |view, _| view.is_making_key()),
+        "the page itself starts nothing for a key the node did not say was removed"
+    );
     page.visual.run_until_parked();
     assert_eq!(
         page.keys.made.load(Ordering::SeqCst),
@@ -634,6 +640,12 @@ fn a_press_for_a_new_key_asks_nothing_unless_the_node_said_the_key_was_removed(
     page.click("pair-ask");
     page.view
         .update(page.visual, |view, cx| view.press_new_key(cx));
+    assert!(
+        !page
+            .view
+            .read_with(page.visual, |view, _| view.is_making_key()),
+        "an unreachable node starts nothing either"
+    );
     page.visual.run_until_parked();
     assert_eq!(
         page.keys.made.load(Ordering::SeqCst),
