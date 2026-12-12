@@ -11,19 +11,26 @@ export interface Position {
   bottom: number
 }
 
+/** How big the window was made while it floats, by dragging its edges or with the keys on them. */
+export interface Size {
+  width: number
+  height: number
+}
+
 /**
  * What the window keeps from one page to the next and from one visit to the next, on this device only: the conversation, how it is shown (floating at a place, or docked
- * at the side), whether it is open, minimized to a pill or closed, and where it was moved to. What is typed in it is the conversation's draft, which is not here.
+ * at the side), whether it is open, minimized to its head or closed, where it was moved to and how big it was made. What is typed in it is the conversation's draft, which is not here.
  */
 export interface WindowState {
   layout: 'floating' | 'docked'
   presence: 'open' | 'minimized' | 'closed'
   place: Place | null
   position: Position | null
+  size: Size | null
 }
 
 /** A device that has not used the window: it is closed, which leaves only the way to open it. */
-export const FIRST: WindowState = { layout: 'floating', presence: 'closed', place: null, position: null }
+export const FIRST: WindowState = { layout: 'floating', presence: 'closed', place: null, position: null, size: null }
 
 export const isSamePlace = (one: Place | null, other: Place | null): boolean =>
   one === other || (one !== null && other !== null && one.org === other.org && one.team === other.team && one.talkWith === other.talkWith)
@@ -44,7 +51,12 @@ export const floated = (state: WindowState): WindowState => ({ ...state, layout:
 
 export const moved = (state: WindowState, position: Position): WindowState => ({ ...state, position })
 
+/** Made bigger or smaller by one of its edges: the size, and where it is now (an edge that moved moves the window's place). */
+export const resized = (state: WindowState, position: Position, size: Size): WindowState => ({ ...state, position, size })
+
 const isLength = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+
+const isMeasure = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
 
 const isName = (value: unknown): value is string => typeof value === 'string' && value !== ''
 
@@ -61,13 +73,16 @@ export function parseState(raw: string | null): WindowState {
   const given = value as Record<string, unknown>
   const place = given.place
   const position = given.position
+  const size = given.size
   const hasPlace = typeof place === 'object' && place !== null && isName((place as Record<string, unknown>).org) && isName((place as Record<string, unknown>).team) && isName((place as Record<string, unknown>).talkWith)
   const hasPosition = typeof position === 'object' && position !== null && isLength((position as Record<string, unknown>).right) && isLength((position as Record<string, unknown>).bottom)
+  const hasSize = typeof size === 'object' && size !== null && isMeasure((size as Record<string, unknown>).width) && isMeasure((size as Record<string, unknown>).height)
   return {
     layout: given.layout === 'docked' ? 'docked' : 'floating',
     presence: given.presence === 'open' || given.presence === 'minimized' ? given.presence : 'closed',
     place: hasPlace ? { org: (place as Place).org, team: (place as Place).team, talkWith: (place as Place).talkWith } : null,
     position: hasPosition ? { right: (position as Position).right, bottom: (position as Position).bottom } : null,
+    size: hasSize ? { width: (size as Size).width, height: (size as Size).height } : null,
   }
 }
 
