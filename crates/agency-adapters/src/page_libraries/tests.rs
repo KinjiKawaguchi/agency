@@ -364,12 +364,11 @@ async fn the_reads_of_members_whose_minute_passed_are_forgotten_beyond_the_most_
         MOST_READERS + 1,
         "not beyond the most yet"
     );
-    *lock(&later) = Duration::from_secs(61);
     let _ = libraries.serve("another", off).await;
     assert_eq!(
         lock(&libraries.reads).len(),
         2,
-        "the members whose minute has passed are forgotten, and the one within its minute stays"
+        "the members whose minute has passed, exactly a minute ago included, are forgotten"
     );
 }
 
