@@ -7,6 +7,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
@@ -17,6 +19,7 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
@@ -25,10 +28,10 @@ import org.junit.runner.RunWith
 
 /**
  * The spike of Epic #4105 on Android: what reaches a sink when a page runs its own scripts in this WebView. It measures and records; it asserts only that the sinks work (the control reaches them),
- * so that a result of 0 means something. Sinks are on the emulator's own address, once on loopback and once on its non-loopback address. Nothing leaves the emulator.
+ * so that a result of 0 means something. Sinks are on the emulator's own non-loopback address (the web view does not reach a loopback sink even without a policy, so the control alone is run there to show it). Nothing leaves the emulator.
  *
  * Configurations, each adding to the one before: CTL scripts on and no policy at all (the control); C0 today's settings with scripts on; C1 + the page's CSP; C2 + a document-start script
- * that makes the WebRTC constructors non-configurable `undefined`; C3 + a MutationObserver that removes every frame-like element the page inserts; C4 + the frame elements' window getters return null.
+ * that makes the WebRTC constructors non-configurable `undefined`; C3 + a MutationObserver that removes every frame-like element the page inserts; C4 + the frame elements' window getters return null; C5 + every connection of the web view goes to a proxy that is not there (so that no socket leaves the device).
  * The results go to `mock-captures/page-spike.txt` (pulled by `mock-emulator.sh`) and to logcat under the tag `PageSpike`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -38,9 +41,9 @@ class PagePolicySpikeTest {
     private val SETTLE_MS = 1200L
     private val main = Handler(Looper.getMainLooper())
 
-    private enum class Config(val policy: Boolean, val csp: Boolean, val step1: Boolean, val step2: Boolean, val step4: Boolean) {
+    private enum class Config(val policy: Boolean, val csp: Boolean, val step1: Boolean, val step2: Boolean, val step4: Boolean, val proxy: Boolean = false) {
         CTL(false, false, false, false, false), C0(true, false, false, false, false), C1(true, true, false, false, false),
-        C2(true, true, true, false, false), C3(true, true, true, true, false), C4(true, true, true, true, true),
+        C2(true, true, true, false, false), C3(true, true, true, true, false), C4(true, true, true, true, true), C5(true, true, true, true, true, proxy = true),
     }
 
     private class Sinks(val host: InetAddress) : AutoCloseable {
@@ -56,6 +59,16 @@ class PagePolicySpikeTest {
                 .apply { isDaemon = true }.start()
         }
         override fun close() { server.close(); datagrams.close() }
+    }
+
+    /** A proxy for the whole app that is not there: a connection the web view makes ends at a closed local port, and nothing is sent anywhere. */
+    private fun overrideProxy(isOn: Boolean) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return
+        val applied = CountDownLatch(1)
+        val direct = Executor { it.run() }
+        if (isOn) ProxyController.getInstance().setProxyOverride(ProxyConfig.Builder().addProxyRule("http://127.0.0.1:9").build(), direct) { applied.countDown() }
+        else ProxyController.getInstance().clearProxyOverride(direct) { applied.countDown() }
+        applied.await(10, TimeUnit.SECONDS)
     }
 
     private fun deviceAddress(): InetAddress? = NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
@@ -126,9 +139,10 @@ class PagePolicySpikeTest {
             "config\taddress\tattempt\tsink\thttp\tudp\tsays")
         var controlReached = false
         for ((addressName, address) in addresses) Sinks(address).use { sinks ->
-            // The device's own address is a second look with the configurations that decide: no policy, the constructors, and the observer.
-            val configs = Config.values().filter { addressName == "loopback" || it in setOf(Config.CTL, Config.C2, Config.C3) }
+            // The control does not reach a sink on the loopback address (the web view keeps a page off it), so only the device's own address measures the other configurations.
+            val configs = Config.values().filter { addressName == "device" || it == Config.CTL }
             for (config in configs) for (index in 0 until fixture.length()) {
+                if (index == 0) overrideProxy(config.proxy)
                 val attempt = fixture.getJSONObject(index)
                 val script = attempt.getString("script").replace("{HTTP}", "http://${address.hostAddress}:${sinks.httpPort}").replace("{UDP}", "${address.hostAddress}:${sinks.udpPort}")
                     .replace("{HOST}", address.hostAddress!!).replace("{PORT_UDP}", sinks.udpPort.toString())
@@ -137,6 +151,7 @@ class PagePolicySpikeTest {
                 lines += listOf(config.name, addressName, attempt.getString("id"), attempt.getString("sink"), http, udp, says.joinToString("|")).joinToString("\t")
             }
         }
+        overrideProxy(false)
         lines += "control reached a sink: $controlReached"
         out.writeText(lines.joinToString("\n") + "\n")
         lines.forEach { android.util.Log.i("PageSpike", it) }
