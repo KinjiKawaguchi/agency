@@ -42,6 +42,7 @@ pub mod org_members;
 pub mod org_model;
 pub mod org_units;
 pub mod outcome;
+pub mod page;
 pub mod participant_metrics;
 pub mod plugin;
 pub mod prioritize;

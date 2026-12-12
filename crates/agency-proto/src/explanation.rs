@@ -4,6 +4,7 @@
 //! client and node. The one exception is the page of a `mock` part, which the apps draw only in a sandbox. See "Rich
 //! requests" and "Mocks" in docs/protocol.md.
 use crate::org::{has_hidden, hidden_in};
+use crate::page::Page;
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
@@ -86,6 +87,15 @@ pub struct Explanation {
     /// In the order to draw. A part of a type this release does not know is left out when the view is read.
     #[serde(deserialize_with = "known_parts")]
     pub parts: Vec<Part>,
+    /// The request's main body as a page the clients draw in a frame of its own (capability `requestPages`, see
+    /// "Request pages" in protocol.md). A page that does not parse is read as none, and the rest stays.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::page::page_or_none"
+    )]
+    #[ts(optional)]
+    pub page: Option<Page>,
 }
 
 /// What it is about, why it is asked now, what happens if nobody decides, and the words used.
@@ -380,10 +390,18 @@ impl Explanation {
     pub fn plain_text(&self, context_limit: usize) -> String {
         let background = &self.background;
         let terms = background.terms.iter().flatten();
-        let pieces = [&self.summary, &background.about, &background.why_now]
-            .into_iter()
-            .chain([&background.if_nobody_decides])
-            .cloned()
+        let page = self.page.iter().map(|page| page.fallback.clone());
+        let pieces = std::iter::once(self.summary.clone())
+            .chain(page)
+            .chain(
+                [
+                    &background.about,
+                    &background.why_now,
+                    &background.if_nobody_decides,
+                ]
+                .into_iter()
+                .cloned(),
+            )
             .chain(self.parts.iter().filter_map(|part| match part {
                 Part::Caution { text } => Some(text.clone()),
                 _ => None,
@@ -450,6 +468,9 @@ impl Explanation {
             return Err("a request's explanation has no tone: only a plugin's panel does".into());
         }
         self.check_mocks()?;
+        if let Some(page) = &self.page {
+            page.check_limits()?;
+        }
         let whole = crate::canonical::canonical_of(&self.with_empty_pages())
             .map_err(|error| format!("an explanation does not encode: {error}"))?;
         within("an explanation", &whole, limits::WHOLE)
@@ -472,7 +493,7 @@ impl Explanation {
         Ok(())
     }
 
-    /// The explanation with the page of each mock empty: what `WHOLE` counts.
+    /// The explanation with the page of each mock and its own page's HTML empty: what `WHOLE` counts.
     fn with_empty_pages(&self) -> Self {
         let parts = self
             .parts
@@ -488,10 +509,26 @@ impl Explanation {
                 other => other.clone(),
             })
             .collect();
+        let page = self.page.as_ref().map(|page| Page {
+            html: String::new(),
+            fallback: page.fallback.clone(),
+        });
         Self {
             parts,
+            page,
             ..self.clone()
         }
+    }
+
+    /// The bytes that its page takes in canonical JSON, which a view counts against `PAGES_IN_VIEW_BYTES`.
+    pub fn page_bytes(&self) -> usize {
+        self.page.as_ref().map_or(0, Page::bytes)
+    }
+
+    /// The explanation without its page: the fallback stays in the request's `context`.
+    #[must_use]
+    pub fn without_page(self) -> Self {
+        Self { page: None, ..self }
     }
 
     /// The bytes that the pages of its mocks take in canonical JSON, which a view counts against

@@ -552,6 +552,24 @@ impl Request {
         }
     }
 
+    /// Leaves out a page beyond its limits and keeps the rest of the explanation, so that the page's fallback, which
+    /// fills an empty `context`, is read only from a page that was taken.
+    fn settle_page(&mut self) -> Option<LeftOut> {
+        let explanation = self.explanation.take()?;
+        let why = match &explanation.page {
+            Some(page) => page.check_limits().err(),
+            None => None,
+        };
+        self.explanation = Some(match why {
+            Some(_) => explanation.without_page(),
+            None => explanation,
+        });
+        why.map(|why| LeftOut {
+            request: self.id.clone(),
+            why: format!("only its page: {why}"),
+        })
+    }
+
     fn check_limits(&self) -> Result<(), String> {
         if matches!(
             self.answer_with.kind,
@@ -639,6 +657,7 @@ impl TeamView {
     pub fn settled(mut self) -> (Self, Vec<LeftOut>) {
         let mut left_out = Vec::new();
         for request in &mut self.requests {
+            left_out.extend(request.settle_page());
             request.fill_context();
             let Some(explanation) = &request.explanation else {
                 continue;
@@ -657,7 +676,32 @@ impl TeamView {
         let mocks_left_out =
             self.keep_mocks_within(crate::explanation::limits::MOCKS_IN_VIEW_BYTES);
         left_out.extend(mocks_left_out);
+        left_out.extend(self.keep_pages_within(crate::page::limits::PAGES_IN_VIEW_BYTES));
         (self, left_out)
+    }
+
+    /// Keeps the pages of the requests, in their order, while they take at most `room` bytes together; a request whose
+    /// page would pass it keeps the rest of its explanation, and the page's fallback stays in `context`.
+    fn keep_pages_within(&mut self, room: usize) -> Vec<LeftOut> {
+        let mut used = 0usize;
+        let mut left_out = Vec::new();
+        for request in &mut self.requests {
+            let Some(explanation) = request.explanation.take() else {
+                continue;
+            };
+            let bytes = explanation.page_bytes();
+            if used.saturating_add(bytes) <= room {
+                used += bytes;
+                request.explanation = Some(explanation);
+                continue;
+            }
+            request.explanation = Some(explanation.without_page());
+            left_out.push(LeftOut {
+                request: request.id.clone(),
+                why: format!("only its page, since the pages of the view would pass {room} bytes"),
+            });
+        }
+        left_out
     }
 
     /// Keeps the mocks of the requests, in their order, while their pages take at most `room` bytes together; a request

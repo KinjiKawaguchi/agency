@@ -6,7 +6,7 @@ use super::*;
 /// astral emoji, quotes, backslashes, slashes, control characters, U+007F, U+2028, precomposed and
 /// decomposed characters, which are never normalized), keys whose UTF-8 order
 /// differs from their UTF-16 order, nulls, integers, and a mock part's page with quotes, `<`, `&`, tabs, newlines,
-/// non-ASCII and a `data:` image.
+/// non-ASCII and a `data:` image, and an explanation's page with an inline script and a library of the list.
 pub fn canonical_cases() -> serde_json::Value {
     let cases = [
         (
@@ -48,6 +48,18 @@ pub fn canonical_cases() -> serde_json::Value {
                 "title": "Layout B: \"passkey\" first",
                 "html": "<!doctype html>\n<html><head><style>\n\tp { font: 14px \"Noto Sans\", sans-serif; }\n</style></head>\n<body><p class=\"a&amp;b\">ログイン &lt;Sign in&gt; é \u{1f510}</p><img src=\"data:image/png;base64,iVBORw0KGgo=\" alt=\"\"></body></html>\n",
                 "fallback": "A card with a \"Continue\" button,\nthen the email field."
+            }),
+        ),
+        (
+            "an explanation's page (agency#4109)",
+            serde_json::json!({
+                "summary": "Pick the chart for the weekly report.",
+                "background": { "about": "", "whyNow": "", "ifNobodyDecides": "" },
+                "parts": [],
+                "page": {
+                    "html": "<!doctype html>\n<html><head><script src=\"https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js\"></script></head>\n<body><canvas id=\"c\"></canvas><script>\n\tnew Chart(document.getElementById(\"c\"), { type: \"bar\", data: { labels: [\"週 1\", \"週 2\"], datasets: [{ data: [3, 5] }] } });\n</script></body></html>\n",
+                    "fallback": "A bar chart: week 1 at 3, week 2 at 5."
+                }
             }),
         ),
     ];
