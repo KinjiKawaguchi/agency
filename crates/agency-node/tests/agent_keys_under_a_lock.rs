@@ -89,7 +89,7 @@ async fn a_grant_and_a_revoke_wait_for_another_holder_of_the_lock_and_keep_its_c
         |store| {
             let config = agency_core::ports::ConfigStore::load_config(store).unwrap();
             let (added, _) =
-                agent_keys::add(&config, &store.agent_keys().unwrap(), new(3), now).unwrap();
+                agent_keys::add(&config, None, &store.agent_keys().unwrap(), new(3), now).unwrap();
             store.save_agent_keys(&added).unwrap();
         },
     );
