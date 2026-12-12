@@ -33,7 +33,7 @@ The words you write become instructions to an agent that runs as a program on th
 
 ## Writing a message
 
-Open **Talk** in the menu for the agents you can talk to, or press **Talk to** on an agent's row on the org screen or the agent's card on the people page. A team's agent is listed only when its team's node takes messages. In the iPhone and Mac apps the list is the page **会話** on the **組織** tab, and **話しかける** is on an agent's card in the chart of people.
+Open **Talk** in the menu for the agents you can talk to, or press the speech-bubble icon, named **Talk to**, on an agent's row on the org screen or on the agent's page. A team's agent is listed only when its team's node takes messages. In the iPhone and Mac apps the list is the page **会話** on the **組織** tab, and **話しかける** is the speech-bubble icon on an agent's row of the org screen.
 
 - The field takes up to 4,000 characters. **Cmd or Ctrl and Enter sends**; Enter alone starts a new line, and an Enter that confirms a Japanese conversion never sends. The words you have not sent are kept on the device for that conversation. In the apps, Return starts a new line, and Command-Return or the button sends. In the desktop app, Ctrl and Enter sends, and while a message waits to be sent again (the node was busy or did not answer) the field is held as it was and only **Send again** sends it; **Write again** gives the field back.
 - A message with a character that hides or reorders text, or a control character other than a line feed and a tab, is refused before anything is signed, with the reason.

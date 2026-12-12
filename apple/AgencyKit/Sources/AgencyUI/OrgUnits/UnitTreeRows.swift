@@ -28,8 +28,7 @@ struct UnitMemberRow: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(.isLink)
             if let agent = member.talk {
-                IconButton(name: .chat) { onTalk(agent) }
-                    .accessibilityLabel(Ja.Talk.talkToAgent(member.member.label))
+                TalkToButton(agentLabel: member.member.label) { onTalk(agent) }
             }
         }
         .padding(.leading, CGFloat(depth) * UnitTreeView.indent + Theme.rowInset + UnitTreeView.foldWidth)

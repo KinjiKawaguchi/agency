@@ -30,7 +30,7 @@ function Row({ row, isTeamShown }: { row: ParticipantRow; isTeamShown: boolean }
         </span>
         {person.status === '' ? null : <span className="muted us-note-line">{person.status}</span>}
       </div>
-      <TalkToParticipant org={row.org} team={row.team} talkWith={person.talkWith} className="us-talk" isIcon />
+      <TalkToParticipant org={row.org} team={row.team} talkWith={person.talkWith} className="us-talk" />
     </li>
   )
 }
