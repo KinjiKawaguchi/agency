@@ -8,7 +8,9 @@ use agency_proto::{Id, PublicKey};
 use desktop_client::devices::{DeviceListing, RequestAnswer, RequestKept};
 use desktop_client::signin::{KeptFor, TokenKey};
 use desktop_client::{Error, ReadClient, ReadTransport, WriteTransport};
-use desktop_decide::{AskedFor, DeviceNode, KeyScope, ListedOrg, Listing, NodeFailure};
+use desktop_decide::{
+    AccountOrgs, AskedFor, DeviceNode, KeyScope, ListedOrg, Listing, NodeFailure,
+};
 
 pub use desktop_decide::{Approval, ApprovalOrg};
 pub use screen::{Failure, MOST_NAME_CHARACTERS, NameProblem, Screen, name_problem};
@@ -60,6 +62,18 @@ impl<T: ReadTransport + WriteTransport> DeviceNode for HttpDeviceNode<T> {
 
     fn devices(&mut self) -> Result<Listing, NodeFailure> {
         listing_of(self.client.devices().map_err(failure_of)?)
+    }
+}
+
+/// The orgs the account belongs to, from the node's answer for the account (`/api/me`), which is not the device listing: a
+/// key is forgotten only when every one of these is in the listing, and an org the listing leaves out keeps it.
+impl<T: ReadTransport> AccountOrgs for HttpDeviceNode<T> {
+    fn orgs(&mut self) -> Result<Vec<Id>, NodeFailure> {
+        let me = self.client.me().map_err(failure_of)?;
+        me.orgs
+            .iter()
+            .map(|org| Id::parse(&org.id).map_err(|_| NodeFailure::Other))
+            .collect()
     }
 }
 
