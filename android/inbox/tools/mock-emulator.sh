@@ -71,3 +71,13 @@ for width in phone wide; do
   done
 done
 run_test sandbox scriptsNetworkFormsLinksAndRefreshCannotEscape false
+# The measurement of what a page with scripts can reach (Epic #4105): it runs every attempt of the shared fixture against sinks inside the emulator,
+# so it takes minutes, not the minute `device` allows. It writes its table to the captures, and the attempts that reached a sink in any
+# configuration but the control are printed after it.
+timeout 1200 "$sdk/platform-tools/adb" -P 4707 -s "$serial" shell am instrument -w -r \
+  -e class 'agency.android.inbox.item.explanation.PagePolicySpikeTest#measureWhatAPageCanReach' \
+  agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/page-spike-run.txt"
+grep -q 'OK (1 test)' "$output/page-spike-run.txt"
+echo 'Attempts that reached a sink (configuration, address, attempt, sink, http hits, udp hits):'
+device shell cat /sdcard/Android/data/agency.android.inbox.test/files/mock-captures/page-spike.txt \
+  | awk -F'\t' 'NR > 2 && $1 != "CTL" && ($5 > 0 || $6 > 0) { print }' || true
