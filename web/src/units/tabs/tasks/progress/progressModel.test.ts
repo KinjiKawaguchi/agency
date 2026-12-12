@@ -27,6 +27,12 @@ describe('the rows of the progress bars', () => {
     expect(progressRows([shared], unread).map(({ counts, isStalled }) => [counts, isStalled])).toEqual([[undefined, false]])
   })
 
+  it('carry the priority the node gave each project, and none for one it gave none', () => {
+    const high: Project = { ...projectOf('app', 'app#1'), epic: { ...projectOf('app', 'app#1').epic, effectivePriority: 'high' } }
+    const rows = progressRows([high, projectOf('app', 'app#2')], answerOf([]))
+    expect(rows.map(({ key, priority }) => [key, priority])).toEqual([['app/app#1', 'high'], ['app/app#2', undefined]])
+  })
+
   it('put the projects that moved first, the most recent first, then the others in the order of the project list, with zeros the node meant', () => {
     const projects = [projectOf('app', 'app#1', 'next'), projectOf('app', 'app#2'), projectOf('app', 'app#3'), projectOf('web', 'web#1')]
     const rows = progressRows(projects, answerOf([
@@ -60,7 +66,7 @@ describe('the rows of the progress bars', () => {
   })
 })
 
-const row = (counts: number[] | undefined, isStalled = false): ProgressRow => ({ key: 'k', team: 'app', ref: 'r', title: 't', counts, total: (counts ?? []).reduce((sum, one) => sum + one, 0), sinceSeconds: undefined, isStalled, waiting: 0 })
+const row = (counts: number[] | undefined, isStalled = false): ProgressRow => ({ key: 'k', team: 'app', ref: 'r', title: 't', priority: undefined, counts, total: (counts ?? []).reduce((sum, one) => sum + one, 0), sinceSeconds: undefined, isStalled, waiting: 0 })
 
 describe('a pick on the bars', () => {
   it('keeps the rows with items in the picked window, or the stalled ones, and keeps everything when nothing is picked', () => {
