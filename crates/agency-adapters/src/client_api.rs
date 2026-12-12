@@ -40,6 +40,7 @@ mod applied_decisions;
 mod chart;
 mod claimants;
 mod claims;
+mod convergence;
 mod conversations;
 mod devices;
 mod diagnostics;
@@ -174,7 +175,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 25] = [
+const PARTS: [&[Route]; 26] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -191,6 +192,7 @@ const PARTS: [&[Route]; 25] = [
     diagnostics::ROUTES,
     claims::ROUTES,
     tickets::ROUTES,
+    convergence::ROUTES,
     conversations::ROUTES,
     funding::ROUTES,
     progress::ROUTES,
@@ -267,6 +269,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(diagnostics::routes())
         .merge(claims::routes())
         .merge(tickets::routes())
+        .merge(convergence::routes())
         .merge(conversations::routes())
         .merge(funding::routes())
         .merge(progress::routes())

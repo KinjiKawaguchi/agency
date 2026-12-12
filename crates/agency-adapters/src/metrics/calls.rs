@@ -232,6 +232,20 @@ impl<P: Peers> Peers for TimedPeers<P> {
         .await
     }
 
+    async fn get_convergence(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<agency_core::convergence::PeerConvergence, PeerError> {
+        self.call(
+            "peer get_convergence",
+            node,
+            self.inner.get_convergence(node, path, auth),
+        )
+        .await
+    }
+
     async fn get_about(&self, node: &str, path: &str, auth: &ReadAuth) -> Result<About, PeerError> {
         self.call(
             "peer get_about",
