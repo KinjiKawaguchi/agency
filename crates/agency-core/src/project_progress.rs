@@ -151,7 +151,8 @@ fn progress_of<'a>(happened: &'a Happened, merged: &HashSet<&str>) -> Option<&'a
 struct Tallied<'a> {
     counts: Vec<u32>,
     last: (OffsetDateTime, &'a Timestamp),
-    done: u32,
+    /// The tasks that became done, by the window of the move to done.
+    done_counts: Vec<u32>,
 }
 
 impl<'a> Tallied<'a> {
@@ -159,7 +160,7 @@ impl<'a> Tallied<'a> {
         Self {
             counts: vec![0; WINDOW_HOURS.len()],
             last: (at, text),
-            done: 0,
+            done_counts: vec![0; WINDOW_HOURS.len()],
         }
     }
 }
@@ -246,10 +247,14 @@ pub fn tally(team: &Id, events: &[ActivityEvent], now: OffsetDateTime) -> Vec<Pr
     // Only a project that is listed has a count of done tasks: a task counts for the epic its move names when another
     // item lists that epic, also when its own done move was not progress for it (the merge of its pull request was
     // counted for another), and for no project when nothing else lists the epic.
-    for (project, _, _) in done_tasks(events, now) {
-        if let Some(entry) = by_project.get_mut(project) {
-            entry.done += 1;
-        }
+    for (project, at, _) in done_tasks(events, now) {
+        let (Some(entry), Some(window)) = (
+            by_project.get_mut(project),
+            window_of((now - at).whole_seconds()),
+        ) else {
+            continue;
+        };
+        entry.done_counts[window] += 1;
     }
     let mut projects: Vec<(OffsetDateTime, ProjectProgress)> = by_project
         .into_iter()
@@ -259,7 +264,8 @@ pub fn tally(team: &Id, events: &[ActivityEvent], now: OffsetDateTime) -> Vec<Pr
                 project: project.to_owned(),
                 counts: tallied.counts,
                 last_at: tallied.last.1.clone(),
-                done_in_24_hours: tallied.done,
+                done_in_24_hours: tallied.done_counts.iter().sum(),
+                done_counts: tallied.done_counts,
             };
             (tallied.last.0, one)
         })

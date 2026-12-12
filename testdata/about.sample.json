@@ -54,6 +54,7 @@
     "outcomes",
     "plugins",
     "prioritize",
+    "projectDoneCounts",
     "projectProgress",
     "pushDevice",
     "readAudience",

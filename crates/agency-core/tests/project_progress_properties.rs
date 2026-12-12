@@ -13,6 +13,8 @@
 //! - A task of a project that is moved to done in the 24 hours (not from done) adds exactly 1 to that project's
 //!   `doneIn24Hours` and to no other project's; moved on from done again afterwards, it adds nothing; moved to done
 //!   twice, it adds 1. A project that is not listed (no item) has no count; one that is, counts every such task the events name for it.
+//! - The same tasks by window (`doneCounts`): one count for each window, their sum is `doneIn24Hours`, and a task moved to done adds exactly 1 to
+//!   the window of the age of its move and to no other.
 //!
 //! Assumed: the feed gives each event a unique id (pages are joined by it in `project_progress`). An event's time is
 //! RFC 3339 by its type.
@@ -152,6 +154,14 @@ fn done_of(projects: &[ProjectProgress]) -> BTreeMap<String, u32> {
         .collect()
 }
 
+/// The tasks that became done, by project and window.
+fn done_counts_of(projects: &[ProjectProgress]) -> BTreeMap<String, Vec<u32>> {
+    projects
+        .iter()
+        .map(|one| (one.project.clone(), one.done_counts.clone()))
+        .collect()
+}
+
 fn with(events: &[ActivityEvent], one: ActivityEvent) -> Vec<ActivityEvent> {
     events.iter().cloned().chain([one]).collect()
 }
@@ -284,6 +294,36 @@ proptest! {
             let was = before.get(name).copied().unwrap_or(0);
             let expected = was + u32::from(name == project);
             prop_assert_eq!(after.get(name).copied().unwrap_or(0), expected, "{}", name);
+        }
+    }
+
+    #[test]
+    fn the_done_tasks_are_counted_for_each_window_and_add_up_to_the_count_of_the_day(events in events()) {
+        for one in tally(&team(), &events, now()) {
+            prop_assert_eq!(one.done_counts.len(), one.counts.len());
+            prop_assert_eq!(one.done_counts.iter().sum::<u32>(), one.done_in_24_hours);
+        }
+    }
+
+    #[test]
+    fn a_task_moved_to_done_adds_one_to_the_window_of_its_age_and_to_no_other(
+        events in events(),
+        project in 0..PROJECTS.len(),
+        age in -600i64..24 * 3600,
+        from in 0..4usize,
+    ) {
+        let project = PROJECTS[project];
+        let events = with(&events, event("listed".into(), 0, merged(Some(project), None)));
+        let before = done_counts_of(&tally(&team(), &events, now()));
+        let done = event("task".into(), age, moved("app#99".into(), STATUSES[from], WorkStatus::Done, Some(project)));
+        let after = done_counts_of(&tally(&team(), &with(&events, done), now()));
+        let window = window_of(age).expect("an age inside the 24 hours is in a window");
+        for name in PROJECTS {
+            let mut expected = before.get(name).cloned().unwrap_or_else(|| vec![0; 5]);
+            if name == project {
+                expected[window] += 1;
+            }
+            prop_assert_eq!(after.get(name).cloned().unwrap_or_else(|| vec![0; 5]), expected, "{}", name);
         }
     }
 

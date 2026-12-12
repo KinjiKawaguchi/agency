@@ -24,4 +24,9 @@ lastAt: Timestamp,
  * and not when it was moved on from done again. It is not the project's done tasks in all (the org's tickets
  * have those), and a reader that joins the two takes the smaller of the two as the part done in the 24 hours.
  */
-doneIn24Hours: number, };
+doneIn24Hours: number, 
+/**
+ * The same tasks by the window in which each became done: one count for each of `windowHours`, the most recent
+ * first, and `doneIn24Hours` is their sum. A task is in the window of its last move to done.
+ */
+doneCounts: Array<number>, };

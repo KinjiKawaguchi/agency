@@ -83,8 +83,8 @@ async fn the_owner_reads_each_project_that_moved_in_five_windows_the_most_recent
     assert_eq!(
         answer["projects"],
         json!([
-            { "team": "app", "project": "app#1", "counts": [1, 0, 1, 0, 0], "lastAt": ago(&alice, 600).as_str(), "doneIn24Hours": 0 },
-            { "team": "app", "project": "app#2", "counts": [0, 1, 0, 0, 0], "lastAt": ago(&alice, 2 * 3600).as_str(), "doneIn24Hours": 0 },
+            { "team": "app", "project": "app#1", "counts": [1, 0, 1, 0, 0], "lastAt": ago(&alice, 600).as_str(), "doneIn24Hours": 0, "doneCounts": [0, 0, 0, 0, 0] },
+            { "team": "app", "project": "app#2", "counts": [0, 1, 0, 0, 0], "lastAt": ago(&alice, 2 * 3600).as_str(), "doneIn24Hours": 0, "doneCounts": [0, 0, 0, 0, 0] },
         ])
     );
     assert_eq!(answer["unavailable"], json!([]));
@@ -110,6 +110,14 @@ async fn a_task_that_became_done_counts_for_the_project_of_its_last_move_in_the_
         .collect();
     // Both moves are of one task (`app#20`): only its last, the one for `app#4`, counts as done; `app#3` still moved.
     assert_eq!(done, vec![("app#4", 1), ("app#3", 0)]);
+    // The task became done 10 minutes ago: in the first window, and in no other.
+    let by_window: Vec<(&str, Value)> = answer["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| (one["project"].as_str().unwrap(), one["doneCounts"].clone()))
+        .collect();
+    assert_eq!(by_window, vec![("app#4", json!([1, 0, 0, 0, 0])), ("app#3", json!([0, 0, 0, 0, 0]))]);
 }
 
 /// A refusal in exactly `words`: the guard's, before any team is read, so it can name no project.
