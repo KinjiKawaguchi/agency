@@ -88,7 +88,16 @@ internal fun taskGroups(tasks: List<ListedTask>): Map<String, List<ListedTask>> 
     tasks.filter { it.item.status == state }.sortedByDescending { priorityLevel(it.item.priority) }
         .takeIf { it.isNotEmpty() }?.let { state to it }
 }.toMap()
-internal fun filterProjects(projects: List<ListedProject>, filter: TaskFilters): List<ListedProject> = projects.filter {
+/**
+ * Whether a project is in the projects list. A project whose tasks are all done (n of n, with at least one task) is not: it is finished, and the list is for the ones that are not. This is the one rule of
+ * what the list leaves out: the list, its count, the names it offers and the bars all come from [listedProjects], so that no list of projects has a finished one by anyone's care.
+ */
+internal fun isListedProject(project: TaskProject): Boolean = project.children.isEmpty() || project.children.any { it.status != "done" }
+
+/** The projects of the board that the projects list shows. */
+internal fun listedProjects(projects: List<ListedProject>): List<ListedProject> = projects.filter { isListedProject(it.project) }
+
+internal fun filterProjects(projects: List<ListedProject>, filter: TaskFilters): List<ListedProject> = listedProjects(projects).filter {
     matches(it.project.item, filter) && !filter.noProject && (filter.project == null || filter.project == TaskKey(it.team, it.project.item.ref))
 }.sortedWith(compareBy<ListedProject> { taskStates.indexOf(it.project.item.status) }
     .thenByDescending { priorityLevel(it.project.item.priority) })
