@@ -146,6 +146,7 @@ fn vectors_match_testdata() {
                 "orgWithRepeatedPartyId",
                 org_with_repeated_party_id(&key, &in_units_signed),
             ),
+            ("viewTagWithParents", view_tag_with_parents_vector()),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
