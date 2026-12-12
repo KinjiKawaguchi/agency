@@ -134,6 +134,7 @@ mod decisions;
 mod guests;
 mod invites;
 mod node_records;
+mod org_archive;
 mod orgs;
 mod outbox;
 mod outcomes;
