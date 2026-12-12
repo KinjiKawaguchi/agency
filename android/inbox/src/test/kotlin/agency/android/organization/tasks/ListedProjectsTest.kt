@@ -43,7 +43,7 @@ class ListedProjectsTest {
 
     @Test fun theBoardOfAUnitKeepsTheFinishedProjectForItsTasksButListsNone() {
         val finished = project("A", "done", "done")
-        val board = boardOf(listOf(agency.android.client.organization.tasks.TeamTasks("app", listOf(finished, project("B", "next")), emptyList())), { null })
+        val board = boardOf(listOf(agency.android.client.organization.tasks.TeamTasks("app", listOf(finished, project("B", "next")), emptyList())))
         assertEquals(listOf("A", "B"), board.projects.map { it.project.item.ref })
         assertEquals(listOf("B"), listedProjects(board.projects).map { it.project.item.ref })
         assertEquals(2, board.tasks.count { it.item.status == "done" })
