@@ -87,12 +87,12 @@ class ProgressCaptureTest {
         /** The tasks of a project: `done` of them done, `open` not, so that its tasks bar has a size. */
         fun tasks(ref: String, done: Int, open: Int) =
             (1..done).map { TaskItem("$ref-d$it", "done $it", "done", null, null, emptyList()) } + (1..open).map { TaskItem("$ref-o$it", "open $it", "next", null, null, emptyList()) }
-        fun project(team: String, ref: String, title: String, pulls: Int, done: Int = 0, open: Int = 0) = ListedProject(team, TaskProject(
-            TaskItem(ref, title, "inProgress", "high", null, (1..pulls).map { TaskPull("acme/$team", it.toLong(), "change $it") }), tasks(ref, done, open)))
-        fun projects(language: String) = if (language == "ja") listOf(project("app", "#10", "読みやすい画面", 2, 9, 5),
-            project("app", "#20", "検索の結果", 1, 4, 8), project("site", "#30", "サイトのページ", 0, 2, 3), project("site", "#31", "問い合わせフォーム", 0))
-            else listOf(project("app", "#10", "Readable screens", 2, 9, 5), project("app", "#20", "Search results", 1, 4, 8),
-            project("site", "#30", "Site pages", 0, 2, 3), project("site", "#31", "Contact form", 0))
+        fun project(team: String, ref: String, title: String, pulls: Int, done: Int = 0, open: Int = 0, priority: String? = null) = ListedProject(team, TaskProject(
+            TaskItem(ref, title, "inProgress", priority, null, (1..pulls).map { TaskPull("acme/$team", it.toLong(), "change $it") }), tasks(ref, done, open)))
+        fun projects(language: String) = if (language == "ja") listOf(project("app", "#10", "読みやすい画面", 2, 9, 5, "highest"),
+            project("app", "#20", "検索の結果", 1, 4, 8, "high"), project("site", "#30", "サイトのページ", 0, 2, 3, "medium"), project("site", "#31", "問い合わせフォーム", 0))
+            else listOf(project("app", "#10", "Readable screens", 2, 9, 5, "highest"), project("app", "#20", "Search results", 1, 4, 8, "high"),
+            project("site", "#30", "Site pages", 0, 2, 3, "medium"), project("site", "#31", "Contact form", 0))
         fun answer(cut: List<String>, unread: Boolean = false) = ProjectsProgress("acme", NOW, listOf(1, 3, 5, 12, 24), listOf(
             ProjectProgress("app", "#10", listOf(2, 1, 3, 0, 1), ago(900), 3),
             ProjectProgress("app", "#20", listOf(0, 0, 0, 4, 2), ago(7 * 3600), 5),
