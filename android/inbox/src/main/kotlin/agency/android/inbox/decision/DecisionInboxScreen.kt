@@ -28,14 +28,14 @@ fun DecisionInboxScreen(session: DecisionSession, source: DecisionInboxRead, rea
     key(session.state.session) {
         ObserveDecisionExpiry(session)
         val read = if (source.scope == session.state.scope) source.read else Reading.Loading
-        DecisionInboxContent(session, read, ready, onRetry, onRootChange, modifier, canSign, extraSelection, onRequestOpen)
+        DecisionInboxContent(session, read, ready, onRetry, onRootChange, modifier, canSign, extraSelection, onRequestOpen, heldNames)
     }
 }
 
 @Composable
 private fun DecisionInboxContent(session: DecisionSession, read: InboxReading, ready: Boolean, onRetry: () -> Unit,
     onRootChange: (InboxEntry) -> Unit, modifier: Modifier, canSign: (RequestKey) -> Boolean,
-    extraSelection: (@Composable () -> Unit)?, onRequestOpen: () -> Unit) {
+    extraSelection: (@Composable () -> Unit)?, onRequestOpen: () -> Unit, heldNames: agency.android.client.held.HeldNames?) {
     val state = session.state
     val snapshot = read.snapshotSoFar()
     val validScope = snapshot?.me?.account?.id == state.scope.account
