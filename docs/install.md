@@ -1082,7 +1082,7 @@ An agent key lets one agent use its own tools without being you: on a machine th
    agency agent-key add --org acme --team app --as backend --key <the public key>
    ```
 
-   It lasts 90 days unless you give `--days` (365 at most). A name the team's `people` gives a member is refused: a key is never a person.
+   It lasts 90 days unless you give `--days` (365 at most). A name the team's `people` maps to an agent of the org's definition is granted like any other (the owner writes to that agent through `people`); a name it maps to a member of the org, to an id the definition no longer has, or, when this node holds no definition of the org, to any id, is refused: a key is never a person.
 
    Give `--from` with the address the agent's machine calls from (`203.0.113.7`) or its network (`203.0.113.0/24`), once for each, and the key works from there only: a copy of the file used anywhere else is refused. Without `--from` it works from anywhere. `agency agent-key list` shows the address each key was last used from, which is the one to give.
 3. **The agent's MCP configuration** names the key, and the node's URL when the agent is on another machine:
