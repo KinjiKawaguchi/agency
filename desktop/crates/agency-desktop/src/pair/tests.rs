@@ -1,6 +1,6 @@
 //! The page where this app asks to be added: what a press does, once, and what is said of each way the request ends. The
 //! key is a fake store's, the node a fake that answers what the test says and keeps what it was asked.
-use super::{Added, Back, KeyAndNode, PairView, Posts, SignInAgain};
+use super::{Added, Back, KeyAndNode, MakeNewKey, PairView, Posts, SignInAgain};
 use crate::talk::{PostMessage, PostOpener, TalkSigning};
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Id, PublicKey};
@@ -455,6 +455,106 @@ fn the_key_is_given_up_for_signing_only_once_the_page_is_added_and_nothing_of_it
         matches!(page.screen(), Screen::Added { .. }),
         "nothing is asked of a node that is gone"
     );
+}
+
+#[gpui::test]
+fn a_key_the_node_says_was_removed_offers_a_new_key_and_one_press_asks_the_app_for_it(
+    cx: &mut TestAppContext,
+) {
+    let mut page = open(cx, Words::English);
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    let view = page.view.clone();
+    page.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, _: &MakeNewKey, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+        })
+        .detach();
+    });
+    page.node.lock().unwrap().ask_failure = Some(NodeFailure::KeyRevoked);
+    page.click("pair-ask");
+    assert!(page.is_drawn("pair-key-removed"));
+    assert!(page.is_drawn("pair-new-key"));
+    assert_eq!(
+        asked.load(Ordering::SeqCst),
+        0,
+        "nothing is made until a person presses"
+    );
+    page.click("pair-new-key");
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    assert!(
+        page.view
+            .read_with(page.visual, |view, _| view.is_making_key())
+    );
+    page.click("pair-new-key");
+    page.view
+        .update(page.visual, |view, cx| view.press_new_key(cx));
+    assert_eq!(
+        asked.load(Ordering::SeqCst),
+        1,
+        "a second press while it is made asks nothing"
+    );
+    // The app could not make it: the page says so and the person may press again.
+    page.view
+        .update(page.visual, |view, cx| view.new_key_failed(cx));
+    page.visual.run_until_parked();
+    assert!(
+        !page
+            .view
+            .read_with(page.visual, |view, _| view.is_making_key())
+    );
+    assert!(page.is_drawn("pair-new-key-failed"));
+    page.click("pair-new-key");
+    assert_eq!(asked.load(Ordering::SeqCst), 2);
+}
+
+#[gpui::test]
+fn a_press_for_a_new_key_asks_nothing_unless_the_node_said_the_key_was_removed(
+    cx: &mut TestAppContext,
+) {
+    let mut page = open(cx, Words::English);
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    let view = page.view.clone();
+    page.visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, _: &MakeNewKey, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+        })
+        .detach();
+    });
+    page.view
+        .update(page.visual, |view, cx| view.press_new_key(cx));
+    assert_eq!(asked.load(Ordering::SeqCst), 0, "nothing was refused yet");
+    page.node.lock().unwrap().ask_failure = Some(NodeFailure::Unreachable);
+    page.click("pair-ask");
+    page.view
+        .update(page.visual, |view, cx| view.press_new_key(cx));
+    assert_eq!(
+        asked.load(Ordering::SeqCst),
+        0,
+        "an unreachable node is no removed key"
+    );
+    assert!(
+        !page
+            .view
+            .read_with(page.visual, |view, _| view.is_making_key())
+    );
+}
+
+#[gpui::test]
+fn no_other_failure_offers_a_new_key(cx: &mut TestAppContext) {
+    for failure in [
+        NodeFailure::Unreachable,
+        NodeFailure::Refused,
+        NodeFailure::Other,
+        NodeFailure::SignInGone,
+    ] {
+        let mut page = open(cx, Words::English);
+        page.node.lock().unwrap().ask_failure = Some(failure);
+        page.click("pair-ask");
+        assert!(!page.is_drawn("pair-new-key"), "{failure:?}");
+        assert!(!page.is_drawn("pair-key-removed"), "{failure:?}");
+    }
 }
 
 #[gpui::test]
