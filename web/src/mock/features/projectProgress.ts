@@ -16,13 +16,14 @@ const PATH = /^\/api\/orgs\/([^/]+)\/progress\/projects$/
 const WINDOW_HOURS = [1, 3, 5, 12, 24]
 const MINUTE_MS = 60_000
 
-/** The node's answer at `now`: each epic of the sample with the same counts, its last item `20 + 90 × index` minutes before. */
+/** The node's answer at `now`: each epic of the sample with the same counts, its last item `20 + 90 × index` minutes before, and one task done in the day for the first. */
 export function projectsProgressAt(org: string, now: Date): unknown {
   const team = sample.teams[0]
   const projects = (team?.epics ?? []).map((epic, index) => ({
     team: team?.team,
     project: epic.ref,
     counts: [2, 0, 1, 0, 3],
+    doneIn24Hours: index === 0 ? 1 : 0,
     lastAt: new Date(now.getTime() - (20 + 90 * index) * MINUTE_MS).toISOString(),
   }))
   return { org, generatedAt: now.toISOString(), windowHours: WINDOW_HOURS, projects, unavailable: [] }
