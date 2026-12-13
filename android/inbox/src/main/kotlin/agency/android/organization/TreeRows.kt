@@ -1,6 +1,9 @@
 package agency.android.organization
 
+import agency.android.client.organization.convergence.ConvergenceReads
 import agency.android.client.reading.*
+import agency.android.organization.convergence.ConvergenceSection
+import kotlin.coroutines.CoroutineContext
 
 import agency.android.client.organization.ChartRead
 import agency.android.client.text.shownLabel
@@ -23,13 +26,14 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun TreeLineView(line: TreeLine, words: OrganizationWords, readingDepth: Int,
     onRetry: (String?) -> Unit, onSelect: ((String, String) -> Unit)?, marks: Map<String, Set<String>>,
-    onFold: (TreePosition) -> Unit, onMore: (TreePosition) -> Unit) {
+    convergence: ConvergenceReads?, reads: CoroutineContext, onFold: (TreePosition) -> Unit, onMore: (TreePosition) -> Unit) {
     when (line) {
         is TreeLine.Header -> Column(Modifier.padding(top = 12.dp, bottom = 8.dp)) {
             Text(shownLabel(line.org.label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             HorizontalDivider(Modifier.padding(top = 8.dp))
         }
         is TreeLine.Notice -> TreeNotice(line, words) { onRetry(line.org.id) }
+        is TreeLine.Convergence -> convergence?.let { ConvergenceSection(it, line.org.id, reads, words) }
         is TreeLine.Node -> TreeUnitRow(line, words, readingDepth, onSelect, onFold, line.unit.id in marks[line.org.id].orEmpty())
         is TreeLine.More -> TextButton(onClick = { onMore(TreePosition(line.org.id, line.row.parent)) },
             modifier = Modifier.padding(start = indentFor(line.row.depth, readingDepth).dp)) {
