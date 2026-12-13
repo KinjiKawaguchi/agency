@@ -37,8 +37,7 @@ class PageSurfaceActivity : Activity() {
 internal class ServiceOutcome(val outcome: Outcome, val longestStallMillis: Long, val ended: PageUnavailable?, val words: List<PageWord>)
 
 /**
- * Draws pages through [PageSession] into one surface view of [PageSurfaceActivity], the way a screen of the app will. A page counts as having run when the relay said it was drawn, or, for a
- * page that hangs or eats memory, when the host ended it; while it ran, the app's own thread is timed, since the process boundary is what keeps a hung page off it.
+ * Draws pages through [PageSession] into one surface view of [PageSurfaceActivity], the way a screen of the app will. A page counts as having run when the relay said it was drawn or that it moved; while it ran, the app's own thread is timed, since the process boundary is what keeps a hung page off it.
  */
 internal class ServiceRun(private val instrumentation: Instrumentation) {
     private val main = Handler(Looper.getMainLooper())
@@ -48,7 +47,7 @@ internal class ServiceRun(private val instrumentation: Instrumentation) {
 
     fun finish() = activity.finish()
 
-    fun run(page: String, settleMillis: Long, mayEndByItself: Boolean, counted: (List<String>) -> Outcome): ServiceOutcome {
+    fun run(page: String, settleMillis: Long, counted: (List<String>) -> Outcome): ServiceOutcome {
         val words = java.util.Collections.synchronizedList(mutableListOf<PageWord>())
         val drawnOrEnded = CountDownLatch(1)
         var reason: PageUnavailable? = null
@@ -64,8 +63,8 @@ internal class ServiceRun(private val instrumentation: Instrumentation) {
         drawnOrEnded.await(25, TimeUnit.SECONDS)
         Thread.sleep(settleMillis)
         main.post { session?.close() }
-        // A page that moves or hangs may never finish loading: the host ended it, or the relay was ready and the page's own document never said it was drawn.
-        val hasRun = PageWord.DRAWN in words || (mayEndByItself && ((isEnded && reason == null) || PageWord.READY in words))
+        // The relay says it is ready before the page is handed to it, and an end can come from a page that was refused: only a word that the page's own document caused shows that it ran.
+        val hasRun = PageWord.DRAWN in words || PageWord.MOVED in words
         val seen = "words " + words.joinToString(",") { it.name.lowercase() } + if (isEnded) " ended" else ""
         val says = if (hasRun) listOf("ran", seen) else listOf("not-run", seen)
         return ServiceOutcome(counted(says), stall.stop(), reason, words.toList())

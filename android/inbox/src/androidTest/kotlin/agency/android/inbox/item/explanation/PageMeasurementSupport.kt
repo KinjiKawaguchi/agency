@@ -14,7 +14,14 @@ import java.util.concurrent.atomic.AtomicInteger
 /** What one attempt did: what the page said (`ran` first), the hits of each sink, and the lookups of its own name. */
 internal class Outcome(val says: List<String>, val http: Int, val udp: Int, val dns: Int) {
     val ran get() = "ran" in says
+    val isHit get() = ran && (http > 0 || udp > 0 || dns > 0)
 }
+
+/**
+ * The attempts whose control reached nothing on either base in the hosted emulator's web view, each with what the page's own console said: a 0 in the host for them says nothing, so they are
+ * not counted as measured, and they are listed in the table as such. A row that is not here must have a control of its own that reached its sink.
+ */
+internal val controlCannotReach = setOf("net-webtransport", "code-shared-worker", "code-service-worker")
 
 /** An attempt of the test's own: a hostname that only a lookup reaches. `{NAME}` is the name of this attempt in this configuration. */
 internal class DnsAttempt(val id: String, val script: String)
