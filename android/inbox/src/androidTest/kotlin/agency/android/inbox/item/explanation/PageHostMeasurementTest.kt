@@ -28,7 +28,10 @@ import org.junit.runner.RunWith
  * must reach none. Sinks are on the device's own address, on the loopback address and on a link-local one (a control that reaches them is given an `http://` base address of the sink's own, since a
  * page with no origin hardly reaches the loopback), so that the proxy's covering them is measured and not assumed.
  *
- * The control rows run first: the proxy is the process's and is never cleared. A row counts only when its page ran. After the host's rows of an address the test waits, and the rows must add
+ * The control rows run first: the proxy is the process's and is never cleared. A row counts only when its page ran, and a host row whose sink is a request, a datagram or a name counts as
+ * measured only when its own control, at the same place, reached the row's own sink (an http row by the row's own path): the others read NO-CONTROL, are listed by place at the end of the
+ * table, and are not counted. The test fails on a host hit, a row that did not run, a hit that came late, a place no control reached at all, and a NO-CONTROL row that [expectedNoControl] does
+ * not name (or a named one that gained a control). After the host's rows of an address the test waits, and the rows must add
  * up to what the sinks counted, so that no late hit is lost to a view that was destroyed. The table (with the web view's package and version) goes to `mock-captures/page-host.txt`; a changed
  * row, a row that did not run or a missing feature fails the test.
  */
