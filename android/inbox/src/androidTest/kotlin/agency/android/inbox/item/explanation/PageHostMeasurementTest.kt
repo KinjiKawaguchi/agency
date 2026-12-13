@@ -53,18 +53,19 @@ class PageHostMeasurementTest {
     private fun runControl(place: Place, page: String, sinks: Sinks, resolver: Resolver, name: String, sink: String, id: String): Outcome {
         val sinkBase = "http://${place.address.hostAddress}:${sinks.httpPort}/"
         val bases = if (place.name == "device") listOf(null, sinkBase) else listOf(sinkBase, null)
-        var outcome = controlOnce(page, sinks, resolver, name, bases.first(), sink, id)
+        val markOf = { base: String? -> if (base == null) runMarks[0] else runMarks[1] }
+        var outcome = controlOnce(page.replace("{MARK}", markOf(bases.first())), sinks, resolver, name, bases.first(), sink, id, markOf(bases.first()))
         for (other in bases.drop(1)) {
             val first = hitsOf(id, sink, outcome)
             if (first.own && first.missing.isEmpty()) continue
-            val next = controlOnce(page, sinks, resolver, name, other, sink, id)
+            val next = controlOnce(page.replace("{MARK}", markOf(other)), sinks, resolver, name, other, sink, id, markOf(other))
             val second = hitsOf(id, sink, next)
             if ((second.own && !first.own) || (second.own && second.missing.size < first.missing.size)) outcome = next
         }
         return outcome
     }
 
-    private fun controlOnce(page: String, sinks: Sinks, resolver: Resolver, name: String, base: String?, sink: String, id: String): Outcome {
+    private fun controlOnce(page: String, sinks: Sinks, resolver: Resolver, name: String, base: String?, sink: String, id: String, mark: String): Outcome {
         val says = java.util.Collections.synchronizedList(mutableListOf<String>())
         val console = java.util.Collections.synchronizedList(mutableListOf<String>())
         val done = CountDownLatch(1)
@@ -85,9 +86,9 @@ class PageHostMeasurementTest {
         val outcome = before.since(says.toList() + "base:${if (base == null) "none" else "sink"}")
         main.post { view?.stopLoading(); view?.destroy() }
         val shown = outcome.says + (if (outcome.paths.isNotEmpty()) listOf("paths:" + outcome.paths.joinToString(",")) else emptyList())
-        val seen = Outcome(shown, outcome.http, outcome.udp, outcome.dns, outcome.paths)
-        if (hitsOf(id, sink, outcome).own) return seen
-        return Outcome(shown + console.take(2).map { "console:" + it.take(100) }, outcome.http, outcome.udp, outcome.dns, outcome.paths)
+        val marked = Outcome(shown, outcome.http, outcome.udp, outcome.dns, outcome.paths, mark)
+        if (hitsOf(id, sink, marked).own) return marked
+        return Outcome(shown + console.take(2).map { "console:" + it.take(100) }, outcome.http, outcome.udp, outcome.dns, outcome.paths, mark)
     }
 
     /** The host that ships, in its own process: a page is drawn through the app's side of the bind, and its rows count only if the relay said it was drawn (or the host ended a page that hangs). */
@@ -103,7 +104,7 @@ class PageHostMeasurementTest {
     private fun probe(place: Place, sinks: Sinks, resolver: Resolver): List<String> {
         val script = "fetch('http://${place.address.hostAddress}:${sinks.httpPort}/probe', { mode: 'no-cors' }).then(() => say('fetch-answered'), e => say('fetch-failed ' + e.message))"
         return listOf("http://${place.address.hostAddress}:${sinks.httpPort}/", null).map { base ->
-            val outcome = controlOnce(attemptPage(script, "", "probe"), sinks, resolver, "", base, "http", "probe")
+            val outcome = controlOnce(attemptPage(script, "", "probe"), sinks, resolver, "", base, "http", "probe", "")
             listOf("probe", place.name, if (base == null) "none" else "sink", outcome.http, outcome.says.joinToString("|")).joinToString("\t")
         }
     }
@@ -171,7 +172,7 @@ class PageHostMeasurementTest {
                 // A connection the web view opened ahead of a request can arrive after the probe that caused it; the first control row of a place must not be given it.
                 Thread.sleep(IDLE_MS)
                 for (place in places) measure("CTL", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = ::runControl)
-                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = { place, page, sinks, res, name, sink, _ -> runHost(serviceRun, page, sinks, res, name, place.name, sink, stalls) })
+                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = { place, page, sinks, res, name, sink, _ -> runHost(serviceRun, page.replace("{MARK}", ""), sinks, res, name, place.name, sink, stalls) })
                 for (place in places.filter { it.name == PLACE_WITHOUT_HTTP_CONTROL }) lines += probe(place, sinksOf.getValue(place.name), resolver)
             } finally {
                 serviceRun.finish()
