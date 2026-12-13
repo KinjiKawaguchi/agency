@@ -258,6 +258,18 @@ impl Words {
         }
     }
 
+    /// The list of keys could not be written, and whether it names the key made is not known: the key was kept, and nothing was sent.
+    pub const fn pairing_keys_not_confirmed(self) -> &'static str {
+        match self {
+            Self::English => {
+                "This app could not tell whether its list of keys was saved, so the key made was kept. Nothing was sent. Try again."
+            }
+            Self::Japanese => {
+                "このアプリは鍵の一覧を保存できたか確かめられなかったため、作った鍵は残しました。何も送っていません。もう一度試してください。"
+            }
+        }
+    }
+
     /// The node did not answer: nothing was asked.
     pub const fn pairing_unreachable(self) -> &'static str {
         match self {
@@ -324,6 +336,7 @@ mod tests {
             words.pairing_keys_unread().to_owned(),
             words.pairing_keys_changed().to_owned(),
             words.pairing_keys_not_written().to_owned(),
+            words.pairing_keys_not_confirmed().to_owned(),
             words.pairing_entry_decide().to_owned(),
             words.pairing_entry_talk().to_owned(),
             words.pairing_first_name(PairingSystem::Windows).to_owned(),
@@ -406,8 +419,9 @@ mod tests {
         }
     }
 
-    /// The three reasons the key of the page was not started each say what was done with a key made (none, or deleted) and that nothing was
-    /// sent, and each ends with the way on; none gives a reason of the platform.
+    /// The four reasons the key of the page was not started each say what was done with a key made (none, deleted, or kept) and that nothing was
+    /// sent, and each ends with the way on; none gives a reason of the platform. The sentence that says a key was deleted is the one of a book
+    /// read again that names nothing; the one of a book that cannot be told says the key was kept.
     #[test]
     fn the_key_start_failures_say_what_became_of_the_key_and_the_way_on() {
         for words in [Words::English, Words::Japanese] {
@@ -419,11 +433,20 @@ mod tests {
                 words.pairing_keys_unread(),
                 words.pairing_keys_changed(),
                 words.pairing_keys_not_written(),
+                words.pairing_keys_not_confirmed(),
             ] {
                 assert!(text.ends_with(way_on), "{text}");
                 assert!(!text.contains('{') && !text.contains(':'), "{text}");
             }
             assert!(!words.pairing_keys_unread().contains("deleted"));
+            let (deleted, kept) = match words {
+                Words::English => ("was deleted", "was kept"),
+                Words::Japanese => ("消しました", "残しました"),
+            };
+            assert!(words.pairing_keys_not_written().contains(deleted));
+            assert!(!words.pairing_keys_not_written().contains(kept));
+            assert!(words.pairing_keys_not_confirmed().contains(kept));
+            assert!(!words.pairing_keys_not_confirmed().contains(deleted));
             assert!(
                 words
                     .pairing_keys_changed()

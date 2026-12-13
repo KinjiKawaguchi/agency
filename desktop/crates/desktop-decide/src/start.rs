@@ -11,8 +11,10 @@ pub enum NotStarted {
     BookUnread,
     /// Another writer changed the book first, and the key made here was deleted before it was ever named.
     BookChanged,
-    /// The book could not be written. The key made here was deleted before it was ever named, unless the book read again names it or cannot be read.
+    /// The book could not be written, and the book read again does not name the key made here: it was deleted before it was ever named.
     BookNotWritten,
+    /// The book could not be written, and whether it names the key made here is not known (it could not be read again, or names the key otherwise): the key is kept.
+    BookNotConfirmed,
     /// The key kept is not usable, or none could be made (the first reason).
     Key(Unavailable),
 }
@@ -50,7 +52,8 @@ pub fn start_device_key<S: KeyStore, B: BookStore>(
         }
         return Err(match failure {
             BookFailure::Changed => NotStarted::BookChanged,
-            BookFailure::Failed => NotStarted::BookNotWritten,
+            BookFailure::Failed if is_unnamed => NotStarted::BookNotWritten,
+            BookFailure::Failed => NotStarted::BookNotConfirmed,
         });
     }
     Ok(key)

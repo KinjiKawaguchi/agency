@@ -227,7 +227,7 @@ fn a_swap_that_failed_with_a_book_that_cannot_be_read_again_keeps_the_key_made()
     books.written_then_failed = true;
     books.unread_after_swap = true;
     let failure = is_not_started(start_device_key(&mut store, &mut books, &scope()));
-    assert_eq!(failure, NotStarted::BookNotWritten);
+    assert_eq!(failure, NotStarted::BookNotConfirmed);
     assert!(
         !store.calls.contains(&Call::Delete(scope().reference())),
         "a key the book may name is not deleted"
