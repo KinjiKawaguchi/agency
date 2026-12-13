@@ -21,6 +21,11 @@ describe('reading the convergence answer', () => {
     expect(read.nodes[0]?.state === 'read' ? read.nodes[0].teams[0] : undefined).not.toHaveProperty('applied')
   })
 
+  it('reads a team named as long as an id may be, and one named with digits and hyphens', () => {
+    const teams = [{ team: 'a'.repeat(40), state: 'notStarted' }, { team: '0-app-2', state: 'notConfigured' }]
+    expect(readConvergence(answerWith([{ ...home, teams }])).nodes[0]).toMatchObject({ teams })
+  })
+
   it('reads a team state it does not know, a newer node’s, as unknown, and keeps no field of it', () => {
     const read = readConvergence(answerWith([{ ...home, teams: [{ team: 'app', state: 'paused', applied: 3 }] }]))
     expect(read.nodes[0]).toMatchObject({ teams: [{ team: 'app', state: 'unknown' }] })
@@ -53,6 +58,10 @@ describe('reading the convergence answer', () => {
     ['a read node whose version is text', answerWith([{ ...home, version: '5' }])],
     ['a read node whose teams are not a list', answerWith([{ ...home, teams: 'app' }])],
     ['a team with no id', answerWith([{ ...home, teams: [{ state: 'running' }] }])],
+    ['a team whose name is not an id', answerWith([{ ...home, teams: [{ team: 'App', state: 'running' }] }])],
+    ['a team whose name starts with a hyphen', answerWith([{ ...home, teams: [{ team: '-app', state: 'notStarted' }] }])],
+    ['a team whose name is longer than an id', answerWith([{ ...home, teams: [{ team: 'a'.repeat(41), state: 'notStarted' }] }])],
+    ['a team whose name has a space', answerWith([{ ...home, teams: [{ team: 'my app', state: 'running' }] }])],
     ['a team with no state', answerWith([{ ...home, teams: [{ team: 'app' }] }])],
     ['a running team whose applied version is text', answerWith([{ ...home, teams: [{ team: 'app', state: 'running', applied: '4' }] }])],
     ['an unreachable node with no code', answerWith([{ node: home.node, isHome: false, state: 'unreachable', reason: 'down' }])],
