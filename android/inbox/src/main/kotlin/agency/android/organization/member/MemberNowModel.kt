@@ -64,7 +64,7 @@ internal fun recentOf(events: List<UnitEvent>, name: String?, now: Instant): Lis
 /** What the list of recent events says: the events, or why there are none to show. */
 internal sealed interface RecentSection {
     /** The team has not answered, or has not said which name is the member's: an empty list is not yet "nothing happened". */
-    data object Loading : RecentSection
+    data object Awaiting : RecentSection
     data class Events(val events: List<UnitEvent>) : RecentSection
     /** The team was read and reports activity, and nothing of the member's moved in the window. */
     data object Empty : RecentSection
@@ -80,7 +80,7 @@ internal fun recentSectionOf(reading: NowReading, flow: FlowReading, now: Instan
     val answer = flow.answer
     return when {
         recent.isNotEmpty() -> RecentSection.Events(recent)
-        answer == null || reading == NowReading.Awaiting -> RecentSection.Loading
+        answer == null || reading == NowReading.Awaiting -> RecentSection.Awaiting
         answer is UnitRead.Ready -> if (name != null) RecentSection.Empty else RecentSection.Silent
         answer is UnitRead.Failed -> RecentSection.Unread
         else -> RecentSection.Silent

@@ -50,7 +50,7 @@ private fun Recent(member: ChartMember, teamLabel: String?, reading: NowReading,
             }
             HorizontalDivider()
         }
-        RecentSection.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth().testTag("member-recent-loading"))
+        RecentSection.Awaiting -> LinearProgressIndicator(Modifier.fillMaxWidth().testTag("member-recent-loading"))
         RecentSection.Empty -> Muted(words.text("person.recent.empty"))
         RecentSection.Unread -> Muted(words.text("person.recent.unread", "teams" to shownLabel(teamLabel)))
         RecentSection.Silent -> Unit

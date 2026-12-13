@@ -89,8 +89,8 @@ class MemberNowModelTest {
     }
 
     @Test fun anEmptyListIsABarUntilTheTeamHasAnsweredAndHasNamedThem() {
-        assertEquals(RecentSection.Loading, section(NowReading.Known(state), null))
-        assertEquals(RecentSection.Loading, section(NowReading.Awaiting, ready))
+        assertEquals(RecentSection.Awaiting, section(NowReading.Known(state), null))
+        assertEquals(RecentSection.Awaiting, section(NowReading.Awaiting, ready))
     }
 
     @Test fun nothingMovedIsSaidOnlyOfAReadTeamThatNamesThem() {
