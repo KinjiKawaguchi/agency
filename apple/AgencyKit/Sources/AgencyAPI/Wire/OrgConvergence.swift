@@ -114,7 +114,7 @@ public struct TeamConvergence: Decodable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
         team = try container.decode(String.self, forKey: .team)
-        guard !team.isEmpty else { throw DecodingError.dataCorruptedError(forKey: .team, in: container, debugDescription: "a team with no name") }
+        guard IdForm.isValid(team) else { throw DecodingError.dataCorruptedError(forKey: .team, in: container, debugDescription: "a team whose name is not an id") }
         switch try container.decode(String.self, forKey: .state) {
         case "running": state = .running(applied: container.contains(.applied) ? try ConvergenceVersion.read(container, .applied) : nil)
         case "notStarted": state = .notStarted

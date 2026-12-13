@@ -44,6 +44,14 @@ class ConvergenceClientTest {
         assertEquals(ConvergenceRead.Failed(Failure.TRANSPORT), f.client.read("acme"))
     }
 
+    @Test fun aTeamNamedAsLongAsAnIdMayBeAndOneWithDigitsAndHyphensIsRead() {
+        val longest = "a".repeat(40)
+        val body = ANSWER.replace("\"team\":\"site\"", "\"team\":\"$longest\"").replace("\"team\":\"docs\"", "\"team\":\"0-docs-2\"")
+        val read = Fixture().apply { this.body = body }.client.read("acme") as ConvergenceRead.Ready
+        val teams = (read.answer.nodes[1].state as NodeConvergenceState.Read).teams.map { it.team }
+        assertEquals(listOf("app", longest, "0-docs-2"), teams)
+    }
+
     @Test fun readsTheAnswerAsTheNodeGaveIt() {
         val answer = (Fixture().client.read("acme") as ConvergenceRead.Ready).answer
         assertEquals(OrgConvergence("acme", NewestVersion(7, "2026-12-13T09:00:00Z"), listOf(
@@ -102,6 +110,11 @@ class ConvergenceClientTest {
             "a node that answered with no version" to ANSWER.replace("\"version\":7,\"tookAt\"", "\"tookAt\""),
             "a node with no teams list" to ANSWER.replace("\"teams\":[{\"team\":\"app\",\"state\":\"running\",\"applied\":7}]", "\"teams\":4"),
             "a team with no name" to ANSWER.replace("{\"team\":\"site\",", "{"),
+            "a team whose name is not an id" to ANSWER.replace("\"team\":\"site\"", "\"team\":\"Site\""),
+            "a team whose name starts with a hyphen" to ANSWER.replace("\"team\":\"site\"", "\"team\":\"-site\""),
+            "a team whose name is longer than an id" to ANSWER.replace("\"team\":\"site\"", "\"team\":\"${"a".repeat(41)}\""),
+            "a team whose name has a space" to ANSWER.replace("\"team\":\"site\"", "\"team\":\"my site\""),
+            "a team with an empty name" to ANSWER.replace("\"team\":\"site\"", "\"team\":\"\""),
             "an applied version below 0" to ANSWER.replace("\"applied\":7", "\"applied\":-2"),
             "an unreachable node with no reason" to ANSWER.replace("\"reason\":\"It did not answer.\",", ""),
             "an unreachable node with an empty reason" to ANSWER.replace("It did not answer.", ""),
