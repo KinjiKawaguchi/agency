@@ -38,6 +38,12 @@ internal val pathsOfAttempt: Map<String, List<String>> = mapOf(
     "ui-download" to listOf("/download"),
 )
 
+/**
+ * The paths of an attempt that its control does not send at a place, each with why. A row with several paths is measured only when every one of them reached the sink in the control, so that
+ * the way of making a request that reaches nothing is named here and not hidden behind the one that does.
+ */
+internal val pathsThatDoNotArrive: Map<String, List<String>> = emptyMap()
+
 internal fun ownPathsOf(id: String): List<String> = pathsOfAttempt[id].orEmpty()
 
 /**
