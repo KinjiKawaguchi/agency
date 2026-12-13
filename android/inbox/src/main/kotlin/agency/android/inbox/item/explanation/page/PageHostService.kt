@@ -22,28 +22,31 @@ import java.util.concurrent.Executors
 /**
  * The process that draws pages. It runs in a process of its own with a web view data directory of its own, is not exported and has no intent filter, and holds nothing of the app's: no token,
  * no key, no session and no file (the app's own state is built lazily in the app's process and nothing here asks for it). It sets the proxy that is not there once when it starts and never
- * clears it. One bind is one page: the endpoint of a bind draws its page and is finished, and the service ends with its last bind.
+ * clears it. One start is one page: the endpoint of a start draws its page and is finished, and the service ends with its last bind.
  */
 internal class PageHostService : Service() {
     private var endpoint: PageEndpoint? = null
     private val background = Executors.newSingleThreadExecutor()
 
     override fun onBind(intent: Intent): IBinder {
-        val main = Handler(Looper.getMainLooper())
-        val point = PageEndpoint(Process.myUid(), environmentOf(main))
-        endpoint?.stop()
-        endpoint = point
         // The data directory is set before anything of the web view is loaded in this process, and the proxy override loads it.
-        if (PageProcess.isPrepared) PageProxy.apply(ContextCompat.getMainExecutor(this)) { point.proxyApplied() }
-        val handler = object : Handler(Looper.getMainLooper()) {
-            override fun handleMessage(message: Message) = point.handle(message)
-        }
-        return Messenger(handler).binder
+        if (PageProcess.isPrepared) PageProxy.apply(ContextCompat.getMainExecutor(this)) { endpoint?.proxyApplied() }
+        return messenger.binder
     }
+
+    /**
+     * A bind that comes before the service of the last one is gone is given the same binder, so an endpoint is made for each start, not for each bind: the page of the last bind is over by then
+     * (the app stops it before it lets go), and a start that finds it unfinished is for the endpoint to refuse.
+     */
+    private val messenger = Messenger(object : Handler(Looper.getMainLooper()) {
+        override fun handleMessage(message: Message) {
+            if (message.what == PageMessages.START && endpoint?.isFinished != false) endpoint = PageEndpoint(Process.myUid(), environmentOf(Handler(Looper.getMainLooper())))
+            endpoint?.handle(message)
+        }
+    })
 
     override fun onUnbind(intent: Intent): Boolean {
         endpoint?.stop()
-        endpoint = null
         return false
     }
 
@@ -62,7 +65,6 @@ internal class PageHostService : Service() {
         readInBackground = { read, then -> background.execute { val page = read(); main.post { then(page) } } },
         later = { delay, action -> main.postDelayed(action, delay) },
     )
-
 }
 
 /**

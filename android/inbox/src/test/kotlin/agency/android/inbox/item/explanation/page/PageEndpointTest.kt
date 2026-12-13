@@ -293,6 +293,24 @@ class PageEndpointTest {
         assertTrue(surface!!.isReleased)
     }
 
+    @Test fun anEndpointIsFinishedWhenItsPageIsOverHoweverItEnds() {
+        assertFalse(endpoint.isFinished)
+        start()
+        assertFalse(endpoint.isFinished)
+        hosts.single().onEnded()
+        assertTrue(endpoint.isFinished)
+        val stopped = PageEndpoint(own, environment)
+        stopped.stop()
+        assertTrue(stopped.isFinished)
+        features = open.copy(hasRendererProcess = false)
+        val closed = PageEndpoint(own, environment)
+        closed.handle(Message.obtain(null, PageMessages.START).also {
+            it.data = Bundle().apply { putInt(PageMessages.DISPLAY, 0); putBinder(PageMessages.TOKEN, Binder()); putInt(PageMessages.WIDTH, 5); putInt(PageMessages.HEIGHT, 5); putParcelable(PageMessages.CONTENT, ParcelFileDescriptor.open(pageFile(), ParcelFileDescriptor.MODE_READ_ONLY)) }
+            it.replyTo = reply; it.sendingUid = own
+        })
+        assertTrue(closed.isFinished)
+    }
+
     @Test fun stopTearsDownWithoutAnEndedMessage() {
         start()
         start(what = PageMessages.STOP)

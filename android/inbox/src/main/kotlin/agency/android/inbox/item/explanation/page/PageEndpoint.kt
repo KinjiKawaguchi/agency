@@ -63,6 +63,9 @@ internal class PageEndpoint(private val ownUid: Int, private val environment: Pa
         }
     }
 
+    /** The page is over: this endpoint takes no more messages, and the next page needs a new one. */
+    val isFinished: Boolean get() = phase == Phase.FINISHED
+
     /** The proxy override was reported applied. */
     fun proxyApplied() {
         if (phase != Phase.WAITING_FOR_PROXY) return
