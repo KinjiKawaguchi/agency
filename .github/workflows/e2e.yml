@@ -108,7 +108,7 @@ jobs:
   # three browsers, which the parts of `browser` do not need.
   engines:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,6 +135,11 @@ jobs:
       - name: Run the browser tests
         working-directory: web
         run: npm run e2e:browsers
+      # The names a request's page looks up, counted from a whole Chromium's own log (web/e2e-names): the headless shell of the other parts has no part that looks names
+      # up ahead of time, so only a run here can show that the page's guard stops them. It builds the client itself.
+      - name: Count the names a request's page looks up
+        working-directory: web
+        run: npm run e2e:names
       - name: Check that the tests left the tree as it was
         run: |
           set -o pipefail
@@ -143,7 +148,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-engines-results
-          path: web/e2e-browsers-results
+          path: |
+            web/e2e-browsers-results
+            web/e2e-names-results
           if-no-files-found: ignore
           retention-days: 14
 
