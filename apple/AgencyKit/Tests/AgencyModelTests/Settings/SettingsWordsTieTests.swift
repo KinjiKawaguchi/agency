@@ -15,6 +15,7 @@ struct SettingsWordsTieTests {
             ("rows.speed", [], W.title(of: .speed)), ("rows.recoveryKey", [], W.title(of: .recoveryKey)), ("rows.notices", [], W.title(of: .notice)), ("rows.voice", [], W.title(of: .voice)),
             ("about.browsers", [], W.lead(of: .devices)), ("about.confirm", [], W.lead(of: .confirm)), ("about.node", [], W.lead(of: .node)),
             ("about.speed", [], W.lead(of: .speed)), ("about.recoveryKey", [], W.lead(of: .recoveryKey)), ("about.notices", [], W.lead(of: .notice)), ("about.voice", [], W.lead(of: .voice)),
+            ("rows.history", [], W.title(of: .history)), ("about.history", [], W.lead(of: .history)),
             ("values.count", ["3"], W.devicesCount(3)), ("values.on", [], W.on), ("values.off", [], W.off), ("values.unreadable", [], W.unreadable), ("values.notMeasured", [], W.notMeasured), ("values.unavailable", [], W.unavailable),
             ("values.keyMade", [], W.RecoveryKey.value(.made)), ("values.keyNotMade", [], W.RecoveryKey.value(.notMade)), ("values.keyNotKnown", [], W.RecoveryKey.value(.notKnown)),
             ("recoveryKey.made", ["acme"], W.RecoveryKey.made("acme")), ("recoveryKey.madeOn", ["acme", "2026年12月3日"], W.RecoveryKey.madeOn("acme", "2026年12月3日")),
