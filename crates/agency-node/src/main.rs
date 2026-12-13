@@ -2,6 +2,7 @@
 //! Each area's subcommands and handlers are in their own module; this file parses the command line and hands
 //! each command to its module.
 mod agent_key_cli;
+mod agent_message_cli;
 mod agent_message_record_cli;
 mod audit_cli;
 mod budget_cli;
@@ -204,6 +205,12 @@ async fn run(cli: Cli) -> Result<()> {
     } = &cli.command
     {
         return agent_key_cli::new_key(args);
+    }
+    if let Command::AgentKey {
+        command: agent_key_cli::AgentKeyCommand::SendMessage(args),
+    } = &cli.command
+    {
+        return agent_message_cli::run(&data, args).await;
     }
     data.check_format()?;
     if let Command::AgentKey { command } = &cli.command {
