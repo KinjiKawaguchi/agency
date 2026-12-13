@@ -111,6 +111,7 @@ export const devicesPage = {
     keptFirst: (count: number) => `${count === 1 ? '1 decision has' : `${count} decisions have`} not been sent yet, and removing this device would stop ${count === 1 ? 'it' : 'them'} for good. Send or discard ${count === 1 ? 'it' : 'them'} in the recent decisions first.`,
     last: (label: string, orgs: string) => `${label} is your only device in ${orgs}, so it cannot be removed here: no device there could sign after it. Add another device first. On the machine that runs this node, agency device-add adds one.`,
     failed: 'Could not remove the device.',
+    handedOn: 'Handed to the root key’s node. The list shows it once this node has caught up.',
     pendingRoot: ['Removal sent here; it takes effect once the root key’s node signs it: run ', ' there.'] satisfies Around,
   },
   rename: {
