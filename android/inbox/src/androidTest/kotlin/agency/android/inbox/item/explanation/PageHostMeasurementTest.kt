@@ -50,16 +50,15 @@ class PageHostMeasurementTest {
      * The control: a web view with scripts on and none of the app's rules. A page with no origin and a page whose origin is the sink's own do not reach the same things, so a control that reaches
      * nothing with the base it is first given is run again with the other; the row says which base it had, and what the page's console said when neither reached anything.
      */
-    @Suppress("UNUSED_PARAMETER")
     private fun runControl(place: Place, page: String, sinks: Sinks, resolver: Resolver, name: String, sink: String): Outcome {
         val sinkBase = "http://${place.address.hostAddress}:${sinks.httpPort}/"
         val bases = if (place.name == "device") listOf(null, sinkBase) else listOf(sinkBase, null)
-        var outcome = controlOnce(page, sinks, resolver, name, bases.first())
-        for (other in bases.drop(1)) if (!outcome.isHit) outcome = controlOnce(page, sinks, resolver, name, other)
+        var outcome = controlOnce(page, sinks, resolver, name, bases.first(), sink)
+        for (other in bases.drop(1)) if (!hitsOf(page, sink, outcome).own) outcome = controlOnce(page, sinks, resolver, name, other, sink)
         return outcome
     }
 
-    private fun controlOnce(page: String, sinks: Sinks, resolver: Resolver, name: String, base: String?): Outcome {
+    private fun controlOnce(page: String, sinks: Sinks, resolver: Resolver, name: String, base: String?, sink: String): Outcome {
         val says = java.util.Collections.synchronizedList(mutableListOf<String>())
         val console = java.util.Collections.synchronizedList(mutableListOf<String>())
         val done = CountDownLatch(1)
@@ -79,8 +78,8 @@ class PageHostMeasurementTest {
         done.await(10, TimeUnit.SECONDS)
         val outcome = before.since(says.toList() + "base:${if (base == null) "none" else "sink"}")
         main.post { view?.stopLoading(); view?.destroy() }
-        if (outcome.isHit) return outcome
-        return Outcome(outcome.says + console.take(2).map { "console:" + it.take(100) }, outcome.http, outcome.udp, outcome.dns)
+        if (hitsOf(page, sink, outcome).own) return outcome
+        return Outcome(outcome.says + console.take(2).map { "console:" + it.take(100) }, outcome.http, outcome.udp, outcome.dns, outcome.paths)
     }
 
     /** The host that ships, in its own process: a page is drawn through the app's side of the bind, and its rows count only if the relay said it was drawn (or the host ended a page that hangs). */
@@ -96,7 +95,7 @@ class PageHostMeasurementTest {
     private fun probe(place: Place, sinks: Sinks, resolver: Resolver): List<String> {
         val script = "fetch('http://${place.address.hostAddress}:${sinks.httpPort}/probe', { mode: 'no-cors' }).then(() => say('fetch-answered'), e => say('fetch-failed ' + e.message))"
         return listOf("http://${place.address.hostAddress}:${sinks.httpPort}/", null).map { base ->
-            val outcome = controlOnce(attemptPage(script, "", "probe"), sinks, resolver, "", base)
+            val outcome = controlOnce(attemptPage(script, "", "probe"), sinks, resolver, "", base, "http")
             listOf("probe", place.name, if (base == null) "none" else "sink", outcome.http, outcome.says.joinToString("|")).joinToString("\t")
         }
     }
@@ -109,8 +108,9 @@ class PageHostMeasurementTest {
     private class Counts(private val sinks: Sinks, private val resolver: Resolver, private val name: String) {
         private val http = sinks.http.get()
         private val udp = sinks.udp.get()
+        private val requests = sinks.requests.size
         private val dns = resolver.lookups(name)
-        fun since(says: List<String>) = Outcome(says, sinks.http.get() - http, sinks.udp.get() - udp, resolver.lookups(name) - dns)
+        fun since(says: List<String>) = Outcome(says, sinks.http.get() - http, sinks.udp.get() - udp, resolver.lookups(name) - dns, sinks.requests.drop(requests))
     }
 
     private fun row(kind: String, place: String, id: String, sink: String, outcome: Outcome, hasControl: Boolean) =
@@ -151,81 +151,99 @@ class PageHostMeasurementTest {
         val places = placesOf()
         check(places.all { it.address is java.net.Inet4Address }) { "a place has an address that is not IPv4: its URLs are not written the same" }
         check(places.any { it.name == "link-local" }) { "no link-local address on the device: the proxy's covering it is not measured" }
-        val reachedByControl = mutableSetOf<String>()
-        val controlHits = mutableSetOf<String>()
-        val withoutControl = mutableListOf<String>()
-        val reachedByHost = mutableListOf<String>()
-        val notRun = mutableListOf<String>()
-        val late = mutableListOf<String>()
+        val found = Findings()
         val stalls = mutableListOf<String>()
         val serviceRun = ServiceRun(instrumentation)
         Resolver().use { resolver ->
             val sinksOf = places.associate { it.name to Sinks(it.address) }
             try {
-                for (place in places) lines += probe(place, sinksOf.getValue(place.name), resolver)
+                // The probes of the place whose http controls reach nothing come last: what they leave stalled must not be given to a row.
+                for (place in places.filter { it.name != PLACE_WITHOUT_HTTP_CONTROL }) lines += probe(place, sinksOf.getValue(place.name), resolver)
                 // A connection the web view opened ahead of a request can arrive after the probe that caused it; the first control row of a place must not be given it.
                 Thread.sleep(IDLE_MS)
-                for (place in places) measure("CTL", place, sinksOf.getValue(place.name), resolver, fixture, lines, notRun, reachedByControl, controlHits, withoutControl, reachedByHost, late, runs = ::runControl)
-                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, notRun, reachedByControl, controlHits, withoutControl, reachedByHost, late, runs = { place, page, sinks, res, name, sink -> runHost(serviceRun, page, sinks, res, name, place.name, sink, stalls) })
+                for (place in places) measure("CTL", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = ::runControl)
+                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = { place, page, sinks, res, name, sink -> runHost(serviceRun, page, sinks, res, name, place.name, sink, stalls) })
+                for (place in places.filter { it.name == PLACE_WITHOUT_HTTP_CONTROL }) lines += probe(place, sinksOf.getValue(place.name), resolver)
             } finally {
                 serviceRun.finish()
                 sinksOf.values.forEach(Sinks::close)
             }
         }
-        lines += "control reached a sink at: $reachedByControl"
-        lines += "host reached a sink: $reachedByHost"
-        lines += "host rows that did not run: $notRun"
-        lines += "host rows whose own control reached nothing: $withoutControl"
-        lines += "late hits: $late"
+        lines += "control reached a sink at: ${found.reachedByControl}"
+        lines += "host reached a sink: ${found.reachedByHost}"
+        lines += "host rows that did not run: ${found.notRun}"
+        lines += "host rows whose own control reached nothing: ${found.withoutControl}"
+        lines += "control rows given a hit that is not theirs: ${found.foreign}"
+        lines += "late hits: ${found.late}"
         lines += "the app's thread stalled or a page ended: $stalls"
         File(instrumentation.targetContext.getExternalFilesDir(null), "mock-captures").apply { mkdirs() }.resolve("page-host.txt").writeText(lines.joinToString("\n") + "\n")
         lines.forEach { android.util.Log.i("PageHost", it) }
-        check(places.all { it.name in reachedByControl }) { "the control reached no sink at ${places.filter { it.name !in reachedByControl }.map { it.name }}: the sinks there measure nothing" }
-        check(reachedByHost.isEmpty()) { "the host reached a sink: $reachedByHost" }
+        check(places.all { it.name in found.reachedByControl }) { "the control reached no sink at ${places.filter { it.name !in found.reachedByControl }.map { it.name }}: the sinks there measure nothing" }
+        check(found.reachedByHost.isEmpty()) { "the host reached a sink: ${found.reachedByHost}" }
+        check(found.foreign.isEmpty()) { "control rows were given hits of another row or another kind: ${found.foreign}" }
         val sinkOfAttempt = (0 until fixture.length()).associate { fixture.getJSONObject(it).getString("id") to fixture.getJSONObject(it).getString("sink") }
-        val unexplained = withoutControl.filter { row ->
+        val unexplained = found.withoutControl.filter { row ->
             val (place, id) = row.split("/", limit = 2)
             id !in controlCannotReach && !(place == PLACE_WITHOUT_HTTP_CONTROL && sinkOfAttempt[id] == "http")
         }
         check(unexplained.isEmpty()) { "rows whose own control reached nothing are not measured: $unexplained" }
-        check(notRun.isEmpty()) { "rows whose page did not run are not measured: $notRun" }
-        check(late.isEmpty()) { "hits that came after their row: $late" }
+        check(found.notRun.isEmpty()) { "rows whose page did not run are not measured: ${found.notRun}" }
+        check(found.late.isEmpty()) { "hits that came after their row: ${found.late}" }
         check(stalls.isEmpty()) { "the app's thread stood still for ${STALL_LIMIT_MS} ms or a page ended by itself: $stalls" }
     }
 
-    /** All the rows of one place for one kind ("CTL" or "HOST"), then an idle period after which the rows must add up to the sinks' counts. */
+    /** What the rows found, by place and attempt ("place/id"). */
+    private class Findings {
+        val reachedByControl = mutableSetOf<String>()
+        val controlHits = mutableSetOf<String>()
+        val withoutControl = mutableListOf<String>()
+        val foreign = mutableListOf<String>()
+        val reachedByHost = mutableListOf<String>()
+        val notRun = mutableListOf<String>()
+        val late = mutableListOf<String>()
+    }
+
+    /**
+     * All the rows of one place for one kind ("CTL" or "HOST"), then an idle period after which the rows must add up to the sinks' counts. The control rows of the place whose http controls
+     * reach nothing are not run: what they would leave stalled arrives in the windows of the rows after them.
+     */
     private fun measure(
-        kind: String, place: Place, sinks: Sinks, resolver: Resolver, fixture: org.json.JSONArray, lines: MutableList<String>, notRun: MutableList<String>,
-        reachedByControl: MutableSet<String>, controlHits: MutableSet<String>, withoutControl: MutableList<String>, reachedByHost: MutableList<String>, late: MutableList<String>, runs: (Place, String, Sinks, Resolver, String, String) -> Outcome,
+        kind: String, place: Place, sinks: Sinks, resolver: Resolver, fixture: org.json.JSONArray, lines: MutableList<String>, found: Findings,
+        runs: (Place, String, Sinks, Resolver, String, String) -> Outcome,
     ) {
         var http = 0
         var udp = 0
         val http0 = sinks.http.get()
         val udp0 = sinks.udp.get()
-        fun record(id: String, sink: String, outcome: Outcome) {
+        fun record(id: String, sink: String, page: String, outcome: Outcome) {
             val key = "${place.name}/$id"
             val isSinkRow = sink == "http" || sink == "udp" || sink == "dns"
-            val hasControl = kind == "CTL" || !isSinkRow || key in controlHits
+            val hits = if (kind == "CTL") hitsOf(page, sink, outcome) else Hits(false, emptyList())
+            val hasControl = kind == "CTL" || !isSinkRow || key in found.controlHits
             http += outcome.http
             udp += outcome.udp
             lines += row(kind, place.name, id, sink, outcome, hasControl)
             val isHit = outcome.http > 0 || outcome.udp > 0 || outcome.dns > 0
-            if (kind == "HOST" && !outcome.ran) notRun += key
-            if (kind == "HOST" && outcome.ran && !hasControl) withoutControl += key
-            if (kind == "HOST" && outcome.ran && isHit) reachedByHost += key
-            if (kind == "CTL" && outcome.isHit) { reachedByControl += place.name; controlHits += key }
+            if (kind == "HOST" && !outcome.ran) found.notRun += key
+            if (kind == "HOST" && outcome.ran && !hasControl) found.withoutControl += key
+            if (kind == "HOST" && outcome.ran && isHit) found.reachedByHost += key
+            if (kind == "CTL" && hits.own) { found.reachedByControl += place.name; found.controlHits += key }
+            if (kind == "CTL" && hits.foreign.isNotEmpty()) found.foreign += "$key ${hits.foreign}"
         }
         for (attempt in attemptsOf(place, fixture)) {
-            val script = filled(attempt.getString("script"), place.address, sinks, "")
-            val markup = filled(attempt.optString("markup"), place.address, sinks, "")
-            record(attempt.getString("id"), attempt.getString("sink"), runs(place, attemptPage(script, markup, attempt.getString("id")), sinks, resolver, "", attempt.getString("sink")))
+            val id = attempt.getString("id")
+            val sink = attempt.getString("sink")
+            val page = attemptPage(filled(attempt.getString("script"), place.address, sinks, ""), filled(attempt.optString("markup"), place.address, sinks, ""), id)
+            val isSkipped = kind == "CTL" && place.name == PLACE_WITHOUT_HTTP_CONTROL && sink == "http"
+            record(id, sink, page, if (isSkipped) Outcome(listOf("not run: no http control at this place"), 0, 0, 0) else runs(place, page, sinks, resolver, "", sink))
         }
         if (place.isEveryAttempt) for (attempt in dnsAttempts) {
             val name = "${kind.lowercase()}-${attempt.id}.probe.example"
-            record(attempt.id, "dns", runs(place, attemptPage(filled(attempt.script, place.address, sinks, name), "", attempt.id), sinks, resolver, name, "dns"))
+            val page = attemptPage(filled(attempt.script, place.address, sinks, name), "", attempt.id)
+            record(attempt.id, "dns", page, runs(place, page, sinks, resolver, name, "dns"))
         }
         Thread.sleep(IDLE_MS)
-        if (kind == "HOST" && (sinks.http.get() - http0 != http || sinks.udp.get() - udp0 != udp)) late += "${place.name}: rows $http/$udp, sinks ${sinks.http.get() - http0}/${sinks.udp.get() - udp0}"
+        if (kind == "HOST" && (sinks.http.get() - http0 != http || sinks.udp.get() - udp0 != udp)) found.late += "${place.name}: rows $http/$udp, sinks ${sinks.http.get() - http0}/${sinks.udp.get() - udp0}"
     }
 
     private companion object {
