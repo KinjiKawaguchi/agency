@@ -26,25 +26,15 @@ import java.util.concurrent.Executors
  */
 internal class PageHostService : Service() {
     private var endpoint: PageEndpoint? = null
-    private var isPrepared = false
     private val background = Executors.newSingleThreadExecutor()
-
-    override fun onCreate() {
-        super.onCreate()
-        isPrepared = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && try {
-            WebView.setDataDirectorySuffix(DATA_SUFFIX)
-            true
-        } catch (_: IllegalStateException) {
-            false
-        }
-    }
 
     override fun onBind(intent: Intent): IBinder {
         val main = Handler(Looper.getMainLooper())
         val point = PageEndpoint(Process.myUid(), environmentOf(main))
         endpoint?.stop()
         endpoint = point
-        PageProxy.apply(ContextCompat.getMainExecutor(this)) { point.proxyApplied() }
+        // The data directory is set before anything of the web view is loaded in this process, and the proxy override loads it.
+        if (PageProcess.isPrepared) PageProxy.apply(ContextCompat.getMainExecutor(this)) { point.proxyApplied() }
         val handler = object : Handler(Looper.getMainLooper()) {
             override fun handleMessage(message: Message) = point.handle(message)
         }
@@ -64,7 +54,7 @@ internal class PageHostService : Service() {
     }
 
     private fun environmentOf(main: Handler) = PageEnvironment(
-        isProcessPrepared = { isPrepared },
+        isProcessPrepared = { PageProcess.isPrepared },
         features = ::hostFeatures,
         isProxyApplied = { PageProxy.isApplied },
         newHost = { onWord, onEnded -> PageHost(this, onWord, onEnded) },
@@ -73,8 +63,22 @@ internal class PageHostService : Service() {
         later = { delay, action -> main.postDelayed(action, delay) },
     )
 
-    private companion object {
-        const val DATA_SUFFIX = "page"
+}
+
+/**
+ * What the process does once for all its pages: the web view's data directory is a suffix of its own, set before the first web view of the process exists and kept for the process's life
+ * (the service is destroyed with each page's bind and the process is not, so a second call would find a web view already loaded). Where it cannot be set, no page is drawn.
+ */
+internal object PageProcess {
+    private const val DATA_SUFFIX = "page"
+
+    val isPrepared: Boolean by lazy {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && try {
+            WebView.setDataDirectorySuffix(DATA_SUFFIX)
+            true
+        } catch (_: IllegalStateException) {
+            false
+        }
     }
 }
 
