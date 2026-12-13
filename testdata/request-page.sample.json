@@ -1,0 +1,41 @@
+{
+  "id": "r-20261212-090000-a1b2",
+  "kind": "proposal",
+  "title": "Keep the passkey-first sign-in screen",
+  "context": "",
+  "from": "design",
+  "to": "owner",
+  "createdAt": "2026-12-12T09:00:00Z",
+  "blocks": [],
+  "options": [
+    {
+      "key": "keep",
+      "text": "Keep layout B",
+      "isRecommended": true,
+      "detail": "Sign-ins rose from 120 to 146 a week in the four weeks of the trial"
+    },
+    {
+      "key": "back",
+      "text": "Go back to layout A",
+      "isRecommended": false,
+      "detail": "Sign-ins stayed near 120 a week with layout A"
+    }
+  ],
+  "answerWith": {
+    "kind": "answer",
+    "target": "r-20261212-090000-a1b2"
+  },
+  "explanation": {
+    "summary": "Decide whether the sign-in screen keeps layout B, which puts the passkey first.",
+    "background": {
+      "about": "",
+      "whyNow": "",
+      "ifNobodyDecides": ""
+    },
+    "parts": [],
+    "page": {
+      "html": "<!doctype html>\n<html><head>\n<meta charset=\"utf-8\">\n<script src=\"https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js\"></script>\n<style>\n\tbody { font: 14px system-ui, sans-serif; margin: 16px; }\n\tbutton { margin-right: 8px; }\n</style></head>\n<body>\n<p>Weekly sign-ins, by layout. Press a layout to see its weeks.</p>\n<button id=\"a\">Layout A</button><button id=\"b\">Layout B</button>\n<canvas id=\"chart\" height=\"160\"></canvas>\n<script>\nconst weeks = { a: [120, 118, 121, 119], b: [120, 131, 140, 146] };\nconst chart = typeof Chart === \"function\"\n  ? new Chart(document.getElementById(\"chart\"), { type: \"line\", data: { labels: [\"W1\", \"W2\", \"W3\", \"W4\"], datasets: [{ label: \"Layout A\", data: weeks.a }] } })\n  : null;\nfor (const key of [\"a\", \"b\"]) {\n  document.getElementById(key).addEventListener(\"click\", () => {\n    if (chart === null) return;\n    chart.data.datasets[0] = { label: \"Layout \" + key.toUpperCase(), data: weeks[key] };\n    chart.update();\n  });\n}\n</script>\n</body></html>\n",
+      "fallback": "A line chart of weekly sign-ins over the four weeks of the trial: layout A stayed near 120 a week; layout B rose from 120 to 146. Two buttons switch the chart between the layouts."
+    }
+  }
+}
