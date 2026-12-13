@@ -24,6 +24,7 @@ use serde_json::{json, Value};
 use sha2::Sha256;
 use std::path::Path;
 use std::sync::Arc;
+use time::{OffsetDateTime, UtcOffset};
 use vapid::Vapid;
 
 /// How long a push service keeps a message for a browser that is off.
@@ -271,16 +272,27 @@ pub fn payload(notice: &Notice) -> Value {
 /// keys are derived with infos of their own).
 const TOPIC_INFO: &[u8] = b"agency web push topic\0";
 
-/// A topic of 24 base64url characters that names the notice for one subscription, so that its push service replaces
-/// an earlier message about the same thing. It is keyed with the subscription's `auth` secret, which the browser
-/// shares with the node and never with its push service (RFC 8291): the service, which reads the topic in the clear,
-/// cannot compute it from the org's, team's, or unit's names, and the same notice has unrelated topics at two
-/// subscriptions.
-fn topic(auth: &[u8], notice: &Notice) -> String {
+/// A topic of 24 base64url characters that names the notice for one subscription on one UTC day, so that its push
+/// service replaces an earlier message about the same thing. It is keyed with the subscription's `auth` secret, which
+/// the browser shares with the node and never with its push service (RFC 8291): the service, which reads the topic in
+/// the clear, cannot compute it from the org's, team's, or unit's names, and the header does not link one notice
+/// across two subscriptions. The day (`YYYY-MM-DD`, 10 octets) in the info gives the same thing another topic each
+/// day; a message lives an hour (`TTL_SECONDS`), so only a pair sent across midnight UTC is not replaced.
+fn topic(auth: &[u8], now: OffsetDateTime, notice: &Notice) -> String {
+    let day = now.to_offset(UtcOffset::UTC).date();
+    let day = format!(
+        "{:04}-{:02}-{:02}",
+        day.year(),
+        u8::from(day.month()),
+        day.day()
+    );
     let key = Hkdf::<Sha256>::new(None, auth);
     let mut topic = [0u8; 18];
-    key.expand_multi_info(&[TOPIC_INFO, notice.collapse_id().as_bytes()], &mut topic)
-        .expect("18 octets is within what HKDF-SHA-256 gives");
+    key.expand_multi_info(
+        &[TOPIC_INFO, day.as_bytes(), notice.collapse_id().as_bytes()],
+        &mut topic,
+    )
+    .expect("18 octets is within what HKDF-SHA-256 gives");
     B64.encode(topic)
 }
 
@@ -297,6 +309,25 @@ fn origin(endpoint: &str) -> String {
     format!("{scheme}://{}", rest.split('/').next().unwrap_or(rest))
 }
 
+/// A subscription's keys as octets. Keys that do not decode make the subscription gone: no message will ever be taken
+/// by it.
+struct Keys {
+    p256dh: Vec<u8>,
+    auth: Vec<u8>,
+}
+
+impl Keys {
+    fn of(subscription: &WebSubscription) -> Result<Self, PushError> {
+        match (
+            B64.decode(&subscription.p256dh),
+            B64.decode(&subscription.auth),
+        ) {
+            (Ok(p256dh), Ok(auth)) => Ok(Self { p256dh, auth }),
+            _ => Err(PushError::Gone),
+        }
+    }
+}
+
 impl WebPush {
     fn endpoint(&self, subscription: &WebSubscription) -> Result<String, PushError> {
         if self.is_open_for_tests {
@@ -307,14 +338,7 @@ impl WebPush {
 
     /// The encrypted body of the notice for one subscription, of `ece::BODY_LEN` octets whatever the notice. Keys
     /// that cannot be a browser's make the subscription gone: no message will ever be taken by it.
-    fn body(&self, subscription: &WebSubscription, notice: &Notice) -> Result<Vec<u8>, PushError> {
-        let keys = (
-            B64.decode(&subscription.p256dh),
-            B64.decode(&subscription.auth),
-        );
-        let (Ok(ua_public), Ok(auth)) = keys else {
-            return Err(PushError::Gone);
-        };
+    fn body(&self, keys: &Keys, notice: &Notice) -> Result<Vec<u8>, PushError> {
         let mut salt = [0u8; 16];
         getrandom::fill(&mut salt).expect("the operating system gives random bytes");
         let secret = p256::SecretKey::generate();
@@ -323,8 +347,8 @@ impl WebPush {
         ece::encrypt(
             message.as_bytes(),
             ece::PADDED_MESSAGE,
-            &ua_public,
-            &auth,
+            &keys.p256dh,
+            &keys.auth,
             &secret,
             salt,
         )
@@ -354,14 +378,13 @@ impl WebPush {
         notice: &Notice,
     ) -> Result<(), PushError> {
         let endpoint = self.endpoint(subscription)?;
-        let body = self.body(subscription, notice)?;
-        let auth = B64
-            .decode(&subscription.auth)
-            .map_err(|_| PushError::Gone)?;
+        let keys = Keys::of(subscription)?;
+        let body = self.body(&keys, notice)?;
+        let now = self.clock.now();
         let host = origin(&endpoint);
-        let authorization =
-            self.vapid
-                .authorization(&host, &self.subject, self.clock.now().unix_timestamp());
+        let authorization = self
+            .vapid
+            .authorization(&host, &self.subject, now.unix_timestamp());
         let response = self
             .http
             .post(&endpoint)
@@ -370,7 +393,7 @@ impl WebPush {
             .header("content-type", "application/octet-stream")
             .header("ttl", TTL_SECONDS)
             .header("urgency", urgency(notice))
-            .header("topic", topic(&auth, notice))
+            .header("topic", topic(&keys.auth, now, notice))
             .body(body)
             .send()
             .await

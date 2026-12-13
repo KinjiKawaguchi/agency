@@ -10,11 +10,16 @@ fn from_names(notice: &Notice) -> String {
     B64.encode(&Sha256::digest(notice.collapse_id().as_bytes())[..18])
 }
 
-/// The Topic header of each notice as `browser`'s push service receives it.
+/// The Topic header of each notice as `browser`'s push service receives it, sent at `T0`.
 async fn topics(browser: &Browser, notices: &[Notice]) -> Vec<String> {
+    topics_at(T0, browser, notices).await
+}
+
+/// The Topic header of each notice as `browser`'s push service receives it, sent at `now`.
+async fn topics_at(now: &str, browser: &Browser, notices: &[Notice]) -> Vec<String> {
     let (url, seen) = stand_in().await;
     let subscription = browser.subscription(&format!("{url}/status/201"));
-    let sender = web_push();
+    let sender = WebPush::for_tests(Arc::new(ManualClock::at(now)));
     for notice in notices {
         sender.send(&subscription, notice).await.unwrap();
     }
@@ -98,4 +103,51 @@ async fn a_team_node_that_is_back_replaces_the_notice_that_it_was_gone() {
     };
     let sent = topics(&Browser::new(), &[team_node(false), team_node(true)]).await;
     assert_eq!(sent[0], sent[1]);
+}
+
+fn team_node_gone() -> Notice {
+    Notice {
+        kind: NoticeKind::TeamNode {
+            org: Id::parse("acme").unwrap(),
+            team: Id::parse("app").unwrap(),
+            label: None,
+            teams: 3,
+            is_back: false,
+        },
+        badge: 1,
+    }
+}
+
+/// Known answer, computed from docs/protocol.md apart from this code (HKDF written out with HMAC-SHA-256): HKDF-SHA-256
+/// with no salt of the `auth` secret, info `agency web push topic\0`, then the UTC day `2026-11-24` of `T0`, then the
+/// collapse id; 18 octets, base64url without padding.
+#[tokio::test]
+async fn the_topic_is_the_documented_hkdf_of_the_auth_secret_the_day_and_the_collapse_id() {
+    let notice = team_node_gone();
+    assert_eq!(notice.collapse_id(), "004a0485d986306deecc09f276e5b70c");
+    let sent = topics(&browser_with_auth([3u8; 16]), &[notice]).await;
+    assert_eq!(sent, vec!["wJVbmX6mlI0MPsCIdtXtWs5u".to_owned()]);
+}
+
+/// The same thing keeps its topic through one UTC day, and has an unrelated one on the next: a pair sent across
+/// midnight UTC is not replaced, which a message that lives an hour makes the only pair lost.
+#[tokio::test]
+async fn the_same_thing_has_one_topic_through_a_utc_day_and_another_on_the_next() {
+    let browser = browser_with_auth([3u8; 16]);
+    let notice = [team_node_gone()];
+    let morning = topics_at("2026-11-24T00:00:00Z", &browser, &notice).await;
+    let night = topics_at("2026-11-24T23:59:59Z", &browser, &notice).await;
+    let next_day = topics_at("2026-11-25T00:00:00Z", &browser, &notice).await;
+    assert_eq!(morning, night);
+    assert_eq!(next_day, vec!["7MAD-fLz2wng0blVVLjt6Qjr".to_owned()]);
+}
+
+/// The day is the UTC one, whatever offset the clock gives the time in.
+#[tokio::test]
+async fn the_day_of_a_topic_is_the_utc_day() {
+    let browser = browser_with_auth([3u8; 16]);
+    let notice = [team_node_gone()];
+    let utc = topics_at("2026-11-24T23:30:00Z", &browser, &notice).await;
+    let tokyo = topics_at("2026-11-25T08:30:00+09:00", &browser, &notice).await;
+    assert_eq!(utc, tokyo);
 }
