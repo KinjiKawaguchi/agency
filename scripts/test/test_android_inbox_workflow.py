@@ -41,7 +41,9 @@ def jobs() -> dict:
 
 
 def commands(job: str) -> list[str]:
-    return [' '.join(step['run'].split()) for step in jobs()[job]['steps'] if 'run' in step and 'if' not in step]
+    """The commands of the steps that always run, and the Gradle tasks of each shard of a job that is a matrix (the tasks are given to the one Gradle step)."""
+    shards = [' '.join(shard['tasks'].split()) for shard in jobs()[job].get('strategy', {}).get('matrix', {}).get('include', [])]
+    return [' '.join(step['run'].split()) for step in jobs()[job]['steps'] if 'run' in step and 'if' not in step] + shards
 
 
 def load_native():
@@ -56,7 +58,9 @@ class TwoJobs(unittest.TestCase):
         for check, job in CHECKS.items():
             with self.subTest(check):
                 found = {name: sum(command.count(check) for command in commands(name)) for name in JOBS}
-                self.assertEqual(found, {name: int(name == job) for name in JOBS})
+                # The app's debug unit tests are in two shards: the host screens, and all the rest (test_the_app_tests_are_split_by_one_package).
+                times = 2 if check == ':app:testDebugUnitTest' else 1
+                self.assertEqual(found, {name: times * int(name == job) for name in JOBS})
 
     def test_checks_of_one_call_all_run_when_one_fails(self) -> None:
         gradle = [command for command in commands('compose-inbox') if 'gradle_retry.py' in command]
@@ -88,20 +92,32 @@ class TwoJobs(unittest.TestCase):
         self.assertEqual(len(caches), 2)
         self.assertEqual(caches[0], caches[1])
 
+    def test_the_app_tests_are_split_by_one_package(self) -> None:
+        # The host screens are the shard `host` by package and the shard `app` takes everything but that package, so that a new test class of the app is in exactly one shard.
+        shards = {shard['shard']: shard for shard in jobs()['compose-inbox']['strategy']['matrix']['include']}
+        self.assertEqual(list(shards), ['inbox', 'host', 'app'])
+        self.assertEqual([name for name, shard in shards.items() if shard['saves'] == 'true'], ['inbox'], 'one shard saves the caches')
+        package = 'agency.android.app.talk.host'
+        self.assertTrue((ROOT / 'android' / 'app' / 'src' / 'test' / 'kotlin' / Path(*package.split('.'))).is_dir(), 'the package of the host screens exists')
+        self.assertIn(f'--tests {package}.*', shards['host']['tasks'])
+        self.assertIn(f'-PappTestExclude={package.replace(".", "/")}/**', shards['app']['tasks'])
+        self.assertNotIn(':inbox:', shards['host']['tasks'] + shards['app']['tasks'])
+        self.assertNotIn(':app:', shards['inbox']['tasks'])
+
     def cache_step(self, name: str) -> dict:
         return next(step for step in jobs()[name]['steps'] if step.get('name') == 'Cache Compose dependencies')
 
     def test_one_job_saves_the_shared_entry_and_it_holds_what_both_jobs_need(self) -> None:
         # A key is saved once, by the job of main that ends first. compose-previews does not resolve the unit tests' classpaths, so when it saved the entry
         # every pull request's unit tests fetched Robolectric from Maven Central and a 429 reddened them (agency#2826).
-        self.assertNotIn('save', self.cache_step('compose-inbox')['with'], 'compose-inbox saves')
+        self.assertEqual(self.cache_step('compose-inbox')['with']['save'], '${{ matrix.saves }}', 'only the shard that says so saves')
         self.assertEqual(self.cache_step('compose-previews')['with']['save'], 'false')
         steps = jobs()['compose-inbox']['steps']
         names = [step.get('name') for step in steps]
-        tests = next(at for at, step in enumerate(steps) if ':inbox:testDebugUnitTest' in step.get('run', ''))
+        tests = next(at for at, step in enumerate(steps) if step.get('name', '').startswith('Build and test the Compose inbox and app'))
         fetch = names.index('Fetch what the previews need, for the cache that main saves')
         self.assertLess(tests, fetch)
-        self.assertEqual(steps[fetch]['if'], "github.event_name != 'pull_request'", 'a pull request saves nothing and does not spend the time')
+        self.assertEqual(steps[fetch]['if'], "github.event_name != 'pull_request' && matrix.saves == 'true'", 'a pull request saves nothing and does not spend the time, and only the saving shard fetches')
         self.assertIs(steps[fetch]['continue-on-error'], True)
         previews = next(step for step in jobs()['compose-previews']['steps'] if step.get('name') == 'Compare the Compose previews')
         self.assertEqual(steps[fetch]['run'], previews['run'], 'the same Gradle call as the previews job: what it fetches is what that job reads')
@@ -119,7 +135,7 @@ class TwoJobs(unittest.TestCase):
         fetch = steps[names.index('Fetch what the WebView tests need, for the cache that main saves')]
         build = next(step for step in jobs()['mock-webview']['steps'] if ':inbox:assembleDebugAndroidTest' in step.get('run', ''))
         self.assertIn(' '.join(fetch['run'].split()), ' '.join(build['run'].split()).replace(' \\ ', ' '), 'the same Gradle call as the WebView job builds its tests with')
-        self.assertEqual(fetch['if'], "github.event_name != 'pull_request'")
+        self.assertEqual(fetch['if'], "github.event_name != 'pull_request' && matrix.saves == 'true'")
         self.assertIs(fetch['continue-on-error'], True)
         self.assertLess(names.index('Fetch what the previews need, for the cache that main saves'), names.index('Fetch what the WebView tests need, for the cache that main saves'))
 
@@ -129,7 +145,7 @@ class TwoJobs(unittest.TestCase):
         steps = jobs()['compose-inbox']['steps']
         names = [step.get('name') for step in steps]
         fetch = steps[names.index('Fetch what the mutation testing needs, for the cache that main saves')]
-        self.assertEqual(fetch['if'], "github.event_name != 'pull_request'")
+        self.assertEqual(fetch['if'], "github.event_name != 'pull_request' && matrix.saves == 'true'")
         self.assertIs(fetch['continue-on-error'], True)
         self.assertLess(names.index('Fetch what the WebView tests need, for the cache that main saves'), names.index('Fetch what the mutation testing needs, for the cache that main saves'))
         workflow = yaml.safe_load((ROOT / '.github' / 'workflows' / 'mutation-kotlin.yml').read_text())['jobs']['mutation-kotlin']['steps']
