@@ -3,6 +3,7 @@
 //! node sends only where `check_endpoint` allows, never follows a redirect, never connects to an address
 //! that is not on the public internet, and sends no credentials besides the VAPID header.
 mod ece;
+mod fit;
 pub(crate) mod network;
 mod vapid;
 
@@ -292,8 +293,8 @@ impl WebPush {
         check_endpoint(&subscription.endpoint, &self.extra_hosts).map_err(|_| PushError::Gone)
     }
 
-    /// The encrypted body of the notice for one subscription. Keys that cannot be a browser's make the
-    /// subscription gone: no message will ever be taken by it.
+    /// The encrypted body of the notice for one subscription, of `ece::BODY_LEN` octets whatever the notice. Keys
+    /// that cannot be a browser's make the subscription gone: no message will ever be taken by it.
     fn body(&self, subscription: &WebSubscription, notice: &Notice) -> Result<Vec<u8>, PushError> {
         let keys = (
             B64.decode(&subscription.p256dh),
@@ -305,14 +306,19 @@ impl WebPush {
         let mut salt = [0u8; 16];
         getrandom::fill(&mut salt).expect("the operating system gives random bytes");
         let secret = p256::SecretKey::generate();
-        let message = payload(notice).to_string();
-        ece::encrypt(message.as_bytes(), &ua_public, &auth, &secret, salt).map_err(|error| {
-            match error {
-                ece::EceError::BadSubscriptionKeys => PushError::Gone,
-                ece::EceError::TooLong => {
-                    PushError::Failed("a push message is too long".to_owned())
-                }
-            }
+        let message = fit::fitted(&payload(notice), ece::PADDED_MESSAGE)
+            .ok_or_else(|| PushError::Failed("a push message is too long".to_owned()))?;
+        ece::encrypt(
+            message.as_bytes(),
+            ece::PADDED_MESSAGE,
+            &ua_public,
+            &auth,
+            &secret,
+            salt,
+        )
+        .map_err(|error| match error {
+            ece::EceError::BadSubscriptionKeys => PushError::Gone,
+            ece::EceError::TooLong => PushError::Failed("a push message is too long".to_owned()),
         })
     }
 }
