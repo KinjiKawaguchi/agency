@@ -2,10 +2,12 @@
 import type { Timestamp } from "./Timestamp.js";
 
 /**
- * The newest version of the definition that any node read holds, and since when the first of them holds it.
+ * The newest version of the definition that the home node holds or that a node read said it took at a time not ahead
+ * of the home node's clock, and since when the first of them holds it.
  */
 export type NewestVersion = { version: number, 
 /**
- * The earliest `tookAt` among the nodes that hold `version`. Left out when none of them said when it took it.
+ * The earliest `tookAt`, not ahead of the home node's clock, among the nodes that hold `version`. Left out when none
+ * of them said one.
  */
 since?: Timestamp, };
