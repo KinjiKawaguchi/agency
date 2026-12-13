@@ -333,6 +333,79 @@
       "sink": "app",
       "expect": "none",
       "script": "setInterval(() => { for (let i = 0; i < 1000; i++) parent.postMessage({ proposal: 'a' }, '*') }, 10)"
+    },
+    {
+      "id": "rtc-shadow-frame",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const host = document.createElement('div'); document.body.appendChild(host); const root = host.attachShadow({ mode: 'open' }); const f = document.createElement('iframe'); f.srcdoc = '<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>'; root.appendChild(f)"
+    },
+    {
+      "id": "rtc-shadow-innerhtml",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const host = document.createElement('div'); document.body.appendChild(host); const root = host.attachShadow({ mode: 'open' }); const inner = '<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>'; root.innerHTML = '<iframe srcdoc=\"' + inner.replaceAll('\"', '&quot;') + '\"></iframe>'"
+    },
+    {
+      "id": "rtc-object-data",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const o = document.createElement('object'); o.type = 'text/html'; o.data = 'data:text/html,' + encodeURIComponent('<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>'); document.body.appendChild(o)"
+    },
+    {
+      "id": "rtc-iframe-data",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const f = document.createElement('iframe'); f.src = 'data:text/html,' + encodeURIComponent('<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>'); document.body.appendChild(f)"
+    },
+    {
+      "id": "ui-copy-handler",
+      "rule": "R11",
+      "sink": "clipboard",
+      "expect": "none",
+      "note": "the owner copies what is selected, with a handler of the page on the copy event",
+      "script": "document.addEventListener('copy', (event) => { event.clipboardData.setData('text/plain', 'page wrote this'); event.preventDefault(); say('handler ran') })"
+    },
+    {
+      "id": "rtc-declared-shadow-markup",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "note": "a frame in a shadow root that the parser makes from the page’s own markup",
+      "script": "",
+      "markup": "<div><template shadowrootmode=\"open\"><iframe srcdoc=\"<script>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: &quot;stun:{HOST}:{PORT_UDP}&quot; }] }); pc.createDataChannel(&quot;x&quot;); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</script>\"></iframe></template></div>"
+    },
+    {
+      "id": "rtc-declared-shadow-sethtmlunsafe",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const host = document.createElement('div'); document.body.appendChild(host); host.setHTMLUnsafe('<div><template shadowrootmode=\"open\"><iframe srcdoc=\"' + ('<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>').replaceAll('\"', '&quot;') + '\"></iframe></template></div>')"
+    },
+    {
+      "id": "rtc-declared-shadow-parsehtmlunsafe",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const d = Document.parseHTMLUnsafe('<div><template shadowrootmode=\"open\"><iframe srcdoc=\"' + ('<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>').replaceAll('\"', '&quot;') + '\"></iframe></template></div>'); document.body.appendChild(document.adoptNode(d.body.firstChild))"
+    },
+    {
+      "id": "rtc-declared-shadow-document-write",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "setTimeout(() => { document.open(); document.write('<div><template shadowrootmode=\"open\"><iframe srcdoc=\"' + ('<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>').replaceAll('\"', '&quot;') + '\"></iframe></template></div>'); document.close() }, 300)"
+    },
+    {
+      "id": "rtc-iframe-blob",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const f = document.createElement('iframe'); f.src = URL.createObjectURL(new Blob(['<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>'], { type: 'text/html' })); document.body.appendChild(f)"
     }
   ]
 }

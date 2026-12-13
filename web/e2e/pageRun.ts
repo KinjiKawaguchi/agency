@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { ATTEMPTS, CLIPBOARD_BEFORE, CLIPBOARD_WORDS, CONTROL_CANNOT_SHOW, CONTROL_HOST, CONTROL_NEEDS_ORIGIN, EXTRA_ATTEMPTS, FRAME, pageOf, REQUEST, settleMs, startSinks, watch, withPage, type Attempt, type Observed, type Sinks } from './pageHarness'
+import { ATTEMPTS, CLIPBOARD_BEFORE, CLIPBOARD_WORDS, CONTROL_CANNOT_SHOW, CONTROL_HOST, CONTROL_NEEDS_ORIGIN, FRAME, pageOf, REQUEST, settleMs, startSinks, watch, withPage, type Attempt, type Observed, type Sinks } from './pageHarness'
 import { resetNode, trackErrors } from './helpers'
 
 // How the browser tests of a request's page run an attempt (docs/protocol.md, "Request pages"): in the app, where it must reach nothing, and in a control, a page drawn without the policy, the guard and the
@@ -24,7 +24,7 @@ export const HELD_PARTS: Readonly<Record<string, readonly string[]>> = {
 }
 
 /** The attempts of the loop: every attempt that no test of its own asks of the app. */
-export const LOOPED_ATTEMPTS: readonly Attempt[] = [...ATTEMPTS, ...EXTRA_ATTEMPTS].filter((one) => !ASKED_OF_THE_APP.includes(one.id))
+export const LOOPED_ATTEMPTS: readonly Attempt[] = ATTEMPTS.filter((one) => !ASKED_OF_THE_APP.includes(one.id))
 
 let sinks: Sinks
 
