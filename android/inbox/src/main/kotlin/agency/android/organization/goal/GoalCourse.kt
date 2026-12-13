@@ -1,6 +1,5 @@
 package agency.android.organization.goal
 
-import agency.android.client.organization.outcomes.Outcomes
 import agency.android.client.organization.outcomes.OutcomesRead
 import agency.android.client.reading.Reading
 import agency.android.organization.OrganizationWords
@@ -22,54 +21,40 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
-/** What is known of the owner's numbers: asked and not answered yet, answered, not the viewer's to read (said nowhere), or failed (said once, above the cards). */
-internal sealed interface GoalNumbers {
-    data object Loading : GoalNumbers
-    data class Ready(val outcomes: Outcomes) : GoalNumbers
-    data object None : GoalNumbers
-    data object Unread : GoalNumbers
-}
-
-internal fun goalNumbersOf(reading: OutcomesReading?): GoalNumbers = when (reading) {
-    null -> GoalNumbers.None
-    is Reading.Complete -> when (val answer = reading.value) {
-        is OutcomesRead.Ready -> GoalNumbers.Ready(answer.outcomes)
-        OutcomesRead.Denied -> GoalNumbers.None
-        is OutcomesRead.Failed -> GoalNumbers.Unread
-    }
-    // The outcomes read gives only an answer or none yet, as the Results tab takes it: anything but an answer is still being read.
-    else -> GoalNumbers.Loading
-}
-
-/** Above the cards: that the numbers are the whole org's once they are there, and that they could not be read when they could not. */
+/**
+ * Above the cards: that the numbers are the whole org's once they are there, and that they could not be read when they could not. A node that
+ * refuses the numbers, and a page with no reading, say nothing.
+ */
 @Composable
-internal fun GoalNumbersNote(numbers: GoalNumbers, words: OrganizationWords) {
-    when (numbers) {
-        is GoalNumbers.Ready -> Muted(words.text("results.scope"), Modifier.testTag("goal-numbers-scope"))
-        GoalNumbers.Unread -> Muted(words.text("goal.numbersUnread"), Modifier.testTag("goal-numbers-unread").semantics { liveRegion = LiveRegionMode.Polite })
-        GoalNumbers.Loading, GoalNumbers.None -> Unit
+internal fun GoalNumbersNote(reading: OutcomesReading?, words: OrganizationWords) {
+    when ((reading as? Reading.Complete)?.value) {
+        is OutcomesRead.Ready -> Muted(words.text("results.scope"), Modifier.testTag("goal-numbers-scope"))
+        is OutcomesRead.Failed -> Muted(words.text("goal.numbersUnread"), Modifier.testTag("goal-numbers-unread").semantics { liveRegion = LiveRegionMode.Polite })
+        OutcomesRead.Denied, null -> Unit
     }
 }
 
-/** The latest number of the KPI and its course, from the owner's numbers: bars while they are read, and nothing when they are not the viewer's. */
+/**
+ * The latest number of the KPI and its course, from the owner's numbers: bars while they are read, and nothing when they are not the viewer's, when
+ * they could not be read (said once above the cards) or when no reading is given. A reading that is not an answer is still being read, as the Results
+ * tab takes it.
+ */
 @Composable
-internal fun GoalCourse(numbers: GoalNumbers, kpi: String, ui: OutcomeUi) {
-    when (numbers) {
-        GoalNumbers.Loading -> CourseLoading()
-        is GoalNumbers.Ready -> numbers.outcomes.series.firstOrNull { it.kpi.id == kpi }?.let { series ->
-            val latest = series.points.lastOrNull()
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp).testTag("goal-course-$kpi"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (latest == null) Muted(ui.words.text("results.noNumber")) else {
-                    Muted(ui.words.text("goal.wholeOrg"))
-                    Text(ui.format.value(series.kpi, latest.value), Modifier.testTag("goal-value-$kpi"), fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.headlineSmall)
-                    Muted(ui.words.text("outcomes.lastNumberIn", "date" to ui.format.day(LocalDate.parse(latest.date))))
-                    Spacer(Modifier.height(8.dp))
-                    OutcomeTrend(series, LocalDate.parse(numbers.outcomes.until), numbers.outcomes.days, ui)
-                }
-            }
+internal fun GoalCourse(reading: OutcomesReading?, kpi: String, ui: OutcomeUi) {
+    if (reading == null) return
+    if (reading !is Reading.Complete) return CourseLoading()
+    val answer = reading.value as? OutcomesRead.Ready ?: return
+    val series = answer.outcomes.series.firstOrNull { it.kpi.id == kpi } ?: return
+    val latest = series.points.lastOrNull()
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).testTag("goal-course-$kpi"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (latest == null) Muted(ui.words.text("results.noNumber")) else {
+            Muted(ui.words.text("goal.wholeOrg"))
+            Text(ui.format.value(series.kpi, latest.value), Modifier.testTag("goal-value-$kpi"), fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.headlineSmall)
+            Muted(ui.words.text("outcomes.lastNumberIn", "date" to ui.format.day(LocalDate.parse(latest.date))))
+            Spacer(Modifier.height(8.dp))
+            OutcomeTrend(series, LocalDate.parse(answer.outcomes.until), answer.outcomes.days, ui)
         }
-        GoalNumbers.None, GoalNumbers.Unread -> Unit
     }
 }
 

@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import java.text.Normalizer
 import org.junit.Assert.*
 import org.junit.Rule
@@ -69,6 +70,7 @@ class GoalCourseTest {
     @Test fun whileTheNumbersAreReadTheCardsHaveBarsAndNoNumber() {
         show(Reading.Loading)
         compose.onAllNodesWithTag("goal-course-loading").assertCountEquals(2)
+        compose.onAllNodesWithTag("goal-course-loading")[0].assertHeightIsAtLeast(100.dp)
         compose.onNodeWithTag("goal-value-revenue").assertDoesNotExist()
         compose.onNodeWithTag("goal-numbers-scope").assertDoesNotExist()
         compose.onNodeWithText("Target 41.5%, by Mar 31, 2027").assertExists()
@@ -78,6 +80,8 @@ class GoalCourseTest {
         show(Reading.Complete(OutcomesRead.Denied))
         compose.onNodeWithTag("goal-numbers-scope").assertDoesNotExist()
         compose.onNodeWithTag("goal-numbers-unread").assertDoesNotExist()
+        compose.onNodeWithText("The numbers of the KPIs could not be read.").assertDoesNotExist()
+        compose.onNodeWithText("These numbers are for the whole org", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("goal-course-revenue").assertDoesNotExist()
         compose.onNodeWithTag("goal-course-loading").assertDoesNotExist()
         compose.onNodeWithText("Target 41.5%, by Mar 31, 2027").assertExists()
@@ -90,15 +94,6 @@ class GoalCourseTest {
         compose.onNodeWithTag("goal-course-revenue").assertDoesNotExist()
         compose.onNodeWithTag("goal-value-revenue").assertDoesNotExist()
         compose.onNodeWithTag("goal-course-loading").assertDoesNotExist()
-    }
-
-    @Test fun eachAnswerOfTheReadIsOneStateOfTheNumbers() {
-        assertEquals(GoalNumbers.None, goalNumbersOf(null))
-        assertEquals(GoalNumbers.Loading, goalNumbersOf(Reading.Loading))
-        assertEquals(GoalNumbers.None, goalNumbersOf(Reading.Complete(OutcomesRead.Denied)))
-        assertEquals(GoalNumbers.Unread, goalNumbersOf(Reading.Complete(OutcomesRead.Failed(Failure.REJECTED))))
-        val answer = outcomes(*sampleSeries)
-        assertEquals(GoalNumbers.Ready(answer), goalNumbersOf(Reading.Complete(OutcomesRead.Ready(answer))))
     }
 
     @Test fun withNoReadingGivenNothingOfTheNumbersIsDrawn() {

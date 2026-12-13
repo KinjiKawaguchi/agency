@@ -31,14 +31,13 @@ internal fun UnitGoalPanel(chart: OrganizationChart, unit: String, plugins: agen
     val words = remember(locale) { OrganizationWords.forLanguage(locale.language) }
     val format = remember(locale, words) { GoalFormat(locale, words) }
     val goals = remember(chart, unit) { goalsOf(chart, unit) }
-    val numbers = remember(outcomes) { goalNumbersOf(outcomes) }
     val ui = remember(words, locale) { OutcomeUi(words, OutcomeFormat(locale, words)) {} }
     Column(Modifier.testTag("goal-panel"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(words.text("goal.title"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         if (goals.isEmpty()) NoGoals(words) else {
             Muted(words.text("goal.scope"))
-            GoalNumbersNote(numbers, words)
-            goals.forEach { GoalCard(it, words, format, numbers, ui) }
+            GoalNumbersNote(outcomes, words)
+            goals.forEach { GoalCard(it, words, format, outcomes, ui) }
             if (goals.any { it.above != null }) Muted(words.text("goal.aboutAbove"), Modifier.testTag("goal-about-above"))
         }
         val rules = agency.android.organization.plugins.rulesOfReading(plugins, unit)
@@ -53,7 +52,7 @@ private fun NoGoals(words: OrganizationWords) = Column(Modifier.testTag("goal-em
 }
 
 @Composable
-private fun GoalCard(goal: Goal, words: OrganizationWords, format: GoalFormat, numbers: GoalNumbers, ui: OutcomeUi) {
+private fun GoalCard(goal: Goal, words: OrganizationWords, format: GoalFormat, numbers: OutcomesReading?, ui: OutcomeUi) {
     val label = shownLabel(goal.kpi.label)
     Column(Modifier.fillMaxWidth().testTag("goal-${goal.kpi.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         HorizontalDivider()
