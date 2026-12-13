@@ -92,6 +92,10 @@ fun removalReport(
     val failure = steps.firstOrNull { it is RemovalStep.Refused || it is RemovalStep.Failed }
     // The root's node took the change but this node learns the new version only when it has caught up: the list read right after can still show the device, and the person is told it is on its way.
     val isHandedOn = taken.any { it.outcome == DeviceChangeOutcome.DELIVERED && stillListed?.contains(it.org) == true }
+    val notice = removalNotice(label, plan, steps, stillListed, gone, failure, orgNames, words)
+    // An org whose answer was lost and that the list still shows is not known, whatever the notice says of the others (the notice is one value: another org's result can take its place).
+    val isLostAndListed = stillListed != null && steps.any { it is RemovalStep.NotKnown && it.org in stillListed }
+    val notKnownText = words.text("devices.remove.notKnown")
     val notes = buildList {
         if (taken.any { it.outcome == DeviceChangeOutcome.PENDING }) add(words.text("devices.remove.pendingRoot"))
         taken.filter { it.outcome == DeviceChangeOutcome.QUEUED }.mapNotNull { it.message?.let(::shownLabel) }.filter { it.isNotEmpty() }.distinct().forEach { add(it) }
@@ -101,9 +105,10 @@ fun removalReport(
         }
         if (plan.unsignedIn.isNotEmpty()) add(words.text("devices.remove.stillIn", "orgs" to orgsText(plan.unsignedIn, orgNames)))
         if (isHandedOn) add(words.text("devices.remove.handedOn"))
+        if (isLostAndListed && notice?.text != notKnownText) add(notKnownText)
         if (failure != null) add(words.text("devices.remove.failed") + ((failure as? RemovalStep.Refused)?.reason?.takeIf { it.isNotEmpty() }?.let { " " + shownLabel(it) }.orEmpty()))
     }
-    return RemovalReport(removalNotice(label, plan, steps, stillListed, gone, failure, orgNames, words), notes.distinct())
+    return RemovalReport(notice, notes.distinct())
 }
 
 /**

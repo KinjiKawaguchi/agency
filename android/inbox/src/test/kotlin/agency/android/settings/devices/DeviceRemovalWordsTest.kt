@@ -185,6 +185,7 @@ class DeviceRemovalWordsTest {
         val steps = listOf(RemovalStep.NotKnown("acme"), RemovalStep.Taken("studio", DeviceChangeOutcome.PENDING, null))
         val report = removalReport("会社のパソコン", "KEY-pc", plan, steps, after, names, ja)
         assertNotEquals(ja.text("devices.remove.notKnown"), report.notice?.text)
+        assertFalse(ja.text("devices.remove.notKnown") in report.notes)
     }
 
     @Test fun aChangeHandedOnToTheRootsNodeWhileTheListStillHasTheDeviceIsTold() {
@@ -216,5 +217,26 @@ class DeviceRemovalWordsTest {
         val steps = listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.APPLIED, null), RemovalStep.Taken("studio", DeviceChangeOutcome.DELIVERED, null))
         val report = removalReport("会社のパソコン", "KEY-pc", plan, steps, after, names, ja)
         assertFalse(ja.text("devices.remove.handedOn") in report.notes)
+    }
+
+    @Test fun anAnswerLostAtTheSecondOrgIsToldEvenWhenTheFirstOrgIsDone() {
+        val after = DeviceList(list.orgs.map { org -> if (org.org == "acme") org.copy(devices = org.devices.filter { it.publicKey != "KEY-pc" }) else org }, emptyList())
+        val report = removalReport("会社のパソコン", "KEY-pc", plan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.APPLIED, null), RemovalStep.NotKnown("studio")), after, names, ja)
+        val notKnown = ja.text("devices.remove.notKnown")
+        assertEquals(ja.text("devices.remove.removedFrom", "label" to "会社のパソコン", "orgs" to "Acme"), report.notice?.text)
+        assertEquals(listOf(notKnown), report.notes)
+    }
+
+    @Test fun anAnswerLostForAnOrgTheListStillShowsWhenNothingElseIsSaidIsToldOnceByTheNotice() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.NotKnown("acme")), list, names, ja)
+        assertEquals(ja.text("devices.remove.notKnown"), report.notice?.text)
+        assertTrue(report.notes.isEmpty())
+    }
+
+    @Test fun aCancelWithAListThatCannotBeReadSaysNothingOfAnswers() {
+        val report = removalReport("会社のパソコン", "KEY-pc", plan, listOf(RemovalStep.NotSigned("acme")), null, names, ja)
+        assertFalse(ja.text("devices.remove.notKnown") in report.notes)
+        assertNull(report.notice)
     }
 }
