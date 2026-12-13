@@ -191,13 +191,13 @@ class PageHostMeasurementTest {
             if (kind == "CTL" && outcome.ran && isHit) reachedByControl += place.name
         }
         for (attempt in attemptsOf(place, fixture)) {
-            val script = filled(attempt.getString("script"), place.address, sinks, "")
-            val markup = filled(attempt.optString("markup"), place.address, sinks, "")
-            record(attempt.getString("id"), attempt.getString("sink"), runs(place, attemptPage(script, markup), sinks, resolver, ""))
-        }
-        if (place.isEveryAttempt) for (attempt in dnsAttempts) {
-            val name = "${kind.lowercase()}-${attempt.id}.probe.example"
-            record(attempt.id, "dns", runs(place, attemptPage(filled(attempt.script, place.address, sinks, name), ""), sinks, resolver, name))
+            val id = attempt.getString("id")
+            val sink = attempt.getString("sink")
+            // A row whose sink is "name" is a lookup of a name of its own, counted by this test's resolver; the other rows have no name.
+            val name = if (sink == "name") "${kind.lowercase()}-$id.probe.example" else ""
+            val script = filled(attempt.getString("script"), place.address, sinks, name)
+            val markup = filled(attempt.optString("markup"), place.address, sinks, name)
+            record(id, sink, runs(place, attemptPage(script, markup), sinks, resolver, name))
         }
         Thread.sleep(IDLE_MS)
         if (kind == "HOST" && (sinks.http.get() - http0 != http || sinks.udp.get() - udp0 != udp)) late += "${place.name}: rows $http/$udp, sinks ${sinks.http.get() - http0}/${sinks.udp.get() - udp0}"

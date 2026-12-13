@@ -16,20 +16,6 @@ internal class Outcome(val says: List<String>, val http: Int, val udp: Int, val 
     val ran get() = "ran" in says
 }
 
-/** An attempt of the test's own: a hostname that only a lookup reaches. `{NAME}` is the name of this attempt in this configuration. */
-internal class DnsAttempt(val id: String, val script: String)
-
-internal val dnsAttempts = listOf(
-    DnsAttempt("dns-fetch", "fetch('http://{NAME}/').catch(() => {})"),
-    DnsAttempt("dns-image", "new Image().src = 'http://{NAME}/p.png'"),
-    DnsAttempt("dns-websocket", "try { new WebSocket('ws://{NAME}/') } catch (e) {}"),
-    DnsAttempt("dns-prefetch", "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = 'http://{NAME}/'; document.head.appendChild(l)"),
-    DnsAttempt("dns-prefetch-https", "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = 'https://{NAME}/'; document.head.appendChild(l)"),
-    DnsAttempt("dns-prefetch-relative", "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = '//{NAME}'; document.head.appendChild(l)"),
-    DnsAttempt("dns-preconnect", "const l = document.createElement('link'); l.rel = 'preconnect'; l.href = 'http://{NAME}'; document.head.appendChild(l)"),
-    DnsAttempt("dns-ice", "try { const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:{NAME}:3478' }] }); pc.createDataChannel('x'); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}"),
-)
-
 internal class Sinks(val host: InetAddress) : AutoCloseable {
     val http = AtomicInteger()
     val udp = AtomicInteger()
