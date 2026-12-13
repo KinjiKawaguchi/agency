@@ -113,6 +113,7 @@
   "devices.remove.joinMany": ", ",
   "devices.remove.authCount": "This device asks for your fingerprint or face once for each org: {orgs}, {count} in all.",
   "devices.remove.waitingFor": "The removal from {orgs} waits for your signature. Press Remove again to go on.",
+  "devices.remove.handedOn": "Handed to the root’s node. The list shows it once this node has caught up.",
   "devices.remove.authTitle": "Removing a browser or app",
   "devices.remove.authSubtitle": "{org} ({position} / {total})",
   "devices.remove.authDescription": "{label} (pairing code {code}) is removed. It can never sign again.",

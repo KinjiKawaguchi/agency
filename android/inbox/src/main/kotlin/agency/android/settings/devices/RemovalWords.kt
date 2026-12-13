@@ -94,6 +94,8 @@ fun removalReport(
     // list the screen shows is where the device stands. A list that no longer has the device settles it, whatever the answer was.
     val isUnsure = if (stillListed == null) steps.any { it is RemovalStep.Taken || it is RemovalStep.NotKnown }
         else steps.any { it is RemovalStep.NotKnown && it.org in stillListed }
+    // The root's node took the change but this node learns the new version only when it has caught up: the list read right after can still show the device, and the person is told it is on its way.
+    val isHandedOn = taken.any { it.outcome == DeviceChangeOutcome.DELIVERED && stillListed?.contains(it.org) == true }
     val notes = buildList {
         if (taken.any { it.outcome == DeviceChangeOutcome.PENDING }) add(words.text("devices.remove.pendingRoot"))
         taken.filter { it.outcome == DeviceChangeOutcome.QUEUED }.mapNotNull { it.message?.let(::shownLabel) }.filter { it.isNotEmpty() }.distinct().forEach { add(it) }
@@ -102,6 +104,7 @@ fun removalReport(
             if (waiting.isNotEmpty()) add(words.text("devices.remove.waitingFor", "orgs" to orgsText(waiting, orgNames)))
         }
         if (plan.unsignedIn.isNotEmpty()) add(words.text("devices.remove.stillIn", "orgs" to orgsText(plan.unsignedIn, orgNames)))
+        if (isHandedOn) add(words.text("devices.remove.handedOn"))
         if (isUnsure) add(words.text("devices.remove.noAnswer"))
         if (failure != null) add(words.text("devices.remove.failed") + ((failure as? RemovalStep.Refused)?.reason?.takeIf { it.isNotEmpty() }?.let { " " + shownLabel(it) }.orEmpty()))
     }

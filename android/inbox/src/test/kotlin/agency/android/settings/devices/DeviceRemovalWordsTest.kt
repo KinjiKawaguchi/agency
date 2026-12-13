@@ -203,4 +203,34 @@ class DeviceRemovalWordsTest {
         val report = removalReport("会社のパソコン", "KEY-pc", plan, steps, after, names, ja)
         assertFalse(ja.text("devices.remove.noAnswer") in report.notes)
     }
+
+    @Test fun aChangeHandedOnToTheRootsNodeWhileTheListStillHasTheDeviceIsTold() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val delivered = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.DELIVERED, null)), list, names, ja)
+        assertNull(delivered.notice)
+        assertEquals(listOf("ルートのノードに渡しました。このノードが追いつくと、一覧に反映されます。"), delivered.notes)
+        val inEnglish = removalReport("Spare phone", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.DELIVERED, null)), list, names, en)
+        assertEquals(listOf("Handed to the root’s node. The list shows it once this node has caught up."), inEnglish.notes)
+    }
+
+    @Test fun aChangeHandedOnForAnOrgTheListShowsDoneSaysNothingOfBeingHandedOn() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val after = DeviceList(listOf(OrgDevices("acme", list.orgs.first().devices.filter { it.publicKey != "KEY-ph" }), list.orgs[1]), emptyList())
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.DELIVERED, null)), after, names, ja)
+        assertTrue(report.notes.isEmpty())
+        assertNotNull(report.notice)
+    }
+
+    @Test fun aChangeHandedOnWithAListThatCannotBeReadIsToldAsNoAnswerOnly() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.DELIVERED, null)), null, names, ja)
+        assertEquals(listOf("ノードは、答えを渡しませんでした。"), report.notes)
+    }
+
+    @Test fun aHandedOnChangeForAnOrgTheListShowsDoneIsNotToldWhileAnotherOrgStillListsTheDevice() {
+        val after = DeviceList(listOf(list.orgs.first(), OrgDevices("studio", list.orgs[1].devices.filter { it.publicKey != "KEY-pc" })), emptyList())
+        val steps = listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.APPLIED, null), RemovalStep.Taken("studio", DeviceChangeOutcome.DELIVERED, null))
+        val report = removalReport("会社のパソコン", "KEY-pc", plan, steps, after, names, ja)
+        assertFalse(ja.text("devices.remove.handedOn") in report.notes)
+    }
 }
