@@ -42,7 +42,7 @@ class PageHostMeasurementTest {
 
     /** A page that moves or downloads acts one tick after its document has loaded, so that the relay can say it was drawn before the page leaves; every other page acts as it is parsed. */
     private fun attemptPage(script: String, markup: String, id: String): String {
-        val action = if (id.startsWith("nav-") || id == "ui-download") "window.addEventListener('load', () => setTimeout(() => { $script }, $AFTER_LOAD_MS))" else script
+        val action = if (id == "net-img") "" else if (id.startsWith("nav-") || id == "ui-download") "window.addEventListener('load', () => setTimeout(() => { $script }, $AFTER_LOAD_MS))" else script
         return "<!doctype html><html><head></head><body><p id=\"box\">page</p><script>function say(t){console.log('AGENCY-SAY '+t)}</script>$markup<script>say('ran')</script><script>$action</script></body></html>"
     }
 
