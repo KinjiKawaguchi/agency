@@ -10,22 +10,25 @@ fun readExplanation(raw: JsonElement?, context: String): Explanation? = try {
         val root = raw.jsonObject
         val parts = root.array("parts", 20)
         require(parts.count { it.jsonObject["type"] == JsonPrimitive("mock") } <= 2)
-        val encoded = withEmptyMockPages(root, parts).toString()
+        val encoded = withoutPageTexts(root, parts).toString()
         require(encoded.codePointCount(0, encoded.length) <= 30_000)
         val summary = root.text("summary", 300)
         require(context.trimStart(::isNodeWhitespace).startsWith(summary.trimStart(::isNodeWhitespace)))
         Explanation(summary, readBackground(root.getValue("background").jsonObject),
-            parts.mapNotNull { readPart(it.jsonObject) }).takeIf { it.hasContent }
+            parts.mapNotNull { readPart(it.jsonObject) }, readPage(root)).takeIf { it.hasContent }
     }
 } catch (_: IllegalArgumentException) { null }
 catch (_: NoSuchElementException) { null }
 
-/** Only mock pages are outside the whole limit; titles, fallbacks and all other data still count. */
-private fun withEmptyMockPages(root: JsonObject, parts: JsonArray): JsonObject =
-    JsonObject(root + ("parts" to JsonArray(parts.map { element ->
+/** Only the pages of mocks and the request's page are outside the whole limit; titles, fallbacks and all other data still count. */
+private fun withoutPageTexts(root: JsonObject, parts: JsonArray): JsonObject {
+    val withoutMockPages = JsonObject(root + ("parts" to JsonArray(parts.map { element ->
         val part = element.jsonObject
         if (part["type"] == JsonPrimitive("mock")) JsonObject(part + ("html" to JsonPrimitive(""))) else part
     })))
+    val page = (root["page"] as? JsonObject) ?: return withoutMockPages
+    return JsonObject(withoutMockPages + ("page" to JsonObject(page + ("html" to JsonPrimitive("")))))
+}
 
 private fun readBackground(raw: JsonObject): Background = Background(
     raw.text("about", 1000, true), raw.text("whyNow", 1000, true), raw.text("ifNobodyDecides", 1000, true),
@@ -148,14 +151,14 @@ private fun JsonObject.title(): String? = optionalText("title", 100)?.takeIf(Str
 private fun JsonObject.optionalText(name: String, maximum: Int): String? = optional(name)?.checkedText(maximum)
 private fun JsonObject.text(name: String, maximum: Int, lines: Boolean = false): String = getValue(name).checkedText(maximum, lines)
 
-private fun JsonElement.checkedText(maximum: Int, lines: Boolean = false, tabs: Boolean = false): String {
+internal fun JsonElement.checkedText(maximum: Int, lines: Boolean = false, tabs: Boolean = false, returns: Boolean = false): String {
     val value = jsonPrimitive
     require(value.isString)
     return value.content.also { text ->
         require(text.codePointCount(0, text.length) <= maximum)
         val codes = text.codePoints().toArray()
         val hidden = hiddenIn(codes)
-        require(codes.indices.all { (lines && codes[it] == 10) || (tabs && codes[it] == 9) ||
+        require(codes.indices.all { (lines && codes[it] == 10) || (tabs && codes[it] == 9) || (returns && codes[it] == 13) ||
             (!hidden[it] && codes[it] !in 0xD800..0xDFFF) })
     }
 }
