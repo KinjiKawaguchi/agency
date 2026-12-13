@@ -112,6 +112,7 @@ export const devicesPage = {
     last: (label: string, orgs: string) => `${label} is your only device in ${orgs}, so it cannot be removed here: no device there could sign after it. Add another device first. On the machine that runs this node, agency device-add adds one.`,
     failed: 'Could not remove the device.',
     handedOn: 'Handed to the root key’s node. The list shows it once this node has caught up.',
+    notKnown: 'The node’s answer did not come back, so it is not known whether the removal took effect. The list shows the devices as they are now.',
     pendingRoot: ['Removal sent here; it takes effect once the root key’s node signs it: run ', ' there.'] satisfies Around,
   },
   rename: {
