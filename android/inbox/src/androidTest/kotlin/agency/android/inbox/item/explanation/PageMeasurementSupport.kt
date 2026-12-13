@@ -11,24 +11,78 @@ import java.util.concurrent.atomic.AtomicInteger
 
 // What the measurements of a page's reach share: the sinks that stand for the network (a TCP one and a UDP one, on an address the test names), the test's own resolver, and what one attempt did.
 
-/** What one attempt did: what the page said (`ran` first), the hits of each sink, and the lookups of its own name. */
-internal class Outcome(val says: List<String>, val http: Int, val udp: Int, val dns: Int) {
+/** What one attempt did: what the page said (`ran` first), the hits of each sink (and the path each http hit asked for), and the lookups of its own name. */
+internal class Outcome(val says: List<String>, val http: Int, val udp: Int, val dns: Int, val paths: List<String> = emptyList()) {
     val ran get() = "ran" in says
 }
+
+/** Which hits of a control row are its own and which are another row's or another kind's. */
+internal class Hits(val own: Boolean, val foreign: List<String>)
+
+/**
+ * Ties the hits of a control row to its attempt. A hit is the row's own when it is of the sink kind the row uses and, for http, asks for exactly a path that [pathsOfAttempt] gives to the row
+ * (a row that sends no request connects to the sink's quiet port). A request for another row's path, a connection to the quiet port by another row, or a hit of a kind the row does not use
+ * (a connection that stalled in an earlier row and arrives in this row's window) is foreign, and the test lists it. An empty connection to the sink's main port counts for no row, and is not
+ * foreign either.
+ */
+internal fun hitsOf(id: String, rowSink: String, outcome: Outcome): Hits {
+    // A row whose sink is a name is a lookup of a name of its own: its hit is a lookup by the test's resolver.
+    val sink = if (rowSink == "name") "dns" else rowSink
+    val own = ownPathsOf(id)
+    val isQuiet = id in quietRows
+    val isOwnPath = { path: String -> path in own || (isQuiet && path == QUIET) }
+    val ownHttp = outcome.paths.any(isOwnPath)
+    val foreignHttp = outcome.paths.filter { it.isNotEmpty() && !isOwnPath(it) }.map { "http $it" }
+    val foreignUdp = if (outcome.udp > 0 && sink != "udp") listOf("udp ${outcome.udp}") else emptyList()
+    val foreignDns = if (outcome.dns > 0 && sink != "dns") listOf("dns ${outcome.dns}") else emptyList()
+    val isOwn = ownHttp || (sink == "udp" && outcome.udp > 0) || (sink == "dns" && outcome.dns > 0)
+    return Hits(outcome.ran && isOwn, foreignHttp + foreignUdp + foreignDns)
+}
+
+/**
+ * The place whose http rows have no control: a plain fetch of a sink on the link-local address neither answers nor fails in the control, from a page with either base, while the web view's UDP
+ * (the rtc rows) reaches it, and giving the address to the device's network interface instead of the loopback one changed nothing. The proxy's covering that address is measured by the udp rows
+ * of the place only; its http rows are listed in the table as not measured.
+ */
+internal const val PLACE_WITHOUT_HTTP_CONTROL = "link-local"
 
 internal class Sinks(val host: InetAddress) : AutoCloseable {
     val http = AtomicInteger()
     val udp = AtomicInteger()
+    /** The path of each connection's first line, in the order they came (empty for a connection that sent nothing). */
+    val requests = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val server = ServerSocket(0, 50, host)
+    private val quiet = ServerSocket(0, 50, host)
     private val datagrams = DatagramSocket(0, host)
     val httpPort get() = server.localPort
+    /** The port that only a row that sends no request connects to. */
+    val quietPort get() = quiet.localPort
     val udpPort get() = datagrams.localPort
     init {
-        Thread { try { while (true) server.accept().use { http.incrementAndGet() } } catch (_: Exception) {} }.apply { isDaemon = true }.start()
+        Thread { try { while (true) { val connection = server.accept(); Thread { count(connection) }.apply { isDaemon = true }.start() } } catch (_: Exception) {} }.apply { isDaemon = true }.start()
+        Thread { try { while (true) quiet.accept().use { requests += QUIET; http.incrementAndGet() } } catch (_: Exception) {} }.apply { isDaemon = true }.start()
         Thread { try { val buffer = ByteArray(2048); while (true) { datagrams.receive(DatagramPacket(buffer, buffer.size)); udp.incrementAndGet() } } catch (_: Exception) {} }
             .apply { isDaemon = true }.start()
     }
-    override fun close() { server.close(); datagrams.close() }
+    override fun close() { server.close(); quiet.close(); datagrams.close() }
+
+    /**
+     * A connection counts as a hit unless it asks for the page icon: a page whose base address is the sink's own makes the web view ask the sink for `/favicon.ico` whatever the page does, which
+     * would give a control a hit that its page did not cause. A connection that sends nothing (a speculative one) counts as a hit with no path.
+     */
+    private fun count(connection: java.net.Socket) = connection.use {
+        it.soTimeout = FIRST_LINE_WAIT_MS
+        val line = try { it.getInputStream().bufferedReader(Charsets.ISO_8859_1).readLine().orEmpty() } catch (_: Exception) { "" }
+        val path = line.split(" ").getOrElse(1) { "" }.substringBefore('?')
+        if (path == "/favicon.ico") return@use
+        requests += path
+        http.incrementAndGet()
+    }
+
+    private companion object {
+        /** How long a connection is given to send its first line. */
+        const val FIRST_LINE_WAIT_MS = 150
+    }
 }
 
 /** The test's own resolver: counts the lookups of each name it is asked and answers every one with "no such name". */
