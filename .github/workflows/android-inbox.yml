@@ -23,6 +23,23 @@ jobs:
   # (which needs the protocol's generated Kotlin and its library for this machine, so Rust), and compose-previews compares the inbox's previews (which
   # needs neither). Neither needs the NDK: only packaging an APK takes the protocol's Android libraries, and no step here packages one.
   compose-inbox:
+    # The checks of the inbox and the app are three jobs side by side (a shard each), so that the slowest ends within 4.5 minutes: the inbox's tests, the app's three Robolectric host-screen
+    # classes (a third of the app's test time), and the rest of the app's tests with the release admission check. `tasks` is the Gradle call of the shard (the host classes by package, the
+    # rest by `-PappTestExclude`, so that a new test class of the app is in exactly one shard). Only the `inbox` shard saves the caches and fetches what the other jobs need on main.
+    name: compose-inbox (${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: inbox
+            saves: 'true'
+            tasks: ':inbox:assembleDebug :inbox:testDebugUnitTest'
+          - shard: host
+            saves: 'false'
+            tasks: ':app:testDebugUnitTest --tests agency.android.app.talk.host.*'
+          - shard: app
+            saves: 'false'
+            tasks: '-PappTestExclude=agency/android/app/talk/host/** :app:testDebugUnitTest :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest'
     # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -49,16 +66,18 @@ jobs:
       - id: gradle-key
         uses: ./.github/actions/android-gradle-key
         with:
-          saves: 'true'
+          saves: ${{ matrix.saves }}
       - name: Cache Compose dependencies
         uses: ./.github/actions/cache-on-main
         with:
+          save: ${{ matrix.saves }}
           path: ${{ env.GRADLE_USER_HOME }}/caches
           key: ${{ steps.gradle-key.outputs.key }}
           restore-keys: ${{ steps.gradle-key.outputs.restore-keys }}
       - name: Cache Gradle wrapper
         uses: ./.github/actions/cache-on-main
         with:
+          save: ${{ matrix.saves }}
           path: ${{ env.GRADLE_USER_HOME }}/wrapper
           key: gradle-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
       # The toolchain first, for the key of the native outputs (which names it); the build cache of the dependencies is restored only when the outputs are not.
@@ -120,6 +139,7 @@ jobs:
         id: robolectric-cache
         uses: ./.github/actions/cache-on-main
         with:
+          save: ${{ matrix.saves }}
           path: ${{ env.GRADLE_USER_HOME }}/robolectric-sdk
           key: robolectric-sdk-${{ steps.robolectric-version.outputs.version }}
       - name: Fetch the Robolectric runtime that is not cached
@@ -181,34 +201,36 @@ jobs:
       # --continue runs every check even when one fails, so a run names every failure. The release admission check is the one test of the release
       # variant: --tests applies to the task just before it.
       - name: Build and test the Compose inbox and app, and check release admission and merged network security settings
-        run: >-
-          python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true --parallel --continue
-          :inbox:assembleDebug :inbox:testDebugUnitTest :app:testDebugUnitTest
-          :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
+        env:
+          TASKS: ${{ matrix.tasks }}
+        run: |
+          # The shard's tasks are words of one line: split into an array, without expanding a pattern in them (`*`, `**`).
+          read -r -a tasks <<< "$TASKS"
+          python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true --parallel --continue "${tasks[@]}" --console=plain
       # The cache of Gradle's dependencies that main saves is shared with compose-previews, which does not save it (the entry of the job that ended first was the one kept,
       # and the previews do not resolve the unit tests' classpaths, so a pull request's tests fetched them from Maven Central on every run: agency#2826). A run of main
       # and a run by hand resolve the previews' dependencies as well, so that this one entry holds both jobs' needs; a failure here leaves the entry smaller and fails nothing.
       - name: Fetch what the previews need, for the cache that main saves
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && matrix.saves == 'true'
         continue-on-error: true
         run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:validateDebugScreenshotTest --console=plain
       # The same for the WebView tests of mock-webview, which restores this entry and does not save one of its own.
       - name: Fetch what the WebView tests need, for the cache that main saves
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && matrix.saves == 'true'
         continue-on-error: true
         run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebugAndroidTest --console=plain
       # The same for the mutation testing of the Kotlin client (mutation-kotlin.yml), which restores this entry and does not save one of its own: PIT's command line and what it needs
       # are a configuration no other job resolves, so a pull request fetched them from Maven Central on every run and a 429 reddened it (agency#3840). The class it is given names
       # nothing, so that no mutant is made and the call only resolves and downloads.
       - name: Fetch what the mutation testing needs, for the cache that main saves
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && matrix.saves == 'true'
         continue-on-error: true
         run: python3 android/tools/gradle_retry.py android/gradlew -p android :client:pitest "-PpitestClasses=agency.android.client.NoClassOfThisName" --console=plain
       - name: Keep test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-inbox-tests
+          name: android-inbox-tests-${{ matrix.shard }}
           if-no-files-found: error
           retention-days: 7
           path: |
