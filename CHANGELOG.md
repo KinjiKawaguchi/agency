@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.19.0](https://github.com/KinjiKawaguchi/agency/compare/v0.18.0...v0.19.0) (2026-12-13)
+
+
+### Features
+
+* **node:** key a Web Push Topic with its subscription's secret ([#4356](https://github.com/KinjiKawaguchi/agency/issues/4356)) ([2a5886b](https://github.com/KinjiKawaguchi/agency/commit/2a5886bc64a0478b79a2a155d9a7fa7951c6be09))
+
+
+### Bug fixes
+
+* **node:** serve a guest only the libraries its own pages name ([#4346](https://github.com/KinjiKawaguchi/agency/issues/4346)) ([78ba4a5](https://github.com/KinjiKawaguchi/agency/commit/78ba4a572407bbc7bcdba834fcfe33c1ba9985fa))
+* **web:** a request's page looks up no name, counted in a browser ([#4364](https://github.com/KinjiKawaguchi/agency/issues/4364)) ([3830f85](https://github.com/KinjiKawaguchi/agency/commit/3830f8522bdaa796261eaa75da789a749b2af260))
+
+## [0.18.0](https://github.com/KinjiKawaguchi/agency/compare/v0.17.0...v0.18.0) (2026-12-13)
+
+
+### Features
+
+* **agent-key:** send-message, one agent message from a key file ([#4363](https://github.com/KinjiKawaguchi/agency/issues/4363)) ([c0d5444](https://github.com/KinjiKawaguchi/agency/commit/c0d5444ef3a987226d67f3f7bbafbd2d6577a8a5))
+* **node:** a request's page, and its libraries through the home node ([#4198](https://github.com/KinjiKawaguchi/agency/issues/4198)) ([8d8e6fa](https://github.com/KinjiKawaguchi/agency/commit/8d8e6fa1de985b4338dc93246433b19040ce1ece))
+* **node:** pad every Web Push message to one fixed length ([#4347](https://github.com/KinjiKawaguchi/agency/issues/4347)) ([5423731](https://github.com/KinjiKawaguchi/agency/commit/54237316867cdef8b3a17eca0757d61bf80308b2))
+
+
+### Bug fixes
+
+* **clients:** name a minimum rule's limit 下限, not 上限 ([#4352](https://github.com/KinjiKawaguchi/agency/issues/4352)) ([17caeb0](https://github.com/KinjiKawaguchi/agency/commit/17caeb01c5a52b577476c553b2de1c5fbe5a8460))
+* list the org history newest first, with one sentence, everywhere ([#4355](https://github.com/KinjiKawaguchi/agency/issues/4355)) ([b5884db](https://github.com/KinjiKawaguchi/agency/commit/b5884dbf9e58526f1e447b8ceedc0a969db18115))
+* read the team ids of the convergence answer in the id form ([#4316](https://github.com/KinjiKawaguchi/agency/issues/4316)) ([70d2f4a](https://github.com/KinjiKawaguchi/agency/commit/70d2f4a896bd8318ce224cf06b5c253732e13e3f)), closes [#4314](https://github.com/KinjiKawaguchi/agency/issues/4314)
+
 ## [0.17.0](https://github.com/KinjiKawaguchi/agency/compare/v0.16.0...v0.17.0) (2026-12-13)
 
 

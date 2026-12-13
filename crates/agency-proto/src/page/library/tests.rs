@@ -267,3 +267,56 @@ proptest! {
         }
     }
 }
+
+const REACT: &str = "https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js";
+
+#[test]
+fn a_page_names_a_library_by_its_whole_address_and_never_by_the_start_of_another() {
+    let react = taken(REACT);
+    for named in [
+        format!("<script src=\"{REACT}\"></script>"),
+        format!("<script src='{REACT}'>"),
+        format!("x {REACT}"),
+        REACT.to_owned(),
+        format!("{REACT} and {REACT}.css"),
+    ] {
+        assert!(react.is_named_in(&named), "{named}");
+    }
+    for not_named in [
+        String::new(),
+        "<script src=\"https://cdn.jsdelivr.net/npm/react@18.3.1/umd/\">".to_owned(),
+        format!("{REACT}.css"),
+        format!("{REACT}.map"),
+        format!("{REACT}-x"),
+        format!("{REACT}_x"),
+        format!("{REACT}/x.js"),
+        format!("{REACT}%2e"),
+        format!("{REACT}+esm"),
+        REACT.replace("18.3.1", "18.3.2"),
+    ] {
+        assert!(!react.is_named_in(&not_named), "{not_named}");
+    }
+}
+
+proptest! {
+    /// Whatever stands around an address, a page names it exactly when the byte after it does not go on a name.
+    #[test]
+    fn an_address_in_a_page_is_named_unless_the_text_goes_on_in_a_names_bytes(
+        before in "[ -~]{0,40}",
+        after in "[ -~]{0,40}",
+    ) {
+        let react = taken(REACT);
+        let html = format!("{before}{REACT}{after}");
+        let goes_on = after.bytes().next().is_some_and(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-' | b'/' | b'%' | b'+'));
+        // The text before the address can hold the address again, so only a text that does not is judged by the byte after.
+        prop_assume!(!before.contains(REACT) && !after.contains(REACT));
+        prop_assert_eq!(react.is_named_in(&html), !goes_on);
+    }
+
+    /// A page that does not hold the address's text names nothing.
+    #[test]
+    fn a_page_without_the_text_of_an_address_names_nothing(html in "[ -~]{0,200}") {
+        prop_assume!(!html.contains(REACT));
+        prop_assert!(!taken(REACT).is_named_in(&html));
+    }
+}

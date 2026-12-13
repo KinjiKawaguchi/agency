@@ -123,12 +123,27 @@ class DeviceRemovalWordsTest {
         assertNull("the list still has the device, so nothing is said to be done", report.notice)
     }
 
-    @Test fun aRefusalOrAFailureIsToldAndNothingIsSaidOfWhereTheDeviceStandsWhenTheListCannotBeRead() {
+    @Test fun aRefusalOrAFailureIsToldAsSuch() {
         val refused = removalReport("PC", "KEY-pc", plan, listOf(RemovalStep.Refused("acme", 409, "the root's node says no")), list, names, ja)
         assertEquals(RemovalNotice("ブラウザやアプリを外せませんでした。", isError = true), refused.notice)
         assertEquals(listOf("ブラウザやアプリを外せませんでした。 the root's node says no"), refused.notes)
-        val unknown = removalReport("PC", "KEY-pc", plan, listOf(RemovalStep.NotKnown("acme")), null, names, ja)
-        assertNull(unknown.notice)
+    }
+
+    @Test fun aChangeWhoseAnswerDidNotComeOrAfterWhichTheListCannotBeReadIsSaidAsNotKnownNeverAsRemoved() {
+        val notKnown = RemovalNotice("ノードの答えが届かなかったため、外せたかどうか分かりません。一覧は、いまの状態を示しています。")
+        assertEquals(notKnown, removalReport("PC", "KEY-pc", plan, listOf(RemovalStep.NotKnown("acme")), null, names, ja).notice)
+        assertEquals("the list still has the device", notKnown, removalReport("PC", "KEY-pc", plan, listOf(RemovalStep.NotKnown("acme")), list, names, ja).notice)
+        val taken = listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.APPLIED, null), RemovalStep.Taken("studio", DeviceChangeOutcome.APPLIED, null))
+        assertEquals("the answers came, the list did not", notKnown, removalReport("PC", "KEY-pc", plan, taken, null, names, ja).notice)
+        assertEquals(
+            RemovalNotice("The node’s answer did not come back, so it is not known whether the removal took effect. The list shows the devices as they are now."),
+            removalReport("PC", "KEY-pc", plan, listOf(RemovalStep.NotKnown("acme")), null, names, en).notice,
+        )
+        val after = DeviceList(listOf(OrgDevices("acme", listOf(device("d-own", own, "Pixel 9"))), OrgDevices("studio", listOf(device("s-own", own, "Pixel 9")))), emptyList())
+        assertEquals("a list without the device says it is removed", RemovalNotice("PCを外しました。二度と署名できません。"),
+            removalReport("PC", "KEY-pc", plan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.APPLIED, null), RemovalStep.NotKnown("studio")), after, names, ja).notice)
+        assertNull("nothing was sent", removalReport("PC", "KEY-pc", plan, listOf(RemovalStep.NotSigned("acme")), null, names, ja).notice)
+        assertNull("only a refusal: the note says it", removalReport("PC", "KEY-pc", plan, listOf(RemovalStep.Refused("acme", 409, "no")), null, names, ja).notice)
     }
 
     @Test fun theWordsAreTheWebsInBothLanguagesAndEnglishSaysThisDevice() {

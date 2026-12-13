@@ -1,6 +1,5 @@
 package agency.android.settings.history
 
-import agency.android.client.node.Failure
 import agency.android.client.organization.history.*
 import agency.android.inbox.InboxTheme
 import agency.android.settings.SettingsWords
@@ -8,7 +7,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.time.Instant
-import kotlin.coroutines.EmptyCoroutineContext
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -28,14 +26,15 @@ class HistoryPaneTest {
         compared: Long? = null, changes: List<String> = emptyList(), unit: String? = null, agent: String? = null) = HistoryEntry(version, true, signed, signature, signedBy, follows, compared, changes, unit, agent)
     private fun gap(version: Long) = HistoryEntry(version, false, null, null, null, null, null, emptyList())
     private fun page(org: String, vararg entries: HistoryEntry, more: Boolean = false) = HistoryPage(org, entries.toList(), more)
-    private val none = { _: String, _: Long -> HistoryRead.Failed(Failure.TRANSPORT) as HistoryRead }
 
-    private fun show(vararg pages: HistoryPage, mostHeld: Int = 2_000, isEnded: Boolean = false, onSignInEnded: () -> Unit = {},
-        readPage: (String, Long) -> HistoryRead = none) = compose.setContent {
-        InboxTheme {
-            HistoryPane(pages.toList(), mapOf("acme" to "Acme", "globex" to "Globex"), words, readPage, reads = EmptyCoroutineContext, now = { now }, mostHeld = mostHeld,
-                isEnded = isEnded, onSignInEnded = onSignInEnded)
-        }
+    private fun show(vararg pages: HistoryPage) = compose.setContent {
+        InboxTheme { HistoryPane(pages.toList(), mapOf("acme" to "Acme", "globex" to "Globex"), words, now = { now }) }
+    }
+
+    @Test fun theVersionsAreListedNewestFirst() {
+        show(page("acme", kept(1), gap(2), kept(3, compared = 1)))
+        val tops = listOf(1, 2, 3).map { compose.onNodeWithText("Version $it").fetchSemanticsNode().boundsInRoot.top }
+        assertTrue("version 3 above 2 above 1: $tops", tops[2] < tops[1] && tops[1] < tops[0])
     }
 
     @Test fun aKeptVersionSaysWhenItWasSignedByWhichKeyWhatTheSignatureShowedAndWhatItChanged() {
@@ -103,7 +102,6 @@ class HistoryPaneTest {
     @Test fun anEmptyOrgSaysTheNodeKeepsNoVersion() {
         show(page("acme"))
         compose.onNodeWithText("The node keeps no version of this org.").assertExists()
-        compose.onNodeWithTag("history-more").assertDoesNotExist()
     }
 
     @Test fun theChangesAreDrawnAsPlainTextWithNoLink() {
@@ -111,61 +109,6 @@ class HistoryPaneTest {
         val node = compose.onNodeWithText("• see https://evil.example now").fetchSemanticsNode()
         assertFalse(node.config.contains(SemanticsActions.OnClick))
         assertFalse(node.config.contains(SemanticsActions.OnLongClick))
-    }
-
-    @Test fun laterVersionsAreAskedForAfterTheLastOneHeldAndAppendedInOrder() {
-        val asked = mutableListOf<Pair<String, Long>>()
-        show(page("acme", kept(1), kept(2), more = true), readPage = { org, after ->
-            asked += org to after
-            HistoryRead.Ready(page(org, kept(3), kept(4)))
-        })
-        compose.onNodeWithTag("history-more").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Version 4").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(listOf("acme" to 2L), asked)
-        compose.onNodeWithTag("history-more").assertDoesNotExist()
-        compose.onNodeWithText("Version 1").assertExists()
-    }
-
-    @Test fun aLaterPageThatFailsSaysSoOffersToTryAgainAndNeverReadsAsTheEnd() {
-        var answer: HistoryRead = HistoryRead.Failed(Failure.TRANSPORT)
-        show(page("acme", kept(1), more = true), readPage = { _, _ -> answer })
-        compose.onNodeWithTag("history-more").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Try again").assertExists()
-        compose.onNodeWithText("Version 2").assertDoesNotExist()
-        answer = HistoryRead.Ready(page("acme", kept(2)))
-        compose.onNodeWithTag("history-more").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Version 2").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Could not be read.").assertDoesNotExist()
-    }
-
-    @Test fun aPageThatDoesNotContinueTheOnesHeldOrIsForAnotherOrgIsNotTaken() {
-        show(page("acme", kept(1), more = true), readPage = { org, _ -> HistoryRead.Ready(page(org, kept(5))) })
-        compose.onNodeWithTag("history-more").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Version 5").assertDoesNotExist()
-    }
-
-    @Test fun aPageOfAnotherOrgIsNotTakenWhateverItsVersionsAre() {
-        show(page("acme", kept(1), more = true), readPage = { _, _ -> HistoryRead.Ready(page("globex", kept(2))) })
-        compose.onNodeWithTag("history-more").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Version 2").assertDoesNotExist()
-    }
-
-    @Test fun anEmptyPageIsNotTakenAndReadsAsAFailureNeverAsTheEnd() {
-        show(page("acme", kept(1), more = true), readPage = { org, _ -> HistoryRead.Ready(page(org, more = true)) })
-        compose.onNodeWithTag("history-more").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("history-more").assertExists()
-    }
-
-    @Test fun aLaterPageWithNoEntriesAndNoMoreLeavesThePaneFailedWithItsRetryNeverAtTheEnd() {
-        show(page("acme", kept(1), more = true), readPage = { org, _ -> HistoryRead.Ready(page(org, more = false)) })
-        compose.onNodeWithTag("history-more").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("history-more").assertExists()
-        compose.onNodeWithText("Try again").assertExists()
     }
 
     @Test fun aVersionTheNodeDoesNotKeepDrawsNothingOfASignatureAFlagOrChangesWhateverItCarries() {
@@ -180,42 +123,9 @@ class HistoryPaneTest {
         compose.onNodeWithText("signed 3 hours ago").assertDoesNotExist()
     }
 
-    @Test fun aLaterPageThatAnswersASignInEndSaysSoAndOnlyThat() {
-        var ended = 0
-        show(page("acme", kept(1), more = true), onSignInEnded = { ended++ }, readPage = { _, _ -> HistoryRead.Failed(Failure.NOT_ADMITTED) })
-        compose.onNodeWithTag("history-more").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(1, ended)
-    }
-
-    @Test fun aLaterPageThatFailsAnotherWayDoesNotSayTheSignInEnded() {
-        var ended = 0
-        show(page("acme", kept(1), more = true), onSignInEnded = { ended++ }, readPage = { _, _ -> HistoryRead.Failed(Failure.TRANSPORT) })
-        compose.onNodeWithTag("history-more").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(0, ended)
-    }
-
-    @Test fun onceTheSignInEndedThePaneKeepsTheFailureAndOffersNoMoreToReadAgain() {
-        show(page("acme", kept(1), more = true), isEnded = true)
-        compose.onNodeWithTag("history-more").assertDoesNotExist()
-    }
-
-    @Test fun whileTheSignInHasNotEndedThePaneOffersTheLaterVersions() {
-        show(page("acme", kept(1), more = true), isEnded = false)
-        compose.onNodeWithTag("history-more").assertExists()
-    }
-
     @Test fun aPickerStandsOnlyWhereThereIsMoreThanOneOrg() {
         show(page("acme", kept(1)))
         compose.onNodeWithTag("history-org-acme").assertDoesNotExist()
-    }
-
-    @Test fun aPageThatWouldGoPastTheBoundOfVersionsHeldIsNotTaken() {
-        show(page("acme", kept(1), kept(2), more = true), mostHeld = 3, readPage = { org, _ -> HistoryRead.Ready(page(org, kept(3), kept(4))) })
-        compose.onNodeWithTag("history-more").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Version 3").assertDoesNotExist()
     }
 
     @Test fun theOrgIsChosenAmongTheOnesTheOwnerCanRead() {
