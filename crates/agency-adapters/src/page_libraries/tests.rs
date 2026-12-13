@@ -482,3 +482,74 @@ proptest::proptest! {
         proptest::prop_assert!(origin.holds(&sent));
     }
 }
+
+/// The addresses a guest names that no page of its own view names are refused before anything is fetched or kept,
+/// however many it reads, and the owner's first read of a library no one has read yet is served.
+#[tokio::test]
+async fn a_guests_reads_of_addresses_no_page_names_fetch_and_pin_nothing_and_leave_the_owner_served(
+) {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
+    let start = Instant::now();
+    let later = Arc::new(Mutex::new(Duration::ZERO));
+    let read = later.clone();
+    let (libraries, _) = store(root.path(), &host);
+    let libraries = libraries.with_clock(Arc::new(move || start + *lock(&read)));
+    for at in 0..MOST_PINS {
+        if at > 0 && at % limits::LIBRARY_READS_PER_MINUTE as usize == 0 {
+            *lock(&later) += Duration::from_secs(60);
+        }
+        let refused = libraries
+            .serve_named("guest", &address(at), |_| async { false })
+            .await;
+        assert_eq!(refused, Err(NotServed::NotNamed), "address {at}");
+    }
+    assert_eq!(host.fetches(), 0, "nothing was fetched for a guest");
+    assert!(lock(&libraries.kept).is_none(), "nothing was pinned");
+    assert_eq!(
+        libraries
+            .serve("alice", REACT)
+            .await
+            .map(|served| served.bytes),
+        Ok(b"x".to_vec()),
+        "the owner is served a library no one has read yet"
+    );
+}
+
+/// The control: a library a page of the guest's view names is fetched and pinned as any other, and is asked about once the
+/// address is on the list and the guest is within its reads.
+#[tokio::test]
+async fn a_library_a_guests_page_names_is_served_and_pinned_and_the_question_is_not_asked_of_a_bad_address(
+) {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
+    let (libraries, _) = store(root.path(), &host);
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    let served = libraries
+        .serve_named("guest", REACT, |library| async move {
+            counted.fetch_add(1, Ordering::SeqCst);
+            library.as_str() == REACT
+        })
+        .await;
+    assert_eq!(served.map(|served| served.bytes), Ok(b"x".to_vec()));
+    assert_eq!(host.fetches(), 1);
+    assert_eq!(lock(&libraries.kept).as_ref().unwrap().pins.len(), 1);
+    let counted = asked.clone();
+    let off_the_list = libraries
+        .serve_named(
+            "guest",
+            "https://esm.sh/react@18.3.1/x.js",
+            |_| async move {
+                counted.fetch_add(1, Ordering::SeqCst);
+                true
+            },
+        )
+        .await;
+    assert!(matches!(off_the_list, Err(NotServed::NotListed(_))));
+    assert_eq!(
+        asked.load(Ordering::SeqCst),
+        1,
+        "no page is looked through for an address off the list"
+    );
+}

@@ -6,8 +6,8 @@ import { figuresOf, figureText } from './ruleFigures'
 const rule = (changes: Partial<PanelRule>): PanelRule => ({ rule: 'slow', label: 'Answers within', kind: 'atMost', unit: 'seconds', state: 'ok', ...changes })
 
 describe.each([
-  ['en', { now: 'Now', limit: 'Limit', none: 'No limit', second: '2.4 s', days: '198d', count: '5' }],
-  ['ja', { now: 'いま', limit: '上限', none: '上限がありません', second: '2.4 秒', days: '198日', count: '5 件' }],
+  ['en', { now: 'Now', limit: 'Limit', minimum: 'Minimum', none: 'No limit', noMinimum: 'No minimum', second: '2.4 s', days: '198d', count: '5' }],
+  ['ja', { now: 'いま', limit: '上限', minimum: '下限', none: '上限がありません', noMinimum: '下限がありません', second: '2.4 秒', days: '198日', count: '5 件' }],
 ] as const)('the figures of a rule, in %s', (locale, words) => {
   const t = catalogOf(locale)
   const figures = (changes: Partial<PanelRule>) => figuresOf(rule(changes), t.unitPlugins.rules, t.durationUnits)
@@ -24,6 +24,22 @@ describe.each([
 
   it('give the measure and the limit where the node gave them', () => {
     expect(figures({ unit: 'count', measure: '5', limit: '0' })).toEqual([`${words.now} ${words.count}`, `${words.limit} ${figureText('count', '0', t.unitPlugins.rules, t.durationUnits)}`])
+  })
+
+  it('name the limit of a maximum 上限 and the limit of a minimum 下限', () => {
+    const limit = figureText('count', '10', t.unitPlugins.rules, t.durationUnits)
+    expect(figures({ unit: 'count', kind: 'atMost', measure: '5', limit: '10' })).toEqual([`${words.now} ${words.count}`, `${words.limit} ${limit}`])
+    expect(figures({ unit: 'count', kind: 'atLeast', measure: '5', limit: '10' })).toEqual([`${words.now} ${words.count}`, `${words.minimum} ${limit}`])
+  })
+
+  it('say that a minimum with no limit has no minimum', () => {
+    expect(figures({ unit: 'count', kind: 'atLeast', state: 'off', measure: '5' })).toEqual([`${words.now} ${words.count}`, words.noMinimum])
+  })
+
+  it('leave out the limit of a kind a newer node writes, for its direction is not known', () => {
+    const kind = 'atMostOrSo' as PanelRule['kind']
+    expect(figures({ unit: 'count', kind, measure: '5', limit: '10' })).toEqual([`${words.now} ${words.count}`])
+    expect(figures({ unit: 'count', kind, state: 'off', measure: '5' })).toEqual([`${words.now} ${words.count}`])
   })
 
   it('give no measure for a rule that was not read, and none is made up', () => {

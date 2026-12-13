@@ -154,6 +154,21 @@ impl LibraryUrl {
             .chain(self.segments.iter().map(String::as_str))
             .collect()
     }
+
+    /// Whether `html` names this library: its address is in the text as a whole, and does not go on in the bytes
+    /// of a name (`.js` in `.js.css`, or a longer path), which would be another file's address.
+    pub fn is_named_in(&self, html: &str) -> bool {
+        let address = self.as_str();
+        html.match_indices(address).any(|(at, _)| {
+            let after = html.as_bytes().get(at + address.len());
+            after.is_none_or(|byte| !continues_a_name(*byte))
+        })
+    }
+}
+
+/// A byte that goes on a file's name or path: the file bytes, a path's slash, or an escape.
+fn continues_a_name(byte: u8) -> bool {
+    is_file_byte(byte) || matches!(byte, b'/' | b'%' | b'+')
 }
 
 /// `<name>@<version>` or `@<scope>/<name>@<version>`: the index of the first segment of the file.
