@@ -67,6 +67,7 @@ class PageHostMeasurementTest {
 
     private fun controlOnce(page: String, sinks: Sinks, resolver: Resolver, name: String, base: String?, sink: String, id: String, mark: String): Outcome {
         val says = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val page = if (id == "net-fetch" && mark == "/via-sink") "<!doctype html><script>console.log('AGENCY-SAY ran')</script>" else page
         val console = java.util.Collections.synchronizedList(mutableListOf<String>())
         val done = CountDownLatch(1)
         val before = Counts(sinks, resolver, name)

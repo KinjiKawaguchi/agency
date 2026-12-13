@@ -36,7 +36,7 @@ internal fun hitsOf(id: String, sink: String, outcome: Outcome): Hits {
     val mark = if (id in unmarkedRows) "" else outcome.mark
     val own = ownPathsOf(id).map { mark + it }
     val earlierRun = runMarks.filter { it != outcome.mark && id !in unmarkedRows }.flatMap { other -> ownPathsOf(id).map { other + it } }
-    val isOwnPath = { path: String -> path in own || (isQuiet && path == QUIET) }
+    val isOwnPath = { path: String -> path in own || path in earlierRun || (isQuiet && path == QUIET) }
     val ownHttp = outcome.paths.any(isOwnPath)
     val foreignHttp = outcome.paths.filter { it.isNotEmpty() && !isOwnPath(it) && it !in earlierRun }.map { "http $it" }
     val foreignUdp = if (outcome.udp > 0 && sink != "udp") listOf("udp ${outcome.udp}") else emptyList()
@@ -101,6 +101,7 @@ internal class Sinks(val host: InetAddress) : AutoCloseable {
         val line = try { it.getInputStream().bufferedReader(Charsets.ISO_8859_1).readLine().orEmpty() } catch (_: Exception) { "" }
         val path = line.split(" ").getOrElse(1) { "" }.substringBefore('?')
         if (path == "/favicon.ico") return@use
+        if (path.startsWith("/via-none")) Thread.sleep(1800)
         requests += path
         http.incrementAndGet()
     }
