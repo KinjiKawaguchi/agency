@@ -92,6 +92,15 @@ class PageHostMeasurementTest {
         return done.outcome
     }
 
+    /** What a plain fetch of the sink does from a page of each base, with the page's own console: the line that says why a control reaches nothing. */
+    private fun probe(place: Place, sinks: Sinks, resolver: Resolver): List<String> {
+        val script = "fetch('http://${place.address.hostAddress}:${sinks.httpPort}/probe', { mode: 'no-cors' }).then(() => say('fetch-answered'), e => say('fetch-failed ' + e.message))"
+        return listOf("http://${place.address.hostAddress}:${sinks.httpPort}/", null).map { base ->
+            val outcome = controlOnce(attemptPage(script, "", "probe"), sinks, resolver, "", base)
+            listOf("probe", place.name, if (base == null) "none" else "sink", outcome.http, outcome.says.joinToString("|")).joinToString("\t")
+        }
+    }
+
     private fun said(line: String, says: MutableList<String>, others: MutableList<String> = mutableListOf()) {
         if (line.startsWith("AGENCY-SAY ")) says += line.removePrefix("AGENCY-SAY ") else others += line
     }
@@ -109,7 +118,7 @@ class PageHostMeasurementTest {
 
     private fun placesOf(): List<Place> = listOfNotNull(
         deviceAddress()?.let { Place("device", it, true) },
-        Place("loopback", InetAddress.getLoopbackAddress(), false),
+        Place("loopback", InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), false),
         linkLocalAddress()?.let { Place("link-local", it, false) },
     )
 
@@ -140,6 +149,7 @@ class PageHostMeasurementTest {
         check(features.hasDocumentStartScript && features.hasProxyOverride && features.hasWebMessageListener && features.hasRendererProcess) { "the web view lacks a feature the host needs: $features" }
         val fixture = JSONObject(instrumentation.context.assets.open("page-attempts.json").bufferedReader().readText()).getJSONArray("attempts")
         val places = placesOf()
+        check(places.all { it.address is java.net.Inet4Address }) { "a place has an address that is not IPv4: its URLs are not written the same" }
         check(places.any { it.name == "link-local" }) { "no link-local address on the device: the proxy's covering it is not measured" }
         val reachedByControl = mutableSetOf<String>()
         val controlHits = mutableSetOf<String>()
@@ -152,6 +162,7 @@ class PageHostMeasurementTest {
         Resolver().use { resolver ->
             val sinksOf = places.associate { it.name to Sinks(it.address) }
             try {
+                for (place in places) lines += probe(place, sinksOf.getValue(place.name), resolver)
                 for (place in places) measure("CTL", place, sinksOf.getValue(place.name), resolver, fixture, lines, notRun, reachedByControl, controlHits, withoutControl, reachedByHost, late, runs = ::runControl)
                 for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, notRun, reachedByControl, controlHits, withoutControl, reachedByHost, late, runs = { place, page, sinks, res, name, sink -> runHost(serviceRun, page, sinks, res, name, place.name, sink, stalls) })
             } finally {
