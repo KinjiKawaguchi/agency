@@ -234,7 +234,7 @@ class PageHostMeasurementTest {
         for (attempt in attemptsOf(place, fixture)) {
             val id = attempt.getString("id")
             val sink = attempt.getString("sink")
-            val quiet = { text: String -> if (id in quietRows) text.replace(":${sinks.httpPort}", ":${sinks.quietPort}") else text }
+            val quiet = { text: String -> if (false) text.replace(":${sinks.httpPort}", ":${sinks.quietPort}") else text }
             val page = attemptPage(quiet(filled(attempt.getString("script"), place.address, sinks, "")), quiet(filled(attempt.optString("markup"), place.address, sinks, "")), id)
             val isSkipped = kind == "CTL" && place.name == PLACE_WITHOUT_HTTP_CONTROL && sink == "http"
             record(id, sink, if (isSkipped) Outcome(listOf("not run: no http control at this place"), 0, 0, 0) else runs(place, page, sinks, resolver, "", sink, id))
