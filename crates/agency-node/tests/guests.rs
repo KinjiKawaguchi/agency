@@ -517,3 +517,16 @@ async fn a_guest_and_the_owner_reach_the_libraries_of_pages_and_an_address_off_t
         "nothing was fetched or kept"
     );
 }
+
+#[tokio::test]
+async fn a_guest_has_a_library_fetched_only_when_a_page_of_its_own_view_names_it() {
+    let (alice, _) = with_guest().await;
+    let listed = "/api/page-libs?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fnpm%2Freact%4018.3.1%2Fumd%2Freact.production.min.js";
+    let (status, answer) = call(&alice, Method::GET, listed, CAROL, None).await;
+    assert_eq!(status, 404, "{answer}");
+    assert_eq!(answer["error"], "no page you are given names the library");
+    assert!(
+        !alice.data_dir().join("page-libs").exists(),
+        "nothing was fetched or kept for a library no page of the guest's view names"
+    );
+}

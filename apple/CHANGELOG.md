@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.8.0...apple-v0.8.1) (2026-12-13)
+
+
+### Bug fixes
+
+* **clients:** name a minimum rule's limit 下限, not 上限 ([#4352](https://github.com/KinjiKawaguchi/agency/issues/4352)) ([17caeb0](https://github.com/KinjiKawaguchi/agency/commit/17caeb01c5a52b577476c553b2de1c5fbe5a8460))
+* list the org history newest first, with one sentence, everywhere ([#4355](https://github.com/KinjiKawaguchi/agency/issues/4355)) ([b5884db](https://github.com/KinjiKawaguchi/agency/commit/b5884dbf9e58526f1e447b8ceedc0a969db18115))
+
 ## [0.8.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.7.0...apple-v0.8.0) (2026-12-13)
 
 

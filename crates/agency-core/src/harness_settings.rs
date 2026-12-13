@@ -117,15 +117,23 @@ pub fn settings_of(
     })
 }
 
-/// The participant `name` is, when it is no reserved name and `id` is a member or an agent of the definition.
+/// The participant `name` is, when it is no reserved name and `id` is a member or an agent of the definition. An account
+/// that only hosts teams is neither: it is no one on the org's chart, and a harness that took it for a member would let
+/// it decide.
 fn participant(definition: &OrgDefinition, name: &str, id: &Id) -> Option<SettingsParticipant> {
     let reserved = Id::parse(name).is_ok_and(|as_id| is_reserved_name(&as_id));
     if reserved {
         return None;
     }
     // An id that is both is a member's, as for an agent key (`agent_keys::may_act_as`): a member decides, an agent never.
-    let kind = if definition.people.iter().any(|person| &person.id == id) {
+    let kind = if definition
+        .people
+        .iter()
+        .any(|person| &person.id == id && !person.is_node())
+    {
         ParticipantKind::Member
+    } else if definition.people.iter().any(|person| &person.id == id) {
+        return None;
     } else if definition.agents().iter().any(|agent| &agent.id == id) {
         ParticipantKind::Agent
     } else {

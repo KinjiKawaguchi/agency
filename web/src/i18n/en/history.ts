@@ -14,10 +14,6 @@ export const history = {
   fork: 'It does not follow the version before it: the history forks here.',
   comparedWith: (number: number) => `Its changes are counted from version ${number}, since the versions between are not kept here.`,
   noChanges: 'No change is listed.',
-  more: 'Show later versions',
-  loadingMore: 'Asking the node…',
-  moreFailed: (reason: string) => `Could not read later versions: ${reason}`,
-  retry: 'Try again',
   source: (path: string) => `The same entries an agent reads: GET ${path}.`,
 } as const
 

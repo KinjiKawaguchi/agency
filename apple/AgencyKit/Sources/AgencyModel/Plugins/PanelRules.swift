@@ -150,12 +150,23 @@ public enum PanelRules {
         }
     }
 
-    /// The figures a rule shows under its name: what the node read where it gave one, and the limit where there is one; a rule with no limit says so, and one that was not read has no
-    /// figure made up for it.
+    /// The figures a rule shows under its name: what the node read where it gave one, and the limit where there is one, named by the rule's kind (上限 for a maximum, 下限 for a
+    /// minimum); a rule with no limit says so, and one that was not read has no figure made up for it. The limit of a kind this release does not know is left out: 上限 or 下限 would
+    /// say a direction it does not know.
     public static func figures(of rule: PanelRule) -> [String] {
         let now = rule.measure.map { [Ja.Plugins.now(figureText(unit: rule.unit, value: $0))] } ?? []
-        if let limit = rule.limit { return now + [Ja.Plugins.limit(figureText(unit: rule.unit, value: limit))] }
-        return standing(of: rule) == .off ? now + [Ja.Plugins.noLimitGiven] : now
+        guard let words = limitWords(of: rule.kind) else { return now }
+        if let limit = rule.limit { return now + [words.limit(figureText(unit: rule.unit, value: limit))] }
+        return standing(of: rule) == .off ? now + [words.none] : now
+    }
+
+    /// The words of a kind's limit: `nil` for a kind this release does not know.
+    private static func limitWords(of kind: String) -> (limit: (String) -> String, none: String)? {
+        switch kind {
+        case "atMost": return (Ja.Plugins.limit, Ja.Plugins.noLimitGiven)
+        case "atLeast": return (Ja.Plugins.minimum, Ja.Plugins.noMinimumGiven)
+        default: return nil
+        }
     }
 
     /// A span in the unit that reads best: minutes under an hour, hours under two days, days above.

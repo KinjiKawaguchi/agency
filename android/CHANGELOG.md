@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.3.0...android-v0.4.0) (2026-12-13)
+
+
+### Features
+
+* **android:** list a member's task moves in their recent activity ([#4340](https://github.com/KinjiKawaguchi/agency/issues/4340)) ([bca3706](https://github.com/KinjiKawaguchi/agency/commit/bca3706ecbe6534f2abd8e2ec09e739f6ef97e9a))
+* **android:** list the pull requests a member opened or merged ([#4330](https://github.com/KinjiKawaguchi/agency/issues/4330)) ([2fa1456](https://github.com/KinjiKawaguchi/agency/commit/2fa145639bda8068cb6a09185a83255dd284dff2))
+* **android:** read a member's recent activity in every team ([#4336](https://github.com/KinjiKawaguchi/agency/issues/4336)) ([c5632f6](https://github.com/KinjiKawaguchi/agency/commit/c5632f6145496a11cb165c3d2531d948a6f9a09b))
+
+
+### Bug fixes
+
+* **android:** ask each repository only for the groups it holds ([#4380](https://github.com/KinjiKawaguchi/agency/issues/4380)) ([b823cc0](https://github.com/KinjiKawaguchi/agency/commit/b823cc0dc68811627867c0540c9520d583915bbf))
+* **clients:** name a minimum rule's limit 下限, not 上限 ([#4352](https://github.com/KinjiKawaguchi/agency/issues/4352)) ([17caeb0](https://github.com/KinjiKawaguchi/agency/commit/17caeb01c5a52b577476c553b2de1c5fbe5a8460))
+* list the org history newest first, with one sentence, everywhere ([#4355](https://github.com/KinjiKawaguchi/agency/issues/4355)) ([b5884db](https://github.com/KinjiKawaguchi/agency/commit/b5884dbf9e58526f1e447b8ceedc0a969db18115))
+
 ## [0.3.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.2.0...android-v0.3.0) (2026-12-13)
 
 

@@ -112,6 +112,8 @@ pub enum NotServed {
     NotListed(String),
     /// The member passed `LIBRARY_READS_PER_MINUTE`.
     TooMany,
+    /// No page the reader is given names the address.
+    NotNamed,
     NotFound,
     TooLarge,
     /// The CDN answered other bytes than those the node pinned for the address.
@@ -124,6 +126,7 @@ impl NotServed {
     pub fn sentence(&self) -> String {
         match self {
             Self::NotListed(why) => format!("the library is not on the list: {why}"),
+            Self::NotNamed => "no page you are given names the library".into(),
             Self::TooMany => format!(
                 "more than {} library reads in a minute",
                 limits::LIBRARY_READS_PER_MINUTE
@@ -203,10 +206,29 @@ impl Libraries {
         Self { clock, ..self }
     }
 
-    /// The library at `address` for the member `account`.
+    /// The library at `address` for the member `account`, whose pages are not asked about: the node's owner's.
     pub async fn serve(&self, account: &str, address: &str) -> Result<Served, NotServed> {
+        self.serve_named(account, address, |_| async { true }).await
+    }
+
+    /// The library at `address` for the member `account`, when `is_named` says a page the member is given names it. It is
+    /// asked once the address is on the list and the member is within its reads, and a library no page names is neither
+    /// fetched nor kept, so that what one member reads never takes the room another member's pages need.
+    pub async fn serve_named<F, Fut>(
+        &self,
+        account: &str,
+        address: &str,
+        is_named: F,
+    ) -> Result<Served, NotServed>
+    where
+        F: FnOnce(LibraryUrl) -> Fut,
+        Fut: std::future::Future<Output = bool>,
+    {
         self.count_read(account)?;
         let url = LibraryUrl::parse(address).map_err(NotServed::NotListed)?;
+        if !is_named(url.clone()).await {
+            return Err(NotServed::NotNamed);
+        }
         if let Some(bytes) = self.kept_bytes(&url) {
             return Ok(served(bytes, &url));
         }

@@ -125,7 +125,7 @@ async fn serve<N: NodeCalls>(server: Server<N>) -> Result<()> {
 }
 
 /// The node to call with the key in `key_file`: the one at `url`, or the node of `data` over loopback.
-fn keyed_node(data: &DataDir, key_file: &Path, url: Option<&str>) -> Result<KeyedNode> {
+pub(crate) fn keyed_node(data: &DataDir, key_file: &Path, url: Option<&str>) -> Result<KeyedNode> {
     let key = agent_key(key_file)?;
     let (base, audience) = keyed_target(data, url)?;
     KeyedNode::new(base, audience, key).map_err(anyhow::Error::msg)
