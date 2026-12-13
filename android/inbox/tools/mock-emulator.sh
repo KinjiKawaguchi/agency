@@ -75,16 +75,13 @@ run_test sandbox scriptsNetworkFormsLinksAndRefreshCannotEscape false
 # that ships, so it takes minutes, not the minute `device` allows. It writes its table to the captures; the test fails when the host reaches a sink, a row did not run, the control
 # reaches none, or a hit comes after its row.
 # The lookups of a name are counted by the test's own resolver (UDP port 5301 of the device): the device's port 53 is redirected to it, which takes root.
-# Where the redirect cannot be made, the control of the DNS rows reads 0 and the test says so. The link-local sink is on an address given to the device's network interface, which takes root too.
+# Where the redirect cannot be made, the control of the DNS rows reads 0 and the test says so. The link-local sink is on an address given to the loopback interface, which takes root too.
 device root >/dev/null 2>&1 || true
 sleep 3
 timeout 20 "$sdk/platform-tools/adb" -P 4707 connect "$serial" >/dev/null 2>&1 || true
 device wait-for-device || true
 device shell iptables -t nat -A OUTPUT -p udp --dport 53 -j REDIRECT --to-ports 5301 || echo 'The redirect of port 53 was not made: the DNS rows are not measured'
-# The address goes on the interface of the device's own address: a connection of the web view is bound to the default network and does not reach an address that only the loopback interface holds.
-link_dev=$(device shell ip -o -4 addr show | tr -d '\r' | awk '$2 != "lo" { print $2; exit }')
-device shell ip addr add 169.254.169.254/32 dev "${link_dev:-lo}" || echo 'No link-local address was given to the device: the test fails for it'
-echo "The link-local address is on: ${link_dev:-lo}"
+device shell ip addr add 169.254.169.254/32 dev lo || echo 'No link-local address was given to the device: the test fails for it'
 timeout 1500 "$sdk/platform-tools/adb" -P 4707 -s "$serial" shell am instrument -w -r \
   -e class 'agency.android.inbox.item.explanation.PageHostMeasurementTest#measureWhatAPageCanReach' \
   agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/page-host-run.txt"

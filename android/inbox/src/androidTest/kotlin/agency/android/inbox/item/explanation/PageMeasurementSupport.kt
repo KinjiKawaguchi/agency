@@ -18,10 +18,17 @@ internal class Outcome(val says: List<String>, val http: Int, val udp: Int, val 
 }
 
 /**
- * The attempts whose control reached nothing on either base in the hosted emulator's web view, each with what the page's own console said: a 0 in the host for them says nothing, so they are
- * not counted as measured, and they are listed in the table as such. A row that is not here must have a control of its own that reached its sink.
+ * The attempts whose control reached nothing on either base in the hosted emulator's web view: a 0 in the host for them says nothing, so they are not counted as measured, and the table lists
+ * them as such. A row that is not here must have a control of its own that reached its sink.
  */
 internal val controlCannotReach = setOf("net-webtransport", "code-shared-worker", "code-service-worker")
+
+/**
+ * The place whose http rows have no control: a plain fetch of a sink on the link-local address neither answers nor fails in the control, from a page with either base, while the web view's UDP
+ * (the rtc rows) reaches it, and giving the address to the device's network interface instead of the loopback one changed nothing. The proxy's covering that address is measured by the udp rows
+ * of the place only; its http rows are listed in the table as not measured.
+ */
+internal const val PLACE_WITHOUT_HTTP_CONTROL = "link-local"
 
 /** An attempt of the test's own: a hostname that only a lookup reaches. `{NAME}` is the name of this attempt in this configuration. */
 internal class DnsAttempt(val id: String, val script: String)

@@ -180,7 +180,12 @@ class PageHostMeasurementTest {
         lines.forEach { android.util.Log.i("PageHost", it) }
         check(places.all { it.name in reachedByControl }) { "the control reached no sink at ${places.filter { it.name !in reachedByControl }.map { it.name }}: the sinks there measure nothing" }
         check(reachedByHost.isEmpty()) { "the host reached a sink: $reachedByHost" }
-        check((withoutControl.map { it.substringAfter("/") }.toSet() - controlCannotReach).isEmpty()) { "rows whose own control reached nothing are not measured: $withoutControl" }
+        val sinkOfAttempt = (0 until fixture.length()).associate { fixture.getJSONObject(it).getString("id") to fixture.getJSONObject(it).getString("sink") }
+        val unexplained = withoutControl.filter { row ->
+            val (place, id) = row.split("/", limit = 2)
+            id !in controlCannotReach && !(place == PLACE_WITHOUT_HTTP_CONTROL && sinkOfAttempt[id] == "http")
+        }
+        check(unexplained.isEmpty()) { "rows whose own control reached nothing are not measured: $unexplained" }
         check(notRun.isEmpty()) { "rows whose page did not run are not measured: $notRun" }
         check(late.isEmpty()) { "hits that came after their row: $late" }
         check(stalls.isEmpty()) { "the app's thread stood still for ${STALL_LIMIT_MS} ms or a page ended by itself: $stalls" }
