@@ -43,11 +43,18 @@ internal fun figureText(unit: RuleUnit, value: String, words: OrganizationWords)
     RuleUnit.RATIO -> words.text("plugins.rules.value.ratio", "value" to value)
 }
 
-/** The figures a rule shows under its name: the measure where the plugin gave one, and the limit where the owner or the plugin set one. A rule that is off says it has no limit. */
+/** The words of a kind's limit: 上限 for a maximum, 下限 for a minimum. A kind this client does not know has none, for either would say a direction it does not know. */
+private val limitKeys = mapOf(RuleKind.AT_MOST to "atMost", RuleKind.AT_LEAST to "atLeast")
+
+/**
+ * The figures a rule shows under its name: the measure where the plugin gave one, and the limit where the owner or the plugin set one, named by the rule's kind. A rule that is off says it
+ * has no limit. The limit of a kind this client does not know is left out.
+ */
 internal fun figuresOf(rule: PanelRule, words: OrganizationWords): List<String> {
     val now = rule.measure?.let { listOf(words.text("plugins.rules.now", "value" to figureText(rule.unit, it, words))) }.orEmpty()
-    rule.limit?.let { return now + words.text("plugins.rules.limit", "value" to figureText(rule.unit, it, words)) }
-    return if (rule.state == RuleState.OFF) now + words.text("plugins.rules.noLimit") else now
+    val kind = limitKeys[rule.kind] ?: return now
+    rule.limit?.let { return now + words.text("plugins.rules.limit.$kind", "value" to figureText(rule.unit, it, words)) }
+    return if (rule.state == RuleState.OFF) now + words.text("plugins.rules.noLimit.$kind") else now
 }
 
 @Composable
