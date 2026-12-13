@@ -23,8 +23,8 @@ export const HELD_PARTS: Readonly<Record<string, readonly string[]>> = {
   'page-reach.spec.ts': ['R7', 'R8', 'R9', 'R10', 'R11', 'R12'],
 }
 
-/** The attempts of the loop: every attempt that no test of its own asks of the app. */
-export const LOOPED_ATTEMPTS: readonly Attempt[] = ATTEMPTS.filter((one) => !ASKED_OF_THE_APP.includes(one.id))
+/** The attempts of the loop: every attempt that no test of its own asks of the app, and none of the names looked up, which `e2e-names/page-names.spec.ts` counts in browsers of their own. */
+export const LOOPED_ATTEMPTS: readonly Attempt[] = ATTEMPTS.filter((one) => !ASKED_OF_THE_APP.includes(one.id) && one.sink !== 'name')
 
 let sinks: Sinks
 
