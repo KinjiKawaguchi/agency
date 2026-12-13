@@ -163,4 +163,80 @@ class DeviceRemovalWordsTest {
         assertNull(addedDay("not a time", java.util.Locale.JAPAN, zone))
         assertNull(addedDay(null, java.util.Locale.JAPAN, zone))
     }
+
+    @Test fun anAnswerLostForAChangeTheListShowsDoneIsNotSaidToBeUnknown() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val after = DeviceList(listOf(OrgDevices("acme", list.orgs.first().devices.filter { it.publicKey != "KEY-ph" }), list.orgs[1]), emptyList())
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.NotKnown("acme")), after, names, ja)
+        assertEquals("予備のスマホを外しました。二度と署名できません。", report.notice?.text)
+        assertTrue(report.notes.isEmpty())
+    }
+
+    @Test fun aRemovalTheListShowsDoneAndNoStepLostSaysNothingOfAnswers() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val after = DeviceList(listOf(OrgDevices("acme", list.orgs.first().devices.filter { it.publicKey != "KEY-ph" }), list.orgs[1]), emptyList())
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.APPLIED, null)), after, names, ja)
+        assertTrue(report.notes.isEmpty())
+        assertNotNull(report.notice)
+    }
+
+    @Test fun anAnswerLostForAnOrgTheListShowsDoneIsNotSaidToBeUnknownWhileAnotherOrgStillListsTheDevice() {
+        val after = DeviceList(listOf(OrgDevices("acme", list.orgs.first().devices.filter { it.publicKey != "KEY-pc" }), list.orgs[1]), emptyList())
+        val steps = listOf(RemovalStep.NotKnown("acme"), RemovalStep.Taken("studio", DeviceChangeOutcome.PENDING, null))
+        val report = removalReport("会社のパソコン", "KEY-pc", plan, steps, after, names, ja)
+        assertNotEquals(ja.text("devices.remove.notKnown"), report.notice?.text)
+        assertFalse(ja.text("devices.remove.notKnown") in report.notes)
+    }
+
+    @Test fun aChangeHandedOnToTheRootsNodeWhileTheListStillHasTheDeviceIsTold() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val delivered = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.DELIVERED, null)), list, names, ja)
+        assertNull(delivered.notice)
+        assertEquals(listOf("組織の鍵のノードに渡しました。このノードが追いつくと、一覧に反映されます。"), delivered.notes)
+        val inEnglish = removalReport("Spare phone", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.DELIVERED, null)), list, names, en)
+        assertEquals(listOf("Handed to the root key’s node. The list shows it once this node has caught up."), inEnglish.notes)
+    }
+
+    @Test fun aChangeHandedOnForAnOrgTheListShowsDoneSaysNothingOfBeingHandedOn() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val after = DeviceList(listOf(OrgDevices("acme", list.orgs.first().devices.filter { it.publicKey != "KEY-ph" }), list.orgs[1]), emptyList())
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.DELIVERED, null)), after, names, ja)
+        assertTrue(report.notes.isEmpty())
+        assertNotNull(report.notice)
+    }
+
+    @Test fun aChangeHandedOnWithAListThatCannotBeReadIsSaidAsNotKnownAndNotAsHandedOn() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.DELIVERED, null)), null, names, ja)
+        assertTrue(report.notes.isEmpty())
+        assertEquals(ja.text("devices.remove.notKnown"), report.notice?.text)
+    }
+
+    @Test fun aHandedOnChangeForAnOrgTheListShowsDoneIsNotToldWhileAnotherOrgStillListsTheDevice() {
+        val after = DeviceList(listOf(list.orgs.first(), OrgDevices("studio", list.orgs[1].devices.filter { it.publicKey != "KEY-pc" })), emptyList())
+        val steps = listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.APPLIED, null), RemovalStep.Taken("studio", DeviceChangeOutcome.DELIVERED, null))
+        val report = removalReport("会社のパソコン", "KEY-pc", plan, steps, after, names, ja)
+        assertFalse(ja.text("devices.remove.handedOn") in report.notes)
+    }
+
+    @Test fun anAnswerLostAtTheSecondOrgIsToldEvenWhenTheFirstOrgIsDone() {
+        val after = DeviceList(list.orgs.map { org -> if (org.org == "acme") org.copy(devices = org.devices.filter { it.publicKey != "KEY-pc" }) else org }, emptyList())
+        val report = removalReport("会社のパソコン", "KEY-pc", plan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.APPLIED, null), RemovalStep.NotKnown("studio")), after, names, ja)
+        val notKnown = ja.text("devices.remove.notKnown")
+        assertEquals(ja.text("devices.remove.removedFrom", "label" to "会社のパソコン", "orgs" to "Acme"), report.notice?.text)
+        assertEquals(listOf(notKnown), report.notes)
+    }
+
+    @Test fun anAnswerLostForAnOrgTheListStillShowsWhenNothingElseIsSaidIsToldOnceByTheNotice() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.NotKnown("acme")), list, names, ja)
+        assertEquals(ja.text("devices.remove.notKnown"), report.notice?.text)
+        assertTrue(report.notes.isEmpty())
+    }
+
+    @Test fun aCancelWithAListThatCannotBeReadSaysNothingOfAnswers() {
+        val report = removalReport("会社のパソコン", "KEY-pc", plan, listOf(RemovalStep.NotSigned("acme")), null, names, ja)
+        assertFalse(ja.text("devices.remove.notKnown") in report.notes)
+        assertNull(report.notice)
+    }
 }
