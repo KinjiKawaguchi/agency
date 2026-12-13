@@ -70,14 +70,16 @@ pub struct OrgConvergence {
     pub nodes: Vec<NodeConvergenceEntry>,
 }
 
-/// The newest version of the definition that any node read holds, and since when the first of them holds it.
+/// The newest version of the definition that the home node holds or that a node read said it took at a time not ahead
+/// of the home node's clock, and since when the first of them holds it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, optional_fields)]
 pub struct NewestVersion {
     #[ts(type = "number")]
     pub version: u64,
-    /// The earliest `tookAt` among the nodes that hold `version`. Left out when none of them said when it took it.
+    /// The earliest `tookAt`, not ahead of the home node's clock, among the nodes that hold `version`. Left out when none
+    /// of them said one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub since: Option<Timestamp>,
 }
@@ -113,7 +115,7 @@ pub struct ConvergenceNode {
 )]
 #[ts(export)]
 pub enum NodeConvergenceState {
-    /// The node answered. `isLate` is true when it holds an older version than `newest` and `newest.since` is more than
+    /// The node answered. `isLate` is true when it holds an older version than one a node said it took more than
     /// `LATE_AFTER_SECONDS` ago.
     Read {
         #[ts(type = "number")]

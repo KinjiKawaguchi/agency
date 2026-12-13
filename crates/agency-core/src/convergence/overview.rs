@@ -113,37 +113,87 @@ fn read_state(own: NodeConvergence) -> NodeConvergenceState {
     }
 }
 
-/// The newest version any node that answered holds, and the earliest time one of them said it took it.
+/// The newest version of the nodes that answered (`newest_settled`), before it is settled at the clock of an answer.
 fn newest_of(nodes: &[NodeConvergenceEntry]) -> NewestVersion {
-    let read: Vec<(u64, Option<&Timestamp>)> = nodes
+    newest_settled(nodes, None)
+}
+
+/// The newest version of the nodes that answered: the home node's own, or one a node said when it took, at a time not
+/// ahead of `now` (any time when there is no `now`); `since` the earliest such time among the nodes that hold it. A
+/// version a node names without such a time moves nothing: no time says how long it has been held.
+fn newest_settled(nodes: &[NodeConvergenceEntry], now: Option<OffsetDateTime>) -> NewestVersion {
+    let taken = taken_by(nodes, now);
+    let home = nodes.iter().find_map(|one| match &one.state {
+        NodeConvergenceState::Read { version, .. } if one.is_home => Some(*version),
+        _ => None,
+    });
+    let version = taken
         .iter()
-        .filter_map(|one| match &one.state {
-            NodeConvergenceState::Read {
-                version, took_at, ..
-            } => Some((*version, took_at.as_ref())),
-            _ => None,
-        })
-        .collect();
-    let version = read.iter().map(|(version, _)| *version).max().unwrap_or(0);
-    let since = read
+        .map(|(version, _, _)| *version)
+        .chain(home)
+        .max()
+        .unwrap_or(0);
+    let since = taken
         .iter()
-        .filter(|(held, _)| *held == version)
-        .filter_map(|(_, at)| {
-            let at = *at;
-            at.and_then(|at| agency_proto::clock::parse(at.as_str()).map(|parsed| (parsed, at)))
-        })
-        .min_by_key(|(parsed, _)| *parsed)
-        .map(|(_, at)| at.clone());
+        .filter(|(held, _, _)| *held == version)
+        .min_by_key(|(_, parsed, _)| *parsed)
+        .map(|(_, _, at)| (*at).clone());
     NewestVersion { version, since }
 }
 
-/// `convergence` with each node that answered marked late or not at `now`.
+/// Each version a node that answered said it took, with that time, parsed, when it is not ahead of `now`.
+fn taken_by(
+    nodes: &[NodeConvergenceEntry],
+    now: Option<OffsetDateTime>,
+) -> Vec<(u64, OffsetDateTime, &Timestamp)> {
+    nodes
+        .iter()
+        .filter_map(|one| match &one.state {
+            NodeConvergenceState::Read {
+                version,
+                took_at: Some(at),
+                ..
+            } => agency_proto::clock::parse(at.as_str()).map(|parsed| (*version, parsed, at)),
+            _ => None,
+        })
+        .filter(|(_, parsed, _)| now.is_none_or(|now| *parsed <= now))
+        .collect()
+}
+
+/// Whether a node that holds `version` is late at `now`: some node said it took a newer version more than
+/// `LATE_AFTER_SECONDS` before `now`, at a time not ahead of it. Another node's word can make a node late, never
+/// make it not late.
+fn is_behind(
+    version: u64,
+    taken: &[(u64, OffsetDateTime, &Timestamp)],
+    now: OffsetDateTime,
+) -> bool {
+    taken.iter().any(|(newer, _, at)| {
+        let newest = NewestVersion {
+            version: *newer,
+            since: Some((*at).clone()),
+        };
+        is_late(version, &newest, now)
+    })
+}
+
+/// `convergence` settled at `now`: its `newest` worked out again, and each node that answered marked late or not.
 fn with_lateness(convergence: OrgConvergence, now: OffsetDateTime) -> OrgConvergence {
-    let newest = convergence.newest.clone();
+    let newest = newest_settled(&convergence.nodes, Some(now));
+    let taken = taken_by(&convergence.nodes, Some(now));
+    let late: Vec<bool> = convergence
+        .nodes
+        .iter()
+        .map(|entry| match &entry.state {
+            NodeConvergenceState::Read { version, .. } => is_behind(*version, &taken, now),
+            _ => false,
+        })
+        .collect();
     let nodes = convergence
         .nodes
         .into_iter()
-        .map(|entry| {
+        .zip(late)
+        .map(|(entry, is_late)| {
             let state = match entry.state {
                 NodeConvergenceState::Read {
                     version,
@@ -153,7 +203,7 @@ fn with_lateness(convergence: OrgConvergence, now: OffsetDateTime) -> OrgConverg
                 } => NodeConvergenceState::Read {
                     version,
                     took_at,
-                    is_late: is_late(version, &newest, now),
+                    is_late,
                     teams,
                 },
                 other => other,
@@ -162,8 +212,9 @@ fn with_lateness(convergence: OrgConvergence, now: OffsetDateTime) -> OrgConverg
         })
         .collect();
     OrgConvergence {
+        org: convergence.org,
+        newest,
         nodes,
-        ..convergence
     }
 }
 
@@ -303,23 +354,117 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_node_behind_is_late_only_past_the_wait() {
+    /// Which nodes are late at `now`.
+    fn late_at(nodes: Vec<NodeConvergenceEntry>, now: &str) -> Vec<bool> {
         let convergence = OrgConvergence {
             org: Id::parse("acme").unwrap(),
-            newest: NewestVersion {
-                version: 5,
-                since: Some(Timestamp::parse("2026-12-11T10:00:00Z").unwrap()),
-            },
-            nodes: vec![read(4, None), read(5, None)],
+            newest: newest_of(&nodes),
+            nodes,
         };
-        let late = |at: &str| -> Vec<bool> {
-            let now = agency_proto::clock::parse(at).unwrap();
-            with_lateness(convergence.clone(), now)
-                .nodes
-                .into_iter()
-                .map(|one| matches!(one.state, NodeConvergenceState::Read { is_late: true, .. }))
-                .collect()
+        with_lateness(convergence, agency_proto::clock::parse(now).unwrap())
+            .nodes
+            .into_iter()
+            .map(|one| matches!(one.state, NodeConvergenceState::Read { is_late: true, .. }))
+            .collect()
+    }
+
+    #[test]
+    fn a_version_named_without_a_time_or_ahead_of_the_clock_leaves_the_others_as_they_are() {
+        for named in [
+            read(99, None),
+            read(6, Some("2099-01-01T00:00:00Z")),
+            read(7, Some("2026-12-11T11:59:00Z")),
+        ] {
+            let nodes = vec![
+                read(5, Some("2026-12-11T10:00:00Z")),
+                read(4, Some("2026-12-11T09:00:00Z")),
+                named,
+            ];
+            let late = late_at(nodes, "2026-12-11T12:00:00Z");
+            assert!(late[1], "{late:?}");
+        }
+    }
+
+    #[test]
+    fn the_newest_is_settled_at_the_clock_of_the_answer() {
+        let home = NodeConvergenceEntry {
+            is_home: true,
+            ..read(5, None)
+        };
+        let nodes = vec![
+            home,
+            read(4, Some("2026-12-11T09:00:00Z")),
+            read(6, Some("2026-12-11T12:30:00Z")),
+            read(99, None),
+        ];
+        let convergence = OrgConvergence {
+            org: Id::parse("acme").unwrap(),
+            newest: newest_of(&nodes),
+            nodes,
+        };
+        let at = |now: &str| {
+            with_lateness(
+                convergence.clone(),
+                agency_proto::clock::parse(now).unwrap(),
+            )
+            .newest
+        };
+        assert_eq!(
+            at("2026-12-11T12:00:00Z"),
+            NewestVersion {
+                version: 5,
+                since: None
+            }
+        );
+        assert_eq!(
+            at("2026-12-11T12:30:00Z"),
+            NewestVersion {
+                version: 6,
+                since: Some(Timestamp::parse("2026-12-11T12:30:00Z").unwrap()),
+            }
+        );
+    }
+
+    fn any_read() -> impl proptest::strategy::Strategy<Value = NodeConvergenceEntry> {
+        use proptest::prelude::*;
+        (1u64..8, proptest::option::of(0i64..240)).prop_map(|(version, minutes)| {
+            let at = minutes.map(|minutes| {
+                let at = agency_proto::clock::parse("2026-12-11T10:00:00Z").unwrap()
+                    + Duration::minutes(minutes);
+                agency_proto::clock::format(at)
+            });
+            read(version, at.as_deref())
+        })
+    }
+
+    proptest::proptest! {
+        /// For every set of nodes and every node added to it, whatever version and time it names: a node that was late
+        /// is late still. What one node says can make another late, never make it not late.
+        #[test]
+        fn what_another_node_says_never_makes_a_late_node_not_late(
+            nodes in proptest::collection::vec(any_read(), 1..6),
+            named in any_read(),
+            now in 0i64..240,
+        ) {
+            let now = agency_proto::clock::format(
+                agency_proto::clock::parse("2026-12-11T10:00:00Z").unwrap() + Duration::minutes(now),
+            );
+            let before = late_at(nodes.clone(), &now);
+            let after = late_at(nodes.into_iter().chain(std::iter::once(named)).collect(), &now);
+            for (was, is) in before.iter().zip(&after) {
+                proptest::prop_assert!(!was || *is, "{before:?} {after:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_node_behind_is_late_only_past_the_wait() {
+        let late = |at: &str| {
+            let nodes = vec![
+                read(4, Some("2026-12-11T09:00:00Z")),
+                read(5, Some("2026-12-11T10:00:00Z")),
+            ];
+            late_at(nodes, at)
         };
         assert_eq!(late("2026-12-11T10:09:59Z"), [false, false]);
         assert_eq!(late("2026-12-11T10:10:01Z"), [true, false]);
