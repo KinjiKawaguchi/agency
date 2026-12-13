@@ -139,7 +139,7 @@ internal class PageEndpoint(private val ownUid: Int, private val environment: Pa
         val gate = gateOf(environment.features(), environment.isProxyApplied(), isRelayReady = true)
         if (gate is PageGate.Closed) return finish(gate.reason)
         content = null
-        host?.draw(page)
+        // host?.draw(page)
     }
 
     private fun onHostEnded() = finish(null)
