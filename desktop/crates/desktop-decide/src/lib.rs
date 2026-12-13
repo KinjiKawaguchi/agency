@@ -22,6 +22,7 @@ mod provider;
 mod qualification;
 mod qualify;
 mod request;
+mod start;
 mod store_checks;
 
 pub use complete::{NoDocument, complete, low_s};
@@ -51,4 +52,5 @@ pub use qualification::{
 };
 pub use qualify::{KeyPolicy, ProviderKind, Qualified, Refusal, approved_custody, qualify};
 pub use request::{Confirmation, Decidable, Draft, ExplanationKey, SendKind, Signer};
+pub use start::{NotStarted, start_device_key};
 pub use store_checks::run as run_store_checks;
