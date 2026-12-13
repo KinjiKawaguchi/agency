@@ -26,7 +26,7 @@ tasks.test {
 // PIT puts each line of the classes it is given wrong, one at a time, and the tests of this module must fail. The workflow gives the classes of the
 // changed files (-PpitestClasses, comma-separated); scripts/ci/mutants_kotlin.py keeps the mutants of the changed lines from the report.
 pitest {
-    pitestVersion.set("1.17.4")
+    pitestVersion.set("1.30.2")
     targetClasses.set(providers.gradleProperty("pitestClasses").map { it.split(',') }.orElse(listOf("agency.android.client.*")))
     targetTests.set(listOf("agency.android.client.*"))
     // The null checks the Kotlin compiler writes (kotlin.jvm.internal.Intrinsics) are no line of the source: no mutant takes them out.
