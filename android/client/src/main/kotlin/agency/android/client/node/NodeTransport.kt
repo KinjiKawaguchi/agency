@@ -21,7 +21,13 @@ internal fun interface NodeTransport {
         HttpMethod.GET, HttpMethod.POST -> exchange(path, headers, body)
         HttpMethod.PUT, HttpMethod.DELETE -> throw NodeFailure(Failure.REJECTED)
     }
+
+    /** A GET whose answer is bytes, not text, of at most [most]: a transport that does not read bytes refuses, so that nothing is read as text and taken for them. */
+    fun bytes(path: String, headers: Map<String, String>, most: Int): NodeBytes = throw NodeFailure(Failure.REJECTED)
 }
+
+/** What a read of bytes was answered: the status, and the body exactly as the node sent it. */
+internal class NodeBytes(val status: Int, val body: ByteArray)
 
 /** Blocking I/O for the app's I/O dispatcher. Redirects are refused, and a write is sent only to a method and a path of `WRITE_ROUTES`. */
 internal class HttpNodeTransport(private val address: NodeAddress) : NodeTransport {
@@ -53,6 +59,42 @@ internal class HttpNodeTransport(private val address: NodeAddress) : NodeTranspo
         } finally {
             connection.disconnect()
         }
+    }
+
+    override fun bytes(path: String, headers: Map<String, String>, most: Int): NodeBytes {
+        requireSendable(HttpMethod.GET, path, null)
+        val connection = URL(address.origin + path).openConnection() as HttpURLConnection
+        try {
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.requestMethod = HttpMethod.GET.name
+            headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+            connection.setRequestProperty("Accept", "application/octet-stream")
+            val status = connection.responseCode
+            if (status !in 200..299) return NodeBytes(status, ByteArray(0))
+            return NodeBytes(status, connection.inputStream.use { readAtMost(it, most) })
+        } catch (failure: NodeFailure) {
+            throw failure
+        } catch (_: Exception) {
+            throw NodeFailure(Failure.TRANSPORT)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** The bytes of a stream, all of them: more than [most] is a failure and never a shorter body. */
+    private fun readAtMost(input: InputStream, most: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            requireNode(output.size() + count <= most)
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
     }
 
     private fun write(connection: HttpURLConnection, body: String) {
