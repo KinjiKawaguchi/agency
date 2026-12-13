@@ -8,6 +8,7 @@ import agency.android.client.organization.state.UnitEvent
 import agency.android.client.organization.state.UnitRead
 import agency.android.client.organization.state.wireInstant
 import agency.android.organization.state.FlowReading
+import agency.android.organization.tasks.TasksReading
 import agency.android.organization.teamsUnder
 import java.time.Duration
 import java.time.Instant
@@ -53,17 +54,19 @@ internal fun recentTeamsOf(chart: OrganizationChart, member: ChartMember, naming
 
 /**
  * The events that are the member's: the messages they sent or were sent, what was added for them, and the pull requests they opened or merged, by the name the team the event came from
- * gives them (`nameIn`, by team). The names are the node's, never worked out from a label. Newest first, within the window and at most [RECENT_SHOWN].
+ * gives them (`nameIn`, by team); the moves of their tasks come with the refs of the tasks they hold (`refs`), whichever team reports them. The names are the node's, never worked out
+ * from a label. Newest first, within the window and at most [RECENT_SHOWN].
  */
-internal fun recentOf(events: List<TeamEvent>, nameIn: Map<String, String>, now: Instant): List<TeamEvent> {
+internal fun recentOf(events: List<TeamEvent>, nameIn: Map<String, String>, refs: Set<String>, now: Instant): List<TeamEvent> {
     val since = now.minus(RECENT_WINDOW)
     val isTheirs = { tagged: TeamEvent ->
         val name = nameIn[tagged.team]
-        name != null && when (val event = tagged.event) {
+        when (val event = tagged.event) {
             is UnitEvent.Message -> event.from == name || event.to == name
             is UnitEvent.Item -> when (event.kind) {
-                "itemAdded" -> event.assignee == name
-                "prOpened", "prMerged" -> event.by == name
+                "statusChanged" -> event.ref in refs
+                "itemAdded" -> name != null && event.assignee == name
+                "prOpened", "prMerged" -> name != null && event.by == name
                 else -> false
             }
         }
@@ -90,14 +93,14 @@ internal sealed interface RecentSection {
 
 /**
  * The section from what is read: the teams, the names they give the member, and each team's feed. `areNamesAwaited` is that a team that may name the member has not answered about its
- * agents or people yet, so that an event that would be theirs is not yet known to be.
+ * agents or people yet, so that an event that would be theirs is not yet known to be; the same holds while the tickets are asked, which say which moves are of their tasks.
  */
-internal fun recentSectionOf(teams: List<RecentTeam>, nameIn: Map<String, String>, flows: Map<String, FlowReading>, areNamesAwaited: Boolean, now: Instant): RecentSection {
+internal fun recentSectionOf(teams: List<RecentTeam>, nameIn: Map<String, String>, flows: Map<String, FlowReading>, areNamesAwaited: Boolean, held: HeldRefs, now: Instant): RecentSection {
     if (teams.isEmpty()) return RecentSection.NoTeam
     val tagged = teams.flatMap { team -> flows[team.id]?.events.orEmpty().map { TeamEvent(team.id, it) } }
-    val recent = recentOf(tagged, nameIn, now)
+    val recent = recentOf(tagged, nameIn, held.refs, now)
     val answers = teams.associate { it.id to flows[it.id]?.answer }
-    if (recent.isEmpty() && (areNamesAwaited || answers.values.any { it == null })) return RecentSection.Awaiting
+    if (recent.isEmpty() && (areNamesAwaited || held.isAwaited || answers.values.any { it == null })) return RecentSection.Awaiting
     val labels = teams.associate { it.id to it.label }
     val rows = recent.map { RecentRow(if (teams.size > 1) labels[it.team] ?: it.team else null, it.event) }
     val unread = teams.filter { answers[it.id].let { answer -> answer is UnitRead.Failed || answer == UnitRead.Denied } }.map { it.label }
@@ -109,8 +112,8 @@ internal fun recentSectionOf(teams: List<RecentTeam>, nameIn: Map<String, String
  * The recent list of a member's page, from what the teams said: none for a person no team names (the web's `hasEvents`), and for the others the section over the teams it is read in.
  * `Instant.now(clock)` is the end of the window.
  */
-internal fun recentSectionFor(chart: OrganizationChart, member: ChartMember, now: NowReads, clock: java.time.Clock): RecentSection? {
+internal fun recentSectionFor(chart: OrganizationChart, member: ChartMember, now: NowReads, tasks: TasksReading, clock: java.time.Clock): RecentSection? {
     val names = namesOf(member, now.agents)
     if (member.kind != ChartMemberKind.AGENT && names.isEmpty()) return null
-    return recentSectionOf(recentTeamsOf(chart, member, names.keys), names, now.flows, areNamesAwaited(nameTeamsOf(chart, member), now.agents), Instant.now(clock))
+    return recentSectionOf(recentTeamsOf(chart, member, names.keys), names, now.flows, areNamesAwaited(nameTeamsOf(chart, member), now.agents), heldRefsOf(tasks, names), Instant.now(clock))
 }
