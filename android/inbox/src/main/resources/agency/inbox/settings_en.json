@@ -115,6 +115,7 @@
   "devices.remove.authTitle": "Removing a browser or app",
   "devices.remove.authSubtitle": "{org} ({position} / {total})",
   "devices.remove.authDescription": "{label} (pairing code {code}) is removed. It can never sign again.",
+  "devices.remove.notKnown": "The node’s answer did not come back, so it is not known whether the removal took effect. The list shows the devices as they are now.",
   "devices.requests.title": "Requests to add",
   "devices.requests.lead": "A request to add a new browser or app reaches your inbox.",
   "devices.requests.open": "Check in the inbox",
