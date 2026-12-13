@@ -157,6 +157,10 @@ fn vectors_match_testdata() {
                 "agentUnitLimitsOptional",
                 agent_unit_limits_optional_vectors(&key, &org),
             ),
+            (
+                "orgWithTeamParticipantsRefused",
+                org_with_refused_team_participants(&key, &in_units_signed),
+            ),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
