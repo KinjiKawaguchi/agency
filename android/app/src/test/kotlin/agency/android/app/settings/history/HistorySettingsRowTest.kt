@@ -27,15 +27,13 @@ class HistorySettingsRowTest {
     private val at = java.time.Instant.parse("2026-11-02T09:30:00Z")
     private val entry = HistoryEntry(1, true, at, SignatureCheck.VALID, "root key ab12", true, null, listOf("add member carol"))
     private fun page(org: String) = HistoryPage(org, listOf(entry), false)
-    private val source = OrgHistorySource { org, _ -> HistoryRead.Ready(page(org)) }
-    private fun state(reading: HistoryReading, src: OrgHistorySource? = source) = HistoryState(reading, mapOf("acme" to "Acme"), src) { retried++ }
-    private fun row(reading: HistoryReading, src: OrgHistorySource? = source) = historySettingsRow(state(reading, src), words)
+    private fun state(reading: HistoryReading) = HistoryState(reading, mapOf("acme" to "Acme")) { retried++ }
+    private fun row(reading: HistoryReading) = historySettingsRow(state(reading), words)
 
     @Test fun noReadsAReadInProgressAndAnOwnerOfNoReadableOrgHaveNoRow() {
         assertNull(historySettingsRow(null, words))
         assertNull(row(Reading.Loading))
         assertNull(row(Reading.Complete(emptyList())))
-        assertNull(row(Reading.Complete(listOf(page("acme"))), src = null))
     }
 
     @Test fun theRowHasNoValueAtItsEndBecauseTheNodeDoesNotSayWhichVersionIsTheLatest() {
@@ -61,29 +59,6 @@ class HistorySettingsRowTest {
         compose.onNodeWithText("Could not be read.").assertExists()
         compose.onNodeWithText("Read again").performClick()
         assertEquals(1, retried)
-    }
-
-    @Test fun aSignInEndSaidByALaterPageReachesTheStateAndAnEndedStateOffersNoMoreToRead() {
-        var ended = 0
-        val more = HistoryPage("acme", listOf(entry), true)
-        val failing = OrgHistorySource { _, _ -> HistoryRead.Failed(agency.android.client.node.Failure.NOT_ADMITTED) }
-        val state = HistoryState(Reading.Complete(listOf(more)), mapOf("acme" to "Acme"), failing, end = { ended++ }) { retried++ }
-        val row = historySettingsRow(state, words)!!
-        compose.setContent { InboxTheme { SettingsScreen(listOf(SettingsSection(SettingsGroup.ORG, listOf(row))), words, true) } }
-        compose.onNodeWithText("History").performClick()
-        compose.onNodeWithTag("history-more").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Could not be read.").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(1, ended)
-    }
-
-    @Test fun anEndedStateDrawsNoButtonToReadLaterVersions() {
-        val more = HistoryPage("acme", listOf(entry), true)
-        val state = HistoryState(Reading.Complete(listOf(more)), mapOf("acme" to "Acme"), source, isEnded = true) { retried++ }
-        val row = historySettingsRow(state, words)!!
-        compose.setContent { InboxTheme { SettingsScreen(listOf(SettingsSection(SettingsGroup.ORG, listOf(row))), words, true) } }
-        compose.onNodeWithText("History").performClick()
-        compose.onNodeWithText("Version 1").assertExists()
-        compose.onNodeWithTag("history-more").assertDoesNotExist()
     }
 
     @Test fun aPartialReadShowsTheOrgsThatWereReadAndSaysTheRestCouldNotBe() {

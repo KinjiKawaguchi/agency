@@ -63,25 +63,57 @@ impl OrgDefinition {
             .any(|person| &person.id == id && !person.is_node())
     }
 
-    /// Whether a participant may be `id`: an agent, a person (or a seat that person took), a seat or an external party
-    /// of the org, and never an account that only hosts teams, which is no one on the org's chart.
-    fn may_take_part(&self, id: &Id) -> bool {
+    /// Whether a participant of team `team` may be `id`: a person (or a seat that person took), a seat or an external
+    /// party of the org, or an agent within the team's reach; never an account that only hosts teams, which is no one
+    /// on the org's chart.
+    fn may_take_part(&self, team: &Id, id: &Id) -> bool {
         let is_person = self
             .people
             .iter()
             .filter(|person| !person.is_node())
             .any(|person| &person.id == id || person.formerly.contains(id));
         is_person
-            || self.agents.iter().any(|agent| &agent.id == id)
+            || self
+                .agents
+                .iter()
+                .any(|agent| &agent.id == id && self.is_within_reach(team, agent.unit.as_ref()))
             || self.seats.iter().any(|seat| &seat.id == id)
             || self.externals.iter().any(|one| &one.id == id)
     }
+
+    /// Whether an agent in `unit` is within the reach of team `team`: in no unit, in the team's own unit, or in a unit
+    /// above it that runs no team. An agent of another team, above this one or not, is that team's, and one beside the
+    /// team is not within its reach.
+    fn is_within_reach(&self, team: &Id, unit: Option<&Id>) -> bool {
+        let Some(unit) = unit else {
+            return true;
+        };
+        if unit == team {
+            return true;
+        }
+        let unit_of = |id: &Id| self.units.iter().find(|one| &one.id == id);
+        if unit_of(unit).is_none_or(|one| one.team.is_some()) {
+            return false;
+        }
+        // The walk up is bounded by the number of units, so a version with a cycle (refused on its own) ends it too.
+        let mut at = unit_of(team).and_then(|one| one.parent.as_ref());
+        for _ in 0..self.units.len() {
+            let Some(above) = at else {
+                return false;
+            };
+            if above == unit {
+                return true;
+            }
+            at = unit_of(above).and_then(|one| one.parent.as_ref());
+        }
+        false
+    }
 }
 
-/// Whether `team`'s parties are ones `definition` may name: participants only beside an owner, an owner who is a member
-/// of the org, at most `MAX_TEAM_PARTICIPANTS` participants, none named with a name the team's runtime keeps for
-/// itself, and each one an agent or a party of the org.
-pub(crate) fn check(definition: &OrgDefinition, team: &UnitTeam) -> Result<(), String> {
+/// Whether the parties of the team of unit `unit` are ones `definition` may name: participants only beside an owner, an
+/// owner who is a member of the org, at most `MAX_TEAM_PARTICIPANTS` participants, none named with a name the team's
+/// runtime keeps for itself, each one a party of the org or an agent within the team's reach, and none under two names.
+pub(crate) fn check(definition: &OrgDefinition, unit: &Id, team: &UnitTeam) -> Result<(), String> {
     let Some(owner) = &team.owner else {
         if team.participants.is_empty() {
             return Ok(());
@@ -107,16 +139,24 @@ pub(crate) fn check(definition: &OrgDefinition, team: &UnitTeam) -> Result<(), S
             "{name} is a name the team's runtime keeps for itself, not a participant's"
         ));
     }
-    match team
+    if let Some((name, id)) = team
         .participants
         .iter()
-        .find(|(_, id)| !definition.may_take_part(id))
+        .find(|(_, id)| !definition.may_take_part(unit, id))
     {
-        Some((name, id)) => Err(format!(
-            "its participant {name} is {id}, which is no agent or party of the org"
-        )),
-        None => Ok(()),
+        return Err(format!(
+            "its participant {name} is {id}, which is no party of the org nor an agent within the team's reach"
+        ));
     }
+    named_twice(&team.participants).map_or(Ok(()), |id| {
+        Err(format!("it names {id} under two participant names"))
+    })
+}
+
+/// The first id that `participants` names under more than one name: the harness would take two participants for one.
+fn named_twice(participants: &BTreeMap<Id, Id>) -> Option<&Id> {
+    let mut seen = std::collections::BTreeSet::new();
+    participants.values().find(|id| !seen.insert(*id))
 }
 
 #[cfg(test)]

@@ -25,7 +25,7 @@ fn kind_index(kind: &NoticeKind) -> usize {
 const KINDS: usize = 9;
 
 /// Each kind of notice with the text it may carry: `None` for none (the node hides titles), else this text in each place.
-fn every_kind(text: Option<&str>) -> Vec<Notice> {
+pub(super) fn every_kind(text: Option<&str>) -> Vec<Notice> {
     let id = |raw: &str| Id::parse(raw).unwrap();
     let text = || text.map(str::to_owned);
     let kinds = vec![

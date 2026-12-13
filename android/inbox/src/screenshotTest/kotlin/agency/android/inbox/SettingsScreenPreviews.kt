@@ -119,16 +119,15 @@ private fun acmeHistory(): agency.android.client.organization.history.HistoryPag
         agency.android.client.organization.history.SignatureCheck.INVALID, null, false, 1, listOf("set budget of app to 200"))
     val unchecked = agency.android.client.organization.history.HistoryEntry(4, true, java.time.Instant.parse("2026-11-10T09:00:00Z"),
         agency.android.client.organization.history.SignatureCheck.NOT_CHECKED, null, null, null, emptyList())
-    return agency.android.client.organization.history.HistoryPage("acme", listOf(first, gap, bad, unchecked), true)
+    return agency.android.client.organization.history.HistoryPage("acme", listOf(first, gap, bad, unchecked), false)
 }
 
-/** The org's history open: a kept version with its key, a version the node does not keep, one whose signature is not valid and forks, one not checked, and the way to later ones. */
+/** The org's history open, newest first: a kept version with its key, a version the node does not keep, one whose signature is not valid and forks, and one not checked. */
 @PreviewTest @Preview(name = "phone-light", widthDp = 390, heightDp = 1100, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Preview(name = "phone-dark", widthDp = 390, heightDp = 1100, locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_YES) @Composable
 fun SettingsHistoryRowOpen() = Frame {
     SettingsDetail(historyRow {
-        agency.android.settings.history.HistoryPane(listOf(acmeHistory()), mapOf("acme" to "Acme"), words, { _, _ -> error("not read in a preview") },
-            Modifier.weight(1f), now = { shotNow })
+        agency.android.settings.history.HistoryPane(listOf(acmeHistory()), mapOf("acme" to "Acme"), words, Modifier.weight(1f), now = { shotNow })
     }, words, {}, Modifier.widthIn(max = 460.dp))
 }
 
