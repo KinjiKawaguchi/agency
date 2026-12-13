@@ -9,6 +9,7 @@ import agency.android.inbox.item.explanation.page.PageContent
 import agency.android.inbox.item.explanation.page.PageHost
 import agency.android.inbox.item.explanation.page.PageProxy
 import agency.android.inbox.item.explanation.page.PageWord
+import agency.android.inbox.item.explanation.page.RELAY_ORIGIN
 import agency.android.inbox.item.explanation.page.hostFeatures
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -118,6 +119,23 @@ class PageHostMeasurementTest {
         PageProxy.apply(Executor { it.run() }) { applied.countDown() }
         applied.await(10, TimeUnit.SECONDS)
         check(PageProxy.isApplied) { "the proxy override was not applied" }
+    }
+
+    /** What a view kept (a cookie of the relay's origin, the history, the cache) is gone with the view, so that the next page starts from nothing. */
+    @Test fun destroyClearsWhatTheViewKept() {
+        val cookies = android.webkit.CookieManager.getInstance()
+        val set = CountDownLatch(1)
+        main.post { cookies.setAcceptCookie(true); cookies.setCookie(RELAY_ORIGIN, "kept=1; Max-Age=600") { set.countDown() } }
+        check(set.await(10, TimeUnit.SECONDS)) { "the cookie was not set" }
+        check(cookies.getCookie(RELAY_ORIGIN) == "kept=1") { "the test could not plant a cookie" }
+        val gone = CountDownLatch(1)
+        main.post {
+            val host = PageHost(instrumentation.targetContext, onWord = {}, onEnded = {})
+            host.destroy()
+            main.postDelayed({ gone.countDown() }, 1000)
+        }
+        gone.await(10, TimeUnit.SECONDS)
+        check(cookies.getCookie(RELAY_ORIGIN) == null) { "a cookie outlived the view that was destroyed" }
     }
 
     @Test fun measureWhatAPageCanReach() {

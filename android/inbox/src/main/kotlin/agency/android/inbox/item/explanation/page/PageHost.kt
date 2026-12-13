@@ -152,9 +152,12 @@ internal class PageNavigation(private val assets: WebViewAssetLoader, private va
     @Suppress("DEPRECATION")
     override fun shouldInterceptRequest(view: WebView, url: String): WebResourceResponse? = resource(Uri.parse(url))
 
-    /** The relay by the asset loader; a page's own `data:` and `blob:` documents and its frame's `about:` one by the view; every other address of every scheme is refused here. */
+    /**
+     * The relay's two files by the asset loader, which answers only `https` at the relay's domain and nothing else; a page's own `data:` and `blob:` documents and its frame's `about:` one
+     * by the view; every other address of every scheme is refused here.
+     */
     private fun resource(uri: Uri): WebResourceResponse? {
-        if (uri.scheme.equals("https", ignoreCase = true) && uri.host == RELAY_DOMAIN) return assets.shouldInterceptRequest(uri) ?: refused()
+        assets.shouldInterceptRequest(uri)?.let { return it }
         return if (uri.scheme?.lowercase() in OWN_SCHEMES) null else refused()
     }
 

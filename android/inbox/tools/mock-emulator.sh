@@ -86,6 +86,10 @@ timeout 1500 "$sdk/platform-tools/adb" -P 4707 -s "$serial" shell am instrument 
   -e class 'agency.android.inbox.item.explanation.PageHostMeasurementTest#measureWhatAPageCanReach' \
   agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/page-host-run.txt"
 grep -q 'OK (1 test)' "$output/page-host-run.txt"
+timeout 120 "$sdk/platform-tools/adb" -P 4707 -s "$serial" shell am instrument -w -r \
+  -e class 'agency.android.inbox.item.explanation.PageHostMeasurementTest#destroyClearsWhatTheViewKept' \
+  agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/page-host-state-run.txt"
+grep -q 'OK (1 test)' "$output/page-host-state-run.txt"
 captures=/sdcard/Android/data/agency.android.inbox.test/files/mock-captures/page-host.txt
 echo 'Rows of the host that reached a sink (kind, place, attempt, sink, http hits, udp hits, dns lookups, ran):'
 device shell cat "$captures" | awk -F'\t' 'NR > 3 && $1 == "HOST" && $8 == "ran" && ($5 > 0 || $6 > 0 || $7 > 0) { print }' || true
