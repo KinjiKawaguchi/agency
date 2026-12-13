@@ -45,7 +45,7 @@ for (const language of ['en', 'ja']) {
     'outcomes.lastNumber': outcomes.lastNumber('{value}', '{date}'), 'outcomes.lastNumberIn': outcomes.lastNumberIn('{date}'),
     'outcomes.trend': outcomes.trend('{label}'), 'outcomes.movement.from': outcomes.movement.from('{word}', '{change}', '{base}', '{date}'),
     'outcomes.movement.same': outcomes.movement.same('{base}', '{date}'),
-    ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noTarget', 'aboutAbove'].map(key => [`goal.${key}`, lookup(goal, key)])),
+    ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noTarget', 'aboutAbove', 'wholeOrg', 'numbersUnread'].map(key => [`goal.${key}`, lookup(goal, key)])),
     'goal.target': goal.target('{value}', '{date}'), 'goal.above': goal.above('{unit}', '{value}', '{date}'),
     ...Object.fromEntries(['weekly', 'allocation', 'notSet', 'allocationEmpty', 'allocationUncapped', 'overAllocation', 'overSpend', 'noBudget',
       'noSpend', 'partial', 'breakdown', 'breakdownHint', 'self', 'couldNotRead'].map(key => [`budget.${key}`, budget[key]])),

@@ -13,7 +13,7 @@ for (const language of ['en', 'ja']) {
   const { settingsScreen: words } = await import(new URL(`../../web/src/i18n/${language}/settingsScreen.ts`, import.meta.url))
   const { members } = await import(new URL(`../../web/src/i18n/${language}/members.ts`, import.meta.url))
   const { history } = await import(new URL(`../../web/src/i18n/${language}/history.ts`, import.meta.url))
-  const { time, app } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
+  const { time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const { notices } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
   const { settingsPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/settingsPlugins.ts`, import.meta.url))
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
@@ -33,6 +33,7 @@ for (const language of ['en', 'ja']) {
     'devices.remove.authTitle': 'ブラウザやアプリを外します',
     'devices.remove.authSubtitle': '{org}({position} / {total})',
     'devices.remove.authDescription': '{label}(照合コード {code})を外します。二度と署名できません。',
+    'devices.remove.notKnown': 'ノードの答えが届かなかったため、外せたかどうか分かりません。一覧は、いまの状態を示しています。',
     'devices.requests.title': '追加の申し出',
     'devices.requests.lead': '新しいブラウザやアプリを追加したいという申し出は、インボックスに届きます。',
     'devices.requests.open': 'インボックスで確かめる',
@@ -46,6 +47,7 @@ for (const language of ['en', 'ja']) {
     'devices.remove.authTitle': 'Removing a browser or app',
     'devices.remove.authSubtitle': '{org} ({position} / {total})',
     'devices.remove.authDescription': '{label} (pairing code {code}) is removed. It can never sign again.',
+    'devices.remove.notKnown': 'The node’s answer did not come back, so it is not known whether the removal took effect. The list shows the devices as they are now.',
     'devices.requests.title': 'Requests to add',
     'devices.requests.lead': 'A request to add a new browser or app reaches your inbox.',
     'devices.requests.open': 'Check in the inbox',
@@ -153,8 +155,6 @@ for (const language of ['en', 'ja']) {
     'devices.remove.stillIn': thisDevice(remove.stillIn('{orgs}')),
     'devices.remove.last': remove.last('{label}', '{orgs}'),
     'devices.remove.failed': remove.failed,
-    // The web's own sentence for an answer the node did not give; the list the screen shows afterwards is where the device stands.
-    'devices.remove.noAnswer': app.refused,
     'devices.remove.pendingRoot': `${remove.pendingRoot[0]}agency root-sign${remove.pendingRoot[1]}`,
     'devices.remove.signedBy.exact': remove.signedBy('{count}', false, '{label}'),
     'devices.remove.signedBy.atLeast': remove.signedBy('{count}', true, '{label}'),

@@ -33,6 +33,23 @@ val embeddedFixtures = tasks.register<EmbedInboxJson>("embedInboxFixtures") {
     outputDirectory.set(layout.buildDirectory.dir("generated/inboxFixtures"))
 }
 // The attempts a request's page may make are one list for every client (`testdata/page-attempts.json`); the measurement of what a page can reach reads it as an asset of the test APK.
+// The relay that draws a request's page is the web's own (`web/public/frame/page.html` and `page.js`): the app serves the same two files, so what is taken out of a page, what its guard does and
+// the words the relay says are written in one place. A test compares the copies with the web's bytes.
+abstract class CopyPageRelay : DefaultTask() {
+    @get:InputFiles abstract val relayFiles: ConfigurableFileCollection
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction fun copy() {
+        val frame = outputDirectory.dir("frame").get().asFile
+        frame.deleteRecursively()
+        frame.mkdirs()
+        relayFiles.files.forEach { it.copyTo(frame.resolve(it.name)) }
+    }
+}
+val pageRelay = tasks.register<CopyPageRelay>("copyPageRelay") {
+    relayFiles.from(rootProject.file("../web/public/frame/page.html"), rootProject.file("../web/public/frame/page.js"))
+    outputDirectory.set(layout.buildDirectory.dir("generated/pageRelay"))
+}
 val pageAttempts = tasks.register<Copy>("copyPageAttempts") {
     from(rootProject.file("../testdata/page-attempts.json"))
     into(layout.buildDirectory.dir("generated/pageAttempts"))
@@ -86,9 +103,12 @@ android {
     }
 }
 kotlin { jvmToolchain(25) }
-// The generated words are a source directory of every variant, through the variant API (the source set API takes no provider of a task's output).
+// The generated words and the relay's two files are a source directory of every variant, through the variant API (the source set API takes no provider of a task's output).
 androidComponents {
-    onVariants { variant -> variant.sources.java?.addGeneratedSourceDirectory(embeddedWords, EmbedInboxJson::outputDirectory) }
+    onVariants { variant ->
+        variant.sources.java?.addGeneratedSourceDirectory(embeddedWords, EmbedInboxJson::outputDirectory)
+        variant.sources.assets?.addGeneratedSourceDirectory(pageRelay, CopyPageRelay::outputDirectory)
+    }
 }
 dependencies {
     api(project(":client"))
@@ -102,8 +122,8 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.activity:activity-compose:1.13.0")
-    // Only the spike measures with it: a document-start script, which a page runs before any of its own.
-    androidTestImplementation("androidx.webkit:webkit:1.14.0")
+    // The page host: the asset loader, the document-start script, the web message listener and the proxy override.
+    implementation("androidx.webkit:webkit:1.14.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     // Robolectric 4.16's Android 35 runtime; keep in step with the interaction test's @Config.
