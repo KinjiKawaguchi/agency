@@ -79,7 +79,7 @@ class AndroidProtocolJob(unittest.TestCase):
     def test_the_build_packages_install_from_the_start_of_the_job_and_the_build_waits_for_them(self) -> None:
         start, script = self.background_step('sdk')
         self.assertEqual(start, 2, 'after the checkout and the output directories, before anything is restored or set up')
-        for package in ('platforms;android-36', 'build-tools;36.0.0', 'ndk;28.2.13676358'):
+        for package in ('platforms;android-37.1', 'build-tools;36.0.0', 'ndk;28.2.13676358'):
             self.assertIn(package, script, 'the build packages install in one call')
         self.assertEqual(script.count('sdkmanager'), 1)
         wait = self.wait_for('sdk', start)
