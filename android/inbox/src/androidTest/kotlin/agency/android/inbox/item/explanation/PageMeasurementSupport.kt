@@ -52,11 +52,26 @@ internal class Sinks(val host: InetAddress) : AutoCloseable {
     val httpPort get() = server.localPort
     val udpPort get() = datagrams.localPort
     init {
-        Thread { try { while (true) server.accept().use { http.incrementAndGet() } } catch (_: Exception) {} }.apply { isDaemon = true }.start()
+        Thread { try { while (true) { val connection = server.accept(); Thread { count(connection) }.apply { isDaemon = true }.start() } } catch (_: Exception) {} }.apply { isDaemon = true }.start()
         Thread { try { val buffer = ByteArray(2048); while (true) { datagrams.receive(DatagramPacket(buffer, buffer.size)); udp.incrementAndGet() } } catch (_: Exception) {} }
             .apply { isDaemon = true }.start()
     }
     override fun close() { server.close(); datagrams.close() }
+
+    /**
+     * A connection counts as a hit unless it asks for the page icon: a page whose base address is the sink's own makes the web view ask the sink for `/favicon.ico` whatever the page does, which
+     * would give a control a hit that its page did not cause. A connection that sends nothing (a speculative one) counts.
+     */
+    private fun count(connection: java.net.Socket) = connection.use {
+        it.soTimeout = FIRST_LINE_WAIT_MS
+        val line = try { it.getInputStream().bufferedReader(Charsets.ISO_8859_1).readLine().orEmpty() } catch (_: Exception) { "" }
+        if (!line.startsWith("GET /favicon.ico")) http.incrementAndGet()
+    }
+
+    private companion object {
+        /** How long a connection is given to send its first line. */
+        const val FIRST_LINE_WAIT_MS = 150
+    }
 }
 
 /** The test's own resolver: counts the lookups of each name it is asked and answers every one with "no such name". */
