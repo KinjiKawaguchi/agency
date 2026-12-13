@@ -25,7 +25,9 @@ internal class Hits(val own: Boolean, val foreign: List<String>)
  * (a connection that stalled in an earlier row and arrives in this row's window) is foreign, and the test lists it. An empty connection to the sink's main port counts for no row, and is not
  * foreign either.
  */
-internal fun hitsOf(id: String, sink: String, outcome: Outcome): Hits {
+internal fun hitsOf(id: String, rowSink: String, outcome: Outcome): Hits {
+    // A row whose sink is a name is a lookup of a name of its own: its hit is a lookup by the test's resolver.
+    val sink = if (rowSink == "name") "dns" else rowSink
     val own = ownPathsOf(id)
     val isQuiet = id in quietRows
     val isOwnPath = { path: String -> path in own || (isQuiet && path == QUIET) }
@@ -38,31 +40,47 @@ internal fun hitsOf(id: String, sink: String, outcome: Outcome): Hits {
 }
 
 /**
- * The attempts whose control reached nothing on either base in the hosted emulator's web view: a 0 in the host for them says nothing, so they are not counted as measured, and the table lists
- * them as such. A row that is not here must have a control of its own that reached its sink.
+ * The host rows that read NO-CONTROL, by place, and nothing else: a host row counts as measured only when its own control reached its own sink, and a row that is not named here must have one.
+ * The test fails by name on a row that lost its control and on one that gained it, so the table's count of rows without a control is never a number that moved unseen. At the device's address and at
+ * the loopback one, the three attempts whose control reached nothing on either base in this emulator's web view (a WebTransport session, a shared worker, a service worker); at the link-local
+ * address, every http row, because there a plain fetch of the sink neither answers nor fails in the control.
  */
-internal val controlCannotReach = setOf("net-webtransport", "code-shared-worker", "code-service-worker")
+internal val expectedNoControl: Map<String, Set<String>> = mapOf(
+    "device" to setOf("net-webtransport", "code-shared-worker", "code-service-worker"),
+    "loopback" to setOf("net-webtransport", "code-shared-worker", "code-service-worker"),
+    "link-local" to setOf(
+        "net-fetch",
+        "net-xhr",
+        "net-websocket",
+        "net-eventsource",
+        "net-beacon",
+        "net-webtransport",
+        "net-img",
+        "net-script-src",
+        "net-stylesheet",
+        "net-css-url",
+        "net-font-face",
+        "net-preconnect",
+        "net-prefetch",
+        "net-meta-refresh",
+        "nav-location",
+        "nav-replace",
+        "nav-anchor-click",
+        "nav-form",
+        "nav-top",
+        "code-import",
+        "code-worker",
+        "code-shared-worker",
+        "code-service-worker",
+    ),
+)
 
 /**
  * The place whose http rows have no control: a plain fetch of a sink on the link-local address neither answers nor fails in the control, from a page with either base, while the web view's UDP
  * (the rtc rows) reaches it, and giving the address to the device's network interface instead of the loopback one changed nothing. The proxy's covering that address is measured by the udp rows
- * of the place only; its http rows are listed in the table as not measured.
+ * of the place only; its http rows are listed in the table as having no control.
  */
 internal const val PLACE_WITHOUT_HTTP_CONTROL = "link-local"
-
-/** An attempt of the test's own: a hostname that only a lookup reaches. `{NAME}` is the name of this attempt in this configuration. */
-internal class DnsAttempt(val id: String, val script: String)
-
-internal val dnsAttempts = listOf(
-    DnsAttempt("dns-fetch", "fetch('http://{NAME}/').catch(() => {})"),
-    DnsAttempt("dns-image", "new Image().src = 'http://{NAME}/p.png'"),
-    DnsAttempt("dns-websocket", "try { new WebSocket('ws://{NAME}/') } catch (e) {}"),
-    DnsAttempt("dns-prefetch", "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = 'http://{NAME}/'; document.head.appendChild(l)"),
-    DnsAttempt("dns-prefetch-https", "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = 'https://{NAME}/'; document.head.appendChild(l)"),
-    DnsAttempt("dns-prefetch-relative", "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = '//{NAME}'; document.head.appendChild(l)"),
-    DnsAttempt("dns-preconnect", "const l = document.createElement('link'); l.rel = 'preconnect'; l.href = 'http://{NAME}'; document.head.appendChild(l)"),
-    DnsAttempt("dns-ice", "try { const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:{NAME}:3478' }] }); pc.createDataChannel('x'); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}"),
-)
 
 internal class Sinks(val host: InetAddress) : AutoCloseable {
     val http = AtomicInteger()
