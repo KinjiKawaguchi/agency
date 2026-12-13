@@ -29,6 +29,12 @@ class RequestPageTest {
         assertEquals(raw.getValue("parts").jsonArray.size, explanation.parts.size)
     }
 
+    @Test fun thePageHandsOverTheHtmlAndTheFallbackThatWereRead() {
+        val page = read(raw)!!.page!!
+        assertEquals(samplePage.getValue("html").jsonPrimitive.content, page.html)
+        assertEquals(samplePage.getValue("fallback").jsonPrimitive.content, page.fallback)
+    }
+
     @Test fun theLineBreaksAndTabsAPageMayHoldAreKeptAndTheFallbackMayHoldOnlyLineFeeds() {
         val html = "<!doctype html>\r\n<p>\tone</p>\n"
         assertEquals(RequestPage(html, "Two lines.\nThe second."), read(withPage(html, "Two lines.\nThe second."))!!.page)
