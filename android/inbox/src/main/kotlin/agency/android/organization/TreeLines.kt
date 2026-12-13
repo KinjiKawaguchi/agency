@@ -16,15 +16,18 @@ internal sealed interface TreeLine {
     data class More(override val org: OrganizationRef, val tree: UnitTree, val row: UnitRow.More) : TreeLine {
         override val key = "${org.id}:more:${row.parent}"
     }
+    /** The versions of the org's definition each node holds, under the org's tree; drawn only for an org the node shows it for. */
+    data class Convergence(override val org: OrganizationRef) : TreeLine { override val key = "${org.id}:convergence" }
 }
 
-internal fun treeLines(branches: List<OrganizationBranch>, folded: Set<TreePosition>, limits: Map<TreePosition, Int>): List<TreeLine> =
+internal fun treeLines(branches: List<OrganizationBranch>, folded: Set<TreePosition>, limits: Map<TreePosition, Int>, hasConvergence: Boolean = false): List<TreeLine> =
     branches.flatMap { branch ->
         val answer = (branch.state as? Reading.Complete)?.value
         if (answer == ChartRead.Denied) emptyList()
         else {
             val chart = (answer as? ChartRead.Ready)?.chart
-            listOf(TreeLine.Header(branch.org)) + if (chart == null || chart.units.isEmpty()) listOf(TreeLine.Notice(branch.org, branch.state))
+            val convergence = if (hasConvergence && chart != null) listOf(TreeLine.Convergence(branch.org)) else emptyList()
+            listOf(TreeLine.Header(branch.org)) + (if (chart == null || chart.units.isEmpty()) listOf(TreeLine.Notice(branch.org, branch.state))
             else {
                 val tree = UnitTree(chart.units)
                 val byId = chart.units.associateBy { it.id }
@@ -35,7 +38,7 @@ internal fun treeLines(branches: List<OrganizationBranch>, folded: Set<TreePosit
                         is UnitRow.More -> TreeLine.More(branch.org, tree, row)
                     }
                 }
-            }
+            }) + convergence
         }
     }
 

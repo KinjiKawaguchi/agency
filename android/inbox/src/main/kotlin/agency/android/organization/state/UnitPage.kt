@@ -39,7 +39,7 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
         Row(Modifier.fillMaxSize()) {
             if (wide || selection == null) OrganizationTreeScreen(read, onRetry,
                 { org, unit -> selection = TreePosition(org, unit) },
-                Modifier.then(if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()), scroll, marks)
+                Modifier.then(if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()), scroll, marks, page.convergence, reads)
             if (selection != null && chart != null) {
                 key(selection) {
                     val opened = member

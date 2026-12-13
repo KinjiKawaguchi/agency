@@ -22,7 +22,11 @@ data class DeviceRequest(
     }
 }
 
-@Serializable data class Device(val id: String, val publicKey: String, val label: String)
+/** `addedAt`: when the version that added the device was signed, as the node wrote it; left out when the node gives none or one in a form this client does not read. */
+@Serializable data class Device(
+    val id: String, val publicKey: String, val label: String,
+    @Serializable(with = OptionalTime::class) val addedAt: String? = null,
+)
 @Serializable data class OrgDevices(val org: String, val devices: List<Device>)
 @Serializable data class DeviceList(val orgs: List<OrgDevices>, val requests: List<DeviceRequest>)
 

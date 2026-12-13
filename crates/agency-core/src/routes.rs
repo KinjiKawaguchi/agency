@@ -21,6 +21,11 @@ pub fn about(org: &Id) -> String {
     format!("/fed/v1/orgs/{org}/about")
 }
 
+/// Which version of `org`'s definition the node holds, and its teams' state, for a member's signed read.
+pub fn convergence(org: &Id) -> String {
+    format!("/fed/v1/orgs/{org}/convergence")
+}
+
 /// The node's funding, for a member of `org` its owner lets read it.
 pub fn funding(org: &Id) -> String {
     format!("/fed/v1/orgs/{org}/funding")

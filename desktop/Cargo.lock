@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "agency-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "anyhow",
@@ -40,12 +40,14 @@ dependencies = [
  "desktop-components",
  "desktop-decide",
  "desktop-inbox",
+ "desktop-pairing",
  "desktop-talk",
  "desktop-words",
  "futures",
  "getrandom 0.4.3",
  "gpui",
  "gpui-component",
+ "libc",
  "log",
  "p256",
  "serde_json",
@@ -55,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "agency-proto"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -1544,7 +1546,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "getrandom 0.4.3",
@@ -1559,7 +1561,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-cng"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "base64 0.23.1",
@@ -1569,14 +1571,14 @@ dependencies = [
 
 [[package]]
 name = "desktop-components"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gpui",
 ]
 
 [[package]]
 name = "desktop-decide"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "base64 0.23.1",
@@ -1589,7 +1591,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-inbox"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "base64 0.23.1",
@@ -1603,8 +1605,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "desktop-keybook"
+version = "0.2.0"
+dependencies = [
+ "agency-proto",
+ "base64 0.23.1",
+ "desktop-decide",
+ "p256",
+ "serde",
+ "serde_json",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
 name = "desktop-pairing"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "base64 0.23.1",
@@ -1616,7 +1631,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-talk"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agency-proto",
  "desktop-client",
@@ -1628,7 +1643,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-words"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "digest"
@@ -3231,25 +3246,6 @@ name = "imgref"
 version = "1.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e44b0a4eaa4c82f441d50a963f2d5f05a787240aeee097597033e72accfd22f"
-
-[[package]]
-name = "inbox-model"
-version = "0.1.0"
-dependencies = [
- "regex",
-]
-
-[[package]]
-name = "inbox-prototype"
-version = "0.1.0"
-dependencies = [
- "desktop-components",
- "desktop-words",
- "gpui",
- "gpui-component",
- "inbox-model",
- "libc",
-]
 
 [[package]]
 name = "indexmap"

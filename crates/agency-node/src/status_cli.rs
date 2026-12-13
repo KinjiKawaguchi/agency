@@ -144,11 +144,16 @@ pub async fn status(node: &Node, data: &DataDir) {
         }
     }
     for team in &config.teams {
+        let doc = node.store().load_org(&team.org);
+        let definition = doc
+            .as_ref()
+            .ok()
+            .and_then(|doc| doc.as_ref().map(|doc| &doc.body));
         println!(
             "Team on this node: {}/{} (owner {}) runs {}; {}",
             team.org,
             team.team,
-            team.owner,
+            team.clone().as_defined(definition).owner,
             team.runtime.command.join(" "),
             match &releases {
                 Ok(releases) =>
@@ -156,17 +161,18 @@ pub async fn status(node: &Node, data: &DataDir) {
                 Err(error) => format!("runtime release not known: {}", error.message),
             }
         );
-        let doc = match node.store().load_org(&team.org) {
-            Ok(doc) => doc,
-            Err(error) => {
-                println!(
-                    "  {}",
-                    unjudged("whether the owner's messages to its agents are on", &error)
-                );
-                continue;
+        if let Err(error) = &doc {
+            for what in [
+                "whether the owner's messages to its agents are on",
+                "whether its owner and participants are the org's or this node's",
+            ] {
+                println!("  {}", unjudged(what, error));
             }
-        };
-        let definition = doc.as_ref().map(|doc| &doc.body);
+            continue;
+        }
+        if let Some(line) = team.parties_line(definition) {
+            println!("  {line}");
+        }
         if let Some(problem) = team.talk_problem(definition) {
             println!("  The owner's messages to its agents are off: {problem}");
         }

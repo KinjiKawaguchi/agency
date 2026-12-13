@@ -255,8 +255,8 @@ async fn nodes() -> (Running, Running, Arc<Mutex<MemoryRuntimeState>>) {
 /// Client API, a device request, and a push token.
 async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
     let key = AccountKey::from_seed([9; 32]);
-    let added = agency_core::devices::add_device(&alice.node, "Laptop", &key.public(), None).await.unwrap();
-    assert_eq!(added.len(), 1, "{added:?}");
+    // The comment is an answer in words, which the team takes only from a key the hardware keeps (agency#3526).
+    common::hardware_device_with(alice, "Laptop", &key.public()).await;
     decide_as(alice, &key, "r-1", common::answer("a"))
         .await
         .unwrap();

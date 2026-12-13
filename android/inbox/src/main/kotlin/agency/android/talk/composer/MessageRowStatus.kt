@@ -35,10 +35,13 @@ fun MessageRowStatus(entry: ConversationEntry, conversation: Conversation, words
 /** What the line under a message says: where it is, or why it did not arrive; nothing for one that was delivered. */
 internal fun statusLine(entry: ConversationEntry, conversation: Conversation, words: TalkWords, local: String? = null): String? {
     val label = "label" to shownLabel(conversation.label)
-    return when (local) {
+    // A row the node holds says what the node says: what is kept here for it is on its way only until the node's own copy is read.
+    val phase = local.takeUnless { it == "QUEUED" && entry.state != null }
+    return when (phase) {
         "UNEXPECTED" -> words.text("host.unexpected")
         "REFUSED" -> words.text("host.refused")
         "STOPPED" -> words.text("host.stopped")
+        "QUEUED" -> words.text("host.sending")
         null -> when (entry.state) {
             "refused" -> refusalLine(refusalOf(entry.reason), words)
             "expired" -> refusalLine(MessageRefusal.Kind.EXPIRED, words)

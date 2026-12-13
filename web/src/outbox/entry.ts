@@ -134,6 +134,12 @@ export const isExpiredDecision = (entry: OutboxEntry, nowMs: number): boolean =>
 /** The entry stopped for its age: failed, with nothing to wait for and no reason, since no node refused it. */
 export const expired = ({ reason: _reason, ...rest }: OutboxEntry): OutboxEntry => ({ ...withoutNext(rest as OutboxEntry), phase: 'failed', isExpired: true })
 
+/**
+ * A message the node has taken, as its conversation shows it until the node's own copy is read: still on its way as far as the page can tell, with nothing left of
+ * the tries that came before.
+ */
+export const takenMessage = ({ nextAt: _nextAt, status: _status, code: _code, reason: _reason, isUnreachable: _isUnreachable, ...rest }: KeptMessage): KeptMessage => ({ ...rest, phase: 'sending' })
+
 /** "Send again": the same envelope, at once, whatever the wait was. */
 export const sendAgain = (entry: OutboxEntry): OutboxEntry => ({ ...withoutNext(entry), phase: 'sending' })
 

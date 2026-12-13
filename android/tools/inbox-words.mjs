@@ -56,6 +56,8 @@ for (const match of appWords.matchAll(/<(string|item)\b[^>]*>([\s\S]*?)<\/\1>/g)
 
 // The codes of the protocol's list (docs/protocol.md, "Reason codes"), in its order, and `unknown` for a code a newer node writes.
 const reasonCodes = ['couldNotReach', 'refused', 'notServed', 'badAnswer', 'notAsked', 'unknown']
+// The held-change sentences the web words in Japanese beyond addMember, addDevice, removeDevice and renameDevice, by the key they have in `rootChanges.held`.
+const heldKinds = ['claimSeat', 'setAim', 'changeAim', 'clearAim', 'setTarget', 'changeTarget', 'clearTarget', 'setUnitBudget', 'changeUnitBudget', 'clearUnitBudget', 'talkWithBrowsers', 'talkWithHardwareOnly', 'unitChange']
 const lookup = (root, path) => path.split('.').reduce((object, key) => object[key], root)
 for (const locale of ['en', 'ja']) {
   const { inbox: webInbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
@@ -69,10 +71,17 @@ for (const locale of ['en', 'ja']) {
     assert(template, `${locale}: review the ${key} wording function`)
     return [`root.${key}`, template.replace(/\$\{(label|member|device)\}/g, '{$1}')]
   })
+  // The kinds beyond those four (agency#3829): Japanese only, since English shows the node's own English for them. Each is a one-line template of the web's `rootChanges.held`.
+  const heldWords = locale === 'ja' ? heldKinds.map(key => {
+    const template = rootChanges.match(new RegExp(`\\n    ${key}: [^\\n]+=> \x60([^\x60]+)\x60,`))?.[1]
+    assert(template, `${locale}: review the held ${key} wording function`)
+    return [`root.${key}`, template.replace(/\$\{(\w+)\}/g, '{$1}')]
+  }) : []
   const refusedNoReason = desk.match(/\brefused: [^\n]+=> `([^`]+): \$\{reason\}`/)?.[1]
   assert(refusedNoReason, `${locale}: review the paper.refused wording function`)
   const entries = [
     ...rootWords,
+    ...heldWords,
     ['time.unknown', time.unknown],
     ['explanation.mockBy', inbox.explanation.mock('{author}')],
     ['decided.refusedNoReason', refusedNoReason + (locale === 'ja' ? '。' : '.')],

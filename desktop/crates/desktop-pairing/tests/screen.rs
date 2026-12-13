@@ -103,7 +103,10 @@ impl DeviceNode for Node {
             orgs: vec![ListedOrg {
                 org: Id::parse("acme").unwrap(),
                 keys,
+                labels: Vec::new(),
             }],
+            node_command: None,
+            requests: Some(Vec::new()),
         })
     }
 }
@@ -251,4 +254,24 @@ fn only_a_screen_not_added_asks_and_only_one_waiting_reads() {
     assert_eq!(added.read(&mut node), added);
     assert_eq!(added.ask(&mut node, &key, "Another"), added);
     assert_eq!(node.asked.len(), 1);
+}
+
+#[test]
+fn a_waiting_screen_says_where_to_approve_and_the_others_say_nothing() {
+    let mut node = Node::new();
+    let key = key(1);
+    assert_eq!(Screen::start(NAME).approval(), None);
+    let waiting = Screen::start(NAME).ask(&mut node, &key, "Desk app");
+    let approval = waiting
+        .approval()
+        .expect("the list was read with the request");
+    assert_eq!(approval.orgs.len(), 1);
+    assert_eq!(approval.orgs[0].org, Id::parse("acme").unwrap());
+    node.listed = Ok(vec![public_of(1)]);
+    let added = waiting.read(&mut node);
+    assert_eq!(
+        added.approval(),
+        None,
+        "an added app has nothing to approve"
+    );
 }

@@ -13,6 +13,16 @@ pub type PostMessage = Arc<dyn Fn(&[u8]) -> Result<MessageAnswer, Error> + Send 
 pub enum TalkSigning {
     /// No key provider that is qualified to sign is here, so the app shows no send button that cannot work and says why.
     Unavailable,
+    /// A key the app may sign with, and the app is not yet a device of the account: the box says so and offers the page
+    /// where it asks to be added (#2138).
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "made once the app has a key it may sign with (#2138)"
+        )
+    )]
+    NotAdded,
     /// The device whose key signs, and the key that asks the person for each signature (#2138; until it is wired only
     /// tests have one).
     #[cfg_attr(

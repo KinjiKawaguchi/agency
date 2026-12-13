@@ -19,30 +19,22 @@ internal fun scopeTasks(chart: OrganizationChart, unit: String, answer: OrgTasks
     val ids = agency.android.organization.teamsUnder(chart, unit).map { it.id }
     val teams = ids.mapNotNull { id -> answer.teams.find { it.team == id } }
     val missing = ids.filter { id -> teams.none { it.team == id } }.map { MissingTasks(it, it in answer.unavailable) }
-    val nodeOf: NodeOf = { team -> chart.units.find { it.id == team }?.team?.node }
-    val board = boardOf(teams, nodeOf)
+    val board = boardOf(teams)
     return ScopedTasks(ids.isNotEmpty(), ids, board.tasks, board.projects, missing)
 }
-
-/** The node a team of the unit runs on (`ChartTeam.node`), or none when the chart does not say. */
-internal typealias NodeOf = (team: String) -> String?
-
-/**
- * What makes two references one board item. A reference is the runtime's own string (`app#12`, a repository without its owner), so the same string from teams
- * on two nodes can name two items; teams on one node read that node's boards, where a string names one item. So two references are one item when the strings
- * are equal and their teams run on the same node, and a team whose node is not known shares its items with no other team.
- */
-private fun itemOf(team: String, ref: String, nodeOf: NodeOf): String =
-    nodeOf(team)?.let { "node\u0000$it\u0000$ref" } ?: "team\u0000$team\u0000$ref"
 
 private fun refsOf(team: TeamTasks): List<String> =
     team.projects.flatMap { listOf(it.item.ref) + it.children.map { child -> child.ref } } + team.withoutProject.map { it.ref }
 
-/** The key of each team's reference: that of the first team, in the given order, that lists the same item, so that every team's copy of an item has one key. */
-private fun keysOf(teams: List<TeamTasks>, nodeOf: NodeOf): (String, String) -> TaskKey {
+/**
+ * The key of each team's reference: that of the first team, in the given order, that lists the same item, so that every team's copy of an item has one key.
+ * Two references are one item when the strings are equal, whichever team and whichever node answered (docs/protocol.md, "Item references"): the org's runtimes
+ * write one string for one item, so teams that read one board from two nodes list its items once.
+ */
+private fun keysOf(teams: List<TeamTasks>): (String, String) -> TaskKey {
     val first = HashMap<String, TaskKey>()
-    teams.forEach { team -> refsOf(team).forEach { ref -> first.putIfAbsent(itemOf(team.team, ref, nodeOf), TaskKey(team.team, ref)) } }
-    return { team, ref -> first[itemOf(team, ref, nodeOf)] ?: TaskKey(team, ref) }
+    teams.forEach { team -> refsOf(team).forEach { ref -> first.putIfAbsent(ref, TaskKey(team.team, ref)) } }
+    return { team, ref -> first[ref] ?: TaskKey(team, ref) }
 }
 
 private fun List<String>.with(team: String) = if (team in this) this else this + team
@@ -53,8 +45,8 @@ internal data class Board(val tasks: List<ListedTask>, val projects: List<Listed
  * The tasks of the teams (the children of each project, then the tasks in no project) and the projects, each once and in the order the nodes first gave it:
  * an item that several teams list is one row that names them all and is drawn as the first team's answer.
  */
-internal fun boardOf(teams: List<TeamTasks>, nodeOf: NodeOf): Board {
-    val keyFor = keysOf(teams, nodeOf)
+internal fun boardOf(teams: List<TeamTasks>): Board {
+    val keyFor = keysOf(teams)
     val tasks = LinkedHashMap<TaskKey, ListedTask>()
     val projects = LinkedHashMap<TaskKey, ListedProject>()
     fun addTask(team: String, item: TaskItem, project: TaskKey?, projectTitle: String?) {
@@ -88,7 +80,16 @@ internal fun taskGroups(tasks: List<ListedTask>): Map<String, List<ListedTask>> 
     tasks.filter { it.item.status == state }.sortedByDescending { priorityLevel(it.item.priority) }
         .takeIf { it.isNotEmpty() }?.let { state to it }
 }.toMap()
-internal fun filterProjects(projects: List<ListedProject>, filter: TaskFilters): List<ListedProject> = projects.filter {
+/**
+ * Whether a project is in the projects list. A project whose tasks are all done (n of n, with at least one task) is not: it is finished, and the list is for the ones that are not. This is the one rule of
+ * what the list leaves out: the list, its count, the names it offers and the bars all come from [listedProjects], so that no list of projects has a finished one by anyone's care.
+ */
+internal fun isListedProject(project: TaskProject): Boolean = project.children.isEmpty() || project.children.any { it.status != "done" }
+
+/** The projects of the board that the projects list shows. */
+internal fun listedProjects(projects: List<ListedProject>): List<ListedProject> = projects.filter { isListedProject(it.project) }
+
+internal fun filterProjects(projects: List<ListedProject>, filter: TaskFilters): List<ListedProject> = listedProjects(projects).filter {
     matches(it.project.item, filter) && !filter.noProject && (filter.project == null || filter.project == TaskKey(it.team, it.project.item.ref))
 }.sortedWith(compareBy<ListedProject> { taskStates.indexOf(it.project.item.status) }
     .thenByDescending { priorityLevel(it.project.item.priority) })

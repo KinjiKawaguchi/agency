@@ -98,7 +98,7 @@ struct UnitTreeGuardTests {
         ("UnitTasksTab.swift", "if shown == .tasks && layout == .board && !(tasks.isEmpty && offered.isNarrowing) {", "the board is the tasks' layout only; a narrowing that matches nothing says so in its place"),
         ("UnitTasksTab.swift", "UnitTaskBoard(tasks: tasks, showDone: showDone, teamName: teamName)", "the board draws the narrowed tasks, and names a team only where tasks come from more than one"),
         ("UnitTasksTab.swift", "UnitTaskDetail.resolve(key: task.key, in: items.tasks, lastRead: task, isWhole: isWhole && answered)", "a task that the whole answer for its team no longer has closes the detail; while the team's read failed, it stays as it was last read"),
-        ("UnitTasksTab.swift", "let made = UnitTaskItems.items(of: scoped.teams, nodes: UnitTaskItems.nodes(of: chart))", "teams of one node that read one board list an item once: a project and a task are one row, and the chart says which node a team runs on"),
+        ("UnitTasksTab.swift", "let made = UnitTaskItems.items(of: scoped.teams, copies: .merged)", "teams that read one board list an item once, whichever node each runs on: a project and a task are one row"),
         ("UnitTasksTab.swift", "UnitTaskItems.taskKey(in: made.tasks, key: $0.key)", "an address names a task by any team that lists it, and the row the tab marks is the one it draws"),
         ("UnitTasksTab.swift", "teamName: JaFormat.list(task.teams.map(label(of:)))", "the detail names every team that lists the task"),
         ("UnitTasksTab.swift", "scoped.unavailable.first { task.teams.contains($0.team) }", "a task none of whose teams answered says so above its properties"),
@@ -186,7 +186,7 @@ struct UnitTreeGuardTests {
         ("UnitParticipantsView.swift", "if waitingOnYou > 0 { Button(Ja.UnitParticipants.waitingOnYou(waitingOnYou)) { onOpenTeamDesk(TeamScope(org: place.org, team: place.team)) }", "the ones who wait for the viewer open the requests of their team"),
         ("UnitTreeRows.swift", "if let state = member.state { MarkedIcon(name: name, state: state.mark)", "a dot is drawn only for a state the teams gave"),
         ("UnitTreeRows.swift", "} else if isReadingStates {", "a state that is not there yet is a placeholder only while the teams are read"),
-        ("UnitTreeRows.swift", "if let agent = member.talk { IconButton(name: .chat)", "the talk bubble is only for an agent the node lists a conversation for"),
+        ("UnitTreeRows.swift", "if let agent = member.talk { TalkToButton(agentLabel: member.member.label) { onTalk(agent) } }", "the talk bubble is only for an agent the node lists a conversation for, and it opens that agent's conversation"),
         ("UnitTreeRows.swift", "if depth >= UnitLayout.saysLevelFrom {", "a deep row says its level, since the steps no longer do"),
         ("UnitTreeRows.swift", "case .unknown: Color.clear.frame(width: 20, height: 20)", "a member of a kind this app does not know is not taken for a person"),
     ]

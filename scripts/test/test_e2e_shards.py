@@ -96,11 +96,20 @@ class TheCommand(unittest.TestCase):
 
 class TheTable(unittest.TestCase):
     def test_the_times_of_a_report_are_summed_by_file_with_the_retries(self) -> None:
-        report = {'suites': [{'suites': [{'specs': [
-            {'file': 'a.spec.ts', 'tests': [{'results': [{'duration': 1500}, {'duration': 2000}]}, {'results': [{'duration': 4000}]}]},
-            {'file': 'b.spec.ts', 'tests': [{'results': [{'duration': 400}]}]},
-        ]}], 'specs': [{'file': 'c.spec.ts', 'tests': [{'results': [{'duration': 1000}]}]}]}]}
-        self.assertEqual(SHARDS.measure(report), {'a.spec.ts': 8, 'b.spec.ts': 0.4, 'c.spec.ts': 1.0})
+        report = {'suites': [
+            {'file': 'a.spec.ts', 'suites': [{'specs': [
+                {'file': 'a.spec.ts', 'tests': [{'results': [{'duration': 1500}, {'duration': 2000}]}, {'results': [{'duration': 4000}]}]},
+            ]}], 'specs': [{'file': 'a.spec.ts', 'tests': [{'results': [{'duration': 500}]}]}]},
+            {'file': 'b.spec.ts', 'specs': [{'file': 'b.spec.ts', 'tests': [{'results': [{'duration': 400}]}]}]},
+        ]}
+        self.assertEqual(SHARDS.measure(report), {'a.spec.ts': 8, 'b.spec.ts': 0.4})
+
+    def test_a_test_a_helper_made_counts_for_the_spec_file_that_called_the_helper(self) -> None:
+        report = {'suites': [{'file': 'page-loads.spec.ts', 'suites': [{'specs': [
+            {'file': 'pageRun.ts', 'tests': [{'results': [{'duration': 2000}]}, {'results': [{'duration': 500}]}]},
+        ]}], 'specs': [{'file': 'page-loads.spec.ts', 'tests': [{'results': [{'duration': 1000}]}]}]}]}
+        # 3.5 s rounds to 4 whole seconds; a millisecond read as anything but a thousandth of a second would round it to 3.
+        self.assertEqual(SHARDS.measure(report), {'page-loads.spec.ts': 4})
 
     def test_the_table_names_only_files_that_exist_with_a_time(self) -> None:
         for name, seconds in TIMINGS.items():

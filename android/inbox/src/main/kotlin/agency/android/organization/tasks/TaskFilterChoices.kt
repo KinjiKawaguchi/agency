@@ -25,7 +25,7 @@ internal fun TaskFilterChoices(data: ScopedTasks, projects: Boolean, filter: Tas
         if (open) {
             ChoiceRow(words.text("tasks.filters.priority"), listOf("highest", "high", "medium", "low", "deferred", "none"), filter.priority,
                 { words.text("tasks.priorities.$it") }, { change(filter.copy(priority = if (filter.priority == it) "all" else it)) })
-            val names = if (projects) data.projects.mapNotNull { it.project.item.assignee } else data.tasks.mapNotNull { it.item.assignee }
+            val names = if (projects) listedProjects(data.projects).mapNotNull { it.project.item.assignee } else data.tasks.mapNotNull { it.item.assignee }
             ChoiceRow(words.text("tasks.filters.assignee"), listOf("none") + names.distinct(), filter.assignee,
                 { if (it == "none") words.text("tasks.filters.unassigned") else shownLabel(it) },
                 { change(filter.copy(assignee = if (filter.assignee == it) "all" else it)) })

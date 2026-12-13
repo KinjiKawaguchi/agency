@@ -182,7 +182,7 @@ fn with_words(running: &Running, key: &AccountKey) -> Signed<Envelope> {
 #[tokio::test]
 async fn what_was_said_is_not_kept_unless_the_owner_asks() {
     let (alice, _) = alice().await;
-    let key = device(&alice).await;
+    let key = common::hardware_device(&alice).await;
     assert_eq!(
         accept(&alice, with_words(&alice, &key)).await.unwrap(),
         Accepted::Applied
@@ -203,7 +203,7 @@ async fn what_was_said_is_kept_when_the_owner_asks() {
         .node
         .update_config(|config| config.audit.keep_text = true)
         .unwrap();
-    let key = device(&alice).await;
+    let key = common::hardware_device(&alice).await;
     assert_eq!(
         accept(&alice, with_words(&alice, &key)).await.unwrap(),
         Accepted::Applied
@@ -439,7 +439,7 @@ async fn a_day_past_keep_days_is_not_served_even_when_nothing_was_written_since(
             config.audit.keep_text = true;
         })
         .unwrap();
-    let key = device(&alice).await;
+    let key = common::hardware_device(&alice).await;
     accept(&alice, with_words(&alice, &key)).await.unwrap();
     assert_eq!(served(&alice), ["r-1"]);
 
@@ -494,7 +494,7 @@ async fn a_node_that_starts_drops_the_old_days_of_a_team_that_gets_no_new_decisi
             config.audit.keep_text = true;
         })
         .unwrap();
-    let key = device(&alice).await;
+    let key = common::hardware_device(&alice).await;
     accept(&alice, with_words(&alice, &key)).await.unwrap();
     alice.clock.advance(Duration::days(3));
     assert_eq!(day_files(&alice).len(), 1);
@@ -544,7 +544,7 @@ async fn turning_keep_text_off_leaves_the_text_already_written_until_its_day_is_
         .node
         .update_config(|config| config.audit.keep_text = true)
         .unwrap();
-    let key = device(&alice).await;
+    let key = common::hardware_device(&alice).await;
     accept(&alice, with_words(&alice, &key)).await.unwrap();
     alice
         .node

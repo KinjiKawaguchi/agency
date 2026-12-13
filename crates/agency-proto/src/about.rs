@@ -2,6 +2,7 @@
 //! something new (docs/compatibility.md, "Discovery"). Readers ignore what they do not know: an answer is
 //! read without `deny_unknown_fields`, and a capability is a plain string, so a newer node may list a name
 //! this one has never heard of.
+use crate::agent_unit_keys::AgentDelegation;
 use crate::org::OrgDefinition;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -236,12 +237,14 @@ capabilities! {
     AgentMessages "agentMessages" Feature r#"Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations` and one conversation), and the push kind `reply` (see "Messages to agents" and "Push notifications" in protocol.md). A client offers "Talk to" and registers `reply` only toward a node that lists it; an older node refuses `reply` in `events` (400)."#;
     AgentTools "agentTools" Feature r#"An agent's tools on the node's own machine, which `agency mcp` calls over loopback: `POST /api/orgs/<org>/teams/<team>/agents/<name>/ask`, `reply` and `talk-reply`, and `GET .../requests` and `.../directory` (see "Agents' tools" in protocol.md). `agency mcp` refuses to start toward a node that does not list it."#;
     AgentUnitKeys "agentUnitKeys" SignedField r#"An agent-held delegation: `root.agentDelegations` (a unit, the agent that holds its key, the key, the ids in its reach, `until`, the budget ceiling and the limits), `addedBy` on the units, agents and external parties the key adds, `retiredAgents`, and the `note` of the version it signs; the agent-key route `org-version`, the held `unitChange` and the `unit` notice (see "An agent-held delegation" in protocol.md). The root's node sets a delegation only when every node of the org lists it."#;
+    AgentUnitLimitsOptional "agentUnitLimitsOptional" SignedField r#"An agent-held delegation whose limits on counts (`perHour`, `perDay`, `removalsPerVersion`, `removalsPerHour`) are each optional and unbounded: one left out is no limit (agency#4216; see "An agent-held delegation" in protocol.md). A node without it refuses a delegation that leaves one out or sets one past 30, 200, 50 or 100, so the root's node writes such a delegation only when every node of the org lists it."#;
     AgentUnitTeamNodes "agentUnitTeamNodes" SignedField r#"The rule that a version of an agent's unit key which places a team on a node that runs no team of the org (the version it follows decides) is the root's to sign: the node refuses it as a version of that key, however it was marked (agency#3525; see "An agent-held delegation" in protocol.md). It is used by every org with a delegation, so the root's node sets a delegation only when every node of the org lists it: a node without it would take such a version as marked."#;
     AimChanges "aimChanges" Feature r#"The owner's app sets or takes out the aim of a project (`teams[].plan.aims`): `POST /api/orgs/<org>/teams/<team>/aims` and `POST …/aims/clear`, which the root's node holds for `agency root-sign` like a device change (see "An aim, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `orgAims`, which says that every node of the org reads aims in a version."#;
     AndroidAppLinks "androidAppLinks" Feature r#"The Android app's sign-in: `GET /.well-known/assetlinks.json` from `access.androidApp`, and the handoff's `via=link` for it (see "App sign-in" in protocol.md). It says the release knows them, not that the owner set `access.androidApp`: until then the file answers 404 and the link opens in the browser."#;
     AppliedDecisions "appliedDecisions" Feature r#"The lasting record of the decisions a team's node applied, for the node's owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints (see "The decision record" in protocol.md)."#;
     Budget "budget" Feature r#"A team's weekly budget status: `GET /api/orgs/<org>/teams/<team>/budget`."#;
     ClaimLinks "claimLinks" Feature r#"A person with no node of their own redeems a seat's claim link: `GET` and `POST /api/claim` (see "Claim link" in protocol.md)."#;
+    Convergence "convergence" Feature r#"Which version of each org's definition the node holds, when it took it, and each of its teams' state: `GET /fed/v1/orgs/<org>/convergence` for the org's members, and the home node's view of every node of the org for its owner, `GET /api/orgs/<org>/convergence` (see "Convergence" in protocol.md). A home node asks only the nodes that list it."#;
     ConversationSearch "conversationSearch" Feature r#"`POST /api/conversations/search` with `{ "q": <text> }` (1 to 100 characters): the list of `GET /api/conversations` with only the agents whose name, team or kept entries hold the text, each with `hit`, the newest entry that does (see "The list of conversations" in protocol.md). The text is in the body and the node never logs it. A client shows a search of messages only toward a node that lists this, and never searches the entries itself."#;
     ConversationUnread "conversationUnread" Feature r#"`unread` on each agent of `GET /api/conversations` (the agent's replies the account has not read), and the read mark that moves it: `POST /api/orgs/<org>/teams/<team>/conversations/<target>/read` with `{ "through": <entry id> }` (see "The list of conversations" in protocol.md). The mark is the account's, so a reply read on one device is read on the others. A client shows a count only toward a node that lists it, and never counts replies itself."#;
     CreateTicket "createTicket" Feature r#"A decision that creates a ticket on a team's board: the envelope kind `createTicket`, applied by the team's node for the team's owner through the runtime's `createTicket` op, which makes one ticket for each envelope id (see "Creating a ticket" in protocol.md). A client signs one only toward a node that lists it and only where a ticket has `createWith`: the home node, and for a team on another node that node, which the home node answers for the client (it gives that team's tickets without `createWith` and names the team in `createUnavailable` of the tickets answer, while the team's node was read lately without the capability). A node does not keep one for a team on a node that lacks it."#;
@@ -267,6 +270,7 @@ capabilities! {
     Outcomes "outcomes" Feature r#"The owner's numbers and the readings of them."#;
     Plugins "plugins" Feature r#"The owner's plugins: the list of what `config.json` makes available, the switches, the attachments to units, the panels of a unit and the marks of an org (`GET /api/plugins`, `POST /api/plugins/<plugin>/on|off`, `PUT`/`DELETE /api/orgs/<org>/units/<unit>/plugins/<plugin>`, `GET /api/orgs/<org>/units/<unit>/plugins`, `GET /api/orgs/<org>/plugins`; see "Plugins" in protocol.md). A client offers the plugin row and the panels only toward a node that lists it: from one that does not there is no row, which is not the empty list. The org tree marks a unit by an attachment's `marked` alone, never by its `broken` count: an attachment without `marked` (no node that lists `plugins` answers one, but a reader keeps to this) marks nothing, since a mark is the owner's choice."#;
     Prioritize "prioritize" Feature r#"A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op (see "Setting a ticket's priority" in protocol.md). A client signs one only toward a node that lists it: its home node, and for a team on another node that node, which the home node answers for the client (it gives that team's tickets without `prioritizeWith` and names the team in `prioritizeUnavailable` of the tickets answer, while the team's node was read lately without the capability). A node does not keep one for a team on a node that lacks it."#;
+    ProjectDoneWindows "projectDoneWindows" Feature r#"Each project of `GET /api/orgs/<org>/progress/projects` says how many of its done tasks became done in each window: `doneCounts` (see "Progress by project" in protocol.md)."#;
     ProjectProgress "projectProgress" Feature r#"How far each project moved in the last 24 hours, in five windows, for the node's owner: `GET /api/orgs/<org>/progress/projects` (see "Progress by project" in protocol.md)."#;
     PushDevice "pushDevice" Feature r#"`device` in a push registration (an APNs token or a Web Push subscription), and a registration dropped with the device it names."#;
     ReadAudience "readAudience" Feature r#"A signed read that names the node it is made for: the `x-agency-audience` header and the `agency/v2/read` signed text (see "Signed reads" in protocol.md)."#;
@@ -278,6 +282,7 @@ capabilities! {
     TalkCustodyChanges "talkCustodyChanges" Feature r#"The owner's app says which devices may write to a team's agents (`units[].team.talk`): `POST /api/orgs/<org>/teams/<team>/talk-custody`, which the root's node holds for `agency root-sign` as it does a target, and always when it lets browsers write (see "Who may write, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; the signing also needs `teamTalkCustody` of every node of the org."#;
     TargetChanges "targetChanges" Feature r#"The owner's app sets, changes or takes out a unit's target (`units[].targets`): `POST /api/orgs/<org>/units/<unit>/targets` and `POST …/targets/clear`, which the root's node holds for `agency root-sign` as it does an aim (see "A target, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `unitTargets`, which says that every node of the org reads targets in a version."#;
     TeamNodeNotices "teamNodeNotices" Feature r#"The push kind `teamNode`: a team's node that has not answered the owner's node for 24 hours, and the same node answering again (see "Push notifications" in protocol.md). A client registers `teamNode` in `events` only toward a node that lists it; an older node refuses it in `events` (400)."#;
+    TeamParticipants "teamParticipants" SignedField r#"`units[].team.owner` and `units[].team.participants`: the member a team's unaddressed requests go to, and the participant name of each agent and party of the org in the team, set by the root key alone and read by the team's node in place of its own `teams[].owner` and `teams[].people` (see "A team's owner and participants" in protocol.md). The root's node sets them only when every node of the org lists it."#;
     TeamTalkCustody "teamTalkCustody" SignedField r#"`units[].team.talk.custody`: which devices may write to a team's agents, `["hardware"]` or `["hardware", "browser"]`, set by the root key alone and read by the team's node and its harness (see "Who may write to a team's agents" in protocol.md). The root's node sets it only when every node of the org lists it."#;
     Tickets "tickets" Feature r#"A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it."#;
     UnitBudgetChanges "unitBudgetChanges" Feature r#"The owner's app sets, changes or takes away a unit's weekly budget (`units[].weeklyBudgetUsd`): `POST /api/orgs/<org>/units/<unit>/budget` and `POST …/budget/clear`, which the root's node holds for `agency root-sign` as it does a target (see "A unit's budget, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; the signing also needs `unitBudgets` of every node of the org."#;
@@ -330,6 +335,13 @@ impl Capability {
         {
             used.insert(Capability::TeamTalkCustody);
         }
+        if definition
+            .units
+            .iter()
+            .any(|unit| unit.team.as_ref().is_some_and(|team| team.owner.is_some()))
+        {
+            used.insert(Capability::TeamParticipants);
+        }
         let root = &definition.root;
         let has_added = definition.units.iter().any(|one| one.added_by().is_some())
             || definition
@@ -346,6 +358,13 @@ impl Capability {
         }
         if !root.agent_delegations.is_empty() {
             used.insert(Capability::AgentUnitTeamNodes);
+        }
+        if !root
+            .agent_delegations
+            .iter()
+            .all(AgentDelegation::has_bounded_limits)
+        {
+            used.insert(Capability::AgentUnitLimitsOptional);
         }
         if root.sequencer.is_some() || !root.delegations.is_empty() {
             used.insert(Capability::UnitKeys);
@@ -504,6 +523,8 @@ mod tests {
         ("units[].head", Capability::UnitShape),
         ("units[].team", Capability::UnitShape),
         ("units[].team.node", Capability::UnitShape),
+        ("units[].team.owner", Capability::TeamParticipants),
+        ("units[].team.participants", Capability::TeamParticipants),
         ("units[].team.talk", Capability::TeamTalkCustody),
         ("units[].team.talk.custody", Capability::TeamTalkCustody),
         ("units[].weeklyBudgetUsd", Capability::UnitBudgets),
@@ -569,8 +590,12 @@ mod tests {
         }
     }
 
+    /// The objects of the definition whose keys are names someone chose, not fields: a path ends at them.
+    const KEYED_BY_NAME: [&str; 1] = ["units[].team.participants"];
+
     fn paths(value: &Value, prefix: &str, found: &mut BTreeSet<String>) {
         match value {
+            Value::Object(_) if KEYED_BY_NAME.contains(&prefix) => {}
             Value::Object(fields) => {
                 for (name, inner) in fields {
                     let path = if prefix.is_empty() {
@@ -815,6 +840,11 @@ mod tests {
             "a team that says who may write to its agents needs every node to read it"
         );
         assert!(!used("orgInUnits").contains(&Capability::TeamTalkCustody));
+        assert!(
+            used("orgWithTeamParticipants").contains(&Capability::TeamParticipants),
+            "a team that names its owner and participants needs every node to read them"
+        );
+        assert!(!used("orgInUnits").contains(&Capability::TeamParticipants));
         assert_eq!(
             used("orgWithOutcomes"),
             BTreeSet::from([
@@ -860,6 +890,36 @@ mod tests {
             "a delegation: a node without the rule on the placing of teams takes a version that breaks it as marked"
         );
         assert!(!needs_placing(&in_units()), "an org with no delegation");
+        let needs_open_limits = |definition: &OrgDefinition| {
+            Capability::used_by(definition).contains(&Capability::AgentUnitLimitsOptional)
+        };
+        let with_limits = |limits: (Option<u32>, Option<u32>, Option<u32>, Option<u32>)| {
+            let mut one = in_units();
+            one.root.agent_delegations = vec![delegated.root.agent_delegations[0]
+                .clone()
+                .with_optional_limits(limits.0, limits.1, limits.2, limits.3)];
+            one
+        };
+        assert!(
+            !needs_open_limits(&with_limits((Some(30), Some(200), Some(50), Some(100)))),
+            "every limit set, within what any node takes"
+        );
+        for limits in [
+            (None, Some(200), Some(50), Some(100)),
+            (Some(30), None, Some(50), Some(100)),
+            (Some(30), Some(200), None, Some(100)),
+            (Some(30), Some(200), Some(50), None),
+            (Some(31), Some(200), Some(50), Some(100)),
+            (Some(30), Some(201), Some(50), Some(100)),
+            (Some(30), Some(200), Some(51), Some(100)),
+            (Some(30), Some(200), Some(50), Some(101)),
+        ] {
+            assert!(
+                needs_open_limits(&with_limits(limits)),
+                "a limit left out or past a bound: {limits:?}"
+            );
+        }
+        assert!(!needs_open_limits(&in_units()), "an org with no delegation");
         assert!(
             !needs_placing(&in_units().with_retired_agents(vec![id("old")])),
             "a retired agent id alone leaves no version for the rule to judge"

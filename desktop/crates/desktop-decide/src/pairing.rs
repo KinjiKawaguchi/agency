@@ -33,17 +33,58 @@ pub struct AskedFor {
     pub device_id: Id,
 }
 
-/// The keys of the devices one org lists for the account.
+/// The devices one org lists for the account: their keys, which are what "added" is decided on, and the labels of the
+/// devices, which only tell the person where to approve.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListedOrg {
     pub org: Id,
     pub keys: Vec<PublicKey>,
+    pub labels: Vec<String>,
 }
 
-/// The account's devices as the node lists them, by org: only the keys, which are what "added" is decided on.
+/// The account's devices as the node lists them, by org, and the command the node gave its owner to approve on its machine.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Listing {
     pub orgs: Vec<ListedOrg>,
+    pub node_command: Option<String>,
+    /// The public keys of the requests to add a device that the node holds open for the account. None when the node's answer
+    /// does not say, which is not "none is open".
+    pub requests: Option<Vec<PublicKey>>,
+}
+
+/// An org where the request has still to be approved, and the labels of the devices of the account that can approve it
+/// there: none, and it is approved on the node's machine.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ApprovalOrg {
+    pub org: Id,
+    pub devices: Vec<String>,
+}
+
+/// Where a person approves the request, as the node's list says it: the orgs that do not list the key yet, and the command
+/// the node gave for approving on its machine, when it gave one. It tells the person what to do and decides nothing: "added"
+/// is decided on the keys alone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Approval {
+    pub orgs: Vec<ApprovalOrg>,
+    pub command: Option<String>,
+}
+
+impl Approval {
+    /// The orgs of `listing` that do not list `public`, with the labels of the devices each lists, and the node's command.
+    fn of(listing: &Listing, public: &PublicKey) -> Self {
+        Self {
+            orgs: listing
+                .orgs
+                .iter()
+                .filter(|org| !org.keys.contains(public))
+                .map(|org| ApprovalOrg {
+                    org: org.org.clone(),
+                    devices: org.labels.clone(),
+                })
+                .collect(),
+            command: listing.node_command.clone(),
+        }
+    }
 }
 
 /// The app's home node as one signed-in account sees it, and no other: the two routes of the Client API that pairing
@@ -83,6 +124,8 @@ pub struct Pairing {
     scope: KeyScope,
     public: PublicKey,
     stage: PairingStage,
+    /// Where the request is approved, as the last read of the node's list said; none until a list has been read.
+    approval: Option<Approval>,
 }
 
 /// The request the app makes for `key`: its label, the public key read from the key itself and the custody only a
@@ -121,10 +164,17 @@ impl Pairing {
         if answer.public_key != *key.public() || answer.device_id != key.public().device_id() {
             return Err(NotPaired::AnswerForAnotherKey);
         }
+        // The list is read at once for where to approve; a list that cannot be read leaves that unsaid, and "added" is
+        // decided on a later read.
+        let approval = node
+            .devices()
+            .ok()
+            .map(|listing| Approval::of(&listing, key.public()));
         Ok(Self {
             scope: key.scope().clone(),
             public: key.public().clone(),
             stage: PairingStage::Waiting,
+            approval,
         })
     }
 
@@ -136,6 +186,11 @@ impl Pairing {
     /// The device id the key has as a device, which the node derives from it too.
     pub fn device_id(&self) -> Id {
         self.public.device_id()
+    }
+
+    /// Where the request is approved, once a list has been read.
+    pub fn approval(&self) -> Option<&Approval> {
+        self.approval.as_ref()
     }
 
     pub fn stage(&self) -> PairingStage {
@@ -160,6 +215,7 @@ impl Pairing {
         };
         Ok(Self {
             stage,
+            approval: Some(Approval::of(&list, &self.public)),
             ..self.clone()
         })
     }

@@ -15,16 +15,39 @@ private const val HOUR_SECONDS = 3600L
 internal data class ProgressRow(
     val key: TaskKey,
     val title: String,
-    /** One count for each window, the most recent first; null when its team's progress could not be read. */
-    val counts: List<Int>?,
-    val total: Int,
+    /** Whether the node's progress of the project's team was read; a team that was not read has no last move and no split of its done tasks. */
+    val isRead: Boolean,
     /** How long ago the last item was, by the node's clock; null when there was none in the windows, or the team was not read. */
     val sinceSeconds: Long?,
     /** Read, and nothing for `STALLED_HOURS` or more. */
     val isStalled: Boolean,
     /** The open pull requests of the project and its tasks, each once. */
     val waiting: Int,
+    /** The project's tasks as the one bar: all of them, the done ones, and when each became done. */
+    val bar: TaskBar,
+    /** The priority the node gave the project (its epic's effective priority), as the tasks list shows it; null when it gave none. */
+    val priority: String?,
 )
+
+/**
+ * A project's tasks as the parts of its one bar: the frame is all of them, the done ones fill it from the left. [byWindow] is the done
+ * tasks that became done in each window, the most recent first, held to [done]; null when the node gave none (a team not read, or a
+ * node that does not list `projectDoneWindows`), which is not zeros. [before] is the done tasks that became done before the windows
+ * (gray), and every done task when there is no split.
+ */
+internal data class TaskBar(val whole: Int, val done: Int, val byWindow: List<Int>?, val before: Int)
+
+/**
+ * The bar of a project's tasks. The node's counts and the tickets are read at different times, so the counts are taken from the most
+ * recent window back and held to the tasks the tickets say are done: a count above them draws as all of the done tasks, and the rest of
+ * the done tasks are the ones before the windows.
+ */
+internal fun taskBarOf(done: Int, total: Int, doneCounts: List<Int>?): TaskBar {
+    if (doneCounts == null) return TaskBar(total, done, null, done)
+    var left = done
+    val held = doneCounts.map { counted -> minOf(counted, left).also { left -= it } }
+    return TaskBar(total, done, held, left)
+}
 
 /** What the owner picked on the bars: one window, or the projects that stalled. */
 internal sealed interface Picked {
@@ -38,6 +61,8 @@ internal sealed interface Picked {
  */
 internal fun progressRows(projects: List<ListedProject>, answer: ProjectsProgress): List<ProgressRow> {
     val unread = answer.unavailable.toSet()
+    // A node that does not list `projectDoneWindows` gives no tasks done by window for any project: then no row has a split, since a 0 for a project it does not list would be a guess.
+    val isSplit = answer.projects.all { it.doneCounts != null }
     val moved = answer.projects.associateBy { TaskKey(it.team, it.project) }
     val generated = Instant.parse(answer.generatedAt).epochSecond
     val rows = projects.map { listed ->
@@ -46,11 +71,11 @@ internal fun progressRows(projects: List<ListedProject>, answer: ProjectsProgres
         val readBy = listed.teams.filter { it !in unread }
         val found = readBy.firstNotNullOfOrNull { moved[TaskKey(it, listed.project.item.ref)] }
         val isRead = readBy.isNotEmpty()
-        // A project the node does not list had no item in any window: its zeros are the node's answer, not a stand-in.
-        val counts = if (!isRead) null else found?.counts ?: answer.windowHours.map { 0 }
         val since = found?.let { maxOf(0L, generated - Instant.parse(it.lastAt).epochSecond) }
-        ProgressRow(key, listed.project.item.title, counts, counts?.sum() ?: 0, since,
-            isRead && (since == null || since >= STALLED_HOURS * HOUR_SECONDS), waiting(listed))
+        // A project the node does not list had no item in any window, so no task became done in them: its zeros are the node's answer, not a stand-in.
+        val doneCounts = if (!isRead || !isSplit) null else found?.doneCounts ?: answer.windowHours.map { 0 }
+        ProgressRow(key, listed.project.item.title, isRead, since, isRead && (since == null || since >= STALLED_HOURS * HOUR_SECONDS), waiting(listed),
+            taskBarOf(listed.project.children.count { it.status == "done" }, listed.project.children.size, doneCounts), listed.project.item.priority)
     }
     // A stable sort: rows that did not move keep the order of the Projects view.
     return rows.sortedBy { it.sinceSeconds ?: Long.MAX_VALUE }
@@ -59,19 +84,17 @@ internal fun progressRows(projects: List<ListedProject>, answer: ProjectsProgres
 private fun waiting(listed: ListedProject): Int =
     (listOf(listed.project.item) + listed.project.children).flatMap { item -> item.pullRequests.map { it.repo to it.number } }.toSet().size
 
-/** The longest total of the rows, which every bar is drawn against so that lengths compare; at least 1, so that an empty bar has a scale. */
-internal fun scaleOf(rows: List<ProgressRow>): Int = maxOf(1, rows.maxOfOrNull { it.total } ?: 1)
-
-/** Whether a row is in what was picked: it has items in the picked window, or it stalled. Everything is in when nothing is picked. */
+/** Whether a row is in what was picked: it has tasks done in the picked window, or it stalled. Everything is in when nothing is picked. */
 internal fun isInPicked(row: ProgressRow, picked: Picked?): Boolean = when (picked) {
     null -> true
     Picked.Stalled -> row.isStalled
-    is Picked.Window -> (row.counts?.get(picked.index) ?: 0) > 0
+    // A row with no split has no tasks done by window, so it is not in a picked window.
+    is Picked.Window -> (row.bar.byWindow?.get(picked.index) ?: 0) > 0
 }
 
-/** What a picked window holds over the rows that were read: its items and the projects that have any. A row whose team was not read adds nothing. */
+/** What a picked window holds over the rows: the tasks done in it and the projects that have any. A row with no split adds nothing. */
 internal fun windowSum(rows: List<ProgressRow>, index: Int): Pair<Int, Int> {
-    val inWindow = rows.mapNotNull { it.counts?.get(index) }
+    val inWindow = rows.map { it.bar.byWindow?.get(index) ?: 0 }
     return inWindow.sum() to inWindow.count { it > 0 }
 }
 

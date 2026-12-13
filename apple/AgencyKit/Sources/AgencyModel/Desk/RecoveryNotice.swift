@@ -56,14 +56,8 @@ public struct RecoveryNotice: Equatable, Identifiable, Sendable {
         return Ja.Recovery.cancelCommand(orgID: orgID)
     }
 
-    /// The node's own rule for an id (`Id::parse`): lower-case letters, digits and hyphens, not starting with a hyphen, at most 40.
-    /// A hyphen first would be read by a shell program as an option, and anything else would not be an id the node made.
-    public static func isNodeID(_ text: String) -> Bool {
-        let scalars = Array(text.unicodeScalars)
-        guard (1...40).contains(scalars.count) else { return false }
-        func isLowerOrDigit(_ scalar: Unicode.Scalar) -> Bool { (scalar.value >= 0x61 && scalar.value <= 0x7A) || (scalar.value >= 0x30 && scalar.value <= 0x39) }
-        return isLowerOrDigit(scalars[0]) && scalars.dropFirst().allSatisfy { isLowerOrDigit($0) || $0 == "-" }
-    }
+    /// The node's own rule for an id (`IdForm.isValid`).
+    public static func isNodeID(_ text: String) -> Bool { IdForm.isValid(text) }
 
     /// Where to run it, in words, for the viewer who can cancel it when there is no command to give.
     public var cancelInWords: String? { isRoot && cancelCommand == nil ? Ja.Recovery.cancelInWords : nil }

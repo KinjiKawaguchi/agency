@@ -7,7 +7,9 @@ use agency_proto::{
     AccountKey, Device, DeviceChange, DeviceOp, EnvelopeId, Kind, Signed, Timestamp,
 };
 mod common;
-use common::agent_unit_key_vectors::{agent_unit_keys_vectors, label_fold_vectors};
+use common::agent_unit_key_vectors::{
+    agent_unit_keys_vectors, agent_unit_limits_optional_vectors, label_fold_vectors,
+};
 use common::device_vectors::*;
 use common::org_vectors::*;
 use common::plugin_vectors::{
@@ -137,6 +139,10 @@ fn vectors_match_testdata() {
                 "orgWithTeamTalk",
                 org_with_team_talk(&key, &in_units_signed),
             ),
+            (
+                "orgWithTeamParticipants",
+                org_with_team_participants(&key, &in_units_signed),
+            ),
             ("rootRecoveryNode", root_recovery_node(&key, &org)),
             ("pluginRuleItems", plugin_rule_items()),
             ("partTones", part_tones()),
@@ -145,6 +151,11 @@ fn vectors_match_testdata() {
             (
                 "orgWithRepeatedPartyId",
                 org_with_repeated_party_id(&key, &in_units_signed),
+            ),
+            ("viewTagWithParents", view_tag_with_parents_vector()),
+            (
+                "agentUnitLimitsOptional",
+                agent_unit_limits_optional_vectors(&key, &org),
             ),
         ],
     );
