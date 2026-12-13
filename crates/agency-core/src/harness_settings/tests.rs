@@ -94,6 +94,22 @@ fn the_settings_name_the_owner_each_participant_the_org_has_by_kind_the_custody_
 }
 
 #[test]
+fn an_account_that_only_hosts_teams_is_handed_as_no_participant() {
+    let mut definition = definition();
+    let mut host = Person::new(
+        id("host"),
+        "Host",
+        id("host"),
+        AccountKey::from_seed([2; 32]).public(),
+    );
+    host.kind = Some(agency_proto::org_units::MemberKind::Node);
+    definition.people.push(host);
+    let hosted = hosted().with_people([("runner".to_owned(), id("host"))].into());
+    let settings = settings_of(&hosted, &definition).unwrap();
+    assert_eq!(settings.participants, vec![]);
+}
+
+#[test]
 fn the_custody_is_the_one_the_node_takes_messages_by_and_a_wrong_one_is_no_settings() {
     let browsers = hosted().with_talk_custody(vec![Custody::Hardware, Custody::Browser]);
     assert_eq!(
