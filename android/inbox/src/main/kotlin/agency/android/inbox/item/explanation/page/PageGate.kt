@@ -18,6 +18,9 @@ internal enum class PageUnavailable {
     PROXY_NOT_APPLIED,
     RELAY_NOT_READY,
     TOO_LARGE,
+    BAD_REQUEST,
+    NO_SURFACE,
+    NO_OWN_STORAGE,
 }
 
 internal sealed interface PageGate {

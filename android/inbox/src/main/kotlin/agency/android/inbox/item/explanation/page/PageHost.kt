@@ -58,7 +58,7 @@ internal class PageHost(
     private val onWord: (PageWord) -> Unit,
     private val onEnded: () -> Unit,
     private val onConsole: ((String) -> Unit)? = null,
-) {
+) : HostedPage {
     private val secret = ByteArray(16).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
     private val appContext = context.applicationContext
     private val assets = WebViewAssetLoader.Builder()
@@ -68,10 +68,10 @@ internal class PageHost(
         .build()
     private var isDestroyed = false
 
-    val view: WebView = WebView(context).also(::lock)
+    override val view: WebView = WebView(context).also(::lock)
 
     /** Loads the relay. The relay says `ready` when it can be given a page. */
-    fun start() {
+    override fun start() {
         val adapter = appContext.assets.open(ADAPTER_ASSET).bufferedReader().use { it.readText() }.replace("%SECRET%", secret)
         WebViewCompat.addDocumentStartJavaScript(view, adapter, setOf(RELAY_ORIGIN))
         WebViewCompat.addWebMessageListener(view, LISTENER_NAME, setOf(RELAY_ORIGIN)) { _, message: WebMessageCompat, sourceOrigin, isMainFrame, _ ->
@@ -82,14 +82,14 @@ internal class PageHost(
     }
 
     /** Gives the relay the page: one evaluation of a script whose only variable part is a literal. */
-    fun draw(content: PageContent) {
+    override fun draw(content: PageContent) {
         val script = postToRelayScript(pageMessage(content))
         if (script.length > MOST_EVALUATION_CHARACTERS) return end()
         view.evaluateJavascript(script, null)
     }
 
     /** Takes the view away and clears what it kept: the next page starts from nothing. */
-    fun destroy() {
+    override fun destroy() {
         if (isDestroyed) return
         isDestroyed = true
         view.stopLoading()

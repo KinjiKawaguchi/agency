@@ -1,1 +1,9 @@
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- The process that draws a request's page: not exported, no intent filter, and nothing of the app's in it. -->
+        <service
+            android:name="agency.android.inbox.item.explanation.page.PageHostService"
+            android:process=":page"
+            android:exported="false" />
+    </application>
+</manifest>

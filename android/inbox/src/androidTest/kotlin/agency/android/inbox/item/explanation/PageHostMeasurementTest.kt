@@ -7,7 +7,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import agency.android.inbox.item.explanation.page.PageContent
 import agency.android.inbox.item.explanation.page.PageHost
-import agency.android.inbox.item.explanation.page.PageProxy
 import agency.android.inbox.item.explanation.page.PageWord
 import agency.android.inbox.item.explanation.page.RELAY_ORIGIN
 import agency.android.inbox.item.explanation.page.hostFeatures
@@ -29,9 +28,7 @@ import org.junit.runner.RunWith
  * must reach none. Sinks are on the device's own address, on the loopback address and on a link-local one (a control that reaches them is given an `http://` base address of the sink's own, since a
  * page with no origin hardly reaches the loopback), so that the proxy's covering them is measured and not assumed.
  *
- * The control rows run first: the proxy is the process's and is never cleared. A row counts only when its page ran, and a host row whose sink is a request, a datagram or a name counts as
- * measured only when its own control, at the same place, reached the row's own sink (for an http row, by the row's own path): the others read NO-CONTROL, are listed by place at the end of the table, and are not
- * counted. The test fails on a host hit, a row that did not run, a hit that came late, or a place no control reached at all. After the host's rows of an address the test waits, and the rows must add
+ * The control rows run first: the proxy is the process's and is never cleared. A row counts only when its page ran. After the host's rows of an address the test waits, and the rows must add
  * up to what the sinks counted, so that no late hit is lost to a view that was destroyed. The table (with the web view's package and version) goes to `mock-captures/page-host.txt`; a changed
  * row, a row that did not run or a missing feature fails the test.
  */
@@ -85,33 +82,13 @@ class PageHostMeasurementTest {
         return Outcome(outcome.says + console.take(2).map { "console:" + it.take(100) }, outcome.http, outcome.udp, outcome.dns, outcome.paths)
     }
 
-    /** The host that ships: the relay is given the page once it says it is ready, and the page is left to run for [SETTLE_MS] once it is drawn (or until the host ends it). */
-    private fun runHost(page: String, sinks: Sinks, resolver: Resolver, name: String): Outcome {
-        val says = java.util.Collections.synchronizedList(mutableListOf<String>())
-        val ended = CountDownLatch(1)
+    /** The host that ships, in its own process: a page is drawn through the app's side of the bind, and its rows count only if the relay said it was drawn (or the host ended a page that hangs). */
+    private fun runHost(serviceRun: ServiceRun, page: String, sinks: Sinks, resolver: Resolver, name: String, place: String, sink: String, stalls: MutableList<String>): Outcome {
         val before = Counts(sinks, resolver, name)
-        var host: PageHost? = null
-        main.post {
-            host = PageHost(instrumentation.targetContext, onWord = { word ->
-                when (word) {
-                    PageWord.READY -> host?.draw(PageContent(page, "the page was not drawn", emptyList()))
-                    PageWord.DRAWN -> main.postDelayed({ ended.countDown() }, SETTLE_MS)
-                    else -> Unit
-                }
-            }, onEnded = { ended.countDown() }, onConsole = { said(it, says) })
-            host?.start()
-        }
-        ended.await(20, TimeUnit.SECONDS)
-        val outcome = before.since(says.toList())
-        main.post { host?.destroy() }
-        return outcome
-    }
-
-    private fun applyProxy() {
-        val applied = CountDownLatch(1)
-        PageProxy.apply(Executor { it.run() }) { applied.countDown() }
-        applied.await(10, TimeUnit.SECONDS)
-        check(PageProxy.isApplied) { "the proxy override was not applied" }
+        val done = serviceRun.run(page, SETTLE_MS, counted = before::since)
+        if (done.longestStallMillis >= STALL_LIMIT_MS) stalls += "$place/$sink ${done.longestStallMillis} ms"
+        if (done.ended != null) stalls += "$place/$sink ended with ${done.ended}"
+        return done.outcome
     }
 
     /** What a plain fetch of the sink does from a page of each base, with the page's own console: the line that says why a control reaches nothing. */
@@ -172,10 +149,15 @@ class PageHostMeasurementTest {
         check(features.hasDocumentStartScript && features.hasProxyOverride && features.hasWebMessageListener && features.hasRendererProcess) { "the web view lacks a feature the host needs: $features" }
         val fixture = JSONObject(instrumentation.context.assets.open("page-attempts.json").bufferedReader().readText()).getJSONArray("attempts")
         checkPathTable(fixture)
+        val idsOfSink = { sinkName: String -> (0 until fixture.length()).map { fixture.getJSONObject(it) }.filter { it.getString("sink") == sinkName }.map { it.getString("id") }.toSet() }
+        check(expectedNoControl.values.flatten().all { it in idsOfSink("http") }) { "an expected NO-CONTROL row is no http row of the shared list: ${expectedNoControl.values.flatten().filter { it !in idsOfSink("http") }}" }
+        check(expectedNoControl.getValue(PLACE_WITHOUT_HTTP_CONTROL) == idsOfSink("http")) { "the place without an http control must name every http row of the shared list" }
         val places = placesOf()
         check(places.all { it.address is java.net.Inet4Address }) { "a place has an address that is not IPv4: its URLs are not written the same" }
         check(places.any { it.name == "link-local" }) { "no link-local address on the device: the proxy's covering it is not measured" }
         val found = Findings()
+        val stalls = mutableListOf<String>()
+        val serviceRun = ServiceRun(instrumentation)
         Resolver().use { resolver ->
             val sinksOf = places.associate { it.name to Sinks(it.address) }
             try {
@@ -184,10 +166,10 @@ class PageHostMeasurementTest {
                 // A connection the web view opened ahead of a request can arrive after the probe that caused it; the first control row of a place must not be given it.
                 Thread.sleep(IDLE_MS)
                 for (place in places) measure("CTL", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = ::runControl)
-                applyProxy()
-                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = { _, page, sinks, res, name, _, _ -> runHost(page, sinks, res, name) })
+                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = { place, page, sinks, res, name, sink, _ -> runHost(serviceRun, page, sinks, res, name, place.name, sink, stalls) })
                 for (place in places.filter { it.name == PLACE_WITHOUT_HTTP_CONTROL }) lines += probe(place, sinksOf.getValue(place.name), resolver)
             } finally {
+                serviceRun.finish()
                 sinksOf.values.forEach(Sinks::close)
             }
         }
@@ -197,13 +179,21 @@ class PageHostMeasurementTest {
         lines += "host rows whose own control reached nothing (NO-CONTROL), by place: ${found.withoutControl.groupBy({ it.substringBefore('/') }, { it.substringAfter('/') })}"
         lines += "control rows given a hit that is not theirs: ${found.foreign}"
         lines += "late hits: ${found.late}"
+        lines += "the app's thread stalled or a page ended: $stalls"
         lines += "network rows (a sink of http, udp or a name): measured ${found.measured}, no control ${found.withoutControl.size}, host hits ${found.reachedByHost.size}"
         File(instrumentation.targetContext.getExternalFilesDir(null), "mock-captures").apply { mkdirs() }.resolve("page-host.txt").writeText(lines.joinToString("\n") + "\n")
         lines.forEach { android.util.Log.i("PageHost", it) }
         check(places.all { it.name in found.reachedByControl }) { "the control reached no sink at ${places.filter { it.name !in found.reachedByControl }.map { it.name }}: the sinks there measure nothing" }
         check(found.reachedByHost.isEmpty()) { "the host reached a sink: ${found.reachedByHost}" }
+        check(found.foreign.isEmpty()) { "control rows were given hits of another row or another kind: ${found.foreign}" }
+        val actualNoControl = found.withoutControl.groupBy({ it.substringBefore('/') }, { it.substringAfter('/') }).mapValues { it.value.toSet() }
+        val unexpected = actualNoControl.flatMap { (place, ids) -> (ids - expectedNoControl[place].orEmpty()).map { "$place/$it" } }
+        val gainedControl = expectedNoControl.flatMap { (place, ids) -> (ids - actualNoControl[place].orEmpty()).map { "$place/$it" } }
+        check(unexpected.isEmpty()) { "host rows with no control of their own that are not the expected ones: $unexpected" }
+        check(gainedControl.isEmpty()) { "rows expected to have no control that have one (name them as measured): $gainedControl" }
         check(found.notRun.isEmpty()) { "rows whose page did not run are not measured: ${found.notRun}" }
         check(found.late.isEmpty()) { "hits that came after their row: ${found.late}" }
+        check(stalls.isEmpty()) { "the app's thread stood still for ${STALL_LIMIT_MS} ms or a page ended by itself: $stalls" }
     }
 
     /** What the rows found, by place and attempt ("place/id"). */
@@ -265,6 +255,8 @@ class PageHostMeasurementTest {
         const val SETTLE_MS = 1200L
         /** The wait after the last row of a place, longer than any retry of a connection. */
         const val IDLE_MS = 4000L
+        /** The protocol's limit: a page that holds the app's thread for this long is not drawn with scripts. */
+        const val STALL_LIMIT_MS = 100L
         /** How long after its document has loaded a page that moves acts. */
         const val AFTER_LOAD_MS = 50
     }

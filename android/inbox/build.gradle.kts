@@ -35,26 +35,28 @@ val embeddedFixtures = tasks.register<EmbedInboxJson>("embedInboxFixtures") {
 // The attempts a request's page may make are one list for every client (`testdata/page-attempts.json`); the measurement of what a page can reach reads it as an asset of the test APK.
 // The relay that draws a request's page is the web's own (`web/public/frame/page.html` and `page.js`): the app serves the same two files, so what is taken out of a page, what its guard does and
 // the words the relay says are written in one place. A test compares the copies with the web's bytes.
-abstract class CopyPageRelay : DefaultTask() {
-    @get:InputFiles abstract val relayFiles: ConfigurableFileCollection
+abstract class CopyAssets : DefaultTask() {
+    @get:InputFiles abstract val files: ConfigurableFileCollection
+    @get:Input abstract val subdirectory: Property<String>
     @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
 
     @TaskAction fun copy() {
-        val frame = outputDirectory.dir("frame").get().asFile
-        frame.deleteRecursively()
-        frame.mkdirs()
-        relayFiles.files.forEach { it.copyTo(frame.resolve(it.name)) }
+        val target = outputDirectory.get().asFile.resolve(subdirectory.get())
+        outputDirectory.get().asFile.deleteRecursively()
+        target.mkdirs()
+        files.files.forEach { it.copyTo(target.resolve(it.name)) }
     }
 }
-val pageRelay = tasks.register<CopyPageRelay>("copyPageRelay") {
-    relayFiles.from(rootProject.file("../web/public/frame/page.html"), rootProject.file("../web/public/frame/page.js"))
+val pageRelay = tasks.register<CopyAssets>("copyPageRelay") {
+    files.from(rootProject.file("../web/public/frame/page.html"), rootProject.file("../web/public/frame/page.js"))
+    subdirectory.set("frame")
     outputDirectory.set(layout.buildDirectory.dir("generated/pageRelay"))
 }
-val pageAttempts = tasks.register<Copy>("copyPageAttempts") {
-    from(rootProject.file("../testdata/page-attempts.json"))
-    into(layout.buildDirectory.dir("generated/pageAttempts"))
+val pageAttempts = tasks.register<CopyAssets>("copyPageAttempts") {
+    files.from(rootProject.file("../testdata/page-attempts.json"))
+    subdirectory.set("")
+    outputDirectory.set(layout.buildDirectory.dir("generated/pageAttempts"))
 }
-tasks.matching { it.name.endsWith("AndroidTestAssets") }.configureEach { dependsOn(pageAttempts) }
 tasks.matching { it.name.startsWith("compile") }.configureEach {
     dependsOn(embeddedWords)
     if (name.contains("ScreenshotTest")) dependsOn(embeddedFixtures)
@@ -81,7 +83,6 @@ android {
     sourceSets.configureEach {
         if (name.contains("screenshot", ignoreCase = true)) java.srcDir(fixturesDirectory)
     }
-    sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("generated/pageAttempts").get().asFile)
     // A library has no target of its own; this is the one its test APK is built for.
     testOptions.targetSdk = 36
     testOptions.unitTests.isIncludeAndroidResources = true
@@ -107,7 +108,8 @@ kotlin { jvmToolchain(25) }
 androidComponents {
     onVariants { variant ->
         variant.sources.java?.addGeneratedSourceDirectory(embeddedWords, EmbedInboxJson::outputDirectory)
-        variant.sources.assets?.addGeneratedSourceDirectory(pageRelay, CopyPageRelay::outputDirectory)
+        variant.sources.assets?.addGeneratedSourceDirectory(pageRelay, CopyAssets::outputDirectory)
+        variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(pageAttempts, CopyAssets::outputDirectory)
     }
 }
 dependencies {
