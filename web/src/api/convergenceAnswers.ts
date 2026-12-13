@@ -3,6 +3,7 @@
 // label and origin are the home node's own records and are made printable; a team state or a reason code the web does not know (a newer node's) is read
 // as `unknown`, and the reason the node wrote is made a peer's one line of text, drawn only when its code is not known.
 import { peerText } from '../shared/peerText'
+import { isId } from '../shared/idForm'
 import { printable } from '../shared/printable'
 import { readReasonCode } from '../shared/reasonCode'
 import type { NodeConvergenceEntry, NodeConvergenceState, OrgConvergence, TeamConvergence } from './clientApi'
@@ -36,6 +37,7 @@ const optionalTime = (value: unknown, what: string): string | undefined => (valu
 function teamOf(raw: unknown): TeamConvergence {
   const given = asObject(raw, 'team')
   const team = text(given.team, 'team')
+  if (!isId(team)) throw new MalformedAnswer('team')
   switch (given.state) {
     case 'running': {
       const applied = given.applied === undefined ? undefined : version(given.applied, 'applied version')

@@ -39,7 +39,8 @@ private fun node(raw: JsonObject): ConvergenceNode {
 }
 
 private fun team(raw: JsonObject): TeamConvergence {
-    val team = nonEmpty(raw.string("team"))
+    val team = raw.string("team")
+    requireNode(team.matches(ID_FORM))
     val state = when (raw.string("state")) {
         "running" -> TeamState.Running(raw["applied"]?.let { version(it) })
         "notStarted" -> TeamState.NotStarted

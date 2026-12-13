@@ -2,8 +2,8 @@
 
 ## Checks
 
-Use JDK 17. The wrapper pins Gradle 9.9.3 and verifies its distribution hash;
-Kotlin is 2.4.21. Build outputs must go to an absolute disposable directory:
+Use JDK 25. The wrapper pins Gradle 9.9.3 and verifies its distribution hash;
+Kotlin is 2.5.0. Build outputs must go to an absolute disposable directory:
 
 ```sh
 export ANDROID_OUTPUT_DIR="$(mktemp -d)"

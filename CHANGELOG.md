@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.17.0](https://github.com/KinjiKawaguchi/agency/compare/v0.16.0...v0.17.0) (2026-12-13)
+
+
+### Features
+
+* **clients:** word the confirmation setting alike; add Android's row ([#4252](https://github.com/KinjiKawaguchi/agency/issues/4252)) ([2cfc3e4](https://github.com/KinjiKawaguchi/agency/commit/2cfc3e4e89be1f6a46c94a65d5c55e77352bdab7))
+* **node:** a team's harness applies the settings the definition gives it ([#4284](https://github.com/KinjiKawaguchi/agency/issues/4284)) ([ffa8ad8](https://github.com/KinjiKawaguchi/agency/commit/ffa8ad86d216b626877e243912d55071d3095146))
+* **node:** give each project's done tasks by the window they became done in ([#4286](https://github.com/KinjiKawaguchi/agency/issues/4286)) ([6bc87e0](https://github.com/KinjiKawaguchi/agency/commit/6bc87e03db812c353f25d86ac02688f87d07e467))
+* **node:** the app shows which version each node and team holds ([#4287](https://github.com/KinjiKawaguchi/agency/issues/4287)) ([b91be91](https://github.com/KinjiKawaguchi/agency/commit/b91be9173c9e0f1fc22943415e121b811b9c60ae))
+* **proto:** the definition names a team's owner and its participants ([#4290](https://github.com/KinjiKawaguchi/agency/issues/4290)) ([c73d749](https://github.com/KinjiKawaguchi/agency/commit/c73d749b94561a0a5c1a096eaab27c1a602606f6))
+* **web:** run a request's page with scripts under the Artifact rules ([#4144](https://github.com/KinjiKawaguchi/agency/issues/4144)) ([cee85e2](https://github.com/KinjiKawaguchi/agency/commit/cee85e23570388cefa896f16d2b28ea6dbc4ef6c))
+* **web:** say a held change in Japanese by its kind and its fields ([#4249](https://github.com/KinjiKawaguchi/agency/issues/4249)) ([64daf53](https://github.com/KinjiKawaguchi/agency/commit/64daf53bbd84d5218fbbd32d13a25cc63ac43a2f))
+* **web:** show a project's whole progress in its one dotted frame ([#4285](https://github.com/KinjiKawaguchi/agency/issues/4285)) ([a5df264](https://github.com/KinjiKawaguchi/agency/commit/a5df2643239dfabb248ce5cb470a1503826ef8cf))
+
+
+### Bug fixes
+
+* **agent-keys:** let an agent the team's people map to hold a key ([#4248](https://github.com/KinjiKawaguchi/agency/issues/4248)) ([8a96953](https://github.com/KinjiKawaguchi/agency/commit/8a969535b2ba3fd8643294de1301f4879a5a7da3))
+* **clients:** count a ticket once in a unit whatever node lists it ([#4282](https://github.com/KinjiKawaguchi/agency/issues/4282)) ([9fd92c7](https://github.com/KinjiKawaguchi/agency/commit/9fd92c7963a3f26d464080210b5ae07834bf3828))
+* **decisions:** hold every envelope that carries words to the team's custody ([#4256](https://github.com/KinjiKawaguchi/agency/issues/4256)) ([b4bc249](https://github.com/KinjiKawaguchi/agency/commit/b4bc24954ec09c268e029d2e3ba6a268aa301124))
+* **node:** settle the convergence overview after its post-merge read ([#4309](https://github.com/KinjiKawaguchi/agency/issues/4309)) ([2ac0da8](https://github.com/KinjiKawaguchi/agency/commit/2ac0da862c8067f60fc8d0a6c384ac4a772ffe01))
+
 ## [0.16.0](https://github.com/KinjiKawaguchi/agency/compare/v0.15.0...v0.16.0) (2026-12-12)
 
 

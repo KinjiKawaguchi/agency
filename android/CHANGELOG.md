@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.2.0...android-v0.3.0) (2026-12-13)
+
+
+### Features
+
+* **android:** a row of the node's response times in the settings ([#4269](https://github.com/KinjiKawaguchi/agency/issues/4269)) ([4ae6c1c](https://github.com/KinjiKawaguchi/agency/commit/4ae6c1ca760b5111dc90623a836142e1342782de))
+* **android:** say a held change in Japanese by its kind and fields ([#4267](https://github.com/KinjiKawaguchi/agency/issues/4267)) ([1b511dd](https://github.com/KinjiKawaguchi/agency/commit/1b511dd366fe4bdfac0c0d665b0c167a6031b476))
+* **android:** show a project's tasks as one dotted frame ([#4295](https://github.com/KinjiKawaguchi/agency/issues/4295)) ([6aad002](https://github.com/KinjiKawaguchi/agency/commit/6aad002241d8b67d4db987758e0904dfdb3e300d))
+* **android:** show which version each node holds on the org screen ([#4303](https://github.com/KinjiKawaguchi/agency/issues/4303)) ([0a27fc7](https://github.com/KinjiKawaguchi/agency/commit/0a27fc7ef3f5b1a2ed363fda07f4b57b6d8eb019))
+
+
+### Bug fixes
+
+* **android:** a project whose tasks are all done is not in the projects list ([#4277](https://github.com/KinjiKawaguchi/agency/issues/4277)) ([43e708d](https://github.com/KinjiKawaguchi/agency/commit/43e708d64556df76258da269616395ce7f177cd0))
+* **clients:** count a ticket once in a unit whatever node lists it ([#4282](https://github.com/KinjiKawaguchi/agency/issues/4282)) ([9fd92c7](https://github.com/KinjiKawaguchi/agency/commit/9fd92c7963a3f26d464080210b5ae07834bf3828))
+* read the team ids of the convergence answer in the id form ([#4316](https://github.com/KinjiKawaguchi/agency/issues/4316)) ([70d2f4a](https://github.com/KinjiKawaguchi/agency/commit/70d2f4a896bd8318ce224cf06b5c253732e13e3f)), closes [#4314](https://github.com/KinjiKawaguchi/agency/issues/4314)
+
 ## [0.2.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.1.0...android-v0.2.0) (2026-12-12)
 
 

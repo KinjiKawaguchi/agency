@@ -124,7 +124,7 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
   })
 
   it('draws the words of a page that has no HTML to draw, with no frame, and a request with only a page is still an explanation', async () => {
-    const view = withExplanation({ summary: '', background: { about: '', whyNow: '', ifNobodyDecides: '' }, parts: [], page: { fallback: 'A list of two rows.' } } as unknown as Explanation)
+    const view = withExplanation({ summary: '', background: { about: '', whyNow: '', ifNobodyDecides: '' }, parts: [], page: { html: '', fallback: 'A list of two rows.' } } as unknown as Explanation)
     const first = await openProposal({ richRequests: true, view })
     expect(await within(first).findByText('A list of two rows.')).toBeVisible()
     expect(within(first).queryByTitle('Lead’s page')).toBeNull()

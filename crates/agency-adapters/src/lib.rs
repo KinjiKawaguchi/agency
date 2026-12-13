@@ -41,6 +41,7 @@ pub mod memory;
 pub mod metrics;
 mod org_cache;
 mod org_versions;
+pub mod page_libraries;
 pub mod peer_routes;
 pub mod peers;
 mod plugin_files;

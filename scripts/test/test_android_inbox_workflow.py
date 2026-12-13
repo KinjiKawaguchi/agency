@@ -8,6 +8,7 @@ without whole-program optimization.
 from __future__ import annotations
 
 import importlib.util
+import re
 import os
 import subprocess
 import tomllib
@@ -42,7 +43,7 @@ def jobs() -> dict:
 
 def commands(job: str) -> list[str]:
     """The commands of the steps that always run, and the Gradle tasks of each shard of a job that is a matrix (the tasks are given to the one Gradle step)."""
-    shards = [' '.join(shard['tasks'].split()) for shard in jobs()[job].get('strategy', {}).get('matrix', {}).get('include', [])]
+    shards = [' '.join(shard['tasks'].split()) for shard in jobs()[job].get('strategy', {}).get('matrix', {}).get('include', []) if 'tasks' in shard]
     return [' '.join(step['run'].split()) for step in jobs()[job]['steps'] if 'run' in step and 'if' not in step] + shards
 
 
@@ -120,7 +121,14 @@ class TwoJobs(unittest.TestCase):
         self.assertEqual(steps[fetch]['if'], "github.event_name != 'pull_request' && matrix.saves == 'true'", 'a pull request saves nothing and does not spend the time, and only the saving shard fetches')
         self.assertIs(steps[fetch]['continue-on-error'], True)
         previews = next(step for step in jobs()['compose-previews']['steps'] if step.get('name') == 'Compare the Compose previews')
-        self.assertEqual(steps[fetch]['run'], previews['run'], 'the same Gradle call as the previews job: what it fetches is what that job reads')
+        # The same Gradle call as the previews job, for one class: the comparison resolves the same files for any class, and the class is one of those a shard compares.
+        call = previews['run'].split('\n')[-2]
+        self.assertIn('"${tests[@]}"', call)
+        fetched = re.search(r"--tests '([^']+)\*'", steps[fetch]['run'])
+        self.assertTrue(fetched, 'the fetch names a class')
+        self.assertEqual(steps[fetch]['run'], call.replace('"${tests[@]}"', f"--tests '{fetched.group(1)}*'"))
+        shards = jobs()['compose-previews']['strategy']['matrix']['include']
+        self.assertEqual(sum(f'--tests {fetched.group(1)}*' in shard['tests'] for shard in shards), 1, 'a class that is compared')
 
     def test_the_webview_job_restores_the_shared_entry_and_never_saves_one_and_compose_inbox_fetches_what_it_builds(self) -> None:
         # One entry of the Gradle dependencies for the three jobs of this workflow, saved by compose-inbox alone: the separate entry of the WebView job was 407 MB of the same files
@@ -171,7 +179,29 @@ class TwoJobs(unittest.TestCase):
     def test_the_jobs_keep_their_reports_under_their_own_names(self) -> None:
         names = [step['with']['name'] for name in JOBS for step in jobs()[name]['steps'] if 'upload-artifact' in step.get('uses', '')]
         self.assertEqual(len(names), len(set(names)))
-        self.assertIn('android-inbox-previews', names)
+        self.assertIn('android-inbox-previews-${{ matrix.shard }}', names)
+
+
+class ThePreviewShards(unittest.TestCase):
+    """The previews are compared in two shards by class; a class in no shard would never be compared, and one in two would be compared twice."""
+
+    PACKAGE = 'agency.android.inbox'
+
+    def test_every_preview_class_is_in_exactly_one_shard(self) -> None:
+        shards = jobs()['compose-previews']['strategy']['matrix']['include']
+        self.assertEqual([shard['shard'] for shard in shards], ['a', 'b'])
+        named = [name for shard in shards for name in re.findall(r'--tests (\S+)\*', shard['tests'])]
+        directory = ROOT / 'android' / 'inbox' / 'src' / 'screenshotTest' / 'kotlin' / Path(*self.PACKAGE.split('.'))
+        classes = sorted(f'{self.PACKAGE}.{file.stem}Kt' for file in directory.glob('*.kt'))
+        self.assertTrue(classes, 'the screenshot tests are where the workflow says')
+        self.assertEqual(sorted(named), classes)
+
+    def test_each_shard_runs_the_comparison_with_its_own_classes(self) -> None:
+        steps = {step.get('name'): step for step in jobs()['compose-previews']['steps']}
+        for name in ('Compare the Compose previews', 'Update preview references for review'):
+            self.assertEqual(steps[name]['env'], {'TESTS': '${{ matrix.tests }}'}, name)
+            self.assertIn('read -r -a tests <<< "$TESTS"', steps[name]['run'])
+            self.assertIn('"${tests[@]}"', steps[name]['run'])
 
 
 class TheCompilePackages(unittest.TestCase):
