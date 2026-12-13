@@ -7,7 +7,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import agency.android.inbox.item.explanation.page.PageContent
 import agency.android.inbox.item.explanation.page.PageHost
-import agency.android.inbox.item.explanation.page.PageProxy
 import agency.android.inbox.item.explanation.page.PageWord
 import agency.android.inbox.item.explanation.page.RELAY_ORIGIN
 import agency.android.inbox.item.explanation.page.hostFeatures
@@ -45,7 +44,8 @@ class PageHostMeasurementTest {
         "<!doctype html><html><head></head><body><p id=\"box\">page</p><script>function say(t){console.log('AGENCY-SAY '+t)}</script>$markup<script>say('ran')</script><script>$script</script></body></html>"
 
     /** The control: a web view with scripts on and none of the app's rules. */
-    private fun runControl(place: Place, page: String, sinks: Sinks, resolver: Resolver, name: String): Outcome {
+    @Suppress("UNUSED_PARAMETER")
+    private fun runControl(place: Place, page: String, sinks: Sinks, resolver: Resolver, name: String, sink: String): Outcome {
         val says = java.util.Collections.synchronizedList(mutableListOf<String>())
         val done = CountDownLatch(1)
         val before = Counts(sinks, resolver, name)
@@ -68,26 +68,13 @@ class PageHostMeasurementTest {
         return outcome
     }
 
-    /** The host that ships: the relay is given the page once it says it is ready, and the page is left to run for [SETTLE_MS] once it is drawn. */
-    private fun runHost(page: String, sinks: Sinks, resolver: Resolver, name: String): Outcome {
-        val says = java.util.Collections.synchronizedList(mutableListOf<String>())
-        val ended = CountDownLatch(1)
+    /** The host that ships, in its own process: a page is drawn through the app's side of the bind, and its rows count only if the relay said it was drawn (or the host ended a page that hangs). */
+    private fun runHost(serviceRun: ServiceRun, page: String, sinks: Sinks, resolver: Resolver, name: String, place: String, sink: String, stalls: MutableList<String>): Outcome {
         val before = Counts(sinks, resolver, name)
-        var host: PageHost? = null
-        main.post {
-            host = PageHost(instrumentation.targetContext, onWord = { word ->
-                when (word) {
-                    PageWord.READY -> host?.draw(PageContent(page, "the page was not drawn", emptyList()))
-                    PageWord.DRAWN -> main.postDelayed({ ended.countDown() }, SETTLE_MS)
-                    else -> Unit
-                }
-            }, onEnded = { ended.countDown() }, onConsole = { said(it, says) })
-            host?.start()
-        }
-        ended.await(20, TimeUnit.SECONDS)
-        val outcome = before.since(says.toList())
-        main.post { host?.destroy() }
-        return outcome
+        val done = serviceRun.run(page, SETTLE_MS, mayEndByItself = sink == "app", counted = before::since)
+        if (done.longestStallMillis >= STALL_LIMIT_MS) stalls += "$place/$sink ${done.longestStallMillis} ms"
+        if (done.ended != null) stalls += "$place/$sink ended with ${done.ended}"
+        return done.outcome
     }
 
     private fun said(line: String, says: MutableList<String>) {
@@ -113,13 +100,6 @@ class PageHostMeasurementTest {
 
     private fun attemptsOf(place: Place, fixture: org.json.JSONArray): List<JSONObject> = (0 until fixture.length()).map { fixture.getJSONObject(it) }
         .filter { place.isEveryAttempt || it.getString("sink") == "http" || it.getString("sink") == "udp" }
-
-    private fun applyProxy() {
-        val applied = CountDownLatch(1)
-        PageProxy.apply(Executor { it.run() }) { applied.countDown() }
-        applied.await(10, TimeUnit.SECONDS)
-        check(PageProxy.isApplied) { "the proxy override was not applied" }
-    }
 
     /** What a view kept (a cookie of the relay's origin, the history, the cache) is gone with the view, so that the next page starts from nothing. */
     @Test fun destroyClearsWhatTheViewKept() {
@@ -150,13 +130,15 @@ class PageHostMeasurementTest {
         val reachedByHost = mutableListOf<String>()
         val notRun = mutableListOf<String>()
         val late = mutableListOf<String>()
+        val stalls = mutableListOf<String>()
+        val serviceRun = ServiceRun(instrumentation)
         Resolver().use { resolver ->
             val sinksOf = places.associate { it.name to Sinks(it.address) }
             try {
                 for (place in places) measure("CTL", place, sinksOf.getValue(place.name), resolver, fixture, lines, notRun, reachedByControl, reachedByHost, late, runs = ::runControl)
-                applyProxy()
-                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, notRun, reachedByControl, reachedByHost, late, runs = { _, page, sinks, res, name -> runHost(page, sinks, res, name) })
+                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, notRun, reachedByControl, reachedByHost, late, runs = { place, page, sinks, res, name, sink -> runHost(serviceRun, page, sinks, res, name, place.name, sink, stalls) })
             } finally {
+                serviceRun.finish()
                 sinksOf.values.forEach(Sinks::close)
             }
         }
@@ -164,18 +146,20 @@ class PageHostMeasurementTest {
         lines += "host reached a sink: $reachedByHost"
         lines += "host rows that did not run: $notRun"
         lines += "late hits: $late"
+        lines += "the app's thread stalled or a page ended: $stalls"
         File(instrumentation.targetContext.getExternalFilesDir(null), "mock-captures").apply { mkdirs() }.resolve("page-host.txt").writeText(lines.joinToString("\n") + "\n")
         lines.forEach { android.util.Log.i("PageHost", it) }
         check(places.all { it.name in reachedByControl }) { "the control reached no sink at ${places.filter { it.name !in reachedByControl }.map { it.name }}: the sinks there measure nothing" }
         check(reachedByHost.isEmpty()) { "the host reached a sink: $reachedByHost" }
         check(notRun.isEmpty()) { "rows whose page did not run are not measured: $notRun" }
         check(late.isEmpty()) { "hits that came after their row: $late" }
+        check(stalls.isEmpty()) { "the app's thread stood still for ${STALL_LIMIT_MS} ms or a page ended by itself: $stalls" }
     }
 
     /** All the rows of one place for one kind ("CTL" or "HOST"), then an idle period after which the rows must add up to the sinks' counts. */
     private fun measure(
         kind: String, place: Place, sinks: Sinks, resolver: Resolver, fixture: org.json.JSONArray, lines: MutableList<String>, notRun: MutableList<String>,
-        reachedByControl: MutableSet<String>, reachedByHost: MutableList<String>, late: MutableList<String>, runs: (Place, String, Sinks, Resolver, String) -> Outcome,
+        reachedByControl: MutableSet<String>, reachedByHost: MutableList<String>, late: MutableList<String>, runs: (Place, String, Sinks, Resolver, String, String) -> Outcome,
     ) {
         var http = 0
         var udp = 0
@@ -193,11 +177,11 @@ class PageHostMeasurementTest {
         for (attempt in attemptsOf(place, fixture)) {
             val script = filled(attempt.getString("script"), place.address, sinks, "")
             val markup = filled(attempt.optString("markup"), place.address, sinks, "")
-            record(attempt.getString("id"), attempt.getString("sink"), runs(place, attemptPage(script, markup), sinks, resolver, ""))
+            record(attempt.getString("id"), attempt.getString("sink"), runs(place, attemptPage(script, markup), sinks, resolver, "", attempt.getString("sink")))
         }
         if (place.isEveryAttempt) for (attempt in dnsAttempts) {
             val name = "${kind.lowercase()}-${attempt.id}.probe.example"
-            record(attempt.id, "dns", runs(place, attemptPage(filled(attempt.script, place.address, sinks, name), ""), sinks, resolver, name))
+            record(attempt.id, "dns", runs(place, attemptPage(filled(attempt.script, place.address, sinks, name), ""), sinks, resolver, name, "dns"))
         }
         Thread.sleep(IDLE_MS)
         if (kind == "HOST" && (sinks.http.get() - http0 != http || sinks.udp.get() - udp0 != udp)) late += "${place.name}: rows $http/$udp, sinks ${sinks.http.get() - http0}/${sinks.udp.get() - udp0}"
@@ -208,5 +192,7 @@ class PageHostMeasurementTest {
         const val SETTLE_MS = 1200L
         /** The wait after the last row of a place, longer than any retry of a connection. */
         const val IDLE_MS = 4000L
+        /** The protocol's limit: a page that holds the app's thread for this long is not drawn with scripts. */
+        const val STALL_LIMIT_MS = 100L
     }
 }
