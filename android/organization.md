@@ -322,8 +322,8 @@ screen's sentence and then, in the web's words, what the node answered; the node
 ## Rules to keep and the mark in the tree
 
 The 目標 tab, under the unit's targets, has 「守る決まり」: the rules of the unit's plugin panels (the nearest attachment first, each plugin's rules as it lists them), each with its label,
-its plugin, where the plugin is attached when that is above the unit, the figures the node gave (「いま」 for the measure, 「上限」 for the limit, and that there is no limit for a rule that is
-off), where it stands as the node says (kept, not kept, no limit set, not read: a word this client does not know is not read, never kept), and for a broken rule the first names that break it
+its plugin, where the plugin is attached when that is above the unit, the figures the node gave (「いま」 for the measure, 「上限」 for the limit of a maximum and 「下限」 for that of a minimum, none for a kind this client does not know, and that
+there is no limit for a rule that is off), where it stands as the node says (kept, not kept, no limit set, not read: a word this client does not know is not read, never kept), and for a broken rule the first names that break it
 with how many there are in all. The page reads the same panels as the 状態 tab (when either tab is shown, every 30 seconds, never in the background); nothing is drawn while they are asked, for a
 viewer who has none or when the read failed. A figure is the node's decimal text in its unit and is never turned into another number, except that a span of 60 seconds or more is written in the unit
 that reads best. A rule whose figures are not decimals, or whose names are more than ten or more than the count says, makes its panel one that cannot be read; the names are printable. A rule that is
