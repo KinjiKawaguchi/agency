@@ -265,6 +265,33 @@ pub enum BookFailure {
     Failed,
 }
 
+/// Deletes the key `reference` that was made for a swap that did not take.
+/// - After `Changed` another writer's book is in place, and it cannot name a key made just now: the key goes.
+/// - After `Failed` the book may still have been written (the file was replaced and a later step of the store failed), so the book is read again and
+///   the key goes only when that book does not name it. A book that cannot be read again leaves the key: a key nothing names costs a name, a key
+///   a book names that is gone locks the pair out of its own key.
+pub(crate) fn delete_made_key<S: KeyStore, B: BookStore>(
+    store: &mut S,
+    books: &mut B,
+    scope: &KeyScope,
+    reference: &str,
+    failure: BookFailure,
+) {
+    if failure == BookFailure::Failed {
+        match books.load() {
+            Ok(book) if !names(&book, scope, reference) => {}
+            _ => return,
+        }
+    }
+    store.delete(reference);
+}
+
+/// Whether `book` names `reference` as the pair's key.
+fn names(book: &KeyBook, scope: &KeyScope, reference: &str) -> bool {
+    book.find(scope)
+        .is_some_and(|record| record.reference() == reference)
+}
+
 /// Why the pair's key was not replaced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotReplaced {
@@ -332,7 +359,7 @@ pub fn replace_device_key<S: KeyStore, B: BookStore>(
     };
     if let Err(failure) = books.swap(&book, &kept) {
         drop(held);
-        store.delete(&reference);
+        delete_made_key(store, books, scope, &reference, failure);
         return Err(match failure {
             BookFailure::Changed => NotReplaced::Changed,
             BookFailure::Failed => NotReplaced::Failed,

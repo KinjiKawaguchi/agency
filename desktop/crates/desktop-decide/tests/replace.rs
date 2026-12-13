@@ -28,6 +28,8 @@ struct Books {
     book: KeyBook,
     rival: Option<KeyBook>,
     fails: Option<BookFailure>,
+    /// The swap writes the new book and then answers `Failed`: the file was replaced and a later step of the store did not take.
+    written_then_failed: bool,
     swaps: usize,
 }
 
@@ -37,6 +39,7 @@ impl Books {
             book,
             rival: None,
             fails: None,
+            written_then_failed: false,
             swaps: 0,
         }
     }
@@ -60,6 +63,9 @@ impl BookStore for Books {
         }
         self.book = new.clone();
         self.swaps += 1;
+        if self.written_then_failed {
+            return Err(BookFailure::Failed);
+        }
         Ok(())
     }
 }
@@ -226,6 +232,23 @@ fn a_book_that_cannot_be_read_or_written_changes_nothing() {
     ));
     assert_eq!(books.book, book);
     assert!(store.calls.is_empty(), "nothing is asked of the provider");
+}
+
+#[test]
+fn a_book_written_before_the_swap_answered_failed_keeps_the_key_it_names() {
+    let (book, mut store) = kept(7);
+    let mut books = Books::of(book);
+    books.written_then_failed = true;
+    let result = replace_device_key(&mut store, &mut books, &scope(), &removed(7));
+    assert!(matches!(result, Err(NotReplaced::Failed)));
+    let named = books.book.find(&scope()).expect("the book names a key");
+    assert_ne!(named.reference(), scope().reference(), "the new key");
+    assert!(
+        !store
+            .calls
+            .contains(&Call::Delete(named.reference().to_owned())),
+        "a key the book names is not deleted"
+    );
 }
 
 fn complete(orgs: &[&str], keys: &[u8], requests: &[u8]) -> Listing {
