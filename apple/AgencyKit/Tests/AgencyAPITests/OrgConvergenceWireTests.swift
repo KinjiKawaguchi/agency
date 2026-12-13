@@ -53,6 +53,14 @@ struct OrgConvergenceWireTests {
         #expect(teams[1].state == .unknown)
     }
 
+    @Test("a team named as long as an id may be, or with digits and hyphens, is read")
+    func longestTeam() throws {
+        let longest = String(repeating: "a", count: 40)
+        let read = try decode(Self.answer.replacingOccurrences(of: #""team":"site""#, with: #""team":"\#(longest)""#).replacingOccurrences(of: #""team":"docs""#, with: #""team":"0-docs-2""#))
+        guard case .read(_, _, _, let teams) = read.nodes[1].state else { Issue.record("the late node was read"); return }
+        #expect(teams.map(\.team) == ["app", longest, "0-docs-2"])
+    }
+
     @Test("a version is a whole number up to the largest the web reads")
     func versions() throws {
         #expect(try decode(Self.answer.replacingOccurrences(of: #""version":7,"since""#, with: #""version":9007199254740991,"since""#)).newest.version == 9_007_199_254_740_991)
@@ -77,6 +85,10 @@ struct OrgConvergenceWireTests {
         (#""teams":[{"team":"app","state":"running","applied":7}]"#, #""teams":4"#),
         (#"{"team":"site","#, "{"),
         (#"{"team":"site","state":"notStarted"}"#, #"{"team":"","state":"notStarted"}"#),
+        (#"{"team":"site","state":"notStarted"}"#, #"{"team":"Site","state":"notStarted"}"#),
+        (#"{"team":"site","state":"notStarted"}"#, #"{"team":"-site","state":"notStarted"}"#),
+        (#"{"team":"site","state":"notStarted"}"#, #"{"team":"my site","state":"notStarted"}"#),
+        (#"{"team":"site","state":"notStarted"}"#, #"{"team":"\#(String(repeating: "a", count: 41))","state":"notStarted"}"#),
         (#""applied":7"#, #""applied":-2"#),
         (#""reason":"It did not answer.","#, ""),
         (#""reason":"It did not answer.""#, #""reason":"""#),
