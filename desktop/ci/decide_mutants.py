@@ -320,7 +320,7 @@ cases = [
      'only_the_key_the_node_said_was_removed_is_replaced_and_nothing_is_made_for_another'),
     ('replace-refused-kept', 'lifetime.rs', [('Err(refusal) => {\n            drop(held);\n            store.delete(&reference);\n            return Err(NotReplaced::Refused(refusal));', 'Err(refusal) => {\n            drop(held);\n            return Err(NotReplaced::Refused(refusal));')],
      'a_new_key_that_does_not_qualify_is_deleted_and_the_book_does_not_change'),
-    ('replace-loser-keeps-key', 'lifetime.rs', [('if let Err(failure) = books.swap(&book, &kept) {\n        drop(held);\n        store.delete(&reference);', 'if let Err(failure) = books.swap(&book, &kept) {\n        drop(held);')],
+    ('replace-loser-keeps-key', 'lifetime.rs', [('if let Err(failure) = books.swap(&book, &kept) {\n        drop(held);\n        delete_made_key(store, books, scope, &reference, failure);', 'if let Err(failure) = books.swap(&book, &kept) {\n        drop(held);')],
      'two_writers_make_one_new_key_and_the_one_that_loses_its_key_deletes_it'),
     ('book-no-retire', 'keys.rs', [('retired\n            .entry(scope.clone())\n            .or_default()\n            .push(current.clone());', 'let _ = &retired;')],
      'a_removed_key_is_replaced_under_a_name_of_its_own_and_the_old_one_is_kept_retired'),
