@@ -10,6 +10,11 @@ import agency.android.client.organization.state.AgentState
 import agency.android.client.organization.state.UnitEvent
 import agency.android.client.organization.state.UnitRead
 import agency.android.client.organization.state.UnitStates
+import agency.android.client.organization.tasks.OrgTasks
+import agency.android.client.organization.tasks.TaskItem
+import agency.android.client.organization.tasks.TasksRead
+import agency.android.client.organization.tasks.TeamTasks
+import agency.android.client.organization.tasks.UnitTasks
 import agency.android.inbox.InboxTheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -49,8 +54,8 @@ class MemberNowTest {
         chart.copy(units = chart.units.map { if (it.id == "App") it.copy(team = ChartTeam("node")) else it })
     }
 
-    private fun show(team: UnitStates?, member: String = "builder", chart: OrganizationChart = teamChart()) = compose.setContent {
-        InboxTheme { MemberPage(chart, member, "Product", false, {}, {}, team, EmptyCoroutineContext, clock) }
+    private fun show(team: UnitStates?, member: String = "builder", chart: OrganizationChart = teamChart(), tickets: UnitTasks? = null) = compose.setContent {
+        InboxTheme { MemberPage(chart, member, "Product", false, {}, {}, team, EmptyCoroutineContext, clock, tickets) }
     }
 
     @Test fun anAgentsStateAndNoteAreTheTeamsAndTheEventsAreTheOnesUnderItsName() {
@@ -197,6 +202,29 @@ class MemberNowTest {
         compose.waitForIdle()
         compose.onNodeWithText("bob-rt → boss").assertExists()
         assertEquals(setOf("Docs"), teams.asked.toSet())
+    }
+
+    private fun move(id: String, at: String, ref: String) = UnitEvent.Item(id, at, "statusChanged", ref, "Do $ref", null, "next", "inProgress")
+
+    /** Tickets of the team App in which the member (named builder-1 there) holds the refs given. */
+    private fun ticketsHolding(vararg refs: String) = UnitTasks {
+        TasksRead.Ready(OrgTasks("acme", listOf(TeamTasks("App", emptyList(), refs.map { TaskItem(it, "Do $it", "next", null, "builder-1", emptyList()) })), emptySet()))
+    }
+
+    @Test fun theMovesOfTheTasksTheMemberHoldsAreListedWithTheirRefsFromTheTickets() {
+        val team = Team(UnitRead.Ready(listOf(working)), page(listOf(move("1", "2026-12-08T11:30:00Z", "T-9"), move("2", "2026-12-08T11:31:00Z", "T-8"))))
+        show(team, tickets = ticketsHolding("T-9"))
+        compose.waitForIdle()
+        compose.onNodeWithText("T-9: ", substring = true).assertExists()
+        compose.onNodeWithText("T-8: ", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun whereTheViewerIsNotGivenTheTicketsNoMoveIsListedAndTheListSaysNothingMoved() {
+        val team = Team(UnitRead.Ready(listOf(working)), page(listOf(move("1", "2026-12-08T11:30:00Z", "T-9"))))
+        show(team, tickets = null)
+        compose.waitForIdle()
+        compose.onNodeWithText("T-9: ", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Nothing has happened in the last 6 hours.").assertExists()
     }
 
     @Test fun aPageWithoutReadsHasNoNowSection() {

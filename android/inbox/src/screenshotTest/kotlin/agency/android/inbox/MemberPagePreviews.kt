@@ -12,6 +12,7 @@ import agency.android.client.organization.tasks.TaskItem
 import agency.android.organization.member.Held
 import agency.android.organization.member.HeldGroup
 import agency.android.organization.member.HeldReading
+import agency.android.organization.member.HeldRefs
 import agency.android.organization.member.HeldTasks
 import agency.android.organization.member.WaitingIn
 import agency.android.organization.member.WaitingSection
@@ -58,12 +59,13 @@ private val busyFlow = FlowReading(UnitRead.Ready(ActivityPage("2026-12-08T12:00
     UnitEvent.Item("2", "2026-12-08T11:10:00Z", "itemAdded", "T-12", "ログイン画面の修正", "builder-1", null, null)))
 
 private val previewNow = Instant.parse("2026-12-08T12:00:00Z")
+private val noHeldRefs = HeldRefs(emptySet(), isAwaited = false)
 
 @Composable private fun ShowNow(reading: NowReading, flow: FlowReading, member: ChartMember = builder, isViewer: Boolean = false) = InboxTheme {
     // What the page works out from its reads, for the one team "開発" that names the member by the name its state carries.
     val names = (reading as? NowReading.Known)?.state?.let { mapOf("dev" to it.name) }.orEmpty()
     val recent = if (member.kind == ChartMemberKind.AGENT || names.isNotEmpty())
-        recentSectionOf(listOf(RecentTeam("dev", "開発")), names, mapOf("dev" to flow), reading == NowReading.Awaiting, previewNow) else null
+        recentSectionOf(listOf(RecentTeam("dev", "開発")), names, mapOf("dev" to flow), reading == NowReading.Awaiting, noHeldRefs, previewNow) else null
     androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
         MemberNow(member, isViewer, reading, recent, OrganizationWords.forLanguage("ja"))
     }
@@ -77,12 +79,13 @@ private val pullRequestFlow = FlowReading(busyFlow.answer, busyFlow.events + lis
     UnitEvent.Item("5", "2026-12-08T11:55:00Z", "prMerged", "T-8", "別のエージェントの変更", null, null, null, "reviewer-1")))
 @PreviewTest @PhonePreviews @Composable fun MemberNowPullRequests() = ShowNow(NowReading.Known(builderState), pullRequestFlow)
 
-// Several teams read: each row says which team reported it, under that team's own name for the member, and a team that could not be read is named under the list.
+// Several teams read: each row says which team reported it, under that team's own name for the member, a move of a task they hold shows whichever team reports it, and a team that could not be read is named under the list.
 private val severalTeams = listOf(RecentTeam("dev", "開発"), RecentTeam("docs", "文書"), RecentTeam("ops", "運用"))
 private val severalTeamsSection = recentSectionOf(severalTeams, mapOf("dev" to "builder-1", "docs" to "writer-2"), mapOf(
     "dev" to busyFlow,
-    "docs" to FlowReading(busyFlow.answer, listOf(UnitEvent.Item("6", "2026-12-08T11:45:00Z", "prOpened", "D-4", "手順書の見直し", null, null, null, "writer-2"))),
-    "ops" to FlowReading(UnitRead.Failed(Failure.TRANSPORT), emptyList())), false, previewNow)
+    "docs" to FlowReading(busyFlow.answer, listOf(UnitEvent.Item("6", "2026-12-08T11:45:00Z", "prOpened", "D-4", "手順書の見直し", null, null, null, "writer-2"),
+        UnitEvent.Item("7", "2026-12-08T11:50:00Z", "statusChanged", "D-7", "用語集の更新", null, "next", "inProgress"))),
+    "ops" to FlowReading(UnitRead.Failed(Failure.TRANSPORT), emptyList())), false, HeldRefs(setOf("D-7"), isAwaited = false), previewNow)
 @PreviewTest @PhonePreviews @Composable fun MemberNowSeveralTeams() = InboxTheme {
     androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) {
         MemberNow(builder, false, NowReading.Known(builderState), severalTeamsSection, OrganizationWords.forLanguage("ja"))
