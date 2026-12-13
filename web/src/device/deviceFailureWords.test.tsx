@@ -30,19 +30,22 @@ const WORDS = {
   couldNotAnswer: 'The node could not answer just now. Try again in a moment.',
 }
 
-/** Each answer of the node, and what the line says after the screen's sentence. */
-const ANSWERS: ReadonlyArray<[string, Answer, string]> = [
-  ['no answer', () => Promise.reject(new TypeError(PROBE)), WORDS.unreachable],
-  ['403', () => json({ error: PROBE }, 403), WORDS.forbidden],
-  ['404', () => json({ error: PROBE }, 404), WORDS.gone],
-  ['413', () => json({ error: PROBE }, 413), WORDS.tooLarge],
-  ['429', () => json({ error: PROBE }, 429), WORDS.busy],
-  ['422', () => json({ error: PROBE }, 422), WORDS.notAccepted],
-  ['408', () => json({ error: PROBE }, 408), WORDS.couldNotAnswer],
-  ['425', () => json({ error: PROBE }, 425), WORDS.couldNotAnswer],
-  ['500', () => json({ error: PROBE }, 500), WORDS.couldNotAnswer],
-  ['503', () => json({ error: PROBE }, 503), WORDS.couldNotAnswer],
+/** Each answer of the node, what the line says after the screen's sentence, and whether it leaves a change that was sent with no answer of what became of it. */
+const ANSWERS: ReadonlyArray<[string, Answer, string, boolean]> = [
+  ['no answer', () => Promise.reject(new TypeError(PROBE)), WORDS.unreachable, true],
+  ['403', () => json({ error: PROBE }, 403), WORDS.forbidden, false],
+  ['404', () => json({ error: PROBE }, 404), WORDS.gone, false],
+  ['413', () => json({ error: PROBE }, 413), WORDS.tooLarge, false],
+  ['429', () => json({ error: PROBE }, 429), WORDS.busy, false],
+  ['422', () => json({ error: PROBE }, 422), WORDS.notAccepted, false],
+  ['408', () => json({ error: PROBE }, 408), WORDS.couldNotAnswer, true],
+  ['425', () => json({ error: PROBE }, 425), WORDS.couldNotAnswer, true],
+  ['500', () => json({ error: PROBE }, 500), WORDS.couldNotAnswer, true],
+  ['503', () => json({ error: PROBE }, 503), WORDS.couldNotAnswer, true],
 ]
+
+/** What a removal says when its answer did not come and the list read again still has the device: not a failure, since the change may have been written. */
+const REMOVAL_NOT_KNOWN = 'The node’s answer did not come back, so it is not known whether the removal took effect. The list shows the devices as they are now.'
 
 /** This browser asks the node to add it, and the node answers the ask as `answer` says. */
 async function ask(answer: Answer, locale: 'en' | 'ja' = 'en'): Promise<void> {
@@ -78,16 +81,18 @@ async function remove(answer: Answer, locale: 'en' | 'ja' = 'en'): Promise<void>
   await user.click(button)
 }
 
-const WRITES: ReadonlyArray<[string, (answer: Answer) => Promise<void>, string]> = [
-  ['asking to add this device', ask, 'Could not ask the node.'],
-  ['approving another device', approve, 'Could not add the device.'],
-  ['removing a device', remove, 'Could not remove the device.'],
+/** Each write, the screen's sentence for its failure, and what it says instead when the answer to a change it sent was lost (none: it is said as a failure). */
+const WRITES: ReadonlyArray<[string, (answer: Answer) => Promise<void>, string, string | undefined]> = [
+  ['asking to add this device', ask, 'Could not ask the node.', undefined],
+  ['approving another device', approve, 'Could not add the device.', undefined],
+  ['removing a device', remove, 'Could not remove the device.', REMOVAL_NOT_KNOWN],
 ]
 
-describe.each(WRITES)('what the devices screen says when %s failed', (_name, write, head) => {
-  it.each(ANSWERS)('says what the node answered in the app’s words (%s), and nothing of its own', async (_status, answer, words) => {
+describe.each(WRITES)('what the devices screen says when %s failed', (_name, write, head, lostSays) => {
+  it.each(ANSWERS)('says what the node answered in the app’s words (%s), and nothing of its own', async (_status, answer, words, isLost) => {
     await write(answer)
-    expect(await screen.findByText(`${head} ${words}`)).toBeInTheDocument()
+    const said = isLost && lostSays !== undefined ? lostSays : `${head} ${words}`
+    expect(await screen.findByText(said)).toBeInTheDocument()
     expect(everythingSaid()).not.toContain(PROBE)
   })
 
@@ -104,12 +109,12 @@ describe.each(WRITES)('what the devices screen says when %s failed', (_name, wri
 
 describe('the same in Japanese', () => {
   it.each([
-    ['asking to add this device', ask, 'ノードにリクエストできませんでした。'],
-    ['approving another device', approve, 'ブラウザやアプリを追加できませんでした。'],
-    ['removing a device', remove, 'ブラウザやアプリを外せませんでした。'],
-  ] as const)('says it in Japanese when %s failed, and the node’s English only as the quoted reason of a refusal', async (_name, write, head) => {
+    ['asking to add this device', ask, 'ノードにリクエストできませんでした。ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。'],
+    ['approving another device', approve, 'ブラウザやアプリを追加できませんでした。ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。'],
+    ['removing a device', remove, 'ノードの答えが届かなかったため、外せたかどうか分かりません。一覧は、いまの状態を示しています。'],
+  ] as const)('says it in Japanese when %s failed, and the node’s English nowhere', async (_name, write, said) => {
     await write(() => json({ error: PROBE }, 503), 'ja')
-    expect(await screen.findByText(`${head}ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。`)).toBeInTheDocument()
+    expect(await screen.findByText(said)).toBeInTheDocument()
     expect(everythingSaid()).not.toContain(PROBE)
   })
 

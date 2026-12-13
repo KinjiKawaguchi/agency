@@ -1,6 +1,6 @@
-import { ApiError } from '../../api/errors'
-import { SignInExpiredError } from '../../api/session'
-import { writeFailureKind } from '../../api/writeFailure'
+import { ApiError } from './errors'
+import { SignInExpiredError } from './session'
+import { writeFailureKind } from './writeFailure'
 
 /**
  * Whether a write failed with no answer to say what became of it: the node did not answer (no status at all), or answered that it could not (a 5xx), or gave an answer this client cannot
