@@ -54,7 +54,13 @@ class PageHostMeasurementTest {
         val sinkBase = "http://${place.address.hostAddress}:${sinks.httpPort}/"
         val bases = if (place.name == "device") listOf(null, sinkBase) else listOf(sinkBase, null)
         var outcome = controlOnce(page, sinks, resolver, name, bases.first(), sink, id)
-        for (other in bases.drop(1)) if (!hitsOf(id, sink, outcome).own) outcome = controlOnce(page, sinks, resolver, name, other, sink, id)
+        for (other in bases.drop(1)) {
+            val first = hitsOf(id, sink, outcome)
+            if (first.own && first.missing.isEmpty()) continue
+            val next = controlOnce(page, sinks, resolver, name, other, sink, id)
+            val second = hitsOf(id, sink, next)
+            if ((second.own && !first.own) || (second.own && second.missing.size < first.missing.size)) outcome = next
+        }
         return outcome
     }
 
@@ -78,8 +84,10 @@ class PageHostMeasurementTest {
         done.await(10, TimeUnit.SECONDS)
         val outcome = before.since(says.toList() + "base:${if (base == null) "none" else "sink"}")
         main.post { view?.stopLoading(); view?.destroy() }
-        if (hitsOf(id, sink, outcome).own) return outcome
-        return Outcome(outcome.says + console.take(2).map { "console:" + it.take(100) }, outcome.http, outcome.udp, outcome.dns, outcome.paths)
+        val shown = outcome.says + (if (outcome.paths.isNotEmpty()) listOf("paths:" + outcome.paths.joinToString(",")) else emptyList())
+        val seen = Outcome(shown, outcome.http, outcome.udp, outcome.dns, outcome.paths)
+        if (hitsOf(id, sink, outcome).own) return seen
+        return Outcome(shown + console.take(2).map { "console:" + it.take(100) }, outcome.http, outcome.udp, outcome.dns, outcome.paths)
     }
 
     /** The host that ships, in its own process: a page is drawn through the app's side of the bind, and its rows count only if the relay said it was drawn (or the host ended a page that hangs). */
@@ -175,12 +183,14 @@ class PageHostMeasurementTest {
         lines += "host rows that did not run: ${found.notRun}"
         lines += "host rows whose own control reached nothing: ${found.withoutControl}"
         lines += "control rows given a hit that is not theirs: ${found.foreign}"
+        lines += "paths of a control row that did not arrive: ${found.missingPaths}"
         lines += "late hits: ${found.late}"
         lines += "the app's thread stalled or a page ended: $stalls"
         File(instrumentation.targetContext.getExternalFilesDir(null), "mock-captures").apply { mkdirs() }.resolve("page-host.txt").writeText(lines.joinToString("\n") + "\n")
         lines.forEach { android.util.Log.i("PageHost", it) }
         check(places.all { it.name in found.reachedByControl }) { "the control reached no sink at ${places.filter { it.name !in found.reachedByControl }.map { it.name }}: the sinks there measure nothing" }
         check(found.reachedByHost.isEmpty()) { "the host reached a sink: ${found.reachedByHost}" }
+        check(found.missingPaths.isEmpty()) { "a control row did not send all the paths of its attempt (name them in pathsThatDoNotArrive): ${found.missingPaths}" }
         check(found.foreign.isEmpty()) { "control rows were given hits of another row or another kind: ${found.foreign}" }
         val sinkOfAttempt = (0 until fixture.length()).associate { fixture.getJSONObject(it).getString("id") to fixture.getJSONObject(it).getString("sink") }
         val unexplained = found.withoutControl.filter { row ->
@@ -199,6 +209,7 @@ class PageHostMeasurementTest {
         val controlHits = mutableSetOf<String>()
         val withoutControl = mutableListOf<String>()
         val foreign = mutableListOf<String>()
+        val missingPaths = mutableListOf<String>()
         val reachedByHost = mutableListOf<String>()
         val notRun = mutableListOf<String>()
         val late = mutableListOf<String>()
@@ -230,6 +241,7 @@ class PageHostMeasurementTest {
             if (kind == "HOST" && outcome.ran && isHit) found.reachedByHost += key
             if (kind == "CTL" && hits.own) { found.reachedByControl += place.name; found.controlHits += key }
             if (kind == "CTL" && hits.foreign.isNotEmpty()) found.foreign += "$key ${hits.foreign}"
+            if (kind == "CTL" && hits.own) found.missingPaths += hits.missing.filter { it !in pathsThatDoNotArrive[key].orEmpty() }.map { "$key $it" }
         }
         for (attempt in attemptsOf(place, fixture)) {
             val id = attempt.getString("id")

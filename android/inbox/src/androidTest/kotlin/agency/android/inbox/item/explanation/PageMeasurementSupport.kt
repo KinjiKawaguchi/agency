@@ -17,7 +17,7 @@ internal class Outcome(val says: List<String>, val http: Int, val udp: Int, val 
 }
 
 /** Which hits of a control row are its own and which are another row's or another kind's. */
-internal class Hits(val own: Boolean, val foreign: List<String>)
+internal class Hits(val own: Boolean, val foreign: List<String>, val missing: List<String> = emptyList())
 
 /**
  * Ties the hits of a control row to its attempt. A hit is the row's own when it is of the sink kind the row uses and, for http, asks for exactly a path that [pathsOfAttempt] gives to the row
@@ -34,7 +34,7 @@ internal fun hitsOf(id: String, sink: String, outcome: Outcome): Hits {
     val foreignUdp = if (outcome.udp > 0 && sink != "udp") listOf("udp ${outcome.udp}") else emptyList()
     val foreignDns = if (outcome.dns > 0 && sink != "dns") listOf("dns ${outcome.dns}") else emptyList()
     val isOwn = ownHttp || (sink == "udp" && outcome.udp > 0) || (sink == "dns" && outcome.dns > 0)
-    return Hits(outcome.ran && isOwn, foreignHttp + foreignUdp + foreignDns)
+    return Hits(outcome.ran && isOwn, foreignHttp + foreignUdp + foreignDns, if (isQuiet) emptyList() else own.filter { it !in outcome.paths })
 }
 
 /**
