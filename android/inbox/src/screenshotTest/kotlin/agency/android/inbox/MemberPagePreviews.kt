@@ -64,6 +64,12 @@ private val busyFlow = FlowReading(UnitRead.Ready(ActivityPage("2026-12-08T12:00
 }
 
 @PreviewTest @PhonePreviews @Composable fun MemberNowKnown() = ShowNow(NowReading.Known(builderState), busyFlow)
+// The pull requests they opened and merged, among the rest of what moved under their name.
+private val pullRequestFlow = FlowReading(busyFlow.answer, busyFlow.events + listOf(
+    UnitEvent.Item("3", "2026-12-08T11:40:00Z", "prOpened", "T-12", "ログイン画面の修正", null, null, null, "builder-1"),
+    UnitEvent.Item("4", "2026-12-08T11:50:00Z", "prMerged", "T-9", "検索の並び順", null, null, null, "builder-1"),
+    UnitEvent.Item("5", "2026-12-08T11:55:00Z", "prMerged", "T-8", "別のエージェントの変更", null, null, null, "reviewer-1")))
+@PreviewTest @PhonePreviews @Composable fun MemberNowPullRequests() = ShowNow(NowReading.Known(builderState), pullRequestFlow)
 @PreviewTest @PhonePreviews @Composable fun MemberNowNothingRecently() =
     ShowNow(NowReading.Known(builderState), FlowReading(busyFlow.answer, emptyList()))
 @PreviewTest @PhonePreviews @Composable fun MemberNowTeamFailed() =
