@@ -269,7 +269,7 @@ pub enum BookFailure {
 
 /// What a swap that names a key the app made now came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Naming {
+pub(crate) enum Naming {
     /// The book names the key as the pair's.
     Named,
     /// The book does not name it as the pair's: the key is deleted when `is_unnamed`, and kept otherwise.
@@ -285,7 +285,7 @@ enum Naming {
 /// - unnamed when that book does not name it at all;
 /// - kept when that book cannot be read, or names it otherwise: a key left that nothing names is a smaller loss than a named
 ///   key deleted, and a later replacement leaves it alone and tries the next name.
-fn name_made_key<B: BookStore>(
+pub(crate) fn name_made_key<B: BookStore>(
     books: &mut B,
     (expected, new): (&KeyBook, &KeyBook),
     scope: &KeyScope,
