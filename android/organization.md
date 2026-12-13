@@ -181,8 +181,8 @@ appears only when a cut team is one of the unit's.
 
 ## Goal tab
 
-A unit page's 目標 tab (the web's Targets tab) draws the targets the chart carries, so it needs no
-read of its own: it has no loading place and no failure, and it is a tab of every unit page. For
+A unit page's 目標 tab (the web's Targets tab) draws the targets the chart carries, so its targets need no
+read of their own: they have no loading place and no failure, and it is a tab of every unit page. For
 each KPI that the unit or a unit above it has a target for, in the order the chart lists the KPIs,
 a card gives the KPI's label, the unit's own target (the value in the KPI's unit and the deadline
 as a day with its year) or that it has none, and, as a reference, the nearest target for that KPI
@@ -195,8 +195,17 @@ and never converted, a percent as a number of percent (41.5 is 41.5%, and 120 or
 they are), a ratio as a multiple, seconds as a span, and a count, or a unit this app does not know,
 as a plain number. A currency code that is not one is shown as a plain number with the code beside it.
 
-Not drawn yet: the rules that a unit's plugins keep, and the owner's buttons that set or take out a
-target. The words are the web's (`unitGoal`), read by `android/tools/org-words.mjs`.
+For the owner, whose numbers they are, each card also carries the latest number of its KPI and the
+course of its last 90 days, from the read the Results tab makes (see Outcomes reads): the page reads
+the numbers once and both tabs take them. A card says "Whole org" over the number (the numbers are the
+org's, not the unit's), the number written as the Results tab writes it, the day it was entered, and
+the same trend. While the numbers are read the cards hold bars and no number; a KPI with no number
+says so; a KPI the answer carries no series for draws nothing. A node that refuses the numbers (not the
+owner, or the org not its own) and a page with no source draw nothing and say nothing; a failed read is
+said once above the cards and the cards hold no number. Entering a number and the history of the
+numbers are not drawn.
+
+Not drawn yet: the owner's buttons that set or take out a target. The words are the web's (`unitGoal`), read by `android/tools/org-words.mjs`.
 
 ## Outcomes reads
 
@@ -322,8 +331,8 @@ screen's sentence and then, in the web's words, what the node answered; the node
 ## Rules to keep and the mark in the tree
 
 The 目標 tab, under the unit's targets, has 「守る決まり」: the rules of the unit's plugin panels (the nearest attachment first, each plugin's rules as it lists them), each with its label,
-its plugin, where the plugin is attached when that is above the unit, the figures the node gave (「いま」 for the measure, 「上限」 for the limit, and that there is no limit for a rule that is
-off), where it stands as the node says (kept, not kept, no limit set, not read: a word this client does not know is not read, never kept), and for a broken rule the first names that break it
+its plugin, where the plugin is attached when that is above the unit, the figures the node gave (「いま」 for the measure, 「上限」 for the limit of a maximum and 「下限」 for that of a minimum, none for a kind this client does not know, and that
+there is no limit for a rule that is off), where it stands as the node says (kept, not kept, no limit set, not read: a word this client does not know is not read, never kept), and for a broken rule the first names that break it
 with how many there are in all. The page reads the same panels as the 状態 tab (when either tab is shown, every 30 seconds, never in the background); nothing is drawn while they are asked, for a
 viewer who has none or when the read failed. A figure is the node's decimal text in its unit and is never turned into another number, except that a span of 60 seconds or more is written in the unit
 that reads best. A rule whose figures are not decimals, or whose names are more than ten or more than the count says, makes its panel one that cannot be read; the names are printable. A rule that is
