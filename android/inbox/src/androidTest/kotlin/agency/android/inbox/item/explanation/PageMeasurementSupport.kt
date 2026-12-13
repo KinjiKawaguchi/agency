@@ -101,6 +101,7 @@ internal class Sinks(val host: InetAddress) : AutoCloseable {
         val line = try { it.getInputStream().bufferedReader(Charsets.ISO_8859_1).readLine().orEmpty() } catch (_: Exception) { "" }
         val path = line.split(" ").getOrElse(1) { "" }.substringBefore('?')
         if (path == "/favicon.ico") return@use
+        if (path.startsWith("/via-none")) Thread.sleep(1800)
         requests += path
         http.incrementAndGet()
     }
