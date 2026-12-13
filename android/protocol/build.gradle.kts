@@ -44,5 +44,5 @@ android {
 tasks.named("preBuild") { dependsOn(generateProtocol) }
 // The Android plugin does not take the task from a source directory of native libraries: the task that reads them waits for it by name.
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach { dependsOn(buildProtocolLibraries) }
-kotlin { jvmToolchain(17) }
+kotlin { jvmToolchain(25) }
 dependencies { implementation("net.java.dev.jna:jna:5.19.1@aar") }

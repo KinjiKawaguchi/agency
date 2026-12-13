@@ -255,7 +255,7 @@ pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), Str
                 .map_err(|why| format!("unit {}'s team: {why}", unit.id))?;
         }
         if let Some(team) = &unit.team {
-            crate::team_participants::check(definition, team)
+            crate::team_participants::check(definition, &unit.id, team)
                 .map_err(|why| format!("unit {}'s team: {why}", unit.id))?;
         }
         if unit.plan.is_some() && unit.team.is_none() {

@@ -8,6 +8,6 @@ import { historyCalls } from '../api/calls/history'
 export type HistoryAccess = OwnerAccess
 
 export function useHistoryAccess(): HistoryAccess {
-  // One entry of each org is the owner's test: the page itself is read by the screen, a page at a time, so that this does not ask for the whole first page of every org.
+  // One entry of each org is the owner's test: the history itself is read by the screen, every page of it, so that this does not ask for the whole first page of every org.
   return useOwnerAccess('history', (api, org) => ({ queryKey: ['history-access', org], queryFn: () => api.calls(historyCalls).orgHistory(org, { limit: 1 }), staleTime: 60_000 }))
 }

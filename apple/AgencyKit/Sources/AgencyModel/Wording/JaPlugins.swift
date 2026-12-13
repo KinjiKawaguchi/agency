@@ -66,8 +66,12 @@ extension Ja {
         public static let noLimit = "決めていません"
         public static let notRead = "読めていません"
         public static func now(_ value: String) -> String { "いま \(value)" }
+        /// The limit of a maximum (`atMost`).
         public static func limit(_ value: String) -> String { "上限 \(value)" }
+        /// The limit of a minimum (`atLeast`).
+        public static func minimum(_ value: String) -> String { "下限 \(value)" }
         public static let noLimitGiven = "上限がありません"
+        public static let noMinimumGiven = "下限がありません"
         /// The items that break a rule, as the mock draws them: the names under the rule, and at its right end how many there are.
         public static let beyondLabel = "守れていない:"
         public static let beyondSeparator = "、"

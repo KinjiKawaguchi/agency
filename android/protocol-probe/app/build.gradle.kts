@@ -5,7 +5,7 @@ plugins {
 val probeOutputPath = providers.environmentVariable("PROBE_OUTPUT_DIR").get()
 android {
     namespace = "org.example.protocolprobe"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     buildToolsVersion = "36.0.0"
     ndkVersion = "28.2.13676358"
 
@@ -55,5 +55,5 @@ android {
     }
     packaging { jniLibs.useLegacyPackaging = false }
 }
-kotlin { jvmToolchain(17) }
+kotlin { jvmToolchain(25) }
 dependencies { "ffiImplementation"("net.java.dev.jna:jna:5.19.1@aar") }
