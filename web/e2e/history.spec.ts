@@ -35,14 +35,13 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
-test('pages a long history: the first page, then the later versions on a click', async ({ page, request }) => {
+test('reads a long history whole, page after page, and lists it newest first', async ({ page, request }) => {
   await resetNode(request, { history: 230 })
   await page.goto('/settings?item=history')
-  await expect(page.getByText('Version 200', { exact: true })).toBeVisible()
-  await expect(page.getByText('Version 201', { exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Show later versions' }).click()
-  await expect(page.getByText('Version 230', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Show later versions' })).toHaveCount(0)
+  const versions = page.getByText(/^Version \d+$/)
+  await expect(versions.first()).toHaveText('Version 230')
+  await expect(versions).toHaveCount(230)
+  await expect(versions.last()).toHaveText('Version 1')
 })
 
 test('has no row in the settings on a node that does not report the history, and the old address leads to the settings', async ({ page, request }) => {

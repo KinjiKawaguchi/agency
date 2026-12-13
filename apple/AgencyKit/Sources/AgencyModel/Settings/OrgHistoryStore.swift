@@ -22,6 +22,9 @@ public struct OrgHistory: Equatable, Sendable, Identifiable {
     /// The newest version the node listed; none when it keeps none.
     public var latest: Int? { entries.last?.version }
 
+    /// The versions as the screen lists them, newest first, as the web and Android do.
+    public var newestFirst: [HistoryEntry] { entries.reversed() }
+
     public init(org: String, orgLabel: String, entries: [HistoryEntry]) {
         self.org = org
         self.orgLabel = orgLabel
