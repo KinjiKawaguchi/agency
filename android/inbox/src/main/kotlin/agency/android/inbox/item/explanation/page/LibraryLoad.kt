@@ -41,7 +41,8 @@ private fun textOf(bytes: ByteArray, ref: LibraryRef): String? {
     } catch (_: CharacterCodingException) {
         return null
     }
-    return text.takeUnless(UNSAFE_INLINE::containsMatchIn)
+    // The web's decoder drops one leading byte order mark; the same bytes give the same text here, and the total counts that text.
+    return text.removePrefix("\uFEFF").takeUnless(UNSAFE_INLINE::containsMatchIn)
 }
 
 private fun oneOf(ref: LibraryRef, source: LibrarySource): PageLibrary? {

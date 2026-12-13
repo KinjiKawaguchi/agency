@@ -92,4 +92,18 @@ class LibraryLoadTest {
         val refs = listOf(ref("one"), ref("two"), ref("three"))
         assertEquals(2, loadLibraries(refs, LibrarySource { wide }).size)
     }
+
+    /** The web reads a file with `TextDecoder('utf-8', { fatal: true })`, which drops a leading byte order mark; the same bytes give the same text here, and the total counts that text. */
+    @Test fun aLeadingByteOrderMarkIsDroppedAsTheWebDoes() {
+        val script = ref("bom")
+        val mark = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+        assertEquals(listOf("var a = 1"), load(script to mark + "var a = 1".toByteArray()).map { it.text })
+        assertEquals("only the first one", "\uFEFFa", load(script to mark + mark + "a".toByteArray()).single().text)
+        assertEquals("one that is not first is text", "a\uFEFFb", load(script to "a".toByteArray() + mark + "b".toByteArray()).single().text)
+        val full = ByteArray(MOST_LIBRARY_BYTES - 3) { 'a'.code.toByte() }
+        assertEquals("a file of the limit that starts with the mark is read", 1, load(script to mark + full).size)
+        val refs = listOf(ref("one"), ref("two"), ref("three"))
+        val files = listOf(ByteArray(MOST_LIBRARY_BYTES) { 'a'.code.toByte() }, mark + ByteArray(MOST_LIBRARY_BYTES - 3) { 'b'.code.toByte() }, "c".toByteArray())
+        assertEquals("the total counts the text without the mark", 3, loadLibraries(refs, LibrarySource { url -> files[refs.indexOfFirst { it.address.url == url }] }).size)
+    }
 }
