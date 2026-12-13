@@ -100,6 +100,7 @@
   "devices.remove.stillIn": "{orgs} にはまだ載っています。この端末はそこに追加されていないため、外す変更に署名できません。",
   "devices.remove.last": "{label}は、{orgs}でのただ 1 つのブラウザかアプリです。外すと、そこでは誰も署名できなくなるため、ここでは外せません。先に別のブラウザかアプリを追加してください。このノードを動かしているマシンで agency device-add を実行しても、追加できます。",
   "devices.remove.failed": "ブラウザやアプリを外せませんでした。",
+  "devices.remove.noAnswer": "ノードは、答えを渡しませんでした。",
   "devices.remove.pendingRoot": "ここでは外す変更をリクエストしました。組織の鍵のノードが署名すると有効になります。そのノードで agency root-sign を実行してください。",
   "devices.remove.signedBy.exact": "ノードが預かっていて、まだチームに渡っていない決定のうち、{label}で署名した決定が {count} 件あります。{label}を外すと、ノードはこれらを拒否します。",
   "devices.remove.signedBy.atLeast": "ノードが預かっていて、まだチームに渡っていない決定のうち、{label}で署名した決定が {count} 件以上あります。{label}を外すと、ノードはこれらを拒否します。",

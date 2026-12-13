@@ -148,4 +148,38 @@ class DeviceRemovalWordsTest {
         assertNull(addedDay("not a time", java.util.Locale.JAPAN, zone))
         assertNull(addedDay(null, java.util.Locale.JAPAN, zone))
     }
+
+    @Test fun anAnswerTheAppDoesNotKnowIsToldAndNotLeftSilent() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val unsure = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.NotKnown("acme")), list, names, ja)
+        assertNotEquals(ja.text("devices.remove.removed", "label" to "予備のスマホ"), unsure.notice?.text)
+        assertTrue("an answer the app does not know is said", unsure.notice != null || unsure.notes.isNotEmpty())
+        assertEquals(listOf("ノードは、答えを渡しませんでした。"), unsure.notes)
+        assertNull(unsure.notice)
+    }
+
+    @Test fun anAnswerLostForAChangeTheListShowsDoneIsNotSaidToBeUnknown() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val after = DeviceList(listOf(OrgDevices("acme", list.orgs.first().devices.filter { it.publicKey != "KEY-ph" }), list.orgs[1]), emptyList())
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.NotKnown("acme")), after, names, ja)
+        assertEquals("予備のスマホを外しました。二度と署名できません。", report.notice?.text)
+        assertTrue(report.notes.isEmpty())
+    }
+
+    @Test fun aListThatCannotBeReadAfterAChangeWasSentSaysTheNodeGaveNoAnswerAndNothingIsSaidToBeRemoved() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val taken = listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.APPLIED, null))
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, taken, null, names, ja)
+        assertNull(report.notice)
+        assertEquals(listOf("ノードは、答えを渡しませんでした。"), report.notes)
+        assertEquals(listOf("The node did not give the answer."), removalReport("Spare phone", "KEY-ph", phPlan, taken, null, names, en).notes)
+    }
+
+    @Test fun aRemovalTheListShowsDoneAndNoStepLostSaysNothingOfAnswers() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val after = DeviceList(listOf(OrgDevices("acme", list.orgs.first().devices.filter { it.publicKey != "KEY-ph" }), list.orgs[1]), emptyList())
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.APPLIED, null)), after, names, ja)
+        assertTrue(report.notes.isEmpty())
+        assertNotNull(report.notice)
+    }
 }

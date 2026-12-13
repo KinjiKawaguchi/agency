@@ -13,7 +13,7 @@ for (const language of ['en', 'ja']) {
   const { settingsScreen: words } = await import(new URL(`../../web/src/i18n/${language}/settingsScreen.ts`, import.meta.url))
   const { members } = await import(new URL(`../../web/src/i18n/${language}/members.ts`, import.meta.url))
   const { history } = await import(new URL(`../../web/src/i18n/${language}/history.ts`, import.meta.url))
-  const { time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
+  const { time, app } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const { notices } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
   const { settingsPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/settingsPlugins.ts`, import.meta.url))
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
@@ -151,6 +151,8 @@ for (const language of ['en', 'ja']) {
     'devices.remove.stillIn': thisDevice(remove.stillIn('{orgs}')),
     'devices.remove.last': remove.last('{label}', '{orgs}'),
     'devices.remove.failed': remove.failed,
+    // The web's own sentence for an answer the node did not give; the list the screen shows afterwards is where the device stands.
+    'devices.remove.noAnswer': app.refused,
     'devices.remove.pendingRoot': `${remove.pendingRoot[0]}agency root-sign${remove.pendingRoot[1]}`,
     'devices.remove.signedBy.exact': remove.signedBy('{count}', false, '{label}'),
     'devices.remove.signedBy.atLeast': remove.signedBy('{count}', true, '{label}'),

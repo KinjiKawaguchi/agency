@@ -90,6 +90,10 @@ fun removalReport(
     val gone = stillListed?.let { left -> plan.orgs.map { it.org }.filterNot { it in left } }.orEmpty()
     val taken = steps.filterIsInstance<RemovalStep.Taken>()
     val failure = steps.firstOrNull { it is RemovalStep.Refused || it is RemovalStep.Failed }
+    // The node's answer to a change did not come back and the list read afterwards still lists the device there, or the list could not be read after a change was sent: the person is told so, and the
+    // list the screen shows is where the device stands. A list that no longer has the device settles it, whatever the answer was.
+    val isUnsure = if (stillListed == null) steps.any { it is RemovalStep.Taken || it is RemovalStep.NotKnown }
+        else steps.any { it is RemovalStep.NotKnown && it.org in stillListed }
     val notes = buildList {
         if (taken.any { it.outcome == DeviceChangeOutcome.PENDING }) add(words.text("devices.remove.pendingRoot"))
         taken.filter { it.outcome == DeviceChangeOutcome.QUEUED }.mapNotNull { it.message?.let(::shownLabel) }.filter { it.isNotEmpty() }.distinct().forEach { add(it) }
@@ -98,6 +102,7 @@ fun removalReport(
             if (waiting.isNotEmpty()) add(words.text("devices.remove.waitingFor", "orgs" to orgsText(waiting, orgNames)))
         }
         if (plan.unsignedIn.isNotEmpty()) add(words.text("devices.remove.stillIn", "orgs" to orgsText(plan.unsignedIn, orgNames)))
+        if (isUnsure) add(words.text("devices.remove.noAnswer"))
         if (failure != null) add(words.text("devices.remove.failed") + ((failure as? RemovalStep.Refused)?.reason?.takeIf { it.isNotEmpty() }?.let { " " + shownLabel(it) }.orEmpty()))
     }
     val notice = when {
