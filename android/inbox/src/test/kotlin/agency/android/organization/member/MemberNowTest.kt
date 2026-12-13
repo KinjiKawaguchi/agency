@@ -1,7 +1,10 @@
 package agency.android.organization.member
 
 import agency.android.organization.teamViewOf
+import agency.android.organization.unit
 import agency.android.client.node.Failure
+import agency.android.client.organization.ChartTeam
+import agency.android.client.organization.OrganizationChart
 import agency.android.client.organization.state.ActivityPage
 import agency.android.client.organization.state.AgentState
 import agency.android.client.organization.state.UnitEvent
@@ -41,8 +44,13 @@ class MemberNowTest {
 
     private fun page(events: List<UnitEvent> = emptyList()) = UnitRead.Ready(ActivityPage("2026-12-08T12:00:00Z", events, false, "2026-12-08T12:00:00Z"))
 
-    private fun show(team: Team?, member: String = "builder") = compose.setContent {
-        InboxTheme { MemberPage(memberChart(), member, "Product", false, {}, {}, team, EmptyCoroutineContext, clock) }
+    /** The org of the fixtures, with the unit App as the team that reports: the page reads the teams of the unit a member sits in. */
+    private fun teamChart() = memberChart().let { chart ->
+        chart.copy(units = chart.units.map { if (it.id == "App") it.copy(team = ChartTeam("node")) else it })
+    }
+
+    private fun show(team: UnitStates?, member: String = "builder", chart: OrganizationChart = teamChart()) = compose.setContent {
+        InboxTheme { MemberPage(chart, member, "Product", false, {}, {}, team, EmptyCoroutineContext, clock) }
     }
 
     @Test fun anAgentsStateAndNoteAreTheTeamsAndTheEventsAreTheOnesUnderItsName() {
@@ -80,11 +88,12 @@ class MemberNowTest {
         compose.onAllNodesWithText("Agent · ", substring = true).assertCountEquals(0)
     }
 
-    @Test fun aTeamThatDoesNotNameTheAgentGivesNoStateAndNoEmptyClaim() {
+    @Test fun anAgentNoTeamNamesHasNoStateAndTheListSaysNothingMovedUnderTheirName() {
+        // As the web and Apple do: an agent's page always has the list, read in the teams of its unit.
         show(Team(UnitRead.Ready(emptyList()), page()))
         compose.onNodeWithText("The team does not report its state.").assertExists()
-        compose.onNodeWithText("Nothing has happened in the last 6 hours.").assertDoesNotExist()
-        compose.onNodeWithText("Recent activity").assertDoesNotExist()
+        compose.onNodeWithText("Recent activity").assertExists()
+        compose.onNodeWithText("Nothing has happened in the last 6 hours.").assertExists()
     }
 
     @Test fun anUnknownStateIsNotDrawnAsOne() {
@@ -123,19 +132,71 @@ class MemberNowTest {
         compose.onNodeWithText("Reviewing the change").assertDoesNotExist()
     }
 
-    @Test fun aPersonInNoTeamReadsNothingAndSaysNoTeamReportsActivity() {
-        val chart = memberChart().let { it.copy(members = it.members.map { member -> if (member.id == "bob") member.copy(team = null) else member }) }
-        val team = Team(UnitRead.Ready(emptyList()), page(), UnitRead.Ready(listOf(bobState)))
-        compose.setContent { InboxTheme { MemberPage(chart, "bob", "Product", false, {}, {}, team, EmptyCoroutineContext, clock) } }
+    @Test fun anAgentInNoTeamReadsNothingAndSaysNoTeamReportsActivity() {
+        val chart = memberChart().let { it.copy(members = it.members.map { member -> if (member.id == "builder") member.copy(unit = null, team = null) else member }) }
+        val team = Team(UnitRead.Ready(listOf(working)), page())
+        show(team, chart = chart)
         compose.onNodeWithText("No team under their unit reports activity.").assertExists()
         compose.waitForIdle()
         assertEquals(emptyList<String>(), team.asked)
     }
 
+    @Test fun aPersonInNoTeamNoTeamNamesHasNoListAtAll() {
+        val chart = memberChart().let { it.copy(members = it.members.map { member -> if (member.id == "bob") member.copy(team = null) else member }) }
+        val team = Team(UnitRead.Ready(emptyList()), page(), UnitRead.Ready(listOf(bobState)))
+        show(team, "bob", chart)
+        compose.waitForIdle()
+        compose.onNodeWithText("Recent activity").assertDoesNotExist()
+        assertEquals(emptyList<String>(), team.asked.filter { it.startsWith("activity") })
+    }
+
     @Test fun aPersonsTeamThatCannotBeReadSaysSo() {
         show(Team(UnitRead.Ready(emptyList()), UnitRead.Failed(Failure.TRANSPORT), UnitRead.Failed(Failure.TRANSPORT)), member = "bob")
         compose.onNodeWithText("The team could not be read, so the state is not known.").assertExists()
-        compose.onNodeWithText("App could not be read, so what they did lately is not known.").assertExists()
+        // No team is known to name the person, so no list is read for them (as on the web): the one sentence says what could not be read.
+        compose.onNodeWithText("Recent activity").assertDoesNotExist()
+    }
+
+    /** Teams that answer each in their own way: agents and activity by team, a team that is not named is refused. */
+    private class PerTeam(val agents: Map<String, UnitRead<List<AgentState>>>, val activity: Map<String, UnitRead<ActivityPage>>) : UnitStates {
+        val asked = mutableListOf<String>()
+        override fun view(org: String, team: String) = teamViewOf(agents = { agents[team] ?: UnitRead.Denied })
+        override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> { asked += team; return activity[team] ?: UnitRead.Denied }
+    }
+
+    private fun teamsChart() = memberChart().let { chart ->
+        chart.copy(units = listOf(chart.units[0]) + listOf("App", "Docs", "Ops").map { id -> unit(id, "Product").copy(team = ChartTeam("node")) },
+            members = chart.members.map { if (it.id == "builder") it.copy(unit = "Product", team = "App") else it })
+    }
+
+    @Test fun anAgentOfAUnitIsReadInEveryTeamUnderItEachRowToldByItsTeamUnderTheNameThatTeamGivesThem() {
+        val teams = PerTeam(
+            mapOf("App" to UnitRead.Ready(listOf(working)), "Docs" to UnitRead.Ready(listOf(working.copy(name = "writer-2"))), "Ops" to UnitRead.Ready(emptyList())),
+            mapOf("App" to page(listOf(UnitEvent.Message("1", "2026-12-08T11:30:00Z", "builder-1", "boss", "Done with the review"),
+                    UnitEvent.Message("2", "2026-12-08T11:31:00Z", "writer-2", "boss", "A name of another team"))),
+                "Docs" to page(listOf(UnitEvent.Item("3", "2026-12-08T11:40:00Z", "prOpened", "D-4", "Review the guide", null, null, null, "writer-2"))),
+                "Ops" to UnitRead.Failed(Failure.TRANSPORT)))
+        show(teams, chart = teamsChart())
+        compose.waitForIdle()
+        compose.onNodeWithText("builder-1 → boss").assertExists()
+        compose.onNodeWithText("D-4: a pull request was opened").assertExists()
+        compose.onNodeWithText("writer-2 → boss").assertDoesNotExist()
+        compose.onNodeWithText("Docs").assertExists()
+        compose.onNodeWithText("Ops could not be read, so what they did lately is not known.").assertExists()
+        assertEquals(setOf("App", "Docs", "Ops"), teams.asked.toSet())
+    }
+
+    @Test fun aTeamThatNamesAPersonOutsideTheirUnitIsReadForThem() {
+        val chart = teamsChart().let { it.copy(members = it.members.map { member -> if (member.id == "bob") member.copy(unit = "Product", team = null) else member }) }
+        val teams = PerTeam(emptyMap(), mapOf("Docs" to page(listOf(UnitEvent.Message("1", "2026-12-08T11:30:00Z", "bob-rt", "boss", "From the docs team")))))
+        val people = object : UnitStates {
+            override fun view(org: String, team: String) = teamViewOf(people = { if (team == "Docs") UnitRead.Ready(listOf(bobState)) else UnitRead.Ready(emptyList()) })
+            override fun activity(org: String, team: String, since: String) = teams.activity(org, team, since)
+        }
+        show(people, "bob", chart)
+        compose.waitForIdle()
+        compose.onNodeWithText("bob-rt → boss").assertExists()
+        assertEquals(setOf("Docs"), teams.asked.toSet())
     }
 
     @Test fun aPageWithoutReadsHasNoNowSection() {
