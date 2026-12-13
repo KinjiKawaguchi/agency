@@ -163,6 +163,8 @@ class PageHostMeasurementTest {
             val sinksOf = places.associate { it.name to Sinks(it.address) }
             try {
                 for (place in places) lines += probe(place, sinksOf.getValue(place.name), resolver)
+                // A connection the web view opened ahead of a request can arrive after the probe that caused it; the first control row of a place must not be given it.
+                Thread.sleep(IDLE_MS)
                 for (place in places) measure("CTL", place, sinksOf.getValue(place.name), resolver, fixture, lines, notRun, reachedByControl, controlHits, withoutControl, reachedByHost, late, runs = ::runControl)
                 for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, notRun, reachedByControl, controlHits, withoutControl, reachedByHost, late, runs = { place, page, sinks, res, name, sink -> runHost(serviceRun, page, sinks, res, name, place.name, sink, stalls) })
             } finally {
