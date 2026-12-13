@@ -65,7 +65,8 @@ internal class ServiceRun(private val instrumentation: Instrumentation) {
         Thread.sleep(settleMillis)
         main.post { session?.close() }
         val hasRun = PageWord.DRAWN in words || (isEnded && reason == null && mayEndByItself)
-        val says = if (hasRun) listOf("ran", "words " + words.joinToString(",") { it.name.lowercase() }) else emptyList()
+        val seen = "words " + words.joinToString(",") { it.name.lowercase() } + if (isEnded) " ended" else ""
+        val says = if (hasRun) listOf("ran", seen) else listOf("not-run", seen)
         return ServiceOutcome(counted(says), stall.stop(), reason, words.toList())
     }
 }

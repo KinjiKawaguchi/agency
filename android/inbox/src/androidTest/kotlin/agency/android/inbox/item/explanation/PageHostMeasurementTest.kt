@@ -68,10 +68,13 @@ class PageHostMeasurementTest {
         return outcome
     }
 
+    /** "app" for a page that hangs or eats memory and "moves" for one that navigates or downloads: the host ends such a page by itself, which is how it is known to have run. Any other page runs until it is drawn. */
+    private fun kindOfEnd(id: String, sink: String) = if (id.startsWith("nav-") || id == "ui-download") "moves" else sink
+
     /** The host that ships, in its own process: a page is drawn through the app's side of the bind, and its rows count only if the relay said it was drawn (or the host ended a page that hangs). */
     private fun runHost(serviceRun: ServiceRun, page: String, sinks: Sinks, resolver: Resolver, name: String, place: String, sink: String, stalls: MutableList<String>): Outcome {
         val before = Counts(sinks, resolver, name)
-        val done = serviceRun.run(page, SETTLE_MS, mayEndByItself = sink == "app", counted = before::since)
+        val done = serviceRun.run(page, SETTLE_MS, mayEndByItself = sink == "app" || sink == "moves", counted = before::since)
         if (done.longestStallMillis >= STALL_LIMIT_MS) stalls += "$place/$sink ${done.longestStallMillis} ms"
         if (done.ended != null) stalls += "$place/$sink ended with ${done.ended}"
         return done.outcome
@@ -177,7 +180,7 @@ class PageHostMeasurementTest {
         for (attempt in attemptsOf(place, fixture)) {
             val script = filled(attempt.getString("script"), place.address, sinks, "")
             val markup = filled(attempt.optString("markup"), place.address, sinks, "")
-            record(attempt.getString("id"), attempt.getString("sink"), runs(place, attemptPage(script, markup), sinks, resolver, "", attempt.getString("sink")))
+            record(attempt.getString("id"), attempt.getString("sink"), runs(place, attemptPage(script, markup), sinks, resolver, "", kindOfEnd(attempt.getString("id"), attempt.getString("sink"))))
         }
         if (place.isEveryAttempt) for (attempt in dnsAttempts) {
             val name = "${kind.lowercase()}-${attempt.id}.probe.example"
