@@ -208,9 +208,9 @@ class DeviceRemovalWordsTest {
         val phPlan = removalPlanOf(list, "KEY-ph", own)
         val delivered = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.DELIVERED, null)), list, names, ja)
         assertNull(delivered.notice)
-        assertEquals(listOf("ルートのノードに渡しました。このノードが追いつくと、一覧に反映されます。"), delivered.notes)
+        assertEquals(listOf("組織の鍵のノードに渡しました。このノードが追いつくと、一覧に反映されます。"), delivered.notes)
         val inEnglish = removalReport("Spare phone", "KEY-ph", phPlan, listOf(RemovalStep.Taken("acme", DeviceChangeOutcome.DELIVERED, null)), list, names, en)
-        assertEquals(listOf("Handed to the root’s node. The list shows it once this node has caught up."), inEnglish.notes)
+        assertEquals(listOf("Handed to the root key’s node. The list shows it once this node has caught up."), inEnglish.notes)
     }
 
     @Test fun aChangeHandedOnForAnOrgTheListShowsDoneSaysNothingOfBeingHandedOn() {
