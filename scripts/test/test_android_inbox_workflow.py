@@ -121,9 +121,14 @@ class TwoJobs(unittest.TestCase):
         self.assertEqual(steps[fetch]['if'], "github.event_name != 'pull_request' && matrix.saves == 'true'", 'a pull request saves nothing and does not spend the time, and only the saving shard fetches')
         self.assertIs(steps[fetch]['continue-on-error'], True)
         previews = next(step for step in jobs()['compose-previews']['steps'] if step.get('name') == 'Compare the Compose previews')
-        # The same Gradle call as the previews job, for every class: what it fetches is what that job reads.
-        self.assertEqual(steps[fetch]['run'], previews['run'].split('\n')[-2].replace(' "${tests[@]}"', ''))
-        self.assertIn('"${tests[@]}"', previews['run'].split('\n')[-2])
+        # The same Gradle call as the previews job, for one class: the comparison resolves the same files for any class, and the class is one of those a shard compares.
+        call = previews['run'].split('\n')[-2]
+        self.assertIn('"${tests[@]}"', call)
+        fetched = re.search(r"--tests '([^']+)\*'", steps[fetch]['run'])
+        self.assertTrue(fetched, 'the fetch names a class')
+        self.assertEqual(steps[fetch]['run'], call.replace('"${tests[@]}"', f"--tests '{fetched.group(1)}*'"))
+        shards = jobs()['compose-previews']['strategy']['matrix']['include']
+        self.assertEqual(sum(f'--tests {fetched.group(1)}*' in shard['tests'] for shard in shards), 1, 'a class that is compared')
 
     def test_the_webview_job_restores_the_shared_entry_and_never_saves_one_and_compose_inbox_fetches_what_it_builds(self) -> None:
         # One entry of the Gradle dependencies for the three jobs of this workflow, saved by compose-inbox alone: the separate entry of the WebView job was 407 MB of the same files
