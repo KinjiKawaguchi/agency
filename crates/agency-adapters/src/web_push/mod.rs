@@ -18,9 +18,10 @@ use agency_proto::client::{PushToken, VapidKey};
 use async_trait::async_trait;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use base64::Engine;
+use hkdf::Hkdf;
 use p256::elliptic_curve::Generate;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use sha2::Sha256;
 use std::path::Path;
 use std::sync::Arc;
 use vapid::Vapid;
@@ -266,10 +267,21 @@ pub fn payload(notice: &Notice) -> Value {
     message
 }
 
-/// A topic of at most 32 base64url characters that names the notice, so that a push service replaces an
-/// earlier message about the same thing. It is a hash: the request's name is not shown to the service.
-fn topic(notice: &Notice) -> String {
-    B64.encode(&Sha256::digest(notice.collapse_id().as_bytes())[..18])
+/// What a topic's HKDF info starts with, so that it is no other function of the subscription's secret (RFC 8291's
+/// keys are derived with infos of their own).
+const TOPIC_INFO: &[u8] = b"agency web push topic\0";
+
+/// A topic of 24 base64url characters that names the notice for one subscription, so that its push service replaces
+/// an earlier message about the same thing. It is keyed with the subscription's `auth` secret, which the browser
+/// shares with the node and never with its push service (RFC 8291): the service, which reads the topic in the clear,
+/// cannot compute it from the org's, team's, or unit's names, and the same notice has unrelated topics at two
+/// subscriptions.
+fn topic(auth: &[u8], notice: &Notice) -> String {
+    let key = Hkdf::<Sha256>::new(None, auth);
+    let mut topic = [0u8; 18];
+    key.expand_multi_info(&[TOPIC_INFO, notice.collapse_id().as_bytes()], &mut topic)
+        .expect("18 octets is within what HKDF-SHA-256 gives");
+    B64.encode(topic)
 }
 
 fn urgency(notice: &Notice) -> &'static str {
@@ -343,6 +355,9 @@ impl WebPush {
     ) -> Result<(), PushError> {
         let endpoint = self.endpoint(subscription)?;
         let body = self.body(subscription, notice)?;
+        let auth = B64
+            .decode(&subscription.auth)
+            .map_err(|_| PushError::Gone)?;
         let host = origin(&endpoint);
         let authorization =
             self.vapid
@@ -355,7 +370,7 @@ impl WebPush {
             .header("content-type", "application/octet-stream")
             .header("ttl", TTL_SECONDS)
             .header("urgency", urgency(notice))
-            .header("topic", topic(notice))
+            .header("topic", topic(&auth, notice))
             .body(body)
             .send()
             .await
