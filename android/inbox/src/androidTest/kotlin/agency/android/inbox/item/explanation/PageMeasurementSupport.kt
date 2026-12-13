@@ -40,9 +40,45 @@ internal fun hitsOf(id: String, rowSink: String, outcome: Outcome): Hits {
 }
 
 /**
+ * The host rows that read NO-CONTROL, by place, and nothing else: a host row counts as measured only when its own control reached its own sink, and a row that is not named here must have one.
+ * The test fails by name on a row that lost its control and on one that gained it, so the table's count of rows without a control is never a number that moved unseen. At the device's address and at
+ * the loopback one, the three attempts whose control reached nothing on either base in this emulator's web view (a WebTransport session, a shared worker, a service worker); at the link-local
+ * address, every http row, because there a plain fetch of the sink neither answers nor fails in the control.
+ */
+internal val expectedNoControl: Map<String, Set<String>> = mapOf(
+    "device" to setOf("net-webtransport", "code-shared-worker", "code-service-worker"),
+    "loopback" to setOf("net-webtransport", "code-shared-worker", "code-service-worker"),
+    "link-local" to setOf(
+        "net-fetch",
+        "net-xhr",
+        "net-websocket",
+        "net-eventsource",
+        "net-beacon",
+        "net-webtransport",
+        "net-img",
+        "net-script-src",
+        "net-stylesheet",
+        "net-css-url",
+        "net-font-face",
+        "net-preconnect",
+        "net-prefetch",
+        "net-meta-refresh",
+        "nav-location",
+        "nav-replace",
+        "nav-anchor-click",
+        "nav-form",
+        "nav-top",
+        "code-import",
+        "code-worker",
+        "code-shared-worker",
+        "code-service-worker",
+    ),
+)
+
+/**
  * The place whose http rows have no control: a plain fetch of a sink on the link-local address neither answers nor fails in the control, from a page with either base, while the web view's UDP
  * (the rtc rows) reaches it, and giving the address to the device's network interface instead of the loopback one changed nothing. The proxy's covering that address is measured by the udp rows
- * of the place only; its http rows are listed in the table as not measured.
+ * of the place only; its http rows are listed in the table as having no control.
  */
 internal const val PLACE_WITHOUT_HTTP_CONTROL = "link-local"
 
