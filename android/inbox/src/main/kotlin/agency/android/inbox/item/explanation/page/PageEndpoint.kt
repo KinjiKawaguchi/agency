@@ -120,6 +120,7 @@ internal class PageEndpoint(private val ownUid: Int, private val environment: Pa
         if (phase != Phase.RUNNING) return
         when (word) {
             PageWord.READY -> {
+                if (!isRelayReady) send(PageMessages.WORD, word.ordinal)
                 isRelayReady = true
                 drawIfReady()
             }

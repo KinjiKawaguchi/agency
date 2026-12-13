@@ -64,7 +64,8 @@ internal class ServiceRun(private val instrumentation: Instrumentation) {
         drawnOrEnded.await(25, TimeUnit.SECONDS)
         Thread.sleep(settleMillis)
         main.post { session?.close() }
-        val hasRun = PageWord.DRAWN in words || (isEnded && reason == null && mayEndByItself)
+        // A page that moves or hangs may never finish loading: the host ended it, or the relay was ready and the page's own document never said it was drawn.
+        val hasRun = PageWord.DRAWN in words || (mayEndByItself && ((isEnded && reason == null) || PageWord.READY in words))
         val seen = "words " + words.joinToString(",") { it.name.lowercase() } + if (isEnded) " ended" else ""
         val says = if (hasRun) listOf("ran", seen) else listOf("not-run", seen)
         return ServiceOutcome(counted(says), stall.stop(), reason, words.toList())

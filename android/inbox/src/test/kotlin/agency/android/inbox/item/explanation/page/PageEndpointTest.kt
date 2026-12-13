@@ -237,16 +237,17 @@ class PageEndpointTest {
         assertTrue(hosts.single().isDestroyed)
     }
 
-    @Test fun theRelaysWordsGoToTheAppAndTheDrawnOneOnlyOnce() {
+    @Test fun theRelaysWordsGoToTheAppAndTheReadyAndDrawnOnesOnlyOnce() {
         start()
         val host = hosts.single()
+        host.onWord(PageWord.READY)
         host.onWord(PageWord.READY)
         host.onWord(PageWord.DRAWN)
         host.onWord(PageWord.DRAWN)
         host.onWord(PageWord.BEAT)
         host.onWord(PageWord.MOVED)
         val words = heard().filter { it.what == PageMessages.WORD }.map { PageWord.entries[it.arg1] }
-        assertEquals(listOf(PageWord.DRAWN, PageWord.BEAT, PageWord.MOVED), words)
+        assertEquals(listOf(PageWord.READY, PageWord.DRAWN, PageWord.BEAT, PageWord.MOVED), words)
     }
 
     @Test fun theSurfaceIsSentToTheAppBeforeTheRelayIsLoaded() {
