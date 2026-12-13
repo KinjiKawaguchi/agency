@@ -11,7 +11,10 @@ import java.util.concurrent.Executor
  * pages and nothing else.
  */
 internal object PageProxy {
-    private const val DEAD_END = "http://127.0.0.1:9"
+    internal const val DEAD_END = "http://127.0.0.1:9"
+
+    /** The override's configuration: one rule, the dead end, and no rule of the web view's own. Built apart from [apply] so that a test can read what it holds. */
+    internal fun deadEndConfig(): ProxyConfig = ProxyConfig.Builder().removeImplicitRules().addProxyRule(DEAD_END).build()
 
     @Volatile
     var isApplied = false
@@ -22,7 +25,7 @@ internal object PageProxy {
         if (isApplied) return then()
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return
         val config = try {
-            ProxyConfig.Builder().removeImplicitRules().addProxyRule(DEAD_END).build()
+            deadEndConfig()
         } catch (_: RuntimeException) {
             return
         }
