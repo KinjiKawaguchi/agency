@@ -2,7 +2,6 @@ package agency.android.organization.member
 
 import agency.android.client.organization.ChartMember
 import agency.android.client.organization.ChartMemberKind
-import agency.android.client.organization.state.UnitRead
 import agency.android.client.text.shownLabel
 import agency.android.organization.OrganizationWords
 import agency.android.organization.state.EventLine
@@ -42,11 +41,8 @@ private fun Recent(member: ChartMember, teamLabel: String?, reading: NowReading,
     Text(words.text("person.recent.title"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (member.team == null || teamLabel == null) return Muted(words.text("person.recent.noTeam"))
-    val name = (reading as? NowReading.Known)?.state?.name
-    val recent = recentOf(flow.events, name, Instant.now(clock))
-    val answer = flow.answer
-    when {
-        recent.isNotEmpty() -> recent.forEach { event ->
+    when (val section = recentSectionOf(reading, flow, Instant.now(clock))) {
+        is RecentSection.Events -> section.events.forEach { event ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(unitTime(event.at, words), Modifier.width(110.dp), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -54,9 +50,10 @@ private fun Recent(member: ChartMember, teamLabel: String?, reading: NowReading,
             }
             HorizontalDivider()
         }
-        answer == null || reading == NowReading.Awaiting -> LinearProgressIndicator(Modifier.fillMaxWidth().testTag("member-recent-loading"))
-        answer is UnitRead.Ready -> if (name != null) Muted(words.text("person.recent.empty"))
-        answer is UnitRead.Failed || answer == UnitRead.Unavailable -> Muted(words.text("person.recent.unread", "teams" to shownLabel(teamLabel)))
+        RecentSection.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth().testTag("member-recent-loading"))
+        RecentSection.Empty -> Muted(words.text("person.recent.empty"))
+        RecentSection.Unread -> Muted(words.text("person.recent.unread", "teams" to shownLabel(teamLabel)))
+        RecentSection.Silent -> Unit
     }
 }
 
