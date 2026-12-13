@@ -193,6 +193,23 @@
         "title": "Layout B: \"passkey\" first",
         "type": "mock"
       }
+    },
+    {
+      "canonical": "{\"background\":{\"about\":\"\",\"ifNobodyDecides\":\"\",\"whyNow\":\"\"},\"page\":{\"fallback\":\"A bar chart: week 1 at 3, week 2 at 5.\",\"html\":\"<!doctype html>\\n<html><head><script src=\\\"https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js\\\"></script></head>\\n<body><canvas id=\\\"c\\\"></canvas><script>\\n\\tnew Chart(document.getElementById(\\\"c\\\"), { type: \\\"bar\\\", data: { labels: [\\\"週 1\\\", \\\"週 2\\\"], datasets: [{ data: [3, 5] }] } });\\n</script></body></html>\\n\"},\"parts\":[],\"summary\":\"Pick the chart for the weekly report.\"}",
+      "name": "an explanation's page (agency#4109)",
+      "value": {
+        "background": {
+          "about": "",
+          "ifNobodyDecides": "",
+          "whyNow": ""
+        },
+        "page": {
+          "fallback": "A bar chart: week 1 at 3, week 2 at 5.",
+          "html": "<!doctype html>\n<html><head><script src=\"https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js\"></script></head>\n<body><canvas id=\"c\"></canvas><script>\n\tnew Chart(document.getElementById(\"c\"), { type: \"bar\", data: { labels: [\"週 1\", \"週 2\"], datasets: [{ data: [3, 5] }] } });\n</script></body></html>\n"
+        },
+        "parts": [],
+        "summary": "Pick the chart for the weekly report."
+      }
     }
   ],
   "commentEnvelope": {

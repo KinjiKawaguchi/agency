@@ -569,6 +569,13 @@ impl Opened {
             diagnostics: Arc::new(agency_adapters::diagnostics::FileDiagnostics::new(
                 &self.data_dir,
             )),
+            page_libraries: Arc::new(agency_adapters::page_libraries::Libraries::new(
+                &self.data_dir,
+                Arc::new(agency_adapters::page_libraries::Cdn::new(
+                    agency_adapters::public_address::system_lookup(),
+                )),
+                self.logger.sink(LogLevel::Warn, "page-libs"),
+            )),
         };
         let refusals = RefusalLog::new(self.logger.sink(LogLevel::Warn, "refused"));
         let app = server::router_with_log(self.node.clone(), refusals)
