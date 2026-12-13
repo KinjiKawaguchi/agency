@@ -6,6 +6,7 @@ import agency.android.app.admission.credentials.*
 import agency.android.client.node.*
 import agency.android.client.organization.*
 import agency.android.client.organization.budget.*
+import agency.android.client.organization.convergence.*
 import agency.android.client.organization.outcomes.*
 import agency.android.client.organization.plugins.*
 import agency.android.client.organization.progress.*
@@ -23,7 +24,7 @@ class AdmittedUnitPageTest {
     @Test fun everyReadOfTheCarrierIsAnAdmittedOne() {
         val page = Fixture().active.organizations().unitPage!!
         val members = UnitPageReads::class.java.declaredFields.filter { !it.isSynthetic }
-        assertEquals(10, members.size)
+        assertEquals(11, members.size)
         for (member in members) {
             member.isAccessible = true
             val read = member.get(page)
@@ -83,7 +84,8 @@ class AdmittedUnitPageTest {
         "pluginSpecs" to { page.pluginSpecs!!.read() },
         "pluginWrites.attach" to { page.pluginWrites!!.attach("acme", "app", "maintenance", AttachInput()) },
         "pluginWrites.detach" to { page.pluginWrites!!.detach("acme", "app", "maintenance") },
-        "marks" to { page.marks!!.read("acme") })
+        "marks" to { page.marks!!.read("acme") },
+        "convergence" to { page.convergence!!.read("acme") })
 
     private fun reasonOf(answer: Any): Failure? = when (answer) {
         is UnitRead.Failed -> answer.reason
@@ -95,6 +97,7 @@ class AdmittedUnitPageTest {
         is SpecsRead.Failed -> answer.reason
         is PluginWrite.Failed -> answer.reason
         is MarksRead.Failed -> answer.reason
+        is ConvergenceRead.Failed -> answer.reason
         else -> null
     }
 
@@ -114,9 +117,7 @@ class AdmittedUnitPageTest {
                 override fun chart(org: String) = ChartRead.Unsupported
                 override val unitPage = UnitPageReads(
                     states = object : UnitStates {
-                        override fun people(org: String, team: String, viewer: String?) = unit(org, team).also { assertEquals("alice", viewer) }
-                        override fun waiting(org: String, team: String) = unit(org, team)
-                        override fun agents(org: String, team: String) = unit(org, team)
+                        override fun view(org: String, team: String) = unit(org, team)
                         override fun activity(org: String, team: String, since: String) = unit(org, team)
                     },
                     tasks = UnitTasks { asked(it); reason?.let { TasksRead.Failed(it) } ?: TasksRead.Denied },
@@ -130,6 +131,7 @@ class AdmittedUnitPageTest {
                     plugins = UnitPlugins { org, unit, lang -> asked(org, unit); assertEquals("ja", lang); reason?.let { PluginsRead.Failed(it) } ?: PluginsRead.Denied },
                     pluginSpecs = UnitPluginSpecs { calls++; reason?.let { SpecsRead.Failed(it) } ?: SpecsRead.Denied },
                     marks = OrgMarks { org -> asked(org); reason?.let { MarksRead.Failed(it) } ?: MarksRead.Denied },
+                    convergence = ConvergenceReads { asked(it); reason?.let { ConvergenceRead.Failed(it) } ?: ConvergenceRead.Denied },
                     pluginWrites = object : UnitPluginWrites {
                         override fun attach(org: String, unit: String, plugin: String, input: AttachInput): PluginWrite { asked(org, unit); return written() }
                         override fun detach(org: String, unit: String, plugin: String): PluginWrite { asked(org, unit); return written() }

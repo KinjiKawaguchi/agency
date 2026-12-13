@@ -6,8 +6,9 @@ mod support;
 use agency_proto::client::DeviceRequestInput;
 use agency_proto::{Custody, Id, PublicKey};
 use desktop_decide::{
-    AskedFor, DeviceKey, DeviceNode, KeyBook, KeyRecord, KeyScope, ListedOrg, Listing, NodeFailure,
-    NotPaired, Pairing, PairingStage, device_request, make_device_key, open_device_key,
+    ApprovalOrg, AskedFor, DeviceKey, DeviceNode, KeyBook, KeyRecord, KeyScope, ListedOrg, Listing,
+    NodeFailure, NotPaired, Pairing, PairingStage, device_request, make_device_key,
+    open_device_key,
 };
 use proptest::prelude::*;
 use support::{FakeStore, GOOD_FACTS, id, public, signing_key};
@@ -52,6 +53,11 @@ struct FakeNode {
     asked: Vec<DeviceRequestInput>,
     answer: Answer,
     failure: Option<NodeFailure>,
+    /// The list alone cannot be read; a request is still taken.
+    list_failure: Option<NodeFailure>,
+    command: Option<String>,
+    /// The keys of the requests the node holds open; None when it does not say.
+    requests: Option<Vec<PublicKey>>,
 }
 
 impl FakeNode {
@@ -62,7 +68,18 @@ impl FakeNode {
             asked: Vec::new(),
             answer: Answer::AsAsked,
             failure: None,
+            list_failure: None,
+            command: None,
+            requests: Some(Vec::new()),
         }
+    }
+
+    /// The devices of `org` have these labels, and the node gives this command to its owner.
+    fn labelled(mut self, org: &str, labels: &[&str]) -> Self {
+        for listed in self.orgs.iter_mut().filter(|listed| listed.org == id(org)) {
+            listed.labels = labels.iter().map(|label| (*label).to_owned()).collect();
+        }
+        self
     }
 
     /// The node lists these keys (the test keys `bytes`) under `org`.
@@ -73,6 +90,7 @@ impl FakeNode {
                 .iter()
                 .map(|byte| public(&signing_key(*byte)))
                 .collect(),
+            labels: Vec::new(),
         });
         self
     }
@@ -104,10 +122,12 @@ impl DeviceNode for FakeNode {
     }
 
     fn devices(&mut self) -> Result<Listing, NodeFailure> {
-        match self.failure {
+        match self.failure.or(self.list_failure) {
             Some(failure) => Err(failure),
             None => Ok(Listing {
                 orgs: self.orgs.clone(),
+                node_command: self.command.clone(),
+                requests: self.requests.clone(),
             }),
         }
     }
@@ -307,4 +327,62 @@ proptest! {
         let stage = pairing.checked(&mut node).unwrap().stage();
         prop_assert_eq!(stage == PairingStage::Added, expected);
     }
+}
+
+/// Where the request is approved is what the node's list says, org by org: an org that already lists the key needs no
+/// approval, and an org with no device of the account says so with no labels. It tells the person where to go and
+/// decides nothing about "added".
+#[test]
+fn where_to_approve_is_the_orgs_that_do_not_list_the_key_with_the_labels_of_their_devices() {
+    let mut node = FakeNode::new(here())
+        .listing("acme", &[1, 2])
+        .listing("lab", &[])
+        .listing("club", &[7, 3]);
+    node = node.labelled("acme", &["iPhone", "Mac"]);
+    node.command = Some("agency device-add".to_owned());
+    let pairing = waiting(&mut node, 7);
+    let approval = pairing.approval().expect("a list that was read");
+    assert_eq!(
+        approval.orgs,
+        vec![
+            ApprovalOrg {
+                org: id("acme"),
+                devices: vec!["iPhone".to_owned(), "Mac".to_owned()]
+            },
+            ApprovalOrg {
+                org: id("lab"),
+                devices: vec![]
+            },
+        ],
+        "the org that lists the key needs no approval"
+    );
+    assert_eq!(approval.command.as_deref(), Some("agency device-add"));
+    assert_eq!(
+        pairing.stage(),
+        PairingStage::Waiting,
+        "a listed key is added only by a later read"
+    );
+}
+
+#[test]
+fn a_list_that_cannot_be_read_says_nothing_of_where_to_approve_and_the_request_still_waits() {
+    let mut node = FakeNode::new(here()).listing("acme", &[1]);
+    node.list_failure = Some(NodeFailure::Unreachable);
+    let pairing = waiting(&mut node, 7);
+    assert_eq!(pairing.approval(), None);
+    assert_eq!(pairing.stage(), PairingStage::Waiting);
+    // A later read that works says it, and one that fails leaves what was said.
+    node.list_failure = None;
+    let read = pairing.checked(&mut node).unwrap();
+    assert!(read.approval().is_some());
+    node.list_failure = Some(NodeFailure::Other);
+    assert!(read.checked(&mut node).is_err());
+    assert!(read.approval().is_some());
+}
+
+#[test]
+fn a_node_that_gives_no_command_gives_none_and_none_is_made_up() {
+    let mut node = FakeNode::new(here()).listing("acme", &[1]);
+    let pairing = waiting(&mut node, 7);
+    assert_eq!(pairing.approval().unwrap().command, None);
 }

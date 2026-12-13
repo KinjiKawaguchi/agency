@@ -30,7 +30,8 @@ private fun event(raw: JsonObject): UnitEvent? {
         "itemAdded", "statusChanged", "prOpened", "prMerged" -> UnitEvent.Item(id, at, kind,
             raw.label("ref"), raw.label("title"), raw.optionalString("assignee")?.let(::shownLabel),
             if (kind == "statusChanged") raw.workStatus("from") else null,
-            if (kind == "statusChanged") raw.workStatus("to") else null)
+            if (kind == "statusChanged") raw.workStatus("to") else null,
+            if (kind == "prOpened" || kind == "prMerged") raw.optionalString("by")?.let(::shownLabel) else null)
         else -> null // A newer runtime's unknown kind does not erase the known events.
     }
 }

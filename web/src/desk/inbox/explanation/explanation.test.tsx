@@ -52,7 +52,7 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
       expect(cells.map((cell) => cell.classList.contains('is-claim'))).toEqual(cells.map((_, index) => index === marked && index > 0))
     }
     // The sample's table recommends the first option column; the option marked as recommended is the one the controls name.
-    const group = screen.getByRole('radiogroup', { name: 'Options' })
+    const group = screen.getByRole('group', { name: 'Options' })
     expect(within(group).getAllByText(/recommend/i)).toHaveLength(1)
   })
 
@@ -108,6 +108,26 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
     expect(within(first).getByTitle('Lead’s mock').tagName).toBe('IFRAME')
     // The words of the mock are not the page's to show beside it: its own title is in the frame and in the words that stand in its place.
     expect(within(first).queryByText('The list screen')).toBeNull()
+  })
+
+  it('draws a page under a heading that says whose it is, in a frame that names it by the same words, before the background, and its words only in the frame’s place', async () => {
+    const view = withExplanation({ ...explanationOf([]), page: { html: '<p>Two rows</p>', fallback: 'A list of two rows.' } } as Explanation)
+    const first = await openProposal({ richRequests: true, view })
+    const heading = within(first).getByText('Lead’s page', { selector: 'p' })
+    expect(heading).toHaveClass('inbox-exp-title')
+    const frame = within(first).getByTitle('Lead’s page')
+    expect(frame.tagName).toBe('IFRAME')
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
+    expect(within(first).queryByText('A list of two rows.')).toBeNull()
+    const background = within(first).getByText('Background')
+    expect(heading.compareDocumentPosition(background) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('draws the words of a page that has no HTML to draw, with no frame, and a request with only a page is still an explanation', async () => {
+    const view = withExplanation({ summary: '', background: { about: '', whyNow: '', ifNobodyDecides: '' }, parts: [], page: { html: '', fallback: 'A list of two rows.' } } as unknown as Explanation)
+    const first = await openProposal({ richRequests: true, view })
+    expect(await within(first).findByText('A list of two rows.')).toBeVisible()
+    expect(within(first).queryByTitle('Lead’s page')).toBeNull()
   })
 
   it('leaves out an unknown part, an empty text with its heading, and fills a bar that is over its `max`', async () => {

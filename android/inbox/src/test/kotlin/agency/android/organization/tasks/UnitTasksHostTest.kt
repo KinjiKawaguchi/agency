@@ -34,11 +34,9 @@ class UnitTasksHostTest {
                 TasksRead.Ready(emptyAnswer().copy(teams = listOf(TeamTasks("app", emptyList(), listOf(item("1"))))))
             }
             private val states = object : UnitStates {
-                override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
-                override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
-                override fun agents(org: String, team: String): UnitRead<List<AgentState>> {
+                override fun view(org: String, team: String): UnitRead<TeamView> {
                     assertEquals("acme", org); assertEquals("app", team)
-                    return UnitRead.Ready(emptyList())
+                    return teamViewOf(agents = { UnitRead.Ready(emptyList()) })
                 }
                 override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> {
                     assertEquals("acme", org); assertEquals("app", team)
@@ -73,12 +71,10 @@ class UnitTasksHostTest {
             private val progress = ProjectProgressReads { org ->
                 assertEquals("acme", org); reads.incrementAndGet()
                 ProgressRead.Ready(ProjectsProgress("acme", "2026-11-24T12:00:00Z", listOf(1, 3, 5, 12, 24),
-                    listOf(ProjectProgress("app", "10", listOf(1, 0, 2, 0, 0), "2026-11-24T11:00:00Z")), emptyList(), emptyList()))
+                    listOf(ProjectProgress("app", "10", listOf(1, 0, 2, 0, 0), "2026-11-24T11:00:00Z", 0, null)), emptyList(), emptyList()))
             }
             private val states = object : UnitStates {
-                override fun waiting(org: String, team: String) = agency.android.client.organization.state.UnitRead.Denied
-                override fun people(org: String, team: String, viewer: String?) = agency.android.client.organization.state.UnitRead.Denied
-                override fun agents(org: String, team: String): UnitRead<List<AgentState>> = UnitRead.Ready(emptyList())
+                override fun view(org: String, team: String) = teamViewOf(agents = { UnitRead.Ready(emptyList()) })
                 override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> =
                     UnitRead.Ready(ActivityPage("2026-12-04T10:00:00Z", emptyList(), false, "2026-12-04T10:00:00Z"))
             }
@@ -93,7 +89,7 @@ class UnitTasksHostTest {
         compose.waitUntil(5000) { compose.onAllNodesWithText("Projects 1").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, reads.get())
         compose.onNodeWithText("Projects 1").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithContentDescription("Readable screens: 3 progress items").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5000) { compose.onAllNodesWithContentDescription("Readable screens: 0 of 0 tasks done").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, reads.get())
     }
 }

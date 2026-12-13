@@ -99,16 +99,13 @@ class AdmittedUnitStatesTest {
                 override val organizations = listOf(OrganizationRef("acme", "Acme"))
                 override fun chart(org: String) = ChartRead.Unsupported
                 private val states = object : UnitStates {
-                    override fun people(org: String, team: String, viewer: String?): UnitRead<List<AgentState>> {
-                        calls++; during(); asked += "people $org/$team/$viewer"
-                        return reason?.let { UnitRead.Failed(it) } ?: UnitRead.Ready(emptyList())
-                    }
-                    override fun waiting(org: String, team: String): UnitRead<Int> {
-                        calls++; during(); asked += "waiting $org/$team"
-                        return reason?.let { UnitRead.Failed(it) } ?: UnitRead.Ready(3)
-                    }
-                    override fun agents(org: String, team: String): UnitRead<List<AgentState>> {
-                        calls++; during(); return reason?.let { UnitRead.Failed(it) } ?: UnitRead.Ready(emptyList())
+                    override fun view(org: String, team: String): UnitRead<TeamView> {
+                        calls++; during()
+                        return reason?.let { UnitRead.Failed(it) } ?: UnitRead.Ready(TeamView(
+                            agentsRead = { UnitRead.Ready(emptyList()) },
+                            waitingRead = { asked += "waiting $org/$team"; UnitRead.Ready(3) },
+                            peopleRead = { viewer -> asked += "people $org/$team/$viewer"; UnitRead.Ready(emptyList()) },
+                        ))
                     }
                     override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> {
                         calls++; during(); return reason?.let { UnitRead.Failed(it) }

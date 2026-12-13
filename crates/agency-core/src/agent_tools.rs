@@ -16,7 +16,7 @@ pub use messages::{
 };
 pub use org_version::org_version;
 
-use crate::agent_keys;
+use crate::agent_keys::{self, may_act_as};
 use crate::config::HostedTeam;
 use crate::conversations::{self, ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
@@ -69,9 +69,17 @@ async fn agent_of(
         .hosted(org, team)
         .ok_or_else(|| Error::not_found(format!("this node runs no team {org}/{team}")))?;
     let no_agent = || Error::not_found(format!("team {org}/{team} has no agent {name}"));
-    // A member's runtime name is a person's, whatever the runtime says of it: a key never acts as one.
+    // A member's runtime name is a person's, whatever the runtime says of it: a key never acts as one. What the team's
+    // `people` map a name to says which it is, as the org's definition has it (`may_act_as`).
     if by.agent_key().is_some() && hosted.people.contains_key(name) {
-        return Err(no_agent());
+        let definition = node.store().load_org(org)?;
+        if !may_act_as(
+            definition.as_ref().map(|signed| &signed.body),
+            &hosted,
+            name,
+        ) {
+            return Err(no_agent());
+        }
     }
     // Both turns: an agent reads and replies to its requests after they were answered, which no other reader sees.
     let view = node

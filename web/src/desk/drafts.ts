@@ -6,6 +6,9 @@ export interface Draft {
 
 export const EMPTY_DRAFT: Draft = { text: '', choice: null }
 
+/** What is chosen after the option `key` is pressed: that option, or nothing when it was the chosen one (a choice is taken back by pressing it again, before deciding). */
+export const choiceAfterPress = (choice: string | null, key: string): string | null => (choice === key ? null : key)
+
 export type Drafts = ReadonlyMap<string, Draft>
 
 export const draftOf = (drafts: Drafts, key: string): Draft => drafts.get(key) ?? EMPTY_DRAFT

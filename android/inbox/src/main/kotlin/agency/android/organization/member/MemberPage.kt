@@ -56,12 +56,13 @@ internal fun MemberPage(chart: OrganizationChart, memberId: String, via: String?
         Text(shownLabel(member.label), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         val isAgent = member.kind == ChartMemberKind.AGENT
         var taskAttempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
-        val now = rememberNowReads(states, chart.org, member, chart.viewer, reads, clock)
+        val now = rememberNowReads(states, chart, member, chart.viewer, reads, clock)
         val reading = nowReadingOf(member, now.agents)
+        val ticketsReading = rememberTasksReading(tasks, chart.org, true, taskAttempt, reads)
         Text(kindLine(member, reading, words), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (states != null) MemberNow(member, chart.viewer == member.id, chart.units.find { it.id == member.team }?.label, reading, now.flow, words, clock)
+        if (states != null) MemberNow(member, chart.viewer == member.id, reading, recentSectionFor(chart, member, now, ticketsReading, clock), words)
         if (states != null && chart.viewer == member.id) WaitingOnYou(chart, states, words, reads)
-        val held = heldReadingOf(member, reading, rememberTasksReading(tasks, chart.org, true, taskAttempt, reads))
+        val held = heldReadingOf(member, reading, ticketsReading)
         if (states != null && held != null) HeldTasks(chart, member, held, words, { taskAttempt++ }, onOpenTasks)
         Places(chart, member, words, onOpenUnit)
         Permissions(chart, member, isRootNode, words)

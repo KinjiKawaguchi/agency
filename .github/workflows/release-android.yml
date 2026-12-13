@@ -54,8 +54,9 @@ jobs:
     env:
       AGENCY_ANDROID_APP_LINK_HOST: ${{ vars.AGENCY_ANDROID_APP_LINK_HOST }}
     needs: resolve
-    # Pinned: this job builds the APK and the bundle that are released, with the SDK, the NDK and the JDK of the image.
-    runs-on: ubuntu-24.04
+    # Named, not `-latest`: this job builds the APK and the bundle that are released, so its image moves in a pull request that has shown a run on the next one. The JDK, the SDK platform, the build tools and the NDK
+    # are installed by version in the steps below, and the Rust toolchain by setup-rust: the image gives the host's own tools.
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     outputs:
       name: ${{ steps.version.outputs.name }}
@@ -133,8 +134,7 @@ jobs:
   # The release APK is installed on an emulator and started cold, twice. The signing waits for it.
   gate:
     needs: [resolve, build]
-    # Pinned until a run has shown it on the latest image: the build before it failed in the run of the change that moved it (agency#3164).
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -170,8 +170,7 @@ jobs:
   # What the gate passed is the release: its files, and for a tag the signed checksums. They are workflow artifacts.
   sign:
     needs: [resolve, build, gate]
-    # Pinned with `gate`.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read

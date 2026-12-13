@@ -404,7 +404,7 @@ for pair in build-windows:sign-windows sign-windows:smoke-windows smoke-windows:
   spawn broken "the desktop $job checkout keeps the token" release-desktop.yml "/^  $job:/,/^  $next:/ s|persist-credentials: false|persist-credentials: true|" "'desktop $job' job does not set persist-credentials: false"
 done
 spawn broken "the Windows build does not wait for the crate check" release-desktop.yml '/^  build-windows:/,/^  sign-windows:/ s|needs: \[resolve, crate\]|needs: resolve|' "'build-windows' job of release-desktop.yml does not build only when the app crate is there"
-spawn broken "the Windows build runs on Linux" release-desktop.yml '/^  build-windows:/,/^  sign-windows:/ s|runs-on: windows-2022|runs-on: ubuntu-24.04|' "'build-windows' job of release-desktop.yml does not run on a hosted Windows runner"
+spawn broken "the Windows build runs on Linux" release-desktop.yml '/^  build-windows:/,/^  sign-windows:/ s|runs-on: windows-2025|runs-on: ubuntu-24.04|' "'build-windows' job of release-desktop.yml does not run on a hosted Windows runner"
 spawn broken "the Windows app is not built locked" release-desktop.yml '/^  build-windows:/,/^  sign-windows:/ s|cargo build --release --locked|cargo build --release|' "'build-windows' job of release-desktop.yml does not build the app with cargo build --release --locked"
 spawn broken "the installer is not made" release-desktop.yml 's|desktop/release/windows/package-installer.sh|true|' "does not make the installer"
 spawn broken "a release's installer is not made as a release" release-desktop.yml "/^  build-windows:/,/^  sign-windows:/ s|inputs.tag != '' \&\& '--release'|''|" "'build-windows' job of release-desktop.yml does not pass --release"
@@ -420,12 +420,12 @@ spawn broken "the mode is not decided by the setup script" release-desktop.yml '
 spawn broken "the signing request is sent in every mode" release-desktop.yml "/^      - name: Sign the installer/,/uses: signpath/ s|if: steps.mode.outputs.mode == 'signpath'|if: always()|" "runs 1 steps only in the mode signpath"
 spawn broken "the upload for signing is made in every mode" release-desktop.yml "/^      - name: Upload what SignPath signs/,/id: upload/ s|if: steps.mode.outputs.mode == 'signpath'|if: true|" "runs 1 steps only in the mode signpath"
 spawn broken "the signing request waits only ten minutes" release-desktop.yml 's|wait-for-completion-timeout-in-seconds: 18000|wait-for-completion-timeout-in-seconds: 600|' "does not wait for the signing request as long as an approval can take"
-spawn broken "the signing runs on Windows" release-desktop.yml '/^  sign-windows:/,/^  smoke-windows:/ s|runs-on: ubuntu-latest|runs-on: windows-2022|' "'sign-windows' job of release-desktop.yml does not run on a GitHub-hosted Linux runner"
+spawn broken "the signing runs on Windows" release-desktop.yml '/^  sign-windows:/,/^  smoke-windows:/ s|runs-on: ubuntu-latest|runs-on: windows-2025|' "'sign-windows' job of release-desktop.yml does not run on a GitHub-hosted Linux runner"
 spawn broken "the signing action is not pinned by its commit" release-desktop.yml 's|signing-request@[0-9a-f]\{40\}|signing-request@v3|' "pins 0 of them by the full commit"
 spawn broken "the signing action is pinned by a short commit" release-desktop.yml 's|signing-request@[0-9a-f]\{7\}[0-9a-f]*|signing-request@a2c5b60|' "pins 0 of them by the full commit"
 spawn broken "a second SignPath action is used" release-desktop.yml 's|^      - name: Pass the installer on|      - uses: signpath/other-action@0000000000000000000000000000000000000000\n      - name: Pass the installer on|' "uses 2 SignPath actions"
 spawn broken "the signing job has an id-token" release-desktop.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: read\n      id-token: write|' "'sign-windows' job of release-desktop.yml has id-token"
-spawn broken "a job runs on a self-hosted runner" release-desktop.yml '/^  smoke-windows:/,/^  sign:/ s|runs-on: windows-2022|runs-on: [self-hosted, windows]|' "runs a job on a self-hosted runner"
+spawn broken "a job runs on a self-hosted runner" release-desktop.yml '/^  smoke-windows:/,/^  sign:/ s|runs-on: windows-2025|runs-on: [self-hosted, windows]|' "runs a job on a self-hosted runner"
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "the Windows build holds a SignPath setting" release-desktop.yml '/^  build-windows:/,/^  sign-windows:/ s|^    timeout-minutes: 60|    timeout-minutes: 60\n    env:\n      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}|' "'build-windows' job of release-desktop.yml names a SIGNPATH_ setting"
 # shellcheck disable=SC2016  # the text of the workflow
@@ -433,7 +433,7 @@ spawn broken "the Windows smoke job holds a SignPath setting" release-desktop.ym
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "the Linux sign job holds a SignPath setting" release-desktop.yml '/^  sign:/,$ s|^    timeout-minutes: 15|    timeout-minutes: 15\n    env:\n      SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}|' "'sign' job of release-desktop.yml names a SIGNPATH_ setting"
 spawn broken "the Windows smoke does not wait for the signing" release-desktop.yml 's|needs: \[resolve, sign-windows\]|needs: resolve|' "'smoke-windows' job of release-desktop.yml does not wait for the 'sign-windows' job"
-spawn broken "the Windows smoke runs on Linux" release-desktop.yml '/^  smoke-windows:/,/^  sign:/ s|runs-on: windows-2022|runs-on: ubuntu-24.04|' "'smoke-windows' job of release-desktop.yml does not run on a hosted Windows runner"
+spawn broken "the Windows smoke runs on Linux" release-desktop.yml '/^  smoke-windows:/,/^  sign:/ s|runs-on: windows-2025|runs-on: ubuntu-24.04|' "'smoke-windows' job of release-desktop.yml does not run on a hosted Windows runner"
 spawn broken "the Windows smoke starts the installer that was built" release-desktop.yml '/^  smoke-windows:/,/^  sign:/ s|name: candidate-windows|name: unverified-windows|' "does not start the installer that was passed on"
 spawn broken "the installer is not started" release-desktop.yml 's|desktop/release/windows/smoke-windows.sh|true|' "does not install and start the installer"
 spawn broken "a signed installer's signature is not checked" release-desktop.yml "/^      - name: Check the signature/,/run:/ s|if: needs.sign-windows.outputs.mode == 'signpath'|if: false|" "does not check a signed installer's signature"

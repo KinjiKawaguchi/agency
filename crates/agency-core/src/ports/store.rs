@@ -62,12 +62,22 @@ pub trait OrgStore {
     fn add_unit_mark(&self, org: &Id, mark: &UnitMark, since: &str) -> Result<()>;
     /// Suspends the key of `unit` of `org` here, or lets it be marked again.
     fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()>;
+    /// Moves `org`'s definition, the history of its versions, its recovery notes and its unit marks into the archive
+    /// `name`, and drops its units' suspensions: the node then no longer has the org. Answers where the archive is. The
+    /// definition moves last, so a failure on the way leaves the org in place, and a second run moves what is left.
+    fn archive_org(&self, org: &Id, name: &str) -> Result<String>;
     /// Every org of the node, or an error when the orgs cannot all be read: nothing is left out silently. A node with
     /// no orgs yet has none.
     fn read_orgs(&self) -> Result<Vec<SignedOrg>>;
     /// One version of an org's definition, from the history this node kept: `None` when this node kept none, an error
     /// when it kept one and cannot read it.
     fn load_org_version(&self, org: &Id, version: u64) -> Result<Option<SignedOrg>>;
+    /// Notes when this node took version `version` of `org`, by its own clock. A note already there is kept, so the
+    /// note says when the version was first taken.
+    fn note_version_taken(&self, org: &Id, version: u64, at: &str) -> Result<()>;
+    /// When this node took version `version` of `org`: `None` when it kept no note, an error when it kept one and
+    /// cannot read it.
+    fn version_taken(&self, org: &Id, version: u64) -> Result<Option<String>>;
     /// Notes when this node took a version that starts a recovery, by its own clock.
     fn note_recovery_start(&self, org: &Id, version: u64, at: &str) -> Result<()>;
     /// When this node took the version `version` of `org` that starts a recovery, if it did.

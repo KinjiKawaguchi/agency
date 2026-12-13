@@ -77,6 +77,8 @@ android {
         test.testLogging { events("passed", "failed") }
         // Gradle gives a class to one JVM, so two forks only help while no class holds most of the time: the screens' Robolectric classes are split for that (each about ten tests).
         test.maxParallelForks = 2
+        // A job of CI that runs a part of the tests names what it leaves out: -PappTestExclude=<ant pattern>,<ant pattern> (class files, e.g. agency/android/app/talk/host/**).
+        providers.gradleProperty("appTestExclude").orNull?.split(",")?.filter { it.isNotBlank() }?.let { test.exclude(it) }
     }
 }
 kotlin { jvmToolchain(25) }

@@ -33,7 +33,7 @@ pub enum Lenient<T> {
 }
 
 impl<T> Lenient<T> {
-    fn known(self) -> Option<T> {
+    pub fn known(self) -> Option<T> {
         match self {
             Self::Known(item) => Some(item),
             Self::Other(_) => None,

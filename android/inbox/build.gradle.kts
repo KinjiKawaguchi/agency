@@ -32,6 +32,12 @@ val embeddedFixtures = tasks.register<EmbedInboxJson>("embedInboxFixtures") {
     className.set("EmbeddedInboxFixtures")
     outputDirectory.set(layout.buildDirectory.dir("generated/inboxFixtures"))
 }
+// The attempts a request's page may make are one list for every client (`testdata/page-attempts.json`); the measurement of what a page can reach reads it as an asset of the test APK.
+val pageAttempts = tasks.register<Copy>("copyPageAttempts") {
+    from(rootProject.file("../testdata/page-attempts.json"))
+    into(layout.buildDirectory.dir("generated/pageAttempts"))
+}
+tasks.matching { it.name.endsWith("AndroidTestAssets") }.configureEach { dependsOn(pageAttempts) }
 tasks.matching { it.name.startsWith("compile") }.configureEach {
     dependsOn(embeddedWords)
     if (name.contains("ScreenshotTest")) dependsOn(embeddedFixtures)
@@ -58,6 +64,7 @@ android {
     sourceSets.configureEach {
         if (name.contains("screenshot", ignoreCase = true)) java.srcDir(fixturesDirectory)
     }
+    sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("generated/pageAttempts").get().asFile)
     // A library has no target of its own; this is the one its test APK is built for.
     testOptions.targetSdk = 36
     testOptions.unitTests.isIncludeAndroidResources = true
@@ -95,6 +102,8 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.activity:activity-compose:1.13.0")
+    // Only the spike measures with it: a document-start script, which a page runs before any of its own.
+    androidTestImplementation("androidx.webkit:webkit:1.14.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     // Robolectric 4.16's Android 35 runtime; keep in step with the interaction test's @Config.

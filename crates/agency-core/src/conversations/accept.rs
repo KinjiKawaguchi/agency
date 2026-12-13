@@ -155,7 +155,11 @@ fn signer<'a>(
 /// Only a device whose key is kept as the team takes (`talk.custody`, the org's definition's when it sets it, the
 /// hardware only by default) writes to its agents: no key a file holds, whoever's it is. The owner is told why, so they
 /// write from a device that may. The definition is read at each message, so a change of it needs no restart.
-fn check_custody(hosted: &HostedTeam, definition: &OrgDefinition, custody: Custody) -> Result<()> {
+pub(crate) fn check_custody(
+    hosted: &HostedTeam,
+    definition: &OrgDefinition,
+    custody: Custody,
+) -> Result<()> {
     let taken = hosted.talk_custody(Some(definition)).map_err(|why| {
         Error::new(
             ErrorKind::Forbidden,

@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicReference
 class OrganizationClient internal constructor(capabilities: Set<String>, viewer: Me, write: WriteChannel? = null,
     private val get: (String) -> NodeResponse) : Organizations {
     override val unitPage = UnitPageReads(
-        states = agency.android.client.organization.state.UnitStateClient(capabilities, viewer, get),
+        states = agency.android.client.organization.state.UnitStateClient(capabilities, viewer, get = get),
         tasks = agency.android.client.organization.tasks.UnitTasksClient(capabilities, viewer, get),
         plugins = agency.android.client.organization.plugins.UnitPluginsClient(viewer, get),
         pluginSpecs = agency.android.client.organization.plugins.UnitPluginSpecsClient(viewer, get),
@@ -18,13 +18,17 @@ class OrganizationClient internal constructor(capabilities: Set<String>, viewer:
         progress = agency.android.client.organization.progress.ProjectProgressClient(capabilities, viewer, get),
         budgets = agency.android.client.organization.budget.BudgetClient(capabilities, viewer, get),
         funding = agency.android.client.organization.budget.FundingClient(capabilities, viewer, get),
-        outcomes = agency.android.client.organization.outcomes.OutcomesClient(viewer, get))
+        outcomes = agency.android.client.organization.outcomes.OutcomesClient(viewer, get),
+        convergence = agency.android.client.organization.convergence.ConvergenceClient(capabilities, viewer, get))
     /** The owner's read of an org's people, for a node that serves it (the capability `members`). */
     override val members: agency.android.client.organization.members.OrgMembersSource? =
         if ("members" in capabilities) agency.android.client.organization.members.OrgMembersClient(viewer, get) else null
     /** The owner's read of an org's history, for a node that serves it (the capability `history`). */
     override val history: agency.android.client.organization.history.OrgHistorySource? =
         if ("history" in capabilities) agency.android.client.organization.history.OrgHistoryClient(viewer, get) else null
+    /** The owner's read of whether each org has a recovery key: the node's answer about the viewer, read when it is asked for. */
+    override val recoveryKeys: agency.android.client.organization.recovery.RecoveryKeysSource =
+        agency.android.client.organization.recovery.RecoveryKeysClient(viewer, get)
     override val account = viewer.account.id
     override val isGuest = viewer.isGuest
     override val organizations = viewer.orgs.map { OrganizationRef(pathId(it.id), shownLabel(it.label), it.isRoot) }

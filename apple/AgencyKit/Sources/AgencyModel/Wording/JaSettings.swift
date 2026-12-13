@@ -18,6 +18,7 @@ extension Ja {
             switch row {
             case .devices: "署名に使うブラウザとアプリ"
             case .confirm: Ja.InboxItem.confirmRow
+            case .recoveryKey: "復旧の鍵"
             case .node: "ホームノード"
             case .speed: "ノードの応答速度"
             case .members: "組織のメンバー"
@@ -33,6 +34,7 @@ extension Ja {
             switch row {
             case .devices: "この名前のブラウザとアプリが、あなたの決定に署名できます。"
             case .confirm: "決定に署名する前に、確認の画面を出すかどうかです。"
+            case .recoveryKey: "組織の鍵をなくしたときに、組織を取り戻す鍵があるかどうかです。"
             case .node: "あなた専用の窓口です。チームとのやりとりは、すべてここを通ります。"
             case .speed: "ノードが測った速さと、この画面が測った速さです。"
             case .members: "あなたが組織の鍵を持つ組織に、だれがいるかを見ます。読むだけです。"
@@ -55,6 +57,6 @@ extension Ja {
         public static let confirmSwitch = "決める前に、確認の画面を出す"
         public static let confirmShown = "「決める」を押すと、確認の画面が出ます。"
         public static let confirmHidden = "「決める」を押した瞬間に、署名して送ります。ただし、書き直された説明を読んだあとは、この設定にかかわらず確認が出ます。"
-        public static let confirmHint = "署名のあとは取り消せません。インボックスで確認の画面の「次回から表示しない」を入れると、ここがオフになります。"
+        public static let confirmHint = "署名のあとは取り消せません。インボックスで確認の画面の「次回から、この確認を表示しない（設定でいつでも戻せます）」を入れると、ここがオフになります。"
     }
 }

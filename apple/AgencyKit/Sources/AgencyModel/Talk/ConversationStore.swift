@@ -154,6 +154,8 @@ public final class ConversationStore {
             let (source, retry, org, team, talkWith) = (source, retry, org, team, talkWith)
             let conversation = try await retry.run { try await source.conversation(org: org, team: team, talkWith: talkWith) }
             read = .complete(conversation)
+            // The messages the node took that this conversation holds now are shown from it, in the place they were shown from before.
+            outbox.settle(Set(conversation.entries.map(\.id)))
             needsSignIn = false
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
             needsSignIn = true
@@ -180,10 +182,12 @@ public final class ConversationStore {
 
     // MARK: The thread
 
-    /// The messages kept on this device for this conversation that the conversation does not hold yet: once the node has one, it is shown from the conversation.
+    /// The messages the owner wrote in this conversation that it does not hold yet, in the order they were written: those the node has not taken, kept on this device, and those it
+    /// has taken whose conversation has not been read since. Once the conversation holds one, it is shown from the conversation, in the same place.
     public var keptMessages: [PendingMessage] {
         let known = Set((answer?.entries ?? []).map(\.id))
-        return outbox.entries(org: org, team: team, talkWith: talkWith).filter { !known.contains($0.id) }
+        let written = outbox.entries(org: org, team: team, talkWith: talkWith) + outbox.taken(org: org, team: team, talkWith: talkWith)
+        return written.filter { !known.contains($0.id) }.sorted { $0.createdAt < $1.createdAt }
     }
 
     /// What the conversation holds, oldest first, then the messages kept here: the order of a chat, the newest entry last.

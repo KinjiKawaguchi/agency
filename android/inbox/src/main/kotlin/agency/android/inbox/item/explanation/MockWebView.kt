@@ -96,7 +96,7 @@ internal class MockNavigation(private val failed: () -> Unit) : WebViewClient() 
         else WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 }
 
-internal class MockChrome : WebChromeClient() {
+internal open class MockChrome : WebChromeClient() {
     override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message) = false
     override fun onPermissionRequest(request: PermissionRequest) = request.deny()
     override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) =

@@ -43,8 +43,8 @@ use tokio::task::JoinHandle;
 /// The write token every test node embeds in its page.
 pub const TOKEN: &str = "test-token-0123456789abcdef";
 
-/// Web client files for tests: an index page, one script, and a stand-in for the mock's relay page
-/// (it holds the token placeholder, which the node fills in `index.html` only) and its script.
+/// Web client files for tests: an index page, one script, and a stand-in for the relay pages of a mock and of a
+/// request's page (they hold the token placeholder, which the node fills in `index.html` only) and their scripts.
 pub struct TestWeb;
 
 impl Assets for TestWeb {
@@ -60,6 +60,11 @@ impl Assets for TestWeb {
                 b"<!doctype html><meta name=\"agency-token\" content=\"__AGENCY_TOKEN__\"><script src=\"mock.js\"></script>" as &[u8],
             ),
             ("frame/mock.js", b"console.log(2)"),
+            (
+                "frame/page.html",
+                b"<!doctype html><meta name=\"agency-token\" content=\"__AGENCY_TOKEN__\"><script src=\"page.js\"></script>" as &[u8],
+            ),
+            ("frame/page.js", b"console.log(3)"),
         ]);
         files.get(path).map(|bytes| Cow::Borrowed(*bytes))
     }
@@ -764,4 +769,45 @@ pub fn put_org_in_units(
     )
     .unwrap();
     alice.node.store().save_org(&signed).unwrap();
+}
+
+/// Adds a device of the node's account whose key the hardware keeps, as the phone's app adds one, and signs the change
+/// the root holds for it (a key held apart from files waits for the root's presence, RED-55): a device that answers in
+/// words, which a team takes only from a custody it takes messages from (agency#3526).
+pub async fn hardware_device_with(
+    running: &Running,
+    label: &str,
+    public_key: &agency_proto::PublicKey,
+) {
+    let added = agency_core::devices::add_device_kept(
+        &running.node,
+        label,
+        public_key,
+        Some(agency_proto::Custody::Hardware),
+        None,
+    )
+    .await
+    .unwrap();
+    let held = agency_core::pending_root::waiting(&running.node).unwrap();
+    running.root_keys.ask_presence(true);
+    for (org, _) in &added {
+        let ids: Vec<String> = held
+            .iter()
+            .filter(|one| &one.org == org)
+            .map(|one| one.id.clone())
+            .collect();
+        if !ids.is_empty() {
+            agency_core::pending_root::sign_held(&running.node, org, &ids)
+                .await
+                .unwrap();
+        }
+    }
+    running.root_keys.ask_presence(false);
+}
+
+/// `hardware_device_with` a new key, which it returns.
+pub async fn hardware_device(running: &Running) -> agency_proto::AccountKey {
+    let key = agency_proto::AccountKey::generate();
+    hardware_device_with(running, "Phone", &key.public()).await;
+    key
 }

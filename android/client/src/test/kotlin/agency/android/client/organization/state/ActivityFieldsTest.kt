@@ -15,6 +15,15 @@ class ActivityFieldsTest {
         }
         assertNull((read("itemAdded") as UnitEvent.Item).assignee)
     }
+    @Test fun aPullRequestKeepsWhoOpenedOrMergedItAndNoOtherKindDoes() {
+        for (kind in listOf("prOpened", "prMerged")) {
+            assertEquals("builder-1", (read(kind, """, "by":"builder-1"""") as UnitEvent.Item).by)
+            assertNull((read(kind) as UnitEvent.Item).by)
+        }
+        for (kind in listOf("itemAdded", "statusChanged")) {
+            assertNull((read(kind, """, "by":"builder-1", "from":"next", "to":"done"""") as UnitEvent.Item).by)
+        }
+    }
     @Test fun aMalformedKnownEventIsUnreadableRatherThanAnInventedEvent() {
         for (extra in listOf(""", "from":"future", "to":"release"""",
             """, "from":"inProgress", "to":true""")) {

@@ -70,7 +70,7 @@ test('a guest decides a request and moves on, and every request is one of their 
   const paper = page.getByRole('article')
   await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
-  // The request leaves the pile and the next one opens at once; the kept decision is sent from the tray, with the routes a guest has.
+  // The request leaves the pile and the next one opens at once; the kept decision is sent in the background, with the routes a guest has.
   await expect(page.getByRole('option', { name: /Add a second frontend agent/ })).toHaveCount(0)
   await decisionsTaken(page, request)
   await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: /^Settings/ }).click()

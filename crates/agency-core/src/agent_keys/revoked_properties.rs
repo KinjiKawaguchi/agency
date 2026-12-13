@@ -125,7 +125,7 @@ proptest! {
         let mut revoked = BTreeSet::new();
         for step in steps {
             match step {
-                Step::Add { seed, days } => match add(&config, &grants, new(seed, days), now) {
+                Step::Add { seed, days } => match add(&config, None, &grants, new(seed, days), now) {
                     Ok((next, _)) => {
                         prop_assert!(!revoked.contains(&seed), "key {seed} was granted again after its revoke");
                         grants = next;
@@ -150,7 +150,7 @@ proptest! {
         let past_every_life = now + Duration::days(i64::from(MAX_DAYS) + 1);
         check(&grants, &revoked, past_every_life)?;
         for seed in &revoked {
-            let refused = add(&config, &grants, new(*seed, 1), past_every_life).unwrap_err();
+            let refused = add(&config, None, &grants, new(*seed, 1), past_every_life).unwrap_err();
             prop_assert!(is_refused_as_revoked(&refused), "key {seed}: {}", refused.message);
         }
     }

@@ -20,18 +20,23 @@ internal fun hostMessageWriting(host: HostMessages, conversation: Conversation, 
     val language = LocalConfiguration.current.locales[0].language
     val words = TalkWords.forLanguage(language)
     val kept by host.state.collectAsState()
+    val taken by host.taken.collectAsState()
     val editor = remember(host, conversation.key) { host.editor(conversation.key, conversation.label) }
     val draft by editor.state.collectAsState()
     val field = remember(editor) { MessageEditor(editor.state.value.composition) }
     val voice = rememberHostVoice(host, editor, field, visible, onNavigation)
     val entries = (kept as? Reading.Complete)?.value?.filter { it.content().key == conversation.key }
-    val rows = entries?.map { entry ->
+    val takenHere = taken.filter { it.content().key == conversation.key }
+    // Kept here or taken by the node and not yet read back: in the order they were written, which is where they stay until the node's own copy takes their place.
+    val rows = (entries.orEmpty() + takenHere).map { entry ->
         val content = entry.content()
         ConversationEntry(content.id, content.at, "message", content.text)
-    }.orEmpty() // Local rows are additional; an unreadable store has its own visible state below.
+    }.sortedBy { it.at } // Local rows are additional; an unreadable store has its own visible state below.
     return ConversationWriting(rows, host::observed, row = { row ->
         val local = entries?.singleOrNull { it.content().id == row.id }
-        MessageRowStatus(row, conversation, words, local?.phase?.name, onRead,
+        // A message the node accepted stands as one waiting to be sent does: on its way, until its own copy is read.
+        val phase = local?.phase ?: MessagePhase.QUEUED.takeIf { takenHere.any { it.content().id == row.id } }
+        MessageRowStatus(row, conversation, words, phase?.name, onRead,
             onSendAgain = {
                 if (interactive) when (local?.phase) {
                     MessagePhase.STOPPED -> host.retry(local.document)

@@ -100,6 +100,7 @@ fn route_group(template: &str) -> &'static str {
         || starts("/api/orgs/{org}/tickets")
         || starts("/api/orgs/{org}/members")
         || starts("/api/orgs/{org}/chart")
+        || starts("/api/orgs/{org}/convergence")
         || starts("/api/orgs/{org}/teams/")
     {
         "teams"

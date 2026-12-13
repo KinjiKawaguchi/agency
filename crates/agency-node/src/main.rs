@@ -24,6 +24,7 @@ mod mcp_cli;
 mod member_cli;
 mod metrics_cli;
 mod org_cli;
+mod org_forget_cli;
 mod outcome_cli;
 mod peer_cli;
 mod plan_suggest_cli;
@@ -38,6 +39,7 @@ mod status_cli;
 mod talk_check_cli;
 mod target_cli;
 mod team_cli;
+mod team_parties_cli;
 mod unit_agent_key_cli;
 mod unit_cli;
 mod unit_holder_cli;
@@ -68,6 +70,7 @@ struct Cli {
 enum Command {
     Init(init_cli::Init),
     OrgCreate(org_cli::OrgCreate),
+    OrgForget(org_forget_cli::OrgForget),
     TeamAdd(team_cli::TeamAdd),
     DeptAdd(dept_cli::DeptAdd),
     DeptSet(dept_cli::DeptSet),
@@ -120,6 +123,7 @@ enum Command {
     PlanUnaim(kpi_cli::PlanUnaim),
     TargetSet(target_cli::TargetSet),
     TargetClear(target_cli::TargetClear),
+    TeamParties(team_parties_cli::TeamParties),
     TeamSet(team_cli::TeamSet),
     TeamRemove(team_cli::TeamRemove),
     RootSign(root_sign_cli::RootSign),
@@ -253,6 +257,7 @@ async fn run(cli: Cli) -> Result<()> {
         }
         Command::Budget(args) => budget_cli::run(&node, args).await?,
         Command::OrgCreate(args) => org_cli::org_create(&node, args)?,
+        Command::OrgForget(args) => org_forget_cli::org_forget(&node, args)?,
         Command::TeamAdd(args) => team_cli::team_add(&node, args).await?,
         Command::DeptAdd(args) => dept_cli::dept_add(&node, args)?,
         Command::DeptSet(args) => dept_cli::dept_set(&node, args)?,
@@ -305,6 +310,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::PlanUnaim(args) => kpi_cli::plan_unaim(&node, args)?,
         Command::TargetSet(args) => target_cli::target_set(&node, args)?,
         Command::TargetClear(args) => target_cli::target_clear(&node, args)?,
+        Command::TeamParties(args) => team_parties_cli::team_parties(&node, args)?,
         Command::TeamSet(args) => team_cli::team_set(&node, args)?,
         Command::TeamRemove(args) => team_cli::team_remove(&node, args)?,
         Command::RootSign(args) => root_sign_cli::root_sign(&node, args).await?,

@@ -15,7 +15,7 @@ use agency_proto::RuntimeDecision;
 use agency_proto::{AccountKey, Envelope, EnvelopeId, Kind, Payload, Signed};
 use async_trait::async_trait;
 use common::{
-    alice_on, body, device, get, id, memory_runtime, node, post, Running, ENVELOPES, TOKEN,
+    alice_on, body, get, id, memory_runtime, node, post, Running, ENVELOPES, TOKEN,
 };
 use serde_json::{json, Value};
 use std::collections::VecDeque;
@@ -124,7 +124,7 @@ async fn with_runtime() -> (
         seen: Mutex::new(vec![]),
     });
     let alice = alice_on(node("alice", runtime.clone()).await, &memory);
-    let key = device(&alice).await;
+    let key = common::hardware_device(&alice).await;
     (alice, runtime, memory, key)
 }
 

@@ -50,7 +50,9 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     renderApp({ node: createTestNode({ rootChanges: changes }), path: '/desk', enrolled: true, locale: 'ja' })
     const group = await item()
     expect(within(group).getByRole('heading', { level: 2 })).toHaveTextContent('署名が必要2')
-    for (const change of changes) expect(within(group).getByText(change.what)).toBeInTheDocument()
+    // A set is worded in Japanese from its kind and fields (the unit by its id: this node's definition names none); a removal says the node's own words, as the wire carries no amount.
+    expect(within(group).getByText(/^単位「design」の週次予算を 800 米ドルにする/)).toBeInTheDocument()
+    expect(within(group).getByText(/^clear weekly budget of unit research/)).toBeInTheDocument()
   })
 
   it('words each change from its kind and fields, in the page’s language, and not from the node’s English', async () => {

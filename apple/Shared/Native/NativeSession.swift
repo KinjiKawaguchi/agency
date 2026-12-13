@@ -47,6 +47,7 @@ final class NativeSession {
     /// How fast the home node answers, for the settings' row of the node's speed.
     let nodeSpeed: NodeSpeedStore
     let orgPeople: OrgPeopleStore
+    let recoveryKeys: OrgRecoveryKeysStore
     let orgHistory: OrgHistoryStore
     let pluginsSettings: PluginsSettingsStore
     /// The org chart: every org under the account, as the tree of units draws it, with what each team's view says its members are doing.
@@ -143,7 +144,8 @@ final class NativeSession {
             afterSend: { await cache.invalidate() },
             standing: standing,
             seen: InboxSeen(storage: InboxSeenDefaultsStorage(host: homeNode.host)),
-            confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults())
+            confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults()),
+            heldNames: client
         )
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
@@ -155,6 +157,7 @@ final class NativeSession {
         nodeSubscriptions = NodeSubscriptionsStore(source: client)
         nodeSpeed = NodeSpeedStore(source: client)
         orgPeople = OrgPeopleStore(source: client)
+        recoveryKeys = OrgRecoveryKeysStore(source: client)
         orgHistory = OrgHistoryStore(source: client)
         pluginsSettings = PluginsSettingsStore(source: client)
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
@@ -163,7 +166,8 @@ final class NativeSession {
             outcomes: OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client)),
             budgets: UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client), change: UnitBudgetChangeStore(source: client)),
             plugins: UnitPluginsStore(source: client),
-            activity: ActivityStreamStore(source: client, options: .recentActivity)
+            activity: ActivityStreamStore(source: client, options: .recentActivity),
+            convergence: ConvergenceStore(source: client)
         )
         talk = TalkStore(source: client, search: client)
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)

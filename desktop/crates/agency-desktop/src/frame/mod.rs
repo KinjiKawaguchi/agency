@@ -1,8 +1,13 @@
 //! The signed-in app's frame: the page the person is on, and the rail that leads between the inbox and talk. Talk is
 //! in the rail only once the node has said it has talk for the account, so the rail never promises a page that is not
 //! there; a node without talk, or one not yet heard from, shows the inbox alone.
+//!
+//! The page where the app asks to be added is none of the rail's: a notice in the decide box or the talk box asks for it,
+//! it takes the main pane with the rail beside it, and going back (or being added) gives the pane to the page the person
+//! was on. It exists only where the app has a key it may sign with, so a frame made without it never shows it.
 use crate::{
     inbox::{InboxView, WIDE_VIEWPORT},
+    pair::{AddThisApp, Added, Back, PairView},
     talk::TalkView,
 };
 use desktop_talk::{Page, pages};
@@ -19,8 +24,12 @@ pub struct FrameView {
     page: Page,
     inbox: Entity<InboxView>,
     talk: Entity<TalkView>,
+    /// The page where the app asks to be added, when the app has a key it may sign with.
+    add: Option<Entity<PairView>>,
+    /// The person is on that page.
+    is_adding: bool,
     words: Words,
-    _talk_changes: Subscription,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl FrameView {
@@ -32,17 +41,48 @@ impl FrameView {
     pub fn new(
         inbox: Entity<InboxView>,
         talk: Entity<TalkView>,
+        add: Option<Entity<PairView>>,
         words: Words,
         cx: &mut Context<Self>,
     ) -> Self {
-        let talk_changes = cx.observe(&talk, |_, _, cx| cx.notify());
+        let mut subscriptions = vec![
+            cx.observe(&talk, |_, _, cx| cx.notify()),
+            cx.subscribe(&inbox, |this, _, _: &AddThisApp, cx| this.open_add(cx)),
+            cx.subscribe(&talk, |this, _, _: &AddThisApp, cx| this.open_add(cx)),
+        ];
+        if let Some(add) = &add {
+            subscriptions.push(cx.subscribe(add, |this, _, _: &Back, cx| this.close_add(cx)));
+            subscriptions.push(cx.subscribe(add, |this, _, _: &Added, cx| this.close_add(cx)));
+        }
         Self {
             page: Page::Inbox,
             inbox,
             talk,
+            add,
+            is_adding: false,
             words,
-            _talk_changes: talk_changes,
+            _subscriptions: subscriptions,
         }
+    }
+
+    /// Whether the page where the app asks to be added is the one shown.
+    #[cfg(test)]
+    pub(crate) fn is_adding(&self) -> bool {
+        self.is_adding && self.add.is_some()
+    }
+
+    /// A notice asked for the page where the app asks to be added: it is shown when the app has one.
+    fn open_add(&mut self, cx: &mut Context<Self>) {
+        if self.add.is_some() {
+            self.is_adding = true;
+            cx.notify();
+        }
+    }
+
+    /// The person went back, or the app was added: the page they were on is shown again.
+    fn close_add(&mut self, cx: &mut Context<Self>) {
+        self.is_adding = false;
+        cx.notify();
     }
 
     fn entries(&self, cx: &App) -> Vec<Page> {
@@ -60,6 +100,11 @@ impl FrameView {
     }
 
     fn go_to(&mut self, page: Page, cx: &mut Context<Self>) {
+        // A page of the rail is where the person goes from the page that adds the app, too.
+        if self.is_adding {
+            self.is_adding = false;
+            cx.notify();
+        }
         if self.shown_page(cx) == page {
             return;
         }
@@ -148,9 +193,12 @@ impl Render for FrameView {
         let entries = self.entries(cx);
         let current = self.shown_page(cx);
         let is_wide = window.viewport_size().width >= WIDE_VIEWPORT;
-        let page = match current {
-            Page::Inbox => div().size_full().child(self.inbox.clone()),
-            Page::Talk => div().size_full().child(self.talk.clone()),
+        let page = match (&self.add, self.is_adding) {
+            (Some(add), true) => div().size_full().child(add.clone()),
+            _ => match current {
+                Page::Inbox => div().size_full().child(self.inbox.clone()),
+                Page::Talk => div().size_full().child(self.talk.clone()),
+            },
         };
         let content = div().flex_1().min_w_0().min_h_0().child(page);
         let rail = (entries.len() > 1).then(|| self.rail(&entries, current, is_wide, cx));

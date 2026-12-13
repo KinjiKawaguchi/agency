@@ -39,6 +39,8 @@ const explanation = obj<NonNullable<TeamRequest['explanation']>>({
   summary: text,
   background: obj({ about: text, whyNow: text, ifNobodyDecides: text, terms: maybe(list(obj({ term: text, meaning: text }))) }),
   parts: list(part),
+  // The node drops a page that does not parse or passes its bounds, so one that is here has both members.
+  page: maybe(obj({ html: text, fallback: text })),
 })
 
 const request = obj<TeamRequest>({
@@ -71,6 +73,9 @@ const workItem = obj<Of<TeamView['work']>>({
   eta: maybe(obj({ p50: text, p80: text, basis: text, isOverBudget: flag })),
   workType: maybe(word()),
   doneAt: maybe(text),
+  parents: maybe(list(obj({ ref: text, title: text }))),
+  priority: maybe(word()),
+  effectivePriority: maybe(word()),
 })
 
 const epic = obj<Of<TeamView['epics']>>({

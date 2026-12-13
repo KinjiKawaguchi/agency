@@ -31,6 +31,7 @@ use agency_proto::runtime::{
 };
 use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::talk_settings::TALK_SETTINGS_OP;
+use agency_proto::team_settings::{ApplySettings, SettingsApplied, APPLY_SETTINGS_OP};
 use agency_proto::tickets::Tickets;
 use agency_proto::view::{LeftOut, Request};
 use agency_proto::{
@@ -746,6 +747,22 @@ impl TeamRuntime for CommandRuntime {
             });
         }
         let result = call(&team.runtime, &request(team, RuntimeCall::Members)).await;
+        self.inner.observe(team, &result);
+        result
+    }
+
+    /// Called only if the runtime lists `applySettings` in `describe`; otherwise 404 without running the command. The
+    /// answer is not kept: the node hands settings only when they change, and keeps what the harness said itself.
+    async fn apply_settings(
+        &self,
+        team: &HostedTeam,
+        settings: ApplySettings,
+    ) -> Result<SettingsApplied, RuntimeError> {
+        if !self.inner.lists_op(team, APPLY_SETTINGS_OP).await? {
+            return Err(agency_core::ports::not_offered(APPLY_SETTINGS_OP));
+        }
+        let call_with = RuntimeCall::ApplySettings(Box::new(settings));
+        let result = call(&team.runtime, &request(team, call_with)).await;
         self.inner.observe(team, &result);
         result
     }

@@ -117,6 +117,19 @@ impl agency_core::ports::SequencerKeys for MemorySequencerKeys {
         Ok(())
     }
 
+    fn archive(
+        &self,
+        org: &agency_proto::Id,
+        key: &agency_proto::PublicKey,
+        name: &str,
+    ) -> Result<String, String> {
+        if !self.holds(org, key) {
+            return Err(format!("no sequencer key of {org} here"));
+        }
+        self.remove(org, key)?;
+        Ok(format!("memory archive {name}"))
+    }
+
     fn check_readable(
         &self,
         _org: &agency_proto::Id,
@@ -154,6 +167,8 @@ struct MemoryRootKeysState {
     /// Stands for a file kept under a passphrase: a key made while this is on asks, and no other does.
     is_sealing_new: bool,
     sealed: Vec<agency_proto::PublicKey>,
+    /// The keys moved into an archive, with the archive's name.
+    archived: Vec<(String, agency_proto::PublicKey)>,
 }
 
 impl MemoryRootKeys {
@@ -203,6 +218,11 @@ impl MemoryRootKeys {
     /// Makes signing ask for presence, as a keychain does.
     pub fn ask_presence(&self, is_asking: bool) {
         self.state.lock().unwrap().is_asking = is_asking;
+    }
+
+    /// The keys moved into an archive so far, with each archive's name.
+    pub fn archived(&self) -> Vec<(String, agency_proto::PublicKey)> {
+        self.state.lock().unwrap().archived.clone()
     }
 
     /// The words of each presence prompt so far.
@@ -325,5 +345,23 @@ impl agency_core::ports::RootKeys for MemoryRootKeys {
             .keys
             .retain(|(one, kept)| !(one == org && &kept.public() == key));
         Ok(())
+    }
+
+    fn archive(
+        &self,
+        org: &agency_proto::Id,
+        key: &agency_proto::PublicKey,
+        name: &str,
+    ) -> Result<String, String> {
+        let mut state = self.state.lock().unwrap();
+        let before = state.keys.len();
+        state
+            .keys
+            .retain(|(one, kept)| !(one == org && &kept.public() == key));
+        if state.keys.len() == before {
+            return Err(format!("no root key of {org} here"));
+        }
+        state.archived.push((name.to_owned(), key.clone()));
+        Ok(format!("memory archive {name}"))
     }
 }

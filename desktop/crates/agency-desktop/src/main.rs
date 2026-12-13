@@ -12,6 +12,7 @@ mod capture_fixtures;
 mod frame;
 mod inbox;
 mod launch;
+mod pair;
 mod preferences;
 mod reads;
 mod shell;

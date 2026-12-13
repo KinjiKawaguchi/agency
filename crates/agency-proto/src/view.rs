@@ -6,7 +6,9 @@
 use crate::envelope::EnvelopeKind;
 use crate::explanation::Explanation;
 use crate::ids::Id;
+use crate::tickets::Priority;
 use crate::timestamp::{Date, Timestamp};
+use crate::work_parents::{settled_parents, ParentItem};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -249,6 +251,19 @@ pub struct WorkItem {
     /// when the runtime first saw it. Absent while the item is not done, and when it is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_at: Option<Timestamp>,
+    /// The items it sits under through the tracker's sub-issue links, the nearest first and the top-most last: the
+    /// runtime follows the links until an item has no parent, and ends the chain where a link loops. Absent when it
+    /// has no parent. A node keeps each item once and not the item itself (`work_parents::settled_parents`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<ParentItem>>", optional)]
+    pub parents: Vec<ParentItem>,
+    /// The item's own priority on the board.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<Priority>,
+    /// What its work is ordered by: its own priority, else that of its nearest parent that has one. The runtime
+    /// works it out, since its dispatch orders work by the same rule; a node passes it on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effective_priority: Option<Priority>,
 }
 
 /// What a piece of work is for (docs/glossary.md, "Work type").
@@ -552,6 +567,24 @@ impl Request {
         }
     }
 
+    /// Leaves out a page beyond its limits and keeps the rest of the explanation, so that the page's fallback, which
+    /// fills an empty `context`, is read only from a page that was taken.
+    fn settle_page(&mut self) -> Option<LeftOut> {
+        let explanation = self.explanation.take()?;
+        let why = match &explanation.page {
+            Some(page) => page.check_limits().err(),
+            None => None,
+        };
+        self.explanation = Some(match why {
+            Some(_) => explanation.without_page(),
+            None => explanation,
+        });
+        why.map(|why| LeftOut {
+            request: self.id.clone(),
+            why: format!("only its page: {why}"),
+        })
+    }
+
     fn check_limits(&self) -> Result<(), String> {
         if matches!(
             self.answer_with.kind,
@@ -607,6 +640,10 @@ impl WorkItem {
             [&self.reference].into_iter().chain(optional),
         )?;
         within("a work item's title", &self.title, limits::TITLE)?;
+        for parent in &self.parents {
+            within("a parent's ref", &parent.reference, limits::NAME)?;
+            within("a parent's title", &parent.title, limits::TITLE)?;
+        }
         match &self.eta {
             Some(eta) => within("an estimate's basis", &eta.basis, limits::LINE),
             None => Ok(()),
@@ -634,11 +671,16 @@ impl TeamView {
     /// The view as a node keeps it. A request with an explanation and no `context` is given the plain text of the
     /// explanation as its `context`. A request whose explanation does not fit (its `context` does not begin with the
     /// summary, or the explanation is beyond its limits) keeps its `context` and loses the explanation, so that one
-    /// request never hides a whole team: the answer says which, and why, for the node to log.
+    /// request never hides a whole team: the answer says which, and why, for the node to log. A work item's chain of
+    /// parents ends where it names an item a second time, as a loop in the links does (`work_parents::settled_parents`).
     #[must_use]
     pub fn settled(mut self) -> (Self, Vec<LeftOut>) {
+        for item in &mut self.work {
+            item.parents = settled_parents(&item.reference, std::mem::take(&mut item.parents));
+        }
         let mut left_out = Vec::new();
         for request in &mut self.requests {
+            left_out.extend(request.settle_page());
             request.fill_context();
             let Some(explanation) = &request.explanation else {
                 continue;
@@ -657,7 +699,32 @@ impl TeamView {
         let mocks_left_out =
             self.keep_mocks_within(crate::explanation::limits::MOCKS_IN_VIEW_BYTES);
         left_out.extend(mocks_left_out);
+        left_out.extend(self.keep_pages_within(crate::page::limits::PAGES_IN_VIEW_BYTES));
         (self, left_out)
+    }
+
+    /// Keeps the pages of the requests, in their order, while they take at most `room` bytes together; a request whose
+    /// page would pass it keeps the rest of its explanation, and the page's fallback stays in `context`.
+    fn keep_pages_within(&mut self, room: usize) -> Vec<LeftOut> {
+        let mut used = 0usize;
+        let mut left_out = Vec::new();
+        for request in &mut self.requests {
+            let Some(explanation) = request.explanation.take() else {
+                continue;
+            };
+            let bytes = explanation.page_bytes();
+            if used.saturating_add(bytes) <= room {
+                used += bytes;
+                request.explanation = Some(explanation);
+                continue;
+            }
+            request.explanation = Some(explanation.without_page());
+            left_out.push(LeftOut {
+                request: request.id.clone(),
+                why: format!("only its page, since the pages of the view would pass {room} bytes"),
+            });
+        }
+        left_out
     }
 
     /// Keeps the mocks of the requests, in their order, while their pages take at most `room` bytes together; a request
