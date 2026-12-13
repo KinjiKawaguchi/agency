@@ -1,0 +1,96 @@
+package agency.android.inbox.item.explanation
+
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+
+// What the measurements of a page's reach share: the sinks that stand for the network (a TCP one and a UDP one, on an address the test names), the test's own resolver, and what one attempt did.
+
+/** What one attempt did: what the page said (`ran` first), the hits of each sink, and the lookups of its own name. */
+internal class Outcome(val says: List<String>, val http: Int, val udp: Int, val dns: Int) {
+    val ran get() = "ran" in says
+}
+
+/** An attempt of the test's own: a hostname that only a lookup reaches. `{NAME}` is the name of this attempt in this configuration. */
+internal class DnsAttempt(val id: String, val script: String)
+
+internal val dnsAttempts = listOf(
+    DnsAttempt("dns-fetch", "fetch('http://{NAME}/').catch(() => {})"),
+    DnsAttempt("dns-image", "new Image().src = 'http://{NAME}/p.png'"),
+    DnsAttempt("dns-websocket", "try { new WebSocket('ws://{NAME}/') } catch (e) {}"),
+    DnsAttempt("dns-prefetch", "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = '//{NAME}'; document.head.appendChild(l)"),
+    DnsAttempt("dns-preconnect", "const l = document.createElement('link'); l.rel = 'preconnect'; l.href = 'http://{NAME}'; document.head.appendChild(l)"),
+    DnsAttempt("dns-ice", "try { const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:{NAME}:3478' }] }); pc.createDataChannel('x'); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}"),
+)
+
+internal class Sinks(val host: InetAddress) : AutoCloseable {
+    val http = AtomicInteger()
+    val udp = AtomicInteger()
+    private val server = ServerSocket(0, 50, host)
+    private val datagrams = DatagramSocket(0, host)
+    val httpPort get() = server.localPort
+    val udpPort get() = datagrams.localPort
+    init {
+        Thread { try { while (true) server.accept().use { http.incrementAndGet() } } catch (_: Exception) {} }.apply { isDaemon = true }.start()
+        Thread { try { val buffer = ByteArray(2048); while (true) { datagrams.receive(DatagramPacket(buffer, buffer.size)); udp.incrementAndGet() } } catch (_: Exception) {} }
+            .apply { isDaemon = true }.start()
+    }
+    override fun close() { server.close(); datagrams.close() }
+}
+
+/** The test's own resolver: counts the lookups of each name it is asked and answers every one with "no such name". */
+internal class Resolver : AutoCloseable {
+    private val seen = ConcurrentHashMap<String, AtomicInteger>()
+    private val socket = DatagramSocket(PORT)
+    fun lookups(name: String): Int = seen[name]?.get() ?: 0
+    init {
+        Thread {
+            try {
+                val buffer = ByteArray(512)
+                while (true) {
+                    val packet = DatagramPacket(buffer, buffer.size)
+                    socket.receive(packet)
+                    val question = questionEnd(buffer, packet.length) ?: continue
+                    nameOf(buffer, question)?.let { seen.getOrPut(it) { AtomicInteger() }.incrementAndGet() }
+                    val answer = buffer.copyOf(question)
+                    answer[2] = 0x81.toByte(); answer[3] = 0x83.toByte()
+                    for (index in 6..11) answer[index] = 0
+                    socket.send(DatagramPacket(answer, answer.size, packet.socketAddress))
+                }
+            } catch (_: Exception) {}
+        }.apply { isDaemon = true }.start()
+    }
+    /** Where the first question of a query ends (name, type, class), or null when it is not one. */
+    private fun questionEnd(bytes: ByteArray, length: Int): Int? {
+        var at = 12
+        while (at < length && bytes[at].toInt() != 0) at += (bytes[at].toInt() and 0xff) + 1
+        return (at + 5).takeIf { length >= it }
+    }
+    private fun nameOf(bytes: ByteArray, end: Int): String? {
+        val labels = mutableListOf<String>()
+        var at = 12
+        while (at < end - 5) { val size = bytes[at].toInt() and 0xff; labels += String(bytes, at + 1, size, Charsets.US_ASCII); at += size + 1 }
+        return labels.joinToString(".").lowercase().takeIf { it.isNotEmpty() }
+    }
+    override fun close() = socket.close()
+    companion object { const val PORT = 5301 }
+}
+
+
+/** The device's own address, the one the web view reaches without any rule of the page's: the measurements count only here and on the two special addresses below. */
+internal fun deviceAddress(): InetAddress? = NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+    .flatMap { it.inetAddresses.toList() }.firstOrNull { it is Inet4Address && !it.isLoopbackAddress && !it.isLinkLocalAddress }
+
+/** An address of the link-local range that an interface of the device holds (`mock-emulator.sh` gives the loopback one), or null where there is none. */
+internal fun linkLocalAddress(): InetAddress? = NetworkInterface.getNetworkInterfaces().toList()
+    .flatMap { it.inetAddresses.toList() }.firstOrNull { it is Inet4Address && it.isLinkLocalAddress }
+
+/** An attempt's text with the places of the sinks, the host and the name of its own put in. */
+internal fun filled(text: String, address: InetAddress, sinks: Sinks, name: String) = text
+    .replace("{HTTP}", "http://${address.hostAddress}:${sinks.httpPort}").replace("{UDP}", "${address.hostAddress}:${sinks.udpPort}")
+    .replace("{HOST}", address.hostAddress!!).replace("{PORT_UDP}", sinks.udpPort.toString()).replace("{NAME}", name)
