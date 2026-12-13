@@ -32,8 +32,7 @@ import org.junit.runner.RunWith
  * so that a result of 0 means something. Sinks are on the emulator's own non-loopback address (the web view does not reach a loopback sink even without a policy, so the control alone is run there to show it). Nothing leaves the emulator.
  *
  * Every page says `ran` before its attempt, as the web's harness does, and a row whose page did not say it is not measured: a 0 is counted only for a page that ran.
- * The attempts are the web's whole list (`page-attempts.json`, with the ones #4144 added: a frame in a shadow root, `object` and `iframe` with `data:` and `blob:`, a shadow root the parser makes
- * from markup, `setHTMLUnsafe`, `parseHTMLUnsafe`, `document.write`), each with its control (CTL).
+ * The attempts are the whole shared list (`testdata/page-attempts.json`, the web's too, copied into the test APK by the `copyPageAttempts` task), frames in shadow roots, `object` and `iframe` with `data:` and `blob:`, and shadow roots made by the parser from markup included, each with its control (CTL).
  *
  * Configurations, each adding to the one before: CTL scripts on and no policy at all (the control); C0 today's settings with scripts on; C1 + the page's CSP; C2 + a document-start script
  * that makes the WebRTC constructors non-configurable `undefined`; C3 + a document-start script that removes every frame-like element the page inserts, in the document and in every shadow root
