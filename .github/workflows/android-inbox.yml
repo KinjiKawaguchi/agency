@@ -241,6 +241,18 @@ jobs:
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**
 
   compose-previews:
+    # The previews are compared by two jobs side by side (a shard each), so that the slower ends within 4.5 minutes: the render of the 382 references is about three quarters of the
+    # time, and it scales with the previews. `tests` names the classes of the shard, which are all the classes of android/inbox/src/screenshotTest (every one is in exactly one shard:
+    # scripts/test/test_android_inbox_workflow.py reads the directory), by `--tests` of the Gradle task, which takes it more than once.
+    name: compose-previews (${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: a
+            tests: '--tests agency.android.inbox.SettingsScreenPreviewsKt* --tests agency.android.inbox.VoiceSettingsPreviewsKt* --tests agency.android.inbox.DecisionPreviewsKt* --tests agency.android.inbox.MessageComposerPreviewsKt* --tests agency.android.inbox.MemberPagePreviewsKt* --tests agency.android.inbox.LayoutPreviewsKt*'
+          - shard: b
+            tests: '--tests agency.android.inbox.InboxPreviewsKt* --tests agency.android.inbox.TalkPreviewsKt* --tests agency.android.inbox.OrganizationPreviewsKt* --tests agency.android.inbox.ConversationPreviewsKt* --tests agency.android.inbox.UnitOutcomesPreviewsKt* --tests agency.android.inbox.ReadableTimePreviewsKt* --tests agency.android.inbox.ItemPreviewsKt* --tests agency.android.inbox.VoiceComposerPreviewsKt* --tests agency.android.inbox.UnitGoalPreviewsKt* --tests agency.android.inbox.ExplanationPreviewsKt* --tests agency.android.inbox.RulesToKeepPreviewsKt* --tests agency.android.inbox.PluginPanelPreviewsKt* --tests agency.android.inbox.CommentLimitPreviewsKt*'
     # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -297,14 +309,23 @@ jobs:
         run: node android/tools/inbox-words.mjs
       - name: Update preview references for review
         if: github.event_name == 'workflow_dispatch' && inputs.update_references
-        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:updateDebugScreenshotTest --console=plain
+        env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          read -r -a tests <<< "$TESTS"
+          python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:updateDebugScreenshotTest "${tests[@]}" --console=plain
       - name: Compare the Compose previews
-        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:validateDebugScreenshotTest --console=plain
+        env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          # The classes of the shard: words of one line that hold a pattern, split without expanding it.
+          read -r -a tests <<< "$TESTS"
+          python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:validateDebugScreenshotTest "${tests[@]}" --console=plain
       - name: Keep Compose screenshots and preview reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-inbox-previews
+          name: android-inbox-previews-${{ matrix.shard }}
           if-no-files-found: error
           retention-days: 7
           path: |
@@ -316,7 +337,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-inbox-screenshot-diffs
+          name: android-inbox-screenshot-diffs-${{ matrix.shard }}
           if-no-files-found: warn
           retention-days: 3
           path: ${{ env.ANDROID_OUTPUT_DIR }}/gradle/inbox/outputs/screenshotTest-results/**
