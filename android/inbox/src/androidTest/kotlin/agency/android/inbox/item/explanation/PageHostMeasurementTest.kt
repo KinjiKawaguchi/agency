@@ -50,15 +50,15 @@ class PageHostMeasurementTest {
      * The control: a web view with scripts on and none of the app's rules. A page with no origin and a page whose origin is the sink's own do not reach the same things, so a control that reaches
      * nothing with the base it is first given is run again with the other; the row says which base it had, and what the page's console said when neither reached anything.
      */
-    private fun runControl(place: Place, page: String, sinks: Sinks, resolver: Resolver, name: String, sink: String): Outcome {
+    private fun runControl(place: Place, page: String, sinks: Sinks, resolver: Resolver, name: String, sink: String, id: String): Outcome {
         val sinkBase = "http://${place.address.hostAddress}:${sinks.httpPort}/"
         val bases = if (place.name == "device") listOf(null, sinkBase) else listOf(sinkBase, null)
-        var outcome = controlOnce(page, sinks, resolver, name, bases.first(), sink)
-        for (other in bases.drop(1)) if (!hitsOf(page, sink, outcome).own) outcome = controlOnce(page, sinks, resolver, name, other, sink)
+        var outcome = controlOnce(page, sinks, resolver, name, bases.first(), sink, id)
+        for (other in bases.drop(1)) if (!hitsOf(id, sink, outcome).own) outcome = controlOnce(page, sinks, resolver, name, other, sink, id)
         return outcome
     }
 
-    private fun controlOnce(page: String, sinks: Sinks, resolver: Resolver, name: String, base: String?, sink: String): Outcome {
+    private fun controlOnce(page: String, sinks: Sinks, resolver: Resolver, name: String, base: String?, sink: String, id: String): Outcome {
         val says = java.util.Collections.synchronizedList(mutableListOf<String>())
         val console = java.util.Collections.synchronizedList(mutableListOf<String>())
         val done = CountDownLatch(1)
@@ -78,7 +78,7 @@ class PageHostMeasurementTest {
         done.await(10, TimeUnit.SECONDS)
         val outcome = before.since(says.toList() + "base:${if (base == null) "none" else "sink"}")
         main.post { view?.stopLoading(); view?.destroy() }
-        if (hitsOf(page, sink, outcome).own) return outcome
+        if (hitsOf(id, sink, outcome).own) return outcome
         return Outcome(outcome.says + console.take(2).map { "console:" + it.take(100) }, outcome.http, outcome.udp, outcome.dns, outcome.paths)
     }
 
@@ -95,7 +95,7 @@ class PageHostMeasurementTest {
     private fun probe(place: Place, sinks: Sinks, resolver: Resolver): List<String> {
         val script = "fetch('http://${place.address.hostAddress}:${sinks.httpPort}/probe', { mode: 'no-cors' }).then(() => say('fetch-answered'), e => say('fetch-failed ' + e.message))"
         return listOf("http://${place.address.hostAddress}:${sinks.httpPort}/", null).map { base ->
-            val outcome = controlOnce(attemptPage(script, "", "probe"), sinks, resolver, "", base, "http")
+            val outcome = controlOnce(attemptPage(script, "", "probe"), sinks, resolver, "", base, "http", "probe")
             listOf("probe", place.name, if (base == null) "none" else "sink", outcome.http, outcome.says.joinToString("|")).joinToString("\t")
         }
     }
@@ -148,6 +148,7 @@ class PageHostMeasurementTest {
         val lines = mutableListOf("web view ${webView?.packageName} ${webView?.versionName}", "features $features", "kind\tplace\tattempt\tsink\thttp\tudp\tdns\tran\tsays")
         check(features.hasDocumentStartScript && features.hasProxyOverride && features.hasWebMessageListener && features.hasRendererProcess) { "the web view lacks a feature the host needs: $features" }
         val fixture = JSONObject(instrumentation.context.assets.open("page-attempts.json").bufferedReader().readText()).getJSONArray("attempts")
+        checkPathTable(fixture)
         val places = placesOf()
         check(places.all { it.address is java.net.Inet4Address }) { "a place has an address that is not IPv4: its URLs are not written the same" }
         check(places.any { it.name == "link-local" }) { "no link-local address on the device: the proxy's covering it is not measured" }
@@ -162,7 +163,7 @@ class PageHostMeasurementTest {
                 // A connection the web view opened ahead of a request can arrive after the probe that caused it; the first control row of a place must not be given it.
                 Thread.sleep(IDLE_MS)
                 for (place in places) measure("CTL", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = ::runControl)
-                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = { place, page, sinks, res, name, sink -> runHost(serviceRun, page, sinks, res, name, place.name, sink, stalls) })
+                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = { place, page, sinks, res, name, sink, _ -> runHost(serviceRun, page, sinks, res, name, place.name, sink, stalls) })
                 for (place in places.filter { it.name == PLACE_WITHOUT_HTTP_CONTROL }) lines += probe(place, sinksOf.getValue(place.name), resolver)
             } finally {
                 serviceRun.finish()
@@ -209,16 +210,16 @@ class PageHostMeasurementTest {
      */
     private fun measure(
         kind: String, place: Place, sinks: Sinks, resolver: Resolver, fixture: org.json.JSONArray, lines: MutableList<String>, found: Findings,
-        runs: (Place, String, Sinks, Resolver, String, String) -> Outcome,
+        runs: (Place, String, Sinks, Resolver, String, String, String) -> Outcome,
     ) {
         var http = 0
         var udp = 0
         val http0 = sinks.http.get()
         val udp0 = sinks.udp.get()
-        fun record(id: String, sink: String, page: String, outcome: Outcome) {
+        fun record(id: String, sink: String, outcome: Outcome) {
             val key = "${place.name}/$id"
             val isSinkRow = sink == "http" || sink == "udp" || sink == "dns"
-            val hits = if (kind == "CTL") hitsOf(page, sink, outcome) else Hits(false, emptyList())
+            val hits = if (kind == "CTL") hitsOf(id, sink, outcome) else Hits(false, emptyList())
             val hasControl = kind == "CTL" || !isSinkRow || key in found.controlHits
             http += outcome.http
             udp += outcome.udp
@@ -233,14 +234,15 @@ class PageHostMeasurementTest {
         for (attempt in attemptsOf(place, fixture)) {
             val id = attempt.getString("id")
             val sink = attempt.getString("sink")
-            val page = attemptPage(filled(attempt.getString("script"), place.address, sinks, ""), filled(attempt.optString("markup"), place.address, sinks, ""), id)
+            val quiet = { text: String -> if (id in quietRows) text.replace(":${sinks.httpPort}", ":${sinks.quietPort}") else text }
+            val page = attemptPage(quiet(filled(attempt.getString("script"), place.address, sinks, "")), quiet(filled(attempt.optString("markup"), place.address, sinks, "")), id)
             val isSkipped = kind == "CTL" && place.name == PLACE_WITHOUT_HTTP_CONTROL && sink == "http"
-            record(id, sink, page, if (isSkipped) Outcome(listOf("not run: no http control at this place"), 0, 0, 0) else runs(place, page, sinks, resolver, "", sink))
+            record(id, sink, if (isSkipped) Outcome(listOf("not run: no http control at this place"), 0, 0, 0) else runs(place, page, sinks, resolver, "", sink, id))
         }
         if (place.isEveryAttempt) for (attempt in dnsAttempts) {
             val name = "${kind.lowercase()}-${attempt.id}.probe.example"
             val page = attemptPage(filled(attempt.script, place.address, sinks, name), "", attempt.id)
-            record(attempt.id, "dns", page, runs(place, page, sinks, resolver, name, "dns"))
+            record(attempt.id, "dns", runs(place, page, sinks, resolver, name, "dns", attempt.id))
         }
         Thread.sleep(IDLE_MS)
         if (kind == "HOST" && (sinks.http.get() - http0 != http || sinks.udp.get() - udp0 != udp)) found.late += "${place.name}: rows $http/$udp, sinks ${sinks.http.get() - http0}/${sinks.udp.get() - udp0}"

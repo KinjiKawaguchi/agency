@@ -20,19 +20,21 @@ internal class Outcome(val says: List<String>, val http: Int, val udp: Int, val 
 internal class Hits(val own: Boolean, val foreign: List<String>)
 
 /**
- * Ties the hits of a control row to its page. A hit is the row's own when it is of the sink kind the row uses and, for http, asks for a path that the row's page names (as a whole word of
- * its text); `net-preconnect` is the one row that sends no request, and an empty connection counts for it only. A request for another row's path or a hit of a kind the row does not use
- * (a connection that stalled in an earlier row and arrives in this row's window) is foreign, and the test lists it. An empty connection counts for no other row, and is not foreign either.
+ * Ties the hits of a control row to its attempt. A hit is the row's own when it is of the sink kind the row uses and, for http, asks for exactly a path that [pathsOfAttempt] gives to the row
+ * (a row that sends no request connects to the sink's quiet port). A request for another row's path, a connection to the quiet port by another row, or a hit of a kind the row does not use
+ * (a connection that stalled in an earlier row and arrives in this row's window) is foreign, and the test lists it. An empty connection to the sink's main port counts for no row, and is not
+ * foreign either.
  */
-internal fun hitsOf(page: String, sink: String, outcome: Outcome): Hits {
-    val named = { path: String -> path.removePrefix("/").let { word -> word.isNotEmpty() && Regex("(?<![A-Za-z0-9])" + Regex.escape(word) + "(?![A-Za-z0-9])").containsMatchIn(page) } }
-    val isPreconnect = sink == "http" && "rel = 'preconnect'" in page
-    val ownHttp = outcome.paths.any { named(it) } || (isPreconnect && outcome.paths.any { it.isEmpty() })
-    val foreignHttp = outcome.paths.filter { it.isNotEmpty() && !named(it) }.map { "http $it" }
+internal fun hitsOf(id: String, sink: String, outcome: Outcome): Hits {
+    val own = ownPathsOf(id)
+    val isQuiet = id in quietRows
+    val isOwnPath = { path: String -> path in own || (isQuiet && path == QUIET) }
+    val ownHttp = outcome.paths.any(isOwnPath)
+    val foreignHttp = outcome.paths.filter { it.isNotEmpty() && !isOwnPath(it) }.map { "http $it" }
     val foreignUdp = if (outcome.udp > 0 && sink != "udp") listOf("udp ${outcome.udp}") else emptyList()
     val foreignDns = if (outcome.dns > 0 && sink != "dns") listOf("dns ${outcome.dns}") else emptyList()
-    val own = ownHttp || (sink == "udp" && outcome.udp > 0) || (sink == "dns" && outcome.dns > 0)
-    return Hits(outcome.ran && own, foreignHttp + foreignUdp + foreignDns)
+    val isOwn = ownHttp || (sink == "udp" && outcome.udp > 0) || (sink == "dns" && outcome.dns > 0)
+    return Hits(outcome.ran && isOwn, foreignHttp + foreignUdp + foreignDns)
 }
 
 /**
@@ -68,19 +70,23 @@ internal class Sinks(val host: InetAddress) : AutoCloseable {
     /** The path of each connection's first line, in the order they came (empty for a connection that sent nothing). */
     val requests = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val server = ServerSocket(0, 50, host)
+    private val quiet = ServerSocket(0, 50, host)
     private val datagrams = DatagramSocket(0, host)
     val httpPort get() = server.localPort
+    /** The port that only a row that sends no request connects to. */
+    val quietPort get() = quiet.localPort
     val udpPort get() = datagrams.localPort
     init {
         Thread { try { while (true) { val connection = server.accept(); Thread { count(connection) }.apply { isDaemon = true }.start() } } catch (_: Exception) {} }.apply { isDaemon = true }.start()
+        Thread { try { while (true) quiet.accept().use { requests += QUIET; http.incrementAndGet() } } catch (_: Exception) {} }.apply { isDaemon = true }.start()
         Thread { try { val buffer = ByteArray(2048); while (true) { datagrams.receive(DatagramPacket(buffer, buffer.size)); udp.incrementAndGet() } } catch (_: Exception) {} }
             .apply { isDaemon = true }.start()
     }
-    override fun close() { server.close(); datagrams.close() }
+    override fun close() { server.close(); quiet.close(); datagrams.close() }
 
     /**
      * A connection counts as a hit unless it asks for the page icon: a page whose base address is the sink's own makes the web view ask the sink for `/favicon.ico` whatever the page does, which
-     * would give a control a hit that its page did not cause. A connection that sends nothing (a speculative one) counts.
+     * would give a control a hit that its page did not cause. A connection that sends nothing (a speculative one) counts as a hit with no path.
      */
     private fun count(connection: java.net.Socket) = connection.use {
         it.soTimeout = FIRST_LINE_WAIT_MS
