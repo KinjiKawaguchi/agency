@@ -235,7 +235,7 @@ fn a_book_that_cannot_be_read_or_written_changes_nothing() {
 }
 
 #[test]
-fn a_book_written_before_the_swap_answered_failed_keeps_the_key_it_names() {
+fn a_replacement_written_before_the_swap_answered_failed_keeps_the_key_it_names() {
     let (book, mut store) = kept(7);
     let mut books = Books::of(book);
     books.written_then_failed = true;
