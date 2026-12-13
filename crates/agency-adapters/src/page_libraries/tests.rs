@@ -483,9 +483,8 @@ proptest::proptest! {
     }
 }
 
-/// A guest's reads take no room from the pages of others (#4198, R1): the addresses a guest names that no page of its
-/// own view names are refused before anything is fetched or kept, however many it reads, and the owner's first read of a
-/// library no one has read yet is served.
+/// The addresses a guest names that no page of its own view names are refused before anything is fetched or kept,
+/// however many it reads, and the owner's first read of a library no one has read yet is served.
 #[tokio::test]
 async fn a_guests_reads_of_addresses_no_page_names_fetch_and_pin_nothing_and_leave_the_owner_served(
 ) {
@@ -513,7 +512,7 @@ async fn a_guests_reads_of_addresses_no_page_names_fetch_and_pin_nothing_and_lea
             .await
             .map(|served| served.bytes),
         Ok(b"x".to_vec()),
-        "the owner's page loses a library to a guest's reads"
+        "the owner is served a library no one has read yet"
     );
 }
 
