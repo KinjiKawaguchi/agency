@@ -115,6 +115,7 @@
   "devices.remove.authTitle": "ブラウザやアプリを外します",
   "devices.remove.authSubtitle": "{org}({position} / {total})",
   "devices.remove.authDescription": "{label}(照合コード {code})を外します。二度と署名できません。",
+  "devices.remove.notKnown": "ノードの答えが届かなかったため、外せたかどうか分かりません。一覧は、いまの状態を示しています。",
   "devices.requests.title": "追加の申し出",
   "devices.requests.lead": "新しいブラウザやアプリを追加したいという申し出は、インボックスに届きます。",
   "devices.requests.open": "インボックスで確かめる",
