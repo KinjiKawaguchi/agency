@@ -57,7 +57,8 @@ pub fn text_of(args: &SendMessageArgs) -> Result<String> {
 }
 
 /// `agency agent-key send-message`: prints the tool's sentence and exits 0 when the node took or queued the message, says the reason and exits 1 when it was
-/// refused or could not be sent, and exits 2 when the node was not reached, so that the caller can try again later.
+/// refused or could not be sent, exits 2 when the node was not reached (the request never left, so the caller can try again later), and exits 3 when the node
+/// took the call and gave no answer (the message may be there: the caller reads `my_messages` before it sends again).
 pub async fn run(data: &DataDir, args: &SendMessageArgs) -> Result<()> {
     let text = text_of(args)?;
     let agent = Agent {
@@ -88,6 +89,12 @@ pub async fn run(data: &DataDir, args: &SendMessageArgs) -> Result<()> {
         Outcome::Unreached(why) => {
             eprintln!("{why}");
             std::process::exit(2)
+        }
+        Outcome::Unsure(why) => {
+            eprintln!(
+                "{why}\nthe node may have taken the message: read my_messages before sending it again"
+            );
+            std::process::exit(3)
         }
     }
 }

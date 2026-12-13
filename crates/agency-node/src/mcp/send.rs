@@ -1,19 +1,21 @@
 //! One agent message written as `agent` through `node`, by the tool `message_agent` itself (`agency agent-key
 //! send-message`, agency#4360): the call is the tool's, so a command and a model's tool call cannot differ. The node that
 //! was not reached is told apart from the node that refused.
-use super::{Agent, Answer, NodeCalls, Server};
+use super::{may_have_been_taken, was_not_sent, Agent, Answer, NodeCalls, Server};
 use agency_core::secrets::looks_secret;
 use agency_proto::message::{is_conversation_text, MAX_TEXT};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
 /// How a send ended: the tool's sentence when the node took or queued the message, the node's reason when it refused it
-/// or the tool could not run, or why the node was not reached (the caller may try again later).
+/// or the tool could not run, why the node was not reached (the request never left: the caller may try again later), or
+/// that the node took the call and gave no answer (the message may be there: look at `my_messages` before sending it again).
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
     Said(String),
     Refused(String),
     Unreached(String),
+    Unsure(String),
 }
 
 /// Remembers the first call that got no answer from the node at all.
@@ -91,7 +93,13 @@ pub async fn send_message<N: NodeCalls>(
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .clone()
     {
-        return Outcome::Unreached(why);
+        return if was_not_sent(&why) {
+            Outcome::Unreached(why)
+        } else if may_have_been_taken(&why) {
+            Outcome::Unsure(why)
+        } else {
+            Outcome::Refused(why)
+        };
     }
     let said = answer
         .as_ref()

@@ -89,6 +89,34 @@ async fn a_node_that_refuses_the_key_is_a_refusal_not_an_unreached_node() {
     assert!(app.lock().unwrap().agent_messages.is_empty());
 }
 
+/// A node whose every call fails with `why`, as `LoopbackNode` and `KeyedNode` word a call that got no answer.
+struct Failing(&'static str);
+
+impl NodeCalls for Failing {
+    async fn get(&self, _path: &str) -> Result<Answer, String> {
+        Err(self.0.into())
+    }
+
+    async fn post(&self, _path: &str, _body: Value) -> Result<Answer, String> {
+        Err(self.0.into())
+    }
+}
+
+#[tokio::test]
+async fn a_call_that_may_have_been_taken_is_not_one_that_never_left() {
+    let send = |why| send_message(web_reviewer(), Failing(why), "app", "author", None, "Hello.");
+    let never_left = "cannot reach the node at http://127.0.0.1:1: is it running? (connection refused)";
+    assert!(matches!(send(never_left).await, Outcome::Unreached(_)));
+    for may_be_there in [
+        "the node at http://127.0.0.1:1 took the call but did not answer within 45 seconds; it is running",
+        "the node did not answer: error sending request",
+        "the node's answer was cut: connection closed",
+    ] {
+        let outcome = send(may_be_there).await;
+        assert!(matches!(outcome, Outcome::Unsure(_)), "{outcome:?}");
+    }
+}
+
 #[test]
 fn a_text_that_is_empty_too_long_or_looks_secret_is_refused_and_not_repeated() {
     assert!(checked_text("").is_err());
