@@ -20,13 +20,15 @@ const keys = [
   'explanation.background', 'explanation.about', 'explanation.whyNow', 'explanation.ifNobodyDecides',
   'explanation.terms', 'explanation.source', 'explanation.recommended', 'explanation.effectBetter',
   'explanation.effectWorse', 'explanation.deltaTo', 'explanation.done', 'explanation.todo',
+  'explanation.pageDrawing', 'explanation.pageNotDrawn', 'explanation.pageEnded', 'explanation.pageMoved', 'explanation.pageSlow',
+  'explanation.pageLoadAgain',
 ]
 const templates = {
   'box.overLimit': ['{most}', '{over}'],
   'confirm.chose': ['{choice}'], 'confirm.note': ['{text}'],
   'decided.resendFor': ['{title}'], 'decided.discardFor': ['{title}'],
   'decided.retryingAt': ['{when}'],
-  'explanation.caution': ['{author}'],
+  'explanation.caution': ['{author}'], 'explanation.page': ['{author}'], 'explanation.pageLoadAgainIn': ['{seconds}'],
   summary: ['{requests}', '{waiting}'], 'filters.orgAll': ['{org}'], 'applied.query': ['{words}'],
   'applied.drop': ['{what}'], 'applied.results': ['{shown}', '{all}'], 'applied.matching': ['{shown}'],
   'card.from': ['{name}'], 'card.hit': ['{who}'],
