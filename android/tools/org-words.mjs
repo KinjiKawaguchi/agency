@@ -12,11 +12,12 @@ registerHooks({ resolve(specifier, context, next) {
 const lookup = (root, path) => path.split('.').reduce((value, key) => value[key], root)
 for (const language of ['en', 'ja']) {
   const { orgUnits: words } = await import(new URL(`../../web/src/i18n/${language}/orgUnits.ts`, import.meta.url))
-  const { app, time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
+  const { app, time, loading } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
   const { unitState: state } = await import(new URL(`../../web/src/i18n/${language}/unitState.ts`, import.meta.url))
   const { unitTasks: tasks } = await import(new URL(`../../web/src/i18n/${language}/unitTasks.ts`, import.meta.url))
   const { projectProgress: progress } = await import(new URL(`../../web/src/i18n/${language}/projectProgress.ts`, import.meta.url))
+  const { convergence } = await import(new URL(`../../web/src/i18n/${language}/convergence.ts`, import.meta.url))
   const { durationUnits } = await import(new URL(`../../web/src/i18n/${language}/durationUnits.ts`, import.meta.url))
   const { unitBudget: budget } = await import(new URL(`../../web/src/i18n/${language}/unitBudget.ts`, import.meta.url))
   const { unitGoal: goal } = await import(new URL(`../../web/src/i18n/${language}/unitGoal.ts`, import.meta.url))
@@ -109,7 +110,15 @@ for (const language of ['en', 'ja']) {
     'tasks.row.pullRequest': tasks.row.pullRequest('{number}'),
     'tasks.progress': tasks.progress('{done}', '{total}'), 'tasks.progressOf': tasks.progressOf('{title}'),
     'tasks.missing': tasks.missing('{team}'), 'tasks.notNamed': tasks.notNamed('{team}'),
-    'time.unknown': time.unknown,
+    'time.unknown': time.unknown, 'time.justNow': time.justNow,
+    ...Object.fromEntries(['title', 'what', 'loading', 'thisNode', 'late', 'team.notSaid', 'team.notStarted', 'team.notConfigured']
+      .map(key => [`convergence.${key}`, lookup(convergence, key)])),
+    ...Object.fromEntries(Object.entries(convergence.reasons).map(([key, value]) => [`convergence.reasons.${key}`, value])),
+    'convergence.newest': convergence.newest('{version}'), 'convergence.newestSince': convergence.newestSince('{version}', '{when}'),
+    'convergence.upToDate': convergence.upToDate('{version}'), 'convergence.behind': convergence.behind('{version}', '{newest}'),
+    'convergence.tookAt': convergence.tookAt('{when}'), 'convergence.notOffered': convergence.notOffered('{release}'),
+    'convergence.team.applied': convergence.team.applied('{version}'),
+    'convergence.failed': loading.failed(convergence.what, '{tail}'), 'convergence.tryAgain': loading.tryAgain,
     ...Object.fromEntries(['label', 'windows.lastHour', 'rampTo', 'failed', 'reload', 'teamUnread', 'cut', 'clear']
       .map(key => [`progress.${key}`, lookup(progress, key)])),
     ...counted('progress.projects', count => progress.projects(count)),
