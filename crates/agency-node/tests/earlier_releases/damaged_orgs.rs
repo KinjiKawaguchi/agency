@@ -133,3 +133,19 @@ fn the_note_of_a_recovery_start_is_read_and_is_not_a_version() {
         "{error}"
     );
 }
+
+#[test]
+fn the_note_of_when_a_version_was_taken_is_read_and_is_not_a_version() {
+    let note = |data: &Path, text: &str| {
+        std::fs::write(data.join("orgs/acme.history/000003.taken.json"), text).unwrap();
+    };
+    assert_eq!(
+        damaged("alice", |data| note(data, "\"2026-11-24T12:00:00Z\"")),
+        Ok(1)
+    );
+    let error = damaged("alice", |data| note(data, "{}")).unwrap_err();
+    assert!(
+        error.contains("when acme version 3 was taken does not read"),
+        "{error}"
+    );
+}
