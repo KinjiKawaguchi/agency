@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.19.0](https://github.com/KinjiKawaguchi/agency/compare/v0.18.0...v0.19.0) (2026-12-13)
+
+
+### Features
+
+* **node:** key a Web Push Topic with its subscription's secret ([#4356](https://github.com/KinjiKawaguchi/agency/issues/4356)) ([2a5886b](https://github.com/KinjiKawaguchi/agency/commit/2a5886bc64a0478b79a2a155d9a7fa7951c6be09))
+
+
+### Bug fixes
+
+* **node:** serve a guest only the libraries its own pages name ([#4346](https://github.com/KinjiKawaguchi/agency/issues/4346)) ([78ba4a5](https://github.com/KinjiKawaguchi/agency/commit/78ba4a572407bbc7bcdba834fcfe33c1ba9985fa))
+* **web:** a request's page looks up no name, counted in a browser ([#4364](https://github.com/KinjiKawaguchi/agency/issues/4364)) ([3830f85](https://github.com/KinjiKawaguchi/agency/commit/3830f8522bdaa796261eaa75da789a749b2af260))
+
 ## [0.18.0](https://github.com/KinjiKawaguchi/agency/compare/v0.17.0...v0.18.0) (2026-12-13)
 
 
