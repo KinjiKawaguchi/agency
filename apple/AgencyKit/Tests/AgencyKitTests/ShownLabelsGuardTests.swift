@@ -9,6 +9,8 @@ import Testing
 struct ShownLabelsGuardTests {
     /// What is allowed not to be `@Shown`, and why. Anything new fails until it is read and named here.
     private static let allowed: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/OrgConvergence.swift:ConvergenceNode.public let label: String":
+            "another node's label as the home node records it: its reader shows it with `NodeLabel.shown` (`ConvergenceText.printable`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DiagnosticPayload.public let from: String":
             "what the app sends, built from the system's report of its own failure: the span's time as RFC 3339, never read from a node, never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DiagnosticPayload.public let to: String":
@@ -66,6 +68,8 @@ struct ShownLabelsGuardTests {
     /// Strings inside the cases of an enum the node's words are read into (`case refused(message: String)`) are text too, and are shown where
     /// the enum is decoded or made: named here with where, since a `let` or `var` is all the scan above sees.
     private static let allowedPayloads: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/OrgConvergence.swift:ConvergenceNode.case unreachable.reason":
+            "the sentence another node wrote for why it could not be read: its reader makes it one printable line of at most 200 characters (`ConvergenceText.line`), and the screen draws it only for a reason code it does not know",
         "AgencyKit/Sources/AgencyAPI/Wire/FundingOverview.swift:NodeFunding.case unreachable.reason":
             "the home node's own fixed words for why a node could not be read, shown where `NodeFunding` is decoded (`NodeLabel.shown`); a screen says only that it could not be read",
         "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case mock.title":
@@ -146,6 +150,8 @@ struct ShownLabelsGuardTests {
     /// A field with one of these names is an id, a key, a time or a code the node writes for the app, in every wire type that has one: it is matched, sent back or read, and never drawn
     /// as it is. A new field of one of these names is trusted to be that; a new name is not.
     private static let namedStrings: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/OrgConvergence.swift:ConvergenceNode.public let origin: String":
+            "another node's address as the home node records it: its reader shows it with `NodeLabel.shown` (`ConvergenceText.printable`) and it names the row, never opened",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let epic: String?":
             "the project an aim is of, somebody's text: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let replaces: String?":
