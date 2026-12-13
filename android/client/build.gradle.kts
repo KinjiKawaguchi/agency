@@ -4,7 +4,15 @@ plugins {
     // The mutants of a pull request's changed Kotlin lines (.github/workflows/mutation-kotlin.yml, agency#3673).
     id("info.solidsoft.pitest") version "1.19.0"
 }
-kotlin { jvmToolchain(17) }
+kotlin {
+    jvmToolchain(25)
+    // The JDK that builds is 25; the classes stay at the level the Android modules read (and PIT's ASM reads).
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     testImplementation("junit:junit:4.13.2")

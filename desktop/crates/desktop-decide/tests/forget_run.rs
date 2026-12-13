@@ -8,6 +8,7 @@ use agency_proto::{Id, PublicKey};
 use desktop_decide::{
     AccountOrgs, AskedFor, BookFailure, BookStore, DeviceNode, Holds, Kept, KeyBook, KeyRecord,
     KeyScope, ListedOrg, Listing, NodeFailure, NotForgotten, forget_unheld_pending_key,
+    forget_unheld_retired_key,
 };
 use support::{Call, FakeStore, GOOD_FACTS, id, public, signing_key};
 
@@ -369,4 +370,154 @@ fn a_pair_has_one_holder_at_a_time_and_each_pair_is_its_own() {
     drop(first);
     assert!(!holds.is_held(&scope()));
     assert!(holds.claim(&scope()).is_some());
+}
+
+/// A book whose pair was given the test key 8 in place of the key 7, which is kept as retired, and the store that holds both.
+fn replaced() -> (KeyBook, FakeStore) {
+    let (book, store) = pending();
+    let new = KeyRecord::loaded(scope().reference_at(1), public(&signing_key(8)), true);
+    let book = book
+        .replace(&scope(), &public(&signing_key(7)), new, 1)
+        .expect("the key 7 is the pair's key");
+    (
+        book,
+        store.with_key(&scope().reference_at(1), 8, GOOD_FACTS),
+    )
+}
+
+fn old() -> PublicKey {
+    public(&signing_key(7))
+}
+
+#[test]
+fn a_retired_key_nobody_holds_is_forgotten_record_first_and_the_current_key_is_not_touched() {
+    let (book, mut store) = replaced();
+    let mut books = Books::of(book);
+    let holds = Holds::default();
+    let mut node = Node::new(&holds);
+    assert_eq!(
+        forget_unheld_retired_key(&mut store, &mut books, &mut node, &holds, &old()),
+        Ok(())
+    );
+    assert!(
+        books.book.retired(&scope()).is_empty(),
+        "the record is gone"
+    );
+    assert_eq!(
+        books
+            .book
+            .find(&scope())
+            .map(|record| record.public().clone()),
+        Some(public(&signing_key(8))),
+        "the pair keeps its current key"
+    );
+    assert_eq!(books.swaps, 1);
+    assert_eq!(
+        store.calls,
+        vec![Call::Delete(scope().reference())],
+        "only the retired key is deleted"
+    );
+    assert!(store.keys.contains_key(&scope().reference_at(1)));
+}
+
+#[test]
+fn a_pair_that_a_page_holds_keeps_its_retired_key_and_nothing_is_read() {
+    let (book, mut store) = replaced();
+    let mut books = Books::of(book.clone());
+    let holds = Holds::default();
+    let mut node = Node::new(&holds);
+    let _page = holds.claim(&scope()).expect("the page takes the pair");
+    assert_eq!(
+        forget_unheld_retired_key(&mut store, &mut books, &mut node, &holds, &old()),
+        Err(NotForgotten::Held)
+    );
+    assert_eq!(node.reads, 0);
+    assert_eq!(books.book, book);
+    assert_eq!(deletes(&store), 0);
+}
+
+#[test]
+fn a_retired_key_a_device_or_an_open_request_names_is_kept() {
+    for (listed, requests, why) in [
+        (vec![org("acme", &[7])], Some(Vec::new()), Kept::Listed),
+        (vec![org("acme", &[1])], Some(vec![old()]), Kept::Requested),
+        (vec![org("acme", &[1])], None, Kept::RequestsNotSaid),
+    ] {
+        let (book, mut store) = replaced();
+        let mut books = Books::of(book.clone());
+        let holds = Holds::default();
+        let mut node = Node::new(&holds);
+        node.listed = listed;
+        node.requests = requests;
+        assert_eq!(
+            forget_unheld_retired_key(&mut store, &mut books, &mut node, &holds, &old()),
+            Err(NotForgotten::Kept(why))
+        );
+        assert_eq!(books.book, book, "the book is as it was");
+        assert_eq!(deletes(&store), 0);
+    }
+}
+
+#[test]
+fn an_org_the_listing_misses_keeps_the_retired_key() {
+    let (book, mut store) = replaced();
+    let mut books = Books::of(book);
+    let holds = Holds::default();
+    let mut node = Node::new(&holds);
+    node.account_orgs = Ok(vec![id("acme"), id("lab")]);
+    assert_eq!(
+        forget_unheld_retired_key(&mut store, &mut books, &mut node, &holds, &old()),
+        Err(NotForgotten::Kept(Kept::OrgNotRead(id("lab"))))
+    );
+    assert_eq!(deletes(&store), 0);
+}
+
+#[test]
+fn a_key_that_is_not_retired_is_never_forgotten_here_and_the_node_is_not_read() {
+    for public_key in [public(&signing_key(8)), public(&signing_key(9))] {
+        let (book, mut store) = replaced();
+        let mut books = Books::of(book.clone());
+        let holds = Holds::default();
+        let mut node = Node::new(&holds);
+        assert_eq!(
+            forget_unheld_retired_key(&mut store, &mut books, &mut node, &holds, &public_key),
+            Err(NotForgotten::Kept(Kept::NothingPending)),
+            "the current key and a key the book never kept are not retired"
+        );
+        assert_eq!(node.reads, 0);
+        assert_eq!(books.book, book);
+        assert_eq!(deletes(&store), 0);
+    }
+}
+
+#[test]
+fn a_book_another_writer_changed_first_keeps_the_retired_key() {
+    let (book, mut store) = replaced();
+    let mut books = Books::of(book);
+    books.rival = Some(KeyBook::default());
+    let holds = Holds::default();
+    let mut node = Node::new(&holds);
+    assert_eq!(
+        forget_unheld_retired_key(&mut store, &mut books, &mut node, &holds, &old()),
+        Err(NotForgotten::Book(BookFailure::Changed))
+    );
+    assert_eq!(deletes(&store), 0);
+}
+
+#[test]
+fn the_retired_key_is_deleted_only_on_a_book_read_again_that_no_longer_names_it() {
+    let (book, mut store) = replaced();
+    let mut books = Books::of(book);
+    books.is_stale = true;
+    let holds = Holds::default();
+    let mut node = Node::new(&holds);
+    assert_eq!(
+        forget_unheld_retired_key(&mut store, &mut books, &mut node, &holds, &old()),
+        Err(NotForgotten::RecordStillKept)
+    );
+    assert_eq!(
+        deletes(&store),
+        0,
+        "a book that still names the key keeps it"
+    );
 }

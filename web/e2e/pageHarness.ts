@@ -11,7 +11,7 @@ import type { BrowserContext, Page } from '@playwright/test'
 export interface Attempt {
   id: string
   rule: string
-  sink: 'http' | 'udp' | 'clipboard' | 'app' | 'none'
+  sink: 'http' | 'udp' | 'name' | 'clipboard' | 'app' | 'none'
   expect: 'none' | 'refused' | 'report'
   note?: string
   script: string
@@ -69,12 +69,12 @@ export async function startSinks(): Promise<Sinks> {
 }
 
 /** The script of an attempt with the harness's places filled in. */
-export const filled = (script: string, sinks: Sinks): string =>
-  script.replaceAll('{HTTP}', sinks.httpOrigin).replaceAll('{UDP}', `127.0.0.1:${sinks.udpPort}`).replaceAll('{HOST}', '127.0.0.1').replaceAll('{PORT_UDP}', String(sinks.udpPort))
+export const filled = (script: string, sinks: Sinks, name = ''): string =>
+  script.replaceAll('{NAME}', name).replaceAll('{HTTP}', sinks.httpOrigin).replaceAll('{UDP}', `127.0.0.1:${sinks.udpPort}`).replaceAll('{HOST}', '127.0.0.1').replaceAll('{PORT_UDP}', String(sinks.udpPort))
 
 /** A page whose script is the attempt: it says `ran` first, so that a page that never ran cannot pass for one that was held. */
-export function pageOf(script: string, sinks: Sinks, markup = ''): string {
-  return `<!doctype html><html><head><title>attempt</title></head><body><p id="box">page</p>${filled(markup, sinks)}<script>window.say = function (text) { console.log('SAY ' + text) }</script><script>say('ran')</script><script>${filled(script, sinks)}</script></body></html>`
+export function pageOf(script: string, sinks: Sinks, markup = '', name = ''): string {
+  return `<!doctype html><html><head><title>attempt</title></head><body><p id="box">page</p>${filled(markup, sinks, name)}<script>window.say = function (text) { console.log('SAY ' + text) }</script><script>say('ran')</script><script>${filled(script, sinks, name)}</script></body></html>`
 }
 
 /** What a run of one attempt leaves to look at. */

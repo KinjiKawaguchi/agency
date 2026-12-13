@@ -107,9 +107,9 @@ struct PanelRulesTests {
 
 @Suite("The figures of a rule")
 struct RuleFiguresTests {
-    private func rule(_ state: String, unit: String = "count", measure: String? = "2", limit: String? = "1") throws -> PanelRule {
+    private func rule(_ state: String, kind: String = "atMost", unit: String = "count", measure: String? = "2", limit: String? = "1") throws -> PanelRule {
         let figures = (measure.map { #","measure":"\#($0)""# } ?? "") + (limit.map { #","limit":"\#($0)""# } ?? "")
-        return try JSONDecoder().decode(PanelRule.self, from: Data(#"{"rule":"r","label":"R","kind":"atMost","unit":"\#(unit)","state":"\#(state)"\#(figures)}"#.utf8))
+        return try JSONDecoder().decode(PanelRule.self, from: Data(#"{"rule":"r","label":"R","kind":"\#(kind)","unit":"\#(unit)","state":"\#(state)"\#(figures)}"#.utf8))
     }
 
     @Test("a figure is said in its rule's unit as the web says it: seconds under a minute, then the duration units, a count in 件, a percentage with %, a figure that is no number as it came")
@@ -150,6 +150,16 @@ struct RuleFiguresTests {
         #expect(try PanelRules.figures(of: rule("unknown", measure: nil, limit: "1")) == ["上限 1 件"])
         #expect(try PanelRules.figures(of: rule("ok", measure: "3", limit: nil)) == ["いま 3 件"])
         #expect(try PanelRules.figures(of: rule("unknown", measure: nil, limit: nil)).isEmpty)
+    }
+
+    @Test("the limit of a maximum is 上限 and the limit of a minimum is 下限; a kind this release does not know shows no limit, for its direction is not known")
+    func limitByKind() throws {
+        #expect(try PanelRules.figures(of: rule("ok", kind: "atMost", measure: "5", limit: "10")) == ["いま 5 件", "上限 10 件"])
+        #expect(try PanelRules.figures(of: rule("ok", kind: "atLeast", measure: "18", limit: "10")) == ["いま 18 件", "下限 10 件"])
+        #expect(try PanelRules.figures(of: rule("off", kind: "atMost", measure: "5", limit: nil)) == ["いま 5 件", "上限がありません"])
+        #expect(try PanelRules.figures(of: rule("off", kind: "atLeast", measure: "5", limit: nil)) == ["いま 5 件", "下限がありません"])
+        #expect(try PanelRules.figures(of: rule("ok", kind: "between", measure: "5", limit: "10")) == ["いま 5 件"])
+        #expect(try PanelRules.figures(of: rule("off", kind: "between", measure: "5", limit: nil)) == ["いま 5 件"])
     }
 
     @Test("how often a panel reads, in the unit that says it exactly: whole days, then whole hours, then whole minutes, and seconds for the rest")

@@ -615,3 +615,55 @@ async fn a_message_under_the_id_of_another_kind_of_parcel_is_a_conflict() {
     let (status, answer) = send(&alice, MESSAGES, &signed).await;
     assert_eq!(status, StatusCode::CONFLICT, "{answer}");
 }
+
+/// The same message sent again while its parcel still waits in the outbox (its team's node does not answer) is answered as
+/// on its way, and nothing more is kept: the waiting parcel is this message itself, not something else under its id.
+#[tokio::test]
+async fn the_same_message_sent_again_while_its_parcel_waits_is_answered_as_queued_and_kept_once() {
+    let (alice, _, phone) = ready().await;
+    place_web_at(&alice, "http://127.0.0.1:9");
+    let signed = written(&alice, &phone, "web", "hi");
+    for _ in 0..2 {
+        let (status, answer) = send(&alice, "/api/orgs/acme/teams/web/messages", &signed).await;
+        assert_eq!(
+            (status, answer["outcome"].as_str()),
+            (StatusCode::ACCEPTED, Some("queued")),
+            "{answer}"
+        );
+    }
+    let waiting = alice.node.store().pending_parcels().unwrap();
+    assert_eq!(
+        waiting
+            .iter()
+            .filter(|parcel| parcel.id == signed.body.id.as_str())
+            .count(),
+        1
+    );
+    assert_eq!(own_copy(&alice).len(), 1);
+}
+
+/// A message under the id of a parcel of another kind that still waits (its node does not answer) is a conflict, and the
+/// parcel stays as it was: the waiting parcel is not taken for this message.
+#[tokio::test]
+async fn a_message_under_the_id_of_a_waiting_parcel_of_another_kind_is_a_conflict() {
+    let (alice, _, phone) = ready().await;
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
+    let other = agency_core::outbox::Parcel::new(
+        "http://127.0.0.1:9".into(),
+        agency_core::outbox::ParcelBody::Org(Box::new(doc)),
+        &alice.node.now_text(),
+    );
+    alice.node.store().put_parcel(&other).unwrap();
+    let mut message = written(&alice, &phone, "app", "Where are we?").body;
+    message.id = agency_proto::EnvelopeId::try_from(other.id.clone()).unwrap();
+    let signed = Signed::sign(Kind::Message, message, phone.public().device_id(), &phone).unwrap();
+    let (status, answer) = send(&alice, MESSAGES, &signed).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+    let waiting = alice.node.store().pending_parcels().unwrap();
+    assert!(
+        waiting
+            .iter()
+            .any(|parcel| parcel.id == other.id && matches!(parcel.body, agency_core::outbox::ParcelBody::Org(_))),
+        "{waiting:?}"
+    );
+}
