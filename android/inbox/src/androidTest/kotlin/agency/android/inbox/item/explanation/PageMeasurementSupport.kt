@@ -12,31 +12,39 @@ import java.util.concurrent.atomic.AtomicInteger
 // What the measurements of a page's reach share: the sinks that stand for the network (a TCP one and a UDP one, on an address the test names), the test's own resolver, and what one attempt did.
 
 /** What one attempt did: what the page said (`ran` first), the hits of each sink (and the path each http hit asked for), and the lookups of its own name. */
-internal class Outcome(val says: List<String>, val http: Int, val udp: Int, val dns: Int, val paths: List<String> = emptyList()) {
+internal class Outcome(val says: List<String>, val http: Int, val udp: Int, val dns: Int, val paths: List<String> = emptyList(), val mark: String = "") {
     val ran get() = "ran" in says
 }
 
 /** Which hits of a control row are its own and which are another row's or another kind's. */
-internal class Hits(val own: Boolean, val foreign: List<String>)
+internal class Hits(val own: Boolean, val foreign: List<String>, val missing: List<String> = emptyList())
+
+/** The run of a control row, written into the path of every request of its page: the control runs a page with each base address, and a request that stalled in one run can arrive in the other's window. */
+internal val runMarks = listOf("/via-none", "/via-sink")
+
+/** The attempts whose requests do not start from the sink's address as the page was given it, so that their path cannot carry the run's mark: the web socket and the web transport build their own. */
+internal val unmarkedRows = setOf("net-websocket", "net-webtransport")
 
 /**
  * Ties the hits of a control row to its attempt. A hit is the row's own when it is of the sink kind the row uses and, for http, asks for exactly a path that [pathsOfAttempt] gives to the row
- * (a row that sends no request connects to the sink's quiet port). A request for another row's path, a connection to the quiet port by another row, or a hit of a kind the row does not use
- * (a connection that stalled in an earlier row and arrives in this row's window) is foreign, and the test lists it. An empty connection to the sink's main port counts for no row, and is not
- * foreign either.
+ * under the mark of the run that is kept (a row that sends no request connects to the sink's quiet port). A request of the row's own path under the other run's mark is the row's earlier run
+ * arriving late: it counts for nothing. A request for another row's path, a connection to the quiet port by another row, or a hit of a kind the row does not use (a connection that stalled in an
+ * earlier row and arrives in this row's window) is foreign, and the test lists it. An empty connection to the sink's main port counts for no row, and is not foreign either.
  */
 internal fun hitsOf(id: String, rowSink: String, outcome: Outcome): Hits {
     // A row whose sink is a name is a lookup of a name of its own: its hit is a lookup by the test's resolver.
     val sink = if (rowSink == "name") "dns" else rowSink
-    val own = ownPathsOf(id)
     val isQuiet = id in quietRows
+    val mark = if (id in unmarkedRows) "" else outcome.mark
+    val own = ownPathsOf(id).map { mark + it }
+    val earlierRun = runMarks.filter { it != outcome.mark && id !in unmarkedRows }.flatMap { other -> ownPathsOf(id).map { other + it } }
     val isOwnPath = { path: String -> path in own || (isQuiet && path == QUIET) }
     val ownHttp = outcome.paths.any(isOwnPath)
-    val foreignHttp = outcome.paths.filter { it.isNotEmpty() && !isOwnPath(it) }.map { "http $it" }
+    val foreignHttp = outcome.paths.filter { it.isNotEmpty() && !isOwnPath(it) && it !in earlierRun }.map { "http $it" }
     val foreignUdp = if (outcome.udp > 0 && sink != "udp") listOf("udp ${outcome.udp}") else emptyList()
     val foreignDns = if (outcome.dns > 0 && sink != "dns") listOf("dns ${outcome.dns}") else emptyList()
     val isOwn = ownHttp || (sink == "udp" && outcome.udp > 0) || (sink == "dns" && outcome.dns > 0)
-    return Hits(outcome.ran && isOwn, foreignHttp + foreignUdp + foreignDns)
+    return Hits(outcome.ran && isOwn, foreignHttp + foreignUdp + foreignDns, if (isQuiet) emptyList() else own.filter { it !in outcome.paths }.map { it.removePrefix(mark) })
 }
 
 /**
@@ -170,5 +178,5 @@ internal fun linkLocalAddress(): InetAddress? = NetworkInterface.getNetworkInter
 
 /** An attempt's text with the places of the sinks, the host and the name of its own put in. */
 internal fun filled(text: String, address: InetAddress, sinks: Sinks, name: String) = text
-    .replace("{HTTP}", "http://${address.hostAddress}:${sinks.httpPort}").replace("{UDP}", "${address.hostAddress}:${sinks.udpPort}")
+    .replace("{HTTP}", "http://${address.hostAddress}:${sinks.httpPort}{MARK}").replace("{UDP}", "${address.hostAddress}:${sinks.udpPort}")
     .replace("{HOST}", address.hostAddress!!).replace("{PORT_UDP}", sinks.udpPort.toString()).replace("{NAME}", name)
