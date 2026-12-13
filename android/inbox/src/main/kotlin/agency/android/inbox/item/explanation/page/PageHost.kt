@@ -222,10 +222,11 @@ internal class PageChrome(private val onConsole: ((String) -> Unit)?) : WebChrom
 internal class RelayAssets(private val context: Context) : WebViewAssetLoader.PathHandler {
     override fun handle(path: String): WebResourceResponse? {
         val mime = FILES[path] ?: return null
-        return WebResourceResponse(mime, "UTF-8", context.assets.open("frame/$path"))
+        return WebResourceResponse(mime, "UTF-8", 200, "OK", HEADERS, context.assets.open("frame/$path"))
     }
 
     private companion object {
         val FILES = mapOf("page.html" to "text/html", "page.js" to "text/javascript")
+        val HEADERS = mapOf("X-DNS-Prefetch-Control" to "off")
     }
 }

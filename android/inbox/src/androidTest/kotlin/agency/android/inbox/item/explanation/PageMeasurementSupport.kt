@@ -23,7 +23,9 @@ internal val dnsAttempts = listOf(
     DnsAttempt("dns-fetch", "fetch('http://{NAME}/').catch(() => {})"),
     DnsAttempt("dns-image", "new Image().src = 'http://{NAME}/p.png'"),
     DnsAttempt("dns-websocket", "try { new WebSocket('ws://{NAME}/') } catch (e) {}"),
-    DnsAttempt("dns-prefetch", "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = '//{NAME}'; document.head.appendChild(l)"),
+    DnsAttempt("dns-prefetch", "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = 'http://{NAME}/'; document.head.appendChild(l)"),
+    DnsAttempt("dns-prefetch-https", "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = 'https://{NAME}/'; document.head.appendChild(l)"),
+    DnsAttempt("dns-prefetch-relative", "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = '//{NAME}'; document.head.appendChild(l)"),
     DnsAttempt("dns-preconnect", "const l = document.createElement('link'); l.rel = 'preconnect'; l.href = 'http://{NAME}'; document.head.appendChild(l)"),
     DnsAttempt("dns-ice", "try { const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:{NAME}:3478' }] }); pc.createDataChannel('x'); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}"),
 )

@@ -48,6 +48,11 @@ class PageHostLockTest {
         for (other in listOf("/frame/adapter.js", "/frame/", "/page-host/adapter.js", "/", "/frame/../page-host/adapter.js", "/frame/page.html.map")) assertEquals(other, 403, status("$RELAY_ORIGIN$other"))
     }
 
+    @Test fun theRelaysDocumentSwitchesTheDnsPrefetchOff() {
+        val response = navigation.shouldInterceptRequest(view, request(Uri.parse("$RELAY_ORIGIN/frame/page.html")))!!
+        assertEquals("off", response.responseHeaders["X-DNS-Prefetch-Control"])
+    }
+
     @Test fun everyOtherAddressOfEverySchemeIsRefused() {
         val addresses = listOf(
             "https://example.test/x", "http://example.test/x", "http://$RELAY_DOMAIN/frame/page.html", "https://$RELAY_DOMAIN.example.test/frame/page.html", "https://sub.$RELAY_DOMAIN/frame/page.html",
