@@ -182,4 +182,25 @@ class DeviceRemovalWordsTest {
         assertTrue(report.notes.isEmpty())
         assertNotNull(report.notice)
     }
+
+    @Test fun anAnswerLostWithAListThatCannotBeReadSaysTheNodeGaveNoAnswer() {
+        val phPlan = removalPlanOf(list, "KEY-ph", own)
+        val report = removalReport("予備のスマホ", "KEY-ph", phPlan, listOf(RemovalStep.NotKnown("acme")), null, names, ja)
+        assertEquals(listOf("ノードは、答えを渡しませんでした。"), report.notes)
+    }
+
+    @Test fun aRefusalOrACancelWithAListThatCannotBeReadDoesNotSayTheNodeGaveNoAnswer() {
+        val noAnswer = ja.text("devices.remove.noAnswer")
+        val refused = removalReport("PC", "KEY-pc", plan, listOf(RemovalStep.Refused("acme", 409, "the root's node says no")), null, names, ja)
+        assertFalse(noAnswer in refused.notes)
+        val cancelled = removalReport("PC", "KEY-pc", plan, listOf(RemovalStep.NotSigned("acme")), null, names, ja)
+        assertFalse(noAnswer in cancelled.notes)
+    }
+
+    @Test fun anAnswerLostForAnOrgTheListShowsDoneIsNotSaidToBeUnknownWhileAnotherOrgStillListsTheDevice() {
+        val after = DeviceList(listOf(OrgDevices("acme", list.orgs.first().devices.filter { it.publicKey != "KEY-pc" }), list.orgs[1]), emptyList())
+        val steps = listOf(RemovalStep.NotKnown("acme"), RemovalStep.Taken("studio", DeviceChangeOutcome.PENDING, null))
+        val report = removalReport("会社のパソコン", "KEY-pc", plan, steps, after, names, ja)
+        assertFalse(ja.text("devices.remove.noAnswer") in report.notes)
+    }
 }
