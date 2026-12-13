@@ -66,7 +66,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
                     val orgTalk = remember(organizations, state.canTalk, talk.denied) { model.organizationTalk()?.takeIf { !talk.denied } }
                     HostOrganizations(organizations, orgTalk, onSelect = null)
                 }
-                AppEntry.SETTINGS -> HostSettings(interactive, state)
+                AppEntry.SETTINGS -> HostSettings(interactive, state) { select(AppEntry.INBOX) }
             }
         }
     }
@@ -76,7 +76,8 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
 private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Boolean, modifier: Modifier) {
     val snapshot = state.read.snapshotSoFar()
     val words = InboxWords.forLanguage(LocalConfiguration.current.locales[0].language)
-    val entry = snapshot?.entries(words)?.firstOrNull { it.key == state.selected }
+    val heldNames = rememberHeldNames(state)
+    val entry = snapshot?.entries(words, heldNames)?.firstOrNull { it.key == state.selected }
     val item = entry?.request?.let { request ->
         entry.team?.let { snapshot.requestItem(RequestKey(entry.org, it, request.id)) }
     }
@@ -97,9 +98,9 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
             DecisionInboxScreen(decisions.session, DecisionInboxRead(decisions.session.state.scope, state.read),
                 ready = !state.busy && interactive, onRetry = model::refresh, onRootChange = model::open,
                 modifier = Modifier.weight(1f), canSign = { it.org in decisions.readyOrgs },
-                extraSelection = rootSelection, onRequestOpen = model::back)
+                extraSelection = rootSelection, onRequestOpen = model::back, heldNames = heldNames)
         } else InboxLayoutScreen(hasSelection = entry != null, modifier = Modifier.weight(1f), list = { layout ->
-            InboxScreen(state.read, state.list, model::listChanged, model::refresh, model::open, showExcerpt = layout.isSplit)
+            InboxScreen(state.read, state.list, model::listChanged, model::refresh, model::open, showExcerpt = layout.isSplit, heldNames = heldNames)
         }, item = { layout ->
             if (item != null) InboxItemScreen(item, state.drafts[item.key] ?: ItemDraft(item.key), canSend = false,
                 onDraftChange = model::draftChanged, onRespond = {}, onBack = model::back,

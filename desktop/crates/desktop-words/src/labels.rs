@@ -178,6 +178,13 @@ impl Words {
         }
     }
 
+    pub const fn settings_hint(self) -> &'static str {
+        match self {
+            Self::English => "It cannot be taken back once signed. Choosing “Do not ask again (you can turn it back on in the settings)” in the confirmation turns this off.",
+            Self::Japanese => "署名のあとは取り消せません。インボックスで確認の画面の「次回から、この確認を表示しない（設定でいつでも戻せます）」を入れると、ここがオフになります。",
+        }
+    }
+
     pub const fn root_unknown_change(self) -> &'static str {
         match self {
             Self::English => "A change this page cannot describe",
@@ -567,13 +574,6 @@ impl Words {
         match self {
             Self::English => "Choose an option with a number key, and send with Ctrl + Enter.",
             Self::Japanese => "数字キーで選択肢を選び、Ctrl + Enter で送ります。",
-        }
-    }
-
-    pub const fn settings_hint(self) -> &'static str {
-        match self {
-            Self::English => "It cannot be taken back once signed. Choosing “Do not ask again” in the confirmation turns this off.",
-            Self::Japanese => "署名のあとは取り消せません。インボックスで確認の画面の「次回から、この確認を表示しない（設定でいつでも戻せます）」を入れると、ここがオフになります。",
         }
     }
 

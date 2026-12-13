@@ -1,5 +1,6 @@
 import { useI18n } from '../../i18n'
 import { describeChange } from '../../rootchange/describe'
+import { useHeldNames } from '../../rootchange/useHeldNames'
 import { personOf } from '../../people/viewer'
 import { printable } from '../../shared/printable'
 import { hitOf } from './conditions'
@@ -87,7 +88,7 @@ export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSe
 /** A change that waits for the root key's signature: it is told with the command that signs it, as it cannot be signed in a browser. */
 export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { entry: SignEntry; query: string; isManyOrgs: boolean; isSelected: boolean; onSelect: () => void }) {
   const { t, fmt } = useI18n()
-  const description = describeChange(entry.change, t.desk.rootChanges)
+  const description = describeChange(entry.change, t.desk.rootChanges, useHeldNames([entry.change]))
   return (
     <li>
       <button type="button" className={`inbox-card inbox-sign${isSelected ? ' is-selected' : ''}`} aria-current={isSelected ? 'true' : undefined} onClick={onSelect}>

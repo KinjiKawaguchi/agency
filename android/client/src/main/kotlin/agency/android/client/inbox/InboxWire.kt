@@ -21,7 +21,22 @@ internal data class MeWire(
 data class RootChange(
     val id: String, val org: String, val kind: String, val what: String, val receivedAt: String,
     val member: String? = null, val label: String? = null, val device: String? = null,
-)
+    /** The fields the other kinds of change are worded from (agency#3829); each is left out when the node writes it in a form this client does not read. */
+    @Serializable(with = LenientText::class) val team: String? = null,
+    @Serializable(with = LenientText::class) val epic: String? = null,
+    @Serializable(with = LenientText::class) val kpi: String? = null,
+    @Serializable(with = LenientText::class) val replaces: String? = null,
+    @Serializable(with = LenientText::class) val unit: String? = null,
+    @Serializable(with = LenientText::class) val value: String? = null,
+    @Serializable(with = LenientText::class) val by: String? = null,
+    @Serializable(with = LenientCount::class) val weeklyBudgetUsd: Long? = null,
+    @Serializable(with = LenientTexts::class) val custody: List<String>? = null,
+    @Serializable(with = LenientTexts::class) val changes: List<String>? = null,
+) {
+    /** The change as it is worded from. */
+    val fields: agency.android.client.held.HeldFields get() = agency.android.client.held.HeldFields(
+        kind, org, what, member, label, device, team, epic, kpi, replaces, unit, value, by, weeklyBudgetUsd, custody, changes)
+}
 
 @Serializable
 data class TeamSnapshot(

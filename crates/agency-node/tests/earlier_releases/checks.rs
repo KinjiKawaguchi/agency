@@ -2,7 +2,7 @@
 //! stores and its Client API, compared with what is on disk.
 use super::{counters, later_files};
 use super::{
-    file_name, id, json_files, parse_file, recovery_start_of, sorted_entries, stem, version_of,
+    file_name, id, json_files, parse_file, recovery_start_of, sorted_entries, stem, taken_of, version_of,
 };
 use agency_adapters::files::DataDir;
 use agency_adapters::memory::{ManualClock, MemoryDelivery, MemoryRootKeys, MemoryRuntime};
@@ -52,7 +52,7 @@ const READ_BELOW: &[&str] = &[
 /// the last of them. A node that joined later keeps the chain from the version it joined at, and the first
 /// version it kept is checked against its own root key (a snapshot that begins at a version where the root
 /// rotated is signed by the previous root and is not covered). Only the names `<digits>.json` and
-/// `<digits>.recovery-start.json` are known inside the history, and `orgs/*.json` and `replicas/<org>/` are
+/// `<digits>.recovery-start.json` and `<digits>.taken.json` are known inside the history, and `orgs/*.json` and `replicas/<org>/` are
 /// read as org and team ids: a file of another name there is not read.
 fn check_org_chain(store: &dyn OrgStore, data: &Path, org: &Id) -> Result<SignedOrg, String> {
     let history = data.join("orgs").join(format!("{org}.history"));
@@ -66,6 +66,14 @@ fn check_org_chain(store: &dyn OrgStore, data: &Path, org: &Id) -> Result<Signed
                 .ok_or_else(|| {
                     format!("the recovery start of {org} version {version} does not read")
                 })?;
+            continue;
+        }
+        if let Some(version) = taken_of(&path) {
+            store
+                .version_taken(org, version)
+                .ok()
+                .flatten()
+                .ok_or_else(|| format!("the note of when {org} version {version} was taken does not read"))?;
             continue;
         }
         let version =

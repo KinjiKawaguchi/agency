@@ -93,6 +93,12 @@ pub(super) fn recovery_start_of(path: &Path) -> Option<u64> {
     name.strip_suffix(".recovery-start.json")?.parse().ok()
 }
 
+/// The version a `<digits>.taken.json` note belongs to: when this node first took that version.
+pub(super) fn taken_of(path: &Path) -> Option<u64> {
+    let name = file_name(path);
+    name.strip_suffix(".taken.json")?.parse().ok()
+}
+
 /// The release of the oldest snapshot that is kept: what the earliest release that is still read wrote.
 pub(super) fn oldest_release() -> String {
     snapshots()

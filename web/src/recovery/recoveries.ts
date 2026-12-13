@@ -1,4 +1,5 @@
 import type { Me } from '../api/clientApi'
+import { isId } from '../shared/idForm'
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
@@ -24,5 +25,4 @@ export function recoveriesOf(me: Me): Recovery[] {
   })
 }
 
-/** The node's rule for an id (`Id::parse`): lowercase letters, digits, and hyphens, not starting with a hyphen, at most 40 characters. */
-export const isId = (value: string): boolean => /^[a-z0-9][a-z0-9-]{0,39}$/.test(value)
+export { isId }

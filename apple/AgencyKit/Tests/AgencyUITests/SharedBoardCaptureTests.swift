@@ -70,7 +70,7 @@ struct SharedBoardCaptureTests {
             let projects = capture("shared-board-projects", shown: .projects, scheme: scheme)
             #expect(tasks.pixelsWide > 0 && projects.pixelsWide > 0, "both are drawn (\(scheme))")
         }
-        let items = UnitTaskItems.items(of: Self.answer.teams, nodes: UnitTaskItems.nodes(of: Self.chart))
+        let items = UnitTaskItems.items(of: Self.answer.teams, copies: .merged)
         #expect(items.projects.count == 2 && items.tasks.count == 4, "two projects and four tasks, not the three and six the teams list")
     }
 }

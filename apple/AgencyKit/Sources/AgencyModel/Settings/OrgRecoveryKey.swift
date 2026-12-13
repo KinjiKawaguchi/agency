@@ -1,4 +1,5 @@
 import AgencyAPI
+import AgencyProtocol
 import Foundation
 
 /// What the node says of one org's recovery key, with the command that makes it or replaces it.
@@ -32,11 +33,8 @@ public struct OrgRecoveryKey: Equatable, Sendable, Identifiable {
         return "agency root-recovery --org \(org)" + (state == .made ? " --replace" : "")
     }
 
-    /// The node's rule for an id: lowercase letters, digits and hyphens, not starting with a hyphen, at most 40 characters.
-    static func isId(_ value: String) -> Bool {
-        guard (1...40).contains(value.count), value.first != "-" else { return false }
-        return value.unicodeScalars.allSatisfy { ($0.value >= 0x61 && $0.value <= 0x7A) || ($0.value >= 0x30 && $0.value <= 0x39) || $0 == "-" }
-    }
+    /// The node's rule for an id (`IdForm.isValid`).
+    static func isId(_ value: String) -> Bool { IdForm.isValid(value) }
 
     /// The one state a row says for several orgs: the worst first, since a missing key is what the owner has to act on, then one the node did not answer for, then a key that is there.
     public static func worst(of keys: [OrgRecoveryKey]) -> RecoveryKeyState.State? {

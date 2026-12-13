@@ -173,7 +173,7 @@ struct UnitTasksView: View {
         self.unit = unit
         let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))
         self.scoped = scoped
-        let made = UnitTaskItems.items(of: scoped.teams, nodes: UnitTaskItems.nodes(of: chart))
+        let made = UnitTaskItems.items(of: scoped.teams, copies: .merged)
         items = made
         _shown = State(initialValue: shown)
         _filters = State(initialValue: start?.filters ?? filters)
@@ -267,7 +267,7 @@ struct UnitTasksView: View {
         // The team a task comes from is named only where tasks come from more than one team: in a unit of one team it would say the same on every row.
         let teamName: ((String) -> String)? = scoped.teams.count > 1 ? { label(of: $0) } : nil
         if scoped.hasTeam && !(items.tasks.isEmpty && items.projects.isEmpty) {
-            let assignees = UnitTaskList.assignees(of: shown == .tasks ? items.tasks.map(\.ticket) : items.projects.map(\.epic.ticket))
+            let assignees = UnitTaskList.assignees(of: shown == .tasks ? items.tasks.map(\.ticket) : UnitTaskList.projectTickets(items.projects))
             let projectChoices = items.projects.map { ($0.key, $0.epic.ticket.title) }
             let offered = filters.offered(assignees: assignees, projects: projectChoices.map(\.0), showsNoProject: shown == .tasks)
             let tasks = UnitTaskList.tasks(items.tasks, matching: offered)
@@ -305,7 +305,8 @@ struct UnitTasksView: View {
     private func controls(assignees: [String], projects: [(String, String)], offered: TaskFilters) -> some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             if !scoped.unavailable.isEmpty { missing(scoped.unavailable) }
-            switcher(tasks: UnitTaskItems.openCount(items.tasks), projects: items.projects.count)
+            let counts = UnitTaskList.counts(tasks: items.tasks, projects: items.projects)
+            switcher(tasks: counts.tasks, projects: counts.projects)
             TaskFilterBar(
                 filters: Binding(get: { offered }, set: { filters = $0 }), assignees: assignees, projects: projects, showsNoProject: shown == .tasks
             )

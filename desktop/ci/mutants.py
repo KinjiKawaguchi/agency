@@ -326,6 +326,7 @@ SEND_CASES = [
     # (it is no longer the pair's key), so the line decides nothing a test can see; it keeps the backend's own state honest.
     ('pair-new-key-restarts', 'pair/mod.rs', 'self.screen = Screen::start(&self.name(cx));', '', 'a_key_the_node_says_was_removed_offers_a_new_key_and_one_press_makes_one_for_the_next_request'),
     ('pair-ask-while-making', 'pair/mod.rs', 'if self.is_working || self.is_making_key || name_problem(&name).is_some() {', 'if self.is_working || name_problem(&name).is_some() {', 'no_request_goes_while_a_new_key_is_made_and_a_key_that_could_not_be_made_may_be_asked_again'),
+    ('pair-backend-holds-pair', 'pair/mod.rs', 'self.hold = Some(hold);', 'let _ = hold;', 'a_pending_key_is_kept_while_a_page_holds_its_backend_and_forgotten_once_the_page_is_gone'),
     ('send-line-device', 'talk/send/lines.rs', 'Unposted::DeviceNotAccepted => words.composer_cannot_add_in(org),', 'Unposted::DeviceNotAccepted => words.composer_not_sent().to_owned(),', 'each_way_a_send_ends_is_said_in_its_own_words'),
     ('send-line-silent', 'talk/send/lines.rs', 'Unposted::NotAnswering => words.composer_not_answering().to_owned(),', 'Unposted::NotAnswering => words.composer_busy().to_owned(),', 'each_way_a_send_ends_is_said_in_its_own_words'),
     ('send-line-refused', 'talk/send/lines.rs', 'refusal_sentence(refusal_of(reason.as_deref()), words)', 'refusal_sentence(refusal_of(None), words)', 'a_refusal_is_told_in_the_apps_words_and_never_the_nodes'),

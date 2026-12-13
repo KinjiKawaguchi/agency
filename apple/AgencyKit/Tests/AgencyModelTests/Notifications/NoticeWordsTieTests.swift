@@ -33,6 +33,19 @@ struct NoticeWordsTieTests {
             ("addDevice", ["Pixel", "bob"], W.addDevice(label: "Pixel", member: "bob")),
             ("removeDevice", ["d-1", "bob"], W.removeDevice(device: "d-1", member: "bob")),
             ("renameDevice", ["d-1", "Work phone", "bob"], W.renameDevice(device: "d-1", label: "Work phone", member: "bob")),
+            ("held.claimSeat", ["s1", "iPhone"], W.claimSeat(seat: "s1", label: "iPhone")),
+            ("held.setAim", ["app", "P-12", "Sign-ups"], W.setAim(team: "app", epic: "P-12", kpi: "Sign-ups")),
+            ("held.changeAim", ["app", "P-12", "Sign-ups", "Revenue"], W.changeAim(team: "app", epic: "P-12", from: "Sign-ups", to: "Revenue")),
+            ("held.clearAim", ["app", "P-12", "Sign-ups"], W.clearAim(team: "app", epic: "P-12", kpi: "Sign-ups")),
+            ("held.setTarget", ["Web", "Sign-ups", "500", "2026-12-31"], W.setTarget(unit: "Web", kpi: "Sign-ups", value: "500", by: "2026-12-31")),
+            ("held.changeTarget", ["Web", "Sign-ups", "300", "2026-12-01", "500", "2026-12-31"], W.changeTarget(unit: "Web", kpi: "Sign-ups", currentValue: "300", currentBy: "2026-12-01", value: "500", by: "2026-12-31")),
+            ("held.clearTarget", ["Web", "Sign-ups"], W.clearTarget(unit: "Web", kpi: "Sign-ups")),
+            ("held.setUnitBudget", ["Web", "500"], W.setUnitBudget(unit: "Web", usd: 500)),
+            ("held.changeUnitBudget", ["Web", "300", "500"], W.changeUnitBudget(unit: "Web", from: 300, to: 500)),
+            ("held.clearUnitBudget", ["Web", "500"], W.clearUnitBudget(unit: "Web", usd: 500)),
+            ("held.talkWithBrowsers", ["app"], W.talkWithBrowsers(team: "app")),
+            ("held.talkWithHardwareOnly", ["app"], W.talkWithHardwareOnly(team: "app")),
+            ("held.unitChange", ["bot-1", "Web", "add member erin (Erin); remove device d2 of bob"], W.unitChange(agent: "bot-1", unit: "Web", changes: ["add member erin (Erin)", "remove device d2 of bob"])),
         ])
     }
 

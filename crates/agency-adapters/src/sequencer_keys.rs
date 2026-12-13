@@ -86,6 +86,10 @@ impl SequencerKeys for FileSequencerKeys {
     fn remove(&self, org: &Id, key: &PublicKey) -> Result<(), String> {
         RootKeys::forget(&self.keys, org, key)
     }
+
+    fn archive(&self, org: &Id, key: &PublicKey, name: &str) -> Result<String, String> {
+        self.keys.archive_file(org, key, name)
+    }
 }
 
 #[cfg(test)]

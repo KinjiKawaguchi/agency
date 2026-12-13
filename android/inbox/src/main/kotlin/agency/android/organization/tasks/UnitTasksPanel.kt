@@ -67,7 +67,7 @@ private fun TasksAnswer(chart: OrganizationChart, data: ScopedTasks, words: Orga
             else -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(!projects, { projects = false }, shape = RoundedCornerShape(50), label = { Text(words.text("tasks.tasks", "count" to data.tasks.count { it.item.status != "done" })) })
-                    FilterChip(projects, { projects = true }, shape = RoundedCornerShape(50), label = { Text(words.text("tasks.projects", "count" to data.projects.size)) })
+                    FilterChip(projects, { projects = true }, shape = RoundedCornerShape(50), label = { Text(words.text("tasks.projects", "count" to listedProjects(data.projects).size)) })
                 }
                 TaskFilterChoices(data, projects, filters, { filters = it }, words)
                 val tasks = filterTasks(data.tasks, filters)

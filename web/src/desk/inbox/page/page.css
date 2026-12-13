@@ -1,0 +1,17 @@
+/* A request's page: the frame is the mock's (a fixed height, a border and its own scroll, set by this screen and never by the page); only the button that loads it again is new. */
+.inbox-exp-page-again {
+  margin-top: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.inbox-exp-page-again:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}

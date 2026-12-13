@@ -2,6 +2,7 @@
 //! to the nodes of the org's teams. Other nodes accept only the next version of the one they have, or a
 //! first copy signed by a root key they trust.
 
+mod forget;
 mod lifecycle;
 mod origins;
 mod placement;
@@ -9,6 +10,7 @@ mod publish;
 mod receive;
 mod sign;
 
+pub use forget::{forget, still_used, Forgotten, KeyArchived};
 pub use lifecycle::{add_team, amend, create, move_team, rotate_root};
 pub(crate) use lifecycle::{amend_with_held, hold_versions, VersionsHeld};
 pub(crate) use origins::refuse_new_local_origins;
