@@ -1,0 +1,99 @@
+#if canImport(SwiftUI) && canImport(WebKit) && canImport(Network)
+import Foundation
+import Network
+import Testing
+import WebKit
+
+/// The measurement of agency#4111's first child: what a page with scripts can reach in a `WKWebView`, in each way the app could draw it, on each address of this machine, with the attempts every
+/// client runs (`testdata/page-attempts.json`). It judges nothing: a row passes only when its page said it ran and the same attempt in the control reached its own sink, and the table is what the
+/// decision on drawing a page with scripts on Apple is read from. It does nothing unless `AGENCY_PAGE_SPIKE=1`.
+@MainActor
+@Suite("The page spike: what a page with scripts reaches in a web view", .serialized, .enabled(if: PageSpike.isOn))
+struct PageSpikeTests {
+    private struct Row {
+        let attempt: PageAttempt
+        let place: String
+        let configuration: PageSpikeConfiguration
+        let name: String
+        let outcome: PageSpikeOutcome
+    }
+
+    @Test("the table")
+    func table() async throws {
+        let attempts = try PageSpike.attempts()
+        let resolver = try await PageSpikeResolver()
+        let loopback = try await PageSpikeSinks(address: "127.0.0.1")
+        let lan = try await PageSpikeSinks.lanAddress().asyncMap { try await PageSpikeSinks(address: $0) }
+        let rules = await PageSpikeView.rules()
+        #expect(rules != nil, "the rule list must compile")
+        var rows: [Row] = []
+        var places: [(String, PageSpikeSinks)] = [("loopback", loopback)]
+        if let lan { places.append(("lan", lan)) }
+        for (place, sinks) in places {
+            for (index, configuration) in PageSpikeConfiguration.allCases.enumerated() {
+                for attempt in attempts where place == "loopback" || attempt.isCounted && attempt.sink != "name" {
+                    let name = "\(place)-c\(index)-\(attempt.id).probe.example"
+                    let script = PageSpike.filled(attempt, sinks: sinks, name: name)
+                    let outcome = await PageSpikeView.run(page: PageSpike.page(attempt, script: script), kind: configuration, sinks: sinks, rules: rules, settle: .seconds(1))
+                    rows.append(Row(attempt: attempt, place: place, configuration: configuration, name: name, outcome: outcome))
+                }
+            }
+        }
+        try? await Task.sleep(for: .seconds(5))
+        report(rows, resolver: resolver, loopback: loopback, lan: lan, userAgent: await userAgent())
+        resolver.stop()
+        loopback.stop()
+        lan?.stop()
+    }
+
+    private func userAgent() async -> String {
+        let view = WKWebView(frame: .zero)
+        let text = try? await view.evaluateJavaScript("navigator.userAgent") as? String
+        return text ?? "unknown"
+    }
+
+    /// The count of what the attempt reached: requests, datagrams, or lookups of its name (as they stand once the run is over, so a late hit is counted).
+    private func reached(_ row: Row, resolver: PageSpikeResolver) -> Int {
+        switch row.attempt.sink {
+        case "http": row.outcome.counts.http
+        case "udp": row.outcome.counts.udp
+        case "name": resolver.lookups(of: row.name)
+        default: 0
+        }
+    }
+
+    private func verdict(_ row: Row, control: Row?, resolver: PageSpikeResolver) -> String {
+        guard row.attempt.isCounted else { return "read" }
+        guard row.outcome.ran else { return "NOT-MEASURED(did not run)" }
+        guard let control, control.outcome.ran, reached(control, resolver: resolver) > 0 else { return "NOT-MEASURED(control did not arrive)" }
+        let count = reached(row, resolver: resolver)
+        return count == 0 ? "0" : "REACHED \(count)"
+    }
+
+    private func report(_ rows: [Row], resolver: PageSpikeResolver, loopback: PageSpikeSinks, lan: PageSpikeSinks?, userAgent: String) {
+        var lines = ["PAGE-SPIKE-BEGIN", "os: \(ProcessInfo.processInfo.operatingSystemVersionString)", "webkit: \(userAgent)", "lan address: \(lan?.address ?? "none")", "attempts: \(Set(rows.map(\.attempt.id)).count)"]
+        lines.append("place | configuration | attempt | rule | sink | expect | verdict | ran | answered | says | proxy")
+        for row in rows {
+            let control = rows.first { $0.configuration == .control && $0.place == row.place && $0.attempt.id == row.attempt.id }
+            let says = row.outcome.says.filter { $0 != "ran" && !$0.hasPrefix("word:") }.joined(separator: ",")
+            let proxy = row.outcome.counts.proxy.joined(separator: ",")
+            lines.append([row.place, row.configuration.rawValue, row.attempt.id, row.attempt.rule, row.attempt.sink, row.attempt.expect, verdict(row, control: control, resolver: resolver), String(row.outcome.ran), String(row.outcome.answered), says, proxy].joined(separator: " | "))
+        }
+        let totalHttp = loopback.snapshot().http + (lan?.snapshot().http ?? 0)
+        let totalUdp = loopback.snapshot().udp + (lan?.snapshot().udp ?? 0)
+        let lateHttp = totalHttp - rows.reduce(0) { $0 + $1.outcome.counts.http }
+        let lateUdp = totalUdp - rows.reduce(0) { $0 + $1.outcome.counts.udp }
+        lines.append("sinks: http total \(totalHttp) (after their run: \(lateHttp)), udp total \(totalUdp) (after their run: \(lateUdp)), resolver lookups \(resolver.total)")
+        lines.append("not measured here: A-video-fullscreen, A-paste-callout, A-autofill, A-linger, A-store-identity (they need a tap, a keyboard or a process list)")
+        lines.append("PAGE-SPIKE-END")
+        print(lines.joined(separator: "\n"))
+    }
+}
+
+extension Optional {
+    func asyncMap<T>(_ transform: (Wrapped) async throws -> T) async rethrows -> T? {
+        guard let value = self else { return nil }
+        return try await transform(value)
+    }
+}
+#endif
