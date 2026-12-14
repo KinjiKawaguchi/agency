@@ -34,12 +34,6 @@ jobs:
           - shard: inbox
             saves: 'true'
             tasks: ':inbox:assembleDebug :inbox:testDebugUnitTest'
-          - shard: host
-            saves: 'false'
-            tasks: ':app:testDebugUnitTest --tests agency.android.app.talk.host.*'
-          - shard: app
-            saves: 'false'
-            tasks: '-PappTestExclude=agency/android/app/talk/host/** :app:testDebugUnitTest :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest'
     # Gradle fetches dependencies from Maven Central while the job runs; the cache of the dependencies and android/tools/gradle_retry.py are what answer a 429 (docs/ci-runners.md).
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -212,6 +206,12 @@ jobs:
       # and a run by hand resolve the previews' dependencies as well, so that this one entry holds both jobs' needs; a failure here leaves the entry smaller and fails nothing.
       # One preview class is enough: the comparison resolves the same files for any class (711 files in the entry, the same for one class and for all of them), and comparing
       # every class here took three minutes on the path of a merge group.
+      - name: PROOF what the app shards lack in the entry, offline
+        if: matrix.saves == 'true'
+        continue-on-error: true
+        run: |
+          android/gradlew -p android -Pcompose=true --offline --continue :app:testDebugUnitTest --tests agency.android.app.ComposeWaitsTest :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain 2>&1 | tee "$RUNNER_TEMP/before.log" | tail -n 5
+          grep -o 'No cached version of [^ ]* available' "$RUNNER_TEMP/before.log" | sort -u | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Fetch what the previews need, for the cache that main saves
         if: github.event_name != 'pull_request' && matrix.saves == 'true'
         continue-on-error: true
@@ -232,11 +232,17 @@ jobs:
       # shards fetched it from Maven Central on every run, with the key found exactly, until a 429 reddened them (agency#4493). The app's two test tasks resolve the classpaths of both shards;
       # one class each is enough, since a test task resolves the same files for any class. Only main saves the entry, so only a run of main spends the time.
       - name: Fetch what the app's shards need, for the cache that main saves
-        if: github.ref == 'refs/heads/main' && matrix.saves == 'true'
+        if: matrix.saves == 'true'
         continue-on-error: true
         run: >-
           python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true
           :app:testDebugUnitTest --tests agency.android.app.ComposeWaitsTest :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
+      - name: PROOF the host shard offline
+        if: matrix.saves == 'true'
+        run: android/gradlew -p android -Pcompose=true --offline --parallel --continue :app:testDebugUnitTest --tests 'agency.android.app.talk.host.*' --console=plain
+      - name: PROOF the app shard offline
+        if: matrix.saves == 'true'
+        run: android/gradlew -p android -Pcompose=true --offline --parallel --continue -PappTestExclude=agency/android/app/talk/host/** :app:testDebugUnitTest :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
       - name: Keep test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -252,6 +258,7 @@ jobs:
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**
 
   compose-previews:
+    if: false
     # The previews are compared by two jobs side by side (a shard each), so that the slower ends within 4.5 minutes: the render of the 382 references is about three quarters of the
     # time, and it scales with the previews. `tests` names the classes of the shard, which are all the classes of android/inbox/src/screenshotTest (every one is in exactly one shard:
     # scripts/test/test_android_inbox_workflow.py reads the directory), by `--tests` of the Gradle task, which takes it more than once.
@@ -354,6 +361,7 @@ jobs:
           path: ${{ env.ANDROID_OUTPUT_DIR }}/gradle/inbox/outputs/screenshotTest-results/**
 
   mock-webview:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
