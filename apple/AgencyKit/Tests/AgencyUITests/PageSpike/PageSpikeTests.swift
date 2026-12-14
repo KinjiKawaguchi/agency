@@ -23,7 +23,8 @@ struct PageSpikeTests {
         let attempts = try PageSpike.attempts()
         let resolver = try await PageSpikeResolver()
         let loopback = try await PageSpikeSinks(address: "127.0.0.1")
-        let lan = try await PageSpikeSinks.lanAddress().asyncMap { try await PageSpikeSinks(address: $0) }
+        var lan: PageSpikeSinks?
+        if let address = PageSpikeSinks.lanAddress() { lan = try await PageSpikeSinks(address: address) }
         let rules = await PageSpikeView.rules()
         #expect(rules != nil, "the rule list must compile")
         var rows: [Row] = []
@@ -99,13 +100,6 @@ struct PageSpikeTests {
         } catch {
             print("page spike: table not written")
         }
-    }
-}
-
-extension Optional {
-    func asyncMap<T>(_ transform: (Wrapped) async throws -> T) async rethrows -> T? {
-        guard let value = self else { return nil }
-        return try await transform(value)
     }
 }
 #endif

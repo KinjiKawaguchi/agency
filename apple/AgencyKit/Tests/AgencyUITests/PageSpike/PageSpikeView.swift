@@ -86,7 +86,7 @@ final class PageSpikeDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKS
         completionHandler()
     }
 
-    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (Bool) -> Void) {
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (Bool) -> Void) {
         says.append("delegate:confirm")
         completionHandler(false)
     }
