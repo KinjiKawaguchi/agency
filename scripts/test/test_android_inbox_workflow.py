@@ -162,6 +162,24 @@ class TwoJobs(unittest.TestCase):
         self.assertEqual(ours.replace('agency.android.client.NoClassOfThisName', '${CLASSES}'), ' '.join(theirs.split()), 'the same Gradle call as the mutation job makes, with other classes')
         self.assertNotIn('agency.android.client.NoClassOfThisName', yaml.safe_dump(steps[:names.index(fetch.get('name'))]), 'no other step uses the class that names nothing')
 
+    def test_compose_inbox_fetches_what_the_app_shards_need_so_that_they_ask_maven_central_for_nothing(self) -> None:
+        # The saving shard builds only the inbox, so the entry lacked the app's own dependencies and the other shards fetched them on every run, until a 429 reddened them (agency#4493).
+        steps = jobs()['compose-inbox']['steps']
+        names = [step.get('name') for step in steps]
+        fetch = steps[names.index("Fetch what the app's shards need, for the cache that main saves")]
+        self.assertEqual(fetch['if'], "github.ref == 'refs/heads/main' && matrix.saves == 'true'", 'only a run of main saves the entry')
+        self.assertIs(fetch['continue-on-error'], True)
+        self.assertLess(names.index('Fetch what the mutation testing needs, for the cache that main saves'), names.index(fetch['name']))
+        fetched = re.findall(r'(:\S+) --tests (\S+)', fetch['run'])
+        self.assertIn('-Pcompose=true', fetch['run'].split(), 'the same project properties as the shards')
+        shards = {shard['shard']: shard for shard in jobs()['compose-inbox']['strategy']['matrix']['include']}
+        others = {task for shard in shards.values() if shard['saves'] != 'true' for task in shard['tasks'].split() if task.startswith(':')}
+        self.assertEqual({task for task, _ in fetched}, others, 'every task of a shard that does not save, and no other')
+        for task, test in fetched:
+            source = 'testRelease' if 'Release' in task else 'test'
+            path = ROOT / 'android' / 'app' / 'src' / source / 'kotlin' / (test.replace('.', '/') + '.kt')
+            self.assertTrue(path.is_file(), f'{task} runs a class that exists: {path}')
+
     def test_the_client_job_restores_the_shared_entry_and_never_saves_one(self) -> None:
         # The Kotlin client job reads the entry of compose-inbox as the WebView job does: a build of the client with it restored downloads nothing (agency#3471).
         shared = self.cache_step('compose-inbox')['with']
