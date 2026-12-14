@@ -1,4 +1,5 @@
 #if canImport(WebKit)
+import AgencyModel
 import Foundation
 import WebKit
 
@@ -15,13 +16,15 @@ final class PageSession {
     private let delegate: PageDelegate
 
     /// `scheme` is the relay's handler; the default is the app's, which answers the two files, and a test gives another to see what reaches it. `onWord` is told each of the relay's four words
-    /// (`PageRelayWord`) as it comes from the relay's own window, and nothing else; `onEvent` what the web view did that the page asked for and was refused, and a load that failed. The page's data
+    /// (`PageRelayWord`) as it comes from the relay's own window, and `onNews` the relay's words about the drawn page (`PageNews`, each once and only after `drawn`), and nothing else; `onEvent` what the
+    /// web view did that the page asked for and was refused, and a load that failed. The page's data
     /// store is a local of this function: the view's configuration holds it, so it lives as long as the view and not a moment longer.
     init?(
-        rules: WKContentRuleList?, files: PageRelayFiles?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in }, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }
+        rules: WKContentRuleList?, files: PageRelayFiles?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in },
+        onNews: @escaping (PageNews) -> Void = { _ in }, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }
     ) {
         guard let rules, let files else { return nil }
-        let adapter = PageAdapter(onWord: onWord)
+        let adapter = PageAdapter(onWord: onWord, onNews: onNews)
         self.adapter = adapter
         let delegate = PageDelegate(onEvent: onEvent)
         self.delegate = delegate

@@ -8,9 +8,12 @@ public struct Post: Identifiable, Equatable, Sendable {
     public let who: String
     public let isFromViewer: Bool
     public let at: Instant
+    /// Its words, without the line of the place of the request's page it is about.
     public let text: String
     /// What the owner chose with it, when the message was a decision; the post says so.
     public let choice: String?
+    /// The place of the request's page it is about, as its first line names it (docs/protocol.md, "Comments").
+    public var place: PagePlace? = nil
 }
 
 /// The posts of a request as the screen draws them: the newest first, and the drafter's first explanation last, with only the newest few of the
@@ -31,7 +34,8 @@ public struct PostFeed: Equatable, Sendable {
         all = (request.thread ?? []).enumerated().map { index, message in
             let isFromViewer = item.threadIsFromViewer.indices.contains(index) && item.threadIsFromViewer[index]
             let who = isFromViewer ? Ja.InboxItem.you : (item.threadAuthors.indices.contains(index) ? item.threadAuthors[index] : message.shownFrom)
-            return Post(id: index + 1, who: who, isFromViewer: isFromViewer, at: message.at, text: message.text, choice: message.choice)
+            let placed = PagePlaces.placed(message.text)
+            return Post(id: index + 1, who: who, isFromViewer: isFromViewer, at: message.at, text: placed.body, choice: message.choice, place: placed.place)
         }.reversed()
         self.isExpanded = isExpanded
     }
