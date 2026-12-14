@@ -87,6 +87,17 @@ def judged(xml: str, diff: str = diff_for(SOURCE, 1, 18)) -> tuple[list[tuple[in
     return [(m.line, m.status, m.mutator) for m in kept], left_out
 
 
+def blocking_report(files: dict[str, str], diff: str, xml: str) -> tuple[int, str]:
+    """The exit code and the summary of `report` with blocking asked for, over files in a temporary repository."""
+    with Repository(files) as repository:
+        (repository.root / 'change.diff').write_text(diff)
+        (repository.root / 'mutations.xml').write_text(xml)
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {'MUTANTS_BLOCKING': '1'}), contextlib.redirect_stdout(out):
+            code = mk.main(['mutants_kotlin.py', 'report', str(repository.root / 'change.diff'), str(repository.root / 'mutations.xml')])
+    return code, out.getvalue()
+
+
 class TheChangedFiles(unittest.TestCase):
     def test_only_the_main_kotlin_sources_of_a_jvm_module_count(self) -> None:
         diff = ''.join((diff_for(SOURCE, 3, 2), diff_for('android/client/src/test/kotlin/agency/X.kt', 1, 1),
@@ -101,6 +112,36 @@ class TheChangedFiles(unittest.TestCase):
         other = 'android/client/src/main/kotlin/agency/android/client/Api.kt'
         self.assertEqual(mk.classes(diff_for(SOURCE, 1, 1) + diff_for(other, 2, 1)), 'agency.android.client.Api*,agency.android.client.outcomes.Reader*')
         self.assertEqual(mk.classes(diff_for('android/inbox/src/main/kotlin/a/B.kt', 1, 1)), '')
+
+    def test_a_class_that_is_not_named_after_its_file_is_given_to_pit_as_well(self) -> None:
+        # `About` lives in Compatibility.kt: with only `Compatibility*` PIT never mutated it, and its lines passed with no mutant.
+        path = 'android/client/src/main/kotlin/agency/android/client/node/Compatibility.kt'
+        text = ('@file:JvmName("Rules")\npackage agency.android.client.node\n\ndata class AppRelease(val version: String)\n\ninternal sealed interface Contracts\n\n'
+                'class About {\n    class Inner\n}\n\nobject ClientApiRange\n\nfun helper() = 1\n')
+        with Repository({path: text}):
+            patterns = mk.classes(diff_for(path, 4, 1)).split(',')
+        self.assertEqual(patterns, ['agency.android.client.node.About*', 'agency.android.client.node.AppRelease*', 'agency.android.client.node.ClientApiRange*',
+                                    'agency.android.client.node.Compatibility*', 'agency.android.client.node.Contracts*', 'agency.android.client.node.Inner*',
+                                    'agency.android.client.node.Rules*'])
+
+    def test_a_class_behind_an_annotation_with_a_bracket_in_its_argument_is_given_to_pit(self) -> None:
+        # Red's probe of #4483: the annotation's argument holds a `)`, and the class after it was not read, so its added line had no mutant while another mutant of the file hid that.
+        path = 'android/client/src/main/kotlin/agency/android/client/zz/Probe.kt'
+        text = 'package agency.android.client.zz\n\nfun probeTop(x: Int): Boolean = x > 1\n\n@Deprecated("use probeTop() instead") class Hidden {\n    fun decide(x: Int): Boolean = x > 2\n}\n'
+        with Repository({path: text}):
+            self.assertIn('agency.android.client.zz.Hidden*', mk.classes(diff_for(path, 6, 1)).split(','))
+        # PIT given `Hidden*` and coming back with no mutant of the file is named; a report with only the mutant of the file's other class would be a judged file.
+        code, out = blocking_report({path: text}, diff_for(path, 6, 1), report())
+        self.assertEqual(code, 1)
+        self.assertIn(f'- `{path}`', out)
+
+    def test_every_declared_name_is_given_and_a_name_that_is_no_declaration_does_no_harm(self) -> None:
+        path = 'android/client/src/main/kotlin/agency/android/client/node/Compatibility.kt'
+        text = 'package agency.android.client.node\n\n// class Old\nclass About {\n    class Inner\n    object Nested\n}\n\nval a = object : Runnable { override fun run() {} }\n'
+        with Repository({path: text}):
+            self.assertEqual(mk.classes(diff_for(path, 4, 1)).split(','), ['agency.android.client.node.About*', 'agency.android.client.node.Compatibility*',
+                                                                              'agency.android.client.node.Inner*', 'agency.android.client.node.Nested*',
+                                                                              'agency.android.client.node.Old*'])
 
     def test_every_jvm_module_of_the_android_build_is_listed(self) -> None:
         settings = (ROOT / 'android' / 'settings.gradle.kts').read_text()
@@ -209,7 +250,61 @@ class TheCommand(unittest.TestCase):
         code, text = self.run_report(report(), '1')
         self.assertEqual(code, 1)
         self.assertIn('**No mutant came back**', text)
-        self.assertIn('agency.android.client.outcomes.Reader*', text)
+        self.assertIn(f'- `{SOURCE}`', text)
+
+    def test_a_changed_file_with_code_and_no_mutant_is_named_and_blocks_while_another_file_has_one(self) -> None:
+        # What a class not named after its file looked like: PIT was not given it, and the mutant of the other changed file hid that.
+        other = 'android/client/src/main/kotlin/agency/android/client/node/Compat.kt'
+        files = {SOURCE: TEXT, other: 'package agency.android.client.node\n\nclass About {\n    fun check(api: Int) {\n        require(api >= 1)\n    }\n}\n'}
+        diff = diff_for(SOURCE, 9, 1) + diff_for(other, 5, 1)
+        xml = report(mutation(9, 'KILLED', 'ConditionalsBoundaryMutator', 'a'))
+        code, out = blocking_report(files, diff, xml)
+        self.assertEqual(code, 1)
+        self.assertIn(f'- `{other}`', out)
+        self.assertNotIn(f'- `{SOURCE}`', out)
+
+    def test_a_changed_file_that_cannot_be_read_counts_as_having_code(self) -> None:
+        with Repository({}):
+            self.assertEqual(mk.files_without_mutants(diff_for(SOURCE, 9, 1), []), [SOURCE])
+
+    def test_added_lines_that_are_no_code_need_no_mutant(self) -> None:
+        # A comment, an import and a bracket, in a file that has no mutant at all.
+        source = 'android/client/src/main/kotlin/agency/android/client/outcomes/Words.kt'
+        text = 'package agency.android.client.outcomes\n\nimport kotlin.math.max\n// a note\n@Serializable\nclass Words(\n)\n'
+        with Repository({source: text}):
+            for line in (3, 4, 5, 7):
+                self.assertEqual(mk.files_without_mutants(diff_for(source, line, 1), []), [], line)
+            self.assertEqual(mk.files_without_mutants(diff_for(source, 6, 1), []), [source])
+
+    def test_a_line_that_starts_with_a_spread_or_a_comment_before_code_is_code(self) -> None:
+        # Red's probe of #4483: `*checks,` is a spread, and `/* x */ val y = 1` is code after a comment; neither is a line of a comment.
+        source = 'android/client/src/main/kotlin/agency/android/client/zz/Spread.kt'
+        text = ('package agency.android.client.zz\n\nclass Spread(private val checks: Array<() -> Boolean>) {\n    fun all(): Boolean = listOf(\n        *checks,\n'
+                '    ).all { it() }\n    /* x */ val y = 1\n}\n')
+        code, out = blocking_report({source: text}, diff_for(source, 5, 1), report())
+        self.assertEqual(code, 1)
+        self.assertIn(f'- `{source}`', out)
+        with Repository({source: text}):
+            self.assertEqual(mk.files_without_mutants(diff_for(source, 7, 1), []), [source])
+
+    def test_the_lines_of_a_comment_are_no_code(self) -> None:
+        source = 'android/client/src/main/kotlin/agency/android/client/zz/Notes.kt'
+        text = 'package agency.android.client.zz\n\n/** A note\n * on two lines\n */\n/* alone */\n/* opened\n   closed */\nval y = 1\n'
+        with Repository({source: text}):
+            for line in (3, 4, 5, 6, 7):
+                self.assertEqual(mk.files_without_mutants(diff_for(source, line, 1), []), [], line)
+
+    def test_the_last_line_of_a_file_with_no_final_newline_is_read(self) -> None:
+        source = 'android/client/src/main/kotlin/agency/android/client/outcomes/Words.kt'
+        with Repository({source: 'package agency.android.client.outcomes\n\nval LIMIT = 5'}):
+            self.assertEqual(mk.files_without_mutants(diff_for(source, 3, 1), []), [source])
+
+    def test_the_line_below_a_skip_comment_needs_no_mutant_either(self) -> None:
+        source = 'android/client/src/main/kotlin/agency/android/client/outcomes/Words.kt'
+        text = 'package agency.android.client.outcomes\n\n// mutants: skip next line: a constant\nval LIMIT = 5\nval OTHER = 6\n'
+        with Repository({source: text}):
+            self.assertEqual(mk.files_without_mutants(diff_for(source, 4, 1), []), [])
+            self.assertEqual(mk.files_without_mutants(diff_for(source, 5, 1), []), [source])
 
     def test_no_classes_and_no_mutant_is_a_run_with_nothing_to_judge_with_blocking_too(self) -> None:
         other = 'android/client/src/test/kotlin/agency/android/client/ReaderTest.kt'
