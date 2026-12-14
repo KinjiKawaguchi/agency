@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.2](https://github.com/KinjiKawaguchi/agency/compare/v0.19.1...v0.19.2) (2026-12-14)
+
+
+### Bug fixes
+
+* **android:** gradle 9.9.4 with its checksum, kept in step by Renovate ([#4473](https://github.com/KinjiKawaguchi/agency/issues/4473)) ([0e59cad](https://github.com/KinjiKawaguchi/agency/commit/0e59cad0e40e19057086c72347c1c62798a15834))
+
 ## [0.19.1](https://github.com/KinjiKawaguchi/agency/compare/v0.19.0...v0.19.1) (2026-12-14)
 
 
