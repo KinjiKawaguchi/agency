@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.6.0...android-v0.7.0) (2026-12-14)
+
+
+### Features
+
+* **android:** say which orgs lack this app's key in the devices row ([#4491](https://github.com/KinjiKawaguchi/agency/issues/4491)) ([fa7eeec](https://github.com/KinjiKawaguchi/agency/commit/fa7eeece9ac17f824066e93a16c80e2dbffdeb12))
+
 ## [0.6.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.5.0...android-v0.6.0) (2026-12-14)
 
 
