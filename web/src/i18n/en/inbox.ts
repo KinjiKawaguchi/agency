@@ -102,6 +102,8 @@ export const inbox = {
     close: 'Close',
   },
   thread: {
+    /** The place of a request's page a post is about, above its words. */
+    aboutPlace: (heading: string) => `About “${heading}”`,
     label: 'The explanation and the replies, newest first',
     you: 'You',
     writing: 'Writing a reply…',
@@ -110,6 +112,10 @@ export const inbox = {
     foldOlder: 'Fold the older posts',
     chose: (choice: string) => `chose “${choice}”`,
     readDocument: (characters: string) => `Read the document (about ${characters} characters)`,
+  },
+  sidebar: {
+    hide: 'Hide the list',
+    show: 'Show the list',
   },
   confirm: {
     label: 'Confirm sending',

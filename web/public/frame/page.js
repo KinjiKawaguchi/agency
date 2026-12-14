@@ -8,8 +8,12 @@
 //     thread is not the app's, which is the only thing that makes "a page that hangs freezes only its frame" true; where it is the same thread the app never sends the page;
 //  3. on `{ kind: 'page', html, fallback, scripts, libraries }` from the app, cleans the page in a document that is never drawn, puts the policy, the switch that turns the DNS prefetch off and
 //     the guard script first in its head, and puts the result in the nested frame. The author's HTML is never put into this page;
-//  4. while the frame is drawn, says `beat` once a second for as long as the frame answers a `ping` (the guard script answers it): a frame that hangs stops answering, and the app ends it.
-// Messages are accepted only from the app's window. The page's own messages to this window are read for one word, from the nested frame's window, and for nothing else.
+//  4. once the frame is drawn, says `drawn` and then the page's places: each element of the cleaned page with an `id` of the place form and a heading of its own, by its id and the heading's words;
+//  5. while the frame is drawn, says `beat` once a second for as long as the frame answers a `ping` (the guard script answers it): a frame that hangs stops answering, and the app ends it;
+//  6. while the frame is drawn with its scripts, takes three commands from the app: `pick` (the guard lets the owner press one of the places, and the relay says which), `pick-end`, and `show` (the
+//     guard scrolls a place into view). A place the relay did not list is never asked for nor said.
+// Messages are accepted only from the app's window. The page's own messages to this window are read for the guard's three words (`pong`, `picked`, `pick-ended`) and for the one message of the page
+// (`{ agency: 'recommend', option }`, the option the page recommends, said once), from the nested frame's window, and for nothing else.
 ;(function () {
   'use strict'
 
@@ -20,6 +24,20 @@
   var MOVED_WORD = 'agency-page-moved'
   var PING_WORD = 'agency-page-ping'
   var PONG_WORD = 'agency-page-pong'
+  // The words of places, each followed by what it is about: the list as JSON, an id, an option's key. A bare word stands alone.
+  var PLACES_WORD = 'agency-page-places '
+  var PICK_WORD = 'agency-page-pick '
+  var PICK_END_WORD = 'agency-page-pick-end'
+  var PICKED_WORD = 'agency-page-picked '
+  var PICK_ENDED_WORD = 'agency-page-pick-ended'
+  var SHOW_WORD = 'agency-page-show '
+  var RECOMMENDS_WORD = 'agency-page-recommends '
+  // A place's id: what the page guide asks for (lowercase words joined by hyphens) and a little more, never anything a selector or the comment's line would read otherwise.
+  var PLACE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/
+  var MOST_PLACES = 50
+  var MOST_HEADING = 200
+  var MOST_OPTION = 200
+  var CONTROL = /[\u0000-\u001f\u007f-\u009f]/
   var PROBE_MS = 150
   var BEAT_MS = 1000
 
@@ -265,8 +283,66 @@
         true,
       )
     })
+    // Picking a place: while the relay asks, a press on a place (or inside one) is the owner's pick and nothing of the page's, and Escape ends it. The relay names the places, and takes back only one of them.
+    var PICK = 'agency-page-pick '
+    var SHOW = 'agency-page-show '
+    var readJson = JSON.parse
+    var isList = Array.isArray
+    var indexOf = Array.prototype.indexOf
+    var make = Document.prototype.createElement
+    var append = Node.prototype.appendChild
+    var byId = Document.prototype.getElementById
+    var picking = null
+    var marks = null
+    function endPicking() {
+      picking = null
+      if (marks !== null) remove.call(marks)
+      marks = null
+    }
+    function startPicking(ids) {
+      endPicking()
+      picking = ids
+      marks = make.call(document, 'style')
+      marks.textContent = ids.map(function (id) { return '[id="' + id + '"]' }).join(',') + '{outline:2px dashed Highlight;outline-offset:2px;cursor:crosshair}'
+      append.call(document.head || document.documentElement, marks)
+    }
+    addEventListener(
+      'click',
+      function (event) {
+        if (picking === null) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        for (var node = event.target; node !== null && node.nodeType === 1; node = node.parentElement) {
+          if (indexOf.call(picking, node.id) < 0) continue
+          up.postMessage('agency-page-picked ' + node.id, '*')
+          return endPicking()
+        }
+      },
+      true,
+    )
+    addEventListener(
+      'keydown',
+      function (event) {
+        if (picking === null || event.key !== 'Escape') return
+        event.stopImmediatePropagation()
+        endPicking()
+        up.postMessage('agency-page-pick-ended', '*')
+      },
+      true,
+    )
     addEventListener('message', function (event) {
-      if (event.source === up && event.data === 'agency-page-ping') event.source.postMessage('agency-page-pong', '*')
+      if (event.source !== up || typeof event.data !== 'string') return
+      var data = event.data
+      if (data === 'agency-page-ping') return event.source.postMessage('agency-page-pong', '*')
+      if (data === 'agency-page-pick-end') return endPicking()
+      if (data.slice(0, PICK.length) === PICK) {
+        var ids = readJson(data.slice(PICK.length))
+        return isList(ids) ? startPicking(ids) : undefined
+      }
+      if (data.slice(0, SHOW.length) === SHOW) {
+        var place = byId.call(document, data.slice(SHOW.length))
+        if (place !== null) place.scrollIntoView({ block: 'start' })
+      }
     })
   }
 
@@ -398,11 +474,90 @@
     document.body.appendChild(paragraph)
   }
 
+  /** The words of a heading: on one line, with no control character, at most MOST_HEADING characters. */
+  function headingWords(element) {
+    var words = Array.from(element.textContent.replace(/\s+/g, ' ').trim())
+      .filter(function (character) {
+        return !CONTROL.test(character)
+      })
+      .slice(0, MOST_HEADING)
+    return words.join('')
+  }
+
+  /**
+   * The places of the page as it is drawn (docs/request-page-guide.md, "Named places"): every element with an `id` of the place form that is a heading or holds one, the first of an id only, in the
+   * page's order and at most MOST_PLACES. The cleaned page is read again in a document that is never drawn, so what the page's scripts do later changes nothing of the list.
+   */
+  function placesOf(drawing) {
+    var doc = new DOMParser().parseFromString(drawing, 'text/html')
+    var places = []
+    var seen = Object.create(null)
+    each(doc.querySelectorAll('[id]'), function (element) {
+      var id = element.getAttribute('id')
+      if (places.length >= MOST_PLACES || !PLACE_ID.test(id) || seen[id] === true) return
+      var heading = element.matches('h1,h2,h3,h4,h5,h6') ? element : element.querySelector('h1,h2,h3,h4,h5,h6')
+      var words = heading === null ? '' : headingWords(heading)
+      if (words === '') return
+      seen[id] = true
+      places.push({ id: id, heading: words })
+    })
+    return places
+  }
+
+  /** What the page drawn with its scripts takes from the app: the places are the list it was told, and a pick is asked of the guard and taken back only for one of them. */
+  var drawn = null
+
+  function command(message) {
+    if (drawn === null || !drawn.scripts || drawn.frame.contentWindow === null) return
+    var target = drawn.frame.contentWindow
+    if (message.kind === 'pick') {
+      drawn.isPicking = true
+      return target.postMessage(PICK_WORD + JSON.stringify(drawn.ids), '*')
+    }
+    if (message.kind === 'pick-end') {
+      drawn.isPicking = false
+      return target.postMessage(PICK_END_WORD, '*')
+    }
+    if (message.kind === 'show' && typeof message.place === 'string' && drawn.ids.indexOf(message.place) >= 0) target.postMessage(SHOW_WORD + message.place, '*')
+  }
+
+  /** The option a page recommends, in its one message: `{ agency: 'recommend', option }` and nothing else, the option a key of at most MOST_OPTION characters with no control character. */
+  function recommendedOf(data) {
+    if (data === null || typeof data !== 'object') return undefined
+    var names = Object.keys(data)
+    if (names.length !== 2 || data.agency !== 'recommend' || typeof data.option !== 'string') return undefined
+    var option = data.option
+    var length = Array.from(option).length
+    return length > 0 && length <= MOST_OPTION && !CONTROL.test(option) ? option : undefined
+  }
+
+  /** What the nested frame says besides its pong: the guard's pick, the end of a pick, and the page's recommendation, once. */
+  function heard(data) {
+    if (drawn === null) return
+    if (typeof data === 'string') {
+      if (!drawn.isPicking) return
+      if (data === PICK_ENDED_WORD) {
+        drawn.isPicking = false
+        return parent.postMessage(PICK_ENDED_WORD, '*')
+      }
+      var id = data.slice(PICKED_WORD.length)
+      if (data.slice(0, PICKED_WORD.length) !== PICKED_WORD || drawn.ids.indexOf(id) < 0) return
+      drawn.isPicking = false
+      return parent.postMessage(PICKED_WORD + id, '*')
+    }
+    var option = drawn.hasRecommended ? undefined : recommendedOf(data)
+    if (option === undefined) return
+    drawn.hasRecommended = true
+    parent.postMessage(RECOMMENDS_WORD + option, '*')
+  }
+
   /** Says `beat` for as long as the nested frame answers: a ping each second, and a beat only when the one before was answered. */
   function keepBeating(frame) {
     var isAnswered = true
     addEventListener('message', function (event) {
-      if (event.source === frame.contentWindow && event.data === PONG_WORD) isAnswered = true
+      if (event.source !== frame.contentWindow) return
+      if (event.data === PONG_WORD) isAnswered = true
+      else heard(event.data)
     })
     setInterval(function () {
       if (!isAnswered) return
@@ -429,7 +584,10 @@
     frame.addEventListener('load', function () {
       loads += 1
       if (loads === 1) {
+        var places = placesOf(drawing)
+        drawn = { frame: frame, scripts: scripts, ids: places.map(function (place) { return place.id }), isPicking: false, hasRecommended: false }
         parent.postMessage(DRAWN_WORD, '*')
+        parent.postMessage(PLACES_WORD + JSON.stringify(places), '*')
         if (scripts) keepBeating(frame)
         return
       }
@@ -454,14 +612,16 @@
   }
 
   addEventListener('message', function (event) {
-    if (isDone || event.source !== parent || typeof event.data !== 'string') return
+    if (event.source !== parent || typeof event.data !== 'string') return
     var message
     try {
       message = JSON.parse(event.data)
     } catch (error) {
       return
     }
-    if (message !== null && typeof message === 'object' && message.kind === 'probe' && !isProbed) {
+    if (message === null || typeof message !== 'object') return
+    if (isDone) return command(message)
+    if (message.kind === 'probe' && !isProbed) {
       isProbed = true
       return probe()
     }
