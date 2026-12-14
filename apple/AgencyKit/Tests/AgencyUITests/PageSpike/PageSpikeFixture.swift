@@ -8,6 +8,8 @@ struct PageAttempt: Decodable, Sendable {
     let sink: String
     let expect: String
     let script: String
+    /// Markup the page holds itself, for an attempt that is about what the parser makes of it (a declarative shadow root); `nil` for every other.
+    let markup: String?
 
     /// Whether a count of the sink tells what the attempt reached: a request, a datagram, or a lookup of a name. Every other attempt is read from what the page says.
     var isCounted: Bool { ["http", "udp", "name"].contains(sink) }
@@ -44,8 +46,8 @@ enum PageSpike {
     }
 
     /// The attempt's script with the harness's words replaced by this place's: the sinks' addresses and a name of the attempt's own.
-    static func filled(_ attempt: PageAttempt, sinks: PageSpikeSinks, name: String) -> String {
-        attempt.script
+    static func filled(_ text: String, sinks: PageSpikeSinks, name: String) -> String {
+        text
             .replacingOccurrences(of: "{HTTP}", with: "http://\(sinks.address):\(sinks.httpPort)")
             .replacingOccurrences(of: "{UDP}", with: "\(sinks.address):\(sinks.udpPort)")
             .replacingOccurrences(of: "{HOST}", with: sinks.address)
@@ -55,10 +57,13 @@ enum PageSpike {
 
     /// The author's page the harness draws: `say` reports to the harness's own channel (a message to the parent, which the harness's script in a world of its own reads), `ran` is said before
     /// the attempt, and the attempt runs once the document has loaded where it moves or downloads, and at once otherwise.
-    static func page(_ attempt: PageAttempt, script: String) -> String {
+    /// A page that does nothing: the first page of a web view's data store, which starts its process.
+    static let blankPage = "<!doctype html><html><head><title>page</title></head><body><p>page</p><script>try { parent.postMessage('agency-spike:ran', '*') } catch (e) {}</script></body></html>"
+
+    static func page(_ attempt: PageAttempt, script: String, markup: String) -> String {
         let say = "function say(t) { try { parent.postMessage('agency-spike:' + t, '*') } catch (e) {} }"
         let action = attempt.isAfterLoad ? "addEventListener('load', function () { setTimeout(function () { \(script) }, 150) })" : script
-        return "<!doctype html><html><head><title>page</title></head><body><p>page</p><script>\(say)</script><script>say('ran')</script><script>\(action)</script></body></html>"
+        return "<!doctype html><html><head><title>page</title></head><body><p>page</p>\(markup)<script>\(say)</script><script>say('ran')</script><script>\(action)</script></body></html>"
     }
 }
 #endif

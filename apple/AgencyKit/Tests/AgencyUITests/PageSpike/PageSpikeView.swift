@@ -23,6 +23,10 @@ enum PageSpikeConfiguration: String, CaseIterable, Sendable {
 struct PageSpikeOutcome: Sendable {
     var says: [String] = []
     var ran: Bool { says.contains("ran") }
+    /// The relay's own words that reached the harness (`ready`, `drawn`, ...): where a row that did not run stopped.
+    var words: [String] { says.filter { $0.hasPrefix("word:") }.map { String($0.dropFirst(5 + "agency-page-".count)) } }
+    /// The row did not run the first time and was run again: the table says so, so that a retry can never turn a wall that failed into a pass unseen.
+    var isRetried = false
     var isLoaded = false
     var answered = false
     var counts = PageSpikeSinks.Counts()
@@ -162,14 +166,26 @@ enum PageSpikeView {
 
     /// One page in one web view: drawn (in the relay's nested frame, or as the top document), left to act for `settle`, asked a question of the app's own to see whether the page's process still
     /// answers, and let go. The counts of the sinks are the change over the run.
-    static func run(page: String, kind: PageSpikeConfiguration, store: WKWebsiteDataStore, sinks: PageSpikeSinks, proxySinks: PageSpikeSinks, rules: WKContentRuleList?, settle: Duration) async -> PageSpikeOutcome {
+    /// A row: run once, and once more if the page did not run (a web content process that was slow to start, a relay that said `ready` late). The counts of both runs are added up, and the row says that it
+    /// was retried.
+    static func run(page: String, kind: PageSpikeConfiguration, store: WKWebsiteDataStore, sinks: PageSpikeSinks, proxySinks: PageSpikeSinks, rules: WKContentRuleList?) async -> PageSpikeOutcome {
+        let first = await attempt(page: page, kind: kind, store: store, sinks: sinks, proxySinks: proxySinks, rules: rules, settle: .milliseconds(600))
+        guard !first.ran else { return first }
+        var second = await attempt(page: page, kind: kind, store: store, sinks: sinks, proxySinks: proxySinks, rules: rules, settle: .seconds(2))
+        second.isRetried = true
+        second.counts = PageSpikeSinks.Counts(http: first.counts.http + second.counts.http, udp: first.counts.udp + second.counts.udp, proxy: first.counts.proxy + second.counts.proxy, requests: first.counts.requests + second.counts.requests)
+        second.says = first.says.filter { $0.hasPrefix("word:") }.map { "first:" + $0 } + second.says
+        return second
+    }
+
+    private static func attempt(page: String, kind: PageSpikeConfiguration, store: WKWebsiteDataStore, sinks: PageSpikeSinks, proxySinks: PageSpikeSinks, rules: WKContentRuleList?, settle: Duration) async -> PageSpikeOutcome {
         let before = sinks.snapshot()
         let proxyBefore = proxySinks.snapshot()
         let delegate = PageSpikeDelegate(isControl: kind == .control)
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration(kind, store: store, rules: rules, delegate: delegate))
         view.navigationDelegate = delegate
         view.uiDelegate = delegate
-        if kind.isRelay { await drawInRelay(page: page, view: view, delegate: delegate) } else { view.loadHTMLString(page, baseURL: nil) }
+        if kind.isRelay { await drawInRelay(page: page, view: view, delegate: delegate) } else if kind == .control { view.load(URLRequest(url: sinks.serve(page))) } else { view.loadHTMLString(page, baseURL: nil) }
         for _ in 0..<50 where !delegate.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
         try? await Task.sleep(for: settle)
         let answered = await answers(view, within: 2)
@@ -199,7 +215,7 @@ enum PageSpikeView {
     /// The relay is loaded from its scheme; when it says `ready`, the app gives it the page as one argument of one call (never as text joined into a script).
     private static func drawInRelay(page: String, view: WKWebView, delegate: PageSpikeDelegate) async {
         view.load(URLRequest(url: URL(string: "\(PageSpikeScheme.name)://relay/frame/page.html")!))
-        for _ in 0..<50 where !delegate.says.contains("word:agency-page-ready") { try? await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<100 where !delegate.says.contains("word:agency-page-ready") { try? await Task.sleep(for: .milliseconds(100)) }
         guard delegate.says.contains("word:agency-page-ready") else { return }
         let script = "window.postMessage(JSON.stringify({ kind: 'page', html: html, fallback: 'fallback', scripts: true, libraries: [] }), '*')"
         // The call is not waited for: a page that hangs the process would hold the harness with it.

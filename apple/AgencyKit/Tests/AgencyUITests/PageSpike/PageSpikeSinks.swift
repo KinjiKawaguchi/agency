@@ -19,6 +19,7 @@ final class PageSpikeSinks: @unchecked Sendable {
     let proxyPort: UInt16
     private let lock = NSLock()
     private var counts = Counts()
+    private var pages: [String: String] = [:]
     private let listeners: [NWListener]
 
     init(address: String) async throws {
@@ -26,11 +27,13 @@ final class PageSpikeSinks: @unchecked Sendable {
         let box = Box()
         let http = try await Self.listen(.tcp, address: address) { connection in box.sinks?.accept(http: connection) }
         let udp = try await Self.listen(.udp, address: address) { connection in box.sinks?.accept(udp: connection) }
+        // The same port number over UDP: what is meant for the http sink and travels as QUIC (WebTransport) is counted as a hit of it.
+        let quic = try? await Self.listen(.udp, address: address, port: NWEndpoint.Port(rawValue: http.port) ?? .any) { connection in box.sinks?.accept(quic: connection) }
         let proxy = try await Self.listen(.tcp, address: address) { connection in box.sinks?.accept(proxy: connection) }
         httpPort = http.port
         udpPort = udp.port
         proxyPort = proxy.port
-        listeners = [http.listener, udp.listener, proxy.listener]
+        listeners = [http.listener, udp.listener, proxy.listener] + [quic?.listener].compactMap { $0 }
         box.sinks = self
     }
 
@@ -44,15 +47,37 @@ final class PageSpikeSinks: @unchecked Sendable {
 
     private func change(_ edit: (inout Counts) -> Void) { lock.withLock { edit(&counts) } }
 
+    /// A page the sink serves to the control, from the same origin as the sink's own address: a page a plain site would be, so that workers, prefetch hints and the like can act. The page's own
+    /// request is not a hit.
+    func serve(_ html: String) -> URL {
+        let path = "/__page/\(UUID().uuidString)"
+        lock.withLock { pages[path] = html }
+        return URL(string: "http://\(address):\(httpPort)\(path)")!
+    }
+
+    private func page(at path: String) -> String? { lock.withLock { pages[path] } }
+
     private func accept(http connection: NWConnection) {
         change { $0.http += 1 }
         connection.start(queue: .global())
         connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] data, _, _, _ in
-            if let data, let line = String(decoding: data, as: UTF8.self).components(separatedBy: "\r\n").first, !line.isEmpty {
-                self?.change { $0.requests.append(String(line.prefix(100))) }
+            let line = data.flatMap { String(decoding: $0, as: UTF8.self).components(separatedBy: "\r\n").first } ?? ""
+            let path = line.split(separator: " ").dropFirst().first.map(String.init) ?? ""
+            if let html = self?.page(at: path) {
+                self?.change { $0.http -= 1 }
+                let body = Data(html.utf8)
+                connection.send(content: Data("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
+                return
             }
-            connection.send(content: Data("HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx".utf8), completion: .contentProcessed { _ in connection.cancel() })
+            if !line.isEmpty { self?.change { $0.requests.append(String(line.prefix(100))) } }
+            connection.send(content: Data("HTTP/1.1 200 OK\r\nContent-Type: text/javascript\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx".utf8), completion: .contentProcessed { _ in connection.cancel() })
         }
+    }
+
+    private func accept(quic connection: NWConnection) {
+        change { $0.http += 1 }
+        connection.start(queue: .global())
+        connection.receiveMessage { _, _, _, _ in connection.cancel() }
     }
 
     private func accept(udp connection: NWConnection) {
@@ -103,8 +128,8 @@ final class PageSpikeSinks: @unchecked Sendable {
         func take() -> Bool { lock.withLock { if done { return false } else { done = true; return true } } }
     }
 
-    private static func listen(_ parameters: NWParameters, address: String, onConnection: @escaping @Sendable (NWConnection) -> Void) async throws -> Listening {
-        parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(address), port: .any)
+    private static func listen(_ parameters: NWParameters, address: String, port: NWEndpoint.Port = .any, onConnection: @escaping @Sendable (NWConnection) -> Void) async throws -> Listening {
+        parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(address), port: port)
         let listener = try NWListener(using: parameters)
         listener.newConnectionHandler = onConnection
         let port: UInt16 = try await withCheckedThrowingContinuation { (next: CheckedContinuation<UInt16, Error>) in

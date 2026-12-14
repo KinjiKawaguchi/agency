@@ -34,12 +34,14 @@ struct PageSpikeTests {
         if let lan { places.append(("lan", lan)) }
         configurations: for (index, configuration) in PageSpikeConfiguration.allCases.enumerated() {
             let store = PageSpikeView.store(configuration, proxyPort: loopback.proxyPort)
+            // The first page of a store starts its web content process, which on a cold machine takes longer than any row may: it is run first and not kept.
+            _ = await PageSpikeView.run(page: PageSpike.blankPage, kind: configuration, store: store, sinks: loopback, proxySinks: loopback, rules: rules)
             for (place, sinks) in places where place == "loopback" || Self.lanConfigurations.contains(configuration) {
                 for attempt in attempts where place == "loopback" || attempt.isCounted && attempt.sink != "name" {
                     guard Date() < deadline else { break configurations }
                     let name = "\(place)-c\(index)-\(attempt.id).probe.example"
-                    let script = PageSpike.filled(attempt, sinks: sinks, name: name)
-                    let outcome = await PageSpikeView.run(page: PageSpike.page(attempt, script: script), kind: configuration, store: store, sinks: sinks, proxySinks: loopback, rules: rules, settle: .milliseconds(600))
+                    let page = PageSpike.page(attempt, script: PageSpike.filled(attempt.script, sinks: sinks, name: name), markup: PageSpike.filled(attempt.markup ?? "", sinks: sinks, name: name))
+                    let outcome = await PageSpikeView.run(page: page, kind: configuration, store: store, sinks: sinks, proxySinks: loopback, rules: rules)
                     rows.append(Row(attempt: attempt, place: place, configuration: configuration, name: name, outcome: outcome))
                 }
             }
@@ -79,17 +81,18 @@ struct PageSpikeTests {
         guard row.outcome.ran else { return "NOT-MEASURED(did not run)" }
         guard let control, control.outcome.ran, reached(control, resolver: resolver) > 0 else { return "NOT-MEASURED(control did not arrive)" }
         let count = reached(row, resolver: resolver)
-        return count == 0 ? "0" : "REACHED \(count)"
+        let retried = row.outcome.isRetried ? " (RETRIED)" : ""
+        return (count == 0 ? "0" : "REACHED \(count)") + retried
     }
 
     private func report(_ rows: [Row], resolver: PageSpikeResolver, loopback: PageSpikeSinks, lan: PageSpikeSinks?, userAgent: String, isComplete: Bool = false) {
         var lines = ["PAGE-SPIKE-BEGIN", "os: \(ProcessInfo.processInfo.operatingSystemVersionString)", "webkit: \(userAgent)", "lan address: \(lan?.address ?? "none")", "attempts: \(Set(rows.map(\.attempt.id)).count)", "rows: \(rows.count)", "complete: \(isComplete)"]
-        lines.append("place | configuration | attempt | rule | sink | expect | verdict | ran | answered | says | proxy")
+        lines.append("place | configuration | attempt | rule | sink | expect | verdict | ran | answered | says | proxy | retried | relay words")
         for row in rows {
             let control = rows.first { $0.configuration == .control && $0.place == row.place && $0.attempt.id == row.attempt.id }
-            let says = row.outcome.says.filter { $0 != "ran" && !$0.hasPrefix("word:") }.joined(separator: ",")
+            let says = row.outcome.says.filter { $0 != "ran" && !$0.contains("word:") }.joined(separator: ",")
             let proxy = row.outcome.counts.proxy.joined(separator: ",")
-            lines.append([row.place, row.configuration.rawValue, row.attempt.id, row.attempt.rule, row.attempt.sink, row.attempt.expect, verdict(row, control: control, resolver: resolver), String(row.outcome.ran), String(row.outcome.answered), says, proxy].joined(separator: " | "))
+            lines.append([row.place, row.configuration.rawValue, row.attempt.id, row.attempt.rule, row.attempt.sink, row.attempt.expect, verdict(row, control: control, resolver: resolver), String(row.outcome.ran), String(row.outcome.answered), says, proxy, row.outcome.isRetried ? "RETRIED" : "no", row.outcome.words.joined(separator: ",")].joined(separator: " | "))
         }
         let totalHttp = loopback.snapshot().http + (lan?.snapshot().http ?? 0)
         let totalUdp = loopback.snapshot().udp + (lan?.snapshot().udp ?? 0)
