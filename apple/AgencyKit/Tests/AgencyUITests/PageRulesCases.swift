@@ -11,6 +11,9 @@ enum PageRulesCases {
         ("data:text/html,x", true),
         ("data:image/png;base64,AAAA", true),
         ("blob:agency-page://relay/0e1d", true),
+        // The blocker's filters ignore case, so these load by the list and are answered `404` by the relay's handler.
+        ("agency-page://relay/frame/PAGE.JS", true),
+        ("agency-page://relay/frame/Page.html", true),
         ("agency-page://relay/frame/page.js?q=1", false),
         ("agency-page://relay/frame/page.jsx", false),
         ("agency-page://relay/frame/page.json", false),
@@ -34,7 +37,7 @@ enum PageRulesCases {
     static func isAllowed(_ url: String, by rules: [PageRules.Rule]) -> Bool {
         var isAllowed = true
         for rule in rules {
-            guard let pattern = try? NSRegularExpression(pattern: rule.trigger.filter),
+            guard let pattern = try? NSRegularExpression(pattern: rule.trigger.filter, options: .caseInsensitive),
                   pattern.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)) != nil else { continue }
             if rule.action.type == PageRules.block { isAllowed = false }
             if rule.action.type == PageRules.allow { isAllowed = true }
