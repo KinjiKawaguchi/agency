@@ -14,6 +14,7 @@ import agency.android.client.metrics.MetricsRead
 import agency.android.client.pairing.DeviceChangeResult
 import agency.android.app.admission.NodeFactsHomeNode
 import agency.android.app.admission.MetricsHomeNode
+import agency.android.app.admission.PageLibrariesHomeNode
 import agency.android.app.admission.PluginsHomeNode
 import agency.android.client.organization.plugins.PluginSwitch
 import agency.android.client.organization.plugins.PluginListRead
@@ -28,7 +29,7 @@ import agency.android.client.pairing.PairingIdentity
 internal class AdmittedHomeNode(
     val lease: CredentialLease, private val lifecycle: CredentialLifecycle,
     private var account: String?,
-) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PluginsHomeNode, DestinationsHomeNode, MetricsHomeNode, DeviceChangesHomeNode, DecisionLogHomeNode {
+) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PageLibrariesHomeNode, PluginsHomeNode, DestinationsHomeNode, MetricsHomeNode, DeviceChangesHomeNode, DecisionLogHomeNode {
     private val readSession = MutableStateFlow<Any>(Any())
     override val organizationSession: StateFlow<Any> = readSession.asStateFlow()
     private val lock = Any()
@@ -121,6 +122,11 @@ internal class AdmittedHomeNode(
     /** The version is the delegate's alone: an answer that comes after the admission changed is not an answer. */
     override fun nodeVersion(): String = call { node ->
         organizationCall(node) { (node as? NodeFactsHomeNode)?.nodeVersion() ?: throw NodeFailure(Failure.UPDATE_NODE) }
+    }
+
+    /** The libraries of a page are the delegate's alone: a library that comes after the admission changed is not one. */
+    override fun pageLibraryBytes(url: String): ByteArray? = call { node ->
+        organizationCall(node) { ((node as? PageLibrariesHomeNode) ?: throw NodeFailure(Failure.UPDATE_NODE)).pageLibraryBytes(url) }
     }
 
     /** The plugins the node can run are the delegate's alone: an answer that comes after the admission changed is not an answer. */
