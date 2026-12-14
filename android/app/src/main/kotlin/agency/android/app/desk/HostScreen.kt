@@ -67,7 +67,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
                     val orgTalk = remember(organizations, state.canTalk, talk.denied) { model.organizationTalk()?.takeIf { !talk.denied } }
                     HostOrganizations(organizations, orgTalk, onSelect = null)
                 }
-                AppEntry.SETTINGS -> HostSettings(interactive, state) { select(AppEntry.INBOX) }
+                AppEntry.SETTINGS -> HostSettings(interactive, state, { select(AppEntry.INBOX) }, addThisAppTo(model, ::select))
             }
         }
     }
@@ -132,4 +132,10 @@ internal fun ProblemText(problem: HostProblem) {
     Text(stringResource(message),
         modifier = if (discard) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
         color = if (discard) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+}
+
+/** What 「この端末を追加」 in the settings does (agency#2478): the inbox's pairing card is on that org, and the inbox is what is shown. */
+internal fun addThisAppTo(model: HostModel, select: (AppEntry) -> Unit): (String) -> Unit = { org ->
+    model.selectOrg(org)
+    select(AppEntry.INBOX)
 }

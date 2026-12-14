@@ -207,6 +207,20 @@ class HostShellTest {
         compose.waitForText("Plugins", present = false)
         compose.onNodeWithText("Plugins").assertDoesNotExist()
     }
+    @Test fun addingThisAppToAnOrgFromTheSettingsSelectsThatOrgInThePairingCardAndShowsTheInbox() {
+        val fake = FakeNode()
+        val acme = fake.snapshot.teams.first()
+        fake.snapshot = fake.snapshot.copy(me = fake.snapshot.me.copy(orgs = fake.snapshot.me.orgs + agency.android.client.inbox.Org("studio", "Studio", listOf(agency.android.client.inbox.Team("app", "App")))),
+            teams = fake.snapshot.teams + acme.copy(view = acme.view.copy(org = "studio", requests = emptyList()), mine = emptyList()))
+        val model = open(fake)
+        compose.waitForText("Make a key?")
+        assertEquals("acme", model.state.value.org)
+        val shown = mutableListOf<agency.android.shell.AppEntry>()
+        addThisAppTo(model, { shown += it })("studio")
+        compose.waitUntil(5_000) { model.state.value.org == "studio" }
+        assertEquals(listOf(agency.android.shell.AppEntry.INBOX), shown)
+    }
+
     @Test fun aGuestHasNoDevicesRow() {
         val fake = FakeNode()
         fake.snapshot = agency.android.client.inbox.InboxSnapshot(
