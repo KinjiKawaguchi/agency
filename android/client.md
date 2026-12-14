@@ -28,7 +28,7 @@
   client headers and the admission credential, redirects refused, `Accept: application/octet-stream`, and a body past
   4 MiB a failure and never a shorter body. A transport that does not read bytes refuses. The address goes into one
   encoded query value, so it names no other path or origin. Only a node that lists `requestPages` has the client
-  (`NodeClient.pageLibraries()`); an answer other than 200 is no library.
+  (`NodeClient.pageLibraries()`); an answer other than 200 is no library. The protocol lets a guest read the libraries of its own page; the app gives a guest none (`HostModel` provides no reader to a guest), the stricter side.
 - The transport sends a write (POST, PUT or DELETE) only to a method and a path that
   `WRITE_ROUTES` lists: the writes of the app, each path matched as a whole (no
   query, extra segment, escape or dot segment). A POST and a PUT carry a body, a DELETE

@@ -88,13 +88,16 @@ private fun PageDrawing(page: RequestPage, title: String, words: InboxWords, wid
     var size by remember { mutableStateOf(IntSize.Zero) }
     val launched = remember { LaunchedPage() }
     DisposableEffect(Unit) { onDispose(launched::close) }
+    // The time the page has to be drawn in starts when it can be asked for, not when the frame has a size: a frame that never gets one ends as slow.
     LaunchedEffect(content, surface, size) {
         val target = surface
-        if (content == null || target == null || size.width <= 0 || size.height <= 0 || run.value != null) return@LaunchedEffect
-        run.value = PageRun.starting(clock())
+        if (content == null || target == null || run.value?.isFinished == true) return@LaunchedEffect
+        if (run.value == null) run.value = PageRun.starting(clock())
+        if (size.width <= 0 || size.height <= 0 || launched.isLaunched) return@LaunchedEffect
         launched.handle = launcher.launch(target, content,
             { word -> run.value = run.value?.after(word, clock()) },
             { reason -> run.value = run.value?.endedBy(reason) })
+        launched.isLaunched = true
     }
     LaunchedEffect(run.value != null) {
         while (true) {
@@ -141,6 +144,7 @@ private fun rememberPageContent(page: RequestPage, libraries: PageLibraryReader?
 /** What ends the page that was started: the session of the host, or nothing yet. */
 private class LaunchedPage {
     var handle: AutoCloseable? = null
+    var isLaunched = false
 
     fun close() {
         handle?.close()

@@ -8,9 +8,13 @@ import agency.android.inbox.item.explanation.page.PageLauncher
 import agency.android.inbox.item.explanation.page.PageUnavailable
 import agency.android.inbox.item.explanation.page.PageWord
 import android.view.SurfaceView
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.*
@@ -95,6 +99,21 @@ class PageFrameTest {
         assertEquals("the host's end of the page was let go", 1, host.starts[0].closed)
         advance(50_000)
         compose.onNodeWithTag("page-load-again").assertIsEnabled().assertTextEquals("Load it again")
+    }
+
+    @Test fun aFrameThatNeverGetsASizeIsEndedAsSlowAndNeverGivenToTheHost() {
+        val host = FakeHost()
+        compose.mainClock.autoAdvance = false
+        compose.setContent { InboxTheme { Box(Modifier.width(0.dp)) { PageFrame(page, "Writer", words, false, null, host) { now } } } }
+        advance(0)
+        advance(9_500)
+        assertEquals(0, host.starts.size)
+        compose.onNodeWithTag("page-drawing").assertExists()
+        advance(500)
+        compose.onNodeWithTag("explanation-page").assertDoesNotExist()
+        compose.onNodeWithTag("page-note").assertTextEquals("The page did not finish drawing in time and was closed. What it says:")
+        compose.onNodeWithTag("page-fallback").assertTextEquals(page.fallback)
+        assertEquals(0, host.starts.size)
     }
 
     @Test fun loadingItAgainStartsTheFrameAndTheHostAgainAndTheCountStartsAgainWithIt() {
