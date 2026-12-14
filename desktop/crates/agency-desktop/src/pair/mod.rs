@@ -1,8 +1,9 @@
 //! The page where this app asks to be added as a device of the account (agency#2138, 4c): the name it asks under, the
 //! request, the wait with the code to compare, and why a request did not go. What the page says is `desktop-pairing`'s
 //! `Screen`; this draws it, and runs the two steps that wait on the node (the request and the read of the list) off the
-//! window's thread. The page exists only where the app has a key it may sign with, and the key is the backend's: the page
-//! borrows it for each step and never holds it.
+//! window's thread. The key is the backend's: the page borrows it for each step and never holds it. A backend made with
+//! a key in hand (`KeyAndNode`) asks with it; one made before the pair has a key (`StartsOnAsk`, in `starting`) opens or
+//! makes the key at the first press that asks, and nothing before.
 #![cfg_attr(
     not(test),
     expect(

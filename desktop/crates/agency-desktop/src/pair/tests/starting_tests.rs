@@ -113,6 +113,24 @@ fn a_second_press_asks_with_the_key_already_started_and_makes_none() {
     assert_eq!(state.lock().unwrap().asked.len(), 2);
 }
 
+/// The started key is replaced through the same store and book it was started with: once the node says it was removed,
+/// a new key is made and the book names it.
+#[test]
+fn a_started_key_the_node_removed_is_replaced_through_the_store_and_book_it_was_started_with() {
+    let (keys, state) = (Keys::default(), Arc::new(Mutex::new(NodeState::default())));
+    let mut backend = starting(&keys, &state, &Holds::default());
+    state.lock().unwrap().ask_failure = Some(NodeFailure::KeyRevoked);
+    backend.ask(&Screen::start("Desk app"), "Desk app");
+    assert_eq!(keys.made.load(Ordering::SeqCst), 1);
+    assert!(backend.replace_key(), "a removed key is replaced");
+    assert_eq!(keys.made.load(Ordering::SeqCst), 2);
+    let named = keys.book.lock().unwrap().find(&scope()).cloned();
+    assert_eq!(
+        named.expect("the book names the new key").public(),
+        &numbered(2)
+    );
+}
+
 #[test]
 fn a_key_that_could_not_be_made_asks_nothing_and_the_next_press_starts_again() {
     let (keys, state) = (Keys::default(), Arc::new(Mutex::new(NodeState::default())));
@@ -290,4 +308,34 @@ fn the_page_says_the_sentence_of_the_failure_of_the_start(cx: &mut TestAppContex
         assert_eq!(said, keys_not_started_line(words, why), "{why:?}");
         assert!(state.lock().unwrap().asked.is_empty());
     }
+}
+
+/// A second press while the first one's start and request have not ended yet (the step waits off the window's thread, so
+/// both presses come before it runs) starts no second key and asks nothing more: the page waits on the one step.
+#[gpui::test]
+fn a_press_while_the_first_one_waits_makes_no_second_key_and_asks_once(cx: &mut TestAppContext) {
+    cx.update(gpui_component::init);
+    let (keys, state) = (Keys::default(), Arc::new(Mutex::new(NodeState::default())));
+    let backend: Box<dyn Backend> = Box::new(starting(&keys, &state, &Holds::default()));
+    let mut view = None;
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let page =
+            cx.new(|cx| PairView::new(backend, PairingSystem::Windows, Words::English, window, cx));
+        view = Some(page.clone());
+        Root::new(page, window, cx)
+    });
+    visual.run_until_parked();
+    let view = view.unwrap();
+    view.update(visual, |page, cx| {
+        page.press_ask(cx);
+        page.press_ask(cx);
+    });
+    assert_eq!(keys.made.load(Ordering::SeqCst), 0, "no step has run yet");
+    visual.run_until_parked();
+    assert_eq!(keys.made.load(Ordering::SeqCst), 1);
+    assert_eq!(state.lock().unwrap().asked.len(), 1);
+    assert!(matches!(
+        view.read_with(visual, |page, _| page.screen().clone()),
+        Screen::Waiting { .. }
+    ));
 }
