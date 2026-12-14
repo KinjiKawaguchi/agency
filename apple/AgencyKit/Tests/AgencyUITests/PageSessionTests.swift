@@ -104,12 +104,14 @@ struct PageSessionTests {
         let scheme = AskingScheme()
         let session = try #require(PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, scheme: scheme))
         let request = URLRequest(url: try #require(URL(string: PageRelayFiles.pageAddress)))
+        PageHostWindow.show(session.view)
         session.view?.load(request)
         // The page is shown to run before anything is read from the handler: on a loaded runner its first ask takes seconds, in a simulator under load a minute.
         for _ in 0..<900 where scheme.allowed == 0 { try await Task.sleep(for: .milliseconds(100)) }
         try await Task.sleep(for: .seconds(1))
         #expect(scheme.allowed > 0, "the page runs and asks: \(scheme.allowed) asks of an allowed address")
         #expect(scheme.blocked.isEmpty, "before the end: \(scheme.blocked.count) asks of a blocked address reached the handler")
+        PageHostWindow.hide(session.view)
         session.end()
         try await Task.sleep(for: .seconds(2))
         #expect(scheme.blocked.isEmpty, "after the end: \(scheme.blocked.count) asks of a blocked address reached the handler")
