@@ -113,6 +113,7 @@ EXAMPLES = {
     'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
     'a test of the end-to-end workflow reads the names of the artifacts it gives': ('web/README.md', {'web', 'repo'}),
     "the icon the desktop app's own icon is compared with": ('web/public/icons/seal.svg', {'web', 'desktop'}),
+    'the page relays, whose page.html and page.js the Apple app holds a copy of and a test of its package holds to the original': ('web/public/frame/page.js', {'web', 'apple'}),
     'icons': ('web/public/icons/mark.svg', {'web'}),
     "the app's colour tokens, which a Rust test holds the request page guide's copy to": ('web/src/theme/tokens.css', {'web', 'mutation', 'rust'}),
     'the web client and its mutants': ('web/src/app/shell.ts', {'web', 'mutation'}),
@@ -174,6 +175,11 @@ class RulesTest(unittest.TestCase):
             with self.subTest(why):
                 got, reason = PICK.areas_of(path)
                 self.assertEqual((set(got), reason), (areas, why), f'{path} is read by another rule')
+
+    def test_every_file_of_the_relay_folder_selects_the_apple_check_that_holds_the_copy(self):
+        for path in ('web/public/frame/page.html', 'web/public/frame/page.js', 'web/public/frame/mock.html', 'web/public/frame/mock.js'):
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'web', 'apple', 'e2e'})
 
     def test_both_android_signing_paths_select_their_lifecycle_proof(self):
         for path in ('android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt',
