@@ -16,14 +16,22 @@ final class PageSpikeDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKS
     private(set) var says: [String] = []
     private(set) var saysLength = 0
     private(set) var isLoaded = false
+    /// The status of each response the view was given, kept only where a row asks for it (the scheme-path row): what the handler answered, as the view saw it.
+    var isRecordingStatus = false
+    private(set) var statuses: [Int] = []
     private var topLoads = 0
     private var frameLoads = 0
 
     init(isControl: Bool) { self.isControl = isControl }
 
+    /// Everything said is counted by length; what is kept is the first `capacity` entries, and always the page's `ran` and the end of its process (each once) and the relay's own words (up to `capacity` more), so that a
+    /// page that says one thing without end cannot hide them or grow the row without bound.
     func note(_ text: String) {
         saysLength += text.count
-        if says.count < Self.capacity || text == "ran" || text.hasPrefix("word:") { says.append(String(text.prefix(Self.entryLimit))) }
+        let isOnce = text == "ran" || text == "process-terminated"
+        let isWord = text.hasPrefix("word:") && says.filter { $0.hasPrefix("word:") }.count < Self.capacity
+        let isKept = (isOnce && !says.contains(text)) || isWord
+        if (says.count < Self.capacity && !isOnce && !text.hasPrefix("word:")) || isKept { says.append(String(text.prefix(Self.entryLimit))) }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) { note(String(describing: message.body)) }
@@ -42,6 +50,7 @@ final class PageSpikeDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKS
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+        if isRecordingStatus, let http = navigationResponse.response as? HTTPURLResponse { statuses.append(http.statusCode) }
         if isControl || navigationResponse.canShowMIMEType { decisionHandler(.allow) } else { note("response-cancelled"); decisionHandler(.cancel) }
     }
 

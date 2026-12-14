@@ -37,21 +37,34 @@ enum PageSpikeReport {
         }
     }
 
+    /// The row is counted before anything else is asked of it: a page that reached a sink is a REACHED whether or not it said that it ran and whether or not its control arrived, with the reason
+    /// beside the count. Only a count of nothing can be not measured, and only when the page ran and its control arrived.
     static func verdict(_ row: PageSpikeRow, control: PageSpikeRow?, resolver: PageSpikeResolver) -> String {
         guard row.attempt.isCounted else { return "read" }
-        guard row.outcome.ran else { return "NOT-MEASURED(did not run)" }
-        guard let control, control.outcome.ran, reached(control, resolver: resolver) > 0 else { return "NOT-MEASURED(control did not arrive)" }
         let count = reached(row, resolver: resolver)
+        let isControlArrived = control.map { $0.outcome.ran && reached($0, resolver: resolver) > 0 } ?? false
         let lateCount = late(row, resolver: resolver)
-        return (count == 0 ? "0" : "REACHED \(count)") + (lateCount > 0 ? " (\(lateCount) late)" : "") + (row.outcome.isRetried ? " (RETRIED)" : "")
+        let suffix = (lateCount > 0 ? " (\(lateCount) late)" : "") + (row.outcome.isRetried ? " (RETRIED)" : "")
+        if count > 0 {
+            let reasons = (row.outcome.ran ? [] : ["did not run"]) + (isControlArrived ? [] : ["no control"])
+            return "REACHED \(count)" + (reasons.isEmpty ? "" : " (" + reasons.joined(separator: ", ") + ")") + suffix
+        }
+        if !row.outcome.ran { return "NOT-MEASURED(did not run)" + suffix }
+        if !isControlArrived { return "NOT-MEASURED(control did not arrive)" + suffix }
+        return "0" + suffix
     }
 
-    static let header = "place | configuration | attempt | rule | sink | expect | verdict | ran | answered | clipboard changed | says | proxy | retried | relay words | foreign words | processes | after a terminated row | terminated | watch"
+    /// The raw counts of a row, whatever its verdict says: requests in its window, requests to its own paths, datagrams to its own port, and lookups of its own name.
+    static func rawCounts(_ row: PageSpikeRow, resolver: PageSpikeResolver) -> String {
+        "http window \(row.outcome.counts.http), tagged \(row.sinks.httpHits(tag: row.tag)), udp \(row.udp.count), lookups \(row.attempt.sink == "name" ? resolver.lookups(of: row.name) : 0)"
+    }
+
+    static let header = "place | configuration | attempt | rule | sink | expect | verdict | raw counts | ran | answered | clipboard changed | says | proxy | retried | relay words | foreign words | processes | after a terminated row | terminated | watch"
 
     static func line(_ row: PageSpikeRow, control: PageSpikeRow?, resolver: PageSpikeResolver) -> String {
         let outcome = row.outcome
         let says = outcome.says.filter { $0 != "ran" && !$0.contains("word:") }.joined(separator: ",") + " (length \(outcome.saysLength))"
-        let fields = [row.place, row.configuration.rawValue, row.attempt.id, row.attempt.rule, row.attempt.sink, row.attempt.expect, verdict(row, control: control, resolver: resolver), String(outcome.ran), String(outcome.answered),
+        let fields = [row.place, row.configuration.rawValue, row.attempt.id, row.attempt.rule, row.attempt.sink, row.attempt.expect, verdict(row, control: control, resolver: resolver), rawCounts(row, resolver: resolver), String(outcome.ran), String(outcome.answered),
                       String(outcome.isClipboardChanged), says, outcome.counts.proxy.joined(separator: ","), outcome.isRetried ? "RETRIED" : "no", outcome.words.joined(separator: ","), outcome.foreignWords.joined(separator: ","),
                       outcome.processes, String(row.isAfterTermination), String(outcome.isTerminated), outcome.watch]
         return fields.joined(separator: " | ")

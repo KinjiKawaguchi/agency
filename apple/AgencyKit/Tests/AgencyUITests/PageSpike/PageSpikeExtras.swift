@@ -36,6 +36,8 @@ enum PageSpikeExtras {
         "A-bridge-world: needs the app's own adapter and handler, which are the scripts-on child's; a-bridge-from-page reads what the page can send to the relay's window",
         "A-video-fullscreen, A-paste-callout, A-autofill: need a tap or a keyboard on a device or a UI test",
         "ui-clipboard-on-press: no press is made here; the clipboard rows say whether the system's clipboard changed during the row",
+        "page replaced after a hang: the page host's job, in the scripts-on child; the spike has no page to put in its place",
+        "A-store-identity: one new nonPersistent() store per page, never .default(); the spike shares one store per configuration on purpose, so no row can show it",
         "A-linger on the simulator: no process list; on macOS the processes are listed per row",
         "macOS rules-alone and proxy-alone: no row rests on either (the rule list and the proxy are not walls of the shipped shape); iOS has them",
     ]

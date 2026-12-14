@@ -49,10 +49,10 @@ final class PageSpikeCollector {
         isAfterTermination = outcome.isTerminated || !outcome.answered
     }
 
-    /// A-scheme-paths: in the configurations that draw the relay, the relay's document asks its scheme for paths it must not be given, and the row says what each was answered.
+    /// A-scheme-paths: in the relay configuration without rules, the views load paths of the scheme that must not be given, and the row says what each was answered.
     func addSchemePaths(_ configuration: PageSpikeConfiguration, store: WKWebsiteDataStore) async {
-        guard configuration.isRelay, let udp = try? await loopback.makeRowUdp() else { return }
-        let text = await PageSpikeView.schemePaths(kind: configuration, store: store, rules: rules)
+        guard configuration == .relay, let udp = try? await loopback.makeRowUdp() else { return }
+        let text = await PageSpikeView.schemePaths(store: store)
         var outcome = PageSpikeOutcome()
         outcome.says = ["ran", text]
         outcome.saysLength = text.count

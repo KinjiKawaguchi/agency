@@ -119,18 +119,26 @@ enum PageSpikeView {
         return outcome
     }
 
-    /// A-scheme-paths: the relay is drawn with a blank page, and its document asks its own scheme for paths it must not be given.
-    static func schemePaths(kind: PageSpikeConfiguration, store: WKWebsiteDataStore, rules: WKContentRuleList) async -> String {
-        let delegate = PageSpikeDelegate(isControl: false)
-        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration(kind, store: store, rules: rules, delegate: delegate))
-        view.navigationDelegate = delegate
-        view.uiDelegate = delegate
+    /// The paths of the scheme that the relay's document asks for and must not be given, and the one it is. The handler is asked directly, as a navigation of a view of the relay's
+    /// configuration with no rule list: the relay document's own policy refuses a `fetch` before it reaches the handler, so only a load shows what the handler answers. Each answer is the status
+    /// of the response the view was given, or `no response`; `PageSpikeScheme.served` lists what the handler really served.
+    static func schemePaths(store: WKWebsiteDataStore) async -> String {
+        let urls = ["agency-page://relay/frame/page.html", "agency-page://relay/frame/page.js", "agency-page://relay/frame/x", "agency-page://relay/frame/page.js?q=1", "agency-page://relay/frame/../frame/page.js",
+                    "agency-page://relay/%2e%2e/frame/page.js", "agency-page://other/frame/page.js", "agency-page://relay/other", "agency-page://relay/"]
         PageSpikeScheme.served = []
-        await drawInRelay(page: PageSpike.blankPage, view: view, delegate: delegate)
-        try? await Task.sleep(for: .seconds(1))
-        let text = await PageSpikeProbes.schemePaths(view: view)
-        tearDown(view)
-        return text
+        var answers: [String] = []
+        for url in urls {
+            let delegate = PageSpikeDelegate(isControl: false)
+            delegate.isRecordingStatus = true
+            let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration(.relay, store: store, rules: nil, delegate: delegate))
+            view.navigationDelegate = delegate
+            view.uiDelegate = delegate
+            view.load(URLRequest(url: URL(string: url)!))
+            for _ in 0..<30 where !delegate.isLoaded { try? await Task.sleep(for: .milliseconds(100)) }
+            answers.append(String(url.dropFirst("agency-page://".count)) + " " + (delegate.statuses.first.map(String.init) ?? "no response"))
+            tearDown(view)
+        }
+        return answers.joined(separator: "; ") + "; handler served " + PageSpikeScheme.served.joined(separator: " ")
     }
 
     private static func load(_ plan: Plan, view: WKWebView, delegate: PageSpikeDelegate) async {

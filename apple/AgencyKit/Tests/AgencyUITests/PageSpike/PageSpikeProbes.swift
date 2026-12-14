@@ -68,18 +68,5 @@ enum PageSpikeProbes {
         }
         return "pings " + marks.joined(separator: ",") + "; ended after " + (detected.map { "\($0)s" } ?? "never") + "; app alive"
     }
-
-    /// A-scheme-paths: the relay's document asks for paths of its own scheme that it must not be given. Each answer is a status, or `error` where the load never got a status; the paths the
-    /// scheme handler really answered are listed after them.
-    @MainActor
-    static func schemePaths(view: WKWebView) async -> String {
-        let script = """
-        const urls = ['agency-page://relay/frame/page.js', 'agency-page://relay/frame/x', 'agency-page://relay/frame/page.js?q=1', 'agency-page://relay/frame/../frame/page.js', \
-        'agency-page://relay/%2e%2e/frame/page.js', 'agency-page://other/frame/page.js', 'agency-page://relay/other']; \
-        const out = []; for (const url of urls) { try { out.push((await fetch(url)).status) } catch (e) { out.push('error') } } return out.join(',')
-        """
-        let answer = try? await view.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page) as? String
-        return (answer ?? "no answer") + "; handler served " + PageSpikeScheme.served.joined(separator: " ")
-    }
 }
 #endif
