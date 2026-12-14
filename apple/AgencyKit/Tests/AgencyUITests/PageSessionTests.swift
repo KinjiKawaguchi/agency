@@ -29,6 +29,7 @@ struct PageSessionTests {
         #expect(!view.configuration.preferences.isElementFullscreenEnabled)
         #expect(view.configuration.urlSchemeHandler(forURLScheme: PageRelayFiles.scheme) is PageRelayScheme)
         #expect(!view.allowsLinkPreview)
+        #expect(view.navigationDelegate is PageDelegate && view.uiDelegate is PageDelegate)
         #if os(iOS)
         #expect(view.configuration.dataDetectorTypes.isEmpty && view.configuration.allowsInlineMediaPlayback && !view.configuration.allowsAirPlayForMediaPlayback)
         #expect(!view.configuration.allowsPictureInPictureMediaPlayback && view.configuration.mediaTypesRequiringUserActionForPlayback == .all)

@@ -12,15 +12,20 @@ import WebKit
 final class PageSession {
     private(set) var view: WKWebView?
     private let adapter: PageAdapter
+    private let delegate: PageDelegate
 
     /// `scheme` is the relay's handler; the default is the app's, which answers the two files, and a test gives another to see what reaches it. `onWord` is told each of the relay's four words
-    /// (`PageRelayWord`) as it comes from the relay's own window, and nothing else. The page's data store is a local of this function: the view's configuration holds it, so it lives as long as the view
-    /// and not a moment longer.
-    init?(rules: WKContentRuleList?, files: PageRelayFiles?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in }) {
+    /// (`PageRelayWord`) as it comes from the relay's own window, and nothing else; `onEvent` what the web view did that the page asked for and was refused, and a load that failed. The page's data
+    /// store is a local of this function: the view's configuration holds it, so it lives as long as the view and not a moment longer.
+    init?(
+        rules: WKContentRuleList?, files: PageRelayFiles?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in }, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }
+    ) {
         guard let rules, let files else { return nil }
         let adapter = PageAdapter(onWord: onWord)
         self.adapter = adapter
-        view = Self.makeView(store: WKWebsiteDataStore.nonPersistent(), rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter)
+        let delegate = PageDelegate(onEvent: onEvent)
+        self.delegate = delegate
+        view = Self.makeView(store: WKWebsiteDataStore.nonPersistent(), rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter, delegate: delegate)
     }
 
     /// The settings of the page's web view (the plan's table, section 9.2). The relay's own scripts need `allowsContentJavaScript`; what the page's scripts may do is the relay's frame and the
@@ -44,8 +49,10 @@ final class PageSession {
         return configuration
     }
 
-    private static func makeView(store: WKWebsiteDataStore, rules: WKContentRuleList, scheme: any WKURLSchemeHandler, adapter: PageAdapter) -> WKWebView {
+    private static func makeView(store: WKWebsiteDataStore, rules: WKContentRuleList, scheme: any WKURLSchemeHandler, adapter: PageAdapter, delegate: PageDelegate) -> WKWebView {
         let view = WKWebView(frame: .zero, configuration: configuration(store: store, rules: rules, scheme: scheme, adapter: adapter))
+        view.navigationDelegate = delegate
+        view.uiDelegate = delegate
         view.allowsLinkPreview = false
         #if os(iOS)
         view.allowsBackForwardNavigationGestures = false
