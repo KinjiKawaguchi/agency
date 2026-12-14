@@ -1052,6 +1052,7 @@ An agent of a team on this node can ask you things, read your answers, and answe
 
 - **The tools.**
   - `ask_owner`: a question or a proposal to you, or to the person that `to` names, with an explanation of what you need to decide it (the tool's description says how an agent writes one).
+  - `page_guide`: the short guide it reads before it makes a request's main body a page of its own ([request-page-guide.md](request-page-guide.md)).
   - `my_requests`: its requests, with your answers in their threads, and your messages to it.
   - `reply`: a reply in the thread of its own request.
   - `close_request`: closes its own request once it has acted on your answer, with a note of what it did.
