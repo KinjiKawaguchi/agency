@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -90,6 +91,63 @@ class TheWorkflow(unittest.TestCase):
 
     def test_the_spikes_tests_are_not_what_it_runs(self) -> None:
         self.assertIn("--skip '[./]PageSpike'", (WORKFLOWS / 'apple-page-tests.yml').read_text())
+
+
+class TheSimulatorJob(unittest.TestCase):
+    def setUp(self) -> None:
+        self.document = load('apple-page-tests.yml')
+        self.job = self.document['jobs']['page-tests-ios']
+        self.steps = self.job['steps']
+        self.run_step = next(step for step in self.steps if 'xcodebuild test-without-building' in step.get('run', ''))
+
+    def test_it_is_a_job_of_the_same_workflow_so_that_the_pull_request_and_the_verdict_see_it(self) -> None:
+        self.assertEqual(set(self.document['jobs']), {'page-tests', 'page-tests-ios'})
+
+    def test_it_runs_on_a_named_hosted_mac_image_with_a_time_limit_and_selects_xcode_26_first(self) -> None:
+        self.assertEqual(self.job['runs-on'], 'macos-26')
+        self.assertLessEqual(self.job['timeout-minutes'], 40)
+        uses = [step.get('uses', '') for step in self.steps]
+        index = next(i for i, name in enumerate(uses) if name == './.github/actions/select-xcode')
+        self.assertEqual(self.steps[index]['with'], {'series': '26'})
+        self.assertLess(index, self.steps.index(self.run_step))
+
+    def test_the_simulator_is_chosen_by_its_id_before_the_tests_and_the_tests_run_in_it(self) -> None:
+        chosen = next(step for step in self.steps if step.get('id') == 'simulator')
+        self.assertLess(self.steps.index(chosen), self.steps.index(self.run_step))
+        self.assertIn('steps.simulator.outputs.udid', self.run_step['env']['UDID'])
+        self.assertIn('-destination "id=$UDID"', self.run_step['run'])
+        self.assertIn('build-for-testing', self.run_step['run'], 'the package is built once, and the tests run from that build')
+
+    def test_the_tests_are_the_page_types_of_the_ui_tests_and_the_log_is_kept_for_the_check(self) -> None:
+        self.assertEqual(self.run_step['working-directory'], 'apple/AgencyKit')
+        self.assertIn('-scheme AgencyKit-Package', self.run_step['run'])
+        self.assertIn('CODE_SIGNING_ALLOWED=NO', self.run_step['run'])
+        self.assertIn('log="$RUNNER_TEMP/page-tests-ios.log"', self.run_step['run'])
+        self.assertIn('| tee -a "$log"', self.run_step['run'])
+        self.assertNotIn('PageSpike', self.run_step['run'])
+
+    def test_the_tests_run_one_type_at_a_time_and_a_failing_one_fails_the_step_after_the_others_ran(self) -> None:
+        run = self.run_step['run']
+        self.assertEqual(len(re.findall(r'xcodebuild test-without-building', run)), 1, 'one command, run in a loop: no two types at once')
+        self.assertRegex(run, r'for suite in [\w ]+; do\n')
+        self.assertIn('-only-testing:"AgencyUITests/$suite"', run)
+        self.assertIn('|| status=1', run)
+        self.assertTrue(run.rstrip().endswith('exit "$status"'))
+
+    def test_a_failing_test_fails_its_step_even_though_the_log_is_piped_through_tee(self) -> None:
+        self.assertEqual(self.run_step.get('shell'), 'bash', 'GitHub runs `bash` with pipefail, and the default shell without it')
+        mac = next(step for step in load('apple-page-tests.yml')['jobs']['page-tests']['steps'] if 'swift test' in step.get('run', ''))
+        self.assertEqual(mac.get('shell'), 'bash')
+
+    def test_the_check_of_the_suites_reads_its_own_log_and_list_and_comes_last(self) -> None:
+        step = self.steps[-1]
+        self.assertEqual(step['run'], 'python3 scripts/ci/page_tests.py "$RUNNER_TEMP/page-tests-ios.log" scripts/ci/page-test-suites-ios.txt')
+        self.assertNotIn('if', step)
+        self.assertTrue((ROOT / 'scripts' / 'ci' / 'page-test-suites-ios.txt').is_file())
+
+    def test_nothing_it_prints_is_kept_or_sent(self) -> None:
+        for step in self.steps:
+            self.assertNotRegex(step.get('run', ''), r'\bgh\b|\bcurl\b')
 
 
 class PrYml(unittest.TestCase):
