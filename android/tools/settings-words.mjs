@@ -139,6 +139,12 @@ for (const language of ['en', 'ja']) {
     // The list of the browsers and apps and their removal (agency#3635 row 10, the owner's answers to t945, lhja and xweg): the web's words, with 「この端末」 (xweg) where the web says this browser.
     // Counts are said exactly or as a floor ("以上"), which the web's sentence chooses by a flag: each is made both ways.
     'devices.addedOn': devicesPage.addedOn('{when}'),
+    // The orgs that do not hold this app's key while others do (agency#2478): the web's words, with 「この端末」 for this browser. The button is the web's "add this device".
+    'devices.lacking.title': devicesPage.lacking.title,
+    'devices.lacking.lead': thisDevice(devicesPage.lacking.lead('{orgs}')),
+    'devices.lacking.waiting': thisDevice(devicesPage.lacking.waiting('{orgs}')),
+    'devices.lacking.ask': thisDevice(devicesPage.ask),
+    'devices.lacking.code': thisDevice(devicesPage.codeLabel),
     'devices.remove.button': remove.button,
     'devices.remove.buttonFor': remove.buttonFor('{label}'),
     'devices.remove.title': remove.title('{label}'),

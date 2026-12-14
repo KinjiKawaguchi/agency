@@ -22,7 +22,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** What the screen gives the controller each time it asks something: the words and the org names as they are drawn, and the way to read the list again. */
-internal class RemovalEnvironment(val words: SettingsWords, val orgNames: Map<String, String>, val reread: () -> Unit, val onOpenInbox: () -> Unit)
+internal class RemovalEnvironment(
+    val words: SettingsWords, val orgNames: Map<String, String>, val reread: () -> Unit, val onOpenInbox: () -> Unit, val onAddTo: (String) -> Unit = {},
+)
 
 /**
  * The removal of a device, from the press on 「外す」 to the list read again. It prepares the confirmation (the device's pairing code and the decisions the node holds, which it counts for the
@@ -50,11 +52,20 @@ internal class DeviceRemovalController(
     var own by mutableStateOf<String?>(null)
         private set
 
-    init { jobs.launch(io) { own = runCatching { ownPublicKey() }.getOrNull() } }
+    /** This app's pairing code, read with the key. */
+    var ownCode by mutableStateOf<String?>(null)
+        private set
+
+    init {
+        jobs.launch(io) {
+            own = runCatching { ownPublicKey() }.getOrNull()
+            ownCode = own?.let { key -> runCatching { pairingCodeOf(key) }.getOrNull() }
+        }
+    }
 
     /** The list's view of a removal: what to draw and the callbacks that drive it. */
     fun ui(list: DeviceList, environment: RemovalEnvironment): DeviceRemovalUi =
-        DeviceRemovalUi(own, environment.orgNames, state, { row -> ask(row, list, environment) }, { confirm(environment) }, ::cancel, environment.onOpenInbox)
+        DeviceRemovalUi(own, environment.orgNames, state, { row -> ask(row, list, environment) }, { confirm(environment) }, ::cancel, environment.onOpenInbox, ownCode, environment.onAddTo)
 
     private fun ask(row: DeviceRow, list: DeviceList, environment: RemovalEnvironment) {
         val key = own ?: return

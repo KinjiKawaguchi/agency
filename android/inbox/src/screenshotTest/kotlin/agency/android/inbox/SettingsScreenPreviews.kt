@@ -158,6 +158,27 @@ fun SettingsDevicesRemovalOpen() = Frame {
     SettingsDetail(devicesRow { agency.android.settings.devices.DevicesRemovalPane(list, words, removal, Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
 }
 
+/** This app's key in Acme and not in Studio, before it is asked for: the orgs that lack it are named, with the button that opens the inbox's pairing card on the first of them. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsDevicesLackingOrg() = Frame {
+    SettingsDetail(devicesRow { agency.android.settings.devices.DevicesRemovalPane(lackingList(isAsked = false), words, lackingRemoval(), Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+/** The same once the request is made: the waiting line and this app's pairing code, and no button. */
+@PreviewTest @SettingsScreenPreviews @Composable
+fun SettingsDevicesLackingWaiting() = Frame {
+    SettingsDetail(devicesRow { agency.android.settings.devices.DevicesRemovalPane(lackingList(isAsked = true), words, lackingRemoval(), Modifier.weight(1f)) }, words, {}, Modifier.widthIn(max = 460.dp))
+}
+
+private fun lackingList(isAsked: Boolean) = agency.android.client.pairing.DeviceList(listOf(
+    agency.android.client.pairing.OrgDevices("acme", listOf(agency.android.client.pairing.Device("acme-own", "KEY-own", "Agency (Pixel)", "2026-12-02T09:30:00Z"),
+        agency.android.client.pairing.Device("acme-mac", "KEY-mac", "Chrome (MacBook)", "2026-12-05T09:30:00Z"))),
+    agency.android.client.pairing.OrgDevices("studio", listOf(agency.android.client.pairing.Device("studio-mac", "KEY-mac", "Chrome (MacBook)", null))),
+), if (isAsked) listOf(agency.android.client.pairing.DeviceRequest("KEY-own", "acme-own", "7F3A-91C2", "Agency (Pixel)")) else emptyList())
+
+private fun lackingRemoval() = agency.android.settings.devices.DeviceRemovalUi("KEY-own", mapOf("acme" to "Acme", "studio" to "Studio"),
+    agency.android.settings.devices.RemovalUiState(), {}, {}, {}, {}, "7F3A-91C2")
+
 private fun speedRow(detail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
     SettingsRow("speed", words.text("rows.speed"), words.text("about.speed"), Reading.Complete("5 ミリ秒 以下"), detail)
 
