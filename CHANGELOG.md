@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.1](https://github.com/KinjiKawaguchi/agency/compare/v0.19.0...v0.19.1) (2026-12-14)
+
+
+### Bug fixes
+
+* **web:** say a device removal handed to the root node is on its way ([#4438](https://github.com/KinjiKawaguchi/agency/issues/4438)) ([b36d3e8](https://github.com/KinjiKawaguchi/agency/commit/b36d3e8550dc413b5342c0c962842347ee0b7d1f))
+* **web:** say a device removal with a lost answer is not known ([#4457](https://github.com/KinjiKawaguchi/agency/issues/4457)) ([9e5453e](https://github.com/KinjiKawaguchi/agency/commit/9e5453e9c01446bad57474b73d40455d22774913))
+
 ## [0.19.0](https://github.com/KinjiKawaguchi/agency/compare/v0.18.0...v0.19.0) (2026-12-13)
 
 
