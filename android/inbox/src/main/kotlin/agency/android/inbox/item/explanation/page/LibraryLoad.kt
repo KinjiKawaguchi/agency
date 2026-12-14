@@ -5,6 +5,8 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
 
 // The libraries of a page, from the owner's home node: the page's frame asks no one, and neither does this device ask a public host. A library the node cannot give, that is too large, that does not match
 // the integrity the page wrote, or that could not be put in a page whole is "not available": the page is drawn without it.
@@ -52,10 +54,60 @@ private fun oneOf(ref: LibraryRef, source: LibrarySource): PageLibrary? {
 }
 
 /** The libraries that could be had, in the order the page named them, up to the page's total: one that would pass it is "not available" too, and so is each after it. */
-internal fun loadLibraries(refs: List<LibraryRef>, source: LibrarySource): List<PageLibrary> {
-    var total = 0L
-    return refs.mapNotNull { ref -> oneOf(ref, source) }.filter { library ->
+internal fun loadLibraries(refs: List<LibraryRef>, source: LibrarySource): List<PageLibrary> = LibraryTally().also { tally ->
+    refs.forEach { ref -> oneOf(ref, source)?.let(tally::add) }
+}.closeWithLibraries()
+
+/** The time all of a page's libraries together may take; the node answers them one after another and a node that answers slowly must not hold the page. */
+internal const val LIBRARIES_WAIT_MS = 8_000L
+
+/**
+ * The libraries had so far, in the order they were named, kept by one reader and read by one waiter. [closeWithLibraries] gives what was in the tally when the time was up, as a list of its own,
+ * and tells the reader to stop: a library that arrives later is added to nothing the page is drawn from.
+ */
+private class LibraryTally {
+    private val had = ArrayList<PageLibrary>()
+    private var total = 0L
+    private var isClosed = false
+
+    /** Takes the library in, unless it would pass the page's total; each library after one that passed the total passes it too. */
+    @Synchronized
+    fun add(library: PageLibrary) {
         total += library.text.toByteArray(Charsets.UTF_8).size
-        total <= MOST_LIBRARIES_BYTES
+        if (total <= MOST_LIBRARIES_BYTES) had += library
     }
+
+    @Synchronized
+    fun closeWithLibraries(): List<PageLibrary> {
+        isClosed = true
+        return had.toList()
+    }
+
+    @get:Synchronized
+    val isOpen: Boolean get() = !isClosed
+}
+
+/**
+ * [loadLibraries] with one deadline for all of them: the reading runs on [executor] and is waited for up to [waitMs]; the libraries not had by then are "not available" and the reading is
+ * interrupted. A library that arrives after the deadline is never used, even when its bytes are fine and the reader does not stop at once.
+ */
+internal fun loadLibrariesWithin(refs: List<LibraryRef>, source: LibrarySource, executor: ExecutorService, waitMs: Long = LIBRARIES_WAIT_MS): List<PageLibrary> {
+    if (refs.isEmpty()) return emptyList()
+    val tally = LibraryTally()
+    val reading = executor.submit {
+        for (ref in refs) {
+            if (!tally.isOpen) return@submit
+            oneOf(ref, source)?.let(tally::add)
+        }
+    }
+    try {
+        reading.get(waitMs, TimeUnit.MILLISECONDS)
+    } catch (_: java.util.concurrent.TimeoutException) {
+        // The time is up: what is in the tally now is what the page gets.
+    } catch (_: java.util.concurrent.ExecutionException) {
+        // A reading that failed leaves the tally as it was.
+    } finally {
+        reading.cancel(true)
+    }
+    return tally.closeWithLibraries()
 }

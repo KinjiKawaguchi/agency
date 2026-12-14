@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 internal fun ExplanationView(explanation: Explanation, author: String, words: InboxWords, wide: Boolean) {
     Column(Modifier.fillMaxWidth().testTag("rich-explanation"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (explanation.summary.isNotBlank()) ExplanationText(explanation.summary, style = MaterialTheme.typography.bodyLarge)
+        explanation.page?.let { PageFrame(it, author, words, wide, LocalPageLibraries.current) }
         BackgroundView(explanation.background, words)
         explanation.partRows(wide).forEachIndexed { index, parts ->
             Row(Modifier.fillMaxWidth().testTag("explanation-row:$index"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
