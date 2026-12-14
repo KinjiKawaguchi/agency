@@ -9,14 +9,16 @@ import WebKit
 final class PageProxyHole: @unchecked Sendable {
     private let listener: NWListener
     private let counter: Counter
+    private let watcher: Watcher
     let port: NWEndpoint.Port
 
     /// How many connections have come to the port.
     var connections: Int { counter.value }
 
-    private init(listener: NWListener, counter: Counter, port: NWEndpoint.Port) {
+    private init(listener: NWListener, counter: Counter, watcher: Watcher, port: NWEndpoint.Port) {
         self.listener = listener
         self.counter = counter
+        self.watcher = watcher
         self.port = port
     }
 
@@ -31,12 +33,13 @@ final class PageProxyHole: @unchecked Sendable {
             connection.cancel()
         }
         let once = Once()
+        let watcher = Watcher()
         let port: NWEndpoint.Port? = await withCheckedContinuation { next in
             listener.stateUpdateHandler = { [listener] state in
                 switch state {
                 case .ready where once.take(): next.resume(returning: listener.port)
                 case .failed where once.take(), .cancelled where once.take(): next.resume(returning: nil)
-                default: break
+                default: watcher.tell(state)
                 }
             }
             listener.start(queue: .global())
@@ -45,12 +48,19 @@ final class PageProxyHole: @unchecked Sendable {
             listener.cancel()
             return nil
         }
-        return PageProxyHole(listener: listener, counter: counter, port: port)
+        return PageProxyHole(listener: listener, counter: counter, watcher: watcher, port: port)
     }
 
     deinit { listener.cancel() }
 
+    /// Tells `onLost` once the listener has failed after it was ready: the port is then no longer held by the app, and the page that has it as its proxy must end.
+    func watch(_ onLost: @escaping @Sendable () -> Void) { watcher.set(onLost) }
+
+    /// What the listener's state means for a page: only a failure is a loss (the app's own close is a cancel).
+    func handle(_ state: NWListener.State) { watcher.tell(state) }
+
     /// Gives the store this proxy, with no failover.
+    @MainActor
     func apply(to store: WKWebsiteDataStore) {
         var proxy = ProxyConfiguration(socksv5Proxy: NWEndpoint.hostPort(host: NWEndpoint.Host("127.0.0.1"), port: port))
         proxy.allowFailover = false
@@ -66,6 +76,19 @@ final class PageProxyHole: @unchecked Sendable {
 
         func add() { lock.withLock { count += 1 } }
         var value: Int { lock.withLock { count } }
+    }
+
+    private final class Watcher: @unchecked Sendable {
+        private let lock = NSLock()
+        private var onLost: (@Sendable () -> Void)?
+
+        func set(_ handler: @escaping @Sendable () -> Void) { lock.withLock { onLost = handler } }
+
+        func tell(_ state: NWListener.State) {
+            guard case .failed = state else { return }
+            let handler = lock.withLock { onLost }
+            handler?()
+        }
     }
 
     private final class Once: @unchecked Sendable {
