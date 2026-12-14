@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useHasAskedToBeAdded, type SigningState } from '../../device/useDecide'
 import { useI18n } from '../../i18n'
 import { charactersOver, MAX_MESSAGE_CHARACTERS } from '../../device/messageText'
@@ -8,8 +9,6 @@ import { DraftStorageNote } from '../draftStorage'
 import type { DeskItem } from '../items'
 import { listKindOf } from './kinds'
 import { sentTextOf } from './places/placedComment'
-import { PlacePicker } from './places/PlacePicker'
-import type { PageLinks } from './places/usePageLinks'
 import { MISSING_ORGS_ID } from '../../device/missingOrgs'
 import { useOrgLabel } from '../../device/orgLabel'
 
@@ -25,8 +24,10 @@ interface DecideBoxProps {
   isHeld?: boolean
   /** Tells this box from another of the same request (the one in the sheet), whose controls must not share ids with it. */
   idPrefix?: string
-  /** The request's page, when the box is in the header beside it: the words may be about one of its places, and what it recommends is told apart from the options. */
-  links?: PageLinks | undefined
+  /** The option the request's page recommends, when the box is in the header beside the page, with what is said of it: it is told apart from the options and picks nothing. */
+  recommended?: { key: string; note: string; mark: string } | undefined
+  /** What comes before the words, when the box is beside the request's page: which place of it the words are about. */
+  beforeNote?: ReactNode
 }
 
 /** What the buttons of the box offer for a request, from its kind and what the viewer has picked and written. */
@@ -67,7 +68,7 @@ function CannotSign({ signing, org }: { signing: 'not-added' | 'unsupported'; or
 
 /** The box to decide: the options, the words to send with them or alone, and the buttons. It comes before the posts, and is the same wherever it is drawn. */
 // stand-in-ok(routing): no prefix is a box that is not the sheet's, which names its controls as they are
-export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '', isHeld = false, links }: DecideBoxProps) {
+export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '', isHeld = false, recommended: pageRecommends, beforeNote }: DecideBoxProps) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.box
   const { options } = item.request
@@ -80,11 +81,9 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
   const over = charactersOver(sentTextOf(draft))
   const isQuestion = actions.primary === 'reply'
   const author = item.drafter?.label ?? printable(item.request.from)
-  // What the page recommends is only a key it said: it is told when it is one of the request's options, as the page's, and it picks nothing.
-  const recommended = options.find((option) => option.key === links?.recommended)
   return (
     <div className="inbox-box">
-      {recommended === undefined ? null : <p className="inbox-page-recommends">{t.desk.inbox.places.recommends(author, recommended.text)}</p>}
+      {pageRecommends === undefined ? null : <p className="inbox-page-recommends">{pageRecommends.note}</p>}
       {options.length === 0 ? null : (
         <div className="inbox-options" role="group" aria-label={text.options}>
           {options.map((option, index) => (
@@ -98,7 +97,7 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
                 <span className="inbox-option-name">
                   {option.text}
                   {option.isRecommended ? <span className="inbox-rec">{text.recommended}</span> : null}
-                  {option === recommended ? <span className="inbox-rec is-page">{t.desk.inbox.places.recommendsMark}</span> : null}
+                  {option.key === pageRecommends?.key ? <span className="inbox-rec is-page">{pageRecommends.mark}</span> : null}
                 </span>
                 {option.detail === undefined ? null : <span className="inbox-option-detail">{option.detail}</span>}
               </span>
@@ -106,7 +105,7 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
           ))}
         </div>
       )}
-      {links === undefined ? null : <PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`${noteId}-place`} />}
+      {beforeNote}
       <label className="inbox-note-label" htmlFor={noteId}>
         {options.length === 0 ? t.desk.paper.noteLabelOpen : isQuestion ? text.replyLabel : text.commentLabel(author)}
       </label>

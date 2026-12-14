@@ -1,4 +1,4 @@
-import { PLACE_ID, type Place } from './inbox/places/places'
+import { PLACE_ID, type Place } from './inbox/places/placeId'
 
 /** What the viewer has typed or picked for one item, kept until it is sent: the words, the option, and the place of the request's page the words are about, when they are about one. */
 export interface Draft {

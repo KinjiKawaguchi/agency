@@ -102,6 +102,8 @@ export const inbox = {
     close: 'Close',
   },
   thread: {
+    /** The place of a request's page a post is about, above its words. */
+    aboutPlace: (heading: string) => `About “${heading}”`,
     label: 'The explanation and the replies, newest first',
     you: 'You',
     writing: 'Writing a reply…',
@@ -110,27 +112,6 @@ export const inbox = {
     foldOlder: 'Fold the older posts',
     chose: (choice: string) => `chose “${choice}”`,
     readDocument: (characters: string) => `Read the document (about ${characters} characters)`,
-  },
-  /**
-   * A request with a page: the page takes the main area, and its header holds the thread, the comments on the page's places and the box to decide (docs/glossary.md, "Place", "Page's recommendation").
-   * What the page recommends is told as the page's, apart from the app's own controls, and decides nothing.
-   */
-  places: {
-    tools: 'The thread, the comments on the page and the decision',
-    thread: (count: number) => (count === 0 ? 'Thread' : `Thread (${count})`),
-    comments: (count: number) => (count === 0 ? 'Comments on the page' : `Comments on the page (${count})`),
-    close: 'Close',
-    placeLabel: 'About a place of the page',
-    wholeRequest: 'The whole request',
-    pick: 'Pick a place in the page',
-    stopPicking: 'Stop picking',
-    picking: 'Press a place in the page. Escape in the page stops.',
-    about: (heading: string) => `About “${heading}”`,
-    show: 'Show it in the page',
-    none: 'No comment is about a place of the page yet. Choose a place when you write one.',
-    notInPage: 'Not a place of the page as it is now',
-    recommends: (author: string, option: string) => `${author}’s page recommends “${option}”. It decides nothing: only Decide here does, signed in this browser.`,
-    recommendsMark: 'The page recommends',
   },
   sidebar: {
     hide: 'Hide the list',

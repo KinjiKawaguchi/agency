@@ -1,3 +1,4 @@
+import '../../../i18n/areas/pagePlaces'
 import { useI18n } from '../../../i18n'
 import { printable } from '../../../shared/printable'
 import type { Place } from './places'
@@ -13,7 +14,7 @@ interface PlacePickerProps {
 /** Which place of the page the words are about: chosen from the page's places here (always), or pressed in the page while it runs its scripts. */
 export function PlacePicker({ links, place, onChange, id }: PlacePickerProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox.places
+  const text = t.pagePlaces
   // stand-in-ok(device): the places this device's relay listed of the page; none listed yet adds none to the list
   const places = links.places ?? []
   // A place kept in the draft that the page no longer has stays chosen until it is changed: what is sent is what is shown.

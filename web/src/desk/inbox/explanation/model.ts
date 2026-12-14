@@ -180,9 +180,6 @@ function backgroundOf(background: unknown): BackgroundModel {
   return { about: textOf(given['about']), whyNow: textOf(given['whyNow']), ifNobodyDecides: textOf(given['ifNobodyDecides']), terms }
 }
 
-/** Whether an explanation has a page that can be drawn or told in words: then the page takes the open request's main area. */
-export const hasPageIn = (explanation: Explanation | undefined): boolean => isRecord(explanation) && pageOf((explanation as Dict)['page']) !== undefined
-
 /** What is drawn of an explanation, in the order it is given; a request whose explanation has nothing to draw has none. */
 export function modelOf(explanation: Explanation | undefined): ExplanationModel | undefined {
   if (!isRecord(explanation)) return undefined

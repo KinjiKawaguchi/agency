@@ -5,7 +5,7 @@ import { printable } from '../../shared/printable'
 import type { DeskItem } from '../items'
 import { FirstPostBody } from './explanation/FirstPostBody'
 import { placedOf } from './places/placedComment'
-import type { Place } from './places/places'
+import type { Place } from './places/placeId'
 
 /** The Markdown renderer is large and only needed once a document body is opened. */
 const Markdown = lazy(() => import('../../markdown/Markdown').then((module) => ({ default: module.Markdown })))
@@ -17,7 +17,7 @@ function PostText({ text, places }: { text: string; places: readonly Place[] | u
   const heading = place === undefined ? undefined : (places?.find((one) => one.id === place.id)?.heading ?? place.heading)
   return (
     <>
-      {heading === undefined ? null : <span className="inbox-post-place">{t.desk.inbox.places.about(printable(heading))}</span>}
+      {heading === undefined ? null : <span className="inbox-post-place">{t.desk.inbox.thread.aboutPlace(printable(heading))}</span>}
       {body === '' ? null : <span className="inbox-post-text">{body}</span>}
     </>
   )

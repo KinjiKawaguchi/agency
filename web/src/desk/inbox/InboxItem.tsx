@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { Me } from '../../api/clientApi'
 import type { SigningState } from '../../device/useDecide'
 import { useI18n } from '../../i18n'
@@ -10,11 +10,11 @@ import { DecideBar } from './DecideBar'
 import { DecideBox } from './DecideBox'
 import { DecideSheet } from './DecideSheet'
 import { deciderOf } from './entries'
-import { hasPageIn } from './explanation/model'
+import { hasPageIn } from './explanation/hasPage'
 import { useRichRequests } from './explanation/useRichRequests'
 import { Feed } from './Feed'
 import { ItemHead } from './ItemHead'
-import { PageItem } from './places/PageItem'
+import { InboxItemSkeleton } from './InboxSkeleton'
 import { useInView } from './useInView'
 import './item.css'
 
@@ -38,11 +38,19 @@ export interface InboxItemProps {
 /** From this width the list and the open request are side by side, and the open request scrolls by itself. */
 const WIDE = '(min-width: 720px)'
 
+/** The layout of a request with a page is loaded when one is opened: the script every page loads does not carry it. */
+const PageItem = lazy(() => import('./places/PageItem'))
+
 /** One open request. A request with a page that is drawn has the page in its main area and the rest in its header (`PageItem`); any other is read as posts. */
 export function InboxItem(props: InboxItemProps) {
   const { explanation } = props.item.request
   const isRich = useRichRequests(explanation !== undefined)
-  return isRich && hasPageIn(explanation) ? <PageItem {...props} /> : <PostsItem {...props} />
+  if (!isRich || !hasPageIn(explanation)) return <PostsItem {...props} />
+  return (
+    <Suspense fallback={<InboxItemSkeleton />}>
+      <PageItem {...props} />
+    </Suspense>
+  )
 }
 
 /** An open request read as posts: its title, the box to decide, and then the posts, the newest first and the first explanation last. */

@@ -1,5 +1,5 @@
 import { printable } from '../../../shared/printable'
-import { PLACE_ID, type Place } from './places'
+import { PLACE_ID, type Place } from './placeId'
 
 // A comment about a place of a request's page carries the place in its own words, so that the decision log, the team's runtime and every client read the same thing (docs/protocol.md, "Comments"):
 // its first line is `[place #<id>: <heading>]`, and the comment follows on the next line. It is part of the text the owner's device signs; nothing else of the place travels.

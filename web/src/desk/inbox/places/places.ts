@@ -1,17 +1,11 @@
 import { printable } from '../../../shared/printable'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '../page/relayWords'
+import { PLACE_ID, type Place } from './placeId'
 
 // The places of a request's page (docs/glossary.md, "Place"; docs/request-page-guide.md, "Named places") as the relay lists them, and what else the relay tells of the page once it is drawn. Everything
 // here comes from the author's page through the relay, so it is read as untrusted text: an id of the place form, a heading made printable, an option that is only a key to look up.
 
-/** A place of the page: the id of its element and the words of its heading. */
-export interface Place {
-  id: string
-  heading: string
-}
-
-/** The form of a place's id: the relay lists no other, and a comment's line names no other. */
-export const PLACE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/
+export { PLACE_ID, type Place } from './placeId'
 
 /** The most places one page has, and the longest heading and option key the relay says. The relay's copies are pinned to these by a test. */
 export const MOST_PLACES = 50

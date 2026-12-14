@@ -1,3 +1,4 @@
+import '../../../i18n/areas/pagePlaces'
 import { useI18n } from '../../../i18n'
 import { personOf } from '../../../people/viewer'
 import { printable } from '../../../shared/printable'
@@ -35,7 +36,7 @@ interface PlacesCommentsProps {
 /** The comments on the page's places, by place: the page's places in its order, then the ones the page no longer has, each by the heading its comment's line names. */
 export function PlacesComments({ item, viewerId, places, onShow }: PlacesCommentsProps) {
   const { t, fmt } = useI18n()
-  const text = t.desk.inbox.places
+  const text = t.pagePlaces
   const posts = placedPostsOf(item, viewerId, t.desk.inbox.thread.you)
   if (posts.length === 0) return <p className="muted">{text.none}</p>
   // stand-in-ok(device): the places this device's relay listed of the page; before it lists them, the comments' places alone are in the order

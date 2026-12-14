@@ -1,3 +1,4 @@
+import '../../../i18n/areas/pagePlaces'
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { useI18n } from '../../../i18n'
 import { printable } from '../../../shared/printable'
@@ -10,6 +11,7 @@ import { ItemHead } from '../ItemHead'
 import { listKindOf } from '../kinds'
 import { placedPostsOf, PlacesComments } from './PlacesComments'
 import type { Place } from './places'
+import { PlacePicker } from './PlacePicker'
 import { usePageLinks } from './usePageLinks'
 import './places.css'
 
@@ -22,10 +24,10 @@ type Panel = 'thread' | 'comments' | 'decide'
  * An open request with a page (the owner's layout of 12/11): the page takes the main area, and the request's header holds the thread, the comments on the page's places and the box to decide, each
  * opened by its button in the header, one at a time. What the page recommends is told in the box, as the page's; only the box's own Decide, signed on this device, decides.
  */
-export function PageItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, onBack }: InboxItemProps) {
+export default function PageItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, onBack }: InboxItemProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
-  const words = text.places
+  const words = t.pagePlaces
   const titleId = `item-title-${item.key}`
   const panelId = `item-panel-${item.key}`
   const [open, setOpen] = useState<Panel | null>(null)
@@ -49,6 +51,11 @@ export function PageItem({ me, item, draft, signing, conditions, onConditionsCha
   const placedCount = placedPostsOf(item, me.account.id, text.thread.you).length
   const decider = deciderOf(item)
   const isQuestion = listKindOf(item.request.kind) === 'question'
+  // What the page recommends, as the box tells it: only for a key of the request's options.
+  const recommendedOf = (key: string | undefined) => {
+    const option = item.request.options.find((one) => one.key === key)
+    return option === undefined ? undefined : { key: option.key, note: words.recommends(author, option.text), mark: words.recommendsMark }
+  }
   return (
     <article className="inbox-item is-page" aria-labelledby={titleId}>
       {onBack === undefined ? null : (
@@ -81,7 +88,18 @@ export function PageItem({ me, item, draft, signing, conditions, onConditionsCha
             </button>
             {open === 'thread' ? <Feed item={item} viewerId={me.account.id} places={links.places} isPageApart /> : null}
             {open === 'comments' ? <PlacesComments item={item} viewerId={me.account.id} places={links.places} onShow={links.canPickInPage ? links.show : undefined} /> : null}
-            {open === 'decide' && canDecide(item) ? <DecideBox item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} links={links} /> : null}
+            {open === 'decide' && canDecide(item) ? (
+              <DecideBox
+                item={item}
+                draft={draft}
+                signing={signing}
+                isHeld={isHeld}
+                onChange={onChange}
+                onSend={onSend}
+                recommended={recommendedOf(links.recommended)}
+                beforeNote={<PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`${panelId}-place`} />}
+              />
+            ) : null}
           </section>
         )}
       </header>
