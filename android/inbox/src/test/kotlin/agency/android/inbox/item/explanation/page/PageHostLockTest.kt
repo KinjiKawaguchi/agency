@@ -2,7 +2,10 @@ package agency.android.inbox.item.explanation.page
 
 import android.app.Activity
 import android.net.Uri
+import android.os.Message
 import android.view.View
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import androidx.webkit.WebViewAssetLoader
@@ -16,6 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** What the page host's web view allows, and which requests it serves: the relay's two files, and nothing else the app holds or the device reaches. */
@@ -93,6 +97,47 @@ class PageHostLockTest {
         assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, host.view.importantForAutofill)
         assertTrue(host.view.webChromeClient is PageChrome)
         assertTrue(host.view.webViewClient is PageNavigation)
+    }
+
+    private fun hostOf(onEnded: () -> Unit = {}) = PageHost(Robolectric.buildActivity(Activity::class.java).setup().get(), onWord = {}, onEnded = onEnded)
+
+    @Test fun aPageCanOpenNoWindow() {
+        val host = hostOf()
+        val chrome = host.view.webChromeClient!!
+        assertFalse(chrome.onCreateWindow(host.view, false, true, Message.obtain()))
+        assertFalse(chrome.onCreateWindow(host.view, true, false, Message.obtain()))
+    }
+
+    @Test fun everyPermissionRequestOfAPageIsDeniedAndNoneGranted() {
+        val host = hostOf()
+        var denied = 0
+        host.view.webChromeClient!!.onPermissionRequest(object : PermissionRequest() {
+            override fun getOrigin() = Uri.parse("https://example.test")
+            override fun getResources() = arrayOf(RESOURCE_VIDEO_CAPTURE, RESOURCE_AUDIO_CAPTURE)
+            override fun grant(resources: Array<out String>) = throw AssertionError("a permission was granted")
+            override fun deny() { denied += 1 }
+        })
+        assertEquals(1, denied)
+    }
+
+    @Test fun aDownloadTheViewIsAskedForStartsNothing() {
+        val host = hostOf()
+        val listener = shadowOf(host.view).downloadListener
+        assertNotNull("the view has a download listener of its own, so that the system's is never asked", listener)
+        listener!!.onDownloadStart("https://example.test/a.bin", "agent", "attachment", "application/octet-stream", 10L)
+        assertNull(shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity)
+    }
+
+    @Test fun aRendererThatIsGoneEndsThePageAndTheViewGoesWithIt() {
+        var count = 0
+        val host = hostOf { count += 1 }
+        val gone = object : RenderProcessGoneDetail() {
+            override fun didCrash() = true
+            override fun rendererPriorityAtExit() = 0
+        }
+        assertTrue("the app is told the loss is handled: it would go down with the renderer otherwise", (host.view.webViewClient as PageNavigation).onRenderProcessGone(host.view, gone))
+        assertEquals(1, count)
+        assertTrue(shadowOf(host.view).wasDestroyCalled())
     }
 
     @Test fun aPageTooLargeForOneEvaluationEndsWithoutBeingSent() {
