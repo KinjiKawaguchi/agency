@@ -2,7 +2,7 @@
 
 ## Checks
 
-Use JDK 25. The wrapper pins Gradle 9.9.3 and verifies its distribution hash;
+Use JDK 25. The wrapper pins Gradle 9.9.4 and verifies its distribution hash;
 Kotlin is 2.5.0. Build outputs must go to an absolute disposable directory:
 
 ```sh
