@@ -11,23 +11,28 @@ import WebKit
 @MainActor
 final class PageSession {
     private(set) var view: WKWebView?
+    private let adapter: PageAdapter
 
-    /// `scheme` is the relay's handler; the default is the app's, which answers the two files, and a test gives another to see what reaches it. The page's data store is a local of this function: the
-    /// view's configuration holds it, so it lives as long as the view and not a moment longer.
-    init?(rules: WKContentRuleList?, files: PageRelayFiles?, scheme: (any WKURLSchemeHandler)? = nil) {
+    /// `scheme` is the relay's handler; the default is the app's, which answers the two files, and a test gives another to see what reaches it. `onWord` is told each of the relay's four words
+    /// (`PageRelayWord`) as it comes from the relay's own window, and nothing else. The page's data store is a local of this function: the view's configuration holds it, so it lives as long as the view
+    /// and not a moment longer.
+    init?(rules: WKContentRuleList?, files: PageRelayFiles?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in }) {
         guard let rules, let files else { return nil }
-        view = Self.makeView(store: WKWebsiteDataStore.nonPersistent(), rules: rules, scheme: scheme ?? PageRelayScheme(files: files))
+        let adapter = PageAdapter(onWord: onWord)
+        self.adapter = adapter
+        view = Self.makeView(store: WKWebsiteDataStore.nonPersistent(), rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter)
     }
 
     /// The settings of the page's web view (the plan's table, section 9.2). The relay's own scripts need `allowsContentJavaScript`; what the page's scripts may do is the relay's frame and the
     /// content blocker's.
-    static func configuration(store: WKWebsiteDataStore, rules: WKContentRuleList, scheme: any WKURLSchemeHandler) -> WKWebViewConfiguration {
+    static func configuration(store: WKWebsiteDataStore, rules: WKContentRuleList, scheme: any WKURLSchemeHandler, adapter: PageAdapter) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = store
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.preferences.isElementFullscreenEnabled = false
         configuration.userContentController.add(rules)
+        adapter.install(on: configuration.userContentController)
         configuration.setURLSchemeHandler(scheme, forURLScheme: PageRelayFiles.scheme)
         #if os(iOS)
         configuration.dataDetectorTypes = []
@@ -39,14 +44,27 @@ final class PageSession {
         return configuration
     }
 
-    private static func makeView(store: WKWebsiteDataStore, rules: WKContentRuleList, scheme: any WKURLSchemeHandler) -> WKWebView {
-        let view = WKWebView(frame: .zero, configuration: configuration(store: store, rules: rules, scheme: scheme))
+    private static func makeView(store: WKWebsiteDataStore, rules: WKContentRuleList, scheme: any WKURLSchemeHandler, adapter: PageAdapter) -> WKWebView {
+        let view = WKWebView(frame: .zero, configuration: configuration(store: store, rules: rules, scheme: scheme, adapter: adapter))
         view.allowsLinkPreview = false
         #if os(iOS)
         view.allowsBackForwardNavigationGestures = false
         view.isOpaque = false
         #endif
         return view
+    }
+
+    /// Loads the relay: the first and only navigation of the view. The relay says `ready` when it can take a page.
+    func loadRelay() {
+        guard let view, let url = URL(string: PageRelayFiles.pageAddress) else { return }
+        view.load(URLRequest(url: url))
+    }
+
+    /// Gives the relay the page: one call, with the page as an argument and never joined into script text. The call is not waited for and holds nothing of the view, the store or the adapter while it
+    /// is pending (the form with a completion handler returns at once), so a page that never answers does not keep its view alive: ending the page lets the view go.
+    func deliver(html: String, fallback: String, scripts: Bool) {
+        let script = "window.postMessage(JSON.stringify({ kind: 'page', html: html, fallback: fallback, scripts: scripts, libraries: [] }), '*')"
+        view?.callAsyncJavaScript(script, arguments: ["html": html, "fallback": fallback, "scripts": scripts], in: nil, in: .page) { _ in }
     }
 
     /// Lets the page go: loading stops, the delegates, handlers and scripts are let go, and the view is dropped with the store it was made with. The content blocker list stays on the view until the view is

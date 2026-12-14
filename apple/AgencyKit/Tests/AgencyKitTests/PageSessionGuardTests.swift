@@ -19,30 +19,40 @@ struct PageSessionGuardTests {
         return Dictionary(files.filter { $0.pathExtension == "swift" }.map { ($0.lastPathComponent, TicketsScreenGuardTests.code((try? String(contentsOf: $0, encoding: .utf8)) ?? "")) }, uniquingKeysWith: { first, _ in first })
     }
 
-    static let required: [(code: String, why: String)] = [
-        ("guard let rules, let files else { return nil }", "no content blocker list or no relay files, no view"),
-        ("configuration.websiteDataStore = store", "the view uses that store"),
-        ("configuration.defaultWebpagePreferences.allowsContentJavaScript = true", "the relay's own script runs; what the page's scripts may do is the relay's frame and the blocker's"),
-        ("configuration.preferences.javaScriptCanOpenWindowsAutomatically = false", "nothing opens a window"),
-        ("configuration.preferences.isElementFullscreenEnabled = false", "no element goes full screen"),
-        ("configuration.userContentController.add(rules)", "the content blocker is on the view"),
-        ("configuration.setURLSchemeHandler(scheme, forURLScheme: PageRelayFiles.scheme)", "the relay is served by the handler the view is given"),
-        ("configuration: configuration(store: store, rules: rules, scheme: scheme)", "the view is made from a configuration that has the list, before the view exists"),
-        ("scheme ?? PageRelayScheme(files: files)", "the view's handler is the app's handler of two files unless a test gives another"),
-        ("makeView(store: WKWebsiteDataStore.nonPersistent(), rules: rules,", "the store is made for the view and held by its configuration alone, so it goes with the view"),
-        ("configuration.dataDetectorTypes = []", "no phone number, address or date is made a link (iOS)"),
-        ("configuration.allowsInlineMediaPlayback = true", "a video plays inside the page, not in the system's full-screen player over the app (iOS)"),
-        ("configuration.mediaTypesRequiringUserActionForPlayback = .all", "no media plays without the owner's tap (iOS)"),
-        ("configuration.allowsAirPlayForMediaPlayback = false", "no AirPlay (iOS)"),
-        ("configuration.allowsPictureInPictureMediaPlayback = false", "no picture in picture (iOS)"),
-        ("view.allowsLinkPreview = false", "no preview (force-click and long-press)"),
-        ("view.allowsBackForwardNavigationGestures = false", "no swipe back out of the page (iOS)"),
-        ("view.stopLoading()", "ending a page stops its loading"),
-        ("view.navigationDelegate = nil", "and lets go of its delegates"),
-        ("view.uiDelegate = nil", "and lets go of its delegates"),
-        ("view.configuration.userContentController.removeAllScriptMessageHandlers()", "and of its message handlers"),
-        ("view.configuration.userContentController.removeAllUserScripts()", "and of its scripts"),
-        ("self.view = nil", "and drops the view itself"),
+    static let required: [(file: String, code: String, why: String)] = [
+        ("PageSession.swift", "guard let rules, let files else { return nil }", "no content blocker list or no relay files, no view"),
+        ("PageSession.swift", "configuration.websiteDataStore = store", "the view uses that store"),
+        ("PageSession.swift", "configuration.defaultWebpagePreferences.allowsContentJavaScript = true", "the relay's own script runs; what the page's scripts may do is the relay's frame and the blocker's"),
+        ("PageSession.swift", "configuration.preferences.javaScriptCanOpenWindowsAutomatically = false", "nothing opens a window"),
+        ("PageSession.swift", "configuration.preferences.isElementFullscreenEnabled = false", "no element goes full screen"),
+        ("PageSession.swift", "configuration.userContentController.add(rules)", "the content blocker is on the view"),
+        ("PageSession.swift", "configuration.setURLSchemeHandler(scheme, forURLScheme: PageRelayFiles.scheme)", "the relay is served by the handler the view is given"),
+        ("PageSession.swift", "configuration: configuration(store: store, rules: rules, scheme: scheme, adapter: adapter)", "the view is made from a configuration that has the list and the adapter, before the view exists"),
+        ("PageSession.swift", "scheme ?? PageRelayScheme(files: files)", "the view's handler is the app's handler of two files unless a test gives another"),
+        ("PageSession.swift", "makeView(store: WKWebsiteDataStore.nonPersistent(), rules: rules,", "the store is made for the view and held by its configuration alone, so it goes with the view"),
+        ("PageSession.swift", "configuration.dataDetectorTypes = []", "no phone number, address or date is made a link (iOS)"),
+        ("PageSession.swift", "configuration.allowsInlineMediaPlayback = true", "a video plays inside the page, not in the system's full-screen player over the app (iOS)"),
+        ("PageSession.swift", "configuration.mediaTypesRequiringUserActionForPlayback = .all", "no media plays without the owner's tap (iOS)"),
+        ("PageSession.swift", "configuration.allowsAirPlayForMediaPlayback = false", "no AirPlay (iOS)"),
+        ("PageSession.swift", "configuration.allowsPictureInPictureMediaPlayback = false", "no picture in picture (iOS)"),
+        ("PageSession.swift", "view.allowsLinkPreview = false", "no preview (force-click and long-press)"),
+        ("PageSession.swift", "view.allowsBackForwardNavigationGestures = false", "no swipe back out of the page (iOS)"),
+        ("PageSession.swift", "view.stopLoading()", "ending a page stops its loading"),
+        ("PageSession.swift", "view.navigationDelegate = nil", "and lets go of its delegates"),
+        ("PageSession.swift", "view.uiDelegate = nil", "and lets go of its delegates"),
+        ("PageSession.swift", "view.configuration.userContentController.removeAllScriptMessageHandlers()", "and of its message handlers"),
+        ("PageSession.swift", "view.configuration.userContentController.removeAllUserScripts()", "and of its scripts"),
+        ("PageSession.swift", "self.view = nil", "and drops the view itself"),
+        ("PageSession.swift", "adapter.install(on: configuration.userContentController)", "the relay's words come through the adapter, and nothing else is a channel from the page"),
+        ("PageSession.swift", "in: nil, in: .page) { _ in }", "the call that gives the page is not waited for and holds nothing of the view while it is pending"),
+        ("PageRelayWord.swift", "guard let text = message as? String, let word = Self(rawValue: text) else { return nil }", "a word is a string that is exactly one of the four"),
+        ("PageAdapter.swift", "event.source !== window", "a word counts only from the relay's own window, never from the page's frame"),
+        ("PageAdapter.swift", "typeof event.data !== 'string'", "only text is a word"),
+        ("PageAdapter.swift", "words.indexOf(event.data) < 0", "the script forwards only the four"),
+        ("PageAdapter.swift", "forMainFrameOnly: true", "the script is on the relay's window and not on a frame of the page"),
+        ("PageAdapter.swift", "controller.addUserScript(WKUserScript(source: Self.source, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: Self.world))", "the script is in a world of the app's own, from the start of the document"),
+        ("PageAdapter.swift", "controller.add(self, contentWorld: Self.world, name: Self.name)", "the handler is in that world only"),
+        ("PageAdapter.swift", "guard message.frameInfo.isMainFrame, let word = PageRelayWord(from: message.body) else { return }", "the app reads what arrives again: the main frame, and one of the four"),
     ]
 
     /// What the page folder never says: the default data store (the node's view and the old data use it), a store that keeps things, a pool shared between pages, an inspector, a window.
@@ -54,10 +64,12 @@ struct PageSessionGuardTests {
         ("createWebViewWith", "no window opens for a page"),
         ("removeAllContentRuleLists", "the list stays on a page's view until the view is gone: a page that has not stopped yet runs under it"),
         ("private let store", "a store kept by the session would outlive the view and keep the page's cookies and storage"),
+        ("await view", "the call that gives the page never waits holding the view: a page that hangs would keep its view alive"),
+        ("await self.view", "the call that gives the page never waits holding the view: a page that hangs would keep its view alive"),
     ]
 
     static func missing(in files: [String: String]) -> [String] {
-        required.filter { !(files["PageSession.swift"] ?? "").contains($0.code) }.map { "PageSession.swift: \($0.code) (\($0.why))" }
+        required.filter { !(files[$0.file] ?? "").contains($0.code) }.map { "\($0.file): \($0.code) (\($0.why))" }
     }
 
     static func present(in files: [String: String]) -> [String] {
@@ -76,10 +88,79 @@ struct PageSessionGuardTests {
         #expect(Self.present(in: Self.sources()).isEmpty, Comment(rawValue: Self.present(in: Self.sources()).joined(separator: "\n")))
     }
 
+    private static let packageSources = "AgencyKit/Sources"
+
+    /// Every Swift file under the package's sources, by its path from there, without its comment lines.
+    private static func everySource() -> [String: String] {
+        let base = root().appendingPathComponent(packageSources)
+        guard let files = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil) else { return [:] }
+        var sources: [String: String] = [:]
+        for case let file as URL in files where file.pathExtension == "swift" {
+            sources[String(file.path.dropFirst(base.path.count + 1))] = TicketsScreenGuardTests.code((try? String(contentsOf: file, encoding: .utf8)) ?? "")
+        }
+        return sources
+    }
+
+    /// What is between the brackets of each call of `PageSession(` in the code, with whatever is inside a bracket of its own taken out, so that a label of a nested call is not the call's.
+    static func arguments(ofCallsIn code: String, matching pattern: String) -> [String] {
+        guard let start = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let characters = Array(code)
+        return start.matches(in: code, range: NSRange(code.startIndex..., in: code)).map { match in
+            var depth = 1
+            var flat = ""
+            var index = code.distance(from: code.startIndex, to: Range(match.range, in: code)?.upperBound ?? code.endIndex)
+            while index < characters.count, depth > 0 {
+                let character = characters[index]
+                if "([{".contains(character) { depth += 1 } else if ")]}".contains(character) { depth -= 1 } else if depth == 1 { flat.append(character) }
+                index += 1
+            }
+            return flat
+        }
+    }
+
+    /// A call of the session's initializer, spelled with its type or with `.init`; and a call of `.init(` that is not of that type's own spelling, which is how the same call is written when the type is known.
+    private static let sessionCall = #"(?<![A-Za-z0-9_])PageSession(?:\.init)?\("#
+    private static let otherInit = #"(?<!PageSession)\.init\("#
+
+    /// The ways code outside the session's own file could make a page's view with another handler than the app's: a call of the session's initializer that passes `scheme:`, and a call of its static
+    /// configuration, which takes any handler and carries none of the view's other settings.
+    static func misuses(in files: [String: String]) -> [String] {
+        files.keys.sorted().flatMap { path -> [String] in
+            let code = files[path] ?? ""
+            var found = arguments(ofCallsIn: code, matching: sessionCall).filter { $0.contains("scheme:") }.map { _ in "\(path): PageSession( is given scheme:" }
+            found += arguments(ofCallsIn: code, matching: otherInit).filter { $0.contains("files:") && $0.contains("scheme:") }.map { _ in "\(path): an .init( is given files: and scheme:" }
+            if !path.hasSuffix("/PageSession.swift"), code.contains("PageSession.configuration(") { found.append("\(path): PageSession.configuration( is called outside PageSession.swift") }
+            return found
+        }
+    }
+
+    @Test("no call of the session passes a handler of its own, and its configuration is made only inside it")
+    func noOtherHandler() {
+        let files = Self.everySource()
+        #expect(files["AgencyUI/Page/PageSession.swift"] != nil && files.count > 50, "the scan sees every source of the package: \(files.count) files")
+        #expect(Self.misuses(in: files).isEmpty, Comment(rawValue: Self.misuses(in: files).joined(separator: "\n")))
+    }
+
+    @Test("the scan sees a handler passed to the session, and a configuration made outside it, and not a label of a nested call or a comment")
+    func misuseScanSees() {
+        #expect(Self.misuses(in: ["A.swift": "let s = PageSession(rules: r, files: f, scheme: x)"]) == ["A.swift: PageSession( is given scheme:"])
+        #expect(Self.misuses(in: ["A.swift": "let s = PageSession(rules: r, files: f, onWord: { word in log(scheme: word) })"]).isEmpty)
+        #expect(Self.misuses(in: ["A.swift": "let s = PageSession(rules: make(scheme: 1), files: f)"]).isEmpty)
+        #expect(Self.misuses(in: ["A.swift": "let s = NotPageSession(rules: r, scheme: x)"]).isEmpty)
+        #expect(Self.misuses(in: ["A.swift": "let s = PageSession.init(rules: r, files: f, scheme: x)"]) == ["A.swift: PageSession( is given scheme:"])
+        #expect(Self.misuses(in: ["A.swift": "let s: PageSession? = .init(rules: r, files: f, scheme: x)"]) == ["A.swift: an .init( is given files: and scheme:"])
+        #expect(Self.misuses(in: ["A.swift": "let s: PageSession? = .init(rules: r, files: f)"]).isEmpty)
+        #expect(Self.misuses(in: ["A.swift": "let p = Point.init(x: 1, scheme: s)"]).isEmpty)
+        #expect(Self.misuses(in: ["A.swift": "let c = PageSession.configuration(store: s, rules: r, scheme: x, adapter: a)"]) == ["A.swift: PageSession.configuration( is called outside PageSession.swift"])
+        #expect(Self.misuses(in: ["Page/PageSession.swift": "let c = PageSession.configuration(store: s, rules: r, scheme: x, adapter: a)"]).isEmpty)
+        #expect(Self.misuses(in: ["A.swift": TicketsScreenGuardTests.code("// PageSession(rules: r, files: f, scheme: x)")]).isEmpty)
+    }
+
     @Test("the scan sees a missing setting and a forbidden call, and not a line in a comment")
     func scanSees() {
         #expect(Self.missing(in: [:]).count == Self.required.count)
         #expect(Self.present(in: ["A.swift": "let s = WKWebsiteDataStore.default()"]) == ["A.swift: WKWebsiteDataStore.default() (a page's store is never the default one)"])
         #expect(Self.present(in: ["A.swift": TicketsScreenGuardTests.code("// WKWebsiteDataStore.default()")]).isEmpty)
+        #expect(Self.present(in: ["A.swift": "let ok = await self.view?.evaluate()"]).count == 1)
     }
 }
