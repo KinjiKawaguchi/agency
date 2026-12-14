@@ -301,6 +301,16 @@
         "libc"
       ],
       "allowedVersions": "<0.2.190"
+    },
+    {
+      "description": "A Gradle wrapper's checksum changes only with its version: an update of the digest alone (services.gradle.org showing another sum for a version already pinned) is never offered, since no good release changes the sum of a published zip.",
+      "matchDatasources": [
+        "custom.gradle-distributions"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "enabled": false
     }
   ]
 }
