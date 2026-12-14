@@ -5,11 +5,16 @@ import agency.android.client.pairing.DeviceList
 import agency.android.client.pairing.OrgDevices
 import agency.android.client.reading.Failure
 import agency.android.client.reading.Reading
+import agency.android.app.devices.DeviceRemovalController
+import agency.android.client.pairing.DecisionLog
+import agency.android.client.pairing.DeviceChangeResult
 import agency.android.inbox.InboxTheme
 import agency.android.settings.*
 import agency.android.settings.devices.DevicesState
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -52,6 +57,37 @@ class DevicesSettingsRowTest {
         compose.onNodeWithText("Name a").assertExists()
         compose.onNodeWithText("Name b").assertExists()
         compose.onNodeWithText("key-a", substring = true).assertDoesNotExist()
+    }
+
+    private val own = "key-own"
+    private val lacking = DeviceList(listOf(
+        OrgDevices("acme", listOf(Device("a-own", own, "Pixel"), Device("a-pc", "key-pc", "Laptop"))), OrgDevices("studio", listOf(Device("s-pc", "key-pc", "Laptop")))), emptyList())
+    private fun controller() = DeviceRemovalController(
+        jobs = CoroutineScope(Dispatchers.Unconfined), io = Dispatchers.Unconfined, ownPublicKey = { own }, devices = { lacking }, log = { DecisionLog(emptyList(), isFull = false) },
+        now = { java.time.Instant.EPOCH }, send = { DeviceChangeResult.NotKnown }, pairingCodeOf = { "CODE-$it" }, sign = { "doc" },
+        contextOf = { error("no removal is made") }, isCurrent = { true },
+    )
+
+    private fun openAndAdd(shown: SettingsRow) {
+        compose.setContent { InboxTheme { SettingsScreen(listOf(SettingsSection(SettingsGroup.SECURITY, listOf(shown))), words, true) } }
+        compose.onNodeWithText("Browsers and apps that sign").performClick()
+        compose.onNodeWithTag("lacking-orgs").assertExists()
+        compose.onNodeWithTag("lacking-add").performClick()
+    }
+
+    @Test fun theOpenRowOfAKeyThatAnOrgLacksOffersToAddItThereAndHandsTheOrgToTheHost() {
+        val handedOver = mutableListOf<String>()
+        openAndAdd(devicesSettingsRow(state(Reading.Complete(lacking)), words, controller(), mapOf("acme" to "Acme", "studio" to "Studio"), onAddToOrg = { handedOver += it })!!)
+        assertEquals(listOf("studio"), handedOver)
+    }
+
+    @Test fun theSettingsHandTheOrgOnFromTheDevicesRowThroughTheirSections() {
+        val handedOver = mutableListOf<String>()
+        val voice = SettingsRow("voice", "Voice input", null, Reading.Complete("On")) {}
+        val sections = agency.android.app.settings.settingsSections(agency.android.app.desk.HostState(address = "https://node.example"), words, voice,
+            agency.android.app.settings.SettingsReads(devices = state(Reading.Complete(lacking))), controller(), onAddToOrg = { handedOver += it })
+        openAndAdd(sections.first().rows.single { it.id == "browsers" })
+        assertEquals(listOf("studio"), handedOver)
     }
 
     @Test fun anOpenRowOfAFailedReadSaysSoAndReadsAgainOnRequest() {
