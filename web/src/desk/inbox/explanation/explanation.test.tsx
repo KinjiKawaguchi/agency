@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type Explanation, type TeamView } from '../../../api/teamview'
 import { renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
@@ -110,24 +111,32 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
     expect(within(first).queryByText('The list screen')).toBeNull()
   })
 
-  it('draws a page under a heading that says whose it is, in a frame that names it by the same words, before the background, and its words only in the frame’s place', async () => {
+  it('draws a page in the open request’s main area under a heading that says whose it is, in a frame that names it by the same words, and its words only in the frame’s place', async () => {
     const view = withExplanation({ ...explanationOf([]), page: { html: '<p>Two rows</p>', fallback: 'A list of two rows.' } } as Explanation)
-    const first = await openProposal({ richRequests: true, view })
-    const heading = within(first).getByText('Lead’s page', { selector: 'p' })
-    expect(heading).toHaveClass('inbox-exp-title')
-    const frame = within(first).getByTitle('Lead’s page')
+    renderApp({ node: createTestNode({ richRequests: true, view }), path: '/desk' })
+    const frame = await screen.findByTitle('Lead’s page')
+    const main = frame.closest('.inbox-page-main') as HTMLElement
+    expect(main).not.toBeNull()
+    expect(within(main).getByText('Lead’s page', { selector: 'p' })).toHaveClass('inbox-exp-title')
     expect(frame.tagName).toBe('IFRAME')
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
-    expect(within(first).queryByText('A list of two rows.')).toBeNull()
-    const background = within(first).getByText('Background')
-    expect(heading.compareDocumentPosition(background) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText('A list of two rows.')).toBeNull()
+    // The rest of the explanation is the first post's, in the thread the header opens; the page is not drawn there again.
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Thread/ }))
+    const first = await waitFor(() => {
+      const post = document.querySelector('.inbox-post.is-first') as HTMLElement | null
+      expect(post?.querySelector('.inbox-explanation')).not.toBeNull()
+      return post as HTMLElement
+    })
+    expect(within(first).getAllByText('Background').length).toBeGreaterThan(0)
+    expect(first.querySelector('iframe')).toBeNull()
   })
 
   it('draws the words of a page that has no HTML to draw, with no frame, and a request with only a page is still an explanation', async () => {
     const view = withExplanation({ summary: '', background: { about: '', whyNow: '', ifNobodyDecides: '' }, parts: [], page: { html: '', fallback: 'A list of two rows.' } } as unknown as Explanation)
-    const first = await openProposal({ richRequests: true, view })
-    expect(await within(first).findByText('A list of two rows.')).toBeVisible()
-    expect(within(first).queryByTitle('Lead’s page')).toBeNull()
+    renderApp({ node: createTestNode({ richRequests: true, view }), path: '/desk' })
+    expect(await screen.findByText('A list of two rows.')).toBeVisible()
+    expect(screen.queryByTitle('Lead’s page')).toBeNull()
   })
 
   it('leaves out an unknown part, an empty text with its heading, and fills a bar that is over its `max`', async () => {

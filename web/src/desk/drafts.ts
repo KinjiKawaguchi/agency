@@ -1,7 +1,10 @@
-/** What the viewer has typed or picked for one item, kept until it is sent. */
+import { PLACE_ID, type Place } from './inbox/places/places'
+
+/** What the viewer has typed or picked for one item, kept until it is sent: the words, the option, and the place of the request's page the words are about, when they are about one. */
 export interface Draft {
   text: string
   choice: string | null
+  place?: Place
 }
 
 export const EMPTY_DRAFT: Draft = { text: '', choice: null }
@@ -20,8 +23,18 @@ export const withoutDraft = (drafts: Drafts, key: string): Drafts => new Map([..
 
 const STORAGE_KEY = 'agency.drafts'
 
-const isDraft = (value: unknown): value is Draft =>
-  typeof value === 'object' && value !== null && 'text' in value && typeof value.text === 'string' && 'choice' in value && (value.choice === null || typeof value.choice === 'string')
+const isPlace = (value: unknown): value is Place =>
+  typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string' && PLACE_ID.test(value.id) && 'heading' in value && typeof value.heading === 'string' && value.heading !== ''
+
+/** A draft as it is kept: its words, its option or none, and a place of the form a page's places have, or none. */
+export const isDraft = (value: unknown): value is Draft =>
+  typeof value === 'object' &&
+  value !== null &&
+  'text' in value &&
+  typeof value.text === 'string' &&
+  'choice' in value &&
+  (value.choice === null || typeof value.choice === 'string') &&
+  (!('place' in value) || value.place === undefined || isPlace(value.place))
 
 /**
  * Drafts live in the tab's session storage, so a reload (to sign in again, say) keeps what the viewer wrote.
@@ -30,6 +43,9 @@ const isDraft = (value: unknown): value is Draft =>
 export function loadDrafts(): Drafts {
   return readStoredDrafts().drafts
 }
+
+/** A draft the outbox gives back: as it is when its place is of a page's form, else its words and its option only. */
+export const draftFromKept = (kept: { text: string; choice: string | null; place?: unknown }): Draft => (isDraft(kept as unknown) ? (kept as Draft) : { text: kept.text, choice: kept.choice })
 
 const isEntry = (entry: unknown): entry is readonly [string, Draft] => Array.isArray(entry) && typeof entry[0] === 'string' && isDraft(entry[1])
 
@@ -63,7 +79,10 @@ const parsed = (raw: string): unknown => {
   }
 }
 
-const isSameDraft = (one: Draft | undefined, other: Draft | undefined): boolean => one === other || (one !== undefined && other !== undefined && one.text === other.text && one.choice === other.choice)
+const isSamePlace = (one: Place | undefined, other: Place | undefined): boolean => one?.id === other?.id && one?.heading === other?.heading
+
+const isSameDraft = (one: Draft | undefined, other: Draft | undefined): boolean =>
+  one === other || (one !== undefined && other !== undefined && one.text === other.text && one.choice === other.choice && isSamePlace(one.place, other.place))
 
 /**
  * What the store holds after the drafts changed from `before` to `after`: the stored drafts with only those changes made to them. Two fields of one tab (a request's and the talk

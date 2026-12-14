@@ -1,0 +1,127 @@
+/*
+ * An open request with a page: the header holds the request's head, a row of the thread, the comments on the page and the box to decide, and the one of them that is open; the page takes the rest.
+ * Wider than 720px the request scrolls by itself, so the header stays at its top and the page fills what is below it.
+ */
+.inbox-item.is-page {
+  gap: 12px;
+}
+
+.inbox-page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inbox-page-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.inbox-page-tools .btn[aria-expanded='true']:not(.primary) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.inbox-page-tools .inbox-others {
+  margin: 0;
+}
+
+.inbox-page-panel {
+  position: relative;
+  max-height: min(60dvh, 560px);
+  margin-top: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.inbox-page-close {
+  float: right;
+  margin: -8px -8px 0 8px;
+}
+
+.inbox-page-panel .inbox-box {
+  border: none;
+  padding: 0;
+}
+
+.inbox-page-main {
+  min-width: 0;
+}
+
+/* The page in the main area: as tall as the screen leaves it, never shorter than a phone's frame. */
+.inbox-exp-mock.is-main {
+  height: max(340px, calc(100dvh - 260px));
+}
+
+.inbox-page-recommends {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--ink-2);
+}
+
+.inbox-rec.is-page {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.inbox-place-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inbox-place-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inbox-place-row select {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 40px;
+}
+
+.inbox-places {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-place ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--border);
+  list-style: none;
+}
+
+.inbox-place-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* From 1400px an open request is read in two columns, but a page's is not: the header and the page stay one above the other. */
+@media (min-width: 1400px) {
+  .desk > .inbox-item.is-page {
+    display: flex;
+  }
+}

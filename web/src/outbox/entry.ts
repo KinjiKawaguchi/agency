@@ -7,10 +7,11 @@ import { isPastMaxAge } from './expiry'
 /** Where a kept decision stands: on its way, waiting for the next try, or stopped for a reason that will not change by itself. */
 export type Phase = 'sending' | 'retrying' | 'failed'
 
-/** What was typed, kept so that discarding the decision gives it back to the desk. */
+/** What was typed, kept so that discarding the decision gives it back to the desk: the words, the option, and the place of the request's page they are about. */
 export interface DecisionDraft {
   text: string
   choice: string | null
+  place?: { id: string; heading: string }
 }
 
 /** What a kept entry is. What differs between the kinds (how it is sent, what discarding gives back, the words of a refusal) is in `kinds.ts`, one place for each kind. */

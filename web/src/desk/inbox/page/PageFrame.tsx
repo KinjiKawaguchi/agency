@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApi } from '../../../api/context'
 import { pageLibraryCalls } from '../../../api/calls/pageLibraries'
 import { useI18n } from '../../../i18n'
+import type { PageBinding } from '../places/usePageLinks'
 import { fingerprintOf } from '../explanation/MockFrame'
 import { RELOAD_EVERY_MS } from './pageLimits'
 import { RELAY_PATH } from './relayWords'
@@ -19,10 +20,14 @@ interface PageFrameProps {
   /** The page; none when the node gave none that can be drawn (it was too long), and then its words stand in its place. */
   html: string | undefined
   fallback: string
+  /** The open request's header, when it holds the thread and the decision beside this page: it is told the page's places and what the page recommends, and asks for a pick. */
+  binding?: PageBinding | undefined
+  /** Whether the page takes the main area of the open request (drawn taller), rather than a place in its first post. */
+  isMain?: boolean | undefined
 }
 
 /** What the page says in words, in place of the page: where it cannot be drawn, and after it was ended. */
-function PageWords({ author, fallback, note, children }: { author: string; fallback: string; note: string; children?: ReactNode }) {
+function PageWords({ author, fallback, note, children }: { author: string; fallback: string; note: string; children?: ReactNode | undefined }) {
   const { t } = useI18n()
   return (
     <div className="inbox-exp-part is-wide inbox-exp-page">
@@ -46,7 +51,7 @@ function useSecondsLeft(since: number, isCounting: boolean): number {
   return Math.max(0, Math.ceil((since + RELOAD_EVERY_MS - now) / 1_000))
 }
 
-function Relay({ author, html, fallback }: PageFrameProps & { html: string }) {
+function Relay({ author, html, fallback, binding, isMain = false }: PageFrameProps & { html: string }) {
   const { t } = useI18n()
   const text = t.desk.inbox.explanation
   const frame = useRef<HTMLIFrameElement>(null)
@@ -54,7 +59,9 @@ function Relay({ author, html, fallback }: PageFrameProps & { html: string }) {
   const [startedAt, setStartedAt] = useState(() => Date.now())
   const api = useApi()
   const fetchLibrary = useMemo(() => api.calls(pageLibraryCalls).pageLibrary, [api])
-  const phase: PagePhase = usePageSession(frame, html, fallback, attempt, { fetchLibrary })
+  const phase: PagePhase = usePageSession(frame, html, fallback, attempt, { fetchLibrary, onNews: binding?.onNews, control: binding?.control })
+  const onPhase = binding?.onPhase
+  useEffect(() => onPhase?.(phase), [onPhase, phase])
   const secondsLeft = useSecondsLeft(startedAt, phase.name === 'ended')
   if (phase.name === 'refused') return <PageWords author={author} fallback={fallback} note={text.pageNotDrawn} />
   if (phase.name === 'ended') {
@@ -81,7 +88,7 @@ function Relay({ author, html, fallback }: PageFrameProps & { html: string }) {
       <iframe
         key={attempt}
         ref={frame}
-        className={`inbox-exp-mock${phase.name === 'running' ? '' : ' is-waiting'}`}
+        className={`inbox-exp-mock${isMain ? ' is-main' : ''}${phase.name === 'running' ? '' : ' is-waiting'}`}
         title={text.page(author)}
         src={RELAY_PATH}
         sandbox="allow-scripts"
