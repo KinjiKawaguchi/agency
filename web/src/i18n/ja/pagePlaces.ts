@@ -3,6 +3,14 @@ import type { Messages } from '../en'
 
 export const pagePlaces: Messages['pagePlaces'] = {
   tools: 'スレッド、ページへのコメント、決める',
+  openDrawer: (messages, comments) => `スレッド（${messages}）とページへのコメント（${comments}）`,
+  drawer: 'スレッドとページへのコメント',
+  decideMenu: '決める',
+  replyMenu: '返信する',
+  pin: (number, heading) => `コメント ${number}: ${heading}`,
+  commentLabel: 'コメント',
+  commentAbout: (heading) => `「${heading}」について`,
+  dropPlace: '箇所を外す',
   thread: (count) => (count === 0 ? 'スレッド' : `スレッド（${count}）`),
   comments: (count) => (count === 0 ? 'ページへのコメント' : `ページへのコメント（${count}）`),
   close: '閉じる',

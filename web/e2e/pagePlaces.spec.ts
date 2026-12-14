@@ -21,6 +21,7 @@ const PAGE = `<!doctype html><html><head><title>t</title></head><body>
     if (event.data === 'forge-unlisted') parent.postMessage('agency-page-picked clicks', '*')
     if (event.data === 'recommend') parent.postMessage({ agency: 'recommend', option: 'approve' }, '*')
     if (event.data === 'self-pick') window.postMessage('agency-page-pick ["cost"]', '*')
+    if (event.data === 'forge-boxes') parent.postMessage('agency-page-boxes [["clicks",10,10,100,20]]', '*')
   })
 </script>
 </body></html>`
@@ -35,7 +36,7 @@ const pageDoes = (page: Page, word: string) => nested(page).locator('body').eval
 async function openDecide(page: Page, html = PAGE): Promise<void> {
   await openInApp(page, html)
   await expect(nested(page).locator('#cost-body')).toBeVisible()
-  await tools(page).getByRole('button', { name: 'Decide' }).click()
+  await tools(page).getByRole('button', { name: 'Decide' }).first().click()
 }
 
 test.describe('the places of a request’s page', () => {
@@ -96,7 +97,7 @@ test.describe('the places of a request’s page', () => {
     await expect(nested(page).locator('#clicks')).toHaveText('2')
   })
 
-  test('shows the place of a comment in the page when the owner asks', async ({ page }) => {
+  test('shows the place of a comment in the page when the owner asks, and draws its pin on the place as the page scrolls', async ({ page }) => {
     await page.route('**/api/orgs/*/teams/*/view', async (route) => {
       const response = await route.fetch()
       const body = (await response.json()) as { view: { requests: Array<{ id: string; explanation?: Record<string, unknown>; thread?: unknown[] }> } }
@@ -110,9 +111,46 @@ test.describe('the places of a request’s page', () => {
     await page.goto(`/desk?item=${REQUEST}`)
     await expect(nested(page).locator('#cost-body')).toBeVisible({ timeout: 15_000 })
     await expect(nested(page).locator('#far')).not.toBeInViewport()
-    await tools(page).getByRole('button', { name: 'Comments on the page (1)' }).click()
+    await tools(page).getByRole('button', { name: /^Thread/ }).click()
+    await page.getByRole('tab', { name: 'Comments on the page (1)' }).click()
+    const pin = page.getByRole('button', { name: 'Comment 1: Approve' })
+    // The place is out of sight: its pin is clipped away with it.
+    await expect(pin).not.toBeInViewport()
     await page.getByRole('button', { name: 'Show it in the page' }).click()
     await expect(nested(page).locator('#far')).toBeInViewport()
+    // The guard says where the place is now, and the app's pin stands at its top right corner, over the frame and outside it.
+    await expect(pin).toBeInViewport()
+    const frame = (await page.locator(FRAME).boundingBox())!
+    const place = (await nested(page).locator('#option-approve').boundingBox())!
+    // Measured by the pin's centre, which stays where it is while a marked pin is drawn larger.
+    const centre = async () => {
+      const box = (await pin.boundingBox())!
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    }
+    await expect.poll(async () => Math.round((await centre()).y - (place.y - 12 + 13))).toBe(0)
+    expect(Math.abs((await centre()).x - (place.x + place.width - 28 + 13))).toBeLessThan(2)
+    const box = (await pin.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width)
+    await pin.click()
+    await expect(page.locator('#page-comment-1')).toHaveClass(/is-marked/)
+  })
+
+  test('draws no pin for a box the page says of a place that is not listed', async ({ page }) => {
+    await page.route('**/api/orgs/*/teams/*/view', async (route) => {
+      const response = await route.fetch()
+      const body = (await response.json()) as { view: { requests: Array<{ id: string; explanation?: Record<string, unknown>; thread?: unknown[] }> } }
+      for (const request of body.view.requests) {
+        if (request.explanation === undefined) continue
+        request.explanation['page'] = { html: PAGE, fallback: 'The page says: choose the first.' }
+        request.thread = [{ from: 'alice', by: 'alice', text: '[place #clicks: Clicks]\nNot a place.', at: '2026-12-10T09:00:00Z' }]
+      }
+      await route.fulfill({ response, json: body })
+    })
+    await page.goto(`/desk?item=${REQUEST}`)
+    await expect(nested(page).locator('#cost-body')).toBeVisible({ timeout: 15_000 })
+    await pageDoes(page, 'forge-boxes')
+    await page.waitForTimeout(500)
+    await expect(page.locator('.page-pin')).toHaveCount(0)
   })
 })
 

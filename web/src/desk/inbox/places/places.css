@@ -1,63 +1,389 @@
 /*
- * An open request with a page: the header holds the request's head, a row of the thread, the comments on the page and the box to decide, and the one of them that is open; the page takes the rest.
- * Wider than 720px the request scrolls by itself, so the header stays at its top and the page fills what is below it.
+ * An open request with a page (the owner's mock v3): one header bar over the page, the page filling the pane below it edge to edge under its band, and the drawer of the thread and the comments at the
+ * right (over the page, on a phone). The comments' pins are drawn by the app in a layer over the page's frame.
  */
-.inbox-item.is-page {
-  gap: 12px;
+.desk > .inbox-item.is-page {
+  display: flex;
+  flex-direction: row;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
-.inbox-page-head {
+.page-mid {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 4px;
+  min-width: 0;
+  min-height: 0;
 }
 
-.inbox-page-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin-top: 8px;
-}
-
-.inbox-page-tools .btn[aria-expanded='true']:not(.primary) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.inbox-page-tools .inbox-others {
-  margin: 0;
-}
-
-.inbox-page-panel {
+/* The header bar: the app's, on the panel's colour, above the page. */
+.page-head {
   position: relative;
-  max-height: min(60dvh, 560px);
-  margin-top: 8px;
-  padding: 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
+  z-index: 6;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
   background: var(--panel);
 }
 
-.inbox-page-close {
-  float: right;
-  margin: -8px -8px 0 8px;
+.page-head-row {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  min-width: 0;
 }
 
-.inbox-page-panel .inbox-box {
+.page-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.page-head-text h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.page-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: center;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.page-head-act {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+}
+
+.page-head .inbox-exp-changed {
+  margin: 0;
+}
+
+/* A round button of one icon: its name is its label and its title. */
+.icon-button.page-icon {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.icon-button.page-icon:hover {
+  background: var(--hover);
+}
+
+.icon-button.page-icon[aria-pressed='true'],
+.icon-button.page-icon.is-main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.icon-button.page-icon.is-quiet,
+.page-back {
+  width: 34px;
+  height: 34px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.icon-button.page-icon:focus-visible {
+  outline: 2px solid var(--flow);
+  outline-offset: 2px;
+}
+
+/* Decide's menu, under its button. */
+.page-decide {
+  position: relative;
+}
+
+.page-decide-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 25;
+  width: min(400px, calc(100vw - 32px));
+  max-height: min(70dvh, 640px);
+  padding: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.26);
+}
+
+.page-decide-menu .inbox-box {
   border: none;
   padding: 0;
 }
 
-.inbox-page-main {
+.page-decide-menu .inbox-others {
+  margin: 0;
+}
+
+/* The page fills the pane, square and edge to edge: only its band says whose it is. */
+.page-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+}
+
+.page-pane > .page-drawing {
+  margin: 16px;
+}
+
+.inbox-exp-page.is-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+.page-band {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  justify-content: space-between;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.inbox-exp-page.is-main .page-words {
+  margin: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.page-frame-box {
+  position: relative;
+}
+
+.inbox-exp-page.is-main .page-frame-box {
+  flex: 1;
+  min-height: 0;
+}
+
+.inbox-exp-mock.is-main {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The pins: the app's layer over the frame, clipped to it. Only the pins take a press: everything else of the page is the page's. */
+.page-pins {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.page-pin,
+.page-pin-number {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50% 50% 50% 4px;
+  background: var(--ok);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.page-pin {
+  position: absolute;
+  border: 2px solid var(--panel);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  pointer-events: auto;
+  transition: scale 0.12s;
+}
+
+.page-pin.is-mine,
+.page-comment.is-mine .page-pin-number {
+  background: var(--flow);
+}
+
+.page-pin.is-marked {
+  scale: 1.25;
+}
+
+.page-pin:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The drawer: a column at the right of the page, as tall as the request. */
+.page-drawer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 370px;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.page-drawer-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 10px 10px 6px 14px;
+}
+
+.page-drawer-tabs {
+  display: flex;
+  flex: 1;
+  gap: 4px;
   min-width: 0;
 }
 
-/* The page in the main area: as tall as the screen leaves it, never shorter than a phone's frame. */
-.inbox-exp-mock.is-main {
-  height: max(340px, calc(100dvh - 260px));
+.page-drawer-tabs button {
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.page-drawer-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+
+.page-drawer-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 6px 14px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.page-empty {
+  margin: 0;
+}
+
+.page-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-comment {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.page-comment.is-marked {
+  border-color: var(--flow);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--flow) 22%, transparent);
+}
+
+.page-comment-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 12.5px;
+}
+
+.page-pin-number {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  font-size: 11.5px;
+}
+
+.page-comment-show {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--flow);
+  font: inherit;
+  font-size: 12.5px;
+  text-decoration: underline;
+}
+
+/* The box to comment, at the foot of the drawer. */
+.page-composer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+}
+
+.page-composer-place {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 4px 4px 4px 10px;
+  border-left: 3px solid var(--flow);
+  font-size: 13px;
+}
+
+.page-composer-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.page-composer textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  resize: none;
 }
 
 .inbox-page-recommends {
@@ -92,36 +418,44 @@
   min-height: 40px;
 }
 
-.inbox-places {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.inbox-place ol {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 8px 0 0;
-  padding: 0 0 0 12px;
-  border-left: 2px solid var(--border);
-  list-style: none;
-}
-
-.inbox-place-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-/* From 1400px an open request is read in two columns, but a page's is not: the header and the page stay one above the other. */
-@media (min-width: 1400px) {
+/* A phone: the request is a screen of its own, the page fills it under the header, and the drawer and Decide's menu cover the page above the bar of the entries. */
+@media (max-width: 719px) {
   .desk > .inbox-item.is-page {
-    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--tabbar-h));
+  }
+
+  .page-head {
+    padding: 8px 10px;
+  }
+
+  .page-head-row {
+    flex-wrap: wrap;
+  }
+
+  .page-head-text h2 {
+    font-size: 14.5px;
+  }
+
+  .page-head-act {
+    gap: 4px;
+  }
+
+  .page-drawer {
+    position: fixed;
+    inset: 0 0 var(--tabbar-h) 0;
+    z-index: 22;
+    width: auto;
+    border: 0;
+  }
+
+  .page-decide-menu {
+    position: fixed;
+    top: auto;
+    right: 10px;
+    bottom: calc(var(--tabbar-h) + 12px);
+    left: 10px;
+    width: auto;
+    z-index: 35;
   }
 }

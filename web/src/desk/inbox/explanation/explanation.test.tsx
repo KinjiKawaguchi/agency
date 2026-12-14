@@ -115,9 +115,12 @@ describe('the first post of a request, on a node that lists `richRequests`', () 
     const view = withExplanation({ ...explanationOf([]), page: { html: '<p>Two rows</p>', fallback: 'A list of two rows.' } } as Explanation)
     renderApp({ node: createTestNode({ richRequests: true, view }), path: '/desk' })
     const frame = await screen.findByTitle('Lead’s page')
-    const main = frame.closest('.inbox-page-main') as HTMLElement
+    const main = frame.closest('.page-pane') as HTMLElement
     expect(main).not.toBeNull()
-    expect(within(main).getByText('Lead’s page', { selector: 'p' })).toHaveClass('inbox-exp-title')
+    // The band over the page says whose it is, and that it is not the app's screen.
+    const band = within(main).getByText('Lead’s page').closest('p')
+    expect(band).toHaveClass('inbox-exp-title')
+    expect(band).toHaveTextContent('Lead’s pageNot the app’s screen')
     expect(frame.tagName).toBe('IFRAME')
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
     expect(screen.queryByText('A list of two rows.')).toBeNull()

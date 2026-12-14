@@ -194,6 +194,7 @@ describe('the open request', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', moreOrgs: true })
     await waitFor(() => expect(screen.queryAllByRole('option').length).toBeGreaterThan(1))
+    await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     await user.click(screen.getByRole('button', { name: 'Filter' }))
     await user.click(screen.getByRole('button', { name: 'Acme (all)' }))
     expect(screen.getByRole('button', { name: 'Remove Acme' })).toBeInTheDocument()

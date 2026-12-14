@@ -1,7 +1,7 @@
 /*
- * How the list and the open request sit, by the width of the window: below 720px one screen at a time (the list, or the open request with a way back); from 720px the list,
- * a narrow left sidebar that can be hidden, and the open request side by side, each scrolling by itself; from 1400px the box to decide stands in a column of its own beside the
- * posts (a request with a page keeps it in its header instead). The bar that keeps deciding in reach is for the narrower two, where the box can be read past.
+ * How the list and the open request sit, by the width of the window (the owner's mock v3): below 720px one screen at a time (the list, or the open request with a way back); from 720px the inbox
+ * fills the window beside the rail of icons, edge to edge: the list, 224px wide and folded to a column of numbers, and the open request, each scrolling by itself. From 1400px the box to decide of a
+ * request read as posts stands in a column of its own beside the posts (a request with a page keeps it in its header instead). The bar that keeps deciding in reach is for the narrower two.
  */
 .desk {
   display: grid;
@@ -34,6 +34,11 @@
 @media (max-width: 719px) {
   main.page:has(.desk[data-screen='detail']) {
     padding-bottom: 0;
+  }
+
+  /* A request with a page is the whole screen above the bar of the entries. */
+  main.page:has(.desk[data-screen='detail'] > .inbox-item.is-page) {
+    padding: 0;
   }
 }
 
@@ -101,31 +106,58 @@
 }
 
 @media (min-width: 720px) {
-  .desk {
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 24px;
+  /* The inbox is as tall as the window and does not scroll itself: the list and the open request each scroll by themselves. */
+  body:has(main.page .desk) .shell-body {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
   }
 
-  /* The list hidden: only the button that shows it again stays, in a narrow rail. */
+  body:has(main.page .desk) .shell-body > main.page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+  }
+
+  /* What is said above the inbox (a device to add, a recovery) keeps its room from the edges. */
+  main.page:has(.desk) > :not(.desk) {
+    margin: 12px 16px 0;
+  }
+
+  .desk {
+    flex: 1;
+    grid-template-columns: 224px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  /* The list folded: a column of the requests' numbers. */
   .desk[data-list='hidden'] {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: 52px minmax(0, 1fr);
   }
 
   .desk-pile,
   .desk > .inbox-item {
-    position: sticky;
-    top: 16px;
-    max-height: calc(100dvh - 16px - 16px);
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
 
-  /* What narrows the list stays in sight as the list scrolls. */
-  .inbox-top {
+  .desk-pile {
+    border-right: 1px solid var(--border);
+  }
+
+  /* What heads the list, and what narrows it, stay in sight as the list scrolls. */
+  .inbox-head {
     position: sticky;
     top: 0;
     z-index: 2;
-    padding: 6px 0 8px;
     background: var(--bg);
   }
 
@@ -152,19 +184,7 @@
 }
 
 @media (min-width: 1400px) {
-  main.page:has(.desk) {
-    max-width: 1760px;
-  }
-
-  .desk {
-    grid-template-columns: 300px minmax(0, 1fr);
-  }
-
-  .desk[data-list='hidden'] {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .desk > .inbox-item {
+  .desk > .inbox-item:not(.is-page) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 390px;
     grid-template-rows: auto 1fr;
@@ -186,7 +206,7 @@
   }
 
   .inbox-act,
-  .inbox-others {
+  .desk > .inbox-item:not(.is-page) > .inbox-others {
     grid-area: act;
     position: sticky;
     top: 0;
@@ -200,19 +220,3 @@
   }
 }
 
-/* The button that hides the list, and the one that shows it again; a phone has neither, since the list is a screen of its own there. */
-.desk-list-toggle {
-  display: none;
-}
-
-@media (min-width: 720px) {
-  .desk-list-toggle {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 4px;
-  }
-
-  .desk[data-list='hidden'] .desk-list-toggle {
-    justify-content: flex-start;
-  }
-}
