@@ -71,6 +71,11 @@ for width in phone wide; do
   done
 done
 run_test sandbox scriptsNetworkFormsLinksAndRefreshCannotEscape false
+# A device change that the node read in full and then ended with no answer (agency#4440), over the device's own HTTP client: the answer must be unknown and the node must have read the change once.
+device shell am instrument -w -r \
+  -e class 'agency.android.inbox.node.DeviceChangeOnTheDeviceTest' \
+  agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/device-change-run.txt"
+grep -q 'OK (1 test)' "$output/device-change-run.txt"
 # The measurement of what a page with scripts can reach (Epic #4105): it runs every attempt of the shared fixture against sinks inside the emulator, in a control and in the host
 # that ships, so it takes minutes, not the minute `device` allows. It writes its table to the captures; the test fails when the host reaches a sink, a row did not run, the control
 # reaches none, or a hit comes after its row.
