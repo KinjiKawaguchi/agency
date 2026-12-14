@@ -1,4 +1,4 @@
-#if canImport(WebKit)
+#if canImport(WebKit) && canImport(Network)
 import Foundation
 import WebKit
 
@@ -6,7 +6,7 @@ import WebKit
 /// One session is one page: its store is new (never the default one, which the node's view and the old data use) and keeps nothing, and `end()` lets all of it go, so that the next page shares nothing
 /// with this one and nothing of a page is left in the app.
 ///
-/// A session is made only with the content blocker list and the relay's two files; without either there is no view (`init` is `nil`), and the page draws as it does without scripts. Nothing draws a page
+/// A session is made only with the content blocker list, the relay's two files and the proxy hole; without any of them there is no view (`init` is `nil`), and the page draws as it does without scripts. Nothing draws a page
 /// with one yet.
 @MainActor
 final class PageSession {
@@ -18,14 +18,16 @@ final class PageSession {
     /// (`PageRelayWord`) as it comes from the relay's own window, and nothing else; `onEvent` what the web view did that the page asked for and was refused, and a load that failed. The page's data
     /// store is a local of this function: the view's configuration holds it, so it lives as long as the view and not a moment longer.
     init?(
-        rules: WKContentRuleList?, files: PageRelayFiles?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in }, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }
+        rules: WKContentRuleList?, files: PageRelayFiles?, proxy: PageProxyHole?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in }, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }
     ) {
-        guard let rules, let files else { return nil }
+        guard let rules, let files, let proxy else { return nil }
         let adapter = PageAdapter(onWord: onWord)
         self.adapter = adapter
         let delegate = PageDelegate(onEvent: onEvent)
         self.delegate = delegate
-        view = Self.makeView(store: WKWebsiteDataStore.nonPersistent(), rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter, delegate: delegate)
+        let store = WKWebsiteDataStore.nonPersistent()
+        proxy.apply(to: store)
+        view = Self.makeView(store: store, hole: proxy, rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter, delegate: delegate)
     }
 
     /// The settings of the page's web view (the plan's table, section 9.2). The relay's own scripts need `allowsContentJavaScript`; what the page's scripts may do is the relay's frame and the
@@ -49,8 +51,9 @@ final class PageSession {
         return configuration
     }
 
-    private static func makeView(store: WKWebsiteDataStore, rules: WKContentRuleList, scheme: any WKURLSchemeHandler, adapter: PageAdapter, delegate: PageDelegate) -> WKWebView {
-        let view = WKWebView(frame: .zero, configuration: configuration(store: store, rules: rules, scheme: scheme, adapter: adapter))
+    private static func makeView(store: WKWebsiteDataStore, hole: PageProxyHole, rules: WKContentRuleList, scheme: any WKURLSchemeHandler, adapter: PageAdapter, delegate: PageDelegate) -> WKWebView {
+        let view = PageWebView(frame: .zero, configuration: configuration(store: store, rules: rules, scheme: scheme, adapter: adapter))
+        view.hold(hole)
         view.navigationDelegate = delegate
         view.uiDelegate = delegate
         view.allowsLinkPreview = false
@@ -74,7 +77,7 @@ final class PageSession {
         view?.callAsyncJavaScript(script, arguments: ["html": html, "fallback": fallback, "scripts": scripts], in: nil, in: .page) { _ in }
     }
 
-    /// Lets the page go: loading stops, the delegates, handlers and scripts are let go, and the view is dropped with the store it was made with. The content blocker list stays on the view until the view is
+    /// Lets the page go: loading stops, the delegates, handlers and scripts are let go, and the view is dropped with the store it was made with. The view holds the proxy hole, so the port is let go when the view is gone and not before. The content blocker list stays on the view until the view is
     /// gone: until the blank page replaces the page (for a page that hangs, until its process is free) the page still runs, and under the list.
     func end() {
         guard let view else { return }
