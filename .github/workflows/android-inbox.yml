@@ -228,6 +228,15 @@ jobs:
         if: github.event_name != 'pull_request' && matrix.saves == 'true'
         continue-on-error: true
         run: python3 android/tools/gradle_retry.py android/gradlew -p android :client:pitest "-PpitestClasses=agency.android.client.NoClassOfThisName" --console=plain
+      # The same for the `host` and `app` shards: this shard builds only the inbox, so the entry lacked what the app alone depends on (kotlinx-coroutines-android among them), and both
+      # shards fetched it from Maven Central on every run, with the key found exactly, until a 429 reddened them (agency#4493). The app's two test tasks resolve the classpaths of both shards;
+      # one class each is enough, since a test task resolves the same files for any class. Only main saves the entry, so only a run of main spends the time.
+      - name: Fetch what the app's shards need, for the cache that main saves
+        if: github.ref == 'refs/heads/main' && matrix.saves == 'true'
+        continue-on-error: true
+        run: >-
+          python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true
+          :app:testDebugUnitTest --tests agency.android.app.ComposeWaitsTest :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
       - name: Keep test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
