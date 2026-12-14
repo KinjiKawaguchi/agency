@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -69,7 +70,7 @@ class ApplePageSpikeWorkflowTest(unittest.TestCase):
             encrypt = job['steps'][names.index('Encrypt the table')]['run']
             self.assertIn('openssl cms -encrypt -aes256 -binary -outform DER', encrypt)
             self.assertIn('.github/spike-table.crt', encrypt)
-            self.assertLess(encrypt.index('openssl cms -encrypt'), encrypt.index('rm -f "$table"'))
+            self.assertIn('rm -f "$table"', encrypt)
 
     def test_the_certificate_is_the_public_half_only(self) -> None:
         text = CERTIFICATE.read_text()
@@ -104,6 +105,35 @@ class ApplePageSpikeWorkflowTest(unittest.TestCase):
             self.assertIn('lines=$(wc -l', encrypt)
             for word in ('REACHED', 'reached', 'NOT-MEASURED'):
                 self.assertNotIn(word, encrypt)
+
+    def test_the_screen_shows_only_lines_of_fixed_shapes_and_the_exit_status(self) -> None:
+        for job in document()['jobs'].values():
+            run = next(step for step in job['steps'] if step.get('name', '').startswith('Run the suite'))['run']
+            lines = run.splitlines()
+            for line in lines:
+                if '"$log"' in line and not line.startswith(('log=', 'swift test', 'xcodebuild test')) and 'grep -E' not in line:
+                    self.fail(f'a command reads the log: {line}')
+            shown = [line for line in lines if 'grep -E' in line]
+            self.assertEqual(len(shown), 1)
+            pattern = re.search(r"grep -E '([^']*)' \"\$log\" \|\| true$", shown[0]).group(1)
+            alternatives = pattern.split('|^')
+            self.assertEqual(len(alternatives), 3, 'the verdict of the test run, the verdict of the build tool, the suite\'s count of lines')
+            for alternative in alternatives:
+                alternative = alternative if alternative.startswith('^') else '^' + alternative
+                self.assertTrue(alternative.endswith('$'), 'every shape is anchored at both ends')
+                self.assertNotRegex(alternative, r'\.\*|\.\+|\(\.|\[\^[^ ]', 'a shape holds no free text')
+            self.assertIn('echo "exit status: $status"', run)
+            self.assertNotIn('tail', run)
+
+    def test_the_whole_log_is_encrypted_with_the_table_and_then_removed(self) -> None:
+        for job in document()['jobs'].values():
+            encrypt = next(step for step in job['steps'] if step.get('name') == 'Encrypt the table')['run']
+            self.assertLess(encrypt.index('cat "$table"'), encrypt.index('cat "$log"'))
+            self.assertLess(encrypt.index('cat "$log"'), encrypt.index('openssl cms -encrypt'))
+            self.assertIn('-in "$bundle"', encrypt)
+            self.assertIn('> "$bundle"', encrypt)
+            self.assertLess(encrypt.index('openssl cms -encrypt'), encrypt.index('rm -f "$table" "$log" "$bundle"'))
+            self.assertIn('openssl version', encrypt)
 
     def test_the_log_is_printed_between_stop_commands(self) -> None:
         for job in document()['jobs']:

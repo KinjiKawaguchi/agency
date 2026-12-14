@@ -35,7 +35,7 @@ jobs:
           sudo mkdir -p /etc/resolver
           printf 'nameserver 127.0.0.1\nport 5301\n' | sudo tee /etc/resolver/probe.example > /dev/null
           scutil --dns | grep -B1 -A4 'probe.example' || true
-      # The suite writes its table to the file it is given and prints nothing per attempt; the end of the log is printed between stop-commands, so that no text of it is read as a workflow command.
+      # The suite writes its table to the file it is given. What WebKit, Network.framework and the build tool write is not the suite's to say, so the log is kept whole in the encrypted file and the screen shows only the lines of three fixed shapes (the test run's verdict, the build tool's verdict, the suite's count of lines) and the exit status, between stop-commands so that no line is read as a workflow command.
       - name: Run the suite on macOS
         working-directory: apple/AgencyKit
         env:
@@ -48,18 +48,24 @@ jobs:
           swift test --filter "$SUITE" > "$log" 2>&1 || status=$?
           token=$(uuidgen)
           echo "::stop-commands::$token"
-          tail -n 40 "$log"
+          grep -E '^[^ ]+ Test run with [0-9]+ tests? in [0-9]+ suites? (passed|failed) after [0-9.]+ seconds\.$|^\*\* TEST (SUCCEEDED|FAILED) \*\*$|^page spike: table (written, [0-9]+ lines|not written)$' "$log" || true
+          echo "exit status: $status"
           echo "::$token::"
           exit "$status"
-      # The table is encrypted before anything else reads it, and the plain file is deleted. The summary says how many lines were written, and nothing of what they say.
+      # The table and the whole log are encrypted together before anything else reads them, and the plain files are deleted. The summary says how many lines of table were written, and nothing of what they say.
       - name: Encrypt the table
         if: always()
         run: |
+          openssl version
           table="$RUNNER_TEMP/page-spike-macos.txt"
-          if [ -s "$table" ]; then
-            lines=$(wc -l < "$table" | tr -d ' ')
-            openssl cms -encrypt -aes256 -binary -outform DER -in "$table" -out "$RUNNER_TEMP/page-spike-macos.cms" .github/spike-table.crt
-            rm -f "$table"
+          log="$RUNNER_TEMP/swift-test.log"
+          bundle="$RUNNER_TEMP/page-spike-macos.bundle"
+          lines=0
+          if [ -s "$table" ]; then lines=$(wc -l < "$table" | tr -d ' '); fi
+          { echo '=== table ==='; cat "$table" 2>/dev/null || true; echo '=== log ==='; cat "$log" 2>/dev/null || true; } > "$bundle"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$bundle" -out "$RUNNER_TEMP/page-spike-macos.cms" .github/spike-table.crt
+          rm -f "$table" "$log" "$bundle"
+          if [ "$lines" -gt 0 ]; then
             echo "macOS: table written, encrypted, $lines lines" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "macOS: no table was written" >> "$GITHUB_STEP_SUMMARY"
@@ -118,18 +124,24 @@ jobs:
           xcodebuild test -scheme AgencyKit-Package -destination "id=$UDID" -only-testing:"AgencyUITests/$SUITE" CODE_SIGNING_ALLOWED=NO > "$log" 2>&1 || status=$?
           token=$(uuidgen)
           echo "::stop-commands::$token"
-          tail -n 40 "$log"
+          grep -E '^[^ ]+ Test run with [0-9]+ tests? in [0-9]+ suites? (passed|failed) after [0-9.]+ seconds\.$|^\*\* TEST (SUCCEEDED|FAILED) \*\*$|^page spike: table (written, [0-9]+ lines|not written)$' "$log" || true
+          echo "exit status: $status"
           echo "::$token::"
           exit "$status"
-      # The table is encrypted before anything else reads it, and the plain file is deleted. The summary says how many lines were written, and nothing of what they say.
+      # The table and the whole log are encrypted together before anything else reads them, and the plain files are deleted. The summary says how many lines of table were written, and nothing of what they say.
       - name: Encrypt the table
         if: always()
         run: |
+          openssl version
           table="$RUNNER_TEMP/page-spike-ios.txt"
-          if [ -s "$table" ]; then
-            lines=$(wc -l < "$table" | tr -d ' ')
-            openssl cms -encrypt -aes256 -binary -outform DER -in "$table" -out "$RUNNER_TEMP/page-spike-ios.cms" .github/spike-table.crt
-            rm -f "$table"
+          log="$RUNNER_TEMP/xcodebuild-test.log"
+          bundle="$RUNNER_TEMP/page-spike-ios.bundle"
+          lines=0
+          if [ -s "$table" ]; then lines=$(wc -l < "$table" | tr -d ' '); fi
+          { echo '=== table ==='; cat "$table" 2>/dev/null || true; echo '=== log ==='; cat "$log" 2>/dev/null || true; } > "$bundle"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$bundle" -out "$RUNNER_TEMP/page-spike-ios.cms" .github/spike-table.crt
+          rm -f "$table" "$log" "$bundle"
+          if [ "$lines" -gt 0 ]; then
             echo "iOS simulator: table written, encrypted, $lines lines" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "iOS simulator: no table was written" >> "$GITHUB_STEP_SUMMARY"
