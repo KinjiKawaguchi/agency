@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.8.1...apple-v0.9.0) (2026-12-14)
+
+
+### Features
+
+* **apple:** refuse a page's dialogs, windows, devices and navigations ([#4543](https://github.com/KinjiKawaguchi/agency/issues/4543)) ([b9c6fae](https://github.com/KinjiKawaguchi/agency/commit/b9c6faecaa982790fd6fc18734e49be6a037e113))
+* **apple:** serve the web's page relay from a scheme of its own ([#4522](https://github.com/KinjiKawaguchi/agency/issues/4522)) ([0ef6757](https://github.com/KinjiKawaguchi/agency/commit/0ef67575f7825e2dec7bee99897f32f57588714a))
+* **apple:** take four words from the page relay, from its own window ([#4541](https://github.com/KinjiKawaguchi/agency/issues/4541)) ([ab16b24](https://github.com/KinjiKawaguchi/agency/commit/ab16b24f8e3cd507b474c3cd2b536666a56d570c))
+* **apple:** the content blocker list of a page that runs its scripts ([#4535](https://github.com/KinjiKawaguchi/agency/issues/4535)) ([b34a07d](https://github.com/KinjiKawaguchi/agency/commit/b34a07d26974cb1fe7d3992820fe6f757e0c5e85))
+* **apple:** the web view of one page, with a store of its own ([#4537](https://github.com/KinjiKawaguchi/agency/issues/4537)) ([7b8b6b6](https://github.com/KinjiKawaguchi/agency/commit/7b8b6b65d6f07bb5f2ee4216cb576903f06fc0e2))
+
 ## [0.8.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.8.0...apple-v0.8.1) (2026-12-13)
 
 
