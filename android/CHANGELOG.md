@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.4.0...android-v0.5.0) (2026-12-14)
+
+
+### Features
+
+* **android:** draw a request's page in a process of its own ([#4357](https://github.com/KinjiKawaguchi/agency/issues/4357)) ([cdefafb](https://github.com/KinjiKawaguchi/agency/commit/cdefafbf5e4511f59ed927f4c15fd733c90199ac))
+* **android:** find the libraries a page names and check their bytes ([#4405](https://github.com/KinjiKawaguchi/agency/issues/4405)) ([4fa756c](https://github.com/KinjiKawaguchi/agency/commit/4fa756c320c2d810b53df752b6215aad8d734f96))
+* **android:** read a page library from the home node as bytes ([#4408](https://github.com/KinjiKawaguchi/agency/issues/4408)) ([a2a4c12](https://github.com/KinjiKawaguchi/agency/commit/a2a4c12230388dcf3cbca85ca787a4e29fcedb3d))
+* **android:** read a request's page as the node bounds it ([#4404](https://github.com/KinjiKawaguchi/agency/issues/4404)) ([d82c1e5](https://github.com/KinjiKawaguchi/agency/commit/d82c1e5b131841f281052ac6fdea7c8acf644a8e))
+* **android:** the host that draws a request's page, locked down ([#4350](https://github.com/KinjiKawaguchi/agency/issues/4350)) ([5747e2f](https://github.com/KinjiKawaguchi/agency/commit/5747e2ff77c8c04e5086299b10421a3c23260da4))
+* **android:** the latest number and course in each target card ([#4421](https://github.com/KinjiKawaguchi/agency/issues/4421)) ([cd1028f](https://github.com/KinjiKawaguchi/agency/commit/cd1028f2133fc6c6495ab874735fe22b8f5d8ae0))
+* **android:** the states of a request's page and its frame words ([#4412](https://github.com/KinjiKawaguchi/agency/issues/4412)) ([6702376](https://github.com/KinjiKawaguchi/agency/commit/670237677ae5a343f781301a5e58ef1dd1c36ca1))
+
+
+### Bug fixes
+
+* **android:** say so when a device removal's answer did not come back ([#4428](https://github.com/KinjiKawaguchi/agency/issues/4428)) ([5045f3a](https://github.com/KinjiKawaguchi/agency/commit/5045f3aa2768a167b9af2ba5737d374f449159d7))
+* **android:** say what a removal left unknown or still on its way ([#4432](https://github.com/KinjiKawaguchi/agency/issues/4432)) ([6186713](https://github.com/KinjiKawaguchi/agency/commit/61867133dab07ffbfe80b0d2715aa4a1174b5074))
+* **web:** say a device removal with a lost answer is not known ([#4457](https://github.com/KinjiKawaguchi/agency/issues/4457)) ([9e5453e](https://github.com/KinjiKawaguchi/agency/commit/9e5453e9c01446bad57474b73d40455d22774913))
+
 ## [0.4.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.3.0...android-v0.4.0) (2026-12-13)
 
 
