@@ -15,7 +15,7 @@ struct PageSessionTests {
     }
 
     private func session() async -> PageSession? {
-        PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files)
+        PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, proxy: await PageProxyHole.open())
     }
 
     @Test("the view has the settings, and a store that is new, not the default and keeps nothing")
@@ -102,7 +102,7 @@ struct PageSessionTests {
     @Test("a page that keeps asking for a blocked address is held by the list while it ends: nothing it asks for reaches the handler")
     func listHoldsWhileThePageEnds() async throws {
         let scheme = AskingScheme()
-        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, scheme: scheme))
+        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, proxy: await PageProxyHole.open(), scheme: scheme))
         let request = URLRequest(url: try #require(URL(string: PageRelayFiles.pageAddress)))
         PageHostWindow.show(session.view)
         session.view?.load(request)
@@ -119,9 +119,11 @@ struct PageSessionTests {
 
     @Test("without the list or the relay's files there is no view")
     func noViewWithoutTheWalls() async {
-        #expect(PageSession(rules: nil, files: PageRelayCases.files) == nil)
-        #expect(PageSession(rules: await PageRuleStore.list(), files: nil) == nil)
-        #expect(PageSession(rules: nil, files: nil) == nil)
+        let hole = await PageProxyHole.open()
+        #expect(PageSession(rules: nil, files: PageRelayCases.files, proxy: hole) == nil)
+        #expect(PageSession(rules: await PageRuleStore.list(), files: nil, proxy: hole) == nil)
+        #expect(PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, proxy: nil) == nil)
+        #expect(PageSession(rules: nil, files: nil, proxy: nil) == nil)
     }
 
     @Test("ending a page lets go of its view and its store")

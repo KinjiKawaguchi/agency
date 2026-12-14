@@ -31,7 +31,7 @@ struct PageAdapterTests {
 
     private func relay(onWord: @escaping (PageRelayWord) -> Void, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }) async throws -> PageSession {
         let files = try #require(PageRelayFiles.bundled())
-        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: files, onWord: onWord, onEvent: onEvent))
+        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: files, proxy: await PageProxyHole.open(), onWord: onWord, onEvent: onEvent))
         PageHostWindow.show(session.view)
         session.loadRelay()
         return session
