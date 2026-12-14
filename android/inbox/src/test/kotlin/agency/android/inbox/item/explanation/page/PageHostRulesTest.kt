@@ -79,6 +79,34 @@ class PageHostRulesTest {
         assertNull(readWord(" agency-page-ready", ""))
     }
 
+    @Test fun aWordAboutThePageCountsOnlyWithTheSecretOfItsRunAndWithinItsLength() {
+        val secret = "0123456789abcdef0123456789abcdef"
+        assertEquals(PageNews(PageNewsWord.PLACES, "[]"), readNews("$secret agency-page-places []", secret))
+        assertEquals(PageNews(PageNewsWord.RECOMMENDS, "ship"), readNews("$secret agency-page-recommends ship", secret))
+        assertEquals(PageNews(PageNewsWord.RECOMMENDS, ""), readNews("$secret agency-page-recommends ", secret))
+        val longest = "agency-page-places " + "x".repeat(MOST_NEWS_CHARACTERS - "agency-page-places ".length)
+        assertEquals(PageNewsWord.PLACES, readNews("$secret $longest", secret)?.word)
+        assertNull(readNews("$secret ${longest}x", secret))
+        assertNull(readNews("agency-page-places []", secret))
+        assertNull(readNews("other agency-page-places []", secret))
+        assertNull(readNews("${secret}agency-page-places []", secret))
+        assertNull(readNews("$secret  agency-page-places []", secret))
+        assertNull(readNews("$secret agency-page-places", secret))
+        assertNull(readNews("$secret agency-page-picked costs", secret))
+        assertNull(readNews("$secret agency-page-recommends ship", ""))
+        assertNull(readNews(" agency-page-recommends ship", ""))
+        assertNull(readWord("$secret agency-page-places []", secret))
+    }
+
+    @Test fun theAdapterPassesOnTheWordsTheHostReadsAndNoOther() {
+        val adapter = org.robolectric.RuntimeEnvironment.getApplication().assets.open("page-host/adapter.js").bufferedReader().use { it.readText() }
+        val quoted = Regex("'(agency-page-[^']*)'").findAll(adapter).map { it.groupValues[1] }.toSet()
+        assertEquals((PageWord.entries.map(PageWord::text) + PageNewsWord.entries.map(PageNewsWord::text)).toSet(), quoted)
+        assertTrue(adapter.contains("var most = $MOST_NEWS_CHARACTERS\n"))
+        val relay = File(System.getProperty("agency.fixtures"), "../web/public/frame/page.js").readText()
+        PageNewsWord.entries.forEach { assertTrue(it.text, relay.contains("'${it.text}'")) }
+    }
+
     @Test fun aMessageCountsOnlyFromTheMainFrameAtTheRelaysOrigin() {
         assertTrue(isFromRelay(Uri.parse(RELAY_ORIGIN), true, RELAY_ORIGIN))
         assertFalse(isFromRelay(Uri.parse(RELAY_ORIGIN), false, RELAY_ORIGIN))
