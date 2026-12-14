@@ -1,0 +1,11 @@
+# The suites of the page folder that run in an iOS simulator (apple-page-tests.yml, job page-tests-ios): the suites of the AgencyUITests target.
+# The rest of the list in page-test-suites.txt reads the sources and runs on Linux.
+The page's words arrive from the relay's window, four of them
+Every answer to a page is a refusal, given at once
+A page's web view navigates twice: the relay, then the page's frame
+The page relay's scheme answers two files and nothing else
+The page relay's scheme handler answers each task once, with the status and the bytes
+The app takes exactly four words from the page relay
+WebKit compiles the page's content blocker list
+The page's content blocker list blocks everything but the relay's two files, data and blob
+A page's session is its own web view and store, and lets go of both

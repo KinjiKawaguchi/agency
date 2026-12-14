@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SUITES = ROOT / 'scripts' / 'ci' / 'page-test-suites.txt'
+SIMULATOR_SUITES = ROOT / 'scripts' / 'ci' / 'page-test-suites-ios.txt'
 TESTS = ROOT / 'apple' / 'AgencyKit' / 'Tests'
 
 
@@ -153,6 +154,39 @@ class TheListIsTheSourcesSuites(unittest.TestCase):
 
     def test_the_spikes_suite_is_not_in_the_list(self) -> None:
         self.assertNotIn('The page spike', ' '.join(CHECK.suites_of(SUITES.read_text())))
+
+
+class TheSimulatorListIsTheUITestsSuites(unittest.TestCase):
+    """The suites that run in an iOS simulator are those of the AgencyUITests target (the other target reads the sources and runs on Linux), and the job names each of their types."""
+
+    SUITE = re.compile(r'@Suite\("((?:[^"\\]|\\.)*)"')
+    UI_TESTS = TESTS / 'AgencyUITests'
+    WORKFLOW = ROOT / '.github' / 'workflows' / 'apple-page-tests.yml'
+
+    def ui_suites(self) -> set[str]:
+        names: set[str] = set()
+        for path in self.UI_TESTS.glob('Page*Tests.swift'):
+            names.update(name.replace('\\"', '"') for name in self.SUITE.findall(path.read_text()))
+        return names
+
+    def test_the_simulator_list_names_the_suites_of_the_ui_tests_and_no_others(self) -> None:
+        listed = set(CHECK.suites_of(SIMULATOR_SUITES.read_text()))
+        sources = self.ui_suites()
+        self.assertTrue(sources, 'the scan sees the sources')
+        self.assertEqual((sorted(sources - listed), sorted(listed - sources)), ([], []), '(in the sources, not in the list), (in the list, not in the sources)')
+
+    def test_every_suite_of_the_simulator_list_is_in_the_list_of_the_mac_run_too(self) -> None:
+        self.assertLessEqual(set(CHECK.suites_of(SIMULATOR_SUITES.read_text())), set(CHECK.suites_of(SUITES.read_text())))
+
+    def test_the_job_runs_the_type_of_each_file_and_no_others(self) -> None:
+        asked = set(re.findall(r'-only-testing:AgencyUITests/(\w+)', self.WORKFLOW.read_text()))
+        types = {path.stem for path in self.UI_TESTS.glob('Page*Tests.swift')}
+        self.assertTrue(types, 'the scan sees the sources')
+        self.assertEqual((sorted(types - asked), sorted(asked - types)), ([], []), '(in the sources, not asked for), (asked for, not in the sources)')
+
+    def test_each_file_declares_the_type_its_name_says(self) -> None:
+        for path in self.UI_TESTS.glob('Page*Tests.swift'):
+            self.assertRegex(path.read_text(), rf'(?m)^struct {path.stem} ', path.name)
 
 
 if __name__ == '__main__':
