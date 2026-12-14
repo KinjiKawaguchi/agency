@@ -27,10 +27,11 @@ struct PageDelegateTests {
 
     final class Action: WKNavigationAction {
         private let address: URL
-        private let frame: Frame
-        init(address: String, isMainFrame: Bool) {
+        private let frame: Frame?
+        /// A nil `isMainFrame` is a navigation with no target frame, as one that asks for a new window has.
+        init(address: String, isMainFrame: Bool?) {
             self.address = URL(fileURLWithPath: "/")
-            frame = Frame(isMainFrame: isMainFrame)
+            frame = isMainFrame.map { Frame(isMainFrame: $0) }
             super.init()
             textAddress = address
             MainActor.assumeIsolated { _ = Kept.keep(self) }
@@ -68,6 +69,16 @@ struct PageDelegateTests {
         ui.webView?(view, runJavaScriptConfirmPanelWithMessage: "m", initiatedByFrame: frame) { confirmed = $0 }
         ui.webView?(view, runJavaScriptTextInputPanelWithPrompt: "m", defaultText: "d", initiatedByFrame: frame) { prompted = .some($0) }
         #expect(alerted && confirmed == false && prompted == .some(nil), "alerted \(alerted), confirmed \(String(describing: confirmed)), prompted \(String(describing: prompted))")
+        #if os(macOS)
+        // `WKOpenPanelParameters` has no initializer Swift may call; the class's own `new` makes one.
+        guard let panel = (WKOpenPanelParameters.perform(NSSelectorFromString("new"))?.takeRetainedValue() as? WKOpenPanelParameters).map({ Kept.keep($0) }) else {
+            Issue.record("no panel to ask with")
+            return
+        }
+        var chosen: [URL]?? = .some([URL(fileURLWithPath: "/unset")])
+        ui.webView?(view, runOpenPanelWith: panel, initiatedByFrame: frame) { chosen = .some($0) }
+        #expect(chosen == .some(nil), "a file picker answers nothing: \(String(describing: chosen))")
+        #endif
     }
 
     @Test("no window opens")
@@ -92,6 +103,11 @@ struct PageDelegateTests {
             ui.webView?(view, requestMediaCapturePermissionFor: origin, initiatedByFrame: Frame(isMainFrame: true), type: type) { decision = $0 }
             #expect(decision == .deny, "\(type.rawValue)")
         }
+        #if os(iOS)
+        var motion: WKPermissionDecision?
+        ui.webView?(view, requestDeviceOrientationAndMotionPermissionFor: origin, initiatedByFrame: Frame(isMainFrame: true)) { motion = $0 }
+        #expect(motion == .deny, "device motion is denied")
+        #endif
     }
 
     @Test("a response is shown or cancelled, and is never a download")
@@ -110,17 +126,18 @@ struct PageDelegateTests {
     func navigations() {
         let (delegate, events, view) = make()
         let navigation: WKNavigationDelegate = delegate
-        func decide(_ address: String, _ isMainFrame: Bool) -> WKNavigationActionPolicy? {
+        func decide(_ address: String, _ isMainFrame: Bool?) -> WKNavigationActionPolicy? {
             var policy: WKNavigationActionPolicy?
             navigation.webView?(view, decidePolicyFor: Action(address: address, isMainFrame: isMainFrame)) { policy = $0 }
             return policy
         }
         #expect(decide("https://example.com/", true) == .cancel)
         #expect(decide(PageRelayFiles.pageAddress, true) == .allow)
+        #expect(decide(PageNavigation.frameAddress, nil) == .cancel, "no target frame: a new window, refused, and the frame's load is not used up")
         #expect(decide(PageNavigation.frameAddress, false) == .allow)
         #expect(decide(PageRelayFiles.pageAddress, true) == .cancel)
         #expect(decide("https://example.com/", false) == .cancel)
-        #expect(events.all == [.navigationRefused, .navigationRefused, .navigationRefused])
+        #expect(events.all == [.navigationRefused, .navigationRefused, .navigationRefused, .navigationRefused])
     }
 
     @Test("a failed load and an ended web process are told, as words")

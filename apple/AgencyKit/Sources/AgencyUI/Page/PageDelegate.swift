@@ -3,8 +3,9 @@ import Foundation
 import WebKit
 
 /// What the app answers when a page's web view asks (agency#4111): every answer is a refusal, given at once, and what happens is told to `onEvent` as a word and never as what the page said. The
-/// page's own dialogs, windows, file pickers, camera and microphone, downloads and navigations are all refused here, as the content blocker refuses their requests; a refusal that depends on one layer
-/// alone is not trusted.
+/// page's own dialogs, windows, camera and microphone, device motion (iOS), downloads and navigations are all refused here, as the content blocker refuses their requests; a refusal that depends on one
+/// layer alone is not trusted. A file picker is refused on macOS; on iOS WebKit has no public hook for it, so its own picker shows, and a file chosen there stays in the page, because the content blocker
+/// refuses every load that is not the relay's.
 @MainActor
 final class PageDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     enum Event: Equatable, Sendable {
@@ -23,7 +24,13 @@ final class PageDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(
         _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
     ) {
-        let decision = navigation.deciding(address: navigationAction.request.url?.absoluteString, isMainFrame: navigationAction.targetFrame?.isMainFrame ?? false)
+        // A navigation with no target frame asks for a new window: it is refused, and uses up neither load.
+        guard let frame = navigationAction.targetFrame else {
+            onEvent(.navigationRefused)
+            decisionHandler(.cancel)
+            return
+        }
+        let decision = navigation.deciding(address: navigationAction.request.url?.absoluteString, isMainFrame: frame.isMainFrame)
         navigation = decision.next
         guard decision.isAllowed else {
             onEvent(.navigationRefused)
@@ -68,6 +75,10 @@ final class PageDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     ) {
         decisionHandler(.deny)
     }
+
+    #if os(iOS)
+    func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
+    #endif
 
     #if os(macOS)
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor ([URL]?) -> Void) {

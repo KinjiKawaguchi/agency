@@ -53,6 +53,8 @@ struct PageSessionGuardTests {
         ("PageDelegate.swift", "windowFeatures: WKWindowFeatures) -> WKWebView? { nil }", "no window opens for a page"),
         ("PageDelegate.swift", "decisionHandler(navigationResponse.canShowMIMEType ? .allow : .cancel)", "a response is shown or cancelled, never saved as a download"),
         ("PageDelegate.swift", "completionHandler(nil)", "a page's prompt and file picker are answered with nothing"),
+        ("PageDelegate.swift", "initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) { decisionHandler(.deny) }", "a page's request for device motion is denied (iOS)"),
+        ("PageDelegate.swift", "guard let frame = navigationAction.targetFrame else {", "a navigation with no target frame is a new window and is refused, not read as a frame's"),
         ("PageNavigation.swift", "guard !hasLoadedRelay, address == PageRelayFiles.pageAddress else { return (false, self) }", "the relay's page loads once, and only that address, in the main frame"),
         ("PageNavigation.swift", "guard hasLoadedRelay, !hasLoadedFrame, address == Self.frameAddress else { return (false, self) }", "the page's frame loads once, after the relay, and only as a srcdoc"),
         ("PageAdapter.swift", "event.source !== window", "a word counts only from the relay's own window, never from the page's frame"),
