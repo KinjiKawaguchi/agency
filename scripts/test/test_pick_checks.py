@@ -216,6 +216,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected('desktop/Cargo.toml'), {'desktop', 'desktop-words', 'desktop-on-windows', 'kani'})
         self.assertEqual(selected('docs/security.md'), {'repo'})
         self.assertEqual(selected('web/e2e/a.spec.ts'), {'e2e'})
+        self.assertEqual(selected('web/e2e-names/a.spec.ts'), {'e2e'})
         self.assertEqual(selected('.github/workflows/release.yml'), {'workflows', 'repo'})
 
     def test_the_scripts_of_the_rust_mutation_run_select_the_mutation_area(self):
