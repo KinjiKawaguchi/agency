@@ -56,7 +56,8 @@ class LackingOrgsTest {
 
     @Test fun whileTheRequestWaitsTheWaitingLineAndThePairingCodeAreShownAndNoButton() {
         show(inAcmeOnly.copy(requests = listOf(request)))
-        compose.onNodeWithTag("lacking-waiting").assertTextEquals("Studio への追加を待っています。承認されると、この画面は自動で切り替わります。")
+        compose.onNodeWithTag("lacking-waiting").assertTextEquals("このアプリの承認を待っています")
+        compose.onNodeWithText("自動", substring = true).assertDoesNotExist()
         compose.onNodeWithText("この端末の照合コード").assertExists()
         compose.onNodeWithTag("lacking-code").assertTextEquals("7F3A-91C2")
         compose.onNodeWithTag("lacking-add").assertDoesNotExist()

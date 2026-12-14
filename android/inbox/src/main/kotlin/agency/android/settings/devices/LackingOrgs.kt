@@ -40,7 +40,7 @@ internal fun LackingOrgsBlock(lacking: LackingOrgs, orgNames: Map<String, String
     Column(modifier.fillMaxWidth().testTag("lacking-orgs"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(words.text("devices.lacking.title"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         if (lacking.isAsked) {
-            Text(words.text("devices.lacking.waiting", "orgs" to orgs), Modifier.testTag("lacking-waiting").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
+            Text(words.text("devices.lacking.waiting"), Modifier.testTag("lacking-waiting").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
             if (code != null) {
                 Text(words.text("devices.lacking.code"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(code, Modifier.testTag("lacking-code"), style = MaterialTheme.typography.headlineSmall)

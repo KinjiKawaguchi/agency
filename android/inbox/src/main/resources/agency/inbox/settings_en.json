@@ -90,7 +90,7 @@
   "devices.addedOn": "added {when}",
   "devices.lacking.title": "Not added everywhere yet",
   "devices.lacking.lead": "This device is not added in {orgs}. To decide or send messages there, ask to be added there too.",
-  "devices.lacking.waiting": "Waiting for you to approve this device in {orgs}. This page updates by itself once it is approved.",
+  "devices.lacking.waiting": "Waiting for device approval",
   "devices.lacking.ask": "Add this device",
   "devices.lacking.code": "Pairing code of this device",
   "devices.remove.button": "Remove",

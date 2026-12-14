@@ -35,6 +35,8 @@ for (const language of ['en', 'ja']) {
     'devices.requests.title': '追加の申し出',
     'devices.requests.lead': '新しいブラウザやアプリを追加したいという申し出は、インボックスに届きます。',
     'devices.requests.open': 'インボックスで確かめる',
+    // The inbox's pairing card says this while a request waits (pairing_waiting); the web's sentence adds that the screen switches by itself, which the settings do not do.
+    'devices.lacking.waiting': 'このアプリの承認を待っています',
   } : {
     'devices.thisDevice': 'this device',
     'devices.remove.joinTwo': ' and ',
@@ -47,6 +49,7 @@ for (const language of ['en', 'ja']) {
     'devices.requests.title': 'Requests to add',
     'devices.requests.lead': 'A request to add a new browser or app reaches your inbox.',
     'devices.requests.open': 'Check in the inbox',
+    'devices.lacking.waiting': 'Waiting for device approval',
   }
   const { metrics } = await import(new URL(`../../web/src/i18n/${language}/metrics.ts`, import.meta.url))
   // The node's speed row: the web's words for what the node measured; the row's own line is the first half of the web's (the owner's answer to xweg: Android measures nothing of its own).
@@ -142,7 +145,6 @@ for (const language of ['en', 'ja']) {
     // The orgs that do not hold this app's key while others do (agency#2478): the web's words, with 「この端末」 for this browser. The button is the web's "add this device".
     'devices.lacking.title': devicesPage.lacking.title,
     'devices.lacking.lead': thisDevice(devicesPage.lacking.lead('{orgs}')),
-    'devices.lacking.waiting': thisDevice(devicesPage.lacking.waiting('{orgs}')),
     'devices.lacking.ask': thisDevice(devicesPage.ask),
     'devices.lacking.code': thisDevice(devicesPage.codeLabel),
     'devices.remove.button': remove.button,

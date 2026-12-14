@@ -90,7 +90,7 @@
   "devices.addedOn": "{when}に追加",
   "devices.lacking.title": "まだ追加されていない組織",
   "devices.lacking.lead": "この端末は、{orgs} にはまだ追加されていません。そこで決めたり、メッセージを送ったりするには、そこにも追加してください。",
-  "devices.lacking.waiting": "{orgs} への追加を待っています。承認されると、この画面は自動で切り替わります。",
+  "devices.lacking.waiting": "このアプリの承認を待っています",
   "devices.lacking.ask": "この端末を追加",
   "devices.lacking.code": "この端末の照合コード",
   "devices.remove.button": "外す",
