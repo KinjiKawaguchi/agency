@@ -5,7 +5,8 @@ import Foundation
 struct PageRelayFiles: Sendable {
     static let scheme = "agency-page"
     static let host = "relay"
-    static let pageURL = URL(string: "\(scheme)://\(host)/frame/page.html")!
+    /// The address of the relay's document, as text: the app that loads it makes the URL, and an address that does not parse is its error to answer.
+    static let pageAddress = "\(scheme)://\(host)/frame/page.html"
 
     struct Answer: Equatable, Sendable {
         let status: Int

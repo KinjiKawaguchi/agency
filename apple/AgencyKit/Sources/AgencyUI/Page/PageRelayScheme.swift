@@ -18,7 +18,7 @@ final class PageRelayScheme: NSObject, WKURLSchemeHandler {
         let answer = files.answer(for: url)
         var headers = ["Content-Length": String(answer.body.count)]
         if let type = answer.contentType { headers["Content-Type"] = "\(type); charset=utf-8" }
-        let response = HTTPURLResponse(url: url ?? PageRelayFiles.pageURL, statusCode: answer.status, httpVersion: "HTTP/1.1", headerFields: headers)
+        let response = HTTPURLResponse(url: url ?? URL(fileURLWithPath: "/"), statusCode: answer.status, httpVersion: "HTTP/1.1", headerFields: headers)
         guard let response else { return task.didFailWithError(URLError(.badServerResponse)) }
         task.didReceive(response)
         task.didReceive(answer.body)
