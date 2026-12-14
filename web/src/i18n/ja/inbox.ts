@@ -91,6 +91,7 @@ export const inbox: Messages['desk']['inbox'] = {
     close: '閉じる',
   },
   thread: {
+    aboutPlace: (heading) => `「${heading}」について`,
     label: '説明と返信、新しいものが上',
     you: 'あなた',
     writing: '返信を書いています…',
@@ -99,6 +100,10 @@ export const inbox: Messages['desk']['inbox'] = {
     foldOlder: '古い投稿をたたむ',
     chose: (choice) => `「${choice}」を選びました`,
     readDocument: (characters) => `文書を読む（約 ${characters} 文字）`,
+  },
+  sidebar: {
+    hide: '一覧を隠す',
+    show: '一覧を表示',
   },
   confirm: {
     label: '送信の確認',

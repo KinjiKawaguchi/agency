@@ -43,8 +43,8 @@ test.describe('what a request’s page is held to', () => {
     const seen = await runInApp(page, context, attempt)
     expect(seen.says).toEqual(expect.arrayContaining(['ran', 'storage refused', 'cookie refused', 'top refused']))
     const messages = await messagesOf(page)
-    // What reached the window of the app from the page itself is not read by anything: only the relay's own words are, and they are these.
-    const known = ['agency-page-ready', 'agency-page-probe-done', 'agency-page-drawn', 'agency-page-beat']
+    // What reached the window of the app from the page itself is not read by anything: only the relay's own words are, and they are these (the attempt's page has no place).
+    const known = ['agency-page-ready', 'agency-page-probe-done', 'agency-page-drawn', 'agency-page-beat', 'agency-page-places []']
     for (const message of messages.words.filter((one) => one.isRelay)) expect(known).toContain(message.data)
     expect(messages.others, 'messages of the page that reached the app’s window').toBeGreaterThan(0)
     await expect(page.locator(FRAME)).toBeVisible()
@@ -122,9 +122,10 @@ test.describe('a page that is drawn', () => {
     expect(asked.filter((url) => !url.startsWith(`http://127.0.0.1:${process.env.AGENCY_E2E_PORT ?? '4173'}/`)), 'requests that left the node').toEqual([])
   })
 
-  test('is a frame of a fixed height with a scroll of its own, set by the screen and not by the page', async ({ page }) => {
+  test('is a frame as tall as the screen leaves it below the header, with a scroll of its own, set by the screen and not by the page', async ({ page }) => {
     await openInApp(page, `<!doctype html><body><div style="height:4000px">tall</div>`)
-    expect((await page.locator(FRAME).boundingBox())?.height).toBeCloseTo(420, 0)
+    const screenHeight = page.viewportSize()?.height ?? 0
+    expect((await page.locator(FRAME).boundingBox())?.height).toBeCloseTo(Math.max(340, screenHeight - 260), 0)
   })
 })
 

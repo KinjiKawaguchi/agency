@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { Me } from '../../api/clientApi'
 import type { SigningState } from '../../device/useDecide'
 import { useI18n } from '../../i18n'
@@ -9,15 +9,16 @@ import type { Conditions } from './conditions'
 import { DecideBar } from './DecideBar'
 import { DecideBox } from './DecideBox'
 import { DecideSheet } from './DecideSheet'
-import { ExplanationChanged } from './explanation/ExplanationChanged'
-import { deciderOf, placeOf, requestEntryOf } from './entries'
+import { deciderOf } from './entries'
+import { hasPageIn } from './explanation/hasPage'
+import { useRichRequests } from './explanation/useRichRequests'
 import { Feed } from './Feed'
-import { SHOW_KIND_ON_ITEM } from './kinds'
+import { ItemHead } from './ItemHead'
+import { InboxItemSkeleton } from './InboxSkeleton'
 import { useInView } from './useInView'
-import { ViaLine, ViaMark } from './ViaMark'
 import './item.css'
 
-interface InboxItemProps {
+export interface InboxItemProps {
   me: Me
   item: DeskItem
   draft: Draft
@@ -37,13 +38,25 @@ interface InboxItemProps {
 /** From this width the list and the open request are side by side, and the open request scrolls by itself. */
 const WIDE = '(min-width: 720px)'
 
-/** One open request: its title, the box to decide, and then the posts, the newest first and the first explanation last. */
-export function InboxItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, onBack }: InboxItemProps) {
-  const { t, fmt } = useI18n()
+/** The layout of a request with a page is loaded when one is opened: the script every page loads does not carry it. */
+const PageItem = lazy(() => import('./places/PageItem'))
+
+/** One open request. A request with a page that is drawn has the page in its main area and the rest in its header (`PageItem`); any other is read as posts. */
+export function InboxItem(props: InboxItemProps) {
+  const { explanation } = props.item.request
+  const isRich = useRichRequests(explanation !== undefined)
+  if (!isRich || !hasPageIn(explanation)) return <PostsItem {...props} />
+  return (
+    <Suspense fallback={<InboxItemSkeleton />}>
+      <PageItem {...props} />
+    </Suspense>
+  )
+}
+
+/** An open request read as posts: its title, the box to decide, and then the posts, the newest first and the first explanation last. */
+function PostsItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, onBack }: InboxItemProps) {
+  const { t } = useI18n()
   const text = t.desk.inbox
-  const entry = useMemo(() => requestEntryOf(me, item), [me, item])
-  const place = `${entry.org}/${entry.team}`
-  const isOnlyHere = conditions.places.includes(place)
   const titleId = `item-title-${item.key}`
   const decider = deciderOf(item)
   const isWide = useMediaQuery(WIDE)
@@ -65,22 +78,7 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
         </button>
       )}
       <header className="inbox-item-head">
-        <div className="inbox-item-tags">
-          {SHOW_KIND_ON_ITEM ? <span className="inbox-kind">{text.kinds[entry.kind]}</span> : null}
-          <button type="button" className="inbox-tag as-button" aria-pressed={isOnlyHere} title={text.detail.onlyThisTeam} onClick={() => onConditionsChange({ ...conditions, places: isOnlyHere ? conditions.places.filter((one) => one !== place) : [...conditions.places.filter((one) => one !== entry.org), place] })}>
-            {placeOf(entry, me.orgs.length > 1)}
-          </button>
-          <ViaMark request={item.request} />
-        </div>
-        <ViaLine request={item.request} />
-        <h2 id={titleId}>{item.request.title}</h2>
-        <p className="inbox-item-meta">
-          {/* A time that cannot be read is said as the word alone: "From X · Time not known" would put the word where a time stands. */}
-          <span>{fmt.isTime(item.request.createdAt) ? text.detail.from(entry.raisedBy, fmt.relative(item.request.createdAt, t.time.justNow)) : t.time.unknown}</span>
-          {item.relayedFor === undefined ? null : <span className="pile-for">{t.desk.pile.answerFor(item.relayedFor)}</span>}
-          {entry.waiting > 0 ? <span>{text.detail.blocked(entry.waiting)}</span> : null}
-        </p>
-        {isHeld ? <ExplanationChanged onRead={onReadExplanation} /> : null}
+        <ItemHead me={me} item={item} titleId={titleId} conditions={conditions} onConditionsChange={onConditionsChange} isHeld={isHeld} onReadExplanation={onReadExplanation} />
       </header>
       {canDecide(item) ? (
         <div className="inbox-act" ref={box}>

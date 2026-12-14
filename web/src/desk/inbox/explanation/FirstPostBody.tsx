@@ -9,6 +9,8 @@ interface FirstPostBodyProps {
   request: TeamRequest
   /** Who wrote the request (the first post's author). */
   author: string
+  /** The request's page is drawn in the open request's main area, so the first post leaves it out. */
+  isPageApart?: boolean | undefined
 }
 
 /**
@@ -16,13 +18,13 @@ interface FirstPostBodyProps {
  * plain text) where it does not, and while the explanation is loaded. An explanation that the runtime replaces while the request is open is drawn as it now is (what the owner is told of the change, and what waits for them, is the
  * open request's).
  */
-export function FirstPostBody({ request, author }: FirstPostBodyProps) {
+export function FirstPostBody({ request, author, isPageApart }: FirstPostBodyProps) {
   const isRich = useRichRequests(request.explanation !== undefined)
   const plain = request.context === '' ? null : <p className="inbox-post-text">{request.context}</p>
   if (!isRich || request.explanation === undefined) return plain
   return (
     <Suspense fallback={plain}>
-      <RichBody request={request} author={author} />
+      <RichBody request={request} author={author} isPageApart={isPageApart} />
     </Suspense>
   )
 }

@@ -12,16 +12,20 @@ const isText = (value: unknown): value is string => typeof value === 'string' &&
 /** An entry as it is kept: a decision kept without a kind takes the kind its envelope names (a `prioritize` sets a priority, any other envelope answers a request). */
 type KeptEntry = Omit<KeptDecision, 'kind'> & { kind?: EntryKind }
 
+/** A kept draft's place: none, or an id and a heading that are text (the desk reads the id's form again when it takes the draft back). */
+const isKeptPlace = (place: unknown): boolean =>
+  place === undefined || (typeof place === 'object' && place !== null && isText((place as { id?: unknown }).id) && isText((place as { heading?: unknown }).heading))
+
 /** The fields every kind has. */
 function hasBase(entry: Record<string, unknown>): boolean {
-  const draft = entry.draft as { text?: unknown; choice?: unknown } | undefined
+  const draft = entry.draft as { text?: unknown; choice?: unknown; place?: unknown } | undefined
   return (
     [entry.id, entry.org, entry.team, entry.itemKey, entry.createdAt].every(isText) &&
     typeof entry.itemTitle === 'string' &&
     typeof entry.text === 'string' &&
     typeof entry.attempts === 'number' &&
     PHASES.includes(entry.phase as Phase) &&
-    typeof draft === 'object' && draft !== null && typeof draft.text === 'string' && (draft.choice === null || typeof draft.choice === 'string')
+    typeof draft === 'object' && draft !== null && typeof draft.text === 'string' && (draft.choice === null || typeof draft.choice === 'string') && isKeptPlace(draft.place)
   )
 }
 

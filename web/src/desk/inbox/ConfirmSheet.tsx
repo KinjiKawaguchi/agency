@@ -4,6 +4,7 @@ import { printable } from '../../shared/printable'
 import type { Draft } from '../drafts'
 import type { DeskItem } from '../items'
 import { DecideSheet } from './DecideSheet'
+import { sentTextOf } from './places/placedComment'
 
 interface ConfirmSheetProps {
   item: DeskItem
@@ -21,7 +22,8 @@ export function ConfirmSheet({ item, draft, place, onSend, onCancel }: ConfirmSh
   const text = t.desk.inbox.confirm
   const [skipNext, setSkipNext] = useState(false)
   const chosen = item.request.options.find((option) => option.key === draft.choice)
-  const note = draft.text.trim()
+  // What is signed, the line of its place included: the owner reads back exactly the text.
+  const note = sentTextOf(draft)
   return (
     <DecideSheet title={text.title} onClose={onCancel}>
       <div className="inbox-summary-box">
