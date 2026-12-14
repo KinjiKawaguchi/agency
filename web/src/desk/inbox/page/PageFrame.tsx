@@ -22,19 +22,35 @@ interface PageFrameProps {
   fallback: string
   /** The open request's header, when it holds the thread and the decision beside this page: it is told the page's places and what the page recommends, and asks for a pick. */
   binding?: PageBinding | undefined
-  /** Whether the page takes the main area of the open request (drawn taller), rather than a place in its first post. */
+  /** Whether the page takes the main area of the open request (it fills it, under a band that says whose it is and that it is not the app's screen), rather than a place in its first post. */
   isMain?: boolean | undefined
+  /** What the app draws over the page's frame, in the frame's own box (the comments' pins): the app's, never the page's. */
+  overlay?: ReactNode | undefined
+}
+
+/** What heads the page: whose it is, and, in the main area, that it is not the app's screen. */
+function PageBand({ author, isMain }: { author: string; isMain: boolean }) {
+  const { t } = useI18n()
+  const text = t.desk.inbox.explanation
+  if (!isMain) return <p className="inbox-exp-title">{text.page(author)}</p>
+  return (
+    <p className="inbox-exp-title page-band">
+      <span>{text.page(author)}</span>
+      <span>{text.pageNotApp}</span>
+    </p>
+  )
 }
 
 /** What the page says in words, in place of the page: where it cannot be drawn, and after it was ended. */
-function PageWords({ author, fallback, note, children }: { author: string; fallback: string; note: string; children?: ReactNode | undefined }) {
-  const { t } = useI18n()
+function PageWords({ author, fallback, note, isMain = false, children }: { author: string; fallback: string; note: string; isMain?: boolean | undefined; children?: ReactNode | undefined }) {
   return (
-    <div className="inbox-exp-part is-wide inbox-exp-page">
-      <p className="inbox-exp-title">{t.desk.inbox.explanation.page(author)}</p>
-      <p className="muted">{note}</p>
-      <p className="inbox-post-text">{fallback}</p>
-      {children}
+    <div className={`inbox-exp-part is-wide inbox-exp-page${isMain ? ' is-main' : ''}`}>
+      <PageBand author={author} isMain={isMain} />
+      <div className="page-words">
+        <p className="muted">{note}</p>
+        <p className="inbox-post-text">{fallback}</p>
+        {children}
+      </div>
     </div>
   )
 }
@@ -51,7 +67,7 @@ function useSecondsLeft(since: number, isCounting: boolean): number {
   return Math.max(0, Math.ceil((since + RELOAD_EVERY_MS - now) / 1_000))
 }
 
-function Relay({ author, html, fallback, binding, isMain = false }: PageFrameProps & { html: string }) {
+function Relay({ author, html, fallback, binding, isMain = false, overlay }: PageFrameProps & { html: string }) {
   const { t } = useI18n()
   const text = t.desk.inbox.explanation
   const frame = useRef<HTMLIFrameElement>(null)
@@ -63,10 +79,10 @@ function Relay({ author, html, fallback, binding, isMain = false }: PageFramePro
   const onPhase = binding?.onPhase
   useEffect(() => onPhase?.(phase), [onPhase, phase])
   const secondsLeft = useSecondsLeft(startedAt, phase.name === 'ended')
-  if (phase.name === 'refused') return <PageWords author={author} fallback={fallback} note={text.pageNotDrawn} />
+  if (phase.name === 'refused') return <PageWords author={author} fallback={fallback} note={text.pageNotDrawn} isMain={isMain} />
   if (phase.name === 'ended') {
     return (
-      <PageWords author={author} fallback={fallback} note={{ hung: text.pageEnded, moved: text.pageMoved, slow: text.pageSlow }[phase.reason]}>
+      <PageWords author={author} fallback={fallback} note={{ hung: text.pageEnded, moved: text.pageMoved, slow: text.pageSlow }[phase.reason]} isMain={isMain}>
         <button
           type="button"
           className="inbox-exp-page-again"
@@ -82,18 +98,21 @@ function Relay({ author, html, fallback, binding, isMain = false }: PageFramePro
     )
   }
   return (
-    <div className="inbox-exp-part is-wide inbox-exp-page">
-      <p className="inbox-exp-title">{text.page(author)}</p>
-      {phase.name === 'waiting' ? <p className="muted" role="status">{text.pageDrawing}</p> : null}
-      <iframe
-        key={attempt}
-        ref={frame}
-        className={`inbox-exp-mock${isMain ? ' is-main' : ''}${phase.name === 'running' ? '' : ' is-waiting'}`}
-        title={text.page(author)}
-        src={RELAY_PATH}
-        sandbox="allow-scripts"
-        referrerPolicy="no-referrer"
-      />
+    <div className={`inbox-exp-part is-wide inbox-exp-page${isMain ? ' is-main' : ''}`}>
+      <PageBand author={author} isMain={isMain} />
+      {phase.name === 'waiting' ? <p className="muted page-words" role="status">{text.pageDrawing}</p> : null}
+      <div className="page-frame-box">
+        <iframe
+          key={attempt}
+          ref={frame}
+          className={`inbox-exp-mock${isMain ? ' is-main' : ''}${phase.name === 'running' ? '' : ' is-waiting'}`}
+          title={text.page(author)}
+          src={RELAY_PATH}
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+        />
+        {phase.name === 'running' ? overlay : null}
+      </div>
     </div>
   )
 }
@@ -101,6 +120,6 @@ function Relay({ author, html, fallback, binding, isMain = false }: PageFramePro
 /** A request's page, in its relay. A page that is replaced is drawn by a new relay: the relay takes one page once. */
 export function PageFrame({ html, ...rest }: PageFrameProps) {
   const { t } = useI18n()
-  if (html === undefined) return <PageWords author={rest.author} fallback={rest.fallback} note={t.desk.inbox.explanation.pageNotDrawn} />
+  if (html === undefined) return <PageWords author={rest.author} fallback={rest.fallback} note={t.desk.inbox.explanation.pageNotDrawn} isMain={rest.isMain} />
   return <Relay key={fingerprintOf(html + rest.fallback)} html={html} {...rest} />
 }

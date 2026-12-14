@@ -6,14 +6,79 @@
   min-width: 0;
 }
 
-/* The heading is for screen readers only: the list's groups say what it holds. */
+/* The list's heading: its name, the button that opens the search and the filters, and the one that folds the list. */
+.inbox-head {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  padding: 12px 4px 6px 14px;
+}
+
 .inbox-head h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.inbox-head .icon-button.is-on {
+  background: var(--accent-soft);
+}
+
+@media (min-width: 720px) {
+  .inbox > :not(.inbox-head, section),
+  .inbox .inbox-group-head {
+    margin-inline: 12px;
+  }
+}
+
+@media (max-width: 719px) {
+  .inbox-head {
+    padding: 0;
+  }
+}
+
+/* The list folded: a column of numbers, the open one filled. */
+.inbox.is-folded .inbox-head {
+  justify-content: center;
+  padding: 10px 0 6px;
+}
+
+.inbox-numbers {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-number {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.inbox-number[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.inbox-number .inbox-new-dot {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+  top: -2px;
+  right: -2px;
 }
 
 .inbox-top {
@@ -285,13 +350,25 @@ button.inbox-card:hover {
   line-height: 1.55;
 }
 
-@media (min-width: 720px) {
-  .inbox-snippet {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
+/* The list is narrow (the owner's mock v3): a row is its tags and time, its title on at most two lines, and who raised it; what it says is read when it is open. */
+.inbox-card {
+  gap: 4px;
+  padding: 9px 12px 9px 9px;
+}
+
+.inbox-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.inbox-sub,
+.inbox-when {
+  font-size: 12px;
 }
 
 .inbox-snippet:empty {
@@ -316,7 +393,7 @@ button.inbox-card:hover {
 
 .inbox-sub {
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .inbox-signs {
@@ -406,5 +483,16 @@ button.inbox-card:hover {
 
 .inbox .recent {
   margin-top: 4px;
+}
+
+/* A recent decision in the narrow list reads as a row of it: its title as a request's, the rest small. */
+.inbox .decided {
+  padding: 9px 12px 9px 9px;
+  font-size: 12.5px;
+}
+
+.inbox .decided-title {
+  font-size: 13px;
+  font-weight: 700;
 }
 .inbox-box .hint.is-over { color: var(--hold); }

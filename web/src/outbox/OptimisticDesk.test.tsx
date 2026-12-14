@@ -269,6 +269,7 @@ describe('deciding without waiting for the node', () => {
     renderApp({ node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(failedRow()).toBeDefined())
+    await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'zzzz')
     expect(failedRow()).toBeDefined()
     await user.click(screen.getByRole('button', { name: 'Questions' }))

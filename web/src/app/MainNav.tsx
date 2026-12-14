@@ -77,6 +77,7 @@ export function MainNav() {
               to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'}
               aria-current={group === current ? 'page' : undefined}
               aria-label={nameOf(group, count, t)}
+              title={group.label(t)}
             >
               <Icon name={group.icon} />
               <span className="mainnav-word">{group.label(t)}</span>

@@ -1,14 +1,19 @@
 import '../../../i18n/areas/pagePlaces'
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { useI18n } from '../../../i18n'
+import { IconButton } from '../../../icons/IconButton'
 import { printable } from '../../../shared/printable'
+import { useMediaQuery } from '../../../shared/useMediaQuery'
 import { canDecide } from '../../items'
 import { DecideBox } from '../DecideBox'
-import { deciderOf } from '../entries'
+import { deciderOf, requestEntryOf } from '../entries'
 import { Feed } from '../Feed'
 import type { InboxItemProps } from '../InboxItem'
-import { ItemHead } from '../ItemHead'
 import { listKindOf } from '../kinds'
+import { CommentComposer } from './CommentComposer'
+import { DecideMenu } from './DecideMenu'
+import { PageDrawer, type DrawerTab } from './PageDrawer'
+import { PageHead } from './PageHead'
 import { placedPostsOf, PlacesComments } from './PlacesComments'
 import type { Place } from './places'
 import { PlacePicker } from './PlacePicker'
@@ -18,37 +23,42 @@ import './places.css'
 /** The page and what joins it to its header are loaded when a request with a page is opened. */
 const PageMain = lazy(() => import('./PageMain'))
 
-type Panel = 'thread' | 'comments' | 'decide'
+/** The width below which the request is a screen of its own, and the drawer and Decide's menu cover the page. */
+const PHONE = '(max-width: 719px)'
 
 /**
- * An open request with a page (the owner's layout of 12/11): the page takes the main area, and the request's header holds the thread, the comments on the page's places and the box to decide, each
- * opened by its button in the header, one at a time. What the page recommends is told in the box, as the page's; only the box's own Decide, signed on this device, decides.
+ * An open request with a page (the owner's mock v3 of 12/15): the page fills the main pane under one header bar, which has the title, who raised it and when, and two buttons: the drawer of the thread
+ * and the comments on the page's places, and Decide, whose menu holds the box to decide. Each comment is a numbered pin on its place in the page, and the pin and the comment lead to each other. What
+ * the page recommends is told in the box, as the page's; only the box's own Decide, signed on this device, decides.
  */
-export default function PageItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, onBack }: InboxItemProps) {
+export default function PageItem({ me, item, draft, signing, onChange, onSend, isHeld, onReadExplanation, onBack }: InboxItemProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox
   const words = t.pagePlaces
   const titleId = `item-title-${item.key}`
-  const panelId = `item-panel-${item.key}`
-  const [open, setOpen] = useState<Panel | null>(null)
-  // A place pressed in the page is what the words are about: the box opens with it.
+  const drawerId = `item-drawer-${item.key}`
+  const [drawer, setDrawer] = useState<DrawerTab | null>(null)
+  const [isDeciding, setIsDeciding] = useState(false)
+  const [marked, setMarked] = useState<string | undefined>(undefined)
+  const [hasPicked, setHasPicked] = useState(false)
+  // A place pressed in the page is what the next comment is about: the drawer opens on the comments with the box to write it, unless the menu to decide asked for it.
   const onPicked = useCallback(
     (place: Place) => {
       onChange({ place })
-      setOpen('decide')
+      setHasPicked(true)
+      if (!isDeciding) setDrawer('comments')
     },
-    [onChange],
+    [onChange, isDeciding],
   )
   const links = usePageLinks(onPicked)
   const { isPicking, stopPicking } = links
-  // A pick ends when the box it was asked from closes.
+  // A pick ends when what asked for it closes.
   useEffect(() => {
-    if (open !== 'decide' && isPicking) stopPicking()
-  }, [open, isPicking, stopPicking])
-  const toggle = (panel: Panel): void => setOpen((now) => (now === panel ? null : panel))
+    if (drawer === null && !isDeciding && isPicking) stopPicking()
+  }, [drawer, isDeciding, isPicking, stopPicking])
   const author = item.drafter?.label ?? printable(item.request.from)
+  const raisedBy = requestEntryOf(me, item).raisedBy
   const threadCount = item.request.thread?.length ?? 0 /* stand-in-ok(optional): the node leaves the thread out when a request has none */
-  const placedCount = placedPostsOf(item, me.account.id, text.thread.you).length
+  const posts = placedPostsOf(item, me.account.id, t.desk.inbox.thread.you)
   const decider = deciderOf(item)
   const isQuestion = listKindOf(item.request.kind) === 'question'
   // What the page recommends, as the box tells it: only for a key of the request's options.
@@ -56,58 +66,78 @@ export default function PageItem({ me, item, draft, signing, conditions, onCondi
     const option = item.request.options.find((one) => one.key === key)
     return option === undefined ? undefined : { key: option.key, note: words.recommends(author, option.text), mark: words.recommendsMark }
   }
+  const toggleDrawer = (): void => setDrawer((now) => (now === null ? 'thread' : null))
+  // On a phone the drawer and the menu both cover the page: one is open at a time.
+  const isPhone = useMediaQuery(PHONE)
+  const decideMenu = useCallback(
+    (open: boolean) => {
+      setIsDeciding(open)
+      if (open && isPhone) setDrawer(null)
+    },
+    [isPhone],
+  )
+  // A pin pressed in the page opens its comment in the drawer.
+  const openComment = useCallback((key: string) => {
+    setDrawer('comments')
+    setMarked(key)
+  }, [])
+  useEffect(() => {
+    if (drawer !== 'comments' || marked === undefined) return
+    const number = posts.find((post) => post.key === marked)?.number
+    // jsdom draws nothing and has no scrolling: there the comment is only marked.
+    document.getElementById(`page-comment-${number}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [drawer, marked, posts])
   return (
-    <article className="inbox-item is-page" aria-labelledby={titleId}>
-      {onBack === undefined ? null : (
-        <button type="button" className="inbox-back" onClick={onBack}>
-          <span aria-hidden="true">‹ </span>
-          {text.detail.back}
-        </button>
-      )}
-      <header className="inbox-item-head inbox-page-head">
-        <ItemHead me={me} item={item} titleId={titleId} conditions={conditions} onConditionsChange={onConditionsChange} isHeld={isHeld} onReadExplanation={onReadExplanation} />
-        <div className="inbox-page-tools" role="group" aria-label={words.tools}>
-          <button type="button" className="btn" aria-expanded={open === 'thread'} aria-controls={panelId} onClick={() => toggle('thread')}>
-            {words.thread(threadCount)}
-          </button>
-          <button type="button" className="btn" aria-expanded={open === 'comments'} aria-controls={panelId} onClick={() => toggle('comments')}>
-            {words.comments(placedCount)}
-          </button>
-          {canDecide(item) ? (
-            <button type="button" className="btn primary" aria-expanded={open === 'decide'} aria-controls={panelId} onClick={() => toggle('decide')}>
-              {isQuestion ? text.box.reply : text.box.decide}
-            </button>
-          ) : (
-            <p className="inbox-others">{decider === undefined ? text.card.othersLineUnnamed : text.card.othersLine(decider)}</p>
-          )}
-        </div>
-        {open === null ? null : (
-          <section id={panelId} className="inbox-page-panel" aria-label={open === 'thread' ? words.thread(threadCount) : open === 'comments' ? words.comments(placedCount) : text.box.decide}>
-            <button type="button" className="btn quiet inbox-page-close" onClick={() => setOpen(null)}>
-              {words.close}
-            </button>
-            {open === 'thread' ? <Feed item={item} viewerId={me.account.id} places={links.places} isPageApart /> : null}
-            {open === 'comments' ? <PlacesComments item={item} viewerId={me.account.id} places={links.places} onShow={links.canPickInPage ? links.show : undefined} /> : null}
-            {open === 'decide' && canDecide(item) ? (
+    <article className="inbox-item is-page" aria-labelledby={titleId} data-drawer={drawer ?? undefined}>
+      <div className="page-mid">
+        <PageHead item={item} titleId={titleId} author={raisedBy} isHeld={isHeld} onReadExplanation={onReadExplanation} onBack={onBack}>
+          <IconButton icon="chat" className="page-icon" label={words.openDrawer(threadCount, posts.length)} aria-pressed={drawer !== null} aria-controls={drawerId} onClick={toggleDrawer} />
+          <DecideMenu id={`item-decide-${item.key}`} isQuestion={isQuestion} isOpen={isDeciding} onOpenChange={decideMenu} isEscapeTaken={isPicking}>
+            {canDecide(item) ? (
               <DecideBox
                 item={item}
                 draft={draft}
                 signing={signing}
                 isHeld={isHeld}
                 onChange={onChange}
-                onSend={onSend}
+                onSend={(asComment) => {
+                  setIsDeciding(false)
+                  onSend(asComment)
+                }}
                 recommended={recommendedOf(links.recommended)}
-                beforeNote={<PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`${panelId}-place`} />}
+                beforeNote={<PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`item-decide-${item.key}-place`} />}
               />
-            ) : null}
-          </section>
-        )}
-      </header>
-      <div className="inbox-page-main">
-        <Suspense fallback={<p className="muted">{t.desk.inbox.explanation.pageDrawing}</p>}>
-          <PageMain request={item.request} author={author} binding={links.binding} />
-        </Suspense>
+            ) : (
+              <p className="inbox-others">{decider === undefined ? t.desk.inbox.card.othersLineUnnamed : t.desk.inbox.card.othersLine(decider)}</p>
+            )}
+          </DecideMenu>
+        </PageHead>
+        <div className="page-pane">
+          <Suspense fallback={<p className="muted page-drawing">{t.desk.inbox.explanation.pageDrawing}</p>}>
+            <PageMain request={item.request} author={author} binding={links.binding} posts={posts} boxes={links.boxes} marked={marked} onMark={setMarked} onPin={openComment} />
+          </Suspense>
+        </div>
       </div>
+      {drawer === null ? null : (
+        <PageDrawer
+          id={drawerId}
+          tab={drawer}
+          onTab={setDrawer}
+          onClose={() => setDrawer(null)}
+          threadCount={threadCount}
+          commentCount={posts.length}
+          composer={canDecide(item) ? <CommentComposer item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} id={`${drawerId}-words`} isFocused={hasPicked} /> : null}
+        >
+          {drawer === 'thread' ? (
+            <Feed item={item} viewerId={me.account.id} places={links.places} isPageApart />
+          ) : (
+            <>
+              {canDecide(item) ? <PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`${drawerId}-place`} /> : null}
+              <PlacesComments posts={posts} places={links.places} onShow={links.canPickInPage ? links.show : undefined} marked={marked} onMark={setMarked} />
+            </>
+          )}
+        </PageDrawer>
+      )}
     </article>
   )
 }
