@@ -1,0 +1,7 @@
+# The suites of the page folder that apple-page-tests.yml must see passed: the display name of each @Suite in a Page*Tests.swift file (not the spike's), one a line.
+# scripts/test/test_page_tests.py holds this list to the sources both ways, so a suite that is renamed, added or removed is changed here in the same pull request.
+The page relay is the web's, byte for byte
+The page relay's scheme answers two files and nothing else
+The page relay's scheme handler answers each task once, with the status and the bytes
+The page's content blocker list blocks everything but the relay's two files, data and blob
+WebKit compiles the page's content blocker list
