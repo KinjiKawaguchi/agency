@@ -25,7 +25,57 @@ jobs:
         with:
           series: '26'
       - name: Run the tests of the page folder
+        shell: bash
         working-directory: apple/AgencyKit
         run: swift test --filter '[./]Page[A-Z]' --skip '[./]PageSpike' 2>&1 | tee "$RUNNER_TEMP/page-tests.log"
       - name: Every suite of the list passed
         run: python3 scripts/ci/page_tests.py "$RUNNER_TEMP/page-tests.log" scripts/ci/page-test-suites.txt
+
+  # The same page suites that need WebKit, in iOS's: iOS WebKit is not macOS's, and the settings, the delegates and the adapter are answered by the one the app ships on a phone (the iOS-only refusals are
+  # run nowhere else). The suites of the package's other test target read the sources and run on Linux. The simulator is the newest iPhone of the newest iOS runtime the image has, by its id.
+  page-tests-ios:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/select-xcode
+        with:
+          series: '26'
+      - name: Choose a simulator
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          for runtime in sorted(runtimes, key=lambda name: [int(part) for part in name.rsplit("iOS-", 1)[-1].split("-")] if "iOS-" in name else [0], reverse=True):
+              for device in runtimes[runtime]:
+                  if device["name"].startswith("iPhone") and device.get("isAvailable", True):
+                      print(device["udid"]); sys.exit(0)
+          sys.exit("no available iPhone simulator")
+          ')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep -F "$udid"
+      # The simulator is booted, and its services are up, before the first test: a test that started on a simulator still booting saw the network and the graphics process killed as unresponsive and a page
+      # that was not drawn for minutes.
+      - name: Boot the simulator
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: xcrun simctl bootstatus "$UDID" -b
+      # One test type at a time: nine suites at once in a simulator on a hosted runner starve each other of web processes, and a first load of a page then takes minutes. The package is built once.
+      - name: Run the tests of the page folder in the simulator
+        shell: bash
+        working-directory: apple/AgencyKit
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          log="$RUNNER_TEMP/page-tests-ios.log"
+          xcodebuild build-for-testing -scheme AgencyKit-Package -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$log"
+          status=0
+          for suite in PageNavigationTests PageRelayFilesTests PageRelayWordTests PageRulesTests PageRuleStoreTests PageRelaySchemeTests PageDelegateTests PageAdapterTests PageSessionTests; do
+            xcodebuild test-without-building -scheme AgencyKit-Package -destination "id=$UDID" -only-testing:"AgencyUITests/$suite" CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a "$log" || status=1
+          done
+          exit "$status"
+      - name: Every suite of the list passed
+        run: python3 scripts/ci/page_tests.py "$RUNNER_TEMP/page-tests-ios.log" scripts/ci/page-test-suites-ios.txt
