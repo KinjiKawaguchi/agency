@@ -68,7 +68,9 @@ describe('the places the relay lists', () => {
   })
 
   it('cuts a heading at its bound, drops its control characters, and lists at most the bound of places', () => {
-    expect(placesOf(`<section id="long"><h2>${'x'.repeat(MOST_HEADING + 5)}\u0007</h2></section>`)).toEqual([{ id: 'long', heading: 'x'.repeat(MOST_HEADING) }])
+    expect(placesOf(`<section id="long"><h2>${'x'.repeat(MOST_HEADING + 5)}</h2></section>`)).toEqual([{ id: 'long', heading: 'x'.repeat(MOST_HEADING) }])
+    // The control character sits before the cut, so the heading keeps it only if the line that drops it is gone, and the cut counts the characters left after the drop.
+    expect(placesOf(`<section id="bell"><h2>${'x'.repeat(MOST_HEADING - 1)}\u0007yz</h2></section>`)).toEqual([{ id: 'bell', heading: `${'x'.repeat(MOST_HEADING - 1)}y` }])
     const many = Array.from({ length: MOST_PLACES + 3 }, (_, index) => `<section id="p${index}"><h2>P${index}</h2></section>`).join('')
     const listed = placesOf(many) as Array<{ id: string }>
     expect(listed).toHaveLength(MOST_PLACES)
