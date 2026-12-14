@@ -27,6 +27,12 @@ jobs:
       - uses: ./.github/actions/select-xcode
         with:
           series: '26'
+      # The suite's own names (`<where>-<attempt>.probe.example`) are sent to the resolver it starts on 127.0.0.1:5301, which counts the lookups of each name: a hosted Mac runner has sudo.
+      - name: Send the suite's names to its own resolver
+        run: |
+          sudo mkdir -p /etc/resolver
+          printf 'nameserver 127.0.0.1\nport 5301\n' | sudo tee /etc/resolver/probe.example > /dev/null
+          scutil --dns | grep -B1 -A4 'probe.example' || true
       # The table is printed between two lines of its own, and the log is printed between stop-commands: a page's text must not be read as a workflow command.
       - name: Run the suite on macOS
         working-directory: apple/AgencyKit
@@ -88,6 +94,12 @@ jobs:
           ')
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices available | grep -F "$udid"
+      # The suite's own names (`<where>-<attempt>.probe.example`) are sent to the resolver it starts on 127.0.0.1:5301, which counts the lookups of each name: a hosted Mac runner has sudo.
+      - name: Send the suite's names to its own resolver
+        run: |
+          sudo mkdir -p /etc/resolver
+          printf 'nameserver 127.0.0.1\nport 5301\n' | sudo tee /etc/resolver/probe.example > /dev/null
+          scutil --dns | grep -B1 -A4 'probe.example' || true
       # The test process of a simulator reads the variables that start with TEST_RUNNER_ (without the prefix).
       - name: Run the suite in the simulator
         working-directory: apple/AgencyKit

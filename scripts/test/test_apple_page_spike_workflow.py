@@ -42,6 +42,15 @@ class ApplePageSpikeWorkflowTest(unittest.TestCase):
         self.assertEqual(ios['env']['TEST_RUNNER_AGENCY_PAGE_SPIKE'], '1')
         self.assertIn('-only-testing:"AgencyUITests/$SUITE"', ios['run'])
 
+    def test_each_job_points_the_suites_names_at_its_resolver_before_the_suite_runs(self) -> None:
+        for job in document()['jobs'].values():
+            names = [step.get('name') for step in job['steps']]
+            send = job['steps'][names.index("Send the suite's names to its own resolver")]
+            self.assertIn('/etc/resolver/probe.example', send['run'])
+            self.assertIn('nameserver 127.0.0.1', send['run'])
+            self.assertIn('port 5301', send['run'])
+            self.assertLess(names.index("Send the suite's names to its own resolver"), min(i for i, name in enumerate(names) if name and name.startswith('Run the suite')))
+
     def test_each_job_keeps_its_table_even_when_the_suite_fails(self) -> None:
         for job, name in (('macos', 'page-spike-macos'), ('ios', 'page-spike-ios')):
             steps = document()['jobs'][job]['steps']
