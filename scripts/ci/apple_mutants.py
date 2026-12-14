@@ -12,13 +12,16 @@ another that the same change names). A file with no suite of that name, none tha
 A function or property that returns `some View` is left out of the mutation, since Muter cannot build a mutant of one (it puts the mutated and the original body in two branches, whose
 types differ: the build of the package fails and the run ends with no verdict for any file): the run fences each with Muter's `// muter:disable` and `// muter:enable` in the files it
 hands to Muter, puts them back as they were, and the result says how many it left out in each file.
-Muter is run on one file at a time, the smallest file first (the time a file takes goes with its mutants, so that the most verdicts land before the limit), each with the time that is left of the limit, and the verdict of a file is kept when its run ends: a run that reaches the
-limit has a verdict for each file whose mutants all ran and names the others (the one that was running and the ones after it) as not judged. Muter is run with `--skip-coverage`, which
-leaves one build of the package for each file.
+Muter is run on one file at a time, the smallest file first (the time a file takes goes with its mutants, so that the most verdicts land before the limit), each with its share of the
+time that is left of the limit: the time left over the files left, never less than SHARE_FLOOR_SECONDS (a baseline run takes minutes) and never more than is left. The verdict of a file is
+kept when its run ends. A file that does not end in its share is killed with everything it started (the processes that left its group too), is named as not judged, and the next file is run:
+one file that takes the whole limit does not leave the others unjudged. Muter runs on a terminal of its own, so that what it printed is there when it is killed. Muter is run with
+`--skip-coverage`, which leaves one build of the package for each file.
 
 The result document (`result.json`) holds the counts and each survivor, so that the runs of many pull requests can be read by the API, not by eye: `judged`, `suites`,
 `notJudged` (file and reason), `mutants`, `caught`, `survived`, `otherOutcomes` (a mutant that did not compile and the like), `survivors` (file, line, mutant),
-`seconds`, `limitReached` and `error`. Muter's four operators change a comparison, drop a call with a side effect, change `&&` and `||`, and swap a ternary; none
+`seconds`, `limitReached`, `error`, and `files`: a record of each file that was run (its seconds, the number of suites, the mutants Muter found, the last one it began, how far it got and how it ended),
+so that a file that did not end in its time is named with the part of the run it was in. Muter's four operators change a comparison, drop a call with a side effect, change `&&` and `||`, and swap a ternary; none
 changes a constant or the edge of a range, removes a `case` or a `guard`, or does arithmetic, so a file with no survivor is not a file whose tests hold those lines.
 """
 from __future__ import annotations
@@ -27,10 +30,13 @@ import argparse
 import contextlib
 import json
 import os
+import pty
 import re
+import select
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Iterator, NamedTuple
@@ -46,6 +52,8 @@ MAX_FILES = 12
 MAX_SUITES = 30
 TYPE = re.compile(r'^[ \t]*(?:(?:public|internal|fileprivate|private|final|open)\s+)*(struct|class|enum|actor|protocol|extension)\s+(\w+)', re.MULTILINE)
 LIMIT_SECONDS = 1500
+# The least a file is given when it has company: a run of Muter builds the package and runs the suites once as its baseline (141 to 173 s measured), before its first mutant.
+SHARE_FLOOR_SECONDS = 450
 # A function or a computed property that returns `some View`: its modifiers (attributes too), `func name` or `var name`.
 VIEW_DECLARATION = re.compile(r'^[ \t]*(?:(?:@\w+(?:\([^)\n]*\))?|public|internal|private|fileprivate|open|static|final|override|mutating|nonisolated)\s+)*(func|var)\s+\w+', re.MULTILINE)
 VIEW_RETURN = {'func': re.compile(r'->\s*some\s+View\b'), 'var': re.compile(r':\s*some\s+View\b')}
@@ -255,12 +263,26 @@ def combine(counts: list[dict]) -> dict:
 
 
 def result_of(plan: Plan, verdicts: dict[str, dict], not_judged: list[dict[str, str]], seconds: int, limit_reached: bool, error: str | None,
-              left_out: dict[str, int] | None = None) -> dict:
-    """The result of a run: `verdicts` are the reports of the files whose run ended, by file; `not_judged` the files whose run did not, with why."""
+              left_out: dict[str, int] | None = None, files: list[dict] | None = None) -> dict:
+    """The result of a run: `verdicts` are the reports of the files whose run ended, by file; `not_judged` the files whose run did not, with why; `files` the record of each file
+    that was run (`judge_each`)."""
     return {'judged': [name for name in plan.files if name in verdicts], 'suites': plan.suites, 'notJudged': [*plan.not_judged, *not_judged],
             **combine([summarize(report) for report in verdicts.values()]),
             'seconds': seconds, 'limitReached': limit_reached, 'error': error,
-            'viewsLeftOut': [{'file': name, 'functions': count} for name, count in sorted((left_out or {}).items())]}
+            'viewsLeftOut': [{'file': name, 'functions': count} for name, count in sorted((left_out or {}).items())], 'files': list(files or [])}
+
+
+def cause_of(record: dict) -> str:
+    """Why a file did not end in its time, from its record: the part of the run it was in when the time ended."""
+    seconds, suites, found, started = record['seconds'], record['suites'], record['found'], record['started']
+    if record['phase'] == 'not started':
+        return 'no time was left for it'
+    if record['phase'] == 'before mutants':
+        return f'{seconds} s, and Muter had not found its mutants (the copy of the package and the reading of the file)'
+    if record['phase'] == 'baseline':
+        return f'{found} mutants found; the build of the package and the {suites} suites had not ended as the baseline run after {seconds} s'
+    begun = 'none of them begun' if started is None else f'{started} of them begun'
+    return f'{found} mutants found, the baseline run ended and {begun}, in {seconds} s'
 
 
 def render(result: dict) -> str:
@@ -279,6 +301,9 @@ def render(result: dict) -> str:
             f'- `{one["file"]}`: {one["functions"]}' for one in result['viewsLeftOut']] + ['']
     if result['notJudged']:
         lines += ['Not judged:', ''] + [f'- `{one["file"]}`: {one["reason"]}' for one in result['notJudged']] + ['']
+    cut = [one for one in result['files'] if one['outcome'] == 'limit']
+    if cut:
+        lines += ['Where the time went in the files that did not end in theirs:', ''] + [f'- `{one["file"]}`: {cause_of(one)}' for one in cut] + ['']
     lines.append('Muter changes a comparison, drops a call with a side effect, changes the logical connectors and swaps a ternary. It does not change a constant or '
                  'the edge of a range, remove a `case` or a `guard`, or do arithmetic: a file with no survivor is not a file whose tests hold those lines.')
     return '\n'.join(lines) + '\n'
@@ -295,19 +320,84 @@ def declared_in(repo: str) -> dict[str, list[str]]:
     return {str(path.relative_to(repo)): declared_suites(path.read_text(encoding='utf-8', errors='replace')) for path in sorted(tests.rglob('*.swift'))}
 
 
-def run_muter(command: list[str], cwd: str, limit: int, log: Path | None = None) -> tuple[int | None, bool]:
-    """Runs Muter in its own process group, which is killed at the limit. Gives the exit code (None at the limit) and whether the limit was reached.
-    With `log`, what Muter prints goes to that file, and is written to the output once Muter has ended, so that the run can read what it said."""
-    with open(log, 'w') if log else contextlib.nullcontext() as printed:
-        process = subprocess.Popen(command, cwd=cwd, start_new_session=True, stdout=printed)
+def descendants(root: int) -> list[int]:
+    """The processes below `root`, as `ps` lists them now: a process that leaves the group of its parent (`swift test` does) is still found by its parent, until the parent ends."""
+    # mutants: skip next line: `text` only makes the fields strings, and `int` reads bytes the same
+    listing = subprocess.run(['ps', '-axo', 'pid=,ppid='], capture_output=True, text=True).stdout
+    children: dict[int, list[int]] = {}
+    for line in listing.splitlines():
+        pid, parent = (int(field) for field in line.split())
+        children.setdefault(parent, []).append(pid)
+    found, queue = [], [root]
+    while queue:
+        for child in children.get(queue.pop(), []):
+            found.append(child)
+            queue.append(child)
+    return found
+
+
+def kill_tree(process: subprocess.Popen) -> None:
+    """Kills Muter and everything it started, the processes that left its group too: the next file is run beside none of them. The tree is read before the group is killed, since a
+    process that loses its parent is no longer found by it."""
+    below = descendants(process.pid)
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(process.pid, signal.SIGKILL)
+    for pid in below:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.kill(pid, signal.SIGKILL)
+
+
+def copy_terminal(master: int, into, finished: threading.Event) -> None:
+    """Copies what a process writes to its terminal into a file as it writes it, until the terminal closes or `finished` is set and nothing is left to read. It waits for the
+    terminal in slices, so that it can stop while a process that Muter left behind still holds the terminal: a read that waits cannot be woken by closing the terminal."""
+    while True:
+        readable, _, _ = select.select([master], [], [], 0.2)
+        if not readable:
+            if finished.is_set():
+                return
+            continue
         try:
-            outcome: tuple[int | None, bool] = (process.wait(timeout=limit), False)
-        except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
-            # mutants: skip next line: reaps the killed process, which nothing in a run can tell from one left to the operating system
-            process.wait()
-            outcome = (None, True)
-    if log:
+            # mutants: skip next line: the size of a read only decides how many reads a long output takes
+            chunk = os.read(master, 65536)
+        except OSError:
+            return
+        if not chunk:
+            return
+        into.write(chunk)
+        into.flush()
+
+
+def run_muter(command: list[str], cwd: str, limit: int, log: Path | None = None) -> tuple[int | None, bool]:
+    """Runs Muter in its own process group, which is killed at the limit with what it started. Gives the exit code (None at the limit) and whether the limit was reached.
+    With `log`, Muter runs on a terminal of its own and what it prints goes to that file as it prints (a process that writes to a file keeps its text until it ends, so that one killed
+    at the limit would leave nothing), and is written to the output once Muter has ended, so that the run can read what it said."""
+    if log is None:
+        process = subprocess.Popen(command, cwd=cwd, start_new_session=True)
+        reader = None
+        # mutants: skip next line: not read when there is no terminal
+        master = -1
+    else:
+        master, slave = pty.openpty()
+        process = subprocess.Popen(command, cwd=cwd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=slave, stderr=slave)
+        os.close(slave)
+        printed = open(log, 'wb')
+        finished = threading.Event()
+        # mutants: skip next line: the thread has ended when it is joined below, whatever it is
+        reader = threading.Thread(target=copy_terminal, args=(master, printed, finished), daemon=True)
+        reader.start()
+    try:
+        outcome: tuple[int | None, bool] = (process.wait(timeout=limit), False)
+    except subprocess.TimeoutExpired:
+        kill_tree(process)
+        # mutants: skip next line: reaps the killed process, which nothing in a run can tell from one left to the operating system
+        process.wait()
+        outcome = (None, True)
+    if reader is not None:
+        finished.set()
+        reader.join()
+        os.close(master)
+        # mutants: skip next line: each write is flushed, and the file is closed when this function ends
+        printed.close()
         sys.stdout.write(log.read_text(errors='replace'))
         # mutants: skip next line: only makes the log of a run show what Muter printed before whatever the run prints next; the output is the same either way
         sys.stdout.flush()
@@ -344,33 +434,76 @@ def muter_command(muter: str, config: Path, name: str, report_file: Path) -> lis
     return [str(Path(muter).resolve()), 'run', '--skip-update-check', '--skip-coverage', '-c', str(config), '--files-to-mutate', name, '--format', 'json', '--output', str(report_file)]
 
 
-def judge_each(plan: Plan, muter: str, work: Path, package: Path, limit: int, started: float) -> tuple[dict[str, dict], list[dict[str, str]], bool, str | None]:
-    """Runs Muter on each file of the plan in turn, each with the time left of the limit. Gives the reports of the files whose run ended, the files whose run did not with why,
-    whether the limit was reached (the file that was running and every one after it are then not judged), and the first reason a run broke."""
+TERMINAL_CODES = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]')
+FOUND = re.compile(r'Muter discovered (\d+) mutants')
+BASELINE_DONE = 'Determined baseline for mutation testing'
+INSERTING = re.compile(r'Inserting mutant (\d+) of (\d+)')
+
+
+def seen_in(text: str) -> dict:
+    """How far a run of Muter got, from what it printed: `phase` is `before mutants` (it had not found its mutants), `baseline` (it had, and the build of the package and the suites
+    had not ended as the baseline run) or `mutants`; `found` is the number of mutants it found and `started` the last one it began, each `None` when the text does not say."""
+    plain = TERMINAL_CODES.sub('', text)
+    found = FOUND.findall(plain)
+    inserting = INSERTING.findall(plain)
+    if not found:
+        phase = 'before mutants'
+    elif BASELINE_DONE not in plain:
+        phase = 'baseline'
+    else:
+        phase = 'mutants'
+    return {'phase': phase, 'found': int(found[-1]) if found else None, 'started': int(inserting[-1][0]) if inserting else None}
+
+
+def share_of(remaining: float, files_left: int) -> float:
+    """What a file may take: its part of the time left, and never less than the floor (so that a file has the time of a baseline), nor more than is left."""
+    return min(remaining, max(remaining / files_left, SHARE_FLOOR_SECONDS))
+
+
+def judge_each(plan: Plan, muter: str, work: Path, package: Path, limit: int, started: float) -> tuple[dict[str, dict], list[dict[str, str]], bool, str | None, list[dict]]:
+    """Runs Muter on each file of the plan in turn, each with its share of the time left (`share_of`): a file that does not end in its share is killed and named, and the next one
+    is run, so that one file that takes the time of the limit does not leave the others unjudged. Gives the reports of the files whose run ended, the files whose run did not
+    with why, whether a file did not end in its time, the first reason a run broke, and a record of each file: its seconds, the suites, the mutants Muter found and the last one it
+    began, how far it got, and how it ended."""
     verdicts: dict[str, dict] = {}
     not_judged: list[dict[str, str]] = []
+    records: list[dict] = []
+    is_limit_reached = False
     error: str | None = None
     ordered = sorted(plan.files, key=lambda name: ((package / name).stat().st_size if (package / name).is_file() else 0, name))
     for index, name in enumerate(ordered):
         report_file = work / f'muter-report-{index}.json'
         report_file.unlink(missing_ok=True)
         remaining = limit - (time.monotonic() - started)
+        share = share_of(remaining, len(ordered) - index)
         log = work / f'muter-log-{index}.txt'
+        log.unlink(missing_ok=True)
+        file_started = time.monotonic()
         # mutants: skip next line: with exactly no time left a started Muter is killed at once, the same as one that is not started; no clock reads exactly zero
-        code, limit_reached = (None, True) if remaining <= 0 else run_muter(muter_command(muter, work / 'muter.conf.yml', name, report_file), str(package), remaining, log)
-        if limit_reached:
-            return verdicts, [*not_judged, *({'file': later, 'reason': 'the time limit was reached'} for later in ordered[index:])], True, 'the time limit was reached'
+        code, is_reached = (None, True) if remaining <= 0 else run_muter(muter_command(muter, work / 'muter.conf.yml', name, report_file), str(package), share, log)
+        record = {'file': name, 'seconds': round(time.monotonic() - file_started), 'suites': len(plan.suites),
+                  **(seen_in(log.read_text(errors='replace')) if log.exists() else {'phase': 'not started', 'found': None, 'started': None})}
+        if is_reached:
+            is_limit_reached = True
+            reason = 'the time limit was reached' if share >= remaining else f'its share of the time limit ({round(share)} s) was reached'
+            not_judged.append({'file': name, 'reason': reason})
+            records.append({**record, 'outcome': 'limit'})
+            error = error or 'the time limit was reached'
+            continue
         if report_file.exists():
             verdicts[name] = json.loads(report_file.read_text())
+            records.append({**record, 'outcome': 'judged', 'found': summarize(verdicts[name])['mutants']})
             continue
         if code == NO_MUTANT_EXIT and NO_MUTANT_SAID in log.read_text(errors='replace'):
             # A file with no comparison, no call with a side effect, no logical connector and no ternary (outside the views left out) has nothing for Muter to change: that is no run that broke.
             not_judged.append({'file': name, 'reason': 'Muter finds nothing in it to change'})
+            records.append({**record, 'outcome': 'nothing to change'})
             continue
         reason = f'Muter exited with {code} and wrote no report'
         not_judged.append({'file': name, 'reason': reason})
+        records.append({**record, 'outcome': 'no report'})
         error = error or reason
-    return verdicts, not_judged, False, error
+    return verdicts, not_judged, is_limit_reached, error, records
 
 
 def command_run(args: argparse.Namespace) -> int:
@@ -382,8 +515,8 @@ def command_run(args: argparse.Namespace) -> int:
     started = time.monotonic()
     package = Path(args.repo) / PACKAGE
     with fenced(package, plan.files) as left_out:
-        verdicts, not_judged, limit_reached, error = judge_each(plan, args.muter, work, package, args.limit, started)
-    return finish(args.out, result_of(plan, verdicts, not_judged, round(time.monotonic() - started), limit_reached, error, left_out))
+        verdicts, not_judged, limit_reached, error, records = judge_each(plan, args.muter, work, package, args.limit, started)
+    return finish(args.out, result_of(plan, verdicts, not_judged, round(time.monotonic() - started), limit_reached, error, left_out, records))
 
 
 def main(argv: list[str] | None = None) -> int:
