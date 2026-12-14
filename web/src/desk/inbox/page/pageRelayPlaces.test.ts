@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { MOST_HEADING, MOST_OPTION, MOST_PLACES } from '../places/places'
+import { MOST_EDGE, MOST_HEADING, MOST_OPTION, MOST_PLACES } from '../places/places'
 import { FROM_RELAY, FROM_RELAY_ABOUT, TO_GUARD } from './relayWords'
 
 // What the relay of a request's page (public/frame/page.js) says of the page's places and takes from the app and the page about them, run here against a stand-in for the app's window as its parent
@@ -195,5 +195,90 @@ describe('the relay’s bounds', () => {
     expect(SOURCE).toContain(`var MOST_PLACES = ${MOST_PLACES}`)
     expect(SOURCE).toContain(`var MOST_HEADING = ${MOST_HEADING}`)
     expect(SOURCE).toContain(`var MOST_OPTION = ${MOST_OPTION}`)
+    expect(SOURCE).toContain(`var MOST_EDGE = ${MOST_EDGE}`)
+  })
+})
+
+/** A relay whose page's frame is a stand-in window from its first moment, so that what the relay says to it as the page is drawn is seen. */
+function watching(html: string, scripts = true) {
+  const guard = { postMessage: vi.fn() }
+  vi.spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get').mockReturnValue(guard as unknown as Window)
+  const relay = run()
+  relay.deliver(page(html, scripts))
+  relay.parent.postMessage.mockClear()
+  // The heartbeat goes on beside the boxes: only the words about the page are looked at.
+  const said = (): string[] => relay.parent.postMessage.mock.calls.map(([word]) => word as string).filter((word) => word !== FROM_RELAY.beat)
+  return { ...relay, guard, said }
+}
+
+describe('the boxes of the places', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it('are asked of the guard once the page is drawn with its scripts, for the listed places, and never of a page with its scripts off or with no place', () => {
+    expect(watching(TWO).guard.postMessage.mock.calls).toEqual([[`${TO_GUARD.watch}["cost","option-keep"]`, '*']])
+    vi.restoreAllMocks()
+    expect(watching(TWO, false).guard.postMessage).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+    expect(watching('<p>No place</p>').guard.postMessage).not.toHaveBeenCalled()
+  })
+
+  it('are passed on for listed places only, as whole numbers, and nothing of a list wrong in any part', () => {
+    const relay = watching(TWO)
+    relay.fromFrame(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 10.4, -3.6, 200, 40.5]])}`)
+    expect(relay.said()).toEqual([`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 10, -4, 200, 41]])}`])
+  })
+
+  it('pass on nothing of a list that names a place not listed, a place twice, a number out of bounds or of another kind, or too many', async () => {
+    vi.useFakeTimers()
+    const relay = watching(TWO)
+    for (const bad of [
+      [['elsewhere', 1, 2, 3, 4]],
+      [['cost', 1, 2, 3, 4], ['cost', 1, 2, 3, 4]],
+      [['cost', MOST_EDGE + 1, 2, 3, 4]],
+      [['cost', 1, 2, -1, 4]],
+      [['cost', 1, 2, 3, -1]],
+      [['cost', '1', 2, 3, 4]],
+      [['cost', 1, 2, 3]],
+      [{ id: 'cost' }],
+      Array.from({ length: MOST_PLACES + 1 }, () => ['cost', 1, 2, 3, 4]),
+    ]) {
+      relay.fromFrame(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify(bad)}`)
+      await vi.advanceTimersByTimeAsync(200)
+    }
+    relay.fromFrame(`${FROM_RELAY_ABOUT.boxes}not json`)
+    relay.fromFrame(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', Number.MAX_VALUE, 2, 3, 4]])}`)
+    relay.fromFrame(`${FROM_RELAY_ABOUT.boxes}[["cost",1e999,2,3,4]]`)
+    expect(relay.said()).toEqual([])
+  })
+
+  it('are taken from the page’s frame only, and from no page with its scripts off', () => {
+    const word = `${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 1, 2, 3, 4]])}`
+    const relay = watching(TWO)
+    relay.deliver(word)
+    relay.deliver(word, window)
+    expect(relay.said()).toEqual([])
+    vi.restoreAllMocks()
+    const off = watching(TWO, false)
+    off.fromFrame(word)
+    expect(off.said()).toEqual([])
+  })
+
+  it('reach the app at most once every hundred milliseconds, the latest of them', async () => {
+    vi.useFakeTimers()
+    const relay = watching(TWO)
+    const at = (top: number): string => `${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 0, top, 10, 10]])}`
+    for (let top = 0; top < 50; top += 1) relay.fromFrame(at(top))
+    expect(relay.said()).toEqual([at(0)])
+    await vi.advanceTimersByTimeAsync(99)
+    expect(relay.said()).toEqual([at(0)])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(relay.said()).toEqual([at(0), at(49)])
+    await vi.advanceTimersByTimeAsync(500)
+    expect(relay.said()).toEqual([at(0), at(49)])
+    relay.fromFrame(at(60))
+    expect(relay.said()).toEqual([at(0), at(49), at(60)])
   })
 })
