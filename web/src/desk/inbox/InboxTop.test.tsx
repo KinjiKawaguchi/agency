@@ -11,7 +11,7 @@ const scope = { label: 'Notebook', onDrop: () => undefined }
 const draw = (conditions: Conditions, options: { locale?: Locale; withScope?: boolean } = {}) =>
   render(
     <I18nProvider initial={options.locale ?? 'en'}>
-      <InboxTop me={me} froms={[]} conditions={conditions} onChange={() => undefined} shownCount={0} allCount={0} scope={options.withScope === true ? scope : undefined} />
+      <InboxTop me={me} froms={[]} conditions={conditions} onChange={() => undefined} shownCount={0} allCount={0} scope={options.withScope === true ? scope : undefined} isOpen />
     </I18nProvider>,
   )
 

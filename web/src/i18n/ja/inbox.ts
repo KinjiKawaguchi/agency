@@ -104,6 +104,7 @@ export const inbox: Messages['desk']['inbox'] = {
   sidebar: {
     hide: '一覧を隠す',
     show: '一覧を表示',
+    narrow: '検索と絞り込み',
   },
   confirm: {
     label: '送信の確認',
@@ -152,6 +153,7 @@ export const inbox: Messages['desk']['inbox'] = {
     mockDrawing: 'モックを表示しています…',
     mockNotDrawn: 'ここではモックを表示できませんでした。内容は次のとおりです。',
     page: (author) => `${author} のページ`,
+    pageNotApp: 'アプリの画面ではありません',
     pageDrawing: 'ページを表示しています…',
     pageNotDrawn: 'ここではページを表示できませんでした。内容は次のとおりです。',
     pageEnded: 'ページが応答しなくなったため、閉じました。内容は次のとおりです。',

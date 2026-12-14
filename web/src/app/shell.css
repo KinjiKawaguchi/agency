@@ -281,3 +281,52 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Beside the inbox the rail is its icons alone (the owner's mock v3): each entry's word is its name for a screen reader and its title, and a count is a mark at its corner. */
+@media (min-width: 720px) {
+  .shell:has(.desk) .rail {
+    align-items: center;
+    width: 56px;
+    padding-inline: 8px;
+  }
+
+  .shell:has(.desk) .mainnav {
+    gap: 6px;
+  }
+
+  .shell:has(.desk) .mainnav a {
+    justify-content: center;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .shell:has(.desk) .mainnav-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .shell:has(.desk) .nav-slot {
+    position: absolute;
+    top: -4px;
+    right: -8px;
+    width: auto;
+  }
+
+  .shell:has(.desk) .nav-count {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 11px;
+  }
+
+  .shell:has(.desk) .rail .me-face {
+    align-self: center;
+    padding: 4px;
+  }
+}

@@ -76,6 +76,7 @@ The member comments on a place of the page, so every part worth a comment is a p
 - Each place is an element of its own (a `section`, a figure, an option's card) with an `id` and a visible heading. The `id` is lowercase words joined by hyphens (`option-keep`, `cost-per-month`) and stays the same when you write the page again.
 - Each option of the request is a place, with the option's `key` in its `id`.
 - Keep places few and whole: a section, a chart, a table, an option. The app lists at most 50, by their headings (at most 200 characters each).
+- Each comment about a place is drawn as a numbered pin at the place's top right corner, where the place is drawn: leave the corner of a place free of anything the member must read or press.
 - A comment about a place starts with the line `[place #<id>: <heading>]`, and its words follow on the next line. Read the id to know which part of your page it is about; your reply says what it changes there, and the place keeps its `id` when you write the page again, so that the comment stays on it.
 
 ## 4. Proposing without deciding
