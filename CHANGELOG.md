@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.20.0](https://github.com/KinjiKawaguchi/agency/compare/v0.19.2...v0.20.0) (2026-12-14)
+
+
+### Features
+
+* **mcp:** ask_owner takes a request's page and points to its guide ([#4498](https://github.com/KinjiKawaguchi/agency/issues/4498)) ([477cdc9](https://github.com/KinjiKawaguchi/agency/commit/477cdc912af9448a4d7b69d428c089e278309c2c))
+* **web:** comments on a page's places, and Decide in the header ([#4508](https://github.com/KinjiKawaguchi/agency/issues/4508)) ([154521b](https://github.com/KinjiKawaguchi/agency/commit/154521b88aa07e8e9b8605583c4f22ab1dd8837e))
+
 ## [0.19.2](https://github.com/KinjiKawaguchi/agency/compare/v0.19.1...v0.19.2) (2026-12-14)
 
 
