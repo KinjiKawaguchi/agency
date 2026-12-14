@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 WORKFLOW = Path(__file__).resolve().parents[2] / '.github' / 'workflows' / 'apple-page-spike.yml'
+CERTIFICATE = Path(__file__).resolve().parents[2] / '.github' / 'spike-table.crt'
 
 
 def document() -> dict:
@@ -51,16 +52,58 @@ class ApplePageSpikeWorkflowTest(unittest.TestCase):
             self.assertIn('port 5301', send['run'])
             self.assertLess(names.index("Send the suite's names to its own resolver"), min(i for i, name in enumerate(names) if name and name.startswith('Run the suite')))
 
-    def test_each_job_keeps_its_table_even_when_the_suite_fails(self) -> None:
+    def test_each_job_keeps_an_encrypted_table_even_when_the_suite_fails(self) -> None:
         for job, name in (('macos', 'page-spike-macos'), ('ios', 'page-spike-ios')):
             steps = document()['jobs'][job]['steps']
-            keep = next(step for step in steps if step.get('name') == 'Keep the table and the log')
+            encrypt = next(step for step in steps if step.get('name') == 'Encrypt the table')
+            keep = next(step for step in steps if step.get('name') == 'Keep the encrypted table')
+            self.assertEqual(encrypt['if'], 'always()')
             self.assertEqual(keep['if'], 'always()')
             self.assertEqual(keep['with']['name'], name)
-            shown = next(step for step in steps if step.get('name') == 'Show the table')
-            self.assertEqual(shown['if'], 'always()')
-            self.assertIn('PAGE-SPIKE-BEGIN', runs(job))
-            self.assertIn('PAGE-SPIKE-END', runs(job))
+
+    def test_the_table_is_encrypted_to_the_committed_certificate_before_it_is_uploaded(self) -> None:
+        for job in document()['jobs'].values():
+            names = [step.get('name') for step in job['steps']]
+            self.assertLess(names.index('Encrypt the table'), names.index('Keep the encrypted table'))
+            self.assertLess(names.index('Run the suite on macOS' if 'Run the suite on macOS' in names else 'Run the suite in the simulator'), names.index('Encrypt the table'))
+            encrypt = job['steps'][names.index('Encrypt the table')]['run']
+            self.assertIn('openssl cms -encrypt -aes256 -binary -outform DER', encrypt)
+            self.assertIn('.github/spike-table.crt', encrypt)
+            self.assertLess(encrypt.index('openssl cms -encrypt'), encrypt.index('rm -f "$table"'))
+
+    def test_the_certificate_is_the_public_half_only(self) -> None:
+        text = CERTIFICATE.read_text()
+        self.assertTrue(text.startswith('-----BEGIN CERTIFICATE-----'))
+        self.assertNotIn('PRIVATE', text)
+
+    def test_only_the_encrypted_file_is_uploaded(self) -> None:
+        for job in document()['jobs'].values():
+            uploads = [step for step in job['steps'] if str(step.get('uses', '')).startswith('actions/upload-artifact')]
+            self.assertEqual(len(uploads), 1)
+            path = uploads[0]['with']['path']
+            self.assertEqual(len(path.strip().splitlines()), 1, 'one file, and it is the encrypted one')
+            self.assertTrue(path.endswith('.cms'))
+
+    def test_no_summary_line_or_command_shows_the_table(self) -> None:
+        for job in document()['jobs'].values():
+            for step in job['steps']:
+                lines = step.get('run', '').splitlines()
+                for line in lines:
+                    if 'GITHUB_STEP_SUMMARY' in line:
+                        self.assertEqual(step['name'], 'Encrypt the table')
+                        self.assertNotIn('$table', line)
+                        self.assertNotRegex(line, r'\b(cat|head|tail|sed|grep|awk)\b')
+                    if step.get('name') != 'Encrypt the table':
+                        self.assertNotRegex(line, r'page-spike-(macos|ios)\.txt', 'only the encrypting step reads the table')
+            self.assertNotIn('Show the table', [step.get('name') for step in job['steps']])
+
+    def test_the_summary_says_how_many_lines_were_written_and_not_what_they_say(self) -> None:
+        for job in document()['jobs'].values():
+            encrypt = next(step for step in job['steps'] if step.get('name') == 'Encrypt the table')['run']
+            self.assertIn('table written, encrypted, $lines lines', encrypt)
+            self.assertIn('lines=$(wc -l', encrypt)
+            for word in ('REACHED', 'reached', 'NOT-MEASURED'):
+                self.assertNotIn(word, encrypt)
 
     def test_the_log_is_printed_between_stop_commands(self) -> None:
         for job in document()['jobs']:
