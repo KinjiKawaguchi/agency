@@ -17,14 +17,21 @@ struct PageAdapterTests {
         func count(_ word: PageRelayWord) -> Int { all.filter { $0 == word }.count }
     }
 
+    final class Told: @unchecked Sendable {
+        private let lock = NSLock()
+        private var seen: [PageDelegate.Event] = []
+        func add(_ event: PageDelegate.Event) { lock.withLock { seen.append(event) } }
+        var all: [PageDelegate.Event] { lock.withLock { seen } }
+    }
+
     final class Weak<T: AnyObject> {
         weak var value: T?
         init(_ value: T) { self.value = value }
     }
 
-    private func relay(onWord: @escaping (PageRelayWord) -> Void) async throws -> PageSession {
+    private func relay(onWord: @escaping (PageRelayWord) -> Void, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }) async throws -> PageSession {
         let files = try #require(PageRelayFiles.bundled())
-        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: files, onWord: onWord))
+        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: files, onWord: onWord, onEvent: onEvent))
         session.loadRelay()
         return session
     }
@@ -44,21 +51,22 @@ struct PageAdapterTests {
         session.end()
     }
 
-    /// The forging page says every word from its frame, then reloads itself once: the relay answers a second load of the frame with `moved`, so that `moved` arriving shows the page's script ran to its end. A
-    /// word of the page's that was heard would make one of the three counts two.
-    @Test("a page that says every word from its frame, and then reloads, is not heard: ready, drawn and moved are each said once, by the relay")
+    /// The forging page says every word from its frame, then asks its frame to reload. The delegate refuses that navigation and tells it, so that the refusal arriving shows the page's script ran to its end; a
+    /// word of the page's that was heard would make one of the counts of `ready`, `drawn` and `moved` more than the relay's own.
+    @Test("a page that says every word from its frame, and then reloads, is not heard: ready and drawn are said once by the relay, moved never, and the reload is refused")
     func forgedWordsAreNotHeard() async throws {
         let words = Words()
-        let session = try await relay { words.add($0) }
+        let told = Told()
+        let session = try await relay(onWord: { words.add($0) }, onEvent: { told.add($0) })
         try await wait { words.count(.ready) == 1 }
         let forge = """
         <script>if (!window.name) { window.name = 'said'; ['agency-page-ready','agency-page-drawn','agency-page-beat','agency-page-moved','agency-page-places []','agency-page-recommends x','agency-page-pick-ended'].forEach(function (word) { parent.postMessage(word, '*'); top.postMessage(word, '*') }); location.reload() }</script><p>forged</p>
         """
         session.deliver(html: forge, fallback: "fallback", scripts: true)
-        try await wait { words.count(.moved) >= 1 }
-        #expect(words.count(.moved) >= 1, "the forging page ran to its end and reloaded: heard \(words.all.map(\.rawValue))")
+        try await wait { told.all.contains(.navigationRefused) }
+        #expect(told.all == [.navigationRefused], "the forging page ran to its end and asked to reload: told \(told.all)")
         try await Task.sleep(for: .seconds(3))
-        #expect(words.count(.ready) == 1 && words.count(.drawn) == 1 && words.count(.moved) == 1, "heard: \(words.all.map(\.rawValue))")
+        #expect(words.count(.ready) == 1 && words.count(.drawn) == 1 && words.count(.moved) == 0, "heard: \(words.all.map(\.rawValue))")
         session.end()
     }
 

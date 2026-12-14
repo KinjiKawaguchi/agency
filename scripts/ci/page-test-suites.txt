@@ -9,3 +9,5 @@ A page's web view is made under the plan's settings
 A page's session is its own web view and store, and lets go of both
 The page's words arrive from the relay's window, four of them
 The app takes exactly four words from the page relay
+A page's web view navigates twice: the relay, then the page's frame
+Every answer to a page is a refusal, given at once
