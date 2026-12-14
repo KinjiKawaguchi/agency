@@ -20,7 +20,7 @@ Kotlin inputs or APK.
 
 Use Linux, JDK 25, Rust stable with the `aarch64-linux-android` and
 `x86_64-linux-android` targets, and an Android SDK with API 37.1, Build Tools 36.0.0
-and NDK 28.2.13676358. The Gradle wrapper pins 9.9.3 and its distribution checksum.
+and NDK 28.2.13676358. The Gradle wrapper pins 9.9.4 and its distribution checksum.
 AGP 9.5.3, Kotlin 2.5.0, UniFFI 0.33.0 and JNA 5.19.1 are pinned.
 The probe and application share `android/tools/native_protocol.py` and the
 JNI/reflection retention rules in `android/protocol/consumer-rules.pro`.
