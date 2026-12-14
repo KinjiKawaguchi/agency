@@ -12,7 +12,8 @@
 # which is what it costs without a cache; the reason is printed.
 #
 # The manifest covers everything under Sources/ and Tests/ (whatever the extension), Package.swift and Package.resolved: Package.swift
-# declares no resource and no path outside those folders (the test run.sh runs says so), so these are every file SwiftPM reads.
+# declares no path outside those folders (the test run.sh runs says so), and a resource of a target is a folder or a file below that target's own
+# folder in Sources/, so these are every file SwiftPM reads.
 # The files that the tests read while they run (the web's words, testdata, docs/protocol.md) are no input of the build and keep their times.
 #
 # Needs GNU coreutils or uutils (stat -c, touch -d @seconds.nanoseconds, sha256sum), which the Linux of CI has. Elsewhere it gives nothing back.
