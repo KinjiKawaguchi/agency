@@ -65,6 +65,7 @@ struct PageSessionGuardTests {
         ("removeAllContentRuleLists", "the list stays on a page's view until the view is gone: a page that has not stopped yet runs under it"),
         ("private let store", "a store kept by the session would outlive the view and keep the page's cookies and storage"),
         ("await view", "the call that gives the page never waits holding the view: a page that hangs would keep its view alive"),
+        ("await self.view", "the call that gives the page never waits holding the view: a page that hangs would keep its view alive"),
     ]
 
     static func missing(in files: [String: String]) -> [String] {
@@ -101,8 +102,8 @@ struct PageSessionGuardTests {
     }
 
     /// What is between the brackets of each call of `PageSession(` in the code, with whatever is inside a bracket of its own taken out, so that a label of a nested call is not the call's.
-    static func arguments(ofCallsIn code: String) -> [String] {
-        guard let start = try? NSRegularExpression(pattern: #"(?<![A-Za-z0-9_])PageSession\("#) else { return [] }
+    static func arguments(ofCallsIn code: String, matching pattern: String) -> [String] {
+        guard let start = try? NSRegularExpression(pattern: pattern) else { return [] }
         let characters = Array(code)
         return start.matches(in: code, range: NSRange(code.startIndex..., in: code)).map { match in
             var depth = 1
@@ -117,12 +118,17 @@ struct PageSessionGuardTests {
         }
     }
 
+    /// A call of the session's initializer, spelled with its type or with `.init`; and a call of `.init(` that is not of that type's own spelling, which is how the same call is written when the type is known.
+    private static let sessionCall = #"(?<![A-Za-z0-9_])PageSession(?:\.init)?\("#
+    private static let otherInit = #"(?<!PageSession)\.init\("#
+
     /// The ways code outside the session's own file could make a page's view with another handler than the app's: a call of the session's initializer that passes `scheme:`, and a call of its static
     /// configuration, which takes any handler and carries none of the view's other settings.
     static func misuses(in files: [String: String]) -> [String] {
         files.keys.sorted().flatMap { path -> [String] in
             let code = files[path] ?? ""
-            var found = arguments(ofCallsIn: code).filter { $0.contains("scheme:") }.map { _ in "\(path): PageSession( is given scheme:" }
+            var found = arguments(ofCallsIn: code, matching: sessionCall).filter { $0.contains("scheme:") }.map { _ in "\(path): PageSession( is given scheme:" }
+            found += arguments(ofCallsIn: code, matching: otherInit).filter { $0.contains("files:") && $0.contains("scheme:") }.map { _ in "\(path): an .init( is given files: and scheme:" }
             if !path.hasSuffix("/PageSession.swift"), code.contains("PageSession.configuration(") { found.append("\(path): PageSession.configuration( is called outside PageSession.swift") }
             return found
         }
@@ -141,6 +147,10 @@ struct PageSessionGuardTests {
         #expect(Self.misuses(in: ["A.swift": "let s = PageSession(rules: r, files: f, onWord: { word in log(scheme: word) })"]).isEmpty)
         #expect(Self.misuses(in: ["A.swift": "let s = PageSession(rules: make(scheme: 1), files: f)"]).isEmpty)
         #expect(Self.misuses(in: ["A.swift": "let s = NotPageSession(rules: r, scheme: x)"]).isEmpty)
+        #expect(Self.misuses(in: ["A.swift": "let s = PageSession.init(rules: r, files: f, scheme: x)"]) == ["A.swift: PageSession( is given scheme:"])
+        #expect(Self.misuses(in: ["A.swift": "let s: PageSession? = .init(rules: r, files: f, scheme: x)"]) == ["A.swift: an .init( is given files: and scheme:"])
+        #expect(Self.misuses(in: ["A.swift": "let s: PageSession? = .init(rules: r, files: f)"]).isEmpty)
+        #expect(Self.misuses(in: ["A.swift": "let p = Point.init(x: 1, scheme: s)"]).isEmpty)
         #expect(Self.misuses(in: ["A.swift": "let c = PageSession.configuration(store: s, rules: r, scheme: x, adapter: a)"]) == ["A.swift: PageSession.configuration( is called outside PageSession.swift"])
         #expect(Self.misuses(in: ["Page/PageSession.swift": "let c = PageSession.configuration(store: s, rules: r, scheme: x, adapter: a)"]).isEmpty)
         #expect(Self.misuses(in: ["A.swift": TicketsScreenGuardTests.code("// PageSession(rules: r, files: f, scheme: x)")]).isEmpty)
@@ -151,5 +161,6 @@ struct PageSessionGuardTests {
         #expect(Self.missing(in: [:]).count == Self.required.count)
         #expect(Self.present(in: ["A.swift": "let s = WKWebsiteDataStore.default()"]) == ["A.swift: WKWebsiteDataStore.default() (a page's store is never the default one)"])
         #expect(Self.present(in: ["A.swift": TicketsScreenGuardTests.code("// WKWebsiteDataStore.default()")]).isEmpty)
+        #expect(Self.present(in: ["A.swift": "let ok = await self.view?.evaluate()"]).count == 1)
     }
 }

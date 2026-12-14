@@ -7,7 +7,7 @@ import WebKit
 /// The relay's words reach the app only from the relay's own window, and only the four, with the real relay in a real web view (agency#4111): a page that says every word from its frame is heard by nobody.
 /// A hung page, with the call that gave it pending, does not keep its view alive. What does not hold: nothing ends the hung page's process (see `hungPageProcessEnds`).
 @MainActor
-@Suite("The page's words arrive from the relay's window, four of them")
+@Suite("The page's words arrive from the relay's window, four of them", .serialized)
 struct PageAdapterTests {
     final class Words: @unchecked Sendable {
         private let lock = NSLock()
@@ -44,18 +44,21 @@ struct PageAdapterTests {
         session.end()
     }
 
-    @Test("a page that says every word from its frame is not heard: each of the four stays what the relay said")
+    /// The forging page says every word from its frame, then reloads itself once: the relay answers a second load of the frame with `moved`, so that `moved` arriving shows the page's script ran to its end. A
+    /// word of the page's that was heard would make one of the three counts two.
+    @Test("a page that says every word from its frame, and then reloads, is not heard: ready, drawn and moved are each said once, by the relay")
     func forgedWordsAreNotHeard() async throws {
         let words = Words()
         let session = try await relay { words.add($0) }
         try await wait { words.count(.ready) == 1 }
         let forge = """
-        <script>['agency-page-ready','agency-page-drawn','agency-page-beat','agency-page-moved','agency-page-places []','agency-page-recommends x','agency-page-pick-ended'].forEach(function (word) { parent.postMessage(word, '*'); top.postMessage(word, '*') })</script><p>forged</p>
+        <script>if (!window.name) { window.name = 'said'; ['agency-page-ready','agency-page-drawn','agency-page-beat','agency-page-moved','agency-page-places []','agency-page-recommends x','agency-page-pick-ended'].forEach(function (word) { parent.postMessage(word, '*'); top.postMessage(word, '*') }); location.reload() }</script><p>forged</p>
         """
         session.deliver(html: forge, fallback: "fallback", scripts: true)
-        try await wait { words.count(.drawn) == 1 }
+        try await wait { words.count(.moved) >= 1 }
+        #expect(words.count(.moved) >= 1, "the forging page ran to its end and reloaded: heard \(words.all.map(\.rawValue))")
         try await Task.sleep(for: .seconds(3))
-        #expect(words.count(.ready) == 1 && words.count(.drawn) == 1 && words.count(.moved) == 0, "heard: \(words.all.map(\.rawValue))")
+        #expect(words.count(.ready) == 1 && words.count(.drawn) == 1 && words.count(.moved) == 1, "heard: \(words.all.map(\.rawValue))")
         session.end()
     }
 
@@ -70,7 +73,6 @@ struct PageAdapterTests {
         session.end()
         try await wait { held.value == nil }
         #expect(held.value == nil)
-        PageProcesses.endLeftovers()
     }
 
     /// The page's process is the one thing a session cannot end: the first run of this on macOS 26.2 showed it alive after every public way of letting the page go. A known issue, so that it is read when
@@ -113,9 +115,11 @@ enum PageProcesses {
         #endif
     }
 
-    /// Ends the processes this test started and no others, by their ids.
-    static func endLeftovers(_ mine: Set<Int32> = []) {
+    /// Ends the web processes that appeared while a hung page ran, by their ids, and only on CI: another test's page, or a person's browser tab, may have started one of them in the same moments, and on
+    /// a machine that is not a runner nothing here ends a process. A leftover is still recorded by the test that calls this; the processes of a test run end with it.
+    static func endLeftovers(_ mine: Set<Int32>) {
         #if os(macOS)
+        guard ProcessInfo.processInfo.environment["CI"] == "true" else { return }
         for pid in mine { kill(pid, SIGKILL) }
         #endif
     }
