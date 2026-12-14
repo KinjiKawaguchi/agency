@@ -57,6 +57,12 @@ jobs:
           ')
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices available | grep -F "$udid"
+      # The simulator is booted, and its services are up, before the first test: a test that started on a simulator still booting saw the network and the graphics process killed as unresponsive and a page
+      # that was not drawn for minutes.
+      - name: Boot the simulator
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: xcrun simctl bootstatus "$UDID" -b
       # One test type at a time: nine suites at once in a simulator on a hosted runner starve each other of web processes, and a first load of a page then takes minutes. The package is built once.
       - name: Run the tests of the page folder in the simulator
         shell: bash
@@ -67,7 +73,7 @@ jobs:
           log="$RUNNER_TEMP/page-tests-ios.log"
           xcodebuild build-for-testing -scheme AgencyKit-Package -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$log"
           status=0
-          for suite in PageAdapterTests PageDelegateTests PageNavigationTests PageRelayFilesTests PageRelaySchemeTests PageRelayWordTests PageRulesTests PageRuleStoreTests PageSessionTests; do
+          for suite in PageNavigationTests PageRelayFilesTests PageRelayWordTests PageRulesTests PageRuleStoreTests PageRelaySchemeTests PageDelegateTests PageAdapterTests PageSessionTests; do
             xcodebuild test-without-building -scheme AgencyKit-Package -destination "id=$UDID" -only-testing:"AgencyUITests/$suite" CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a "$log" || status=1
           done
           exit "$status"

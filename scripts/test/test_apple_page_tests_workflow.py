@@ -126,6 +126,14 @@ class TheSimulatorJob(unittest.TestCase):
         self.assertIn('| tee -a "$log"', self.run_step['run'])
         self.assertNotIn('PageSpike', self.run_step['run'])
 
+    def test_the_simulator_is_booted_and_ready_before_the_package_is_built_and_the_tests_run(self) -> None:
+        boot = next(step for step in self.steps if 'simctl bootstatus' in step.get('run', ''))
+        self.assertIn('-b', boot['run'].split(), 'bootstatus -b boots it when it is not booted, and returns when its services are up')
+        self.assertLess(self.steps.index(boot), self.steps.index(self.run_step))
+        chosen = next(step for step in self.steps if step.get('id') == 'simulator')
+        self.assertLess(self.steps.index(chosen), self.steps.index(boot))
+        self.assertIn('steps.simulator.outputs.udid', boot['env']['UDID'])
+
     def test_the_tests_run_one_type_at_a_time_and_a_failing_one_fails_the_step_after_the_others_ran(self) -> None:
         run = self.run_step['run']
         self.assertEqual(len(re.findall(r'xcodebuild test-without-building', run)), 1, 'one command, run in a loop: no two types at once')
