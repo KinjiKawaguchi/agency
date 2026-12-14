@@ -2,7 +2,8 @@
 """Mutants of the Kotlin lines a change adds in the JVM modules of the Android build (agency#3673), judged by PIT.
 
     mutants_kotlin.py classes <diff>                     the classes PIT is given: one `<package>.<File>*` for each changed source file, comma-separated
-    mutants_kotlin.py report <diff> <mutations.xml>      the summary of the mutants on the added lines; exits 0 (1 with MUTANTS_BLOCKING=1 and a survivor)
+    mutants_kotlin.py report <diff> <mutations.xml>      the summary of the mutants on the added lines; exits 0 (1 with MUTANTS_BLOCKING=1 and a survivor, a mutant that
+                                                         did not run, or classes given and no mutant back for any of them)
 
 <diff> is `git diff -U0` of the change. Only the main sources of the modules in JVM_MODULES are judged: the Android modules' Compose and Robolectric tests
 do not run under PIT, so their lines stay with the tests and the hand-written mutation tables of their pull requests.
@@ -37,6 +38,8 @@ WHEN_SUBJECT = re.compile(r'\bwhen\s*\(.*\)\s*\{\s*$')
 INLINED_COMPARISONS = ('.isFinite()',)
 
 CAUGHT = {'KILLED', 'TIMED_OUT', 'MEMORY_ERROR'}
+# The statuses of a mutant that was judged: a test failed on it, none did, or no test runs its line. Any other status (RUN_ERROR, NON_VIABLE, STARTED, NOT_STARTED) is a mutant that did not run.
+JUDGED = CAUGHT | {'SURVIVED', 'NO_COVERAGE'}
 
 
 @dataclass(frozen=True)
@@ -134,18 +137,27 @@ def judged(mutants: list[Mutant], diff: str) -> tuple[list[Mutant], int]:
     return kept, left_out
 
 
-def summary(kept: list[Mutant], left_out: int) -> str:
+def not_run(kept: list[Mutant]) -> list[Mutant]:
+    return [mutant for mutant in kept if mutant.status not in JUDGED]
+
+
+def summary(kept: list[Mutant], left_out: int, none_back_for: str = '') -> str:
+    """The summary of the judged mutants; [none_back_for] is the classes PIT was given when it gave back no mutant for any of them."""
     caught = sum(1 for mutant in kept if mutant.status in CAUGHT)
     survived = [mutant for mutant in kept if mutant.status == 'SURVIVED']
     untested = [mutant for mutant in kept if mutant.status == 'NO_COVERAGE']
-    other = len(kept) - caught - len(survived) - len(untested)
+    unrun = not_run(kept)
     lines = ['### Mutation testing of the Kotlin lines changed (report only)', '',
-             f'{len(kept)} mutants ({caught} caught, {len(survived)} survived, {len(untested)} on a line no test runs, {other} that did not run);'
+             f'{len(kept)} mutants ({caught} caught, {len(survived)} survived, {len(untested)} on a line no test runs, {len(unrun)} that did not run);'
              f' {left_out} of code the compiler writes left out.']
     if survived:
         lines += ['', '**Survived** (no test of the module failed):', ''] + [f'- `{m.path}:{m.line}`: {m.description}' for m in survived]
     if untested:
         lines += ['', '**On a line no test runs:**', ''] + [f'- `{m.path}:{m.line}`: {m.description}' for m in untested]
+    if unrun:
+        lines += ['', '**Did not run** (PIT could not judge them):', ''] + [f'- `{m.path}:{m.line}`: {m.description} ({m.status})' for m in unrun]
+    if none_back_for:
+        lines += ['', f'**No mutant came back** for the classes PIT was given (`{none_back_for}`): nothing was judged.']
     return '\n'.join(lines)
 
 
@@ -155,10 +167,15 @@ def main(argv: list[str]) -> int:
         return 0
     if len(argv) == 4 and argv[1] == 'report':
         diff = Path(argv[2]).read_text(encoding='utf-8')
-        kept, left_out = judged(read_mutants(Path(argv[3]).read_text(encoding='utf-8')), diff)
-        print(summary(kept, left_out))
-        survived = any(mutant.status == 'SURVIVED' for mutant in kept)
-        return 1 if survived and os.environ.get('MUTANTS_BLOCKING') == '1' else 0
+        mutants = read_mutants(Path(argv[3]).read_text(encoding='utf-8'))
+        kept, left_out = judged(mutants, diff)
+        # PIT was given classes and came back with no mutant of any of them: a run that crashed or filtered everything out, not a change with nothing to judge. A change whose added lines
+        # have none (a declaration, a comment, a skipped line) still has mutants on the rest of its classes.
+        none_back_for = '' if mutants else classes(diff)
+        print(summary(kept, left_out, none_back_for))
+        has_survivor = any(mutant.status == 'SURVIVED' for mutant in kept)
+        is_blocked = has_survivor or bool(not_run(kept)) or bool(none_back_for)
+        return 1 if is_blocked and os.environ.get('MUTANTS_BLOCKING') == '1' else 0
     print(__doc__, file=sys.stderr)
     return 2
 

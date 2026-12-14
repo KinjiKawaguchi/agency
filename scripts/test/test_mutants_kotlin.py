@@ -147,14 +147,24 @@ class TheReport(unittest.TestCase):
         self.assertIn(f'- `{SOURCE}:9`: changed conditional boundary', text.split('**Survived**')[1].split('**On a line')[0])
         self.assertIn(f'- `{SOURCE}:17`: replaced return value with null', text.split('**On a line no test runs:**')[1])
 
+    def test_each_mutant_that_did_not_run_is_named_with_its_status(self) -> None:
+        kept = [mk.Mutant(SOURCE, 9, 'RUN_ERROR', 'ConditionalsBoundaryMutator', 'changed conditional boundary'), mk.Mutant(SOURCE, 10, 'NON_VIABLE', 'X', 'x'),
+                mk.Mutant(SOURCE, 11, 'KILLED', 'X', 'k')]
+        text = mk.summary(kept, 0)
+        self.assertIn('3 mutants (1 caught, 0 survived, 0 on a line no test runs, 2 that did not run)', text)
+        named = text.split('**Did not run**')[1]
+        self.assertIn(f'- `{SOURCE}:9`: changed conditional boundary (RUN_ERROR)', named)
+        self.assertIn(f'- `{SOURCE}:10`: x (NON_VIABLE)', named)
+        self.assertNotIn(':11`', named)
+
     def test_a_run_with_nothing_to_name_says_so_in_one_line(self) -> None:
         self.assertNotIn('**', mk.summary([], 0))
 
 
 class TheCommand(unittest.TestCase):
-    def run_report(self, xml: str, blocking: str | None) -> tuple[int, str]:
+    def run_report(self, xml: str, blocking: str | None, diff: str | None = None) -> tuple[int, str]:
         with Repository() as repository:
-            (repository.root / 'change.diff').write_text(diff_for(SOURCE, 9, 1))
+            (repository.root / 'change.diff').write_text(diff if diff is not None else diff_for(SOURCE, 9, 1))
             (repository.root / 'mutations.xml').write_text(xml)
             env = {key: value for key, value in os.environ.items() if key != 'MUTANTS_BLOCKING'}
             if blocking is not None:
@@ -174,6 +184,44 @@ class TheCommand(unittest.TestCase):
 
     def test_a_caught_mutant_passes_with_blocking_too(self) -> None:
         self.assertEqual(self.run_report(report(mutation(9, 'KILLED', 'ConditionalsBoundaryMutator', 'b')), '1')[0], 0)
+
+    def test_a_mutant_that_did_not_run_is_named_and_fails_the_command_only_when_blocking_is_asked(self) -> None:
+        # What a crashed minion leaves: every mutant of the added line is RUN_ERROR, and nothing survived.
+        xml = report(*(mutation(9, 'RUN_ERROR', 'ConditionalsBoundaryMutator', f'changed conditional boundary {n}') for n in range(3)))
+        self.assertEqual(self.run_report(xml, None)[0], 0)
+        self.assertEqual(self.run_report(xml, '0')[0], 0)
+        code, text = self.run_report(xml, '1')
+        self.assertEqual(code, 1)
+        self.assertIn('3 that did not run', text)
+        self.assertEqual(text.count('(RUN_ERROR)'), 3)
+
+    def test_one_mutant_that_did_not_run_among_caught_ones_fails_the_command_when_blocking(self) -> None:
+        xml = report(mutation(9, 'KILLED', 'ConditionalsBoundaryMutator', 'a'), mutation(9, 'NON_VIABLE', 'NegateConditionalsMutator', 'b'))
+        self.assertEqual(self.run_report(xml, '1')[0], 1)
+
+    def test_a_mutant_that_did_not_run_on_a_line_the_change_did_not_add_does_not_fail_the_command(self) -> None:
+        xml = report(mutation(9, 'KILLED', 'ConditionalsBoundaryMutator', 'a'), mutation(12, 'RUN_ERROR', 'NegateConditionalsMutator', 'b'))
+        self.assertEqual(self.run_report(xml, '1')[0], 0)
+
+    def test_a_report_with_no_mutant_for_the_classes_given_is_named_and_fails_the_command_only_when_blocking_is_asked(self) -> None:
+        self.assertEqual(self.run_report(report(), None)[0], 0)
+        self.assertEqual(self.run_report(report(), '0')[0], 0)
+        code, text = self.run_report(report(), '1')
+        self.assertEqual(code, 1)
+        self.assertIn('**No mutant came back**', text)
+        self.assertIn('agency.android.client.outcomes.Reader*', text)
+
+    def test_no_classes_and_no_mutant_is_a_run_with_nothing_to_judge_with_blocking_too(self) -> None:
+        other = 'android/client/src/test/kotlin/agency/android/client/ReaderTest.kt'
+        code, text = self.run_report(report(), '1', diff_for(other, 1, 1))
+        self.assertEqual(code, 0)
+        self.assertNotIn('No mutant came back', text)
+
+    def test_added_lines_that_have_no_mutant_of_their_own_do_not_fail_the_command_when_other_lines_of_the_classes_have_mutants(self) -> None:
+        # The added line is a comment, or sits below a skip comment: PIT gave mutants of the rest of the file, and the lines of the change have none.
+        xml = report(mutation(3, 'KILLED', 'ConditionalsBoundaryMutator', 'a'))
+        self.assertEqual(self.run_report(xml, '1', diff_for(SOURCE, 18, 1))[0], 0)
+        self.assertEqual(self.run_report(report(mutation(3, 'KILLED', 'X', 'a'), mutation(16, 'SURVIVED', 'X', 'skipped')), '1', diff_for(SOURCE, 15, 2))[0], 0)
 
     def test_the_classes_command_prints_the_patterns(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
