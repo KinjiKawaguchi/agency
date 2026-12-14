@@ -33,6 +33,10 @@ struct Books {
     rival: Option<KeyBook>,
     unread: bool,
     unwritable: bool,
+    /// Writes the new book, then answers `Failed` (a rename that took, and a sync of the folder after it that did not).
+    written_then_failed: bool,
+    /// Reads fail once a swap has been tried.
+    unread_after_swap: bool,
     swaps: usize,
 }
 
@@ -43,6 +47,8 @@ impl Books {
             rival: None,
             unread: false,
             unwritable: false,
+            written_then_failed: false,
+            unread_after_swap: false,
             swaps: 0,
         }
     }
@@ -50,7 +56,7 @@ impl Books {
 
 impl BookStore for Books {
     fn load(&mut self) -> Result<KeyBook, BookFailure> {
-        if self.unread {
+        if self.unread || (self.unread_after_swap && self.swaps > 0) {
             return Err(BookFailure::Failed);
         }
         let read = self.book.clone();
@@ -69,6 +75,9 @@ impl BookStore for Books {
         }
         self.book = new.clone();
         self.swaps += 1;
+        if self.written_then_failed {
+            return Err(BookFailure::Failed);
+        }
         Ok(())
     }
 }
@@ -187,4 +196,41 @@ fn a_key_the_provider_holds_under_the_name_is_not_overwritten_and_nothing_is_nam
         "the key is as it was"
     );
     assert_eq!(books.swaps, 0);
+}
+
+/// Property: a book written before the flush after it failed names the key made, so the key is kept and handed back, and the next start opens it.
+#[test]
+fn a_book_written_before_its_swap_answered_failed_keeps_the_key_it_names() {
+    let mut store = FakeStore::new();
+    let mut books = Books::of(KeyBook::default());
+    books.written_then_failed = true;
+    let key = start_device_key(&mut store, &mut books, &scope()).expect("the book names the key");
+    let named = books.book.find(&scope()).expect("the book names a key");
+    assert_eq!(named.reference(), scope().reference());
+    assert_eq!(named.public(), key.public());
+    assert!(
+        !store.calls.contains(&Call::Delete(scope().reference())),
+        "a key the book names is never deleted"
+    );
+    let public = key.public().clone();
+    drop(key);
+    books.written_then_failed = false;
+    let again = start_device_key(&mut store, &mut books, &scope()).expect("the next start");
+    assert_eq!(again.public(), &public);
+}
+
+/// Property: when the book cannot be read again, whether it names the key is unknown, and the key is kept.
+#[test]
+fn a_swap_that_failed_with_a_book_that_cannot_be_read_again_keeps_the_key_made() {
+    let mut store = FakeStore::new();
+    let mut books = Books::of(KeyBook::default());
+    books.written_then_failed = true;
+    books.unread_after_swap = true;
+    let failure = is_not_started(start_device_key(&mut store, &mut books, &scope()));
+    assert_eq!(failure, NotStarted::BookNotConfirmed);
+    assert!(
+        !store.calls.contains(&Call::Delete(scope().reference())),
+        "a key the book may name is not deleted"
+    );
+    assert!(store.keys.contains_key(&scope().reference()));
 }
