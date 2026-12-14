@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.3.0...desktop-v0.3.1) (2026-12-14)
+
+
+### Bug fixes
+
+* **desktop:** keep a key the book names when its start swap fails ([#4424](https://github.com/KinjiKawaguchi/agency/issues/4424)) ([5242006](https://github.com/KinjiKawaguchi/agency/commit/524200623953c9a490f343a5362fc41aa3746a58))
+
 ## [0.3.0](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.2.0...desktop-v0.3.0) (2026-12-13)
 
 
