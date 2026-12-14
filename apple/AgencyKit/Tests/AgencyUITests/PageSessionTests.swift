@@ -86,8 +86,8 @@ struct PageSessionTests {
     @Test("ending a page lets go of its view and its store")
     func endLetsGo() async throws {
         let session = try #require(await session())
-        let view = try #require(session.view)
-        let held = (Weak(view), Weak(view.configuration.websiteDataStore))
+        // Only weak references are kept: a view held by this function would outlive the session's end.
+        let held = try #require(session.view.map { (Weak($0), Weak($0.configuration.websiteDataStore)) })
         session.end()
         #expect(session.view == nil)
         for _ in 0..<50 where held.0.value != nil || held.1.value != nil { try await Task.sleep(for: .milliseconds(100)) }
