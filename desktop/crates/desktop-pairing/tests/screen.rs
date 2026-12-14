@@ -275,3 +275,35 @@ fn a_waiting_screen_says_where_to_approve_and_the_others_say_nothing() {
         "an added app has nothing to approve"
     );
 }
+
+#[test]
+fn a_press_that_asks_nothing_is_told_before_any_key_is_wanted() {
+    // A name that is no problem asks: a key is wanted.
+    assert_eq!(Screen::start(NAME).unasked(NAME), None);
+    // A name the node would refuse asks nothing, and says which problem it is.
+    assert_eq!(
+        Screen::start(NAME).unasked(""),
+        Some(Screen::NotAdded {
+            name: String::new(),
+            problem: Some(NameProblem::Empty),
+            failure: None,
+        })
+    );
+    // A screen that waits or is added asks nothing again, whatever the name.
+    let mut node = Node::new();
+    let waiting = Screen::start(NAME).ask(&mut node, &key(1), NAME);
+    assert!(matches!(waiting, Screen::Waiting { .. }));
+    assert_eq!(waiting.unasked(NAME), Some(waiting.clone()));
+}
+
+#[test]
+fn a_failure_of_the_app_before_the_request_keeps_the_name_and_asks_nothing() {
+    assert_eq!(
+        Screen::not_asked(NAME, Failure::SignedOut),
+        Screen::NotAdded {
+            name: NAME.to_owned(),
+            problem: None,
+            failure: Some(Failure::SignedOut),
+        }
+    );
+}

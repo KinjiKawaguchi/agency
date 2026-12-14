@@ -31,6 +31,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod approval;
+pub(crate) mod starting;
 #[cfg(test)]
 mod tests;
 
@@ -407,6 +408,7 @@ impl PairView {
                 Failure::Refused => words.pairing_refused(),
                 Failure::KeyRemoved => words.pairing_key_removed(),
                 Failure::NotAsked => words.pairing_ask_failed(),
+                Failure::KeysNotStarted(why) => starting::keys_not_started_line(words, *why),
             },
             Screen::NotAdded { failure: None, .. } => words.pairing_not_added(),
             Screen::Waiting { .. } => words.pairing_waiting(),
