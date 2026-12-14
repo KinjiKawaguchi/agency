@@ -52,7 +52,8 @@ final class PageSession {
     }
 
     private static func makeView(store: WKWebsiteDataStore, hole: PageProxyHole, rules: WKContentRuleList, scheme: any WKURLSchemeHandler, adapter: PageAdapter, delegate: PageDelegate) -> WKWebView {
-        let view = PageWebView(configuration: configuration(store: store, rules: rules, scheme: scheme, adapter: adapter), hole: hole)
+        let view = PageWebView(frame: .zero, configuration: configuration(store: store, rules: rules, scheme: scheme, adapter: adapter))
+        view.hold(hole)
         view.navigationDelegate = delegate
         view.uiDelegate = delegate
         view.allowsLinkPreview = false

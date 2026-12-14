@@ -96,11 +96,13 @@ struct PageProxyTests {
         PageHostWindow.show(view)
         defer { PageHostWindow.hide(view) }
         view.loadHTMLString("<p>page</p>", baseURL: URL(string: url))
-        try await Task.sleep(for: .seconds(2))
         let before = destination.connections
-        _ = try? await view.callAsyncJavaScript("try { await fetch(url, {mode: 'no-cors'}); return 'ok' } catch (e) { return 'refused' }", arguments: ["url": url], in: nil, contentWorld: .page)
         let arrived = { hole != nil ? hole?.connections == 0 : destination.connections == before }
-        for _ in 0..<100 where arrived() { try await Task.sleep(for: .milliseconds(100)) }
+        // The page may not have loaded when the first fetch is asked for, and a machine under load takes long to start a web process: the fetch is asked again each second until it has arrived somewhere.
+        for _ in 0..<90 where arrived() {
+            _ = try? await view.callAsyncJavaScript("try { await fetch(url, {mode: 'no-cors'}); return 'ok' } catch (e) { return 'refused' }", arguments: ["url": url], in: nil, contentWorld: .page)
+            try await Task.sleep(for: .seconds(1))
+        }
         try await Task.sleep(for: .seconds(1))
         guard let hole else { return (0, destination.connections - before) }
         return (hole.connections, destination.connections - before)
