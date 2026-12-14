@@ -17,7 +17,8 @@ ALLOWED_STATEMENTS = {
     'print("page spike: table written, \\(lines.count) lines")',
     'print("page spike: table not written")',
     '#require(compiled, "the rule list must compile")',
-    'write(lines)',
+    'write(PageSpikeReport.lines(collector.rows, resolver: resolver, userAgent: agent, address: lan?.address ?? "none", isComplete: false))',
+    'write(PageSpikeReport.lines(collector.rows, resolver: resolver, userAgent: agent, address: lan?.address ?? "none", isComplete: Date() < deadline))',
     'write(_ lines: [String])',
     'write(toFile: path, atomically: true, encoding: .utf8)',
 }

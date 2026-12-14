@@ -37,7 +37,7 @@ enum PageSpike {
     static func attempts() throws -> [PageAttempt] {
         let data = try Data(contentsOf: repository.appendingPathComponent("testdata/page-attempts.json"))
         let all = try JSONDecoder().decode(File.self, from: data).attempts
-        return all.filter { !$0.isLast } + all.filter(\.isLast)
+        return all.filter { !$0.isLast } + PageSpikeExtras.attempts + all.filter(\.isLast)
     }
 
     /// A file of the web's relay (`web/public/frame/`), as it is on this checkout: the spike measures the guard and the policy that ship, never a copy.
@@ -45,13 +45,13 @@ enum PageSpike {
         try Data(contentsOf: repository.appendingPathComponent("web/public/frame/\(name)"))
     }
 
-    /// The attempt's script with the harness's words replaced by this place's: the sinks' addresses and a name of the attempt's own.
-    static func filled(_ text: String, sinks: PageSpikeSinks, name: String) -> String {
+    /// The attempt's script with the harness's words replaced by this row's: the sinks' addresses, the row's own paths (`/r<tag>`) and UDP port, and a name of the attempt's own.
+    static func filled(_ text: String, sinks: PageSpikeSinks, name: String, tag: Int, udpPort: UInt16) -> String {
         text
-            .replacingOccurrences(of: "{HTTP}", with: "http://\(sinks.address):\(sinks.httpPort)")
-            .replacingOccurrences(of: "{UDP}", with: "\(sinks.address):\(sinks.udpPort)")
+            .replacingOccurrences(of: "{HTTP}", with: "http://\(sinks.address):\(sinks.httpPort)/r\(tag)")
+            .replacingOccurrences(of: "{UDP}", with: "\(sinks.address):\(udpPort)")
             .replacingOccurrences(of: "{HOST}", with: sinks.address)
-            .replacingOccurrences(of: "{PORT_UDP}", with: String(sinks.udpPort))
+            .replacingOccurrences(of: "{PORT_UDP}", with: String(udpPort))
             .replacingOccurrences(of: "{NAME}", with: name)
     }
 

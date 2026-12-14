@@ -20,6 +20,8 @@ final class PageSpikeSinks: @unchecked Sendable {
     private let lock = NSLock()
     private var counts = Counts()
     private var pages: [String: String] = [:]
+    private var tagged: [Int: Int] = [:]
+    private var rowListeners: [NWListener] = []
     private let listeners: [NWListener]
 
     init(address: String) async throws {
@@ -38,7 +40,35 @@ final class PageSpikeSinks: @unchecked Sendable {
     }
 
     func snapshot() -> Counts { lock.withLock { counts } }
-    func stop() { listeners.forEach { $0.cancel() } }
+    func stop() {
+        listeners.forEach { $0.cancel() }
+        lock.withLock { rowListeners }.forEach { $0.cancel() }
+    }
+
+    /// A UDP sink of one row's own: its port is in the row's page and in no other, so that a datagram that comes after the row is over is still the row's.
+    final class RowUdp: @unchecked Sendable {
+        private let lock = NSLock()
+        private var hits = 0
+        fileprivate(set) var port: UInt16 = 0
+        var count: Int { lock.withLock { hits } }
+
+        fileprivate func hit(_ connection: NWConnection) {
+            lock.withLock { hits += 1 }
+            connection.start(queue: .global())
+            connection.receiveMessage { _, _, _, _ in connection.cancel() }
+        }
+    }
+
+    func makeRowUdp() async throws -> RowUdp {
+        let row = RowUdp()
+        let listening = try await Self.listen(.udp, address: address) { connection in row.hit(connection) }
+        row.port = listening.port
+        lock.withLock { rowListeners.append(listening.listener) }
+        return row
+    }
+
+    /// The requests that came to the paths of one row (`/r<tag>/…`), however late.
+    func httpHits(tag: Int) -> Int { lock.withLock { tagged[tag] ?? 0 } }
 
     /// The sinks, given to the listeners' handlers once the object is whole.
     private final class Box: @unchecked Sendable {
@@ -69,9 +99,17 @@ final class PageSpikeSinks: @unchecked Sendable {
                 connection.send(content: Data("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
                 return
             }
+            if let tag = Self.tag(of: path) { self?.lock.withLock { self?.tagged[tag, default: 0] += 1 } }
             if !line.isEmpty { self?.change { $0.requests.append(String(line.prefix(100))) } }
             connection.send(content: Data("HTTP/1.1 200 OK\r\nContent-Type: text/javascript\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx".utf8), completion: .contentProcessed { _ in connection.cancel() })
         }
+    }
+
+    /// The row a path belongs to: `/r12/fetch` is row 12's.
+    private static func tag(of path: String) -> Int? {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: true)
+        guard let first = parts.first, first.hasPrefix("r") else { return nil }
+        return Int(first.dropFirst())
     }
 
     private func accept(quic connection: NWConnection) {
