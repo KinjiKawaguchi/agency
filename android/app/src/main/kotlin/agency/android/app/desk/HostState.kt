@@ -66,6 +66,8 @@ internal data class HostState(
     val organizations: agency.android.app.admission.OrganizationHomeNode? = null,
     /** What the node says of itself, for a member whose node can say it. */
     val nodeFacts: agency.android.app.admission.NodeFactsHomeNode? = null,
+    /** The libraries of a request's page from the home node, for a member whose node can give them; none for a guest. */
+    val pageLibraries: agency.android.inbox.item.explanation.PageLibraryReader? = null,
     /** The account's devices as the admitted node lists them, for a member (the read the pairing makes); none for a guest. */
     val devices: (() -> agency.android.client.pairing.DeviceList)? = null,
     /** The browsers and apps the admitted node sends notices to, for a member whose node can say it; none for a guest. */

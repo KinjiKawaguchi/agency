@@ -8,6 +8,7 @@ import agency.android.app.enrollment.PairingCard
 import agency.android.client.inbox.RequestKey
 import agency.android.inbox.*
 import agency.android.inbox.item.*
+import agency.android.inbox.item.explanation.LocalPageLibraries
 import agency.android.inbox.decision.*
 import agency.android.inbox.layout.InboxLayoutScreen
 import androidx.activity.compose.BackHandler
@@ -89,7 +90,7 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
         if (state.selected != null) model.back()
         else decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
     }
-    Column(modifier) {
+    CompositionLocalProvider(LocalPageLibraries provides state.pageLibraries) { Column(modifier) {
         if (snapshot != null) PairingCard(state.enrollment, snapshot.me.orgs, state.org, state.busy || !interactive,
             model::selectOrg, model::requestDevice, model::refresh)
         if (state.recoveryAddress != null) CredentialRecovery(state, model, interactive)
@@ -107,7 +108,7 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
                 onTeam = { model.filterTeam(item.key) }, onRetry = model::refresh, layout = layout)
             else if (entry?.change != null) RootChangeScreen(entry, model::back)
         })
-    }
+    } }
 }
 
 @Composable

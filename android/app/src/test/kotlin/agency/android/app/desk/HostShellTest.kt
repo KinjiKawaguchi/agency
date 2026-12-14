@@ -71,6 +71,31 @@ class HostShellTest {
         assertEquals(1, asked)
         compose.onNodeWithText("127.0.0.1:4700").assertExists()
     }
+    @Test fun aNodeThatGivesAPagesLibrariesGivesThemToTheInboxThroughTheState() {
+        val asked = mutableListOf<String>()
+        val node = object : HomeNode by FakeNode(), PageLibrariesHomeNode {
+            override fun pageLibraryBytes(url: String): ByteArray? { asked += url; return "var x = 1".toByteArray() }
+        }
+        val model = open(node)
+        compose.waitForText("Settings")
+        assertEquals("var x = 1", String(model.state.value.pageLibraries!!.bytesOf("https://unpkg.com/acme@1.0.0/a.js")!!))
+        assertEquals(listOf("https://unpkg.com/acme@1.0.0/a.js"), asked)
+    }
+    @Test fun aGuestIsGivenNoLibrariesEvenByANodeThatGivesThem() {
+        val fake = FakeNode()
+        fake.snapshot = fake.snapshot.copy(me = fake.snapshot.me.copy(isGuest = true))
+        val node = object : HomeNode by fake, PageLibrariesHomeNode {
+            override fun pageLibraryBytes(url: String): ByteArray? = "var x = 1".toByteArray()
+        }
+        val model = open(node)
+        compose.waitForText("Settings")
+        assertNull(model.state.value.pageLibraries)
+    }
+    @Test fun aNodeThatGivesNoLibrariesGivesTheInboxNone() {
+        val model = open(FakeNode())
+        compose.waitForText("Settings")
+        assertNull(model.state.value.pageLibraries)
+    }
     @Test fun anOwnerHasThePeopleRowInTheSettingsWithTheirCountAndTheOpenRowShowsThem() {
         val asked = mutableListOf<String>()
         val node = object : HomeNode by FakeNode(), OrganizationHomeNode {
