@@ -33,11 +33,11 @@ struct PageRelayFiles: Sendable {
         return PageRelayFiles(contents: contents)
     }
 
-    /// `200` with the file for exactly `agency-page://relay/frame/page.html` and `…/page.js`; `404` with no body for every other address: another path, a query, a fragment, another host, a port,
+    /// `200` with the file for exactly `agency-page://relay/frame/page.html` and `…/page.js`; `404` with no body for every other address: another path, a query, a fragment, another host (an encoded spelling of the relay's included), a port,
     /// a user, an encoded or trailing part, another scheme.
     func answer(for url: URL?) -> Answer {
-        guard let url, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), parts.scheme?.lowercased() == Self.scheme, parts.host?.lowercased() == Self.host,
-              parts.port == nil, parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
+        guard let url, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), parts.scheme?.lowercased() == Self.scheme, parts.percentEncodedHost?.lowercased() == Self.host,
+              parts.port == nil, parts.user == nil, parts.query == nil, parts.fragment == nil,
               let type = Self.types[parts.percentEncodedPath], let body = contents[parts.percentEncodedPath]
         else { return Answer(status: 404, contentType: nil, body: Data()) }
         return Answer(status: 200, contentType: type, body: body)

@@ -15,11 +15,14 @@ struct PageRelayCopyTests {
 
     private static let copy = "apple/AgencyKit/Sources/AgencyUI/Page"
 
-    @Test("page.html and page.js are the web's", arguments: ["page.html", "page.js"])
-    func sameBytes(file: String) throws {
-        let original = try Data(contentsOf: Self.root().appendingPathComponent("web/public/frame/\(file)"))
+    /// The originals are named as whole paths, not built from a file name, so that the check of reads across areas (`ReadsAcrossAreasTest`) finds this read and fails if the Apple area is ever
+    /// not selected by a change to them.
+    @Test("page.html and page.js are the web's", arguments: ["web/public/frame/page.html", "web/public/frame/page.js"])
+    func sameBytes(original path: String) throws {
+        let file = URL(fileURLWithPath: path).lastPathComponent
+        let original = try Data(contentsOf: Self.root().appendingPathComponent(path))
         let ours = try Data(contentsOf: Self.root().appendingPathComponent("\(Self.copy)/frame/\(file)"))
-        #expect(!original.isEmpty && original == ours, "\(file) differs from web/public/frame/\(file)")
+        #expect(!original.isEmpty && original == ours, "\(file) differs from \(path)")
     }
 
     /// The spellings of a read of a response's status or headers from a delegate.

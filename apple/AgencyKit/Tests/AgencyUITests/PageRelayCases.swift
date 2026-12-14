@@ -34,6 +34,8 @@ enum PageRelayCases {
         "agency-page://relay",
         "agency-page://other/frame/page.js",
         "agency-page://relay.other/frame/page.js",
+        "agency-page://%72elay/frame/page.js",
+        "agency-page://%72elay/frame/page.html",
         "agency-page://relay:8080/frame/page.js",
         "agency-page://user@relay/frame/page.js",
         "agency-page://user:pass@relay/frame/page.js",
