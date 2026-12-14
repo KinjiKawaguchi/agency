@@ -143,6 +143,13 @@ class TheChangedFiles(unittest.TestCase):
                                                                               'agency.android.client.node.Inner*', 'agency.android.client.node.Nested*',
                                                                               'agency.android.client.node.Old*'])
 
+    def test_a_name_that_starts_lower_case_or_is_written_in_backticks_is_given_to_pit(self) -> None:
+        path = 'android/client/src/main/kotlin/agency/android/client/zz/Odd.kt'
+        text = 'package agency.android.client.zz\n\nclass lowerCase\n\nobject `Spaced Name`\n\ninterface `x`\n'
+        with Repository({path: text}):
+            self.assertEqual(mk.classes(diff_for(path, 3, 1)).split(','), ['agency.android.client.zz.Odd*', 'agency.android.client.zz.Spaced Name*',
+                                                                             'agency.android.client.zz.lowerCase*', 'agency.android.client.zz.x*'])
+
     def test_every_jvm_module_of_the_android_build_is_listed(self) -> None:
         settings = (ROOT / 'android' / 'settings.gradle.kts').read_text()
         included = re.findall(r'":([\w-]+)"', settings[settings.index('include('):])
@@ -240,6 +247,19 @@ class TheCommand(unittest.TestCase):
         xml = report(mutation(9, 'KILLED', 'ConditionalsBoundaryMutator', 'a'), mutation(9, 'NON_VIABLE', 'NegateConditionalsMutator', 'b'))
         self.assertEqual(self.run_report(xml, '1')[0], 1)
 
+    def test_a_mutant_on_a_line_no_test_runs_fails_the_command_only_when_blocking_is_asked(self) -> None:
+        # What Red's probe of #4483 came to: the added line of a class no test names, three mutants, none of them caught.
+        xml = report(mutation(9, 'KILLED', 'ConditionalsBoundaryMutator', 'a'), mutation(9, 'NO_COVERAGE', 'NegateConditionalsMutator', 'b'))
+        self.assertEqual(self.run_report(xml, None)[0], 0)
+        self.assertEqual(self.run_report(xml, '0')[0], 0)
+        code, text = self.run_report(xml, '1')
+        self.assertEqual(code, 1)
+        self.assertIn('1 on a line no test runs', text)
+
+    def test_a_mutant_on_a_line_no_test_runs_that_the_change_did_not_add_or_that_a_skip_comment_leaves_out_does_not_fail_the_command(self) -> None:
+        xml = report(mutation(9, 'KILLED', 'ConditionalsBoundaryMutator', 'a'), mutation(12, 'NO_COVERAGE', 'NegateConditionalsMutator', 'b'), mutation(16, 'NO_COVERAGE', 'VoidMethodCallMutator', 'c'))
+        self.assertEqual(self.run_report(xml, '1')[0], 0)
+
     def test_a_mutant_that_did_not_run_on_a_line_the_change_did_not_add_does_not_fail_the_command(self) -> None:
         xml = report(mutation(9, 'KILLED', 'ConditionalsBoundaryMutator', 'a'), mutation(12, 'RUN_ERROR', 'NegateConditionalsMutator', 'b'))
         self.assertEqual(self.run_report(xml, '1')[0], 0)
@@ -286,6 +306,13 @@ class TheCommand(unittest.TestCase):
         self.assertIn(f'- `{source}`', out)
         with Repository({source: text}):
             self.assertEqual(mk.files_without_mutants(diff_for(source, 7, 1), []), [source])
+
+    def test_a_line_with_code_between_two_block_comments_is_code(self) -> None:
+        source = 'android/client/src/main/kotlin/agency/android/client/zz/Between.kt'
+        text = 'package agency.android.client.zz\n\n/* a */ val y = 1 /* b */\n/* a */ /* b */\n'
+        with Repository({source: text}):
+            self.assertEqual(mk.files_without_mutants(diff_for(source, 3, 1), []), [source])
+            self.assertEqual(mk.files_without_mutants(diff_for(source, 4, 1), []), [])
 
     def test_the_lines_of_a_comment_are_no_code(self) -> None:
         source = 'android/client/src/main/kotlin/agency/android/client/zz/Notes.kt'

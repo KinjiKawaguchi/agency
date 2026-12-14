@@ -3,7 +3,7 @@
 
     mutants_kotlin.py classes <diff>                     the classes PIT is given for each changed source file, comma-separated: `<package>.<File>*` and one pattern for each name of a
                                                          class, object or interface the file declares (and its `@file:JvmName`), read from the source
-    mutants_kotlin.py report <diff> <mutations.xml>      the summary of the mutants on the added lines; exits 0 (1 with MUTANTS_BLOCKING=1 and a survivor, a mutant that
+    mutants_kotlin.py report <diff> <mutations.xml>      the summary of the mutants on the added lines; exits 0 (1 with MUTANTS_BLOCKING=1 and a survivor, a mutant on a line no test runs, a mutant that
                                                          did not run, or a changed file with added lines of code and no mutant of its own back)
 
 <diff> is `git diff -U0` of the change. Only the main sources of the modules in JVM_MODULES are judged: the Android modules' Compose and Robolectric tests
@@ -14,7 +14,8 @@ another function carries a line past the end of the file, so it is on none of th
 - a line under `// mutants: skip next line: <why>` (a comment with no reason leaves nothing out), so that the exclusion and its reason are lines of the diff;
 - the mutants of code the Kotlin compiler writes and nobody wrote (COMPILER_WRITTEN): each kind is named, with the reason, and has a test.
 
-A run is blocked (MUTANTS_BLOCKING=1) when nothing was judged where something should have been: a survivor; a mutant that did not run (RUN_ERROR, NON_VIABLE and the other
+A run is blocked (MUTANTS_BLOCKING=1) when a mutant of an added line was not caught or was not judged: a survivor; a mutant on a line no test runs (NO_COVERAGE: no test names the line, so no test could catch it; a test is
+to be added, or a skip comment above a line that decides nothing); a mutant that did not run (RUN_ERROR, NON_VIABLE and the other
 statuses that are no verdict: a NON_VIABLE mutant is bytecode the JVM rejects, no test can kill it, and only a skip comment above its line passes it); and a changed file whose
 added lines hold code (not a blank, a comment, an import, a bracket, an annotation, or a line under a skip comment) while PIT gave back no mutant of that file at all. A file
 whose added lines have no mutant but whose other lines have some is judged and passes: the lines are a declaration, or a line PIT has no mutator for. A file made only of declarations
@@ -46,7 +47,8 @@ INLINED_COMPARISONS = ('.isFinite()',)
 
 CAUGHT = {'KILLED', 'TIMED_OUT', 'MEMORY_ERROR'}
 # The statuses of a mutant that was judged: a test failed on it, none did, or no test runs its line. Any other status (RUN_ERROR, NON_VIABLE, STARTED, NOT_STARTED) is a mutant that did not run.
-JUDGED = CAUGHT | {'SURVIVED', 'NO_COVERAGE'}
+UNCAUGHT = {'SURVIVED', 'NO_COVERAGE'}
+JUDGED = CAUGHT | UNCAUGHT
 
 
 @dataclass(frozen=True)
@@ -81,7 +83,7 @@ def module_of(path: str) -> str | None:
 
 # Every name a class, object or interface is declared with, wherever it stands: an annotation with a bracket in its argument, a modifier or a line break before it cannot hide one. A name that is no
 # declaration (a word in a comment or a string, a nested class) does no harm: PIT is given one more pattern, and `judged` keeps only the mutants of the changed file.
-TOP_LEVEL_TYPE = re.compile(r'\b(?:class|object|interface)\s+([A-Z]\w*)')
+TOP_LEVEL_TYPE = re.compile(r'\b(?:class|object|interface)\s+(?:`([^`\n]+)`|(\w+))')
 FILE_JVM_NAME = re.compile(r'^@file:JvmName\("(\w+)"\)', re.MULTILINE)
 
 
@@ -96,7 +98,7 @@ def class_patterns(path: str) -> set[str]:
     source = ROOT / path
     if source.is_file():
         text = source.read_text(encoding='utf-8')
-        names |= set(TOP_LEVEL_TYPE.findall(text)) | set(FILE_JVM_NAME.findall(text))
+        names |= {quoted or plain for quoted, plain in TOP_LEVEL_TYPE.findall(text)} | set(FILE_JVM_NAME.findall(text))
     return {f'{prefix}{name}*' for name in names}
 
 
@@ -132,7 +134,7 @@ def skipped_lines(source: list[str]) -> set[int]:
 
 # A line that is no code: blank, a line comment, a block comment that is the whole line or is opened and not closed on it, a line inside one (`* text`, `*/`), an import or a package,
 # only brackets, or only an annotation. A `*` that starts an element (`*checks,`, a spread) and a comment before code (`/* x */ val y = 1`) are code.
-NOT_CODE = re.compile(r'\s*($|//|/\*(?!.*\*/)|/\*.*\*/\s*$|\*(\s|/|$)|import\s|package\s|[)}\]]+[,;]?$|@\w+(\([^)]*\))?$)')
+NOT_CODE = re.compile(r'\s*($|//|/\*(?!.*\*/)|(?:/\*(?:(?!\*/).)*\*/\s*)+$|\*(\s|/|$)|import\s|package\s|[)}\]]+[,;]?$|@\w+(\([^)]*\))?$)')
 
 
 def files_without_mutants(diff: str, mutants: list[Mutant]) -> list[str]:
@@ -218,8 +220,8 @@ def main(argv: list[str]) -> int:
         # (a declaration, a comment, a skipped line) but whose other lines have some is judged.
         none_back_for = files_without_mutants(diff, mutants)
         print(summary(kept, left_out, none_back_for))
-        has_survivor = any(mutant.status == 'SURVIVED' for mutant in kept)
-        is_blocked = has_survivor or bool(not_run(kept)) or bool(none_back_for)
+        has_uncaught = any(mutant.status in UNCAUGHT for mutant in kept)
+        is_blocked = has_uncaught or bool(not_run(kept)) or bool(none_back_for)
         return 1 if is_blocked and os.environ.get('MUTANTS_BLOCKING') == '1' else 0
     print(__doc__, file=sys.stderr)
     return 2
