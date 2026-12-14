@@ -86,7 +86,19 @@ struct PageSpikeTests {
         lines.append("sinks: http total \(totalHttp) (after their run: \(lateHttp)), udp total \(totalUdp) (after their run: \(lateUdp)), resolver lookups \(resolver.total)")
         lines.append("not measured here: A-video-fullscreen, A-paste-callout, A-autofill, A-linger, A-store-identity (they need a tap, a keyboard or a process list)")
         lines.append("PAGE-SPIKE-END")
-        print(lines.joined(separator: "\n"))
+        write(lines)
+    }
+
+    /// The table goes to a file and nowhere else: it names every attempt that reached a sink, and a run's log and summary of a public repository can be read by anyone. What the suite prints is the
+    /// number of lines it wrote, whatever the table says. The file is the one the run names (`AGENCY_PAGE_SPIKE_OUT`).
+    private func write(_ lines: [String]) {
+        let path = ProcessInfo.processInfo.environment["AGENCY_PAGE_SPIKE_OUT"] ?? NSTemporaryDirectory() + "page-spike.txt"
+        do {
+            try (lines.joined(separator: "\n") + "\n").write(toFile: path, atomically: true, encoding: .utf8)
+            print("page spike: table written, \(lines.count) lines")
+        } catch {
+            print("page spike: table not written")
+        }
     }
 }
 
