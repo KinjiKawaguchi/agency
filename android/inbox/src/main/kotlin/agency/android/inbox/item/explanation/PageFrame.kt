@@ -78,7 +78,7 @@ private fun PageAttempt(page: RequestPage, title: String, words: InboxWords, wid
 }
 
 /** The way to load a page again: counted from the start of the attempt that ended. */
-private class PageAgain(val words: InboxWords, val startedAt: Long, val clock: () -> Long, val onAgain: () -> Unit)
+internal class PageAgain(val words: InboxWords, val startedAt: Long, val clock: () -> Long, val onAgain: () -> Unit)
 
 @Composable
 private fun PageDrawing(page: RequestPage, title: String, words: InboxWords, wide: Boolean, libraries: PageLibraryReader?,
@@ -104,12 +104,18 @@ private fun PageDrawing(page: RequestPage, title: String, words: InboxWords, wid
             if (next.isFinished) break
         }
     }
+    PageDrawingView(title, words, wide, isDrawn = run.value?.phase == PagePhase.Running, onSurface = { surface = it }, onSize = { size = it })
+}
+
+/** The title over the frame the page is drawn into; until the page is drawn the frame says it is drawing. The surface and its size are given to the screen that starts the page. */
+@Composable
+internal fun PageDrawingView(title: String, words: InboxWords, wide: Boolean, isDrawn: Boolean, onSurface: (SurfaceView) -> Unit = {}, onSize: (IntSize) -> Unit = {}) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PartHeading(title)
         Box(Modifier.fillMaxWidth().height(if (wide) FRAME_HEIGHT_WIDE else FRAME_HEIGHT).clipToBounds()
-            .border(1.dp, LocalInboxMockBorderColor.current).onSizeChanged { size = it }.testTag("explanation-page")) {
-            AndroidView(factory = { SurfaceView(it).also { view -> surface = view } }, modifier = Modifier.fillMaxSize())
-            if (run.value?.phase != PagePhase.Running) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
+            .border(1.dp, LocalInboxMockBorderColor.current).onSizeChanged(onSize).testTag("explanation-page")) {
+            AndroidView(factory = { SurfaceView(it).also(onSurface) }, modifier = Modifier.fillMaxSize())
+            if (!isDrawn) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(words.text("explanation.pageDrawing"), Modifier.padding(16.dp).testTag("page-drawing").semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -144,7 +150,7 @@ private class LaunchedPage {
 
 /** The words that stand where the page is not drawn, with the way to load it again where the page was ended. */
 @Composable
-private fun PageWords(title: String, note: String, fallback: String, again: PageAgain?) {
+internal fun PageWords(title: String, note: String, fallback: String, again: PageAgain?) {
     Column(Modifier.fillMaxWidth().testTag("explanation-page-words"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PartHeading(title)
         Text(note, Modifier.testTag("page-note"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
