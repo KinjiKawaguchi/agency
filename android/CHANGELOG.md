@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.5.0...android-v0.6.0) (2026-12-14)
+
+
+### Features
+
+* **android:** draw a request's page in its frame in the inbox ([#4464](https://github.com/KinjiKawaguchi/agency/issues/4464)) ([865e040](https://github.com/KinjiKawaguchi/agency/commit/865e040a1a28c724080e2e29440056c207e8a5b6))
+
+
+### Bug fixes
+
+* **android:** gradle 9.9.4 with its checksum, kept in step by Renovate ([#4473](https://github.com/KinjiKawaguchi/agency/issues/4473)) ([0e59cad](https://github.com/KinjiKawaguchi/agency/commit/0e59cad0e40e19057086c72347c1c62798a15834))
+* **ci:** a Kotlin mutation run where nothing ran must not pass ([#4475](https://github.com/KinjiKawaguchi/agency/issues/4475)) ([a0bf1b2](https://github.com/KinjiKawaguchi/agency/commit/a0bf1b269e10e15c9a54ec2f120ade68d8f8c556))
+
 ## [0.5.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.4.0...android-v0.5.0) (2026-12-14)
 
 
