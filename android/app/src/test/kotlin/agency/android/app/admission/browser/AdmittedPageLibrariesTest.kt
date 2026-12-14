@@ -39,6 +39,16 @@ class AdmittedPageLibrariesTest {
         assertEquals(Failure.NOT_ADMITTED, assertThrows(NodeFailure::class.java) { active.pageLibraryBytes("https://unpkg.com/a@1/a.js") }.reason)
     }
 
+    @Test fun aDelegateReplacedDuringTheReadCannotPublishItsBytes() {
+        active.restore(LibrariesNode {
+            active.restore(LibrariesNode { "new".toByteArray() })
+            "old".toByteArray()
+        })
+        assertEquals(Failure.NOT_ADMITTED, assertThrows(NodeFailure::class.java) { active.pageLibraryBytes("https://unpkg.com/a@1/a.js") }.reason)
+        assertFalse(active.needsSignIn())
+        assertEquals("new", String(active.pageLibraryBytes("https://unpkg.com/a@1/a.js")!!))
+    }
+
     @Test fun aSignInEndedByTheNodeEndsTheAdmission() {
         install { throw NodeFailure(Failure.NOT_ADMITTED) }
         assertThrows(NodeFailure::class.java) { active.pageLibraryBytes("https://unpkg.com/a@1/a.js") }

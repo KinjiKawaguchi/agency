@@ -62,18 +62,17 @@ internal fun loadLibraries(refs: List<LibraryRef>, source: LibrarySource): List<
 internal const val LIBRARIES_WAIT_MS = 8_000L
 
 /**
- * The libraries had so far, in the order they were named, kept by one reader and read by one waiter. Once [closeWithLibraries] was called a library that arrives is not taken in, whatever
- * its bytes were: what the page is drawn with is what was in the tally when the time was up.
+ * The libraries had so far, in the order they were named, kept by one reader and read by one waiter. [closeWithLibraries] gives what was in the tally when the time was up, as a list of its own,
+ * and tells the reader to stop: a library that arrives later is added to nothing the page is drawn from.
  */
 private class LibraryTally {
     private val had = ArrayList<PageLibrary>()
     private var total = 0L
     private var isClosed = false
 
-    /** Takes the library in, unless the tally is closed or the library would pass the page's total; each library after one that passed the total passes it too. */
+    /** Takes the library in, unless it would pass the page's total; each library after one that passed the total passes it too. */
     @Synchronized
     fun add(library: PageLibrary) {
-        if (isClosed) return
         total += library.text.toByteArray(Charsets.UTF_8).size
         if (total <= MOST_LIBRARIES_BYTES) had += library
     }

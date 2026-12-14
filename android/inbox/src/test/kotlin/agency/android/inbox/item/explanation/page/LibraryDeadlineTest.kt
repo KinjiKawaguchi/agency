@@ -106,6 +106,11 @@ class LibraryDeadlineTest {
         assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 5_000)
     }
 
+    @Test fun allTheLibrariesTogetherGetEightSecondsAndThatIsLessThanThePageGetsToBeDrawn() {
+        assertEquals(8_000L, LIBRARIES_WAIT_MS)
+        assertTrue(LIBRARIES_WAIT_MS < DRAW_WAIT_MS)
+    }
+
     @Test fun noLibraryNamedAsksNoOneAndWaitsForNothing() {
         var asked = 0
         assertEquals(emptyList<PageLibrary>(), loadLibrariesWithin(emptyList(), LibrarySource { asked += 1; null }, executor, waitMs = 10_000))
