@@ -20,7 +20,6 @@ struct PageSessionGuardTests {
     }
 
     static let required: [(file: String, code: String, why: String)] = [
-        ("PageSession.swift", "guard let rules, let files else { return nil }", "no content blocker list or no relay files, no view"),
         ("PageSession.swift", "configuration.websiteDataStore = store", "the view uses that store"),
         ("PageSession.swift", "configuration.defaultWebpagePreferences.allowsContentJavaScript = true", "the relay's own script runs; what the page's scripts may do is the relay's frame and the blocker's"),
         ("PageSession.swift", "configuration.preferences.javaScriptCanOpenWindowsAutomatically = false", "nothing opens a window"),
@@ -29,7 +28,8 @@ struct PageSessionGuardTests {
         ("PageSession.swift", "configuration.setURLSchemeHandler(scheme, forURLScheme: PageRelayFiles.scheme)", "the relay is served by the handler the view is given"),
         ("PageSession.swift", "configuration: configuration(store: store, rules: rules, scheme: scheme, adapter: adapter)", "the view is made from a configuration that has the list and the adapter, before the view exists"),
         ("PageSession.swift", "scheme ?? PageRelayScheme(files: files)", "the view's handler is the app's handler of two files unless a test gives another"),
-        ("PageSession.swift", "makeView(store: WKWebsiteDataStore.nonPersistent(), rules: rules,", "the store is made for the view and held by its configuration alone, so it goes with the view"),
+        ("PageSession.swift", "let store = WKWebsiteDataStore.nonPersistent()", "the store is made for the view and held by its configuration alone, so it goes with the view"),
+        ("PageSession.swift", "makeView(store: store, rules: rules,", "and it is the one the view is made with"),
         ("PageSession.swift", "configuration.dataDetectorTypes = []", "no phone number, address or date is made a link (iOS)"),
         ("PageSession.swift", "configuration.allowsInlineMediaPlayback = true", "a video plays inside the page, not in the system's full-screen player over the app (iOS)"),
         ("PageSession.swift", "configuration.mediaTypesRequiringUserActionForPlayback = .all", "no media plays without the owner's tap (iOS)"),
@@ -39,6 +39,14 @@ struct PageSessionGuardTests {
         ("PageSession.swift", "view.allowsBackForwardNavigationGestures = false", "no swipe back out of the page (iOS)"),
         ("PageSession.swift", "view.navigationDelegate = delegate", "the web view's navigations are answered by the delegate of refusals"),
         ("PageSession.swift", "view.uiDelegate = delegate", "and so are its dialogs, windows and devices"),
+        ("PageSession.swift", "guard let rules, let files, let proxy else { return nil }", "without the list, the files or the proxy hole there is no view"),
+        ("PageSession.swift", "proxy.apply(to: store)", "the page's store has the proxy"),
+        ("PageSession.swift", "proxy.close()", "ending a page lets its port go"),
+        ("PageProxyHole.swift", "proxy.allowFailover = false", "a proxy that cannot be used is not a reason to go to the network direct"),
+        ("PageProxyHole.swift", "store.proxyConfigurations = [proxy]", "the store sends everything to the proxy"),
+        ("PageProxyHole.swift", "listener.newConnectionHandler = { $0.cancel() }", "the port closes every connection at once"),
+        ("PageProxyHole.swift", "NWEndpoint.hostPort(host: NWEndpoint.Host(\"127.0.0.1\"), port: .any)", "the port is on the loopback address only, and a free one"),
+        ("PageProxyHole.swift", "deinit { listener.cancel() }", "a hole that nothing holds lets its port go"),
         ("PageSession.swift", "view.stopLoading()", "ending a page stops its loading"),
         ("PageSession.swift", "view.navigationDelegate = nil", "and lets go of its delegates"),
         ("PageSession.swift", "view.uiDelegate = nil", "and lets go of its delegates"),
@@ -75,6 +83,7 @@ struct PageSessionGuardTests {
         ("createWebViewWith", "no window opens for a page"),
         ("removeAllContentRuleLists", "the list stays on a page's view until the view is gone: a page that has not stopped yet runs under it"),
         ("private let store", "a store kept by the session would outlive the view and keep the page's cookies and storage"),
+        ("allowFailover = true", "no failover to the network direct"),
         ("await view", "the call that gives the page never waits holding the view: a page that hangs would keep its view alive"),
         ("await self.view", "the call that gives the page never waits holding the view: a page that hangs would keep its view alive"),
     ]

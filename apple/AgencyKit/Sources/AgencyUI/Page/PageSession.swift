@@ -1,4 +1,4 @@
-#if canImport(WebKit)
+#if canImport(WebKit) && canImport(Network)
 import Foundation
 import WebKit
 
@@ -6,26 +6,30 @@ import WebKit
 /// One session is one page: its store is new (never the default one, which the node's view and the old data use) and keeps nothing, and `end()` lets all of it go, so that the next page shares nothing
 /// with this one and nothing of a page is left in the app.
 ///
-/// A session is made only with the content blocker list and the relay's two files; without either there is no view (`init` is `nil`), and the page draws as it does without scripts. Nothing draws a page
+/// A session is made only with the content blocker list, the relay's two files and the proxy hole; without any of them there is no view (`init` is `nil`), and the page draws as it does without scripts. Nothing draws a page
 /// with one yet.
 @MainActor
 final class PageSession {
     private(set) var view: WKWebView?
     private let adapter: PageAdapter
     private let delegate: PageDelegate
+    private let proxy: PageProxyHole
 
     /// `scheme` is the relay's handler; the default is the app's, which answers the two files, and a test gives another to see what reaches it. `onWord` is told each of the relay's four words
     /// (`PageRelayWord`) as it comes from the relay's own window, and nothing else; `onEvent` what the web view did that the page asked for and was refused, and a load that failed. The page's data
     /// store is a local of this function: the view's configuration holds it, so it lives as long as the view and not a moment longer.
     init?(
-        rules: WKContentRuleList?, files: PageRelayFiles?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in }, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }
+        rules: WKContentRuleList?, files: PageRelayFiles?, proxy: PageProxyHole?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in }, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }
     ) {
-        guard let rules, let files else { return nil }
+        guard let rules, let files, let proxy else { return nil }
+        self.proxy = proxy
         let adapter = PageAdapter(onWord: onWord)
         self.adapter = adapter
         let delegate = PageDelegate(onEvent: onEvent)
         self.delegate = delegate
-        view = Self.makeView(store: WKWebsiteDataStore.nonPersistent(), rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter, delegate: delegate)
+        let store = WKWebsiteDataStore.nonPersistent()
+        proxy.apply(to: store)
+        view = Self.makeView(store: store, rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter, delegate: delegate)
     }
 
     /// The settings of the page's web view (the plan's table, section 9.2). The relay's own scripts need `allowsContentJavaScript`; what the page's scripts may do is the relay's frame and the
@@ -78,6 +82,7 @@ final class PageSession {
     /// gone: until the blank page replaces the page (for a page that hangs, until its process is free) the page still runs, and under the list.
     func end() {
         guard let view else { return }
+        proxy.close()
         view.stopLoading()
         view.navigationDelegate = nil
         view.uiDelegate = nil

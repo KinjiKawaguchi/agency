@@ -9,3 +9,4 @@ The app takes exactly four words from the page relay
 WebKit compiles the page's content blocker list
 The page's content blocker list blocks everything but the relay's two files, data and blob
 A page's session is its own web view and store, and lets go of both
+A page's data store sends everything to a port the app holds, which closes at once
