@@ -255,6 +255,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/src/i18n/**',), ('web', 'mutation', 'repo'), 'words that the word check reads'),
     (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-names/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),
     (('web/public/icons/seal.svg',), ('web', 'desktop'), "the icon the desktop app's own icon is compared with"),
+    (('web/public/frame/page.html', 'web/public/frame/page.js'), ('web', 'apple'), 'the page relay, which the Apple app holds a copy of and a test of its package holds to the original'),
     (('web/public/icons/**',), ('web',), 'icons'),
     (('web/src/theme/tokens.css',), ('web', 'mutation', 'rust'), "the app's colour tokens, which a Rust test holds the request page guide's copy to"),
     (('web/src/**', 'web/mutation/**', 'web/stryker.config.json', 'web/vitest.mutation.config.ts', 'web/scripts/mutate-diff.ts'),
