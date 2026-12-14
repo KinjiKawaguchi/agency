@@ -65,7 +65,7 @@ struct PageSessionTests {
     @Test("a view made by the session's own function carries the list: an address it blocks never reaches the handler, and the relay's page does")
     func configurationCarriesTheList() async throws {
         let scheme = CountingScheme()
-        let configuration = PageSession.configuration(store: WKWebsiteDataStore.nonPersistent(), rules: try #require(await PageRuleStore.list()), scheme: scheme)
+        let configuration = PageSession.configuration(store: WKWebsiteDataStore.nonPersistent(), rules: try #require(await PageRuleStore.list()), scheme: scheme, adapter: PageAdapter(onWord: { _ in }))
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.load(URLRequest(url: try #require(URL(string: "agency-page://relay/frame/other.js"))))
         try await Task.sleep(for: .seconds(3))
