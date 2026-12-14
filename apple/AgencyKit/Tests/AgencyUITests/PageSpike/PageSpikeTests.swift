@@ -40,8 +40,16 @@ struct PageSpikeTests {
         lan?.stop()
     }
 
-    /// The time the rows may take, in seconds (`AGENCY_PAGE_SPIKE_MINUTES`, forty by default): what is measured by then is written, and the table says that it stopped.
-    private static var budget: TimeInterval { (Double(ProcessInfo.processInfo.environment["AGENCY_PAGE_SPIKE_MINUTES"] ?? "") ?? 40) * 60 }
+    /// The time the rows may take, in seconds (`AGENCY_PAGE_SPIKE_MINUTES`; by default forty-six on macOS, where a row takes longer, and forty on iOS): what is measured by then is written, and the
+    /// table says that it stopped.
+    private static var budget: TimeInterval {
+        #if os(macOS)
+        let defaultMinutes = 46.0
+        #else
+        let defaultMinutes = 40.0
+        #endif
+        return (Double(ProcessInfo.processInfo.environment["AGENCY_PAGE_SPIKE_MINUTES"] ?? "") ?? defaultMinutes) * 60
+    }
 
     /// The places a configuration is run at: the loopback address, and the machine's own where the configuration is one of those that are run there.
     private static func places(loopback: PageSpikeSinks, lan: PageSpikeSinks?, configuration: PageSpikeConfiguration) -> [(String, PageSpikeSinks)] {

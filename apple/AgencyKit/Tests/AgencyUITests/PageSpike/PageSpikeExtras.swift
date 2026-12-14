@@ -38,6 +38,7 @@ enum PageSpikeExtras {
         "ui-clipboard-on-press: no press is made here; the clipboard rows say whether the system's clipboard changed during the row",
         "page replaced after a hang: the page host's job, in the scripts-on child; the spike has no page to put in its place",
         "A-store-identity: one new nonPersistent() store per page, never .default(); the spike shares one store per configuration on purpose, so no row can show it",
+        "code-service-worker on iOS: a page in a WKWebView cannot register a service worker, not even from http, unless the app declares app-bound domains, so the row is not measured for that reason; it holds only while the app declares no WKAppBoundDomains",
         "A-linger on the simulator: no process list; on macOS the processes are listed per row",
         "macOS rules-alone and proxy-alone: no row rests on either (the rule list and the proxy are not walls of the shipped shape); iOS has them",
     ]

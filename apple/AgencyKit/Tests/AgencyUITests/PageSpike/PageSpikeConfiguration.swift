@@ -10,8 +10,8 @@ enum PageSpikeConfiguration: String, CaseIterable, Sendable {
     case control
     case relay
     case relayRulesProxy = "relay+rules+proxy"
-    case relayRules = "relay+rules"
     case originMutant = "mutant-origin"
+    case relayRules = "relay+rules"
     case rulesAlone = "rules-alone"
     case proxyAlone = "proxy-alone"
 
