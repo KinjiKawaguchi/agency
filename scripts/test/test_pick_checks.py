@@ -51,6 +51,10 @@ EXAMPLES = {
     'the steps of the Apple build: it runs, and is linted': ('.github/actions/build-apple-app/action.yml', {'apple-build', 'workflows', 'repo'}),
     'the workflow that builds the Apple apps: it runs, and is linted': ('.github/workflows/apple-build.yml', {'apple-build', 'workflows', 'repo'}),
     "the Apple mutants' workflow: it runs, and is linted": ('.github/workflows/apple-mutants.yml', {'apple-mutants', 'workflows', 'repo'}),
+    "the workflow that runs the page folder's tests on a Mac: it runs, and is linted": ('.github/workflows/apple-page-tests.yml', {'apple-page-tests', 'workflows', 'repo'}),
+    "the list of suites the page folder's Mac run must see passed, and the script that reads the run for them": ('scripts/ci/page-test-suites.txt', {'apple-page-tests', 'repo'}),
+    "the page folder and the package's manifest, whose WebKit tests run on a Mac": ('apple/AgencyKit/Sources/AgencyUI/Page/PageSession.swift', {'apple', 'apple-build', 'apple-page-tests', 'apple-mutants'}),
+    "the page folder's tests, which a Mac runs (those that need WebKit run nowhere else)": ('apple/AgencyKit/Tests/AgencyUITests/PageRelayFilesTests.swift', {'apple', 'apple-page-tests'}),
     'the script that picks the Swift files the Apple mutants judge, and runs Muter': ('scripts/ci/apple_mutants.py', {'apple-mutants', 'repo', 'mutation-python'}),
     "the Kani proofs' workflow: it runs, and is linted": ('.github/workflows/proto-kani.yml', {'kani', 'workflows', 'repo'}),
     "the TLA+ models' workflow: it runs, and is linted": ('.github/workflows/tla-model.yml', {'proofs', 'proofs-rules', 'workflows', 'repo'}),
@@ -113,7 +117,7 @@ EXAMPLES = {
     'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
     'a test of the end-to-end workflow reads the names of the artifacts it gives': ('web/README.md', {'web', 'repo'}),
     "the icon the desktop app's own icon is compared with": ('web/public/icons/seal.svg', {'web', 'desktop'}),
-    'the page relays, whose page.html and page.js the Apple app holds a copy of and a test of its package holds to the original': ('web/public/frame/page.js', {'web', 'apple'}),
+    'the page relays, whose page.html and page.js the Apple app holds a copy of and a test of its package holds to the original': ('web/public/frame/page.js', {'web', 'apple', 'apple-page-tests'}),
     'icons': ('web/public/icons/mark.svg', {'web'}),
     "the app's colour tokens, which a Rust test holds the request page guide's copy to": ('web/src/theme/tokens.css', {'web', 'mutation', 'rust'}),
     'the web client and its mutants': ('web/src/app/shell.ts', {'web', 'mutation'}),
@@ -179,7 +183,7 @@ class RulesTest(unittest.TestCase):
     def test_every_file_of_the_relay_folder_selects_the_apple_check_that_holds_the_copy(self):
         for path in ('web/public/frame/page.html', 'web/public/frame/page.js', 'web/public/frame/mock.html', 'web/public/frame/mock.js'):
             with self.subTest(path):
-                self.assertEqual(selected(path), {'web', 'apple', 'e2e'})
+                self.assertEqual(selected(path), {'web', 'apple', 'apple-page-tests', 'e2e'})
 
     def test_both_android_signing_paths_select_their_lifecycle_proof(self):
         for path in ('android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt',
@@ -313,7 +317,7 @@ class RulesTest(unittest.TestCase):
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'desktop-on-windows', 'apple-build', 'apple-mutants', 'mutation-python', 'mutation-kotlin', 'mutation-client-protocol', 'proofs', 'proofs-rules'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'desktop-on-windows', 'apple-build', 'apple-page-tests', 'apple-mutants', 'mutation-python', 'mutation-kotlin', 'mutation-client-protocol', 'proofs', 'proofs-rules'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
         self.assertNotIn('desktop', selected('crates/agency-client-protocol/src/lib.rs'), 'the desktop builds no other crate of the repository')
 
     def test_the_kani_proofs_run_for_what_they_read_and_for_nothing_else(self):
