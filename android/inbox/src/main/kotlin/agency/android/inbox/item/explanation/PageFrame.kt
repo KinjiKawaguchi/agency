@@ -170,6 +170,8 @@ private fun PageAgainButton(again: PageAgain) {
         }
     }
     OutlinedButton(again.onAgain, Modifier.testTag("page-load-again"), enabled = secondsLeft == 0) {
-        Text(if (secondsLeft > 0) again.words.text("explanation.pageLoadAgainIn", "seconds" to secondsLeft) else again.words.text("explanation.pageLoadAgain"))
+        // The count is the only place that says when the page can be loaded again: it reads like the note above it, not like a disabled label.
+        if (secondsLeft > 0) Text(again.words.text("explanation.pageLoadAgainIn", "seconds" to secondsLeft), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Text(again.words.text("explanation.pageLoadAgain"))
     }
 }
