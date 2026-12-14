@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mutants of the Kotlin lines a change adds in the JVM modules of the Android build (agency#3673), judged by PIT.
 
-    mutants_kotlin.py classes <diff>                     the classes PIT is given for each changed source file, comma-separated: `<package>.<File>*` and one pattern for each top-level
+    mutants_kotlin.py classes <diff>                     the classes PIT is given for each changed source file, comma-separated: `<package>.<File>*` and one pattern for each name of a
                                                          class, object or interface the file declares (and its `@file:JvmName`), read from the source
     mutants_kotlin.py report <diff> <mutations.xml>      the summary of the mutants on the added lines; exits 0 (1 with MUTANTS_BLOCKING=1 and a survivor, a mutant that
                                                          did not run, or a changed file with added lines of code and no mutant of its own back)
@@ -79,15 +79,15 @@ def module_of(path: str) -> str | None:
     return next((module for module in JVM_MODULES if path.startswith(f'{module}/{SOURCES}')), None)
 
 
-# A class, object or interface declared at the start of a line (so a top-level one; a nested one is under its outer class's pattern), with the annotations and modifiers before it.
-TOP_LEVEL_TYPE = re.compile(r'^(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|internal|private|protected|data|sealed|enum|open|abstract|annotation|value|inline|fun|expect|actual|external)\s+)*'
-                            r'(?:class|object|interface)\s+(\w+)', re.MULTILINE)
+# Every name a class, object or interface is declared with, wherever it stands: an annotation with a bracket in its argument, a modifier or a line break before it cannot hide one. A name that is no
+# declaration (a word in a comment or a string, a nested class) does no harm: PIT is given one more pattern, and `judged` keeps only the mutants of the changed file.
+TOP_LEVEL_TYPE = re.compile(r'\b(?:class|object|interface)\s+([A-Z]\w*)')
 FILE_JVM_NAME = re.compile(r'^@file:JvmName\("(\w+)"\)', re.MULTILINE)
 
 
 def class_patterns(path: str) -> set[str]:
     """`android/client/src/main/kotlin/a/b/File.kt` gives `a.b.File*` (the file's `FileKt` and a class named like the file), and `a.b.<Name>*` for each class, object or interface the file
-    declares at its top level and for its `@file:JvmName`: a class that is not named after its file is a class of the file all the same, and PIT mutates only the classes it is given."""
+    declares and for its `@file:JvmName`: a class that is not named after its file is a class of the file all the same, and PIT mutates only the classes it is given."""
     module = module_of(path)
     relative = Path(path[len(f'{module}/{SOURCES}'):])
     package = '.'.join(relative.parent.parts)
@@ -130,8 +130,9 @@ def skipped_lines(source: list[str]) -> set[int]:
     return {number + 1 for number, text in enumerate(source, start=1) if SKIP_NEXT_LINE.match(text)}
 
 
-# A line that is no code: blank, a comment, an import or a package, only brackets, or only an annotation.
-NOT_CODE = re.compile(r'\s*($|//|/\*|\*|import\s|package\s|[)}\]]+[,;]?$|@\w+(\([^)]*\))?$)')
+# A line that is no code: blank, a line comment, a block comment that is the whole line or is opened and not closed on it, a line inside one (`* text`, `*/`), an import or a package,
+# only brackets, or only an annotation. A `*` that starts an element (`*checks,`, a spread) and a comment before code (`/* x */ val y = 1`) are code.
+NOT_CODE = re.compile(r'\s*($|//|/\*(?!.*\*/)|/\*.*\*/\s*$|\*(\s|/|$)|import\s|package\s|[)}\]]+[,;]?$|@\w+(\([^)]*\))?$)')
 
 
 def files_without_mutants(diff: str, mutants: list[Mutant]) -> list[str]:
