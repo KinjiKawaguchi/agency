@@ -1,6 +1,8 @@
 package agency.android.client.node
 
 import agency.android.client.inbox.*
+import agency.android.client.inbox.explanation.PAGE_LIBRARY_LIMIT_BYTES
+import agency.android.client.inbox.explanation.PageLibraryClient
 import agency.android.client.inbox.explanation.withoutPage
 import agency.android.client.metrics.METRICS_PERIODS
 import agency.android.client.metrics.MetricsRead
@@ -59,6 +61,10 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
         val log = decode<DecisionLogWire>(get("/api/decisions?limit=$RECENT_DECISIONS"))
         return InboxSnapshot(me, teams, refusedLater(log, me))
     }
+
+    /** The libraries of a request's page, from this home node; none when the node does not list `requestPages`. Recreate it when admission changes. */
+    fun pageLibraries(): PageLibraryClient? =
+        if ("requestPages" in about().capabilities) PageLibraryClient { path -> transport.bytes(path, headers, PAGE_LIBRARY_LIMIT_BYTES) } else null
 
     fun devices(): DeviceList = decode(get("/api/devices"))
 
