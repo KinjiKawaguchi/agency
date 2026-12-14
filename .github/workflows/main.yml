@@ -79,6 +79,10 @@ jobs:
   apple-build:
     uses: ./.github/workflows/apple-build.yml
 
+  # The tests of the page folder that need WebKit, run on a Mac (apple-page-tests.yml).
+  apple-page-tests:
+    uses: ./.github/workflows/apple-page-tests.yml
+
   # The web client: tests and build (web.yml).
   web:
     needs: reuse
@@ -132,7 +136,7 @@ jobs:
 
   # The nightly full run is read by nobody the way a push run is (the merge daemon reads push runs): when an area fails in it, an issue names the run and the failed jobs.
   night-red:
-    needs: [reuse, repo, rust, apple, apple-build, web, e2e, workflows, android-client, android-inbox, android-protocol, desktop-prototype, desktop-words, proofs-kani, proofs-tla]
+    needs: [reuse, repo, rust, apple, apple-build, apple-page-tests, web, e2e, workflows, android-client, android-inbox, android-protocol, desktop-prototype, desktop-words, proofs-kani, proofs-tla]
     if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.night }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

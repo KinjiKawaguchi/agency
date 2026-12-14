@@ -75,6 +75,7 @@ jobs:
       proofs-rules: ${{ steps.pick.outputs.proofs-rules }}
       kani: ${{ steps.pick.outputs.kani }}
       apple-build: ${{ steps.pick.outputs.apple-build }}
+      apple-page-tests: ${{ steps.pick.outputs.apple-page-tests }}
       mutation-python: ${{ steps.pick.outputs.mutation-python }}
       mutation-client-protocol: ${{ steps.pick.outputs.mutation-client-protocol }}
     steps:
@@ -210,6 +211,12 @@ jobs:
     if: needs.changes.outputs.apple-build == 'true'
     uses: ./.github/workflows/apple-build.yml
 
+  # The tests of the page folder of the iPhone app's package that need WebKit, run on a Mac (apple-page-tests.yml), judged by pr-result (agency#4111).
+  area-apple-page-tests:
+    needs: changes
+    if: needs.changes.outputs.apple-page-tests == 'true'
+    uses: ./.github/workflows/apple-page-tests.yml
+
   # The mutants of the changed Python lines (mutation-python.yml): seconds long, so a survivor stops the merge here (agency#1736). The other mutants
   # take longer than this run and report beside it (pr-advisory.yml).
   area-mutation-python:
@@ -231,7 +238,7 @@ jobs:
   # for, not the tip now: this file and the scripts are then always of one moment, however many changes to either landed since the run began, and
   # a run that is run again judges as it did.
   pr-result:
-    needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-words, area-desktop-on-windows, area-desktop-on-windows-installer, area-proofs-kani, area-proofs-tla, area-proofs-tla-rules, area-mutation-python, area-mutation-client-protocol]
+    needs: [changes, cross-area-reads, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-apple-page-tests, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-words, area-desktop-on-windows, area-desktop-on-windows-installer, area-proofs-kani, area-proofs-tla, area-proofs-tla-rules, area-mutation-python, area-mutation-client-protocol]
     if: always()
     # A run that judges takes seconds. The run of a plain edit of the title or body only waits, for as long as the run it follows lasts (up to three hours, below;
     # agency#2222).

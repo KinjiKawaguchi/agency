@@ -1,0 +1,31 @@
+name: apple-page-tests
+
+# The tests of the page folder of the iPhone app's package that need WebKit (agency#4111), run on a Mac: `swift test` on Linux compiles none of the files behind
+# `canImport(WebKit)`, so the scheme handler, the content blocker list, the session, the adapter and the delegates are judged by no other check. A pull request runs it
+# through pr.yml (`area-apple-page-tests`) when a file of the page folder, its tests, the package's manifest or the web's page relay changes, and `pr-result` judges it.
+# A filter that matches nothing passes without running a test, so the run also has to name each suite of `scripts/ci/page-test-suites.txt` as passed
+# (scripts/ci/page_tests.py); a test of the repository holds that list to the suites of the sources, so a renamed or a new suite fails there first.
+# The filter takes the tests whose suite starts with `Page` (not `UnitsPageCaptureTests` and the like). The spike's tests are skipped by name too, and are off unless the spike's own workflow turns them on.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  page-tests:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/select-xcode
+        with:
+          series: '26'
+      - name: Run the tests of the page folder
+        working-directory: apple/AgencyKit
+        run: swift test --filter '[./]Page[A-Z]' --skip '[./]PageSpike' 2>&1 | tee "$RUNNER_TEMP/page-tests.log"
+      - name: Every suite of the list passed
+        run: python3 scripts/ci/page_tests.py "$RUNNER_TEMP/page-tests.log" scripts/ci/page-test-suites.txt
