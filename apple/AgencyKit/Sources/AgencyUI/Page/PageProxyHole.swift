@@ -53,8 +53,15 @@ final class PageProxyHole: @unchecked Sendable {
 
     deinit { listener.cancel() }
 
-    /// Tells `onLost` once the listener has failed after it was ready: the port is then no longer held by the app, and the page that has it as its proxy must end.
+    /// Tells `onLost` once the listener has failed after it was ready: the port is then no longer held by the app, and the page that has it as its proxy must end. A failure that came before `watch`
+    /// is told at once.
     func watch(_ onLost: @escaping @Sendable () -> Void) { watcher.set(onLost) }
+
+    /// Whether the app still holds the port: false after the listener failed or was closed.
+    var isListening: Bool { !watcher.isOver }
+
+    /// The address of the proxy as a store reads it back.
+    var proxyAddress: String { "127.0.0.1:\(port.rawValue)" }
 
     /// What the listener's state means for a page: only a failure is a loss (the app's own close is a cancel).
     func handle(_ state: NWListener.State) { watcher.tell(state) }
@@ -68,7 +75,10 @@ final class PageProxyHole: @unchecked Sendable {
     }
 
     /// Lets the port go.
-    func close() { listener.cancel() }
+    func close() {
+        watcher.markOver()
+        listener.cancel()
+    }
 
     private final class Counter: @unchecked Sendable {
         private let lock = NSLock()
@@ -81,12 +91,28 @@ final class PageProxyHole: @unchecked Sendable {
     private final class Watcher: @unchecked Sendable {
         private let lock = NSLock()
         private var onLost: (@Sendable () -> Void)?
+        private var hasFailed = false
+        private var hasEnded = false
 
-        func set(_ handler: @escaping @Sendable () -> Void) { lock.withLock { onLost = handler } }
+        var isOver: Bool { lock.withLock { hasFailed || hasEnded } }
+
+        func markOver() { lock.withLock { hasEnded = true } }
+
+        func set(_ handler: @escaping @Sendable () -> Void) {
+            let failed = lock.withLock {
+                onLost = handler
+                return hasFailed
+            }
+            if failed { handler() }
+        }
 
         func tell(_ state: NWListener.State) {
+            if case .cancelled = state { markOver() }
             guard case .failed = state else { return }
-            let handler = lock.withLock { onLost }
+            let handler = lock.withLock {
+                hasFailed = true
+                return onLost
+            }
             handler?()
         }
     }

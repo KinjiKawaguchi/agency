@@ -22,7 +22,7 @@ final class PageSession {
     ) {
         let store = WKWebsiteDataStore.nonPersistent()
         proxy?.apply(to: store)
-        let gate = PageScriptGate(rulesAreCompiled: rules != nil, proxyIsSet: Self.hasTheHoleProxy(store), relayFilesArePresent: files != nil, systemIsAtFloor: PageScriptGate.runningSystemIsAtFloor)
+        let gate = PageScriptGate(rulesAreCompiled: rules != nil, proxyIsSet: Self.hasTheHoleProxy(store, of: proxy), holeIsListening: proxy?.isListening == true, relayFilesArePresent: files != nil, systemIsAtFloor: PageScriptGate.runningSystemIsAtFloor)
         guard gate.allowsScripts, let rules, let files, let proxy else { return nil }
         let adapter = PageAdapter(onWord: onWord)
         self.adapter = adapter
@@ -32,10 +32,11 @@ final class PageSession {
         proxy.watch { [weak self] in Task { @MainActor in self?.end() } }
     }
 
-    /// Whether the store has the one proxy it was given, with no failover: read back from the store, not assumed from the call that set it.
-    static func hasTheHoleProxy(_ store: WKWebsiteDataStore) -> Bool {
+    /// Whether the store has the one proxy it was given, at the hole's address and with no failover: read back from the store, not assumed from the call that set it.
+    static func hasTheHoleProxy(_ store: WKWebsiteDataStore, of hole: PageProxyHole?) -> Bool {
+        guard let hole else { return false }
         let proxies = store.proxyConfigurations
-        return proxies.count == 1 && proxies.allSatisfy { !$0.allowFailover }
+        return proxies.count == 1 && proxies.allSatisfy { !$0.allowFailover && $0.debugDescription.hasSuffix(hole.proxyAddress) }
     }
 
     /// The settings of the page's web view (the plan's table, section 9.2). The relay's own scripts need `allowsContentJavaScript`; what the page's scripts may do is the relay's frame and the
