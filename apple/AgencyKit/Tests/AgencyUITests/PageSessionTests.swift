@@ -76,6 +76,41 @@ struct PageSessionTests {
         view.stopLoading()
     }
 
+    /// Serves a page that asks, every 10 ms, for an address the list allows and for one it blocks, and counts what reaches it.
+    final class AskingScheme: NSObject, WKURLSchemeHandler {
+        static let page = "<!doctype html><script>setInterval(function () { new Image().src = 'agency-page://relay/frame/page.js'; new Image().src = 'agency-page://relay/frame/blocked.png?' + Date.now() }, 10)</script>"
+        private(set) var allowed = 0
+        private(set) var blocked: [String] = []
+
+        @MainActor
+        func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
+            guard let url = task.request.url else { return task.didFinish() }
+            let address = url.absoluteString
+            let isPage = address == PageRelayFiles.pageAddress
+            if address == PageRelayFiles.pageAddress.replacingOccurrences(of: "page.html", with: "page.js") { allowed += 1 } else if !isPage { blocked.append(address) }
+            let headers = ["Content-Type": isPage ? "text/html; charset=utf-8" : "image/png", "Cache-Control": "no-store"]
+            if let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) { task.didReceive(response) }
+            task.didReceive(isPage ? Data(Self.page.utf8) : Data())
+            task.didFinish()
+        }
+
+        func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+    }
+
+    @Test("a page that keeps asking for a blocked address is held by the list while it ends: nothing it asks for reaches the handler")
+    func listHoldsWhileThePageEnds() async throws {
+        let scheme = AskingScheme()
+        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, scheme: scheme))
+        let request = URLRequest(url: try #require(URL(string: PageRelayFiles.pageAddress)))
+        session.view?.load(request)
+        try await Task.sleep(for: .seconds(1))
+        #expect(scheme.allowed > 0, "the page runs and asks: \(scheme.allowed) asks of an allowed address")
+        #expect(scheme.blocked.isEmpty, "before the end: \(scheme.blocked.count) asks of a blocked address reached the handler")
+        session.end()
+        try await Task.sleep(for: .seconds(2))
+        #expect(scheme.blocked.isEmpty, "after the end: \(scheme.blocked.count) asks of a blocked address reached the handler")
+    }
+
     @Test("without the list or the relay's files there is no view")
     func noViewWithoutTheWalls() async {
         #expect(PageSession(rules: nil, files: PageRelayCases.files) == nil)

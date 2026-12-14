@@ -11,13 +11,12 @@ import WebKit
 @MainActor
 final class PageSession {
     private(set) var view: WKWebView?
-    private let store: WKWebsiteDataStore
 
-    init?(rules: WKContentRuleList?, files: PageRelayFiles?) {
+    /// `scheme` is the relay's handler; the default is the app's, which answers the two files, and a test gives another to see what reaches it. The page's data store is a local of this function: the
+    /// view's configuration holds it, so it lives as long as the view and not a moment longer.
+    init?(rules: WKContentRuleList?, files: PageRelayFiles?, scheme: (any WKURLSchemeHandler)? = nil) {
         guard let rules, let files else { return nil }
-        let store = WKWebsiteDataStore.nonPersistent()
-        self.store = store
-        view = Self.makeView(store: store, rules: rules, files: files)
+        view = Self.makeView(store: WKWebsiteDataStore.nonPersistent(), rules: rules, scheme: scheme ?? PageRelayScheme(files: files))
     }
 
     /// The settings of the page's web view (the plan's table, section 9.2). The relay's own scripts need `allowsContentJavaScript`; what the page's scripts may do is the relay's frame and the
@@ -40,8 +39,8 @@ final class PageSession {
         return configuration
     }
 
-    private static func makeView(store: WKWebsiteDataStore, rules: WKContentRuleList, files: PageRelayFiles) -> WKWebView {
-        let view = WKWebView(frame: .zero, configuration: configuration(store: store, rules: rules, scheme: PageRelayScheme(files: files)))
+    private static func makeView(store: WKWebsiteDataStore, rules: WKContentRuleList, scheme: any WKURLSchemeHandler) -> WKWebView {
+        let view = WKWebView(frame: .zero, configuration: configuration(store: store, rules: rules, scheme: scheme))
         view.allowsLinkPreview = false
         #if os(iOS)
         view.allowsBackForwardNavigationGestures = false
@@ -50,7 +49,8 @@ final class PageSession {
         return view
     }
 
-    /// Lets the page go: loading stops, nothing in the view can reach the app, and the view is dropped with the store it was made with.
+    /// Lets the page go: loading stops, the delegates, handlers and scripts are let go, and the view is dropped with the store it was made with. The content blocker list stays on the view until the view is
+    /// gone: until the blank page replaces the page (for a page that hangs, until its process is free) the page still runs, and under the list.
     func end() {
         guard let view else { return }
         view.stopLoading()
@@ -58,7 +58,6 @@ final class PageSession {
         view.uiDelegate = nil
         view.configuration.userContentController.removeAllScriptMessageHandlers()
         view.configuration.userContentController.removeAllUserScripts()
-        view.configuration.userContentController.removeAllContentRuleLists()
         view.loadHTMLString("", baseURL: nil)
         self.view = nil
     }

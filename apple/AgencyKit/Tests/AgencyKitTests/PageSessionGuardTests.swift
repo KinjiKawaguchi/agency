@@ -21,14 +21,15 @@ struct PageSessionGuardTests {
 
     static let required: [(code: String, why: String)] = [
         ("guard let rules, let files else { return nil }", "no content blocker list or no relay files, no view"),
-        ("let store = WKWebsiteDataStore.nonPersistent()", "each page has a store of its own, new, which keeps nothing"),
         ("configuration.websiteDataStore = store", "the view uses that store"),
         ("configuration.defaultWebpagePreferences.allowsContentJavaScript = true", "the relay's own script runs; what the page's scripts may do is the relay's frame and the blocker's"),
         ("configuration.preferences.javaScriptCanOpenWindowsAutomatically = false", "nothing opens a window"),
         ("configuration.preferences.isElementFullscreenEnabled = false", "no element goes full screen"),
         ("configuration.userContentController.add(rules)", "the content blocker is on the view"),
         ("configuration.setURLSchemeHandler(scheme, forURLScheme: PageRelayFiles.scheme)", "the relay is served by the handler the view is given"),
-        ("configuration: configuration(store: store, rules: rules, scheme: PageRelayScheme(files: files))", "the view's handler is the app's handler of two files, made with the list in the configuration before the view exists"),
+        ("configuration: configuration(store: store, rules: rules, scheme: scheme)", "the view is made from a configuration that has the list, before the view exists"),
+        ("scheme ?? PageRelayScheme(files: files)", "the view's handler is the app's handler of two files unless a test gives another"),
+        ("makeView(store: WKWebsiteDataStore.nonPersistent(), rules: rules,", "the store is made for the view and held by its configuration alone, so it goes with the view"),
         ("configuration.dataDetectorTypes = []", "no phone number, address or date is made a link (iOS)"),
         ("configuration.allowsInlineMediaPlayback = true", "a video plays inside the page, not in the system's full-screen player over the app (iOS)"),
         ("configuration.mediaTypesRequiringUserActionForPlayback = .all", "no media plays without the owner's tap (iOS)"),
@@ -41,7 +42,6 @@ struct PageSessionGuardTests {
         ("view.uiDelegate = nil", "and lets go of its delegates"),
         ("view.configuration.userContentController.removeAllScriptMessageHandlers()", "and of its message handlers"),
         ("view.configuration.userContentController.removeAllUserScripts()", "and of its scripts"),
-        ("view.configuration.userContentController.removeAllContentRuleLists()", "and of its lists"),
         ("self.view = nil", "and drops the view itself"),
     ]
 
@@ -52,6 +52,8 @@ struct PageSessionGuardTests {
         ("WKProcessPool", "no pool is shared between pages"),
         ("isInspectable", "a page is never inspectable"),
         ("createWebViewWith", "no window opens for a page"),
+        ("removeAllContentRuleLists", "the list stays on a page's view until the view is gone: a page that has not stopped yet runs under it"),
+        ("private let store", "a store kept by the session would outlive the view and keep the page's cookies and storage"),
     ]
 
     static func missing(in files: [String: String]) -> [String] {
