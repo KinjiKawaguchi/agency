@@ -7,8 +7,6 @@ name: apple-page-tests
 # (scripts/ci/page_tests.py); a test of the repository holds that list to the suites of the sources, so a renamed or a new suite fails there first.
 # The filter takes the tests whose suite starts with `Page` (not `UnitsPageCaptureTests` and the like). The spike's tests are skipped by name too, and are off unless the spike's own workflow turns them on.
 on:
-  push:
-    branches: [ci/apple-page-tests]
   workflow_call:
   workflow_dispatch:
 
