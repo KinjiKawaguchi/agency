@@ -1,8 +1,8 @@
 package agency.android.client.inbox.explanation
 
 /** Read-only presentation data. All text belongs to the author, never to application controls. */
-data class Explanation(val summary: String, val background: Background, val parts: List<Part>) {
-    val hasContent: Boolean get() = summary.isNotBlank() || background.hasContent || parts.isNotEmpty()
+data class Explanation(val summary: String, val background: Background, val parts: List<Part>, val page: RequestPage? = null) {
+    val hasContent: Boolean get() = summary.isNotBlank() || background.hasContent || parts.isNotEmpty() || page != null
 }
 
 data class Background(val about: String, val whyNow: String, val ifNobodyDecides: String, val terms: List<Term>) {
@@ -52,7 +52,7 @@ fun Explanation.partRows(wide: Boolean): List<List<Part>> {
 
 /** Only accepted, visible author text participates in search, including content absent from context. */
 fun Explanation.searchTexts(): List<String> = listOf(summary, background.about, background.whyNow,
-    background.ifNobodyDecides) + background.terms.flatMap { listOf(it.term, it.meaning) } + parts.flatMap { part ->
+    background.ifNobodyDecides) + background.terms.flatMap { listOf(it.term, it.meaning) } + listOfNotNull(page?.fallback) + parts.flatMap { part ->
     when (part) {
         is Part.Text -> listOfNotNull(part.title, part.text)
         is Part.Delta -> listOfNotNull(part.title) + part.rows.flatMap { listOf(it.label, it.from, it.to) }

@@ -1,6 +1,7 @@
 package agency.android.client.node
 
 import agency.android.client.inbox.*
+import agency.android.client.inbox.explanation.withoutPage
 import agency.android.client.metrics.METRICS_PERIODS
 import agency.android.client.metrics.MetricsRead
 import agency.android.client.metrics.readMetrics
@@ -44,13 +45,16 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     }
 
     fun inbox(): InboxSnapshot {
-        val richRequests = "richRequests" in about().capabilities
+        val capabilities = about().capabilities
+        val richRequests = "richRequests" in capabilities
+        val requestPages = "requestPages" in capabilities
         val me = me()
         val teams = me.orgs.flatMap { org -> org.teams.map { team ->
             decode<TeamSnapshot>(get("/api/orgs/${pathId(org.id)}/teams/${pathId(team.id)}/view"))
                 .also { requireNode(it.view.org == org.id && it.view.team == team.id) }
-                .let { snapshot -> if (richRequests) snapshot else snapshot.copy(view = snapshot.view.copy(
-                    requests = snapshot.view.requests.map { it.copy(explanation = null) })) }
+                .let { snapshot -> snapshot.copy(view = snapshot.view.copy(requests = snapshot.view.requests.map {
+                    it.copy(explanation = if (!richRequests) null else if (requestPages) it.explanation else withoutPage(it.explanation))
+                })) }
         } }
         val log = decode<DecisionLogWire>(get("/api/decisions?limit=$RECENT_DECISIONS"))
         return InboxSnapshot(me, teams, refusedLater(log, me))

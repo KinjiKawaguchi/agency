@@ -1,14 +1,16 @@
 package agency.android.inbox.item.explanation.page
 
+import agency.android.client.inbox.explanation.PAGE_FALLBACK_LIMIT
+import agency.android.client.inbox.explanation.PAGE_HTML_LIMIT
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
-/** The protocol's limits on a page: its text and its fallback in characters, and at most 8 libraries of 8 MiB together. */
-internal const val MOST_PAGE_CHARACTERS = 200_000
-internal const val MOST_FALLBACK_CHARACTERS = 2_000
+/** The protocol's limits on a page: its text and its fallback in characters (the client's, read with the explanation), and at most 8 libraries of 8 MiB together. */
+internal const val MOST_PAGE_CHARACTERS = PAGE_HTML_LIMIT
+internal const val MOST_FALLBACK_CHARACTERS = PAGE_FALLBACK_LIMIT
 internal const val MOST_LIBRARIES = 8
 
 /** The most bytes one page's content takes on the way to the host: the libraries' 8 MiB, the page and the fallback in their longest form, and the length of each text. */
