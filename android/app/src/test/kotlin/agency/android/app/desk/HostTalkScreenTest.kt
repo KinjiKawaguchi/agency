@@ -67,13 +67,20 @@ class HostTalkScreenTest {
         TalkTestNode().use { server ->
             val client = server.client()
             val restoration = StateRestorationTester(compose)
-            restoration.setContent { InboxTheme { TalkWorkspace(client, null, {}, {}) } }
+            // The test rule's dispatcher goes on where a read returns: on Dispatchers.IO the session's answer, and the
+            // recomposition it starts, would run on a worker beside the main thread's measure.
+            restoration.setContent { InboxTheme { TalkWorkspace(client, null, {}, {}, reads = EmptyCoroutineContext) } }
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("talk-skeleton").fetchSemanticsNodes().isEmpty() }
             compose.onNodeWithContentDescription("Search").performClick()
             compose.onNode(hasSetTextAction()).performTextInput("private search words")
             compose.onNode(hasSetTextAction()).assertTextContains("private search words")
+            // The search has its answer before the recreation, so no read of it is still on its way.
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("No agent matches.").fetchSemanticsNodes().isNotEmpty() }
             restoration.emulateSavedInstanceStateRestore()
-            compose.waitForIdle()
+            // The recreated list has its answer, and the empty line is drawn only for a list asked with no query.
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText("No agent of your teams", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText("private search words", substring = true).assertDoesNotExist()
         }
     }

@@ -1,5 +1,5 @@
-import { ApiError } from '../../api/errors'
-import { SignInExpiredError } from '../../api/session'
+import { ApiError } from './errors'
+import { SignInExpiredError } from './session'
 import { isAnswerLost } from './answerLost'
 
 describe('a write whose answer is lost', () => {
