@@ -16,7 +16,7 @@ SUITE = Path(__file__).resolve().parents[2] / 'apple' / 'AgencyKit' / 'Tests' / 
 ALLOWED_STATEMENTS = {
     'print("page spike: table written, \\(lines.count) lines")',
     'print("page spike: table not written")',
-    '#expect(rules != nil, "the rule list must compile")',
+    '#require(compiled, "the rule list must compile")',
     'write(lines)',
     'write(_ lines: [String])',
     'write(toFile: path, atomically: true, encoding: .utf8)',

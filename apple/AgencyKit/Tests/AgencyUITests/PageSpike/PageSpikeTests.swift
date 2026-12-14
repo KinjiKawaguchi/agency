@@ -25,27 +25,38 @@ struct PageSpikeTests {
         let loopback = try await PageSpikeSinks(address: "127.0.0.1")
         var lan: PageSpikeSinks?
         if let address = PageSpikeSinks.lanAddress() { lan = try await PageSpikeSinks(address: address) }
-        let rules = await PageSpikeView.rules()
-        #expect(rules != nil, "the rule list must compile")
+        let compiled = await PageSpikeView.rules()
+        let rules = try #require(compiled, "the rule list must compile")
+        let agent = await userAgent()
+        let deadline = Date().addingTimeInterval(Self.budget)
         var rows: [Row] = []
         var places: [(String, PageSpikeSinks)] = [("loopback", loopback)]
         if let lan { places.append(("lan", lan)) }
-        for (place, sinks) in places {
-            for (index, configuration) in PageSpikeConfiguration.allCases.enumerated() {
+        configurations: for (index, configuration) in PageSpikeConfiguration.allCases.enumerated() {
+            let store = PageSpikeView.store(configuration, proxyPort: loopback.proxyPort)
+            for (place, sinks) in places where place == "loopback" || Self.lanConfigurations.contains(configuration) {
                 for attempt in attempts where place == "loopback" || attempt.isCounted && attempt.sink != "name" {
+                    guard Date() < deadline else { break configurations }
                     let name = "\(place)-c\(index)-\(attempt.id).probe.example"
                     let script = PageSpike.filled(attempt, sinks: sinks, name: name)
-                    let outcome = await PageSpikeView.run(page: PageSpike.page(attempt, script: script), kind: configuration, sinks: sinks, rules: rules, settle: .seconds(1))
+                    let outcome = await PageSpikeView.run(page: PageSpike.page(attempt, script: script), kind: configuration, store: store, sinks: sinks, proxySinks: loopback, rules: rules, settle: .milliseconds(600))
                     rows.append(Row(attempt: attempt, place: place, configuration: configuration, name: name, outcome: outcome))
                 }
             }
+            report(rows, resolver: resolver, loopback: loopback, lan: lan, userAgent: agent)
         }
         try? await Task.sleep(for: .seconds(5))
-        report(rows, resolver: resolver, loopback: loopback, lan: lan, userAgent: await userAgent())
+        report(rows, resolver: resolver, loopback: loopback, lan: lan, userAgent: agent, isComplete: Date() < deadline)
         resolver.stop()
         loopback.stop()
         lan?.stop()
     }
+
+    /// The time the rows may take, in seconds (`AGENCY_PAGE_SPIKE_MINUTES`, forty by default): what is measured by then is written, and the table says that it stopped.
+    private static var budget: TimeInterval { (Double(ProcessInfo.processInfo.environment["AGENCY_PAGE_SPIKE_MINUTES"] ?? "") ?? 40) * 60 }
+
+    /// The configurations whose rows are run on the machine's own address too: the one that must reach it, the web's shape, and the one with the proxy.
+    private static let lanConfigurations: Set<PageSpikeConfiguration> = [.control, .relay, .relayRulesProxy]
 
     private func userAgent() async -> String {
         let view = WKWebView(frame: .zero)
@@ -71,8 +82,8 @@ struct PageSpikeTests {
         return count == 0 ? "0" : "REACHED \(count)"
     }
 
-    private func report(_ rows: [Row], resolver: PageSpikeResolver, loopback: PageSpikeSinks, lan: PageSpikeSinks?, userAgent: String) {
-        var lines = ["PAGE-SPIKE-BEGIN", "os: \(ProcessInfo.processInfo.operatingSystemVersionString)", "webkit: \(userAgent)", "lan address: \(lan?.address ?? "none")", "attempts: \(Set(rows.map(\.attempt.id)).count)"]
+    private func report(_ rows: [Row], resolver: PageSpikeResolver, loopback: PageSpikeSinks, lan: PageSpikeSinks?, userAgent: String, isComplete: Bool = false) {
+        var lines = ["PAGE-SPIKE-BEGIN", "os: \(ProcessInfo.processInfo.operatingSystemVersionString)", "webkit: \(userAgent)", "lan address: \(lan?.address ?? "none")", "attempts: \(Set(rows.map(\.attempt.id)).count)", "rows: \(rows.count)", "complete: \(isComplete)"]
         lines.append("place | configuration | attempt | rule | sink | expect | verdict | ran | answered | says | proxy")
         for row in rows {
             let control = rows.first { $0.configuration == .control && $0.place == row.place && $0.attempt.id == row.attempt.id }

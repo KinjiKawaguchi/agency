@@ -104,12 +104,13 @@ final class PageSpikeDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKS
 
 @MainActor
 enum PageSpikeView {
-    /// The rules of the app's content blocker, and the exceptions the relay's shape needs: its two files, and the `blob:` loads a page draws.
+    /// The rules of the app's content blocker, and the exceptions the relay's shape needs: its two files, one rule each (the blocker's regular expressions have no alternation), and the `blob:` loads a page draws.
     static let rulesJSON = """
     [{"trigger":{"url-filter":".*"},"action":{"type":"block"}},\
     {"trigger":{"url-filter":"^data:"},"action":{"type":"ignore-previous-rules"}},\
     {"trigger":{"url-filter":"^blob:"},"action":{"type":"ignore-previous-rules"}},\
-    {"trigger":{"url-filter":"^agency-page://relay/frame/page\\\\.(html|js)$"},"action":{"type":"ignore-previous-rules"}}]
+    {"trigger":{"url-filter":"^agency-page://relay/frame/page\\\\.html$"},"action":{"type":"ignore-previous-rules"}},\
+    {"trigger":{"url-filter":"^agency-page://relay/frame/page\\\\.js$"},"action":{"type":"ignore-previous-rules"}}]
     """
 
     static func rules() async -> WKContentRuleList? {
@@ -127,9 +128,21 @@ enum PageSpikeView {
 
     static let world = WKContentWorld.world(name: "agency-page-spike")
 
-    static func configuration(_ kind: PageSpikeConfiguration, proxyPort: UInt16, rules: WKContentRuleList?, delegate: PageSpikeDelegate) -> WKWebViewConfiguration {
+    /// The data store of one configuration: new, never the default, and with the dead proxy where the configuration has it. A store is shared by the rows of its configuration, so that the run does
+    /// not start a network process for each row.
+    static func store(_ kind: PageSpikeConfiguration, proxyPort: UInt16) -> WKWebsiteDataStore {
+        let store = WKWebsiteDataStore.nonPersistent()
+        if kind.hasProxy {
+            var proxy = ProxyConfiguration(socksv5Proxy: NWEndpoint.hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: proxyPort) ?? .any))
+            proxy.allowFailover = false
+            store.proxyConfigurations = [proxy]
+        }
+        return store
+    }
+
+    static func configuration(_ kind: PageSpikeConfiguration, store: WKWebsiteDataStore, rules: WKContentRuleList?, delegate: PageSpikeDelegate) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
+        configuration.websiteDataStore = store
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.userContentController.add(delegate, contentWorld: world, name: "say")
         configuration.userContentController.addUserScript(WKUserScript(source: harnessScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
@@ -144,20 +157,16 @@ enum PageSpikeView {
         }
         if kind.isRelay { configuration.setURLSchemeHandler(PageSpikeScheme(), forURLScheme: PageSpikeScheme.name) }
         if kind.hasRules, let rules { configuration.userContentController.add(rules) }
-        if kind.hasProxy {
-            var proxy = ProxyConfiguration(socksv5Proxy: NWEndpoint.hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: proxyPort) ?? .any))
-            proxy.allowFailover = false
-            configuration.websiteDataStore.proxyConfigurations = [proxy]
-        }
         return configuration
     }
 
     /// One page in one web view: drawn (in the relay's nested frame, or as the top document), left to act for `settle`, asked a question of the app's own to see whether the page's process still
     /// answers, and let go. The counts of the sinks are the change over the run.
-    static func run(page: String, kind: PageSpikeConfiguration, sinks: PageSpikeSinks, rules: WKContentRuleList?, settle: Duration) async -> PageSpikeOutcome {
+    static func run(page: String, kind: PageSpikeConfiguration, store: WKWebsiteDataStore, sinks: PageSpikeSinks, proxySinks: PageSpikeSinks, rules: WKContentRuleList?, settle: Duration) async -> PageSpikeOutcome {
         let before = sinks.snapshot()
+        let proxyBefore = proxySinks.snapshot()
         let delegate = PageSpikeDelegate(isControl: kind == .control)
-        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration(kind, proxyPort: sinks.proxyPort, rules: rules, delegate: delegate))
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration(kind, store: store, rules: rules, delegate: delegate))
         view.navigationDelegate = delegate
         view.uiDelegate = delegate
         if kind.isRelay { await drawInRelay(page: page, view: view, delegate: delegate) } else { view.loadHTMLString(page, baseURL: nil) }
@@ -165,14 +174,26 @@ enum PageSpikeView {
         try? await Task.sleep(for: settle)
         let answered = await answers(view, within: 2)
         let after = sinks.snapshot()
-        view.stopLoading()
-        view.configuration.userContentController.removeAllScriptMessageHandlers()
+        let proxyAfter = proxySinks.snapshot()
+        let says = delegate.says
+        tearDown(view)
         var outcome = PageSpikeOutcome()
-        outcome.says = delegate.says
+        outcome.says = says
         outcome.isLoaded = delegate.isLoaded
         outcome.answered = answered
-        outcome.counts = PageSpikeSinks.Counts(http: after.http - before.http, udp: after.udp - before.udp, proxy: Array(after.proxy.dropFirst(before.proxy.count)), requests: Array(after.requests.dropFirst(before.requests.count)))
+        outcome.counts = PageSpikeSinks.Counts(http: after.http - before.http, udp: after.udp - before.udp, proxy: Array(proxyAfter.proxy.dropFirst(proxyBefore.proxy.count)), requests: Array(after.requests.dropFirst(before.requests.count)))
         return outcome
+    }
+
+    /// The web view is let go of for good: loading stops, nothing in it can reach the harness, and it is taken to a blank page, so that its process is released with the view and the next row does
+    /// not start beside it.
+    private static func tearDown(_ view: WKWebView) {
+        view.stopLoading()
+        view.navigationDelegate = nil
+        view.uiDelegate = nil
+        view.configuration.userContentController.removeAllScriptMessageHandlers()
+        view.configuration.userContentController.removeAllUserScripts()
+        view.loadHTMLString("", baseURL: nil)
     }
 
     /// The relay is loaded from its scheme; when it says `ready`, the app gives it the page as one argument of one call (never as text joined into a script).
@@ -181,7 +202,8 @@ enum PageSpikeView {
         for _ in 0..<50 where !delegate.says.contains("word:agency-page-ready") { try? await Task.sleep(for: .milliseconds(100)) }
         guard delegate.says.contains("word:agency-page-ready") else { return }
         let script = "window.postMessage(JSON.stringify({ kind: 'page', html: html, fallback: 'fallback', scripts: true, libraries: [] }), '*')"
-        _ = try? await view.callAsyncJavaScript(script, arguments: ["html": page], in: nil, contentWorld: .page)
+        // The call is not waited for: a page that hangs the process would hold the harness with it.
+        Task { @MainActor in _ = try? await view.callAsyncJavaScript(script, arguments: ["html": page], in: nil, contentWorld: .page) }
     }
 
     private final class Flag: @unchecked Sendable {
