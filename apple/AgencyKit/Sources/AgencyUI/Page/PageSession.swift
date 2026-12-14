@@ -13,7 +13,6 @@ final class PageSession {
     private(set) var view: WKWebView?
     private let adapter: PageAdapter
     private let delegate: PageDelegate
-    private let proxy: PageProxyHole
 
     /// `scheme` is the relay's handler; the default is the app's, which answers the two files, and a test gives another to see what reaches it. `onWord` is told each of the relay's four words
     /// (`PageRelayWord`) as it comes from the relay's own window, and nothing else; `onEvent` what the web view did that the page asked for and was refused, and a load that failed. The page's data
@@ -22,14 +21,13 @@ final class PageSession {
         rules: WKContentRuleList?, files: PageRelayFiles?, proxy: PageProxyHole?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in }, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }
     ) {
         guard let rules, let files, let proxy else { return nil }
-        self.proxy = proxy
         let adapter = PageAdapter(onWord: onWord)
         self.adapter = adapter
         let delegate = PageDelegate(onEvent: onEvent)
         self.delegate = delegate
         let store = WKWebsiteDataStore.nonPersistent()
         proxy.apply(to: store)
-        view = Self.makeView(store: store, rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter, delegate: delegate)
+        view = Self.makeView(store: store, hole: proxy, rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter, delegate: delegate)
     }
 
     /// The settings of the page's web view (the plan's table, section 9.2). The relay's own scripts need `allowsContentJavaScript`; what the page's scripts may do is the relay's frame and the
@@ -53,8 +51,8 @@ final class PageSession {
         return configuration
     }
 
-    private static func makeView(store: WKWebsiteDataStore, rules: WKContentRuleList, scheme: any WKURLSchemeHandler, adapter: PageAdapter, delegate: PageDelegate) -> WKWebView {
-        let view = WKWebView(frame: .zero, configuration: configuration(store: store, rules: rules, scheme: scheme, adapter: adapter))
+    private static func makeView(store: WKWebsiteDataStore, hole: PageProxyHole, rules: WKContentRuleList, scheme: any WKURLSchemeHandler, adapter: PageAdapter, delegate: PageDelegate) -> WKWebView {
+        let view = PageWebView(configuration: configuration(store: store, rules: rules, scheme: scheme, adapter: adapter), hole: hole)
         view.navigationDelegate = delegate
         view.uiDelegate = delegate
         view.allowsLinkPreview = false
@@ -78,11 +76,10 @@ final class PageSession {
         view?.callAsyncJavaScript(script, arguments: ["html": html, "fallback": fallback, "scripts": scripts], in: nil, in: .page) { _ in }
     }
 
-    /// Lets the page go: loading stops, the delegates, handlers and scripts are let go, and the view is dropped with the store it was made with. The content blocker list stays on the view until the view is
+    /// Lets the page go: loading stops, the delegates, handlers and scripts are let go, and the view is dropped with the store it was made with. The view holds the proxy hole, so the port is let go when the view is gone and not before. The content blocker list stays on the view until the view is
     /// gone: until the blank page replaces the page (for a page that hangs, until its process is free) the page still runs, and under the list.
     func end() {
         guard let view else { return }
-        proxy.close()
         view.stopLoading()
         view.navigationDelegate = nil
         view.uiDelegate = nil

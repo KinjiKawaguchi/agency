@@ -3,15 +3,20 @@ import Foundation
 import Network
 import WebKit
 
-/// The proxy of a page's data store: a listener of the app's own on a free port of the loopback address, which closes every connection at once. A request of the page that got past every other wall
-/// is sent to it and meets a connection that ends, so the page reaches nothing, and no other program can take the port while the page lives, because the app holds it. The store is given no failover:
-/// a proxy that cannot be used is not a reason to go to the network direct. This is a wall of depth, not the one wall (the relay's frame, the policy and the content blocker list are the others).
+/// The proxy of a page's data store: a listener of the app's own on a free port of the loopback address, which closes every connection at once. A connection the page's store makes to a host name goes to
+/// this port and ends there, and the store has no failover to the network direct; no other program can take the port while the hole is held. What the proxy does not cover (the page's other kinds of
+/// traffic) is held by the relay's frame, the page's policy and the content blocker list.
 final class PageProxyHole: @unchecked Sendable {
     private let listener: NWListener
+    private let counter: Counter
     let port: NWEndpoint.Port
 
-    private init(listener: NWListener, port: NWEndpoint.Port) {
+    /// How many connections have come to the port.
+    var connections: Int { counter.value }
+
+    private init(listener: NWListener, counter: Counter, port: NWEndpoint.Port) {
         self.listener = listener
+        self.counter = counter
         self.port = port
     }
 
@@ -20,7 +25,11 @@ final class PageProxyHole: @unchecked Sendable {
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: NWEndpoint.Host("127.0.0.1"), port: .any)
         guard let listener = try? NWListener(using: parameters) else { return nil }
-        listener.newConnectionHandler = { $0.cancel() }
+        let counter = Counter()
+        listener.newConnectionHandler = { connection in
+            counter.add()
+            connection.cancel()
+        }
         let once = Once()
         let port: NWEndpoint.Port? = await withCheckedContinuation { next in
             listener.stateUpdateHandler = { [listener] state in
@@ -36,7 +45,7 @@ final class PageProxyHole: @unchecked Sendable {
             listener.cancel()
             return nil
         }
-        return PageProxyHole(listener: listener, port: port)
+        return PageProxyHole(listener: listener, counter: counter, port: port)
     }
 
     deinit { listener.cancel() }
@@ -50,6 +59,14 @@ final class PageProxyHole: @unchecked Sendable {
 
     /// Lets the port go.
     func close() { listener.cancel() }
+
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+
+        func add() { lock.withLock { count += 1 } }
+        var value: Int { lock.withLock { count } }
+    }
 
     private final class Once: @unchecked Sendable {
         private let lock = NSLock()
