@@ -36,7 +36,8 @@ struct PageAdapterTests {
         return session
     }
 
-    private func wait(until isDone: () -> Bool, seconds: Int = 10) async throws {
+    /// Returns as soon as `isDone` holds; the limit is only for a page that never answers, and is long because a simulator under load takes a minute for a first load.
+    private func wait(until isDone: () -> Bool, seconds: Int = 90) async throws {
         for _ in 0..<(seconds * 10) where !isDone() { try await Task.sleep(for: .milliseconds(100)) }
     }
 
