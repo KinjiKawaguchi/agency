@@ -12,3 +12,4 @@ The app takes exactly four words from the page relay
 A page's web view navigates twice: the relay, then the page's frame
 Every answer to a page is a refusal, given at once
 A page's data store sends everything to a port the app holds, which closes at once
+A page runs its scripts only when the list, the proxy, the relay's files and the system are all there
