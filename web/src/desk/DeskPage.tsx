@@ -17,7 +17,7 @@ import { useI18n } from '../i18n'
 import { RecoveryNotice } from '../recovery/RecoveryNotice'
 import { ReplicaNotice } from '../shared/ReplicaNotice'
 import { useToast } from '../shared/Toasts'
-import { choiceAfterPress, draftOf, withDraft, withoutDraft, type Draft } from './drafts'
+import { choiceAfterPress, draftFromKept, draftOf, withDraft, withoutDraft, type Draft } from './drafts'
 import { DraftStorageProvider, useStoredDrafts } from './draftStorage'
 import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from './items'
 import { actionsOf } from './inbox/DecideBox'
@@ -25,6 +25,8 @@ import { explanationKey } from './inbox/explanation/explanationKey'
 import { useExplanationWatch } from './inbox/explanation/useExplanationWatch'
 import { useRichRequests } from './inbox/explanation/useRichRequests'
 import { InboxItem } from './inbox/InboxItem'
+import { sentTextOf } from './inbox/places/placedComment'
+import { useListHidden } from './listHidden'
 import { SignDetail } from './inbox/SignDetail'
 import { NO_CONDITIONS, type Conditions } from './inbox/conditions'
 import { useOrgChoice } from '../shared/orgChoice'
@@ -96,7 +98,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
     [orgChoice],
   )
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
-  useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
+  useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, draftFromKept(entry.draft))) : undefined)), [outbox])
 
   /** Opens the document; where the paper sits below the pile, brings it into view so the tap visibly does something. */
   // On a phone the list and the open request are two screens, one at a time; wider, they are side by side and a request is always open.
@@ -133,7 +135,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       signingNow.current.add(item.key)
       try {
         const chosen = chosenOf(item, draft)
-        const signed = await sign({ org: item.view.org, team: item.view.team, answerWith: item.request.answerWith, title: asGiven(item.request, 'title') ?? item.request.title, text: draft.text.trim(), ...chosen })
+        const signed = await sign({ org: item.view.org, team: item.view.team, answerWith: item.request.answerWith, title: asGiven(item.request, 'title') ?? item.request.title, text: sentTextOf(draft), ...chosen })
         const chosenLabel = chosen.choice === undefined ? undefined : item.request.options.find((one) => one.key === chosen.choice)?.text
         // The decision is signed and kept: the request leaves the pile and the next one is open at once, and it is sent in the background.
         outbox.enqueue({
@@ -144,7 +146,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           itemKey: requestKey(item.view, item.request),
           itemTitle: item.request.title,
           ...(chosenLabel === undefined ? {} : { chosenLabel }),
-          text: draft.text.trim(),
+          text: sentTextOf(draft),
           draft: kept,
           envelope: signed.envelope,
           title: signed.title,
@@ -197,6 +199,9 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
     },
   })
 
+  const list = useListHidden()
+  // The list is hidden only beside an open request: on a phone it is a screen of its own.
+  const isListHidden = list.isHidden && !isPhone
   const confirmingItem = confirming === null ? undefined : items.find((item) => item.key === confirming.key)
   // A request that is named and is not on the desk is not replaced by another: it is waited for while a team is still being read, and then it is said that it is not there.
   const isNamedAndAbsent = requested !== undefined && selectedSign === undefined && !isListScreen && current === undefined
@@ -215,9 +220,14 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           {t.desk.pile.scope.unheld(printable(unheldTeam))} <Link to="/desk">{t.desk.pile.scope.all}</Link>
         </p>
       )}
-      <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined}>
+      <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined} data-list={isListHidden ? 'hidden' : undefined}>
         <div className="desk-pile">
-          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} />}
+          <div className="desk-list-toggle">
+            <button type="button" className="btn quiet" aria-expanded={!isListHidden} onClick={() => list.setHidden(!isListHidden)}>
+              {isListHidden ? t.desk.inbox.sidebar.show : t.desk.inbox.sidebar.hide}
+            </button>
+          </div>
+          {isListHidden ? null : isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} />}
         </div>
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />

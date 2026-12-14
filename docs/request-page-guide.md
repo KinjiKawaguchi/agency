@@ -75,13 +75,15 @@ The member comments on a place of the page, so every part worth a comment is a p
 
 - Each place is an element of its own (a `section`, a figure, an option's card) with an `id` and a visible heading. The `id` is lowercase words joined by hyphens (`option-keep`, `cost-per-month`) and stays the same when you write the page again.
 - Each option of the request is a place, with the option's `key` in its `id`.
-- Keep places few and whole: a section, a chart, a table, an option. A comment in the thread may name a place by its heading, and your reply says what it changes there.
+- Keep places few and whole: a section, a chart, a table, an option. The app lists at most 50, by their headings (at most 200 characters each).
+- A comment about a place starts with the line `[place #<id>: <heading>]`, and its words follow on the next line. Read the id to know which part of your page it is about; your reply says what it changes there, and the place keeps its `id` when you write the page again, so that the comment stays on it.
 
 ## 4. Proposing without deciding
 
 The page says what you propose; only the member decides, with the app's own Decide, signed on their device. So:
 
 - Say which option you propose, and why, in words and in the request's options (`isRecommended` on one option at most).
+- The page may also say it to the app, once, with its one message: `parent.postMessage({ agency: 'recommend', option: '<the option's key>' }, '*')`, with exactly those two members. The app shows it beside the options as the page's recommendation; it picks nothing. Any other message of the page reaches nothing.
 - No control in the page decides, sends, approves or answers anything, and none looks as if it did: no button named after an option or after deciding, no form, no checkbox that reads as consent.
 - A control in the page may only change what the page shows (a tab, a toggle between options, a slider for an assumption), and it changes nothing outside the page.
 - A correction to the page goes in a reply in the request's thread, which says what it changes in the decision.

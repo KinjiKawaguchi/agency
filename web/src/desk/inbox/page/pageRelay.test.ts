@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { FROM_RELAY } from './relayWords'
+import { FROM_RELAY, FROM_RELAY_ABOUT, TO_GUARD } from './relayWords'
 
 // The script of the page that draws a request's page (public/frame/page.js) is run here against a stand-in for the app's window as its parent. What is held: it takes the page from its parent only, once,
 // as one string; it cleans the page in a document that is never drawn; it puts the policy, the switch of DNS prefetch and the guard first in the head; it puts the result in a nested frame whose sandbox
@@ -81,9 +81,10 @@ describe('the relay page of a request’s page', () => {
   })
 
   it('says the words the app takes and no others: the relay’s copy of them is the app’s', () => {
-    for (const word of Object.values(FROM_RELAY)) expect(SOURCE, word).toContain(`'${word}'`)
-    const spoken = Array.from(SOURCE.matchAll(/'(agency-page-[a-z-]+)'/g), (match) => match[1])
-    expect(new Set(spoken)).toEqual(new Set([...Object.values(FROM_RELAY), 'agency-page-ping', 'agency-page-pong']))
+    const words = [...Object.values(FROM_RELAY), ...Object.values(FROM_RELAY_ABOUT), ...Object.values(TO_GUARD)]
+    for (const word of words) expect(SOURCE, word).toContain(`'${word}'`)
+    const spoken = Array.from(SOURCE.matchAll(/'(agency-page-[a-z-]+ ?)'/g), (match) => match[1])
+    expect(new Set(spoken)).toEqual(new Set([...words, 'agency-page-ping', 'agency-page-pong']))
   })
 
   it('has no way to reach anything: it asks no one, and puts no text of the author’s into its own document', () => {
@@ -381,7 +382,8 @@ describe('the relay page of a request’s page', () => {
       const relay = run(quiet.parser)
       relay.deliver(page('<p>x</p>'))
       expect(relay.frame()).not.toBeNull()
-      expect(quiet.readings()).toBe(2)
+      // Two cleanings, and one more reading of what is drawn for its places.
+      expect(quiet.readings()).toBe(3)
     })
 
     it('draws the words when the page cannot be read at all', () => {
@@ -402,7 +404,7 @@ describe('the relay page of a request’s page', () => {
       const relay = run()
       // jsdom loads a frame as it is put in, so the first load of a browser is counted already: the browser tests check the two loads of a real frame.
       relay.deliver(page('<p>x</p>', { scripts: false, fallback: '<b>words</b>' }))
-      expect(relay.parent.postMessage.mock.calls).toEqual([[FROM_RELAY.ready, '*'], [FROM_RELAY.drawn, '*']])
+      expect(relay.parent.postMessage.mock.calls).toEqual([[FROM_RELAY.ready, '*'], [FROM_RELAY.drawn, '*'], [`${FROM_RELAY_ABOUT.places}[]`, '*']])
       relay.parent.postMessage.mockClear()
       relay.frame()?.dispatchEvent(new Event('load'))
       expect(relay.parent.postMessage.mock.calls).toEqual([[FROM_RELAY.moved, '*']])

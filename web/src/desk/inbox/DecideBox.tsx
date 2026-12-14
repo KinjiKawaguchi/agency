@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useHasAskedToBeAdded, type SigningState } from '../../device/useDecide'
 import { useI18n } from '../../i18n'
 import { charactersOver, MAX_MESSAGE_CHARACTERS } from '../../device/messageText'
@@ -7,6 +8,7 @@ import { choiceAfterPress, type Draft } from '../drafts'
 import { DraftStorageNote } from '../draftStorage'
 import type { DeskItem } from '../items'
 import { listKindOf } from './kinds'
+import { sentTextOf } from './places/placedComment'
 import { MISSING_ORGS_ID } from '../../device/missingOrgs'
 import { useOrgLabel } from '../../device/orgLabel'
 
@@ -22,19 +24,24 @@ interface DecideBoxProps {
   isHeld?: boolean
   /** Tells this box from another of the same request (the one in the sheet), whose controls must not share ids with it. */
   idPrefix?: string
+  /** The option the request's page recommends, when the box is in the header beside the page, with what is said of it: it is told apart from the options and picks nothing. */
+  recommended?: { key: string; note: string; mark: string } | undefined
+  /** What comes before the words, when the box is beside the request's page: which place of it the words are about. */
+  beforeNote?: ReactNode
 }
 
 /** What the buttons of the box offer for a request, from its kind and what the viewer has picked and written. */
 export function actionsOf(item: DeskItem, draft: Draft): { primary: 'decide' | 'reply'; isPrimaryReady: boolean; hasComment: boolean; isCommentReady: boolean } {
   const hasOptions = item.request.options.length > 0
   const isQuestion = listKindOf(item.request.kind) === 'question'
-  // What is written goes to the node as one text, with a decision or alone: past the node's limit it cannot be sent either way.
-  const hasText = draft.text.trim() !== '' && charactersOver(draft.text) === 0
+  // What is written goes to the node as one text, with a decision or alone, the line of its place included: past the node's limit it cannot be sent either way.
+  const over = charactersOver(sentTextOf(draft))
+  const hasText = draft.text.trim() !== '' && over === 0
   const hasChoice = draft.choice !== null
   return {
     primary: isQuestion ? 'reply' : 'decide',
     // A decision on a request with options needs one picked; a reply is a pick or words; a request with no options is answered with words.
-    isPrimaryReady: charactersOver(draft.text) === 0 && (isQuestion ? hasChoice || hasText : hasOptions ? hasChoice : hasText),
+    isPrimaryReady: over === 0 && (isQuestion ? hasChoice || hasText : hasOptions ? hasChoice : hasText),
     // A comment decides nothing: it is a second way to send what was written, on a request that has options and asks for a decision.
     hasComment: !isQuestion && hasOptions,
     isCommentReady: hasText,
@@ -61,7 +68,7 @@ function CannotSign({ signing, org }: { signing: 'not-added' | 'unsupported'; or
 
 /** The box to decide: the options, the words to send with them or alone, and the buttons. It comes before the posts, and is the same wherever it is drawn. */
 // stand-in-ok(routing): no prefix is a box that is not the sheet's, which names its controls as they are
-export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '', isHeld = false }: DecideBoxProps) {
+export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '', isHeld = false, recommended: pageRecommends, beforeNote }: DecideBoxProps) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.box
   const { options } = item.request
@@ -71,10 +78,12 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
   const primaryText = chosen === undefined ? verb : actions.primary === 'reply' ? text.replyWith(chosen.text) : text.decideWith(chosen.text)
   const noteId = `${idPrefix}note-${item.key}`
   const overId = `${noteId}-over`
-  const over = charactersOver(draft.text)
+  const over = charactersOver(sentTextOf(draft))
   const isQuestion = actions.primary === 'reply'
+  const author = item.drafter?.label ?? printable(item.request.from)
   return (
     <div className="inbox-box">
+      {pageRecommends === undefined ? null : <p className="inbox-page-recommends">{pageRecommends.note}</p>}
       {options.length === 0 ? null : (
         <div className="inbox-options" role="group" aria-label={text.options}>
           {options.map((option, index) => (
@@ -88,6 +97,7 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
                 <span className="inbox-option-name">
                   {option.text}
                   {option.isRecommended ? <span className="inbox-rec">{text.recommended}</span> : null}
+                  {option.key === pageRecommends?.key ? <span className="inbox-rec is-page">{pageRecommends.mark}</span> : null}
                 </span>
                 {option.detail === undefined ? null : <span className="inbox-option-detail">{option.detail}</span>}
               </span>
@@ -95,8 +105,9 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
           ))}
         </div>
       )}
+      {beforeNote}
       <label className="inbox-note-label" htmlFor={noteId}>
-        {options.length === 0 ? t.desk.paper.noteLabelOpen : isQuestion ? text.replyLabel : text.commentLabel(item.drafter?.label ?? printable(item.request.from))}
+        {options.length === 0 ? t.desk.paper.noteLabelOpen : isQuestion ? text.replyLabel : text.commentLabel(author)}
       </label>
       <textarea id={noteId} className="inbox-note" value={draft.text} aria-invalid={over > 0} aria-describedby={over > 0 ? overId : undefined} onChange={(event) => onChange({ text: event.target.value })} />
       <DraftStorageNote hasText={draft.text !== ''} />

@@ -296,3 +296,15 @@
   color: var(--ink);
   font-size: 14px;
 }
+
+/* The place of the page a post is about, above its words. */
+.inbox-post-place {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
