@@ -1,0 +1,47 @@
+{
+  "head": "alice",
+  "label": "Acme",
+  "members": [
+    {
+      "heads": [],
+      "id": "alice",
+      "kind": "person",
+      "label": "ALICE",
+      "role": "member"
+    },
+    {
+      "heads": [],
+      "id": "bob",
+      "kind": "person",
+      "label": "BOB",
+      "reportsTo": "alice",
+      "role": "member"
+    },
+    {
+      "heads": [],
+      "id": "carol",
+      "kind": "person",
+      "label": "Carol",
+      "reportsTo": "alice",
+      "role": "member"
+    }
+  ],
+  "org": "acme",
+  "shape": 1,
+  "units": [
+    {
+      "holds": {
+        "agents": 0,
+        "people": 0
+      },
+      "id": "app",
+      "label": "app",
+      "team": {
+        "node": "http://127.0.0.1:7701"
+      },
+      "waiting": 2
+    }
+  ],
+  "version": 7,
+  "viewer": "alice"
+}
