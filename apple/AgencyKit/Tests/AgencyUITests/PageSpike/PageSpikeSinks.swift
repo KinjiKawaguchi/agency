@@ -23,6 +23,8 @@ final class PageSpikeSinks: @unchecked Sendable {
     private var tagged: [Int: Int] = [:]
     private var rowListeners: [NWListener] = []
     private let listeners: [NWListener]
+    /// Whether the UDP listener on the http sink's port bound: a WebTransport row that reads 0 means nothing where it did not.
+    let isQuicListening: Bool
 
     init(address: String) async throws {
         self.address = address
@@ -36,6 +38,7 @@ final class PageSpikeSinks: @unchecked Sendable {
         udpPort = udp.port
         proxyPort = proxy.port
         listeners = [http.listener, udp.listener, proxy.listener] + [quic?.listener].compactMap { $0 }
+        isQuicListening = quic != nil
         box.sinks = self
     }
 

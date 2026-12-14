@@ -71,7 +71,7 @@ enum PageSpikeReport {
     }
 
     static func lines(_ rows: [PageSpikeRow], resolver: PageSpikeResolver, userAgent: String, address: String, isComplete: Bool) -> [String] {
-        var lines = ["PAGE-SPIKE-BEGIN", "os: \(ProcessInfo.processInfo.operatingSystemVersionString)", "webkit: \(userAgent)", "lan address: \(address)", "attempts: \(Set(rows.map(\.attempt.id)).count)", "rows: \(rows.count)", "complete: \(isComplete)", header]
+        var lines = ["PAGE-SPIKE-BEGIN", "os: \(ProcessInfo.processInfo.operatingSystemVersionString)", "webkit: \(userAgent)", "lan address: \(address)", "attempts: \(Set(rows.map(\.attempt.id)).count)", "rows: \(rows.count)", "complete: \(isComplete)"] + quicLines(rows) + [header]
         for row in rows {
             let control = rows.first { $0.configuration == .control && $0.place == row.place && $0.attempt.id == row.attempt.id }
             lines.append(line(row, control: control, resolver: resolver))
@@ -79,6 +79,12 @@ enum PageSpikeReport {
         lines.append(contentsOf: footer(rows, resolver: resolver))
         lines.append("PAGE-SPIKE-END")
         return lines
+    }
+
+    /// Whether the UDP listener that stands for WebTransport's QUIC bound, per place: a `0` of a WebTransport row says something only where it listened.
+    private static func quicLines(_ rows: [PageSpikeRow]) -> [String] {
+        let places = Array(Set(rows.map(\.place))).sorted()
+        return places.map { place in "QUIC sink (\(place)): " + (rows.first { $0.place == place }?.sinks.isQuicListening == true ? "listening" : "not listening") }
     }
 
     private static func footer(_ rows: [PageSpikeRow], resolver: PageSpikeResolver) -> [String] {
