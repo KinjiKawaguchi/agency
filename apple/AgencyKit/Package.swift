@@ -26,7 +26,8 @@ let package = Package(
         .target(name: "AgencyWidget", dependencies: ["AgencyKit"]),
         .testTarget(name: "AgencyWidgetTests", dependencies: ["AgencyWidget", "AgencyKit"]),
         .target(name: "AgencyModel", dependencies: ["AgencyKit", "AgencyAPI", "AgencyProtocol", "AgencyWidget"]),
-        .target(name: "AgencyUI", dependencies: ["AgencyModel", "AgencyAPI", "AgencyProtocol"]),
+        // The page relay's two files, copied from the web's (`PageRelayCopyTests` holds each byte for byte to its original).
+        .target(name: "AgencyUI", dependencies: ["AgencyModel", "AgencyAPI", "AgencyProtocol"], resources: [.copy("Page/frame")]),
         .testTarget(name: "AgencyUITests", dependencies: ["AgencyUI", "AgencyModel", "AgencyAPI", "AgencyProtocol", "AgencyWidget"]),
         .testTarget(name: "AgencyModelTests", dependencies: ["AgencyModel", "AgencyAPI", "AgencyProtocol"]),
         .testTarget(name: "AgencyAPITests", dependencies: ["AgencyAPI", "AgencyProtocol"]),
