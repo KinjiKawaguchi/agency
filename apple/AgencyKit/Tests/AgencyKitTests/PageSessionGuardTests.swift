@@ -37,6 +37,8 @@ struct PageSessionGuardTests {
         ("PageSession.swift", "configuration.allowsPictureInPictureMediaPlayback = false", "no picture in picture (iOS)"),
         ("PageSession.swift", "view.allowsLinkPreview = false", "no preview (force-click and long-press)"),
         ("PageSession.swift", "view.allowsBackForwardNavigationGestures = false", "no swipe back out of the page (iOS)"),
+        ("PageSession.swift", "view.navigationDelegate = delegate", "the web view's navigations are answered by the delegate of refusals"),
+        ("PageSession.swift", "view.uiDelegate = delegate", "and so are its dialogs, windows and devices"),
         ("PageSession.swift", "view.stopLoading()", "ending a page stops its loading"),
         ("PageSession.swift", "view.navigationDelegate = nil", "and lets go of its delegates"),
         ("PageSession.swift", "view.uiDelegate = nil", "and lets go of its delegates"),
@@ -46,6 +48,15 @@ struct PageSessionGuardTests {
         ("PageSession.swift", "adapter.install(on: configuration.userContentController)", "the relay's words come through the adapter, and nothing else is a channel from the page"),
         ("PageSession.swift", "in: nil, in: .page) { _ in }", "the call that gives the page is not waited for and holds nothing of the view while it is pending"),
         ("PageRelayWord.swift", "guard let text = message as? String, let word = Self(rawValue: text) else { return nil }", "a word is a string that is exactly one of the four"),
+        ("PageDelegate.swift", "completionHandler(false)", "a page's confirm is answered no"),
+        ("PageDelegate.swift", "decisionHandler(.deny)", "a page's request for the camera or the microphone is denied"),
+        ("PageDelegate.swift", "windowFeatures: WKWindowFeatures) -> WKWebView? { nil }", "no window opens for a page"),
+        ("PageDelegate.swift", "decisionHandler(navigationResponse.canShowMIMEType ? .allow : .cancel)", "a response is shown or cancelled, never saved as a download"),
+        ("PageDelegate.swift", "completionHandler(nil)", "a page's prompt and file picker are answered with nothing"),
+        ("PageDelegate.swift", "initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) { decisionHandler(.deny) }", "a page's request for device motion is denied (iOS)"),
+        ("PageDelegate.swift", "guard let frame = navigationAction.targetFrame else {", "a navigation with no target frame is a new window and is refused, not read as a frame's"),
+        ("PageNavigation.swift", "guard !hasLoadedRelay, address == PageRelayFiles.pageAddress else { return (false, self) }", "the relay's page loads once, and only that address, in the main frame"),
+        ("PageNavigation.swift", "guard hasLoadedRelay, !hasLoadedFrame, address == Self.frameAddress else { return (false, self) }", "the page's frame loads once, after the relay, and only as a srcdoc"),
         ("PageAdapter.swift", "event.source !== window", "a word counts only from the relay's own window, never from the page's frame"),
         ("PageAdapter.swift", "typeof event.data !== 'string'", "only text is a word"),
         ("PageAdapter.swift", "words.indexOf(event.data) < 0", "the script forwards only the four"),
@@ -72,8 +83,13 @@ struct PageSessionGuardTests {
         required.filter { !(files[$0.file] ?? "").contains($0.code) }.map { "\($0.file): \($0.code) (\($0.why))" }
     }
 
+    /// The one file that may say a forbidden word, because it is where the refusal is: the delegate answers a page's request for a window with `nil`, and the line that does is required above.
+    static let allowedIn = ["createWebViewWith": "PageDelegate.swift"]
+
     static func present(in files: [String: String]) -> [String] {
-        files.keys.sorted().flatMap { name in forbidden.filter { (files[name] ?? "").contains($0.code) }.map { "\(name): \($0.code) (\($0.why))" } }
+        files.keys.sorted().flatMap { name in
+            forbidden.filter { allowedIn[$0.code] != name && (files[name] ?? "").contains($0.code) }.map { "\(name): \($0.code) (\($0.why))" }
+        }
     }
 
     @Test("every setting of the page's view is there")
@@ -162,5 +178,8 @@ struct PageSessionGuardTests {
         #expect(Self.present(in: ["A.swift": "let s = WKWebsiteDataStore.default()"]) == ["A.swift: WKWebsiteDataStore.default() (a page's store is never the default one)"])
         #expect(Self.present(in: ["A.swift": TicketsScreenGuardTests.code("// WKWebsiteDataStore.default()")]).isEmpty)
         #expect(Self.present(in: ["A.swift": "let ok = await self.view?.evaluate()"]).count == 1)
+        let windowRefusal = "func webView(_ v: WKWebView, createWebViewWith c: WKWebViewConfiguration) -> WKWebView? { nil }"
+        #expect(Self.present(in: ["PageDelegate.swift": windowRefusal]).isEmpty)
+        #expect(Self.present(in: ["PageSession.swift": windowRefusal]) == ["PageSession.swift: createWebViewWith (no window opens for a page)"])
     }
 }
