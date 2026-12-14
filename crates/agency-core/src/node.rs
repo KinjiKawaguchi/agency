@@ -65,6 +65,9 @@ pub struct Node {
     /// The owner's view of the nodes' funding, given again for a minute (`funding_overview`). The route is the owner's
     /// alone, so it is kept for one viewer; in memory only.
     funding_overview: Mutex<Option<crate::funding_overview::KeptOverview>>,
+    /// The owner's view of which version each node of an org holds, given again for a few seconds
+    /// (`convergence::org_convergence`), by org; in memory only.
+    convergence: Mutex<HashMap<Id, crate::convergence::KeptConvergence>>,
     /// What GitHub said for the org's progress, given again for a minute (`progress_github`): one slot, since the
     /// route is the owner's alone; in memory only.
     progress_github: Mutex<Option<crate::progress_github::KeptGithub>>,
@@ -80,6 +83,9 @@ pub struct Node {
     plugin_descriptions: crate::plugins::Descriptions,
     /// How the last read of each plugin attachment since the start ended (see `plugins::read_due`), in memory only.
     plugin_readings: crate::plugins::Readings,
+    /// What each team's harness answered for the settings the node last handed it (see `harness_settings`), in memory
+    /// only: they are handed again at every start.
+    harness_settings: crate::harness_settings::Answers,
 }
 
 /// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
@@ -131,6 +137,7 @@ impl Node {
             failed_catch_ups: Mutex::default(),
             is_serving: AtomicBool::new(false),
             funding_overview: Mutex::default(),
+            convergence: Mutex::default(),
             progress_github: Mutex::default(),
             left_out_said: crate::views::LeftOutSaid::default(),
             held_answers: crate::agent_tools::HeldAnswers::default(),
@@ -138,6 +145,7 @@ impl Node {
             outbox_lanes: crate::outbox::LanesInFlight::default(),
             plugin_descriptions: crate::plugins::Descriptions::default(),
             plugin_readings: crate::plugins::Readings::default(),
+            harness_settings: crate::harness_settings::Answers::default(),
         };
         node.remember_own_origin()?;
         crate::conversations::begin_reads(&node)?;
@@ -384,6 +392,11 @@ impl Node {
         &self.plugin_readings
     }
 
+    /// What each team's harness answered for the settings the node last handed it.
+    pub fn harness_settings(&self) -> &crate::harness_settings::Answers {
+        &self.harness_settings
+    }
+
     pub(crate) fn held_answers(&self) -> &crate::agent_tools::HeldAnswers {
         &self.held_answers
     }
@@ -511,15 +524,28 @@ impl Node {
     /// org's definition when the node has one. The org's `TeamPlace.node` never decides, since it is only
     /// where other nodes reach the team and can lag behind a change of this node's URL. A team the org
     /// removed stays in the configuration until its owner takes it out, and is not served meanwhile. Nor is a team
-    /// whose org's definition the node keeps and cannot read: whether the org still lists it is not known.
+    /// whose org's definition the node keeps and cannot read: whether the org still lists it is not known. Its owner
+    /// and participants are the definition's when it names them (`HostedTeam::as_defined`).
     pub fn hosted(&self, org: &Id, team: &Id) -> Option<HostedTeam> {
         let hosted = self.config().hosted(org, team).cloned()?;
-        let is_listed = self
-            .store()
-            .load_org_shared(org)
-            .ok()?
-            .is_none_or(|doc| doc.body.team(team).is_some());
-        is_listed.then_some(hosted)
+        let doc = self.store().load_org_shared(org).ok()?;
+        let definition = doc.as_ref().map(|doc| &doc.body);
+        let is_listed = definition.is_none_or(|body| body.team(team).is_some());
+        is_listed.then(|| hosted.as_defined(definition))
+    }
+
+    /// Every team of this node's configuration, with the owner and participants its org's definition names for it
+    /// (`HostedTeam::as_defined`), whether or not it is served. A team whose org's definition cannot be read keeps this
+    /// node's own: what the definition says of it is not known.
+    pub fn hosted_teams(&self) -> Vec<HostedTeam> {
+        self.config()
+            .teams
+            .into_iter()
+            .map(|hosted| {
+                let doc = self.store().load_org_shared(&hosted.org).ok().flatten();
+                hosted.as_defined(doc.as_ref().map(|doc| &doc.body))
+            })
+            .collect()
     }
 
     pub fn runs_here(&self, org: &Id, team: &Id) -> bool {
@@ -539,6 +565,21 @@ impl Node {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .clone()
+    }
+
+    pub(crate) fn kept_convergence(&self, org: &Id) -> Option<crate::convergence::KeptConvergence> {
+        self.convergence
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(org)
+            .cloned()
+    }
+
+    pub(crate) fn keep_convergence(&self, org: &Id, kept: crate::convergence::KeptConvergence) {
+        self.convergence
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(org.clone(), kept);
     }
 
     pub(crate) fn kept_progress_github(&self) -> Option<crate::progress_github::KeptGithub> {

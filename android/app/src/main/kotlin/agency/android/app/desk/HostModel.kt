@@ -11,6 +11,7 @@ import agency.android.client.talk.ConversationKey
 import agency.android.organization.state.OrganizationTalk
 import agency.android.inbox.*
 import agency.android.inbox.item.*
+import agency.android.inbox.item.explanation.PageLibraryReader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
@@ -101,6 +102,7 @@ internal class HostModel(
                     canTalk = !snapshot.me.isGuest && node is ConversationHomeNode,
                     organizations = (node as? OrganizationHomeNode)?.takeUnless { snapshot.me.isGuest },
                     nodeFacts = (node as? NodeFactsHomeNode)?.takeUnless { snapshot.me.isGuest },
+                    pageLibraries = (node as? PageLibrariesHomeNode)?.takeUnless { snapshot.me.isGuest }?.let { PageLibraryReader(it::pageLibraryBytes) },
                     devices = if (snapshot.me.isGuest) null else node::devices,
                     destinations = (node as? DestinationsHomeNode)?.takeUnless { snapshot.me.isGuest }?.let { it::destinations },
                     plugins = (node as? PluginsHomeNode)?.takeUnless { snapshot.me.isGuest },

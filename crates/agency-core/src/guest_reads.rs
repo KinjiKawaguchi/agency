@@ -13,6 +13,8 @@ use crate::views::{
 use agency_proto::client::{
     AccountRef, DeviceList, GuestRef, Me, OrgDevices, OrgRef, SnapshotSource, TeamSnapshot,
 };
+use agency_proto::page::LibraryUrl;
+use agency_proto::view::TeamView;
 use agency_proto::Id;
 
 /// Whether the team `place` runs on this node and addresses `member`: by a runtime name, or through a seat
@@ -114,6 +116,34 @@ pub async fn team_snapshot(
     })
 }
 
+/// Whether a page in a request the guest answers names `library`. A guest has the node fetch a library only for a page it
+/// is given: the node holds nothing for it that no page of its own view names, so that what one guest reads cannot take
+/// the room the pages of the others need.
+pub async fn names_library(node: &Node, guest: &Guest, library: &LibraryUrl) -> bool {
+    let caller = Caller::Guest(guest.clone());
+    let Ok((doc, _)) = membership_of(node, &caller, &guest.org) else {
+        return false;
+    };
+    for place in doc.body.teams() {
+        // A team that does not address the guest is refused here, and its pages are not the guest's.
+        let Ok(snapshot) = team_snapshot(node, guest, &guest.org, &place.id).await else {
+            continue;
+        };
+        if view_names_library(&snapshot.view, library) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether a page of a request in `view` names `library`.
+fn view_names_library(view: &TeamView, library: &LibraryUrl) -> bool {
+    view.requests
+        .iter()
+        .filter_map(|request| request.explanation.as_ref()?.page.as_ref())
+        .any(|page| library.is_named_in(&page.html))
+}
+
 /// The guest's own devices in its org and the devices that ask to be added for its member, and no command:
 /// that is the owner's.
 pub fn device_list(node: &Node, guest: &Guest) -> Result<DeviceList> {
@@ -133,4 +163,78 @@ pub fn device_list(node: &Node, guest: &Guest) -> Result<DeviceList> {
         )?,
         node: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::explanation::{Background, Explanation};
+    use agency_proto::page::Page;
+    use agency_proto::view::{AnswerWith, Request, RequestKind};
+    use agency_proto::Timestamp;
+
+    const REACT: &str = "https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js";
+    const OTHER: &str = "https://unpkg.com/lodash@4.17.21/lodash.min.js";
+
+    fn request(page: Option<&str>) -> Request {
+        Request {
+            id: "r-1".into(),
+            kind: RequestKind::Question,
+            title: "Which one?".into(),
+            context: String::new(),
+            document: None,
+            from: "lead".into(),
+            to: None,
+            created_at: Timestamp::parse("2026-11-24T12:00:00Z").unwrap(),
+            issue: None,
+            blocks: vec![],
+            options: vec![],
+            thread: None,
+            explanation: Some(Explanation {
+                summary: String::new(),
+                background: Background {
+                    about: String::new(),
+                    why_now: String::new(),
+                    if_nobody_decides: String::new(),
+                    terms: None,
+                },
+                parts: vec![],
+                page: page.map(|html| Page {
+                    html: html.to_owned(),
+                    fallback: "In words.".into(),
+                }),
+            }),
+            answer_with: AnswerWith {
+                kind: agency_proto::EnvelopeKind::Answer,
+                target: "r-1".into(),
+            },
+            waiting: None,
+            via: None,
+        }
+    }
+
+    fn view(requests: Vec<Request>) -> TeamView {
+        TeamView {
+            org: Id::parse("acme").unwrap(),
+            team: Id::parse("app").unwrap(),
+            label: "App".into(),
+            generated_at: Timestamp::parse("2026-11-24T12:00:00Z").unwrap(),
+            people: vec![],
+            requests,
+            work: vec![],
+            epics: vec![],
+        }
+    }
+
+    #[test]
+    fn a_view_names_the_libraries_of_the_pages_of_its_requests_and_no_other() {
+        let page = format!("<script src=\"{REACT}\"></script>");
+        let named = view(vec![request(None), request(Some(&page))]);
+        let react = LibraryUrl::parse(REACT).unwrap();
+        let other = LibraryUrl::parse(OTHER).unwrap();
+        assert!(view_names_library(&named, &react));
+        assert!(!view_names_library(&named, &other));
+        assert!(!view_names_library(&view(vec![request(None)]), &react));
+        assert!(!view_names_library(&view(vec![]), &react));
+    }
 }

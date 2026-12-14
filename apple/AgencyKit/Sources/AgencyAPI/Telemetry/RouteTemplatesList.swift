@@ -19,6 +19,7 @@ extension RouteTemplates {
         "GET /api/orgs/{org}",
         "GET /api/orgs/{org}/budget",
         "GET /api/orgs/{org}/chart",
+        "GET /api/orgs/{org}/convergence",
         "GET /api/orgs/{org}/effort",
         "GET /api/orgs/{org}/evaluation",
         "GET /api/orgs/{org}/history",

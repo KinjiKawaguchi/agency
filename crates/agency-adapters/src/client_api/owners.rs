@@ -143,6 +143,10 @@ mod tests {
                     "only the node's owner may read the org's agent messages"
                 ),
                 (
+                    "GET /api/orgs/{org}/convergence".to_owned(),
+                    "only the node's owner may read which version each node holds"
+                ),
+                (
                     "GET /api/orgs/{org}/history".to_owned(),
                     "only the node's owner may read the org's history"
                 ),

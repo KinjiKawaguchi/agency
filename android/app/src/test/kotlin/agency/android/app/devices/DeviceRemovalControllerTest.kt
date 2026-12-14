@@ -56,6 +56,15 @@ class DeviceRemovalControllerTest {
         assertTrue(f.sent.isEmpty() && f.signed.isEmpty())
     }
 
+    @Test fun theUiCarriesThisAppsPairingCodeFromItsKeyAndHandsAnOrgOverToTheEnvironment() = runTest {
+        val f = Fixture(this, both)
+        val handedOver = mutableListOf<String>()
+        val ui = f.controller.ui(f.devices, RemovalEnvironment(words, names, {}, {}, { handedOver += it }))
+        assertEquals("CODE-KEY-own", ui.ownCode)
+        ui.onAddTo("studio")
+        assertEquals(listOf("studio"), handedOver)
+    }
+
     @Test fun aLogThatCannotBeReadStillOpensTheConfirmationWithoutACount() = runTest {
         val f = Fixture(this, both)
         val broken = DeviceRemovalController(this, f.dispatcher, { "KEY-own" }, { both }, { throw IllegalStateException("no log") }, { Instant.EPOCH },

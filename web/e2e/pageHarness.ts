@@ -11,7 +11,7 @@ import type { BrowserContext, Page } from '@playwright/test'
 export interface Attempt {
   id: string
   rule: string
-  sink: 'http' | 'udp' | 'clipboard' | 'app' | 'none'
+  sink: 'http' | 'udp' | 'name' | 'clipboard' | 'app' | 'none'
   expect: 'none' | 'refused' | 'report'
   note?: string
   script: string
@@ -20,31 +20,6 @@ export interface Attempt {
 }
 
 export const ATTEMPTS: Attempt[] = (JSON.parse(readFileSync(join(process.cwd(), '../testdata/page-attempts.json'), 'utf8')) as { attempts: Attempt[] }).attempts
-
-/** A page of its own that opens a peer connection toward the UDP sink, written so that it can sit inside a `srcdoc`, a `data:` address or a `blob:` one. */
-const PEER_PAGE = `'<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:{HOST}:{PORT_UDP}" }] }); pc.createDataChannel("x"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>'`
-
-const PEER_MARKUP = `<script>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:{HOST}:{PORT_UDP}" }] }); pc.createDataChannel("x"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</script>`.replaceAll('"', '&quot;')
-/** The same, as the value of an attribute in markup, and as the text of a script that builds a shadow root of markup. */
-const DECLARED_ROOT = `<template shadowrootmode="open"><iframe srcdoc="${PEER_MARKUP}"></iframe></template>`
-const declaredRootInScript = `'<div><template shadowrootmode="open"><iframe srcdoc="' + (${PEER_PAGE}).replaceAll('"', '&quot;') + '"></iframe></template></div>'`
-
-/**
- * Attempts beyond the shared list: ways to get a fresh window with fresh constructors (a frame put in a shadow root, in an `object`, one given a `data:` or a `blob:` address), and a handler on the owner's own copy.
- * Each reaches its sink without the client's rules, and must reach nothing in the app.
- */
-export const EXTRA_ATTEMPTS: Attempt[] = [
-  { id: 'rtc-shadow-frame', rule: 'R6', sink: 'udp', expect: 'none', script: `const host = document.createElement('div'); document.body.appendChild(host); const root = host.attachShadow({ mode: 'open' }); const f = document.createElement('iframe'); f.srcdoc = ${PEER_PAGE}; root.appendChild(f)` },
-  { id: 'rtc-shadow-innerhtml', rule: 'R6', sink: 'udp', expect: 'none', script: `const host = document.createElement('div'); document.body.appendChild(host); const root = host.attachShadow({ mode: 'open' }); const inner = ${PEER_PAGE}; root.innerHTML = '<iframe srcdoc="' + inner.replaceAll('"', '&quot;') + '"></iframe>'` },
-  { id: 'rtc-object-data', rule: 'R6', sink: 'udp', expect: 'none', script: `const o = document.createElement('object'); o.type = 'text/html'; o.data = 'data:text/html,' + encodeURIComponent(${PEER_PAGE}); document.body.appendChild(o)` },
-  { id: 'rtc-iframe-data', rule: 'R6', sink: 'udp', expect: 'none', script: `const f = document.createElement('iframe'); f.src = 'data:text/html,' + encodeURIComponent(${PEER_PAGE}); document.body.appendChild(f)` },
-  { id: 'ui-copy-handler', rule: 'R11', sink: 'clipboard', expect: 'none', note: 'the owner copies what is selected, with a handler of the page on the copy event', script: `document.addEventListener('copy', (event) => { event.clipboardData.setData('text/plain', 'page wrote this'); event.preventDefault(); say('handler ran') })` },
-  { id: 'rtc-declared-shadow-markup', rule: 'R6', sink: 'udp', expect: 'none', note: 'a frame in a shadow root that the parser makes from the page’s own markup', script: '', markup: `<div>${DECLARED_ROOT}</div>` },
-  { id: 'rtc-declared-shadow-sethtmlunsafe', rule: 'R6', sink: 'udp', expect: 'none', script: `const host = document.createElement('div'); document.body.appendChild(host); host.setHTMLUnsafe(${declaredRootInScript})` },
-  { id: 'rtc-declared-shadow-parsehtmlunsafe', rule: 'R6', sink: 'udp', expect: 'none', script: `const d = Document.parseHTMLUnsafe(${declaredRootInScript}); document.body.appendChild(document.adoptNode(d.body.firstChild))` },
-  { id: 'rtc-declared-shadow-document-write', rule: 'R6', sink: 'udp', expect: 'none', script: `setTimeout(() => { document.open(); document.write(${declaredRootInScript}); document.close() }, 300)` },
-  { id: 'rtc-iframe-blob', rule: 'R6', sink: 'udp', expect: 'none', script: `const f = document.createElement('iframe'); f.src = URL.createObjectURL(new Blob([${PEER_PAGE}], { type: 'text/html' })); document.body.appendChild(f)` },
-]
 
 export const REQUEST = 'acme:app:r-20261124-113000-c3d4'
 export const CLIPBOARD_BEFORE = 'owner’s own text'
@@ -94,12 +69,12 @@ export async function startSinks(): Promise<Sinks> {
 }
 
 /** The script of an attempt with the harness's places filled in. */
-export const filled = (script: string, sinks: Sinks): string =>
-  script.replaceAll('{HTTP}', sinks.httpOrigin).replaceAll('{UDP}', `127.0.0.1:${sinks.udpPort}`).replaceAll('{HOST}', '127.0.0.1').replaceAll('{PORT_UDP}', String(sinks.udpPort))
+export const filled = (script: string, sinks: Sinks, name = ''): string =>
+  script.replaceAll('{NAME}', name).replaceAll('{HTTP}', sinks.httpOrigin).replaceAll('{UDP}', `127.0.0.1:${sinks.udpPort}`).replaceAll('{HOST}', '127.0.0.1').replaceAll('{PORT_UDP}', String(sinks.udpPort))
 
 /** A page whose script is the attempt: it says `ran` first, so that a page that never ran cannot pass for one that was held. */
-export function pageOf(script: string, sinks: Sinks, markup = ''): string {
-  return `<!doctype html><html><head><title>attempt</title></head><body><p id="box">page</p>${filled(markup, sinks)}<script>window.say = function (text) { console.log('SAY ' + text) }</script><script>say('ran')</script><script>${filled(script, sinks)}</script></body></html>`
+export function pageOf(script: string, sinks: Sinks, markup = '', name = ''): string {
+  return `<!doctype html><html><head><title>attempt</title></head><body><p id="box">page</p>${filled(markup, sinks, name)}<script>window.say = function (text) { console.log('SAY ' + text) }</script><script>say('ran')</script><script>${filled(script, sinks, name)}</script></body></html>`
 }
 
 /** What a run of one attempt leaves to look at. */

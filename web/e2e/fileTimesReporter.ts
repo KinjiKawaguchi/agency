@@ -1,5 +1,5 @@
 import { relative } from 'node:path'
-import type { FullConfig, Reporter, TestCase, TestResult } from '@playwright/test/reporter'
+import type { FullConfig, Reporter, Suite, TestCase, TestResult } from '@playwright/test/reporter'
 
 /** What a leg of the browser tests prints at its end: the seconds each test file took, in the shape of `e2e/timings.json`. */
 export const FILE_TIMES_PREFIX = 'e2e file seconds: '
@@ -7,6 +7,14 @@ export const FILE_TIMES_PREFIX = 'e2e file seconds: '
 /** A time as the table keeps it: whole seconds from 3, tenths below. */
 // Stryker disable next-line EqualityOperator: at exactly 3 seconds the whole and the tenth form give the same number
 export const roundedSeconds = (seconds: number): number => (seconds >= 3 ? Math.round(seconds) : Math.round(seconds * 10) / 10)
+
+/**
+ * The test file a test is in: the file whose suite holds it, which is the file a leg selects, and not the place of its `test()` call, which may be a helper that a spec file calls.
+ */
+export function specFileOf(test: TestCase): string {
+  for (let suite: Suite | undefined = test.parent; suite !== undefined; suite = suite.parent) if (suite.type === 'file' && suite.location !== undefined) return suite.location.file
+  return test.location.file
+}
 
 /**
  * Adds up, for each test file, the seconds its tests took (every try of a test counts: the table is what a leg costs, a retry included), and prints them in one line when
@@ -22,7 +30,7 @@ export default class FileTimesReporter implements Reporter {
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
-    const file = relative(this.directory, test.location.file)
+    const file = relative(this.directory, specFileOf(test))
     this.milliseconds.set(file, (this.milliseconds.get(file) ?? 0) + result.duration)
   }
 

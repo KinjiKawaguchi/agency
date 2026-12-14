@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.8.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.8.0...apple-v0.8.1) (2026-12-13)
+
+
+### Bug fixes
+
+* **clients:** name a minimum rule's limit 下限, not 上限 ([#4352](https://github.com/KinjiKawaguchi/agency/issues/4352)) ([17caeb0](https://github.com/KinjiKawaguchi/agency/commit/17caeb01c5a52b577476c553b2de1c5fbe5a8460))
+* list the org history newest first, with one sentence, everywhere ([#4355](https://github.com/KinjiKawaguchi/agency/issues/4355)) ([b5884db](https://github.com/KinjiKawaguchi/agency/commit/b5884dbf9e58526f1e447b8ceedc0a969db18115))
+
+## [0.8.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.7.0...apple-v0.8.0) (2026-12-13)
+
+
+### Features
+
+* **apple:** show a project's tasks as one dotted frame, filled by the window each became done in ([#4296](https://github.com/KinjiKawaguchi/agency/issues/4296)) ([d333827](https://github.com/KinjiKawaguchi/agency/commit/d3338271fd3e7ad4b538a0198d6634f5e890d4fa))
+* **apple:** show which version each node holds on the org screen ([#4307](https://github.com/KinjiKawaguchi/agency/issues/4307)) ([620d73a](https://github.com/KinjiKawaguchi/agency/commit/620d73acb872798fff2491ff82436820f47f89ad)), closes [#4288](https://github.com/KinjiKawaguchi/agency/issues/4288)
+* **node:** the app shows which version each node and team holds ([#4287](https://github.com/KinjiKawaguchi/agency/issues/4287)) ([b91be91](https://github.com/KinjiKawaguchi/agency/commit/b91be9173c9e0f1fc22943415e121b811b9c60ae))
+
+
+### Bug fixes
+
+* **clients:** count a ticket once in a unit whatever node lists it ([#4282](https://github.com/KinjiKawaguchi/agency/issues/4282)) ([9fd92c7](https://github.com/KinjiKawaguchi/agency/commit/9fd92c7963a3f26d464080210b5ae07834bf3828))
+* read the team ids of the convergence answer in the id form ([#4316](https://github.com/KinjiKawaguchi/agency/issues/4316)) ([70d2f4a](https://github.com/KinjiKawaguchi/agency/commit/70d2f4a896bd8318ce224cf06b5c253732e13e3f)), closes [#4314](https://github.com/KinjiKawaguchi/agency/issues/4314)
+
 ## [0.7.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.6.0...apple-v0.7.0) (2026-12-12)
 
 

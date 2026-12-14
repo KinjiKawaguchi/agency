@@ -222,6 +222,54 @@ impl Words {
         }
     }
 
+    /// The app's list of keys could not be read, so no key was made: a list that cannot be read is never taken for an empty one.
+    pub const fn pairing_keys_unread(self) -> &'static str {
+        match self {
+            Self::English => {
+                "This app’s list of keys could not be read, so no key was made. Nothing was changed. Try again."
+            }
+            Self::Japanese => {
+                "このアプリの鍵の一覧を読めなかったため、鍵は作っていません。何も変えていません。もう一度試してください。"
+            }
+        }
+    }
+
+    /// Another window wrote the list of keys first: the key made here was deleted before it was named, and nothing was sent.
+    pub const fn pairing_keys_changed(self) -> &'static str {
+        match self {
+            Self::English => {
+                "Another window of this app changed its list of keys first, so the key made here was deleted. Nothing was sent. Try again."
+            }
+            Self::Japanese => {
+                "このアプリのもう 1 つのウィンドウが先に鍵の一覧を変えたため、ここで作った鍵は消しました。何も送っていません。もう一度試してください。"
+            }
+        }
+    }
+
+    /// The list of keys could not be written: the key made was deleted before it was named, and nothing was sent.
+    pub const fn pairing_keys_not_written(self) -> &'static str {
+        match self {
+            Self::English => {
+                "This app could not save its list of keys, so the key made was deleted. Nothing was sent. Try again."
+            }
+            Self::Japanese => {
+                "このアプリは鍵の一覧を保存できなかったため、作った鍵は消しました。何も送っていません。もう一度試してください。"
+            }
+        }
+    }
+
+    /// The list of keys could not be written, and whether it names the key made is not known: the key was kept, and nothing was sent.
+    pub const fn pairing_keys_not_confirmed(self) -> &'static str {
+        match self {
+            Self::English => {
+                "This app could not tell whether its list of keys was saved, so the key made was kept. Nothing was sent. Try again."
+            }
+            Self::Japanese => {
+                "このアプリは鍵の一覧を保存できたか確かめられなかったため、作った鍵は残しました。何も送っていません。もう一度試してください。"
+            }
+        }
+    }
+
     /// The node did not answer: nothing was asked.
     pub const fn pairing_unreachable(self) -> &'static str {
         match self {
@@ -285,6 +333,10 @@ mod tests {
             words.pairing_make_new_key().to_owned(),
             words.pairing_making_new_key().to_owned(),
             words.pairing_new_key_failed().to_owned(),
+            words.pairing_keys_unread().to_owned(),
+            words.pairing_keys_changed().to_owned(),
+            words.pairing_keys_not_written().to_owned(),
+            words.pairing_keys_not_confirmed().to_owned(),
             words.pairing_entry_decide().to_owned(),
             words.pairing_entry_talk().to_owned(),
             words.pairing_first_name(PairingSystem::Windows).to_owned(),
@@ -364,6 +416,45 @@ mod tests {
             ] {
                 assert!(!text.contains('{') && !text.contains(':'), "{text}");
             }
+        }
+    }
+
+    /// The four reasons the key of the page was not started each say what was done with a key made (none, deleted, or kept) and that nothing was
+    /// sent, and each ends with the way on; none gives a reason of the platform. The sentence that says a key was deleted is the one of a book
+    /// read again that names nothing; the one of a book that cannot be told says the key was kept.
+    #[test]
+    fn the_key_start_failures_say_what_became_of_the_key_and_the_way_on() {
+        for words in [Words::English, Words::Japanese] {
+            let way_on = match words {
+                Words::English => "Try again.",
+                Words::Japanese => "もう一度試してください。",
+            };
+            for text in [
+                words.pairing_keys_unread(),
+                words.pairing_keys_changed(),
+                words.pairing_keys_not_written(),
+                words.pairing_keys_not_confirmed(),
+            ] {
+                assert!(text.ends_with(way_on), "{text}");
+                assert!(!text.contains('{') && !text.contains(':'), "{text}");
+            }
+            assert!(!words.pairing_keys_unread().contains("deleted"));
+            let (deleted, kept) = match words {
+                Words::English => ("was deleted", "was kept"),
+                Words::Japanese => ("消しました", "残しました"),
+            };
+            assert!(words.pairing_keys_not_written().contains(deleted));
+            assert!(!words.pairing_keys_not_written().contains(kept));
+            assert!(words.pairing_keys_not_confirmed().contains(kept));
+            assert!(!words.pairing_keys_not_confirmed().contains(deleted));
+            assert!(
+                words
+                    .pairing_keys_changed()
+                    .contains("changed its list of keys first")
+                    || words
+                        .pairing_keys_changed()
+                        .contains("先に鍵の一覧を変えた")
+            );
         }
     }
 

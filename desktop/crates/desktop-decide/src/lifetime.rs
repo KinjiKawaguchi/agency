@@ -252,7 +252,9 @@ pub fn make_device_key<S: KeyStore>(
 /// writers never both win (a file written to a temporary name and renamed under a lock, as the app makes it).
 pub trait BookStore {
     fn load(&mut self) -> Result<KeyBook, BookFailure>;
-    /// Replaces the book with `new` when it is still `expected`; any other book answers `Changed`.
+    /// Replaces the book with `new` when it is still `expected`; any other book answers `Changed`, and nothing is written.
+    /// `Failed` may come after `new` is written (the file was renamed into place, and the flush of its folder failed): only a
+    /// book read again tells whether it was.
     fn swap(&mut self, expected: &KeyBook, new: &KeyBook) -> Result<(), BookFailure>;
 }
 
@@ -263,6 +265,66 @@ pub enum BookFailure {
     Changed,
     /// Any other error of the store.
     Failed,
+}
+
+/// What a swap that names a key the app made now came to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Naming {
+    /// The book names the key as the pair's.
+    Named,
+    /// The book does not name it as the pair's: the key is deleted when `is_unnamed`, and kept otherwise.
+    NotNamed {
+        failure: BookFailure,
+        is_unnamed: bool,
+    },
+}
+
+/// Swaps `expected` for `new`, which names the key the app made now, `reference` with `public`. A lost swap wrote nothing, so
+/// the key is unnamed. A swap that failed may have written `new`: the book is read again, and the key is
+/// - named when that book has it as the pair's key, so a key the book names is never deleted and the next start opens it;
+/// - unnamed when that book does not name it at all;
+/// - kept when that book cannot be read, or names it otherwise: a key left that nothing names is a smaller loss than a named
+///   key deleted, and a later replacement leaves it alone and tries the next name.
+pub(crate) fn name_made_key<B: BookStore>(
+    books: &mut B,
+    (expected, new): (&KeyBook, &KeyBook),
+    scope: &KeyScope,
+    (reference, public): (&str, &PublicKey),
+) -> Naming {
+    let failure = match books.swap(expected, new) {
+        Ok(()) => return Naming::Named,
+        Err(BookFailure::Changed) => {
+            return Naming::NotNamed {
+                failure: BookFailure::Changed,
+                is_unnamed: true,
+            };
+        }
+        Err(failure) => failure,
+    };
+    let Ok(reread) = books.load() else {
+        return Naming::NotNamed {
+            failure,
+            is_unnamed: false,
+        };
+    };
+    if reread
+        .find(scope)
+        .is_some_and(|record| record.reference() == reference && record.public() == public)
+    {
+        return Naming::Named;
+    }
+    Naming::NotNamed {
+        failure,
+        is_unnamed: !names_reference(&reread, scope, reference),
+    }
+}
+
+/// Whether `book` names `reference` for `scope`, as the pair's key or among the keys it replaced.
+fn names_reference(book: &KeyBook, scope: &KeyScope, reference: &str) -> bool {
+    book.find(scope)
+        .into_iter()
+        .chain(book.retired(scope))
+        .any(|record| record.reference() == reference)
 }
 
 /// Why the pair's key was not replaced.
@@ -293,7 +355,8 @@ const MOST_NAMES_TRIED: u32 = 16;
 ///   (`qualify` refuses any other and `requested_custody` says no other), so the new key is never held lower than the
 ///   old one, which was qualified the same way: there is no comparison of custody to get wrong;
 /// - the book names it only by a swap that succeeds when the book is still the one that was read, so two windows that ask
-///   at once make one new key and the other's is deleted before it is ever named;
+///   at once make one new key and the other's is deleted before it is ever named; a swap that failed after it wrote the
+///   book is told by the book read again (`name_made_key`), so a key the book names is never deleted;
 /// - the old key is not deleted: the book keeps it as retired, and it goes only on the node's evidence
 ///   (`forget_retired_key`), as any key the app made and the node might still list.
 pub fn replace_device_key<S: KeyStore, B: BookStore>(
@@ -330,9 +393,16 @@ pub fn replace_device_key<S: KeyStore, B: BookStore>(
             return Err(NotReplaced::NotTheRemovedKey);
         }
     };
-    if let Err(failure) = books.swap(&book, &kept) {
+    let naming = name_made_key(books, (&book, &kept), scope, (&reference, &held.public));
+    if let Naming::NotNamed {
+        failure,
+        is_unnamed,
+    } = naming
+    {
         drop(held);
-        store.delete(&reference);
+        if is_unnamed {
+            store.delete(&reference);
+        }
         return Err(match failure {
             BookFailure::Changed => NotReplaced::Changed,
             BookFailure::Failed => NotReplaced::Failed,

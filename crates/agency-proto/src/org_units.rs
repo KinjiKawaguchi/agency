@@ -94,6 +94,8 @@ impl OrgUnit {
             team: Some(UnitTeam {
                 node: node.into(),
                 talk: None,
+                owner: None,
+                participants: std::collections::BTreeMap::new(),
             }),
             ..self
         }
@@ -139,6 +141,16 @@ pub struct UnitTeam {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub talk: Option<crate::team_talk::TeamTalk>,
+    /// The member a request with no addressee goes to (capability `teamParticipants`). Left out while the org names
+    /// none, and the team's node then reads its own configuration.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub owner: Option<Id>,
+    /// The participant name of each agent and member of the team, as its harness knows them, mapped to the id the org
+    /// knows them by (capability `teamParticipants`). Only beside `owner`, and left out when empty.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[ts(as = "Option<std::collections::BTreeMap<Id, Id>>", optional)]
+    pub participants: std::collections::BTreeMap<Id, Id>,
 }
 
 /// An agent of the org: it has an id and a place, and no key, no account and no devices. It is never a member, so
@@ -240,6 +252,10 @@ pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), Str
         }
         if let Some(talk) = unit.team.as_ref().and_then(|team| team.talk.as_ref()) {
             crate::team_talk::check_talk_custody(&talk.custody)
+                .map_err(|why| format!("unit {}'s team: {why}", unit.id))?;
+        }
+        if let Some(team) = &unit.team {
+            crate::team_participants::check(definition, &unit.id, team)
                 .map_err(|why| format!("unit {}'s team: {why}", unit.id))?;
         }
         if unit.plan.is_some() && unit.team.is_none() {

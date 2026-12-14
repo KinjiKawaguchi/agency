@@ -8,6 +8,7 @@ import agency.android.app.enrollment.PairingCard
 import agency.android.client.inbox.RequestKey
 import agency.android.inbox.*
 import agency.android.inbox.item.*
+import agency.android.inbox.item.explanation.LocalPageLibraries
 import agency.android.inbox.decision.*
 import agency.android.inbox.layout.InboxLayoutScreen
 import androidx.activity.compose.BackHandler
@@ -66,7 +67,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
                     val orgTalk = remember(organizations, state.canTalk, talk.denied) { model.organizationTalk()?.takeIf { !talk.denied } }
                     HostOrganizations(organizations, orgTalk, onSelect = null)
                 }
-                AppEntry.SETTINGS -> HostSettings(interactive, state) { select(AppEntry.INBOX) }
+                AppEntry.SETTINGS -> HostSettings(interactive, state, { select(AppEntry.INBOX) }, addThisAppTo(model, ::select))
             }
         }
     }
@@ -89,7 +90,7 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
         if (state.selected != null) model.back()
         else decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
     }
-    Column(modifier) {
+    CompositionLocalProvider(LocalPageLibraries provides state.pageLibraries) { Column(modifier) {
         if (snapshot != null) PairingCard(state.enrollment, snapshot.me.orgs, state.org, state.busy || !interactive,
             model::selectOrg, model::requestDevice, model::refresh)
         if (state.recoveryAddress != null) CredentialRecovery(state, model, interactive)
@@ -107,7 +108,7 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
                 onTeam = { model.filterTeam(item.key) }, onRetry = model::refresh, layout = layout)
             else if (entry?.change != null) RootChangeScreen(entry, model::back)
         })
-    }
+    } }
 }
 
 @Composable
@@ -131,4 +132,10 @@ internal fun ProblemText(problem: HostProblem) {
     Text(stringResource(message),
         modifier = if (discard) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
         color = if (discard) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+}
+
+/** What 「この端末を追加」 in the settings does (agency#2478): the inbox's pairing card is on that org, and the inbox is what is shown. */
+internal fun addThisAppTo(model: HostModel, select: (AppEntry) -> Unit): (String) -> Unit = { org ->
+    model.selectOrg(org)
+    select(AppEntry.INBOX)
 }

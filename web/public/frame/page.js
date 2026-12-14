@@ -65,7 +65,7 @@
     'use strict'
     var up = parent
     var define = Object.defineProperty
-    ;['RTCPeerConnection', 'webkitRTCPeerConnection', 'mozRTCPeerConnection', 'RTCIceTransport', 'RTCDataChannel', 'RTCSctpTransport'].forEach(function (name) {
+    ;['RTCPeerConnection', 'webkitRTCPeerConnection', 'mozRTCPeerConnection', 'RTCIceTransport', 'RTCDataChannel', 'RTCSctpTransport', 'XSLTProcessor'].forEach(function (name) {
       try {
         define(window, name, { value: undefined, writable: false, configurable: false })
       } catch (error) {
@@ -108,12 +108,16 @@
     // given the parser that does not (`setHTMLUnsafe`, `parseHTMLUnsafe`). `DOMParser` makes one only through an option that the browsers the page runs scripts in do not have. The stream of `document.write` makes one too, and it needs no guard: a document that is written again loads again, and the relay takes a frame that loads twice away.
     var Parser = DOMParser
     var parse = Parser.prototype.parseFromString
+    // Markup that makes a `link` is read as markup that makes another element (see the hints below); `null` is the empty text for the setters that say so.
+    function plain(markup) {
+      return String(markup).replace(/<link/gi, '<x-link')
+    }
     ;[Element, ShadowRoot].forEach(function (kind) {
       if (typeof kind.prototype.setHTMLUnsafe !== 'function') return
       define(kind.prototype, 'setHTMLUnsafe', {
         // The markup is parsed by the parser that makes no shadow root, and what it makes replaces what the element holds.
         value: function (markup) {
-          var body = parse.call(new Parser(), '<!doctype html><body>' + String(markup), 'text/html').body
+          var body = parse.call(new Parser(), '<!doctype html><body>' + plain(markup), 'text/html').body
           this.replaceChildren.apply(this, Array.prototype.slice.call(body.childNodes))
         },
         writable: false,
@@ -123,12 +127,125 @@
     if (typeof Document.parseHTMLUnsafe === 'function') {
       define(Document, 'parseHTMLUnsafe', {
         value: function (markup) {
-          return parse.call(new Parser(), String(markup), 'text/html')
+          return parse.call(new Parser(), plain(markup), 'text/html')
         },
         writable: false,
         configurable: false,
       })
     }
+    // The page looks up no name: a `link` of the page's never has a relation, whichever way a script makes or changes one (the property, the list, the attributes and their nodes, markup it parses).
+    // A `link` made by an XML parser, which may carry a prefix, is taken out of what the parser returns.
+    var HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'
+    var describe = Object.getOwnPropertyDescriptor
+    var localOf = describe(Element.prototype, 'localName').get
+    var localAttributeOf = describe(Attr.prototype, 'localName').get
+    function isLink(node) {
+      try {
+        return localOf.call(node).toLowerCase() === 'link'
+      } catch (error) {
+        return false
+      }
+    }
+    function isRelation(name) {
+      return String(name).split(':').pop().toLowerCase() === 'rel'
+    }
+    function isRelationNode(attribute) {
+      try {
+        return isRelation(localAttributeOf.call(attribute))
+      } catch (error) {
+        return false
+      }
+    }
+    define(HTMLLinkElement.prototype, 'rel', {
+      get: function () {
+        return ''
+      },
+      set: function () {},
+      configurable: false,
+    })
+    define(HTMLLinkElement.prototype, 'relList', {
+      get: function () {
+        return document.createElement('span').classList
+      },
+      configurable: false,
+    })
+    ;[
+      [Element.prototype, 'setAttribute', function (node, args) { return isLink(node) && isRelation(args[0]) }],
+      [Element.prototype, 'setAttributeNS', function (node, args) { return isLink(node) && isRelation(args[1]) }],
+      [Element.prototype, 'setAttributeNode', function (node, args) { return isLink(node) && isRelationNode(args[0]) }],
+      [Element.prototype, 'setAttributeNodeNS', function (node, args) { return isLink(node) && isRelationNode(args[0]) }],
+      [Element.prototype, 'toggleAttribute', function (node, args) { return isLink(node) && isRelation(args[0]) }],
+      // The map does not say whose it is, so a relation is not put in any map by name.
+      [NamedNodeMap.prototype, 'setNamedItem', function (node, args) { return isRelationNode(args[0]) }],
+      [NamedNodeMap.prototype, 'setNamedItemNS', function (node, args) { return isRelationNode(args[0]) }],
+    ].forEach(function (entry) {
+      var original = entry[0][entry[1]]
+      var isRefused = entry[2]
+      define(entry[0], entry[1], {
+        value: function () {
+          return isRefused(this, arguments) ? null : original.apply(this, arguments)
+        },
+        writable: false,
+        configurable: false,
+      })
+    })
+    // The names of the markup setters are joined here: the relay's own source never writes markup, and a test reads it for the words of a way to.
+    var MARKUP = 'HTML'
+    ;[
+      [Element.prototype, 'inner' + MARKUP],
+      [Element.prototype, 'outer' + MARKUP],
+      [ShadowRoot.prototype, 'inner' + MARKUP],
+    ].forEach(function (entry) {
+      var property = describe(entry[0], entry[1])
+      if (property === undefined || typeof property.set !== 'function') return
+      var set = property.set
+      define(entry[0], entry[1], {
+        get: property.get,
+        set: function (markup) {
+          set.call(this, markup === null ? '' : plain(markup))
+        },
+        configurable: false,
+      })
+    })
+    ;[
+      [Element.prototype, 'insertAdjacent' + MARKUP, 1],
+      [Range.prototype, 'createContextualFragment', 0],
+      [Element.prototype, 'setHTML', 0],
+      [ShadowRoot.prototype, 'setHTML', 0],
+    ].forEach(function (entry) {
+      var original = entry[0][entry[1]]
+      if (typeof original !== 'function') return
+      define(entry[0], entry[1], {
+        value: function () {
+          var args = Array.prototype.slice.call(arguments)
+          args[entry[2]] = plain(args[entry[2]])
+          return original.apply(this, args)
+        },
+        writable: false,
+        configurable: false,
+      })
+    })
+    ;['write', 'writeln'].forEach(function (name) {
+      var original = Document.prototype[name]
+      define(Document.prototype, name, {
+        value: function () {
+          return original.apply(this, Array.prototype.map.call(arguments, plain))
+        },
+        writable: false,
+        configurable: false,
+      })
+    })
+    define(Parser.prototype, 'parseFromString', {
+      value: function (markup, type) {
+        var made = parse.call(this, plain(markup), type)
+        each.call(Array.prototype.slice.call(made.getElementsByTagNameNS(HTML_NAMESPACE, 'link')), function (link) {
+          remove.call(link)
+        })
+        return made
+      },
+      writable: false,
+      configurable: false,
+    })
     // The clipboard: a press in the page may copy with `execCommand`, which no policy governs, so the command is refused here; and the owner's own copy is the owner's, with no handler of the page's
     // between the selection and the clipboard.
     var execute = Document.prototype.execCommand

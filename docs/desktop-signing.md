@@ -103,6 +103,7 @@ A separate run forgets it, and only when nothing in the app holds the pair (a pa
 The account's orgs for that read come from the node's own answer for the account (`/api/me`), never from the device listing, and every one of them must be in the listing: an unreadable answer, a missing org, a node that does not say which requests it holds open, or an account of no known org keeps the key.
 The record is removed first, by a swap that succeeds only on the book that was read, and the key is deleted after, once the book read again no longer names it.
 A request held at another node's root is not visible here, so a key forgotten this way and added later is a device no one holds, which the node's owner removes.
+A key that a new one replaced (the node removed the old one) is kept as retired and goes by the same run, on the same evidence and under the same hold, record first; the key the pair holds now is never taken for a retired one.
 Decisions signed before key loss and kept by the app or queued at the node stay valid while the device remains listed; removing it causes those pending decisions to be refused.
 Before offering removal, send what the app still holds, or count and identify what will be refused so the person can resolve it.
 Do not offer removal of this device while it holds its own decisions the node has not taken; those held decisions must be resolved first.

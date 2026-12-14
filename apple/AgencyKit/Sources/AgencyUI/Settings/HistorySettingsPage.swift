@@ -48,7 +48,7 @@ struct OrgHistoryContent: View {
                 }
             }
         case .complete(let history, _):
-            VersionList(entries: history.entries.reversed())
+            VersionList(entries: history.newestFirst)
         }
     }
 }

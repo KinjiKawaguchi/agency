@@ -52,12 +52,14 @@ fn departments(body: &OrgDefinition) -> Vec<DirectoryDepartment> {
 pub fn directory(node: &Node, org: &Id) -> Result<Directory> {
     let (doc, _) = membership(node, org)?;
     let body = &doc.body;
-    let config = node.config();
-    let teams: Vec<&HostedTeam> = config
+    let hosted: Vec<HostedTeam> = node
+        .config()
         .teams
-        .iter()
+        .into_iter()
         .filter(|hosted| &hosted.org == org && body.team(&hosted.team).is_some())
+        .map(|hosted| hosted.as_defined(Some(body)))
         .collect();
+    let teams: Vec<&HostedTeam> = hosted.iter().collect();
     // An account that only hosts teams is no one to ask.
     let people = body.people.iter().filter(|person| !person.is_node());
     let members = people.map(|person| DirectoryMember {

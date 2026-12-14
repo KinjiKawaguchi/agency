@@ -6,7 +6,7 @@ import { FROM_RELAY } from './relayWords'
 // The script of the page that draws a request's page (public/frame/page.js) is run here against a stand-in for the app's window as its parent. What is held: it takes the page from its parent only, once,
 // as one string; it cleans the page in a document that is never drawn; it puts the policy, the switch of DNS prefetch and the guard first in the head; it puts the result in a nested frame whose sandbox
 // is `allow-scripts` (or empty, with the scripts off), set before the HTML is given; it beats only while the frame answers; and it puts the words in place of a frame that moved. What the guard does in a
-// browser is held by the browser tests (web/e2e/page.spec.ts): jsdom has no frames to run it in.
+// browser is held by the browser tests (web/e2e/page.spec.ts and the spec files that web/e2e/pageRun.ts names): jsdom has no frames to run it in.
 const SOURCE = readFileSync(join(process.cwd(), 'public/frame/page.js'), 'utf8')
 
 const POLICY = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'"

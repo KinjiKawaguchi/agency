@@ -18,26 +18,44 @@ export interface ProgressRow {
   title: string
   /** The priority the node gave the project: the owner's own, or the one it takes from its work. */
   priority: ShownPriority | undefined
-  /** One count for each window, the most recent first; nothing when its team's progress could not be read. */
-  counts: readonly number[] | undefined
-  total: number
+  /** Whether the node's progress of the project's team was read; a team that was not read has no last move and no split of its done tasks. */
+  isRead: boolean
   /** How long ago the last item was, by the node's clock; nothing when there was none in the windows, or the team was not read. */
   sinceSeconds: number | undefined
   /** Read, and nothing for `STALLED_HOURS` or more. */
   isStalled: boolean
   /** The open pull requests of the project and its tasks. */
   waiting: number
-  /** The project's tasks that are done, and all of them, as the tickets give them. */
-  tasks: { done: number; total: number }
-  /** The tasks of the project that became done in the 24 hours, as the progress answer gives them (0 for a project it does not list); nothing when its team was not read. */
-  doneIn24Hours: number | undefined
+  /** The project's tasks as the one bar: all of them, the done ones, and when each became done. */
+  bar: TaskBar
 }
 
-/** A project's tasks as the parts of one bar: the done ones before the last 24 hours, the done ones in it, and the rest. The two answers are read at different times, so the part in the day is held to the done tasks the tickets give, and the whole to at least those. */
-export function taskParts(tasks: { done: number; total: number }, inDay: number): { before: number; day: number; rest: number; whole: number } {
-  const day = Math.min(inDay, tasks.done)
-  const whole = Math.max(tasks.total, tasks.done)
-  return { before: tasks.done - day, day, rest: whole - tasks.done, whole }
+/** A project's tasks as the parts of its one bar: the frame is all of them, the done ones fill it from the left. */
+export interface TaskBar {
+  /** All the project's tasks, as the tickets give them. */
+  whole: number
+  /** The done ones, as the tickets give them. */
+  done: number
+  /** The done tasks that became done in each window, the most recent first, held to `done`; nothing when the node gave none (a team not read, or a node of an earlier release). */
+  byWindow: readonly number[] | undefined
+  /** The done tasks that became done before the windows (gray); every done task when there is no split. */
+  before: number
+}
+
+/**
+ * The bar of a project's tasks. The node's counts and the tickets are read at different times, so the counts are taken from the most recent window back and
+ * held to the tasks the tickets say are done: a count above them draws as all of the done tasks, and the rest of the done tasks are the ones before the windows.
+ */
+export function taskBarOf(tasks: { done: number; total: number }, doneCounts: readonly number[] | undefined): TaskBar {
+  if (doneCounts === undefined) return { whole: tasks.total, done: tasks.done, byWindow: undefined, before: tasks.done }
+  const held = doneCounts.reduce<{ counts: number[]; left: number }>(
+    (soFar, counted) => {
+      const taken = Math.min(counted, soFar.left)
+      return { counts: [...soFar.counts, taken], left: soFar.left - taken }
+    },
+    { counts: [], left: tasks.done },
+  )
+  return { whole: tasks.total, done: tasks.done, byWindow: held.counts, before: held.left }
 }
 
 /** What the owner picked on the bars: one window, or the projects that stalled. */
@@ -54,8 +72,8 @@ const openPullRequests = (project: Project): number => {
  * list is one row: it is read when any of those teams was, and it has the counts of the first of them, in the unit's order, whose answer lists it.
  */
 export function progressRows(projects: readonly Project[], answer: ReadProjectsProgress): readonly ProgressRow[] {
-  // A node of an older release gives no count of the tasks done in the day for any project: then no row has one, since a 0 for a project it does not list would be a guess.
-  const isDayCounted = answer.projects.every((one) => one.doneIn24Hours !== undefined)
+  // A node of an earlier release gives no tasks done by window for any project: then no row has a split, since a 0 for a project it does not list would be a guess.
+  const isSplit = answer.projects.every((one) => one.doneCounts !== undefined)
   const unread = new Set(answer.unavailable.map((one) => one.team))
   const moved = new Map(answer.projects.map((one) => [keyOf(one.team, one.project), one]))
   const generated = Date.parse(answer.generatedAt)
@@ -63,22 +81,20 @@ export function progressRows(projects: readonly Project[], answer: ReadProjectsP
     const readBy = project.teams.filter((team) => !unread.has(team))
     const found = readBy.map((team) => moved.get(keyOf(team, project.epic.ref))).find((one) => one !== undefined)
     const isRead = readBy.length > 0
-    // A project the node does not list had no item in any window: its zeros are the node's answer, not a stand-in.
-    const counts = !isRead ? undefined : found === undefined ? answer.windowHours.map(() => 0) : found.counts
     const sinceSeconds = found === undefined ? undefined : Math.max(0, Math.round((generated - Date.parse(found.lastAt)) / 1000))
+    // A project the node does not list had no item in any window, so no task became done in them: its zeros are the node's answer, not a stand-in.
+    const doneCounts = !isRead || !isSplit ? undefined : (found?.doneCounts ?? answer.windowHours.map(() => 0))
     return {
       key: project.key,
       team: project.team,
       ref: project.epic.ref,
       title: shortTitle(project.epic.title),
       priority: project.epic.effectivePriority,
-      counts,
-      total: counts === undefined ? 0 : counts.reduce((sum, one) => sum + one, 0),
+      isRead,
       sinceSeconds,
       isStalled: isRead && (sinceSeconds === undefined || sinceSeconds >= STALLED_HOURS * HOUR_SECONDS),
       waiting: openPullRequests(project),
-      tasks: progressOf(project.epic),
-      doneIn24Hours: !isRead || !isDayCounted ? undefined : (found?.doneIn24Hours ?? 0), // stand-in-ok(sparse): the node lists only a project with a progress item in the 24 hours, so one it does not list had no task become done in them: 0 is what it says
+      bar: taskBarOf(progressOf(project.epic), doneCounts),
     }
   })
   const lastOf = (row: ProgressRow): number => (row.sinceSeconds === undefined ? Infinity : row.sinceSeconds)
@@ -86,23 +102,17 @@ export function progressRows(projects: readonly Project[], answer: ReadProjectsP
   return [...rows].sort((one, other) => lastOf(one) - lastOf(other))
 }
 
-/** The longest total of the rows, which every bar is drawn against so that lengths compare; at least 1, so that an empty bar has a scale. */
-export const scaleOf = (rows: readonly ProgressRow[]): number => Math.max(1, ...rows.map((row) => row.total))
-
-/** Whether a row is in what was picked: it has items in the picked window, or it stalled. Everything is in when nothing is picked. */
+/** Whether a row is in what was picked: it has tasks done in the picked window, or it stalled. Everything is in when nothing is picked. */
 export function isInPicked(row: ProgressRow, picked: Picked | undefined): boolean {
   if (picked === undefined) return true
   if (picked.kind === 'stalled') return row.isStalled
-  return row.counts !== undefined && (row.counts[picked.index] as number) > 0
+  return (row.bar.byWindow?.[picked.index] ?? 0) > 0 // stand-in-ok(index): a row with no split has no tasks done by window, so it is not in a picked window
 }
 
-/** What a picked window holds over the rows that were read: its items and the projects that have any. A row whose team was not read adds nothing. */
-export function windowSum(rows: readonly ProgressRow[], index: number): { items: number; projects: number } {
-  const inWindow = rows.flatMap((row) => {
-    const counted = row.counts?.[index]
-    return counted === undefined ? [] : [counted]
-  })
-  return { items: inWindow.reduce((sum, one) => sum + one, 0), projects: inWindow.filter((one) => one > 0).length }
+/** What a picked window holds over the rows: the tasks done in it and the projects that have any. A row with no split adds nothing. */
+export function windowSum(rows: readonly ProgressRow[], index: number): { tasks: number; projects: number } {
+  const inWindow = rows.map((row) => row.bar.byWindow?.[index] ?? 0) // stand-in-ok(index): a row with no split adds no task to a window
+  return { tasks: inWindow.reduce((sum, one) => sum + one, 0), projects: inWindow.filter((one) => one > 0).length }
 }
 
 /** The windows as spans of hours before the answer, the most recent first: [0, 1], [1, 3], ... from the ends the node gave. */

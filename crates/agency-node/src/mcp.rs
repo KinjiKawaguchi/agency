@@ -9,10 +9,14 @@
 mod keyed_node;
 mod node_calls;
 mod org_messages;
+mod send;
 mod tools;
 
 pub use keyed_node::KeyedNode;
-pub use node_calls::{Answer, LoopbackNode, NodeCalls, REVIEW_TIMEOUT};
+pub use node_calls::{
+    may_have_been_taken, was_not_sent, Answer, LoopbackNode, NodeCalls, REVIEW_TIMEOUT,
+};
+pub use send::{checked_text, send_message, Outcome};
 
 use agency_proto::Id;
 use serde_json::{json, Value};

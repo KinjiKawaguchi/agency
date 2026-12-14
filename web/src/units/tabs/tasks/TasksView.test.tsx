@@ -41,6 +41,25 @@ const oneTeam = chartOf(unit('top'), unit('app', 'top', true))
 const rowsOf = (group: HTMLElement) => within(group).getAllByRole('button').filter((button) => button.classList.contains('ut-row'))
 const section = (name: string) => screen.getByRole('region', { name })
 
+const finishedAnswer = (): OrgTicketsAnswer => {
+  const team = answer.teams[0]
+  const epic = team?.epics[0]
+  if (team === undefined || epic === undefined) throw new Error('the sample has an epic')
+  const finished = { ...epic, ref: 'app#90', title: 'Finished project', children: [{ ...(epic.children[0] as ShownTicket), ref: 'app#91', status: 'done' as const }] }
+  return { ...answer, teams: [{ ...team, epics: [epic, finished] }] }
+}
+
+describe('the projects of a unit', () => {
+  it('leave out a project whose tasks are all done, in the count of the tab and in its list', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', finishedAnswer())
+    await user.click(screen.getByRole('button', { name: 'Projects 1' }))
+    const names = screen.getAllByRole('button').filter((button) => button.classList.contains('ut-project') && !button.classList.contains('ut-project-head'))
+    expect(names.map((one) => one.textContent)).toEqual([expect.stringContaining('Sign in with a passkey')])
+    expect(screen.queryByText('Finished project')).not.toBeInTheDocument()
+  })
+})
+
 describe('the tasks of a unit', () => {
   it('are in groups by state, in the order of the tab, with the count of each and the finished ones folded', () => {
     show(oneTeam, 'top')
@@ -181,11 +200,13 @@ describe('a board that several teams of the unit read', () => {
     expect(screen.getByRole('button', { name: /Alice/ })).toBeInTheDocument()
   })
 
-  it('keeps two rows when the teams run on two nodes, where the same reference can name two items', async () => {
+  it('shows a ticket once, counted once, when the teams that list it run on two nodes', async () => {
     const user = userEvent.setup()
     show(chartOf(onNode('dev', 'https://alice.example'), onNode('mobile', 'https://bob.example', 'dev')), 'dev', sharedBoard())
-    await user.click(screen.getByRole('button', { name: 'Projects 2' }))
-    expect(projectRowsShown()).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Tasks 4' })).toBeInTheDocument()
+    expect(rowsOf(section('Tasks that are in progress'))).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Projects 1' }))
+    expect(projectRowsShown()).toHaveLength(1)
   })
 })
 
@@ -307,6 +328,19 @@ describe('the filters', () => {
     expect(applied()).not.toBeInTheDocument()
     expect(screen.getByText('Fix the date on the invoice page')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
+  })
+
+  it('say that nothing matches when the filters keep only a project whose tasks are all done', async () => {
+    const user = userEvent.setup()
+    const given = finishedAnswer()
+    const team = given.teams[0]
+    const finishedHigh = team?.epics[1]
+    if (team === undefined || finishedHigh === undefined) throw new Error('the answer has two epics')
+    const lowOpen = { ...(team.epics[0] as (typeof team.epics)[number]), effectivePriority: 'low' as const }
+    show(oneTeam, 'top', { ...given, teams: [{ ...team, epics: [lowOpen, { ...finishedHigh, effectivePriority: 'highest' as const }] }] })
+    await user.click(screen.getByRole('button', { name: 'Projects 1' }))
+    await choose(user, 'Priority', 'Highest')
+    expect(screen.getByText('No task matches the filters.')).toBeInTheDocument()
   })
 
   it('say that nothing matches, with the way to remove the filters, and not that the unit has no tasks', async () => {

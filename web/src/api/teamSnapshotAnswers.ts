@@ -39,6 +39,8 @@ const explanation = obj<NonNullable<TeamRequest['explanation']>>({
   summary: text,
   background: obj({ about: text, whyNow: text, ifNobodyDecides: text, terms: maybe(list(obj({ term: text, meaning: text }))) }),
   parts: list(part),
+  // The node drops a page that does not parse or passes its bounds, so one that is here has both members.
+  page: maybe(obj({ html: text, fallback: text })),
 })
 
 const request = obj<TeamRequest>({

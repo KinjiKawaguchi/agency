@@ -232,6 +232,7 @@ pub fn check_agent_change(
         );
     }
     check_talk(before, after)?;
+    check_parties(before, after)?;
     let mut verdict = Verdict::default();
     check_units(before, after, d, &reach_before, &reach_after, &mut verdict)?;
     check_agents(before, after, d, &reach_before, &reach_after, &mut verdict)?;
@@ -263,6 +264,25 @@ fn check_talk(before: &OrgDefinition, after: &OrgDefinition) -> Result<(), Strin
     match changed {
         Some(unit) => Err(format!(
             "a version signed by an agent's key does not change who may write to the agents of team {}",
+            unit.id
+        )),
+        None => Ok(()),
+    }
+}
+
+/// Who answers for a team and which participant is which agent or party are the root's alone (`units[].team.owner`
+/// and `participants`), by the rule of `check_talk`: in a version an agent's key signs, every unit names the parties it
+/// named before. A team added names none, and a team whose owner the root named stays with it, so an agent's key never
+/// makes a participant name another agent, itself among them, nor sends a team's requests to another member.
+fn check_parties(before: &OrgDefinition, after: &OrgDefinition) -> Result<(), String> {
+    let changed = before
+        .units
+        .iter()
+        .chain(&after.units)
+        .find(|unit| after.team_parties(&unit.id) != before.team_parties(&unit.id));
+    match changed {
+        Some(unit) => Err(format!(
+            "a version signed by an agent's key does not change the owner or the participants of team {}",
             unit.id
         )),
         None => Ok(()),

@@ -8,7 +8,8 @@
     "A security fix skips the wait and is labeled security, but a person reads it before it merges; none merges by itself.",
     "Every GitHub Action stays pinned to a commit SHA with its tag in a comment. A branch is rebased only when it conflicts: the merge daemon tests each pull request on today's main before it merges, and a rebase by Renovate would only void the go.",
     "A branch of Renovate that fails the same judged job in the same step on two pushes in a row, while main is not red, is labeled stop-updating by pr.yml (job renovate-stop, scripts/ci/renovate_stop.py) with a comment that says what failed: Renovate stops rebasing it, since a bump that needs a change in the repository does not pass by being rebased. Removing the label (after the fix is on main) lets Renovate update it again; nothing removes it by itself.",
-    "The go is not given to a pull request with the label hold or stop-updating, nor to one with a commit that is not Renovate's. To let Renovate merge its pull requests itself again, remove automergeType and automergeLabel, set rebaseWhen to auto, and remove the job renovate-go and the workflow renovate-go.yml."
+    "The go is not given to a pull request with the label hold or stop-updating, nor to one with a commit that is not Renovate's. To let Renovate merge its pull requests itself again, remove automergeType and automergeLabel, set rebaseWhen to auto, and remove the job renovate-go and the workflow renovate-go.yml.",
+    "Gradle wrappers (android/ and android/protocol-probe/) are updated by the custom manager below, not by Renovate's gradle-wrapper manager: that one writes distributionSha256Sum only where it may run ./gradlew (allowedUnsafeExecutions, a setting of the Renovate installation that this file cannot set), and elsewhere changes the URL alone, a wrapper that refuses its own zip (agency#4470). The custom manager reads the version and its checksum together from services.gradle.org/versions/all and changes both lines in one pull request. It has no advisory source, so a Gradle security release comes after the usual wait, as any patch."
   ],
   "extends": [
     "config:recommended",
@@ -45,32 +46,39 @@
     ],
     "automerge": false
   },
-  "packageRules": [
+  "gradle-wrapper": {
+    "enabled": false
+  },
+  "customManagers": [
     {
-      "description": "AndroidX Lifecycle 2.11 requires Android Gradle Plugin 9.1.0 and compile SDK 37 (the build fails at checkDebugAarMetadata); see agency#2680 for the coordinated Android toolchain migration before enabling its minor and major updates. Patch updates of the version in use still come.",
-      "matchPackageNames": [
-        "androidx.lifecycle:**"
+      "customType": "regex",
+      "description": "The Gradle version in a wrapper's distributionUrl, with the sha256 of its -bin.zip in distributionSha256Sum as its digest, so that one update changes both lines.",
+      "managerFilePatterns": [
+        "/(^|/)gradle/wrapper/gradle-wrapper\\.properties$/"
       ],
-      "matchUpdateTypes": [
-        "minor",
-        "major"
+      "matchStrings": [
+        "distributionSha256Sum=(?<currentDigest>[0-9a-f]{64})\\r?\\ndistributionUrl=https\\\\:\\/\\/services\\.gradle\\.org\\/distributions\\/gradle-(?<currentValue>[^\\s-]+)-bin\\.zip"
       ],
-      "enabled": false
-    },
+      "depNameTemplate": "gradle",
+      "datasourceTemplate": "custom.gradle-distributions",
+      "versioningTemplate": "gradle"
+    }
+  ],
+  "customDatasources": {
+    "gradle-distributions": {
+      "description": "Final Gradle releases, each with the sha256 of its -bin.zip (checksum) as its digest and its build time as its release time.",
+      "defaultRegistryUrlTemplate": "https://services.gradle.org/versions/all",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": $[final = true and snapshot = false and nightly = false and broken = false].{\"version\": version, \"digest\": checksum, \"releaseTimestamp\": $fromMillis($toMillis(buildTime, \"[Y0001][M01][D01][H01][m01][s01][Z0000]\"))}}"
+      ]
+    }
+  },
+  "packageRules": [
     {
       "description": "The Robolectric android-all-instrumented jar follows the Robolectric release SDK table; do not offer it alone, because its version and checksum pin must change with a compatible Robolectric bump.",
       "matchPackageNames": [
         "org.robolectric:android-all-instrumented"
-      ],
-      "enabled": false
-    },
-    {
-      "description": "A major JDK update fails every Android job, because the Gradle wrapper (8.14) cannot run on Java 25; see agency#2680 for the migration to Gradle 9.1 or newer before enabling this update.",
-      "matchPackageNames": [
-        "java-jdk"
-      ],
-      "matchUpdateTypes": [
-        "major"
       ],
       "enabled": false
     },
@@ -293,6 +301,16 @@
         "libc"
       ],
       "allowedVersions": "<0.2.190"
+    },
+    {
+      "description": "A Gradle wrapper's checksum changes only with its version: an update of the digest alone (services.gradle.org showing another sum for a version already pinned) is never offered, since no good release changes the sum of a published zip.",
+      "matchDatasources": [
+        "custom.gradle-distributions"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "enabled": false
     }
   ]
 }

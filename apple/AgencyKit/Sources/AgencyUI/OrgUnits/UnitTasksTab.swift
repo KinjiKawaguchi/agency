@@ -173,7 +173,7 @@ struct UnitTasksView: View {
         self.unit = unit
         let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))
         self.scoped = scoped
-        let made = UnitTaskItems.items(of: scoped.teams, nodes: UnitTaskItems.nodes(of: chart))
+        let made = UnitTaskItems.items(of: scoped.teams, copies: .merged)
         items = made
         _shown = State(initialValue: shown)
         _filters = State(initialValue: start?.filters ?? filters)

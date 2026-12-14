@@ -42,8 +42,8 @@ export const unitPlugins: Messages['unitPlugins'] = {
     scope: 'この単位の目標は、数字を伸ばすことではなく、プラグインの決まりを守り続けることです。',
     states: { kept: '守れています', broken: '守れていません', off: '決めていません', unknown: '読めていません' },
     now: (value) => `いま ${value}`,
-    limit: (value) => `上限 ${value}`,
-    noLimit: '上限がありません',
+    limit: { atMost: (value) => `上限 ${value}`, atLeast: (value) => `下限 ${value}` },
+    noLimit: { atMost: '上限がありません', atLeast: '下限がありません' },
     beyond: { label: '守れていない:', separator: '、', count: (count) => `${count} つ` },
     value: {
       count: (value) => `${value} 件`,

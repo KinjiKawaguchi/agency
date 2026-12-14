@@ -73,6 +73,7 @@ fun DevicesRemovalPane(list: DeviceList, words: SettingsWords, removal: DeviceRe
                 }
             }
         }
+        lackingOrgs(list, removal.ownPublicKey)?.let { LackingOrgsBlock(it, removal.orgNames, words, removal.ownCode, removal.onAddTo) }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(words.text("devices.requests.title"), Modifier.testTag("requests-title"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(words.text("devices.requests.lead"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

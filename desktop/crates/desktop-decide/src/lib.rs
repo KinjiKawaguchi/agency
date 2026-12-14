@@ -22,12 +22,15 @@ mod provider;
 mod qualification;
 mod qualify;
 mod request;
+mod start;
 mod store_checks;
 
 pub use complete::{NoDocument, complete, low_s};
 pub use deciding::{Deciding, Notice, SendFailure, Stage};
 pub use forget::{Forgetting, Kept, RecordStillKept, forget_pending_key, forget_retired_key};
-pub use forget_run::{AccountOrgs, NotForgotten, forget_unheld_pending_key};
+pub use forget_run::{
+    AccountOrgs, NotForgotten, forget_unheld_pending_key, forget_unheld_retired_key,
+};
 pub use holds::{Hold, Holds};
 pub use keys::{
     AlreadyKept, KeyBook, KeyRecord, KeyScope, NotABook, NotAnAccountId, NotTheKeyKept, StoredKey,
@@ -51,4 +54,5 @@ pub use qualification::{
 };
 pub use qualify::{KeyPolicy, ProviderKind, Qualified, Refusal, approved_custody, qualify};
 pub use request::{Confirmation, Decidable, Draft, ExplanationKey, SendKind, Signer};
+pub use start::{NotStarted, start_device_key};
 pub use store_checks::run as run_store_checks;

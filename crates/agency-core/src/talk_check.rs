@@ -64,11 +64,13 @@ pub const AGENT_MESSAGES: &str = "agentMessages";
 /// Runs every check for `team` of `org`, which this node runs, with what the command found of the harness's files.
 /// Nothing is changed.
 pub async fn run(node: &Node, org: &Id, team: &Id, files: HarnessFiles) -> Result<TalkCheck> {
-    let hosted =
-        node.config().hosted(org, team).cloned().ok_or_else(|| {
-            Error::not_found(format!("this node runs no team {team} of org {org}"))
-        })?;
     let doc = load(node, org)?;
+    let hosted = node
+        .config()
+        .hosted(org, team)
+        .cloned()
+        .ok_or_else(|| Error::not_found(format!("this node runs no team {team} of org {org}")))?
+        .as_defined(Some(&doc.body));
     let mut checks = vec![custody(&hosted, &doc.body), kill_switch(&hosted)];
     checks.extend(by_hand());
     checks.extend(root_key(node, &doc));

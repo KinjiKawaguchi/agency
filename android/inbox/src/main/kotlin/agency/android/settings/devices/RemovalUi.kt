@@ -28,4 +28,6 @@ data class RemovalUiState(
 class DeviceRemovalUi(
     val ownPublicKey: String?, val orgNames: Map<String, String>, val state: RemovalUiState,
     val onAsk: (DeviceRow) -> Unit, val onConfirm: () -> Unit, val onCancel: () -> Unit, val onOpenInbox: () -> Unit,
+    /** This app's pairing code, from its key (none until the key is read), and the way to ask to be added to an org: the inbox's pairing card, opened on it. */
+    val ownCode: String? = null, val onAddTo: (String) -> Unit = {},
 )

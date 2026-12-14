@@ -48,7 +48,8 @@ pub fn mapping_here(node: &Node, org: &Id, team: &Id, name: &str) -> crate::erro
     let (Some(hosted), Some(doc)) = (config.hosted(org, team), node.store().load_org(org)?) else {
         return Ok(Mapping::Unmapped);
     };
-    Ok(mapping_of(&doc.body, hosted, name))
+    let hosted = hosted.clone().as_defined(Some(&doc.body));
+    Ok(mapping_of(&doc.body, &hosted, name))
 }
 
 #[cfg(test)]

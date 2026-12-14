@@ -75,6 +75,10 @@ impl Browser {
         let mut plain = Aes128Gcm::new((&cek).into())
             .decrypt(&Nonce::from(nonce), record)
             .unwrap();
+        // RFC 8188, section 2: the padding is the zeros after the delimiter of the last record.
+        while plain.last() == Some(&0) {
+            plain.pop();
+        }
         assert_eq!(plain.pop(), Some(0x02), "the delimiter of the last record");
         plain
     }
@@ -681,3 +685,7 @@ async fn an_unreachable_push_service_is_said_so_by_its_origin_without_the_path_t
     assert_eq!(why, "http://127.0.0.1:1 is unreachable");
     assert!(!why.contains("secret") && !why.contains("/fcm"), "{why}");
 }
+
+mod lengths;
+
+mod topics;

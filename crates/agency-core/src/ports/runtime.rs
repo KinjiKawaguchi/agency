@@ -8,6 +8,7 @@ use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::{Describe, RuntimeError, WriteId};
 use agency_proto::runtime_members::RuntimeMembers;
+use agency_proto::team_settings::{ApplySettings, SettingsApplied};
 use agency_proto::tickets::Tickets;
 use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
 use async_trait::async_trait;
@@ -65,6 +66,14 @@ pub trait TeamRuntime: Send + Sync {
         &self,
         team: &HostedTeam,
     ) -> Result<crate::talk_check::TalkSetup, RuntimeError>;
+    /// Hands the team's settings, as the definition it holds gives them, to the harness, which brings its own
+    /// configuration to them (agency#4218) and answers the version it applied. A runtime that does not list
+    /// `applySettings` answers 404 without being run, as a `PartialRuntime` that does not implement it does.
+    async fn apply_settings(
+        &self,
+        team: &HostedTeam,
+        settings: ApplySettings,
+    ) -> Result<SettingsApplied, RuntimeError>;
     /// The team's tickets: the epics it answers for with every child, and its tickets in no epic, checked
     /// and printable. A runtime that does not report them answers 404, as a `PartialRuntime` that does not
     /// implement it does.

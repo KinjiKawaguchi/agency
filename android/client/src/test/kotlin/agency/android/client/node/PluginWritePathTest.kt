@@ -74,10 +74,11 @@ class PluginWritePathTest {
     }
 
     @Test fun aRedirectIsNotFollowedAndTheTokenGoesNowhereElse() = withServer { server, transport ->
+        // The server takes one context for a path: the place a redirect points at is made once, and every status must leave it unvisited.
+        val redirected = AtomicInteger()
+        server.createContext("/redirected") { call -> redirected.incrementAndGet(); call.reply(200, "") }
         for (status in listOf(301, 302, 303, 307, 308)) {
-            val redirected = AtomicInteger()
             server.createContext("/api/orgs/acme/units/app/plugins/p$status") { call -> call.responseHeaders.add("Location", "/redirected"); call.reply(status, "sign-in page") }
-            server.createContext("/redirected") { call -> redirected.incrementAndGet(); call.reply(200, "") }
             if (status == 301) server.start()
             val path = "/api/orgs/acme/units/app/plugins/p$status"
             assertEquals(status, transport.send(HttpMethod.PUT, path, mapOf("x-agency-token" to "t"), "{}").status)

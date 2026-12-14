@@ -13,7 +13,7 @@ import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
 import { ProjectsWithProgress } from './progress/ProjectsProgress'
 import { useAskedTasks } from './useAskedTasks'
-import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, nodeOfTeam, openCount, projectsMatching, shortTitle, taskKeyOf, tasksMatching, type Filters, type Task } from './taskModel'
+import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectRows, projectsMatching, shortTitle, taskKeyOf, tasksMatching, type Filters, type Task } from './taskModel'
 import '../../../theme/flat.css'
 import './tasks.css'
 import '../../../i18n/areas/unitTasks'
@@ -52,7 +52,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
   const [showDone, setShowDone] = useState(false)
   const scoped = useMemo(() => {
     const unitTasks = tasksOfUnit(answer, teamsOfUnit(treeOf(chart), unit))
-    return { unitTasks, ...itemsOf(answerOfUnit(answer, unitTasks).teams, nodeOfTeam(chart)) }
+    return { unitTasks, ...itemsOf(answerOfUnit(answer, unitTasks).teams, 'merged') }
   }, [answer, chart, unit])
   const { unitTasks, tasks, projects } = scoped
   // An address names a task by the team it asks for, which may be any team that lists it: the row is the one the tab draws for it.
@@ -89,13 +89,15 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
     [asked, unitTasks.teams, projects, t],
   )
   const shownTasks = useMemo(() => tasksMatching([...tasks, ...provisional], filters), [tasks, provisional, filters])
-  const shownProjects = useMemo(() => projectsMatching(projects, filters), [projects, filters])
+  // The projects the tab lists: a project whose tasks are all done is in no list, nor in the count.
+  const listedProjects = useMemo(() => projectRows(projects), [projects])
+  const shownProjects = useMemo(() => projectsMatching(listedProjects, filters), [listedProjects, filters])
   const missing = unitTasks.unavailable
   // The assignee a link names is a choice even when none of the tasks has them (a person who holds nothing here): the list then says nothing matches, and the way out.
   const assigneeChoices = useMemo(() => {
-    const names = assigneesOf(view === 'tasks' ? tasks.map(({ ticket }) => ticket) : projects.map(({ epic }) => epic))
+    const names = assigneesOf(view === 'tasks' ? tasks.map(({ ticket }) => ticket) : listedProjects.map(({ epic }) => epic))
     return filters.assignee === 'all' || filters.assignee === 'none' || names.includes(filters.assignee) ? names : [...names, filters.assignee]
-  }, [view, tasks, projects, filters.assignee])
+  }, [view, tasks, listedProjects, filters.assignee])
   const opened = trail.at(-1)
   const open = (item: Opened, from: 'list' | 'detail'): void => {
     setSelected(item.key)
@@ -104,7 +106,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
   // The first detail of a trail that was asked for by another page goes back to that page, and not to the list.
   const isAsked = opening !== undefined && trail.length === 1 && trail[0]?.key === openingKey
   const back = (): void => (isAsked ? opening.back.go() : setTrail((was) => was.slice(0, -1)))
-  const isEmpty = tasks.length === 0 && projects.length === 0
+  const isEmpty = tasks.length === 0 && listedProjects.length === 0
   const shown = view === 'tasks' ? shownTasks.length : shownProjects.length
   const taskOpened = opened?.kind === 'task' ? tasks.find((one) => one.key === opened.key) : undefined
   const projectOpened = opened?.kind === 'project' ? projects.find((one) => one.key === opened.key) : undefined
@@ -144,7 +146,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
                 {t.unitTasks.tasks(fmt.integer(openCount(tasks)))}
               </button>
               <button type="button" className={view === 'projects' ? 'btn primary' : 'btn'} aria-pressed={view === 'projects'} onClick={() => setView('projects')}>
-                {t.unitTasks.projects(fmt.integer(projects.length))}
+                {t.unitTasks.projects(fmt.integer(listedProjects.length))}
               </button>
             </div>
             <div className="ut-tools">

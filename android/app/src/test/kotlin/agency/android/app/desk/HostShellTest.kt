@@ -71,6 +71,31 @@ class HostShellTest {
         assertEquals(1, asked)
         compose.onNodeWithText("127.0.0.1:4700").assertExists()
     }
+    @Test fun aNodeThatGivesAPagesLibrariesGivesThemToTheInboxThroughTheState() {
+        val asked = mutableListOf<String>()
+        val node = object : HomeNode by FakeNode(), PageLibrariesHomeNode {
+            override fun pageLibraryBytes(url: String): ByteArray? { asked += url; return "var x = 1".toByteArray() }
+        }
+        val model = open(node)
+        compose.waitForText("Settings")
+        assertEquals("var x = 1", String(model.state.value.pageLibraries!!.bytesOf("https://unpkg.com/acme@1.0.0/a.js")!!))
+        assertEquals(listOf("https://unpkg.com/acme@1.0.0/a.js"), asked)
+    }
+    @Test fun aGuestIsGivenNoLibrariesEvenByANodeThatGivesThem() {
+        val fake = FakeNode()
+        fake.snapshot = fake.snapshot.copy(me = fake.snapshot.me.copy(isGuest = true))
+        val node = object : HomeNode by fake, PageLibrariesHomeNode {
+            override fun pageLibraryBytes(url: String): ByteArray? = "var x = 1".toByteArray()
+        }
+        val model = open(node)
+        compose.waitForText("Settings")
+        assertNull(model.state.value.pageLibraries)
+    }
+    @Test fun aNodeThatGivesNoLibrariesGivesTheInboxNone() {
+        val model = open(FakeNode())
+        compose.waitForText("Settings")
+        assertNull(model.state.value.pageLibraries)
+    }
     @Test fun anOwnerHasThePeopleRowInTheSettingsWithTheirCountAndTheOpenRowShowsThem() {
         val asked = mutableListOf<String>()
         val node = object : HomeNode by FakeNode(), OrganizationHomeNode {
@@ -182,6 +207,20 @@ class HostShellTest {
         compose.waitForText("Plugins", present = false)
         compose.onNodeWithText("Plugins").assertDoesNotExist()
     }
+    @Test fun addingThisAppToAnOrgFromTheSettingsSelectsThatOrgInThePairingCardAndShowsTheInbox() {
+        val fake = FakeNode()
+        val acme = fake.snapshot.teams.first()
+        fake.snapshot = fake.snapshot.copy(me = fake.snapshot.me.copy(orgs = fake.snapshot.me.orgs + agency.android.client.inbox.Org("studio", "Studio", listOf(agency.android.client.inbox.Team("app", "App")))),
+            teams = fake.snapshot.teams + acme.copy(view = acme.view.copy(org = "studio", requests = emptyList()), mine = emptyList()))
+        val model = open(fake)
+        compose.waitForText("Make a key?")
+        assertEquals("acme", model.state.value.org)
+        val shown = mutableListOf<agency.android.shell.AppEntry>()
+        addThisAppTo(model, { shown += it })("studio")
+        compose.waitUntil(5_000) { model.state.value.org == "studio" }
+        assertEquals(listOf(agency.android.shell.AppEntry.INBOX), shown)
+    }
+
     @Test fun aGuestHasNoDevicesRow() {
         val fake = FakeNode()
         fake.snapshot = agency.android.client.inbox.InboxSnapshot(

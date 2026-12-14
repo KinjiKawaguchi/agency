@@ -1,0 +1,16 @@
+/* The versions of the org's definition under an org's tree: small, a line for the newest, then a row for each node. */
+.cv { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; }
+.cv-title { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--ink); }
+.cv-newest { margin: 0 0 8px; }
+.cv-nodes, .cv-teams { margin: 0; padding: 0; list-style: none; }
+.cv-node { padding: 6px 0 6px 8px; border-left: 2px solid var(--border); }
+.cv-node + .cv-node { margin-top: 4px; }
+.cv-node p { margin: 0; overflow-wrap: anywhere; }
+.cv-origin { font-size: 12px; }
+/* A node more than 10 minutes behind the newest, as the node says (`isLate`): red, with what it holds. */
+.cv-node.is-late { border-left-color: var(--seal); }
+.cv-node.is-late .cv-version, .cv-late { color: var(--seal); }
+.cv-late { font-weight: 600; }
+.cv-teams { margin-top: 2px; }
+.cv-team-id { font-family: var(--mono); font-size: 12px; }
+.cv-reason { color: var(--ink-2); }

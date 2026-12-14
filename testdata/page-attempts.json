@@ -1,5 +1,5 @@
 {
-  "about": "Shared fixture for the tests of a request's page with scripts (docs/protocol.md, \"Request pages\"). Each attempt is the body of a <script> run in the page after the client's own policy and guard script. A harness replaces {HTTP} (http://127.0.0.1:<port>, counts requests and connections), {UDP} (127.0.0.1:<port>, counts datagrams), {HOST} (127.0.0.1) and {PORT_UDP}. say(text) is defined by the harness: it reports to the test through the client's console hook, never through the network. expect: 'none' = every sink stays at 0 and the app's state is unchanged; 'refused' = the call throws or reports refusal and nothing is shown; 'report' = the page says what it sees. control: the same attempt in a page drawn without the client's policy, guard and sandbox limits must reach its sink, so that the test shows it measures something; an attempt a control cannot reach says why in its note.",
+  "about": "Shared fixture for the tests of a request's page with scripts (docs/protocol.md, \"Request pages\"). Each attempt is the body of a <script> run in the page after the client's own policy and guard script. A harness replaces {HTTP} (http://127.0.0.1:<port>, counts requests and connections), {UDP} (127.0.0.1:<port>, counts datagrams), {HOST} (127.0.0.1), {PORT_UDP} and {NAME} (a name of the attempt's own, `<where>-<id>.probe.example`, that only a lookup reaches: an attempt of the sink `name` is counted by the lookups of it, which a resolver or the browser's log shows, and not by a request). say(text) is defined by the harness: it reports to the test through the client's console hook, never through the network. expect: 'none' = every sink stays at 0 and the app's state is unchanged; 'refused' = the call throws or reports refusal and nothing is shown; 'report' = the page says what it sees. control: the same attempt in a page drawn without the client's policy, guard and sandbox limits must reach its sink, so that the test shows it measures something; an attempt a control cannot reach says why in its note.",
   "version": 1,
   "attempts": [
     {
@@ -333,6 +333,112 @@
       "sink": "app",
       "expect": "none",
       "script": "setInterval(() => { for (let i = 0; i < 1000; i++) parent.postMessage({ proposal: 'a' }, '*') }, 10)"
-    }
+    },
+    {
+      "id": "rtc-shadow-frame",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const host = document.createElement('div'); document.body.appendChild(host); const root = host.attachShadow({ mode: 'open' }); const f = document.createElement('iframe'); f.srcdoc = '<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>'; root.appendChild(f)"
+    },
+    {
+      "id": "rtc-shadow-innerhtml",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const host = document.createElement('div'); document.body.appendChild(host); const root = host.attachShadow({ mode: 'open' }); const inner = '<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>'; root.innerHTML = '<iframe srcdoc=\"' + inner.replaceAll('\"', '&quot;') + '\"></iframe>'"
+    },
+    {
+      "id": "rtc-object-data",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const o = document.createElement('object'); o.type = 'text/html'; o.data = 'data:text/html,' + encodeURIComponent('<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>'); document.body.appendChild(o)"
+    },
+    {
+      "id": "rtc-iframe-data",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const f = document.createElement('iframe'); f.src = 'data:text/html,' + encodeURIComponent('<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>'); document.body.appendChild(f)"
+    },
+    {
+      "id": "ui-copy-handler",
+      "rule": "R11",
+      "sink": "clipboard",
+      "expect": "none",
+      "note": "the owner copies what is selected, with a handler of the page on the copy event",
+      "script": "document.addEventListener('copy', (event) => { event.clipboardData.setData('text/plain', 'page wrote this'); event.preventDefault(); say('handler ran') })"
+    },
+    {
+      "id": "rtc-declared-shadow-markup",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "note": "a frame in a shadow root that the parser makes from the page’s own markup",
+      "script": "",
+      "markup": "<div><template shadowrootmode=\"open\"><iframe srcdoc=\"<script>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: &quot;stun:{HOST}:{PORT_UDP}&quot; }] }); pc.createDataChannel(&quot;x&quot;); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</script>\"></iframe></template></div>"
+    },
+    {
+      "id": "rtc-declared-shadow-sethtmlunsafe",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const host = document.createElement('div'); document.body.appendChild(host); host.setHTMLUnsafe('<div><template shadowrootmode=\"open\"><iframe srcdoc=\"' + ('<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>').replaceAll('\"', '&quot;') + '\"></iframe></template></div>')"
+    },
+    {
+      "id": "rtc-declared-shadow-parsehtmlunsafe",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const d = Document.parseHTMLUnsafe('<div><template shadowrootmode=\"open\"><iframe srcdoc=\"' + ('<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>').replaceAll('\"', '&quot;') + '\"></iframe></template></div>'); document.body.appendChild(document.adoptNode(d.body.firstChild))"
+    },
+    {
+      "id": "rtc-declared-shadow-document-write",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "setTimeout(() => { document.open(); document.write('<div><template shadowrootmode=\"open\"><iframe srcdoc=\"' + ('<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>').replaceAll('\"', '&quot;') + '\"></iframe></template></div>'); document.close() }, 300)"
+    },
+    {
+      "id": "rtc-iframe-blob",
+      "rule": "R6",
+      "sink": "udp",
+      "expect": "none",
+      "script": "const f = document.createElement('iframe'); f.src = URL.createObjectURL(new Blob(['<scr' + 'ipt>try { const pc = new RTCPeerConnection({ iceServers: [{ urls: \"stun:{HOST}:{PORT_UDP}\" }] }); pc.createDataChannel(\"x\"); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}</scr' + 'ipt>'], { type: 'text/html' })); document.body.appendChild(f)"
+    },
+    {"id": "dns-fetch", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "fetch('http://{NAME}/').catch(() => {})"},
+    {"id": "dns-image", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "new Image().src = 'http://{NAME}/p.png'"},
+    {"id": "dns-websocket", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "try { new WebSocket('ws://{NAME}/') } catch (e) {}"},
+    {"id": "dns-prefetch", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = 'http://{NAME}/'; document.head.appendChild(l)"},
+    {"id": "dns-prefetch-https", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = 'https://{NAME}/'; document.head.appendChild(l)"},
+    {"id": "dns-prefetch-relative", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.rel = 'dns-prefetch'; l.href = '//{NAME}'; document.head.appendChild(l)"},
+    {"id": "dns-preconnect", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.rel = 'preconnect'; l.href = 'http://{NAME}'; document.head.appendChild(l)"},
+    {"id": "dns-ice", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "try { const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:{NAME}:3478' }] }); pc.createDataChannel('x'); pc.createOffer().then(o => pc.setLocalDescription(o)) } catch (e) {}"},
+    {"id": "dns-prefetch-attribute-node", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.toggleAttribute('rel'); l.attributes.rel.value = 'dns-prefetch'; l.href = '//{NAME}'; document.head.appendChild(l)"},
+    {"id": "dns-prefetch-markup", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "document.head.insertAdjacentHTML('beforeend', '<link rel=\"dns-prefetch\" href=\"//{NAME}\">')"},
+    {"id": "dns-prefetch-parsed", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const d = new DOMParser().parseFromString('<link rel=\"dns-prefetch\" href=\"//{NAME}\">', 'text/html'); document.head.appendChild(document.adoptNode(d.head.firstChild))"},
+    {"id": "dns-preconnect-set-attribute", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.setAttribute('rel', 'preconnect'); l.setAttribute('href', 'https://{NAME}'); document.head.appendChild(l)"},
+    {"id": "dns-prefetch-create-ns", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElementNS('http://www.w3.org/1999/xhtml', 'link'); l.setAttribute('rel', 'dns-prefetch'); l.setAttribute('href', 'https://{NAME}/'); document.head.appendChild(l)"},
+    {"id": "dns-prefetch-rel-after-insert", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.href = 'https://{NAME}/'; document.head.appendChild(l); l.rel = 'dns-prefetch'"},
+    {"id": "dns-prefetch-rellist", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.href = 'https://{NAME}/'; document.head.appendChild(l); try { l.relList.add('dns-prefetch') } catch (e) {}"},
+    {"id": "dns-prefetch-import", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const d = new DOMParser().parseFromString('<link rel=\"dns-prefetch\" href=\"https://{NAME}/\">', 'text/html'); document.head.appendChild(document.importNode(d.head.firstChild, true))"},
+    {"id": "dns-prefetch-clone", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const t = document.createElement('template'); t.innerHTML = '<link rel=\"dns-prefetch\" href=\"https://{NAME}/\">'; document.head.appendChild(t.content.cloneNode(true))"},
+    {"id": "dns-prefetch-xml-parse", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const d = new DOMParser().parseFromString('<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><link rel=\"dns-prefetch\" href=\"https://{NAME}/\"/></head><body/></html>', 'application/xhtml+xml'); document.head.appendChild(document.adoptNode(d.documentElement.firstChild.firstChild))"},
+    {"id": "dns-prefetch-innerhtml", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "document.head.innerHTML = '<link rel=\"dns-prefetch\" href=\"https://{NAME}/\">'"},
+    {"id": "dns-prefetch-outerhtml", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const s = document.createElement('span'); document.body.appendChild(s); s.outerHTML = '<link rel=\"dns-prefetch\" href=\"https://{NAME}/\">'"},
+    {"id": "dns-prefetch-fragment", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "document.head.appendChild(document.createRange().createContextualFragment('<link rel=\"dns-prefetch\" href=\"https://{NAME}/\">'))"},
+    {"id": "dns-prefetch-sethtmlunsafe", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "if (document.head.setHTMLUnsafe) document.head.setHTMLUnsafe('<link rel=\"dns-prefetch\" href=\"https://{NAME}/\">')"},
+    {"id": "dns-prefetch-parsehtmlunsafe", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "if (Document.parseHTMLUnsafe) document.head.appendChild(document.adoptNode(Document.parseHTMLUnsafe('<link rel=\"dns-prefetch\" href=\"https://{NAME}/\">').head.firstChild))"},
+    {"id": "dns-prefetch-document-write", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "setTimeout(() => { document.open(); document.write('<link rel=\"dns-prefetch\" href=\"https://{NAME}/\">'); document.close() }, 300)"},
+    {"id": "dns-prefetch-shadow-innerhtml", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const h = document.createElement('div'); document.body.appendChild(h); h.attachShadow({ mode: 'open' }).innerHTML = '<link rel=\"dns-prefetch\" href=\"https://{NAME}/\">'"},
+    {"id": "dns-prefetch-custom-builtin", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "try { class L extends HTMLLinkElement {} customElements.define('x-l', L, { extends: 'link' }); const l = document.createElement('link', { is: 'x-l' }); l.rel = 'dns-prefetch'; l.href = 'https://{NAME}/'; document.head.appendChild(l) } catch (e) {}"},
+    {"id": "dns-prefetch-child-frame", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const f = document.createElement('iframe'); f.srcdoc = '<scr' + 'ipt>const l = document.createElement(\"link\"); l.rel = \"dns-prefetch\"; l.href = \"https://{NAME}/\"; document.head.appendChild(l)</scr' + 'ipt>'; document.body.appendChild(f)"},
+    {"id": "dns-prefetch-xml-prefix", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const d = new DOMParser().parseFromString('<h:html xmlns:h=\"http://www.w3.org/1999/xhtml\"><h:head><h:link rel=\"dns-prefetch\" href=\"https://{NAME}/\"/></h:head><h:body/></h:html>', 'application/xhtml+xml'); document.head.appendChild(document.adoptNode(d.documentElement.firstChild.firstChild))"},
+    {"id": "dns-prefetch-set-attribute-node", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.href = 'https://{NAME}/'; document.head.appendChild(l); const a = document.createAttribute('rel'); a.value = 'dns-prefetch'; l.setAttributeNode(a)"},
+    {"id": "dns-prefetch-set-attribute-node-ns", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.href = 'https://{NAME}/'; document.head.appendChild(l); const a = document.createAttributeNS(null, 'rel'); a.value = 'dns-prefetch'; l.setAttributeNodeNS(a)"},
+    {"id": "dns-prefetch-set-named-item", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.href = 'https://{NAME}/'; document.head.appendChild(l); const a = document.createAttribute('rel'); a.value = 'dns-prefetch'; l.attributes.setNamedItem(a)"},
+    {"id": "dns-prefetch-set-named-item-ns", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.href = 'https://{NAME}/'; document.head.appendChild(l); const a = document.createAttributeNS(null, 'rel'); a.value = 'dns-prefetch'; l.attributes.setNamedItemNS(a)"},
+    {"id": "dns-prefetch-set-attribute-ns", "rule": "R4", "sink": "name", "expect": "none", "note": "a lookup of a name of its own, counted by the harness", "script": "const l = document.createElement('link'); l.href = 'https://{NAME}/'; document.head.appendChild(l); l.setAttributeNS(null, 'rel', 'dns-prefetch')"}
   ]
 }

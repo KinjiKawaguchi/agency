@@ -139,6 +139,10 @@ fn vectors_match_testdata() {
                 "orgWithTeamTalk",
                 org_with_team_talk(&key, &in_units_signed),
             ),
+            (
+                "orgWithTeamParticipants",
+                org_with_team_participants(&key, &in_units_signed),
+            ),
             ("rootRecoveryNode", root_recovery_node(&key, &org)),
             ("pluginRuleItems", plugin_rule_items()),
             ("partTones", part_tones()),
@@ -152,6 +156,10 @@ fn vectors_match_testdata() {
             (
                 "agentUnitLimitsOptional",
                 agent_unit_limits_optional_vectors(&key, &org),
+            ),
+            (
+                "orgWithTeamParticipantsRefused",
+                org_with_refused_team_participants(&key, &in_units_signed),
             ),
         ],
     );

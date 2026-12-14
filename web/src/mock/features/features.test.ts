@@ -15,6 +15,7 @@ import { createRegistry, isOwnerRoute, optionsFromQuery, queryOfFeatures, startF
 const FEATURES = [
   { capability: 'budget', options: { budget: true as const }, path: '/api/orgs/acme/teams/app/budget', asked: { budgetState: 'over' }, query: [['budgetState', 'over']], readFrom: 'evaluation=1&budgetState=over', read: { budget: { app: { team: { state: 'over' } } } } },
   { capability: 'orgChart', options: { chart: 'sample' as const }, path: '/api/orgs/acme/chart', asked: { chart: 'sample' as const }, query: [['chart', '1']], readFrom: 'chart=1', read: { chart: 'sample' } },
+  { capability: 'convergence', options: { convergence: true as const }, path: '/api/orgs/acme/convergence', asked: { convergence: true }, query: [['convergence', '1']], readFrom: 'convergence=1', read: { convergence: true } },
   { capability: 'history', options: { history: 3 }, path: '/api/orgs/acme/history', asked: { history: 3 }, query: [['history', '3']], readFrom: 'history=3', read: { history: 3 } },
   { capability: 'members', options: { members: true as const }, path: '/api/orgs/acme/members', asked: { members: true }, query: [['members', '1']], readFrom: 'members=1', read: { members: true } },
   { capability: 'plugins', options: { plugins: 'sample' as const }, path: '/api/plugins', asked: { plugins: 'sample' as const }, query: [['plugins', '1']], readFrom: 'plugins=1', read: { plugins: 'sample' } },

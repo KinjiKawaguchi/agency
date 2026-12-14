@@ -80,7 +80,7 @@ data class RemovalReport(val notice: RemovalNotice?, val notes: List<String>)
 
 /**
  * What a removal came to, said from what the node's list says afterwards: a device is gone from an org only when the list read after no longer has it, whatever the answers were. [after] is
- * that list (none when it could not be read: then nothing is said of where the device stands). The lines under the row are the root's wait for the owner (the change is held for its
+ * that list (none when it could not be read: then the notice says only that it is not known). The lines under the row are the root's wait for the owner (the change is held for its
  * signature), the node's own message for a change it queued, the orgs whose removal waits for another prompt after one was cancelled, the orgs this app cannot sign in, and a failure.
  */
 fun removalReport(
@@ -90,6 +90,12 @@ fun removalReport(
     val gone = stillListed?.let { left -> plan.orgs.map { it.org }.filterNot { it in left } }.orEmpty()
     val taken = steps.filterIsInstance<RemovalStep.Taken>()
     val failure = steps.firstOrNull { it is RemovalStep.Refused || it is RemovalStep.Failed }
+    // The root's node took the change but this node learns the new version only when it has caught up: the list read right after can still show the device, and the person is told it is on its way.
+    val isHandedOn = taken.any { it.outcome == DeviceChangeOutcome.DELIVERED && stillListed?.contains(it.org) == true }
+    val notice = removalNotice(label, plan, steps, stillListed, gone, failure, orgNames, words)
+    // An org whose answer was lost and that the list still shows is not known, whatever the notice says of the others (the notice is one value: another org's result can take its place).
+    val isLostAndListed = stillListed != null && steps.any { it is RemovalStep.NotKnown && it.org in stillListed }
+    val notKnownText = words.text("devices.remove.notKnown")
     val notes = buildList {
         if (taken.any { it.outcome == DeviceChangeOutcome.PENDING }) add(words.text("devices.remove.pendingRoot"))
         taken.filter { it.outcome == DeviceChangeOutcome.QUEUED }.mapNotNull { it.message?.let(::shownLabel) }.filter { it.isNotEmpty() }.distinct().forEach { add(it) }
@@ -98,14 +104,27 @@ fun removalReport(
             if (waiting.isNotEmpty()) add(words.text("devices.remove.waitingFor", "orgs" to orgsText(waiting, orgNames)))
         }
         if (plan.unsignedIn.isNotEmpty()) add(words.text("devices.remove.stillIn", "orgs" to orgsText(plan.unsignedIn, orgNames)))
+        if (isHandedOn) add(words.text("devices.remove.handedOn"))
+        if (isLostAndListed && notice?.text != notKnownText) add(notKnownText)
         if (failure != null) add(words.text("devices.remove.failed") + ((failure as? RemovalStep.Refused)?.reason?.takeIf { it.isNotEmpty() }?.let { " " + shownLabel(it) }.orEmpty()))
     }
-    val notice = when {
-        stillListed == null -> null
+    return RemovalReport(notice, notes.distinct())
+}
+
+/**
+ * The notice at the foot of the list, from where the list read afterwards still has the device ([stillListed], none when it could not be read). A change that may have been written, whose answer
+ * did not come or after which the list could not be read, is said as not known, never as removed: the list is read again, and shows where the device stands now.
+ */
+private fun removalNotice(
+    label: String, plan: RemovalPlan, steps: List<RemovalStep>, stillListed: List<String>?, gone: List<String>, failure: RemovalStep?, orgNames: Map<String, String>, words: SettingsWords,
+): RemovalNotice? {
+    val mayHaveBeenWritten = steps.any { it is RemovalStep.Taken || it is RemovalStep.NotKnown }
+    return when {
+        stillListed == null -> if (mayHaveBeenWritten) RemovalNotice(words.text("devices.remove.notKnown")) else null
         stillListed.isEmpty() && plan.unsignedIn.isEmpty() -> RemovalNotice(words.text("devices.remove.removed", "label" to label))
         gone.isNotEmpty() -> RemovalNotice(words.text("devices.remove.removedFrom", "label" to label, "orgs" to orgsText(gone, orgNames)))
         failure != null -> RemovalNotice(words.text("devices.remove.failed"), isError = true)
+        steps.any { it is RemovalStep.NotKnown } -> RemovalNotice(words.text("devices.remove.notKnown"))
         else -> null
     }
-    return RemovalReport(notice, notes.distinct())
 }

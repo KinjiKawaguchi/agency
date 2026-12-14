@@ -1,5 +1,71 @@
 # Changelog
 
+## [0.6.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.5.0...android-v0.6.0) (2026-12-14)
+
+
+### Features
+
+* **android:** draw a request's page in its frame in the inbox ([#4464](https://github.com/KinjiKawaguchi/agency/issues/4464)) ([865e040](https://github.com/KinjiKawaguchi/agency/commit/865e040a1a28c724080e2e29440056c207e8a5b6))
+
+
+### Bug fixes
+
+* **android:** gradle 9.9.4 with its checksum, kept in step by Renovate ([#4473](https://github.com/KinjiKawaguchi/agency/issues/4473)) ([0e59cad](https://github.com/KinjiKawaguchi/agency/commit/0e59cad0e40e19057086c72347c1c62798a15834))
+* **ci:** a Kotlin mutation run where nothing ran must not pass ([#4475](https://github.com/KinjiKawaguchi/agency/issues/4475)) ([a0bf1b2](https://github.com/KinjiKawaguchi/agency/commit/a0bf1b269e10e15c9a54ec2f120ade68d8f8c556))
+
+## [0.5.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.4.0...android-v0.5.0) (2026-12-14)
+
+
+### Features
+
+* **android:** draw a request's page in a process of its own ([#4357](https://github.com/KinjiKawaguchi/agency/issues/4357)) ([cdefafb](https://github.com/KinjiKawaguchi/agency/commit/cdefafbf5e4511f59ed927f4c15fd733c90199ac))
+* **android:** find the libraries a page names and check their bytes ([#4405](https://github.com/KinjiKawaguchi/agency/issues/4405)) ([4fa756c](https://github.com/KinjiKawaguchi/agency/commit/4fa756c320c2d810b53df752b6215aad8d734f96))
+* **android:** read a page library from the home node as bytes ([#4408](https://github.com/KinjiKawaguchi/agency/issues/4408)) ([a2a4c12](https://github.com/KinjiKawaguchi/agency/commit/a2a4c12230388dcf3cbca85ca787a4e29fcedb3d))
+* **android:** read a request's page as the node bounds it ([#4404](https://github.com/KinjiKawaguchi/agency/issues/4404)) ([d82c1e5](https://github.com/KinjiKawaguchi/agency/commit/d82c1e5b131841f281052ac6fdea7c8acf644a8e))
+* **android:** the host that draws a request's page, locked down ([#4350](https://github.com/KinjiKawaguchi/agency/issues/4350)) ([5747e2f](https://github.com/KinjiKawaguchi/agency/commit/5747e2ff77c8c04e5086299b10421a3c23260da4))
+* **android:** the latest number and course in each target card ([#4421](https://github.com/KinjiKawaguchi/agency/issues/4421)) ([cd1028f](https://github.com/KinjiKawaguchi/agency/commit/cd1028f2133fc6c6495ab874735fe22b8f5d8ae0))
+* **android:** the states of a request's page and its frame words ([#4412](https://github.com/KinjiKawaguchi/agency/issues/4412)) ([6702376](https://github.com/KinjiKawaguchi/agency/commit/670237677ae5a343f781301a5e58ef1dd1c36ca1))
+
+
+### Bug fixes
+
+* **android:** say so when a device removal's answer did not come back ([#4428](https://github.com/KinjiKawaguchi/agency/issues/4428)) ([5045f3a](https://github.com/KinjiKawaguchi/agency/commit/5045f3aa2768a167b9af2ba5737d374f449159d7))
+* **android:** say what a removal left unknown or still on its way ([#4432](https://github.com/KinjiKawaguchi/agency/issues/4432)) ([6186713](https://github.com/KinjiKawaguchi/agency/commit/61867133dab07ffbfe80b0d2715aa4a1174b5074))
+* **web:** say a device removal with a lost answer is not known ([#4457](https://github.com/KinjiKawaguchi/agency/issues/4457)) ([9e5453e](https://github.com/KinjiKawaguchi/agency/commit/9e5453e9c01446bad57474b73d40455d22774913))
+
+## [0.4.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.3.0...android-v0.4.0) (2026-12-13)
+
+
+### Features
+
+* **android:** list a member's task moves in their recent activity ([#4340](https://github.com/KinjiKawaguchi/agency/issues/4340)) ([bca3706](https://github.com/KinjiKawaguchi/agency/commit/bca3706ecbe6534f2abd8e2ec09e739f6ef97e9a))
+* **android:** list the pull requests a member opened or merged ([#4330](https://github.com/KinjiKawaguchi/agency/issues/4330)) ([2fa1456](https://github.com/KinjiKawaguchi/agency/commit/2fa145639bda8068cb6a09185a83255dd284dff2))
+* **android:** read a member's recent activity in every team ([#4336](https://github.com/KinjiKawaguchi/agency/issues/4336)) ([c5632f6](https://github.com/KinjiKawaguchi/agency/commit/c5632f6145496a11cb165c3d2531d948a6f9a09b))
+
+
+### Bug fixes
+
+* **android:** ask each repository only for the groups it holds ([#4380](https://github.com/KinjiKawaguchi/agency/issues/4380)) ([b823cc0](https://github.com/KinjiKawaguchi/agency/commit/b823cc0dc68811627867c0540c9520d583915bbf))
+* **clients:** name a minimum rule's limit 下限, not 上限 ([#4352](https://github.com/KinjiKawaguchi/agency/issues/4352)) ([17caeb0](https://github.com/KinjiKawaguchi/agency/commit/17caeb01c5a52b577476c553b2de1c5fbe5a8460))
+* list the org history newest first, with one sentence, everywhere ([#4355](https://github.com/KinjiKawaguchi/agency/issues/4355)) ([b5884db](https://github.com/KinjiKawaguchi/agency/commit/b5884dbf9e58526f1e447b8ceedc0a969db18115))
+
+## [0.3.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.2.0...android-v0.3.0) (2026-12-13)
+
+
+### Features
+
+* **android:** a row of the node's response times in the settings ([#4269](https://github.com/KinjiKawaguchi/agency/issues/4269)) ([4ae6c1c](https://github.com/KinjiKawaguchi/agency/commit/4ae6c1ca760b5111dc90623a836142e1342782de))
+* **android:** say a held change in Japanese by its kind and fields ([#4267](https://github.com/KinjiKawaguchi/agency/issues/4267)) ([1b511dd](https://github.com/KinjiKawaguchi/agency/commit/1b511dd366fe4bdfac0c0d665b0c167a6031b476))
+* **android:** show a project's tasks as one dotted frame ([#4295](https://github.com/KinjiKawaguchi/agency/issues/4295)) ([6aad002](https://github.com/KinjiKawaguchi/agency/commit/6aad002241d8b67d4db987758e0904dfdb3e300d))
+* **android:** show which version each node holds on the org screen ([#4303](https://github.com/KinjiKawaguchi/agency/issues/4303)) ([0a27fc7](https://github.com/KinjiKawaguchi/agency/commit/0a27fc7ef3f5b1a2ed363fda07f4b57b6d8eb019))
+
+
+### Bug fixes
+
+* **android:** a project whose tasks are all done is not in the projects list ([#4277](https://github.com/KinjiKawaguchi/agency/issues/4277)) ([43e708d](https://github.com/KinjiKawaguchi/agency/commit/43e708d64556df76258da269616395ce7f177cd0))
+* **clients:** count a ticket once in a unit whatever node lists it ([#4282](https://github.com/KinjiKawaguchi/agency/issues/4282)) ([9fd92c7](https://github.com/KinjiKawaguchi/agency/commit/9fd92c7963a3f26d464080210b5ae07834bf3828))
+* read the team ids of the convergence answer in the id form ([#4316](https://github.com/KinjiKawaguchi/agency/issues/4316)) ([70d2f4a](https://github.com/KinjiKawaguchi/agency/commit/70d2f4a896bd8318ce224cf06b5c253732e13e3f)), closes [#4314](https://github.com/KinjiKawaguchi/agency/issues/4314)
+
 ## [0.2.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.1.0...android-v0.2.0) (2026-12-12)
 
 

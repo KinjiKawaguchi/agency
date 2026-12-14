@@ -8,6 +8,7 @@ without whole-program optimization.
 from __future__ import annotations
 
 import importlib.util
+import re
 import os
 import subprocess
 import tomllib
@@ -41,7 +42,9 @@ def jobs() -> dict:
 
 
 def commands(job: str) -> list[str]:
-    return [' '.join(step['run'].split()) for step in jobs()[job]['steps'] if 'run' in step and 'if' not in step]
+    """The commands of the steps that always run, and the Gradle tasks of each shard of a job that is a matrix (the tasks are given to the one Gradle step)."""
+    shards = [' '.join(shard['tasks'].split()) for shard in jobs()[job].get('strategy', {}).get('matrix', {}).get('include', []) if 'tasks' in shard]
+    return [' '.join(step['run'].split()) for step in jobs()[job]['steps'] if 'run' in step and 'if' not in step] + shards
 
 
 def load_native():
@@ -56,7 +59,9 @@ class TwoJobs(unittest.TestCase):
         for check, job in CHECKS.items():
             with self.subTest(check):
                 found = {name: sum(command.count(check) for command in commands(name)) for name in JOBS}
-                self.assertEqual(found, {name: int(name == job) for name in JOBS})
+                # The app's debug unit tests are in two shards: the host screens, and all the rest (test_the_app_tests_are_split_by_one_package).
+                times = 2 if check == ':app:testDebugUnitTest' else 1
+                self.assertEqual(found, {name: times * int(name == job) for name in JOBS})
 
     def test_checks_of_one_call_all_run_when_one_fails(self) -> None:
         gradle = [command for command in commands('compose-inbox') if 'gradle_retry.py' in command]
@@ -88,23 +93,42 @@ class TwoJobs(unittest.TestCase):
         self.assertEqual(len(caches), 2)
         self.assertEqual(caches[0], caches[1])
 
+    def test_the_app_tests_are_split_by_one_package(self) -> None:
+        # The host screens are the shard `host` by package and the shard `app` takes everything but that package, so that a new test class of the app is in exactly one shard.
+        shards = {shard['shard']: shard for shard in jobs()['compose-inbox']['strategy']['matrix']['include']}
+        self.assertEqual(list(shards), ['inbox', 'host', 'app'])
+        self.assertEqual([name for name, shard in shards.items() if shard['saves'] == 'true'], ['inbox'], 'one shard saves the caches')
+        package = 'agency.android.app.talk.host'
+        self.assertTrue((ROOT / 'android' / 'app' / 'src' / 'test' / 'kotlin' / Path(*package.split('.'))).is_dir(), 'the package of the host screens exists')
+        self.assertIn(f'--tests {package}.*', shards['host']['tasks'])
+        self.assertIn(f'-PappTestExclude={package.replace(".", "/")}/**', shards['app']['tasks'])
+        self.assertNotIn(':inbox:', shards['host']['tasks'] + shards['app']['tasks'])
+        self.assertNotIn(':app:', shards['inbox']['tasks'])
+
     def cache_step(self, name: str) -> dict:
         return next(step for step in jobs()[name]['steps'] if step.get('name') == 'Cache Compose dependencies')
 
     def test_one_job_saves_the_shared_entry_and_it_holds_what_both_jobs_need(self) -> None:
         # A key is saved once, by the job of main that ends first. compose-previews does not resolve the unit tests' classpaths, so when it saved the entry
         # every pull request's unit tests fetched Robolectric from Maven Central and a 429 reddened them (agency#2826).
-        self.assertNotIn('save', self.cache_step('compose-inbox')['with'], 'compose-inbox saves')
+        self.assertEqual(self.cache_step('compose-inbox')['with']['save'], '${{ matrix.saves }}', 'only the shard that says so saves')
         self.assertEqual(self.cache_step('compose-previews')['with']['save'], 'false')
         steps = jobs()['compose-inbox']['steps']
         names = [step.get('name') for step in steps]
-        tests = next(at for at, step in enumerate(steps) if ':inbox:testDebugUnitTest' in step.get('run', ''))
+        tests = next(at for at, step in enumerate(steps) if step.get('name', '').startswith('Build and test the Compose inbox and app'))
         fetch = names.index('Fetch what the previews need, for the cache that main saves')
         self.assertLess(tests, fetch)
-        self.assertEqual(steps[fetch]['if'], "github.event_name != 'pull_request'", 'a pull request saves nothing and does not spend the time')
+        self.assertEqual(steps[fetch]['if'], "github.event_name != 'pull_request' && matrix.saves == 'true'", 'a pull request saves nothing and does not spend the time, and only the saving shard fetches')
         self.assertIs(steps[fetch]['continue-on-error'], True)
         previews = next(step for step in jobs()['compose-previews']['steps'] if step.get('name') == 'Compare the Compose previews')
-        self.assertEqual(steps[fetch]['run'], previews['run'], 'the same Gradle call as the previews job: what it fetches is what that job reads')
+        # The same Gradle call as the previews job, for one class: the comparison resolves the same files for any class, and the class is one of those a shard compares.
+        call = previews['run'].split('\n')[-2]
+        self.assertIn('"${tests[@]}"', call)
+        fetched = re.search(r"--tests '([^']+)\*'", steps[fetch]['run'])
+        self.assertTrue(fetched, 'the fetch names a class')
+        self.assertEqual(steps[fetch]['run'], call.replace('"${tests[@]}"', f"--tests '{fetched.group(1)}*'"))
+        shards = jobs()['compose-previews']['strategy']['matrix']['include']
+        self.assertEqual(sum(f'--tests {fetched.group(1)}*' in shard['tests'] for shard in shards), 1, 'a class that is compared')
 
     def test_the_webview_job_restores_the_shared_entry_and_never_saves_one_and_compose_inbox_fetches_what_it_builds(self) -> None:
         # One entry of the Gradle dependencies for the three jobs of this workflow, saved by compose-inbox alone: the separate entry of the WebView job was 407 MB of the same files
@@ -119,7 +143,7 @@ class TwoJobs(unittest.TestCase):
         fetch = steps[names.index('Fetch what the WebView tests need, for the cache that main saves')]
         build = next(step for step in jobs()['mock-webview']['steps'] if ':inbox:assembleDebugAndroidTest' in step.get('run', ''))
         self.assertIn(' '.join(fetch['run'].split()), ' '.join(build['run'].split()).replace(' \\ ', ' '), 'the same Gradle call as the WebView job builds its tests with')
-        self.assertEqual(fetch['if'], "github.event_name != 'pull_request'")
+        self.assertEqual(fetch['if'], "github.event_name != 'pull_request' && matrix.saves == 'true'")
         self.assertIs(fetch['continue-on-error'], True)
         self.assertLess(names.index('Fetch what the previews need, for the cache that main saves'), names.index('Fetch what the WebView tests need, for the cache that main saves'))
 
@@ -129,7 +153,7 @@ class TwoJobs(unittest.TestCase):
         steps = jobs()['compose-inbox']['steps']
         names = [step.get('name') for step in steps]
         fetch = steps[names.index('Fetch what the mutation testing needs, for the cache that main saves')]
-        self.assertEqual(fetch['if'], "github.event_name != 'pull_request'")
+        self.assertEqual(fetch['if'], "github.event_name != 'pull_request' && matrix.saves == 'true'")
         self.assertIs(fetch['continue-on-error'], True)
         self.assertLess(names.index('Fetch what the WebView tests need, for the cache that main saves'), names.index('Fetch what the mutation testing needs, for the cache that main saves'))
         workflow = yaml.safe_load((ROOT / '.github' / 'workflows' / 'mutation-kotlin.yml').read_text())['jobs']['mutation-kotlin']['steps']
@@ -155,7 +179,29 @@ class TwoJobs(unittest.TestCase):
     def test_the_jobs_keep_their_reports_under_their_own_names(self) -> None:
         names = [step['with']['name'] for name in JOBS for step in jobs()[name]['steps'] if 'upload-artifact' in step.get('uses', '')]
         self.assertEqual(len(names), len(set(names)))
-        self.assertIn('android-inbox-previews', names)
+        self.assertIn('android-inbox-previews-${{ matrix.shard }}', names)
+
+
+class ThePreviewShards(unittest.TestCase):
+    """The previews are compared in two shards by class; a class in no shard would never be compared, and one in two would be compared twice."""
+
+    PACKAGE = 'agency.android.inbox'
+
+    def test_every_preview_class_is_in_exactly_one_shard(self) -> None:
+        shards = jobs()['compose-previews']['strategy']['matrix']['include']
+        self.assertEqual([shard['shard'] for shard in shards], ['a', 'b'])
+        named = [name for shard in shards for name in re.findall(r'--tests (\S+)\*', shard['tests'])]
+        directory = ROOT / 'android' / 'inbox' / 'src' / 'screenshotTest' / 'kotlin' / Path(*self.PACKAGE.split('.'))
+        classes = sorted(f'{self.PACKAGE}.{file.stem}Kt' for file in directory.glob('*.kt'))
+        self.assertTrue(classes, 'the screenshot tests are where the workflow says')
+        self.assertEqual(sorted(named), classes)
+
+    def test_each_shard_runs_the_comparison_with_its_own_classes(self) -> None:
+        steps = {step.get('name'): step for step in jobs()['compose-previews']['steps']}
+        for name in ('Compare the Compose previews', 'Update preview references for review'):
+            self.assertEqual(steps[name]['env'], {'TESTS': '${{ matrix.tests }}'}, name)
+            self.assertIn('read -r -a tests <<< "$TESTS"', steps[name]['run'])
+            self.assertIn('"${tests[@]}"', steps[name]['run'])
 
 
 class TheCompilePackages(unittest.TestCase):

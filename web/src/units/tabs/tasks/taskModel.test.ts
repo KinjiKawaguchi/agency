@@ -1,6 +1,6 @@
 import sample from '../../../../../testdata/client/tickets.json' with { type: 'json' }
 import { readTickets, type ShownTicket, type TeamTickets } from '../../../api/ticketsAnswers'
-import { assigneesOf, BOARD_MOST, BOARD_STATES, columnsOf, creatableOf, groupsOf, tasksOfProject, itemsOf, keyOf, levelOf, NO_FILTERS, openCount, pageOf, PAGE, projectRows, projectsMatching, shortTitle, STATE_ORDER, taskKeyOf, tasksMatching, type NodeOf, type Task } from './taskModel'
+import { assigneesOf, BOARD_MOST, BOARD_STATES, columnsOf, creatableOf, groupsOf, tasksOfProject, itemsOf, keyOf, levelOf, NO_FILTERS, openCount, pageOf, PAGE, isFinished, projectRows, projectsMatching, shortTitle, STATE_ORDER, taskKeyOf, tasksMatching, type Task } from './taskModel'
 
 const answer = readTickets(sample)
 const ticket = (ref: string, extra: Partial<ShownTicket> = {}): Task => ({ key: keyOf('app', ref), team: 'app', teams: ['app'], ticket: { ref, title: ref, status: 'next', pullRequests: [], ...extra } })
@@ -40,10 +40,8 @@ describe('an item that several teams of a unit list', () => {
     epics: [{ ...shown('app#1'), children: [shown('app#2'), shown('app#3', { status: 'done' }), shown('app#7')], createWith: 'mobile-under-1' }],
     withoutEpic: [shown('app#6'), shown('app#8')],
   }
-  const oneNode: NodeOf = () => 'https://node.example'
-
   it('is one row that names every team that lists it, keyed and drawn as the first team gave it', () => {
-    const { tasks, projects } = itemsOf([whole, own], oneNode)
+    const { tasks, projects } = itemsOf([whole, own], 'merged')
     expect(projects.map(({ key, teams }) => [key, teams])).toEqual([['dev/app#1', ['dev', 'mobile']], ['dev/app#4', ['dev']]])
     expect(tasks.map(({ key, teams }) => [key, teams])).toEqual([
       ['dev/app#2', ['dev', 'mobile']], ['dev/app#3', ['dev', 'mobile']], ['dev/app#5', ['dev']], ['dev/app#6', ['dev', 'mobile']], ['mobile/app#7', ['mobile']], ['mobile/app#8', ['mobile']],
@@ -52,30 +50,34 @@ describe('an item that several teams of a unit list', () => {
   })
 
   it('is counted once by the tab: the open tasks, the tasks of a project, and the projects', () => {
-    const { tasks, projects } = itemsOf([whole, own], oneNode)
+    const { tasks, projects } = itemsOf([whole, own], 'merged')
     expect(openCount(tasks)).toBe(5)
     expect(tasksOfProject(tasks, 'dev/app#1').map(({ key }) => key)).toEqual(['dev/app#2', 'dev/app#3', 'mobile/app#7'])
     expect(projectRows(projects)).toHaveLength(2)
   })
 
   it('keeps what each team answered for a project, so that each team’s place for a new ticket is still its own', () => {
-    const [project] = itemsOf([whole, own], oneNode).projects
+    const [project] = itemsOf([whole, own], 'merged').projects
     expect(project?.listings.map(({ team, epic }) => [team, epic.createWith])).toEqual([['dev', 'dev-under-1'], ['mobile', 'mobile-under-1']])
-    const places = creatableOf([whole, own], oneNode).flatMap(({ team, places: each }) => each.map(({ place, project: under }) => [team, place, under?.key]))
+    const places = creatableOf([whole, own], 'merged').flatMap(({ team, places: each }) => each.map(({ place, project: under }) => [team, place, under?.key]))
     expect(places).toEqual([['dev', 'dev-new', undefined], ['dev', 'dev-under-1', 'dev/app#1'], ['mobile', 'mobile-under-1', 'dev/app#1']])
   })
 
-  it('is not one item when the teams run on two nodes, or when a team’s node is not known: the same string can name two items there', () => {
-    const twoNodes: NodeOf = (team) => `https://${team}.example`
-    for (const nodeOf of [twoNodes, (team: string) => (team === 'dev' ? 'https://node.example' : undefined), undefined]) {
-      const { tasks, projects } = itemsOf([whole, own], nodeOf)
+  it('is one item whichever team and node answered: an equal reference names one item of the org', () => {
+    const { tasks, projects } = itemsOf([whole, own], 'merged')
+    expect(projects.map(({ key }) => key)).toEqual(['dev/app#1', 'dev/app#4'])
+    expect(tasks.filter(({ ticket }) => ticket.ref === 'app#2').map(({ key, teams }) => [key, teams])).toEqual([['dev/app#2', ['dev', 'mobile']]])
+  })
+
+  it('is a row for each team that lists it on the person page, where a name is a team’s', () => {
+    for (const { tasks, projects } of [itemsOf([whole, own], 'perTeam'), itemsOf([whole, own])]) {
       expect(projects.map(({ key }) => key)).toEqual(['dev/app#1', 'dev/app#4', 'mobile/app#1'])
       expect(tasks.filter(({ ticket }) => ticket.ref === 'app#2').map(({ key, teams }) => [key, teams])).toEqual([['dev/app#2', ['dev']], ['mobile/app#2', ['mobile']]])
     }
   })
 
   it('opens from the key of any team that lists it, as an address names it', () => {
-    const { tasks } = itemsOf([whole, own], oneNode)
+    const { tasks } = itemsOf([whole, own], 'merged')
     expect(taskKeyOf(tasks, 'mobile/app#2')).toBe('dev/app#2')
     expect(taskKeyOf(tasks, 'dev/app#2')).toBe('dev/app#2')
     expect(taskKeyOf(tasks, 'mobile/app#7')).toBe('mobile/app#7')
@@ -193,6 +195,24 @@ describe('the rows of the projects', () => {
     }
     const rows = projectRows([epic('a', 'done', 'highest'), epic('b', 'next'), epic('c', 'inProgress', 'low'), epic('d', 'inProgress', 'high'), epic('e', 'next')])
     expect(rows.map(({ key }) => key)).toEqual(['d', 'c', 'b', 'e', 'a'])
+  })
+
+
+  describe('a project whose tasks are all done', () => {
+    const task = (ref: string, status: ShownTicket['status']): ShownTicket => ({ ref, title: ref, status, pullRequests: [] })
+    const project = (key: string, statuses: ShownTicket['status'][]) => {
+      const shown = { ref: key, title: key, status: 'inProgress' as const, pullRequests: [], children: statuses.map((status, index) => task(`${key}-${index}`, status)) }
+      return { key, team: 'app', teams: ['app'], epic: shown, listings: [{ team: 'app', epic: shown }] }
+    }
+    const all = [project('none', []), project('some', ['done', 'next']), project('one', ['done']), project('many', ['done', 'done', 'done']), project('open', ['next', 'inProgress'])]
+
+    it('is in no list: n of n done, for any n above 0', () => {
+      expect(projectRows(all).map(({ key }) => key)).toEqual(['none', 'some', 'open'])
+    })
+
+    it('is told apart from one with no task and from one with a task left', () => {
+      expect(all.map(isFinished)).toEqual([false, false, true, true, false])
+    })
   })
 })
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.3.1](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.3.0...desktop-v0.3.1) (2026-12-14)
+
+
+### Bug fixes
+
+* **desktop:** keep a key the book names when its start swap fails ([#4424](https://github.com/KinjiKawaguchi/agency/issues/4424)) ([5242006](https://github.com/KinjiKawaguchi/agency/commit/524200623953c9a490f343a5362fc41aa3746a58))
+
+## [0.3.0](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.2.0...desktop-v0.3.0) (2026-12-13)
+
+
+### Features
+
+* **desktop:** forget a retired key on the same run as a pending one ([#4261](https://github.com/KinjiKawaguchi/agency/issues/4261)) ([0b3bf6d](https://github.com/KinjiKawaguchi/agency/commit/0b3bf6deb659f941969c8a6781d8f0b0b5d4b0a3))
+* **desktop:** open the pair's key for the page, or make it, named by a swap on the book that was read ([#4250](https://github.com/KinjiKawaguchi/agency/issues/4250)) ([8db393c](https://github.com/KinjiKawaguchi/agency/commit/8db393c5385df6b4d91cd132c2c37553d1eebaaf))
+* **desktop:** say why the app's key was not started for the page ([#4306](https://github.com/KinjiKawaguchi/agency/issues/4306)) ([8476bfb](https://github.com/KinjiKawaguchi/agency/commit/8476bfbe7dfa1740c93c190f9e5ca9b2ea8f84dd))
+
+
+### Bug fixes
+
+* **desktop:** keep a new key whose book was written when the flush after it fails ([#4420](https://github.com/KinjiKawaguchi/agency/issues/4420)) ([3f7879d](https://github.com/KinjiKawaguchi/agency/commit/3f7879df0f9e9858337d1fc147155f002c82cc05))
+
 ## [0.2.0](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.1.0...desktop-v0.2.0) (2026-12-12)
 
 

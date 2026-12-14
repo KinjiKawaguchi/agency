@@ -367,3 +367,54 @@ fn a_name_the_people_map_gives_an_agent_of_the_org_is_granted_a_key_and_a_member
         "no definition to say it is an agent"
     );
 }
+
+/// A team the org's definition describes takes its names from it: a name the definition gives a member is refused
+/// though this node's `people` give it to an agent, and one it gives an agent is granted though this node's do not.
+#[test]
+fn a_team_the_definition_describes_is_granted_by_the_definitions_names_alone() {
+    use agency_proto::org::TeamPlace;
+    let account = key(9);
+    let flat = OrgDefinition::new(
+        id("acme"),
+        "Acme".into(),
+        Root::new(id("alice"), account.clone()),
+        "2026-12-01T00:00:00Z".into(),
+    )
+    .with_teams(vec![TeamPlace::new(
+        id("app"),
+        "App",
+        "https://alice.example",
+    )]);
+    let mut definition = agency_proto::org_units::lift(&flat)
+        .unwrap()
+        .with_agents(vec![Agent::new(id("planner"), "Planner", None)]);
+    definition.people = vec![Person::new(id("bob"), "Bob", id("bob"), account)];
+    let named = [(id("builder"), id("planner")), (id("planner"), id("bob"))].into();
+    let at = definition
+        .units()
+        .position(|unit| unit.id == id("app"))
+        .unwrap();
+    definition.units_mut()[at] = definition.units_mut()[at]
+        .clone()
+        .with_parties(Some((id("bob"), named)));
+    let mut config = config();
+    config.teams = vec![HostedTeam::new(
+        id("acme"),
+        id("app"),
+        id("alice"),
+        RuntimeCommand::of(vec!["scrum".into()]),
+    )
+    .with_people([("planner".to_owned(), id("planner"))].into())];
+    let named = |name: &str| NewGrant {
+        participant: name.into(),
+        ..new(1)
+    };
+    let refused = add(&config, Some(&definition), &[], named("planner"), now()).unwrap_err();
+    assert_eq!(
+        refused.kind,
+        ErrorKind::BadRequest,
+        "the definition gives it to bob"
+    );
+    let (_, grant) = add(&config, Some(&definition), &[], named("builder"), now()).unwrap();
+    assert_eq!(grant.participant, "builder");
+}

@@ -61,6 +61,25 @@ class HostInteractionTest {
         model.disconnect()
     }
 
+    @Test fun aRequestsPageNamesLibrariesThatAreReadFromTheHomeNodeOfTheScreenAndFromNoOtherReader() {
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val fake = FakeNode()
+        val explanation = kotlinx.serialization.json.Json.parseToJsonElement("""{"summary":"A chart of the week.","background":{"about":"","whyNow":"","ifNobodyDecides":"","terms":[]},
+            "parts":[],"page":{"html":"<script src=\"https://unpkg.com/acme@1.0.0/a.js\"></script><p>Chart</p>","fallback":"A chart of the week."}}""")
+        fake.snapshot = fake.snapshot.copy(teams = fake.snapshot.teams.map { team ->
+            team.copy(view = team.view.copy(requests = team.view.requests.map { it.copy(explanation = explanation, context = "A chart of the week.") })) })
+        val node = object : agency.android.app.admission.HomeNode by fake, agency.android.app.admission.PageLibrariesHomeNode {
+            override fun pageLibraryBytes(url: String): ByteArray? { asked += url; return "var a = 1".toByteArray() }
+        }
+        show(HostModel(Admission { node }, Enrollment(FakeKeys()), Dispatchers.Main))
+        compose.onNodeWithTag("home-address").performTextInput("http://127.0.0.1:4700")
+        compose.onNodeWithTag("connect").performClick()
+        compose.onNodeWithText("Make a key?").performClick()
+        compose.waitForText("A chart of the week.")
+        compose.waitUntil(5_000) { lookOrNotYet { asked.isNotEmpty() } }
+        assertEquals(listOf("https://unpkg.com/acme@1.0.0/a.js"), asked.toList())
+    }
+
     @Test fun approvalStaysWaitingAndRootChangesOpenTheirNodeInstructions() {
         val node = FakeNode()
         node.snapshot = node.snapshot.copy(me = node.snapshot.me.copy(rootChanges = listOf(
