@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/KinjiKawaguchi/agency/compare/v0.20.0...v0.21.0) (2026-12-14)
+
+
+### Features
+
+* **web:** the inbox as the agreed page-first mock ([#4549](https://github.com/KinjiKawaguchi/agency/issues/4549)) ([f21b945](https://github.com/KinjiKawaguchi/agency/commit/f21b945f39a59a1ef73c111597b0838ee26668eb))
+
 ## [0.20.0](https://github.com/KinjiKawaguchi/agency/compare/v0.19.2...v0.20.0) (2026-12-14)
 
 
