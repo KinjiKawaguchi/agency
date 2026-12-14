@@ -83,7 +83,7 @@ def module_of(path: str) -> str | None:
 
 # Every name a class, object or interface is declared with, wherever it stands: an annotation with a bracket in its argument, a modifier or a line break before it cannot hide one. A name that is no
 # declaration (a word in a comment or a string, a nested class) does no harm: PIT is given one more pattern, and `judged` keeps only the mutants of the changed file.
-TOP_LEVEL_TYPE = re.compile(r'\b(?:class|object|interface)\s+([A-Z]\w*)')
+TOP_LEVEL_TYPE = re.compile(r'\b(?:class|object|interface)\s+(?:`([^`\n]+)`|(\w+))')
 FILE_JVM_NAME = re.compile(r'^@file:JvmName\("(\w+)"\)', re.MULTILINE)
 
 
@@ -98,7 +98,7 @@ def class_patterns(path: str) -> set[str]:
     source = ROOT / path
     if source.is_file():
         text = source.read_text(encoding='utf-8')
-        names |= set(TOP_LEVEL_TYPE.findall(text)) | set(FILE_JVM_NAME.findall(text))
+        names |= {quoted or plain for quoted, plain in TOP_LEVEL_TYPE.findall(text)} | set(FILE_JVM_NAME.findall(text))
     return {f'{prefix}{name}*' for name in names}
 
 
@@ -134,7 +134,7 @@ def skipped_lines(source: list[str]) -> set[int]:
 
 # A line that is no code: blank, a line comment, a block comment that is the whole line or is opened and not closed on it, a line inside one (`* text`, `*/`), an import or a package,
 # only brackets, or only an annotation. A `*` that starts an element (`*checks,`, a spread) and a comment before code (`/* x */ val y = 1`) are code.
-NOT_CODE = re.compile(r'\s*($|//|/\*(?!.*\*/)|/\*.*\*/\s*$|\*(\s|/|$)|import\s|package\s|[)}\]]+[,;]?$|@\w+(\([^)]*\))?$)')
+NOT_CODE = re.compile(r'\s*($|//|/\*(?!.*\*/)|(?:/\*(?:(?!\*/).)*\*/\s*)+$|\*(\s|/|$)|import\s|package\s|[)}\]]+[,;]?$|@\w+(\([^)]*\))?$)')
 
 
 def files_without_mutants(diff: str, mutants: list[Mutant]) -> list[str]:

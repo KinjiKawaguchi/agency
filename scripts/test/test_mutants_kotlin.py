@@ -143,6 +143,13 @@ class TheChangedFiles(unittest.TestCase):
                                                                               'agency.android.client.node.Inner*', 'agency.android.client.node.Nested*',
                                                                               'agency.android.client.node.Old*'])
 
+    def test_a_name_that_starts_lower_case_or_is_written_in_backticks_is_given_to_pit(self) -> None:
+        path = 'android/client/src/main/kotlin/agency/android/client/zz/Odd.kt'
+        text = 'package agency.android.client.zz\n\nclass lowerCase\n\nobject `Spaced Name`\n\ninterface `x`\n'
+        with Repository({path: text}):
+            self.assertEqual(mk.classes(diff_for(path, 3, 1)).split(','), ['agency.android.client.zz.Odd*', 'agency.android.client.zz.Spaced Name*',
+                                                                             'agency.android.client.zz.lowerCase*', 'agency.android.client.zz.x*'])
+
     def test_every_jvm_module_of_the_android_build_is_listed(self) -> None:
         settings = (ROOT / 'android' / 'settings.gradle.kts').read_text()
         included = re.findall(r'":([\w-]+)"', settings[settings.index('include('):])
@@ -299,6 +306,13 @@ class TheCommand(unittest.TestCase):
         self.assertIn(f'- `{source}`', out)
         with Repository({source: text}):
             self.assertEqual(mk.files_without_mutants(diff_for(source, 7, 1), []), [source])
+
+    def test_a_line_with_code_between_two_block_comments_is_code(self) -> None:
+        source = 'android/client/src/main/kotlin/agency/android/client/zz/Between.kt'
+        text = 'package agency.android.client.zz\n\n/* a */ val y = 1 /* b */\n/* a */ /* b */\n'
+        with Repository({source: text}):
+            self.assertEqual(mk.files_without_mutants(diff_for(source, 3, 1), []), [source])
+            self.assertEqual(mk.files_without_mutants(diff_for(source, 4, 1), []), [])
 
     def test_the_lines_of_a_comment_are_no_code(self) -> None:
         source = 'android/client/src/main/kotlin/agency/android/client/zz/Notes.kt'
