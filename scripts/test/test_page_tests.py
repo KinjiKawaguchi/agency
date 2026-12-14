@@ -179,7 +179,9 @@ class TheSimulatorListIsTheUITestsSuites(unittest.TestCase):
         self.assertLessEqual(set(CHECK.suites_of(SIMULATOR_SUITES.read_text())), set(CHECK.suites_of(SUITES.read_text())))
 
     def test_the_job_runs_the_type_of_each_file_and_no_others(self) -> None:
-        asked = set(re.findall(r'-only-testing:AgencyUITests/(\w+)', self.WORKFLOW.read_text()))
+        loop = re.search(r'for suite in ([\w ]+); do', self.WORKFLOW.read_text())
+        self.assertIsNotNone(loop, 'the job loops over the test types')
+        asked = set(loop.group(1).split())
         types = {path.stem for path in self.UI_TESTS.glob('Page*Tests.swift')}
         self.assertTrue(types, 'the scan sees the sources')
         self.assertEqual((sorted(types - asked), sorted(asked - types)), ([], []), '(in the sources, not asked for), (asked for, not in the sources)')

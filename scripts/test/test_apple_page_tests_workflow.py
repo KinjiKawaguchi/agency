@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -97,7 +98,7 @@ class TheSimulatorJob(unittest.TestCase):
         self.document = load('apple-page-tests.yml')
         self.job = self.document['jobs']['page-tests-ios']
         self.steps = self.job['steps']
-        self.run_step = next(step for step in self.steps if 'xcodebuild test' in step.get('run', ''))
+        self.run_step = next(step for step in self.steps if 'xcodebuild test-without-building' in step.get('run', ''))
 
     def test_it_is_a_job_of_the_same_workflow_so_that_the_pull_request_and_the_verdict_see_it(self) -> None:
         self.assertEqual(set(self.document['jobs']), {'page-tests', 'page-tests-ios'})
@@ -115,13 +116,23 @@ class TheSimulatorJob(unittest.TestCase):
         self.assertLess(self.steps.index(chosen), self.steps.index(self.run_step))
         self.assertIn('steps.simulator.outputs.udid', self.run_step['env']['UDID'])
         self.assertIn('-destination "id=$UDID"', self.run_step['run'])
+        self.assertIn('build-for-testing', self.run_step['run'], 'the package is built once, and the tests run from that build')
 
     def test_the_tests_are_the_page_types_of_the_ui_tests_and_the_log_is_kept_for_the_check(self) -> None:
         self.assertEqual(self.run_step['working-directory'], 'apple/AgencyKit')
         self.assertIn('-scheme AgencyKit-Package', self.run_step['run'])
         self.assertIn('CODE_SIGNING_ALLOWED=NO', self.run_step['run'])
-        self.assertTrue(self.run_step['run'].rstrip().endswith('| tee "$RUNNER_TEMP/page-tests-ios.log"'))
+        self.assertIn('log="$RUNNER_TEMP/page-tests-ios.log"', self.run_step['run'])
+        self.assertIn('| tee -a "$log"', self.run_step['run'])
         self.assertNotIn('PageSpike', self.run_step['run'])
+
+    def test_the_tests_run_one_type_at_a_time_and_a_failing_one_fails_the_step_after_the_others_ran(self) -> None:
+        run = self.run_step['run']
+        self.assertEqual(len(re.findall(r'xcodebuild test-without-building', run)), 1, 'one command, run in a loop: no two types at once')
+        self.assertRegex(run, r'for suite in [\w ]+; do\n')
+        self.assertIn('-only-testing:"AgencyUITests/$suite"', run)
+        self.assertIn('|| status=1', run)
+        self.assertTrue(run.rstrip().endswith('exit "$status"'))
 
     def test_a_failing_test_fails_its_step_even_though_the_log_is_piped_through_tee(self) -> None:
         self.assertEqual(self.run_step.get('shell'), 'bash', 'GitHub runs `bash` with pipefail, and the default shell without it')

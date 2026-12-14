@@ -57,22 +57,19 @@ jobs:
           ')
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices available | grep -F "$udid"
+      # One test type at a time: nine suites at once in a simulator on a hosted runner starve each other of web processes, and a first load of a page then takes minutes. The package is built once.
       - name: Run the tests of the page folder in the simulator
         shell: bash
         working-directory: apple/AgencyKit
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
         run: |
-          xcodebuild test -scheme AgencyKit-Package -destination "id=$UDID" \
-            -only-testing:AgencyUITests/PageAdapterTests \
-            -only-testing:AgencyUITests/PageDelegateTests \
-            -only-testing:AgencyUITests/PageNavigationTests \
-            -only-testing:AgencyUITests/PageRelayFilesTests \
-            -only-testing:AgencyUITests/PageRelaySchemeTests \
-            -only-testing:AgencyUITests/PageRelayWordTests \
-            -only-testing:AgencyUITests/PageRulesTests \
-            -only-testing:AgencyUITests/PageRuleStoreTests \
-            -only-testing:AgencyUITests/PageSessionTests \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/page-tests-ios.log"
+          log="$RUNNER_TEMP/page-tests-ios.log"
+          xcodebuild build-for-testing -scheme AgencyKit-Package -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$log"
+          status=0
+          for suite in PageAdapterTests PageDelegateTests PageNavigationTests PageRelayFilesTests PageRelaySchemeTests PageRelayWordTests PageRulesTests PageRuleStoreTests PageSessionTests; do
+            xcodebuild test-without-building -scheme AgencyKit-Package -destination "id=$UDID" -only-testing:"AgencyUITests/$suite" CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a "$log" || status=1
+          done
+          exit "$status"
       - name: Every suite of the list passed
         run: python3 scripts/ci/page_tests.py "$RUNNER_TEMP/page-tests-ios.log" scripts/ci/page-test-suites-ios.txt
