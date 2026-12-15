@@ -19,7 +19,8 @@ struct PageHangSessionTests {
 
     private func start(page: String, scripts: Bool = true, limits: PageHangWatch.Limits, record: Record) async throws -> PageSession {
         let hole = try #require(await PageProxyHole.open())
-        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, proxy: hole, onWord: { if $0 == .ready { record.isReady = true } }, onHang: {
+        let files = try #require(PageRelayFiles.bundled())
+        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: files, proxy: hole, onWord: { if $0 == .ready { record.isReady = true } }, onHang: {
             record.told += 1
             record.viewWasGoneWhenTold = record.session?.view == nil
         }, watchLimits: limits))
