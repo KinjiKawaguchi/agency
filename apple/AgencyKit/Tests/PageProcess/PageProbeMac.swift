@@ -14,6 +14,10 @@ enum PageProbeMac {
         let origin = placement == "offscreen" ? NSPoint(x: -20_000, y: -20_000) : NSPoint(x: 0, y: 0)
         let window = NSWindow(contentRect: NSRect(origin: origin, size: NSSize(width: 390, height: 844)), styleMask: [.titled], backing: .buffered, defer: false)
         if placement != "none" { window.orderFrontRegardless() }
+        PageProbeCore.closeHost = {
+            window.orderOut(nil)
+            window.close()
+        }
         Task { @MainActor in
             await PageProbeCore.run(arguments: CommandLine.arguments) { view in
                 view.frame = NSRect(x: 0, y: 0, width: 390, height: 844)

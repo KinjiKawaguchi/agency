@@ -256,6 +256,15 @@ class WebCommands(unittest.TestCase):
         self.assertEqual(CHECK.web_commands('  1 0.0 /usr/bin/x\n'), [])
 
 
+class Readings(unittest.TestCase):
+    def test_every_mode_the_script_reads_on_the_mac_is_one_the_probe_takes(self):
+        probe = (ROOT / 'apple' / 'AgencyKit' / 'Tests' / 'PageProcess' / 'PageProbeCore.swift').read_text()
+        script = (ROOT / 'scripts' / 'ci' / 'page_process.py').read_text()
+        for mode in ('release-long', 'release-close', 'release-blank-wait'):
+            self.assertIn(f'"{mode}"', probe)
+            self.assertIn(f"'{mode}'", script)
+
+
 class Usage(unittest.TestCase):
     def test_wrong_arguments_are_refused(self):
         for argv in (['x'], ['x', 'mac', '1', 'a'], ['x', 'tv', '1', 'a', 'b'], ['x', 'mac', '0', 'a', 'b'], ['x', 'mac', 'many', 'a', 'b']):

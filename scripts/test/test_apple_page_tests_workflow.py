@@ -108,7 +108,7 @@ class TheProcessJobs(unittest.TestCase):
     def test_each_runs_on_a_named_hosted_mac_image_with_a_time_limit_and_selects_xcode_26_before_it_builds(self) -> None:
         for name, job in self.jobs.items():
             with self.subTest(job=name):
-                self.assertEqual(job['runs-on'], 'macos-26')
+                self.assertEqual(job['runs-on'], '${{ matrix.runner }}' if name == 'page-process-mac' else 'macos-26')
                 self.assertLessEqual(job['timeout-minutes'], 30)
                 uses = [step.get('uses', '') for step in job['steps']]
                 self.assertLess(uses.index('./.github/actions/select-xcode'), next(i for i, step in enumerate(job['steps']) if 'swiftc' in step.get('run', '')))
@@ -148,6 +148,11 @@ class TheProcessJobs(unittest.TestCase):
         self.assertIn('"$PWD/web/public/frame" report', self.text_of('page-process-mac'))
         self.assertNotIn('report', self.text_of('page-process-ios').replace('Report', ''))
         self.assertNotIn('does not gate', str(self.jobs['page-process-ios'].get('name', '')))
+
+    def test_the_mac_job_reads_on_both_the_newest_image_and_the_one_before_it_and_one_failing_does_not_stop_the_other(self):
+        strategy = self.jobs['page-process-mac']['strategy']
+        self.assertEqual(strategy['matrix']['runner'], ['macos-26', 'macos-15'])
+        self.assertIs(strategy['fail-fast'], False)
 
     def test_the_mac_job_prints_the_system_and_the_kind_of_session_it_ran_in(self):
         text = self.text_of('page-process-mac')

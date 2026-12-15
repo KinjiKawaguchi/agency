@@ -37,9 +37,16 @@ enum PageProbeCore {
         return PageRelayFiles(contents: contents)
     }
 
+    /// `release-long` waits 40 s after the release; `release-close` also closes the host's window; `release-blank-wait` loads about:blank first and waits for it to finish (up to 5 s) before the release.
+    static let modes = ["keep", "release", "release-long", "release-close", "release-blank-wait"]
+
+    /// What the host does to close its window, for the modes that close it.
+    @MainActor
+    static var closeHost: (@MainActor () -> Void)?
+
     @MainActor
     static func run(arguments: [String], place: @MainActor (WKWebView) -> Void) async {
-        guard arguments.count >= 3, ["keep", "release", "release-long"].contains(arguments[1]) else { fail("usage: probe <keep|release|release-long> <relay directory>") }
+        guard arguments.count >= 3, modes.contains(arguments[1]) else { fail("usage: probe <\(modes.joined(separator: "|"))> <relay directory>") }
         let mode = arguments[1]
         guard let files = relayFiles(in: arguments[2]) else { fail("the relay's files are not in \(arguments[2])") }
         guard let hole = await PageProxyHole.open() else { fail("the proxy hole did not open") }
@@ -64,6 +71,16 @@ enum PageProbeCore {
         return true
     }
 
+    /// Loads about:blank in the page's view and waits up to five seconds for the load to finish, and says whether it did.
+    @MainActor
+    private static func loadBlank(in view: WKWebView?) async {
+        guard let view, let url = URL(string: "about:blank") else { return }
+        view.navigationDelegate = nil
+        view.load(URLRequest(url: url))
+        for _ in 0..<50 where view.isLoading { try? await Task.sleep(for: .milliseconds(100)) }
+        print(view.isLoading ? "NOTE about:blank did not finish within 5 s" : "NOTE about:blank finished")
+    }
+
     @MainActor
     private static func schedule(mode: String, session: PageSession) async {
         try? await Task.sleep(for: .seconds(5))
@@ -78,14 +95,16 @@ enum PageProbeCore {
         mark("releasing")
         try? await Task.sleep(for: .seconds(1))
         weak var view = session.view
+        if mode == "release-blank-wait" { await loadBlank(in: view) }
         view?.removeFromSuperview()
         session.end()
+        if mode == "release-close" { closeHost?() }
         mark("released")
         try? await Task.sleep(for: .seconds(1))
         print(view == nil ? "NOTE the view is freed 1 s after the release" : "NOTE the view is still held 1 s after the release")
         try? await Task.sleep(for: .seconds(5))
         mark("after-6s")
-        guard mode == "release-long" else { return }
+        guard mode != "release" else { return }
         try? await Task.sleep(for: .seconds(14))
         mark("after-20s")
         try? await Task.sleep(for: .seconds(20))

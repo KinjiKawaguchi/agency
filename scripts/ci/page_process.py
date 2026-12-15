@@ -237,7 +237,8 @@ def main(argv: list[str]) -> int:
     if platform == 'mac':
         for placement in ('offscreen', 'none'):
             run_one(platform, target, 'release', relay, placement, f'reading, view {placement}')
-        run_one(platform, target, 'release-long', relay, 'shown', 'reading, a long wait')
+        for reading in ('release-long', 'release-close', 'release-blank-wait'):
+            run_one(platform, target, reading, relay, 'shown', f'reading, {reading}')
     return 1 if failed and not is_report else 0
 
 

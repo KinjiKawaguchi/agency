@@ -85,8 +85,12 @@ jobs:
   # 5 s and 15 s (a run that finds none fails); the release must end it within two seconds. A test inside `swift test` can not say this: its host has no run loop, and there a hung page's process stays.
   # On this hosted runner the run is a reading and does not gate (`report`): it has no logged-in session, which is printed with the system's version, and the iPhone simulator job below is the gate.
   page-process-mac:
-    name: page-process-mac (reads, does not gate)
-    runs-on: macos-26
+    name: page-process-mac (${{ matrix.runner }}, reads, does not gate)
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
