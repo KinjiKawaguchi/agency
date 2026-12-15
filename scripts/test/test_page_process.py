@@ -234,6 +234,16 @@ class WhatWasSeen(unittest.TestCase):
         trial = run('keep', KEEP, found={200: 1.0, 201: 2.0})
         self.assertIsNone(trial.pid)
         self.assertEqual(trial.seen, {200: 1.0, 201: 2.0})
+        self.assertEqual(trial.tries, CHECK.FINDING_TRIES)
+        self.assertEqual(CHECK.problems(trial), ['no one busy web process was found at 5 s: the control sees nothing, so the run says nothing'])
+
+    def test_each_try_and_what_it_saw_is_logged(self):
+        clock = Clock()
+        lines = []
+        CHECK.run_trial('keep', iter(KEEP), set(), lambda: {200: 1.0}, lambda pid: True, clock, clock.sleep, log=lines.append)
+        self.assertEqual(len(lines), CHECK.FINDING_TRIES)
+        self.assertIn('try 1 ', lines[0])
+        self.assertIn('{200: 1.0}', lines[0])
 
 
 class Usage(unittest.TestCase):

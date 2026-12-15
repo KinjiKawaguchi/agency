@@ -33,6 +33,7 @@ class Trial:
     state: str = ''
     notes: list[str] = field(default_factory=list)
     seen: dict[int, float] = field(default_factory=dict)
+    tries: int = 0
 
 
 def cpu_amount(text: str) -> float:
@@ -88,7 +89,7 @@ def find_busy_pid(before: set[int], find: Callable[[], dict[int, float]], sleep:
 
 def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[[], dict[int, float]],
               is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None],
-              state_of: Callable[[int], str] = lambda pid: '') -> Trial:
+              state_of: Callable[[int], str] = lambda pid: '', log: Callable[[str], None] = lambda text: None) -> Trial:
     """Reads the probe's lines as they come; each mark after the first five seconds is a reading of the page's process."""
     trial = Trial(mode)
     for line in lines:
@@ -102,6 +103,8 @@ def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[
         if mark == 'alive-5s':
             def look() -> dict[int, float]:
                 trial.seen = find()
+                trial.tries += 1
+                log(f'  try {trial.tries} to find the page process: the web processes and the percent of CPU each used in the last second: {trial.seen}')
                 return trial.seen
 
             trial.pid = find_busy_pid(before, look, sleep)
@@ -191,13 +194,11 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
     """One run of the probe, read and printed; what is wrong with it, by name."""
     probe = subprocess.Popen(probe_command(platform, target, mode, relay, placement), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     assert probe.stdout is not None
-    trial = run_trial(mode, probe.stdout, set(), lambda: busy_now(platform), process_exists, time.monotonic, time.sleep, process_state)
+    trial = run_trial(mode, probe.stdout, set(), lambda: busy_now(platform), process_exists, time.monotonic, time.sleep, process_state, lambda text: print(text, flush=True))
     status = probe.wait()
     readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
     gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the release'
     print(f'{label} {mode}: pid {trial.pid} {readings} {gone if mode != "keep" else ""}'.rstrip(), flush=True)
-    if trial.pid is None:
-        print(f'  the web processes and the percent of CPU each used in the last second, at the last try: {trial.seen}', flush=True)
     for note in trial.notes:
         print(f'  {note}', flush=True)
     if mode != 'keep' and trial.pid is not None and trial.gone_after is None:
