@@ -67,10 +67,10 @@ class EveryJobIsHosted(unittest.TestCase):
                 with self.subTest(workflow=name, word=word):
                     self.assertNotIn(word, text)
 
-    def test_the_matrix_runners_found_are_the_ones_of_the_two_workflows_that_have_one(self) -> None:
+    def test_the_matrix_runners_found_are_the_ones_of_the_workflows_that_have_one(self) -> None:
         # Adding a job that takes its runner from a matrix is a decision: the labels it takes are judged by is_hosted above.
         matrixed = {(name, job_name) for name, document in documents().items() for job_name, job in (document.get('jobs') or {}).items() if MATRIX_RUNNER.match(str(job.get('runs-on')))}
-        self.assertEqual(matrixed, {('desktop-prototype.yml', 'inbox'), ('release.yml', 'linux')})
+        self.assertEqual(matrixed, {('apple-page-tests.yml', 'page-process-mac'), ('desktop-prototype.yml', 'inbox'), ('release.yml', 'linux')})
 
 
 class WhatCountsAsHosted(unittest.TestCase):

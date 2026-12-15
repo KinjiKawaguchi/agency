@@ -34,6 +34,7 @@ class Trial:
     notes: list[str] = field(default_factory=list)
     seen: dict[int, float] = field(default_factory=dict)
     tries: int = 0
+    late: bool = False
 
 
 def cpu_amount(text: str) -> float:
@@ -99,8 +100,10 @@ def find_busy_pid(before: set[int], find: Callable[[], dict[int, float]], sleep:
 
 def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[[], dict[int, float]],
               is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None],
-              state_of: Callable[[int], str] = lambda pid: '', log: Callable[[str], None] = lambda text: None) -> Trial:
-    """Reads the probe's lines as they come; each mark after the first five seconds is a reading of the page's process."""
+              state_of: Callable[[int], str] = lambda pid: '', log: Callable[[str], None] = lambda text: None,
+              is_running: Callable[[], bool] = lambda: True) -> Trial:
+    """Reads the probe's lines as they come; each mark after the first five seconds is a reading of the page's process. A process can end by itself when the probe ends, so a release that is read
+    after the probe has ended (a late find of the process) or whose window runs past the probe's end says nothing: it is marked late and fails."""
     trial = Trial(mode)
     for line in lines:
         words = line.split()
@@ -121,10 +124,23 @@ def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[
         if trial.pid is not None:
             trial.alive[mark] = is_alive(trial.pid)
         if mark == 'released' and trial.pid is not None:
-            trial.gone_after = wait_until_gone(trial.pid, is_alive, clock, sleep)
-            if trial.gone_after is None:
-                trial.state = state_of(trial.pid)
+            read_release(trial, is_alive, clock, sleep, state_of, is_running)
     return trial
+
+
+def read_release(trial: Trial, is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None],
+                 state_of: Callable[[int], str], is_running: Callable[[], bool]) -> None:
+    """Whether the process is gone within the window after the release, counted only while the probe still runs."""
+    assert trial.pid is not None
+    if not is_running():
+        trial.late = True
+        return
+    trial.gone_after = wait_until_gone(trial.pid, is_alive, clock, sleep)
+    if trial.gone_after is None:
+        trial.state = state_of(trial.pid)
+    elif not is_running():
+        trial.gone_after = None
+        trial.late = True
 
 
 def wait_until_gone(pid: int, is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None]) -> float | None:
@@ -142,6 +158,8 @@ def problems(trial: Trial) -> list[str]:
     if trial.pid is None:
         return ['no one busy web process was found at 5 s: the control sees nothing, so the run says nothing']
     found: list[str] = []
+    if trial.late:
+        return ['the release was read when the probe had ended or ended during the reading, and the process can end with the probe: the reading says nothing']
     if trial.mode == 'keep':
         found += [f'the view is kept and the process is not alive at {mark}' for mark in ('alive-5s', 'alive-15s') if not trial.alive.get(mark, False)]
     if trial.mode == 'release':
@@ -163,7 +181,7 @@ def busy_now(platform: str, sleep: Callable[[float], None] = time.sleep, seconds
     listing = ps_listing('time')
     busy = busy_between(first, candidates(platform, listing), seconds)
     if not busy:
-        print(f'  no process was busy; the processes with WebContent in their command: {web_commands(listing)}', flush=True)
+        print(f'  no web process of the platform was listed; the processes with WebContent in their command: {web_commands(listing)}', flush=True)
     return busy
 
 
@@ -206,9 +224,11 @@ def probe_command(platform: str, target: str, mode: str, relay: str, placement: 
 
 def run_one(platform: str, target: str, mode: str, relay: str, placement: str, label: str) -> list[str]:
     """One run of the probe, read and printed; what is wrong with it, by name."""
+    before = set(candidates(platform, ps_listing('time')))
     probe = subprocess.Popen(probe_command(platform, target, mode, relay, placement), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     assert probe.stdout is not None
-    trial = run_trial(mode, probe.stdout, set(), lambda: busy_now(platform), process_exists, time.monotonic, time.sleep, process_state, lambda text: print(text, flush=True))
+    trial = run_trial(mode, probe.stdout, before, lambda: busy_now(platform), process_exists, time.monotonic, time.sleep, process_state, lambda text: print(text, flush=True),
+                      lambda: probe.poll() is None)
     status = probe.wait()
     readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
     gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the release'

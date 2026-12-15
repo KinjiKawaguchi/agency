@@ -265,6 +265,95 @@ class Readings(unittest.TestCase):
             self.assertIn(f"'{mode}'", script)
 
 
+class TheReleaseReadLate(unittest.TestCase):
+    """A process can end with the probe, so a release counts as gone only while the probe still runs."""
+
+    def read(self, running: list[bool], gone_after: float = 0.0):
+        clock = Clock()
+        looks = iter(running)
+        states = {'released_at': None}
+
+        def is_alive(pid: int) -> bool:
+            return states['released_at'] is None or clock() - states['released_at'] < gone_after
+
+        def tell():
+            for line in RELEASE:
+                if line == 'MARK released':
+                    states['released_at'] = clock()
+                yield line
+
+        return CHECK.run_trial('release', tell(), set(), lambda: {200: 90.0}, is_alive, clock, clock.sleep, lambda pid: 'Rs', lambda text: None, lambda: next(looks, False))
+
+    def test_a_release_read_after_the_probe_ended_is_late_and_fails_though_the_process_is_gone(self):
+        trial = self.read([False])
+        self.assertTrue(trial.late)
+        self.assertIsNone(trial.gone_after)
+        self.assertEqual(len(CHECK.problems(trial)), 1)
+        self.assertIn('says nothing', CHECK.problems(trial)[0])
+
+    def test_a_release_whose_window_runs_past_the_probes_end_is_late_too(self):
+        trial = self.read([True, False], gone_after=0.5)
+        self.assertTrue(trial.late)
+        self.assertIsNone(trial.gone_after)
+        self.assertEqual(len(CHECK.problems(trial)), 1)
+
+    def test_a_release_read_while_the_probe_runs_to_the_end_of_the_window_counts(self):
+        trial = self.read([True, True], gone_after=0.5)
+        self.assertFalse(trial.late)
+        self.assertEqual(CHECK.problems(trial), [])
+        self.assertIsNotNone(trial.gone_after)
+
+    def test_a_process_that_stays_while_the_probe_runs_is_still_alive_and_not_late(self):
+        trial = self.read([True, True, True], gone_after=9.0)
+        self.assertFalse(trial.late)
+        self.assertEqual(trial.state, 'Rs')
+        self.assertIn('still alive', CHECK.problems(trial)[0])
+
+    def test_a_process_that_stays_after_the_probe_ended_is_late_and_has_no_state(self):
+        trial = self.read([False], gone_after=9.0)
+        self.assertTrue(trial.late)
+        self.assertEqual(trial.state, '')
+
+
+class WhatEachMarkSays(unittest.TestCase):
+    def test_a_mark_before_the_process_is_found_is_not_read_and_one_after_is(self):
+        trial = run('release', ['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released', 'MARK after-6s'])
+        self.assertNotIn('loaded', trial.alive)
+        self.assertEqual(trial.alive, {'alive-5s': True, 'releasing': True, 'released': False, 'after-6s': False})
+
+    def test_no_mark_is_read_when_no_process_was_found(self):
+        self.assertEqual(run('release', RELEASE, found={}).alive, {})
+
+    def test_the_search_for_the_process_sleeps_between_tries_and_not_after_the_last(self):
+        clock = Clock()
+        self.assertIsNone(CHECK.find_busy_pid(set(), lambda: {}, clock.sleep))
+        self.assertEqual(clock(), CHECK.FINDING_TRIES - 1)
+
+    def test_a_process_found_at_the_last_try_is_found(self):
+        clock = Clock()
+        readings = iter([{}] * (CHECK.FINDING_TRIES - 1) + [{200: 90.0}])
+        self.assertEqual(CHECK.find_busy_pid(set(), lambda: next(readings), clock.sleep), 200)
+
+    def test_a_process_found_at_the_first_try_costs_no_sleep(self):
+        clock = Clock()
+        self.assertEqual(CHECK.find_busy_pid(set(), lambda: {200: 90.0}, clock.sleep), 200)
+        self.assertEqual(clock(), 0.0)
+
+    def test_a_process_that_was_there_before_is_not_found_at_any_try(self):
+        clock = Clock()
+        self.assertIsNone(CHECK.find_busy_pid({200}, lambda: {200: 90.0}, clock.sleep))
+
+    def test_a_trial_without_the_marks_it_needs_fails_by_name(self):
+        self.assertEqual(CHECK.problems(CHECK.Trial('keep', 200, {})), ['the view is kept and the process is not alive at alive-5s', 'the view is kept and the process is not alive at alive-15s'])
+        self.assertEqual(CHECK.problems(CHECK.Trial('release', 200, {}, 0.0)), ['the process was not alive just before the release'])
+        self.assertEqual(CHECK.problems(CHECK.Trial('release', 200, {'releasing': True})), ['the process is still alive 2 s after the release'])
+
+    def test_the_control_and_the_release_are_judged_by_their_own_rules(self):
+        self.assertEqual(CHECK.problems(CHECK.Trial('keep', 200, {'alive-5s': True, 'alive-15s': True})), [])
+        self.assertEqual(CHECK.problems(CHECK.Trial('keep', 200, {'alive-5s': True, 'alive-15s': True}, None)), [])
+        self.assertEqual(CHECK.problems(CHECK.Trial('release', 200, {'releasing': True}, 0.5)), [])
+
+
 class Usage(unittest.TestCase):
     def test_wrong_arguments_are_refused(self):
         for argv in (['x'], ['x', 'mac', '1', 'a'], ['x', 'tv', '1', 'a', 'b'], ['x', 'mac', '0', 'a', 'b'], ['x', 'mac', 'many', 'a', 'b']):

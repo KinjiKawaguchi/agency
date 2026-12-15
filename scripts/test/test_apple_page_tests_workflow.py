@@ -154,6 +154,15 @@ class TheProcessJobs(unittest.TestCase):
         self.assertEqual(strategy['matrix']['runner'], ['macos-26', 'macos-15'])
         self.assertIs(strategy['fail-fast'], False)
 
+    def test_the_mac_job_runs_only_on_demand_so_that_it_adds_no_red_to_a_pull_request_or_a_queue(self):
+        self.assertEqual(self.jobs['page-process-mac']['if'], "github.event_name == 'workflow_dispatch'")
+        self.assertNotIn('if', self.jobs['page-process-ios'])
+
+    def test_the_simulator_job_prints_the_ios_runtime_it_ran_on(self):
+        text = self.text_of('page-process-ios')
+        self.assertIn('simctl list devices available | awk', text)
+        self.assertIn('print runtime', text)
+
     def test_the_mac_job_prints_the_system_and_the_kind_of_session_it_ran_in(self):
         text = self.text_of('page-process-mac')
         self.assertIn('sw_vers', text)
