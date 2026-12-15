@@ -75,6 +75,15 @@ final class PageHangWatch {
         }
     }
 
+    private static let clock = ContinuousClock()
+    private static let start = clock.now
+
+    /// The seconds since the first reading of this clock, which does not go back and does not stop while the device sleeps; the system's boot time is not read for it.
+    static func secondsSinceStart() -> TimeInterval {
+        let elapsed = start.duration(to: clock.now).components
+        return TimeInterval(elapsed.seconds) + TimeInterval(elapsed.attoseconds) / 1e18
+    }
+
     enum Reading: Equatable {
         case none
         case waiting(since: TimeInterval)

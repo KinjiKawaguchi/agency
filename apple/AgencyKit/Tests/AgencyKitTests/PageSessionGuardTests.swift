@@ -52,7 +52,7 @@ struct PageSessionGuardTests {
         ("PageSession.swift", "if scripts { hooks.watch?.delivered() }", "a page with scripts is watched from the moment it is given"),
         ("PageSession.swift", "hooks.watch?.stop()", "ending the page stops the watch"),
         ("PageSession.swift", "onHang: { [weak self] in self?.hung(then: onHang) })", "the watch holds no strong reference to the session"),
-        ("PageSession.swift", "        view?.removeFromSuperview()\n        end()\n        onHang()", "a hung page is let go in order: out of its window, ended, and then the host is told"),
+        ("PageSession.swift", "view?.removeFromSuperview() end() onHang()", "a hung page is let go in order: out of its window, ended, and then the host is told"),
         ("PageHangWatch.swift", "loop = Task { [weak self] in", "the watch's loop holds the watch weakly, so a session that is gone is not kept by it"),
         ("PageHangWatch.swift", "guard moment - hiddenSince > limits.hidden else { return false }", "a hidden page is judged by how long it stays hidden and not by its beats, which are held back"),
         ("PageHangWatch.swift", "case .drawn(let lastSign): phase = .drawn(lastSign: lastSign + hiddenFor)", "the time a page was hidden is taken out of what it has been given, so short shown spans add up"),

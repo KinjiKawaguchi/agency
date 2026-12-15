@@ -43,10 +43,10 @@ final class PageSession {
         self.delegate = delegate
         view = Self.makeView(store: store, hole: proxy, rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter, delegate: delegate)
         proxy.watch { [weak self] in Task { @MainActor in self?.end() } }
-        hooks.watch = PageHangWatch(limits: watchLimits, now: { ProcessInfo.processInfo.systemUptime }, wait: { try? await Task.sleep(for: .seconds($0)) }, onHang: { [weak self] in self?.hung(then: onHang) })
+        hooks.watch = PageHangWatch(limits: watchLimits, now: PageHangWatch.secondsSinceStart, wait: { try? await Task.sleep(for: .seconds($0)) }, onHang: { [weak self] in self?.hung(then: onHang) })
     }
 
-    /// The page's view is hidden or shown: a hidden web view's timers are held back, so the watch waits while it is hidden and gives the page its whole limit when it is shown again.
+    /// The page's view is hidden or shown: a hidden web view's timers are held back, so the watch waits while it is hidden and takes the hidden time out of what the page has been given when it is shown again.
     func viewIsShown(_ isShown: Bool) {
         if isShown { hooks.watch?.resume() } else { hooks.watch?.pause() }
     }
