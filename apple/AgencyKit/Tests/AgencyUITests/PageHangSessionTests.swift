@@ -15,6 +15,7 @@ struct PageHangSessionTests {
         var isReady = false
         var viewWasGoneWhenTold = false
         var beats: [TimeInterval] = []
+        var visibility: [(at: TimeInterval, isShown: Bool)] = []
         weak var session: PageSession?
     }
 
@@ -26,7 +27,10 @@ struct PageHangSessionTests {
             record.viewWasGoneWhenTold = record.session?.view == nil
         }, watchLimits: limits))
         record.session = session
-        PageHostWindow.show(session.view)
+        PageHostWindow.showAsOnScreen(session.view) { isShown in
+            record.visibility.append((PageHangWatch.secondsSinceStart(), isShown))
+            record.session?.viewIsShown(isShown)
+        }
         session.loadRelay()
         try await settle(until: { record.isReady }, seconds: 240)
         #expect(record.isReady, "the relay says ready")
@@ -66,10 +70,11 @@ struct PageHangSessionTests {
         let session = try await start(page: "<p>page</p><script>var n = 0;</script>", limits: PageHangWatch.Limits(toDraw: 60, beatGap: 3), record: record)
         try await settle(until: { false }, seconds: 12)
         let times = record.beats.map { String(format: "%.2f", $0) }.joined(separator: " ")
-        print("a healthy page: the beats were heard at \(times) (seconds of the watch's clock); told \(record.told) times")
-        #expect(record.told == 0, "told: \(record.told); the beats were heard at \(times)")
+        let shown = record.visibility.map { String(format: "%.2f:%@", $0.at, $0.isShown ? "shown" : "hidden") }.joined(separator: " ")
+        print("a healthy page: the beats were heard at \(times) (seconds of the watch's clock); the window said \(shown); told \(record.told) times")
+        #expect(record.told == 0, "told: \(record.told); the beats were heard at \(times); the window said \(shown)")
         #expect(session.view != nil)
-        session.view?.removeFromSuperview()
+        PageHostWindow.hide(session.view)
         session.end()
     }
 
@@ -79,7 +84,7 @@ struct PageHangSessionTests {
         let session = try await start(page: "<p>page</p>", scripts: false, limits: PageHangWatch.Limits(toDraw: 1, beatGap: 1), record: record)
         try await settle(until: { false }, seconds: 8)
         #expect(record.told == 0, "told: \(record.told)")
-        session.view?.removeFromSuperview()
+        PageHostWindow.hide(session.view)
         session.end()
     }
 
@@ -87,7 +92,7 @@ struct PageHangSessionTests {
     private func endingStopsTheWatch() async throws {
         let record = Record()
         let session = try await start(page: "<script>var started = Date.now(); while (Date.now() - started < 8000) {}</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 2, beatGap: 2), record: record)
-        session.view?.removeFromSuperview()
+        PageHostWindow.hide(session.view)
         session.end()
         try await settle(until: { false }, seconds: 8)
         #expect(record.told == 0, "told: \(record.told)")
@@ -97,6 +102,7 @@ struct PageHangSessionTests {
     /// a gap of three seconds that a busy core can overrun.
     @Test("a hung page is told and let go in order, a healthy page and one without scripts are left alone, and ending a page stops its watch")
     func inOrder() async throws {
+        defer { PageHostWindow.closeAll() }
         try await aHealthyPageIsLeftAlone()
         try await withoutScriptsNoWatch()
         try await hangsAfterDrawn()
