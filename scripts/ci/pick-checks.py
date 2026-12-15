@@ -196,7 +196,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/ci/check-clean-tree.sh',), ('rust', 'web', 'e2e', 'repo'), 'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left'),
     (('scripts/ci/kani-groups.json', 'scripts/ci/kani_groups.py'), ('kani', 'repo'), 'the groups the Kani proofs run in, and the script that reads them'),
     (('scripts/ci/apple_mutants.py', 'scripts/test/test_apple_mutants.py'), ('apple-mutants', 'repo'), 'the script that picks the Swift files the Apple mutants judge, and runs Muter'),
-    (('scripts/ci/page_tests.py', 'scripts/ci/page-test-suites.txt', 'scripts/ci/page-test-suites-ios.txt', 'scripts/test/test_page_tests.py', 'scripts/test/test_apple_page_tests_workflow.py'), ('apple-page-tests', 'repo'),
+    (('scripts/ci/page_tests.py', 'scripts/ci/page_process.py', 'scripts/test/test_page_process.py', 'scripts/ci/page-test-suites.txt', 'scripts/ci/page-test-suites-ios.txt', 'scripts/test/test_page_tests.py', 'scripts/test/test_apple_page_tests_workflow.py'), ('apple-page-tests', 'repo'),
      "the lists of suites the page folder's Mac and simulator runs must see passed, and the script that reads the run for them"),
     (('scripts/ci/e2e-shards.py', 'scripts/test/test_e2e_shards.py'), ('e2e', 'repo'), 'cuts the end-to-end browser tests into the parts of equal time'),
     (('scripts/ci/check-e2e-screenshots.sh', 'scripts/test/test_check_e2e_screenshots.py'), ('e2e', 'repo'), 'a step of the end-to-end runs: the check of the screenshots taken outside the switch'),

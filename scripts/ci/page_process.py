@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Whether the web process of a page that hangs ends when its view is let go (apple-page-tests.yml, agency#4111).
+
+A probe app (apple/AgencyKit/Tests/PageProcess) makes the page's real session with a page that never stops, and says what it does by `MARK` lines. This script runs the probe, finds the page's own web
+process from outside (the one new web content process of the platform that is busy when the page has run for five seconds), and reads it with `kill -0`:
+
+- `keep` is the control: the view is held to the end, and the process must be seen alive at 5 s and at 15 s. A run that finds no such process fails: it would have seen nothing either after a release.
+- `release` ends the page as a screen does when it closes: the process must be alive just before, and gone within two seconds of the release.
+
+    page_process.py <mac|ios> <trials> <probe executable | simulator udid> <relay directory>
+"""
+import os
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+
+BUSY_PERCENT = 30.0
+GONE_WITHIN_SECONDS = 2.0
+POLL_SECONDS = 0.05
+BUNDLE = 'test.pageprobe'
+
+
+@dataclass
+class Trial:
+    mode: str
+    pid: int | None = None
+    alive: dict[str, bool] = field(default_factory=dict)
+    gone_after: float | None = None
+
+
+def candidates(platform: str, listing: str) -> dict[int, float]:
+    """The web content processes of the platform in a `ps -ax -o pid=,%cpu=,command=` listing, with their CPU percent. The iPhone simulator's run from the runtime's own folder."""
+    found: dict[int, float] = {}
+    for line in listing.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) < 3:
+            continue
+        in_simulator = 'simruntime' in parts[2]
+        if platform == 'mac' and 'com.apple.WebKit.WebContent' in parts[2] and not in_simulator:
+            found[int(parts[0])] = float(parts[1])
+        if platform == 'ios' and 'WebContentExtension' in parts[2] and in_simulator:
+            found[int(parts[0])] = float(parts[1])
+    return found
+
+
+def busy_new_pid(before: Iterable[int], now: dict[int, float]) -> int | None:
+    """The one process that was not there before and is busy; none when there is none or more than one, since a pid that is not certain is not read."""
+    known = set(before)
+    busy = [pid for pid, percent in now.items() if pid not in known and percent > BUSY_PERCENT]
+    return busy[0] if len(busy) == 1 else None
+
+
+def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[[], dict[int, float]],
+              is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None]) -> Trial:
+    """Reads the probe's lines as they come; each mark after the first five seconds is a reading of the page's process."""
+    trial = Trial(mode)
+    for line in lines:
+        words = line.split()
+        if len(words) != 2 or words[0] != 'MARK':
+            continue
+        mark = words[1]
+        if mark == 'alive-5s':
+            trial.pid = busy_new_pid(before, find())
+        if trial.pid is not None:
+            trial.alive[mark] = is_alive(trial.pid)
+        if mark == 'released' and trial.pid is not None:
+            trial.gone_after = wait_until_gone(trial.pid, is_alive, clock, sleep)
+    return trial
+
+
+def wait_until_gone(pid: int, is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None]) -> float | None:
+    """Seconds until the process is gone, read every 50 ms, or none when it is still there after the limit."""
+    start = clock()
+    while is_alive(pid):
+        if clock() - start >= GONE_WITHIN_SECONDS:
+            return None
+        sleep(POLL_SECONDS)
+    return clock() - start
+
+
+def problems(trial: Trial) -> list[str]:
+    """What is wrong with a trial, by name; nothing when it holds."""
+    if trial.pid is None:
+        return ['no one busy web process was found at 5 s: the control sees nothing, so the run says nothing']
+    found: list[str] = []
+    if trial.mode == 'keep':
+        found += [f'the view is kept and the process is not alive at {mark}' for mark in ('alive-5s', 'alive-15s') if not trial.alive.get(mark, False)]
+    if trial.mode == 'release':
+        if not trial.alive.get('releasing', False):
+            found.append('the process was not alive just before the release')
+        if trial.gone_after is None:
+            found.append(f'the process is still alive {GONE_WITHIN_SECONDS:g} s after the release')
+    return found
+
+
+def ps_listing() -> str:
+    return subprocess.run(['ps', '-ax', '-o', 'pid=,%cpu=,command='], capture_output=True, text=True, check=True).stdout
+
+
+def process_exists(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def probe_command(platform: str, target: str, mode: str, relay: str) -> list[str]:
+    if platform == 'mac':
+        return [target, mode, relay]
+    return ['xcrun', 'simctl', 'launch', '--console', target, BUNDLE, mode, relay]
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 5 or argv[1] not in ('mac', 'ios') or not argv[2].isdigit() or int(argv[2]) < 1:
+        print(__doc__, file=sys.stderr)
+        return 2
+    platform, trials, target, relay = argv[1], int(argv[2]), argv[3], argv[4]
+    failed = False
+    for number in range(trials):
+        for mode in ('keep', 'release'):
+            before = set(candidates(platform, ps_listing()))
+            probe = subprocess.Popen(probe_command(platform, target, mode, relay), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            assert probe.stdout is not None
+            trial = run_trial(mode, probe.stdout, before, lambda: candidates(platform, ps_listing()), process_exists, time.monotonic, time.sleep)
+            status = probe.wait()
+            found = problems(trial) + ([f'the probe ended with status {status}'] if status else [])
+            readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
+            gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the release'
+            print(f'trial {number} {mode}: pid {trial.pid} {readings} {gone if mode == "release" else ""}'.rstrip(), flush=True)
+            for problem in found:
+                print(f'  FAIL: {problem}', file=sys.stderr)
+            failed = failed or bool(found)
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

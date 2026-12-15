@@ -1,0 +1,183 @@
+"""The reading of the page's web process by the probe's script (scripts/ci/page_process.py, apple-page-tests.yml): which process is the page's, and what a run must show."""
+
+from __future__ import annotations
+
+import importlib.util
+import unittest
+import unittest.mock
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load():
+    spec = importlib.util.spec_from_file_location('page_process', ROOT / 'scripts' / 'ci' / 'page_process.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+CHECK = load()
+
+LISTING = '''  100  0.0 /System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent
+  200 85.5 /System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent
+  300 70.0 /Library/Developer/CoreSimulator/Volumes/iOS_1/iOS 26.3.simruntime/Contents/Resources/RuntimeRoot/System/Library/ExtensionKit/Extensions/WebContentExtension.appex/WebContentExtension
+  400  1.0 /usr/bin/something
+broken line
+'''
+
+
+class Clock:
+    """Time that only moves when the script sleeps."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+def run(mode: str, lines: list[str], alive_until: dict[str, float] | None = None, found: dict[int, float] | None = None, before: set[int] | None = None):
+    """A trial with a process that is alive until the probe's mark named in `alive_until` (and, for the poll, a number of seconds after the release)."""
+    clock = Clock()
+    gone_after_release = (alive_until or {}).get('gone_after', 0.0)
+    state = {'released_at': None}
+
+    def is_alive(pid: int) -> bool:
+        if state['released_at'] is None:
+            return not (alive_until or {}).get('gone_early', False)
+        return clock() - state['released_at'] < gone_after_release
+
+    def tell(lines_):
+        for line in lines_:
+            if line == 'MARK released':
+                state['released_at'] = clock()
+            yield line
+
+    return CHECK.run_trial(mode, tell(lines), before if before is not None else {1}, lambda: found if found is not None else {200: 85.0}, is_alive, clock, clock.sleep)
+
+
+KEEP = ['MARK loaded', 'MARK alive-5s', 'MARK alive-15s']
+RELEASE = ['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released', 'MARK after-6s']
+
+
+class Candidates(unittest.TestCase):
+    def test_a_mac_takes_the_mac_web_content_processes_and_not_the_simulators(self):
+        self.assertEqual(CHECK.candidates('mac', LISTING), {100: 0.0, 200: 85.5})
+
+    def test_the_simulator_takes_the_runtimes_own_web_content_process(self):
+        self.assertEqual(CHECK.candidates('ios', LISTING), {300: 70.0})
+
+    def test_a_listing_without_one_has_none(self):
+        self.assertEqual(CHECK.candidates('mac', '  1 0.0 /usr/bin/x\n'), {})
+
+
+class BusyNewPid(unittest.TestCase):
+    def test_the_one_new_busy_process_is_the_pages(self):
+        self.assertEqual(CHECK.busy_new_pid({100}, {100: 90.0, 200: 85.0, 201: 0.5}), 200)
+
+    def test_a_process_that_was_there_before_is_not_the_pages(self):
+        self.assertIsNone(CHECK.busy_new_pid({200}, {200: 85.0}))
+
+    def test_a_new_process_that_is_not_busy_is_not_the_pages(self):
+        self.assertIsNone(CHECK.busy_new_pid(set(), {200: CHECK.BUSY_PERCENT}))
+        self.assertEqual(CHECK.busy_new_pid(set(), {200: CHECK.BUSY_PERCENT + 0.1}), 200)
+
+    def test_two_busy_new_processes_are_not_read(self):
+        self.assertIsNone(CHECK.busy_new_pid(set(), {200: 85.0, 201: 60.0}))
+
+    def test_none_at_all(self):
+        self.assertIsNone(CHECK.busy_new_pid(set(), {}))
+
+
+class WaitUntilGone(unittest.TestCase):
+    def test_a_process_that_goes_after_a_while_is_timed(self):
+        clock = Clock()
+        seconds = CHECK.wait_until_gone(5, lambda pid: clock() < 0.5, clock, clock.sleep)
+        self.assertIsNotNone(seconds)
+        self.assertAlmostEqual(seconds, 0.5, delta=CHECK.POLL_SECONDS)
+
+    def test_a_process_that_is_gone_at_once_takes_no_time(self):
+        clock = Clock()
+        self.assertEqual(CHECK.wait_until_gone(5, lambda pid: False, clock, clock.sleep), 0.0)
+
+    def test_a_process_that_stays_is_none_after_the_limit(self):
+        clock = Clock()
+        self.assertIsNone(CHECK.wait_until_gone(5, lambda pid: True, clock, clock.sleep))
+        self.assertGreaterEqual(clock(), CHECK.GONE_WITHIN_SECONDS)
+        self.assertLess(clock(), CHECK.GONE_WITHIN_SECONDS + 2 * CHECK.POLL_SECONDS)
+
+
+class TheControl(unittest.TestCase):
+    def test_a_held_view_with_a_live_process_holds(self):
+        trial = run('keep', KEEP)
+        self.assertEqual(trial.pid, 200)
+        self.assertEqual(CHECK.problems(trial), [])
+
+    def test_a_run_that_finds_no_process_fails_and_does_not_pass(self):
+        trial = run('keep', KEEP, found={})
+        self.assertIsNone(trial.pid)
+        self.assertEqual(len(CHECK.problems(trial)), 1)
+        self.assertIn('no one busy web process', CHECK.problems(trial)[0])
+
+    def test_a_process_that_is_gone_while_the_view_is_held_fails(self):
+        trial = run('keep', KEEP, alive_until={'gone_early': True})
+        self.assertEqual([name for name in ('alive-5s', 'alive-15s') if not trial.alive[name]], ['alive-5s', 'alive-15s'])
+        self.assertEqual(len(CHECK.problems(trial)), 2)
+
+    def test_a_process_seen_at_5_s_and_not_at_15_s_names_15_s(self):
+        trial = CHECK.Trial('keep', 200, {'alive-5s': True, 'alive-15s': False})
+        self.assertEqual(CHECK.problems(trial), ['the view is kept and the process is not alive at alive-15s'])
+
+
+class TheRelease(unittest.TestCase):
+    def test_a_process_gone_at_once_after_the_release_holds(self):
+        trial = run('release', RELEASE)
+        self.assertEqual(trial.gone_after, 0.0)
+        self.assertEqual(CHECK.problems(trial), [])
+
+    def test_a_process_gone_after_one_second_holds(self):
+        trial = run('release', RELEASE, alive_until={'gone_after': 1.0})
+        self.assertIsNotNone(trial.gone_after)
+        self.assertEqual(CHECK.problems(trial), [])
+
+    def test_a_process_that_outlives_two_seconds_fails(self):
+        trial = run('release', RELEASE, alive_until={'gone_after': 5.0})
+        self.assertIsNone(trial.gone_after)
+        self.assertEqual(len(CHECK.problems(trial)), 1)
+        self.assertIn('still alive', CHECK.problems(trial)[0])
+
+    def test_no_process_found_fails_a_release_too(self):
+        self.assertEqual(len(CHECK.problems(run('release', RELEASE, found={}))), 1)
+
+    def test_a_process_not_alive_just_before_the_release_fails_it(self):
+        trial = CHECK.Trial('release', 200, {'alive-5s': True, 'releasing': False}, 0.0)
+        self.assertEqual(CHECK.problems(trial), ['the process was not alive just before the release'])
+
+    def test_lines_that_are_not_marks_are_ignored(self):
+        trial = run('release', ['2026-12-15 log line', 'MARK', 'MARK a b', *RELEASE])
+        self.assertEqual(trial.pid, 200)
+        self.assertEqual(sorted(trial.alive), ['after-6s', 'alive-5s', 'released', 'releasing'])
+
+    def test_a_probe_that_fails_before_five_seconds_leaves_no_pid(self):
+        trial = run('release', ['FAIL the relay did not say ready'])
+        self.assertIsNone(trial.pid)
+        self.assertEqual(len(CHECK.problems(trial)), 1)
+
+
+class Usage(unittest.TestCase):
+    def test_wrong_arguments_are_refused(self):
+        for argv in (['x'], ['x', 'mac', '1', 'a'], ['x', 'tv', '1', 'a', 'b'], ['x', 'mac', '0', 'a', 'b'], ['x', 'mac', 'many', 'a', 'b']):
+            with self.subTest(argv=argv), unittest.mock.patch('sys.stderr'):
+                self.assertEqual(CHECK.main(argv), 2)
+
+    def test_the_probe_is_asked_with_its_mode_and_the_relay_directory(self):
+        self.assertEqual(CHECK.probe_command('mac', '/p/pageprobe', 'keep', '/r'), ['/p/pageprobe', 'keep', '/r'])
+        self.assertEqual(CHECK.probe_command('ios', 'UDID', 'release', '/r'), ['xcrun', 'simctl', 'launch', '--console', 'UDID', CHECK.BUNDLE, 'release', '/r'])
+
+
+if __name__ == '__main__':
+    unittest.main()

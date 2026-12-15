@@ -1,0 +1,86 @@
+import Foundation
+import WebKit
+
+/// What the process probe does in either host (agency#4111): makes the page's real session, gives it a page that hangs, and says by `MARK` lines on standard output what it has done, so that a script on the host
+/// can watch the page's own web process from outside. `keep` holds the view to the end, as the control that the script can see the process while the view lives; `release` ends the page the way a screen does
+/// when it closes, and the script then reads whether the process is gone. The probe reads nothing of the process: it can not tell itself whether it ended.
+enum PageProbeCore {
+    private static let hangingPage = "<script>setTimeout(function(){ for (;;) {} }, 300);</script><p>page</p>"
+
+    private final class Words: @unchecked Sendable {
+        private let lock = NSLock()
+        private var heard: [String] = []
+
+        func add(_ word: String) { lock.withLock { heard.append(word) } }
+        func has(_ word: String) -> Bool { lock.withLock { heard.contains(word) } }
+    }
+
+    private static func mark(_ text: String) {
+        print("MARK", text)
+        fflush(stdout)
+    }
+
+    private static func fail(_ reason: String) -> Never {
+        print("FAIL", reason)
+        fflush(stdout)
+        exit(1)
+    }
+
+    /// The relay's two files, read from the web client's directory the page relay lives in.
+    private static func relayFiles(in directory: String) -> PageRelayFiles? {
+        let names = ["/frame/page.html": "page.html", "/frame/page.js": "page.js"]
+        var contents: [String: Data] = [:]
+        for (path, name) in names {
+            guard let data = FileManager.default.contents(atPath: directory + "/" + name) else { return nil }
+            contents[path] = data
+        }
+        return PageRelayFiles(contents: contents)
+    }
+
+    @MainActor
+    static func run(arguments: [String], place: @MainActor (WKWebView) -> Void) async {
+        guard arguments.count >= 3, ["keep", "release"].contains(arguments[1]) else { fail("usage: probe <keep|release> <relay directory>") }
+        let keeps = arguments[1] == "keep"
+        guard let files = relayFiles(in: arguments[2]) else { fail("the relay's files are not in \(arguments[2])") }
+        guard let hole = await PageProxyHole.open() else { fail("the proxy hole did not open") }
+        let words = Words()
+        guard let session = PageSession(rules: await PageRuleStore.list(), files: files, proxy: hole, onWord: { words.add($0.rawValue) }) else { fail("no session") }
+        guard show(session, in: place) else { fail("the session has no view") }
+        session.loadRelay()
+        for _ in 0..<1200 where !words.has("agency-page-ready") { try? await Task.sleep(for: .milliseconds(100)) }
+        guard words.has("agency-page-ready") else { fail("the relay did not say ready") }
+        session.deliver(html: hangingPage, fallback: "fallback", scripts: true)
+        mark("loaded")
+        await schedule(keeps: keeps, session: session)
+        _ = hole
+        exit(0)
+    }
+
+    /// Gives the host the view and keeps no reference to it here: the view is held by the host's window and the session only, so that the release is the one that lets the process go.
+    @MainActor
+    private static func show(_ session: PageSession, in place: @MainActor (WKWebView) -> Void) -> Bool {
+        guard let view = session.view else { return false }
+        place(view)
+        return true
+    }
+
+    @MainActor
+    private static func schedule(keeps: Bool, session: PageSession) async {
+        try? await Task.sleep(for: .seconds(5))
+        mark("alive-5s")
+        if keeps {
+            try? await Task.sleep(for: .seconds(10))
+            mark("alive-15s")
+            try? await Task.sleep(for: .seconds(2))
+            return
+        }
+        try? await Task.sleep(for: .seconds(5))
+        mark("releasing")
+        try? await Task.sleep(for: .seconds(1))
+        session.view?.removeFromSuperview()
+        session.end()
+        mark("released")
+        try? await Task.sleep(for: .seconds(6))
+        mark("after-6s")
+    }
+}
