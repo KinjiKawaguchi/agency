@@ -55,6 +55,8 @@ struct PageSessionGuardTests {
         ("PageSession.swift", "        view?.removeFromSuperview()\n        end()\n        onHang()", "a hung page is let go in order: out of its window, ended, and then the host is told"),
         ("PageHangWatch.swift", "loop = Task { [weak self] in", "the watch's loop holds the watch weakly, so a session that is gone is not kept by it"),
         ("PageHangWatch.swift", "guard moment - hiddenSince > limits.hidden else { return false }", "a hidden page is judged by how long it stays hidden and not by its beats, which are held back"),
+        ("PageHangWatch.swift", "case .drawn(let lastSign): phase = .drawn(lastSign: lastSign + hiddenFor)", "the time a page was hidden is taken out of what it has been given, so short shown spans add up"),
+        ("PageHangWatch.swift", "case .waitingForDrawn(let since): phase = .waitingForDrawn(since: since + hiddenFor)", "the time to draw counts the shown time only"),
         ("PageSession.swift", "if isShown { hooks.watch?.resume() } else { hooks.watch?.pause() }", "the screen tells the session when the view is hidden or shown"),
         ("PageHangWatch.swift", "if self.hasTold() { return }", "the loop ends when it has told"),
         ("PageSession.swift", "proxy?.apply(to: store)", "the page's store has the proxy"),

@@ -6,7 +6,7 @@ import WebKit
 
 /// The watch for a page that hangs (agency#4111): its two limits, from a clock the test moves; and the session's order of letting a hung page go, with a page that really hangs.
 @MainActor
-@Suite("A page that hangs is told by the absence of the relay's signs, and let go in the order that frees its process")
+@Suite("A page that hangs is told by the absence of the relay's signs, and let go in the order that lets the system end its web process")
 struct PageHangWatchTests {
     /// A clock that moves only when the test says so, and a wait that returns only then.
     @MainActor
@@ -98,7 +98,7 @@ struct PageHangWatchTests {
         #expect(told == 1, "beats before drawn did not stand for it: \(told)")
     }
 
-    @Test("a watch that is paused tells nothing while the view is hidden, and gives the page its whole limit again when it is shown")
+    @Test("a watch that is paused tells nothing while the view is hidden, and takes the hidden time out of what the page has been given when it is shown")
     func paused() async {
         let clock = ManualClock()
         var told = 0
@@ -114,6 +114,77 @@ struct PageHangWatchTests {
         #expect(told == 0, "two seconds after it is shown again are inside the gap")
         for _ in 0..<8 { await clock.advance(by: 0.25) }
         #expect(told == 1, "and after the gap, told: \(told)")
+    }
+
+    @Test("a hung page that is shown a little and hidden again and again is told once its shown time adds up to the gap, however short each span of it is")
+    func shownInShortSpans() async {
+        let clock = ManualClock()
+        var told = 0
+        let watch = watch(clock, limits: PageHangWatch.Limits(toDraw: 100, beatGap: 5, hidden: 60)) { told += 1 }
+        watch.delivered()
+        watch.heard(.drawn)
+        for _ in 0..<16 { await clock.advance(by: 0.25) }
+        #expect(told == 0, "four seconds shown are inside the gap")
+        watch.pause()
+        for _ in 0..<30 { await clock.advance(by: 1) }
+        #expect(told == 0, "thirty seconds hidden are inside the hidden limit")
+        watch.resume()
+        for _ in 0..<3 { await clock.advance(by: 0.25) }
+        #expect(told == 0, "four and three quarters of shown time are inside the gap")
+        for _ in 0..<3 { await clock.advance(by: 0.25) }
+        #expect(told == 1, "five and a half seconds of shown time in two spans: told \(told)")
+    }
+
+    @Test("a page that is not yet drawn is given the time to draw by the time it is shown, and not by the time it is hidden")
+    func notDrawnAcrossHiding() async {
+        let clock = ManualClock()
+        var told = 0
+        let watch = watch(clock, limits: PageHangWatch.Limits(toDraw: 10, beatGap: 5, hidden: 60)) { told += 1 }
+        watch.delivered()
+        for _ in 0..<32 { await clock.advance(by: 0.25) }
+        #expect(told == 0, "eight seconds shown of ten")
+        watch.pause()
+        for _ in 0..<30 { await clock.advance(by: 1) }
+        watch.resume()
+        for _ in 0..<7 { await clock.advance(by: 0.25) }
+        #expect(told == 0, "nine and three quarters of shown time are inside the limit")
+        for _ in 0..<2 { await clock.advance(by: 0.25) }
+        #expect(told == 1, "ten and a quarter seconds of shown time: told \(told)")
+    }
+
+    @Test("a hung page shown in many short spans between long hidden ones is told once the shown time adds up")
+    func manyShortSpans() async {
+        let clock = ManualClock()
+        var told = 0
+        let watch = watch(clock, limits: PageHangWatch.Limits(toDraw: 100, beatGap: 5, hidden: 60)) { told += 1 }
+        watch.delivered()
+        watch.heard(.drawn)
+        for _ in 0..<12 {
+            watch.pause()
+            for _ in 0..<20 { await clock.advance(by: 1) }
+            watch.resume()
+            for _ in 0..<2 { await clock.advance(by: 0.25) }
+        }
+        #expect(told == 1, "twelve spans of half a second shown, with twenty seconds hidden between: told \(told)")
+    }
+
+    @Test("a healthy page that beats while it is shown is never told, however often it is hidden")
+    func healthyAcrossHiding() async {
+        let clock = ManualClock()
+        var told = 0
+        let watch = watch(clock, limits: PageHangWatch.Limits(toDraw: 100, beatGap: 5, hidden: 60)) { told += 1 }
+        watch.delivered()
+        watch.heard(.drawn)
+        for _ in 0..<6 {
+            for _ in 0..<4 {
+                await clock.advance(by: 1)
+                watch.heard(.beat)
+            }
+            watch.pause()
+            for _ in 0..<45 { await clock.advance(by: 1) }
+            watch.resume()
+        }
+        #expect(told == 0, "told: \(told)")
     }
 
     @Test("a page that stays hidden past the hidden limit is told, hung or not, and one shown before it is not")

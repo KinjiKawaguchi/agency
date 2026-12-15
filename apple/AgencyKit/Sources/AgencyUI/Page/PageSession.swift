@@ -51,7 +51,8 @@ final class PageSession {
         if isShown { hooks.watch?.resume() } else { hooks.watch?.pause() }
     }
 
-    /// A page that hung is let go in the order that lets its process go: the view leaves its window, the session ends and drops the view, and only then the host is told.
+    /// A page that hung is let go in the order that lets the system end its web process: the view leaves its window, the session ends and holds no reference to the view, and only then the host is told. The
+    /// view object is freed a moment later, when WebKit lets go of it; on some systems the process then ends at once, and on others it keeps running (agency#4565).
     private func hung(then onHang: () -> Void) {
         view?.removeFromSuperview()
         end()

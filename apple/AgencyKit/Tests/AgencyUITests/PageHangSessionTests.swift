@@ -4,7 +4,9 @@ import Testing
 import WebKit
 @testable import AgencyUI
 
-/// A page that really hangs, in a real session (agency#4111): the watch tells, and the page is let go in the order that frees its process.
+/// A page that really hangs, in a real session (agency#4111): the watch tells, and the page is let go in the order that lets the system end its web process: the view out of its window, the session
+/// ending and holding no reference to the view, and then the host told. Whether the system does end the process depends on its version (scripts/ci/page_process.py reads it); the view object itself is
+/// freed a moment after the host is told, when WebKit lets go of it.
 @MainActor
 @Suite("A hung page's session lets its view go before it says so, and a page that does not hang is left alone")
 struct PageHangSessionTests {
@@ -34,16 +36,16 @@ struct PageHangSessionTests {
         for _ in 0..<(seconds * 10) where !isDone() { try await Task.sleep(for: .milliseconds(100)) }
     }
 
-    @Test("a page that hangs after it is drawn is told, with the view already gone, once")
+    @Test("a page that hangs after it is drawn is told once, with the session holding no reference to its view, and the view object is freed after")
     func hangsAfterDrawn() async throws {
         let record = Record()
         let session = try await start(page: "<script>setTimeout(function(){ for (;;) {} }, 300);</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 60, beatGap: 2), record: record)
         weak var view = session.view
         try await settle(until: { record.told > 0 }, seconds: 150)
         #expect(record.told == 1, "told once: \(record.told)")
-        #expect(record.viewWasGoneWhenTold, "the session had let go of its view when the host was told")
-        try await settle(until: { view == nil }, seconds: 30)
-        #expect(view == nil, "and nothing else holds the view")
+        #expect(record.viewWasGoneWhenTold, "the session held no reference to its view when the host was told")
+        try await settle(until: { view == nil }, seconds: 10)
+        #expect(view == nil, "the view object is freed within ten seconds of the tell: nothing else holds it")
     }
 
     @Test("a page that hangs while it loads, and is never drawn, is told after the limit to draw")
@@ -52,7 +54,7 @@ struct PageHangSessionTests {
         let session = try await start(page: "<script>for (;;) {}</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 3, beatGap: 60), record: record)
         try await settle(until: { record.told > 0 }, seconds: 150)
         #expect(record.told == 1, "told once: \(record.told)")
-        #expect(record.viewWasGoneWhenTold)
+        #expect(record.viewWasGoneWhenTold, "the session held no reference to its view when the host was told")
         #expect(session.view == nil)
     }
 
