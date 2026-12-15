@@ -31,6 +31,8 @@ struct ShownLabelsGuardTests {
             "what a held change names: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/TeamSnapshot.swift:TeamSnapshot.public let name: String":
             "a participant's name in the team's runtime (`TeamSnapshot.Party.name`): it is only matched with `PersonStatus.id` to find which participant is an org agent or person, and never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/ExplanationPage.swift:.public let html: String":
+            "a request's page as the author wrote it: held only when the node would take it (a hidden character other than a newline, a tab and a carriage return refuses it), never drawn as text, and drawn only in the frame of its own",
         "AgencyKit/Sources/AgencyAPI/Wire/Instant.swift:Instant.public let text: String":
             "a time as the node wrote it: it is read as a time, and an answer with one that cannot be read is refused",
         "AgencyKit/Sources/AgencyAPI/Wire/Metrics.swift:LatencySeries.public let status: String":
