@@ -27,7 +27,11 @@ jobs:
       - name: Run the tests of the page folder
         shell: bash
         working-directory: apple/AgencyKit
-        run: swift test --filter '[./]Page[A-Z]' --skip '[./]PageSpike' 2>&1 | tee "$RUNNER_TEMP/page-tests.log"
+        # The suite that makes pages hang runs in a process of its own, after the others: on a system that does not end a hung page's web process (agency#4565) the process lives until the test run ends, and
+        # it would be counted by the test that reads the machine's web processes and compete with the other suites for the cores.
+        run: |
+          swift test --filter '[./]Page[A-Z]' --skip '[./]PageSpike' --skip '[./]PageHangSessionTests' 2>&1 | tee "$RUNNER_TEMP/page-tests.log"
+          swift test --filter '[./]PageHangSessionTests' 2>&1 | tee -a "$RUNNER_TEMP/page-tests.log"
       - name: Every suite of the list passed
         run: python3 scripts/ci/page_tests.py "$RUNNER_TEMP/page-tests.log" scripts/ci/page-test-suites.txt
 

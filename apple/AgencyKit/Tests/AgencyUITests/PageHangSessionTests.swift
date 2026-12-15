@@ -8,7 +8,7 @@ import WebKit
 /// ending and holding no reference to the view, and then the host told. Whether the system does end the process depends on its version (scripts/ci/page_process.py reads it); the view object itself is
 /// freed a moment after the host is told, when WebKit lets go of it.
 @MainActor
-@Suite("A hung page's session lets its view go before it says so, and a page that does not hang is left alone")
+@Suite("A hung page's session lets its view go before it says so, and a page that does not hang is left alone", .serialized)
 struct PageHangSessionTests {
     private final class Record {
         var told = 0
@@ -39,7 +39,7 @@ struct PageHangSessionTests {
     @Test("a page that hangs after it is drawn is told once, with the session holding no reference to its view, and the view object is freed after")
     func hangsAfterDrawn() async throws {
         let record = Record()
-        let session = try await start(page: "<script>setTimeout(function(){ for (;;) {} }, 300);</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 60, beatGap: 2), record: record)
+        let session = try await start(page: "<script>setTimeout(function(){ var started = Date.now(); while (Date.now() - started < 8000) {} }, 300);</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 60, beatGap: 2), record: record)
         weak var view = session.view
         try await settle(until: { record.told > 0 }, seconds: 150)
         #expect(record.told == 1, "told once: \(record.told)")
@@ -51,7 +51,7 @@ struct PageHangSessionTests {
     @Test("a page that hangs while it loads, and is never drawn, is told after the limit to draw")
     func hangsWhileLoading() async throws {
         let record = Record()
-        let session = try await start(page: "<script>for (;;) {}</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 3, beatGap: 60), record: record)
+        let session = try await start(page: "<script>var started = Date.now(); while (Date.now() - started < 8000) {}</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 3, beatGap: 60), record: record)
         try await settle(until: { record.told > 0 }, seconds: 150)
         #expect(record.told == 1, "told once: \(record.told)")
         #expect(record.viewWasGoneWhenTold, "the session held no reference to its view when the host was told")
@@ -82,7 +82,7 @@ struct PageHangSessionTests {
     @Test("ending the page stops the watch: a page that would have hung is not told after it")
     func endingStopsTheWatch() async throws {
         let record = Record()
-        let session = try await start(page: "<script>for (;;) {}</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 2, beatGap: 2), record: record)
+        let session = try await start(page: "<script>var started = Date.now(); while (Date.now() - started < 8000) {}</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 2, beatGap: 2), record: record)
         session.view?.removeFromSuperview()
         session.end()
         try await settle(until: { false }, seconds: 8)
