@@ -170,6 +170,12 @@ def problems(trial: Trial) -> list[str]:
     return found
 
 
+def say(text: str) -> None:
+    """A line of the log, shown at once."""
+    # mutants: skip next line: flushing only decides when a line of the log shows
+    print(text, flush=True)
+
+
 def ps_listing(column: str = '%cpu') -> str:
     return subprocess.run(['ps', '-ax', '-o', f'pid=,{column}=,command='], capture_output=True, text=True, check=True).stdout
 
@@ -181,7 +187,7 @@ def busy_now(platform: str, sleep: Callable[[float], None] = time.sleep, seconds
     listing = ps_listing('time')
     busy = busy_between(first, candidates(platform, listing), seconds)
     if not busy:
-        print(f'  no web process of the platform was listed; the processes with WebContent in their command: {web_commands(listing)}', flush=True)
+        say(f'  no web process of the platform was listed; the processes with WebContent in their command: {web_commands(listing)}')
     return busy
 
 
@@ -227,17 +233,17 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
     before = set(candidates(platform, ps_listing('time')))
     probe = subprocess.Popen(probe_command(platform, target, mode, relay, placement), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     assert probe.stdout is not None
-    trial = run_trial(mode, probe.stdout, before, lambda: busy_now(platform), process_exists, time.monotonic, time.sleep, process_state, lambda text: print(text, flush=True),
+    trial = run_trial(mode, probe.stdout, before, lambda: busy_now(platform), process_exists, time.monotonic, time.sleep, process_state, say,
                       lambda: probe.poll() is None)
     status = probe.wait()
     readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
     gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the release'
-    print(f'{label} {mode}: pid {trial.pid} {readings} {gone if mode != "keep" else ""}'.rstrip(), flush=True)
+    say(f'{label} {mode}: pid {trial.pid} {readings} {gone if mode != "keep" else ""}'.rstrip())
     for note in trial.notes:
-        print(f'  {note}', flush=True)
+        say(f'  {note}')
     if mode != 'keep' and trial.pid is not None and trial.gone_after is None:
-        after = linger(trial.pid, 60.0, lambda seconds, state: print(f'  {seconds:4.1f} s after the probe ended: {state}', flush=True))
-        print(f'  the process ({trial.state}) {"is there 60 s after the probe ended" if after is None else f"was gone {after:.1f} s after the probe ended"}', flush=True)
+        after = linger(trial.pid, 60.0, lambda seconds, state: say(f'  {seconds:4.1f} s after the probe ended: {state}'))
+        say(f'  the process ({trial.state}) {"is there 60 s after the probe ended" if after is None else f"was gone {after:.1f} s after the probe ended"}')
     return problems(trial) + ([f'the probe ended with status {status}'] if status else [])
 
 

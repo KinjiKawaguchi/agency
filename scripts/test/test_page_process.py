@@ -31,7 +31,7 @@ class Clock:
     """Time that only moves when the script sleeps."""
 
     def __init__(self) -> None:
-        self.now = 0.0
+        self.now = 1000.0
 
     def __call__(self) -> float:
         return self.now
@@ -96,7 +96,7 @@ class BusyNewPid(unittest.TestCase):
 class WaitUntilGone(unittest.TestCase):
     def test_a_process_that_goes_after_a_while_is_timed(self):
         clock = Clock()
-        seconds = CHECK.wait_until_gone(5, lambda pid: clock() < 0.5, clock, clock.sleep)
+        seconds = CHECK.wait_until_gone(5, lambda pid: clock() < 1000.5, clock, clock.sleep)
         self.assertIsNotNone(seconds)
         self.assertAlmostEqual(seconds, 0.5, delta=CHECK.POLL_SECONDS)
 
@@ -107,8 +107,13 @@ class WaitUntilGone(unittest.TestCase):
     def test_a_process_that_stays_is_none_after_the_limit(self):
         clock = Clock()
         self.assertIsNone(CHECK.wait_until_gone(5, lambda pid: True, clock, clock.sleep))
-        self.assertGreaterEqual(clock(), CHECK.GONE_WITHIN_SECONDS)
-        self.assertLess(clock(), CHECK.GONE_WITHIN_SECONDS + 2 * CHECK.POLL_SECONDS)
+        self.assertAlmostEqual(clock(), 1000.0 + CHECK.GONE_WITHIN_SECONDS, delta=CHECK.POLL_SECONDS)
+
+    def test_the_limit_is_reached_and_not_passed_by_one_more_poll(self):
+        clock = Clock()
+        with unittest.mock.patch.object(CHECK, 'POLL_SECONDS', 0.25):
+            self.assertIsNone(CHECK.wait_until_gone(5, lambda pid: True, clock, clock.sleep))
+        self.assertEqual(clock(), 1000.0 + CHECK.GONE_WITHIN_SECONDS)
 
 
 class TheControl(unittest.TestCase):
@@ -189,7 +194,7 @@ class FindingTheProcess(unittest.TestCase):
         clock = Clock()
         readings = iter([{}, {}, {200: 85.0}])
         self.assertEqual(CHECK.find_busy_pid({1}, lambda: next(readings), clock.sleep), 200)
-        self.assertEqual(clock.now, 2.0)
+        self.assertEqual(clock.now, 1002.0)
 
     def test_a_process_that_never_shows_up_is_not_found_after_the_tries(self):
         clock = Clock()
@@ -327,7 +332,7 @@ class WhatEachMarkSays(unittest.TestCase):
     def test_the_search_for_the_process_sleeps_between_tries_and_not_after_the_last(self):
         clock = Clock()
         self.assertIsNone(CHECK.find_busy_pid(set(), lambda: {}, clock.sleep))
-        self.assertEqual(clock(), CHECK.FINDING_TRIES - 1)
+        self.assertEqual(clock(), 1000.0 + CHECK.FINDING_TRIES - 1)
 
     def test_a_process_found_at_the_last_try_is_found(self):
         clock = Clock()
@@ -337,7 +342,10 @@ class WhatEachMarkSays(unittest.TestCase):
     def test_a_process_found_at_the_first_try_costs_no_sleep(self):
         clock = Clock()
         self.assertEqual(CHECK.find_busy_pid(set(), lambda: {200: 90.0}, clock.sleep), 200)
-        self.assertEqual(clock(), 0.0)
+        self.assertEqual(clock(), 1000.0)
+
+    def test_the_search_is_six_tries_which_with_the_second_each_reading_takes_spans_the_time_between_the_marks(self):
+        self.assertEqual(CHECK.FINDING_TRIES, 6)
 
     def test_a_process_that_was_there_before_is_not_found_at_any_try(self):
         clock = Clock()

@@ -25,7 +25,7 @@ CHECK = load()
 
 class Clock:
     def __init__(self) -> None:
-        self.now = 0.0
+        self.now = 1000.0
 
     def __call__(self) -> float:
         return self.now
@@ -69,12 +69,13 @@ class TheMachine(unittest.TestCase):
             self.assertEqual(CHECK.ps_listing('time'), 'listing')
         self.assertEqual(run.call_args_list[0].args[0], ['ps', '-ax', '-o', 'pid=,%cpu=,command='])
         self.assertEqual(run.call_args_list[1].args[0], ['ps', '-ax', '-o', 'pid=,time=,command='])
-        self.assertTrue(run.call_args.kwargs['check'])
+        self.assertEqual(run.call_args.kwargs, {'capture_output': True, 'text': True, 'check': True})
 
     def test_the_state_of_a_process_is_what_ps_says_and_not_listed_when_it_says_nothing(self):
         with unittest.mock.patch.object(CHECK.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout='  Rs 1 00:15 21.4\n')) as run:
             self.assertEqual(CHECK.process_state(42), 'Rs 1 00:15 21.4')
         self.assertEqual(run.call_args.args[0], ['ps', '-o', 'stat=,ppid=,etime=,%cpu=', '-p', '42'])
+        self.assertEqual(run.call_args.kwargs, {'capture_output': True, 'text': True})
         with unittest.mock.patch.object(CHECK.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1, stdout='')):
             self.assertEqual(CHECK.process_state(42), 'not listed')
 
@@ -83,7 +84,7 @@ class TheMachine(unittest.TestCase):
         clock = Clock()
         with unittest.mock.patch.object(CHECK, 'ps_listing', side_effect=lambda column='%cpu': next(listings)) as listing:
             found = CHECK.busy_now('mac', clock.sleep, 2.0)
-        self.assertEqual(clock(), 2.0)
+        self.assertEqual(clock(), 1002.0)
         self.assertEqual(found, {7: 25.0, 8: 0.0})
         self.assertEqual([call.args for call in listing.call_args_list], [('time',), ('time',)])
 
@@ -116,7 +117,7 @@ class TheMachine(unittest.TestCase):
         with unittest.mock.patch.object(CHECK, 'process_exists', return_value=True), unittest.mock.patch.object(CHECK, 'process_state', return_value='Rs'), \
                 unittest.mock.patch.object(CHECK.time, 'monotonic', clock), unittest.mock.patch.object(CHECK.time, 'sleep', clock.sleep):
             self.assertIsNone(CHECK.linger(9, 3.0))
-        self.assertEqual(clock(), 3.0)
+        self.assertEqual(clock(), 1003.0)
 
     def test_a_probe_on_the_mac_is_its_executable_and_on_the_simulator_a_launch_with_the_console(self):
         self.assertEqual(CHECK.probe_command('mac', '/p', 'keep', '/r', 'none'), ['/p', 'keep', '/r', 'none'])
@@ -150,6 +151,7 @@ class OneRun(unittest.TestCase):
 
         def popen(command, **kwargs):
             table['started'] = True
+            table['popen'] = (command, kwargs)
             return probe
 
         def busy_now(platform_, *args):
@@ -165,6 +167,7 @@ class OneRun(unittest.TestCase):
                 unittest.mock.patch.object(CHECK, 'linger', return_value=web.get('linger')), \
                 unittest.mock.patch.object(CHECK.time, 'monotonic', clock), unittest.mock.patch.object(CHECK.time, 'sleep', clock.sleep), unittest.mock.patch.object(sys, 'stdout', out):
             found = CHECK.run_one(platform, '/p', mode, '/r', 'shown', 'trial 0')
+        self.popen = table.get('popen')
         return found, out.getvalue()
 
     def test_a_busy_process_that_was_there_before_the_probe_is_not_the_pages(self):
@@ -177,6 +180,12 @@ class OneRun(unittest.TestCase):
         found, out = self.run_one('keep', ['MARK loaded', 'MARK alive-5s', 'MARK alive-15s'], {'before': {200: 0.0}, 'now': {200: 90.0, 300: 80.0}, 'exists': lambda pid: True})
         self.assertEqual(found, [])
         self.assertIn('pid 300', out)
+
+    def test_the_probe_is_started_with_its_lines_read_through_a_pipe_and_its_errors_in_them(self):
+        self.run_one('keep', ['MARK loaded', 'MARK alive-5s', 'MARK alive-15s'], {'now': {300: 80.0}, 'exists': lambda pid: True})
+        command, kwargs = self.popen
+        self.assertEqual(command, ['/p', 'keep', '/r', 'shown'])
+        self.assertEqual(kwargs, {'stdout': subprocess.PIPE, 'stderr': subprocess.STDOUT, 'text': True})
 
     def test_a_probe_that_ends_with_a_status_is_named(self):
         found, _ = self.run_one('keep', ['MARK loaded', 'MARK alive-5s', 'MARK alive-15s'], {'now': {300: 80.0}, 'exists': lambda pid: True}, status=3)
@@ -219,6 +228,71 @@ class OneRun(unittest.TestCase):
     def test_the_notes_of_the_probe_are_printed(self):
         _, out = self.run_one('keep', ['MARK loaded', 'NOTE the view is freed 1 s after the release', 'MARK alive-5s', 'MARK alive-15s'], {'now': {300: 80.0}, 'exists': lambda pid: True})
         self.assertIn('  NOTE the view is freed 1 s after the release', out)
+
+
+class TheCommandLine(unittest.TestCase):
+    def main(self, argv: list[str], failing: list[str] | None = None):
+        calls = []
+
+        def run_one(platform, target, mode, relay, placement, label):
+            calls.append((platform, target, mode, relay, placement, label))
+            return list(failing or [])
+
+        err = io.StringIO()
+        with unittest.mock.patch.object(CHECK, 'run_one', run_one), unittest.mock.patch.object(sys, 'stderr', err):
+            status = CHECK.main(argv)
+        return status, calls, err.getvalue()
+
+    def test_the_mac_runs_each_trial_as_the_control_and_the_release_and_then_reads_five_more(self):
+        status, calls, _ = self.main(['p', 'mac', '2', '/probe', '/relay'])
+        self.assertEqual(status, 0)
+        self.assertEqual(calls[:4], [('mac', '/probe', 'keep', '/relay', 'shown', 'trial 0'), ('mac', '/probe', 'release', '/relay', 'shown', 'trial 0'),
+                                     ('mac', '/probe', 'keep', '/relay', 'shown', 'trial 1'), ('mac', '/probe', 'release', '/relay', 'shown', 'trial 1')])
+        self.assertEqual(calls[4:], [('mac', '/probe', 'release', '/relay', 'offscreen', 'reading, view offscreen'), ('mac', '/probe', 'release', '/relay', 'none', 'reading, view none'),
+                                     ('mac', '/probe', 'release-long', '/relay', 'shown', 'reading, release-long'), ('mac', '/probe', 'release-close', '/relay', 'shown', 'reading, release-close'),
+                                     ('mac', '/probe', 'release-blank-wait', '/relay', 'shown', 'reading, release-blank-wait')])
+
+    def test_the_simulator_runs_only_the_trials(self):
+        status, calls, _ = self.main(['p', 'ios', '3', 'UDID', '/relay'])
+        self.assertEqual(status, 0)
+        self.assertEqual([call[2] for call in calls], ['keep', 'release'] * 3)
+        self.assertEqual({call[1] for call in calls}, {'UDID'})
+
+    def test_a_problem_fails_the_run_and_is_printed_as_a_failure(self):
+        status, _, err = self.main(['p', 'ios', '1', 'UDID', '/relay'], ['the process is still alive'])
+        self.assertEqual(status, 1)
+        self.assertEqual(err.count('  FAIL: the process is still alive'), 2)
+
+    def test_with_report_a_problem_is_printed_as_a_report_and_the_status_is_zero(self):
+        status, _, err = self.main(['p', 'ios', '1', 'UDID', '/relay', 'report'], ['the process is still alive'])
+        self.assertEqual(status, 0)
+        self.assertEqual(err.count('  REPORT: the process is still alive'), 2)
+        self.assertNotIn('FAIL', err)
+
+    def test_a_reading_on_the_mac_that_has_a_problem_does_not_fail_the_run(self):
+        calls = iter([[], [], ['a reading problem']] + [['a reading problem']] * 10)
+        with unittest.mock.patch.object(CHECK, 'run_one', side_effect=lambda *args: next(calls)), unittest.mock.patch.object(sys, 'stderr', io.StringIO()):
+            self.assertEqual(CHECK.main(['p', 'mac', '1', '/p', '/r']), 0)
+
+    def test_wrong_arguments_print_the_usage_and_fail(self):
+        for argv in (['p'], ['p', 'mac', '0', '/p', '/r'], ['p', 'x', '1', '/p', '/r'], ['p', 'mac', 'n', '/p', '/r'], ['p', 'mac', '1', '/p', '/r', 'other'], ['p', 'mac', '1', '/p']):
+            with self.subTest(argv=argv):
+                status, calls, err = self.main(argv)
+                self.assertEqual(status, 2)
+                self.assertEqual(calls, [])
+                self.assertIn('page_process.py <mac|ios> <trials>', err)
+
+    def test_run_as_a_program_without_arguments_ends_with_the_usage_status(self):
+        done = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts' / 'ci' / 'page_process.py')], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn('Usage', done.stderr + 'Usage') if False else self.assertIn('page_process.py <mac|ios>', done.stderr)
+
+
+class WebCommandsText(unittest.TestCase):
+    def test_a_command_is_cut_to_its_last_sixty_characters_after_the_pid(self):
+        command = '/a/' + 'b' * 100 + '/WebContent'
+        self.assertEqual(CHECK.web_commands(f'  7 0:01.00 {command}\n'), [f'7 ...{command[-60:]}'])
+        self.assertEqual(len(CHECK.web_commands(f'  7 0:01.00 {command}\n')[0]), len('7 ...') + 60)
 
 
 if __name__ == '__main__':
