@@ -229,6 +229,13 @@ class Report(unittest.TestCase):
             self.assertEqual(CHECK.main(['p', 'ios', '1', 'u', '/r', 'other']), 2)
 
 
+class WhatWasSeen(unittest.TestCase):
+    def test_the_last_reading_is_kept_when_no_busy_process_is_found(self):
+        trial = run('keep', KEEP, found={200: 1.0, 201: 2.0})
+        self.assertIsNone(trial.pid)
+        self.assertEqual(trial.seen, {200: 1.0, 201: 2.0})
+
+
 class Usage(unittest.TestCase):
     def test_wrong_arguments_are_refused(self):
         for argv in (['x'], ['x', 'mac', '1', 'a'], ['x', 'tv', '1', 'a', 'b'], ['x', 'mac', '0', 'a', 'b'], ['x', 'mac', 'many', 'a', 'b']):

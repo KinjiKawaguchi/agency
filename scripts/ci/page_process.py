@@ -32,6 +32,7 @@ class Trial:
     gone_after: float | None = None
     state: str = ''
     notes: list[str] = field(default_factory=list)
+    seen: dict[int, float] = field(default_factory=dict)
 
 
 def cpu_amount(text: str) -> float:
@@ -99,7 +100,11 @@ def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[
             continue
         mark = words[1]
         if mark == 'alive-5s':
-            trial.pid = find_busy_pid(before, find, sleep)
+            def look() -> dict[int, float]:
+                trial.seen = find()
+                return trial.seen
+
+            trial.pid = find_busy_pid(before, look, sleep)
         if trial.pid is not None:
             trial.alive[mark] = is_alive(trial.pid)
         if mark == 'released' and trial.pid is not None:
@@ -191,6 +196,8 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
     readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
     gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the release'
     print(f'{label} {mode}: pid {trial.pid} {readings} {gone if mode != "keep" else ""}'.rstrip(), flush=True)
+    if trial.pid is None:
+        print(f'  the web processes and the percent of CPU each used in the last second, at the last try: {trial.seen}', flush=True)
     for note in trial.notes:
         print(f'  {note}', flush=True)
     if mode != 'keep' and trial.pid is not None and trial.gone_after is None:
