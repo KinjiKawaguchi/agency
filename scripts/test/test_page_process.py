@@ -168,6 +168,22 @@ class TheRelease(unittest.TestCase):
         self.assertEqual(len(CHECK.problems(trial)), 1)
 
 
+class CpuAmounts(unittest.TestCase):
+    def test_a_percent_is_read_as_it_is_and_a_cpu_time_in_seconds(self):
+        self.assertEqual(CHECK.cpu_amount('85.5'), 85.5)
+        self.assertEqual(CHECK.cpu_amount('0:12.50'), 12.5)
+        self.assertEqual(CHECK.cpu_amount('1:02:03.25'), 3723.25)
+        self.assertEqual(CHECK.cpu_amount('2-00:00:01.00'), 172801.0)
+
+    def test_the_busy_one_is_read_by_what_it_used_in_the_interval_and_not_by_its_average(self):
+        first = {100: 50.0, 200: 10.0, 300: 5.0}
+        second = {100: 50.0, 200: 10.9, 400: 2.0}
+        self.assertEqual(CHECK.busy_between(first, second, 1.0)[100], 0.0)
+        self.assertAlmostEqual(CHECK.busy_between(first, second, 1.0)[200], 90.0)
+        self.assertNotIn(300, CHECK.busy_between(first, second, 1.0))
+        self.assertNotIn(400, CHECK.busy_between(first, second, 1.0))
+
+
 class FindingTheProcess(unittest.TestCase):
     def test_a_process_that_shows_up_on_a_later_reading_is_found(self):
         clock = Clock()
@@ -192,6 +208,13 @@ class FindingTheProcess(unittest.TestCase):
 
     def test_a_process_that_goes_has_no_state_noted(self):
         self.assertEqual(run('release', RELEASE).state, '')
+
+
+class Notes(unittest.TestCase):
+    def test_a_note_of_the_probe_is_kept_and_is_no_reading(self):
+        trial = run('release', ['MARK loaded', 'NOTE the view is freed 1 s after the release', 'MARK alive-5s', 'MARK releasing', 'MARK released', 'MARK after-6s'])
+        self.assertEqual(trial.notes, ['NOTE the view is freed 1 s after the release'])
+        self.assertNotIn('NOTE', trial.alive)
 
 
 class Usage(unittest.TestCase):

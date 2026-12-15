@@ -29,10 +29,22 @@ class Trial:
     alive: dict[str, bool] = field(default_factory=dict)
     gone_after: float | None = None
     state: str = ''
+    notes: list[str] = field(default_factory=list)
+
+
+def cpu_amount(text: str) -> float:
+    """A CPU column of `ps` as a number: a percent as it is, a CPU time `[[dd-]hh:]mm:ss.ss` in seconds."""
+    if ':' not in text:
+        return float(text)
+    days, _, clock = text.rpartition('-')
+    seconds = 0.0
+    for part in clock.split(':'):
+        seconds = seconds * 60 + float(part)
+    return seconds + (float(days) * 86400 if days else 0.0)
 
 
 def candidates(platform: str, listing: str) -> dict[int, float]:
-    """The web content processes of the platform in a `ps -ax -o pid=,%cpu=,command=` listing, with their CPU percent. The iPhone simulator's run from the runtime's own folder."""
+    """The web content processes of the platform in a `ps -ax -o pid=,<%cpu or time>=,command=` listing, with that column as a number. The iPhone simulator's run from the runtime's own folder."""
     found: dict[int, float] = {}
     for line in listing.splitlines():
         parts = line.split(None, 2)
@@ -40,10 +52,15 @@ def candidates(platform: str, listing: str) -> dict[int, float]:
             continue
         in_simulator = 'simruntime' in parts[2]
         if platform == 'mac' and 'com.apple.WebKit.WebContent' in parts[2] and not in_simulator:
-            found[int(parts[0])] = float(parts[1])
+            found[int(parts[0])] = cpu_amount(parts[1])
         if platform == 'ios' and 'WebContentExtension' in parts[2] and in_simulator:
-            found[int(parts[0])] = float(parts[1])
+            found[int(parts[0])] = cpu_amount(parts[1])
     return found
+
+
+def busy_between(first: dict[int, float], second: dict[int, float], seconds: float) -> dict[int, float]:
+    """The CPU percent each process used between two readings of its CPU time: what it is doing now, and not its average since it began (a process a page reuses has a low average)."""
+    return {pid: 100.0 * (used - first[pid]) / seconds for pid, used in second.items() if pid in first}
 
 
 def busy_new_pid(before: Iterable[int], now: dict[int, float]) -> int | None:
@@ -73,6 +90,9 @@ def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[
     trial = Trial(mode)
     for line in lines:
         words = line.split()
+        if words[:1] == ['NOTE']:
+            trial.notes.append(line.strip())
+            continue
         if len(words) != 2 or words[0] != 'MARK':
             continue
         mark = words[1]
@@ -112,8 +132,15 @@ def problems(trial: Trial) -> list[str]:
     return found
 
 
-def ps_listing() -> str:
-    return subprocess.run(['ps', '-ax', '-o', 'pid=,%cpu=,command='], capture_output=True, text=True, check=True).stdout
+def ps_listing(column: str = '%cpu') -> str:
+    return subprocess.run(['ps', '-ax', '-o', f'pid=,{column}=,command='], capture_output=True, text=True, check=True).stdout
+
+
+def busy_now(platform: str, sleep: Callable[[float], None] = time.sleep, seconds: float = 1.0) -> dict[int, float]:
+    """The web content processes of the platform with the CPU percent each used in the last second."""
+    first = candidates(platform, ps_listing('time'))
+    sleep(seconds)
+    return busy_between(first, candidates(platform, ps_listing('time')), seconds)
 
 
 def process_exists(pid: int) -> bool:
@@ -155,15 +182,16 @@ def probe_command(platform: str, target: str, mode: str, relay: str, placement: 
 
 def run_one(platform: str, target: str, mode: str, relay: str, placement: str, label: str) -> list[str]:
     """One run of the probe, read and printed; what is wrong with it, by name."""
-    before = set(candidates(platform, ps_listing()))
     probe = subprocess.Popen(probe_command(platform, target, mode, relay, placement), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     assert probe.stdout is not None
-    trial = run_trial(mode, probe.stdout, before, lambda: candidates(platform, ps_listing()), process_exists, time.monotonic, time.sleep, process_state)
+    trial = run_trial(mode, probe.stdout, set(), lambda: busy_now(platform), process_exists, time.monotonic, time.sleep, process_state)
     status = probe.wait()
     readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
     gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the release'
-    print(f'{label} {mode}: pid {trial.pid} {readings} {gone if mode == "release" else ""}'.rstrip(), flush=True)
-    if mode == 'release' and trial.pid is not None and trial.gone_after is None:
+    print(f'{label} {mode}: pid {trial.pid} {readings} {gone if mode != "keep" else ""}'.rstrip(), flush=True)
+    for note in trial.notes:
+        print(f'  {note}', flush=True)
+    if mode != 'keep' and trial.pid is not None and trial.gone_after is None:
         after = linger(trial.pid, 60.0, lambda seconds, state: print(f'  {seconds:4.1f} s after the probe ended: {state}', flush=True))
         print(f'  the process ({trial.state}) {"is there 60 s after the probe ended" if after is None else f"was gone {after:.1f} s after the probe ended"}', flush=True)
     return problems(trial) + ([f'the probe ended with status {status}'] if status else [])
@@ -184,6 +212,7 @@ def main(argv: list[str]) -> int:
     if platform == 'mac':
         for placement in ('offscreen', 'none'):
             run_one(platform, target, 'release', relay, placement, f'reading, view {placement}')
+        run_one(platform, target, 'release-long', relay, 'shown', 'reading, a long wait')
     return 1 if failed else 0
 
 

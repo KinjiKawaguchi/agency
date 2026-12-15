@@ -39,8 +39,8 @@ enum PageProbeCore {
 
     @MainActor
     static func run(arguments: [String], place: @MainActor (WKWebView) -> Void) async {
-        guard arguments.count >= 3, ["keep", "release"].contains(arguments[1]) else { fail("usage: probe <keep|release> <relay directory>") }
-        let keeps = arguments[1] == "keep"
+        guard arguments.count >= 3, ["keep", "release", "release-long"].contains(arguments[1]) else { fail("usage: probe <keep|release|release-long> <relay directory>") }
+        let mode = arguments[1]
         guard let files = relayFiles(in: arguments[2]) else { fail("the relay's files are not in \(arguments[2])") }
         guard let hole = await PageProxyHole.open() else { fail("the proxy hole did not open") }
         let words = Words()
@@ -51,7 +51,7 @@ enum PageProbeCore {
         guard words.has("agency-page-ready") else { fail("the relay did not say ready") }
         session.deliver(html: hangingPage, fallback: "fallback", scripts: true)
         mark("loaded")
-        await schedule(keeps: keeps, session: session)
+        await schedule(mode: mode, session: session)
         _ = hole
         exit(0)
     }
@@ -65,10 +65,10 @@ enum PageProbeCore {
     }
 
     @MainActor
-    private static func schedule(keeps: Bool, session: PageSession) async {
+    private static func schedule(mode: String, session: PageSession) async {
         try? await Task.sleep(for: .seconds(5))
         mark("alive-5s")
-        if keeps {
+        if mode == "keep" {
             try? await Task.sleep(for: .seconds(10))
             mark("alive-15s")
             try? await Task.sleep(for: .seconds(2))
@@ -77,10 +77,18 @@ enum PageProbeCore {
         try? await Task.sleep(for: .seconds(5))
         mark("releasing")
         try? await Task.sleep(for: .seconds(1))
-        session.view?.removeFromSuperview()
+        weak var view = session.view
+        view?.removeFromSuperview()
         session.end()
         mark("released")
-        try? await Task.sleep(for: .seconds(6))
+        try? await Task.sleep(for: .seconds(1))
+        print(view == nil ? "NOTE the view is freed 1 s after the release" : "NOTE the view is still held 1 s after the release")
+        try? await Task.sleep(for: .seconds(5))
         mark("after-6s")
+        guard mode == "release-long" else { return }
+        try? await Task.sleep(for: .seconds(14))
+        mark("after-20s")
+        try? await Task.sleep(for: .seconds(20))
+        mark("after-40s")
     }
 }
