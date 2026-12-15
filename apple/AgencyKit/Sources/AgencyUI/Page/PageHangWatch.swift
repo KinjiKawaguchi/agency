@@ -96,15 +96,16 @@ final class PageHangWatch {
         if hiddenSince == nil { hiddenSince = now() }
     }
 
-    /// The view is shown again: the time it was hidden is taken out of what the page has been given, so a page is judged by the time it was shown and not by the time it was hidden. The limits count the
-    /// shown time of all the spans together, and a page that is shown for a short while and hidden again and again is still ended once the shown time adds up to its limit.
+    /// The view is shown again: the time it was hidden after the page's last sign is taken out of what the page has been given, so a page is judged by the time it was shown and not by the time it was hidden.
+    /// The limits count the shown time of all the spans together, and a page that is shown for a short while and hidden again and again is still ended once the shown time adds up to its limit. A beat heard
+    /// while the view was hidden is a sign, and only what came after it is taken out.
     func resume() {
         guard let hiddenSince else { return }
-        let hiddenFor = now() - hiddenSince
+        let moment = now()
         self.hiddenSince = nil
         switch phase {
-        case .waitingForDrawn(let since): phase = .waitingForDrawn(since: since + hiddenFor)
-        case .drawn(let lastSign): phase = .drawn(lastSign: lastSign + hiddenFor)
+        case .waitingForDrawn(let since): phase = .waitingForDrawn(since: since + (moment - max(hiddenSince, since)))
+        case .drawn(let lastSign): phase = .drawn(lastSign: lastSign + (moment - max(hiddenSince, lastSign)))
         case .idle, .over: break
         }
     }

@@ -168,6 +168,57 @@ struct PageHangWatchTests {
         #expect(told == 1, "twelve spans of half a second shown, with twenty seconds hidden between: told \(told)")
     }
 
+    @Test("a beat heard while the view is hidden is a sign: only the hidden time after it is taken out, and a hung page is told five seconds of shown time after the last sign")
+    func beatWhileHidden() async {
+        let clock = ManualClock()
+        var told = 0
+        let watch = watch(clock, limits: PageHangWatch.Limits(toDraw: 100, beatGap: 5, hidden: 200)) { told += 1 }
+        watch.delivered()
+        watch.heard(.drawn)
+        watch.pause()
+        for _ in 0..<30 { await clock.advance(by: 1) }
+        watch.heard(.beat)
+        for _ in 0..<29 { await clock.advance(by: 1) }
+        watch.resume()
+        for _ in 0..<19 { await clock.advance(by: 0.25) }
+        #expect(told == 0, "four and three quarters of shown time after a beat that was heard while hidden: told \(told)")
+        for _ in 0..<2 { await clock.advance(by: 0.25) }
+        #expect(told == 1, "five and a quarter seconds after it: told \(told)")
+    }
+
+    @Test("a page that is delivered while the view is hidden is given the time to draw from the time it is shown")
+    func deliveredWhileHidden() async {
+        let clock = ManualClock()
+        var told = 0
+        let watch = watch(clock, limits: PageHangWatch.Limits(toDraw: 10, beatGap: 5, hidden: 200)) { told += 1 }
+        watch.pause()
+        for _ in 0..<20 { await clock.advance(by: 1) }
+        watch.delivered()
+        for _ in 0..<20 { await clock.advance(by: 1) }
+        watch.resume()
+        for _ in 0..<39 { await clock.advance(by: 0.25) }
+        #expect(told == 0, "nine and three quarters of shown time are inside the limit: told \(told)")
+        for _ in 0..<2 { await clock.advance(by: 0.25) }
+        #expect(told == 1, "ten and a quarter seconds of shown time: told \(told)")
+    }
+
+    @Test("a page that is drawn while the view is hidden is judged from the time it is shown")
+    func drawnWhileHidden() async {
+        let clock = ManualClock()
+        var told = 0
+        let watch = watch(clock, limits: PageHangWatch.Limits(toDraw: 100, beatGap: 5, hidden: 200)) { told += 1 }
+        watch.delivered()
+        watch.pause()
+        for _ in 0..<20 { await clock.advance(by: 1) }
+        watch.heard(.drawn)
+        for _ in 0..<20 { await clock.advance(by: 1) }
+        watch.resume()
+        for _ in 0..<19 { await clock.advance(by: 0.25) }
+        #expect(told == 0, "four and three quarters of shown time after the page was drawn while hidden: told \(told)")
+        for _ in 0..<2 { await clock.advance(by: 0.25) }
+        #expect(told == 1, "five and a quarter seconds after it: told \(told)")
+    }
+
     @Test("a healthy page that beats while it is shown is never told, however often it is hidden")
     func healthyAcrossHiding() async {
         let clock = ManualClock()
