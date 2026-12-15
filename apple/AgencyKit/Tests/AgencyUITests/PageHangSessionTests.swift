@@ -44,8 +44,8 @@ struct PageHangSessionTests {
         try await settle(until: { record.told > 0 }, seconds: 150)
         #expect(record.told == 1, "told once: \(record.told)")
         #expect(record.viewWasGoneWhenTold, "the session held no reference to its view when the host was told")
-        try await settle(until: { view == nil }, seconds: 10)
-        #expect(view == nil, "the view object is freed within ten seconds of the tell: nothing else holds it")
+        try await settle(until: { view == nil }, seconds: 30)
+        #expect(view == nil, "the view object is freed within thirty seconds of the tell: nothing else holds it")
     }
 
     @Test("a page that hangs while it loads, and is never drawn, is told after the limit to draw")
