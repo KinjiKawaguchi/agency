@@ -40,16 +40,57 @@ struct ExplanationPageWireTests {
         #expect(try explanation(page: NSNull()).page == nil)
     }
 
-    @Test("a page's characters are the author's: tabs, newlines and a right-to-left mark stay in the html")
+    @Test("a page's characters are the author's: a tab, a newline and a carriage return stay in the html, and nothing is made of it but the string")
     func htmlUntouched() throws {
-        let html = "<!doctype html>\n<p>\ttab, <b>bold</b> & more\u{202E}</p>"
+        let html = "<!doctype html>\r\n<p>\ttab, <b>bold</b> & more</p>\n"
         #expect(try explanation(page: page(html: html)).page?.html == html)
     }
 
-    @Test("the fallback is shown as text: a newline stays and a hidden character is replaced")
-    func fallbackShown() throws {
-        let fallback = try #require(try explanation(page: page(html: "<p>a</p>", fallback: "one\ntwo\u{202E}")).page?.fallback)
-        #expect(fallback.hasPrefix("one\ntwo") && !fallback.contains("\u{202E}"), "the fallback: \(fallback.debugDescription)")
+    @Test("a hidden character in the html, or in the fallback, is no page: the app holds nothing the node refuses")
+    func hiddenIsNone() throws {
+        #expect(try explanation(page: page(html: "<p>a\u{202E}b</p>")).page == nil)
+        #expect(try explanation(page: page(html: "<p>a</p>", fallback: "one\ntwo\u{202E}")).page == nil)
+        #expect(try explanation(page: page(html: "<p>a</p>", fallback: "one\r\ntwo")).page == nil, "a fallback keeps a newline only")
+        #expect(try explanation(page: page(html: "<p>a</p>", fallback: "one\ntwo")).page?.fallback == "one\ntwo")
+    }
+
+    private struct Vectors: Decodable {
+        struct Limits: Decodable { let html: Int; let fallback: Int }
+        struct Text: Decodable {
+            let value: String
+            init(from decoder: any Decoder) throws {
+                if let plain = try? decoder.singleValueContainer().decode(String.self) { value = plain; return }
+                struct Repeated: Decodable { let `repeat`: String; let times: Int }
+                let repeated = try Repeated(from: decoder)
+                value = String(repeating: repeated.repeat, count: repeated.times)
+            }
+        }
+        struct Case: Decodable { let name: String; let html: Text; let fallback: Text; let page: Bool }
+        let limits: Limits
+        let cases: [Case]
+    }
+
+    private func vectors(from file: String = #filePath) throws -> Vectors {
+        var url = URL(fileURLWithPath: file)
+        for _ in 0..<5 { url.deleteLastPathComponent() }
+        return try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url.appendingPathComponent("testdata/request-page-limits.json")))
+    }
+
+    @Test("the limits are the node's: the shared vectors hold the same numbers")
+    func limitsAreTheNodes() throws {
+        let limits = try vectors().limits
+        #expect(limits.html == Explanation.Page.maxHTML && limits.fallback == Explanation.Page.maxFallback)
+    }
+
+    @Test("every shared vector: a page is held exactly when the node takes it")
+    func sharedVectors() throws {
+        let cases = try vectors().cases
+        #expect(cases.count > 40 && cases.contains { $0.page } && cases.contains { !$0.page })
+        for vector in cases {
+            let read = try explanation(page: ["html": vector.html.value, "fallback": vector.fallback.value]).page
+            #expect((read != nil) == vector.page, "\(vector.name)")
+            if let read { #expect(read.html == vector.html.value && read.fallback == vector.fallback.value, "\(vector.name): kept as written") }
+        }
     }
 
     @Test("a page of exactly 200,000 characters is read, and one character more is none; the explanation stays")

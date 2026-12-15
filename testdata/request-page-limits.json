@@ -1,0 +1,321 @@
+{
+ "about": "The limits and the hidden-character rule of a request's page (`Explanation.page`), written once. The node's `Page::check_limits` (crates/agency-proto/src/page.rs) is the rule: `limits` are `agency_proto::page::limits::HTML` and `FALLBACK`, counted in Unicode scalars; neither text is empty or white space alone; html holds no hidden character (`is_hidden_char`, the three kept flags passed over, see label-hidden-chars.json) but a newline, a tab and a carriage return; a fallback holds none but a newline. `page` says whether the node takes the page; a client reads exactly those pages. A text is a string, or `{repeat, times}` for that string written `times` times.",
+ "limits": {
+  "html": 200000,
+  "fallback": 2000
+ },
+ "cases": [
+  {
+   "name": "a plain page",
+   "html": "<p>a</p>",
+   "fallback": "A card.",
+   "page": true
+  },
+  {
+   "name": "html keeps a newline, a tab and a carriage return",
+   "html": "<p>a</p>\r\n\t<p>b</p>",
+   "fallback": "A card.",
+   "page": true
+  },
+  {
+   "name": "a fallback keeps a newline",
+   "html": "<p>a</p>",
+   "fallback": "one\ntwo",
+   "page": true
+  },
+  {
+   "name": "the England flag stays in html",
+   "html": "<p>\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f</p>",
+   "fallback": "A card.",
+   "page": true
+  },
+  {
+   "name": "the England flag stays in a fallback",
+   "html": "<p>a</p>",
+   "fallback": "A \ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f",
+   "page": true
+  },
+  {
+   "name": "the Scotland flag stays in html",
+   "html": "<p>\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f</p>",
+   "fallback": "A card.",
+   "page": true
+  },
+  {
+   "name": "the Scotland flag stays in a fallback",
+   "html": "<p>a</p>",
+   "fallback": "A \ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f",
+   "page": true
+  },
+  {
+   "name": "the Wales flag stays in html",
+   "html": "<p>\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f</p>",
+   "fallback": "A card.",
+   "page": true
+  },
+  {
+   "name": "the Wales flag stays in a fallback",
+   "html": "<p>a</p>",
+   "fallback": "A \ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f",
+   "page": true
+  },
+  {
+   "name": "a zero-width joiner and non-joiner are not hidden",
+   "html": "a\u200db",
+   "fallback": "a\u200cb",
+   "page": true
+  },
+  {
+   "name": "html of exactly 200,000 characters",
+   "html": {
+    "repeat": "x",
+    "times": 200000
+   },
+   "fallback": "A card.",
+   "page": true
+  },
+  {
+   "name": "html of 200,001 characters",
+   "html": {
+    "repeat": "x",
+    "times": 200001
+   },
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback of exactly 2,000 characters",
+   "html": "<p>a</p>",
+   "fallback": {
+    "repeat": "x",
+    "times": 2000
+   },
+   "page": true
+  },
+  {
+   "name": "a fallback of 2,001 characters",
+   "html": "<p>a</p>",
+   "fallback": {
+    "repeat": "x",
+    "times": 2001
+   },
+   "page": false
+  },
+  {
+   "name": "200,000 scalars counted by scalar, not by character",
+   "html": {
+    "repeat": "e\u0301",
+    "times": 100000
+   },
+   "fallback": "A card.",
+   "page": true
+  },
+  {
+   "name": "200,002 scalars",
+   "html": {
+    "repeat": "e\u0301",
+    "times": 100001
+   },
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback of 2,000 scalars counted by scalar",
+   "html": "<p>a</p>",
+   "fallback": {
+    "repeat": "e\u0301",
+    "times": 1000
+   },
+   "page": true
+  },
+  {
+   "name": "a fallback of 2,002 scalars",
+   "html": "<p>a</p>",
+   "fallback": {
+    "repeat": "e\u0301",
+    "times": 1001
+   },
+   "page": false
+  },
+  {
+   "name": "html that is empty",
+   "html": "",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback that is empty",
+   "html": "<p>a</p>",
+   "fallback": "",
+   "page": false
+  },
+  {
+   "name": "html that is white space only",
+   "html": " \n\t ",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback that is white space only",
+   "html": "<p>a</p>",
+   "fallback": " \n\t ",
+   "page": false
+  },
+  {
+   "name": "html that is no-break and ideographic spaces only",
+   "html": "\u00a0\u3000",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback that is no-break and ideographic spaces only",
+   "html": "<p>a</p>",
+   "fallback": "\u00a0\u3000",
+   "page": false
+  },
+  {
+   "name": "html holding a right-to-left override",
+   "html": "<p>a\u202eb</p>",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback holding a right-to-left override",
+   "html": "<p>a</p>",
+   "fallback": "a\u202eb",
+   "page": false
+  },
+  {
+   "name": "html holding a zero-width space",
+   "html": "<p>a\u200bb</p>",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback holding a zero-width space",
+   "html": "<p>a</p>",
+   "fallback": "a\u200bb",
+   "page": false
+  },
+  {
+   "name": "html holding a NUL",
+   "html": "<p>a\u0000b</p>",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback holding a NUL",
+   "html": "<p>a</p>",
+   "fallback": "a\u0000b",
+   "page": false
+  },
+  {
+   "name": "html holding a line separator",
+   "html": "<p>a\u2028b</p>",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback holding a line separator",
+   "html": "<p>a</p>",
+   "fallback": "a\u2028b",
+   "page": false
+  },
+  {
+   "name": "html holding a tag character outside a flag",
+   "html": "<p>a\udb40\udc41b</p>",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback holding a tag character outside a flag",
+   "html": "<p>a</p>",
+   "fallback": "a\udb40\udc41b",
+   "page": false
+  },
+  {
+   "name": "html holding a delete",
+   "html": "<p>a\u007fb</p>",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback holding a delete",
+   "html": "<p>a</p>",
+   "fallback": "a\u007fb",
+   "page": false
+  },
+  {
+   "name": "html holding a soft hyphen",
+   "html": "<p>a\u00adb</p>",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback holding a soft hyphen",
+   "html": "<p>a</p>",
+   "fallback": "a\u00adb",
+   "page": false
+  },
+  {
+   "name": "html holding a byte order mark",
+   "html": "<p>a\ufeffb</p>",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback holding a byte order mark",
+   "html": "<p>a</p>",
+   "fallback": "a\ufeffb",
+   "page": false
+  },
+  {
+   "name": "html holding an Arabic letter mark",
+   "html": "<p>a\u061cb</p>",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback holding an Arabic letter mark",
+   "html": "<p>a</p>",
+   "fallback": "a\u061cb",
+   "page": false
+  },
+  {
+   "name": "html holding an isolate",
+   "html": "<p>a\u2066b</p>",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a fallback holding an isolate",
+   "html": "<p>a</p>",
+   "fallback": "a\u2066b",
+   "page": false
+  },
+  {
+   "name": "a tag character next to a kept flag in html",
+   "html": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f\udb40\udc41",
+   "fallback": "A card.",
+   "page": false
+  },
+  {
+   "name": "a tag character next to a kept flag in a fallback",
+   "html": "<p>a</p>",
+   "fallback": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc77\udb40\udc6c\udb40\udc73\udb40\udc7f\udb40\udc41",
+   "page": false
+  },
+  {
+   "name": "a carriage return in a fallback",
+   "html": "<p>a</p>",
+   "fallback": "one\r\ntwo",
+   "page": false
+  },
+  {
+   "name": "a tab in a fallback",
+   "html": "<p>a</p>",
+   "fallback": "one\ttwo",
+   "page": false
+  }
+ ]
+}
