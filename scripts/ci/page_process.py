@@ -28,6 +28,7 @@ class Trial:
     pid: int | None = None
     alive: dict[str, bool] = field(default_factory=dict)
     gone_after: float | None = None
+    state: str = ''
 
 
 def candidates(platform: str, listing: str) -> dict[int, float]:
@@ -52,8 +53,22 @@ def busy_new_pid(before: Iterable[int], now: dict[int, float]) -> int | None:
     return busy[0] if len(busy) == 1 else None
 
 
+FINDING_TRIES = 6
+
+
+def find_busy_pid(before: set[int], find: Callable[[], dict[int, float]], sleep: Callable[[float], None]) -> int | None:
+    """The page's process, looked for up to `FINDING_TRIES` times a second apart: the page is still hanging, and the listing of a busy runner can miss the one reading."""
+    for attempt in range(FINDING_TRIES):
+        pid = busy_new_pid(before, find())
+        if pid is not None or attempt == FINDING_TRIES - 1:
+            return pid
+        sleep(1.0)
+    return None
+
+
 def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[[], dict[int, float]],
-              is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None]) -> Trial:
+              is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None],
+              state_of: Callable[[int], str] = lambda pid: '') -> Trial:
     """Reads the probe's lines as they come; each mark after the first five seconds is a reading of the page's process."""
     trial = Trial(mode)
     for line in lines:
@@ -62,11 +77,13 @@ def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[
             continue
         mark = words[1]
         if mark == 'alive-5s':
-            trial.pid = busy_new_pid(before, find())
+            trial.pid = find_busy_pid(before, find, sleep)
         if trial.pid is not None:
             trial.alive[mark] = is_alive(trial.pid)
         if mark == 'released' and trial.pid is not None:
             trial.gone_after = wait_until_gone(trial.pid, is_alive, clock, sleep)
+            if trial.gone_after is None:
+                trial.state = state_of(trial.pid)
     return trial
 
 
@@ -109,10 +126,47 @@ def process_exists(pid: int) -> bool:
     return True
 
 
-def probe_command(platform: str, target: str, mode: str, relay: str) -> list[str]:
+def process_state(pid: int) -> str:
+    """The state, parent, age and CPU of a process that is still there, as `ps` gives them: what is said of a page's process that outlives its view."""
+    done = subprocess.run(['ps', '-o', 'stat=,ppid=,etime=,%cpu=', '-p', str(pid)], capture_output=True, text=True)
+    return done.stdout.strip() or 'not listed'
+
+
+def linger(pid: int, limit: float, report: Callable[[float, str], None] = lambda seconds, state: None) -> float | None:
+    """How long the process stays after the probe has ended, read every 250 ms up to `limit` (its state is reported every five seconds); none when it is there still."""
+    start = time.monotonic()
+    reported = 0.0
+    while process_exists(pid):
+        elapsed = time.monotonic() - start
+        if elapsed >= limit:
+            return None
+        if elapsed >= reported:
+            report(elapsed, process_state(pid))
+            reported += 5.0
+        time.sleep(0.25)
+    return time.monotonic() - start
+
+
+def probe_command(platform: str, target: str, mode: str, relay: str, placement: str = 'shown') -> list[str]:
     if platform == 'mac':
-        return [target, mode, relay]
+        return [target, mode, relay, placement]
     return ['xcrun', 'simctl', 'launch', '--console', target, BUNDLE, mode, relay]
+
+
+def run_one(platform: str, target: str, mode: str, relay: str, placement: str, label: str) -> list[str]:
+    """One run of the probe, read and printed; what is wrong with it, by name."""
+    before = set(candidates(platform, ps_listing()))
+    probe = subprocess.Popen(probe_command(platform, target, mode, relay, placement), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    assert probe.stdout is not None
+    trial = run_trial(mode, probe.stdout, before, lambda: candidates(platform, ps_listing()), process_exists, time.monotonic, time.sleep, process_state)
+    status = probe.wait()
+    readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
+    gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the release'
+    print(f'{label} {mode}: pid {trial.pid} {readings} {gone if mode == "release" else ""}'.rstrip(), flush=True)
+    if mode == 'release' and trial.pid is not None and trial.gone_after is None:
+        after = linger(trial.pid, 60.0, lambda seconds, state: print(f'  {seconds:4.1f} s after the probe ended: {state}', flush=True))
+        print(f'  the process ({trial.state}) {"is there 60 s after the probe ended" if after is None else f"was gone {after:.1f} s after the probe ended"}', flush=True)
+    return problems(trial) + ([f'the probe ended with status {status}'] if status else [])
 
 
 def main(argv: list[str]) -> int:
@@ -123,18 +177,13 @@ def main(argv: list[str]) -> int:
     failed = False
     for number in range(trials):
         for mode in ('keep', 'release'):
-            before = set(candidates(platform, ps_listing()))
-            probe = subprocess.Popen(probe_command(platform, target, mode, relay), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            assert probe.stdout is not None
-            trial = run_trial(mode, probe.stdout, before, lambda: candidates(platform, ps_listing()), process_exists, time.monotonic, time.sleep)
-            status = probe.wait()
-            found = problems(trial) + ([f'the probe ended with status {status}'] if status else [])
-            readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
-            gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the release'
-            print(f'trial {number} {mode}: pid {trial.pid} {readings} {gone if mode == "release" else ""}'.rstrip(), flush=True)
+            found = run_one(platform, target, mode, relay, 'shown', f'trial {number}')
             for problem in found:
                 print(f'  FAIL: {problem}', file=sys.stderr)
             failed = failed or bool(found)
+    if platform == 'mac':
+        for placement in ('offscreen', 'none'):
+            run_one(platform, target, 'release', relay, placement, f'reading, view {placement}')
     return 1 if failed else 0
 
 

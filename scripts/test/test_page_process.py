@@ -168,6 +168,32 @@ class TheRelease(unittest.TestCase):
         self.assertEqual(len(CHECK.problems(trial)), 1)
 
 
+class FindingTheProcess(unittest.TestCase):
+    def test_a_process_that_shows_up_on_a_later_reading_is_found(self):
+        clock = Clock()
+        readings = iter([{}, {}, {200: 85.0}])
+        self.assertEqual(CHECK.find_busy_pid({1}, lambda: next(readings), clock.sleep), 200)
+        self.assertEqual(clock.now, 2.0)
+
+    def test_a_process_that_never_shows_up_is_not_found_after_the_tries(self):
+        clock = Clock()
+        calls = []
+        self.assertIsNone(CHECK.find_busy_pid({1}, lambda: calls.append(1) or {}, clock.sleep))
+        self.assertEqual(len(calls), CHECK.FINDING_TRIES)
+
+    def test_two_busy_new_processes_are_not_read_even_after_the_tries(self):
+        clock = Clock()
+        self.assertIsNone(CHECK.find_busy_pid({1}, lambda: {200: 80.0, 201: 90.0}, clock.sleep))
+
+    def test_a_process_that_outlives_its_view_has_its_state_noted(self):
+        clock = Clock()
+        trial = CHECK.run_trial('release', iter(RELEASE), {1}, lambda: {200: 85.0}, lambda pid: True, clock, clock.sleep, lambda pid: 'S 1 00:20 0.0')
+        self.assertEqual(trial.state, 'S 1 00:20 0.0')
+
+    def test_a_process_that_goes_has_no_state_noted(self):
+        self.assertEqual(run('release', RELEASE).state, '')
+
+
 class Usage(unittest.TestCase):
     def test_wrong_arguments_are_refused(self):
         for argv in (['x'], ['x', 'mac', '1', 'a'], ['x', 'tv', '1', 'a', 'b'], ['x', 'mac', '0', 'a', 'b'], ['x', 'mac', 'many', 'a', 'b']):
@@ -175,7 +201,8 @@ class Usage(unittest.TestCase):
                 self.assertEqual(CHECK.main(argv), 2)
 
     def test_the_probe_is_asked_with_its_mode_and_the_relay_directory(self):
-        self.assertEqual(CHECK.probe_command('mac', '/p/pageprobe', 'keep', '/r'), ['/p/pageprobe', 'keep', '/r'])
+        self.assertEqual(CHECK.probe_command('mac', '/p/pageprobe', 'keep', '/r'), ['/p/pageprobe', 'keep', '/r', 'shown'])
+        self.assertEqual(CHECK.probe_command('mac', '/p/pageprobe', 'release', '/r', 'none'), ['/p/pageprobe', 'release', '/r', 'none'])
         self.assertEqual(CHECK.probe_command('ios', 'UDID', 'release', '/r'), ['xcrun', 'simctl', 'launch', '--console', 'UDID', CHECK.BUNDLE, 'release', '/r'])
 
 
