@@ -23,9 +23,9 @@ final class PageAdapter: NSObject, WKScriptMessageHandler {
         """
     }
 
-    private let onWord: (PageRelayWord) -> Void
+    private let onWord: @MainActor (PageRelayWord) -> Void
 
-    init(onWord: @escaping (PageRelayWord) -> Void) { self.onWord = onWord }
+    init(onWord: @escaping @MainActor (PageRelayWord) -> Void) { self.onWord = onWord }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let word = PageRelayWord(from: message.body) else { return }

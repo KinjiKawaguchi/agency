@@ -6,6 +6,8 @@ process from outside (the one new web content process of the platform that is bu
 
 - `keep` is the control: the view is held to the end, and the process must be seen alive at 5 s and at 15 s. A run that finds no such process fails: it would have seen nothing either after a release.
 - `release` ends the page as a screen does when it closes: the process must be alive just before, and gone within two seconds of the release.
+- `watch` and `watch-loading` leave the ending to the hang watch of the session, for a page that hangs after it is drawn and one that hangs while it loads: the process must be alive at 3 s, and gone within
+  two seconds of the moment the probe says the watch has told it.
 
     page_process.py <mac|ios> <trials> <probe executable | simulator udid> <relay directory> [report]
 
@@ -22,6 +24,9 @@ BUSY_PERCENT = 30.0
 GONE_WITHIN_SECONDS = 2.0
 POLL_SECONDS = 0.05
 BUNDLE = 'test.pageprobe'
+FINDING_MARKS = ('alive-5s', 'alive-3s')
+ENDING_MARKS = ('released', 'told')
+ENDING_MODES = ('release', 'watch', 'watch-loading')
 
 
 @dataclass
@@ -114,7 +119,7 @@ def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[
         if len(words) != 2 or words[0] != 'MARK':
             continue
         mark = words[1]
-        if mark == 'alive-5s':
+        if mark in FINDING_MARKS:
             def look() -> dict[int, float]:
                 trial.seen = find()
                 trial.tries += 1
@@ -124,7 +129,7 @@ def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[
             trial.pid = find_busy_pid(before, look, sleep)
         if trial.pid is not None:
             trial.alive[mark] = is_alive(trial.pid)
-        if mark == 'released' and trial.pid is not None:
+        if mark in ENDING_MARKS and trial.pid is not None:
             read_release(trial, is_alive, clock, sleep, state_of, is_running)
     return trial
 
@@ -163,11 +168,12 @@ def problems(trial: Trial) -> list[str]:
         return ['the release was read when the probe had ended or ended during the reading, and the process can end with the probe: the reading says nothing']
     if trial.mode == 'keep':
         found += [f'the view is kept and the process is not alive at {mark}' for mark in ('alive-5s', 'alive-15s') if not trial.alive.get(mark, False)]
-    if trial.mode == 'release':
-        if not trial.alive.get('releasing', False):
-            found.append('the process was not alive just before the release')
-        if trial.gone_after is None:
-            found.append(f'the process is still alive {GONE_WITHIN_SECONDS:g} s after the release')
+    if trial.mode == 'release' and not trial.alive.get('releasing', False):
+        found.append('the process was not alive just before the release')
+    if trial.mode.startswith('watch') and not trial.alive.get('alive-3s', False):
+        found.append('the process was not alive before the watch told')
+    if trial.mode in ENDING_MODES and trial.gone_after is None:
+        found.append(f'the process is still alive {GONE_WITHIN_SECONDS:g} s after the page was let go')
     return found
 
 
@@ -269,7 +275,7 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
                       app.is_running if platform == 'ios' else lambda: probe.poll() is None)
     status = probe.wait()
     readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
-    gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the release'
+    gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the page was let go'
     say(f'{label} {mode}: pid {trial.pid} {readings} {gone if mode != "keep" else ""}'.rstrip())
     for note in trial.notes:
         say(f'  {note}')
@@ -287,7 +293,7 @@ def main(argv: list[str]) -> int:
     is_report = len(argv) == 6
     failed = False
     for number in range(trials):
-        for mode in ('keep', 'release'):
+        for mode in ('keep', 'release', 'watch', 'watch-loading'):
             found = run_one(platform, target, mode, relay, 'shown', f'trial {number}')
             for problem in found:
                 print(f'  {"REPORT" if is_report else "FAIL"}: {problem}', file=sys.stderr)
