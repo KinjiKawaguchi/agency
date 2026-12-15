@@ -290,6 +290,8 @@ class TheWatch(unittest.TestCase):
     def test_a_process_not_alive_when_the_page_was_not_yet_let_go_fails(self):
         trial = CHECK.Trial('watch', 200, {'alive-3s': False, 'told': False}, 0.0)
         self.assertEqual(CHECK.problems(trial), ['the process was not alive before the watch told'])
+        unread = CHECK.Trial('watch', 200, {}, 0.0)
+        self.assertEqual(CHECK.problems(unread), ['the process was not alive before the watch told'])
 
     def test_a_watch_that_never_tells_leaves_no_ending_to_read_and_fails(self):
         trial = run('watch-loading', ['MARK loaded', 'MARK alive-3s', 'FAIL the hang watch did not tell within 40 s'])
