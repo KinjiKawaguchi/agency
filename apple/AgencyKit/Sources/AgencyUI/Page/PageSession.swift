@@ -6,7 +6,7 @@ import WebKit
 /// One session is one page: its store is new (never the default one, which the node's view and the old data use) and keeps nothing, and `end()` lets all of it go, so that the next page shares nothing
 /// with this one and nothing of a page is left in the app.
 ///
-/// A session is made only with the content blocker list, the relay's two files and the proxy hole; without any of them there is no view (`init` is `nil`), and the page draws as it does without scripts. Nothing draws a page
+/// A session is made only when the script gate (`PageScriptGate`) allows scripts: the content blocker list, the relay's two files, the proxy hole read back from the store, and a system at the floor; without any of them there is no view (`init` is `nil`), and the page draws as it does without scripts. Nothing draws a page
 /// with one yet.
 @MainActor
 final class PageSession {
@@ -20,14 +20,23 @@ final class PageSession {
     init?(
         rules: WKContentRuleList?, files: PageRelayFiles?, proxy: PageProxyHole?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in }, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }
     ) {
-        guard let rules, let files, let proxy else { return nil }
+        let store = WKWebsiteDataStore.nonPersistent()
+        proxy?.apply(to: store)
+        let gate = PageScriptGate(rulesAreCompiled: rules != nil, proxyIsSet: Self.hasTheHoleProxy(store, of: proxy), holeIsListening: proxy?.isListening == true, relayFilesArePresent: files != nil, systemIsAtFloor: PageScriptGate.runningSystemIsAtFloor)
+        guard gate.allowsScripts, let rules, let files, let proxy else { return nil }
         let adapter = PageAdapter(onWord: onWord)
         self.adapter = adapter
         let delegate = PageDelegate(onEvent: onEvent)
         self.delegate = delegate
-        let store = WKWebsiteDataStore.nonPersistent()
-        proxy.apply(to: store)
         view = Self.makeView(store: store, hole: proxy, rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter, delegate: delegate)
+        proxy.watch { [weak self] in Task { @MainActor in self?.end() } }
+    }
+
+    /// Whether the store has the one proxy it was given, at the hole's address and with no failover: read back from the store, not assumed from the call that set it.
+    static func hasTheHoleProxy(_ store: WKWebsiteDataStore, of hole: PageProxyHole?) -> Bool {
+        guard let hole else { return false }
+        let proxies = store.proxyConfigurations
+        return proxies.count == 1 && proxies.allSatisfy { !$0.allowFailover && $0.debugDescription.hasSuffix(hole.proxyAddress) }
     }
 
     /// The settings of the page's web view (the plan's table, section 9.2). The relay's own scripts need `allowsContentJavaScript`; what the page's scripts may do is the relay's frame and the
