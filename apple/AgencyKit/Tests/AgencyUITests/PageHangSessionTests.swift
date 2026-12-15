@@ -1,0 +1,90 @@
+#if canImport(WebKit) && canImport(SwiftUI) && canImport(Network)
+import Foundation
+import Testing
+import WebKit
+@testable import AgencyUI
+
+/// A page that really hangs, in a real session (agency#4111): the watch tells, and the page is let go in the order that frees its process.
+@MainActor
+@Suite("A hung page's session lets its view go before it says so, and a page that does not hang is left alone")
+struct PageHangSessionTests {
+    private final class Record {
+        var told = 0
+        var isReady = false
+        var viewWasGoneWhenTold = false
+        weak var session: PageSession?
+    }
+
+    private func start(page: String, scripts: Bool = true, limits: PageHangWatch.Limits, record: Record) async throws -> PageSession {
+        let hole = try #require(await PageProxyHole.open())
+        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, proxy: hole, onWord: { if $0 == .ready { record.isReady = true } }, onHang: {
+            record.told += 1
+            record.viewWasGoneWhenTold = record.session?.view == nil
+        }, watchLimits: limits))
+        record.session = session
+        PageHostWindow.show(session.view)
+        session.loadRelay()
+        try await settle(until: { record.isReady }, seconds: 240)
+        #expect(record.isReady, "the relay says ready")
+        session.deliver(html: page, fallback: "fallback", scripts: scripts)
+        return session
+    }
+
+    private func settle(until isDone: () -> Bool, seconds: Int) async throws {
+        for _ in 0..<(seconds * 10) where !isDone() { try await Task.sleep(for: .milliseconds(100)) }
+    }
+
+    @Test("a page that hangs after it is drawn is told, with the view already gone, once")
+    func hangsAfterDrawn() async throws {
+        let record = Record()
+        let session = try await start(page: "<script>setTimeout(function(){ for (;;) {} }, 300);</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 60, beatGap: 2), record: record)
+        weak var view = session.view
+        try await settle(until: { record.told > 0 }, seconds: 150)
+        #expect(record.told == 1, "told once: \(record.told)")
+        #expect(record.viewWasGoneWhenTold, "the session had let go of its view when the host was told")
+        try await settle(until: { view == nil }, seconds: 30)
+        #expect(view == nil, "and nothing else holds the view")
+    }
+
+    @Test("a page that hangs while it loads, and is never drawn, is told after the limit to draw")
+    func hangsWhileLoading() async throws {
+        let record = Record()
+        let session = try await start(page: "<script>for (;;) {}</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 3, beatGap: 60), record: record)
+        try await settle(until: { record.told > 0 }, seconds: 150)
+        #expect(record.told == 1, "told once: \(record.told)")
+        #expect(record.viewWasGoneWhenTold)
+        #expect(session.view == nil)
+    }
+
+    @Test("a page that is drawn and answers is not told hung, however long the gap is made short")
+    func aHealthyPageIsLeftAlone() async throws {
+        let record = Record()
+        let session = try await start(page: "<p>page</p><script>var n = 0;</script>", limits: PageHangWatch.Limits(toDraw: 60, beatGap: 3), record: record)
+        try await settle(until: { false }, seconds: 12)
+        #expect(record.told == 0, "told: \(record.told)")
+        #expect(session.view != nil)
+        session.view?.removeFromSuperview()
+        session.end()
+    }
+
+    @Test("a page given without scripts is not watched, since the relay does not beat for it")
+    func withoutScriptsNoWatch() async throws {
+        let record = Record()
+        let session = try await start(page: "<p>page</p>", scripts: false, limits: PageHangWatch.Limits(toDraw: 1, beatGap: 1), record: record)
+        try await settle(until: { false }, seconds: 8)
+        #expect(record.told == 0, "told: \(record.told)")
+        session.view?.removeFromSuperview()
+        session.end()
+    }
+
+    @Test("ending the page stops the watch: a page that would have hung is not told after it")
+    func endingStopsTheWatch() async throws {
+        let record = Record()
+        let session = try await start(page: "<script>for (;;) {}</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 2, beatGap: 2), record: record)
+        session.view?.removeFromSuperview()
+        session.end()
+        try await settle(until: { false }, seconds: 8)
+        #expect(record.told == 0, "told: \(record.told)")
+    }
+}
+#endif
