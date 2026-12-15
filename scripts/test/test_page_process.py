@@ -246,6 +246,16 @@ class WhatWasSeen(unittest.TestCase):
         self.assertIn('{200: 1.0}', lines[0])
 
 
+class WebCommands(unittest.TestCase):
+    def test_every_process_with_web_content_in_its_command_is_named_by_pid_and_the_end_of_its_command(self):
+        found = CHECK.web_commands(LISTING)
+        self.assertEqual([entry.split()[0] for entry in found], ['100', '200', '300'])
+        self.assertTrue(all(len(entry) <= 70 for entry in found))
+
+    def test_a_listing_without_one_names_none(self):
+        self.assertEqual(CHECK.web_commands('  1 0.0 /usr/bin/x\n'), [])
+
+
 class Usage(unittest.TestCase):
     def test_wrong_arguments_are_refused(self):
         for argv in (['x'], ['x', 'mac', '1', 'a'], ['x', 'tv', '1', 'a', 'b'], ['x', 'mac', '0', 'a', 'b'], ['x', 'mac', 'many', 'a', 'b']):

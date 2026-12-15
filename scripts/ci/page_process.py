@@ -62,6 +62,16 @@ def candidates(platform: str, listing: str) -> dict[int, float]:
     return found
 
 
+def web_commands(listing: str) -> list[str]:
+    """The pid and the last 60 characters of the command of every process that has WebContent in its command: what a reading that finds nothing was looking at."""
+    found = []
+    for line in listing.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and 'WebContent' in parts[2]:
+            found.append(f'{parts[0]} ...{parts[2][-60:]}')
+    return found
+
+
 def busy_between(first: dict[int, float], second: dict[int, float], seconds: float) -> dict[int, float]:
     """The CPU percent each process used between two readings of its CPU time: what it is doing now, and not its average since it began (a process a page reuses has a low average)."""
     return {pid: 100.0 * (used - first[pid]) / seconds for pid, used in second.items() if pid in first}
@@ -150,7 +160,11 @@ def busy_now(platform: str, sleep: Callable[[float], None] = time.sleep, seconds
     """The web content processes of the platform with the CPU percent each used in the last second."""
     first = candidates(platform, ps_listing('time'))
     sleep(seconds)
-    return busy_between(first, candidates(platform, ps_listing('time')), seconds)
+    listing = ps_listing('time')
+    busy = busy_between(first, candidates(platform, listing), seconds)
+    if not busy:
+        print(f'  no process was busy; the processes with WebContent in their command: {web_commands(listing)}', flush=True)
+    return busy
 
 
 def process_exists(pid: int) -> bool:
