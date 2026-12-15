@@ -93,6 +93,89 @@ class TheWorkflow(unittest.TestCase):
         self.assertIn("--skip '[./]PageSpike'", (WORKFLOWS / 'apple-page-tests.yml').read_text())
 
 
+class TheProcessJobs(unittest.TestCase):
+    """The probe app that reads the web process of a hung page from outside (scripts/ci/page_process.py): built from the page folder's own sources, run three times."""
+
+    def setUp(self) -> None:
+        self.jobs = {name: load('apple-page-tests.yml')['jobs'][name] for name in ('page-process-mac', 'page-process-ios')}
+
+    def steps_of(self, name: str) -> list:
+        return self.jobs[name]['steps']
+
+    def text_of(self, name: str) -> str:
+        return '\n'.join(step.get('run', '') for step in self.steps_of(name))
+
+    def test_each_runs_on_a_named_hosted_mac_image_with_a_time_limit_and_selects_xcode_26_before_it_builds(self) -> None:
+        for name, job in self.jobs.items():
+            with self.subTest(job=name):
+                self.assertEqual(job['runs-on'], '${{ matrix.runner }}' if name == 'page-process-mac' else 'macos-26')
+                self.assertLessEqual(job['timeout-minutes'], 30)
+                uses = [step.get('uses', '') for step in job['steps']]
+                self.assertLess(uses.index('./.github/actions/select-xcode'), next(i for i, step in enumerate(job['steps']) if 'swiftc' in step.get('run', '')))
+
+    def test_each_builds_the_probe_from_the_sources_of_the_page_folder_and_not_a_copy(self) -> None:
+        for name in self.jobs:
+            with self.subTest(job=name):
+                text = self.text_of(name)
+                self.assertIn('apple/AgencyKit/Sources/AgencyUI/Page/*.swift', text)
+                self.assertIn("sed 's/in bundle: Bundle = .module/in bundle: Bundle = .main/'", text)
+                self.assertIn("grep -q 'in bundle: Bundle = .main'", text, 'the one replacement is checked to have been made')
+                self.assertIn('apple/AgencyKit/Tests/PageProcess/PageProbeCore.swift', text)
+
+    def test_the_mac_probe_has_the_mac_host_and_the_simulator_probe_the_iphone_host_and_its_plist(self) -> None:
+        self.assertIn('PageProbeMac.swift', self.text_of('page-process-mac'))
+        self.assertIn('-target arm64-apple-macosx14.0', self.text_of('page-process-mac'))
+        ios = self.text_of('page-process-ios')
+        self.assertIn('PageProbeIOS.swift', ios)
+        self.assertIn('-target arm64-apple-ios17.4-simulator', ios)
+        self.assertIn('PageProbe-Info.plist', ios)
+        self.assertIn('xcrun simctl install "$UDID"', ios)
+
+    def test_the_simulator_is_booted_before_the_app_is_installed_and_run(self) -> None:
+        steps = self.steps_of('page-process-ios')
+        boot = next(i for i, step in enumerate(steps) if 'simctl bootstatus' in step.get('run', ''))
+        install = next(i for i, step in enumerate(steps) if 'simctl install' in step.get('run', ''))
+        run = next(i for i, step in enumerate(steps) if 'page_process.py' in step.get('run', ''))
+        self.assertLess(boot, install)
+        self.assertLess(install, run)
+
+    def test_each_runs_the_check_three_times_against_the_relay_of_the_web_client(self) -> None:
+        self.assertIn('python3 scripts/ci/page_process.py mac 3 "$RUNNER_TEMP/pageprobe" "$PWD/web/public/frame"', self.text_of('page-process-mac'))
+        self.assertIn('python3 scripts/ci/page_process.py ios 3 "$UDID" "$PWD/web/public/frame"', self.text_of('page-process-ios'))
+
+    def test_the_mac_job_reads_and_says_so_in_its_name_and_the_simulator_job_gates(self):
+        self.assertIn('does not gate', self.jobs['page-process-mac']['name'])
+        self.assertIn('"$PWD/web/public/frame" report', self.text_of('page-process-mac'))
+        self.assertNotIn('report', self.text_of('page-process-ios').replace('Report', ''))
+        self.assertNotIn('does not gate', str(self.jobs['page-process-ios'].get('name', '')))
+
+    def test_the_mac_job_reads_on_both_the_newest_image_and_the_one_before_it_and_one_failing_does_not_stop_the_other(self):
+        strategy = self.jobs['page-process-mac']['strategy']
+        self.assertEqual(strategy['matrix']['runner'], ['macos-26', 'macos-15'])
+        self.assertIs(strategy['fail-fast'], False)
+
+    def test_the_mac_job_runs_only_on_demand_so_that_it_adds_no_red_to_a_pull_request_or_a_queue(self):
+        self.assertEqual(self.jobs['page-process-mac']['if'], "github.event_name == 'workflow_dispatch'")
+        self.assertNotIn('if', self.jobs['page-process-ios'])
+
+    def test_the_simulator_job_prints_the_ios_runtime_it_ran_on(self):
+        text = self.text_of('page-process-ios')
+        self.assertIn('simctl list devices available | awk', text)
+        self.assertIn('print runtime', text)
+
+    def test_the_mac_job_prints_the_system_and_the_kind_of_session_it_ran_in(self):
+        text = self.text_of('page-process-mac')
+        self.assertIn('sw_vers', text)
+        self.assertIn('launchctl managername', text)
+
+    def test_the_files_it_names_exist(self) -> None:
+        for name in ('PageProbeCore.swift', 'PageProbeMac.swift', 'PageProbeIOS.swift', 'PageProbe-Info.plist'):
+            self.assertTrue((ROOT / 'apple' / 'AgencyKit' / 'Tests' / 'PageProcess' / name).is_file(), name)
+        for name in ('page.html', 'page.js'):
+            self.assertTrue((ROOT / 'web' / 'public' / 'frame' / name).is_file(), name)
+        self.assertTrue((ROOT / 'scripts' / 'ci' / 'page_process.py').is_file())
+
+
 class TheSimulatorJob(unittest.TestCase):
     def setUp(self) -> None:
         self.document = load('apple-page-tests.yml')
@@ -101,7 +184,7 @@ class TheSimulatorJob(unittest.TestCase):
         self.run_step = next(step for step in self.steps if 'xcodebuild test-without-building' in step.get('run', ''))
 
     def test_it_is_a_job_of_the_same_workflow_so_that_the_pull_request_and_the_verdict_see_it(self) -> None:
-        self.assertEqual(set(self.document['jobs']), {'page-tests', 'page-tests-ios'})
+        self.assertEqual(set(self.document['jobs']), {'page-tests', 'page-tests-ios', 'page-process-mac', 'page-process-ios'})
 
     def test_it_runs_on_a_named_hosted_mac_image_with_a_time_limit_and_selects_xcode_26_first(self) -> None:
         self.assertEqual(self.job['runs-on'], 'macos-26')
