@@ -50,6 +50,12 @@ enum PageProbeCore {
     /// `release-long` waits 40 s after the release; `release-close` also closes the host's window; `release-blank-wait` loads about:blank first and waits for it to finish (up to 5 s) before the release.
     static let modes = ["keep", "release", "release-long", "release-close", "release-blank-wait", "watch", "watch-loading"]
 
+    /// Seconds from the first reading to the release: longer than the script's search for the page's process (scripts/ci/page_process.py binds the two), so that the release is read while it is new.
+    static let secondsBeforeRelease = 15
+
+    /// Seconds the probe keeps running after the release: longer than the script's window to see the process gone, since a process can end with the probe.
+    static let secondsAfterRelease = 6
+
     /// What the host does to close its window, for the modes that close it.
     @MainActor
     static var closeHost: (@MainActor () -> Void)?
@@ -120,7 +126,7 @@ enum PageProbeCore {
             try? await Task.sleep(for: .seconds(2))
             return
         }
-        try? await Task.sleep(for: .seconds(5))
+        try? await Task.sleep(for: .seconds(secondsBeforeRelease - 1))
         mark("releasing")
         try? await Task.sleep(for: .seconds(1))
         weak var view = session.view
@@ -131,7 +137,7 @@ enum PageProbeCore {
         mark("released")
         try? await Task.sleep(for: .seconds(1))
         print(view == nil ? "NOTE the view is freed 1 s after the release" : "NOTE the view is still held 1 s after the release")
-        try? await Task.sleep(for: .seconds(5))
+        try? await Task.sleep(for: .seconds(secondsAfterRelease - 1))
         mark("after-6s")
         guard mode != "release" else { return }
         try? await Task.sleep(for: .seconds(14))
