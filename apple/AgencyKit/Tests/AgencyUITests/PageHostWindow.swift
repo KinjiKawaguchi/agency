@@ -35,7 +35,10 @@ enum PageHostWindow {
         #if canImport(UIKit)
         show(view)
         guard let view, let window = windows[ObjectIdentifier(view)] else { return }
-        let report: @Sendable (Notification) -> Void = { _ in MainActor.assumeIsolated { onVisibility(isShown(view, in: window)) } }
+        // The observers are held by the notification center until they are removed: they hold neither the view nor the window, so a page that is let go and never `hide`n is still freed.
+        let report: @Sendable (Notification) -> Void = { [weak view, weak window] _ in
+            MainActor.assumeIsolated { if let view, let window { onVisibility(isShown(view, in: window)) } }
+        }
         let center = NotificationCenter.default
         let names: [Notification.Name] = [UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeHiddenNotification, UIScene.didEnterBackgroundNotification, UIScene.willEnterForegroundNotification, UIScene.didActivateNotification]
         observers[ObjectIdentifier(view)] = names.map { center.addObserver(forName: $0, object: nil, queue: .main, using: report) }
