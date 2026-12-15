@@ -56,6 +56,11 @@ enum PageProbeCore {
     /// Seconds the probe keeps running after the release: longer than the script's window to see the process gone, since a process can end with the probe.
     static let secondsAfterRelease = 6
 
+    /// Seconds from the page's delivery to the first reading in the `watch` modes, and the limits the watch is given there: longer than that time plus the script's search for the page's process (scripts/ci/page_process.py
+    /// binds the three), so that the search is over before the watch tells and ends the process. The watch's own limits are the ones the tests of the watch give it.
+    static let secondsBeforeLookInWatch = 3
+    static let secondsToTell = 20
+
     /// What the host does to close its window, for the modes that close it.
     @MainActor
     static var closeHost: (@MainActor () -> Void)?
@@ -71,7 +76,7 @@ enum PageProbeCore {
         guard let session = PageSession(rules: await PageRuleStore.list(), files: files, proxy: hole, onWord: { words.add($0.rawValue) }, onHang: {
             told.set()
             mark("told")
-        }, watchLimits: mode.hasPrefix("watch") ? .standard : PageHangWatch.Limits(toDraw: 3_600, beatGap: 3_600)) else { fail("no session") }
+        }, watchLimits: PageHangWatch.Limits(toDraw: mode.hasPrefix("watch") ? TimeInterval(secondsToTell) : 3_600, beatGap: mode.hasPrefix("watch") ? TimeInterval(secondsToTell) : 3_600)) else { fail("no session") }
         guard show(session, in: place) else { fail("the session has no view") }
         session.loadRelay()
         for _ in 0..<1200 where !words.has("agency-page-ready") { try? await Task.sleep(for: .milliseconds(100)) }
@@ -98,10 +103,10 @@ enum PageProbeCore {
     /// The page hangs and nothing here ends it: the watch of the session must tell within the time given, and the script reads the process once it has.
     @MainActor
     private static func waitForTheWatch(_ told: Told) async {
-        try? await Task.sleep(for: .seconds(3))
+        try? await Task.sleep(for: .seconds(secondsBeforeLookInWatch))
         mark("alive-3s")
-        for _ in 0..<400 where !told.value { try? await Task.sleep(for: .milliseconds(100)) }
-        guard told.value else { fail("the hang watch did not tell within 40 s") }
+        for _ in 0..<(10 * (secondsToTell + 20)) where !told.value { try? await Task.sleep(for: .milliseconds(100)) }
+        guard told.value else { fail("the hang watch did not tell within \(secondsToTell + 20) s") }
         try? await Task.sleep(for: .seconds(6))
         mark("after-6s")
     }

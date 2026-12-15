@@ -304,6 +304,9 @@ class TheTimeline(unittest.TestCase):
         self.assertEqual(CHECK.SEARCH_SECONDS, 2 * CHECK.FINDING_TRIES - 1)
         self.assertGreater(self.constant('secondsBeforeRelease'), CHECK.SEARCH_SECONDS)
 
+    def test_the_watch_modes_tell_after_the_script_has_searched_for_the_process(self):
+        self.assertGreater(self.constant('secondsToTell'), self.constant('secondsBeforeLookInWatch') + CHECK.SEARCH_SECONDS)
+
     def test_the_probe_keeps_running_after_the_release_longer_than_the_window(self):
         self.assertGreater(self.constant('secondsAfterRelease'), CHECK.GONE_WITHIN_SECONDS)
 
