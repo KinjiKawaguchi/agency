@@ -11,3 +11,5 @@ The page's content blocker list blocks everything but the relay's two files, dat
 A page's session is its own web view and store, and lets go of both
 A page's data store sends everything to a port the app holds, which closes at once
 A page runs its scripts only when the list, the proxy, the relay's files and the system are all there
+A page that hangs is told by the absence of the relay's signs, and let go in the order that lets the system end its web process
+A hung page's session lets its view go before it says so, and a page that does not hang is left alone

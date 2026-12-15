@@ -74,7 +74,10 @@ class TheWorkflow(unittest.TestCase):
     def test_the_tests_are_the_page_suites_without_the_spike_and_the_log_is_kept_for_the_check(self) -> None:
         step = next(step for step in self.steps if 'swift test' in step.get('run', ''))
         self.assertEqual(step['working-directory'], 'apple/AgencyKit')
-        self.assertEqual(step['run'], f'{FILTER} 2>&1 | tee {LOG}')
+        self.assertEqual(step['run'].splitlines(), [
+            f"{FILTER} --skip '[./]PageHangSessionTests' 2>&1 | tee {LOG}",
+            f"swift test --filter '[./]PageHangSessionTests' 2>&1 | tee -a {LOG}",
+        ], 'the suite that makes pages hang runs in its own process, after the others, and its output is kept in the same log')
 
     def test_the_check_of_the_suites_reads_that_log_and_the_list_and_comes_last(self) -> None:
         step = self.steps[-1]
