@@ -86,6 +86,7 @@ def busy_new_pid(before: Iterable[int], now: dict[int, float]) -> int | None:
 
 
 FINDING_TRIES = 6
+SEARCH_SECONDS = 2 * FINDING_TRIES - 1  # each try reads for a second (busy_now) and the tries are a second apart
 
 
 def find_busy_pid(before: set[int], find: Callable[[], dict[int, float]], sleep: Callable[[float], None]) -> int | None:
@@ -228,13 +229,44 @@ def probe_command(platform: str, target: str, mode: str, relay: str, placement: 
     return ['xcrun', 'simctl', 'launch', '--console', target, BUNDLE, mode, relay]
 
 
+APP_COMMAND = 'PageProbe.app/pageprobe'
+
+
+def pid_of_app(listing: str) -> int | None:
+    """The pid of the simulator's probe app in a `ps -ax -o pid=,command=` listing: the app runs from the folder it was installed from, and the host sees it."""
+    for line in listing.splitlines():
+        parts = line.split(None, 1)
+        if len(parts) == 2 and parts[0].isdigit() and APP_COMMAND in parts[1]:
+            return int(parts[0])
+    return None
+
+
+class AppPid:
+    """The pid of the simulator app, found in the process table when the probe says its first mark: `simctl launch --console` outlives the app by a couple of seconds and prints the app's pid late,
+    so the probe runs while this pid does."""
+
+    def __init__(self, listing: Callable[[], str]) -> None:
+        self.listing = listing
+        self.pid: int | None = None
+
+    def watching(self, lines: Iterable[str]) -> Iterable[str]:
+        for line in lines:
+            if self.pid is None and line.startswith('MARK '):
+                self.pid = pid_of_app(self.listing())
+            yield line
+
+    def is_running(self) -> bool:
+        return self.pid is not None and process_exists(self.pid)
+
+
 def run_one(platform: str, target: str, mode: str, relay: str, placement: str, label: str) -> list[str]:
     """One run of the probe, read and printed; what is wrong with it, by name."""
     before = set(candidates(platform, ps_listing('time')))
     probe = subprocess.Popen(probe_command(platform, target, mode, relay, placement), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     assert probe.stdout is not None
-    trial = run_trial(mode, probe.stdout, before, lambda: busy_now(platform), process_exists, time.monotonic, time.sleep, process_state, say,
-                      lambda: probe.poll() is None)
+    app = AppPid(lambda: ps_listing('time'))
+    trial = run_trial(mode, app.watching(probe.stdout), before, lambda: busy_now(platform), process_exists, time.monotonic, time.sleep, process_state, say,
+                      app.is_running if platform == 'ios' else lambda: probe.poll() is None)
     status = probe.wait()
     readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
     gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the release'

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import re
 import subprocess
 import sys
 import unittest
@@ -34,6 +35,7 @@ class Clock:
         self.now += seconds
 
 
+APP_LISTING = '  1 0:01.00 /sbin/launchd\n  4242 0:09.00 /Users/x/Containers/Bundle/Application/ID/PageProbe.app/pageprobe\n'
 WEB = '/S/L/F/WebKit.framework/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent'
 
 
@@ -144,7 +146,7 @@ class FakeProbe:
 class OneRun(unittest.TestCase):
     """`run_one` with a process table that says what the test needs and a probe that is a list of lines."""
 
-    def run_one(self, mode: str, lines: list[str], web: dict, *, status: int = 0, running_looks: int = 99, platform: str = 'mac'):
+    def run_one(self, mode: str, lines: list[str], web: dict, *, status: int = 0, running_looks: int = 99, platform: str = 'mac', listing: str = ''):
         clock = Clock()
         probe = FakeProbe(lines, status, running_looks)
         table = {'before': dict(web.get('before', {})), 'now': dict(web.get('now', {})), 'started': False}
@@ -161,7 +163,7 @@ class OneRun(unittest.TestCase):
             return dict(table['now'] if table['started'] else table['before'])
 
         out = io.StringIO()
-        with unittest.mock.patch.object(CHECK.subprocess, 'Popen', popen), unittest.mock.patch.object(CHECK, 'ps_listing', return_value=''), \
+        with unittest.mock.patch.object(CHECK.subprocess, 'Popen', popen), unittest.mock.patch.object(CHECK, 'ps_listing', return_value=listing), \
                 unittest.mock.patch.object(CHECK, 'candidates', candidates), unittest.mock.patch.object(CHECK, 'busy_now', busy_now), \
                 unittest.mock.patch.object(CHECK, 'process_exists', web['exists']), unittest.mock.patch.object(CHECK, 'process_state', return_value='Rs 1 00:15 20.0'), \
                 unittest.mock.patch.object(CHECK, 'linger', return_value=web.get('linger')), \
@@ -204,6 +206,36 @@ class OneRun(unittest.TestCase):
         self.assertIn('pid 300', out)
         self.assertEqual(found, ['the process was not alive just before the release'])
 
+    def test_on_the_simulator_the_app_runs_as_long_as_its_pid_does_and_not_as_long_as_the_launcher(self):
+        """`simctl launch --console` ends a little after the app: a late read in that gap is no read of the release."""
+        lines = ['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released', 'MARK after-6s']
+        for app_runs, late in ((False, True), (True, False)):
+            with self.subTest(app_runs=app_runs):
+                page = iter([True, True, True])
+
+                def exists(pid: int, app_runs=app_runs, page=page) -> bool:
+                    return app_runs if pid == 4242 else next(page, False)
+
+                found, out = self.run_one('release', lines, {'now': {300: 80.0}, 'exists': exists}, platform='ios', listing=APP_LISTING)
+                if late:
+                    self.assertEqual(len(found), 1)
+                    self.assertIn('the release was read when the probe had ended', found[0])
+                else:
+                    self.assertEqual(found, [])
+                    self.assertIn('gone 0.00 s', out)
+
+    def test_on_the_simulator_without_the_app_in_the_process_table_a_release_is_never_counted_as_gone(self):
+        lines = ['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released', 'MARK after-6s']
+        found, _ = self.run_one('release', lines, {'now': {300: 80.0}, 'exists': lambda pid: False}, platform='ios', listing='  1 0:01.00 /sbin/launchd\n')
+        self.assertEqual(len(found), 1)
+        self.assertIn('the release was read when the probe had ended', found[0])
+
+    def test_on_the_mac_the_probe_runs_as_long_as_its_process_does(self):
+        lines = ['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released', 'MARK after-6s']
+        page = iter([True, True, True])
+        found, _ = self.run_one('release', lines, {'now': {300: 80.0}, 'exists': lambda pid: next(page, False)}, running_looks=99, listing=APP_LISTING)
+        self.assertEqual(found, [])
+
     def test_a_process_that_stays_is_lingered_on_and_the_line_says_for_how_long(self):
         lines = ['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released', 'MARK after-6s']
         found, out = self.run_one('release', lines, {'now': {300: 80.0}, 'exists': lambda pid: True, 'linger': 0.3})
@@ -228,6 +260,52 @@ class OneRun(unittest.TestCase):
     def test_the_notes_of_the_probe_are_printed(self):
         _, out = self.run_one('keep', ['MARK loaded', 'NOTE the view is freed 1 s after the release', 'MARK alive-5s', 'MARK alive-15s'], {'now': {300: 80.0}, 'exists': lambda pid: True})
         self.assertIn('  NOTE the view is freed 1 s after the release', out)
+
+
+class TheAppPid(unittest.TestCase):
+    def test_the_apps_pid_is_the_first_process_that_runs_from_the_probe_app(self):
+        self.assertEqual(CHECK.pid_of_app(APP_LISTING), 4242)
+        self.assertIsNone(CHECK.pid_of_app('  1 0:01.00 /sbin/launchd\n  x 0:01.00 /a/PageProbe.app/pageprobe\n  7 /b/Other.app/other\n'))
+        self.assertIsNone(CHECK.pid_of_app(''))
+
+    def test_the_pid_is_looked_up_at_the_first_mark_and_kept_and_every_line_passes_through(self):
+        listings = iter([APP_LISTING, '  9 0:01.00 /x/PageProbe.app/pageprobe\n'])
+        app = CHECK.AppPid(lambda: next(listings))
+        lines = ['FAIL early', 'MARK loaded', 'MARK alive-5s']
+        self.assertEqual(list(app.watching(iter(lines))), lines)
+        self.assertEqual(app.pid, 4242)
+
+    def test_a_line_that_is_not_a_mark_looks_nothing_up(self):
+        app = CHECK.AppPid(lambda: self.fail('the process table was read'))
+        self.assertEqual(list(app.watching(iter(['MARKED', 'test.pageprobe: 5']))), ['MARKED', 'test.pageprobe: 5'])
+        self.assertFalse(app.is_running())
+
+    def test_the_app_is_running_while_its_pid_exists_and_not_before_it_is_found(self):
+        app = CHECK.AppPid(lambda: APP_LISTING)
+        self.assertFalse(app.is_running())
+        list(app.watching(iter(['MARK loaded'])))
+        with unittest.mock.patch.object(CHECK, 'process_exists', return_value=True) as exists:
+            self.assertTrue(app.is_running())
+        exists.assert_called_once_with(4242)
+        with unittest.mock.patch.object(CHECK, 'process_exists', return_value=False):
+            self.assertFalse(app.is_running())
+
+
+class TheTimeline(unittest.TestCase):
+    """The probe's timeline and the script's search and window are bound to each other."""
+
+    def constant(self, name: str) -> int:
+        text = (ROOT / 'apple' / 'AgencyKit' / 'Tests' / 'PageProcess' / 'PageProbeCore.swift').read_text()
+        found = re.search(rf'static let {name} = (\d+)', text)
+        self.assertIsNotNone(found, name)
+        return int(found.group(1))
+
+    def test_the_release_comes_after_the_script_has_searched_for_the_process(self):
+        self.assertEqual(CHECK.SEARCH_SECONDS, 2 * CHECK.FINDING_TRIES - 1)
+        self.assertGreater(self.constant('secondsBeforeRelease'), CHECK.SEARCH_SECONDS)
+
+    def test_the_probe_keeps_running_after_the_release_longer_than_the_window(self):
+        self.assertGreater(self.constant('secondsAfterRelease'), CHECK.GONE_WITHIN_SECONDS)
 
 
 class TheCommandLine(unittest.TestCase):
