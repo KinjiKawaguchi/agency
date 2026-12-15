@@ -143,6 +143,17 @@ class TheProcessJobs(unittest.TestCase):
         self.assertIn('python3 scripts/ci/page_process.py mac 3 "$RUNNER_TEMP/pageprobe" "$PWD/web/public/frame"', self.text_of('page-process-mac'))
         self.assertIn('python3 scripts/ci/page_process.py ios 3 "$UDID" "$PWD/web/public/frame"', self.text_of('page-process-ios'))
 
+    def test_the_mac_job_reads_and_says_so_in_its_name_and_the_simulator_job_gates(self):
+        self.assertIn('does not gate', self.jobs['page-process-mac']['name'])
+        self.assertIn('"$PWD/web/public/frame" report', self.text_of('page-process-mac'))
+        self.assertNotIn('report', self.text_of('page-process-ios').replace('Report', ''))
+        self.assertNotIn('does not gate', str(self.jobs['page-process-ios'].get('name', '')))
+
+    def test_the_mac_job_prints_the_system_and_the_kind_of_session_it_ran_in(self):
+        text = self.text_of('page-process-mac')
+        self.assertIn('sw_vers', text)
+        self.assertIn('launchctl managername', text)
+
     def test_the_files_it_names_exist(self) -> None:
         for name in ('PageProbeCore.swift', 'PageProbeMac.swift', 'PageProbeIOS.swift', 'PageProbe-Info.plist'):
             self.assertTrue((ROOT / 'apple' / 'AgencyKit' / 'Tests' / 'PageProcess' / name).is_file(), name)

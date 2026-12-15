@@ -217,6 +217,18 @@ class Notes(unittest.TestCase):
         self.assertNotIn('NOTE', trial.alive)
 
 
+class Report(unittest.TestCase):
+    def test_a_run_with_report_never_ends_with_a_failure_status_and_one_without_it_does(self):
+        with unittest.mock.patch.object(CHECK, 'run_one', return_value=['the process is still alive']):
+            with unittest.mock.patch.object(CHECK.sys, 'stderr'):
+                self.assertEqual(CHECK.main(['p', 'ios', '1', 'u', '/r']), 1)
+                self.assertEqual(CHECK.main(['p', 'ios', '1', 'u', '/r', 'report']), 0)
+
+    def test_only_the_word_report_is_taken_as_a_sixth_argument(self):
+        with unittest.mock.patch.object(CHECK.sys, 'stderr'):
+            self.assertEqual(CHECK.main(['p', 'ios', '1', 'u', '/r', 'other']), 2)
+
+
 class Usage(unittest.TestCase):
     def test_wrong_arguments_are_refused(self):
         for argv in (['x'], ['x', 'mac', '1', 'a'], ['x', 'tv', '1', 'a', 'b'], ['x', 'mac', '0', 'a', 'b'], ['x', 'mac', 'many', 'a', 'b']):

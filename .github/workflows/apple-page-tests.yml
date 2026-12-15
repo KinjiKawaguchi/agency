@@ -83,7 +83,9 @@ jobs:
   # Whether the web process of a page that hangs ends when its view is let go (agency#4111): a small app made from the page folder's sources and the probe's (apple/AgencyKit/Tests/PageProcess) runs the
   # real session with a page that never stops, and scripts/ci/page_process.py reads the page's own process from outside, `kill -0` on its pid. The control holds the view and must see the process alive at
   # 5 s and 15 s (a run that finds none fails); the release must end it within two seconds. A test inside `swift test` can not say this: its host has no run loop, and there a hung page's process stays.
+  # On this hosted runner the run is a reading and does not gate (`report`): it has no logged-in session, which is printed with the system's version, and the iPhone simulator job below is the gate.
   page-process-mac:
+    name: page-process-mac (reads, does not gate)
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -104,8 +106,15 @@ jobs:
           grep -q 'in bundle: Bundle = .main' "$sources/PageRelayFiles.swift"
           cp apple/AgencyKit/Tests/PageProcess/PageProbeCore.swift apple/AgencyKit/Tests/PageProcess/PageProbeMac.swift "$sources/"
           swiftc -parse-as-library -swift-version 6 -target arm64-apple-macosx14.0 "$sources"/*.swift -o "$RUNNER_TEMP/pageprobe"
-      - name: The process of a hung page is seen while its view lives and gone when it is let go
-        run: python3 scripts/ci/page_process.py mac 3 "$RUNNER_TEMP/pageprobe" "$PWD/web/public/frame"
+      - name: The system and the kind of session this runner is
+        run: |
+          sw_vers
+          echo "session: $(launchctl managername)"
+      - name: The process of a hung page is read while its view lives and when it is let go
+        run: python3 scripts/ci/page_process.py mac 3 "$RUNNER_TEMP/pageprobe" "$PWD/web/public/frame" report
+      - name: What the system's process manager said while the probe ran
+        if: always()
+        run: log show --last 15m --info --predicate 'eventMessage CONTAINS "RBS" OR eventMessage CONTAINS "RunningBoard"' --style compact 2>/dev/null | grep -E "assertion|WebContent|pageprobe" | head -40 || true
 
   # The same on the iPhone simulator, where the battery is: the probe is an app of the simulator, and the host's `ps` lists the simulator's web processes (they run from the runtime's own folder).
   page-process-ios:

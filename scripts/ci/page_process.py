@@ -7,7 +7,9 @@ process from outside (the one new web content process of the platform that is bu
 - `keep` is the control: the view is held to the end, and the process must be seen alive at 5 s and at 15 s. A run that finds no such process fails: it would have seen nothing either after a release.
 - `release` ends the page as a screen does when it closes: the process must be alive just before, and gone within two seconds of the release.
 
-    page_process.py <mac|ios> <trials> <probe executable | simulator udid> <relay directory>
+    page_process.py <mac|ios> <trials> <probe executable | simulator udid> <relay directory> [report]
+
+With `report` the run measures and prints what is wrong as `REPORT:` lines and ends with status 0: a job that reads and does not gate.
 """
 import os
 import subprocess
@@ -198,22 +200,23 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 5 or argv[1] not in ('mac', 'ios') or not argv[2].isdigit() or int(argv[2]) < 1:
+    if len(argv) not in (5, 6) or argv[1] not in ('mac', 'ios') or not argv[2].isdigit() or int(argv[2]) < 1 or (len(argv) == 6 and argv[5] != 'report'):
         print(__doc__, file=sys.stderr)
         return 2
     platform, trials, target, relay = argv[1], int(argv[2]), argv[3], argv[4]
+    is_report = len(argv) == 6
     failed = False
     for number in range(trials):
         for mode in ('keep', 'release'):
             found = run_one(platform, target, mode, relay, 'shown', f'trial {number}')
             for problem in found:
-                print(f'  FAIL: {problem}', file=sys.stderr)
+                print(f'  {"REPORT" if is_report else "FAIL"}: {problem}', file=sys.stderr)
             failed = failed or bool(found)
     if platform == 'mac':
         for placement in ('offscreen', 'none'):
             run_one(platform, target, 'release', relay, placement, f'reading, view {placement}')
         run_one(platform, target, 'release-long', relay, 'shown', 'reading, a long wait')
-    return 1 if failed else 0
+    return 1 if failed and not is_report else 0
 
 
 if __name__ == '__main__':
