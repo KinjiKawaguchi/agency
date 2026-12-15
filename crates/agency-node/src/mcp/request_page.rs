@@ -13,7 +13,7 @@ pub(super) const GUIDE: &str = include_str!("../../../../docs/request-page-guide
 pub(super) fn schema() -> Value {
     json!({
         "type": "object",
-        "description": "The request's main body as one whole HTML page, with its CSS and scripts, that the app draws in a frame of its own under your name. Read page_guide before writing one. The summary still says in one sentence what is to be decided.",
+        "description": "The request's main body as one whole HTML page, with its CSS and scripts, that the app draws in a frame of its own under your name: the body of every request but a plain question. It can run scripts, switch views (tabs, toggles, sliders, a working mock of a screen) and draw charts from data written into it. Read page_guide before writing one. The summary still says in one sentence what is to be decided.",
         "properties": {
             "html": {
                 "type": "string",
@@ -38,7 +38,7 @@ pub(super) fn schema() -> Value {
 pub(super) fn tool() -> Value {
     json!({
         "name": PAGE_GUIDE,
-        "description": "Read the short guide to writing a request's page (explanation.page of ask_owner) before you write one: put the decision first, use the app's own colour tokens only, give each part worth a comment a named place, propose without deciding, and keep to the rules the page runs under (no network, libraries from a short list only, readable with its scripts off, within the limits). It takes no arguments and calls nothing.",
+        "description": "Read the short guide to writing a request's page (explanation.page of ask_owner) before you write one: what a page can do (scripts, interactive views, charts from its own data, libraries) and two shapes that work, then the rules: put the decision first, use the app's own colour tokens only, give each part worth a comment a named place, propose without deciding, and keep to the rules the page runs under (no network, libraries from a short list only, readable with its scripts off, within the limits). It takes no arguments and calls nothing.",
         "inputSchema": { "type": "object", "properties": {} }
     })
 }
