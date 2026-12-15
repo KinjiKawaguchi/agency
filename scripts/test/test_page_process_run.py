@@ -246,31 +246,30 @@ class TheCommandLine(unittest.TestCase):
     def test_the_mac_runs_each_trial_as_the_control_and_the_release_and_then_reads_five_more(self):
         status, calls, _ = self.main(['p', 'mac', '2', '/probe', '/relay'])
         self.assertEqual(status, 0)
-        self.assertEqual(calls[:4], [('mac', '/probe', 'keep', '/relay', 'shown', 'trial 0'), ('mac', '/probe', 'release', '/relay', 'shown', 'trial 0'),
-                                     ('mac', '/probe', 'keep', '/relay', 'shown', 'trial 1'), ('mac', '/probe', 'release', '/relay', 'shown', 'trial 1')])
-        self.assertEqual(calls[4:], [('mac', '/probe', 'release', '/relay', 'offscreen', 'reading, view offscreen'), ('mac', '/probe', 'release', '/relay', 'none', 'reading, view none'),
+        self.assertEqual([call[2:] for call in calls[:8]], [(mode, '/relay', 'shown', f'trial {number}') for number in range(2) for mode in ('keep', 'release', 'watch', 'watch-loading')])
+        self.assertEqual(calls[8:], [('mac', '/probe', 'release', '/relay', 'offscreen', 'reading, view offscreen'), ('mac', '/probe', 'release', '/relay', 'none', 'reading, view none'),
                                      ('mac', '/probe', 'release-long', '/relay', 'shown', 'reading, release-long'), ('mac', '/probe', 'release-close', '/relay', 'shown', 'reading, release-close'),
                                      ('mac', '/probe', 'release-blank-wait', '/relay', 'shown', 'reading, release-blank-wait')])
 
     def test_the_simulator_runs_only_the_trials(self):
         status, calls, _ = self.main(['p', 'ios', '3', 'UDID', '/relay'])
         self.assertEqual(status, 0)
-        self.assertEqual([call[2] for call in calls], ['keep', 'release'] * 3)
+        self.assertEqual([call[2] for call in calls], ['keep', 'release', 'watch', 'watch-loading'] * 3)
         self.assertEqual({call[1] for call in calls}, {'UDID'})
 
     def test_a_problem_fails_the_run_and_is_printed_as_a_failure(self):
         status, _, err = self.main(['p', 'ios', '1', 'UDID', '/relay'], ['the process is still alive'])
         self.assertEqual(status, 1)
-        self.assertEqual(err.count('  FAIL: the process is still alive'), 2)
+        self.assertEqual(err.count('  FAIL: the process is still alive'), 4)
 
     def test_with_report_a_problem_is_printed_as_a_report_and_the_status_is_zero(self):
         status, _, err = self.main(['p', 'ios', '1', 'UDID', '/relay', 'report'], ['the process is still alive'])
         self.assertEqual(status, 0)
-        self.assertEqual(err.count('  REPORT: the process is still alive'), 2)
+        self.assertEqual(err.count('  REPORT: the process is still alive'), 4)
         self.assertNotIn('FAIL', err)
 
     def test_a_reading_on_the_mac_that_has_a_problem_does_not_fail_the_run(self):
-        calls = iter([[], [], ['a reading problem']] + [['a reading problem']] * 10)
+        calls = iter([[], [], [], []] + [['a reading problem']] * 10)
         with unittest.mock.patch.object(CHECK, 'run_one', side_effect=lambda *args: next(calls)), unittest.mock.patch.object(sys, 'stderr', io.StringIO()):
             self.assertEqual(CHECK.main(['p', 'mac', '1', '/p', '/r']), 0)
 

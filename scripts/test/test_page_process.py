@@ -53,7 +53,7 @@ def run(mode: str, lines: list[str], alive_until: dict[str, float] | None = None
 
     def tell(lines_):
         for line in lines_:
-            if line == 'MARK released':
+            if line in ('MARK released', 'MARK told'):
                 state['released_at'] = clock()
             yield line
 
@@ -62,6 +62,7 @@ def run(mode: str, lines: list[str], alive_until: dict[str, float] | None = None
 
 KEEP = ['MARK loaded', 'MARK alive-5s', 'MARK alive-15s']
 RELEASE = ['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released', 'MARK after-6s']
+WATCH = ['MARK loaded', 'MARK alive-3s', 'MARK told', 'MARK after-6s']
 
 
 class Candidates(unittest.TestCase):
@@ -270,6 +271,45 @@ class Readings(unittest.TestCase):
             self.assertIn(f"'{mode}'", script)
 
 
+class TheWatch(unittest.TestCase):
+    def test_a_page_the_watch_lets_go_whose_process_goes_at_once_holds_in_both_kinds_of_hang(self):
+        for mode in ('watch', 'watch-loading'):
+            with self.subTest(mode=mode):
+                trial = run(mode, WATCH)
+                self.assertEqual(trial.pid, 200)
+                self.assertEqual(trial.gone_after, 0.0)
+                self.assertEqual(CHECK.problems(trial), [])
+
+    def test_a_process_that_outlives_the_watch_by_two_seconds_fails(self):
+        for mode in ('watch', 'watch-loading'):
+            with self.subTest(mode=mode):
+                trial = run(mode, WATCH, alive_until={'gone_after': 5.0})
+                self.assertIsNone(trial.gone_after)
+                self.assertEqual(CHECK.problems(trial), ['the process is still alive 2 s after the page was let go'])
+
+    def test_a_process_not_alive_when_the_page_was_not_yet_let_go_fails(self):
+        trial = CHECK.Trial('watch', 200, {'alive-3s': False, 'told': False}, 0.0)
+        self.assertEqual(CHECK.problems(trial), ['the process was not alive before the watch told'])
+
+    def test_a_watch_that_never_tells_leaves_no_ending_to_read_and_fails(self):
+        trial = run('watch-loading', ['MARK loaded', 'MARK alive-3s', 'FAIL the hang watch did not tell within 40 s'])
+        self.assertIsNone(trial.gone_after)
+        self.assertEqual(CHECK.problems(trial), ['the process is still alive 2 s after the page was let go'])
+
+    def test_no_busy_process_at_3_s_fails_the_watch_too(self):
+        trial = run('watch', WATCH, found={})
+        self.assertEqual(CHECK.problems(trial), ['no one busy web process was found at 5 s: the control sees nothing, so the run says nothing'])
+
+    def test_the_watch_modes_are_not_read_by_the_control_or_release_rules(self):
+        self.assertEqual(CHECK.problems(CHECK.Trial('watch', 200, {'alive-3s': True}, 0.1)), [])
+        self.assertEqual(CHECK.problems(CHECK.Trial('watch-loading', 200, {'alive-3s': True}, 0.0)), [])
+
+    def test_every_mode_the_script_runs_is_one_the_probe_takes(self):
+        probe = (ROOT / 'apple' / 'AgencyKit' / 'Tests' / 'PageProcess' / 'PageProbeCore.swift').read_text()
+        for mode in ('keep', 'release', 'watch', 'watch-loading'):
+            self.assertIn(f'"{mode}"', probe)
+
+
 class TheReleaseReadLate(unittest.TestCase):
     """A process can end with the probe, so a release counts as gone only while the probe still runs."""
 
@@ -354,7 +394,7 @@ class WhatEachMarkSays(unittest.TestCase):
     def test_a_trial_without_the_marks_it_needs_fails_by_name(self):
         self.assertEqual(CHECK.problems(CHECK.Trial('keep', 200, {})), ['the view is kept and the process is not alive at alive-5s', 'the view is kept and the process is not alive at alive-15s'])
         self.assertEqual(CHECK.problems(CHECK.Trial('release', 200, {}, 0.0)), ['the process was not alive just before the release'])
-        self.assertEqual(CHECK.problems(CHECK.Trial('release', 200, {'releasing': True})), ['the process is still alive 2 s after the release'])
+        self.assertEqual(CHECK.problems(CHECK.Trial('release', 200, {'releasing': True})), ['the process is still alive 2 s after the page was let go'])
 
     def test_the_control_and_the_release_are_judged_by_their_own_rules(self):
         self.assertEqual(CHECK.problems(CHECK.Trial('keep', 200, {'alive-5s': True, 'alive-15s': True})), [])
