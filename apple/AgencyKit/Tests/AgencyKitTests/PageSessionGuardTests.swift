@@ -12,9 +12,12 @@ struct PageSessionGuardTests {
     }
 
     /// The page folder (the session and what it is made of, which the probe app is built from) and the folder of what puts a page on a screen (the host, the block, the frame's view).
-    private static let folders = ["AgencyKit/Sources/AgencyUI/Page", "AgencyKit/Sources/AgencyUI/PageScreen"]
+    private static let pageFolder = "AgencyKit/Sources/AgencyUI/Page"
+    private static let screenFolder = "AgencyKit/Sources/AgencyUI/PageScreen"
 
-    private static func sources() -> [String: String] {
+    private static func sources() -> [String: String] { sources(in: [pageFolder, screenFolder]) }
+
+    private static func sources(in folders: [String]) -> [String: String] {
         let files = folders.flatMap { folder in (try? FileManager.default.contentsOfDirectory(at: root().appendingPathComponent(folder), includingPropertiesForKeys: nil)) ?? [] }
         return Dictionary(files.filter { $0.pathExtension == "swift" }.map { ($0.lastPathComponent, TicketsScreenGuardTests.code((try? String(contentsOf: $0, encoding: .utf8)) ?? "")) }, uniquingKeysWith: { first, _ in first })
     }
@@ -120,8 +123,19 @@ struct PageSessionGuardTests {
         ("proxy.close()", "the session never lets the port go itself: the view does, when it is gone"),
         ("await view", "the call that gives the page never waits holding the view: a page that hangs would keep its view alive"),
         ("await self.view", "the call that gives the page never waits holding the view: a page that hangs would keep its view alive"),
+    ]
+
+    /// What only the page folder never says: a module of the app's. The folder builds on its own, because apple-page-tests.yml compiles the probe from its files alone; the folder of the host
+    /// (`PageScreen`) is on the app's side and imports the modules it needs.
+    static let forbiddenInPageFolder: [(code: String, why: String)] = [
         ("import Agency", "the page folder builds on its own, with no module of the app's: apple-page-tests.yml compiles the probe from its files alone"),
     ]
+
+    static func presentInPageFolder(in files: [String: String]) -> [String] {
+        files.keys.sorted().flatMap { name in
+            forbiddenInPageFolder.filter { (files[name] ?? "").contains($0.code) }.map { "\(name): \($0.code) (\($0.why))" }
+        }
+    }
 
     static func missing(in files: [String: String]) -> [String] {
         required.filter { !(files[$0.file] ?? "").contains($0.code) }.map { "\($0.file): \($0.code) (\($0.why))" }
@@ -146,6 +160,17 @@ struct PageSessionGuardTests {
     @Test("nothing in the page folder gives a page a store that is not its own, a pool, an inspector or a window")
     func nothingForbidden() {
         #expect(Self.present(in: Self.sources()).isEmpty, Comment(rawValue: Self.present(in: Self.sources()).joined(separator: "\n")))
+        let pageFolder = Self.sources(in: [Self.pageFolder])
+        #expect(pageFolder["PageSession.swift"] != nil && pageFolder["PageHost.swift"] == nil, "the scan of the page folder alone sees the page folder and not the host's")
+        #expect(Self.presentInPageFolder(in: pageFolder).isEmpty, Comment(rawValue: Self.presentInPageFolder(in: pageFolder).joined(separator: "\n")))
+    }
+
+    @Test("a module of the app's is caught in the page folder and is no fault in the host's folder")
+    func appModulesOnlyInTheHostFolder() {
+        #expect(Self.presentInPageFolder(in: ["PageSession.swift": "import AgencyModel"]).count == 1)
+        #expect(Self.presentInPageFolder(in: ["PageSession.swift": "import AgencyAPI"]).count == 1)
+        #expect(Self.presentInPageFolder(in: ["PageSession.swift": "import WebKit"]).isEmpty)
+        #expect(Self.present(in: ["PageHost.swift": "import AgencyAPI import AgencyModel import AgencyKit"]).isEmpty, "the host's folder is scanned with the other rules only")
     }
 
     private static let packageSources = "AgencyKit/Sources"
