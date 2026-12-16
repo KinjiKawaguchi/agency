@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url'
 
 const labels = {
   title: 'title', search: 'search', filter: 'filter',
-  decision: 'kinds.decision', question: 'kinds.question', signature: 'kinds.sign',
+  request: 'kinds.request', signature: 'kinds.sign',
   places: 'filters.places', froms: 'filters.froms', clear: 'applied.clear',
   nothing_matches: 'applied.none', loading: 'loading',
   empty_title: 'empty.title', empty_text: 'empty.text',

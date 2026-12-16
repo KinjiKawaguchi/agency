@@ -56,7 +56,7 @@ fn opened(inbox: &Inbox, request: &str) -> Inbox {
 }
 
 #[test]
-fn the_order_is_the_lists_decisions_then_questions_without_held_changes() {
+fn the_order_is_the_lists_one_order_of_decisions_and_questions_without_held_changes() {
     let inbox = inbox();
     assert!(
         inbox
@@ -66,7 +66,7 @@ fn the_order_is_the_lists_decisions_then_questions_without_held_changes() {
             .any(|row| row.group == Group::Signature),
         "the held changes are on the list"
     );
-    assert_eq!(ids(&inbox.step_order()), ["d-1", "d-2", "q-1", "q-2"]);
+    assert_eq!(ids(&inbox.step_order()), ["d-1", "q-1", "d-2", "q-2"]);
 }
 
 #[test]
@@ -93,12 +93,12 @@ fn with_nothing_open_either_step_opens_the_first_request() {
 fn a_step_goes_to_the_next_or_the_one_before_and_stops_at_both_ends() {
     let inbox = inbox();
     assert_eq!(
-        step(&opened(&inbox, "d-2"), Step::Next).as_deref(),
-        Some("q-1")
+        step(&opened(&inbox, "q-1"), Step::Next).as_deref(),
+        Some("d-2")
     );
     assert_eq!(
-        step(&opened(&inbox, "q-1"), Step::Previous).as_deref(),
-        Some("d-2")
+        step(&opened(&inbox, "d-2"), Step::Previous).as_deref(),
+        Some("q-1")
     );
     assert_eq!(step(&opened(&inbox, "q-2"), Step::Next), None);
     assert_eq!(step(&opened(&inbox, "d-1"), Step::Previous), None);
@@ -112,9 +112,9 @@ fn a_step_goes_to_the_next_or_the_one_before_and_stops_at_both_ends() {
 #[test]
 fn a_folded_group_and_rows_the_conditions_hide_are_not_stepped_into() {
     let inbox = inbox();
-    let folded = inbox.toggle_group(Group::Decision);
-    assert_eq!(ids(&folded.step_order()), ["q-1", "q-2"]);
-    assert_eq!(step(&folded, Step::Next).as_deref(), Some("q-1"));
+    let folded = inbox.toggle_group(Group::Request);
+    assert!(folded.step_order().is_empty());
+    assert_eq!(step(&folded, Step::Next), None);
     let narrowed = inbox.with_filters(inbox.filters().with_query("q-2"));
     assert_eq!(ids(&narrowed.step_order()), ["q-2"]);
 }

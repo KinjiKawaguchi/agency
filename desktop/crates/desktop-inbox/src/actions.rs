@@ -1,6 +1,6 @@
 //! What the box's buttons offer for a request, from its kind and what the person has picked and written
 //! (`actionsOf` in `web/src/desk/inbox/DecideBox.tsx`, which it follows rule for rule).
-use crate::{Group, RequestDetail};
+use crate::RequestDetail;
 pub use agency_proto::envelope::MAX_TEXT;
 use desktop_decide::Draft;
 
@@ -31,7 +31,7 @@ pub struct Actions {
 impl RequestDetail<'_> {
     pub fn actions(&self, draft: &Draft) -> Actions {
         let has_options = !self.request.options.is_empty();
-        let is_question = self.row.group == Group::Question;
+        let is_question = self.request.kind == "question";
         let is_within_limit = characters_over(&draft.text) == 0;
         // What is written goes to the node as one text, with a decision or alone: past the limit it cannot be sent
         // either way.

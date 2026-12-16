@@ -24,17 +24,10 @@ impl Words {
         }
     }
 
-    pub const fn decision(self) -> &'static str {
+    pub const fn request(self) -> &'static str {
         match self {
-            Self::English => "Needs a decision",
-            Self::Japanese => "判断が必要",
-        }
-    }
-
-    pub const fn question(self) -> &'static str {
-        match self {
-            Self::English => "Questions",
-            Self::Japanese => "質問",
+            Self::English => "Needs a reply",
+            Self::Japanese => "返信が必要",
         }
     }
 
