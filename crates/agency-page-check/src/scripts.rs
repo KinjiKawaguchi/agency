@@ -32,6 +32,9 @@ const CLASSIC_TYPES: [&str; 16] = [
     "text/x-javascript",
 ];
 
+/// What a script's start tag opens with.
+const OPEN: &[u8] = b"<script";
+
 /// The scripts of `html`, in the order they appear.
 pub fn scripts(html: &str) -> Vec<Script<'_>> {
     let bytes = html.as_bytes();
@@ -42,11 +45,11 @@ pub fn scripts(html: &str) -> Vec<Script<'_>> {
             at = find(bytes, b"-->", open + 4).map_or(bytes.len(), |end| end + 3);
             continue;
         }
-        if !is_tag(bytes, open + 1, b"script") {
+        if !is_tag(bytes, open + 1, &OPEN[1..]) {
             at = open + 1;
             continue;
         }
-        let tag = start_tag(bytes, open + 1 + b"script".len());
+        let tag = start_tag(bytes, open + OPEN.len());
         let text_start = tag.end;
         let text_end = script_end(bytes, text_start);
         if let Some(is_module) = tag.runs_inline() {
@@ -258,6 +261,26 @@ mod tests {
             [("b", true)]
         );
         assert_eq!(texts("<script async type=module>c</script>"), [("c", true)]);
+    }
+
+    #[test]
+    fn reads_an_attribute_named_by_an_equals_sign_as_the_tokenizer_does() {
+        // A first `=` starts a name of its own, ended by a space: `type=module` after it is the next attribute.
+        assert_eq!(texts("<script = type=module>a</script>"), [("a", true)]);
+    }
+
+    #[test]
+    fn reads_a_page_that_ends_inside_a_start_tag() {
+        assert_eq!(texts("<script async"), [("", false)]);
+        assert_eq!(texts("<script async "), [("", false)]);
+        assert_eq!(texts("<script type=module "), [("", true)]);
+    }
+
+    #[test]
+    fn a_comment_ends_at_its_first_end() {
+        // The bytes before a comment's end are inside it: `<!-` there opens nothing.
+        let html = "<!-- a <!---><script>x</script><!-- b -->";
+        assert_eq!(texts(html), [("x", false)]);
     }
 
     #[test]

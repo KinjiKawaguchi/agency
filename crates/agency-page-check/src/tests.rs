@@ -94,6 +94,10 @@ fn leaves_a_loop_with_a_way_out() {
         "a: { while (true) { break a; } }",
         "while (true) { try { step(); } catch (e) { break; } }",
         "function f() { while (true) { switch (x) { case 1: return; } } }",
+        "function f() { while (true) { do { return; } while (x); } }",
+        "function f() { while (true) { for (const k in o) { return; } } }",
+        "while (true) { for (;;) { break; } break; }",
+        "while (true) { switch (x) { case 1: break; } break; }",
     ] {
         assert_eq!(found_in(script), vec![], "{script}");
     }
