@@ -64,7 +64,7 @@ export default function PageItem({ me, item, draft, signing, onChange, onSend, i
   // What the page recommends, as the box tells it: only for a key of the request's options.
   const recommendedOf = (key: string | undefined) => {
     const option = item.request.options.find((one) => one.key === key)
-    return option === undefined ? undefined : { key: option.key, note: words.recommends(author, option.text), mark: words.recommendsMark }
+    return option === undefined ? undefined : { key: option.key, mark: words.recommendsMark }
   }
   const toggleDrawer = (): void => setDrawer((now) => (now === null ? 'thread' : null))
   // On a phone the drawer and the menu both cover the page: one is open at a time.
@@ -105,6 +105,7 @@ export default function PageItem({ me, item, draft, signing, onChange, onSend, i
                   onSend(asComment)
                 }}
                 recommended={recommendedOf(links.recommended)}
+                isCommentInThread
                 beforeNote={<PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`item-decide-${item.key}-place`} />}
               />
             ) : (

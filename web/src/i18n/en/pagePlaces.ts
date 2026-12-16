@@ -22,7 +22,6 @@ export const pagePlaces = {
   show: 'Show it in the page',
   none: 'No comment is about a place of the page yet. Choose a place when you write one.',
   notInPage: 'Not a place of the page as it is now',
-  recommends: (author: string, option: string) => `${author}’s page recommends “${option}”. It decides nothing: only Decide here does, signed in this browser.`,
   recommendsMark: 'The page recommends',
 } as const
 

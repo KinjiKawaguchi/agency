@@ -17,6 +17,11 @@ const view: TeamView = { ...sampleTeamView, requests: sampleTeamView.requests.ma
 
 /** Decide in the header: the first button of the name, the one in its menu being the box's own. */
 const decideButton = (): HTMLElement => tools().getAllByRole('button', { name: 'Decide' })[0] as HTMLElement
+/** Opens the menu to decide and chooses an option: the words, and the place they are about, open under it. */
+async function openWords(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(decideButton())
+  await user.click(screen.getByRole('checkbox', { name: /Approve/ }))
+}
 const frameOf = (): HTMLIFrameElement => screen.getByTitle('Lead’s page') as HTMLIFrameElement
 const say = (data: string): void => act(() => void window.dispatchEvent(new MessageEvent('message', { data, source: frameOf().contentWindow as MessageEventSource })))
 const tools = () => within(screen.getByRole('group', { name: 'The thread, the comments on the page and the decision' }))
@@ -38,7 +43,7 @@ describe('a place picked in the page', () => {
   it('is asked of the relay, and the place it names is what the words are about', async () => {
     const user = userEvent.setup()
     const { sent } = await open()
-    await user.click(decideButton())
+    await openWords(user)
     await user.click(screen.getByRole('button', { name: 'Pick a place in the page' }))
     expect(sent().at(-1)).toEqual({ kind: 'pick' })
     expect(screen.getByText('Press a place in the page. Escape in the page stops.')).toHaveAttribute('role', 'status')
@@ -50,7 +55,7 @@ describe('a place picked in the page', () => {
   it('is not taken for a place the relay did not list', async () => {
     const user = userEvent.setup()
     await open()
-    await user.click(decideButton())
+    await openWords(user)
     await user.click(screen.getByRole('button', { name: 'Pick a place in the page' }))
     say(`${FROM_RELAY_ABOUT.picked}elsewhere`)
     expect(screen.getByRole('combobox', { name: 'About a place of the page' })).toHaveValue('')
@@ -59,7 +64,7 @@ describe('a place picked in the page', () => {
   it('ends when it is stopped, and when the box closes', async () => {
     const user = userEvent.setup()
     const { sent } = await open()
-    await user.click(decideButton())
+    await openWords(user)
     await user.click(screen.getByRole('button', { name: 'Pick a place in the page' }))
     await user.click(screen.getByRole('button', { name: 'Stop picking' }))
     expect(sent().at(-1)).toEqual({ kind: 'pick-end' })

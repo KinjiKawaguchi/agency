@@ -22,6 +22,5 @@ export const pagePlaces: Messages['pagePlaces'] = {
   show: 'ページで表示する',
   none: 'ページの箇所についてのコメントは、まだありません。書くときに箇所を選べます。',
   notInPage: '今のページにはない箇所です',
-  recommends: (author, option) => `${author} のページは「${option}」を推奨しています。これだけでは決まりません。決めるのは、このブラウザで署名する、ここの「決める」だけです。`,
   recommendsMark: 'ページの推奨',
 }
