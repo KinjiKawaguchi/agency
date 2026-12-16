@@ -64,6 +64,8 @@ struct DeskWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".onPreferenceChange(DecideBoxBottomKey.self) { boxBottom = $0 }", "the screen knows where the box to decide is"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "DecideBar.isShown(item: item, boxBottom: boxBottom)", "the bar is shown while the box is out of sight"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID)), isHeld: isHeld) { sheet = .box }", "the bar opens the box in a sheet"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", ".keyboardShortcut(controls.keyboardSend == .answer ? KeyboardShortcut(.return, modifiers: .command) : nil)", "the send key presses the main button of a request with no options"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", ".keyboardShortcut(controls.keyboardSend == .comment ? KeyboardShortcut(.return, modifiers: .command) : nil)", "the send key presses the comment button while nothing is picked"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "ToolbarItem(placement: .cancellationAction) { Button(Ja.InboxItem.close) { sheet = nil } }", "the sheet can be closed, where a way to give up goes"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".sheet(item: $sheet) { sheetContent($0) }", "the one sheet holds the box to decide or the confirmation"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "sheet = nil onMoveOn(Desk.next(after: itemID, in: pile))", "the sheet closes when the decision is kept, and the next request opens"),

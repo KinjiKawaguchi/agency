@@ -28,6 +28,16 @@ struct ReplyControlsTests {
         #expect(both.canDecide && both.canComment)
     }
 
+    @Test("the send key answers a request with no options, comments on one with options while nothing is picked, and does nothing once one is picked")
+    func keyboardSend() throws {
+        let withOptions = try item(Teams.questionID)
+        #expect(controls(withOptions).keyboardSend == .comment)
+        #expect(controls(withOptions, DeskDraft(text: "待って")).keyboardSend == .comment)
+        #expect(controls(withOptions, DeskDraft(optionKey: "a")).keyboardSend == nil)
+        #expect(controls(withOptions, DeskDraft(text: "条件つき", optionKey: "a")).keyboardSend == nil)
+        #expect(controls(try item(Teams.decisionID)).keyboardSend == .answer)
+    }
+
     @Test("a note of spaces is no note")
     func blankNote() throws {
         let question = try item(Teams.questionID)

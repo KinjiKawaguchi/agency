@@ -155,6 +155,7 @@ struct DecideBox: View {
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .disabled(!controls.canDecide)
+        .keyboardShortcut(controls.keyboardSend == .answer ? KeyboardShortcut(.return, modifiers: .command) : nil)
     }
 
     private var commentButton: some View {
@@ -164,6 +165,7 @@ struct DecideBox: View {
         .buttonStyle(.bordered)
         .controlSize(.large)
         .disabled(!controls.canComment)
+        .keyboardShortcut(controls.keyboardSend == .comment ? KeyboardShortcut(.return, modifiers: .command) : nil)
     }
 
     @ViewBuilder

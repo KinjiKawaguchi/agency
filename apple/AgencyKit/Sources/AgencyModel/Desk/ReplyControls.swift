@@ -15,6 +15,14 @@ public struct ReplyControls: Equatable, Sendable {
     public let overLimit: Int
     /// What the main button says: the verb, and with an option picked, that option.
     public let decideLabel: String
+    /// The button that the keyboard's send key (⌘ Return) presses, when one may be: a request with no options is answered by its main button; a request with options and nothing
+    /// picked is commented on by its comment button. With an option picked the key does nothing, so that a decision is never one key away from a note being written.
+    public let keyboardSend: KeyboardSend?
+
+    public enum KeyboardSend: Equatable, Sendable {
+        case answer
+        case comment
+    }
 
     /// - Parameter isDeviceReady: this phone's key is added to the org, so a decision can be signed.
     ///   Picking and typing stay possible without it; sending does not.
@@ -32,6 +40,7 @@ public struct ReplyControls: Equatable, Sendable {
         showsComment = hasOptions
         canComment = !isLocked && !isHeld && isDeviceReady && over == 0 && hasOptions && hasText
         overLimit = over
+        keyboardSend = hasOptions ? (picked == nil ? .comment : nil) : .answer
         let isQuestion = request.kind == .question
         decideLabel = picked.map { isQuestion ? Ja.InboxItem.replyWith($0.text) : Ja.InboxItem.decideWith($0.text) } ?? (isQuestion ? Ja.InboxItem.reply : Ja.InboxItem.decide)
     }
