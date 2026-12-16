@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where the nightly builds run</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eceef1, #0c0d10);
+  --panel: light-dark(#ffffff, #15171b);
+  --raised: light-dark(#f5f6f8, #1c1e23);
+  --hover: light-dark(#e4e7eb, #23262c);
+  --border: light-dark(#dcdfe5, #262930);
+  --border-strong: light-dark(#c3c8d1, #3a3e48);
+  --ink: light-dark(#121418, #eef0f3);
+  --ink-2: light-dark(#424853, #b0b6c1);
+  --ink-3: light-dark(#5b6170, #8b919d);
+  --accent: light-dark(#121418, #eef0f3);
+  --on-accent: light-dark(#ffffff, #0c0d10);
+  --accent-soft: light-dark(rgb(18 20 24 / 0.07), rgb(238 240 243 / 0.1));
+  --seal: light-dark(#cf3a2a, #f0604a);
+  --seal-soft: light-dark(rgb(207 58 42 / 0.09), rgb(240 96 74 / 0.14));
+  --on-seal: #ffffff;
+  --ok: light-dark(#148a4f, #3ccf82);
+  --ok-soft: light-dark(rgb(20 138 79 / 0.1), rgb(60 207 130 / 0.13));
+  --hold: light-dark(#a8690a, #e0a23c);
+  --flow: light-dark(#2a7fc0, #5aa9e6);
+  --track: light-dark(#e3e6ea, #22252b);
+  --idle: light-dark(#8f95a1, #4a4e58);
+  --series-1: light-dark(#2a78d6, #3987e5);
+  --series-2: light-dark(#eb6834, #d95926);
+  --series-3: light-dark(#1baf7a, #199e70);
+  --series-4: light-dark(#eda100, #c98500);
+  --series-5: light-dark(#e87ba4, #d55181);
+  --series-6: light-dark(#008300, #0ca30c);
+  --series-7: light-dark(#6250d6, #9085e9);
+  --series-8: light-dark(#e34948, #e66767);
+  --series-other: light-dark(#8f95a1, #6b717d);
+  --hue-1: #4a5ad0;
+  --hue-2: #0b7d70;
+  --hue-3: #9a5f06;
+  --hue-4: #8445bd;
+  --hue-5: #2272ad;
+  --hue-6: #b0436a;
+  --hue-7: #4c7323;
+  --hue-8: #6f5f4c;
+  --font: system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --radius-control: 999px;
+  --radius-panel: 20px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: var(--panel); color: var(--ink); font: 15px/1.5 var(--font); }
+h1 { font-size: 18px; margin: 0 0 6px; }
+h2 { font-size: 15px; margin: 0 0 6px; }
+p { margin: 0 0 8px; color: var(--ink-2); }
+section { padding: 12px 0; border-top: 1px solid var(--border); }
+#decision { border-top: none; padding-top: 0; }
+.proposed { color: var(--ok); font-weight: 600; }
+.figures { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.figure { flex: 1 1 90px; background: var(--raised); border-radius: 12px; padding: 8px 10px; }
+.figure dt { font-size: 12px; color: var(--ink-3); }
+.figure dd { margin: 0; font: 600 18px/1.3 var(--mono); }
+.better { color: var(--ok); }
+.risk { color: var(--hold); }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0 0; }
+.tabs button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: var(--radius-control); border: 1px solid var(--border-strong); background: var(--panel); color: var(--ink-2); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.option.is-hidden { display: none; }
+.option ul { margin: 0; padding-left: 18px; color: var(--ink-2); }
+label { display: block; font-size: 13px; color: var(--ink-2); }
+input[type="range"] { width: 100%; accent-color: var(--flow); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+td { font-family: var(--mono); }
+svg text { fill: var(--ink-2); font: 12px var(--font); }
+</style>
+</head>
+<body>
+<section id="decision">
+<h1>Where should the nightly builds run from next month?</h1>
+<p>I propose <strong class="proposed">split</strong>: keep the quick checks on the shared runners and move only the long build to one dedicated machine. It halves the wait for the least added cost.</p>
+<dl class="figures">
+<div class="figure"><dt>Wait for the long build</dt><dd class="better">38 → 19 min</dd></div>
+<div class="figure"><dt>Added cost</dt><dd>$64 / month</dd></div>
+<div class="figure"><dt>Failed nights in May</dt><dd class="risk">6 of 31</dd></div>
+</dl>
+</section>
+
+<div class="tabs" role="tablist" hidden>
+<button type="button" role="tab" data-place="option-keep">What keep changes</button>
+<button type="button" role="tab" data-place="option-dedicated">What dedicated changes</button>
+<button type="button" role="tab" data-place="option-split">What split changes</button>
+</div>
+
+<section class="option" id="option-keep">
+<h2>keep: stay on the shared runners</h2>
+<ul>
+<li>Costs nothing more.</li>
+<li>The long build keeps waiting 38 minutes on average for a runner, and timed out on 6 nights in May.</li>
+</ul>
+</section>
+<section class="option" id="option-dedicated">
+<h2>dedicated: move every build to a dedicated machine</h2>
+<ul>
+<li>The long build waits about 2 minutes; the quick checks lose the shared runners' parallel slots and take 11 minutes longer.</li>
+<li>Costs $142 a month, and someone keeps the machine up to date.</li>
+</ul>
+</section>
+<section class="option" id="option-split">
+<h2>split: only the long build on a dedicated machine</h2>
+<ul>
+<li>The long build waits 19 minutes at most; the quick checks stay as they are.</li>
+<li>Costs $64 a month for a smaller machine, which only the long build uses.</li>
+</ul>
+</section>
+
+<section id="cost-per-month">
+<h2>Cost per month, by option</h2>
+<label for="nights">Builds a night: <output id="nights-shown">2</output></label>
+<input id="nights" type="range" min="1" max="6" value="2">
+<table id="cost-table">
+<thead><tr><th scope="col">Option</th><th scope="col">Fixed ($)</th><th scope="col">Per build a night ($)</th></tr></thead>
+<tbody>
+<tr><th scope="row">keep</th><td>0</td><td>0</td></tr>
+<tr><th scope="row">dedicated</th><td>120</td><td>11</td></tr>
+<tr><th scope="row">split</th><td>50</td><td>7</td></tr>
+</tbody>
+</table>
+<svg id="cost-chart" width="100%" height="0" role="img" aria-label="Cost per month by option"></svg>
+<p>Source: the provider's price list of 1 June and the build logs of May.</p>
+</section>
+
+<section id="background">
+<h2>Background</h2>
+<p>The nightly build runs the whole test suite and the release package. It shares runners with every other project of the org, so on busy nights it waits, and when the wait passes the 45-minute limit the night fails and the morning starts without a package. Nothing changes if nobody decides: the failures go on at about one night in five.</p>
+</section>
+
+<script>
+(function () {
+  var tabs = document.querySelector('.tabs');
+  var buttons = Array.prototype.slice.call(tabs.querySelectorAll('button'));
+  var options = Array.prototype.slice.call(document.querySelectorAll('.option'));
+  function show(place) {
+    options.forEach(function (option) { option.classList.toggle('is-hidden', option.id !== place); });
+    buttons.forEach(function (button) { button.setAttribute('aria-selected', String(button.dataset.place === place)); });
+  }
+  buttons.forEach(function (button) { button.addEventListener('click', function () { show(button.dataset.place); }); });
+  tabs.hidden = false;
+  show('option-split');
+
+  var rows = Array.prototype.slice.call(document.querySelectorAll('#cost-table tbody tr'));
+  var chart = document.getElementById('cost-chart');
+  var nights = document.getElementById('nights');
+  var shown = document.getElementById('nights-shown');
+  var ns = 'http://www.w3.org/2000/svg';
+  function draw() {
+    var count = Number(nights.value);
+    shown.textContent = String(count);
+    var costs = rows.map(function (row) {
+      return Number(row.cells[1].textContent) + Number(row.cells[2].textContent) * count;
+    });
+    var most = Math.max.apply(null, costs.concat([1]));
+    while (chart.firstChild) { chart.removeChild(chart.firstChild); }
+    chart.setAttribute('height', String(rows.length * 28));
+    chart.setAttribute('viewBox', '0 0 320 ' + rows.length * 28);
+    rows.forEach(function (row, index) {
+      var y = index * 28;
+      var label = document.createElementNS(ns, 'text');
+      label.setAttribute('x', '0');
+      label.setAttribute('y', String(y + 19));
+      label.textContent = row.cells[0].textContent;
+      var bar = document.createElementNS(ns, 'rect');
+      bar.setAttribute('x', '80');
+      bar.setAttribute('y', String(y + 6));
+      bar.setAttribute('height', '16');
+      bar.setAttribute('rx', '3');
+      bar.setAttribute('width', String(Math.max(1, 180 * costs[index] / most)));
+      bar.style.fill = 'var(--series-' + (index + 1) + ')';
+      var value = document.createElementNS(ns, 'text');
+      value.setAttribute('x', String(86 + 180 * costs[index] / most));
+      value.setAttribute('y', String(y + 19));
+      value.textContent = '$' + Math.round(costs[index]);
+      chart.appendChild(label);
+      chart.appendChild(bar);
+      chart.appendChild(value);
+    });
+  }
+  nights.addEventListener('input', draw);
+  draw();
+
+  parent.postMessage({ agency: 'recommend', option: 'split' }, '*');
+})();
+</script>
+</body>
+</html>

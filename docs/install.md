@@ -1067,6 +1067,9 @@ An agent of a team on this node can ask you things, read your answers, and answe
 - **The tools.**
   - `ask_owner`: a question or a proposal to you, or to the person that `to` names, with an explanation of what you need to decide it (the tool's description says how an agent writes one).
   - `page_guide`: the short guide it reads before it makes a request's main body a page of its own ([request-page-guide.md](request-page-guide.md)).
+  - `page_template`: a whole working page to start from, with the request's options in it, which the agent edits rather than writes from nothing.
+
+  A runtime that takes MCP skills (Claude Code 2.1.331 and later) is also offered the `request-page` skill: the same guide, how to go from `page_template` to a request, and two whole example pages. When `ask_owner` finds a page that breaks a rule (a link, a colour of its own, an option with no place, a button that looks as if it decided), it sends nothing and tells the agent each problem, where it is and how to fix it.
   - `my_requests`: its requests, with your answers in their threads, and your messages to it.
   - `reply`: a reply in the thread of its own request.
   - `close_request`: closes its own request once it has acted on your answer, with a note of what it did.

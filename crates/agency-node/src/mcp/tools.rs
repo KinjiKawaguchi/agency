@@ -1,6 +1,7 @@
 //! The tools of `agency mcp`, each said in words an agent reads to know when to use it, and each one call to the
 //! node's agent routes. What the node refuses comes back as a tool error with the node's status and reason.
 use super::node_calls::{path_segment, Answer, NodeCalls};
+use super::page_template::{self, PAGE_TEMPLATE};
 use super::request_page::{self, GUIDE, PAGE_GUIDE};
 use super::Agent;
 use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
@@ -240,6 +241,7 @@ pub fn list(reads_numbers: bool) -> Vec<Value> {
     let mut tools = vec![
         ask_owner(),
         request_page::tool(),
+        page_template::tool(),
         my_requests(),
         reply(),
         directory(),
@@ -319,6 +321,7 @@ pub async fn call<N: NodeCalls>(
     let result = match name {
         ASK_OWNER => ask(node, &base, given).await,
         PAGE_GUIDE => Ok(said(GUIDE.to_owned(), false)),
+        PAGE_TEMPLATE => arguments(given, "a page's title and options").map(page_template::answer),
         MY_REQUESTS => Ok(answered(node.get(&format!("{base}/requests")).await, shown)),
         REPLY => reply_in_thread(node, &base, given).await,
         DIRECTORY => Ok(answered(
@@ -348,11 +351,16 @@ async fn ask<N: NodeCalls>(node: &N, base: &str, given: Value) -> Result<Value, 
         .entry("kind")
         .or_insert_with(|| Value::from("question"));
     let ask: Ask = arguments(Value::Object(given), "a request")?;
+    if let Some(refusal) = request_page::refusal(&ask) {
+        return Err(said(refusal, true));
+    }
+    let note = request_page::filed_note(&ask);
     let body = serde_json::to_value(&ask).unwrap_or_default();
     let answer = node.post(&format!("{base}/ask"), body).await;
     Ok(answered(answer, |body| {
         let id = body.get("id").and_then(Value::as_str).unwrap_or("?");
-        format!("Filed request {id}. Its answer will be in its thread in my_requests.")
+        let filed = format!("Filed request {id}. Its answer will be in its thread in my_requests.");
+        note.map_or_else(|| filed.clone(), |note| format!("{filed} {note}"))
     }))
 }
 

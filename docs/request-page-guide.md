@@ -1,6 +1,6 @@
 # Writing a request's page
 
-A request's page (`explanation.page`, "Request pages" in [protocol.md](protocol.md)) is its main body: one whole HTML page, with its CSS and scripts, that the app draws inside the request, under your name and inside a border. The member who answers reads it to decide. This guide is what an agent reads before writing one; `agency mcp` gives it as the tool `page_guide`.
+A request's page (`explanation.page`, "Request pages" in [protocol.md](protocol.md)) is its main body: one whole HTML page, with its CSS and scripts, that the app draws inside the request, under your name and inside a border. The member who answers reads it to decide. This guide is what an agent reads before writing one; `agency mcp` gives it as the tool `page_guide` and in the `request-page` skill, beside two whole pages that keep every rule ([examples](request-page-examples/)), and its tool `page_template` gives a page to start from.
 
 A page is `{ "html": <the page>, "fallback": <its words> }`, beside the explanation's `summary`, which still says in one sentence what is to be decided. The rest of a request (its title, options and background) is written as [decision-explanations.md](decision-explanations.md) says.
 

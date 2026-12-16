@@ -2,20 +2,20 @@ use super::*;
 use std::sync::Mutex;
 
 /// A node that records each call and answers what the test set.
-struct Fake {
+pub(super) struct Fake {
     calls: Mutex<Vec<(String, String, Value)>>,
     answer: Answer,
 }
 
 impl Fake {
-    fn answering(status: u16, body: Value) -> Self {
+    pub(super) fn answering(status: u16, body: Value) -> Self {
         Self {
             calls: Mutex::new(vec![]),
             answer: Answer { status, body },
         }
     }
 
-    fn calls(&self) -> Vec<(String, String, Value)> {
+    pub(super) fn calls(&self) -> Vec<(String, String, Value)> {
         self.calls.lock().unwrap().clone()
     }
 }
@@ -38,7 +38,7 @@ impl NodeCalls for Fake {
     }
 }
 
-fn server(name: &str, node: Fake) -> Server<Fake> {
+pub(super) fn server(name: &str, node: Fake) -> Server<Fake> {
     let agent = Agent {
         org: Id::parse("acme").unwrap(),
         team: Id::parse("app").unwrap(),
@@ -51,7 +51,7 @@ fn call(id: u64, tool: &str, arguments: Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": tool, "arguments": arguments } })
 }
 
-fn text_of(answer: &Value) -> (String, bool) {
+pub(super) fn text_of(answer: &Value) -> (String, bool) {
     let result = &answer["result"];
     (
         result["content"][0]["text"].as_str().unwrap().to_owned(),
@@ -95,6 +95,7 @@ async fn the_tools_are_listed_each_saying_when_to_use_it() {
         [
             "ask_owner",
             "page_guide",
+            "page_template",
             "my_requests",
             "reply",
             "directory",
@@ -242,7 +243,7 @@ async fn ask_owner_passes_a_page_on_as_written() {
         "summary": "Raise it?",
         "background": { "about": "a", "whyNow": "b", "ifNobodyDecides": "c" },
         "parts": [],
-        "page": { "html": "<h1>Raise it?</h1><script>1</script>", "fallback": "Raise it from 10% to 25%." }
+        "page": { "html": "<section id=\"raise\"><h1>Raise it?</h1></section><script>1</script>", "fallback": "Raise it from 10% to 25%." }
     });
     let answer = server
         .handle(call(
@@ -476,7 +477,7 @@ async fn the_tools_that_read_the_numbers_are_listed_only_to_the_agent_that_asked
     let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
     let plain = server("backend", Fake::answering(200, json!({})));
     let tools = plain.handle(list.clone()).await.unwrap()["result"]["tools"].clone();
-    assert_eq!(tools.as_array().unwrap().len(), 9);
+    assert_eq!(tools.as_array().unwrap().len(), 10);
     let reading = server_reading_numbers(Fake::answering(200, json!({})));
     let tools = reading.handle(list).await.unwrap()["result"]["tools"].clone();
     let names: Vec<&str> = tools
@@ -486,11 +487,11 @@ async fn the_tools_that_read_the_numbers_are_listed_only_to_the_agent_that_asked
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
     assert_eq!(
-        &names[9..],
+        &names[10..],
         ["funding_forecast", "org_progress", "org_agent_messages"]
     );
-    assert_eq!(names.len(), 12);
-    let forecast = &tools[9];
+    assert_eq!(names.len(), 13);
+    let forecast = &tools[10];
     assert_eq!(
         forecast["inputSchema"]["properties"]["tool"]["enum"],
         json!(["claude", "codex"])

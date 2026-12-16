@@ -1,16 +1,21 @@
 //! `agency mcp` (agency#1167): an MCP server over stdio for one agent of a team this node runs, so that an agent uses
 //! Agency the way its runtime loads any tool. It speaks JSON-RPC 2.0, one message a line, and answers `initialize`,
 //! `ping`, `tools/list` and `tools/call`; each tool is one call to the node's agent routes over loopback, where the
-//! node does the checks (docs/protocol.md, "Agents' tools").
+//! node does the checks (docs/protocol.md, "Agents' tools"). A request in the modern era of MCP, which names its
+//! version in `params._meta`, is answered by `modern`, which also offers the `request-page` skill.
 //!
 //! On the node's machine a loopback client is the node's owner, so the agent's name is what `--as` says: the routes
 //! keep agents apart from each other's requests, and do not stand between a process of this machine and the owner.
 //! With an agent key (`KeyedNode`), each call is signed and the node holds it to the one agent the key was granted to.
 mod keyed_node;
+mod modern;
 mod node_calls;
 mod org_messages;
+mod page_check;
+mod page_template;
 mod request_page;
 mod send;
+mod skill;
 mod tools;
 
 pub use keyed_node::KeyedNode;
@@ -27,7 +32,7 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
 pub const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 /// What the server tells an agent's runtime about itself, which runtimes show the agent.
-const INSTRUCTIONS: &str = "Agency is how this team works with its people. When you need a decision, an approval, or something only a person knows, ask with ask_owner instead of asking in chat, then read the answer with my_requests. Use directory to find whom to ask about what.";
+const INSTRUCTIONS: &str = "Agency is how this team works with its people. When you need a decision, an approval, or something only a person knows, ask with ask_owner instead of asking in chat, then read the answer with my_requests. Use directory to find whom to ask about what. A request's body is a page by default: read the request-page skill (or page_guide) before you write one.";
 
 /// The agent the server acts for: a participant of a team this node runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -108,6 +113,15 @@ impl<N: NodeCalls> Server<N> {
         let id = object.get("id").cloned()?;
         let method = object.get("method").and_then(Value::as_str).unwrap_or("");
         let params = object.get("params").cloned().unwrap_or(Value::Null);
+        match modern::era_of(&params) {
+            modern::Era::Legacy => {}
+            modern::Era::Modern { takes_skills } => {
+                return Some(self.modern(id, method, &params, takes_skills).await)
+            }
+            modern::Era::Refused(code, message, data) => {
+                return Some(modern::refused(id, code, &message, data))
+            }
+        }
         Some(match method {
             "initialize" => result(id, initialized(&params)),
             "ping" => result(id, json!({})),
@@ -154,7 +168,7 @@ fn initialized(params: &Value) -> Value {
     json!({
         "protocolVersion": version,
         "capabilities": { "tools": {} },
-        "serverInfo": { "name": "agency", "version": env!("CARGO_PKG_VERSION") },
+        "serverInfo": modern::server_info(),
         "instructions": INSTRUCTIONS,
     })
 }
