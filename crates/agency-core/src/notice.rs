@@ -44,6 +44,17 @@ pub enum NoticeKind {
         /// How many changes wait in the org when it is told.
         waiting: u32,
     },
+    /// The root's node signed a held change on an approval from one of the owner's devices (`held_approvals`): an id
+    /// derived from the change's handle (never the handle), the device's id, the version, and what it changed (absent
+    /// when the node hides titles). Told to every device of the owner, whatever kinds it names: when a device is taken,
+    /// the owner's other devices are how the owner learns what it approved.
+    RootApproved {
+        org: Id,
+        id: String,
+        device: Id,
+        version: u64,
+        what: Option<String>,
+    },
     /// An agent replied to the owner: the conversation (the team and the agent's `talkWith`), the reply's id, and
     /// the agent's label (absent when the node hides titles or has none). Never the reply's text.
     Reply {
@@ -198,6 +209,19 @@ impl Notice {
                 label: shown(label),
             },
             recovery @ NoticeKind::Recovery { .. } => recovery.clone(),
+            NoticeKind::RootApproved {
+                org,
+                id,
+                device,
+                version,
+                what,
+            } => NoticeKind::RootApproved {
+                org: org.clone(),
+                id: id.clone(),
+                device: device.clone(),
+                version: *version,
+                what: shown(what),
+            },
         };
         Notice {
             kind,
@@ -211,7 +235,7 @@ impl Notice {
             NoticeKind::Device { .. } => PushEvent::Device,
             NoticeKind::Decision { .. } => PushEvent::Decision,
             NoticeKind::Recovery { .. } => PushEvent::Recovery,
-            NoticeKind::RootChange { .. } => PushEvent::Root,
+            NoticeKind::RootChange { .. } | NoticeKind::RootApproved { .. } => PushEvent::Root,
             NoticeKind::Reply { .. } => PushEvent::Reply,
             NoticeKind::TeamNode { .. } => PushEvent::TeamNode,
             NoticeKind::Unit { .. } => PushEvent::Unit,
@@ -221,7 +245,10 @@ impl Notice {
 
     /// Whether a token or a browser gets it whatever kinds it names.
     pub fn is_for_everyone(&self) -> bool {
-        matches!(self.kind, NoticeKind::Recovery { .. })
+        matches!(
+            self.kind,
+            NoticeKind::Recovery { .. } | NoticeKind::RootApproved { .. }
+        )
     }
 
     /// Whether a token or a browser that names `events` gets it.
@@ -239,7 +266,9 @@ impl Notice {
             }
             NoticeKind::Device { .. } => "devices".to_owned(),
             NoticeKind::Recovery { org, .. } => format!("recovery/{org}"),
-            NoticeKind::RootChange { org, .. } => format!("root/{org}"),
+            NoticeKind::RootChange { org, .. } | NoticeKind::RootApproved { org, .. } => {
+                format!("root/{org}")
+            }
             NoticeKind::Reply {
                 org,
                 team,
@@ -262,6 +291,11 @@ impl Notice {
             NoticeKind::Device { device, .. } => device.to_string(),
             NoticeKind::Decision { id, .. } | NoticeKind::RootChange { id, .. } => id.clone(),
             NoticeKind::Recovery { org, .. } => org.to_string(),
+            NoticeKind::RootApproved { id, version, .. } => {
+                agency_proto::digest::sha256_hex(format!("approved/{id}/{version}").as_bytes())
+                    [..32]
+                    .to_owned()
+            }
             NoticeKind::Reply { org, team, id, .. } => {
                 agency_proto::digest::sha256_hex(format!("reply/{org}/{team}/{id}").as_bytes())
                     [..32]
@@ -311,6 +345,19 @@ pub fn root_change_text(org: &Id, what: Option<&str>) -> (String, String) {
     let body = match what {
         Some(what) => format!("{what}. Run agency root-sign on the root key's node to sign it."),
         None => "Run agency root-sign on the root key's node to sign it.".to_owned(),
+    };
+    (title, body)
+}
+
+/// The words of the notice that a held change was signed on a device's approval, written by the node as a recovery's
+/// are: the org, the device, and what changed (only the org and the device when the node hides titles), and what to do
+/// when the owner did not approve it.
+pub fn approved_text(org: &Id, device: &Id, what: Option<&str>) -> (String, String) {
+    let title = format!("A change to {org} was signed on device {device}'s approval");
+    let unless = "If you did not approve it, remove that device now.";
+    let body = match what {
+        Some(what) => format!("{}. {unless}", printable(what)),
+        None => unless.to_owned(),
     };
     (title, body)
 }

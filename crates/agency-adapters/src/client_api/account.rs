@@ -78,6 +78,11 @@ async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) ->
         };
         answer.root_changes =
             (!held.is_empty()).then(|| held.iter().map(|one| one.as_ref_for_desk()).collect());
+        let approved = match agency_core::held_approvals::used(&api.node) {
+            Ok(approved) => approved,
+            Err(error) => return refuse_error(&error),
+        };
+        answer.root_approvals = (!approved.is_empty()).then_some(approved);
     }
     json_response(StatusCode::OK, &answer)
 }

@@ -29,6 +29,7 @@ pub mod evaluation;
 pub mod explanation;
 pub mod funding;
 pub mod funding_overview;
+pub mod held_approval;
 pub mod history;
 pub mod ids;
 pub mod invite;

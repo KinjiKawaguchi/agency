@@ -57,6 +57,9 @@ pub struct Node {
     /// When each delegation's key asked the mark path, in the last hour (agency#684): counted in memory only, since a
     /// restart losing them costs the key no more than another hour's requests.
     unit_requests: Mutex<HashMap<(Id, Id), Vec<OffsetDateTime>>>,
+    /// When the owner's devices asked to sign a held change of each org on an approval, in the last minute
+    /// (`held_approvals`): counted in memory only, since a restart losing them costs at most another minute's approvals.
+    approvals_asked: Mutex<HashMap<Id, Vec<OffsetDateTime>>>,
     /// When a catch-up of an org to a version, started by a posted version, last failed (see `orgs::receive_posted`):
     /// in memory only, so that the reposts of one version read the root's node once a `CATCH_UP_WAIT_SECONDS`.
     failed_catch_ups: Mutex<HashMap<(Id, u64), OffsetDateTime>>,
@@ -143,6 +146,7 @@ impl Node {
             moved_away_said: Mutex::default(),
             answers: Mutex::default(),
             unit_requests: Mutex::default(),
+            approvals_asked: Mutex::default(),
             failed_catch_ups: Mutex::default(),
             is_serving: AtomicBool::new(false),
             funding_overview: Mutex::default(),
@@ -506,6 +510,23 @@ impl Node {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let asked = all.entry((org.clone(), unit.clone())).or_default();
         asked.retain(|at| (now - *at).whole_seconds() < 60 * 60);
+        if asked.len() >= limit {
+            return false;
+        }
+        asked.push(now);
+        true
+    }
+
+    /// Counts an approval the owner's devices sent for a held change of `org`, taken or not: false when `limit` came in
+    /// the last minute already.
+    pub(crate) fn take_approval(&self, org: &Id, limit: usize) -> bool {
+        let now = self.now();
+        let mut all = self
+            .approvals_asked
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let asked = all.entry(org.clone()).or_default();
+        asked.retain(|at| (now - *at).whole_seconds() < 60);
         if asked.len() >= limit {
             return false;
         }
