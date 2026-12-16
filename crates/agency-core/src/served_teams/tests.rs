@@ -8,8 +8,9 @@
 //! - a team is served exactly when the definition places it on this node's origin as `home_node_origin` writes it,
 //!   this node's account is a member, it starts under the rule for teams an agent's key added, and it has an owner
 //!   and a runtime (P1, P2);
-//! - when the node does not keep the history back to a version no agent's key signed, a team that waits for a person
-//!   waits unless `config.json` has its own entry for it, and says the history is the reason (P5);
+//! - when the node does not keep the history back to a version no agent's key signed, nothing starts under
+//!   `WaitsForAPerson`, a team with its own entry in `config.json` included, and every team placed here says the
+//!   history is the reason (P5): knowing less never starts a team that knowing more would hold;
 //! - a served team that the definition describes has the definition's owner and participants whatever the local entry
 //!   says, and the custodies that may write to it are the definition's or the default, never the local `talk` (P3).
 //!
@@ -155,7 +156,7 @@ fn expected(world: &World, at: usize, rule: AddedByAnAgent) -> Option<Id> {
     let starts = match (rule, world.is_history_kept) {
         (AddedByAnAgent::StartsAtOnce, _) => true,
         (AddedByAnAgent::WaitsForAPerson, true) => !shape.is_agent_added,
-        (AddedByAnAgent::WaitsForAPerson, false) => shape.has_entry,
+        (AddedByAnAgent::WaitsForAPerson, false) => false,
     };
     if !world.is_member || !is_here || !starts {
         return None;
@@ -263,8 +264,7 @@ proptest! {
         }
         for unserved in &served.unserved {
             let is_history = unserved.why == Why::HistoryNotKept;
-            let has_entry = world.teams[team_at(&unserved.team)].has_entry;
-            let decides = rule == AddedByAnAgent::WaitsForAPerson && !world.is_history_kept && !has_entry;
+            let decides = rule == AddedByAnAgent::WaitsForAPerson && !world.is_history_kept;
             prop_assert_eq!(is_history, decides, "the history is the reason exactly when it decides: {:?}", unserved);
             prop_assert!(world.is_history_kept || unserved.why != Why::AddedByAnAgent, "not known to be an agent's");
         }
@@ -332,10 +332,6 @@ fn a_component_that_is_not_exactly_a_placeholder_is_left_as_written() {
         vec!["{team}", "{team}.json", "--dir={team}", "/a/acme/b"],
         "the program, and a placeholder inside a component, are taken as written"
     );
-}
-
-fn team_at(team: &Id) -> usize {
-    team.as_str()[1..].parse().unwrap()
 }
 
 fn one_team(place: &str, is_described: bool, has_entry: bool) -> World {
@@ -433,11 +429,11 @@ fn a_team_an_agents_key_added_waits_or_starts_as_the_rule_says() {
     let (started, _) = worked_out(&world, AddedByAnAgent::StartsAtOnce);
     assert_eq!(started.teams.len(), 1);
     assert_eq!(
-        admitted(&id("t0"), None, false, AddedByAnAgent::StartsAtOnce),
+        admitted(&id("t0"), None, AddedByAnAgent::StartsAtOnce),
         Ok(())
     );
     assert_eq!(
-        admitted(&id("t0"), None, false, AddedByAnAgent::WaitsForAPerson),
+        admitted(&id("t0"), None, AddedByAnAgent::WaitsForAPerson),
         Err(Why::HistoryNotKept),
         "no version a person signed is known"
     );
@@ -456,12 +452,7 @@ fn a_team_an_agents_key_moved_here_starts() {
         .clone()
         .with_team("https://other.example.com");
     assert_eq!(
-        admitted(
-            &id("t0"),
-            Some(&decided),
-            false,
-            AddedByAnAgent::WaitsForAPerson
-        ),
+        admitted(&id("t0"), Some(&decided), AddedByAnAgent::WaitsForAPerson),
         Ok(())
     );
 }
@@ -612,7 +603,7 @@ fn a_pass_says_each_team_that_came_left_or_changed_once() {
 }
 
 #[test]
-fn without_the_history_a_team_waits_for_that_reason_unless_config_lists_it() {
+fn without_the_history_every_team_waits_for_that_reason_its_own_entry_included() {
     let mut world = one_team(HERE, true, false);
     world.is_history_kept = false;
     let (waiting, _) = worked_out(&world, AddedByAnAgent::WaitsForAPerson);
@@ -626,18 +617,12 @@ fn without_the_history_a_team_waits_for_that_reason_unless_config_lists_it() {
     assert!(!line.contains("an agent's key placed it"), "{line}");
     world.teams[0].has_entry = true;
     let (listed, _) = worked_out(&world, AddedByAnAgent::WaitsForAPerson);
-    assert_eq!(listed.unserved, vec![]);
-    assert_eq!(
-        listed.teams[0].runtime,
-        runtime("own"),
-        "config.json's own entry runs it"
+    assert!(
+        listed.teams.is_empty(),
+        "an entry in config.json is no person's placement"
     );
-    world.teams[0].is_agent_added = true;
+    assert_eq!(listed.unserved[0].why, Why::HistoryNotKept);
     world.is_history_kept = true;
     let (known, _) = worked_out(&world, AddedByAnAgent::WaitsForAPerson);
-    assert_eq!(
-        known.unserved[0].why,
-        Why::AddedByAnAgent,
-        "with the history kept, an entry does not start a team an agent's key added"
-    );
+    assert_eq!(known.teams.len(), 1, "a version a person signed has it");
 }

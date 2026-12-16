@@ -123,7 +123,7 @@ async fn a_team_an_agents_key_adds_here_waits_for_a_version_a_person_signs() {
 }
 
 #[tokio::test]
-async fn a_node_missing_the_history_back_to_a_persons_version_says_so_and_serves_the_teams_config_lists() {
+async fn a_node_missing_the_history_back_to_a_persons_version_holds_every_team_and_says_so() {
     let alice = delegated().await;
     let qa_runtime = RuntimeCommand::of(vec!["/srv/qa".into()]);
     alice
@@ -161,8 +161,9 @@ async fn a_node_missing_the_history_back_to_a_persons_version_says_so_and_serves
     assert!(unserved.iter().all(|one| one.why != Why::AddedByAnAgent), "{unserved:?}");
     let output = common::agency_in(&alice.data_dir()).arg("status").output().unwrap();
     assert!(String::from_utf8_lossy(&output.stdout).contains(&ios.line()));
-    let qa = alice.node.hosted(&acme(), &id("qa")).expect("config.json lists qa");
-    assert_eq!(qa.runtime, qa_runtime);
+    let qa = unserved.iter().find(|one| one.team == id("qa")).expect("qa waits");
+    assert_eq!(qa.why, Why::HistoryNotKept, "its own entry in config.json is no person's placement");
+    assert!(alice.node.hosted(&acme(), &id("qa")).is_none());
     assert!(alice.node.hosted(&acme(), &id("ios")).is_none());
 
     // The version is kept again: what it says decides at the next read, with no new version.
@@ -170,4 +171,5 @@ async fn a_node_missing_the_history_back_to_a_persons_version_says_so_and_serves
     let unserved = alice.node.served_teams().unserved;
     let ios = unserved.iter().find(|one| one.team == id("ios")).unwrap();
     assert_eq!(ios.why, Why::AddedByAnAgent);
+    assert_eq!(alice.node.hosted(&acme(), &id("qa")).unwrap().runtime, qa_runtime);
 }
