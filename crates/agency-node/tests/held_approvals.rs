@@ -452,3 +452,24 @@ async fn a_change_that_no_longer_holds_is_dropped_not_signed() {
     assert_eq!(version(&alice), before);
     assert!(waiting(&alice).is_empty(), "dropped");
 }
+
+/// Approvals are turned on only on the node that holds the org's root key, and a node that no longer holds it signs
+/// nothing on one.
+#[tokio::test]
+async fn approvals_are_only_for_the_node_that_holds_the_root_key() {
+    let (alice, phone, _, _) = ready().await;
+    let handle = hold_browsers(&alice);
+    held_approvals::set(&alice.node, &id("acme"), false).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
+    use agency_core::ports::RootKeys;
+    alice.root_keys.forget(&id("acme"), &doc.body.root.public_key).unwrap();
+    let error = held_approvals::set(&alice.node, &id("acme"), true).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden, "{error:?}");
+    assert!(!held_approvals::is_on(&alice.node, &id("acme")));
+    alice
+        .node
+        .update_config(|config| config.root_approvals.push(id("acme")))
+        .unwrap();
+    let error = approve(&alice, &handle, &phone).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
+}

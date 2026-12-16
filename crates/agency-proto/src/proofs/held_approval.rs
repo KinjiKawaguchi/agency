@@ -208,8 +208,9 @@ fn a_held_approval_is_taken_only_for_this_org_root_version_and_change() {
 }
 
 // The device that approves is the one the approval names, as its signer, listed under the root's account, unrevoked, and
-// whose key signed it for the held-approval kind: another member's device, the root key, a signer it does not name, a
-// revoked key, and a signature for the draft-approval kind or an envelope are refused.
+// whose key signed it for the held-approval kind: a device the version does not list under the root's account, another
+// key, the root key, a signer it does not name, a revoked key, and a signature for the draft-approval kind or an envelope
+// are refused.
 #[cfg(kani)]
 #[kani::proof]
 #[kani::unwind(66)]
@@ -228,11 +229,19 @@ fn a_held_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names() 
     } else {
         Id::parse("c").unwrap()
     };
-    let who = ["o", "b", "r"][usize::from(signed_by)];
-    let what = ["h", "a", "e"][usize::from(kind)];
-    let token = format!("{who}{what}");
-    let newest = Box::leak(Box::new(newest(is_revoked, true)));
-    let signed = Box::leak(Box::new(approval(&Bound::all(), device, signer, &token)));
+    let token = match (signed_by, kind) {
+        (0, 0) => "oh",
+        (0, 1) => "oa",
+        (0, _) => "oe",
+        (1, 0) => "bh",
+        (1, 1) => "ba",
+        (1, _) => "be",
+        (_, 0) => "rh",
+        (_, 1) => "ra",
+        (_, _) => "re",
+    };
+    let newest = Box::leak(Box::new(newest(is_revoked, false)));
+    let signed = Box::leak(Box::new(approval(&Bound::all(), device, signer, token)));
     let result =
         approving_held_device(&newest.body, signed).map(|device| device.public_key.clone());
     let is_by_owner_device =
