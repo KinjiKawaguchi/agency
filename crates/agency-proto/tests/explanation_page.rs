@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 const SAMPLE: &str = include_str!("../../../testdata/request-page.sample.json");
 const VIEW: &str = include_str!("../../../testdata/teamview.sample.json");
+const LIMIT_VECTORS: &str = include_str!("../../../testdata/request-page-limits.json");
 
 fn sample() -> Value {
     serde_json::from_str(SAMPLE).unwrap()
@@ -213,4 +214,42 @@ fn a_request_filed_with_a_page_has_its_context_written_from_the_summary_and_the_
         .unwrap()
         .to_owned();
     assert_eq!(settled.context, format!("{summary}\nA chart."));
+}
+
+/// A text of `request-page-limits.json`: a string, or `{repeat, times}` for that string written `times` times.
+fn vector_text(value: &Value) -> String {
+    match value.as_str() {
+        Some(text) => text.to_string(),
+        None => value["repeat"]
+            .as_str()
+            .unwrap()
+            .repeat(value["times"].as_u64().unwrap() as usize),
+    }
+}
+
+/// The vectors the clients read: their limits are the node's, and each case says whether the node takes the page. A client
+/// holds a page exactly when this says so (the Apple app's `ExplanationPageWireTests` reads the same file).
+#[test]
+fn the_shared_vectors_state_the_nodes_limits_and_say_which_pages_it_takes() {
+    let vectors: Value = serde_json::from_str(LIMIT_VECTORS).unwrap();
+    assert_eq!(
+        vectors["limits"]["html"].as_u64(),
+        Some(limits::HTML as u64)
+    );
+    assert_eq!(
+        vectors["limits"]["fallback"].as_u64(),
+        Some(limits::FALLBACK as u64)
+    );
+    let cases = vectors["cases"].as_array().unwrap();
+    assert!(cases.iter().any(|case| case["page"] == json!(true)));
+    assert!(cases.iter().any(|case| case["page"] == json!(false)));
+    for case in cases {
+        let page = page_of(vector_text(&case["html"]), &vector_text(&case["fallback"]));
+        assert_eq!(
+            page.check_limits().is_ok(),
+            case["page"].as_bool().unwrap(),
+            "{}",
+            case["name"]
+        );
+    }
 }
