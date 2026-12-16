@@ -208,6 +208,34 @@ async fn ask_owner_takes_a_page_with_its_bounds_and_sends_it_to_the_page_guide()
 }
 
 #[tokio::test]
+async fn ask_owner_says_early_that_a_request_is_a_page_by_default_and_what_a_page_can_do() {
+    let server = server("backend", Fake::answering(200, json!({})));
+    let answer = server
+        .handle(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
+        .await
+        .unwrap();
+    let words = answer["result"]["tools"][0]["description"]
+        .as_str()
+        .unwrap();
+    let default = words
+        .find("main body is a page by default")
+        .expect("the page is the default");
+    // Before the seven points of an explanation, so that an agent reads it before the parts.
+    assert!(default < words.find("seven points").unwrap(), "{words}");
+    let line = &words[default..default + words[default..].find(". ").unwrap()];
+    for can in [
+        "plain question",
+        "scripts",
+        "tabs",
+        "charts",
+        "libraries",
+        "page_guide",
+    ] {
+        assert!(line.contains(can), "{can}: {line}");
+    }
+}
+
+#[tokio::test]
 async fn ask_owner_passes_a_page_on_as_written() {
     let server = server("backend", Fake::answering(200, json!({ "id": "r-9" })));
     let explanation = json!({
@@ -238,6 +266,24 @@ async fn page_guide_gives_the_guide_and_calls_no_node() {
     let (text, is_error) = text_of(&answer);
     assert!(!is_error, "{text}");
     assert_eq!(text, include_str!("../../../../docs/request-page-guide.md"));
+    let can_do = text
+        .find("## What a page can do")
+        .expect("what a page can do");
+    assert!(can_do < text.find("## 1. ").unwrap(), "before the rules");
+    for can in [
+        "page by default",
+        "plain question",
+        "Scripts",
+        "Interactive views",
+        "Charts",
+        "Libraries",
+        "Two shapes",
+    ] {
+        assert!(
+            text[can_do..text.find("## 1. ").unwrap()].contains(can),
+            "{can}"
+        );
+    }
     for heading in [
         "The decision first",
         "The app's own colour tokens only",

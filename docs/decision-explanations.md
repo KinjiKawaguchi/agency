@@ -97,7 +97,7 @@ When the decision is about how something looks, show it: a `mock` part is a stat
 
 ## A page as the request's main body
 
-When the request is best read as a page of its own (figures to explore, options side by side, a design that runs), put it in `explanation.page`: one whole HTML page with its CSS and scripts, and a `fallback` that says in words what it shows. The app draws it inside your request, under your name, in a frame that reaches nothing of the app and nothing of the network. How to write one, from the decision on its first screen to the rules it runs under, is in [request-page-guide.md](request-page-guide.md), which `agency mcp` also gives as the tool `page_guide`. The summary and the options stay as above: the page explains, and the member decides with the app's own control.
+A request's main body is a page by default: unless the request is a plain question that a line of text answers, put it in `explanation.page` (figures to explore, options side by side in tabs, a design that runs): one whole HTML page with its CSS and scripts, and a `fallback` that says in words what it shows. The app draws it inside your request, under your name, in a frame that reaches nothing of the app and nothing of the network. How to write one, from the decision on its first screen to the rules it runs under, is in [request-page-guide.md](request-page-guide.md), which `agency mcp` also gives as the tool `page_guide`. The summary and the options stay as above: the page explains, and the member decides with the app's own control.
 
 ## What an app that draws no parts shows
 
