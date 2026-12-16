@@ -1,22 +1,24 @@
 //! `agency unit-key-set --agent`, on the root key's node (agency#2024): delegates a unit to an agent of it, which signs
 //! the changes below the unit with a key it holds where it runs. What the delegation hands over is what its reach and
-//! limits say: with no reach named it is the whole unit (the units below it and its agents), with no limit named there
-//! is none, and nothing else is imposed beyond what only the root signs.
+//! limits say: with no reach named it is the whole unit (the units below it and its agents, as they are in each
+//! version), with no limit named there is none, and nothing else is imposed beyond what only the root signs.
 use crate::dept_cli::{id, report};
-use agency_core::unit_delegations::{set_agent_delegation, whole_unit};
+use agency_core::unit_delegations::set_agent_delegation;
 use agency_core::Node;
 use agency_proto::agent_unit_keys::AgentDelegation;
 use agency_proto::{Id, PublicKey};
-use anyhow::{anyhow, Result};
+use anyhow::Result;
 use clap::Args;
 
 /// What `unit-key-set --agent` may name besides the key; each is refused without `--agent`.
 #[derive(Args, Default)]
 pub struct AgentDelegationArgs {
-    /// The units below the unit the agent may change (default with no reach named: every unit below it)
+    /// The units below the unit the agent may change (default with no reach named: every unit below it, the ones added
+    /// later too)
     #[arg(long, value_delimiter = ',')]
     reach_units: Vec<String>,
-    /// The agents the agent may change (default with no reach named: every agent in the unit and below, itself included)
+    /// The agents the agent may change (default with no reach named: every agent in the unit and below, itself included,
+    /// the ones added later too)
     #[arg(long, value_delimiter = ',')]
     reach_agents: Vec<String>,
     /// The external parties the agent may change (default: none)
@@ -73,35 +75,49 @@ fn ids(raw: &[String]) -> Result<Vec<Id>> {
     raw.iter().map(|one| id(one)).collect()
 }
 
-/// The delegation `unit-key-set --agent` names: `agent` holds `public_key` for `unit`. `whole` is what the unit holds, asked
-/// for only when no reach is named.
+/// The delegation `unit-key-set --agent` names: `agent` holds `public_key` for `unit`. With no reach named it reaches the
+/// whole unit as it is in each version, so what is added under it later is in reach and removing it needs no new
+/// delegation.
 fn delegation_from(
     unit: &Id,
     agent: &Id,
     public_key: PublicKey,
     args: &AgentDelegationArgs,
-    whole: impl FnOnce() -> Result<(Vec<Id>, Vec<Id>)>,
 ) -> Result<AgentDelegation> {
-    let (mut units, mut agents, externals) = (
+    let (units, agents, externals) = (
         ids(&args.reach_units)?,
         ids(&args.reach_agents)?,
         ids(&args.reach_externals)?,
     );
-    if units.is_empty() && agents.is_empty() && externals.is_empty() {
-        (units, agents) = whole()?;
+    let delegation = AgentDelegation::new(unit.clone(), agent.clone(), public_key);
+    let reached = if units.is_empty() && agents.is_empty() && externals.is_empty() {
+        delegation.with_whole_subtree(vec![])
+    } else {
+        delegation.with_reach(units, agents, externals)
+    };
+    Ok(reached
+        .with_until(args.until.clone())
+        .with_under(args.under.as_deref().map(id).transpose()?)
+        .with_ceiling(args.budget_ceiling_usd.unwrap_or_default())
+        .with_optional_limits(
+            args.per_hour,
+            args.per_day,
+            args.removals_per_version,
+            args.removals_per_hour,
+        ))
+}
+
+/// How the reach of `delegation` is said.
+fn reach_words(delegation: &AgentDelegation) -> String {
+    if delegation.whole_subtree {
+        return "within the whole unit (every unit and agent below it, the ones added later too)"
+            .to_owned();
     }
-    Ok(
-        AgentDelegation::new(unit.clone(), agent.clone(), public_key)
-            .with_until(args.until.clone())
-            .with_under(args.under.as_deref().map(id).transpose()?)
-            .with_reach(units, agents, externals)
-            .with_ceiling(args.budget_ceiling_usd.unwrap_or_default())
-            .with_optional_limits(
-                args.per_hour,
-                args.per_day,
-                args.removals_per_version,
-                args.removals_per_hour,
-            ),
+    format!(
+        "within a reach of {} units, {} agents and {} external parties",
+        delegation.units.len(),
+        delegation.agents.len(),
+        delegation.externals.len()
     )
 }
 
@@ -114,22 +130,12 @@ pub fn unit_key_set_agent(
     public_key: PublicKey,
     args: &AgentDelegationArgs,
 ) -> Result<()> {
-    let delegation = delegation_from(unit, agent, public_key, args, || {
-        let current = node
-            .store()
-            .load_org(org)?
-            .ok_or_else(|| anyhow!("this node does not hold org {org}"))?;
-        Ok(whole_unit(&current.body, unit))
-    })?;
-    let (units, agents, externals) = (
-        delegation.units.len(),
-        delegation.agents.len(),
-        delegation.externals.len(),
-    );
+    let delegation = delegation_from(unit, agent, public_key, args)?;
+    let reach = reach_words(&delegation);
     let doc = set_agent_delegation(node, org, delegation)?;
     report(
         format!(
-            "{agent} now signs the changes below unit {unit} of org {org} with its own key, within a reach of {units} units, {agents} agents and {externals} external parties, {} and {}, {}",
+            "{agent} now signs the changes below unit {unit} of org {org} with its own key, {reach}, {} and {}, {}",
             limit_words(args.per_hour, "versions an hour"),
             limit_words(args.per_day, "versions a day"),
             args.until
@@ -164,13 +170,11 @@ mod tests {
 
     fn build(extra: &[&str]) -> AgentDelegation {
         let set = parse(extra).unwrap();
-        let whole = || Ok((vec![id("qa")?], vec![id("scout")?]));
         delegation_from(
             &id("dev").unwrap(),
             &id("scout").unwrap(),
             key(),
             &set.agent_options,
-            whole,
         )
         .unwrap()
     }
@@ -220,12 +224,16 @@ mod tests {
     }
 
     #[test]
-    fn with_no_reach_named_the_agent_gets_the_whole_unit_and_no_limits_on_counts() {
+    fn with_no_reach_named_the_agent_gets_the_whole_unit_as_it_grows_and_no_limits_on_counts() {
         let delegation = build(&["--agent", "scout"]);
-        assert_eq!(ids_of(&delegation.units), ["qa"]);
-        assert_eq!(ids_of(&delegation.agents), ["scout"]);
         assert!(
-            delegation.externals.is_empty()
+            delegation.whole_subtree,
+            "the whole unit, as it is in each version"
+        );
+        assert!(
+            delegation.units.is_empty()
+                && delegation.agents.is_empty()
+                && delegation.externals.is_empty()
                 && delegation.until.is_none()
                 && delegation.under.is_none()
         );
@@ -266,7 +274,7 @@ mod tests {
             "4",
         ]);
         assert!(
-            delegation.units.is_empty(),
+            delegation.units.is_empty() && !delegation.whole_subtree,
             "naming a reach does not add the whole unit"
         );
         assert_eq!(ids_of(&delegation.agents), ["scout", "tester"]);
@@ -324,7 +332,8 @@ mod tests {
                 .map(|list| list.len())
                 .sum::<usize>();
             assert_eq!(
-                others, 1,
+                (others, delegation.whole_subtree),
+                (1, false),
                 "{flag}: the whole unit is not added to a reach that is named"
             );
         }
