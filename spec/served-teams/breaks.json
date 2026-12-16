@@ -1,0 +1,42 @@
+[
+  {
+    "invariant": "ServesOnlyWhatAKeptVersionPlaces",
+    "break": "a read serves a team whatever the kept version places (the origin check is gone)",
+    "edits": [
+      [
+        "    kept > 0,\n    placed.get(kept).contains(t),",
+        "    kept > 0,"
+      ]
+    ]
+  },
+  {
+    "invariant": "ServesOnlyWhatAKeptVersionPlaces",
+    "break": "a read serves a team a change held for the root's signature places here",
+    "edits": [
+      [
+        "    placed.get(kept).contains(t),",
+        "    placed.get(kept).contains(t) or held.contains(t),"
+      ]
+    ]
+  },
+  {
+    "invariant": "KeptInOrder",
+    "break": "a version later than the next one is kept (the order check is gone)",
+    "edits": [
+      [
+        "if (v == kept + 1 and not(refused.contains(v)))",
+        "if (v > kept and not(refused.contains(v)))"
+      ]
+    ]
+  },
+  {
+    "invariant": "NothingRefusedIsKept",
+    "break": "a version the check refuses is kept",
+    "edits": [
+      [
+        "if (v == kept + 1 and not(refused.contains(v)))",
+        "if (v == kept + 1)"
+      ]
+    ]
+  }
+]

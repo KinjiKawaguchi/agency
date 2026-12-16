@@ -527,7 +527,7 @@ async fn a_key_in_a_file_or_of_no_stated_custody_never_writes_by_default() {
 }
 
 #[tokio::test]
-async fn a_team_may_take_browser_keys_when_its_owner_says_so() {
+async fn a_team_takes_no_browser_key_by_its_nodes_own_setting() {
     let (alice, memory) = alice().await;
     memory.lock().unwrap().people = vec![agent("lead", "agent", Some("lead"))];
     let browser = AccountKey::generate();
@@ -552,12 +552,14 @@ async fn a_team_may_take_browser_keys_when_its_owner_says_so() {
         .unwrap();
     assert_eq!(
         send(&alice, by_phone(&alice, &browser, "lead")).await,
-        Ok(Accepted::Applied)
+        Err(ErrorKind::Forbidden),
+        "a node's own talk never widens who writes to its agents (agency#2824): only the definition's does"
     );
+    assert!(memory.lock().unwrap().messages.is_empty());
 }
 
 #[tokio::test]
-async fn a_wrong_talk_setting_turns_messages_off_for_that_team_only_and_the_node_starts() {
+async fn a_wrong_talk_setting_of_the_node_is_not_read_and_messages_stay_on() {
     for (custody, wanted) in [
         (
             vec![agency_proto::Custody::Hardware, agency_proto::Custody::File],
@@ -573,32 +575,20 @@ async fn a_wrong_talk_setting_turns_messages_off_for_that_team_only_and_the_node
                 config.teams[0] = team.with_talk_custody(custody.clone());
             })
             .unwrap();
-        let problem = alice
-            .node
-            .hosted(&id("acme"), &id("app"))
-            .unwrap()
-            .talk_problem(None)
-            .unwrap();
-        assert!(problem.contains(wanted), "{problem}");
-        let error = accept_message(
+        let definition = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
+        let hosted = alice.node.hosted(&id("acme"), &id("app")).unwrap();
+        assert!(hosted.talk_problem(None).unwrap().contains(wanted), "it is wrong");
+        assert_eq!(hosted.talk_problem(Some(&definition)), None, "and it is not read");
+        let accepted = accept_message(
             &alice.node,
             &id("acme"),
             &id("app"),
             by_phone(&alice, &phone, "lead"),
         )
         .await
-        .unwrap_err();
-        assert_eq!(
-            error.kind,
-            ErrorKind::Forbidden,
-            "fails closed: no device writes"
-        );
-        assert!(
-            error.message.contains(wanted),
-            "the writer is told why: {}",
-            error.message
-        );
-        assert!(memory.lock().unwrap().messages.is_empty());
+        .unwrap();
+        assert_eq!(accepted, Accepted::Applied, "the default lets the hardware write");
+        assert_eq!(memory.lock().unwrap().messages.len(), 1);
         let view = common::get(&alice, "/api/orgs/acme/teams/app/view")
             .send()
             .await

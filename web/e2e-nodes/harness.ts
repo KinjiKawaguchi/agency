@@ -209,12 +209,22 @@ export class TestNode {
     return atTerminal([agencyBinary(), command, '--dir', this.dir, ...args].join(' '), this.env, TERMINAL_WITHIN_MS, passphrase)
   }
 
-  /** Lets the team's agents take messages from devices of these custodies (`talk.custody` of the team in the node's configuration). Before `serve`. */
-  setTalkCustody(org: string, team: string, custody: readonly string[]): void {
-    const path = join(this.dir, 'config.json')
-    const config = JSON.parse(readFileSync(path, 'utf8')) as { teams: Array<{ org: string; team: string; talk?: unknown }> }
-    const teams = config.teams.map((one) => (one.org === org && one.team === team ? { ...one, talk: { custody } } : one))
-    writeFileSync(path, JSON.stringify({ ...config, teams }, null, 2))
+  /**
+   * Lets the team's agents take messages from devices of these custodies: the team's `talk` in the org's definition, the one setting the node reads
+   * (docs/talk.md). The hardware alone is the default and changes nothing. For more, the org moves to units first (`agency org-shape`), where the
+   * setting has its place, and `agency talk-custody` asks for it. A change that lets browsers write is signed only with the root key's presence,
+   * so it is signed here with the passphrase, as `signHeld` does: a node whose root key is in a plain file cannot let browsers write, and this
+   * throws. Before `serve`.
+   */
+  async setTalkCustody(org: string, team: string, custody: readonly string[]): Promise<void> {
+    // The hardware alone is what a team takes when the definition sets nothing: nothing to sign.
+    if (custody.every((one) => one === 'hardware')) return
+    if (this.rootPassphrase === undefined) throw new Error('only a root key kept under a passphrase lets browsers write: give the node a rootPassphrase')
+    await this.atTerminal(['org-shape', '--org', org, '--plain', '--yes'], this.rootPassphrase)
+    const asked = this.agency('talk-custody', '--org', org, '--team', team, '--custody', custody.join(','))
+    if (!asked.includes('agency root-sign')) return
+    await this.signHeld(org)
+    if (this.agency('status').includes('wait for the root key')) throw new Error(`the talk setting of ${org}/${team} was not signed`)
   }
 }
 
@@ -319,7 +329,7 @@ export interface TalkingAgent {
   label: string
   /** What the agent answers to each message, and how many seconds after it was handed over. */
   reply: { text: string; afterSeconds?: number }
-  /** The custodies of the keys the team takes messages from (`talk.custody`): a phone's and a browser's unless a run says otherwise. */
+  /** The custodies of the keys the team takes messages from (the team's `talk` in the org's definition): a phone's alone unless a run says otherwise. A browser's needs a `rootPassphrase`. */
   custody?: readonly string[]
 }
 
@@ -337,15 +347,15 @@ export async function startNode(spec: NodeSpec, arranged: Record<string, unknown
 }
 
 /**
- * A running node whose team has an agent that takes messages and answers them, and that takes them from a browser's key as well as a phone's
- * (`talk.custody` of hardware and browser). `port` is the run's own, when it has one; else a free one.
+ * A running node whose team has an agent that takes messages and answers them, from the devices `agent.custody` names (a phone's alone unless it
+ * says otherwise; set in the org's definition, see `setTalkCustody`). `port` is the run's own, when it has one; else a free one.
  */
 export async function startTalkingNode(spec: NodeSpec, agent: TalkingAgent, port?: number, org = 'acme', team = 'app'): Promise<TestNode> {
   const node = TestNode.create(spec, port ?? (await nodePort()))
   return setUp(node, async () => {
     if (spec.rootPassphrase === undefined) node.createOrg(org, 'Acme', team, 'App')
     else await node.createOrgUnderPassphrase(org, 'Acme', team, 'App', spec.rootPassphrase)
-    node.setTalkCustody(org, team, agent.custody ?? ['hardware', 'browser'])
+    if (agent.custody !== undefined) await node.setTalkCustody(org, team, agent.custody)
     const participant = { id: agent.talkWith, label: agent.label, kind: 'agent', role: 'lead', state: 'idle', status: 'Waiting for work', holding: [], talkWith: agent.talkWith }
     node.arrange('people.json', [participant])
     node.arrange('reply.json', agent.reply)

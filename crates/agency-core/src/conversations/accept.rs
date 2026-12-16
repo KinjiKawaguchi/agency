@@ -105,13 +105,14 @@ fn checked(
     let (person, custody) = signer(doc.as_ref(), signed)?;
     let person = person.clone();
     let doc = doc.ok_or_else(|| Error::internal("the org's definition is gone"))?;
+    // A team that moved away is not served here any more: its refusal names where it went.
+    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     let Some(hosted) = node.hosted(org, team) else {
         return Err(unseen::refused_member(format!(
             "a message from {} for {org}/{team}, which does not run on this node",
             message.account
         )));
     };
-    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     if !message.is_fresh(node.now()) {
         return Err(Error::bad_request(refusal::NOT_FRESH));
     }
