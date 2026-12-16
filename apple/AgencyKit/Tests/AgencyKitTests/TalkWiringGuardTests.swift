@@ -50,7 +50,7 @@ struct TalkWiringGuardTests {
         ("Shared/HomeNodeStore.swift", "TalkDraftDefaults.forget(host: host)", "a forgotten node leaves no draft on the phone"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "if let words = access.words", "a phone the node refuses gets the reason and no composer"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", ".keyboardShortcut(.return, modifiers: .command)", "Command-Return sends; a plain Return is a line feed, and is the Return that confirms a Japanese conversion"),
-        ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "Button { Task { await store.send() } }", "the button sends"),
+        ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "Button { focusAcrossSigning = .sending(fieldFocused: isFocused) Task { await store.send() } }", "the button sends"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "if let failure = store.sendFailure {", "why a message was not kept is said"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "if let words = store.textProblem?.composerWords {", "why the words cannot be signed is said before anything is signed"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "Button(Ja.Desk.signInAgain, action: onSignInAgain)", "a conversation whose sign-in ended can run it again"),
