@@ -38,6 +38,7 @@ mod aims;
 pub mod api_version;
 mod applied_decisions;
 mod chart;
+mod claim_shell;
 mod claimants;
 mod claims;
 mod convergence;
@@ -297,9 +298,11 @@ pub fn router(api: Arc<ClientApi>) -> Router {
             claimants::with_sign_out,
         ))
         // Added after the guard, so they answer without an Access sign-in: Apple's and Google's verifiers fetch
-        // the two files, and the app redeems before it has a session.
+        // the two files, the app redeems before it has a session, and a claim link's page takes its code before
+        // any sign-in (only `/claim` itself: `/claim/continue` and every other page stay behind the guard).
         .route(ASSOCIATION_PATH, get(app_links::association))
         .route(ASSET_LINKS_PATH, get(app_links::asset_links))
         .route(REDEEM_PATH, post(handoff::redeem))
+        .route(claim_shell::CLAIM_PATH, get(claim_shell::claim))
         .with_state(api)
 }
