@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 /// The participants' words are the web's, letter for letter, read from `web/src/i18n/ja/unitParticipants.ts`; the words of the person page (`person.`) come with that page, and a new word
-/// of the web's fails here until it is compared or named as that page's. A failed team says what the web's `overview.loadFailed` says, from the words the desk already has.
+/// of the web's fails here until it is compared or named as that page's. The teams that could not be read are named in the conversation's words (`TalkWordsTieTests`).
 @Suite("The participants' words are the web's")
 struct UnitParticipantsWordsTieTests {
     private static func pairs() -> [(key: String, args: [String], app: String)] {
@@ -18,8 +18,6 @@ struct UnitParticipantsWordsTieTests {
             ("lanes.idle", [], W.lane(.idle)),
             ("lanes.away", [], W.lane(.away)),
             ("since", ["9:30"], W.since("9:30")),
-            ("summary", ["2", "5"], W.summary(working: 2, total: 5)),
-            ("waitingOnYou", ["3"], W.waitingOnYou(3)),
             ("blocked.title", [], W.Blocked.title),
             ("blocked.reasons.needsDecision", [], W.Blocked.reason(.needsDecision) ?? ""),
             ("blocked.reasons.external", [], W.Blocked.reason(.external) ?? ""),
@@ -54,12 +52,5 @@ struct UnitParticipantsWordsTieTests {
     @Test("a reason a newer node names is not worded")
     func unknownReason() {
         #expect(Ja.UnitParticipants.Blocked.reason(.unknown) == nil)
-    }
-
-    @Test("a team that could not be read says what the web's team line says, from the words of the desk")
-    func failedTeam() throws {
-        let web = try WebWords.named("overview")
-        let word = try #require(web.text("loadFailed", ["理由"]), "the web has no overview.loadFailed")
-        #expect(Ja.Loading.couldNotLoad(Ja.UnitParticipants.thisTeam, why: "理由") == word)
     }
 }

@@ -17,8 +17,6 @@ struct UnitsPage: View {
     let unitPage: UnitPageKit
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
-    /// Opens the requests of one team, from the count of the ones that wait for the viewer on the 状態 tab.
-    let onOpenTeamDesk: (TeamScope) -> Void
     let onSignInAgain: () -> Void
     /// Opens a request of the viewer in the inbox, by its desk key: the link on the page of a member who waits for their answer.
     var onOpenRequest: (String) -> Void = { _ in }
@@ -47,8 +45,7 @@ struct UnitsPage: View {
     ///   - toOpen: the unit a link names, which this page chooses (with its org) and then lets go of; `nil` names none.
     init(
         store: OrgChartStore, unitPage: UnitPageKit, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
-        onOpenRequest: @escaping (String) -> Void = { _ in }, onOpenInbox: @escaping () -> Void = {},
-        onOpenTeamDesk: @escaping (TeamScope) -> Void = { _ in }, onSignInAgain: @escaping () -> Void
+        onOpenRequest: @escaping (String) -> Void = { _ in }, onOpenInbox: @escaping () -> Void = {}, onSignInAgain: @escaping () -> Void
     ) {
         self.onOpenRequest = onOpenRequest
         self.onOpenInbox = onOpenInbox
@@ -56,7 +53,6 @@ struct UnitsPage: View {
         self.unitPage = unitPage
         self.talk = talk
         self.toOpen = toOpen
-        self.onOpenTeamDesk = onOpenTeamDesk
         self.onSignInAgain = onSignInAgain
         _selected = State(initialValue: selected)
         _tab = State(initialValue: tab)
@@ -248,8 +244,7 @@ struct UnitsPage: View {
                 let teams = UnitSubtree.teamsUnder(unit.id, org: org, in: tree)
                 UnitStateTab(
                     participants: UnitParticipants.make(teams: teams) { store.teamRead(org: $0.org, team: $0.team) }, plugins: pluginsScope(org: org, unit: unit.id, tree: tree),
-                    talk: talk, onOpenTeamDesk: onOpenTeamDesk,
-                    onTryAgain: { Task { await store.refresh() } }
+                    talk: talk, onTryAgain: { Task { await store.refresh() } }
                 )
             }
         case .tasks:
