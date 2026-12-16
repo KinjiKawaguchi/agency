@@ -195,7 +195,11 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       if (current !== undefined && option !== undefined) setDrafts((now) => withDraft(now, current.key, { choice: choiceAfterPress(draftOf(now, current.key).choice, option.key) }))
     },
     onSend: () => {
-      if (current !== undefined && canDecide(current) && confirming === null && actionsOf(current, draftOf(drafts, current.key)).isPrimaryReady) requestSend(current, false)
+      if (current === undefined || !canDecide(current) || confirming !== null) return
+      // The key sends what the box's button that names it sends, and only when that button could.
+      const actions = actionsOf(current, draftOf(drafts, current.key))
+      const asComment = actions.keySends === 'comment'
+      if (asComment ? actions.isCommentReady : actions.isPrimaryReady) requestSend(current, asComment)
     },
   })
 

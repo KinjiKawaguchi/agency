@@ -81,7 +81,8 @@ export const inbox: Messages['desk']['inbox'] = {
     needOption: '決めるには、選択肢を選んでください。',
     wordsCustody: '書いた言葉はチームのエージェントに届くため、チームがエージェントに書けるとしたブラウザやアプリからだけ受け取られます。選ぶだけなら、どのブラウザやアプリからでも受け取られます。',
     overLimit: (most: string, over: string) => `コメントは ${most} 文字までです。${over} 文字超えています。`,
-    keys: '数字キーで選択肢を選び、⌘ + Enter で送ります。',
+    keys: (key: string) => `数字キーで選択肢を選び、${key} + Enter で送ります。`,
+    withSendKey: (action: string, key: string) => `${action}（${key} Enter）`,
   },
   bar: {
     label: '決める・コメント',

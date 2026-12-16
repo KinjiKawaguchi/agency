@@ -3,6 +3,7 @@ import { useHasAskedToBeAdded, type SigningState } from '../../device/useDecide'
 import { useI18n } from '../../i18n'
 import { charactersOver, MAX_MESSAGE_CHARACTERS } from '../../device/messageText'
 import { printable } from '../../shared/printable'
+import { sendKeyOf } from '../../shared/sendKey'
 import { Link } from '@tanstack/react-router'
 import { choiceAfterPress, type Draft } from '../drafts'
 import { DraftStorageNote } from '../draftStorage'
@@ -31,7 +32,7 @@ interface DecideBoxProps {
 }
 
 /** What the buttons of the box offer for a request, from its kind and what the viewer has picked and written. */
-export function actionsOf(item: DeskItem, draft: Draft): { primary: 'decide' | 'reply'; isPrimaryReady: boolean; hasComment: boolean; isCommentReady: boolean } {
+export function actionsOf(item: DeskItem, draft: Draft): { primary: 'decide' | 'reply'; isPrimaryReady: boolean; hasComment: boolean; isCommentReady: boolean; keySends: 'primary' | 'comment' } {
   const hasOptions = item.request.options.length > 0
   const isQuestion = listKindOf(item.request.kind) === 'question'
   // What is written goes to the node as one text, with a decision or alone, the line of its place included: past the node's limit it cannot be sent either way.
@@ -45,6 +46,9 @@ export function actionsOf(item: DeskItem, draft: Draft): { primary: 'decide' | '
     // A comment decides nothing: it is a second way to send what was written, on a request that has options and asks for a decision.
     hasComment: !isQuestion && hasOptions,
     isCommentReady: hasText,
+    // What Cmd or Ctrl and Enter sends, as the button that says so would: words with no option picked, where a comment can be sent, are a comment; anything else is the
+    // main button's. Each sends only when its button is ready.
+    keySends: !isQuestion && hasOptions && !hasChoice ? 'comment' : 'primary',
   }
 }
 
@@ -122,17 +126,17 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
       ) : (
         <>
           <div className="inbox-actions">
-            <button className="btn primary" type="button" disabled={isHeld || !actions.isPrimaryReady} onClick={() => onSend(false)}>
+            <button className="btn primary" type="button" title={actions.keySends === 'primary' ? text.withSendKey(primaryText, sendKeyOf()) : undefined} disabled={isHeld || !actions.isPrimaryReady} onClick={() => onSend(false)}>
               {primaryText}
             </button>
             {actions.hasComment ? (
-              <button className="btn" type="button" disabled={isHeld || !actions.isCommentReady} onClick={() => onSend(true)}>
+              <button className="btn" type="button" title={actions.keySends === 'comment' ? text.withSendKey(text.comment, sendKeyOf()) : undefined} disabled={isHeld || !actions.isCommentReady} onClick={() => onSend(true)}>
                 {text.comment}
               </button>
             ) : null}
           </div>
           {!isQuestion && options.length > 0 && draft.choice === null ? <p className="hint">{text.needOption}</p> : null}
-          <p className="hint inbox-keys">{text.keys}</p>
+          <p className="hint inbox-keys">{text.keys(sendKeyOf())}</p>
         </>
       )}
     </div>
