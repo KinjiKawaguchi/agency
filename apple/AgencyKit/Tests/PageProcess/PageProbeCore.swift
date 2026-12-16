@@ -6,6 +6,15 @@ import WebKit
 /// when it closes, and the script then reads whether the process is gone. The probe reads nothing of the process: it can not tell itself whether it ended.
 enum PageProbeCore {
     private static let hangingPage = "<script>setTimeout(function(){ for (;;) {} }, 300);</script><p>page</p>"
+    private static let loadingHangPage = "<script>for (;;) {}</script><p>page</p>"
+
+    private final class Told: @unchecked Sendable {
+        private let lock = NSLock()
+        private var isTold = false
+
+        func set() { lock.withLock { isTold = true } }
+        var value: Bool { lock.withLock { isTold } }
+    }
 
     private final class Words: @unchecked Sendable {
         private let lock = NSLock()
@@ -37,14 +46,20 @@ enum PageProbeCore {
         return PageRelayFiles(contents: contents)
     }
 
+    /// `watch` and `watch-loading` leave the ending to the hang watch of the session, for a page that hangs after it is drawn and one that hangs while it loads, and say `told` when the watch has told;
     /// `release-long` waits 40 s after the release; `release-close` also closes the host's window; `release-blank-wait` loads about:blank first and waits for it to finish (up to 5 s) before the release.
-    static let modes = ["keep", "release", "release-long", "release-close", "release-blank-wait"]
+    static let modes = ["keep", "release", "release-long", "release-close", "release-blank-wait", "watch", "watch-loading"]
 
     /// Seconds from the first reading to the release: longer than the script's search for the page's process (scripts/ci/page_process.py binds the two), so that the release is read while it is new.
     static let secondsBeforeRelease = 15
 
     /// Seconds the probe keeps running after the release: longer than the script's window to see the process gone, since a process can end with the probe.
     static let secondsAfterRelease = 6
+
+    /// Seconds from the page's delivery to the first reading in the `watch` modes, and the limits the watch is given there: longer than that time plus the script's search for the page's process (scripts/ci/page_process.py
+    /// binds the three), so that the search is over before the watch tells and ends the process. The watch's own limits are the ones the tests of the watch give it.
+    static let secondsBeforeLookInWatch = 3
+    static let secondsToTell = 20
 
     /// What the host does to close its window, for the modes that close it.
     @MainActor
@@ -57,14 +72,22 @@ enum PageProbeCore {
         guard let files = relayFiles(in: arguments[2]) else { fail("the relay's files are not in \(arguments[2])") }
         guard let hole = await PageProxyHole.open() else { fail("the proxy hole did not open") }
         let words = Words()
-        guard let session = PageSession(rules: await PageRuleStore.list(), files: files, proxy: hole, onWord: { words.add($0.rawValue) }) else { fail("no session") }
+        let told = Told()
+        guard let session = PageSession(rules: await PageRuleStore.list(), files: files, proxy: hole, onWord: { words.add($0.rawValue) }, onHang: {
+            told.set()
+            mark("told")
+        }, watchLimits: PageHangWatch.Limits(toDraw: mode.hasPrefix("watch") ? TimeInterval(secondsToTell) : 3_600, beatGap: mode.hasPrefix("watch") ? TimeInterval(secondsToTell) : 3_600)) else { fail("no session") }
         guard show(session, in: place) else { fail("the session has no view") }
         session.loadRelay()
         for _ in 0..<1200 where !words.has("agency-page-ready") { try? await Task.sleep(for: .milliseconds(100)) }
         guard words.has("agency-page-ready") else { fail("the relay did not say ready") }
-        session.deliver(html: hangingPage, fallback: "fallback", scripts: true)
+        session.deliver(html: mode == "watch-loading" ? loadingHangPage : hangingPage, fallback: "fallback", scripts: true)
         mark("loaded")
-        await schedule(mode: mode, session: session)
+        if mode.hasPrefix("watch") {
+            await waitForTheWatch(told)
+        } else {
+            await schedule(mode: mode, session: session)
+        }
         _ = hole
         exit(0)
     }
@@ -75,6 +98,17 @@ enum PageProbeCore {
         guard let view = session.view else { return false }
         place(view)
         return true
+    }
+
+    /// The page hangs and nothing here ends it: the watch of the session must tell within the time given, and the script reads the process once it has.
+    @MainActor
+    private static func waitForTheWatch(_ told: Told) async {
+        try? await Task.sleep(for: .seconds(secondsBeforeLookInWatch))
+        mark("alive-3s")
+        for _ in 0..<(10 * (secondsToTell + 20)) where !told.value { try? await Task.sleep(for: .milliseconds(100)) }
+        guard told.value else { fail("the hang watch did not tell within \(secondsToTell + 20) s") }
+        try? await Task.sleep(for: .seconds(6))
+        mark("after-6s")
     }
 
     /// Loads about:blank in the page's view and waits up to five seconds for the load to finish, and says whether it did.

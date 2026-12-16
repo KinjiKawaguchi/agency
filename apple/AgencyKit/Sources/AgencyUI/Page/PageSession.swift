@@ -13,23 +13,50 @@ final class PageSession {
     private(set) var view: WKWebView?
     private let adapter: PageAdapter
     private let delegate: PageDelegate
+    private let hooks: Hooks
+
+    /// What the words of the relay reach before the session is whole: the hang watch is made last, with the session to end, and the adapter's closure is made first.
+    private final class Hooks {
+        var watch: PageHangWatch?
+    }
 
     /// `scheme` is the relay's handler; the default is the app's, which answers the two files, and a test gives another to see what reaches it. `onWord` is told each of the relay's four words
     /// (`PageRelayWord`) as it comes from the relay's own window, and nothing else; `onEvent` what the web view did that the page asked for and was refused, and a load that failed. The page's data
-    /// store is a local of this function: the view's configuration holds it, so it lives as long as the view and not a moment longer.
+    /// store is a local of this function: the view's configuration holds it, so it lives as long as the view and not a moment longer. A page that hangs (`PageHangWatch`) is let go in this order: its view
+    /// out of its window, `end()`, and then `onHang`, so that what is drawn in its place is drawn when the view is gone.
     init?(
-        rules: WKContentRuleList?, files: PageRelayFiles?, proxy: PageProxyHole?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping (PageRelayWord) -> Void = { _ in }, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }
+        rules: WKContentRuleList?, files: PageRelayFiles?, proxy: PageProxyHole?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping @MainActor (PageRelayWord) -> Void = { _ in },
+        onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }, onHang: @escaping () -> Void = {}, watchLimits: PageHangWatch.Limits = .standard
     ) {
         let store = WKWebsiteDataStore.nonPersistent()
         proxy?.apply(to: store)
         let gate = PageScriptGate(rulesAreCompiled: rules != nil, proxyIsSet: Self.hasTheHoleProxy(store, of: proxy), holeIsListening: proxy?.isListening == true, relayFilesArePresent: files != nil, systemIsAtFloor: PageScriptGate.runningSystemIsAtFloor)
         guard gate.allowsScripts, let rules, let files, let proxy else { return nil }
-        let adapter = PageAdapter(onWord: onWord)
+        let hooks = Hooks()
+        self.hooks = hooks
+        let adapter = PageAdapter(onWord: { word in
+            hooks.watch?.heard(word)
+            onWord(word)
+        })
         self.adapter = adapter
         let delegate = PageDelegate(onEvent: onEvent)
         self.delegate = delegate
         view = Self.makeView(store: store, hole: proxy, rules: rules, scheme: scheme ?? PageRelayScheme(files: files), adapter: adapter, delegate: delegate)
         proxy.watch { [weak self] in Task { @MainActor in self?.end() } }
+        hooks.watch = PageHangWatch(limits: watchLimits, now: PageHangWatch.secondsSinceStart, wait: { try? await Task.sleep(for: .seconds($0)) }, onHang: { [weak self] in self?.hung(then: onHang) })
+    }
+
+    /// The page's view is hidden or shown: a hidden web view's timers are held back, so the watch waits while it is hidden and takes the hidden time out of what the page has been given when it is shown again.
+    func viewIsShown(_ isShown: Bool) {
+        if isShown { hooks.watch?.resume() } else { hooks.watch?.pause() }
+    }
+
+    /// A page that hung is let go in the order that lets the system end its web process: the view leaves its window, the session ends and holds no reference to the view, and only then the host is told. The
+    /// view object is freed a moment later, when WebKit lets go of it; on some systems the process then ends at once, and on others it keeps running (agency#4565).
+    private func hung(then onHang: () -> Void) {
+        view?.removeFromSuperview()
+        end()
+        onHang()
     }
 
     /// Whether the store has the one proxy it was given, at the hole's address and with no failover: read back from the store, not assumed from the call that set it.
@@ -83,12 +110,14 @@ final class PageSession {
     /// is pending (the form with a completion handler returns at once), so a page that never answers does not keep its view alive: ending the page lets the view go.
     func deliver(html: String, fallback: String, scripts: Bool) {
         let script = "window.postMessage(JSON.stringify({ kind: 'page', html: html, fallback: fallback, scripts: scripts, libraries: [] }), '*')"
+        if scripts { hooks.watch?.delivered() }
         view?.callAsyncJavaScript(script, arguments: ["html": html, "fallback": fallback, "scripts": scripts], in: nil, in: .page) { _ in }
     }
 
     /// Lets the page go: loading stops, the delegates, handlers and scripts are let go, and the view is dropped with the store it was made with. The view holds the proxy hole, so the port is let go when the view is gone and not before. The content blocker list stays on the view until the view is
     /// gone: until the blank page replaces the page (for a page that hangs, until its process is free) the page still runs, and under the list.
     func end() {
+        hooks.watch?.stop()
         guard let view else { return }
         view.stopLoading()
         view.navigationDelegate = nil
