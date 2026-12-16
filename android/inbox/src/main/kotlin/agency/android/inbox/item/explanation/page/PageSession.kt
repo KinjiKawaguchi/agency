@@ -21,7 +21,7 @@ import java.io.IOException
 
 /**
  * The app's side of one page: it binds the host's service, gives it the display and the window token of a surface view, the size, and the page's content through a pipe, shows the surface the
- * host sends back, and passes on the relay's words and the end of the page. The host takes nothing else from the app and the app takes nothing back from the page but the relay's words. A host
+ * host sends back, and passes on the relay's words, its words about the drawn page, and the end of the page. The host takes nothing else from the app and the app takes nothing back from the page but the relay's words. A host
  * that dies ends the page; it is not started again here.
  */
 @RequiresApi(Build.VERSION_CODES.R)
@@ -29,6 +29,7 @@ internal class PageSession(
     private val context: Context,
     private val onWord: (PageWord) -> Unit,
     private val onEnded: (PageUnavailable?) -> Unit,
+    private val onNews: (PageNews) -> Unit = {},
 ) {
     private val ownUid = Process.myUid()
     private var surface: SurfaceView? = null
@@ -101,6 +102,7 @@ internal class PageSession(
         when (message.what) {
             PageMessages.SURFACE -> showSurface(message.data)
             PageMessages.WORD -> PageWord.entries.getOrNull(message.arg1)?.let(onWord)
+            PageMessages.NEWS -> readNewsMessage(message.arg1, message.data)?.let(onNews)
             PageMessages.ENDED -> end(readReason(message.data?.getString(PageMessages.REASON)))
             else -> Unit
         }

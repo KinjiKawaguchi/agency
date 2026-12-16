@@ -6,6 +6,7 @@ import agency.android.inbox.InboxWords
 import agency.android.inbox.item.explanation.page.PageContent
 import agency.android.inbox.item.explanation.page.PageLauncher
 import agency.android.inbox.item.explanation.page.PageUnavailable
+import agency.android.inbox.item.explanation.page.PageNews
 import agency.android.inbox.item.explanation.page.PageWord
 import android.view.SurfaceView
 import androidx.compose.foundation.layout.Box
@@ -37,17 +38,17 @@ class PageFrameTest {
 
     /** The host, played: it keeps what the screen gave it and says what the test says. */
     private class FakeHost : PageLauncher {
-        class Start(val content: PageContent, val onWord: (PageWord) -> Unit, val onEnded: (PageUnavailable?) -> Unit) { var closed = 0 }
+        class Start(val content: PageContent, val onWord: (PageWord) -> Unit, val onNews: (PageNews) -> Unit, val onEnded: (PageUnavailable?) -> Unit) { var closed = 0 }
         val starts = mutableListOf<Start>()
-        override fun launch(target: SurfaceView, content: PageContent, onWord: (PageWord) -> Unit, onEnded: (PageUnavailable?) -> Unit): AutoCloseable {
-            val start = Start(content, onWord, onEnded).also { starts += it }
+        override fun launch(target: SurfaceView, content: PageContent, onWord: (PageWord) -> Unit, onNews: (PageNews) -> Unit, onEnded: (PageUnavailable?) -> Unit): AutoCloseable {
+            val start = Start(content, onWord, onNews, onEnded).also { starts += it }
             return AutoCloseable { start.closed += 1 }
         }
     }
 
     private fun show(host: FakeHost, wide: Boolean = false) {
         compose.mainClock.autoAdvance = false
-        compose.setContent { InboxTheme { PageFrame(page, "Writer", words, wide, null, host) { now } } }
+        compose.setContent { InboxTheme { PageFrame(page, "Writer", words, wide, null, host, { now }) } }
         advance(0)
     }
 
@@ -83,6 +84,18 @@ class PageFrameTest {
         assertEquals(340f, compose.onNodeWithTag("explanation-page").fetchSemanticsNode().size.height / density, 0.5f)
     }
 
+    @Test fun whatTheHostSaysOfTheDrawnPageGoesToTheScreenAsItCame() {
+        val host = FakeHost()
+        val told = mutableListOf<PageNews>()
+        compose.mainClock.autoAdvance = false
+        compose.setContent { InboxTheme { PageFrame(page, "Writer", words, false, null, host, { now }, onNews = { told += it }) } }
+        advance(0)
+        hostSays(host, PageWord.DRAWN)
+        val news = PageNews(agency.android.inbox.item.explanation.page.PageNewsWord.PLACES, "[]")
+        change { host.starts.last().onNews(news) }
+        assertEquals(listOf(news), told)
+    }
+
     @Test fun aWideScreenGivesTheFrameMoreHeight() {
         show(FakeHost(), wide = true)
         assertEquals(420f, compose.onNodeWithTag("explanation-page").fetchSemanticsNode().size.height / compose.density.density, 0.5f)
@@ -104,7 +117,7 @@ class PageFrameTest {
     @Test fun aFrameThatNeverGetsASizeIsEndedAsSlowAndNeverGivenToTheHost() {
         val host = FakeHost()
         compose.mainClock.autoAdvance = false
-        compose.setContent { InboxTheme { Box(Modifier.width(0.dp)) { PageFrame(page, "Writer", words, false, null, host) { now } } } }
+        compose.setContent { InboxTheme { Box(Modifier.width(0.dp)) { PageFrame(page, "Writer", words, false, null, host, { now }) } } }
         advance(0)
         advance(9_500)
         assertEquals(0, host.starts.size)
@@ -164,7 +177,7 @@ class PageFrameTest {
         val host = FakeHost()
         var isShown by mutableStateOf(true)
         compose.mainClock.autoAdvance = false
-        compose.setContent { InboxTheme { if (isShown) PageFrame(page, "Writer", words, false, null, host) { now } } }
+        compose.setContent { InboxTheme { if (isShown) PageFrame(page, "Writer", words, false, null, host, { now }) } }
         advance(0)
         assertEquals(0, host.starts[0].closed)
         change { isShown = false }
@@ -175,7 +188,7 @@ class PageFrameTest {
         val host = FakeHost()
         var wide by mutableStateOf(false)
         compose.mainClock.autoAdvance = false
-        compose.setContent { InboxTheme { PageFrame(page, "Writer", words, wide, null, host) { now } } }
+        compose.setContent { InboxTheme { PageFrame(page, "Writer", words, wide, null, host, { now }) } }
         advance(0)
         change { wide = true }
         advance(1_000)
@@ -187,7 +200,7 @@ class PageFrameTest {
         val host = FakeHost()
         var shown by mutableStateOf(page)
         compose.mainClock.autoAdvance = false
-        compose.setContent { InboxTheme { PageFrame(shown, "Writer", words, false, null, host) { now } } }
+        compose.setContent { InboxTheme { PageFrame(shown, "Writer", words, false, null, host, { now }) } }
         advance(0)
         change { shown = RequestPage("<p>Another</p>", "Another chart.") }
         advance(1_000)
@@ -200,7 +213,7 @@ class PageFrameTest {
     @Test fun inAPreviewNoHostIsStartedAndTheWordsStandInThePagesPlace() {
         val host = FakeHost()
         compose.setContent { InboxTheme { androidx.compose.runtime.CompositionLocalProvider(LocalInspectionMode provides true) {
-            PageFrame(page, "Writer", words, false, null, host) { now }
+            PageFrame(page, "Writer", words, false, null, host, { now })
         } } }
         compose.onNodeWithTag("page-fallback").assertTextEquals(page.fallback)
         assertEquals(0, host.starts.size)

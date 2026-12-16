@@ -2,6 +2,11 @@ package agency.android.inbox.item
 
 import agency.android.inbox.InboxWords
 import agency.android.client.inbox.explanation.readExplanation
+import agency.android.inbox.item.explanation.page.PageNews
+import agency.android.inbox.item.places.PageReport
+import agency.android.inbox.item.places.PlacesCommentsView
+import agency.android.inbox.item.places.commentsByPlace
+import agency.android.inbox.item.places.shownPlace
 import agency.android.inbox.layout.InboxLayout
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -27,12 +32,14 @@ fun InboxItemScreen(item: RequestItem, draft: ItemDraft, canSend: Boolean, onDra
 @Composable
 internal fun ItemContent(item: RequestItem, draft: ItemDraft, canSend: Boolean, onDraftChange: (ItemDraft) -> Unit,
     onRespond: (ItemResponse) -> Unit, onBack: (() -> Unit)?, onTeam: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState(), hasInlineDecision: Boolean = true, wide: Boolean = false, afterHeader: @Composable () -> Unit = {}) {
+    listState: LazyListState = rememberLazyListState(), hasInlineDecision: Boolean = true, wide: Boolean = false, afterHeader: @Composable () -> Unit = {},
+    report: PageReport = PageReport(), onPageNews: (PageNews) -> Unit = {}) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var documentOpen by rememberSaveable { mutableStateOf(false) }
     val feed = remember(item, expanded, words) { PostFeed(item, expanded, words) }
+    val placeComments = remember(feed, report) { report.commentsByPlace(feed.all.asReversed(), FeedPost::place) }
     val explanation = remember(item.request.explanation, item.request.context) {
         readExplanation(item.request.explanation, item.request.context)
     }
@@ -46,19 +53,21 @@ internal fun ItemContent(item: RequestItem, draft: ItemDraft, canSend: Boolean, 
                 afterHeader()
             }
         }
-        if (hasInlineDecision) item(key = "decide") { ItemDecideBox(item, draft, canSend, words, onDraftChange, onRespond) }
+        if (hasInlineDecision) item(key = "decide") { ItemDecideBox(item, draft, canSend, words, onDraftChange, onRespond, report) }
         if (feed.hasOlder) item(key = "jump") {
             TextButton(onClick = { scope.launch { listState.animateScrollToItem(firstIndex) } },
                 modifier = Modifier.testTag("jump-to-first")) { Text(words.text("thread.jumpToFirst")) }
         }
-        items(feed.shown, key = { "post:${it.id}" }) { post -> ItemPost(post, words) }
+        items(feed.shown, key = { "post:${it.id}" }) { post -> ItemPost(post, words, place = post.place?.let(report::shownPlace)) }
         if (feed.hasOlder) item(key = "fold") {
             TextButton(onClick = { expanded = !expanded }, modifier = Modifier.testTag("fold-posts")) {
                 Text(if (expanded) words.text("thread.foldOlder") else words.text("thread.showOlder", "count" to feed.hidden))
             }
         }
         item(key = "first") {
-            ItemPost(feed.first, words, item.request.document, documentOpen, { documentOpen = !documentOpen }, explanation, wide)
+            ItemPost(feed.first, words, item.request.document, documentOpen, { documentOpen = !documentOpen }, explanation, wide, onPageNews = onPageNews)
         }
+        // The comments on the page's places, under the page: for a request with a page, or one whose thread already names a place.
+        if (explanation?.page != null || placeComments.isNotEmpty()) item(key = "places") { PlacesCommentsView(placeComments, words) }
     }
 }
