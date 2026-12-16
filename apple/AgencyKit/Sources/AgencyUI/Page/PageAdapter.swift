@@ -31,11 +31,11 @@ final class PageAdapter: NSObject, WKScriptMessageHandler {
         """
     }
 
-    private let onWord: (PageRelayWord) -> Void
-    private let onNews: (PageNews) -> Void
+    private let onWord: @MainActor (PageRelayWord) -> Void
+    private let onNews: @MainActor (PageNews) -> Void
     private var gate = PageNewsGate()
 
-    init(onWord: @escaping (PageRelayWord) -> Void, onNews: @escaping (PageNews) -> Void = { _ in }) {
+    init(onWord: @escaping @MainActor (PageRelayWord) -> Void, onNews: @escaping @MainActor (PageNews) -> Void = { _ in }) {
         self.onWord = onWord
         self.onNews = onNews
     }

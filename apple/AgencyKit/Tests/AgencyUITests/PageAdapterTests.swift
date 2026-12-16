@@ -29,14 +29,16 @@ struct PageAdapterTests {
         init(_ value: T) { self.value = value }
     }
 
-    private func relay(onWord: @escaping (PageRelayWord) -> Void, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }) async throws -> PageSession {
+    private func relay(onWord: @escaping @MainActor (PageRelayWord) -> Void, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }) async throws -> PageSession {
         let files = try #require(PageRelayFiles.bundled())
-        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: files, onWord: onWord, onEvent: onEvent))
+        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: files, proxy: await PageProxyHole.open(), onWord: onWord, onEvent: onEvent))
+        PageHostWindow.show(session.view)
         session.loadRelay()
         return session
     }
 
-    private func wait(until isDone: () -> Bool, seconds: Int = 10) async throws {
+    /// Returns as soon as `isDone` holds; the limit is only for a page that never answers, and is long because a simulator under load takes a minute for a first load.
+    private func wait(until isDone: () -> Bool, seconds: Int = 240) async throws {
         for _ in 0..<(seconds * 10) where !isDone() { try await Task.sleep(for: .milliseconds(100)) }
     }
 
@@ -48,6 +50,7 @@ struct PageAdapterTests {
         session.deliver(html: "<p>hello</p>", fallback: "fallback", scripts: false)
         try await wait { words.count(.drawn) == 1 }
         #expect(words.count(.ready) == 1 && words.count(.drawn) == 1)
+        PageHostWindow.hide(session.view)
         session.end()
     }
 
@@ -67,6 +70,7 @@ struct PageAdapterTests {
         #expect(told.all == [.navigationRefused], "the forging page ran to its end and asked to reload: told \(told.all)")
         try await Task.sleep(for: .seconds(3))
         #expect(words.count(.ready) == 1 && words.count(.drawn) == 1 && words.count(.moved) == 0, "heard: \(words.all.map(\.rawValue))")
+        PageHostWindow.hide(session.view)
         session.end()
     }
 
@@ -78,6 +82,7 @@ struct PageAdapterTests {
         try await wait { words.count(.ready) == 1 }
         session.deliver(html: "<script>for (;;) {}</script>", fallback: "fallback", scripts: true)
         try await Task.sleep(for: .seconds(2))
+        PageHostWindow.hide(session.view)
         session.end()
         try await wait { held.value == nil }
         #expect(held.value == nil)
@@ -95,6 +100,7 @@ struct PageAdapterTests {
         session.deliver(html: "<script>for (;;) {}</script>", fallback: "fallback", scripts: true)
         try await Task.sleep(for: .seconds(2))
         let mine = PageProcesses.webContent().subtracting(before)
+        PageHostWindow.hide(session.view)
         session.end()
         try await Task.sleep(for: .seconds(20))
         let isGone = mine.isDisjoint(with: PageProcesses.webContent())

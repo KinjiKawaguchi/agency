@@ -15,6 +15,8 @@ const PLACES = [{ id: 'cost', heading: 'Cost per month' }]
 const explanation = { summary: 'Decide.', background: { about: 'About.', whyNow: 'Now.', ifNobodyDecides: 'Later.' }, parts: [], page: { html: '<section id="cost"><h2>Cost per month</h2></section>', fallback: 'The cost.' } } as unknown as Explanation
 const view: TeamView = { ...sampleTeamView, requests: sampleTeamView.requests.map((request) => (request.title === PROPOSAL ? { ...request, explanation } : request)) }
 
+/** Decide in the header: the first button of the name, the one in its menu being the box's own. */
+const decideButton = (): HTMLElement => tools().getAllByRole('button', { name: 'Decide' })[0] as HTMLElement
 const frameOf = (): HTMLIFrameElement => screen.getByTitle('Lead’s page') as HTMLIFrameElement
 const say = (data: string): void => act(() => void window.dispatchEvent(new MessageEvent('message', { data, source: frameOf().contentWindow as MessageEventSource })))
 const tools = () => within(screen.getByRole('group', { name: 'The thread, the comments on the page and the decision' }))
@@ -36,7 +38,7 @@ describe('a place picked in the page', () => {
   it('is asked of the relay, and the place it names is what the words are about', async () => {
     const user = userEvent.setup()
     const { sent } = await open()
-    await user.click(tools().getByRole('button', { name: 'Decide' }))
+    await user.click(decideButton())
     await user.click(screen.getByRole('button', { name: 'Pick a place in the page' }))
     expect(sent().at(-1)).toEqual({ kind: 'pick' })
     expect(screen.getByText('Press a place in the page. Escape in the page stops.')).toHaveAttribute('role', 'status')
@@ -48,7 +50,7 @@ describe('a place picked in the page', () => {
   it('is not taken for a place the relay did not list', async () => {
     const user = userEvent.setup()
     await open()
-    await user.click(tools().getByRole('button', { name: 'Decide' }))
+    await user.click(decideButton())
     await user.click(screen.getByRole('button', { name: 'Pick a place in the page' }))
     say(`${FROM_RELAY_ABOUT.picked}elsewhere`)
     expect(screen.getByRole('combobox', { name: 'About a place of the page' })).toHaveValue('')
@@ -57,12 +59,12 @@ describe('a place picked in the page', () => {
   it('ends when it is stopped, and when the box closes', async () => {
     const user = userEvent.setup()
     const { sent } = await open()
-    await user.click(tools().getByRole('button', { name: 'Decide' }))
+    await user.click(decideButton())
     await user.click(screen.getByRole('button', { name: 'Pick a place in the page' }))
     await user.click(screen.getByRole('button', { name: 'Stop picking' }))
     expect(sent().at(-1)).toEqual({ kind: 'pick-end' })
     await user.click(screen.getByRole('button', { name: 'Pick a place in the page' }))
-    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(decideButton())
     expect(sent().at(-1)).toEqual({ kind: 'pick-end' })
   })
 
@@ -78,8 +80,65 @@ describe('a place picked in the page', () => {
     say(FROM_RELAY.drawn)
     await act(async () => undefined)
     say(`${FROM_RELAY_ABOUT.places}${JSON.stringify(PLACES)}`)
-    await user.click(tools().getByRole('button', { name: 'Comments on the page (1)' }))
+    await user.click(tools().getByRole('button', { name: /^Thread/ }))
+    await user.click(screen.getByRole('tab', { name: 'Comments on the page (1)' }))
     await user.click(screen.getByRole('button', { name: 'Show it in the page' }))
     expect(JSON.parse(toRelay.mock.calls.at(-1)?.[0] as string)).toEqual({ kind: 'show', place: 'cost' })
+  })
+})
+
+describe('the pins of the comments', () => {
+  const thread = [
+    { from: 'alice', by: 'alice', text: '[place #cost: Cost per month]\nToo high.', at: '2026-12-10T09:00:00Z' },
+    { from: 'lead', text: '[place #cost: Cost per month]\nLowered it.', at: '2026-12-10T10:00:00Z' },
+    { from: 'lead', text: '[place #gone: An old section]\nStill here?', at: '2026-12-10T11:00:00Z' },
+  ]
+  const withThread: TeamView = { ...view, requests: view.requests.map((request) => (request.title === PROPOSAL ? { ...request, thread } : request)) }
+  const pins = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.page-pin')]
+
+  async function openWithPins() {
+    renderApp({ node: createTestNode({ richRequests: true, view: withThread }), path: '/desk', enrolled: true })
+    await screen.findByTitle('Lead’s page')
+    const toRelay = vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)
+    say(FROM_RELAY.ready)
+    await waitFor(() => expect(toRelay.mock.calls.some(([text]) => (JSON.parse(text as string) as { kind: string }).kind === 'page')).toBe(true))
+    say(FROM_RELAY.drawn)
+    await act(async () => undefined)
+    say(`${FROM_RELAY_ABOUT.places}${JSON.stringify(PLACES)}`)
+  }
+
+  it('are drawn on a listed place by the box the relay says, numbered as the comments are, and none before it says one', async () => {
+    await openWithPins()
+    expect(pins()).toEqual([])
+    say(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 20, 100, 300, 50]])}`)
+    expect(pins().map((pin) => pin.textContent)).toEqual(['1', '2'])
+    expect(pins().map((pin) => [pin.style.left, pin.style.top])).toEqual([['292px', '88px'], ['268px', '88px']])
+    expect(pins()[0]).toHaveAccessibleName('Comment 1: Cost per month')
+    expect(pins()[0]).toHaveClass('is-mine')
+    expect(pins()[1]).not.toHaveClass('is-mine')
+    // The pins are in the app's layer, beside the frame and never in it.
+    expect(pins()[0]?.closest('.page-pins')?.parentElement).toBe(frameOf().parentElement)
+  })
+
+  it('are not drawn for a place the relay did not list, and move with the place', async () => {
+    await openWithPins()
+    say(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['gone', 0, 0, 100, 100]])}`)
+    expect(pins()).toEqual([])
+    say(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 0, 400, 100, 20]])}`)
+    expect([pins()[0]?.style.left, pins()[0]?.style.top]).toEqual(['72px', '388px'])
+  })
+
+  it('open their comment in the drawer, marked, and are marked while the comment is pointed at', async () => {
+    const user = userEvent.setup()
+    await openWithPins()
+    say(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 20, 100, 300, 50]])}`)
+    await user.click(pins()[1] as HTMLElement)
+    expect(screen.getByRole('tab', { name: 'Comments on the page (3)' })).toHaveAttribute('aria-selected', 'true')
+    const second = document.getElementById('page-comment-2') as HTMLElement
+    expect(second).toHaveClass('is-marked')
+    expect(pins()[1]).toHaveClass('is-marked')
+    await user.hover(document.getElementById('page-comment-1') as HTMLElement)
+    expect(pins()[0]).toHaveClass('is-marked')
+    expect(pins()[1]).not.toHaveClass('is-marked')
   })
 })

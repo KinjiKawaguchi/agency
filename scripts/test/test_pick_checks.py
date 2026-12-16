@@ -52,7 +52,7 @@ EXAMPLES = {
     'the workflow that builds the Apple apps: it runs, and is linted': ('.github/workflows/apple-build.yml', {'apple-build', 'workflows', 'repo'}),
     "the Apple mutants' workflow: it runs, and is linted": ('.github/workflows/apple-mutants.yml', {'apple-mutants', 'workflows', 'repo'}),
     "the workflow that runs the page folder's tests on a Mac: it runs, and is linted": ('.github/workflows/apple-page-tests.yml', {'apple-page-tests', 'workflows', 'repo'}),
-    "the list of suites the page folder's Mac run must see passed, and the script that reads the run for them": ('scripts/ci/page-test-suites.txt', {'apple-page-tests', 'repo'}),
+    "the lists of suites the page folder's Mac and simulator runs must see passed, and the script that reads the run for them": ('scripts/ci/page-test-suites.txt', {'apple-page-tests', 'repo'}),
     "the page folder and the package's manifest, whose WebKit tests run on a Mac": ('apple/AgencyKit/Sources/AgencyUI/Page/PageSession.swift', {'apple', 'apple-build', 'apple-page-tests', 'apple-mutants'}),
     "the page folder's tests, which a Mac runs (those that need WebKit run nowhere else)": ('apple/AgencyKit/Tests/AgencyUITests/PageRelayFilesTests.swift', {'apple', 'apple-page-tests'}),
     'the script that picks the Swift files the Apple mutants judge, and runs Muter': ('scripts/ci/apple_mutants.py', {'apple-mutants', 'repo', 'mutation-python'}),

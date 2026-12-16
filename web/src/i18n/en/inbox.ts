@@ -116,6 +116,7 @@ export const inbox = {
   sidebar: {
     hide: 'Hide the list',
     show: 'Show the list',
+    narrow: 'Search and narrow',
   },
   confirm: {
     label: 'Confirm sending',
@@ -168,6 +169,8 @@ export const inbox = {
     mockDrawing: 'Drawing the mock…',
     mockNotDrawn: 'The mock could not be drawn here. What it shows:',
     page: (author: string) => `${author}’s page`,
+    /** The band over a request's page: the page is the author's, and not a screen of the app. */
+    pageNotApp: 'Not the app’s screen',
     pageDrawing: 'Drawing the page…',
     pageNotDrawn: 'The page could not be drawn here. What it says:',
     pageEnded: 'The page stopped answering and was closed. What it says:',

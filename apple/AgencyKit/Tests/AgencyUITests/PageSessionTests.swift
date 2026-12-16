@@ -15,7 +15,7 @@ struct PageSessionTests {
     }
 
     private func session() async -> PageSession? {
-        PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files)
+        PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, proxy: await PageProxyHole.open())
     }
 
     @Test("the view has the settings, and a store that is new, not the default and keeps nothing")
@@ -68,12 +68,13 @@ struct PageSessionTests {
         let scheme = CountingScheme()
         let configuration = PageSession.configuration(store: WKWebsiteDataStore.nonPersistent(), rules: try #require(await PageRuleStore.list()), scheme: scheme, adapter: PageAdapter(onWord: { _ in }))
         let view = WKWebView(frame: .zero, configuration: configuration)
+        // The control first: the relay's page reaches the handler, which shows the view runs and that the handler is asked. In a simulator under load the first load takes a minute.
+        view.load(URLRequest(url: try #require(URL(string: PageRelayFiles.pageAddress))))
+        for _ in 0..<900 where scheme.addresses.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(scheme.addresses == [PageRelayFiles.pageAddress], "the control reached the handler: \(scheme.addresses)")
         view.load(URLRequest(url: try #require(URL(string: "agency-page://relay/frame/other.js"))))
         try await Task.sleep(for: .seconds(3))
-        #expect(scheme.addresses.isEmpty, "reached the handler: \(scheme.addresses)")
-        view.load(URLRequest(url: try #require(URL(string: PageRelayFiles.pageAddress))))
-        for _ in 0..<100 where scheme.addresses.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
-        #expect(scheme.addresses == [PageRelayFiles.pageAddress], "the control reached the handler: \(scheme.addresses)")
+        #expect(scheme.addresses == [PageRelayFiles.pageAddress], "reached the handler: \(scheme.addresses)")
         view.stopLoading()
     }
 
@@ -101,14 +102,16 @@ struct PageSessionTests {
     @Test("a page that keeps asking for a blocked address is held by the list while it ends: nothing it asks for reaches the handler")
     func listHoldsWhileThePageEnds() async throws {
         let scheme = AskingScheme()
-        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, scheme: scheme))
+        let session = try #require(PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, proxy: await PageProxyHole.open(), scheme: scheme))
         let request = URLRequest(url: try #require(URL(string: PageRelayFiles.pageAddress)))
+        PageHostWindow.show(session.view)
         session.view?.load(request)
-        // The page is shown to run before anything is read from the handler: on a loaded runner its first ask takes seconds.
-        for _ in 0..<150 where scheme.allowed == 0 { try await Task.sleep(for: .milliseconds(100)) }
+        // The page is shown to run before anything is read from the handler: on a loaded runner its first ask takes seconds, in a simulator under load a minute.
+        for _ in 0..<900 where scheme.allowed == 0 { try await Task.sleep(for: .milliseconds(100)) }
         try await Task.sleep(for: .seconds(1))
         #expect(scheme.allowed > 0, "the page runs and asks: \(scheme.allowed) asks of an allowed address")
         #expect(scheme.blocked.isEmpty, "before the end: \(scheme.blocked.count) asks of a blocked address reached the handler")
+        PageHostWindow.hide(session.view)
         session.end()
         try await Task.sleep(for: .seconds(2))
         #expect(scheme.blocked.isEmpty, "after the end: \(scheme.blocked.count) asks of a blocked address reached the handler")
@@ -116,9 +119,11 @@ struct PageSessionTests {
 
     @Test("without the list or the relay's files there is no view")
     func noViewWithoutTheWalls() async {
-        #expect(PageSession(rules: nil, files: PageRelayCases.files) == nil)
-        #expect(PageSession(rules: await PageRuleStore.list(), files: nil) == nil)
-        #expect(PageSession(rules: nil, files: nil) == nil)
+        let hole = await PageProxyHole.open()
+        #expect(PageSession(rules: nil, files: PageRelayCases.files, proxy: hole) == nil)
+        #expect(PageSession(rules: await PageRuleStore.list(), files: nil, proxy: hole) == nil)
+        #expect(PageSession(rules: await PageRuleStore.list(), files: PageRelayCases.files, proxy: nil) == nil)
+        #expect(PageSession(rules: nil, files: nil, proxy: nil) == nil)
     }
 
     @Test("ending a page lets go of its view and its store")

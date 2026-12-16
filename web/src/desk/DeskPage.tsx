@@ -222,12 +222,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       )}
       <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined} data-list={isListHidden ? 'hidden' : undefined}>
         <div className="desk-pile">
-          <div className="desk-list-toggle">
-            <button type="button" className="btn quiet" aria-expanded={!isListHidden} onClick={() => list.setHidden(!isListHidden)}>
-              {isListHidden ? t.desk.inbox.sidebar.show : t.desk.inbox.sidebar.hide}
-            </button>
-          </div>
-          {isListHidden ? null : isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} />}
+          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
         </div>
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />

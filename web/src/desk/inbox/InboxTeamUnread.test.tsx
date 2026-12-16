@@ -44,6 +44,7 @@ describe('the inbox with a team the node cannot read', () => {
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
     await screen.findByRole('option', { name: new RegExp(PROPOSAL) })
     await waitFor(() => teamLine('Site'))
+    await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'frontend')
     expect(document.querySelector('.inbox-results')).toHaveTextContent('1 request matches.')
   })
@@ -73,8 +74,8 @@ describe('the inbox with a team the node cannot read', () => {
   it('says the list could not be read, once, when no team could be read', async () => {
     const { node, client } = teamsDown(/./)
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
-    // The list is drawn once every read has ended (before, its skeleton shows a search box that is turned off): it is there that the failure must be said.
-    await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Search requests' })).toBeEnabled())
+    // The list is drawn once every read has ended (before, its skeleton shows a button to search that is turned off): it is there that the failure must be said.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Search and narrow' })).toBeEnabled())
     expect(screen.getAllByText(LIST_FAILED)).toHaveLength(1)
     expect(document.querySelector('.inbox-unread-team')).toBeNull()
     expect(screen.queryByText('No requests')).not.toBeInTheDocument()

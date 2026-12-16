@@ -11,8 +11,10 @@
 //  4. once the frame is drawn, says `drawn` and then the page's places: each element of the cleaned page with an `id` of the place form and a heading of its own, by its id and the heading's words;
 //  5. while the frame is drawn, says `beat` once a second for as long as the frame answers a `ping` (the guard script answers it): a frame that hangs stops answering, and the app ends it;
 //  6. while the frame is drawn with its scripts, takes three commands from the app: `pick` (the guard lets the owner press one of the places, and the relay says which), `pick-end`, and `show` (the
-//     guard scrolls a place into view). A place the relay did not list is never asked for nor said.
-// Messages are accepted only from the app's window. The page's own messages to this window are read for the guard's three words (`pong`, `picked`, `pick-ended`) and for the one message of the page
+//     guard scrolls a place into view). A place the relay did not list is never asked for nor said;
+//  7. while the frame is drawn with its scripts, says where its listed places are in the frame (`boxes`): the guard measures them as the page scrolls and changes, and the relay passes on only boxes
+//     of listed places, as whole numbers in bounds, at most once every BOXES_EVERY_MS. The app draws the comments' pins over the frame by them.
+// Messages are accepted only from the app's window. The page's own messages to this window are read for the guard's four words (`pong`, `picked`, `pick-ended`, `boxes`) and for the one message of the page
 // (`{ agency: 'recommend', option }`, the option the page recommends, said once), from the nested frame's window, and for nothing else.
 ;(function () {
   'use strict'
@@ -32,6 +34,9 @@
   var PICK_ENDED_WORD = 'agency-page-pick-ended'
   var SHOW_WORD = 'agency-page-show '
   var RECOMMENDS_WORD = 'agency-page-recommends '
+  // Where the listed places are: the relay asks the guard to watch them (with their ids), and the guard says their boxes, which the relay passes on.
+  var WATCH_WORD = 'agency-page-watch '
+  var BOXES_WORD = 'agency-page-boxes '
   // A place's id: what the page guide asks for (lowercase words joined by hyphens) and a little more, never anything a selector or the comment's line would read otherwise.
   var PLACE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/
   var MOST_PLACES = 50
@@ -40,6 +45,9 @@
   var CONTROL = /[\u0000-\u001f\u007f-\u009f]/
   var PROBE_MS = 150
   var BEAT_MS = 1000
+  // The farthest a box's edge or size may be, in CSS pixels, and how often the boxes reach the app at most.
+  var MOST_EDGE = 100000
+  var BOXES_EVERY_MS = 100
 
   // What the nested document may do: run its own inline scripts and styles, draw `data:` and `blob:` images, and nothing else. No host is listed: a library the page names is put in the page
   // by the app (it came through the home node), so the device asks no one. Meta can carry no frame-ancestors or sandbox: the sandbox is the iframe's.
@@ -286,6 +294,7 @@
     // Picking a place: while the relay asks, a press on a place (or inside one) is the owner's pick and nothing of the page's, and Escape ends it. The relay names the places, and takes back only one of them.
     var PICK = 'agency-page-pick '
     var SHOW = 'agency-page-show '
+    var WATCH = 'agency-page-watch '
     var readJson = JSON.parse
     var isList = Array.isArray
     var indexOf = Array.prototype.indexOf
@@ -294,6 +303,37 @@
     var byId = Document.prototype.getElementById
     var picking = null
     var marks = null
+    // The listed places the relay asked to watch, and the boxes last said of them: they are said again only when one moved, at most once a frame.
+    var rectOf = Element.prototype.getBoundingClientRect
+    var nextFrame = requestAnimationFrame
+    var stringify = JSON.stringify
+    var watched = null
+    var isQueued = false
+    var lastSaid = ''
+    function sayBoxes() {
+      isQueued = false
+      if (watched === null) return
+      var boxes = []
+      watched.forEach(function (id) {
+        var place = byId.call(document, id)
+        if (place === null) return
+        var box = rectOf.call(place)
+        boxes.push([id, box.left, box.top, box.width, box.height])
+      })
+      var said = stringify(boxes)
+      if (said === lastSaid) return
+      lastSaid = said
+      up.postMessage('agency-page-boxes ' + said, '*')
+    }
+    function queueBoxes() {
+      if (watched === null || isQueued) return
+      isQueued = true
+      nextFrame.call(window, sayBoxes)
+    }
+    addEventListener('scroll', queueBoxes, true)
+    addEventListener('resize', queueBoxes)
+    // A page that changes what it shows (a tab, an open section) moves its places without a scroll.
+    setInterval(queueBoxes, 300)
     function endPicking() {
       picking = null
       if (marks !== null) remove.call(marks)
@@ -342,6 +382,13 @@
       if (data.slice(0, SHOW.length) === SHOW) {
         var place = byId.call(document, data.slice(SHOW.length))
         if (place !== null) place.scrollIntoView({ block: 'start' })
+        return
+      }
+      if (data.slice(0, WATCH.length) === WATCH) {
+        var listed = readJson(data.slice(WATCH.length))
+        if (!isList(listed)) return
+        watched = listed
+        queueBoxes()
       }
     })
   }
@@ -531,10 +578,54 @@
     return length > 0 && length <= MOST_OPTION && !CONTROL.test(option) ? option : undefined
   }
 
-  /** What the nested frame says besides its pong: the guard's pick, the end of a pick, and the page's recommendation, once. */
+  /** A number of a box as the app takes it: a whole number of CSS pixels within MOST_EDGE either way (an infinity is not), or none. */
+  function edgeOf(value) {
+    return typeof value === 'number' && Math.abs(value) <= MOST_EDGE ? Math.round(value) : undefined
+  }
+
+  /** The boxes the guard said, when they are of listed places, each once (so never more than the places), as `[id, left, top, width, height]` in bounds; none when anything of them is not. */
+  function boxesOf(json) {
+    var list
+    try {
+      list = JSON.parse(json)
+    } catch (error) {
+      return undefined
+    }
+    if (!Array.isArray(list)) return undefined
+    var seen = Object.create(null)
+    var boxes = []
+    for (var index = 0; index < list.length; index += 1) {
+      var entry = list[index]
+      if (!Array.isArray(entry) || entry.length !== 5 || typeof entry[0] !== 'string' || drawn.ids.indexOf(entry[0]) < 0 || seen[entry[0]] === true) return undefined
+      var edges = entry.slice(1).map(edgeOf)
+      if (edges.indexOf(undefined) >= 0 || edges[2] < 0 || edges[3] < 0) return undefined
+      seen[entry[0]] = true
+      boxes.push([entry[0]].concat(edges))
+    }
+    return boxes
+  }
+
+  /** Passes the latest boxes on to the app, at most once every BOXES_EVERY_MS: a page that says them in a flood reaches the app no faster. Only a page drawn with its scripts is heard at all. */
+  function passBoxes(json) {
+    var boxes = boxesOf(json)
+    if (boxes === undefined) return
+    drawn.boxes = BOXES_WORD + JSON.stringify(boxes)
+    if (drawn.boxesTimer !== null) return
+    var send = function () {
+      drawn.boxesTimer = null
+      if (drawn.boxes === null) return
+      parent.postMessage(drawn.boxes, '*')
+      drawn.boxes = null
+      drawn.boxesTimer = setTimeout(send, BOXES_EVERY_MS)
+    }
+    send()
+  }
+
+  /** What the nested frame says besides its pong: the guard's pick, the end of a pick, the places' boxes, and the page's recommendation, once. */
   function heard(data) {
     if (drawn === null) return
     if (typeof data === 'string') {
+      if (data.slice(0, BOXES_WORD.length) === BOXES_WORD) return passBoxes(data.slice(BOXES_WORD.length))
       if (!drawn.isPicking) return
       if (data === PICK_ENDED_WORD) {
         drawn.isPicking = false
@@ -585,10 +676,12 @@
       loads += 1
       if (loads === 1) {
         var places = placesOf(drawing)
-        drawn = { frame: frame, scripts: scripts, ids: places.map(function (place) { return place.id }), isPicking: false, hasRecommended: false }
+        drawn = { frame: frame, scripts: scripts, ids: places.map(function (place) { return place.id }), isPicking: false, hasRecommended: false, boxes: null, boxesTimer: null }
         parent.postMessage(DRAWN_WORD, '*')
         parent.postMessage(PLACES_WORD + JSON.stringify(places), '*')
-        if (scripts) keepBeating(frame)
+        if (!scripts) return
+        keepBeating(frame)
+        if (drawn.ids.length > 0 && frame.contentWindow !== null) frame.contentWindow.postMessage(WATCH_WORD + JSON.stringify(drawn.ids), '*')
         return
       }
       parent.postMessage(MOVED_WORD, '*')
