@@ -8,7 +8,8 @@ use agency_proto::{
 };
 mod common;
 use common::agent_unit_key_vectors::{
-    agent_unit_keys_vectors, agent_unit_limits_optional_vectors, label_fold_vectors,
+    agent_unit_keys_vectors, agent_unit_limits_optional_vectors, agent_unit_whole_subtree_vectors,
+    label_fold_vectors,
 };
 use common::device_vectors::*;
 use common::org_vectors::*;
@@ -160,6 +161,10 @@ fn vectors_match_testdata() {
             (
                 "orgWithTeamParticipantsRefused",
                 org_with_refused_team_participants(&key, &in_units_signed),
+            ),
+            (
+                "agentUnitWholeSubtree",
+                agent_unit_whole_subtree_vectors(&key, &org),
             ),
         ],
     );

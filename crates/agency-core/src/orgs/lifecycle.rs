@@ -7,6 +7,7 @@ use crate::capabilities;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::push_devices::keep_org;
+use agency_proto::agent_unit_keys::without_removed;
 use agency_proto::org::{Root, SignedOrg, TeamPlace};
 use agency_proto::{Id, OrgDefinition, Person};
 
@@ -149,6 +150,8 @@ pub(crate) fn amend_with_held(
     }
     let mut body = OrgDefinition::successor_of(&current, node.now_text());
     edit(&mut body)?;
+    // What the edit removes leaves the reach of every agent-held delegation that names it, in the same version.
+    let body = without_removed(&current.body, body);
     crate::unit_delegations::refuse_removing_delegated(&body)?;
     capabilities::check_before_signing(node, &current.body, &body)?;
     let doc = sign(node, body)?;
