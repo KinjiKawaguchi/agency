@@ -87,13 +87,13 @@ public struct PageHangCap: Equatable, Sendable {
     }
 }
 
-/// Whether a page that was given its scripts may still be burning when it is let go: it was not drawn, its last sign (the drawing or a beat) is older than the beat gap, or it was not shown (its beats say
+/// Whether a page that was given its scripts may still be burning when it is let go: it was not drawn, its last sign (the drawing or a beat) is older than the answer window, or it was not shown (its beats say
 /// nothing then). A page that is drawn and beating and shown is answering, so its process is not busy.
 public enum PageBurn {
     /// `secondsSinceLastSign` is `nil` for a page that was not drawn.
-    public static func mayStillBurn(isGivenScripts: Bool, secondsSinceLastSign: Double?, isShown: Bool, beatGap: Double) -> Bool {
+    public static func mayStillBurn(isGivenScripts: Bool, secondsSinceLastSign: Double?, isShown: Bool, answerWindow: Double) -> Bool {
         guard isGivenScripts else { return false }
         guard isShown, let secondsSinceLastSign else { return true }
-        return secondsSinceLastSign > beatGap
+        return secondsSinceLastSign > answerWindow
     }
 }

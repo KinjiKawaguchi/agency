@@ -56,15 +56,15 @@ struct RequestPageStateTests {
         #expect(PageHangCap(limit: 1).allowsScripts && !PageHangCap(limit: 1).afterAStart().allowsScripts)
     }
 
-    @Test("a page may still burn when it was given its scripts and was not drawn, was not shown, or has not answered for longer than the beat gap")
+    @Test("a page may still burn when it was given its scripts and was not drawn, was not shown, or has not answered for longer than the answer window")
     func burn() {
-        let gap = 5.0
-        #expect(!PageBurn.mayStillBurn(isGivenScripts: false, secondsSinceLastSign: nil, isShown: false, beatGap: gap), "a page that was not given scripts cannot burn")
-        #expect(PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: nil, isShown: true, beatGap: gap), "not drawn")
-        #expect(PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 1, isShown: false, beatGap: gap), "not shown")
-        #expect(PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 5.5, isShown: true, beatGap: gap), "silent for longer than the gap")
-        #expect(!PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 5, isShown: true, beatGap: gap), "silent for exactly the gap is still answering")
-        #expect(!PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 0.5, isShown: true, beatGap: gap), "drawn, beating and shown")
+        let gap = 1.5
+        #expect(!PageBurn.mayStillBurn(isGivenScripts: false, secondsSinceLastSign: nil, isShown: false, answerWindow: gap), "a page that was not given scripts cannot burn")
+        #expect(PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: nil, isShown: true, answerWindow: gap), "not drawn")
+        #expect(PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 1, isShown: false, answerWindow: gap), "not shown")
+        #expect(PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 1.6, isShown: true, answerWindow: gap), "silent for longer than the window")
+        #expect(!PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 1.5, isShown: true, answerWindow: gap), "silent for exactly the window is still answering")
+        #expect(!PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 0.5, isShown: true, answerWindow: gap), "drawn, beating and shown")
     }
 
     @Test("this system's cap is two on a Mac and none on an iPhone")

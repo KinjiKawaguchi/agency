@@ -57,7 +57,7 @@ final class PageHost {
     @ObservationIgnored private let makeSession: MakeSession
     @ObservationIgnored private let secondsToBeReady: Double
     @ObservationIgnored private let now: @MainActor () -> TimeInterval
-    @ObservationIgnored private let beatGap: TimeInterval
+    @ObservationIgnored private let answerWindow: TimeInterval
     @ObservationIgnored private var holdsSlot = false
     @ObservationIgnored private var lastSign: TimeInterval?
     @ObservationIgnored private var isDelivered = false
@@ -65,16 +65,20 @@ final class PageHost {
     @ObservationIgnored private var readyWatch: Task<Void, Never>?
 
     /// `secondsToBeReady` is how long the relay may take to say it is ready before the words stand in the page's place.
-    /// `now` is the clock of the hang watch and `beatGap` its limit: a page whose last sign is older than the gap is not answering.
+    /// The longest a page that answers goes without a sign: the relay says `beat` every second (`BEAT_MS` of `page.js`, pinned by a test) and the margin is half a second. A page let go with its last sign older
+    /// than this is not answering, so its process may be busy; the hang watch's gap is longer (5 s) because it must not end a page for a late beat, but a page that is left is judged by what it has done now.
+    static let answerWindow: TimeInterval = 1.5
+
+    /// `now` is the clock of the hang watch.
     init(
         page: Explanation.Page, keeper: PageHangCapKeeper = .shared, secondsToBeReady: Double = 20, now: @escaping @MainActor () -> TimeInterval = PageHangWatch.secondsSinceStart,
-        beatGap: TimeInterval = PageHangWatch.Limits.standard.beatGap, makeSession: @escaping MakeSession
+        answerWindow: TimeInterval = PageHost.answerWindow, makeSession: @escaping MakeSession
     ) {
         self.page = page
         self.keeper = keeper
         self.secondsToBeReady = secondsToBeReady
         self.now = now
-        self.beatGap = beatGap
+        self.answerWindow = answerWindow
         self.makeSession = makeSession
     }
 
@@ -164,7 +168,7 @@ final class PageHost {
     }
 
     private var mayStillBurnNow: Bool {
-        PageBurn.mayStillBurn(isGivenScripts: isDelivered, secondsSinceLastSign: lastSign.map { now() - $0 }, isShown: shown.isShown, beatGap: beatGap)
+        PageBurn.mayStillBurn(isGivenScripts: isDelivered, secondsSinceLastSign: lastSign.map { now() - $0 }, isShown: shown.isShown, answerWindow: answerWindow)
     }
 
     /// The session of the app: the content blocker list, the proxy hole and the relay's files of the app. `nil` when a gate of the session is unmet.

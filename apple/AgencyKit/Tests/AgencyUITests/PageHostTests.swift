@@ -40,7 +40,7 @@ struct PageHostTests {
     ) throws -> (host: PageHost, keeper: PageHangCapKeeper, session: StandIn?, made: Counter) {
         let keeper = keeper ?? PageHangCapKeeper(cap: cap)
         let made = Counter()
-        let host = PageHost(page: try page(), keeper: keeper, secondsToBeReady: secondsToBeReady, now: { clock.seconds }, beatGap: 5) { onWord, onHang in
+        let host = PageHost(page: try page(), keeper: keeper, secondsToBeReady: secondsToBeReady, now: { clock.seconds }, answerWindow: PageHost.answerWindow) { onWord, onHang in
             made.count += 1
             session?.onWord = onWord
             session?.onHang = onHang
@@ -144,12 +144,37 @@ struct PageHostTests {
 
         let (justDrawn, justDrawnStand) = try await Self.running(on: keeper, clock: clock)
         justDrawnStand.onWord?(.drawn)
-        clock.seconds += 2
+        clock.seconds += 1
         justDrawn.close()
-        #expect(keeper.cap.hung == 0 && keeper.cap.running == 0, "drawn two seconds ago is an answer, with no beat since")
+        #expect(keeper.cap.hung == 0 && keeper.cap.running == 0, "drawn a second ago is an answer, with no beat since")
     }
 
-    @Test("a page drawn whose last beat is older than the beat gap, or that is hidden, or whose beat came before it was drawn, is counted when it is let go")
+    @Test("a page that was drawn and then went quiet (a loop right after the drawing) is counted when the owner leaves it within the watch's five seconds: two of them stop the third")
+    func quietAfterDrawing() async throws {
+        let keeper = PageHangCapKeeper(cap: PageHangCap(limit: 2))
+        for closed in 1...2 {
+            let clock = Clock()
+            let (host, stand) = try await Self.running(on: keeper, clock: clock)
+            stand.onWord?(.drawn)
+            clock.seconds += 3
+            host.close()
+            #expect(keeper.cap.hung == closed && keeper.cap.running == 0, "no beat for three seconds")
+        }
+        let (host, _, _, made) = try Self.make(keeper: keeper)
+        await host.start()
+        #expect(host.state == .words(.scriptsAreOff) && made.count == 0)
+    }
+
+    @Test("the answer window is the relay's beat interval and half a second")
+    func answerWindowFollowsTheRelay() throws {
+        let files = try #require(PageRelayFiles.bundled())
+        let script = String(decoding: files.answer(for: URL(string: "agency-page://relay/frame/page.js")).body, as: UTF8.self)
+        let line = try #require(script.split(separator: "\n").first { $0.contains("var BEAT_MS = ") })
+        let milliseconds = try #require(Double(line.split(separator: "=").last?.trimmingCharacters(in: .whitespaces) ?? ""))
+        #expect(PageHost.answerWindow == milliseconds / 1000 + 0.5)
+    }
+
+    @Test("a page drawn whose last beat is older than the answer window, or that is hidden, or whose beat came before it was drawn, is counted when it is let go")
     func silentOrHiddenIsCounted() async throws {
         let keeper = PageHangCapKeeper(cap: PageHangCap(limit: 10))
         let clock = Clock()
