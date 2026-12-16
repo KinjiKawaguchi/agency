@@ -108,5 +108,11 @@ extension Ja {
             "\(author) のページは「\(option)」を推奨しています。これだけでは決まりません。決めるのは、このアプリで署名する、ここの「決める」だけです。"
         }
         public static let pageRecommendsMark = "ページの推奨"
+
+        // A request with a page: the page is the main pane, and its thread and comments are in a drawer (docs/glossary.md, "Pin", "Comments on the page")
+        public static let drawer = "スレッドとページへのコメント"
+        public static func openDrawer(messages: Int, comments: Int) -> String { "スレッド（\(messages)）とページへのコメント（\(comments)）" }
+        public static func thread(_ count: Int) -> String { count == 0 ? "スレッド" : "スレッド（\(count)）" }
+        public static func pageComments(_ count: Int) -> String { count == 0 ? "ページへのコメント" : "ページへのコメント（\(count)）" }
     }
 }
