@@ -260,10 +260,22 @@ struct UnitTasksView: View {
         .environment(\.projectOpening, projectOpening)
     }
 
+    /// The task's way back of its own: only in the tab's place, since a pushed screen has the bar's back and the swipe.
+    private var taskWayBack: (() -> Void)? {
+        guard stack.hasWayBackInPage else { return nil }
+        return { close() }
+    }
+
+    /// The project's way back of its own: only in the tab's place.
+    private var projectWayBack: (() -> Void)? {
+        guard stack.hasWayBackInPage else { return nil }
+        return { closeProject() }
+    }
+
     /// A task's detail; its way back of its own is drawn only in the tab's place.
     private func taskDetail(_ task: UnitTask) -> some View {
         UnitTabScroll {
-            UnitTaskDetailView(task: task, teamName: JaFormat.list(task.teams.map(label(of:))), unanswered: scoped.unavailable.first { task.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: stack.hasWayBackInPage ? close : nil, backName: start?.backName ?? (openedProject == nil ? Ja.UnitTasks.Detail.back : Ja.UnitTasks.Detail.project))
+            UnitTaskDetailView(task: task, teamName: JaFormat.list(task.teams.map(label(of:))), unanswered: scoped.unavailable.first { task.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: taskWayBack, backName: start?.backName ?? (openedProject == nil ? Ja.UnitTasks.Detail.back : Ja.UnitTasks.Detail.project))
                 .onChange(of: task) { _, now in opened = now }
         }
     }
@@ -284,7 +296,7 @@ struct UnitTasksView: View {
             ProjectDetailView(
                 project: project, tasks: items.tasks, teamName: JaFormat.list(project.teams.map(label(of:))), teamNameOf: scoped.teams.count > 1 ? { label(of: $0) } : nil,
                 unanswered: scoped.unavailable.first { project.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) },
-                aim: store?.aims.map { AimSource(org: org, chart: chart, store: $0, isTeamsPage: unit == project.team) }, onBack: stack.hasWayBackInPage ? closeProject : nil
+                aim: store?.aims.map { AimSource(org: org, chart: chart, store: $0, isTeamsPage: unit == project.team) }, onBack: projectWayBack
             )
             .onChange(of: project) { _, now in openedProject = now }
         }
