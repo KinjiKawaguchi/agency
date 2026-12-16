@@ -156,17 +156,19 @@ async fn the_team_node_takes_a_decision_of_the_hosted_member_only_from_the_key_i
     .expect("the key carol's browser made decides as carol");
 }
 
-/// The files under `dir` whose bytes hold `needle`, as paths relative to `root`.
-fn files_holding(root: &Path, dir: &Path, needle: &[u8]) -> Vec<String> {
+/// The files under `dir` whose bytes hold any of `needles` in any case, as paths relative to `root`. Each needle is
+/// lowercase.
+fn files_holding(root: &Path, dir: &Path, needles: &[Vec<u8>]) -> Vec<String> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
-            found.extend(files_holding(root, &path, needle));
+            found.extend(files_holding(root, &path, needles));
             continue;
         }
-        let bytes = std::fs::read(&path).unwrap();
-        if bytes.windows(needle.len()).any(|window| window == needle) {
+        let bytes = std::fs::read(&path).unwrap().to_ascii_lowercase();
+        let holds = |needle: &Vec<u8>| bytes.windows(needle.len()).any(|window| window == needle);
+        if needles.iter().any(holds) {
             found.push(path.strip_prefix(root).unwrap().display().to_string());
         }
     }
@@ -189,7 +191,13 @@ async fn after_a_full_claim_the_address_is_only_in_the_record_of_who_signs_in_as
     .unwrap();
 
     let root = alice.data_dir();
-    let holding = files_holding(&root, &root, CAROL.as_bytes());
+    // The address, the address with its `@` escaped in JSON, and its local part with the `@` alone.
+    let needles = [
+        CAROL.as_bytes().to_vec(),
+        b"carol\\u0040example.com".to_vec(),
+        b"carol@".to_vec(),
+    ];
+    let holding = files_holding(&root, &root, &needles);
     assert!(
         !holding.is_empty() && holding.iter().all(|one| one.starts_with("guests/")),
         "the address is in guests/ and nowhere else (the org's versions, the logs, the claims): {holding:?}"

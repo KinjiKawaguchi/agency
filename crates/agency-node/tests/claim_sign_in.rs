@@ -51,6 +51,15 @@ fn jwt(token: String) -> (&'static str, String) {
     ("cf-access-jwt-assertion", token)
 }
 
+/// `signed` with its claims swapped for those of `other`: the key id and the signature stay `signed`'s, so only a
+/// check of the signature itself refuses it.
+fn with_body_of(signed: String, other: &str) -> String {
+    let parts: Vec<&str> = signed.split('.').collect();
+    let body = other.split('.').nth(1).unwrap();
+    assert_ne!(parts[1], body, "the claims differ");
+    format!("{}.{body}.{}", parts[0], parts[2])
+}
+
 fn stated_email() -> (&'static str, String) {
     ("cf-access-authenticated-user-email", CAROL.to_owned())
 }
@@ -80,11 +89,18 @@ async fn an_address_access_did_not_verify_redeems_nothing_and_spends_nothing() {
             }))],
         ),
         (
-            "signed by a key Access does not publish",
+            "naming a key id Access does not publish",
             vec![jwt(access_token_with_header(
                 CAROL,
                 |_| {},
                 |header| header.kid = Some("k2".into()),
+            ))],
+        ),
+        (
+            "carol's claims under the signature of another address's token",
+            vec![jwt(with_body_of(
+                access_token("dave@example.com", |_| {}),
+                &access_token(CAROL, |_| {}),
             ))],
         ),
     ];
