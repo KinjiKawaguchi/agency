@@ -332,11 +332,30 @@ class TheCommandLine(unittest.TestCase):
                                      ('mac', '/probe', 'release-long', '/relay', 'shown', 'reading, release-long'), ('mac', '/probe', 'release-close', '/relay', 'shown', 'reading, release-close'),
                                      ('mac', '/probe', 'release-blank-wait', '/relay', 'shown', 'reading, release-blank-wait')])
 
-    def test_the_simulator_runs_only_the_trials(self):
+    def test_the_simulator_runs_one_warm_up_that_is_not_counted_and_then_the_trials(self):
         status, calls, _ = self.main(['p', 'ios', '3', 'UDID', '/relay'])
         self.assertEqual(status, 0)
-        self.assertEqual([call[2] for call in calls], ['keep', 'release', 'watch', 'watch-loading'] * 3)
+        self.assertEqual(calls[0][2:], ('keep', '/relay', 'shown', 'warm-up (not counted)'))
+        self.assertEqual([call[2] for call in calls[1:]], ['keep', 'release', 'watch', 'watch-loading'] * 3)
+        self.assertEqual([call[5] for call in calls[1:5]], ['trial 0'] * 4)
         self.assertEqual({call[1] for call in calls}, {'UDID'})
+
+    def test_the_mac_has_no_warm_up(self):
+        _, calls, _ = self.main(['p', 'mac', '1', '/probe', '/relay'])
+        self.assertNotIn('warm-up (not counted)', [call[5] for call in calls])
+
+    def test_a_warm_up_that_has_a_problem_is_said_and_does_not_fail_the_run(self):
+        calls = iter([['no one busy web process was found']] + [[]] * 4)
+        out = io.StringIO()
+        with unittest.mock.patch.object(CHECK, 'run_one', side_effect=lambda *args: next(calls)), unittest.mock.patch.object(sys, 'stderr', io.StringIO()), unittest.mock.patch.object(CHECK, 'say', out.write):
+            status = CHECK.main(['p', 'ios', '1', 'UDID', '/relay'])
+        self.assertEqual(status, 0)
+        self.assertIn('WARM-UP, not counted: no one busy web process was found', out.getvalue())
+
+    def test_the_counted_trials_fail_as_before_when_the_warm_up_was_fine(self):
+        calls = iter([[]] + [['the process is still alive']] * 4)
+        with unittest.mock.patch.object(CHECK, 'run_one', side_effect=lambda *args: next(calls)), unittest.mock.patch.object(sys, 'stderr', io.StringIO()):
+            self.assertEqual(CHECK.main(['p', 'ios', '1', 'UDID', '/relay']), 1)
 
     def test_a_problem_fails_the_run_and_is_printed_as_a_failure(self):
         status, _, err = self.main(['p', 'ios', '1', 'UDID', '/relay'], ['the process is still alive'])

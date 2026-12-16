@@ -285,6 +285,16 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
     return problems(trial) + ([f'the probe ended with status {status}'] if status else [])
 
 
+def warm_up(platform: str, target: str, relay: str) -> None:
+    """One run of the probe before the counted trials, whose result is not read: the first web view on a simulator that has just been booted can take longer than the search for the page's process lasts (a trial
+    that found nothing at all, then every later one found it on the first try). The rule of the counted trials is the same, and a run that fails here says so and does not fail the job."""
+    for problem in run_one(platform, target, WARM_UP_MODE, relay, 'shown', 'warm-up (not counted)'):
+        say(f'  WARM-UP, not counted: {problem}')
+
+
+WARM_UP_MODE = 'keep'
+
+
 def main(argv: list[str]) -> int:
     if len(argv) not in (5, 6) or argv[1] not in ('mac', 'ios') or not argv[2].isdigit() or int(argv[2]) < 1 or (len(argv) == 6 and argv[5] != 'report'):
         print(__doc__, file=sys.stderr)
@@ -292,6 +302,8 @@ def main(argv: list[str]) -> int:
     platform, trials, target, relay = argv[1], int(argv[2]), argv[3], argv[4]
     is_report = len(argv) == 6
     failed = False
+    if platform == 'ios':
+        warm_up(platform, target, relay)
     for number in range(trials):
         for mode in ('keep', 'release', 'watch', 'watch-loading'):
             found = run_one(platform, target, mode, relay, 'shown', f'trial {number}')
