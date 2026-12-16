@@ -1,6 +1,9 @@
 package agency.android.inbox.item
 
 import agency.android.client.inbox.*
+import agency.android.client.inbox.places.Place
+import agency.android.client.inbox.places.placedOf
+import agency.android.client.inbox.places.sentTextOf
 import agency.android.client.text.*
 import agency.android.inbox.InboxWords
 
@@ -23,9 +26,12 @@ fun InboxSnapshot.requestItem(key: RequestKey): RequestItem? {
     return RequestItem(key, request, org.label, team.view.label, team.view.people, team.viewer, me.account.id, request.id in team.mine, team.source)
 }
 
-/** Drafts are keyed so moving to another request cannot carry a choice or comment with it. */
-data class ItemDraft(val key: RequestKey, val choice: String? = null, val text: String = "") {
-    val commentText: String get() = trimNodeWhitespace(text)
+/**
+ * Drafts are keyed so moving to another request cannot carry a choice or comment with it. A draft about a place of the request's page sends the place's line first in its text
+ * (docs/protocol.md, "Comments"), so what is signed, shown back and counted is [commentText].
+ */
+data class ItemDraft(val key: RequestKey, val choice: String? = null, val text: String = "", val place: Place? = null) {
+    val commentText: String get() = sentTextOf(text, place)
     val charactersOver: Int get() = commentText.let { (it.codePointCount(0, it.length) - MAX_DECISION_TEXT).coerceAtLeast(0) }
     fun forItem(item: RequestItem): ItemDraft = if (key == item.key) this else ItemDraft(item.key)
     /** The draft after the option [optionKey] is pressed: that option chosen, or nothing chosen when it was the chosen one. */
@@ -49,7 +55,8 @@ fun RequestItem.response(draft: ItemDraft, commentOnly: Boolean = false): ItemRe
     return ItemResponse(key, request.answerWith, if (commentOnly) null else choice?.key, draft.commentText)
 }
 
-internal data class FeedPost(val id: Int, val author: String, val at: String, val text: String, val choice: String? = null)
+/** A post as the thread draws it: [text] is its words without the line of the place it is about, and [place] that place as the line names it. */
+internal data class FeedPost(val id: Int, val author: String, val at: String, val text: String, val choice: String? = null, val place: Place? = null)
 
 internal class PostFeed(item: RequestItem, expanded: Boolean, words: InboxWords) {
     val first = FeedPost(0, item.author, item.request.createdAt, shownText(item.request.context))
@@ -57,8 +64,11 @@ internal class PostFeed(item: RequestItem, expanded: Boolean, words: InboxWords)
         val own = post.by == item.accountId
         val author = if (own) words.text("thread.you") else item.name(post.from)
         val choice = post.choice?.let { key -> item.request.options.firstOrNull { it.key == key }?.text ?: key }
-        FeedPost(index + 1, author, post.at, shownText(post.text), choice?.let(::shownLabel))
+        val placed = placedOf(post.text)
+        FeedPost(index + 1, author, post.at, shownText(placed.body), choice?.let(::shownLabel), placed.place?.let { it.copy(heading = shownLabel(it.heading)) })
     }.asReversed()
+    /** Every reply, newest first, folded or not: the comments on the page's places list them all. */
+    val all: List<FeedPost> = replies
     val shown = if (expanded) replies else replies.take(6)
     val hidden = replies.size - shown.size
     val hasOlder = replies.size > 6

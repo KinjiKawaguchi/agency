@@ -8,6 +8,8 @@ struct OptionCard: View {
     let option: RequestOption
     let isPicked: Bool
     let isEnabled: Bool
+    /// The request's page recommends this option: told as the page's, apart from the author's recommendation, and it picks nothing.
+    var isPageRecommended = false
     let onTap: () -> Void
 
     var body: some View {
@@ -23,6 +25,9 @@ struct OptionCard: View {
                         .wrapping()
                     if option.isRecommended {
                         Tag(text: Ja.InboxItem.recommended, color: .green)
+                    }
+                    if isPageRecommended {
+                        Tag(text: Ja.InboxItem.pageRecommendsMark, color: .secondary)
                     }
                     if let detail = option.detail {
                         Text(detail)

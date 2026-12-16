@@ -3,6 +3,9 @@ package agency.android.inbox.item
 import agency.android.client.inbox.RequestOption
 import agency.android.client.text.*
 import agency.android.inbox.InboxWords
+import agency.android.inbox.item.places.PageRecommendsNote
+import agency.android.inbox.item.places.PageReport
+import agency.android.inbox.item.places.PlacePicker
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -14,9 +17,10 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+/** The box to decide. [report] is what the drawn page told of itself: its places, for the place a comment is about, and the option it recommends, shown as the page's. */
 @Composable
 internal fun ItemDecideBox(item: RequestItem, draft: ItemDraft, canSend: Boolean, words: InboxWords,
-    onChange: (ItemDraft) -> Unit, onRespond: (ItemResponse) -> Unit) {
+    onChange: (ItemDraft) -> Unit, onRespond: (ItemResponse) -> Unit, report: PageReport = PageReport()) {
     if (!item.isMine) {
         Text(words.text("card.othersLineUnnamed"), Modifier.padding(16.dp))
         return
@@ -24,7 +28,9 @@ internal fun ItemDecideBox(item: RequestItem, draft: ItemDraft, canSend: Boolean
     OutlinedCard(Modifier.fillMaxWidth().testTag("decide-box"),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (item.request.options.isNotEmpty()) ItemOptions(item, draft, words, onChange)
+            if (item.request.options.isNotEmpty()) ItemOptions(item, draft, words, onChange, report.recommendedAmong(item.request.options))
+            val places = report.places.orEmpty()
+            if (places.isNotEmpty() || draft.place != null) PlacePicker(places, draft.place, item.canAnswer, words) { onChange(draft.copy(place = it)) }
             ItemAnswerField(item, draft, words, onChange)
             ItemButtons(item, draft, canSend, words, onRespond)
         }
@@ -32,11 +38,12 @@ internal fun ItemDecideBox(item: RequestItem, draft: ItemDraft, canSend: Boolean
 }
 
 @Composable
-private fun ItemOptions(item: RequestItem, draft: ItemDraft, words: InboxWords, onChange: (ItemDraft) -> Unit) {
+private fun ItemOptions(item: RequestItem, draft: ItemDraft, words: InboxWords, onChange: (ItemDraft) -> Unit, pageRecommends: RequestOption?) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(words.text("box.options"), style = MaterialTheme.typography.labelLarge)
+        pageRecommends?.let { PageRecommendsNote(item.author, it.text, words) }
         item.request.options.forEachIndexed { index, option ->
-            ItemOption(option, index + 1, draft.choice == option.key, item.canAnswer, words) {
+            ItemOption(option, index + 1, draft.choice == option.key, item.canAnswer, words, isPageRecommended = option.key == pageRecommends?.key) {
                 onChange(draft.afterPress(option.key))
             }
         }
@@ -45,7 +52,7 @@ private fun ItemOptions(item: RequestItem, draft: ItemDraft, words: InboxWords, 
 
 @Composable
 private fun ItemOption(option: RequestOption, number: Int, selected: Boolean, enabled: Boolean,
-    words: InboxWords, onPick: () -> Unit) {
+    words: InboxWords, isPageRecommended: Boolean, onPick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(contentColor = colors.onSurface, color = if (selected) colors.primaryContainer else colors.surface,
         shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, if (selected) colors.tertiary else colors.outlineVariant)) {
@@ -55,6 +62,7 @@ private fun ItemOption(option: RequestOption, number: Int, selected: Boolean, en
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(shownLabel(option.text), fontWeight = FontWeight.Medium)
                 if (option.isRecommended) Text(words.text("box.recommended"), style = MaterialTheme.typography.labelSmall)
+                if (isPageRecommended) Text(words.text("places.recommendsMark"), Modifier.testTag("page-recommends:${option.key}"), style = MaterialTheme.typography.labelSmall)
                 option.detail?.let { Text(shownText(it), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
             }
         }

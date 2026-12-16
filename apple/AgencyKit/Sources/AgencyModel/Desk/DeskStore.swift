@@ -309,6 +309,11 @@ public final class DeskStore {
         update(id) { $0.text = text }
     }
 
+    /// Sets the place of the request's page the words are about, or none for the whole request.
+    public func setPlace(_ place: PagePlace?, for id: String) {
+        update(id) { $0.place = place }
+    }
+
     /// Picks an option, or lets go of it when it is picked again.
     public func toggleOption(_ key: String, for id: String) {
         update(id) { $0.optionKey = $0.optionKey == key ? nil : key }
@@ -361,7 +366,9 @@ public final class DeskStore {
         guard let entry = outbox.entries.first(where: { $0.id == id }), outbox.discard(id) else { return }
         // A priority and a new task are no request of the pile: there is nothing to give back.
         guard !entry.isPriority, !entry.isNewTicket else { return }
-        drafts[entry.itemID] = DeskDraft(text: entry.text, optionKey: entry.choice)
+        // The text was signed with the line of its place first: the draft is given back as the words and their place.
+        let placed = PagePlaces.placed(entry.text)
+        drafts[entry.itemID] = DeskDraft(text: placed.body, optionKey: entry.choice, place: placed.place)
         storage.save(drafts)
     }
 

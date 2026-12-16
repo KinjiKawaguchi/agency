@@ -94,5 +94,19 @@ extension Ja {
         public static let jumpToFirst = "最初の説明へ ↓"
         public static func showOlder(_ count: Int) -> String { "さらに古い \(count) 件を表示" }
         public static let foldOlder = "古い投稿をたたむ"
+
+        // The places of a request's page (docs/glossary.md, "Place", "Page's recommendation")
+        /// The place of the page a post is about, above its words.
+        public static func aboutPlace(_ heading: String) -> String { "「\(heading)」について" }
+        public static let placeLabel = "ページの箇所について"
+        public static let wholeRequest = "リクエスト全体"
+        public static let placeComments = "ページへのコメント"
+        public static let placeCommentsNone = "ページの箇所についてのコメントは、まだありません。書くときに箇所を選べます。"
+        public static let placeNotInPage = "今のページにはない箇所です"
+        /// What the page recommends, told as the page's: it decides nothing.
+        public static func pageRecommends(_ author: String, option: String) -> String {
+            "\(author) のページは「\(option)」を推奨しています。これだけでは決まりません。決めるのは、このアプリで署名する、ここの「決める」だけです。"
+        }
+        public static let pageRecommendsMark = "ページの推奨"
     }
 }
