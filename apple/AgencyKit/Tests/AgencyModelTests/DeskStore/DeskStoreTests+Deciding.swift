@@ -218,6 +218,37 @@ extension DeskStoreTests {
         #expect(store.outbox.entries.first?.isComment == true)
     }
 
+    @Test("a comment leaves its request on the pile and in the count, shows as a post at once, and a decision after it is still kept; a decision takes the request off")
+    func commentKeepsOpen() async {
+        source.set { _, _ in Teams.snapshot() }
+        let store = makeStore()
+        await store.refresh()
+        let question = "acme:app:" + Teams.questionID
+        let waiting = store.waitingCount
+        submitter.hold()
+        await store.send(.comment("来週にしてください"), for: question)
+        #expect(store.items.map(\.id).contains(question), "a comment decides nothing")
+        #expect(store.waitingCount == waiting)
+        #expect(store.pendingComments(for: question).map(\.text) == ["来週にしてください"])
+        #expect(store.pendingComments(for: first).isEmpty)
+        await store.send(.choose(optionKey: "a", note: ""), for: question)
+        #expect(!store.items.map(\.id).contains(question), "a decision after the comment takes it off")
+        #expect(store.outbox.entries.count == 2)
+        submitter.release()
+    }
+
+    @Test("a comment the decision log holds as queued does not keep its request off the pile: only a decision does")
+    func queuedCommentDoesNotHide() async {
+        let store = makeStore()
+        let json = """
+        {"entries":[{"decidedAt":"2026-11-27T10:00:00Z","id":"env-9","kind":"answer","org":"acme","state":{"kind":"queued","attempts":0,"nextAt":"2026-11-27T10:05:00Z"},
+        "target":"r-1","team":"app","text":"wait"}]}
+        """
+        source.set(decisions: .success(try! JSONDecoder().decode(DecisionLog.self, from: Data(json.utf8))))
+        await store.refresh()
+        #expect(store.items.map(\.id).contains(first))
+    }
+
     @Test("a decision that cannot be signed keeps the draft and says why; editing clears the message")
     func signFails() async {
         let store = makeStore()

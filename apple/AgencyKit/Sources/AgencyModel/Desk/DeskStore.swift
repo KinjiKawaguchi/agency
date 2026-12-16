@@ -46,7 +46,8 @@ public final class DeskStore {
     /// its decision log (the node's own view lists the request until the team has applied it, and it must not come back meanwhile).
     public var decidedItemIDs: Set<String> {
         var ids = outbox.decidedItemIDs
-        for entry in recent {
+        // A comment is no decision: the request stays on the pile while the node holds it.
+        for entry in recent where !entry.isComment {
             if case .queued = entry.state { ids.insert(DeskItem.key(org: entry.org, team: entry.team, request: entry.target)) }
         }
         return ids
@@ -329,7 +330,12 @@ public final class DeskStore {
 
     // MARK: Sending
 
-    /// Decides: signs the reply (Face ID), keeps the signed envelope on the device, and is done. The item leaves the pile at once; the node
+    /// The comments the owner wrote on a request that the node has not taken yet, oldest first: the thread shows them as their own posts.
+    public func pendingComments(for id: String) -> [PendingDecision] {
+        outbox.entries.filter { $0.itemID == id && $0.isComment }
+    }
+
+    /// Decides: signs the reply (Face ID), keeps the signed envelope on the device, and is done. A decision takes the item off the pile at once; a comment leaves it open. The node
     /// is told from the outbox, as often as it takes, and the owner does not wait for it. The draft is kept when the reply cannot be
     /// signed or kept. Nothing is decided twice for one item.
     public func send(_ reply: DeskReply, for id: String) async {
