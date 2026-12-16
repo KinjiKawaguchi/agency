@@ -24,6 +24,8 @@ struct ConversationScreen: View {
     @State private var isComposerFocused = false
     /// Whether the end of the thread is in the visible part of the list now.
     @State private var isEndOnScreen = false
+    /// Whether the person asked for less motion: a new entry is then shown without the scroll's animation.
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     /// Whether the way to fix a key the team does not take is open.
     @State private var isFixingKey = false
 
@@ -61,8 +63,14 @@ struct ConversationScreen: View {
                 // The keyboard goes away with a drag of the list down, and with a tap on the list (a button in it still takes its own tap). What is written stays.
                 .scrollDismissesKeyboard(.interactively)
                 .simultaneousGesture(TapGesture().onEnded { isComposerFocused = false })
-                .onChange(of: store.thread.last?.id) { _, last in
-                    if let last { withAnimation { proxy.scrollTo(last, anchor: .bottom) } }
+                // A new entry is followed only when the reader is at the end, or when it is the owner's own: reading older messages keeps its place.
+                .onChange(of: store.thread.last?.id) { previous, last in
+                    guard let last else { return }
+                    switch ThreadFollow.after(previousLast: previous, newLast: store.thread.last, isEndOnScreen: isEndOnScreen, reducesMotion: reducesMotion) {
+                    case .stay: break
+                    case .jump: proxy.scrollTo(last, anchor: .bottom)
+                    case .glide: withAnimation { proxy.scrollTo(last, anchor: .bottom) }
+                    }
                 }
             }
             Divider()
