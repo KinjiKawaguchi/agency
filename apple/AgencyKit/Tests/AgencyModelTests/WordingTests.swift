@@ -98,6 +98,25 @@ struct MarkdownBlockTests {
         #expect(blocks == [.paragraph("<script>alert(1)</script>\n[a](https://evil.example) ![i](https://evil.example/x.png)")])
     }
 
+    @Test("an agent's reply with a fenced block, a list and inline code is read as those blocks, and its HTML stays text")
+    func reply() {
+        let reply = """
+        Run `make test` first:
+        ```swift
+        let x = "<b>1</b>"
+        ```
+        - one `a`
+        - two
+        <img src=x onerror=alert(1)>
+        """
+        #expect(MarkdownBlock.parse(reply) == [
+            .paragraph("Run `make test` first:"),
+            .code("let x = \"<b>1</b>\""),
+            .bullet("one `a`"), .bullet("two"),
+            .paragraph("<img src=x onerror=alert(1)>"),
+        ])
+    }
+
     @Test("a hash without a space, a dash without a space and a number without a dot are text")
     func notBlocks() {
         #expect(MarkdownBlock.parse("#tag\n-5 degrees\n2024 was") == [.paragraph("#tag\n-5 degrees\n2024 was")])
