@@ -342,6 +342,41 @@
     "tag": "agency/v1/funding-account",
     "tool": "claude"
   },
+  "heldApproval": {
+    "browser": {
+      "canonical": "{\"account\":\"alice\",\"after\":2,\"afterDigest\":\"3fd9a0763d89edfa9ac815d197c32956149d5aac51f2717a39be61970027e6db\",\"at\":\"2026-12-17T12:00:00Z\",\"change\":\"a9f1c636e77283b18498f751a195f0680238552f42c8be9c2c6ac94f7a13c3b2\",\"device\":\"d-dbc298251c51\",\"ends\":\"2026-12-17T12:10:00Z\",\"handle\":\"q3K9vW2mXa7bC4dE6fG8hJ0kL1nP5rS7tU9wY2zA4bC\",\"once\":\"00112233445566778899aabbccddeeff\",\"org\":\"acme\",\"root\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"}",
+      "publicKey": "/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg=",
+      "signature": "jAVhJqafZ3/kn7KZsXp0bWwhHr2cg8taHhbXBHuw2WG/pF4k+fAl4cVeYaLVigEA+YZWkOyJ2N/PknMudrnSCg==",
+      "signer": "d-dbc298251c51",
+      "signingText": "agency/v1/held-approval\n{\"account\":\"alice\",\"after\":2,\"afterDigest\":\"3fd9a0763d89edfa9ac815d197c32956149d5aac51f2717a39be61970027e6db\",\"at\":\"2026-12-17T12:00:00Z\",\"change\":\"a9f1c636e77283b18498f751a195f0680238552f42c8be9c2c6ac94f7a13c3b2\",\"device\":\"d-dbc298251c51\",\"ends\":\"2026-12-17T12:10:00Z\",\"handle\":\"q3K9vW2mXa7bC4dE6fG8hJ0kL1nP5rS7tU9wY2zA4bC\",\"once\":\"00112233445566778899aabbccddeeff\",\"org\":\"acme\",\"root\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"}"
+    },
+    "change": {
+      "canonical": "{\"id\":\"q3K9vW2mXa7bC4dE6fG8hJ0kL1nP5rS7tU9wY2zA4bC\",\"kind\":\"clearTarget\",\"kpi\":\"activation\",\"member\":\"alice\",\"org\":\"acme\",\"unit\":\"app\"}",
+      "digest": "a9f1c636e77283b18498f751a195f0680238552f42c8be9c2c6ac94f7a13c3b2"
+    },
+    "held": {
+      "id": "q3K9vW2mXa7bC4dE6fG8hJ0kL1nP5rS7tU9wY2zA4bC",
+      "kind": "clearTarget",
+      "kpi": "activation",
+      "member": "alice",
+      "org": "acme",
+      "receivedAt": "2026-12-17T12:00:00Z",
+      "unit": "app",
+      "what": "take the target for \"Activation\" off unit \"App\""
+    },
+    "newest": {
+      "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"devices\":[{\"addedAt\":\"2026-12-17T12:00:00Z\",\"custody\":\"browser\",\"id\":\"d-dbc298251c51\",\"label\":\"Browser\",\"publicKey\":\"/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg=\"},{\"addedAt\":\"2026-12-17T12:00:00Z\",\"custody\":\"hardware\",\"id\":\"d-a652124afda7\",\"label\":\"Phone\",\"publicKey\":\"p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s=\"}],\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"4fc964ae7a88afca590badef4f367bae2c002aed7b42cc0986c70f434140a3d4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":2}",
+      "digest": "3fd9a0763d89edfa9ac815d197c32956149d5aac51f2717a39be61970027e6db",
+      "signature": "txk+Pqw846UWx7HsojXRm0Sg5rwSz2OkQ7VbickMLLqrp0sI35EUUPsQkHC1osUJEEkomxPmCw+L02ZjxzCAAg=="
+    },
+    "phone": {
+      "canonical": "{\"account\":\"alice\",\"after\":2,\"afterDigest\":\"3fd9a0763d89edfa9ac815d197c32956149d5aac51f2717a39be61970027e6db\",\"at\":\"2026-12-17T12:00:00Z\",\"change\":\"a9f1c636e77283b18498f751a195f0680238552f42c8be9c2c6ac94f7a13c3b2\",\"device\":\"d-a652124afda7\",\"ends\":\"2026-12-17T12:10:00Z\",\"handle\":\"q3K9vW2mXa7bC4dE6fG8hJ0kL1nP5rS7tU9wY2zA4bC\",\"once\":\"00112233445566778899aabbccddeeff\",\"org\":\"acme\",\"root\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"}",
+      "publicKey": "p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s=",
+      "signature": "FFNqDEL04NJZPvLPeufHIRRsuALT8njdLZkDX2oRMMF4mrqAsmmw+Mry+12EEGw6LxWCdnfTceH1efW+i7dK/w==",
+      "signer": "d-a652124afda7",
+      "signingText": "agency/v1/held-approval\n{\"account\":\"alice\",\"after\":2,\"afterDigest\":\"3fd9a0763d89edfa9ac815d197c32956149d5aac51f2717a39be61970027e6db\",\"at\":\"2026-12-17T12:00:00Z\",\"change\":\"a9f1c636e77283b18498f751a195f0680238552f42c8be9c2c6ac94f7a13c3b2\",\"device\":\"d-a652124afda7\",\"ends\":\"2026-12-17T12:10:00Z\",\"handle\":\"q3K9vW2mXa7bC4dE6fG8hJ0kL1nP5rS7tU9wY2zA4bC\",\"once\":\"00112233445566778899aabbccddeeff\",\"org\":\"acme\",\"root\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"}"
+    }
+  },
   "labelFold": {
     "folds": [
       {

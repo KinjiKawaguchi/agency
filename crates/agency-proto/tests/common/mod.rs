@@ -16,6 +16,7 @@ use agency_proto::{
 
 pub mod agent_unit_key_vectors;
 pub mod device_vectors;
+pub mod held_approval_vectors;
 pub mod org_vectors;
 pub mod plugin_vectors;
 pub mod read_vectors;

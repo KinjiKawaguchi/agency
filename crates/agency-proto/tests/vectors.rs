@@ -12,6 +12,7 @@ use common::agent_unit_key_vectors::{
     label_fold_vectors,
 };
 use common::device_vectors::*;
+use common::held_approval_vectors::held_approval_vectors;
 use common::org_vectors::*;
 use common::plugin_vectors::{
     part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_rule_items,
@@ -168,6 +169,7 @@ fn vectors_match_testdata() {
                 "agentUnitWholeSubtree",
                 agent_unit_whole_subtree_vectors(&key, &org),
             ),
+            ("heldApproval", held_approval_vectors(&key)),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
