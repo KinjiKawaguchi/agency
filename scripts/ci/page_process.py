@@ -39,6 +39,7 @@ class Trial:
     notes: list[str] = field(default_factory=list)
     seen: dict[int, float] = field(default_factory=dict)
     tries: int = 0
+    running_after_search: bool = True
     late: bool = False
 
 
@@ -127,6 +128,8 @@ def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[
                 return trial.seen
 
             trial.pid = find_busy_pid(before, look, sleep)
+            if trial.pid is None:
+                trial.running_after_search = is_running()
         if trial.pid is not None:
             trial.alive[mark] = is_alive(trial.pid)
         if mark in ENDING_MARKS and trial.pid is not None:
@@ -160,13 +163,16 @@ def wait_until_gone(pid: int, is_alive: Callable[[int], bool], clock: Callable[[
 
 
 FOUND_NOTHING = 'no one busy web process was found at 5 s: the control sees nothing, so the run says nothing'
+ENDED_DURING_SEARCH = 'the probe ended or crashed while the search ran, and the page\'s process went with it: nothing says the process was ever missing'
 NEVER_SEARCHED = 'the find mark never came: the probe ended or crashed before 5 s, so nothing was searched for'
 
 
 def problems(trial: Trial) -> list[str]:
     """What is wrong with a trial, by name; nothing when it holds."""
     if trial.pid is None:
-        return [FOUND_NOTHING if trial.tries else NEVER_SEARCHED]
+        if not trial.tries:
+            return [NEVER_SEARCHED]
+        return [FOUND_NOTHING if trial.running_after_search else ENDED_DURING_SEARCH]
     found: list[str] = []
     if trial.late:
         return ['the release was read when the probe had ended or ended during the reading, and the process can end with the probe: the reading says nothing']
