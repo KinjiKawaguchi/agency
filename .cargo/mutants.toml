@@ -26,6 +26,10 @@ exclude_re = [
   # `done_tasks` picks each task's last move by the latest (moment, text, id); the feed gives every event its own id (`project_progress` joins pages by it), so two
   # moves of one task never compare equal and `>` and `>=` choose the same move.
   'project_progress\.rs:.*replace > with >= in done_tasks',
+  # The page check reads on after a comment from the byte after its `-->` or `--!>`; read on from up to 4 bytes before the end instead, and
+  # nothing opened there reaches past that `>`: a tag's name runs to a space, `/` or `>`, a quoted value needs `<a b="` (6 bytes), and `<!--`
+  # opens the same comment again, so both find the same next tag.
+  'agency-page-check/src/scripts\.rs:.*replace \+ with - in after',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.

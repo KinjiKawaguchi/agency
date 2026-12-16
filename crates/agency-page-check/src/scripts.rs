@@ -72,8 +72,9 @@ pub fn scripts(html: &str) -> Vec<Script<'_>> {
 /// byte to read on from: after its start tag, or after its text for a script and the elements read as text.
 fn element<'a>(html: &'a str, open: usize, found: &mut Vec<Script<'a>>) -> usize {
     let bytes = html.as_bytes();
-    let name_end = name_end(bytes, open + 1);
-    let name = bytes[open + 1..name_end].to_ascii_lowercase();
+    let name_start = open + 1;
+    let name_end = name_end(bytes, name_start);
+    let name = bytes[name_start..name_end].to_ascii_lowercase();
     let tag = start_tag(bytes, name_end);
     if name == b"plaintext" {
         return bytes.len();
@@ -117,17 +118,23 @@ fn declaration_end(bytes: &[u8], open: usize) -> usize {
     if rest.starts_with(b"<!--->") {
         return open + 6;
     }
-    let closed = find(bytes, b"-->", open + 4).map(|end| end + 3);
-    let banged = find(bytes, b"--!>", open + 4).map(|end| end + 4);
+    let closed = after(bytes, b"-->", open + 4);
+    let banged = after(bytes, b"--!>", open + 4);
     match (closed, banged) {
         (Some(closed), Some(banged)) => closed.min(banged),
         (closed, banged) => closed.or(banged).unwrap_or(bytes.len()),
     }
 }
 
-/// The byte after the first `>` from `at`, or the page's end: the end of `<?…>`, `</ …>` and a declaration.
+/// The byte after the first `needle` from `from`, if there is one.
+fn after(bytes: &[u8], needle: &[u8], from: usize) -> Option<usize> {
+    find(bytes, needle, from).map(|at| at + needle.len())
+}
+
+/// Where to read on after `<?…>`, `</ …>` or a declaration that starts before `at`: its `>` (no tag opens there), or
+/// the page's end.
 fn bogus_comment_end(bytes: &[u8], at: usize) -> usize {
-    find_byte(bytes, b'>', at).map_or(bytes.len(), |end| end + 1)
+    find_byte(bytes, b'>', at).unwrap_or(bytes.len())
 }
 
 /// What a script's start tag says, and the byte after its `>` (or the page's end when it has none).
@@ -396,6 +403,57 @@ mod tests {
         ] {
             assert_eq!(texts(html), [("a", false)], "{html}");
         }
+    }
+
+    #[test]
+    fn reads_an_end_tag_and_what_only_looks_like_one_as_the_tokenizer_does() {
+        // An end tag's attributes are read as a start tag's: a quoted value holds a `>`.
+        assert_eq!(texts("</div title=\"><script>a</script>\">"), []);
+        assert_eq!(texts("aaaaaaaaaa</div title=\"><script>a</script>\">"), []);
+        // `</` not followed by a letter is a bogus comment, ended by the first `>`, quoted or not.
+        assert_eq!(
+            texts("</ <script>a</script><script>b</script>"),
+            [("b", false)]
+        );
+        assert_eq!(
+            texts("aaaaaaaaaa</ a=\"><script>b</script>\">"),
+            [("b", false)]
+        );
+        assert_eq!(texts("<b></ <script>a</script>"), []);
+        assert_eq!(texts("<b></><script>a</script>"), [("a", false)]);
+        // `<` not followed by a letter opens nothing.
+        assert_eq!(texts("<<script>a</script>"), [("a", false)]);
+        assert_eq!(texts("a < b <script>c</script>"), [("c", false)]);
+    }
+
+    #[test]
+    fn reads_a_declaration_and_a_processing_instruction_to_their_end() {
+        assert_eq!(
+            texts("aaaaaaaaaaaaaaaaaaaa<?x><script>b</script>"),
+            [("b", false)]
+        );
+        assert_eq!(
+            texts("aaaaaaaaaaaaaaaaaaaa<!x><script>b</script>"),
+            [("b", false)]
+        );
+        assert_eq!(texts("aaaa<!-- --!><script>a</script>"), [("a", false)]);
+        assert_eq!(texts("<!-- <a=\"--!><script>b</script>"), [("b", false)]);
+        assert_eq!(texts("<!-- <a=\"--><script>b</script>"), [("b", false)]);
+    }
+
+    #[test]
+    fn reads_a_page_that_ends_inside_a_tag_name() {
+        assert_eq!(texts("<div"), []);
+        assert_eq!(texts("</div"), []);
+        assert_eq!(texts("<script"), [("", false)]);
+    }
+
+    #[test]
+    fn takes_the_first_language_as_it_takes_the_first_type() {
+        assert_eq!(
+            texts("<script language=json language=javascript>a</script>"),
+            []
+        );
     }
 
     #[test]
