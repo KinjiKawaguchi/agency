@@ -100,17 +100,68 @@ describe('an open request with a page', () => {
     expect(screen.queryByRole('group', { name: 'Options' })).toBeNull()
   })
 
-  it('sends a comment about a place with the place’s line first in the signed text, and one about the whole request without it', async () => {
+  it('has the options first in its menu, and the words and Decide open under the option chosen and close when it is taken back', async () => {
+    const user = userEvent.setup()
+    await open()
+    await user.click(decideButton())
+    const menu = within(screen.getByRole('dialog', { name: 'Decide' }))
+    expect(menu.getByRole('group', { name: 'Options' })).toBeVisible()
+    expect(menu.queryByRole('textbox')).toBeNull()
+    expect(menu.queryByRole('button', { name: /^Decide/ })).toBeNull()
+    expect(menu.queryByRole('button', { name: 'Send a comment' })).toBeNull()
+
+    const approve = menu.getByRole('checkbox', { name: /Approve/ })
+    await user.click(approve)
+    const words = menu.getByRole('textbox', { name: 'Comment (optional), sent with the decision' })
+    // What opens is under the option chosen, in the options' group.
+    expect(approve.closest('label')?.nextElementSibling).toContainElement(words)
+    expect(menu.getByRole('button', { name: 'Decide with “Approve”' })).toBeEnabled()
+    expect(menu.queryByRole('button', { name: 'Send a comment' })).toBeNull()
+
+    await user.click(approve)
+    expect(approve).not.toBeChecked()
+    expect(menu.queryByRole('textbox')).toBeNull()
+    expect(menu.queryByRole('button', { name: /^Decide/ })).toBeNull()
+  })
+
+  it('sends the words with the decision, about a place with the place’s line first in the signed text', async () => {
     const user = userEvent.setup()
     const { node } = await open()
     await user.click(decideButton())
-    const about = screen.getByRole('combobox', { name: 'About a place of the page' })
+    const menu = within(screen.getByRole('dialog', { name: 'Decide' }))
+    expect(menu.queryByRole('combobox', { name: 'About a place of the page' })).toBeNull()
+    await user.click(menu.getByRole('checkbox', { name: /Approve/ }))
+    const about = menu.getByRole('combobox', { name: 'About a place of the page' })
     expect(within(about).getAllByRole('option').map((option) => option.textContent)).toEqual(['The whole request', 'Cost per month', 'Approve'])
     await user.selectOptions(about, 'cost')
-    await user.type(screen.getByRole('textbox', { name: /^Comment \(optional\)/ }), 'Too high for two weeks.')
-    await user.click(within(screen.getByRole('dialog', { name: 'Decide' })).getByRole('button', { name: 'Send a comment' }))
+    await user.type(menu.getByRole('textbox', { name: 'Comment (optional), sent with the decision' }), 'Within two weeks.')
+    await user.click(menu.getByRole('button', { name: 'Decide with “Approve”' }))
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]).toMatchObject({ choice: 'approve', text: '[place #cost: Cost per month]\nWithin two weeks.' })
+  })
+
+  it('chooses with a number key, which opens the words, and decides with ⌘ + Enter from them', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    await user.click(decideButton())
+    await user.keyboard('1')
+    const menu = within(screen.getByRole('dialog', { name: 'Decide' }))
+    expect(menu.getByRole('checkbox', { name: /Approve/ })).toBeChecked()
+    await user.type(menu.getByRole('textbox', { name: 'Comment (optional), sent with the decision' }), 'Go.')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]).toMatchObject({ choice: 'approve', text: 'Go.' })
+  })
+
+  it('takes a comment without a decision in the thread', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    await user.click(drawerButton())
+    expect(screen.getByRole('tab', { name: 'Thread' })).toHaveAttribute('aria-selected', 'true')
+    await user.type(screen.getByRole('textbox', { name: 'Comment' }), 'Why two agents?')
+    await user.click(within(screen.getByRole('complementary')).getByRole('button', { name: 'Send a comment' }))
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
-    expect(node.envelopes()[0]?.body.payload).toEqual({ text: '[place #cost: Cost per month]\nToo high for two weeks.' })
+    expect(node.envelopes()[0]?.body.payload).toEqual({ text: 'Why two agents?' })
   })
 
   it('sends a comment from the drawer’s box with the place chosen there, and the place can be taken off', async () => {
@@ -140,11 +191,12 @@ describe('an open request with a page', () => {
     await user.click(decideButton())
     say(`${FROM_RELAY_ABOUT.recommends}approve`)
     await user.click(decideButton())
-    expect(screen.getByText('Lead’s page recommends “Approve”. It decides nothing: only Decide here does, signed in this browser.')).toBeVisible()
+    // The page's recommendation is the mark on its option, and nothing more: no note above the options.
+    expect(screen.getAllByText(/page recommends/)).toHaveLength(1)
     const approve = screen.getByRole('checkbox', { name: /Approve/ })
     expect(approve).not.toBeChecked()
     expect(within(approve.closest('label') as HTMLElement).getByText('The page recommends')).toBeVisible()
-    expect(within(screen.getByRole('dialog', { name: 'Decide' })).getByRole('button', { name: 'Decide' })).toBeDisabled()
+    expect(within(screen.getByRole('dialog', { name: 'Decide' })).queryByRole('button', { name: /^Decide/ })).toBeNull()
   })
 
   it('numbers the comments about places, oldest first, with their place, and marks each in the thread', async () => {

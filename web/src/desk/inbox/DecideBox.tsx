@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { useHasAskedToBeAdded, type SigningState } from '../../device/useDecide'
 import { useI18n } from '../../i18n'
 import { charactersOver, MAX_MESSAGE_CHARACTERS } from '../../device/messageText'
@@ -24,10 +24,15 @@ interface DecideBoxProps {
   isHeld?: boolean
   /** Tells this box from another of the same request (the one in the sheet), whose controls must not share ids with it. */
   idPrefix?: string
-  /** The option the request's page recommends, when the box is in the header beside the page, with what is said of it: it is told apart from the options and picks nothing. */
-  recommended?: { key: string; note: string; mark: string } | undefined
+  /** The option the request's page recommends, when the box is in the header beside the page, and its mark: it is told on that option only, and picks nothing. */
+  recommended?: { key: string; mark: string } | undefined
   /** What comes before the words, when the box is beside the request's page: which place of it the words are about. */
   beforeNote?: ReactNode
+  /**
+   * Whether a comment without a decision is sent from the request's thread, not from this box (the menu to decide beside a request's page). Then, on a request that asks to decide among options, the
+   * box is the options first: the words and Decide open under the option chosen, and close when it is taken back.
+   */
+  isCommentInThread?: boolean
 }
 
 /** What the buttons of the box offer for a request, from its kind and what the viewer has picked and written. */
@@ -66,50 +71,48 @@ function CannotSign({ signing, org }: { signing: 'not-added' | 'unsupported'; or
   )
 }
 
-/** The box to decide: the options, the words to send with them or alone, and the buttons. It comes before the posts, and is the same wherever it is drawn. */
-// stand-in-ok(routing): no prefix is a box that is not the sheet's, which names its controls as they are
-export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '', isHeld = false, recommended: pageRecommends, beforeNote }: DecideBoxProps) {
+/** The options of a request, each a toggle: pressing the chosen one again takes the choice back. What is chosen may open more under it (`underChosen`). */
+function Options({ item, draft, onChange, pageRecommends, underChosen }: { item: DeskItem; draft: Draft; onChange: (change: Partial<Draft>) => void; pageRecommends: DecideBoxProps['recommended']; underChosen?: ReactNode }) {
+  const { t } = useI18n()
+  const text = t.desk.inbox.box
+  return (
+    <div className="inbox-options" role="group" aria-label={text.options}>
+      {item.request.options.map((option, index) => (
+        <Fragment key={option.key}>
+          <label className={`inbox-option${draft.choice === option.key ? ' is-picked' : ''}`}>
+            {/* A checkbox: pressing the chosen option again takes the choice back, and a screen reader says each option is chosen or not, as a toggle. */}
+            <input className="sr-only" type="checkbox" value={option.key} checked={draft.choice === option.key} onChange={() => onChange({ choice: choiceAfterPress(draft.choice, option.key) })} />
+            <span className="inbox-option-key" aria-hidden="true">
+              {index + 1}
+            </span>
+            <span className="inbox-option-body">
+              <span className="inbox-option-name">
+                {option.text}
+                {option.isRecommended ? <span className="inbox-rec">{text.recommended}</span> : null}
+                {option.key === pageRecommends?.key ? <span className="inbox-rec is-page">{pageRecommends.mark}</span> : null}
+              </span>
+              {option.detail === undefined ? null : <span className="inbox-option-detail">{option.detail}</span>}
+            </span>
+          </label>
+          {draft.choice === option.key ? underChosen : null}
+        </Fragment>
+      ))}
+    </div>
+  )
+}
+
+/** The words to send, with what is said of them: where they are kept, who takes them, and how far over the node's limit they are. */
+function Words({ draft, label, id, onChange }: { draft: Draft; label: string; id: string; onChange: (change: Partial<Draft>) => void }) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.box
-  const { options } = item.request
-  const actions = actionsOf(item, draft)
-  const chosen = options.find((option) => option.key === draft.choice)
-  const verb = actions.primary === 'reply' ? text.reply : text.decide
-  const primaryText = chosen === undefined ? verb : actions.primary === 'reply' ? text.replyWith(chosen.text) : text.decideWith(chosen.text)
-  const noteId = `${idPrefix}note-${item.key}`
-  const overId = `${noteId}-over`
+  const overId = `${id}-over`
   const over = charactersOver(sentTextOf(draft))
-  const isQuestion = actions.primary === 'reply'
-  const author = item.drafter?.label ?? printable(item.request.from)
   return (
-    <div className="inbox-box">
-      {pageRecommends === undefined ? null : <p className="inbox-page-recommends">{pageRecommends.note}</p>}
-      {options.length === 0 ? null : (
-        <div className="inbox-options" role="group" aria-label={text.options}>
-          {options.map((option, index) => (
-            <label key={option.key} className={`inbox-option${draft.choice === option.key ? ' is-picked' : ''}`}>
-              {/* A checkbox: pressing the chosen option again takes the choice back, and a screen reader says each option is chosen or not, as a toggle. */}
-              <input className="sr-only" type="checkbox" value={option.key} checked={draft.choice === option.key} onChange={() => onChange({ choice: choiceAfterPress(draft.choice, option.key) })} />
-              <span className="inbox-option-key" aria-hidden="true">
-                {index + 1}
-              </span>
-              <span className="inbox-option-body">
-                <span className="inbox-option-name">
-                  {option.text}
-                  {option.isRecommended ? <span className="inbox-rec">{text.recommended}</span> : null}
-                  {option.key === pageRecommends?.key ? <span className="inbox-rec is-page">{pageRecommends.mark}</span> : null}
-                </span>
-                {option.detail === undefined ? null : <span className="inbox-option-detail">{option.detail}</span>}
-              </span>
-            </label>
-          ))}
-        </div>
-      )}
-      {beforeNote}
-      <label className="inbox-note-label" htmlFor={noteId}>
-        {options.length === 0 ? t.desk.paper.noteLabelOpen : isQuestion ? text.replyLabel : text.commentLabel(author)}
+    <>
+      <label className="inbox-note-label" htmlFor={id}>
+        {label}
       </label>
-      <textarea id={noteId} className="inbox-note" value={draft.text} aria-invalid={over > 0} aria-describedby={over > 0 ? overId : undefined} onChange={(event) => onChange({ text: event.target.value })} />
+      <textarea id={id} className="inbox-note" value={draft.text} aria-invalid={over > 0} aria-describedby={over > 0 ? overId : undefined} onChange={(event) => onChange({ text: event.target.value })} />
       <DraftStorageNote hasText={draft.text !== ''} />
       {draft.text === '' ? null : <p className="hint">{text.wordsCustody}</p>}
       {over > 0 ? (
@@ -117,6 +120,37 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
           {text.overLimit(fmt.integer(MAX_MESSAGE_CHARACTERS), fmt.integer(over))}
         </p>
       ) : null}
+    </>
+  )
+}
+
+/** What a box is drawn with, its controls' prefix settled. */
+type BoxProps = DecideBoxProps & { idPrefix: string }
+
+/** The box to decide: the options, the words to send with them or alone, and the buttons. It comes before the posts, and is the same wherever it is drawn. */
+export function DecideBox(props: DecideBoxProps) {
+  // stand-in-ok(routing): no prefix is a box that is not the sheet's, which names its controls as they are
+  const box: BoxProps = { ...props, idPrefix: props.idPrefix ?? '' }
+  if (props.isCommentInThread === true && actionsOf(props.item, props.draft).hasComment) return <ChoiceFirstBox {...box} />
+  return <WholeBox {...box} />
+}
+
+/** The box with the options, the words and both buttons: the words go with the decision, or alone as a comment. */
+function WholeBox({ item, draft, signing, onChange, onSend, idPrefix, isHeld = false, recommended: pageRecommends, beforeNote }: BoxProps) {
+  const { t } = useI18n()
+  const text = t.desk.inbox.box
+  const { options } = item.request
+  const actions = actionsOf(item, draft)
+  const chosen = options.find((option) => option.key === draft.choice)
+  const isQuestion = actions.primary === 'reply'
+  const verb = isQuestion ? text.reply : text.decide
+  const primaryText = chosen === undefined ? verb : isQuestion ? text.replyWith(chosen.text) : text.decideWith(chosen.text)
+  const author = item.drafter?.label ?? printable(item.request.from)
+  return (
+    <div className="inbox-box">
+      {options.length === 0 ? null : <Options item={item} draft={draft} onChange={onChange} pageRecommends={pageRecommends} />}
+      {beforeNote}
+      <Words draft={draft} id={`${idPrefix}note-${item.key}`} onChange={onChange} label={options.length === 0 ? t.desk.paper.noteLabelOpen : isQuestion ? text.replyLabel : text.commentLabel(author)} />
       {signing === 'not-added' || signing === 'unsupported' ? (
         <CannotSign signing={signing} org={item.view.org} />
       ) : (
@@ -135,6 +169,37 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
           <p className="hint inbox-keys">{text.keys}</p>
         </>
       )}
+    </div>
+  )
+}
+
+/** The box that is the options first: the option chosen opens, under it, the words sent with the decision and Decide with it. A comment alone is the thread's. */
+function ChoiceFirstBox({ item, draft, signing, onChange, onSend, idPrefix, isHeld = false, recommended: pageRecommends, beforeNote }: BoxProps) {
+  const { t } = useI18n()
+  const text = t.desk.inbox.box
+  const actions = actionsOf(item, draft)
+  const chosen = item.request.options.find((option) => option.key === draft.choice)
+  const canSign = signing !== 'not-added' && signing !== 'unsupported'
+  const underChosen =
+    chosen === undefined ? null : (
+      <div className="inbox-chosen">
+        {beforeNote}
+        <Words draft={draft} id={`${idPrefix}note-${item.key}`} onChange={onChange} label={text.noteWithDecision} />
+        {canSign ? (
+          <div className="inbox-actions">
+            <button className="btn primary" type="button" disabled={isHeld || !actions.isPrimaryReady} onClick={() => onSend(false)}>
+              {text.decideWith(chosen.text)}
+            </button>
+          </div>
+        ) : (
+          <CannotSign signing={signing} org={item.view.org} />
+        )}
+      </div>
+    )
+  return (
+    <div className="inbox-box is-choice-first">
+      <Options item={item} draft={draft} onChange={onChange} pageRecommends={pageRecommends} underChosen={underChosen} />
+      <p className="hint inbox-keys">{text.keys}</p>
     </div>
   )
 }
