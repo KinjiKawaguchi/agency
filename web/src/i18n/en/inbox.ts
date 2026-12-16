@@ -92,7 +92,9 @@ export const inbox = {
     /** Under what is written, while there is any: words reach the team's agents, so the team's node takes them only from a browser or app it lets write to its agents (agency#3526). */
     wordsCustody: 'Words reach the team’s agents, so the team takes them only from a browser or app it lets write to its agents. A choice alone is taken from any of yours.',
     overLimit: (most: string, over: string) => `A comment is at most ${most} characters. It is over by ${over}.`,
-    keys: 'Choose an option with a number key, and send with ⌘ + Enter.',
+    keys: (key: string) => `Choose an option with a number key, and send with ${key} + Enter.`,
+    /** A button's title: what it does, and the keys that do it from the box of words. */
+    withSendKey: (action: string, key: string) => `${action} (${key} Enter)`,
   },
   bar: {
     label: 'Decide or comment',

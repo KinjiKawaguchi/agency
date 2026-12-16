@@ -87,7 +87,7 @@ test('a changed sentence is the web\'s with one word replaced, and the web\'s wo
   const skipJapanese = web[1].confirm.skip
   assert.ok(generated.includes(`「${skipJapanese}」を入れると`), 'the hint quotes the check box in full')
   assert.throws(() => generate(withEnglish('confirm.hint', 'Signed here.')), /does not hold this browser exactly once/)
-  assert.throws(() => generate(withEnglish('box.keys', 'Send with ⌘ + Enter, or ⌘ + Return.')), /does not hold ⌘ exactly once/)
+  assert.throws(() => generate(withEnglish('box.keys', 'Send with ⌘ + Enter.')), /is not a function of the key that sends/)
 })
 
 test('the talk words say what the web says, with the browser named as the app', () => {
