@@ -134,8 +134,33 @@ test.describe('a page that is drawn', () => {
 })
 
 test.describe('a page that hangs, floods or leaves', () => {
-  test('R13: a loop that never ends freezes only its frame: the app answers, and the words stand in its place', async ({ page }) => {
-    await openInApp(page, `<!doctype html><body><p>before</p><script>setTimeout(function () { while (true) {} }, 500)</script>`)
+  test('R13: a loop of the page’s own code is stopped within 3 s, and the page goes on answering past the time after which a silent one is taken away', async ({ page }) => {
+    // Each kind of loop the relay steps, one after the other, each in a task of its own: each is stopped, says how long it ran, and the page then answers again.
+    // The last two: a loop that catches the stop of the loop inside it is stopped at its own next step (its `turns` is 1); and a loop whose turns grow slow after many quick ones (each slow turn waits
+    // 30 ms in a loop over items, which is not stepped) is still stopped within a slow turn or two of its budget, since the clock is read again at once when the steps come slowly.
+    const slowTurn = 'var until = performance.now() + 30; for (var item of { [Symbol.iterator]: function () { return { next: function () { return { done: performance.now() >= until } } } } }) {}'
+    const loops = ['while (true) {}', 'for (;;) {}', 'do {} while (true)', 'for (var i = 0; i >= 0; i++) {}', 'while (true) { turns++; try { for (;;) {} } catch (e) {} }', `for (var j = 0; ; j++) { if (j > 100000) { ${slowTurn} } }`]
+    const steps = loops.map((loop, index) => `function loop${index}() { var started = performance.now(); var turns = 0; try { ${loop} } catch (e) { say('${index} ' + (e instanceof RangeError) + ' ' + Math.round(performance.now() - started) + ' ' + turns) } }`).join('\n')
+    const chain = `${steps}\nvar order = [${loops.map((_, index) => `loop${index}`).join(', ')}]; function next(index) { if (index < order.length) setTimeout(function () { order[index](); next(index + 1) }, 1500) } next(0)`
+    await openInApp(page, `<!doctype html><body><p id="alive">alive</p><div id="said"></div><script>function say(words) { var line = document.createElement('p'); line.textContent = words; document.getElementById('said').appendChild(line) }\n${chain}</script>`)
+    const nested = page.frameLocator(FRAME).frameLocator('iframe')
+    await expect(nested.locator('#said p')).toHaveCount(loops.length, { timeout: 40_000 })
+    const said = await nested.locator('#said p').allTextContents()
+    for (const [index, line] of said.entries()) {
+      const [at, isRange, ms, turns] = line.split(' ')
+      expect(turns, `${loops[index]}: the turns of a loop that catches the stop inside it`).toBe(index === 4 ? '1' : '0')
+      expect(at, line).toBe(String(index))
+      expect(isRange, `${loops[index]} was stopped by the step`).toBe('true')
+      expect(Number(ms), `${loops[index]} ran for its budget and not much more`).toBeGreaterThanOrEqual(3_000)
+      expect(Number(ms), `${loops[index]} ran for its budget and not much more`).toBeLessThan(3_500)
+    }
+    await expect(page.locator(FRAME), 'the page answered, so it was kept').toBeVisible()
+    await expect(nested.locator('#alive')).toHaveText('alive')
+  })
+
+  test('R13: a loop that never ends and that the relay never saw freezes only its frame: the app answers, and the words stand in its place', async ({ page }) => {
+    // Code the page makes at run time is not stepped: the app's watch of the beat ends it.
+    await openInApp(page, `<!doctype html><body><p>before</p><script>setTimeout(function () { eval('while (true) {}') }, 500)</script>`)
     // The app's own thread answers a round trip each time it is asked, while the page's loop runs.
     for (let press = 0; press < 4; press += 1) {
       const started = Date.now()
