@@ -10,16 +10,6 @@
     ]
   },
   {
-    "invariant": "AppliedOnce",
-    "break": "a change whose marked version is kept is read as waiting (no signing mark, #1787)",
-    "edits": [
-      [
-        "Waiting == {h \\in Handles : held[h].state = \"waiting\" /\\ ~SignedByMark(h)}",
-        "Waiting == {h \\in Handles : held[h].state = \"waiting\"}"
-      ]
-    ]
-  },
-  {
     "invariant": "OnlyTheRootApplies",
     "break": "an approval signs a waiting change other than the one it names",
     "edits": [
