@@ -319,3 +319,68 @@ fn what_the_key_removed_stays_lost_through_later_versions_that_do_not_have_it() 
     );
     assert_eq!(relisted(&restored, "ops"), (true, true));
 }
+
+/// The re-add case of `vendor`, for a listed agent and a listed unit: the holder's key removes it, the root adds it again
+/// unlisted and then removes it, and a take-back gives the holder no more.
+fn without(b: &mut OrgDefinition, edit: impl FnOnce(&mut OrgDefinition)) {
+    let before = b.clone();
+    edit(b);
+    *b = agency_proto::agent_unit_keys::without_removed(&before, b.clone());
+}
+
+#[test]
+fn a_take_back_never_relists_an_agent_the_root_added_again_unlisted_and_then_removed() {
+    let start = agent_delegated(&root(), &genesis(&root()));
+    let helper = Agent::new(id("helper"), "Helper", Some(id("ops")));
+    let with_helper = |b: &mut OrgDefinition| {
+        let mut agents = b.agents().to_vec();
+        agents.push(helper.clone());
+        *b = b.clone().with_agents(agents);
+    };
+    let no_helper = |b: &mut OrgDefinition| {
+        let agents: Vec<_> = b.agents().iter().filter(|one| one.id != id("helper")).cloned().collect();
+        *b = b.clone().with_agents(agents);
+    };
+    let earlier = by_root(&start, |b| {
+        with_helper(b);
+        b.root.agent_delegations.iter_mut().find(|one| one.unit == id("ops")).unwrap().agents.push(id("helper"));
+    });
+    let removed = agent_signed(&earlier, None, |b| {
+        without(b, no_helper);
+        let mut retired = b.retired_agents().to_vec();
+        retired.push(id("helper"));
+        *b = b.clone().with_retired_agents(retired);
+    });
+    assert_eq!(verify_successor(&earlier, &removed), Ok(Succession::AgentUnit { unit: id("ops") }));
+    let unretired = by_root(&removed, |b| *b = b.clone().with_retired_agents(vec![]));
+    let added = by_root(&unretired, with_helper);
+    let base = by_root(&added, |b| {
+        no_helper(b);
+        *b = b.clone().with_retired_agents(vec![id("helper")]);
+    });
+    let d = delegation_of(&base.body, &id("ops")).unwrap().clone();
+    let restored = taken_back(base.body.clone(), &earlier.body, &[removed, unretired, added.clone(), base.clone()], &d);
+    let listed = delegation_of(&restored, &id("ops")).unwrap().agents.contains(&id("helper"));
+    let is_back = restored.agents().iter().any(|one| one.id == id("helper"));
+    assert_eq!((listed, is_back), (false, false), "(helper listed for scout, helper back)");
+}
+
+#[test]
+fn a_take_back_never_relists_a_unit_the_root_added_again_unlisted_and_then_removed() {
+    let earlier = by_root(&agent_delegated(&root(), &genesis(&root())), |b| {
+        b.units_mut().push(OrgUnit::new(id("spare"), "Spare").with_parent(Some(id("ops"))));
+        b.root.agent_delegations.iter_mut().find(|one| one.unit == id("ops")).unwrap().units.push(id("spare"));
+    });
+    let no_spare = |b: &mut OrgDefinition| b.units_mut().retain(|one| one.id != id("spare"));
+    let removed = agent_signed(&earlier, None, |b| without(b, no_spare));
+    assert_eq!(verify_successor(&earlier, &removed), Ok(Succession::AgentUnit { unit: id("ops") }));
+    let added = by_root(&removed, |b| {
+        b.units_mut().push(OrgUnit::new(id("spare"), "Spare").with_parent(Some(id("ops"))))
+    });
+    let base = by_root(&added, no_spare);
+    let d = delegation_of(&base.body, &id("ops")).unwrap().clone();
+    let restored = taken_back(base.body.clone(), &earlier.body, &[removed, added.clone(), base.clone()], &d);
+    let listed = delegation_of(&restored, &id("ops")).unwrap().units.contains(&id("spare"));
+    let is_back = restored.clone().units_mut().iter().any(|one| one.id == id("spare"));
+    assert_eq!((listed, is_back), (false, false), "(spare listed for scout, spare back)");
+}
