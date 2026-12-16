@@ -3,7 +3,7 @@ import Foundation
 
 extension Ja {
     /// The participants of a unit on its 状態 tab: the words are the web's (`i18n/ja/unitParticipants.ts`). The failure of a team and the notice of a copy that could not be renewed are
-    /// the words the desk already says (`Ja.Loading`, `Ja.Desk`).
+    /// the words the conversation and the desk already say (`Ja.Talk`, `Ja.Desk`).
     public enum UnitParticipants {
         public static let title = "メンバー"
         public static let none = "この単位のチームに、メンバーの記載はありません。"
@@ -20,11 +20,6 @@ extension Ja {
         }
 
         public static func since(_ time: String) -> String { "\(time) から" }
-        public static func summary(working: Int, total: Int) -> String { "メンバー \(total) 人のうち \(working) 人が作業中です。" }
-        public static func waitingOnYou(_ count: Int) -> String { "メンバー \(count) 人があなたの返事を待っています。" }
-
-        /// The subject of a team that could not be read, in the sentence 「このチームを読み込めませんでした: <理由>」.
-        public static let thisTeam = "このチーム"
 
         public enum Blocked {
             public static let title = "止まっている仕事"
