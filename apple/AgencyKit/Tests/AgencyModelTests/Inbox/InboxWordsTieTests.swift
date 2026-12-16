@@ -50,6 +50,7 @@ struct InboxWordsTieTests {
             ("box.decide", [], I.decide), ("box.reply", [], I.reply), ("box.decideWith", ["Yes"], I.decideWith("Yes")), ("box.replyWith", ["Yes"], I.replyWith("Yes")),
             ("box.comment", [], I.comment), ("box.needOption", [], I.needOption),
             ("box.overLimit", ["4,000", "1,204"], I.commentOverLimit(1204)),
+            ("box.withSendKey", ["決める", "⌘"], I.withSendKey(I.decide)),
             ("bar.label", [], I.barLabel), ("bar.decideOrComment", [], I.decideOrComment), ("bar.comment", [], I.barComment), ("bar.sheet", [], I.sheetTitle), ("bar.close", [], I.close),
             ("thread.label", [], I.threadLabel), ("thread.you", [], I.you), ("thread.jumpToFirst", [], I.jumpToFirst), ("thread.showOlder", ["5"], I.showOlder(5)),
             ("thread.foldOlder", [], I.foldOlder),
