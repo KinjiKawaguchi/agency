@@ -188,6 +188,20 @@ class OneRun(unittest.TestCase):
         self.assertEqual(self.popens, 1, 'an app that crashed stays red as it is')
         self.assertEqual(found, [CHECK.FOUND_NOTHING, 'the probe ended with status 3'])
 
+    def test_a_probe_that_ended_before_its_find_mark_never_searched_and_is_red_after_one_run_on_both_platforms(self):
+        for platform in ('mac', 'ios'):
+            for lines in ([], ['MARK loaded']):
+                with self.subTest(platform=platform, lines=lines):
+                    found, out = self.run_one('keep', lines, self.NOTHING, platform=platform, listing=APP_LISTING, counted=True)
+                    self.assertEqual(found, [CHECK.NEVER_SEARCHED])
+                    self.assertEqual(self.popens, 1, 'a run that did not search is not run again, whatever status the launcher gave')
+                    self.assertNotIn('again', out)
+
+    def test_a_run_is_judged_as_one_that_searched_only_when_a_try_was_made(self):
+        self.assertEqual(CHECK.problems(CHECK.Trial('keep', tries=0)), [CHECK.NEVER_SEARCHED])
+        self.assertEqual(CHECK.problems(CHECK.Trial('keep', tries=1)), [CHECK.FOUND_NOTHING])
+        self.assertNotEqual(CHECK.NEVER_SEARCHED, CHECK.FOUND_NOTHING)
+
     def test_a_run_that_found_the_process_is_never_run_again_whatever_it_read(self):
         found, _ = self.run_one('release', ['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released'], {'now': {300: 80.0}, 'exists': lambda pid: True}, counted=True)
         self.assertEqual(self.popens, 1)

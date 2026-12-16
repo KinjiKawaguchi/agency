@@ -160,12 +160,13 @@ def wait_until_gone(pid: int, is_alive: Callable[[int], bool], clock: Callable[[
 
 
 FOUND_NOTHING = 'no one busy web process was found at 5 s: the control sees nothing, so the run says nothing'
+NEVER_SEARCHED = 'the find mark never came: the probe ended or crashed before 5 s, so nothing was searched for'
 
 
 def problems(trial: Trial) -> list[str]:
     """What is wrong with a trial, by name; nothing when it holds."""
     if trial.pid is None:
-        return [FOUND_NOTHING]
+        return [FOUND_NOTHING if trial.tries else NEVER_SEARCHED]
     found: list[str] = []
     if trial.late:
         return ['the release was read when the probe had ended or ended during the reading, and the process can end with the probe: the reading says nothing']
@@ -289,8 +290,8 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
 
 
 def counted_run(platform: str, target: str, mode: str, relay: str, label: str) -> list[str]:
-    """A counted trial. A run that found no process at all says nothing (neither that the process stays nor that it goes), so it is run once more, and the second run is the one that counts: a runner can stall
-    for longer than the search lasts. Only a run whose one problem is that nothing was found is run again: a run that found the process, one that found nothing and whose probe also ended with a status (a crash of the
+    """A counted trial. A run whose search ran and found no process at all says nothing (neither that the process stays nor that it goes), so it is run once more, and the second run is the one that counts: a
+    runner can stall for longer than the search lasts. A run that never searched (no find mark came: the probe ended or crashed first) is a different problem and is never run again. Only a run whose one problem is that nothing was found is run again: a run that found the process, one that found nothing and whose probe also ended with a status (a crash of the
     app), and one that read the process wrong are not. The second run is a whole run of the probe, which reads the processes that are there before it starts again, and a second find of nothing fails (a process that was
     there before the probe, as a warmed one is, is never the page's, so it is nothing twice)."""
     found = run_one(platform, target, mode, relay, 'shown', label)
