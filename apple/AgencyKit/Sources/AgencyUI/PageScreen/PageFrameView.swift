@@ -1,4 +1,5 @@
 #if canImport(SwiftUI) && canImport(WebKit) && canImport(Network)
+import AgencyKit
 import AgencyModel
 import SwiftUI
 import WebKit
@@ -43,12 +44,10 @@ final class PageContainer: PlatformView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         stopObserving()
-        let center = NotificationCenter.default
-        let changes: [(Notification.Name, AnyObject?)] = [
-            (NSWindow.didChangeOcclusionStateNotification, window), (NSWindow.didMiniaturizeNotification, window), (NSWindow.didDeminiaturizeNotification, window),
-            (NSApplication.didHideNotification, nil), (NSApplication.didUnhideNotification, nil),
-        ]
-        observers = changes.map { name, object in center.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.reportAndShow() } } }
+        // Any window's change or the app's hiding is a reason to read this page's window again; what is read is this window's own state.
+        observers = SystemCallback.observe([
+            NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification, NSApplication.didHideNotification, NSApplication.didUnhideNotification,
+        ]) { [weak self] _ in self?.reportAndShow() }
         reportAndShow()
     }
     #else
@@ -62,9 +61,7 @@ final class PageContainer: PlatformView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         stopObserving()
-        let center = NotificationCenter.default
-        let changes: [Notification.Name] = [UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeHiddenNotification]
-        observers = changes.map { name in center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.reportAndShow() } } }
+        observers = SystemCallback.observe([UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeHiddenNotification]) { [weak self] _ in self?.reportAndShow() }
         reportAndShow()
     }
     #endif

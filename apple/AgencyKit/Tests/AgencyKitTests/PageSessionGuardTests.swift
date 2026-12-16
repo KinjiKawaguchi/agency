@@ -11,11 +11,11 @@ struct PageSessionGuardTests {
         return url
     }
 
-    private static let folder = "AgencyKit/Sources/AgencyUI/Page"
+    /// The page folder (the session and what it is made of, which the probe app is built from) and the folder of what puts a page on a screen (the host, the block, the frame's view).
+    private static let folders = ["AgencyKit/Sources/AgencyUI/Page", "AgencyKit/Sources/AgencyUI/PageScreen"]
 
     private static func sources() -> [String: String] {
-        let url = root().appendingPathComponent(folder)
-        let files = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? []
+        let files = folders.flatMap { folder in (try? FileManager.default.contentsOfDirectory(at: root().appendingPathComponent(folder), includingPropertiesForKeys: nil)) ?? [] }
         return Dictionary(files.filter { $0.pathExtension == "swift" }.map { ($0.lastPathComponent, TicketsScreenGuardTests.code((try? String(contentsOf: $0, encoding: .utf8)) ?? "")) }, uniquingKeysWith: { first, _ in first })
     }
 
