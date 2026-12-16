@@ -3,11 +3,12 @@
 //!
 //! - Never approved: a draft that changes the root's account, key, recovery key, pending recovery or sequencer key.
 //!   Those are the root's own, signed at its terminal (`agency root-sign`, a recovery, a rotation).
-//! - `Browser` or better: a draft whose only changes are a team's aims, a unit's targets, a unit's own weekly budget,
-//!   and taking browsers out of who may write to a team's agents.
+//! - `Browser` or better: a draft whose only changes are a team's aims, a unit's targets, a unit's own weekly budget
+//!   made lower, and taking browsers out of who may write to a team's agents.
 //! - Removing or renaming a device: at least the custody of the device it removes or renames (the device change's own
 //!   rule, `custody_needs_presence`), so a browser never removes or renames the owner's phone.
-//! - `Hardware`, for everything else: a person, a device added, a delegation made or changed, a team placed or moved,
+//! - `Hardware`, for everything else: a person, a device added, a weekly budget raised, given where the unit had none,
+//!   or taken away, a delegation made or changed, a team placed or moved,
 //!   letting browsers write, an agent, a label, and any field a later release adds, until this table lists it. Ending
 //!   a delegation needs no more than `Browser`.
 //!
@@ -46,6 +47,7 @@ pub fn approval_custody_needed(
             &draft.root.agent_delegations,
         )
         || lets_browsers_write(newest, draft)
+        || is_any_budget_raised(newest, draft)
         || devices.is_none()
         || !is_browser_row(newest, draft)?;
     if is_armed {
@@ -87,6 +89,22 @@ fn lets_browsers_write(newest: &OrgDefinition, draft: &OrgDefinition) -> bool {
         match draft.talk_custody(&team.id) {
             Some(after) => talk_custody_needs_presence(&taken, &after),
             None => before.is_some(),
+        }
+    })
+}
+
+/// Whether some unit of `draft` may spend more in a week than in `newest`: its own weekly budget raised, given where
+/// it had none, or taken away (no budget is no limit). Only a budget made lower is in the browser row.
+fn is_any_budget_raised(newest: &OrgDefinition, draft: &OrgDefinition) -> bool {
+    draft.units().any(|unit| {
+        let before = newest
+            .units()
+            .find(|one| one.id == unit.id)
+            .and_then(|one| one.weekly_budget_usd);
+        match (before, unit.weekly_budget_usd) {
+            (Some(before), Some(after)) => after > before,
+            (None, None) => false,
+            _ => true,
         }
     })
 }

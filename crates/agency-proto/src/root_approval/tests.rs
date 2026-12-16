@@ -522,3 +522,51 @@ fn leaving_who_may_write_to_the_node_needs_the_hardware() {
         Ok(Custody::Hardware)
     );
 }
+
+#[test]
+fn an_approval_that_ends_before_it_is_made_is_refused_even_within_the_skew() {
+    let newest = newest();
+    let draft = draft_of(&newest, |_| {});
+    let (key, phone) = phone();
+    let mut backwards = approval(&newest, &draft, &phone);
+    backwards.at = Timestamp::parse("2026-12-16T12:01:50Z").unwrap();
+    backwards.ends = Timestamp::parse("2026-12-16T12:01:30Z").unwrap();
+    assert!(
+        check(&newest, &draft, backwards, &key).is_err(),
+        "it ends after now and is made within the skew, but ends before it is made"
+    );
+}
+
+fn with_budget(body: &mut OrgDefinition, budget: Option<u32>) {
+    *app_unit(body) = app_unit(body).clone().with_weekly_budget_usd(budget);
+}
+
+/// The custody needed to change the unit `app`'s own weekly budget from `before` to `after`.
+fn budget_needed(before: Option<u32>, after: Option<u32>) -> Result<Custody, NeverApproved> {
+    let mut newest = newest().body;
+    with_budget(&mut newest, before);
+    let mut draft = newest.clone();
+    with_budget(&mut draft, after);
+    approval_custody_needed(&newest, &draft)
+}
+
+#[test]
+fn a_browser_only_lowers_a_weekly_budget() {
+    assert_eq!(budget_needed(Some(500), Some(400)), Ok(Custody::Browser));
+    assert_eq!(budget_needed(Some(500), Some(500)), Ok(Custody::Browser));
+    assert_eq!(
+        budget_needed(Some(500), Some(501)),
+        Ok(Custody::Hardware),
+        "a raise"
+    );
+    assert_eq!(
+        budget_needed(None, Some(500)),
+        Ok(Custody::Hardware),
+        "a budget given where the unit had none"
+    );
+    assert_eq!(
+        budget_needed(Some(500), None),
+        Ok(Custody::Hardware),
+        "a budget taken away, which is no limit"
+    );
+}

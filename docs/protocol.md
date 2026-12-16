@@ -773,9 +773,9 @@ The owner changes the org in an app as a **draft**, the whole next version of th
   | The draft changes | The approving device's custody |
   | --- | --- |
   | The root's account, its key, its recovery key, a pending recovery, or the sequencer key | None: never approved, signed at the root's node |
-  | Only aims, units' targets, units' own weekly budgets, and taking browsers out of who may write to a team's agents (and ending delegations) | `browser` or `hardware` |
+  | Only aims, units' targets, units' own weekly budgets made lower, and taking browsers out of who may write to a team's agents (and ending delegations) | `browser` or `hardware` |
   | Also removes or renames devices | At least the custody of each device it removes or renames, and never less than `browser`: a browser never removes or renames the owner's phone |
-  | Anything else: a person, a device added or changed in more than its label, a key revoked that is no removed device's, a delegation made or changed, a team placed or moved, letting browsers write or leaving the setting to the team's node, an agent, a label, and any field not named above | `hardware` |
+  | Anything else: a person, a weekly budget raised, given where the unit had none, or taken away, a device added or changed in more than its label, a key revoked that is no removed device's, a delegation made or changed, a team placed or moved, letting browsers write or leaving the setting to the team's node, an agent, a label, and any field not named above | `hardware` |
 
   The middle rows are an allow-list over the bodies' JSON: whatever they do not name must be equal, so a field a later release adds needs the hardware until this table names it.
 - `testdata/vectors.json` `rootApproval` pins the newest version, a draft and its words with their canonical texts and digests, and an approval of them by a browser's Ed25519 key and by a phone's P-256 key: its canonical text, the exact text signed, the signer and the signature.
