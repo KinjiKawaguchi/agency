@@ -43,7 +43,8 @@ const explanation = obj<NonNullable<TeamRequest['explanation']>>({
   page: maybe(obj({ html: text, fallback: text })),
 })
 
-const request = obj<TeamRequest>({
+/** A request as a team's view gives it; the decision log gives one back, as the node read it when it was decided (`decisionsAnswers`). */
+export const request = obj<TeamRequest>({
   id: text,
   kind: word(),
   title: text,

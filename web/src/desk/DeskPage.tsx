@@ -34,6 +34,8 @@ import { signEntryOf } from './inbox/entries'
 import { rootChangesOf } from '../rootchange/changes'
 import { InboxItemSkeleton } from './inbox/InboxSkeleton'
 import { MissingRequest } from './inbox/MissingRequest'
+import { DecidedDetail } from './inbox/DecidedDetail'
+import { decidedIdOf } from './decided'
 import { InboxList, InboxUnread } from './inbox/InboxList'
 import { asGiven, printable } from '../shared/printable'
 import { useDeskKeys } from './useDeskKeys'
@@ -111,7 +113,9 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const signs = useMemo(() => (me === undefined ? [] : rootChangesOf(me).map((change) => signEntryOf(me, change))), [me])
   // A change that waits for the root key's signature may be the open one: it is opened by its key, which no request has.
   const selectedSign = signs.find((entry) => entry.key === requested)
-  const selectedKey = selectedSign === undefined ? resolveSelection(items, requested) : undefined
+  // A recent decision may be the open one: it is opened by its key, which no request has.
+  const decidedId = decidedIdOf(requested)
+  const selectedKey = selectedSign === undefined && decidedId === undefined ? resolveSelection(items, requested) : undefined
   // On a phone the first screen is the list: nothing is open in it, so no card is selected, no reply is read as it is shown, and no request is drawn behind it.
   const isListScreen = isPhone && requested === undefined
   const current = isListScreen ? undefined : items.find((item) => item.key === selectedKey)
@@ -204,7 +208,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const isListHidden = list.isHidden && !isPhone
   const confirmingItem = confirming === null ? undefined : items.find((item) => item.key === confirming.key)
   // A request that is named and is not on the desk is not replaced by another: it is waited for while a team is still being read, and then it is said that it is not there.
-  const isNamedAndAbsent = requested !== undefined && selectedSign === undefined && !isListScreen && current === undefined
+  const isNamedAndAbsent = requested !== undefined && selectedSign === undefined && decidedId === undefined && !isListScreen && current === undefined
   const isWaiting = isLoading && (items.length === 0 || isNamedAndAbsent)
   const openPlace = isWaiting ? <InboxItemSkeleton /> : isNamedAndAbsent ? <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} /> : null
   if (me === undefined) return <InboxUnread error={error ?? failing} onRetry={retry} />
@@ -222,10 +226,12 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       )}
       <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined} data-list={isListHidden ? 'hidden' : undefined}>
         <div className="desk-pile">
-          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? (decidedId === undefined ? selectedKey : requested))} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
         </div>
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />
+        ) : decidedId !== undefined && !isListScreen ? (
+          <DecidedDetail key={decidedId} me={me} id={decidedId} views={everyTeam.map((team) => team.view)} onBack={isPhone ? () => onSelect(undefined) : undefined} />
         ) : current === undefined ? (
           openPlace
         ) : (
