@@ -10,9 +10,10 @@
   </head>
   <body>
     <!--
-      The page a claim link opens. Behind Cloudflare Access the person signs in first: Access lets through only the paths
-      docs/install.md lists, and /claim is not one of them, so the code waits in the address's fragment, which the browser
-      keeps through the sign-in. The page holds nothing of the node, no token, and no organization's name. It reads the
+      The page a claim link opens. The node serves it at exactly /claim to anyone, without a sign-in, as one document: it
+      puts landing/claim.css and landing/claim.js inline in place of the two tags below, which must stay as they are. Behind
+      Cloudflare Access with the bypass of /claim that docs/install.md describes, it runs before any sign-in; without it,
+      after the sign-in, if the address's fragment came through. The page holds nothing of the node, no token, and no organization's name. It reads the
       code from the address, takes the code out of the address, keeps it in this tab (session storage), and sends the
       person on to /claim/continue. Its words are in landing/claim.js, in English and Japanese.
     -->

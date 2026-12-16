@@ -1,5 +1,6 @@
-// The script of the landing page of a claim link (/claim). Behind Cloudflare Access the person has signed in before it runs
-// (the code waited in the address's fragment through the sign-in); it knows nothing of the node either way: it takes the
+// The script of the landing page of a claim link (/claim), which the node serves inline in that page without a sign-in. Behind
+// Cloudflare Access without the bypass of /claim, the person has signed in before it runs (the code waited in the address's
+// fragment through the sign-in); it knows nothing of the node either way: it takes the
 // code from the address (`#code=…`), removes the fragment from the address at once, keeps the code in this tab's session
 // storage for the next page (/claim/continue), and words the page in the browser's language. The code goes nowhere else:
 // no request, no log, no other storage.

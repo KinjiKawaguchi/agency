@@ -23,6 +23,7 @@ async fn a_node_with_a_public_host_sends_hsts_on_every_answer() {
     let public = behind_access(Some("ABCDE12345.com.example.agency")).await;
     for (path, through_cloudflare) in [
         ("/.well-known/apple-app-site-association", true),
+        ("/claim", true),
         ("/api/me", true),
         ("/fed/v1/orgs/acme/definition", true),
         ("/", false),
