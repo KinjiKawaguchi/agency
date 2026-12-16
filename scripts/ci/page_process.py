@@ -159,10 +159,13 @@ def wait_until_gone(pid: int, is_alive: Callable[[int], bool], clock: Callable[[
     return clock() - start
 
 
+FOUND_NOTHING = 'no one busy web process was found at 5 s: the control sees nothing, so the run says nothing'
+
+
 def problems(trial: Trial) -> list[str]:
     """What is wrong with a trial, by name; nothing when it holds."""
     if trial.pid is None:
-        return ['no one busy web process was found at 5 s: the control sees nothing, so the run says nothing']
+        return [FOUND_NOTHING]
     found: list[str] = []
     if trial.late:
         return ['the release was read when the probe had ended or ended during the reading, and the process can end with the probe: the reading says nothing']
@@ -285,6 +288,16 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
     return problems(trial) + ([f'the probe ended with status {status}'] if status else [])
 
 
+def counted_run(platform: str, target: str, mode: str, relay: str, label: str) -> list[str]:
+    """A counted trial. A run that found no process at all says nothing (neither that the process stays nor that it goes), so it is run once more, and the second run is the one that counts: a runner can stall
+    for longer than the search lasts. A run that found the process and read it wrong is not run again, and a second run that finds nothing fails."""
+    found = run_one(platform, target, mode, relay, 'shown', label)
+    if FOUND_NOTHING not in found:
+        return found
+    say(f'  {label} {mode}: again: the first run found no process, and says nothing; this run counts')
+    return run_one(platform, target, mode, relay, 'shown', f'{label}, again')
+
+
 def warm_up(platform: str, target: str, relay: str) -> None:
     """One run of the probe before the counted trials, whose result is not read: the first web view on a simulator that has just been booted can take longer than the search for the page's process lasts (a trial
     that found nothing at all, then every later one found it on the first try). The rule of the counted trials is the same, and a run that fails here says so and does not fail the job."""
@@ -306,7 +319,7 @@ def main(argv: list[str]) -> int:
         warm_up(platform, target, relay)
     for number in range(trials):
         for mode in ('keep', 'release', 'watch', 'watch-loading'):
-            found = run_one(platform, target, mode, relay, 'shown', f'trial {number}')
+            found = counted_run(platform, target, mode, relay, f'trial {number}')
             for problem in found:
                 print(f'  {"REPORT" if is_report else "FAIL"}: {problem}', file=sys.stderr)
             failed = failed or bool(found)

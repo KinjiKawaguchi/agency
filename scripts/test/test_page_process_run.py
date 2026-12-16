@@ -352,6 +352,47 @@ class TheCommandLine(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn('WARM-UP, not counted: no one busy web process was found', out.getvalue())
 
+    def main_with(self, results: list[list[str]], argv: list[str] | None = None):
+        """`main` on the simulator with each `run_one` answering the next list; what it was asked and what was said."""
+        asked, said = [], []
+        answers = iter(results)
+
+        def run_one(platform, target, mode, relay, placement, label):
+            asked.append((mode, label))
+            return list(next(answers, []))
+
+        with unittest.mock.patch.object(CHECK, 'run_one', run_one), unittest.mock.patch.object(sys, 'stderr', io.StringIO()), unittest.mock.patch.object(CHECK, 'say', said.append):
+            status = CHECK.main(argv or ['p', 'ios', '1', 'UDID', '/relay'])
+        return status, asked, said
+
+    def test_a_trial_that_found_no_process_is_run_once_more_and_the_second_run_counts(self):
+        status, asked, said = self.main_with([[], [], [CHECK.FOUND_NOTHING], [], [], []])
+        self.assertEqual(status, 0)
+        self.assertEqual(asked, [('keep', 'warm-up (not counted)'), ('keep', 'trial 0'), ('release', 'trial 0'), ('release', 'trial 0, again'), ('watch', 'trial 0'), ('watch-loading', 'trial 0')])
+        self.assertTrue(any('again: the first run found no process' in line for line in said), said)
+
+    def test_a_second_run_that_finds_nothing_fails_and_is_not_run_a_third_time(self):
+        status, asked, _ = self.main_with([[], [], [CHECK.FOUND_NOTHING], [CHECK.FOUND_NOTHING], [], []])
+        self.assertEqual(status, 1)
+        self.assertEqual([label for _, label in asked].count('trial 0, again'), 1)
+        self.assertEqual(len(asked), 6)
+
+    def test_a_trial_that_found_the_process_and_read_it_wrong_is_never_run_again(self):
+        status, asked, said = self.main_with([[], ['the process is still alive'], [], [], []])
+        self.assertEqual(status, 1)
+        self.assertEqual(len(asked), 5)
+        self.assertFalse(any('again' in label for _, label in asked))
+        self.assertFalse(any('again: the first run' in line for line in said))
+
+    def test_a_run_with_the_process_not_found_and_another_problem_beside_it_is_run_again_only_when_nothing_was_found(self):
+        status, asked, _ = self.main_with([[], [CHECK.FOUND_NOTHING, 'another'], [], [], [], []])
+        self.assertEqual(status, 0)
+        self.assertIn(('keep', 'trial 0, again'), asked)
+
+    def test_the_mac_runs_a_counted_trial_again_in_the_same_way(self):
+        status, asked, _ = self.main_with([[CHECK.FOUND_NOTHING]], ['p', 'mac', '1', '/probe', '/relay'])
+        self.assertEqual(asked[:2], [('keep', 'trial 0'), ('keep', 'trial 0, again')])
+
     def test_the_counted_trials_fail_as_before_when_the_warm_up_was_fine(self):
         calls = iter([[]] + [['the process is still alive']] * 4)
         with unittest.mock.patch.object(CHECK, 'run_one', side_effect=lambda *args: next(calls)), unittest.mock.patch.object(sys, 'stderr', io.StringIO()):
