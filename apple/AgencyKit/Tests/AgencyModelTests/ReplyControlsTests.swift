@@ -84,4 +84,27 @@ struct ReplyControlsTests {
         let none = controls(theirs, DeskDraft(text: "x", optionKey: "yes"))
         #expect(!none.canPick && !none.canDecide && !none.canComment)
     }
+
+    @Test("a box that chooses first shows the comment and the button to decide only once an option is chosen, and a request with no options has them at once")
+    func choosesFirst() throws {
+        let question = try item(Teams.questionID)
+        #expect(!controls(question).showsWriting(choosesFirst: true))
+        #expect(controls(question).showsWriting(choosesFirst: false), "a box that does not choose first has always shown them")
+        #expect(controls(question, DeskDraft(optionKey: "a")).showsWriting(choosesFirst: true))
+        #expect(!controls(question, DeskDraft(text: "待って")).showsWriting(choosesFirst: true), "words alone open nothing: the choice does")
+        #expect(!controls(question, DeskDraft(optionKey: "zzz")).showsWriting(choosesFirst: true), "a pick that is not one of the options chooses nothing")
+        #expect(controls(try item(Teams.decisionID)).showsWriting(choosesFirst: true))
+    }
+
+    @Test("a second press of the chosen option takes the choice back, and the box closes with it; the decision carries the comment written under the choice")
+    func chooseAgain() throws {
+        let question = try item(Teams.questionID)
+        let chosen = DeskDraft(text: "条件つき", optionKey: "a")
+        #expect(controls(question, chosen).showsWriting(choosesFirst: true))
+        #expect(chosen.decision(for: question) == .choose(optionKey: "a", note: "条件つき"))
+        #expect(DeskDraft(text: "待って").decision(for: question) == nil, "words with no choice are a comment, which the thread takes")
+        #expect(DeskDraft(text: "待って").sentText == "待って")
+        let taken = DeskDraft(text: "条件つき", optionKey: nil)
+        #expect(!controls(question, taken).showsWriting(choosesFirst: true))
+    }
 }

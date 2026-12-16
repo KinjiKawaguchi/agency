@@ -14,7 +14,7 @@ enum PageDrawerTab: Identifiable, CaseIterable {
 /// A request with a page, laid out as the agreed page-first mock: the page fills the main pane under one header bar of two icon buttons, the drawer of the thread and the comments on the page,
 /// and Decide with the check, which opens a menu that holds the box to decide as it is everywhere. In the widest layout the drawer stands at the right of the page; elsewhere it is a sheet.
 /// What the box signs, and how, is the box's: this view only places it.
-struct PageRequestScreen<Menu: View, Thread: View, Comments: View>: View {
+struct PageRequestScreen<Menu: View, Thread: View, Comments: View, Composer: View>: View {
     let title: String
     let author: String
     let page: Explanation.Page
@@ -30,6 +30,8 @@ struct PageRequestScreen<Menu: View, Thread: View, Comments: View>: View {
     @ViewBuilder let menu: () -> Menu
     @ViewBuilder let thread: () -> Thread
     @ViewBuilder let comments: () -> Comments
+    /// The box to comment, at the foot of either tab.
+    @ViewBuilder let composer: () -> Composer
 
     @State private var isDrawerOpen = false
     @State private var tab: PageDrawerTab = .thread
@@ -110,6 +112,7 @@ struct PageRequestScreen<Menu: View, Thread: View, Comments: View>: View {
                 .padding(Theme.gutter)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            composer()
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Ja.InboxItem.drawer)

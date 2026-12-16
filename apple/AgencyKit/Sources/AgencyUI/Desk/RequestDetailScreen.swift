@@ -152,11 +152,20 @@ struct RequestDetailScreen: View {
                     item: item, draft: store.draft(for: itemID), status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isHeld: isHeld,
                     onText: { store.setText($0, for: itemID) }, onPick: { store.toggleOption($0, for: itemID) },
                     onDecide: { isPageMenuOpen = false; decide(item) }, onComment: { isPageMenuOpen = false; comment() },
-                    pageReport: report, onPlace: { store.setPlace($0, for: itemID) }
+                    pageReport: report, onPlace: { store.setPlace($0, for: itemID) }, choosesFirst: true
                 )
             },
             thread: { detail(item, showsAnswer: false, isThreadOnly: true, proxy: nil) },
-            comments: { PlaceCommentsView(groups: groups, now: Date(), saysWhenNone: true) }
+            comments: { PlaceCommentsView(groups: groups, now: Date(), saysWhenNone: true) },
+            composer: {
+                if PageCommentComposer.isAvailable(for: item) {
+                    Divider()
+                    PageCommentComposer(
+                        item: item, draft: store.draft(for: itemID), isDeviceReady: isDeviceReady, isHeld: isHeld, pageReport: report,
+                        onText: { store.setText($0, for: itemID) }, onPlace: { store.setPlace($0, for: itemID) }, onComment: { comment() }
+                    )
+                }
+            }
         )
         .sheet(item: $sheet) { sheetContent($0) }
         // A replaced explanation closes the menu too, so that the notice above the page is seen.

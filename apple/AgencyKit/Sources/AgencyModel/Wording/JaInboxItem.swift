@@ -15,6 +15,8 @@ extension Ja {
         public static func commentLabel(from name: String) -> String {
             "コメント（任意）。質問も、ここに書きます。決めずに送ると、\(name) に届き、返信を待ちます。決めるときに書くと、補足になります。"
         }
+        /// Over the box that opens once an option is chosen: what is written goes with the decision.
+        public static let decisionComment = "コメント（任意）。決めるときの補足になります。"
         public static let decide = "決める"
         public static let reply = "返信する"
         public static func decideWith(_ option: String) -> String { "「\(option)」で決める" }
