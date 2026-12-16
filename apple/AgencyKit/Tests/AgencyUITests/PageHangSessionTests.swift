@@ -73,7 +73,7 @@ struct PageHangSessionTests {
     private func aHealthyPageIsLeftAlone() async throws {
         let record = Record()
         let session = try await start(page: "<p>page</p><script>var n = 0;</script>", limits: PageHangWatch.Limits(toDraw: 60, beatGap: 3), record: record)
-        try await settle(until: { record.beats.count >= Self.beatsOfAHealthyRow }, seconds: 40)
+        try await settle(until: { record.beats.count >= Self.beatsOfAHealthyRow }, seconds: Self.secondsOfAHealthyRow)
         let times = record.beats.map { String(format: "%.2f", $0) }.joined(separator: " ")
         let shown = record.visibility.map { String(format: "%.2f:%@", $0.at, $0.isShown ? "shown" : "hidden") }.joined(separator: " ")
         print("a healthy page: the beats were heard at \(times) (seconds of the watch's clock); the window said \(shown); told \(record.told) times")
@@ -85,6 +85,14 @@ struct PageHangSessionTests {
     }
 
     private static let beatsOfAHealthyRow = 8
+
+    /// On an iPhone the row waits for its beats, which come while the view is shown. On a Mac the runner may report the window hidden, where a web view's timers are held back and the beats stop, so the row
+    /// watches for a fixed time as it did and waiting for beats that cannot come would run into the hidden limit.
+    #if canImport(UIKit)
+    private static let secondsOfAHealthyRow = 40
+    #else
+    private static let secondsOfAHealthyRow = 12
+    #endif
 
     /// On an iPhone the view is shown for the whole row, as the screen would tell it (`PageHostWindow` reports what UIKit says), so a row that passed under the hidden rule fails here. On a Mac the runner's
     /// windows may be reported hidden, and the row passes under that rule (the pure rows of `PageHangWatchTests` hold the shown rule).
