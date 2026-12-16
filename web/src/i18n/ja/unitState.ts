@@ -42,6 +42,7 @@ export const unitState: Messages['unitState'] = {
     waited: (time) => `${time}以上`,
     waitedWhy: '返信を待った時間（実際はこれより長いことがあります）',
     teamFailed: (team) => `${team} の数字を読み込めませんでした。`,
+    teamFailedFor: (team, cause) => `${team} の数字を読み込めませんでした。${cause}`,
     failed: '数字を読み込めませんでした。',
   },
   status: { backlog: 'バックログ', next: '次にやる', inProgress: '作業中', release: 'リリース待ち', done: '完了' },
