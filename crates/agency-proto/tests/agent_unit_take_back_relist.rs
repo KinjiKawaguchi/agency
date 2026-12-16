@@ -1,6 +1,6 @@
 //! A take-back puts an id back into a delegation's list only when that list named it right before a version of the
-//! taken-back key, or of a key below it, removed it, the delegation then having the same agent and key, and the
-//! versions read following each other. A removal by a holder takes the id out of every list, and a take-back of that
+//! taken-back key, or of a key below it, removed it, the delegation then having the same agent and key, no later
+//! version having it again, and the versions read following each other. A removal by a holder takes the id out of every list, and a take-back of that
 //! holder's key puts it back in every list that named it right before, in a delegation beside it too. What the root took
 //! out of a list, and what a version the root signed removed, stays out.
 //!
@@ -235,4 +235,87 @@ fn a_take_back_puts_what_the_key_removed_back_in_a_list_beside_it_too() {
         "the take-back of scout's key puts vendor back in desk's list too"
     );
     restored.validate().unwrap();
+}
+
+#[test]
+fn a_take_back_never_relists_what_the_root_added_again_unlisted_and_then_removed() {
+    let earlier = agent_delegated(&root(), &genesis(&root()));
+    let vendor = earlier
+        .body
+        .externals
+        .iter()
+        .find(|one| one.id == id("vendor"))
+        .unwrap()
+        .clone();
+    let removed = scout_removes_vendor(&earlier);
+    let added = by_root(&removed, |b| b.externals.push(vendor.clone()));
+    let kept = delegation_of(&added.body, &id("ops")).unwrap().clone();
+    let restored = taken_back(
+        added.body.clone(),
+        &earlier.body,
+        &[removed.clone(), added.clone()],
+        &kept,
+    );
+    assert!(
+        !delegation_of(&restored, &id("ops"))
+            .unwrap()
+            .externals
+            .contains(&id("vendor")),
+        "with vendor added again unlisted, the take-back leaves it unlisted"
+    );
+    let base = by_root(&added, |b| b.externals.retain(|one| one.id != id("vendor")));
+    let d = delegation_of(&base.body, &id("ops")).unwrap().clone();
+    let restored = taken_back(
+        base.body.clone(),
+        &earlier.body,
+        &[removed.clone(), added.clone(), base.clone()],
+        &d,
+    );
+    assert_eq!(
+        relisted(&restored, "ops"),
+        (false, false),
+        "the root's own removal of vendor, after it added vendor again unlisted, gives scout no more"
+    );
+}
+
+#[test]
+fn a_take_back_puts_back_nothing_lost_before_a_version_it_cannot_read() {
+    let earlier = agent_delegated(&root(), &genesis(&root()));
+    let vendor = earlier
+        .body
+        .externals
+        .iter()
+        .find(|one| one.id == id("vendor"))
+        .unwrap()
+        .clone();
+    let removed = scout_removes_vendor(&earlier);
+    let added = by_root(&removed, |b| b.externals.push(vendor.clone()));
+    let base = by_root(&added, |b| b.externals.retain(|one| one.id != id("vendor")));
+    let d = delegation_of(&base.body, &id("ops")).unwrap().clone();
+    let restored = taken_back(
+        base.body.clone(),
+        &earlier.body,
+        &[removed.clone(), base.clone()],
+        &d,
+    );
+    assert_eq!(
+        relisted(&restored, "ops"),
+        (false, false),
+        "with the root's version that added vendor again missing, the holder's removal is not undone"
+    );
+}
+
+#[test]
+fn what_the_key_removed_stays_lost_through_later_versions_that_do_not_have_it() {
+    let earlier = agent_delegated(&root(), &genesis(&root()));
+    let removed = scout_removes_vendor(&earlier);
+    let base = by_root(&removed, |b| b.label = "Renamed by the root".into());
+    let d = delegation_of(&base.body, &id("ops")).unwrap().clone();
+    let restored = taken_back(
+        base.body.clone(),
+        &earlier.body,
+        &[removed.clone(), base.clone()],
+        &d,
+    );
+    assert_eq!(relisted(&restored, "ops"), (true, true));
 }

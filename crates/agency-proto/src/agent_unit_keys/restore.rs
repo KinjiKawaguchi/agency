@@ -29,12 +29,19 @@ fn reach_in_both(
 
 /// The ids the lists of `kept` lost to a removal that a version in `since` made and that the key of `taken`, or of a
 /// unit below it, signed: the ids that the delegation of `kept`'s unit, with the same agent and key, named right before
-/// that version. A version the root signed, and one whose number does not follow the version before it in `since`, take
-/// nothing out of a list that a take-back puts back: what the root narrowed and then removed stays out.
+/// that version, and that no version after it has again. A version the root signed takes nothing out of a list that a
+/// take-back puts back: what the root narrowed and then removed stays out, and so does what the root added again and
+/// removed after the holder's removal. A version whose number does not follow the one before it in `since` leaves
+/// unknown what happened in between, so nothing lost before it is put back.
 fn lost(kept: &AgentDelegation, taken: &Id, earlier: &OrgDefinition, since: &[SignedOrg]) -> Reach {
     let mut lost = Reach::default();
     let befores = std::iter::once(earlier).chain(since.iter().map(|one| &one.body));
     for (before, after) in befores.zip(since) {
+        if before.version.checked_add(1) != Some(after.body.version) {
+            lost = Reach::default();
+            continue;
+        }
+        lost = absent_from(lost, &after.body);
         let Some(signer) = after.unit.as_ref() else {
             continue;
         };
@@ -42,8 +49,7 @@ fn lost(kept: &AgentDelegation, taken: &Id, earlier: &OrgDefinition, since: &[Si
             continue;
         };
         let is_same = then.agent == kept.agent && then.public_key == kept.public_key;
-        let follows = before.version.checked_add(1) == Some(after.body.version);
-        if !is_same || !follows || !subtree(before, taken).contains(signer) {
+        if !is_same || !subtree(before, taken).contains(signer) {
             continue;
         }
         let gone = removed(before, &after.body);
@@ -59,6 +65,30 @@ fn lost(kept: &AgentDelegation, taken: &Id, earlier: &OrgDefinition, since: &[Si
             .extend(named(&then.externals, &gone.externals));
     }
     lost
+}
+
+/// `lost` without the ids `definition` has: an id present again is no longer lost, and only a removal after this
+/// version loses it again.
+fn absent_from(lost: Reach, definition: &OrgDefinition) -> Reach {
+    let keep = |ids: HashSet<Id>, present: HashSet<&Id>| -> HashSet<Id> {
+        ids.into_iter()
+            .filter(|one| !present.contains(one))
+            .collect()
+    };
+    Reach {
+        units: keep(
+            lost.units,
+            definition.units.iter().map(|one| &one.id).collect(),
+        ),
+        agents: keep(
+            lost.agents,
+            definition.agents().iter().map(|one| &one.id).collect(),
+        ),
+        externals: keep(
+            lost.externals,
+            definition.externals.iter().map(|one| &one.id).collect(),
+        ),
+    }
 }
 
 /// `kept` with the ids put back in its lists that the same unit's delegation in `earlier` named, that `base` no longer
