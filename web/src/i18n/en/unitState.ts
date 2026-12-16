@@ -43,6 +43,8 @@ export const unitState = {
     waited: (time: string) => `At least ${time}`,
     waitedWhy: 'Time spent waiting for a reply (it may have been longer)',
     teamFailed: (team: string) => `The numbers of ${team} could not be read.`,
+    // When the node gave a code for the team, its sentence (`app.reasonCodes`) follows, and the node's own text is not drawn.
+    teamFailedFor: (team: string, cause: string) => `The numbers of ${team} could not be read. ${cause}`,
     failed: 'The numbers could not be read.',
   },
   status: { backlog: 'Backlog', next: 'Next', inProgress: 'In progress', release: 'Waiting for release', done: 'Done' },
