@@ -1,7 +1,6 @@
 AgencyAndroid
 AgencyCI
 AgencyCodex
-AgencyCodex2
 AgencyCompat
 AgencyCore
 AgencyCore2
