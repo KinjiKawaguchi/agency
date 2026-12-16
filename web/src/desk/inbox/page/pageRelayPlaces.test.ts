@@ -243,6 +243,9 @@ describe('the boxes of the places', () => {
       [['cost', '1', 2, 3, 4]],
       [['cost', 1, 2, 3]],
       [{ id: 'cost' }],
+      // A list that is not an array: an object, with no entries or with entries an array's loop would read.
+      {},
+      { length: 1, 0: ['cost', 1, 2, 3, 4] },
       Array.from({ length: MOST_PLACES + 1 }, () => ['cost', 1, 2, 3, 4]),
     ]) {
       relay.fromFrame(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify(bad)}`)
