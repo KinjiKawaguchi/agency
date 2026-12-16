@@ -47,4 +47,16 @@ struct UnitTabsTests {
         let none = row([.state: .none, .tasks: .none, .budget: .none, .goal: .none, .results: .none])
         #expect(none.tabs.isEmpty && none.shown(requested: .state) == nil)
     }
+
+    @Test("the shown tab's content is drawn as soon as its own answer is in, though the row still waits for the others")
+    func drawnWithItsOwnAnswer() {
+        let budgetLoading = row([.budget: .loading])
+        #expect(!budgetLoading.isReady && budgetLoading.drawn(requested: nil) == .state, "状態 is drawn at once while 予算 is awaited")
+        #expect(budgetLoading.drawn(requested: .state) == .state && budgetLoading.drawn(requested: .goal) == .goal)
+        #expect(budgetLoading.drawn(requested: .budget) == nil, "a tab whose own answer is awaited has nothing to draw yet")
+        #expect(row([.budget: .loading], waitedOut: true).drawn(requested: .budget) == .budget, "once the wait is over, the frame says what is the matter")
+        #expect(row([.budget: .unknown]).drawn(requested: .budget) == .budget, "a failed read is an answer")
+        #expect(row([.state: .loading]).drawn(requested: nil) == nil, "the first tab is not drawn while its own answer is awaited")
+        #expect(row([.state: .none, .tasks: .none]).drawn(requested: .tasks) == .budget)
+    }
 }
