@@ -15,13 +15,17 @@ fn on(running: &Running) -> OpenNode {
     Box::new(move || Ok(node.clone()))
 }
 
-fn server(bob: &Running, key: AccountKey) -> Server<LoopbackNode> {
-    let agent = Agent {
+fn acting_as(name: &str) -> Agent {
+    Agent {
         org: acme(),
         team: id("dev"),
-        name: "scout".into(),
-    };
-    let held = HeldUnit::new(on(bob), acme(), id("dev"), key).unwrap();
+        name: name.into(),
+    }
+}
+
+fn server(bob: &Running, key: AccountKey) -> Server<LoopbackNode> {
+    let agent = acting_as("scout");
+    let held = HeldUnit::new(on(bob), &agent, id("dev"), key).unwrap();
     let node = LoopbackNode::new(format!("http://127.0.0.1:{}", bob.port)).unwrap();
     Server::new(agent, node).holding_unit(Arc::new(held))
 }
@@ -85,10 +89,24 @@ async fn what_the_root_refuses_comes_back_as_a_tool_error_and_nothing_is_signed(
 async fn a_key_the_unit_is_not_delegated_with_holds_nothing() {
     let (_alice, bob) = delegated(5, 0).await;
     let other = AccountKey::from_seed([0x73; 32]);
-    let refused = HeldUnit::new(on(&bob), acme(), id("dev"), other).err().unwrap();
+    let scout = acting_as("scout");
+    let refused = HeldUnit::new(on(&bob), &scout, id("dev"), other).err().unwrap();
     assert!(refused.contains("another key"), "{refused}");
-    let refused = HeldUnit::new(on(&bob), acme(), id("top"), agent_key()).err().unwrap();
+    let refused = HeldUnit::new(on(&bob), &scout, id("top"), agent_key()).err().unwrap();
     assert!(refused.contains("delegated to no agent"), "{refused}");
+}
+
+#[tokio::test]
+async fn a_server_that_acts_as_another_agent_than_the_delegations_holds_nothing() {
+    let (_alice, bob) = delegated(5, 0).await;
+    let refused = HeldUnit::new(on(&bob), &acting_as("worker"), id("dev"), agent_key())
+        .err()
+        .unwrap();
+    assert!(refused.contains("delegated to scout"), "{refused}");
+    let refused = HeldUnit::new(on(&bob), &acting_as("Not An Id"), id("dev"), agent_key())
+        .err()
+        .unwrap();
+    assert!(refused.contains("no agent of org acme"), "{refused}");
 }
 
 #[tokio::test]

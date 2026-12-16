@@ -104,14 +104,14 @@ fn serving<N: NodeCalls>(agent: Agent, node: N, reads_numbers: bool) -> Server<N
 }
 
 /// The unit `args` hold the delegated key of, if they name one.
-fn held_unit(data: &DataDir, org: &Id, args: &Mcp) -> Result<Option<Arc<dyn UnitHolder>>> {
+fn held_unit(data: &DataDir, agent: &Agent, args: &Mcp) -> Result<Option<Arc<dyn UnitHolder>>> {
     let (Some(unit), Some(key_file)) = (&args.unit, &args.unit_key) else {
         return Ok(None);
     };
     let unit = Id::parse(unit).map_err(anyhow::Error::msg)?;
     let key = agent_key(key_file)?;
     let held =
-        HeldUnit::new(opening(data.clone()), org.clone(), unit, key).map_err(anyhow::Error::msg)?;
+        HeldUnit::new(opening(data.clone()), agent, unit, key).map_err(anyhow::Error::msg)?;
     Ok(Some(Arc::new(held)))
 }
 
@@ -129,7 +129,7 @@ pub async fn run(data: &DataDir, args: Mcp) -> Result<()> {
         team: Id::parse(&args.team).map_err(anyhow::Error::msg)?,
         name: args.name.clone(),
     };
-    let unit = held_unit(data, &agent.org, &args)?;
+    let unit = held_unit(data, &agent, &args)?;
     if let Some(key) = &args.key {
         let node = keyed_node(data, key, args.node.as_deref())?;
         let server = holding(Server::new(agent, node), unit).started().await;

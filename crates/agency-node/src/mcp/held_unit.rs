@@ -1,6 +1,7 @@
 //! The unit an `agency mcp` server holds the delegated key of (`--unit`, `--unit-key`): each change opens the node of the
 //! data directory, as `agency unit-apply --agent` does, and goes through the same function to the root's node.
 use super::org_changes::{Applied, UnitHolder};
+use super::Agent;
 use agency_adapters::files::DataDir;
 use agency_core::agent_unit_changes::apply_as_agent;
 use agency_core::reorganize::Reorganization;
@@ -32,17 +33,43 @@ pub struct HeldUnit {
 }
 
 impl HeldUnit {
-    /// The holder, once the node holds a version of `org` that delegates `unit` to `key`: a key that holds no
-    /// delegation is said when the server starts, not at the agent's first change.
-    pub fn new(open: OpenNode, org: Id, unit: Id, key: AccountKey) -> Result<Self, String> {
+    /// The holder, once the node holds a version of `org` that delegates `unit` to `key`, and to the agent the server acts
+    /// for: a key that holds no delegation, or one delegated to another agent than `--as`, is said when the server
+    /// starts, not at the agent's first change.
+    pub fn new(open: OpenNode, acting: &Agent, unit: Id, key: AccountKey) -> Result<Self, String> {
         let held = Self {
             open,
-            org,
+            org: acting.org.clone(),
             unit,
             key,
         };
-        held.agent()?;
+        let delegated = held.agent()?;
+        let acts_as = held.org_id_of(acting)?;
+        if acts_as != delegated {
+            return Err(format!(
+                "unit {} of org {} is delegated to {delegated}, and this server acts as {} ({acts_as} of the org): start it with the --as of {delegated}",
+                held.unit, held.org, acting.name
+            ));
+        }
         Ok(held)
+    }
+
+    /// The org's id of the agent the server acts for: what the team's `people` maps its name to on this node, or the
+    /// name itself, as a team's runtime reports an agent of the org.
+    fn org_id_of(&self, acting: &Agent) -> Result<Id, String> {
+        let mapped = self
+            .node()?
+            .hosted(&acting.org, &acting.team)
+            .and_then(|hosted| hosted.people.get(&acting.name).cloned());
+        match mapped {
+            Some(id) => Ok(id),
+            None => Id::parse(&acting.name).map_err(|_| {
+                format!(
+                    "{} is no agent of org {}: the team maps it to no id and it is not one",
+                    acting.name, acting.org
+                )
+            }),
+        }
     }
 
     fn node(&self) -> Result<Arc<Node>, String> {
