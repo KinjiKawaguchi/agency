@@ -142,5 +142,13 @@
   "reasonCode.notServed": "The team’s node does not offer what was asked.",
   "reasonCode.badAnswer": "The team’s node gave an answer that could not be used.",
   "reasonCode.notAsked": "This node has not asked the team’s node yet.",
-  "reasonCode.unknown": "The reason is not known."
+  "reasonCode.unknown": "The reason is not known.",
+  "places.label": "About a place of the page",
+  "places.wholeRequest": "The whole request",
+  "places.comments": "Comments on the page",
+  "places.none": "No comment is about a place of the page yet. Choose a place when you write one.",
+  "places.notInPage": "Not a place of the page as it is now",
+  "places.recommends": "{author}’s page recommends “{option}”. It decides nothing: only Decide here does, signed in this app.",
+  "places.recommendsMark": "The page recommends",
+  "thread.aboutPlace": "About “{heading}”"
 }

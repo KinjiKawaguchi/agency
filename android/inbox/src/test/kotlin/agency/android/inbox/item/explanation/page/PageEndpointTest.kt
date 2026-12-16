@@ -37,6 +37,7 @@ class PageEndpointTest {
         var isDestroyed = false
         val drawn = mutableListOf<PageContent>()
         lateinit var onWord: (PageWord) -> Unit
+        lateinit var onNews: (PageNews) -> Unit
         lateinit var onEnded: () -> Unit
         override fun start() { isStarted = true }
         override fun draw(content: PageContent) { drawn += content }
@@ -63,7 +64,7 @@ class PageEndpointTest {
         isProcessPrepared = { isPrepared },
         features = { features },
         isProxyApplied = { isProxyApplied },
-        newHost = { onWord, onEnded -> Host(app).also { it.onWord = onWord; it.onEnded = onEnded; hosts += it } },
+        newHost = { onWord, onNews, onEnded -> Host(app).also { it.onWord = onWord; it.onNews = onNews; it.onEnded = onEnded; hosts += it } },
         newEmbedding = { _, _ -> surface },
         readInBackground = { read, then -> then(if (unreadable) null else read()) },
         later = { delay, action -> scheduled += delay to action },
@@ -102,7 +103,7 @@ class PageEndpointTest {
     }
 
     @Test fun aWordThatIsNotStartOrStopIsIgnored() {
-        for (what in listOf(0, 3, PageMessages.SURFACE, PageMessages.WORD, PageMessages.ENDED, -1, 99)) start(what = what)
+        for (what in listOf(0, 3, PageMessages.SURFACE, PageMessages.WORD, PageMessages.ENDED, PageMessages.NEWS, -1, 99)) start(what = what)
         assertTrue(hosts.isEmpty())
         assertTrue(heard().isEmpty())
     }
@@ -248,6 +249,40 @@ class PageEndpointTest {
         host.onWord(PageWord.MOVED)
         val words = heard().filter { it.what == PageMessages.WORD }.map { PageWord.entries[it.arg1] }
         assertEquals(listOf(PageWord.READY, PageWord.DRAWN, PageWord.BEAT, PageWord.MOVED), words)
+    }
+
+    @Test fun theWordsAboutThePageGoToTheAppOnlyOnceItIsDrawnAndEachOnlyOnce() {
+        start()
+        val host = hosts.single()
+        host.onWord(PageWord.READY)
+        host.onNews(PageNews(PageNewsWord.RECOMMENDS, "early"))
+        host.onWord(PageWord.DRAWN)
+        host.onNews(PageNews(PageNewsWord.PLACES, "[]"))
+        host.onNews(PageNews(PageNewsWord.RECOMMENDS, "ship"))
+        host.onNews(PageNews(PageNewsWord.PLACES, "[{}]"))
+        host.onNews(PageNews(PageNewsWord.RECOMMENDS, "other"))
+        val news = heard().filter { it.what == PageMessages.NEWS }.map { readNewsMessage(it.arg1, it.data) }
+        assertEquals(listOf(PageNews(PageNewsWord.PLACES, "[]"), PageNews(PageNewsWord.RECOMMENDS, "ship")), news)
+    }
+
+    @Test fun aWordAboutThePageAfterTheEndSaysNothingToTheApp() {
+        start()
+        hosts.single().onWord(PageWord.READY)
+        hosts.single().onWord(PageWord.DRAWN)
+        start(what = PageMessages.STOP)
+        hosts.single().onNews(PageNews(PageNewsWord.PLACES, "[]"))
+        assertTrue(heard().none { it.what == PageMessages.NEWS })
+    }
+
+    @Test fun aWordAboutThePageIsReadBackOnlyAsItTravels() {
+        val about = Bundle().apply { putString(PageMessages.ABOUT, "ship") }
+        assertEquals(PageNews(PageNewsWord.RECOMMENDS, "ship"), readNewsMessage(PageNewsWord.RECOMMENDS.ordinal, about))
+        assertNull(readNewsMessage(PageNewsWord.entries.size, about))
+        assertNull(readNewsMessage(-1, about))
+        assertNull(readNewsMessage(PageNewsWord.PLACES.ordinal, Bundle()))
+        assertNull(readNewsMessage(PageNewsWord.PLACES.ordinal, null))
+        val long = Bundle().apply { putString(PageMessages.ABOUT, "x".repeat(MOST_NEWS_CHARACTERS)) }
+        assertNull(readNewsMessage(PageNewsWord.PLACES.ordinal, long))
     }
 
     @Test fun theSurfaceIsSentToTheAppBeforeTheRelayIsLoaded() {
