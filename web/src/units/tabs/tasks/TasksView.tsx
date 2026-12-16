@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react'
 import type { OrgChart } from '../../../api/clientApi'
 import type { OrgTicketsAnswer } from '../../../api/ticketsAnswers'
 import { useI18n } from '../../../i18n'
+import type { Messages } from '../../../i18n/en'
+import { knownReasonCode } from '../../../shared/reasonCode'
 import type { OpeningTask } from '..'
 import { NEW_TICKET_PRIORITIES } from './createTicket'
 import { teamsOfUnit, treeOf } from '../../unitModel'
-import { answerOfUnit, tasksOfUnit } from '../../unitTasks'
+import { answerOfUnit, tasksOfUnit, type MissingTeam } from '../../unitTasks'
 import { ProjectDetail } from './ProjectDetail'
 import { TaskBoard } from './TaskBoard'
 import { TaskDetail } from './TaskDetail'
@@ -38,6 +40,13 @@ interface ViewProps {
  * each is. The tab reads nothing of its own beyond the answer it is given, draws no number that answer did not hold, and names a team that did not
  * answer instead of counting it as none.
  */
+/** The line of a team whose tasks are not here: the code's sentence when the node gave a code this client knows, and never the node's own text. */
+function missingLine(t: Messages, one: MissingTeam, name: string): string {
+  if (one.reason === undefined) return t.unitTasks.notNamed(name)
+  const code = knownReasonCode(one.code)
+  return code === undefined ? t.unitTasks.missing(name) : t.unitTasks.missingFor(name, t.app.reasonCodes[code])
+}
+
 export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }: ViewProps) {
   const { t, fmt, locale } = useI18n()
   const [view, setView] = useState<'tasks' | 'projects'>('tasks')
@@ -122,7 +131,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
             <p>{t.unitTasks.teamsMissing}</p>
             <ul>
               {missing.map((one) => (
-                <li key={one.team}>{one.reason === undefined ? t.unitTasks.notNamed(label(one.team)) : t.unitTasks.missing(label(one.team))}</li>
+                <li key={one.team}>{missingLine(t, one, label(one.team))}</li>
               ))}
             </ul>
           </div>

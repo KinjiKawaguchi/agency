@@ -59,6 +59,13 @@ describe('the tasks of a unit', () => {
     expect(tasks.unavailable).toEqual([{ team: 'web', reason: 'the team’s node did not answer' }])
   })
 
+  it('keep the code the node gave next to a team’s reason, in the unit’s tasks and in the unit’s answer', () => {
+    const withCode = { ...answer, unavailable: [{ team: 'web', reason: 'the team’s node did not answer', code: 'couldNotReach' as const }] }
+    const tasks = tasksOfUnit(withCode, ['app', 'web'])
+    expect(tasks.unavailable).toEqual([{ team: 'web', reason: 'the team’s node did not answer', code: 'couldNotReach' }])
+    expect(answerOfUnit(withCode, tasks).unavailable).toEqual(withCode.unavailable)
+  })
+
   it('name a team of the unit that neither list has, with no reason, and never leave it out: its tasks are not known, and not none', () => {
     const tasks = tasksOfUnit(answer, ['app', 'unnamed', 'web'])
     expect(tasks.teams.map((team) => team.team)).toEqual(['app'])

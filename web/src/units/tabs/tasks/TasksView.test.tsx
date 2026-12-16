@@ -474,6 +474,18 @@ describe('a unit with nothing to show', () => {
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
   })
 
+  it('says why a team did not answer by the code the node gave, and never the node’s own text', () => {
+    show(oneTeam, 'top', { ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer', code: 'notServed' }] })
+    expect(screen.getByText('Unit app could not be read. The team’s node does not offer what was asked.')).toBeInTheDocument()
+    expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument()
+  })
+
+  it('says a team could not be read, and no more, for a code this client does not know', () => {
+    show(oneTeam, 'top', { ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer', code: 'unknown' }] })
+    expect(screen.getByText('Unit app could not be read')).toBeInTheDocument()
+    expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument()
+  })
+
   it('names the team that did not answer above the tasks of the one that did', () => {
     const chart = chartOf(unit('top'), unit('app', 'top', true), unit('web', 'top', true))
     show(chart, 'top', { ...answer, unavailable: [{ team: 'web', reason: 'the team’s node did not answer' }] })
@@ -506,6 +518,8 @@ describe('in Japanese', () => {
     show(oneTeam, 'top', { ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer' }] }, 'ja')
     expect(screen.getByText('Unit app を読めませんでした')).toBeInTheDocument()
     expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument()
+    show(oneTeam, 'top', { ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer', code: 'refused' }] }, 'ja')
+    expect(screen.getByText('Unit app を読めませんでした。チームのノードがエラーを返しました。')).toBeInTheDocument()
     show(chartOf(unit('lone')), 'lone', answer, 'ja')
     expect(screen.getByText('この単位には、チームがありません')).toBeInTheDocument()
     expect(screen.getByText('チームができると、そのボードのタスクが、ここに並びます。')).toBeInTheDocument()
