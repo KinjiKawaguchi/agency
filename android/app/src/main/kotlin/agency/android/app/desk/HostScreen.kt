@@ -11,6 +11,10 @@ import agency.android.inbox.item.*
 import agency.android.inbox.item.explanation.LocalPageLibraries
 import agency.android.inbox.decision.*
 import agency.android.inbox.layout.InboxLayoutScreen
+import agency.android.app.talk.host.rememberFieldVoice
+import agency.android.talk.voice.FieldVoice
+import agency.android.talk.voice.LocalFieldVoice
+import agency.android.talk.voice.SpokenField
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -90,7 +94,9 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
         if (state.selected != null) model.back()
         else decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
     }
-    CompositionLocalProvider(LocalPageLibraries provides state.pageLibraries) { Column(modifier) {
+    // The answer field of a request speaks as talk's composer does: the same microphone, recognition and settings.
+    val voice = remember(interactive) { inboxVoice(interactive) }
+    CompositionLocalProvider(LocalPageLibraries provides state.pageLibraries, LocalFieldVoice provides voice) { Column(modifier) {
         if (snapshot != null) PairingCard(state.enrollment, snapshot.me.orgs, state.org, state.busy || !interactive,
             model::selectOrg, model::requestDevice, model::refresh)
         if (state.recoveryAddress != null) CredentialRecovery(state, model, interactive)
@@ -110,6 +116,9 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
         })
     } }
 }
+
+private fun inboxVoice(interactive: Boolean): @Composable (SpokenField) -> FieldVoice? =
+    { field -> rememberFieldVoice(field, observed = null, visible = { interactive }) }
 
 @Composable
 internal fun ProblemText(problem: HostProblem) {

@@ -1,7 +1,8 @@
 package agency.android.app.talk.voice
 
 import agency.android.app.settings.voice.VoicePreferences
-import agency.android.talk.composer.*
+import agency.android.talk.voice.SpokenField
+import agency.android.talk.voice.SpokenLease
 import agency.android.talk.voice.VoiceLanguage
 import agency.android.talk.voice.VoiceMode
 import agency.android.talk.voice.VoiceService
@@ -10,21 +11,19 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal data class VoiceInputState(val settingsOpen: Boolean = false, val permissionRefused: Boolean = false)
 
-/** The selected conversation's UI-dispatcher connection between recognition, choices and its field. */
-internal class VoiceInput(factory: VoiceFactory, val field: MessageEditor, private val preferences: VoicePreferences,
-    private val current: () -> MessageComposition, private val visible: () -> Boolean,
-    private val permission: () -> Boolean, private val availability: () -> VoiceAvailability,
-    private val uiLanguage: () -> String, private val onEdit: (String) -> Unit,
-    private val service: () -> VoiceService? = { null },
+/** One field's UI-dispatcher connection between recognition, choices and the field: a talk composer or an inbox answer. */
+internal class VoiceInput(factory: VoiceFactory, val field: SpokenField, private val preferences: VoicePreferences,
+    private val visible: () -> Boolean, private val permission: () -> Boolean, private val availability: () -> VoiceAvailability,
+    private val uiLanguage: () -> String, private val service: () -> VoiceService? = { null },
 ) {
     private val mutable = MutableStateFlow(VoiceInputState())
     val state = mutable.asStateFlow()
     private var closed = false
-    private var lease: MessageEditorLease? = null
+    private var lease: SpokenLease? = null
     private val capture = VoiceCapture(factory, ::gate) { target, text ->
         val saved = lease
         lease = null
-        if (saved != null) field.insert(saved, current(), text, target.language, onEdit)
+        if (saved != null) field.insert(saved, text, target.language)
     }
     val captureState = capture.state
 
@@ -32,7 +31,7 @@ internal class VoiceInput(factory: VoiceFactory, val field: MessageEditor, priva
         if (closed) return VoicePress.STOPPED
         if (captureState.value.listening) { stop(); return VoicePress.STOPPED }
         if (permission()) mutable.value = mutable.value.copy(permissionRefused = false)
-        lease = field.lease(current())
+        lease = field.lease()
         val result = capture.press()
         if (result == VoicePress.SETTINGS || result == VoicePress.UNAVAILABLE)
             mutable.value = mutable.value.copy(settingsOpen = true)
@@ -60,13 +59,11 @@ internal class VoiceInput(factory: VoiceFactory, val field: MessageEditor, priva
     private fun change(write: () -> Unit) { stop(); if (!closed) write() }
 
     private fun gate(): VoiceGate {
-        val composition = current()
         val choices = preferences.state.value
         val language = choices.spokenLanguage(uiLanguage())
         val servicePackage = service()?.packageName
-        val live = if (!closed && visible()) field.lease(composition) else null
-        val target = live?.let { VoiceTarget(composition.scope.home, composition.scope.account,
-            composition.session, composition.scope.conversation, it.revision, it.cursor, language) }
+        val live = if (!closed && visible()) field.lease() else null
+        val target = live?.let { VoiceTarget(it.place, it.revision, it.cursor, language) }
         return VoiceGate(target, VoiceSelections(
             VoiceSelection(choices.mode(VoiceLanguage.JAPANESE), choices.consented(VoiceLanguage.JAPANESE, servicePackage)),
             VoiceSelection(choices.mode(VoiceLanguage.ENGLISH), choices.consented(VoiceLanguage.ENGLISH, servicePackage))),

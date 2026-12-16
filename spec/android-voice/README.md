@@ -17,8 +17,8 @@ Bounds: two distinct capture tokens, one original and one changed target lease,
 two languages, independent mode choices and consent for each language, independent
 local/service availability, every initial enabled/permission/visibility combination,
 one explicit Send split across invalidation, cleanup and the callback,
-and permission revocation. Target leases abstract home, account,
-admission session, conversation, draft revision, cursor, language and the current recognition-service package. Changes to
+and permission revocation. Target leases abstract the field's place (home, account,
+admission session and conversation for talk, the request for an inbox answer), draft revision, cursor, language and the current recognition-service package. Changes to
 these never reuse a lease: typing the same words again is still a newer edit.
 Other gate changes use the same invalidation path, checked individually by JVM
 criteria. Partial/final text is abstracted to its kind; text insertion is tested
@@ -42,8 +42,8 @@ a failing recognition service physically stopped its microphone.
 The caller supplies truthful persisted per-language choices, platform capabilities,
 permission and current-session information. `press` resolves the target language's
 choice itself; a single precomputed consent boolean cannot authorize it.
-`VoiceInput` reads the current draft and the shared `MessageEditor`, so field
-changes reject callbacks before a render. `VoiceLifetime` stops synchronously on
+`VoiceInput` reads the current draft through its `SpokenField` (the shared `MessageEditor`,
+or an inbox answer's `SpokenText`), so field changes reject callbacks before a render. `VoiceLifetime` stops synchronously on
 pause/stop and closes on disposal or admitted-host close. Navigation and window
 focus events stop before another frame, including a leave-and-return sequence.
 The host calls the same `submit` wrapper for the button and keyboard shortcut.

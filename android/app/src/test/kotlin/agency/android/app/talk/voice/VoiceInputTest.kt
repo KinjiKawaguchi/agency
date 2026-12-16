@@ -195,6 +195,6 @@ internal class InputFixture {
     val sessions = mutableListOf<FakeVoiceSession>()
     val modes = mutableListOf<VoiceMode>()
     val input = VoiceInput(VoiceFactory { mode -> modes.add(mode); FakeVoiceSession().also(sessions::add) },
-        field, preferences, { composition }, { visible }, { allowed }, { available }, { "en" }, ::edit, { service })
+        field.spoken({ composition }, ::edit), preferences, { visible }, { allowed }, { available }, { "en" }, { service })
     fun edit(text: String) { writes = writes + text; composition = composition.edit(text) }
 }
