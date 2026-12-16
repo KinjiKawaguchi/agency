@@ -1,5 +1,5 @@
 import '../../../i18n/areas/pagePlaces'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import type { SigningState } from '../../../device/useDecide'
 import { charactersOver } from '../../../device/messageText'
 import { useI18n } from '../../../i18n'
@@ -8,6 +8,7 @@ import type { Draft } from '../../drafts'
 import type { DeskItem } from '../../items'
 import { actionsOf } from '../DecideBox'
 import { sentTextOf } from './placedComment'
+import { useFieldVoice } from '../../../talk/voice/useFieldVoice'
 
 interface CommentComposerProps {
   item: DeskItem
@@ -29,7 +30,9 @@ export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend
   const { t } = useI18n()
   const words = t.pagePlaces
   const box = t.desk.inbox.box
-  const field = useRef<HTMLTextAreaElement>(null)
+  // Talk's voice: what is heard goes into the words for the owner to read and send. Sending stops it first, on the desk.
+  const voice = useFieldVoice(draft.text, item.key, (spoken) => onChange({ text: spoken }))
+  const field = voice.ref
   useEffect(() => {
     if (isFocused) field.current?.focus()
   }, [isFocused, draft.place?.id])
@@ -50,11 +53,24 @@ export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend
         <label className="sr-only" htmlFor={id}>
           {words.commentLabel}
         </label>
-        <textarea id={id} ref={field} rows={2} value={draft.text} aria-invalid={isOver} onChange={(event) => onChange({ text: event.target.value })} />
+        <textarea
+          id={id}
+          ref={field}
+          rows={2}
+          value={draft.text}
+          aria-invalid={isOver}
+          onChange={(event) => {
+            voice.onTyped(event.target.selectionStart)
+            onChange({ text: event.target.value })
+          }}
+          onSelect={voice.onSelect}
+        />
+        {voice.mic}
         <button type="button" className="btn primary" disabled={isHeld || !actions.isCommentReady} onClick={() => onSend(true)}>
           {box.comment}
         </button>
       </div>
+      {voice.interim}
     </div>
   )
 }

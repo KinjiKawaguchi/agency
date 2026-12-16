@@ -26,6 +26,14 @@ export interface Voice {
   abort: () => void
 }
 
+/** The abort of every voice on the page that may be listening. */
+const voices = new Set<() => void>()
+
+/** Stops every voice on the page at once and drops what is not finished: a send pressed anywhere (a button, a key) sends the words in the field, never words heard after. */
+export function stopListening(): void {
+  for (const abort of [...voices]) abort()
+}
+
 /**
  * One listening at a time, started only by a press. What it hears is handed to `onWords`, which is all it does: it signs nothing and sends nothing.
  * It stops when the page is hidden, and drops what it has when the page is left.
@@ -128,7 +136,9 @@ export function useVoice({ recognition, language, hasAgreed, onNeedsAgreement, o
     }
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('pagehide', abort)
+    voices.add(abort)
     return () => {
+      voices.delete(abort)
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', abort)
       abort()

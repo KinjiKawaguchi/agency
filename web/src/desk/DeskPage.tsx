@@ -37,6 +37,7 @@ import { MissingRequest } from './inbox/MissingRequest'
 import { InboxList, InboxUnread } from './inbox/InboxList'
 import { asGiven, printable } from '../shared/printable'
 import { useDeskKeys } from './useDeskKeys'
+import { stopListening } from '../talk/voice/useVoice'
 import './desk.css'
 import './inbox/layout.css'
 
@@ -174,6 +175,8 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
 
   /** What pressing the button to decide does: asks first while the confirmation is on, and signs and sends at once when it is off. A comment decides nothing and is sent at once. */
   const requestSend = (item: DeskItem, asComment: boolean): void => {
+    // What is sent, or confirmed before it is, is what the field holds now: a voice still listening (the keys send from anywhere) stops and drops what is not finished.
+    stopListening()
     // A replaced explanation holds what sends until it is read.
     if (watching.isHeld) return
     // A comment decides nothing and is sent at once; the first send after a replaced explanation was read is confirmed whatever the setting says.
