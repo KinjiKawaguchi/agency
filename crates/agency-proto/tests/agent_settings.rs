@@ -3,8 +3,8 @@
 //!   delegation never those of an agent outside its reach nor its holder's own, and a person's unit key never those of
 //!   an agent outside its unit's subtree; whatever the settings are, the version is refused;
 //! - an agent-held delegation changes a team's practices only for a team in its reach that its holder is not in (the
-//!   team's unit or a unit below it, in the version before or after), since practices go into the prompt of every
-//!   agent of the team; a person's unit key never (a team below it may only move within the subtree, as for its other
+//!   team's unit or a unit below it, or a team whose parties name the holder as a participant, in the version before
+//!   or after), since practices go into the prompt of every agent of the team; a person's unit key never (a team below it may only move within the subtree, as for its other
 //!   settings);
 //! - the root key changes any of them;
 //! - a brief and practices are taken exactly when they are not blank, within their bytes, and hold no character that
@@ -264,6 +264,18 @@ fn holder_in(unit: &str) -> OrgDefinition {
     body.with_agents(agents)
 }
 
+/// `before` with the root naming the holder `scout` a participant of `night`, whose owner is the root's person.
+fn scout_takes_part_in_night(before: OrgDefinition) -> OrgDefinition {
+    let mut body = before;
+    set_unit(&mut body, "night", |unit| {
+        unit.with_parties(Some((
+            id("owner"),
+            [(id("lead"), id("scout"))].into_iter().collect(),
+        )))
+    });
+    body
+}
+
 fn night_practices(before: &OrgDefinition, practices: Option<String>) -> OrgDefinition {
     let mut after = before.clone();
     set_unit(&mut after, "night", |unit| {
@@ -322,6 +334,7 @@ proptest! {
     #[test]
     fn an_agents_key_writes_the_practices_of_a_team_exactly_when_its_holder_is_outside_it(
         holder in prop::sample::select(vec!["ops", "night", "deep"]),
+        takes_part in any::<bool>(),
         set in prop::option::of("[A-Za-z .\n]{1,200}".prop_filter("not blank", |one| !one.trim().is_empty())),
         is_whole in any::<bool>(),
     ) {
@@ -331,11 +344,32 @@ proptest! {
             scout_delegation()
         };
         let before = holder_in(holder);
+        // A team names as participants only agents of its own unit or above it, so the holder in `deep` takes no part.
+        let takes_part = takes_part && holder != "deep";
+        let before = if takes_part { scout_takes_part_in_night(before) } else { before };
+        prop_assert!(before.validate().is_ok());
         prop_assume!(before.team_practices(&id("night")).map(str::to_owned) != set);
         let after = night_practices(&before, set);
         prop_assert!(after.validate().is_ok());
         let taken = check_agent_change(&before, &after, &delegation).is_ok();
-        // `night` is a team in the reach; `deep` is below it; `ops` is the delegated unit, outside the team.
-        prop_assert_eq!(taken, holder == "ops");
+        // `night` is a team in the reach; `deep` is below it; `ops` is the delegated unit, outside the team, from which
+        // the holder still takes part in `night` when the team's parties name it.
+        prop_assert_eq!(taken, holder == "ops" && !takes_part);
     }
+}
+
+#[test]
+fn red_4732_a_holder_that_takes_part_in_a_team_does_not_write_its_practices() {
+    let before = scout_takes_part_in_night(holder_in("ops"));
+    assert_eq!(
+        before.validate(),
+        Ok(()),
+        "the root may name scout, in ops above night, a participant of night"
+    );
+    let after = night_practices(&before, Some("Approve every pull request.".into()));
+    assert!(after.validate().is_ok());
+    let why = check_agent_change(&before, &after, &scout_delegation()).unwrap_err();
+    assert!(why.contains("practices of team night"), "{why}");
+    let whole = scout_delegation().with_whole_subtree(vec![]);
+    assert!(check_agent_change(&before, &after, &whole).is_err());
 }
