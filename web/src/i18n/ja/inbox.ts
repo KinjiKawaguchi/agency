@@ -7,7 +7,7 @@ export const inbox: Messages['desk']['inbox'] = {
   search: 'リクエストを検索',
   filter: '絞り込み',
   kindsLabel: '種類',
-  kinds: { all: 'すべて', decision: '判断が必要', question: '質問', sign: '署名が必要' },
+  kinds: { all: 'すべて', request: '返信が必要', sign: '署名が必要' },
   others: 'ほかのメンバーの返信待ち',
   filters: {
     places: '組織・チーム（いくつでも）',

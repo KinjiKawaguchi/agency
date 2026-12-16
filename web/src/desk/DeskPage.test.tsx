@@ -180,7 +180,7 @@ describe('decision desk', () => {
     renderApp()
     // The groups' counts settle when every team has loaded: the three requests for the viewer are in them, and no sentence says the totals again.
     const list = await screen.findByRole('region', { name: 'Inbox' })
-    await waitFor(() => expect(Array.from(list.querySelectorAll('.inbox-group-head')).filter((head) => /^(Needs a decision|Questions|Needs a signature)/.test(head.textContent?.replace(/^\W+/, '') ?? '')).reduce((sum, head) => sum + Number(head.querySelector('.count')?.textContent), 0)).toBe(3))
+    await waitFor(() => expect(Array.from(list.querySelectorAll('.inbox-group-head')).filter((head) => /^(Needs a reply|Needs a signature)/.test(head.textContent?.replace(/^\W+/, '') ?? '')).reduce((sum, head) => sum + Number(head.querySelector('.count')?.textContent), 0)).toBe(3))
     expect(screen.getByRole('heading', { level: 1, name: 'Inbox' })).toBeInTheDocument()
     expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
     expect(screen.queryByText(/waiting for a reply: \d/)).not.toBeInTheDocument()
@@ -192,7 +192,7 @@ describe('decision desk', () => {
   it('groups the pile and lists a request for someone else apart', async () => {
     renderApp({ view: withRequestFor('frontend') })
     const headings = (await inbox()).getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent?.replace('▾', ''))
-    expect(headings).toEqual(['Needs a decision2', 'Questions1', 'Recent decisions4', 'Waiting for another member’s reply1'])
+    expect(headings).toEqual(['Needs a reply3', 'Recent decisions4', 'Waiting for another member’s reply1'])
   })
 
   it('sends the chosen option and the note with the request’s own answer target, and opens the next document at once', async () => {
@@ -297,7 +297,7 @@ describe('decision desk', () => {
     renderApp()
     await screen.findByRole('article')
     await user.keyboard('j')
-    expect(screen.getByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
     await user.keyboard('k')
     expect(screen.getByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
   })
@@ -382,7 +382,7 @@ describe('decision desk', () => {
     await inbox()
     expect(screen.queryByRole('checkbox', { name: /Approve/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Decide/ })).not.toBeInTheDocument()
-    expect((await inbox()).queryByRole('heading', { level: 2, name: /^(Needs a decision|Questions)/ })).not.toBeInTheDocument()
+    expect((await inbox()).queryByRole('heading', { level: 2, name: /^(Needs a reply)/ })).not.toBeInTheDocument()
   })
 
   it('says nothing about a copy that was refreshed fine', async () => {
