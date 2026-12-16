@@ -67,6 +67,7 @@ struct PageHangSessionTests {
         #expect(record.told == 1, "told once: \(record.told)")
         #expect(record.viewWasGoneWhenTold, "the session held no reference to its view when the host was told")
         #expect(session.view == nil)
+        expectShownUntilTold(record)
     }
 
     /// A page that is drawn and answers is not told hung, however short the gap is made.
@@ -112,12 +113,21 @@ struct PageHangSessionTests {
         #endif
     }
 
+    /// The row of a page that is not watched, on an iPhone: the view was reported shown, so that "not told" is the page's and not the hidden rule's.
+    private func expectNeverReportedHidden(_ record: Record) {
+        #if canImport(UIKit)
+        let problems = PageShownJudge.hiddenProblems(record.visibility)
+        #expect(problems.isEmpty, "\(problems)")
+        #endif
+    }
+
     /// A page given without scripts is not watched, since the relay does not beat for it.
     private func withoutScriptsNoWatch() async throws {
         let record = Record()
         let session = try await start(page: "<p>page</p>", scripts: false, limits: PageHangWatch.Limits(toDraw: 1, beatGap: 1), record: record)
         try await settle(until: { false }, seconds: 8)
         #expect(record.told == 0, "told: \(record.told)")
+        expectNeverReportedHidden(record)
         PageHostWindow.hide(session.view)
         session.end()
     }
