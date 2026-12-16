@@ -16,7 +16,7 @@ export interface InboxVoice extends SpokenCursor {
  */
 export function useInboxVoice(text: string, place: string, write: (text: string) => void): InboxVoice {
   const cursor = useSpokenCursor(text, place)
-  const [heard, setHeard] = useState('')
+  const [heard, setHeard] = useState('') // stand-in-ok(device): what this browser's recognizer still guesses at, nothing before it listens
   const mic = (
     <Suspense fallback={null}>
       <FieldMic place={place} onWords={(spoken, language) => write(cursor.put(spoken, language))} onInterim={setHeard} />

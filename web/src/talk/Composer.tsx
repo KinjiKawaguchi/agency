@@ -57,7 +57,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
   // What was spoken goes into the field where the cursor is, as plain text: the same draft the owner types into, checked as typed words are, and sent only by the owner.
   // This composer is not remounted when the page shows another agent's conversation: listening stops with the conversation it was started in.
   const voice = useSpokenCursor(text, key)
-  const [heard, setHeard] = useState('')
+  const [heard, setHeard] = useState('') // stand-in-ok(device): what this browser's recognizer still guesses at, nothing before it listens
   const field = voice.ref
   // Words that come back to the field, in front of what is there: a message the owner gives up before the node took it (what was signed, not a copy of it), and the words
   // of a message the node holds as expired or refused, which the owner sends again as a new message.
