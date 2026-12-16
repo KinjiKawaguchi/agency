@@ -21,12 +21,14 @@ final class PageSession {
     }
 
     /// `scheme` is the relay's handler; the default is the app's, which answers the two files, and a test gives another to see what reaches it. `onWord` is told each of the relay's four words
-    /// (`PageRelayWord`) as it comes from the relay's own window, and nothing else; `onEvent` what the web view did that the page asked for and was refused, and a load that failed. The page's data
-    /// store is a local of this function: the view's configuration holds it, so it lives as long as the view and not a moment longer. A page that hangs (`PageHangWatch`) is let go in this order: its view
-    /// out of its window, `end()`, and then `onHang`, so that what is drawn in its place is drawn when the view is gone.
+    /// (`PageRelayWord`) as it comes from the relay's own window, and `onNews` the relay's words about the drawn page, each once and only after `drawn`, as they came (`PageNewsGate`; the app reads
+    /// them with `PageNews(message:)`), and nothing else; `onEvent` what the web view did that the page asked for and was refused, and a load that failed. The page's data store is a local of this
+    /// function: the view's configuration holds it, so it lives as long as the view and not a moment longer. A page that hangs (`PageHangWatch`) is let go in this order: its view out of its window,
+    /// `end()`, and then `onHang`, so that what is drawn in its place is drawn when the view is gone.
     init?(
         rules: WKContentRuleList?, files: PageRelayFiles?, proxy: PageProxyHole?, scheme: (any WKURLSchemeHandler)? = nil, onWord: @escaping @MainActor (PageRelayWord) -> Void = { _ in },
-        onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }, onHang: @escaping () -> Void = {}, watchLimits: PageHangWatch.Limits = .standard
+        onNews: @escaping @MainActor (String) -> Void = { _ in }, onEvent: @escaping (PageDelegate.Event) -> Void = { _ in }, onHang: @escaping () -> Void = {},
+        watchLimits: PageHangWatch.Limits = .standard
     ) {
         let store = WKWebsiteDataStore.nonPersistent()
         proxy?.apply(to: store)
@@ -37,7 +39,7 @@ final class PageSession {
         let adapter = PageAdapter(onWord: { word in
             hooks.watch?.heard(word)
             onWord(word)
-        })
+        }, onNews: onNews)
         self.adapter = adapter
         let delegate = PageDelegate(onEvent: onEvent)
         self.delegate = delegate
