@@ -1,7 +1,7 @@
-//! A node serves a team only while the org's definition places it on one of the node's own origins, once it did: a team
-//! the definition moved to another node gets 409 `teamMovedAway`, naming the origin it moved to, and nothing it was
-//! sent is applied, while a team the definition never placed here (a definition that lags behind the node's setup) is
-//! served as before. A message to an agent and an agent-message notice are refused the same way
+//! A node serves a team only while the org's definition places it on the node's origin (agency#4219): a team the
+//! definition moved to another node gets 409 `teamMovedAway`, naming the origin it moved to, and nothing it was sent is
+//! applied, while a team the definition never placed here (a definition that lags behind the node's setup) is not
+//! served and did not move. A message to an agent and an agent-message notice are refused the same way
 //! (`messages.rs`, `agent_messages.rs`).
 mod common;
 
@@ -73,15 +73,15 @@ async fn the_refusal_is_a_409_naming_the_origin_on_the_nodes_route() {
 }
 
 #[tokio::test]
-async fn a_team_the_definition_never_placed_here_is_served() {
+async fn a_team_the_definition_never_placed_here_is_not_served_and_did_not_move() {
     let (alice, memory, phone) = lagging_behind(ELSEWHERE).await;
     alice.clock.advance(Duration::minutes(1));
     let envelope = signed_answer(&alice, &phone, "r-1", "a");
-    let accepted = accept_envelope(&alice.node, &id("acme"), &id("app"), envelope)
+    let refused = accept_envelope(&alice.node, &id("acme"), &id("app"), envelope)
         .await
-        .unwrap();
-    assert_eq!(accepted, Accepted::Applied);
-    assert_eq!(memory.lock().unwrap().applied.len(), 1);
+        .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::NotFound, "{refused:?}");
+    assert!(memory.lock().unwrap().applied.is_empty());
     assert_eq!(
         alice.node.team_moved_to(&id("acme"), &id("app")).unwrap(),
         None,
@@ -90,7 +90,7 @@ async fn a_team_the_definition_never_placed_here_is_served() {
 }
 
 #[tokio::test]
-async fn a_renamed_own_origin_is_no_move() {
+async fn a_renamed_own_origin_serves_the_team_once_a_version_places_it_there_and_is_no_move() {
     let (alice, memory, phone) = with_phone().await;
     alice.clock.advance(Duration::minutes(1));
     let renamed = "https://node-renamed.example";
@@ -98,19 +98,26 @@ async fn a_renamed_own_origin_is_no_move() {
         .node
         .update_config(|config| config.url = renamed.into())
         .unwrap();
-    // The definition still names the origin the node had: it is one of the node's own, not a move.
+    // The definition still names the origin the node had: that is no longer this node, and no move either.
+    assert!(alice.node.hosted(&id("acme"), &id("app")).is_none());
     let envelope = signed_answer(&alice, &phone, "r-1", "a");
-    let accepted = accept_envelope(&alice.node, &id("acme"), &id("app"), envelope)
+    let refused = accept_envelope(&alice.node, &id("acme"), &id("app"), envelope)
         .await
-        .unwrap();
-    assert_eq!(accepted, Accepted::Applied);
-    // And so is a version that writes the new origin for the team.
+        .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::NotFound, "{refused:?}");
+    // A version that writes the new origin for the team serves it again, and is no move.
     alice.clock.advance(Duration::minutes(1));
     move_team(&alice.node, &id("acme"), &id("app"), renamed.into()).unwrap();
     assert_eq!(
         alice.node.team_moved_to(&id("acme"), &id("app")).unwrap(),
         None
     );
+    alice.clock.advance(Duration::minutes(1));
+    let envelope = signed_answer(&alice, &phone, "r-1", "a");
+    let accepted = accept_envelope(&alice.node, &id("acme"), &id("app"), envelope)
+        .await
+        .unwrap();
+    assert_eq!(accepted, Accepted::Applied);
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
 }
 

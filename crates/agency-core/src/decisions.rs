@@ -305,12 +305,14 @@ pub(crate) async fn accept_envelope_for(
         }
         (Some(_), Some((person, device))) => (person, device.custody()),
     };
+    // A team that moved away is not served here any more: its refusal names where it went, before the one for a team
+    // that never ran here.
+    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     let Some(hosted) = hosted else {
         return Err(unseen::refused_member(format!(
             "an envelope from {account} for {org}/{team}, which does not run on this node"
         )));
     };
-    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     if !envelope.is_fresh(node.now()) {
         return Err(
             Error::bad_request("the envelope expired, or its time is too far ahead")

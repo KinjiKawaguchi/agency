@@ -105,8 +105,10 @@ async fn an_answer_in_words_from_a_hardware_key_is_taken() {
     assert_eq!(applied[0].payload.text, "Yes, and ship it on Friday");
 }
 
+/// Who may answer in words is the definition's (agency#2824, agency#4219): a node's own `talk` that lets browsers
+/// write is not read, so a browser stays refused while the definition sets nothing.
 #[tokio::test]
-async fn a_browser_answers_in_words_only_where_the_team_takes_browsers() {
+async fn a_browser_answers_in_words_only_where_the_definition_takes_browsers_never_by_a_local_setting() {
     let (alice, memory) = alice().await;
     let browser = AccountKey::generate();
     add_kept(&alice, &browser, Custody::Browser).await;
@@ -121,13 +123,15 @@ async fn a_browser_answers_in_words_only_where_the_team_takes_browsers() {
             config.teams[0] = team.with_talk_custody(vec![Custody::Hardware, Custody::Browser]);
         })
         .unwrap();
-    let signed = sign_answer(&alice, &browser, "r-1", words("Not yet", None));
-    assert_eq!(sent(&alice, signed).await.unwrap(), Accepted::Applied);
-    assert_eq!(memory.lock().unwrap().applied.len(), 1);
+    let refused = sent(&alice, sign_answer(&alice, &browser, "r-1", words("Not yet", None)))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.message, refusal::CUSTODY, "config.json does not widen it");
+    assert!(memory.lock().unwrap().applied.is_empty());
 }
 
 #[tokio::test]
-async fn a_wrong_talk_setting_refuses_every_answer_in_words_and_no_pick() {
+async fn a_local_talk_setting_wrong_or_empty_is_not_read() {
     let (alice, memory) = alice().await;
     let phone = AccountKey::generate();
     add_kept(&alice, &phone, Custody::Hardware).await;
@@ -138,17 +142,8 @@ async fn a_wrong_talk_setting_refuses_every_answer_in_words_and_no_pick() {
             config.teams[0] = team.with_talk_custody(vec![]);
         })
         .unwrap();
-    let refused = sent(&alice, sign_answer(&alice, &phone, "r-1", words("Yes", None)))
-        .await
-        .unwrap_err();
-    assert_eq!(refused.kind, ErrorKind::Forbidden);
-    assert!(
-        refused.message.starts_with(&format!("{}:", refusal::TAKES_NONE)),
-        "{}",
-        refused.message
-    );
-    let picked = sent(&alice, signed_answer(&alice, &phone, "r-1", "a")).await;
-    assert_eq!(picked.unwrap(), Accepted::Applied);
+    let taken = sent(&alice, sign_answer(&alice, &phone, "r-1", words("Yes", None))).await;
+    assert_eq!(taken.unwrap(), Accepted::Applied);
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
 }
 

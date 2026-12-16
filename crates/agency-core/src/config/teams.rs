@@ -14,7 +14,7 @@ pub struct Account {
 /// A team this node hosts, and the command that runs its agency-runtime/1 runtime. Made with
 /// `HostedTeam::new`, so a new setting gets its default in one place and not in every place that builds one
 /// (other crates cannot build it by hand; a test keeps this crate from doing it either).
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[non_exhaustive]
 pub struct HostedTeam {
@@ -80,17 +80,21 @@ pub fn custody_words(custody: &[agency_proto::Custody]) -> String {
 }
 
 impl HostedTeam {
-    /// The custodies a device may have to write to this team's agents. The org's definition says it when it sets the
-    /// team's `talk` (`units[].team.talk`, the root's alone); this node's own `talk` is read only while it does not, and
-    /// gives the default (`DEFAULT_TALK_CUSTODY`, the hardware only) when it says nothing too. Without the definition at
-    /// hand (`None`), the node's own setting. Otherwise, why the node's setting takes none: a setting that is wrong
-    /// turns messages off for this team only, and never stops the node, which serves everything else.
+    /// The custodies a device may have to write to this team's agents. With the org's definition at hand, the
+    /// definition alone decides (agency#2824): the team's `talk` (`units[].team.talk`, the root's alone), or the default
+    /// (`DEFAULT_TALK_CUSTODY`, the hardware only) when it sets none, as a definition written with departments and teams
+    /// always does; never this node's own `talk`, so that no file of a machine widens who writes to an agent. Without
+    /// the definition at hand (`None`, and then the node serves no team), this node's own setting, or the default. A
+    /// setting of the node's that is wrong turns messages off for this team only, and never stops the node, which serves
+    /// everything else.
     pub fn talk_custody(
         &self,
         definition: Option<&agency_proto::OrgDefinition>,
     ) -> Result<Vec<agency_proto::Custody>, String> {
-        if let Some(set) = definition.and_then(|definition| definition.talk_custody(&self.team)) {
-            return Ok(set);
+        if let Some(definition) = definition {
+            return Ok(definition
+                .talk_custody(&self.team)
+                .unwrap_or_else(|| DEFAULT_TALK_CUSTODY.to_vec()));
         }
         match &self.talk {
             None => Ok(DEFAULT_TALK_CUSTODY.to_vec()),
@@ -105,13 +109,15 @@ impl HostedTeam {
         self.talk_custody(definition).err()
     }
 
-    /// This node's own `talk` when the org's definition sets the team's and the two differ: it is not read, and
-    /// `agency status` says so, so that the owner takes it out.
+    /// This node's own `talk` when the custodies the org's definition gives the team (its `talk`, or the default) differ
+    /// from it: it is not read, and `agency status` says so, so that the owner takes it out.
     pub fn talk_overridden(
         &self,
         definition: Option<&agency_proto::OrgDefinition>,
     ) -> Option<String> {
-        let set = definition?.talk_custody(&self.team)?;
+        let set = definition?
+            .talk_custody(&self.team)
+            .unwrap_or_else(|| DEFAULT_TALK_CUSTODY.to_vec());
         let own = self.talk.as_ref()?;
         (own.custody != set).then(|| {
             format!(
@@ -202,6 +208,15 @@ impl HostedTeam {
         })
     }
 
+    /// The same team, whose delivery numbers come from where `entry` (this node's own entry for it) says: the part of
+    /// an entry that is the machine's, beside its runtime.
+    pub fn with_delivery_of(self, entry: &HostedTeam) -> Self {
+        Self {
+            delivery: entry.delivery.clone(),
+            ..self
+        }
+    }
+
     /// The same team run by another command.
     pub fn with_runtime(self, runtime: RuntimeCommand) -> Self {
         Self { runtime, ..self }
@@ -237,6 +252,26 @@ impl RuntimeCommand {
         Self { env, ..self }
     }
 
+    /// The command for one team: each path component of its arguments and of its environment's values that is exactly
+    /// `{org}` or `{team}` (a whole text, or a part between `/`) becomes the team's id, so that one command in
+    /// `config.json` (`runtime`) runs each team with a state of its own, as `/srv/teams/{org}/{team}`. An id is one
+    /// path component by its shape (lowercase letters, digits and `-`), so a team's place never leaves the directory
+    /// the command names; a `{team}` inside a component (`{team}.json`) is left as written, and so are the program
+    /// and the names of the variables.
+    pub fn for_team(&self, org: &Id, team: &Id) -> Self {
+        let fill = |text: &String| fill_components(text, org, team);
+        let mut command = self.command.iter();
+        let program = command.next().cloned();
+        Self {
+            command: program.into_iter().chain(command.map(fill)).collect(),
+            env: self
+                .env
+                .iter()
+                .map(|(name, value)| (name.clone(), fill(value)))
+                .collect(),
+        }
+    }
+
     /// The scrum harness's runtime for the team whose state lives in `state_dir`.
     pub fn scrum(scrum: &std::path::Path, state_dir: &std::path::Path) -> Self {
         let env = BTreeMap::from([(
@@ -248,6 +283,19 @@ impl RuntimeCommand {
             env,
         }
     }
+}
+
+/// `text` with each `/`-separated component that is exactly `{org}` or `{team}` replaced by the id.
+fn fill_components(text: &str, org: &Id, team: &Id) -> String {
+    let parts: Vec<&str> = text
+        .split('/')
+        .map(|part| match part {
+            "{org}" => org.as_str(),
+            "{team}" => team.as_str(),
+            other => other,
+        })
+        .collect();
+    parts.join("/")
 }
 
 #[cfg(test)]
@@ -330,9 +378,10 @@ mod tests {
             "the same list"
         );
         assert_eq!(
-            team_saying(Some(browsers.clone())).talk_overridden(Some(&definition_saying(None))),
+            team_saying(Some(vec![Custody::Hardware]))
+                .talk_overridden(Some(&definition_saying(None))),
             None,
-            "the definition sets nothing, so the node's is the one read"
+            "the definition sets nothing and the node says the default"
         );
         assert_eq!(
             team_saying(Some(browsers)).talk_overridden(None),

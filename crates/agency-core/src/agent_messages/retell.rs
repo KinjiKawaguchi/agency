@@ -43,14 +43,13 @@ fn is_due(record: &SentRecord, now: OffsetDateTime) -> bool {
         .is_none_or(|told| now - told >= wait)
 }
 
-/// Tells again every queued agent message of every org this node runs a team of that is due, oldest first.
+/// Tells again every queued agent message of every org this node runs a team of that is due, oldest first: the orgs of
+/// the teams it serves, and those its `config.json` names a team of, so that a definition that cannot be read fails the
+/// pass instead of leaving the org out.
 pub async fn retell_due(node: &Node) -> Result<Retold> {
-    let orgs: BTreeSet<Id> = node
-        .config()
-        .teams
-        .into_iter()
-        .map(|team| team.org)
-        .collect();
+    let served = node.served_teams().teams.into_iter().map(|team| team.org);
+    let named = node.config().teams.into_iter().map(|team| team.org);
+    let orgs: BTreeSet<Id> = served.chain(named).collect();
     let mut retold = Retold::default();
     for org in orgs {
         retell_org(node, &org, &mut retold).await?;

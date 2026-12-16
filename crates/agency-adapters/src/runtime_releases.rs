@@ -60,8 +60,9 @@ pub fn say(kept: &BTreeMap<String, Reported>, org: &Id, team: &Id) -> String {
 pub struct ReleaseLog {
     path: PathBuf,
     clock: Arc<dyn Clock>,
-    /// The teams the node hosts: an entry of any other team is dropped at the next note.
-    hosted: BTreeSet<String>,
+    /// The teams the node serves: those it served at the start and those noted since, as teams the definition places
+    /// on the node come while it runs. An entry of any other team is dropped at the next note.
+    hosted: Mutex<BTreeSet<String>>,
     /// Serves the notes of this process one at a time.
     writing: Mutex<()>,
 }
@@ -76,10 +77,12 @@ impl ReleaseLog {
         Self {
             path: data.root().join(FILE),
             clock,
-            hosted: hosted
-                .into_iter()
-                .map(|(org, team)| key(org, team))
-                .collect(),
+            hosted: Mutex::new(
+                hosted
+                    .into_iter()
+                    .map(|(org, team)| key(org, team))
+                    .collect(),
+            ),
             writing: Mutex::new(()),
         }
     }
@@ -97,7 +100,12 @@ impl ReleaseLog {
             Ok(kept) => kept.unwrap_or_default(),
             Err(_) => BTreeMap::new(),
         };
-        kept.retain(|name, _| self.hosted.contains(name));
+        let hosted = {
+            let mut hosted = self.hosted.lock().unwrap_or_else(PoisonError::into_inner);
+            hosted.insert(key(org, team));
+            hosted.clone()
+        };
+        kept.retain(|name, _| hosted.contains(name));
         kept.insert(key(org, team), entry);
         let _ = write_json(&self.path, &kept);
     }

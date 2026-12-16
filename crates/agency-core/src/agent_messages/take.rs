@@ -28,14 +28,9 @@ pub async fn accept_notice(
     let path = routes::agent_notice(org, team, from_team, id);
     let doc = node.store().load_org(org)?;
     let definition = doc.as_ref().map(|doc| &doc.body);
-    verify_read_once(
-        node,
-        definition,
-        node.runs_here(org, team),
-        auth,
-        "POST",
-        &path,
-    )?;
+    // A team that moved away is still read as here until the read is verified, so that its refusal names where it went.
+    let is_here = node.runs_here(org, team) || node.team_moved_to(org, team)?.is_some();
+    verify_read_once(node, definition, is_here, auth, "POST", &path)?;
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
     crate::team_moves::refuse_if_moved_away(node, org, team)?;
     if from_team == team {
