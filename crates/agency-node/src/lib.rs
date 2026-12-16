@@ -9,6 +9,7 @@ pub mod development_source;
 pub mod device_reset_flow;
 pub mod export;
 pub mod mcp;
+pub mod page_check;
 pub mod passphrase_prompt;
 pub mod plan_suggest;
 pub mod progress_table;

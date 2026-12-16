@@ -1,6 +1,8 @@
 //! `agency`: the CLI of Agency's node. Creates a node and orgs, invites, joins, adds devices, decides, and serves.
 //! Each area's subcommands and handlers are in their own module; this file parses the command line and hands
 //! each command to its module.
+use agency_node::page_check;
+
 mod agent_key_cli;
 mod agent_message_cli;
 mod agent_message_record_cli;
@@ -344,8 +346,19 @@ async fn run(cli: Cli) -> Result<()> {
     Ok(())
 }
 
+fn main() {
+    // The page check of `ask_owner` runs here in a process of its own, before any runtime or command line, so that a
+    // page that runs it out of stack ends only this process (agency_node::page_check).
+    if std::env::args_os().nth(1).as_deref()
+        == Some(std::ffi::OsStr::new(page_check::CHILD_COMMAND))
+    {
+        std::process::exit(page_check::run_child());
+    }
+    run_command_line();
+}
+
 #[tokio::main]
-async fn main() {
+async fn run_command_line() {
     if let Err(error) = run(Cli::parse()).await {
         eprintln!("agency: {error:#}");
         std::process::exit(1);

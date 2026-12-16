@@ -3,6 +3,7 @@
 use super::node_calls::{path_segment, Answer, NodeCalls};
 use super::request_page::{self, GUIDE, PAGE_GUIDE};
 use super::Agent;
+use crate::page_check::PageCheck;
 use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
 use agency_proto::explanation::PART_TYPES;
 use serde_json::{json, Map, Value};
@@ -257,7 +258,7 @@ pub fn list(reads_numbers: bool) -> Vec<Value> {
 }
 
 /// A tool's result: its text, and whether it is an error.
-fn said(text: String, is_error: bool) -> Value {
+pub(super) fn said(text: String, is_error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
 }
 
@@ -309,6 +310,7 @@ pub async fn call<N: NodeCalls>(
     node: &N,
     params: &Value,
     reads_numbers: bool,
+    pages: &PageCheck,
 ) -> Value {
     let name = params.get("name").and_then(Value::as_str).unwrap_or("");
     let given = params
@@ -317,7 +319,7 @@ pub async fn call<N: NodeCalls>(
         .unwrap_or_else(|| json!({}));
     let base = agent_base(agent);
     let result = match name {
-        ASK_OWNER => ask(node, &base, given).await,
+        ASK_OWNER => ask(node, &base, given, pages).await,
         PAGE_GUIDE => Ok(said(GUIDE.to_owned(), false)),
         MY_REQUESTS => Ok(answered(node.get(&format!("{base}/requests")).await, shown)),
         REPLY => reply_in_thread(node, &base, given).await,
@@ -342,8 +344,14 @@ pub async fn call<N: NodeCalls>(
     result.unwrap_or_else(|refused| refused)
 }
 
-async fn ask<N: NodeCalls>(node: &N, base: &str, given: Value) -> Result<Value, Value> {
+async fn ask<N: NodeCalls>(
+    node: &N,
+    base: &str,
+    given: Value,
+    pages: &PageCheck,
+) -> Result<Value, Value> {
     let mut given: Map<String, Value> = arguments(given, "a request")?;
+    request_page::check(&given, pages).await?;
     given
         .entry("kind")
         .or_insert_with(|| Value::from("question"));

@@ -19,6 +19,7 @@ pub use node_calls::{
 };
 pub use send::{checked_text, send_message, Outcome};
 
+use crate::page_check::PageCheck;
 use agency_proto::Id;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
@@ -43,6 +44,8 @@ pub struct Server<N> {
     node: N,
     /// Whether the agent also has the tools that read the org's numbers (`funding_forecast`).
     reads_numbers: bool,
+    /// How `ask_owner` checks a request's page before it files the request.
+    pages: PageCheck,
 }
 
 /// A JSON-RPC error code: the method is not one this server has.
@@ -66,7 +69,13 @@ impl<N: NodeCalls> Server<N> {
             agent,
             node,
             reads_numbers: false,
+            pages: PageCheck::of_this_program(),
         }
+    }
+
+    /// The same server, checking pages with `pages`.
+    pub fn checking_pages_with(self, pages: PageCheck) -> Self {
+        Self { pages, ..self }
     }
 
     /// The same server, with the tools that read the org's numbers: for the agent that reviews how the org is doing.
@@ -114,7 +123,14 @@ impl<N: NodeCalls> Server<N> {
             "tools/list" => result(id, json!({ "tools": tools::list(self.reads_numbers) })),
             "tools/call" => result(
                 id,
-                tools::call(&self.agent, &self.node, &params, self.reads_numbers).await,
+                tools::call(
+                    &self.agent,
+                    &self.node,
+                    &params,
+                    self.reads_numbers,
+                    &self.pages,
+                )
+                .await,
             ),
             _ => error(id, METHOD_NOT_FOUND, "no such method"),
         })
