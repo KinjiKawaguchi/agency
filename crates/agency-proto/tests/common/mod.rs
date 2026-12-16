@@ -19,6 +19,7 @@ pub mod device_vectors;
 pub mod org_vectors;
 pub mod plugin_vectors;
 pub mod read_vectors;
+pub mod root_approval_vectors;
 pub mod unit_key_vectors;
 pub mod weak_key_vectors;
 

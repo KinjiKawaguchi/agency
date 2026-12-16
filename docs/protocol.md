@@ -755,6 +755,31 @@ A root key that asks for the owner's presence (the macOS keychain) never signs b
 - **The owner sees them:** `/api/me` gives the owner `rootChanges`, oldest first and absent when none: `{ id, org, kind, member, label?, device?, team?, unit?, epic?, kpi?, replaces?, value?, by?, custody?, what, receivedAt }`, where `kind` is `addMember` (`label` the new member's name), `addDevice` (`label` and `device`, the device's id), `removeDevice` (`device`), `claimSeat` (`label` the device's label and `device` its id), `setAim` (`team`, `epic`, `kpi`, and `replaces` when it changes an aim), `clearAim` (`team`, `epic`, `kpi`), `setTarget` (`unit`, `kpi`, `value`, `by`), `clearTarget` (`unit`, `kpi`), or `setTalkCustody` (`team`, `custody`), and `member` is the joiner, the device's owner, the seat that becomes a member, or, for an aim or a target, the owner who asked. A client words it from `kind` in the screen's language and shows the English `what` only for a kind it does not know, and `agency status` counts them per org.
 - **The model:** `spec/owner-changes/HeldOwnerChange.tla` is a TLA+ model of an owner's held change: the request, the hold and its limit, the run that signs, publishes and settles, a node that stops at any step, and a command in between. TLC checks that nothing is applied without the root's signature, that a held change is applied once at most, that a repeat answers the handle of the change that waits, that the limit holds, and that a change is checked again at signing, so one whose unit is gone is dropped. `scripts/ci/check_tla.py` runs it, and also breaks each rule of the code in a copy of the model (`breaks.json`) to show that TLC finds the counterexample. The model's header says what each of its names is in the code and what it leaves out.
 
+### An approval from the owner's device
+
+The owner changes the org in an app as a **draft**, the whole next version of the definition, and signs it there with one of their devices, while the root key stays on the root's node (agency#4220, design A of agency#4344). The device signs an **approval** of one draft; the root's node signs the version with the root key only once it takes the approval. The chain is unchanged: it holds root-signed versions only, so no other node reads an approval or learns anything new. This section is the signed object and its checks (`agency_proto::root_approval`); the routes that hold a draft and take an approval are their own step.
+
+- **The approval** is `Signed<RootApproval>` with the kind line `agency/v1/root-approval`, so a signature for any other kind is no approval and an approval is no signature for any other kind, for Ed25519 and P-256 alike. Its body, every field required (an unknown field is refused):
+  - `org`; `root`, the org's root key, so that it is good for no other chain; `account`, the root's account;
+  - `device`, the approving device's id as the definition lists it under `account`, which is also the document's `signer`;
+  - `after` and `afterDigest`, the number and the digest (`Signed::digest`) of the version the draft follows;
+  - `draft`, the hex SHA-256 of the draft body's canonical JSON (`draft_digest`);
+  - `words`, the hex SHA-256 of the canonical JSON of the node's words for the difference, one change to a line, in their order (`words_digest`): the words are the root's node's, worked out from the two bodies, never a client's;
+  - `once`, 16 random bytes as 32 lowercase hex characters: an approval is taken once;
+  - `at` and `ends`, when it was made and when it ends.
+- **Taken** (`check_root_approval`, against the newest version the root's node keeps (below, *the newest*), at the request and again just before it signs) only when: the org, the root key and the root's account are the newest's; `after` and `afterDigest` are the newest's number and digest, so a draft after which another version was signed is approved again and never signed on an older approval; `draft` and `words` are those of the draft the node holds; `signer` is `device`; the newest lists that device under the root's account, its key is not in `revoked` (so a device the draft itself adds, another member's device, the account key and the root key never approve); the signature verifies for the approval kind over exactly the body with that device's key; `at` is no more than 60 seconds ahead of the node's clock (`APPROVAL_SKEW_SECONDS`), `ends` is later than now and than `at`, and at most 10 minutes after `at` (`MOST_APPROVAL_SECONDS`); and `once` is 32 lowercase hex characters. Whether `once` was used is the node's record.
+- **What a device may approve** (`approval_custody_needed`, from the newest and the draft, never from what a client says the draft is):
+
+  | The draft changes | The approving device's custody |
+  | --- | --- |
+  | The root's account, its key, its recovery key, a pending recovery, or the sequencer key | None: never approved, signed at the root's node |
+  | Only aims, units' targets, units' own weekly budgets, and taking browsers out of who may write to a team's agents (and ending delegations) | `browser` or `hardware` |
+  | Also removes or renames devices | At least the custody of each device it removes or renames, and never less than `browser`: a browser never removes or renames the owner's phone |
+  | Anything else: a person, a device added or changed in more than its label, a key revoked that is no removed device's, a delegation made or changed, a team placed or moved, letting browsers write or leaving the setting to the team's node, an agent, a label, and any field not named above | `hardware` |
+
+  The middle rows are an allow-list over the bodies' JSON: whatever they do not name must be equal, so a field a later release adds needs the hardware until this table names it.
+- `testdata/vectors.json` `rootApproval` pins the newest version, a draft and its words with their canonical texts and digests, and an approval of them by a browser's Ed25519 key and by a phone's P-256 key: its canonical text, the exact text signed, the signer and the signature.
+
 ## Exporting an org's records
 
 A company that adopts Agency asks how to get its data out: for an audit, for an archive when a project ends, or to leave. `agency export` writes an org's records out of a node, in files that check on their own.

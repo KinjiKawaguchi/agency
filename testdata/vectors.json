@@ -1221,6 +1221,38 @@
       "signature": "Jg5yxI+vzcWL0fW2mqh+ZKl1YDGTm+i22TYXjd97A3kLj1sVh0U+Q6kA9GLY4Xk7qZueiSFm8IiZCsIIjZ8fCQ=="
     }
   },
+  "rootApproval": {
+    "browser": {
+      "canonical": "{\"account\":\"alice\",\"after\":2,\"afterDigest\":\"2255e8dce56a87841496231080e608e89df33c9de10465f6bd7781fec404640b\",\"at\":\"2026-12-16T12:00:00Z\",\"device\":\"d-dbc298251c51\",\"draft\":\"7486b14cc2d0e10b66630bebcfcd4c850c8fb4cf7165b81b383d32c6f31e71bb\",\"ends\":\"2026-12-16T12:10:00Z\",\"once\":\"00112233445566778899aabbccddeeff\",\"org\":\"acme\",\"root\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"words\":\"4c3858db5ba7672a197e564630ce733d5a045c9717e76c548176eff76f222f0d\"}",
+      "publicKey": "/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg=",
+      "signature": "7BmysRGWbqr+zvkXEhfZK4W0zf3QP84lE4cdpBvYCoVVce7/L3e+SRYtgXvFez2/nR7ost0JipIDzMpqcltzDg==",
+      "signer": "d-dbc298251c51",
+      "signingText": "agency/v1/root-approval\n{\"account\":\"alice\",\"after\":2,\"afterDigest\":\"2255e8dce56a87841496231080e608e89df33c9de10465f6bd7781fec404640b\",\"at\":\"2026-12-16T12:00:00Z\",\"device\":\"d-dbc298251c51\",\"draft\":\"7486b14cc2d0e10b66630bebcfcd4c850c8fb4cf7165b81b383d32c6f31e71bb\",\"ends\":\"2026-12-16T12:10:00Z\",\"once\":\"00112233445566778899aabbccddeeff\",\"org\":\"acme\",\"root\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"words\":\"4c3858db5ba7672a197e564630ce733d5a045c9717e76c548176eff76f222f0d\"}"
+    },
+    "draft": {
+      "canonical": "{\"at\":\"2026-12-16T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme Inc.\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"devices\":[{\"addedAt\":\"2026-12-16T12:00:00Z\",\"custody\":\"browser\",\"id\":\"d-dbc298251c51\",\"label\":\"Browser\",\"publicKey\":\"/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg=\"},{\"addedAt\":\"2026-12-16T12:00:00Z\",\"custody\":\"hardware\",\"id\":\"d-a652124afda7\",\"label\":\"Phone\",\"publicKey\":\"p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s=\"}],\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"2255e8dce56a87841496231080e608e89df33c9de10465f6bd7781fec404640b\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":3}",
+      "digest": "7486b14cc2d0e10b66630bebcfcd4c850c8fb4cf7165b81b383d32c6f31e71bb"
+    },
+    "newest": {
+      "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"devices\":[{\"addedAt\":\"2026-12-16T12:00:00Z\",\"custody\":\"browser\",\"id\":\"d-dbc298251c51\",\"label\":\"Browser\",\"publicKey\":\"/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg=\"},{\"addedAt\":\"2026-12-16T12:00:00Z\",\"custody\":\"hardware\",\"id\":\"d-a652124afda7\",\"label\":\"Phone\",\"publicKey\":\"p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s=\"}],\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"4fc964ae7a88afca590badef4f367bae2c002aed7b42cc0986c70f434140a3d4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":2}",
+      "digest": "2255e8dce56a87841496231080e608e89df33c9de10465f6bd7781fec404640b",
+      "signature": "I2iwLypdweUcTSeXRXha+ZT0wKM3oRV+dwsZD5BdgyRKWUc+3M9++KJOIQ2VdcZwPJxVutJ9NAgilXqleNsrBA=="
+    },
+    "phone": {
+      "canonical": "{\"account\":\"alice\",\"after\":2,\"afterDigest\":\"2255e8dce56a87841496231080e608e89df33c9de10465f6bd7781fec404640b\",\"at\":\"2026-12-16T12:00:00Z\",\"device\":\"d-a652124afda7\",\"draft\":\"7486b14cc2d0e10b66630bebcfcd4c850c8fb4cf7165b81b383d32c6f31e71bb\",\"ends\":\"2026-12-16T12:10:00Z\",\"once\":\"00112233445566778899aabbccddeeff\",\"org\":\"acme\",\"root\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"words\":\"4c3858db5ba7672a197e564630ce733d5a045c9717e76c548176eff76f222f0d\"}",
+      "publicKey": "p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s=",
+      "signature": "uymML5UhWqVrwaBIZOv1/l9tWwI71S9FFlb1Sk/FIt5zvYPoI68qcKqvqI4jXLIMd059xy8Pae42ZjwNb4fdkg==",
+      "signer": "d-a652124afda7",
+      "signingText": "agency/v1/root-approval\n{\"account\":\"alice\",\"after\":2,\"afterDigest\":\"2255e8dce56a87841496231080e608e89df33c9de10465f6bd7781fec404640b\",\"at\":\"2026-12-16T12:00:00Z\",\"device\":\"d-a652124afda7\",\"draft\":\"7486b14cc2d0e10b66630bebcfcd4c850c8fb4cf7165b81b383d32c6f31e71bb\",\"ends\":\"2026-12-16T12:10:00Z\",\"once\":\"00112233445566778899aabbccddeeff\",\"org\":\"acme\",\"root\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"words\":\"4c3858db5ba7672a197e564630ce733d5a045c9717e76c548176eff76f222f0d\"}"
+    },
+    "words": {
+      "canonical": "[\"rename the org from \\\"Acme\\\" to \\\"Acme Inc.\\\"\"]",
+      "digest": "4c3858db5ba7672a197e564630ce733d5a045c9717e76c548176eff76f222f0d",
+      "lines": [
+        "rename the org from \"Acme\" to \"Acme Inc.\""
+      ]
+    }
+  },
   "rootRecovery": {
     "addingTheRecoveryKey": {
       "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"4fc964ae7a88afca590badef4f367bae2c002aed7b42cc0986c70f434140a3d4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"recovery\":\"C+71qeZ55qPhNP4ng3v/MsfLX11E6gm8sOVCutakwMw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":2}",
