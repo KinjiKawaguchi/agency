@@ -265,6 +265,7 @@ fn decided(n: u8, org: &str, team: &str, target: &str) -> agency_core::decisions
         is_local: false,
         by: None,
         signer: None,
+        request: None,
     }
 }
 
