@@ -2,8 +2,8 @@ import Testing
 
 @testable import AgencyModel
 
-@Suite("The words of a request's page drawer say the counts, and say none when there are none")
-struct PageDrawerWordsTests {
+@Suite("The words of the thread and comments drawer say the counts, and say none when there are none")
+struct DrawerWordsTests {
     @Test("a tab says its count only when it has something, so that 0 is never shown as a number the node did not give")
     func tabs() {
         #expect(Ja.InboxItem.thread(0) == "スレッド")
