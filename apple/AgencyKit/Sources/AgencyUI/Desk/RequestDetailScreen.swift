@@ -63,7 +63,7 @@ struct RequestDetailScreen: View {
                 AnswerSlot(
                     item: item, draft: store.draft(for: itemID), status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isHeld: isHeld,
                     onText: { store.setText($0, for: itemID) }, onPick: { store.toggleOption($0, for: itemID) },
-                    onDecide: { decide(item) }, onComment: { comment() }
+                    onDecide: { decide(item) }, onComment: { comment() }, onPlace: { store.setPlace($0, for: itemID) }
                 )
                 .padding(Theme.gutter)
             }
@@ -108,7 +108,8 @@ struct RequestDetailScreen: View {
             onPick: { store.toggleOption($0, for: itemID) },
             onDecide: { decide(item) },
             onComment: { comment() },
-            onJumpToFirst: { withAnimation { proxy.scrollTo(RequestDetail.firstPostID, anchor: .top) } }
+            onJumpToFirst: { withAnimation { proxy.scrollTo(RequestDetail.firstPostID, anchor: .top) } },
+            onPlace: { store.setPlace($0, for: itemID) }
         )
         // Looking at a request is seeing its replies; one that comes while it is open is seen too.
         .task(id: item.replyCount) { store.seen.markSeen(item) }
@@ -135,7 +136,8 @@ struct RequestDetailScreen: View {
                         onText: { store.setText($0, for: itemID) },
                         onPick: { store.toggleOption($0, for: itemID) },
                         onDecide: { decide(item) },
-                        onComment: { comment() }
+                        onComment: { comment() },
+                        onPlace: { store.setPlace($0, for: itemID) }
                     )
                     .padding(Theme.gutter)
                 }
@@ -184,7 +186,7 @@ struct RequestDetailScreen: View {
     }
 
     private func comment() {
-        submit(.comment(store.draft(for: itemID).text))
+        submit(.comment(store.draft(for: itemID).sentText))
     }
 
     /// The owner is asked to confirm what is about to be sent, unless they turned the confirmation off; then it is signed and sent at once.

@@ -65,6 +65,8 @@ for (const locale of ['en', 'ja']) {
   const { inbox: webInbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
   const inbox = { ...webInbox, ...nativeTemplates[locale] }
   const { app, time } = await import(new URL(`../../web/src/i18n/${locale}/shell.ts`, import.meta.url))
+  // The places of a request's page (docs/glossary.md, "Place", "Page's recommendation"), from the web's own area of them.
+  const { pagePlaces } = await import(new URL(`../../web/src/i18n/${locale}/pagePlaces.ts`, import.meta.url))
   const desk = await readFile(new URL(`../../web/src/i18n/${locale}/desk.ts`, import.meta.url), 'utf8')
   const rootChanges = await readFile(new URL(`../../web/src/i18n/${locale}/rootChanges.ts`, import.meta.url), 'utf8')
   // These four functions are plain template literals; fail if their shape changes.
@@ -105,6 +107,15 @@ for (const locale of ['en', 'ja']) {
     ['replica.staleCopyFor', app.replica.staleCopyFor('{when}', '{cause}')],
     ['replica.neverReadFor', app.replica.neverReadFor('{cause}')],
     ...reasonCodes.map(code => [`reasonCode.${code}`, app.reasonCodes[code]]),
+    ['places.label', pagePlaces.placeLabel],
+    ['places.wholeRequest', pagePlaces.wholeRequest],
+    ['places.comments', pagePlaces.comments(0)],
+    ['places.none', pagePlaces.none],
+    ['places.notInPage', pagePlaces.notInPage],
+    // The recommendation decides nothing: only Decide here does, signed in this app, as the confirmation says it.
+    ['places.recommends', pagePlaces.recommends('{author}', '{option}').replace(locale === 'ja' ? 'このブラウザ' : 'this browser', locale === 'ja' ? 'このアプリ' : 'this app')],
+    ['places.recommendsMark', pagePlaces.recommendsMark],
+    ['thread.aboutPlace', inbox.thread.aboutPlace('{heading}')],
   ]
   assert(entries.every(([, value]) => typeof value === 'string'))
   if (locale === 'en') for (const [key, value] of entries) checkEnglishWorkWords(value, key)

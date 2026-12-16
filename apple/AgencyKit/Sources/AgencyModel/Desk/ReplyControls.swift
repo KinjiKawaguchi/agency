@@ -24,7 +24,7 @@ public struct ReplyControls: Equatable, Sendable {
         let isLocked = !item.isMine || !item.isAnswerableHere || isSending
         let hasText = !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let hasOptions = !request.options.isEmpty
-        let over = CommentLimit.over(draft.text)
+        let over = CommentLimit.over(draft.sentText)
         let picked = draft.optionKey.flatMap { key in request.options.first { $0.key == key } }
 
         canPick = !isLocked

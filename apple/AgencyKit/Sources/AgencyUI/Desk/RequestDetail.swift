@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import AgencyAPI
 import AgencyModel
+import AgencyProtocol
 import SwiftUI
 
 /// Where a request's reply stands.
@@ -41,6 +42,9 @@ struct RequestDetail: View {
     let onComment: () -> Void
     /// Takes the screen to the first explanation.
     var onJumpToFirst: () -> Void = {}
+    /// What the drawn page told of itself, and where the owner's choice of one of its places goes.
+    var pageReport = PageReport()
+    var onPlace: (PagePlace?) -> Void = { _ in }
 
     @State private var showsDocument = false
     @State private var isExpanded = false
@@ -60,7 +64,7 @@ struct RequestDetail: View {
             if showsAnswer {
                 AnswerSlot(
                     item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic, isHeld: isExplanationChanged,
-                    onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment
+                    onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment, pageReport: pageReport, onPlace: onPlace
                 )
                 .background(GeometryReader { box in Color.clear.preference(key: DecideBoxBottomKey.self, value: box.frame(in: .named(Self.scrollSpace)).maxY) })
             }
@@ -103,6 +107,7 @@ struct RequestDetail: View {
                 Button(Ja.InboxItem.foldOlder) { isExpanded = false }.buttonStyle(.bordered).frame(maxWidth: .infinity)
             }
             firstPost(feed.first)
+            placeComments(pageReport.commentsByPlace(Array(feed.all.reversed())))
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Ja.InboxItem.threadLabel)
@@ -121,6 +126,9 @@ struct RequestDetail: View {
         VStack(alignment: .leading, spacing: 2) {
             who(post.who, at: post.at)
             if let choice = post.choice { Text(Ja.InboxItem.chose(choice)).font(.body).wrapping() }
+            if let place = post.place {
+                Text(Ja.InboxItem.aboutPlace(NodeLabel.shown(pageReport.shown(place).heading))).font(.footnote).foregroundStyle(.secondary).wrapping()
+            }
             if !post.text.isEmpty { AuthoredText(text: post.text).font(.body).wrapping() }
         }
         .card()
@@ -142,6 +150,30 @@ struct RequestDetail: View {
         }
         .card()
         .id(Self.firstPostID)
+    }
+
+    /// The comments on the page's places, by place: each place's heading (marked when the page as it is now does not have it), then its comments, oldest first. Shown once a post names a place.
+    @ViewBuilder
+    private func placeComments(_ groups: [PlaceComments]) -> some View {
+        if !groups.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(Ja.InboxItem.placeComments).font(.headline).accessibilityAddTraits(.isHeader)
+                ForEach(groups) { group in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(NodeLabel.shown(group.place.heading)).font(.subheadline.weight(.semibold)).wrapping()
+                        if !group.isInPage { Text(Ja.InboxItem.placeNotInPage).font(.caption).foregroundStyle(.secondary).wrapping() }
+                        ForEach(group.comments) { comment in
+                            VStack(alignment: .leading, spacing: 2) {
+                                who(comment.who, at: comment.at)
+                                AuthoredText(text: comment.text).font(.body).wrapping()
+                            }
+                        }
+                    }
+                }
+            }
+            .card()
+            .accessibilityElement(children: .contain)
+        }
     }
 
     private func documentSection(_ document: String) -> some View {
