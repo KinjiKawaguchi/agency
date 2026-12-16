@@ -37,7 +37,7 @@ describe('recently decided', () => {
     expect(refused).toHaveTextContent('Could not be sent')
     expect(refused).toHaveTextContent('The node did not accept it: “That request was already decided.”')
     // What the node refused has no button to act on here: it is in the log, not kept by this browser. It only opens, to be read.
-    expect(within(refused as HTMLElement).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Read what was decided: Rename the export endpoint'])
+    expect(within(refused as HTMLElement).getAllByRole('button').map((button) => button.textContent)).toEqual(['Rename the export endpoint'])
   })
 
   it('adds a decision to the top as soon as it is sent, under the request’s own title, with no word of how far it has got', async () => {
@@ -106,7 +106,7 @@ describe('recently decided', () => {
   it('opens a decision to read the request it answered, as it was, with the option chosen marked and the note sent with it', async () => {
     const user = userEvent.setup()
     const { history } = renderApp()
-    await user.click((await recent()).getByRole('button', { name: 'Read what was decided: Which hosting plan should the landing page use?' }))
+    await user.click((await recent()).getByRole('button', { name: 'Which hosting plan should the landing page use?' }))
     const opened = await screen.findByRole('article', { name: 'Which hosting plan should the landing page use?' })
     expect(history.location.search).toContain('decided%3Ae-20261125-0910-0001')
     const options = within(opened).getByRole('list', { name: 'Options' })
@@ -129,7 +129,7 @@ describe('recently decided', () => {
   it('opens a decision the node kept no request for with what was decided, and says why the rest is not there', async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.click((await recent()).getByRole('button', { name: 'Read what was decided: Adopt the new lint rules' }))
+    await user.click((await recent()).getByRole('button', { name: 'Adopt the new lint rules' }))
     const opened = await screen.findByRole('article', { name: 'Adopt the new lint rules' })
     expect(opened).toHaveTextContent('Chose “approve”.')
     expect(opened).toHaveTextContent('Approved.')
@@ -141,7 +141,7 @@ describe('recently decided', () => {
     renderApp({ earlierDecisions: false })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    const open = await waitFor(async () => (await recent()).getByRole('button', { name: /^Read what was decided: Add a second frontend agent/ }))
+    const open = await waitFor(async () => (await recent()).getByRole('button', { name: /^Add a second frontend agent/ }))
     await user.click(open)
     const opened = await screen.findByRole('article', { name: /Add a second frontend agent/ })
     const chosen = within(within(opened).getByRole('list', { name: 'Options' })).getAllByRole('listitem').filter((option) => option.getAttribute('aria-current') === 'true')

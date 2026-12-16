@@ -54,7 +54,7 @@ function DecidedRow({ entry, teamLabel, isOpen, onOpen }: { entry: DecisionEntry
     <li className={`decided${isRefused ? ' is-failed' : ''}${isOpen ? ' is-open' : ''}`}>
       <div className="decided-top">
         {answersRequest(entry) ? (
-          <button type="button" className="decided-title decided-open" aria-current={isOpen ? 'true' : undefined} aria-label={t.desk.inbox.decided.open(title)} onClick={() => onOpen(decidedKeyOf(entry.id))}>
+          <button type="button" className="decided-title decided-open" aria-current={isOpen ? 'true' : undefined} onClick={() => onOpen(decidedKeyOf(entry.id))}>
             {title}
           </button>
         ) : (

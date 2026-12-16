@@ -132,7 +132,6 @@ export const inbox: Messages['desk']['inbox'] = {
     expired: '署名から 7 日を過ぎています。破棄して、もう一度決めてください。',
     unconfirmed: '送信の結果を確認できませんでした。届いている場合があります。届いていたときは、もう一度決めても、受け付けられません。',
     signInEnded: 'サインインが切れています。サインインし直すと、この決定を送ります。',
-    open: (title) => `決定の内容を読む: ${title}`,
     tag: '決定済み',
     decidedAt: (when) => `決定: ${when}`,
     chosen: 'あなたの選択',

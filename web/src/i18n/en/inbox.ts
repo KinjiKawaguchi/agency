@@ -148,7 +148,6 @@ export const inbox = {
     /** Sending is paused until the person signs in again; said once for the decisions that wait together. */
     signInEnded: 'Your sign-in expired. Sign in again and this decision is sent.',
     /** A recent decision opened: the request it answered, read only, as it was when it was decided. */
-    open: (title: string) => `Read what was decided: ${title}`,
     tag: 'Decided',
     decidedAt: (when: string) => `Decided ${when}`,
     chosen: 'Your choice',
