@@ -17,7 +17,7 @@ protocol PageSessioning: AnyObject {
 
 extension PageSession: PageSessioning {}
 
-/// The pages that hung in this app run, counted: after `PageHangCap.limit` of them no page runs scripts until the app is opened again.
+/// The cap of this app run, kept: pages that took a slot to run scripts, and pages let go while they may still burn, are counted (`PageHangCap`); after the limit no page runs scripts until the app is opened again.
 @MainActor
 @Observable
 final class PageHangCapKeeper {
@@ -28,7 +28,15 @@ final class PageHangCapKeeper {
     /// The one of this run.
     static let shared = PageHangCapKeeper()
 
-    func recordAHang() { cap = cap.afterAHang() }
+    /// Takes a slot for a page that will run scripts, or says there is none.
+    func takeSlot() -> Bool {
+        guard cap.allowsScripts else { return false }
+        cap = cap.afterAStart()
+        return true
+    }
+
+    /// Gives a slot back: counted when the page may still burn.
+    func releaseSlot(mayStillBurn: Bool) { cap = cap.afterALetGo(mayStillBurn: mayStillBurn) }
 }
 
 /// One request's page, from its start to its close: makes the session, gives the relay the page when the relay says it is ready, and says what the screen draws (`state`) and which view (`view`). It owns
@@ -48,15 +56,25 @@ final class PageHost {
     @ObservationIgnored private let keeper: PageHangCapKeeper
     @ObservationIgnored private let makeSession: MakeSession
     @ObservationIgnored private let secondsToBeReady: Double
+    @ObservationIgnored private let now: @MainActor () -> TimeInterval
+    @ObservationIgnored private let beatGap: TimeInterval
+    @ObservationIgnored private var holdsSlot = false
+    @ObservationIgnored private var lastSign: TimeInterval?
     @ObservationIgnored private var isDelivered = false
     @ObservationIgnored private var shown = PageShown()
     @ObservationIgnored private var readyWatch: Task<Void, Never>?
 
     /// `secondsToBeReady` is how long the relay may take to say it is ready before the words stand in the page's place.
-    init(page: Explanation.Page, keeper: PageHangCapKeeper = .shared, secondsToBeReady: Double = 20, makeSession: @escaping MakeSession = PageHost.makeRealSession) {
+    /// `now` is the clock of the hang watch and `beatGap` its limit: a page whose last sign is older than the gap is not answering.
+    init(
+        page: Explanation.Page, keeper: PageHangCapKeeper = .shared, secondsToBeReady: Double = 20, now: @escaping @MainActor () -> TimeInterval = PageHangWatch.secondsSinceStart,
+        beatGap: TimeInterval = PageHangWatch.Limits.standard.beatGap, makeSession: @escaping MakeSession
+    ) {
         self.page = page
         self.keeper = keeper
         self.secondsToBeReady = secondsToBeReady
+        self.now = now
+        self.beatGap = beatGap
         self.makeSession = makeSession
     }
 
@@ -66,7 +84,8 @@ final class PageHost {
     /// Makes the session and loads the relay. A page is not started twice, and not after the screen closed.
     func start() async {
         guard state == .starting, session == nil else { return }
-        guard keeper.cap.allowsScripts else { return letGo(.scriptsAreOff) }
+        guard keeper.takeSlot() else { return letGo(.scriptsAreOff) }
+        holdsSlot = true
         let made = await makeSession({ [weak self] word in self?.heard(word) }, { [weak self] in self?.hung() })
         guard state == .starting else { made?.end(); return }
         guard let made else { return letGo(.scriptsAreOff) }
@@ -103,8 +122,11 @@ final class PageHost {
     private func heard(_ word: PageRelayWord) {
         switch word {
         case .ready: deliverOnce()
-        case .drawn: state = state.after(.drawn)
-        case .beat, .moved: break
+        case .drawn:
+            lastSign = now()
+            state = state.after(.drawn)
+        case .beat: if state.isDrawn { lastSign = now() }
+        case .moved: break
         }
     }
 
@@ -116,9 +138,7 @@ final class PageHost {
     }
 
     private func hung() {
-        guard session != nil else { return }
-        keeper.recordAHang()
-        letGo(.hung)
+        letGo(.hung, mayStillBurn: true)
     }
 
     private func relayDidNotComeUp() {
@@ -128,11 +148,23 @@ final class PageHost {
     }
 
     /// The page is let go: the words stand in its place, and nothing here holds the session or its view any more.
-    private func letGo(_ event: RequestPageState.Event) {
+    private func letGo(_ event: RequestPageState.Event, mayStillBurn: Bool? = nil) {
         readyWatch?.cancel()
         readyWatch = nil
+        giveBackSlot(mayStillBurn: mayStillBurn ?? mayStillBurnNow)
         state = state.after(event)
         session = nil
+    }
+
+    /// The slot is given back once, when the page is let go; the page is counted if it was given its scripts and may still be burning.
+    private func giveBackSlot(mayStillBurn: Bool) {
+        guard holdsSlot else { return }
+        holdsSlot = false
+        keeper.releaseSlot(mayStillBurn: mayStillBurn)
+    }
+
+    private var mayStillBurnNow: Bool {
+        PageBurn.mayStillBurn(isGivenScripts: isDelivered, secondsSinceLastSign: lastSign.map { now() - $0 }, isShown: shown.isShown, beatGap: beatGap)
     }
 
     /// The session of the app: the content blocker list, the proxy hole and the relay's files of the app. `nil` when a gate of the session is unmet.

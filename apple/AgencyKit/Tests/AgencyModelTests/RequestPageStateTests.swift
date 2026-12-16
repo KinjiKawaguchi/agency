@@ -30,24 +30,41 @@ struct RequestPageStateTests {
         }
     }
 
-    @Test("a cap of two lets two hung pages through and stops the third; a cap of none stops nothing")
+    @Test("a cap of two: pages that run and pages let go while they may burn both take a slot, and the third is refused")
     func cap() {
         var cap = PageHangCap(limit: 2)
         #expect(cap.allowsScripts)
-        cap = cap.afterAHang()
-        #expect(cap.hung == 1 && cap.allowsScripts)
-        cap = cap.afterAHang()
-        #expect(cap.hung == 2 && !cap.allowsScripts, "after two hung pages scripts stay off")
-        #expect(!cap.afterAHang().allowsScripts, "and stay off")
-        var unlimited = PageHangCap(limit: nil)
-        for _ in 0..<50 { unlimited = unlimited.afterAHang() }
-        #expect(unlimited.allowsScripts && unlimited.hung == 50)
+        cap = cap.afterAStart()
+        #expect(cap.running == 1 && cap.allowsScripts)
+        cap = cap.afterAStart()
+        #expect(cap.running == 2 && !cap.allowsScripts, "two pages run: no third")
+        cap = cap.afterALetGo(mayStillBurn: false)
+        #expect(cap.running == 1 && cap.hung == 0 && cap.allowsScripts, "a page let go clean gives its slot back")
+        cap = cap.afterALetGo(mayStillBurn: true)
+        #expect(cap.running == 0 && cap.hung == 1 && cap.allowsScripts, "a page let go while it may burn stays counted")
+        cap = cap.afterAStart().afterALetGo(mayStillBurn: true)
+        #expect(cap.hung == 2 && cap.running == 0 && !cap.allowsScripts, "two counted: scripts stay off")
+        #expect(!cap.afterALetGo(mayStillBurn: false).allowsScripts && cap.afterALetGo(mayStillBurn: false).running == 0, "a slot that was not held is not given back below nothing")
     }
 
-    @Test("a cap of zero never lets a page run scripts, and a cap of one stops after the first hang")
+    @Test("a cap of none stops nothing, a cap of zero lets nothing run, and a cap of one has one slot")
     func smallCaps() {
+        var unlimited = PageHangCap(limit: nil)
+        for _ in 0..<50 { unlimited = unlimited.afterAStart() }
+        #expect(unlimited.allowsScripts && unlimited.running == 50)
         #expect(!PageHangCap(limit: 0).allowsScripts)
-        #expect(PageHangCap(limit: 1).allowsScripts && !PageHangCap(limit: 1).afterAHang().allowsScripts)
+        #expect(PageHangCap(limit: 1).allowsScripts && !PageHangCap(limit: 1).afterAStart().allowsScripts)
+    }
+
+    @Test("a page may still burn when it was given its scripts and was not drawn, was not shown, or has not answered for longer than the beat gap")
+    func burn() {
+        let gap = 5.0
+        #expect(!PageBurn.mayStillBurn(isGivenScripts: false, secondsSinceLastSign: nil, isShown: false, beatGap: gap), "a page that was not given scripts cannot burn")
+        #expect(PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: nil, isShown: true, beatGap: gap), "not drawn")
+        #expect(PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 1, isShown: false, beatGap: gap), "not shown")
+        #expect(PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 5.5, isShown: true, beatGap: gap), "silent for longer than the gap")
+        #expect(!PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 5, isShown: true, beatGap: gap), "silent for exactly the gap is still answering")
+        #expect(!PageBurn.mayStillBurn(isGivenScripts: true, secondsSinceLastSign: 0.5, isShown: true, beatGap: gap), "drawn, beating and shown")
     }
 
     @Test("this system's cap is two on a Mac and none on an iPhone")

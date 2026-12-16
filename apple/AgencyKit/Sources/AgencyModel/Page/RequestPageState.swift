@@ -46,20 +46,24 @@ public enum RequestPageState: Equatable, Sendable {
     }
 }
 
-/// How many pages that hung this run may be followed by one that runs scripts. On a Mac a hung page's web process can keep a core busy after the page is let go (the process does not end on every system,
-/// agency#4565), so after `limit` hung pages in one run no page runs scripts for the rest of the run and every page stands as its words. On an iPhone the process ends with the view, and there is no limit.
+/// How many pages may burn in one run. On a Mac a page whose scripts loop keeps its web process busy after the app has let its view go on some systems (macOS 26.7.3, agency#4565), so a page counts against
+/// the cap not only when the watch tells it hung but whenever it is let go while it may still be burning (`PageBurn`). A page that starts takes a slot, and a slot is kept until the page is let go: with
+/// `limit` pages counted or running, no other page runs scripts, whatever the windows do. On an iPhone the process ends with the view, and there is no limit.
 public struct PageHangCap: Equatable, Sendable {
-    /// The number of hung pages after which scripts stay off, or `nil` for none.
+    /// The number of pages that may be burning or running at once and after, or `nil` for none.
     public let limit: Int?
-    /// The pages that hung in this run.
+    /// The pages that were let go while they may still burn.
     public let hung: Int
+    /// The pages that run scripts now.
+    public let running: Int
 
-    public init(limit: Int?, hung: Int = 0) {
+    public init(limit: Int?, hung: Int = 0, running: Int = 0) {
         self.limit = limit
         self.hung = hung
+        self.running = running
     }
 
-    /// This system's cap: two hung pages on a Mac, none on an iPhone.
+    /// This system's cap: two pages on a Mac, none on an iPhone.
     public static var forThisSystem: PageHangCap {
         #if os(macOS)
         PageHangCap(limit: 2)
@@ -68,12 +72,28 @@ public struct PageHangCap: Equatable, Sendable {
         #endif
     }
 
-    /// Whether the next page may run its scripts.
+    /// Whether the next page may run its scripts: the pages counted and the pages running now are under the limit.
     public var allowsScripts: Bool {
         guard let limit else { return true }
-        return hung < limit
+        return hung + running < limit
     }
 
-    /// The cap after one more page hung.
-    public func afterAHang() -> PageHangCap { PageHangCap(limit: limit, hung: hung + 1) }
+    /// The cap after a page took a slot to run scripts.
+    public func afterAStart() -> PageHangCap { PageHangCap(limit: limit, hung: hung, running: running + 1) }
+
+    /// The cap after a page that held a slot was let go: counted when it may still burn, and its slot freed.
+    public func afterALetGo(mayStillBurn: Bool) -> PageHangCap {
+        PageHangCap(limit: limit, hung: mayStillBurn ? hung + 1 : hung, running: max(running - 1, 0))
+    }
+}
+
+/// Whether a page that was given its scripts may still be burning when it is let go: it was not drawn, its last sign (the drawing or a beat) is older than the beat gap, or it was not shown (its beats say
+/// nothing then). A page that is drawn and beating and shown is answering, so its process is not busy.
+public enum PageBurn {
+    /// `secondsSinceLastSign` is `nil` for a page that was not drawn.
+    public static func mayStillBurn(isGivenScripts: Bool, secondsSinceLastSign: Double?, isShown: Bool, beatGap: Double) -> Bool {
+        guard isGivenScripts else { return false }
+        guard isShown, let secondsSinceLastSign else { return true }
+        return secondsSinceLastSign > beatGap
+    }
 }

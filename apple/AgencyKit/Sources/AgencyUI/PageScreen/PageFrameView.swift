@@ -25,7 +25,8 @@ final class PageContainer: PlatformView {
             current.autoresizingMask = Self.fill
             addSubview(current)
         }
-        host?.windowIs(shown: windowIsShown)
+        // A container that has left its window is being taken down with its screen: that is no change of what the window showed, and the host is told the screen closed by `close()`.
+        if window != nil { host?.windowIs(shown: windowIsShown) }
     }
 
     func stopObserving() {

@@ -15,7 +15,7 @@ struct PageBlock: View {
     init(author: String, page: Explanation.Page) {
         self.author = author
         self.page = page
-        _host = State(initialValue: PageHost(page: page))
+        _host = State(initialValue: PageHost(page: page, makeSession: PageHost.makeRealSession))
     }
 
     var body: some View {
