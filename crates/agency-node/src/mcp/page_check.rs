@@ -414,11 +414,11 @@ fn holds_key(id: &str, key: &str) -> bool {
 /// A value as an answer quotes it: at most 60 characters.
 fn shortened(value: &str) -> String {
     let mut chars = value.chars();
-    let head: String = chars.by_ref().take(60).collect();
+    let first: String = chars.by_ref().take(60).collect();
     if chars.next().is_some() {
-        format!("{head}…")
+        format!("{first}…")
     } else {
-        head
+        first
     }
 }
 

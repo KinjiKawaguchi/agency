@@ -22,7 +22,7 @@ fn page_of(html: &str) -> Page {
 /// A page that keeps every rule, with `body` in its body, for a request whose options are `keep` and `change`.
 fn with_body(body: &str) -> String {
     format!(
-        "<!DOCTYPE html><html><head><style>\n{}\nbody {{ color: var(--ink); }}\n</style></head><body>\n<section id=\"option-keep\"><h2>keep</h2></section>\n<section id=\"option-change\"><h2>change</h2></section>\n{body}\n</body></html>",
+        "<!DOCTYPE html><html><style>\n{}\nbody {{ color: var(--ink); }}\n</style><body>\n<section id=\"option-keep\"><h2>keep</h2></section>\n<section id=\"option-change\"><h2>change</h2></section>\n{body}\n</body></html>",
         tokens()
     )
 }
@@ -271,7 +271,7 @@ fn only_the_recommend_message_naming_an_option_is_sent() {
 
 #[test]
 fn an_option_without_a_place_and_a_page_without_places_are_named() {
-    let html = format!("<html><head><style>{}</style></head><body><section id=\"option-keep\"><h2>keep</h2></section></body></html>", tokens());
+    let html = format!("<html><style>{}</style><body><section id=\"option-keep\"><h2>keep</h2></section></body></html>", tokens());
     let found = problems(&page_of(&html), &two_options());
     assert_eq!(found.len(), 1);
     assert!(

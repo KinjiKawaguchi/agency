@@ -122,7 +122,6 @@ pub(super) fn page(
     format!(
         r#"<!DOCTYPE html>
 <html lang="en">
-<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
@@ -149,7 +148,6 @@ th, td {{ text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--bor
 td {{ font-family: var(--mono); }}
 svg text {{ fill: var(--ink-2); font: 12px var(--font); }}
 </style>
-</head>
 <body>
 <section id="decision">
 <h1>{title}</h1>
