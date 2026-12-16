@@ -290,9 +290,11 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
 
 def counted_run(platform: str, target: str, mode: str, relay: str, label: str) -> list[str]:
     """A counted trial. A run that found no process at all says nothing (neither that the process stays nor that it goes), so it is run once more, and the second run is the one that counts: a runner can stall
-    for longer than the search lasts. A run that found the process and read it wrong is not run again, and a second run that finds nothing fails."""
+    for longer than the search lasts. Only a run whose one problem is that nothing was found is run again: a run that found the process, one that found nothing and whose probe also ended with a status (a crash of the
+    app), and one that read the process wrong are not. The second run is a whole run of the probe, which reads the processes that are there before it starts again, and a second find of nothing fails (a process that was
+    there before the probe, as a warmed one is, is never the page's, so it is nothing twice)."""
     found = run_one(platform, target, mode, relay, 'shown', label)
-    if FOUND_NOTHING not in found:
+    if found != [FOUND_NOTHING]:
         return found
     say(f'  {label} {mode}: again: the first run found no process, and says nothing; this run counts')
     return run_one(platform, target, mode, relay, 'shown', f'{label}, again')

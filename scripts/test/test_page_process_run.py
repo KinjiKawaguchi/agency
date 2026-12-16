@@ -146,15 +146,15 @@ class FakeProbe:
 class OneRun(unittest.TestCase):
     """`run_one` with a process table that says what the test needs and a probe that is a list of lines."""
 
-    def run_one(self, mode: str, lines: list[str], web: dict, *, status: int = 0, running_looks: int = 99, platform: str = 'mac', listing: str = ''):
+    def run_one(self, mode: str, lines: list[str], web: dict, *, status: int = 0, running_looks: int = 99, platform: str = 'mac', listing: str = '', counted: bool = False):
         clock = Clock()
-        probe = FakeProbe(lines, status, running_looks)
-        table = {'before': dict(web.get('before', {})), 'now': dict(web.get('now', {})), 'started': False}
+        table = {'before': dict(web.get('before', {})), 'now': dict(web.get('now', {})), 'started': False, 'popens': 0}
 
         def popen(command, **kwargs):
             table['started'] = True
+            table['popens'] += 1
             table['popen'] = (command, kwargs)
-            return probe
+            return FakeProbe(lines, status, running_looks)
 
         def busy_now(platform_, *args):
             return dict(table['now'])
@@ -168,9 +168,42 @@ class OneRun(unittest.TestCase):
                 unittest.mock.patch.object(CHECK, 'process_exists', web['exists']), unittest.mock.patch.object(CHECK, 'process_state', return_value='Rs 1 00:15 20.0'), \
                 unittest.mock.patch.object(CHECK, 'linger', return_value=web.get('linger')), \
                 unittest.mock.patch.object(CHECK.time, 'monotonic', clock), unittest.mock.patch.object(CHECK.time, 'sleep', clock.sleep), unittest.mock.patch.object(sys, 'stdout', out):
-            found = CHECK.run_one(platform, '/p', mode, '/r', 'shown', 'trial 0')
+            found = CHECK.counted_run(platform, '/p', mode, '/r', 'trial 0') if counted else CHECK.run_one(platform, '/p', mode, '/r', 'shown', 'trial 0')
         self.popen = table.get('popen')
+        self.popens = table['popens']
         return found, out.getvalue()
+
+    NOTHING = {'now': {}, 'exists': lambda pid: True}
+    KEEP = ['MARK loaded', 'MARK alive-5s', 'MARK alive-15s']
+
+    def test_a_counted_run_that_finds_nothing_twice_is_red_after_two_whole_runs_of_the_probe(self):
+        found, out = self.run_one('keep', self.KEEP, self.NOTHING, counted=True)
+        self.assertEqual(found, [CHECK.FOUND_NOTHING])
+        self.assertEqual(self.popens, 2)
+        self.assertEqual(out.count('pid None'), 2, 'both runs are logged')
+        self.assertIn('again: the first run found no process', out)
+
+    def test_a_probe_that_ended_with_a_status_and_found_no_process_is_not_run_again(self):
+        found, _ = self.run_one('keep', self.KEEP, self.NOTHING, status=3, counted=True)
+        self.assertEqual(self.popens, 1, 'an app that crashed stays red as it is')
+        self.assertEqual(found, [CHECK.FOUND_NOTHING, 'the probe ended with status 3'])
+
+    def test_a_run_that_found_the_process_is_never_run_again_whatever_it_read(self):
+        found, _ = self.run_one('release', ['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released'], {'now': {300: 80.0}, 'exists': lambda pid: True}, counted=True)
+        self.assertEqual(self.popens, 1)
+        self.assertEqual(len(found), 1, 'the process is still alive after the release')
+
+    def test_a_process_that_was_there_before_the_probe_is_nothing_twice_and_so_red(self):
+        found, _ = self.run_one('keep', self.KEEP, {'before': {200: 0.0}, 'now': {200: 90.0}, 'exists': lambda pid: True}, counted=True)
+        self.assertEqual(self.popens, 2)
+        self.assertEqual(found, [CHECK.FOUND_NOTHING], 'a process that stayed from the first run is in `before` of the second and is not the page\'s')
+
+    def test_the_release_marks_never_look_for_the_process_so_a_process_not_found_at_the_first_mark_is_not_found_later(self):
+        looked = []
+        trial = CHECK.run_trial('release', iter(['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released']), set(), lambda: looked.append(1) or {}, lambda pid: True, lambda: 0.0, lambda seconds: None)
+        self.assertIsNone(trial.pid)
+        self.assertEqual(len(looked), CHECK.FINDING_TRIES, 'the search is made at the finding mark only')
+        self.assertEqual(CHECK.problems(trial), [CHECK.FOUND_NOTHING])
 
     def test_a_busy_process_that_was_there_before_the_probe_is_not_the_pages(self):
         found, out = self.run_one('keep', ['MARK loaded', 'MARK alive-5s', 'MARK alive-15s'], {'before': {200: 0.0}, 'now': {200: 90.0}, 'exists': lambda pid: True})
@@ -307,6 +340,12 @@ class TheTimeline(unittest.TestCase):
     def test_the_watch_modes_tell_after_the_script_has_searched_for_the_process(self):
         self.assertGreater(self.constant('secondsToTell'), self.constant('secondsBeforeLookInWatch') + CHECK.SEARCH_SECONDS)
 
+    def test_the_finding_marks_come_before_the_marks_of_the_release_in_the_probe(self):
+        text = (ROOT / 'apple' / 'AgencyKit' / 'Tests' / 'PageProcess' / 'PageProbeCore.swift').read_text()
+        self.assertLess(text.index('mark("alive-5s")'), text.index('mark("releasing")'))
+        self.assertLess(text.index('mark("alive-3s")'), text.index('mark("after-6s")'))
+        self.assertFalse(set(CHECK.FINDING_MARKS) & set(CHECK.ENDING_MARKS))
+
     def test_the_probe_keeps_running_after_the_release_longer_than_the_window(self):
         self.assertGreater(self.constant('secondsAfterRelease'), CHECK.GONE_WITHIN_SECONDS)
 
@@ -384,10 +423,11 @@ class TheCommandLine(unittest.TestCase):
         self.assertFalse(any('again' in label for _, label in asked))
         self.assertFalse(any('again: the first run' in line for line in said))
 
-    def test_a_run_with_the_process_not_found_and_another_problem_beside_it_is_run_again_only_when_nothing_was_found(self):
-        status, asked, _ = self.main_with([[], [CHECK.FOUND_NOTHING, 'another'], [], [], [], []])
-        self.assertEqual(status, 0)
-        self.assertIn(('keep', 'trial 0, again'), asked)
+    def test_a_run_that_found_nothing_and_has_another_problem_beside_it_is_not_run_again(self):
+        status, asked, _ = self.main_with([[], [CHECK.FOUND_NOTHING, 'another'], [], [], []])
+        self.assertEqual(status, 1)
+        self.assertNotIn(('keep', 'trial 0, again'), asked)
+        self.assertEqual(len(asked), 5)
 
     def test_the_mac_runs_a_counted_trial_again_in_the_same_way(self):
         status, asked, _ = self.main_with([[CHECK.FOUND_NOTHING]], ['p', 'mac', '1', '/probe', '/relay'])
