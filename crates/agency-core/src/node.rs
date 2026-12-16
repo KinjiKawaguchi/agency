@@ -6,6 +6,7 @@ use crate::ports::{
     Store, TeamRuntime, WriteLock,
 };
 use agency_proto::clock::{self, OffsetDateTime};
+use agency_proto::org::SignedOrg;
 use agency_proto::{AccountKey, Id};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -86,7 +87,15 @@ pub struct Node {
     /// What each team's harness answered for the settings the node last handed it (see `harness_settings`), in memory
     /// only: they are handed again at every start.
     harness_settings: crate::harness_settings::Answers,
+    /// The teams the last pass of `apply_served_teams` worked out, in memory only.
+    served_applied: crate::served_teams::Applied,
+    /// For each org, the current version the node last worked out and the latest version before it that no agent's
+    /// key signed (`decided_of`), in memory only.
+    decided: Mutex<HashMap<Id, DecidedOf>>,
 }
+
+/// The current version of an org the node last worked out, and the latest version up to it that no agent's key signed.
+type DecidedOf = (u64, Option<Arc<SignedOrg>>);
 
 /// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
 fn answer_key(origin: &str) -> String {
@@ -146,6 +155,8 @@ impl Node {
             plugin_descriptions: crate::plugins::Descriptions::default(),
             plugin_readings: crate::plugins::Readings::default(),
             harness_settings: crate::harness_settings::Answers::default(),
+            served_applied: crate::served_teams::Applied::default(),
+            decided: Mutex::default(),
         };
         node.remember_own_origin()?;
         crate::conversations::begin_reads(&node)?;
@@ -520,32 +531,79 @@ impl Node {
         self.remember_own_origin()
     }
 
-    /// The team, if this node serves it: it is in the node's own hosted-team configuration, and in the
-    /// org's definition when the node has one. The org's `TeamPlace.node` never decides, since it is only
-    /// where other nodes reach the team and can lag behind a change of this node's URL. A team the org
-    /// removed stays in the configuration until its owner takes it out, and is not served meanwhile. Nor is a team
-    /// whose org's definition the node keeps and cannot read: whether the org still lists it is not known. Its owner
-    /// and participants are the definition's when it names them (`HostedTeam::as_defined`).
+    /// The team, if this node serves it (`served_teams`): the definition places it here and names its owner, or this
+    /// node's own entry runs it while the definition does not describe it. A team the org removed, or moved away from a
+    /// node that described it, is not served; nor is a team whose org's definition the node keeps and cannot read:
+    /// whether the org still lists it is not known. Worked out again at every call, so a new version is served from the
+    /// moment it is kept.
     pub fn hosted(&self, org: &Id, team: &Id) -> Option<HostedTeam> {
-        let hosted = self.config().hosted(org, team).cloned()?;
-        let doc = self.store().load_org_shared(org).ok()?;
-        let definition = doc.as_ref().map(|doc| &doc.body);
-        let is_listed = definition.is_none_or(|body| body.team(team).is_some());
-        is_listed.then(|| hosted.as_defined(definition))
+        self.served_in(std::slice::from_ref(org))
+            .teams
+            .into_iter()
+            .find(|one| &one.org == org && &one.team == team)
+    }
+
+    /// Every team this node serves, and the teams the definition places here that it does not serve, with why
+    /// (`served_teams::work_out`).
+    pub fn served_teams(&self) -> crate::served_teams::Served {
+        self.served_in(&crate::served_teams::orgs_of(&self.config()))
+    }
+
+    fn served_in(&self, orgs: &[Id]) -> crate::served_teams::Served {
+        let config = self.config();
+        let origin = agency_proto::client::home_node_origin(&config.url);
+        let local = crate::served_teams::Local::of(&config, origin.as_deref());
+        crate::served_teams::from_store(self.store(), orgs, &local, &|doc| self.decided_of(doc))
+    }
+
+    /// The latest kept version of `current`'s org that no agent's key signed (`served_teams::decided_version`), kept
+    /// in memory for each current version, since every read of a team asks it.
+    fn decided_of(&self, current: &SignedOrg) -> Option<Arc<SignedOrg>> {
+        let key = (current.body.org.clone(), current.body.version);
+        let mut kept = self
+            .decided
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some((version, decided)) = kept.get(&key.0) {
+            if *version == key.1 {
+                return decided.clone();
+            }
+        }
+        let decided = crate::served_teams::decided_version(self.store(), current).map(Arc::new);
+        kept.insert(key.0, (key.1, decided.clone()));
+        decided
+    }
+
+    /// Works out the teams this node serves and keeps them, answering what changed since the last pass, for the log
+    /// (`served_teams::Applied`).
+    pub fn apply_served_teams(&self) -> Vec<String> {
+        self.served_applied.apply(&self.served_teams())
     }
 
     /// Every team of this node's configuration, with the owner and participants its org's definition names for it
-    /// (`HostedTeam::as_defined`), whether or not it is served. A team whose org's definition cannot be read keeps this
-    /// node's own: what the definition says of it is not known.
+    /// (`HostedTeam::as_defined`), whether or not it is served, and then each team served from the definition alone. A
+    /// team whose org's definition cannot be read keeps this node's own: what the definition says of it is not known.
     pub fn hosted_teams(&self) -> Vec<HostedTeam> {
-        self.config()
+        let entries: Vec<HostedTeam> = self
+            .config()
             .teams
             .into_iter()
             .map(|hosted| {
                 let doc = self.store().load_org_shared(&hosted.org).ok().flatten();
                 hosted.as_defined(doc.as_ref().map(|doc| &doc.body))
             })
-            .collect()
+            .collect();
+        let defined_only: Vec<HostedTeam> = self
+            .served_teams()
+            .teams
+            .into_iter()
+            .filter(|one| {
+                !entries
+                    .iter()
+                    .any(|entry| entry.org == one.org && entry.team == one.team)
+            })
+            .collect();
+        entries.into_iter().chain(defined_only).collect()
     }
 
     pub fn runs_here(&self, org: &Id, team: &Id) -> bool {

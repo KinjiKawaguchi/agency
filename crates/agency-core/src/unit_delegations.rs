@@ -154,8 +154,9 @@ fn without_chain(delegations: &[AgentDelegation], unit: &Id) -> Vec<AgentDelegat
         .collect()
 }
 
-/// What a delegation to an agent hands over when the delegator names less: every unit below `unit`, and every agent in
-/// it and below, each in a fixed order. Externals are outside the unit, so a delegation names those it hands over.
+/// The ids of every unit below `unit` and every agent in it and below, each in a fixed order: a listed reach as wide as
+/// the subtree is now. A delegation of the whole subtree (`with_whole_subtree`) names none of them, and follows the
+/// subtree as it changes.
 pub fn whole_unit(definition: &OrgDefinition, unit: &Id) -> (Vec<Id>, Vec<Id>) {
     let inside = subtree(definition, unit);
     let mut units: Vec<Id> = inside.iter().filter(|one| *one != unit).cloned().collect();

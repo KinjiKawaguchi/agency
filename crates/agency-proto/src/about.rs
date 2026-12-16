@@ -239,6 +239,7 @@ capabilities! {
     AgentUnitKeys "agentUnitKeys" SignedField r#"An agent-held delegation: `root.agentDelegations` (a unit, the agent that holds its key, the key, the ids in its reach, `until`, the budget ceiling and the limits), `addedBy` on the units, agents and external parties the key adds, `retiredAgents`, and the `note` of the version it signs; the agent-key route `org-version`, the held `unitChange` and the `unit` notice (see "An agent-held delegation" in protocol.md). The root's node sets a delegation only when every node of the org lists it."#;
     AgentUnitLimitsOptional "agentUnitLimitsOptional" SignedField r#"An agent-held delegation whose limits on counts (`perHour`, `perDay`, `removalsPerVersion`, `removalsPerHour`) are each optional and unbounded: one left out is no limit (agency#4216; see "An agent-held delegation" in protocol.md). A node without it refuses a delegation that leaves one out or sets one past 30, 200, 50 or 100, so the root's node writes such a delegation only when every node of the org lists it."#;
     AgentUnitTeamNodes "agentUnitTeamNodes" SignedField r#"The rule that a version of an agent's unit key which places a team on a node that runs no team of the org (the version it follows decides) is the root's to sign: the node refuses it as a version of that key, however it was marked (agency#3525; see "An agent-held delegation" in protocol.md). It is used by every org with a delegation, so the root's node sets a delegation only when every node of the org lists it: a node without it would take such a version as marked."#;
+    AgentUnitWholeSubtree "agentUnitWholeSubtree" SignedField r#"An agent-held delegation whose reach is the whole subtree (`wholeSubtree`), read from each version: the units below the unit and the agents in it and below, the ones added or moved in later too, with no list of them; and the rule that a version which removes a unit, an agent or an external party that a delegation's list names takes it out of the list in the same step, which a version of the holder's key may do to its own delegation and those above it (agency#4597; see "An agent-held delegation" in protocol.md). A node without it refuses such a delegation, and a holder's version that shortens a list, so the root's node writes and marks them only when every node of the org lists it."#;
     AimChanges "aimChanges" Feature r#"The owner's app sets or takes out the aim of a project (`teams[].plan.aims`): `POST /api/orgs/<org>/teams/<team>/aims` and `POST …/aims/clear`, which the root's node holds for `agency root-sign` like a device change (see "An aim, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `orgAims`, which says that every node of the org reads aims in a version."#;
     AndroidAppLinks "androidAppLinks" Feature r#"The Android app's sign-in: `GET /.well-known/assetlinks.json` from `access.androidApp`, and the handoff's `via=link` for it (see "App sign-in" in protocol.md). It says the release knows them, not that the owner set `access.androidApp`: until then the file answers 404 and the link opens in the browser."#;
     AppliedDecisions "appliedDecisions" Feature r#"The lasting record of the decisions a team's node applied, for the node's owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints (see "The decision record" in protocol.md)."#;
@@ -365,6 +366,9 @@ impl Capability {
             .all(AgentDelegation::has_bounded_limits)
         {
             used.insert(Capability::AgentUnitLimitsOptional);
+        }
+        if root.agent_delegations.iter().any(|one| one.whole_subtree) {
+            used.insert(Capability::AgentUnitWholeSubtree);
         }
         if root.sequencer.is_some() || !root.delegations.is_empty() {
             used.insert(Capability::UnitKeys);
@@ -501,6 +505,10 @@ mod tests {
         (
             "root.agentDelegations[].removalsPerHour",
             Capability::AgentUnitKeys,
+        ),
+        (
+            "root.agentDelegations[].wholeSubtree",
+            Capability::AgentUnitWholeSubtree,
         ),
         ("retiredAgents", Capability::AgentUnitKeys),
         ("units[].addedBy", Capability::AgentUnitKeys),

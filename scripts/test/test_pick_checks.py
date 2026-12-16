@@ -118,6 +118,7 @@ EXAMPLES = {
     'a test of the end-to-end workflow reads the names of the artifacts it gives': ('web/README.md', {'web', 'repo'}),
     "the icon the desktop app's own icon is compared with": ('web/public/icons/seal.svg', {'web', 'desktop'}),
     'the page relays, whose page.html and page.js the Apple app holds a copy of and a test of its package holds to the original': ('web/public/frame/page.js', {'web', 'apple', 'apple-page-tests'}),
+    "a claim link's landing page, which the node puts together and its Rust tests read": ('web/public/landing/claim.js', {'web', 'e2e', 'rust'}),
     'icons': ('web/public/icons/mark.svg', {'web'}),
     "the app's colour tokens, which a Rust test holds the request page guide's copy to": ('web/src/theme/tokens.css', {'web', 'mutation', 'rust'}),
     'the web client and its mutants': ('web/src/app/shell.ts', {'web', 'mutation'}),

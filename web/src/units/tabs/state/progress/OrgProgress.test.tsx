@@ -112,10 +112,11 @@ describe('the org progress on the status tab of the top unit', () => {
     await waitFor(() => expect(section.querySelectorAll('.op-figure b .skeleton')).toHaveLength(0))
   })
 
-  it('says which team could not be read, with a button to read again, and still draws the others', async () => {
+  it('says which team could not be read and why, by the code the node gave, with a button to read again, and still draws the others', async () => {
     open(TOP, { progressUnavailableTeam: 'site' })
     const section = await region()
-    expect(await within(section).findByText('The numbers of site could not be read.')).toBeInTheDocument()
+    expect(await within(section).findByText('The numbers of site could not be read. This node could not get an answer from the team’s node.')).toBeInTheDocument()
+    expect(within(section).queryByText(/did not answer/)).not.toBeInTheDocument()
     expect(within(section).getByRole('button', { name: 'Read again' })).toBeInTheDocument()
     expect(document.querySelectorAll('.op-team')).toHaveLength(1)
   })
@@ -150,5 +151,12 @@ describe('the org progress on the status tab of the top unit', () => {
     const section = await region()
     for (const word of ['マージ', 'リバート', '動いたメンバー', '稼働', '費用', 'チーム']) expect(within(section).getAllByText(word).length).toBeGreaterThan(0)
     expect(within(section).getByRole('button', { name: '7 日' })).toBeInTheDocument()
+  })
+
+  it('says in Japanese why a team could not be read, by the code the node gave', async () => {
+    locale = 'ja'
+    open(TOP, { progressUnavailableTeam: 'site' }, 'ja')
+    const section = await region()
+    expect(await within(section).findByText('site の数字を読み込めませんでした。このノードは、チームのノードから答えを得られませんでした。')).toBeInTheDocument()
   })
 })

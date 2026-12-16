@@ -133,12 +133,7 @@ fn needs_the_runtimes(ask: &Ask, sources: &[FundingConfig]) -> bool {
 /// any team does not answer (or its runtime does not report members): a sum without it would be too low, and a count
 /// that is not known is never shown as a number.
 async fn counted_by_teams(node: &crate::node::Node) -> Option<BTreeMap<String, u32>> {
-    let teams: Vec<_> = node
-        .config()
-        .teams
-        .into_iter()
-        .filter(|team| node.runs_here(&team.org, &team.team))
-        .collect();
+    let teams = node.served_teams().teams;
     let answers =
         futures_util::future::join_all(teams.iter().map(|team| node.runtime().members(team))).await;
     let mut counted = BTreeMap::new();

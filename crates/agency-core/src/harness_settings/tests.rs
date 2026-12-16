@@ -110,16 +110,19 @@ fn an_account_that_only_hosts_teams_is_handed_as_no_participant() {
 }
 
 #[test]
-fn the_custody_is_the_one_the_node_takes_messages_by_and_a_wrong_one_is_no_settings() {
+fn the_custody_is_the_definitions_and_this_nodes_own_is_never_read() {
     let browsers = hosted().with_talk_custody(vec![Custody::Hardware, Custody::Browser]);
     assert_eq!(
         settings_of(&browsers, &definition()).unwrap().talk_custody,
-        vec![Custody::Hardware, Custody::Browser]
+        vec![Custody::Hardware],
+        "a definition that sets none gives the default, and a local setting never widens it"
     );
     let files = hosted().with_talk_custody(vec![Custody::File]);
-    assert!(settings_of(&files, &definition())
-        .unwrap_err()
-        .contains("file"));
+    assert_eq!(
+        settings_of(&files, &definition()).unwrap().talk_custody,
+        vec![Custody::Hardware],
+        "a wrong local setting is not read either"
+    );
 }
 
 #[test]

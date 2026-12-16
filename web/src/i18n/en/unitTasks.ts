@@ -102,6 +102,8 @@ export const unitTasks = {
   noMatch: { text: 'No task matches the filters.', remove: 'Remove the filters' },
   teamsMissing: 'These teams’ tasks are not here:',
   missing: (team: string) => `${team} could not be read`,
+  // When the node gave a code for the team, its sentence (`app.reasonCodes`) follows, and the node's own text is not drawn.
+  missingFor: (team: string, cause: string) => `${team} could not be read. ${cause}`,
   notNamed: (team: string) => `The node’s answer did not include ${team}.`,
 } as const
 
