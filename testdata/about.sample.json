@@ -40,6 +40,7 @@
     "firstDeviceApproval",
     "fundingForecast",
     "fundingReads",
+    "heldApprovals",
     "history",
     "hostedMembers",
     "loopbackSignIn",

@@ -491,3 +491,85 @@ fn a_draft_approval_is_no_held_approval() {
     assert!(text.starts_with(b"agency/v1/held-approval\n"));
     assert!(!phone.public_key.verify(&text, &signed_draft.signature));
 }
+
+/// Every held kind, each list of `setTalkCustody`: no device approves a version an agent's unit key signed, nothing below
+/// a browser approves anything, and nothing below the hardware approves what puts a key in the org or lets browsers write.
+/// The kinds are a closed list, so this is the whole of the table: a kind added fails to compile in `every_kind` until it
+/// is listed here and in the table.
+#[test]
+fn every_kind_is_in_the_table_and_none_arms_below_the_hardware() {
+    fn every_kind(kind: RootChangeKind) -> RootChangeKind {
+        match kind {
+            RootChangeKind::AddMember
+            | RootChangeKind::AddDevice
+            | RootChangeKind::RemoveDevice
+            | RootChangeKind::RenameDevice
+            | RootChangeKind::ClaimSeat
+            | RootChangeKind::SetAim
+            | RootChangeKind::ClearAim
+            | RootChangeKind::SetTarget
+            | RootChangeKind::ClearTarget
+            | RootChangeKind::SetUnitBudget
+            | RootChangeKind::ClearUnitBudget
+            | RootChangeKind::UnitChange
+            | RootChangeKind::SetTalkCustody => kind,
+        }
+    }
+    let kinds = [
+        RootChangeKind::AddMember,
+        RootChangeKind::AddDevice,
+        RootChangeKind::RemoveDevice,
+        RootChangeKind::RenameDevice,
+        RootChangeKind::ClaimSeat,
+        RootChangeKind::SetAim,
+        RootChangeKind::ClearAim,
+        RootChangeKind::SetTarget,
+        RootChangeKind::ClearTarget,
+        RootChangeKind::SetUnitBudget,
+        RootChangeKind::ClearUnitBudget,
+        RootChangeKind::UnitChange,
+        RootChangeKind::SetTalkCustody,
+    ];
+    let current = newest().body;
+    let devices = [
+        None,
+        Some(phone().1.id),
+        Some(browser().1.id),
+        Some(file().1.id),
+    ];
+    let lists = [
+        None,
+        Some(vec![Custody::Hardware]),
+        Some(vec![Custody::Hardware, Custody::Browser]),
+    ];
+    for kind in kinds.map(every_kind) {
+        for device in &devices {
+            for custody in &lists {
+                let change = RootChangeRef {
+                    device: device.clone(),
+                    custody: custody.clone(),
+                    ..held_of(kind)
+                };
+                let needed = rank_needed(&current, &change);
+                if kind == RootChangeKind::UnitChange {
+                    assert_eq!(needed, None);
+                    continue;
+                }
+                let needed = needed.unwrap_or_else(|| panic!("{kind:?} is in the table"));
+                assert!(needed.rank() >= Custody::Browser.rank(), "{kind:?}");
+                let lets_browsers = custody
+                    .as_ref()
+                    .is_none_or(|list| list.contains(&Custody::Browser));
+                let arms = matches!(
+                    kind,
+                    RootChangeKind::AddMember
+                        | RootChangeKind::AddDevice
+                        | RootChangeKind::ClaimSeat
+                ) || (kind == RootChangeKind::SetTalkCustody && lets_browsers);
+                if arms {
+                    assert_eq!(needed, Custody::Hardware, "{kind:?} {custody:?}");
+                }
+            }
+        }
+    }
+}

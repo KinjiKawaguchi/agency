@@ -60,8 +60,7 @@
       "proofs::root_approval::an_approval_is_taken_only_for_this_org_root_version_and_draft",
       "proofs::root_approval::an_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names",
       "proofs::held_approval::a_held_approval_is_taken_only_for_this_org_root_version_and_change",
-      "proofs::held_approval::a_held_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names",
-      "proofs::held_approval::the_table_never_lets_less_than_the_hardware_arm_a_key"
+      "proofs::held_approval::a_held_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names"
     ],
     "desktop-decide": [
       "qualify::proofs::a_key_is_accepted_only_when_hardware_generated_there_not_copyable_and_asking_presence",

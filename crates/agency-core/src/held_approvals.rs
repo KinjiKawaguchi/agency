@@ -178,7 +178,7 @@ async fn approve_held(
 fn signable_org(node: &Node, org: &Id) -> Result<SignedOrg> {
     if !is_on(node, org) {
         return Err(Error::new(
-            ErrorKind::Forbidden,
+            ErrorKind::Conflict,
             format!(
                 "the owner has not turned approvals from devices on for {org} (agency root-approvals)"
             ),
@@ -187,7 +187,7 @@ fn signable_org(node: &Node, org: &Id) -> Result<SignedOrg> {
     let current = crate::orgs::load(node, org)?;
     if !crate::orgs::is_root(node, &current) {
         return Err(Error::new(
-            ErrorKind::Forbidden,
+            ErrorKind::Conflict,
             format!("this node does not hold the root key of org {org}"),
         ));
     }

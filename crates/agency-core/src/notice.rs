@@ -46,8 +46,8 @@ pub enum NoticeKind {
     },
     /// The root's node signed a held change on an approval from one of the owner's devices (`held_approvals`): an id
     /// derived from the change's handle (never the handle), the device's id, the version, and what it changed (absent
-    /// when the node hides titles). Told to every device of the owner, whatever kinds it names: when a device is taken,
-    /// the owner's other devices are how the owner learns what it approved.
+    /// when the node hides titles). Told to every device of the owner, whatever kinds it names, so that each of them
+    /// learns what another approved.
     RootApproved {
         org: Id,
         id: String,

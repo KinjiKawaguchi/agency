@@ -6,7 +6,7 @@ import type { RootChangeRef } from "./RootChangeRef.js";
 
 /**
  * What a client reads before it asks a device to approve a held change (`GET
- * /api/orgs/<org>/root-changes/<handle>/approval`): the org's root, the newest version, and the change as the root's node
+ * /api/orgs/<org>/root-changes/<id>/approval`): the org's root, the newest version, and the change as the root's node
  * holds it. Whatever carries it may change it: a field changed only makes the approval one the node refuses.
  */
 export type HeldApprovalTerms = { org: Id, root: PublicKey, account: Id, after: number, afterDigest: string, 

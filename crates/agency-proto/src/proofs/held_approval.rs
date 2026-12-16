@@ -1,17 +1,15 @@
 //! An owner device's approval of a held change is taken exactly when it names this org, this root, the newest version, this
 //! handle and the digest of this change's fields, is signed for the held-approval kind by a listed, unrevoked device of the
 //! root's account that it names, and is in time. A signature for the draft-approval kind or any other kind is no such
-//! approval. The node's table never lets a device approve a version an agent's unit key signed, and never lets a browser
-//! approve what puts a key in the org or lets browsers write.
+//! approval. The node's table (`rank_needed`) is a finite map over the held kinds, checked over every kind by the unit
+//! test `every_kind_is_in_the_table_and_none_arms_below_the_hardware`.
 #[cfg(kani)]
 use super::root_approval::{
     epoch, listed_device, newest, other_id, other_key, revoked_in_first_place, well_formed,
 };
 use super::*;
 #[cfg(kani)]
-use crate::held_approval::{approving_held_device, check_held_approval, rank_needed, HeldApproval};
-#[cfg(kani)]
-use crate::org::Custody;
+use crate::held_approval::{approving_held_device, check_held_approval, HeldApproval};
 #[cfg(kani)]
 use crate::root_change::{RootChangeKind, RootChangeRef};
 #[cfg(kani)]
@@ -243,51 +241,6 @@ fn a_held_approval_is_taken_only_by_the_unrevoked_device_of_the_root_it_names() 
     assert_eq!(result.is_ok(), is_by_owner_device);
     if let Ok(key) = result {
         assert_eq!(key, super::key(true));
-    }
-}
-
-// The node's table: no device approves a version an agent's unit key signed; nothing below the hardware approves a join, a
-// seat's claim, a device added, or letting browsers write; and no kind is approved below a browser.
-#[cfg(kani)]
-#[kani::proof]
-#[kani::unwind(4)]
-fn the_table_never_lets_less_than_the_hardware_arm_a_key() {
-    let current = newest(false, false).body;
-    let kind = match kani::any::<u8>() % 13 {
-        0 => RootChangeKind::AddMember,
-        1 => RootChangeKind::AddDevice,
-        2 => RootChangeKind::RemoveDevice,
-        3 => RootChangeKind::RenameDevice,
-        4 => RootChangeKind::ClaimSeat,
-        5 => RootChangeKind::SetAim,
-        6 => RootChangeKind::ClearAim,
-        7 => RootChangeKind::SetTarget,
-        8 => RootChangeKind::ClearTarget,
-        9 => RootChangeKind::SetUnitBudget,
-        10 => RootChangeKind::ClearUnitBudget,
-        11 => RootChangeKind::UnitChange,
-        _ => RootChangeKind::SetTalkCustody,
-    };
-    let lets_browsers: bool = kani::any();
-    let mut change = held(kind);
-    change.custody = Some(if lets_browsers {
-        vec![Custody::Hardware, Custody::Browser]
-    } else {
-        vec![Custody::Hardware]
-    });
-    let needed = rank_needed(&current, &change);
-    if kind == RootChangeKind::UnitChange {
-        assert!(needed.is_none());
-        return;
-    }
-    let needed = needed.unwrap();
-    assert!(needed.rank() >= Custody::Browser.rank());
-    let arms = matches!(
-        kind,
-        RootChangeKind::AddMember | RootChangeKind::AddDevice | RootChangeKind::ClaimSeat
-    ) || (kind == RootChangeKind::SetTalkCustody && lets_browsers);
-    if arms {
-        assert_eq!(needed, Custody::Hardware);
     }
 }
 

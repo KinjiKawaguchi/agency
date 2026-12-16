@@ -1,7 +1,7 @@
 //! The owner's device approves a held change (agency#2794, docs/protocol.md, "An approval of a held change"): the root's
 //! node signs a held change on an approval from one of the owner's devices, only where the owner turned approvals on and
 //! the root key asks for no presence, only for a kind and custody its own table allows, only for the change as it holds
-//! it, and only once for each approval. Each test is one condition of the design read (C1 to C8).
+//! it, and only once for each approval. Each test holds one of these conditions.
 mod common;
 
 use agency_core::held_approvals::{self, MOST_APPROVALS_PER_MINUTE};
@@ -174,7 +174,7 @@ async fn the_phone_approves_letting_browsers_write_and_the_node_signs_it() {
     assert!(alice.root_keys.prompts().iter().all(|one| !one.contains("browsers")), "no presence prompt");
 }
 
-/// C1, C2: the node's table decides, by the change it holds: a browser never approves what lets browsers write.
+/// The node's table decides, by the change it holds: a browser never approves what lets browsers write.
 #[tokio::test]
 async fn a_browser_never_approves_letting_browsers_write() {
     let (alice, _, browser, laptop) = ready().await;
@@ -187,7 +187,7 @@ async fn a_browser_never_approves_letting_browsers_write() {
     assert_eq!(waiting(&alice).len(), 1, "it still waits");
 }
 
-/// C2, the device rule applied to the approver: removing a browser of alice's, sent from her laptop (a file key, which
+/// The device rule applied to the approver: removing a browser of alice's, sent from her laptop (a file key, which
 /// never makes such a change pass), is approved by another browser, and removing the phone is not.
 #[tokio::test]
 async fn removing_a_device_needs_an_approver_of_at_least_its_custody() {
@@ -209,7 +209,7 @@ async fn removing_a_device_needs_an_approver_of_at_least_its_custody() {
     assert!(doc.body.revoked.contains(&other_browser.public()));
 }
 
-/// C6: a device a change removed approves nothing after it, even with an approval it made before.
+/// A device a change removed approves nothing after it, even with an approval it made before.
 #[tokio::test]
 async fn an_approver_that_an_earlier_change_removed_approves_nothing_after_it() {
     let (alice, phone, _, laptop) = ready().await;
@@ -231,7 +231,7 @@ async fn an_approver_that_an_earlier_change_removed_approves_nothing_after_it() 
     assert_eq!(written_by(&alice), None);
 }
 
-/// C3: the device digests what it showed. Terms changed on the way (another list of custodies) make an approval the
+/// The device digests what it showed. Terms changed on the way (another list of custodies) make an approval the
 /// node refuses, and nothing is signed.
 #[tokio::test]
 async fn an_approval_of_fields_other_than_the_nodes_is_refused() {
@@ -247,7 +247,7 @@ async fn an_approval_of_fields_other_than_the_nodes_is_refused() {
     assert_eq!(written_by(&alice), None);
 }
 
-/// C5: an approval signs one version at most. Used once, it is refused again; and an approval spent on a version that
+/// An approval signs one version at most. Used once, it is refused again; and an approval spent on a version that
 /// was never published (the node stopped in between) is refused too, while the change waits for a new one.
 #[tokio::test]
 async fn an_approval_signs_one_version_at_most() {
@@ -285,7 +285,7 @@ async fn an_approval_signs_one_version_at_most() {
     assert_eq!(version(&alice), before + 1, "never a second version");
 }
 
-/// C4: the approval binds the newest version: a version signed after it was made leaves it good for nothing.
+/// The approval binds the newest version: a version signed after it was made leaves it good for nothing.
 #[tokio::test]
 async fn an_approval_made_before_another_version_is_refused() {
     let (alice, phone, _, _) = ready().await;
@@ -311,7 +311,7 @@ async fn approvals_sign_nothing_unless_turned_on_and_the_root_key_asks_nothing()
     let handle = hold_browsers(&alice);
     held_approvals::set(&alice.node, &id("acme"), false).unwrap();
     let error = approve(&alice, &handle, &phone).await.unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Forbidden, "off: {error:?}");
+    assert_eq!(error.kind, ErrorKind::Conflict, "off: {error:?}");
     alice.root_keys.ask_presence(true);
     let error = held_approvals::set(&alice.node, &id("acme"), true).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
@@ -323,7 +323,7 @@ async fn approvals_sign_nothing_unless_turned_on_and_the_root_key_asks_nothing()
     assert_eq!(written_by(&alice), None);
 }
 
-/// C1: a kind the table does not list is never signed on an approval, whatever the device.
+/// A kind the table does not list is never signed on an approval, whatever the device.
 #[tokio::test]
 async fn a_kind_off_the_table_is_never_signed_on_an_approval() {
     let (alice, phone, _, _) = ready().await;
@@ -361,7 +361,7 @@ async fn a_kind_off_the_table_is_never_signed_on_an_approval() {
     assert_eq!(error.kind, ErrorKind::Forbidden, "{error:?}");
 }
 
-/// C8: at most so many approvals of an org are looked at in a minute, refused ones included.
+/// At most so many approvals of an org are looked at in a minute, refused ones included.
 #[tokio::test]
 async fn approvals_are_limited_in_a_minute() {
     let (alice, _, browser, _) = ready().await;
@@ -374,7 +374,7 @@ async fn approvals_are_limited_in_a_minute() {
     assert_eq!(error.kind, ErrorKind::TooMany, "{error:?}");
 }
 
-/// The routes: the owner reads the terms and sends the approval; `/api/me` then names the device it was signed on (C7).
+/// The routes: the owner reads the terms and sends the approval; `/api/me` then names the device it was signed on.
 #[tokio::test]
 async fn the_owner_approves_over_the_routes_and_every_device_sees_it() {
     let (alice, phone, _, _) = ready().await;
@@ -394,4 +394,61 @@ async fn the_owner_approves_over_the_routes_and_every_device_sees_it() {
     assert_eq!(me["rootApprovals"][0]["kind"], "setTalkCustody", "{me}");
     let (status, again) = call(&alice, &format!("{path}/approve"), Some(serde_json::to_value(&approval).unwrap())).await;
     assert_eq!(status, 404, "the change no longer waits: {again}");
+}
+
+/// Puts `change` in the place of the held change `handle`, as if the owner's app had asked for it: a change that a root key
+/// asking for nothing signs at once is never held otherwise.
+fn hold_instead(alice: &Running, handle: &str, change: agency_core::owner_changes::OwnerChange) {
+    let held = waiting(alice).into_iter().find(|one| one.id == handle).unwrap();
+    let replaced = PendingRootChange {
+        change: pending_root::RootChange::Owner(change),
+        ..held
+    };
+    alice.node.store().put_pending_root(&replaced).unwrap();
+}
+
+/// The node takes the higher of its table and of what the version it signs needs: a unit's weekly budget is a browser's
+/// kind, but a budget given where the unit had none needs the hardware.
+#[tokio::test]
+async fn a_budget_given_needs_the_hardware_though_its_kind_is_a_browsers() {
+    let (alice, phone, browser, _) = ready().await;
+    let handle = hold_browsers(&alice);
+    hold_instead(
+        &alice,
+        &handle,
+        agency_core::owner_changes::OwnerChange::SetUnitBudget {
+            by: id("alice"),
+            unit: id("app"),
+            weekly_budget_usd: 500,
+        },
+    );
+    let terms = held_approvals::terms(&alice.node, &id("acme"), &handle).unwrap();
+    assert_eq!(terms.custody, Custody::Browser, "the table's row");
+    let error = approve(&alice, &handle, &browser).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden, "{error:?}");
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
+    assert_eq!(doc.body.unit_budget(&id("app")), None);
+    approve(&alice, &handle, &phone).await.unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
+    assert_eq!(doc.body.unit_budget(&id("app")), Some(500));
+}
+
+/// A change that no longer holds when it is signed is dropped and said so, and nothing is signed.
+#[tokio::test]
+async fn a_change_that_no_longer_holds_is_dropped_not_signed() {
+    let (alice, phone, _, _) = ready().await;
+    let handle = hold_browsers(&alice);
+    hold_instead(
+        &alice,
+        &handle,
+        agency_core::owner_changes::OwnerChange::ClearUnitBudget {
+            by: id("alice"),
+            unit: id("app"),
+        },
+    );
+    let before = version(&alice);
+    let error = approve(&alice, &handle, &phone).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
+    assert_eq!(version(&alice), before);
+    assert!(waiting(&alice).is_empty(), "dropped");
 }

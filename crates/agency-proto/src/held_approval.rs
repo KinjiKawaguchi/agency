@@ -4,9 +4,8 @@
 //! key only after `check_held_approval` takes the approval and the device's custody meets `rank_needed`. The chain is
 //! unchanged: it holds root-signed versions only, so no other node checks an approval.
 //!
-//! The device digests the fields it shows (`held_change_digest`), never a digest it is handed: the owner's home node
-//! need not be the root's node, and whatever stands between them could show one change and hand over the digest of
-//! another. The root's node computes the same digest from the change as it holds it, and compares.
+//! The device digests the fields it shows (`held_change_digest`), never a digest it is handed, so that what it approves is
+//! what it showed. The root's node computes the same digest from the change as it holds it, and compares.
 //!
 //! Its kind line is its own (`Kind::HeldApproval`), apart from an approval of a draft (`Kind::RootApproval`), a decision
 //! and every other kind: a signature for one is never a signature for another.
@@ -51,7 +50,7 @@ pub struct HeldApproval {
 }
 
 /// What a client reads before it asks a device to approve a held change (`GET
-/// /api/orgs/<org>/root-changes/<handle>/approval`): the org's root, the newest version, and the change as the root's node
+/// /api/orgs/<org>/root-changes/<id>/approval`): the org's root, the newest version, and the change as the root's node
 /// holds it. Whatever carries it may change it: a field changed only makes the approval one the node refuses.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -196,7 +195,7 @@ pub fn check_held_approval<'a>(
 ) -> Result<&'a Device, String> {
     let approval = &signed.body;
     let current = &newest.body;
-    if approval.org != current.org || held.org != current.org {
+    if approval.org != current.org {
         return Err("the approval is for another org".into());
     }
     if approval.root != current.root.public_key || approval.account != current.root.account {
