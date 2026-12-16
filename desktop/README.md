@@ -10,7 +10,7 @@ This Cargo workspace holds the Agency desktop app and the parts it is built from
 | [`desktop-decide`](crates/desktop-decide/README.md) | Deciding with the app's own device key: the prepared decision, the one request to the platform's key provider, and the document made only from a signature that verifies. No platform code; a recording fake provider in tests. |
 | [`desktop-inbox`](crates/desktop-inbox/README.md) | The production inbox adapter and state: scoped identity, filters, reply acknowledgement and refresh completion. Independent of GPUI; shell wiring follows. |
 | [`desktop-pairing`](crates/desktop-pairing/README.md) | The home node as pairing sees it, over the Client API: the request to add this device and the keys the node lists, as `desktop-decide`'s `DeviceNode`. Holds no key and signs nothing. |
-| [`desktop-talk`](crates/desktop-talk/README.md) | The talk state: whether the account has talk, the list of agents and its filters, the totals the node gave, when the read mark moves, the custody note, the text of a message and one send (asked once, posted again as the same bytes, written again as a new message). Independent of GPUI; the screens follow. |
+| [`desktop-talk`](crates/desktop-talk/README.md) | The talk state: whether the account has talk, the list of agents and its filters, the totals the node gave, when the read mark moves, the custody note, which replies are told, the text of a message and one send (asked once, posted again as the same bytes, written again as a new message). Independent of GPUI; the screens follow. |
 | [`desktop-words`](crates/desktop-words/README.md) | The inbox's English and Japanese words, generated from and checked against the web's. |
 
 ## The app
