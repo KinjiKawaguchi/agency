@@ -54,6 +54,7 @@ pub mod reading;
 pub mod reason;
 pub mod redacted;
 pub mod refusal;
+pub mod root_approval;
 pub mod root_change;
 pub mod runtime;
 pub mod runtime_members;
