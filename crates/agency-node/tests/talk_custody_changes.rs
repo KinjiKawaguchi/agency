@@ -159,10 +159,14 @@ async fn a_team_the_org_leaves_at_the_hardware_refuses_a_browser_whatever_this_n
             config.teams[0] = team.with_talk_custody(BROWSERS.to_vec());
         })
         .unwrap();
-    assert_eq!(send(&alice, &browser).await, Ok(Accepted::Applied), "the node's own while the org says nothing");
+    assert_eq!(
+        send(&alice, &browser).await,
+        Err(ErrorKind::Forbidden),
+        "the org says nothing, so the default: the node's own is never read (agency#2824)"
+    );
     let answer = set(&alice, &[Custody::Hardware]).unwrap();
-    assert!(matches!(answer, RootAnswer::Signed(_)), "narrowing, with a key that asks nothing");
-    assert_eq!(written_by(&alice), Some(vec![Custody::Hardware]), "written, so it wins over the node's");
+    assert!(matches!(answer, RootAnswer::Signed(_)), "with a key that asks nothing");
+    assert_eq!(written_by(&alice), Some(vec![Custody::Hardware]));
     assert_eq!(send(&alice, &browser).await, Err(ErrorKind::Forbidden));
     assert_eq!(send(&alice, &phone).await, Ok(Accepted::Applied));
 }
@@ -215,7 +219,7 @@ async fn a_team_the_org_says_nothing_of_starts_from_the_hardware_whatever_this_n
             config.teams[0] = team.with_talk_custody(BROWSERS.to_vec());
         })
         .unwrap();
-    assert_eq!(send(&alice, &browser).await, Ok(Accepted::Applied), "the node's own is read while the org says nothing");
+    assert_eq!(send(&alice, &browser).await, Err(ErrorKind::Forbidden), "the node's own is not read, though the org says nothing");
     let answer = set(&alice, &BROWSERS).unwrap();
     assert!(matches!(answer, RootAnswer::Pending(_)), "adding browsers to the default needs presence, not to this node's");
     assert_eq!(held_ids(&alice).len(), 1);
@@ -245,7 +249,8 @@ fn node_says(alice: &Running, custody: Vec<Custody>) {
 async fn status_names_the_team_whose_setting_the_org_overrides_and_only_then() {
     let (alice, _, _) = ready().await;
     node_says(&alice, BROWSERS.to_vec());
-    assert_eq!(talk_lines(&status_of(&alice)), Vec::<&str>::new(), "the org says nothing: the node's is read");
+    let unread = [r#"  teams acme/app talk.custody in config.json is not read: the org's definition says ["hardware"]; take it out of config.json"#];
+    assert_eq!(talk_lines(&status_of(&alice)), unread, "the org says nothing, which is the default");
     set(&alice, &[Custody::Hardware]).unwrap();
     assert_eq!(
         talk_lines(&status_of(&alice)),
@@ -256,15 +261,15 @@ async fn status_names_the_team_whose_setting_the_org_overrides_and_only_then() {
 }
 
 #[tokio::test]
-async fn status_says_why_messages_are_off_when_the_nodes_setting_is_wrong() {
+async fn status_says_a_wrong_setting_of_the_node_is_not_read_and_turns_nothing_off() {
     let (alice, _, _) = ready().await;
     node_says(&alice, vec![]);
     let status = status_of(&alice);
-    let off: Vec<&str> = status.lines().filter(|line| line.starts_with("  The owner's messages to its agents are off: ")).collect();
-    assert_eq!(off.len(), 1, "{status}");
-    assert!(off[0].contains("custody is empty"), "{}", off[0]);
-    node_says(&alice, BROWSERS.to_vec());
-    assert!(!status_of(&alice).contains("messages to its agents are off"));
+    assert!(!status.contains("messages to its agents are off"), "{status}");
+    assert_eq!(
+        talk_lines(&status),
+        [r#"  teams acme/app talk.custody in config.json is not read: the org's definition says ["hardware"]; take it out of config.json"#]
+    );
 }
 
 // The route.

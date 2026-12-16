@@ -93,6 +93,7 @@ pub mod routes;
 mod seat_links;
 pub mod seats;
 pub mod secrets;
+pub mod served_teams;
 pub mod ships;
 pub mod signed_decisions;
 pub(crate) mod strict_records;

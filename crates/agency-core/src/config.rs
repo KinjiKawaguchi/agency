@@ -18,7 +18,7 @@ pub use plugins::{
 };
 pub use progress::{ProgressConfig, DEFAULT_REQUEST_LABEL};
 pub use push::{PushConfig, WebPushConfig};
-pub use teams::{Account, HostedTeam, RuntimeCommand};
+pub use teams::{custody_words, Account, HostedTeam, RuntimeCommand};
 
 use crate::audit_config::AuditConfig;
 use crate::federation_config::FederationConfig;
@@ -53,6 +53,14 @@ pub struct NodeConfig {
     pub account: Account,
     /// The scrum harness CLI, used by `team-add --state-dir` to build a team's runtime command.
     pub scrum: PathBuf,
+    /// The command that runs a team's runtime, for every team this node serves that has no entry of its own in
+    /// `teams`: `{org}` and `{team}` in its arguments and environment become the team's ids
+    /// (`RuntimeCommand::for_team`). Without it, a team the definition places here and `teams` does not name is not
+    /// served, and `agency status` says why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<RuntimeCommand>,
+    /// This node's own entries for teams: each one's runtime and delivery, which override `runtime`, and, for a team
+    /// the org's definition does not describe yet, its owner, participants and talk.
     #[serde(default)]
     pub teams: Vec<HostedTeam>,
     #[serde(default)]
@@ -174,6 +182,7 @@ impl NodeConfig {
             listen: listen.into(),
             account,
             scrum: scrum.into(),
+            runtime: None,
             teams: vec![],
             trusted: vec![],
             funding: vec![],
@@ -242,6 +251,14 @@ impl NodeConfig {
     /// The owner's other home nodes (`homeNodes`).
     pub fn with_home_nodes(self, home_nodes: Vec<HomeNodeConfig>) -> Self {
         Self { home_nodes, ..self }
+    }
+
+    /// The same configuration, running every team that has no entry of its own with `runtime`.
+    pub fn with_runtime(self, runtime: RuntimeCommand) -> Self {
+        Self {
+            runtime: Some(runtime),
+            ..self
+        }
     }
 
     pub fn with_plugins(self, plugins: Vec<PluginConfig>) -> Self {

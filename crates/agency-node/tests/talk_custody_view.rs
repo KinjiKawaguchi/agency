@@ -52,20 +52,16 @@ async fn the_owners_home_node_learns_that_the_team_takes_hardware_keys_only_by_d
     assert_eq!(replica.takes_custody, [Custody::Hardware]);
 }
 
+/// A team's node says what the definition lets write, never its own `talk` (agency#2824): one that lets browsers write,
+/// or a wrong one, says the default.
 #[tokio::test]
-async fn a_team_that_takes_browsers_too_says_so_and_a_wrong_setting_takes_none() {
-    let (alice, _bob) = web_on_bob(Some(vec![Custody::Hardware, Custody::Browser])).await;
-    assert_eq!(
-        kept(&alice).await.takes_custody,
-        [Custody::Hardware, Custody::Browser]
-    );
-    let (alice, _bob) = web_on_bob(Some(vec![Custody::File])).await;
-    let replica = kept(&alice).await;
-    assert!(
-        replica.may_message,
-        "the owner still may, and is told the team takes no key now"
-    );
-    assert!(replica.takes_custody.is_empty());
+async fn a_teams_own_talk_setting_is_not_what_it_says_it_takes() {
+    for own in [vec![Custody::Hardware, Custody::Browser], vec![Custody::File]] {
+        let (alice, _bob) = web_on_bob(Some(own.clone())).await;
+        let replica = kept(&alice).await;
+        assert!(replica.may_message, "{own:?}");
+        assert_eq!(replica.takes_custody, [Custody::Hardware], "{own:?}");
+    }
 }
 
 #[tokio::test]

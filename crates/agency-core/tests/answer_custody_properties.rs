@@ -97,7 +97,8 @@ proptest! {
             prop_assert!(outcome.is_ok(), "{:?}", outcome);
             return Ok(());
         }
-        match hosted.talk_custody(None) {
+        // Who may answer in words is the definition's: this node's own `talk` is never read (agency#2824).
+        match hosted.talk_custody(Some(&org())) {
             Ok(taken) if taken.contains(&custody) => prop_assert!(outcome.is_ok(), "{:?}", outcome),
             Ok(_) => {
                 let refused = outcome.unwrap_err();

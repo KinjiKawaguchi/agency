@@ -53,11 +53,10 @@ pub fn directory(node: &Node, org: &Id) -> Result<Directory> {
     let (doc, _) = membership(node, org)?;
     let body = &doc.body;
     let hosted: Vec<HostedTeam> = node
-        .config()
+        .served_teams()
         .teams
         .into_iter()
-        .filter(|hosted| &hosted.org == org && body.team(&hosted.team).is_some())
-        .map(|hosted| hosted.as_defined(Some(body)))
+        .filter(|hosted| &hosted.org == org)
         .collect();
     let teams: Vec<&HostedTeam> = hosted.iter().collect();
     // An account that only hosts teams is no one to ask.
