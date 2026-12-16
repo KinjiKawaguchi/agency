@@ -57,7 +57,7 @@ fn node_of(account: &str) -> Fixture {
         id: id(account),
         label: account.to_uppercase(),
     };
-    let url = format!("http://{}.example", account.id);
+    let url = format!("https://{}.example", account.id);
     data.save_config(&NodeConfig::new(url, "127.0.0.1:0", account, "scrum"))
         .unwrap();
     let lock = Arc::new(CountingLock::default());

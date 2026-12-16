@@ -107,7 +107,7 @@ DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'j
 
 # The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
-ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'settingsPlugins', 'notices', 'members', 'history', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'unitGoal', 'unitResults', 'outcomes', 'funding', 'costs', 'unitPerson', 'unitPlugins', 'devicesPage', 'metrics', 'convergence')
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'settingsPlugins', 'notices', 'members', 'history', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'unitGoal', 'unitResults', 'outcomes', 'funding', 'costs', 'unitPerson', 'unitPlugins', 'devicesPage', 'metrics', 'convergence', 'pagePlaces')
 
 # The code each model of spec/ stands for, by the folder of the model: a change to that code checks the models, so that a model counts in pr-result for a
 # change to what it models and not only for a change to the model (agency#2013). The rules below that select `proofs` for code read their paths from here, and
@@ -125,6 +125,7 @@ MODEL_CODE: dict[str, tuple[str, ...]] = {
     'rule-requests': ('crates/agency-core/src/plugins/breakings/attempt.rs', 'crates/agency-adapters/src/runtime/node_ops.rs'),
     'request-let-go': ('crates/agency-core/src/plugins/rule_requests.rs', 'crates/agency-core/src/plugins/breakings/mod.rs'),
     'seat-links': ('crates/agency-core/src/seat_links.rs',),
+    'served-teams': ('crates/agency-core/src/served_teams.rs',),
     'key-move': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift',),
     'desktop-deciding': ('desktop/crates/desktop-decide/src/deciding.rs',),
     'desktop-sending': ('desktop/crates/desktop-talk/src/send.rs',),
@@ -225,7 +226,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
     # The rule model's own code comes first: a path two models name (breakings/mod.rs is the rule model's and the let-go model's) selects the rule model's two legs too.
     (code_of('rule-breakings'), ('rust', 'mutation', 'proofs', 'proofs-rules'), 'the Rust code of the rule model of spec/ (MODEL_CODE): its two legs run too'),
-    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'rule-requests', 'request-let-go', 'seat-links'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
+    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'rule-requests', 'request-let-go', 'seat-links', 'served-teams'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
     (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web', 'apple', 'desktop'),
      'the refusals the web page, the Apple apps and the desktop app name word for word: a web test, an Apple test and a desktop test read the file'),
     (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),
@@ -259,6 +260,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-names/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),
     (('web/public/icons/seal.svg',), ('web', 'desktop'), "the icon the desktop app's own icon is compared with"),
     (('web/public/frame/**',), ('web', 'apple', 'apple-page-tests'), 'the page relays, whose page.html and page.js the Apple app holds a copy of and a test of its package holds to the original'),
+    (('web/public/claim.html', 'web/public/landing/**'), ('web', 'e2e', 'rust'), "a claim link's landing page, which the node puts together and its Rust tests read"),
     (('web/public/icons/**',), ('web',), 'icons'),
     (('web/src/theme/tokens.css',), ('web', 'mutation', 'rust'), "the app's colour tokens, which a Rust test holds the request page guide's copy to"),
     (('web/src/**', 'web/mutation/**', 'web/stryker.config.json', 'web/vitest.mutation.config.ts', 'web/scripts/mutate-diff.ts'),

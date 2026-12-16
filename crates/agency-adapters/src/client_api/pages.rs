@@ -19,7 +19,7 @@ const PERMISSIONS_POLICY: &str = "microphone=(self)";
 const MOCK_RELAY_PATH: &str = "frame/mock.html";
 const MOCK_RELAY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts";
 /// Every feature a page can ask for is named and given to no one (a bare `()` is not a header a browser reads).
-const MOCK_RELAY_PERMISSIONS_POLICY: &str = "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), usb=(), web-share=(), xr-spatial-tracking=()";
+pub(super) const NO_PERMISSIONS: &str = "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), usb=(), web-share=(), xr-spatial-tracking=()";
 /// The page that draws a request's page (`web/public/frame/page.html`) is framed in the same way and runs
 /// the page's own scripts, so its policy lets inline script and `eval` through, which the frame the page runs
 /// in inherits: nothing in it names a host, a connection, a frame or a form, and the page's own policy narrows
@@ -49,7 +49,7 @@ pub(crate) fn page_response(content_type: &str, body: Body) -> Response {
     response_with(content_type, body, PAGE_POLICY, PERMISSIONS_POLICY)
 }
 
-fn response_with(
+pub(super) fn response_with(
     content_type: &str,
     body: Body,
     content_security_policy: &str,
@@ -85,12 +85,7 @@ fn relay_policy(path: &str) -> Option<&'static str> {
 /// A built file under its own policy when it is the relay of a mock or of a page, under the page's otherwise.
 fn file_response(path: &str, body: Body) -> Response {
     match relay_policy(path) {
-        Some(policy) => response_with(
-            content_type(path),
-            body,
-            policy,
-            MOCK_RELAY_PERMISSIONS_POLICY,
-        ),
+        Some(policy) => response_with(content_type(path), body, policy, NO_PERMISSIONS),
         None => page_response(content_type(path), body),
     }
 }

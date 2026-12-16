@@ -150,12 +150,7 @@ fn participant(definition: &OrgDefinition, name: &str, id: &Id) -> Option<Settin
 /// that does not answer holds back no other team. Answers the lines to log: a harness that could not apply its
 /// settings, said once for each answer.
 pub async fn hand_due(node: &Node) -> Vec<String> {
-    let teams: Vec<HostedTeam> = node
-        .config()
-        .teams
-        .iter()
-        .filter_map(|one| node.hosted(&one.org, &one.team))
-        .collect();
+    let teams: Vec<HostedTeam> = node.served_teams().teams;
     let passes = teams.iter().map(|hosted| hand_if_due(node, hosted));
     futures_util::future::join_all(passes)
         .await

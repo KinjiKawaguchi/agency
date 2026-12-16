@@ -77,6 +77,7 @@ MODELS = (
     ("android-disconnect", "Disconnect", "Disconnect"),
     ("android-voice", "VoiceCapture", "VoiceCapture"),
     ("seat-links", "SeatLinks", "SeatLinks"),
+    ("served-teams", "ServedTeams", "ServedTeams"),
     ("desktop-deciding", "Deciding", "Deciding"),
     ("desktop-sending", "Sending", "Sending"),
 )

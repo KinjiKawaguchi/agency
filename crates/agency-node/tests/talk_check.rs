@@ -63,6 +63,13 @@ async fn a_node_on_loopback_names_the_app_on_this_machine_for_a_missing_hardware
 async fn a_node_that_is_not_the_root_says_where_the_root_key_is_checked() {
     let (alice, _) = alice().await;
     let bob = joined_bob(&alice).await;
+    // The team runs on bob's node once the definition places it there (agency#4219).
+    agency_core::peer_about::read_origin(&alice.node, &id("acme"), &bob.url())
+        .await
+        .unwrap();
+    alice.clock.advance(agency_proto::clock::Duration::minutes(1));
+    agency_core::orgs::move_team(&alice.node, &id("acme"), &id("app"), bob.url()).unwrap();
+    agency_core::outbox::deliver_due(&alice.node).await.unwrap();
     bob.node
         .update_config(|config| {
             let runtime = agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]);

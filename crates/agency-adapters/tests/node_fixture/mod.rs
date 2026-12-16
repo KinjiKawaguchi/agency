@@ -72,7 +72,7 @@ pub fn bare(account: &str) -> Fixture {
         id: id(account),
         label: account.to_uppercase(),
     };
-    let url = format!("http://{}.example", account.id);
+    let url = format!("https://{}.example", account.id);
     // The teams of these tests are placed on the loopback address.
     data.save_config(
         &NodeConfig::new(url, "127.0.0.1:0", account, "scrum").with_federation(

@@ -4,13 +4,17 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 
-/** The messages between the app and the host's process, a closed set: the app asks to start a page or to stop it, and the host says where the page is drawn, what the relay said, and that it ended. */
+/**
+ * The messages between the app and the host's process, a closed set: the app asks to start a page or to stop it, and the host says where the page is drawn, what the relay said (a word, or a
+ * word about the drawn page with what it is about), and that it ended.
+ */
 internal object PageMessages {
     const val START = 1
     const val STOP = 2
     const val SURFACE = 10
     const val WORD = 11
     const val ENDED = 12
+    const val NEWS = 13
 
     const val DISPLAY = "display"
     const val TOKEN = "token"
@@ -19,6 +23,7 @@ internal object PageMessages {
     const val CONTENT = "content"
     const val PACKAGE = "package"
     const val REASON = "reason"
+    const val ABOUT = "about"
 
     /** The largest edge, in pixels, of the surface a page is drawn on. */
     const val MOST_EDGE = 8192
@@ -48,6 +53,17 @@ internal fun parseStart(data: Bundle?): PageStart? {
     }
     if (parsed == null) content.close()
     return parsed
+}
+
+/** A word about the page as it travels: which word by its number, and what it is about, at most [MOST_NEWS_CHARACTERS] long; null for anything else. */
+internal fun readNewsMessage(word: Int, data: Bundle?): PageNews? {
+    val kind = PageNewsWord.entries.getOrNull(word) ?: return null
+    val about = try {
+        data?.getString(PageMessages.ABOUT)
+    } catch (_: RuntimeException) {
+        null
+    } ?: return null
+    return if (about.length + kind.text.length > MOST_NEWS_CHARACTERS) null else PageNews(kind, about)
 }
 
 /** A message counts only when this app sent it: the host's service is not exported, and the uid of a message that came through a messenger is the sender's. */

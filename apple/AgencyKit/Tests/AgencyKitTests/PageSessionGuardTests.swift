@@ -89,11 +89,15 @@ struct PageSessionGuardTests {
         ("PageNavigation.swift", "guard hasLoadedRelay, !hasLoadedFrame, address == Self.frameAddress else { return (false, self) }", "the page's frame loads once, after the relay, and only as a srcdoc"),
         ("PageAdapter.swift", "event.source !== window", "a word counts only from the relay's own window, never from the page's frame"),
         ("PageAdapter.swift", "typeof event.data !== 'string'", "only text is a word"),
-        ("PageAdapter.swift", "words.indexOf(event.data) < 0", "the script forwards only the four"),
+        ("PageAdapter.swift", "if (words.indexOf(event.data) < 0 && !isAbout(event.data)) return;", "the script forwards only the four, and the two words about the page"),
+        ("PageAdapter.swift", "return data.length <= most && about.some(function (word) { return data.indexOf(word) === 0; });", "a word about the page is one of the two, within the longest message"),
         ("PageAdapter.swift", "forMainFrameOnly: true", "the script is on the relay's window and not on a frame of the page"),
         ("PageAdapter.swift", "controller.addUserScript(WKUserScript(source: Self.source, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: Self.world))", "the script is in a world of the app's own, from the start of the document"),
         ("PageAdapter.swift", "controller.add(self, contentWorld: Self.world, name: Self.name)", "the handler is in that world only"),
-        ("PageAdapter.swift", "guard message.frameInfo.isMainFrame, let word = PageRelayWord(from: message.body) else { return }", "the app reads what arrives again: the main frame, and one of the four"),
+        ("PageAdapter.swift", "guard message.frameInfo.isMainFrame else { return }", "the app reads only what arrives from the main frame"),
+        ("PageAdapter.swift", "if let word = PageRelayWord(from: message.body) {", "and reads it again: one of the four"),
+        ("PageAdapter.swift", "} else if let text = message.body as? String, let news = gate.taking(text) {", "or a word about the page that the gate lets through"),
+        ("PageNewsGate.swift", "guard isDrawn, message.utf16.count <= Self.mostCharacters, let word = Self.word(of: message), !taken.contains(word) else { return nil }", "a word about the page counts only once the page is drawn, and each only once"),
     ]
 
     /// What the page folder never says: the default data store (the node's view and the old data use it), a store that keeps things, a pool shared between pages, an inspector, a window.
@@ -109,6 +113,7 @@ struct PageSessionGuardTests {
         ("proxy.close()", "the session never lets the port go itself: the view does, when it is gone"),
         ("await view", "the call that gives the page never waits holding the view: a page that hangs would keep its view alive"),
         ("await self.view", "the call that gives the page never waits holding the view: a page that hangs would keep its view alive"),
+        ("import Agency", "the page folder builds on its own, with no module of the app's: apple-page-tests.yml compiles the probe from its files alone"),
     ]
 
     static func missing(in files: [String: String]) -> [String] {

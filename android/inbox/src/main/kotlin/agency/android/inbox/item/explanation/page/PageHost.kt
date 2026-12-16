@@ -48,7 +48,7 @@ internal fun hostFeatures(): HostFeatures = HostFeatures(
  * address ends there (a page's own `data:` and `blob:` images and its frame's `about:` document are the only other things it serves itself). It has no file, content, storage or network, opens
  * no window, answers no permission, takes no download, and offers the page nothing to fill in. It is made for one page and destroyed with it, and its storage is cleared before the next.
  *
- * The relay's words reach [onWord] only through the web message listener at the relay's origin, from its main frame, and with the run's secret. The page can write to the console, so the console
+ * The relay's words reach [onWord], and its words about the drawn page [onNews], only through the web message listener at the relay's origin, from its main frame, and with the run's secret. The page can write to the console, so the console
  * is never a channel; [onConsole] is for a measurement that watches what a page says, and is null in the app.
  *
  * The caller has already applied [PageProxy] and checked [gateOf]: this class does not draw a page in a process whose proxy is not the dead end.
@@ -57,6 +57,7 @@ internal class PageHost(
     context: Context,
     private val onWord: (PageWord) -> Unit,
     private val onEnded: () -> Unit,
+    private val onNews: (PageNews) -> Unit = {},
     private val onConsole: ((String) -> Unit)? = null,
 ) : HostedPage {
     private val secret = ByteArray(16).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
@@ -76,7 +77,8 @@ internal class PageHost(
         WebViewCompat.addDocumentStartJavaScript(view, adapter, setOf(RELAY_ORIGIN))
         WebViewCompat.addWebMessageListener(view, LISTENER_NAME, setOf(RELAY_ORIGIN)) { _, message: WebMessageCompat, sourceOrigin, isMainFrame, _ ->
             if (!isFromRelay(sourceOrigin, isMainFrame, RELAY_ORIGIN)) return@addWebMessageListener
-            message.data?.let { readWord(it, secret) }?.let(onWord)
+            val data = message.data ?: return@addWebMessageListener
+            readWord(data, secret)?.let(onWord) ?: readNews(data, secret)?.let(onNews)
         }
         view.loadUrl(RELAY_URL)
     }

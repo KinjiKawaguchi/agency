@@ -309,7 +309,7 @@ When the node gets its public host name, set `"url": "https://agency.example.com
 agency team-move --org acme --team app --node https://agency.example.com
 ```
 
-Until then, the node still runs and serves its teams, and its log says which teams other nodes look for elsewhere.
+Until then, a team the org places at the old address is not served here: the org's definition decides which teams a node serves, by its address. `agency status` and the node's log say which teams other nodes look for elsewhere.
 A node that only you use from your own devices, and that no other node reaches, can keep its loopback `url`.
 
 ### Cloudflare Tunnel
@@ -330,12 +330,13 @@ Note two values from it for the node's setting:
 
 ### Paths that bypass Access
 
-Four paths must reach the node without an Access sign-in. Add an Access application (or policy) for each exact path with the action Bypass:
+These paths must reach the node without an Access sign-in. Add an Access application (or policy) for each exact path with the action Bypass:
 
 - `agency.example.com/fed/*`: the federation routes. Other nodes cannot sign in to Access; the node checks their signatures instead (see "Federation routes" in [protocol.md](protocol.md)).
 - `agency.example.com/.well-known/apple-app-site-association`: Apple's servers fetch it without signing in, for the iPhone app's sign-in. Needed only with `appId` below.
 - `agency.example.com/.well-known/assetlinks.json`: Google's verifier fetches it without signing in, for the Android app's sign-in. Needed only with `androidApp` below.
 - `agency.example.com/app/redeem`: the apps exchange the code the sign-in gave them for the Access token, and at that moment they have no Access sign-in (the token is what they ask for). The node admits only a code that the sign-in made, with the verifier only the app has; it is single use, lasts a minute, and each client address gets a few tries a minute. Needed only with `appId`, `androidApp` or `allowLoopbackSignIn` below.
+- `agency.example.com/claim`: the page a claim link opens. It holds nothing of the node and no token, and is the same for everyone: it keeps the link's code in the browser tab and sends the person on to `/claim/continue`, which stays behind Access. Make it public as a public path of the node's own Access application ("Make specific paths public"), with the pattern `/claim`: such a pattern matches that exact path only, since it has no implicit wildcard. Do not add a Bypass application for `/claim`: an application's rules cover the paths under its path, so `/claim/continue` would then reach the node without a sign-in, the node refuses it, and the claim cannot go on. Never use `/claim/*` or `/claim*` either. Without this, the person signs in before the page loads, and a sign-in that drops the part of the address after `#` loses the code: make a new link then.
 
 Bypass each exact path only, never a wider pattern such as `/.well-known/*`, and nothing else. The node refuses every other request from outside that has no valid Access token, other paths under `/.well-known/` included.
 
@@ -805,7 +806,7 @@ It is refused, with the reason, when a department and a team share an id (there 
 
 Once the org is in units:
 
-- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` adds a unit that no harness runs, `unit-set` changes its `--label`, `--parent` (or `--no-parent`) and `--head` (or `--no-head`), and `unit-remove` removes one that holds nothing. `unit-set --node https://agency.example.com` makes a unit a team, run by the harness of the node at that origin, and `--no-node` makes it no team. The root's node reads that node first, as `team-add` does. A node that has the team in the `teams` of its `config.json` serves it from that version on. A team that is on a node already moves with `team-move`, and a team with a plan keeps its place until `team-plan --none` clears the plan. As with `team-remove`, `--no-node` (and `node: null`) is refused while this node's `config.json` still runs the team: take it out of `teams` first. Units nest at most 16 deep and an org has at most 200 of them; the refusal names the limit.
+- `unit-add --org acme --unit studio --label Studio [--parent product] [--head alice]` adds a unit that no harness runs, `unit-set` changes its `--label`, `--parent` (or `--no-parent`) and `--head` (or `--no-head`), and `unit-remove` removes one that holds nothing. `unit-set --node https://agency.example.com` makes a unit a team, run by the harness of the node at that origin, and `--no-node` makes it no team. The root's node reads that node first, as `team-add` does. The node the version places the team on serves it from that version on, with no command and no restart, once it can run it (see "The team runtime"). A team that is on a node already moves with `team-move`, and a team with a plan keeps its place until `team-plan --none` clears the plan. As with `team-remove`, `--no-node` (and `node: null`) is refused while this node's `config.json` still runs the team: take it out of `teams` first. Units nest at most 16 deep and an org has at most 200 of them; the refusal names the limit.
 - `unit-budget --org acme --unit product=1000 --unit web=300 [--clear studio]` sets the weekly budget of each unit, in whole US dollars at API prices (at most 1000000), in one version with one signature: one presence prompt for all of them, and all or none, so a unit that does not exist, one named twice, or one that has a plan (its budget is its plan's: change it with `team-plan`) refuses every unit. `--clear <unit>` takes a unit's budget away, and a unit that is already as asked is left and named. What a unit gives to the units below it may pass its own: `GET /api/orgs/<org>/budget` says so (`exceeded`) and nothing is refused or stopped. The org's frame is the budget of its one top unit. Every node of the org must list `unitBudgets` before the root signs the first budget.
 - `agent-add --org acme --agent app-lead --label "App lead" [--unit app]`, `agent-set` and `agent-remove` change the org's AI agents. An agent has no key, no account and no devices: it signs and answers nothing. One that heads a unit or the org is kept until another head is named.
 - `org-head --org acme --head alice` names the org's head, and `--none` leaves it to the root's person.
@@ -1040,6 +1041,19 @@ Set up the harness by its own instructions. What the node needs from it:
 
 While it runs, the node asks the runtime for the team's view every 30 seconds and each time a page reads the team, so `view` should be cheap.
 
+### Teams the org places on the node
+
+The node serves the teams that the org's definition places on its `url`, and stops serving a team the definition moves away or removes, at the next version it takes, with no restart. Nothing the team stored is deleted, so a team placed back finds it. `team-add` puts a team's own entry in `teams` of `config.json`; a team the definition places on the node with no such entry runs with `runtime`, one command for every team:
+
+```json
+"runtime": {
+  "command": ["/usr/local/bin/scrum", "runtime"],
+  "env": { "SCRUM_STATE_DIR": "/srv/teams/{org}/{team}" }
+}
+```
+
+`{org}` and `{team}`, as a whole argument or a whole part between `/`, become the team's ids, so each team has a state directory of its own; set the directory up with `scrum init` before the team is placed on the node. A team's entry in `teams` runs it in place of `runtime`, and gives its `delivery`. The definition says the team's owner, its participants and who may write to its agents; for a team whose owner it names, those of the entry are not read. A team the definition places here is not served while it names no owner and `config.json` has no entry for it, while `config.json` has no command to run it, or, when an agent's key added it, until a version the root signs has it: `agency status` and the node's log name each one, with why.
+
 To write to the team's agents from the app, see [Talking to a team's agents](talk.md): which device can write, and how to turn it on for a team and off again.
 
 ### Agents' tools: `agency mcp`
@@ -1104,7 +1118,7 @@ An agent key lets one agent use its own tools without being you: on a machine th
 
 `agency talk-check --org acme --team app`, on the team's node and then on your home node, runs the checks to make before the first message to the team's agents, and changes nothing. Each line says `passed`, `FAILED` with what to do, `not here` with where it can be checked, or `by hand` for a step no program can make for you. The command fails when any check fails.
 
-- **The team's `talk`:** left out (hardware keys only), or `["hardware"]`. A `by hand` line says how to stop messages to the team at once. Try that once before the first real message.
+- **The team's `talk`:** the org's setting, or hardware keys only when it sets none. A `talk` in `config.json` is not read, and the line says so. A `by hand` line says how to stop messages to the team at once. Try that once before the first real message.
 - **By hand, on the live machines:**
   - restart every member's session after `scrum install`;
   - one round from the phone (the frame in the agent's session, and the reply back);

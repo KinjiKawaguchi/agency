@@ -155,5 +155,13 @@
   "reasonCode.notServed": "チームのノードは、求めたものを提供していません。",
   "reasonCode.badAnswer": "チームのノードが返した答えは、使えませんでした。",
   "reasonCode.notAsked": "このノードは、まだチームのノードに問い合わせていません。",
-  "reasonCode.unknown": "理由は分かりません。"
+  "reasonCode.unknown": "理由は分かりません。",
+  "places.label": "ページの箇所について",
+  "places.wholeRequest": "リクエスト全体",
+  "places.comments": "ページへのコメント",
+  "places.none": "ページの箇所についてのコメントは、まだありません。書くときに箇所を選べます。",
+  "places.notInPage": "今のページにはない箇所です",
+  "places.recommends": "{author} のページは「{option}」を推奨しています。これだけでは決まりません。決めるのは、このアプリで署名する、ここの「決める」だけです。",
+  "places.recommendsMark": "ページの推奨",
+  "thread.aboutPlace": "「{heading}」について"
 }
