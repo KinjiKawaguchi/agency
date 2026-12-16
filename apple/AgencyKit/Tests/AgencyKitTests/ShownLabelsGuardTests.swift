@@ -150,6 +150,8 @@ struct ShownLabelsGuardTests {
     /// A field with one of these names is an id, a key, a time or a code the node writes for the app, in every wire type that has one: it is matched, sent back or read, and never drawn
     /// as it is. A new field of one of these names is trusted to be that; a new name is not.
     private static let namedStrings: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/ExplanationPage.swift:.public let html: String":
+            "a request's page as the author wrote it: held only when the node would take it (a hidden character other than a newline, a tab and a carriage return refuses it), never drawn as text, and drawn only in the frame of its own",
         "AgencyKit/Sources/AgencyAPI/Wire/OrgConvergence.swift:ConvergenceNode.public let origin: String":
             "another node's address as the home node records it: its reader shows it with `NodeLabel.shown` (`ConvergenceText.printable`) and it names the row, never opened",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let epic: String?":
