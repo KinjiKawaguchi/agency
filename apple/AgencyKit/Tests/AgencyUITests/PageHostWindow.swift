@@ -12,6 +12,7 @@ import AppKit
 enum PageHostWindow {
     #if canImport(UIKit)
     private static var windows: [ObjectIdentifier: UIWindow] = [:]
+    private static var observers: [ObjectIdentifier: [NSObjectProtocol]] = [:]
     #elseif canImport(AppKit)
     private static var screens: [ObjectIdentifier: (window: NSWindow, observer: NSObjectProtocol)] = [:]
     #endif
@@ -33,7 +34,15 @@ enum PageHostWindow {
     static func showAsOnScreen(_ view: WKWebView?, onVisibility: @escaping @MainActor (Bool) -> Void) {
         #if canImport(UIKit)
         show(view)
-        onVisibility(true)
+        guard let view, let window = windows[ObjectIdentifier(view)] else { return }
+        // The observers are held by the notification center until they are removed: they hold neither the view nor the window, so a page that is let go and never `hide`n is still freed.
+        let report: @Sendable (Notification) -> Void = { [weak view, weak window] _ in
+            MainActor.assumeIsolated { if let view, let window { onVisibility(isShown(view, in: window)) } }
+        }
+        let center = NotificationCenter.default
+        let names: [Notification.Name] = [UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeHiddenNotification, UIScene.didEnterBackgroundNotification, UIScene.willEnterForegroundNotification, UIScene.didActivateNotification]
+        observers[ObjectIdentifier(view)] = names.map { center.addObserver(forName: $0, object: nil, queue: .main, using: report) }
+        onVisibility(isShown(view, in: window))
         #elseif canImport(AppKit)
         guard let view else { return }
         _ = NSApplication.shared
@@ -49,9 +58,22 @@ enum PageHostWindow {
         #endif
     }
 
+    #if canImport(UIKit)
+    /// What UIKit says of the view now, as a screen would hear it: in its window, the window not hidden and its scene not in the background. A window with no scene says nothing against it.
+    private static func isShown(_ view: WKWebView, in window: UIWindow) -> Bool {
+        view.window === window && !window.isHidden && !view.isHidden && window.windowScene?.activationState != .background
+    }
+
+    private static func stopObserving(_ view: WKWebView) {
+        for observer in observers.removeValue(forKey: ObjectIdentifier(view)) ?? [] { NotificationCenter.default.removeObserver(observer) }
+    }
+    #endif
+
     /// Closes the windows that are left: a page that was let go took its view out, and the window stayed.
     static func closeAll() {
         #if canImport(UIKit)
+        for observer in observers.values.joined() { NotificationCenter.default.removeObserver(observer) }
+        observers.removeAll()
         for window in windows.values { window.isHidden = true }
         windows.removeAll()
         #elseif canImport(AppKit)
@@ -67,6 +89,7 @@ enum PageHostWindow {
     static func hide(_ view: WKWebView?) {
         #if canImport(UIKit)
         guard let view, let window = windows.removeValue(forKey: ObjectIdentifier(view)) else { return }
+        stopObserving(view)
         view.removeFromSuperview()
         window.isHidden = true
         #elseif canImport(AppKit)
