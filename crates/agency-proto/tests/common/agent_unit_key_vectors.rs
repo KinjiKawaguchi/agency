@@ -299,3 +299,71 @@ pub fn agent_unit_limits_optional_vectors(root: &AccountKey, org: &SignedOrg) ->
         "agentAdded": as_vector(&added),
     })
 }
+
+/// `ops`'s delegation reaching the whole subtree, with `vendor` handed over, and `night` handed on as before.
+pub fn scout_whole_delegation() -> AgentDelegation {
+    scout_delegation().with_whole_subtree(vec![id("vendor")])
+}
+
+/// The root's version after `delegated` that makes `ops`'s delegation reach its whole subtree.
+pub fn whole_delegated(root: &AccountKey, delegated: &SignedOrg) -> SignedOrg {
+    let mut body = OrgDefinition::successor_of(delegated, AT.into());
+    body.root.agent_delegations = vec![scout_whole_delegation(), watch_delegation()];
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert_eq!(verify_successor(delegated, &signed), Ok(Succession::Root));
+    signed
+}
+
+/// `body` without the external party `vendor`, in every list too: what a version that removes it writes.
+pub fn remove_vendor(body: &mut OrgDefinition) {
+    let before = body.clone();
+    body.externals.retain(|one| one.id != id("vendor"));
+    *body = agency_proto::agent_unit_keys::without_removed(&before, body.clone());
+}
+
+/// The vectors of a delegation of the whole subtree (agency#4597): the root's version that sets it, the root's version
+/// after it that adds the unit `late` below `ops` with the agent `runner`, the version `scout`'s key signs after that
+/// renaming `runner` (in reach with no new delegation), and, with the listed reach of `delegated`, a version of
+/// `scout`'s key that removes the listed `vendor` and takes it out of the list in the same step.
+pub fn agent_unit_whole_subtree_vectors(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
+    let as_vector = |doc: &SignedOrg| serde_json::json!({ "canonical": canonical_of(&doc.body).unwrap(), "signer": doc.signer, "signature": doc.signature, "unit": doc.unit, "sequence": doc.sequence, "digest": doc.digest() });
+    let delegated = agent_delegated(root, org);
+    let whole = whole_delegated(root, &delegated);
+    let mut body = OrgDefinition::successor_of(&whole, AT.into());
+    body.units_mut()
+        .push(OrgUnit::new(id("late"), "Late").with_parent(Some(id("ops"))));
+    let mut agents = body.agents().to_vec();
+    agents.push(Agent::new(id("runner"), "Runner", Some(id("late"))));
+    let body = body.with_agents(agents);
+    let grown = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert_eq!(verify_successor(&whole, &grown), Ok(Succession::Root));
+    let renamed = agent_signed(&grown, None, |body| {
+        let agents = body
+            .agents()
+            .iter()
+            .map(|one| {
+                let mut one = one.clone();
+                if one.id == id("runner") {
+                    one.label = "Late runner".into();
+                }
+                one
+            })
+            .collect();
+        *body = body.clone().with_agents(agents);
+    });
+    assert_eq!(
+        verify_successor(&grown, &renamed),
+        Ok(Succession::AgentUnit { unit: id("ops") })
+    );
+    let listed_removed = agent_signed(&delegated, None, remove_vendor);
+    assert_eq!(
+        verify_successor(&delegated, &listed_removed),
+        Ok(Succession::AgentUnit { unit: id("ops") })
+    );
+    serde_json::json!({
+        "whole": as_vector(&whole),
+        "grown": as_vector(&grown),
+        "agentRenamedLater": as_vector(&renamed),
+        "listedRemoved": as_vector(&listed_removed),
+    })
+}

@@ -24,6 +24,7 @@
     "agentUnitKeys",
     "agentUnitLimitsOptional",
     "agentUnitTeamNodes",
+    "agentUnitWholeSubtree",
     "aimChanges",
     "androidAppLinks",
     "appliedDecisions",

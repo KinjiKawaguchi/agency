@@ -6,7 +6,7 @@
 mod common;
 
 use agency_proto::agent_unit_keys::{
-    check_agent_change, note_ok, taken_back, verdict, Arming, Verdict,
+    check_agent_change, note_ok, taken_back, verdict, AgentDelegation, Arming, Verdict,
 };
 use agency_proto::keys::AccountKey;
 use agency_proto::org::{
@@ -545,8 +545,17 @@ fn assert_outside_the_reach_unchanged(before: &OrgDefinition, after: &OrgDefinit
 
 #[test]
 fn an_accepted_version_leaves_what_is_outside_the_reach_as_it_was() {
+    accepted_versions_leave_what_is_outside_the_reach(&scout_delegation());
+}
+
+#[test]
+fn an_accepted_version_of_a_whole_subtree_delegation_leaves_what_is_outside_the_subtree_as_it_was()
+{
+    accepted_versions_leave_what_is_outside_the_reach(&scout_whole_delegation());
+}
+
+fn accepted_versions_leave_what_is_outside_the_reach(delegation: &AgentDelegation) {
     let entries = catalogue();
-    let delegation = scout_delegation();
     let mut accepted = 0;
     for (first_name, _, first) in &entries {
         for (second_name, _, second) in std::iter::once(&(
@@ -560,7 +569,7 @@ fn an_accepted_version_leaves_what_is_outside_the_reach_as_it_was() {
             first(&mut body);
             second(&mut body);
             let what = format!("{first_name} + {second_name}");
-            let Ok(found) = check_agent_change(&base().body, &body, &delegation) else {
+            let Ok(found) = check_agent_change(&base().body, &body, delegation) else {
                 continue;
             };
             if found.arming.is_empty() {
@@ -599,10 +608,7 @@ fn the_removals_of_a_version_are_counted_for_the_limits() {
             .removals
     };
     assert_eq!(counted(&|b| b.root.agent_delegations.truncate(1)), 1);
-    assert_eq!(
-        counted(&|b| b.externals.retain(|one| one.id != id("vendor"))),
-        1
-    );
+    assert_eq!(counted(&remove_vendor), 1);
     assert_eq!(
         outcome(&|b| b.units_mut().retain(|one| one.id != id("night"))),
         Outcome::Refused,
