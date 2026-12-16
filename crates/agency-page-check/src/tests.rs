@@ -87,6 +87,9 @@ fn leaves_a_loop_with_a_way_out() {
         "async function f() { while (true) { await tick(); } }",
         "async function f() { for (;;) { for await (const x of xs) {} } }",
         "async function f() { for (;; await tick()) {} }",
+        "async function f() { while ([await tick()]) {} }",
+        "function* f() { do {} while ([yield]); }",
+        "async function f() { for (; [await tick()]; ) {} }",
         "outer: while (true) { while (true) { break outer; } }",
         "outer: for (;;) { for (;;) { break outer; } }",
         "outer: for (;;) { inner: for (;;) { if (x) continue inner; break outer; } }",
@@ -339,5 +342,27 @@ proptest! {
         let script = format!("{}{}", open.to_string().repeat(depth), close.to_string().repeat(depth));
         let deep = found_in(&script).iter().any(|f| matches!(f, Finding::TooDeep { .. }));
         prop_assert_eq!(deep, depth > MAX_NESTING);
+    }
+}
+
+#[test]
+fn names_a_loop_after_a_comment_closed_at_once_and_none_in_text_the_browser_does_not_run() {
+    assert_eq!(
+        check("<!--><script>while(1){}</script>"),
+        vec![Finding::EndlessLoop {
+            line: 1,
+            column: 14
+        }]
+    );
+    for html in [
+        "<title><script>while(1){}</script></title>",
+        "<div title=\"<script>while(1){}</script>\">a</div>",
+        "<textarea><script>while(1){}</script></textarea>",
+        "<style>/* <script>while(1){}</script> */</style>",
+        "<noscript><script>while(1){}</script></noscript>",
+        "<xmp><script>while(1){}</script></xmp>",
+        "<script language=\"json\">while(1){}</script>",
+    ] {
+        assert_eq!(check(html), vec![], "{html}");
     }
 }

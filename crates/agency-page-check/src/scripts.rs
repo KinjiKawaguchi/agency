@@ -1,8 +1,10 @@
 //! The scripts of a request's page that a browser runs from the page's own text: each `<script>` element with no
-//! `src`, of a JavaScript type or `module`, outside an HTML comment. It reads the page as the HTML tokenizer reads a
-//! script element's start and end (a tag name is matched without case, an attribute value quoted or not, and the
-//! script's text ends at the first `</script` followed by a space, `/` or `>`), and keeps where each script starts in
-//! the page, so that a finding names a line of the page.
+//! `src`, of a JavaScript type or `module`, that the HTML tokenizer reads as an element. It steps over every tag with
+//! its attributes (a value quoted or not), every comment (ended at its first `-->` or `--!>`, or at once as `<!-->` or
+//! `<!--->`) and declaration, and the text of the elements the tokenizer reads as text (`title`, `textarea`, `style`,
+//! `xmp`, `iframe`, `noembed`, `noframes`, `noscript` to their end tag, `plaintext` to the page's end). A tag name is
+//! matched without case, and a script's text ends at the first `</script` followed by a space, `/` or `>`. It keeps
+//! where each script starts in the page, so that a finding names a line of the page.
 
 /// One script of a page: its text, the byte where it starts in the page, and whether it runs as a module.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,42 +34,107 @@ const CLASSIC_TYPES: [&str; 16] = [
     "text/x-javascript",
 ];
 
-/// What a script's start tag opens with.
-const OPEN: &[u8] = b"<script";
+/// The elements whose content the tokenizer reads as text up to their own end tag (raw text and RCDATA, with
+/// `noscript` as a browser that runs scripts reads it): a `<script` in them is text, never a script.
+const TEXT_ELEMENTS: [&[u8]; 8] = [
+    b"iframe",
+    b"noembed",
+    b"noframes",
+    b"noscript",
+    b"style",
+    b"textarea",
+    b"title",
+    b"xmp",
+];
 
-/// The scripts of `html`, in the order they appear.
+/// The scripts of `html`, in the order they appear. Every tag is stepped over with its attributes, so a `<script`
+/// in an attribute's value, a comment or the text of the elements above is not one.
 pub fn scripts(html: &str) -> Vec<Script<'_>> {
     let bytes = html.as_bytes();
     let mut found = Vec::new();
     let mut at = 0;
     while let Some(open) = find_byte(bytes, b'<', at) {
-        if bytes[open..].starts_with(b"<!--") {
-            at = find(bytes, b"-->", open + 4).map_or(bytes.len(), |end| end + 3);
-            continue;
-        }
-        if !is_tag(bytes, open + 1, &OPEN[1..]) {
-            at = open + 1;
-            continue;
-        }
-        let tag = start_tag(bytes, open + OPEN.len());
-        let text_start = tag.end;
-        let text_end = script_end(bytes, text_start);
+        at = match bytes.get(open + 1) {
+            Some(b'!') => declaration_end(bytes, open),
+            Some(b'?') => bogus_comment_end(bytes, open + 2),
+            Some(b'/') if bytes.get(open + 2).is_some_and(u8::is_ascii_alphabetic) => {
+                start_tag(bytes, name_end(bytes, open + 2)).end
+            }
+            Some(b'/') => bogus_comment_end(bytes, open + 2),
+            Some(first) if first.is_ascii_alphabetic() => element(html, open, &mut found),
+            _ => open + 1,
+        };
+    }
+    found
+}
+
+/// Reads the element whose start tag opens at `open`, takes it when it is a script the browser runs, and gives the
+/// byte to read on from: after its start tag, or after its text for a script and the elements read as text.
+fn element<'a>(html: &'a str, open: usize, found: &mut Vec<Script<'a>>) -> usize {
+    let bytes = html.as_bytes();
+    let name_end = name_end(bytes, open + 1);
+    let name = bytes[open + 1..name_end].to_ascii_lowercase();
+    let tag = start_tag(bytes, name_end);
+    if name == b"plaintext" {
+        return bytes.len();
+    }
+    if name == b"script" {
+        let text_end = text_end(bytes, tag.end, b"script");
         if let Some(is_module) = tag.runs_inline() {
             found.push(Script {
-                text: &html[text_start..text_end],
-                start: text_start,
+                text: &html[tag.end..text_end],
+                start: tag.end,
                 is_module,
             });
         }
-        at = text_end;
+        return text_end;
     }
-    found
+    if TEXT_ELEMENTS.contains(&name.as_slice()) {
+        return text_end(bytes, tag.end, &name);
+    }
+    tag.end
+}
+
+/// The byte after a tag's name that starts at `at`: the name ends at a space, `/` or `>`.
+fn name_end(bytes: &[u8], at: usize) -> usize {
+    let mut end = at;
+    while end < bytes.len() && !matches!(bytes[end], b'/' | b'>') && !is_space(bytes[end] as char) {
+        end += 1;
+    }
+    end
+}
+
+/// The byte after what `<!` at `open` opens: a comment ends at its first `-->` or `--!>`, or at once as `<!-->` or
+/// `<!--->`; a doctype or any other declaration at its first `>`.
+fn declaration_end(bytes: &[u8], open: usize) -> usize {
+    let rest = &bytes[open..];
+    if !rest.starts_with(b"<!--") {
+        return bogus_comment_end(bytes, open + 2);
+    }
+    if rest.starts_with(b"<!-->") {
+        return open + 5;
+    }
+    if rest.starts_with(b"<!--->") {
+        return open + 6;
+    }
+    let closed = find(bytes, b"-->", open + 4).map(|end| end + 3);
+    let banged = find(bytes, b"--!>", open + 4).map(|end| end + 4);
+    match (closed, banged) {
+        (Some(closed), Some(banged)) => closed.min(banged),
+        (closed, banged) => closed.or(banged).unwrap_or(bytes.len()),
+    }
+}
+
+/// The byte after the first `>` from `at`, or the page's end: the end of `<?…>`, `</ …>` and a declaration.
+fn bogus_comment_end(bytes: &[u8], at: usize) -> usize {
+    find_byte(bytes, b'>', at).map_or(bytes.len(), |end| end + 1)
 }
 
 /// What a script's start tag says, and the byte after its `>` (or the page's end when it has none).
 struct StartTag {
     end: usize,
     kind: Option<String>,
+    language: Option<String>,
     has_src: bool,
 }
 
@@ -77,10 +144,14 @@ impl StartTag {
         if self.has_src {
             return None;
         }
-        let Some(kind) = &self.kind else {
-            return Some(false);
+        // With no `type`, a `language` that is not empty names the type `text/` and its value (the HTML standard).
+        let kind = match (&self.kind, &self.language) {
+            (Some(kind), _) => kind.trim_matches(is_space).to_ascii_lowercase(),
+            (None, Some(language)) if !language.is_empty() => {
+                format!("text/{}", language.to_ascii_lowercase())
+            }
+            (None, _) => return Some(false),
         };
-        let kind = kind.trim_matches(is_space).to_ascii_lowercase();
         if kind.is_empty() || CLASSIC_TYPES.contains(&kind.as_str()) {
             return Some(false);
         }
@@ -93,6 +164,7 @@ fn start_tag(bytes: &[u8], mut at: usize) -> StartTag {
     let mut tag = StartTag {
         end: bytes.len(),
         kind: None,
+        language: None,
         has_src: false,
     };
     loop {
@@ -113,6 +185,10 @@ fn start_tag(bytes: &[u8], mut at: usize) -> StartTag {
             b"src" => tag.has_src = true,
             b"type" if tag.kind.is_none() => {
                 tag.kind = Some(String::from_utf8_lossy(value.unwrap_or_default()).into_owned());
+            }
+            b"language" if tag.language.is_none() => {
+                tag.language =
+                    Some(String::from_utf8_lossy(value.unwrap_or_default()).into_owned());
             }
             _ => {}
         }
@@ -159,10 +235,10 @@ fn attribute_value(bytes: &[u8], mut at: usize) -> (Option<&[u8]>, usize) {
     }
 }
 
-/// The byte where a script's text that starts at `at` ends: its `</script` end tag, or the page's end.
-fn script_end(bytes: &[u8], mut at: usize) -> usize {
+/// The byte where the text of an element `name` that starts at `at` ends: its end tag `</name`, or the page's end.
+fn text_end(bytes: &[u8], mut at: usize, name: &[u8]) -> usize {
     while let Some(close) = find(bytes, b"</", at) {
-        if is_tag(bytes, close + 2, b"script") {
+        if is_tag(bytes, close + 2, name) {
             return close;
         }
         at = close + 2;
@@ -281,6 +357,45 @@ mod tests {
         // The bytes before a comment's end are inside it: `<!-` there opens nothing.
         let html = "<!-- a <!---><script>x</script><!-- b -->";
         assert_eq!(texts(html), [("x", false)]);
+    }
+
+    #[test]
+    fn leaves_what_the_tokenizer_reads_as_text_or_a_value() {
+        for html in [
+            "<title><script>while(1){}</script></title>",
+            "<div title=\"<script>while(1){}</script>\">a</div>",
+            "<div title='<script>'>a</div>while(1){}</script>",
+            "<textarea><script>while(1){}</script></textarea>",
+            "<style>/* <script>while(1){}</script> */</style>",
+            "<noscript><script>while(1){}</script></noscript>",
+            "<xmp><script>while(1){}</script></xmp>",
+            "<iframe><script>while(1){}</script></iframe>",
+            "<noembed><script>while(1){}</script></noembed>",
+            "<noframes><script>while(1){}</script></noframes>",
+            "<plaintext></plaintext><script>while(1){}</script>",
+            "<script language=\"json\">while(1){}</script>",
+            "<!-- a --!> <!-- <script>while(1){}</script> -->",
+            "<!DOCTYPE html <script>>while(1){}</script>",
+            "<?xml <script>?>while(1){}</script>",
+        ] {
+            assert_eq!(texts(html), [], "{html}");
+        }
+    }
+
+    #[test]
+    fn takes_a_script_after_an_element_read_as_text_or_a_comment_closed_at_once() {
+        for html in [
+            "<!--><script>a</script>",
+            "<!---><script>a</script>",
+            "<!-- x --!><script>a</script>",
+            "<TITLE>t</Title ><script>a</script>",
+            "<textarea>x</textarea title=\">\"><script>a</script>",
+            "<script language=\"JavaScript\">a</script>",
+            "<script language=\"\">a</script>",
+            "<script type=\"\" language=\"json\">a</script>",
+        ] {
+            assert_eq!(texts(html), [("a", false)], "{html}");
+        }
     }
 
     #[test]

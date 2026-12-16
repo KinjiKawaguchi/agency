@@ -33,10 +33,10 @@ impl<'a> Finder<'a> {
         start: u32,
         always: bool,
         body: &Statement<'a>,
-        update: Option<&Expression<'a>>,
+        heads: [Option<&Expression<'a>>; 2],
     ) {
         let own = std::mem::take(&mut self.labels);
-        if always && !Exits::any(body, update, &own) {
+        if always && !Exits::any(body, heads, &own) {
             self.found.push(start);
         }
     }
@@ -59,18 +59,21 @@ impl<'a> Visit<'a> for Finder<'a> {
     }
 
     fn visit_while_statement(&mut self, it: &WhileStatement<'a>) {
-        self.judge(it.span.start, is_always_true(&it.test), &it.body, None);
+        let heads = [Some(&it.test), None];
+        self.judge(it.span.start, is_always_true(&it.test), &it.body, heads);
         walk::walk_while_statement(self, it);
     }
 
     fn visit_do_while_statement(&mut self, it: &DoWhileStatement<'a>) {
-        self.judge(it.span.start, is_always_true(&it.test), &it.body, None);
+        let heads = [Some(&it.test), None];
+        self.judge(it.span.start, is_always_true(&it.test), &it.body, heads);
         walk::walk_do_while_statement(self, it);
     }
 
     fn visit_for_statement(&mut self, it: &ForStatement<'a>) {
         let always = it.test.as_ref().is_none_or(is_always_true);
-        self.judge(it.span.start, always, &it.body, it.update.as_ref());
+        let heads = [it.test.as_ref(), it.update.as_ref()];
+        self.judge(it.span.start, always, &it.body, heads);
         walk::walk_for_statement(self, it);
     }
 }
@@ -116,7 +119,8 @@ fn is_truthy_number(value: f64) -> bool {
     value != 0.0 && !value.is_nan()
 }
 
-/// Looks for a way out of one loop in its body (and its `for` update), never inside a function written there.
+/// Looks for a way out of one loop in its body and its heads (its condition, and a `for`'s update: an `await` or a
+/// `yield` there gives the page back each turn), never inside a function written there.
 struct Exits<'a, 'o> {
     own: &'o [&'a str],
     /// Labels written inside the body, around the statement being visited.
@@ -128,7 +132,7 @@ struct Exits<'a, 'o> {
 }
 
 impl<'a, 'o> Exits<'a, 'o> {
-    fn any(body: &Statement<'a>, update: Option<&Expression<'a>>, own: &'o [&'a str]) -> bool {
+    fn any(body: &Statement<'a>, heads: [Option<&Expression<'a>>; 2], own: &'o [&'a str]) -> bool {
         let mut exits = Exits {
             own,
             inner: Vec::new(),
@@ -136,8 +140,8 @@ impl<'a, 'o> Exits<'a, 'o> {
             found: false,
         };
         exits.visit_statement(body);
-        if let Some(update) = update {
-            exits.visit_expression(update);
+        for head in heads.into_iter().flatten() {
+            exits.visit_expression(head);
         }
         exits.found
     }
