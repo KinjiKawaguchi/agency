@@ -99,6 +99,14 @@ impl FrameView {
         }
     }
 
+    /// The conversation the person has in front of them: the one open on talk, while talk is the page shown.
+    pub(crate) fn conversation_on_screen(&self, cx: &App) -> Option<desktop_talk::Place> {
+        let is_on_talk = !self.is_adding && self.shown_page(cx) == Page::Talk;
+        is_on_talk
+            .then(|| self.talk.read(cx).open_place().cloned())
+            .flatten()
+    }
+
     fn go_to(&mut self, page: Page, cx: &mut Context<Self>) {
         // A page of the rail is where the person goes from the page that adds the app, too.
         if self.is_adding {
