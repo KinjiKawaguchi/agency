@@ -386,15 +386,6 @@
   resize: none;
 }
 
-.inbox-page-recommends {
-  margin: 0;
-  padding: 8px 12px;
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius-control);
-  background: var(--raised);
-  color: var(--ink-2);
-}
-
 .inbox-rec.is-page {
   background: var(--accent-soft);
   color: var(--accent);
@@ -458,4 +449,15 @@
     width: auto;
     z-index: 35;
   }
+}
+
+/* What opens under the option chosen in the menu to decide: the words sent with the decision and Decide with it, set in under the option it belongs to. */
+.inbox-chosen {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 14px;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  background: var(--hover);
 }
