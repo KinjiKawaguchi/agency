@@ -135,6 +135,7 @@ struct RequestDetail: View {
             // What the author wrote in parts, when the node served it; otherwise `context`, which says the same as text.
             if showsExplanation, let explanation = request.explanation {
                 ExplanationView(explanation: explanation, author: post.who, columns: layout.isSplit ? 2 : 1)
+                pageBlock(explanation, author: post.who)
             } else if !post.text.isEmpty {
                 AuthoredText(text: post.text).font(.body).wrapping()
             }
@@ -142,6 +143,14 @@ struct RequestDetail: View {
         }
         .card()
         .id(Self.firstPostID)
+    }
+
+    /// The author's page, when the explanation has one and the app can run pages (the Apple platforms with WebKit); the words of the explanation stand as they are above it.
+    @ViewBuilder
+    private func pageBlock(_ explanation: Explanation, author: String) -> some View {
+        #if canImport(WebKit) && canImport(Network)
+        if let page = explanation.page { PageBlock(author: author, page: page) }
+        #endif
     }
 
     private func documentSection(_ document: String) -> some View {
