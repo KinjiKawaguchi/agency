@@ -152,7 +152,7 @@ EXAMPLES = {
     'what the proofs cover': ('docs/proto-proofs.md', {'proofs', 'proofs-rules', 'repo'}),
     'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text': ('docs/protocol.md', {'rust', 'web', 'repo', 'apple'}),
     'read by Rust tests (the routes, the stored files, the earlier versions)': ('docs/data.md', {'rust', 'repo'}),
-    'given by the page_guide tool of agency mcp, whose Rust tests read it': ('docs/request-page-guide.md', {'rust', 'repo'}),
+    'given by the page_guide tool and the request-page skill of agency mcp, whose Rust tests read them': ('docs/request-page-examples/screen-mock.html', {'rust', 'repo'}),
     'checks the models of the proofs': ('scripts/ci/check_tla.py', {'proofs', 'proofs-rules', 'repo', 'mutation-python'}),
     'documents: their translations and words are checked': ('docs/install.ja.md', {'repo'}),
     'release and dependency settings': ('renovate.json', {'repo'}),

@@ -308,7 +308,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('docs/proto-proofs.md',), ('proofs', 'proofs-rules', 'repo'), 'what the proofs cover'),
     (('docs/protocol.md',), ('rust', 'web', 'repo', 'apple'), 'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text'),
     (('docs/compatibility.md', 'docs/data.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
-    (('docs/request-page-guide.md',), ('rust', 'repo'), 'given by the page_guide tool of agency mcp, whose Rust tests read it'),
+    (('docs/request-page-guide.md', 'docs/request-page-examples/**'), ('rust', 'repo'), 'given by the page_guide tool and the request-page skill of agency mcp, whose Rust tests read them'),
     (('docs/**', '*.md'), ('repo',), 'documents: their translations and words are checked'),
     (('release-please-config.json', '.release-please-manifest.json', 'renovate.json'), ('repo',), 'release and dependency settings'),
 
