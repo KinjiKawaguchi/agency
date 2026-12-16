@@ -338,12 +338,23 @@ fn a_take_back_never_relists_an_agent_the_root_added_again_unlisted_and_then_rem
         *b = b.clone().with_agents(agents);
     };
     let no_helper = |b: &mut OrgDefinition| {
-        let agents: Vec<_> = b.agents().iter().filter(|one| one.id != id("helper")).cloned().collect();
+        let agents: Vec<_> = b
+            .agents()
+            .iter()
+            .filter(|one| one.id != id("helper"))
+            .cloned()
+            .collect();
         *b = b.clone().with_agents(agents);
     };
     let earlier = by_root(&start, |b| {
         with_helper(b);
-        b.root.agent_delegations.iter_mut().find(|one| one.unit == id("ops")).unwrap().agents.push(id("helper"));
+        b.root
+            .agent_delegations
+            .iter_mut()
+            .find(|one| one.unit == id("ops"))
+            .unwrap()
+            .agents
+            .push(id("helper"));
     });
     let removed = agent_signed(&earlier, None, |b| {
         without(b, no_helper);
@@ -351,7 +362,10 @@ fn a_take_back_never_relists_an_agent_the_root_added_again_unlisted_and_then_rem
         retired.push(id("helper"));
         *b = b.clone().with_retired_agents(retired);
     });
-    assert_eq!(verify_successor(&earlier, &removed), Ok(Succession::AgentUnit { unit: id("ops") }));
+    assert_eq!(
+        verify_successor(&earlier, &removed),
+        Ok(Succession::AgentUnit { unit: id("ops") })
+    );
     let unretired = by_root(&removed, |b| *b = b.clone().with_retired_agents(vec![]));
     let added = by_root(&unretired, with_helper);
     let base = by_root(&added, |b| {
@@ -359,28 +373,67 @@ fn a_take_back_never_relists_an_agent_the_root_added_again_unlisted_and_then_rem
         *b = b.clone().with_retired_agents(vec![id("helper")]);
     });
     let d = delegation_of(&base.body, &id("ops")).unwrap().clone();
-    let restored = taken_back(base.body.clone(), &earlier.body, &[removed, unretired, added.clone(), base.clone()], &d);
-    let listed = delegation_of(&restored, &id("ops")).unwrap().agents.contains(&id("helper"));
+    let restored = taken_back(
+        base.body.clone(),
+        &earlier.body,
+        &[removed, unretired, added.clone(), base.clone()],
+        &d,
+    );
+    let listed = delegation_of(&restored, &id("ops"))
+        .unwrap()
+        .agents
+        .contains(&id("helper"));
     let is_back = restored.agents().iter().any(|one| one.id == id("helper"));
-    assert_eq!((listed, is_back), (false, false), "(helper listed for scout, helper back)");
+    assert_eq!(
+        (listed, is_back),
+        (false, false),
+        "(helper listed for scout, helper back)"
+    );
 }
 
 #[test]
 fn a_take_back_never_relists_a_unit_the_root_added_again_unlisted_and_then_removed() {
     let earlier = by_root(&agent_delegated(&root(), &genesis(&root())), |b| {
-        b.units_mut().push(OrgUnit::new(id("spare"), "Spare").with_parent(Some(id("ops"))));
-        b.root.agent_delegations.iter_mut().find(|one| one.unit == id("ops")).unwrap().units.push(id("spare"));
+        b.units_mut()
+            .push(OrgUnit::new(id("spare"), "Spare").with_parent(Some(id("ops"))));
+        b.root
+            .agent_delegations
+            .iter_mut()
+            .find(|one| one.unit == id("ops"))
+            .unwrap()
+            .units
+            .push(id("spare"));
     });
     let no_spare = |b: &mut OrgDefinition| b.units_mut().retain(|one| one.id != id("spare"));
     let removed = agent_signed(&earlier, None, |b| without(b, no_spare));
-    assert_eq!(verify_successor(&earlier, &removed), Ok(Succession::AgentUnit { unit: id("ops") }));
+    assert_eq!(
+        verify_successor(&earlier, &removed),
+        Ok(Succession::AgentUnit { unit: id("ops") })
+    );
     let added = by_root(&removed, |b| {
-        b.units_mut().push(OrgUnit::new(id("spare"), "Spare").with_parent(Some(id("ops"))))
+        b.units_mut()
+            .push(OrgUnit::new(id("spare"), "Spare").with_parent(Some(id("ops"))))
     });
     let base = by_root(&added, no_spare);
     let d = delegation_of(&base.body, &id("ops")).unwrap().clone();
-    let restored = taken_back(base.body.clone(), &earlier.body, &[removed, added.clone(), base.clone()], &d);
-    let listed = delegation_of(&restored, &id("ops")).unwrap().units.contains(&id("spare"));
-    let is_back = restored.clone().units_mut().iter().any(|one| one.id == id("spare"));
-    assert_eq!((listed, is_back), (false, false), "(spare listed for scout, spare back)");
+    let restored = taken_back(
+        base.body.clone(),
+        &earlier.body,
+        &[removed, added.clone(), base.clone()],
+        &d,
+    );
+    let listed = delegation_of(&restored, &id("ops"))
+        .unwrap()
+        .units
+        .contains(&id("spare"));
+    let is_back = restored
+        .clone()
+        .units_mut()
+        .iter()
+        .any(|one| one.id == id("spare"));
+    assert_eq!(
+        (listed, is_back),
+        (false, false),
+        "(spare listed for scout, spare back)"
+    );
 }
