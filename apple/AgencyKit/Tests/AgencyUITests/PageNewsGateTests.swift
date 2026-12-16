@@ -13,18 +13,39 @@ struct PageNewsGateTests {
         #expect(gate.taking("agency-page-places []") == nil)
         #expect(gate.taking("agency-page-recommends ship") == nil)
         gate.hear(.drawn)
-        #expect(gate.taking("agency-page-places []") == .places("[]"))
+        #expect(gate.taking("agency-page-places []") == "agency-page-places []")
     }
 
     @Test("each of the two counts once, and nothing else counts")
     func once() {
         var gate = PageNewsGate()
         gate.hear(.drawn)
-        #expect(gate.taking("agency-page-recommends ship") == .recommends("ship"))
+        #expect(gate.taking("agency-page-recommends ship") == "agency-page-recommends ship")
         #expect(gate.taking("agency-page-recommends other") == nil)
-        #expect(gate.taking("agency-page-places []") == .places("[]"))
+        #expect(gate.taking("agency-page-places []") == "agency-page-places []")
         #expect(gate.taking("agency-page-places [{}]") == nil)
         for message in ["agency-page-picked costs", "agency-page-pick-ended", "agency-page-ready", "", "agency-page-places"] { #expect(gate.taking(message) == nil, "\(message)") }
+    }
+
+    @Test("a message over the longest is not passed on, and does not use up its word")
+    func longest() {
+        var gate = PageNewsGate()
+        gate.hear(.drawn)
+        let word = "agency-page-recommends "
+        let over = word + String(repeating: "a", count: PageNewsGate.mostCharacters - word.utf16.count + 1)
+        #expect(gate.taking(over) == nil)
+        let most = String(over.dropLast())
+        #expect(gate.taking(most) == most)
+    }
+
+    @Test("the gate spells the words and the longest message as the app reads them, and each message it passes on is read")
+    func sameAsTheModel() {
+        #expect(PageNewsGate.words == [PageNews.placesWord, PageNews.recommendsWord])
+        #expect(PageNewsGate.mostCharacters == PageNews.mostCharacters)
+        var gate = PageNewsGate()
+        gate.hear(.drawn)
+        #expect(gate.taking("agency-page-places []").flatMap(PageNews.init(message:)) == .places("[]"))
+        #expect(gate.taking("agency-page-recommends ship").flatMap(PageNews.init(message:)) == .recommends("ship"))
     }
 
     @Test("the script that forwards them is given the same two words")
