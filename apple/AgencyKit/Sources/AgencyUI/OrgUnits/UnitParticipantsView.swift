@@ -3,13 +3,13 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The participants of a unit on its 状態 tab (`web/src/units/tabs/state/TeamLines.tsx`, `ParticipantLanes.tsx`, `BlockedWork.tsx`): what each team of the unit says of itself, the people and
-/// agents by what they are doing, and the work that cannot move. A team still being read is its name and a bar where its counts will be; one that could not be read says so and is not counted.
+/// The participants of a unit on its 状態 tab (`web/src/units/tabs/state/TeamNotices.tsx`, `ParticipantLanes.tsx`, `BlockedWork.tsx`): the teams it could not read as they are, the
+/// people and agents by what they are doing, and the work that cannot move. A team still being read is a bar after the lanes; one that could not be read is named above them and
+/// is not counted.
 struct UnitParticipantsView: View {
     let participants: UnitParticipants
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
-    let onOpenTeamDesk: (TeamScope) -> Void
     let onTryAgain: () -> Void
 
     @State private var isBlockedExpanded = false
@@ -17,15 +17,15 @@ struct UnitParticipantsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Text(Ja.UnitParticipants.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            ForEach(participants.teams, id: \.place.key) { line in
-                TeamLineView(line: line, onOpenTeamDesk: onOpenTeamDesk, onTryAgain: onTryAgain)
+            if let notices = TeamNotices.of(participants.teams, now: Date()) { TeamNoticesView(notices: notices, onTryAgain: onTryAgain) }
+            ForEach(participants.lanes, id: \.presence) { lane in
+                LaneView(lane: lane, isTeamShown: participants.teams.count > 1, talk: talk)
             }
-            if participants.lanes.isEmpty {
-                if participants.isComplete { Text(Ja.UnitParticipants.none).font(.subheadline).foregroundStyle(.secondary).wrapping() }
-            } else {
-                ForEach(participants.lanes, id: \.presence) { lane in
-                    LaneView(lane: lane, isTeamShown: participants.teams.count > 1, talk: talk)
-                }
+            // A team still being read has its place in the lanes as bars, and is never taken for nobody: "nobody" is what a read team that lists no one says.
+            if participants.isReading {
+                SkeletonLines(lines: 4)
+            } else if participants.lanes.isEmpty, participants.isComplete {
+                Text(Ja.UnitParticipants.none).font(.subheadline).foregroundStyle(.secondary).wrapping()
             }
             if !participants.blocked.isEmpty { blockedWork }
         }
@@ -44,32 +44,32 @@ struct UnitParticipantsView: View {
     }
 }
 
-/// One team of the unit: its name, then, once it has answered, how many of its participants are working and how many wait for the viewer (which opens the requests of that team).
-struct TeamLineView: View {
-    let line: TeamLine
-    let onOpenTeamDesk: (TeamScope) -> Void
+/// The teams the tab could not read as they are, in one block above the lanes: the ones that failed in one line, in the words of the lists that miss a team, with why; each copy
+/// with its name, how old it is and why it was not renewed; and one button that reads them all again.
+struct TeamNoticesView: View {
+    let notices: TeamNotices
     let onTryAgain: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(line.place.label).font(.subheadline.weight(.semibold)).wrapping()
-            switch line {
-            case .loading:
-                // The name is known; only the counts are to come.
-                SkeletonLines(lines: 1)
-            case .failed(_, let failure):
-                FailedRegion(what: Ja.UnitParticipants.thisTeam, why: failure.reason, onTryAgain: onTryAgain)
-            case .ready(let place, let source, let working, let total, let waitingOnYou):
-                Text(Ja.UnitParticipants.summary(working: working, total: total)).font(.subheadline).wrapping()
-                if waitingOnYou > 0 {
-                    Button(Ja.UnitParticipants.waitingOnYou(waitingOnYou)) { onOpenTeamDesk(TeamScope(org: place.org, team: place.team)) }
-                        .font(.subheadline).multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: 6) {
+            if !notices.failed.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    (Text(Ja.Talk.teamsMissing) + Text(" ") + Text(notices.failed.joined(separator: ", ")).bold()).font(.subheadline).wrapping()
+                    ForEach(notices.causes, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary).wrapping() }
                 }
-                if let notice = source.staleNotice(now: Date()) {
-                    Text(notice).font(.footnote).foregroundStyle(.secondary).wrapping()
-                }
+                .accessibilityElement(children: .combine)
             }
+            ForEach(notices.copies, id: \.place.key) { copy in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(copy.place.label).font(.subheadline.weight(.semibold)).wrapping()
+                    Text(copy.notice).font(.footnote).foregroundStyle(.secondary).wrapping()
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Button(Ja.Talk.readAgain, action: onTryAgain).buttonStyle(.bordered).font(.footnote)
         }
+        .padding(.leading, 8)
+        .overlay(alignment: .leading) { Theme.warning.frame(width: Theme.ruleWidth) }
     }
 }
 
