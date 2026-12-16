@@ -46,8 +46,9 @@ const labels = {
 // key): the web's own sentence is the source, and a change that finds its part not exactly once fails.
 const changed = {
   confirm_hint: ['confirm.hint', [[['this browser', 'this app']], [['このブラウザ', 'このアプリ']]]],
-  box_keys: ['box.keys', [[['⌘', 'Ctrl']], [['⌘', 'Ctrl']]]],
 }
+// A web function of the key that sends, given the desktop app's key (it has no Command key): the sentence is fixed when the words are generated.
+const keyed = { box_keys: ['box.keys', 'Ctrl'] }
 const templates = {
   write_failure: ['app.writeFailure', ['head', '&str'], ['tail', '&str']],
   org_all: ['filters.orgAll', ['org', '&str']], query: ['applied.query', ['words', '&str']],
@@ -220,6 +221,12 @@ const wordsOf = (tables, inboxes) => {
         return text.replace(from, to)
       }, found(inbox, key)))
     })))
+  const keyedWords = Object.entries(tables.keyed).map(([name, [key, sendKey]]) =>
+    method(name, '', "&'static str", inboxes.map(inbox => {
+      const fn = found(inbox, key)
+      assert.equal(typeof fn, 'function', `the web's ${key} is not a function of the key that sends`)
+      return rustLiteral(fn(sendKey))
+    })))
   const formats = Object.entries(tables.templates).map(([name, [key, ...parameters]]) =>
     method(name, parameters.map(([arg, type]) => `, ${arg}: ${type}`).join(''), 'String',
       inboxes.map(inbox => rustFormat(found(inbox, key), parameters))))
@@ -234,14 +241,14 @@ const wordsOf = (tables, inboxes) => {
     method(name, ', count: usize', 'String', inboxes.map(inbox => shownArm(found(inbox, key)))))
   const labelled = Object.entries(tables.labelled ?? {}).map(([name, key]) =>
     method(name, ', count: usize, label: &str', 'String', inboxes.map(inbox => labelledArm(found(inbox, key)))))
-  return { static: [...statics, ...swaps], formatted: [...formats, ...plurals, ...fixed, ...shown, ...labelled] }
+  return { static: [...statics, ...swaps, ...keyedWords], formatted: [...formats, ...plurals, ...fixed, ...shown, ...labelled] }
 }
 
 /** The generated files, keyed by name, for the English and Japanese inbox wording given in that order. */
 export const generate = inboxes => {
   assert.equal(inboxes.length, variants.length)
-  const inbox = wordsOf({ labels, changed, templates, counts, fixed: {}, shown: {} }, inboxes)
-  const talk = wordsOf({ labels: talkLabels, changed: talkChanged, templates: talkTemplates, counts: {}, fixed: talkFixed, shown: talkShown, labelled: talkLabelled }, inboxes)
+  const inbox = wordsOf({ labels, changed, keyed, templates, counts, fixed: {}, shown: {} }, inboxes)
+  const talk = wordsOf({ labels: talkLabels, changed: talkChanged, keyed: {}, templates: talkTemplates, counts: {}, fixed: talkFixed, shown: talkShown, labelled: talkLabelled }, inboxes)
   const times = Object.entries(relatives).map(([name, unit]) =>
     method(name, ', count: usize', 'String', locales.map(locale => relativeArm(locale, unit))))
   return {
