@@ -6,8 +6,10 @@ use agency_proto::page::limits;
 use std::path::PathBuf;
 use std::time::Duration;
 
+mod common;
+
 fn isolated() -> PageCheck {
-    PageCheck::isolated(Some(PathBuf::from(env!("CARGO_BIN_EXE_agency"))))
+    PageCheck::isolated(Some(common::page_check_program()))
 }
 
 #[tokio::test]
@@ -55,9 +57,12 @@ async fn a_page_that_runs_the_parser_out_of_stack_could_not_be_checked() {
 
 #[tokio::test]
 async fn a_check_past_its_time_limit_is_ended_and_could_not_be_checked() {
-    let html = "<script>while (true) {}</script>";
+    // A page of the most characters takes the check far longer than a millisecond to start, read and parse; a limit
+    // of zero would race the first poll of the exchange against the timer's first tick.
+    let script = "<script>while (true) {}</script>";
+    let html = format!("{}{script}", "😀".repeat(limits::HTML - script.len()));
     assert_eq!(
-        isolated().with_limit(Duration::ZERO).outcome(html).await,
+        isolated().with_limit(Duration::from_millis(1)).outcome(&html).await,
         Outcome::NotChecked(NotChecked::TookTooLong)
     );
 }
@@ -78,7 +83,7 @@ async fn a_program_that_cannot_be_started_could_not_be_checked() {
 fn the_check_process_cannot_dump_core_before_it_reads_the_page() {
     use std::process::{Command, Stdio};
     use std::time::Instant;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_agency"))
+    let mut child = Command::new(common::page_check_program())
         .arg("page-check")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
