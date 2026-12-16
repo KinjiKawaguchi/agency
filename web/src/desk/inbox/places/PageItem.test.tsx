@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type Explanation, type TeamRequest, type TeamView } from '../../../api/teamview'
 import { renderApp } from '../../../test/render'
@@ -175,7 +175,6 @@ describe('an open request with a page', () => {
 describe('the list beside an open request', () => {
   it('folds to a column of numbers and unfolds again, and stays as it was left', async () => {
     const user = userEvent.setup()
-    window.localStorage.removeItem('agency.inbox.listHidden')
     await open()
     await user.click(screen.getByRole('button', { name: 'Hide the list' }))
     expect(document.querySelector('.desk')).toHaveAttribute('data-list', 'hidden')
@@ -183,9 +182,44 @@ describe('the list beside an open request', () => {
     const open1 = screen.getByRole('button', { name: PROPOSAL })
     expect(open1).toHaveTextContent('1')
     expect(open1).toHaveAttribute('aria-current', 'true')
-    expect(window.localStorage.getItem('agency.inbox.listHidden')).toBe('true')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toMatchObject({ hidden: true })
     await user.click(screen.getByRole('button', { name: 'Show the list' }))
     expect(document.querySelector('.desk')).not.toHaveAttribute('data-list')
-    expect(window.localStorage.getItem('agency.inbox.listHidden')).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toMatchObject({ hidden: false })
+  })
+})
+
+describe('the list beside an open request, as a sidebar', () => {
+  it('is made wider by its edge, and the width is kept', async () => {
+    const user = userEvent.setup()
+    await open()
+    const edge = screen.getByRole('separator', { name: 'Width of the list' })
+    expect(edge).toHaveAttribute('aria-valuenow', '224')
+    edge.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(edge).toHaveAttribute('aria-valuenow', '240')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toEqual({ hidden: false, width: 240 })
+  })
+})
+
+describe('the drawer of a request’s page, as a sidebar', () => {
+  it('is hidden at first, is made wider by its edge, and stays open and as wide over a new visit until it is closed', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    expect(screen.queryByRole('separator', { name: 'Width of the thread and the comments' })).toBeNull()
+    await user.click(drawerButton())
+    const edge = screen.getByRole('separator', { name: 'Width of the thread and the comments' })
+    expect(edge).toHaveAttribute('aria-valuenow', '370')
+    edge.focus()
+    await user.keyboard('{ArrowLeft}')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: false, width: 386 })
+    cleanup()
+    renderApp({ node, path: '/desk', enrolled: true })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    expect(await screen.findByRole('separator', { name: 'Width of the thread and the comments' })).toHaveAttribute('aria-valuenow', '386')
+    expect(screen.getByRole('complementary', { name: 'The thread and the comments on the page' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('complementary', { name: 'The thread and the comments on the page' })).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: true, width: 386 })
   })
 })
