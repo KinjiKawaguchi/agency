@@ -19,6 +19,11 @@ pub struct SequencerKeySet {
 
 /// Lets a member, or with `--agent` an agent of the unit, sign the changes below a unit with a key of their own (on the
 /// root key's node)
+///
+/// With `--agent` and no reach named, the delegation is the whole subtree, the units the root adds under it later
+/// included. Its key may then move any team under the unit, one in a unit a person heads among them, to another node
+/// that already runs a team of the org, where the team starts at once and receives its messages. You are told of each
+/// move, and `agency unit-take-back` can move the team back. Name `--reach-units` and `--reach-agents` to hand over less.
 #[derive(Args)]
 pub struct UnitKeySet {
     #[arg(long)]
