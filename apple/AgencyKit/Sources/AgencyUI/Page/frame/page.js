@@ -79,6 +79,12 @@
   var isDone = false
   var isProbed = false
 
+  // The prototypes of this realm cannot change from here on, before anything of a page is read: no name a page's code holds (`__proto__`, `constructor`) can reach a check of the relay's through
+  // them, whatever reads it. Nothing of the page's runs in this realm; this keeps the relay's own reading of it from changing them.
+  Object.freeze(Object.prototype)
+  Object.freeze(Array.prototype)
+  Object.freeze(Function.prototype)
+
   function each(list, step) {
     Array.prototype.slice.call(list).forEach(step)
   }
@@ -456,9 +462,9 @@
   var STEP_AFTER = ')'
   // The deepest the brackets of a page's code may nest (the parentheses, brackets, braces and the `${` of a template, together), past which the code is refused and the page is drawn as its words.
   var MOST_DEPTH = 256
-  // What would end a script early (`</script`), or open or end a comment of the markup inside it, which then hides the script's end (`<!--`, `-->`). `<!--` and a `-->` that begins a line are also
-  // comments of a classic script, which the reader would read as code. Code that holds one is refused.
-  var UNSAFE_CODE = /<\/script|<!--|(^|[\n\r\u2028\u2029])[ \t]*-->/i
+  // What would end a script early (`</script`), or open or end a comment of the markup inside it, which then hides the script's end (`<!--`, `-->`). `<!--`, and a `-->` that begins a line or follows
+  // a block comment, are also comments of a classic script, which the reader would read as code. Code that holds one is refused.
+  var UNSAFE_CODE = /<\/script|<!--|(^|[\n\r\u2028\u2029]|\*\/)[ \t]*-->/i
   var SPACE = /\s/
   var NUMBER = /(?:0[xXbBoO][0-9a-fA-F_]+|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?)n?/y
   var WORD = /(?:[A-Za-z_$\u0080-\uffff]|\\u[0-9a-fA-F{])(?:[\w$\u0080-\uffff]|\\u[0-9a-fA-F{}]+)*/y
@@ -636,14 +642,14 @@
       var head = tokens[index + 1]
       var before = tokens[index - 1]
       if (token.kind !== 'word' || head === undefined || head.text !== '(' || (before !== undefined && before.text === '.')) return
-      if (token.text === 'while') steps = steps.concat(stepAt(code, tokens, index + 1, head.match))
+      if (token.text === 'while') steps.push.apply(steps, stepAt(code, tokens, index + 1, head.match))
       if (token.text !== 'for') return
       var parts = []
       // What a bracket or a template's `${` holds is skipped: only a `;` of the head itself parts it. A template's next part may open a `${` of its own, so it is looked at in turn.
       for (var at = index + 2; at < head.match; at = tokens[at].match > at ? tokens[at].match : at + 1) {
         if (tokens[at].text === ';') parts.push(at)
       }
-      if (parts.length === 2) steps = steps.concat(stepAt(code, tokens, parts[0], parts[1]))
+      if (parts.length === 2) steps.push.apply(steps, stepAt(code, tokens, parts[0], parts[1]))
     })
     return steps
   }

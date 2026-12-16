@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import fc from 'fast-check'
+import { frozenPrototypes, runRelay } from '../../../test/pageRelayRealm'
 
 // The relay inserts the guard's step into the head of each loop of a page's code (public/frame/page.js, `stepped`), so that a loop that keeps the page from answering is stopped. Pages are run here
 // through the real relay, and what it gives the frame is read back. What is held, over generated code: the step is only inserted (every character of the page's stays, in its order); stepping again
 // changes nothing (the take-out settles); the stepped code does what the page's did, and steps at least once in each turn of a loop that has a test; code that would close or open a script or a comment
 // early, that the reader cannot read to its end, or that nests past the depth limit, is refused and the page is drawn as its words. That the step stops a loop in a browser within its budget, and that the
 // page then keeps answering, is held by the browser test (web/e2e/page.spec.ts).
-const SOURCE = readFileSync(join(process.cwd(), 'public/frame/page.js'), 'utf8')
 const STEP = '__agencyStep()'
 const STEP_BEFORE = '__agencyStep()&&('
 const FALLBACK = 'In words.'
@@ -19,7 +17,7 @@ function throughRelay(html: string): string[] | undefined {
   document.body.innerHTML = ''
   const listeners: Array<(event: MessageEvent) => void> = []
   const parent = { postMessage: () => undefined }
-  new Function('parent', 'addEventListener', 'document', 'DOMParser', SOURCE)(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, DOMParser)
+  runRelay(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, DOMParser)
   const message = JSON.stringify({ kind: 'page', html, fallback: FALLBACK, scripts: true, libraries: [] })
   listeners.forEach((listener) => listener({ data: message, source: parent } as unknown as MessageEvent))
   const frame = document.querySelector('iframe')
@@ -141,6 +139,17 @@ describe('the relay steps the loops of a page’s code', () => {
     expect(steppedOf('while(x)while(y);')).toBe('while(__agencyStep()&&(x))while(__agencyStep()&&(y));')
   })
 
+  it('keeps a `use strict` directive first, in the script and in a function: nothing is inserted outside the head of a loop', () => {
+    expect(steppedOf("'use strict'\nwhile (a) {}")).toBe("'use strict'\nwhile (__agencyStep()&&(a)) {}")
+    expect(steppedOf('function f() { "use strict"; for (;;) break }')).toBe('function f() { "use strict"; for (;__agencyStep();) break }')
+    fc.assert(
+      fc.property(program, (code) => {
+        expect(steppedOf(`'use strict';\n${code}`).startsWith("'use strict';\n")).toBe(true)
+      }),
+      { numRuns: Math.min(RUNS.numRuns, 50) },
+    )
+  })
+
   it('steps a handler in an attribute, and nothing that is not one', () => {
     const drawn = throughRelay('<!doctype html><body><button onclick="while (go) go()" title="while (x)">press</button>')
     expect(drawn).toEqual([])
@@ -154,7 +163,7 @@ describe('the relay steps the loops of a page’s code', () => {
     document.body.innerHTML = ''
     const listeners: Array<(event: MessageEvent) => void> = []
     const parent = { postMessage: () => undefined }
-    new Function('parent', 'addEventListener', 'document', 'DOMParser', SOURCE)(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, DOMParser)
+    runRelay(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, DOMParser)
     const url = 'https://cdn.jsdelivr.net/npm/acme-counter@1.2.3/dist/counter.min.js'
     const message = JSON.stringify({ kind: 'page', html: `<script src="${url}"></script>`, fallback: FALLBACK, scripts: true, libraries: [{ url, kind: 'script', text: 'for(;;)break' }] })
     listeners.forEach((listener) => listener({ data: message, source: parent } as unknown as MessageEvent))
@@ -196,7 +205,7 @@ describe('the relay refuses code it would not step safely, and draws the words',
     document.body.innerHTML = ''
     const listeners: Array<(event: MessageEvent) => void> = []
     const parent = { postMessage: () => undefined }
-    new Function('parent', 'addEventListener', 'document', 'DOMParser', SOURCE)(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, DOMParser)
+    runRelay(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, DOMParser)
     const url = 'https://cdn.jsdelivr.net/npm/acme-counter@1.2.3/dist/counter.min.js'
     const message = JSON.stringify({ kind: 'page', html: `<script src="${url}"></script>`, fallback: FALLBACK, scripts: true, libraries: [{ url, kind: 'script', text: 'x = "</script>"' }] })
     listeners.forEach((listener) => listener({ data: message, source: parent } as unknown as MessageEvent))
@@ -233,8 +242,52 @@ describe('the relay refuses code it would not step safely, and draws the words',
     )
   })
 
+  it('refuses a `-->` after a block comment, which a classic script reads as a comment that would hide a loop from the step', () => {
+    for (const code of ['/*\n*/ --> while (true) {}', '/* a */-->x']) expect(throughRelay(pageOf(code)), code).toBeUndefined()
+  })
+
+  it('freezes the prototypes of its realm when it starts, before it reads any page', () => {
+    const realm = runRelay({ postMessage: () => undefined }, () => undefined, document, DOMParser)
+    expect(frozenPrototypes(realm)).toEqual([true, true, true])
+  })
+
+  it('gives the frame only the page’s code with the steps inserted, or the words, whatever names of every object’s prototype the code holds', () => {
+    const token = fc.constantFrom('__proto__', 'constructor', 'prototype', 'hasOwnProperty', 'toString', 'valueOf', 'while', 'for', '(', ')', '{', '}', ';', '/', '.', '=', 'a', '1', '`', '${', "'", '\n')
+    fc.assert(
+      fc.property(fc.array(token, { maxLength: 30 }), (tokens) => {
+        const text = tokens.join(' ')
+        const original = new DOMParser().parseFromString(pageOf(text), 'text/html').querySelector('script')?.textContent ?? ''
+        const scripts = throughRelay(pageOf(text))
+        if (scripts !== undefined) expect(isOnlyInserted(original, scripts[0] as string), JSON.stringify(text)).toBe(true)
+      }),
+      RUNS,
+    )
+  })
+
   it('reads its words in tables of its own: a word of the page that names a property of every object finds nothing there', () => {
     expect(steppedOf('x = a.constructor / 2; y = __proto__ / 3; while (z) {}')).toBe('x = a.constructor / 2; y = __proto__ / 3; while (__agencyStep()&&(z)) {}')
     expect(steppedOf('toString\n/a/g; while (z) {}')).toBe('toString\n/a/g; while (__agencyStep()&&(z)) {}')
+  })
+})
+
+describe('an escaped end of a script stays escaped', () => {
+  it('keeps the page’s escaped end of a script, in a string, a template, an expression and a comment, and builds no markup from it', () => {
+    const closer = '<\\/script><link rel=preconnect href=data:,x><a id=out href=data:,x>x</a>'
+    const codes = [
+      `var s = "${closer}"; while (a) {}`,
+      `var t = \`${closer}\`; while (a) {}`,
+      'var r = /<\\/script><link rel=preconnect>/; while (a) {}',
+      `// ${closer}\nwhile (a) {}`,
+      `/* ${closer} */ while (a) {}`,
+    ]
+    for (const code of codes) {
+      const original = new DOMParser().parseFromString(pageOf(code), 'text/html').querySelector('script')?.textContent ?? ''
+      const scripts = throughRelay(pageOf(code))
+      expect(scripts, code).toBeDefined()
+      expect(scripts, code).toHaveLength(1)
+      expect((scripts as string[])[0], code).toBe(original.replace('while (a)', 'while (__agencyStep()&&(a))'))
+      const drawn = new DOMParser().parseFromString(document.querySelector('iframe')?.getAttribute('srcdoc') ?? '', 'text/html')
+      expect(drawn.querySelectorAll('link, a').length, code).toBe(0)
+    }
   })
 })

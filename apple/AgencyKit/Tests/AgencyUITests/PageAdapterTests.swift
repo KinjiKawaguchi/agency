@@ -74,13 +74,14 @@ struct PageAdapterTests {
         session.end()
     }
 
+    // The hung pages below loop through `eval`: the relay stops a loop of the page's own code after 3 s, and code made at run time is the hang that only the watch ends.
     @Test("a hung page with the call that gave it still pending does not keep its view alive")
     func hungPageViewIsReleased() async throws {
         let words = Words()
         let session = try await relay { words.add($0) }
         let held = try #require(session.view.map { Weak($0) })
         try await wait { words.count(.ready) == 1 }
-        session.deliver(html: "<script>for (;;) {}</script>", fallback: "fallback", scripts: true)
+        session.deliver(html: "<script>eval('for (;;) {}')</script>", fallback: "fallback", scripts: true)
         try await Task.sleep(for: .seconds(2))
         PageHostWindow.hide(session.view)
         session.end()
@@ -97,7 +98,7 @@ struct PageAdapterTests {
         let words = Words()
         let session = try await relay { words.add($0) }
         try await wait { words.count(.ready) == 1 }
-        session.deliver(html: "<script>for (;;) {}</script>", fallback: "fallback", scripts: true)
+        session.deliver(html: "<script>eval('for (;;) {}')</script>", fallback: "fallback", scripts: true)
         try await Task.sleep(for: .seconds(2))
         let mine = PageProcesses.webContent().subtracting(before)
         PageHostWindow.hide(session.view)

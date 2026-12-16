@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { libraryRefsOf } from './libraryRefs'
 import { MAX_LIBRARIES } from './pageLimits'
+import { runRelay } from '../../../test/pageRelayRealm'
 
 // The libraries the app asks the node for are the ones the relay (public/frame/page.js) puts in the page, and no others: both read the page with the same two tests, and a page is run through both here.
-const SOURCE = readFileSync(join(process.cwd(), 'public/frame/page.js'), 'utf8')
 
 const SCRIPT = 'https://cdn.jsdelivr.net/npm/acme-counter@1.2.3/dist/counter.min.js'
 const OTHER = 'https://unpkg.com/acme-other@2.0.0/dist/other.js'
@@ -21,7 +19,7 @@ function putInByRelay(html: string, libraries: Array<{ url: string; kind: 'scrip
     document.body.innerHTML = ''
     const listeners: Array<(event: MessageEvent) => void> = []
     const parent = { postMessage: vi.fn() }
-    new Function('parent', 'addEventListener', 'document', 'DOMParser', SOURCE)(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, DOMParser)
+    runRelay(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, DOMParser)
     const message = JSON.stringify({ kind: 'page', html, fallback: 'x', scripts: true, libraries: libraries.map((library) => ({ ...library, text: `/*${library.url}*/` })) })
     listeners.forEach((listener) => listener({ data: message, source: parent } as unknown as MessageEvent))
   } finally {
