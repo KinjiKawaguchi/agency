@@ -353,9 +353,9 @@ Cloudflare Zero Trust で、`agency.example.com` のセルフホスト型 Access
 - `agency.example.com/.well-known/apple-app-site-association`：iPhone アプリのサインインのために、Apple のサーバーがサインインなしで取得します。下の `appId` を設定するときだけ必要です。
 - `agency.example.com/.well-known/assetlinks.json`：Android アプリのサインインのために、Google の検証の仕組みがサインインなしで取得します。下の `androidApp` を設定するときだけ必要です。
 - `agency.example.com/app/redeem`：アプリが、サインインで受け取ったコードを Access のトークンに引き換えます。この時点のアプリは Access にサインインしていません（求めているのがそのトークンだからです）。ノードが受け付けるのは、サインインが作ったコードと、アプリだけが持つ検証値の組だけです。コードは 1 回しか使えず、1 分で切れ、クライアントのアドレスごとに 1 分あたり数回しか試せません。下の `appId`、`androidApp`、`allowLoopbackSignIn` のどれかを設定するときだけ必要です。
-- `agency.example.com/claim`：招待リンクが開くページです。ノードの情報もトークンも持たず、誰に対しても同じです。リンクのコードをブラウザのタブに保存し、`/claim/continue` に進ませます。`/claim/continue` は Access の内側のままです。Bypass にするのは `/claim` だけで、`/claim/*` にはしないでください。この Bypass がないと、ページが開く前にサインインすることになり、サインインでアドレスの `#` より後ろが落ちると、コードが失われます。そのときは新しいリンクを作ります。
+- `agency.example.com/claim`：招待リンクが開くページです。ノードの情報もトークンも持たず、誰に対しても同じです。リンクのコードをブラウザのタブに保存し、`/claim/continue` に進ませます。`/claim/continue` は Access の内側のままです。ノード自身の Access アプリケーションの公開パス（「Make specific paths public」）として、パターン `/claim` で公開します。このパターンには暗黙のワイルドカードがないので、そのパスだけに一致します。`/claim` に Bypass の Access アプリケーションを追加しないでください。アプリケーションのルールはそのパスの下のパスにも及ぶので、`/claim/continue` もサインインなしでノードに届き、ノードがそれを拒否して、招待を受けられなくなります。`/claim/*` や `/claim*` も使わないでください。この設定がないと、ページが開く前にサインインすることになり、サインインでアドレスの `#` より後ろが落ちると、コードが失われます。そのときは新しいリンクを作ります。
 
-Bypass にするのは、それぞれのパスそのものだけです。`/.well-known/*` や `/claim*` のような広い指定にはせず、これ以外のパスも Bypass にしないでください。
+Bypass にするのは、それぞれのパスそのものだけです。`/.well-known/*` のような広い指定にはせず、これ以外のパスも Bypass にしないでください。
 外から届いたリクエストのうち、ほかのパスへのものは、`/.well-known/` の下のほかのパスも含めて、正しい Access トークンがなければノードが拒否します。
 
 ### access の設定
