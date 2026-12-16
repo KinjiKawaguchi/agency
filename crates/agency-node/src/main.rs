@@ -38,6 +38,7 @@ mod seen_cli;
 mod serve_cli;
 mod status_cli;
 mod talk_check_cli;
+mod talk_custody_cli;
 mod target_cli;
 mod team_cli;
 mod team_parties_cli;
@@ -80,6 +81,7 @@ enum Command {
     OrgApply(unit_cli::OrgApply),
     UnitAdd(unit_cli::UnitAdd),
     UnitSet(unit_cli::UnitSet),
+    TalkCustody(talk_custody_cli::TalkCustody),
     UnitBudget(unit_cli::UnitBudgetArgs),
     UnitRemove(unit_cli::UnitRemove),
     AgentAdd(unit_cli::AgentAdd),
@@ -273,6 +275,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::OrgApply(args) => unit_cli::org_apply(&node, args).await?,
         Command::UnitAdd(args) => unit_cli::unit_add(&node, args)?,
         Command::UnitSet(args) => unit_cli::unit_set(&node, args).await?,
+        Command::TalkCustody(args) => talk_custody_cli::talk_custody(&node, args)?,
         Command::UnitBudget(args) => unit_cli::unit_budget(&node, args)?,
         Command::UnitRemove(args) => unit_cli::unit_remove(&node, args)?,
         Command::AgentAdd(args) => unit_cli::agent_add(&node, args)?,

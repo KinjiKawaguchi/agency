@@ -86,7 +86,14 @@ Your node keeps the conversation (the messages' and replies' text) for the last 
 
 You need: a node and a harness that both list the `agentMessages` capability, the org's root key, and a device that keeps its key in hardware. For the phone to say so, every node of the org lists the `deviceCustody` capability too (the root writes a device's custody only then); a phone added without it counts as `file`. Turn it on for one team first, one whose agents' work is easy to review.
 
-1. **The node.** With nothing set in the org's definition, the team takes messages from `hardware` devices only. The node reads who may write from the definition alone, never from `config.json`: to let browsers write too, change the team's setting in the owner's app, which is held for `agency root-sign`.
+1. **The node.** With nothing set in the org's definition, the team takes messages from `hardware` devices only. The node reads who may write from the definition alone, never from `config.json`: to let browsers write too, change the team's setting in the owner's app, or run this at the node that keeps the org's root key. Either way the change is held for `agency root-sign`, which signs it only where the root key asks for presence (a passphrase, or the platform's check):
+
+   ```sh
+   agency talk-custody --org acme --team app --custody hardware,browser
+   agency root-sign --org acme
+   ```
+
+   `--custody hardware` takes browsers out again, signed at once. The setting has its place in an org written in units: an org written with departments and teams moves with `agency org-shape` first.
 2. **The harness.** In the team's harness configuration, add the section that pins who may write. Each value is exactly what the node has for this team; a mistake in any of them leaves messages off, and never turns them on by accident:
 
    ```json
