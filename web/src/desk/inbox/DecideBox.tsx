@@ -11,7 +11,7 @@ import { listKindOf } from './kinds'
 import { sentTextOf } from './places/placedComment'
 import { MISSING_ORGS_ID } from '../../device/missingOrgs'
 import { useOrgLabel } from '../../device/orgLabel'
-import { useFieldVoice } from '../../talk/voice/useFieldVoice'
+import { useInboxVoice } from './useInboxVoice'
 
 interface DecideBoxProps {
   item: DeskItem
@@ -83,7 +83,7 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
   const isQuestion = actions.primary === 'reply'
   const author = item.drafter?.label ?? printable(item.request.from)
   // Talk's voice: what is heard goes into the words for the owner to read and send. Sending (a button or the keys) stops it first, on the desk.
-  const voice = useFieldVoice(draft.text, item.key, (spoken) => onChange({ text: spoken }))
+  const voice = useInboxVoice(draft.text, item.key, (spoken) => onChange({ text: spoken }))
   return (
     <div className="inbox-box">
       {pageRecommends === undefined ? null : <p className="inbox-page-recommends">{pageRecommends.note}</p>}

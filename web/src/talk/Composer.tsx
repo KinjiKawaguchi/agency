@@ -13,7 +13,9 @@ import { useOutbox } from '../outbox/OutboxProvider'
 import { useToast } from '../shared/Toasts'
 import { CannotSignNote } from './CannotSignNote'
 import { onWriteAgain } from './writeAgain'
-import { useFieldVoice } from './voice/useFieldVoice'
+import FieldMic from './voice/FieldMic'
+import { stopListening } from './voice/listening'
+import { useSpokenCursor } from './voice/useSpokenCursor'
 import './talk.css'
 import '../i18n/areas/talk'
 
@@ -54,7 +56,8 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const text = draftOf(drafts, key).text
   // What was spoken goes into the field where the cursor is, as plain text: the same draft the owner types into, checked as typed words are, and sent only by the owner.
   // This composer is not remounted when the page shows another agent's conversation: listening stops with the conversation it was started in.
-  const voice = useFieldVoice(text, key, (spoken) => setDrafts((now) => withDraft(now, key, { text: spoken })))
+  const voice = useSpokenCursor(text, key)
+  const [heard, setHeard] = useState('')
   const field = voice.ref
   // Words that come back to the field, in front of what is there: a message the owner gives up before the node took it (what was signed, not a copy of it), and the words
   // of a message the node holds as expired or refused, which the owner sends again as a new message.
@@ -92,7 +95,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const send = async (): Promise<void> => {
     if (!canSend) return
     // What is still being listened to is dropped, not sent: the owner sends what is in the field.
-    voice.abort()
+    stopListening()
     setIsSigning(true)
     try {
       const signed = await sign({ org, team, to: talkWith, text: trimmed })
@@ -134,7 +137,11 @@ export function Composer({ org, team, talkWith, label }: Props) {
   return (
     <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void send() }}>
       <CannotSignNote signing={signing} org={org} />
-      {voice.interim}
+      {heard === '' ? null : (
+        <p className="talk-interim" aria-live="polite">
+          {heard}
+        </p>
+      )}
       <div className="talk-composer-row">
         <textarea
           ref={field}
@@ -152,7 +159,14 @@ export function Composer({ org, team, talkWith, label }: Props) {
           aria-invalid={problem === 'tooLong' || problem === 'hidden'}
           aria-describedby="talk-composer-note"
         />
-        {voice.mic}
+        <FieldMic
+          place={key}
+          onWords={(spoken, language) => {
+            const placed = voice.put(spoken, language)
+            setDrafts((now) => withDraft(now, key, { text: placed }))
+          }}
+          onInterim={setHeard}
+        />
         <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSend} aria-busy={isSigning} />
       </div>
       <div className="talk-composer-row talk-composer-note" id="talk-composer-note">

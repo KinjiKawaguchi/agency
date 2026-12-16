@@ -37,7 +37,7 @@ import { MissingRequest } from './inbox/MissingRequest'
 import { InboxList, InboxUnread } from './inbox/InboxList'
 import { asGiven, printable } from '../shared/printable'
 import { useDeskKeys } from './useDeskKeys'
-import { stopListening } from '../talk/voice/useVoice'
+import { stopListening } from '../talk/voice/listening'
 import './desk.css'
 import './inbox/layout.css'
 

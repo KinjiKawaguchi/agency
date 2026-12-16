@@ -8,7 +8,7 @@ import type { Draft } from '../../drafts'
 import type { DeskItem } from '../../items'
 import { actionsOf } from '../DecideBox'
 import { sentTextOf } from './placedComment'
-import { useFieldVoice } from '../../../talk/voice/useFieldVoice'
+import { useInboxVoice } from '../useInboxVoice'
 
 interface CommentComposerProps {
   item: DeskItem
@@ -31,7 +31,7 @@ export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend
   const words = t.pagePlaces
   const box = t.desk.inbox.box
   // Talk's voice: what is heard goes into the words for the owner to read and send. Sending stops it first, on the desk.
-  const voice = useFieldVoice(draft.text, item.key, (spoken) => onChange({ text: spoken }))
+  const voice = useInboxVoice(draft.text, item.key, (spoken) => onChange({ text: spoken }))
   const field = voice.ref
   useEffect(() => {
     if (isFocused) field.current?.focus()

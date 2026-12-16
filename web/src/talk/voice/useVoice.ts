@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { holdVoice } from './listening'
 import { isOnDevice, problemOf, wordsOf, type Recognition, type RecognitionClass, type VoiceLanguage, type VoiceProblem } from './recognizer'
 
 export type VoiceState = 'idle' | 'starting' | 'listening'
@@ -24,14 +25,6 @@ export interface Voice {
   press: () => void
   /** Stops at once and drops what was not finished: for a send, a hidden page, another language and leaving the page. */
   abort: () => void
-}
-
-/** The abort of every voice on the page that may be listening. */
-const voices = new Set<() => void>()
-
-/** Stops every voice on the page at once and drops what is not finished: a send pressed anywhere (a button, a key) sends the words in the field, never words heard after. */
-export function stopListening(): void {
-  for (const abort of [...voices]) abort()
 }
 
 /**
@@ -136,9 +129,9 @@ export function useVoice({ recognition, language, hasAgreed, onNeedsAgreement, o
     }
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('pagehide', abort)
-    voices.add(abort)
+    const release = holdVoice(abort)
     return () => {
-      voices.delete(abort)
+      release()
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', abort)
       abort()
