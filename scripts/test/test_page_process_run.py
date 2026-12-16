@@ -202,6 +202,32 @@ class OneRun(unittest.TestCase):
         self.assertEqual(CHECK.problems(CHECK.Trial('keep', tries=1)), [CHECK.FOUND_NOTHING])
         self.assertNotEqual(CHECK.NEVER_SEARCHED, CHECK.FOUND_NOTHING)
 
+    def test_a_probe_that_ended_while_the_search_ran_took_the_process_with_it_and_is_red_after_one_run(self):
+        mac, ios = {}, {'platform': 'ios', 'listing': APP_LISTING}
+        for name, extra in (('mac', {'running_looks': 0, **mac}), ('ios', ios)):
+            exists = (lambda pid: True) if name == 'mac' else (lambda pid: False)
+            with self.subTest(platform=name):
+                found, out = self.run_one('keep', self.KEEP, {'now': {}, 'exists': exists}, counted=True, **extra)
+                self.assertEqual(found, [CHECK.ENDED_DURING_SEARCH])
+                self.assertEqual(self.popens, 1, 'a probe that was gone when the search ended is not run again')
+                self.assertNotIn('again', out)
+
+    def test_a_probe_that_still_ran_when_the_search_ended_and_found_nothing_is_run_again_on_both_platforms(self):
+        for name, extra in (('mac', {'running_looks': 99}), ('ios', {'platform': 'ios', 'listing': APP_LISTING})):
+            with self.subTest(platform=name):
+                found, _ = self.run_one('keep', self.KEEP, {'now': {}, 'exists': lambda pid: True}, counted=True, **extra)
+                self.assertEqual(found, [CHECK.FOUND_NOTHING])
+                self.assertEqual(self.popens, 2)
+
+    def test_whether_the_probe_still_ran_is_asked_when_no_process_was_found_and_only_then(self):
+        asked = []
+        trial = CHECK.run_trial('keep', iter(['MARK alive-5s']), set(), lambda: {200: 90.0}, lambda pid: True, lambda: 0.0, lambda seconds: None, lambda pid: '', lambda text: None, lambda: asked.append(1) or True)
+        self.assertEqual(asked, [])
+        self.assertTrue(trial.running_after_search)
+        trial = CHECK.run_trial('keep', iter(['MARK alive-5s']), set(), lambda: {}, lambda pid: True, lambda: 0.0, lambda seconds: None, lambda pid: '', lambda text: None, lambda: False)
+        self.assertFalse(trial.running_after_search)
+        self.assertEqual(CHECK.problems(trial), [CHECK.ENDED_DURING_SEARCH])
+
     def test_a_run_that_found_the_process_is_never_run_again_whatever_it_read(self):
         found, _ = self.run_one('release', ['MARK loaded', 'MARK alive-5s', 'MARK releasing', 'MARK released'], {'now': {300: 80.0}, 'exists': lambda pid: True}, counted=True)
         self.assertEqual(self.popens, 1)
