@@ -4,6 +4,8 @@ import { conversationsQuery } from '../api/queries'
 import { useRead } from '../reading/useRead'
 import { useMediaQuery } from '../shared/useMediaQuery'
 import { useReservedBottom } from '../shared/reservedBottom'
+import { SIDEBARS } from '../shared/sidebar/sidebars'
+import { useSidebar } from '../shared/sidebar/useSidebar'
 import type { WindowProps } from './Content'
 import { Frame } from './Frame'
 import { Pill } from './Pill'
@@ -21,8 +23,18 @@ const PHONE = '(max-width: 719px)'
 /** How often the list is read again while the window is minimized or closed: the count its head shows is the node's, and nothing else reads the list then. */
 const TAB_READ_MS = 30_000
 
-/** Tells the page that a window is docked at its side (`html[data-talk-docked]`), so that the page leaves it the room. */
-function useDockedMark(isDocked: boolean): void {
+/**
+ * Tells the page how wide the window is docked (`--talk-docked-w`), for the place it docks into and the room it takes, and whether it is docked at its side now (`html[data-talk-docked]`),
+ * so that the page leaves it that room.
+ */
+function useDockedMark(isDocked: boolean, width: number): void {
+  useEffect(() => {
+    const root = document.documentElement
+    root.style.setProperty('--talk-docked-w', `${width}px`)
+    return () => {
+      root.style.removeProperty('--talk-docked-w')
+    }
+  }, [width])
   useEffect(() => {
     if (!isDocked) return undefined
     document.documentElement.setAttribute('data-talk-docked', '')
@@ -53,7 +65,8 @@ export function TalkWindow({ access, state, change, isChoosing, onChoosing }: Wi
     if (isClosed) isRestored.current = false
   }, [isClosed])
   // A minimized docked window is its head alone: the page has its room back.
-  useDockedMark(isOpen && state.layout === 'docked' && !isPhone)
+  const dock = useSidebar(SIDEBARS.talk)
+  useDockedMark(isOpen && state.layout === 'docked' && !isPhone, dock.width)
   const lowest = lowestBottom(reserved)
   if (isClosed) {
     const style: CSSProperties = { bottom: `calc(var(--tabbar-h) + ${lowest}px)` }
@@ -64,5 +77,5 @@ export function TalkWindow({ access, state, change, isChoosing, onChoosing }: Wi
     onChoosing(false)
   }
   const frame = { access, state, change, isChoosing, onChoosing, pick, takesFocus: !isRestored.current }
-  return isPhone ? <Sheet {...frame} lowest={lowest} /> : <Frame {...frame} viewport={viewport} reserved={reserved} />
+  return isPhone ? <Sheet {...frame} lowest={lowest} /> : <Frame {...frame} viewport={viewport} reserved={reserved} dock={dock} />
 }

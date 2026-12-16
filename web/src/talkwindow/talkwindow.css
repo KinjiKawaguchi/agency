@@ -27,8 +27,12 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: 330px;
   border-width: 0 0 0 1px;
+}
+
+/* Docked, it is a sidebar: its edge, inside its outline, makes it wider or narrower. */
+.tw-window.is-docked > .sidebar-edge {
+  left: 0;
 }
 
 /* Minimized: the head alone, as wide as the window and where its top was. A docked one keeps the top of the right edge, over the page, which has its room back. */
@@ -53,7 +57,7 @@
 
 /* The page leaves the docked window its room, and what floats at the right edge beside it. */
 html[data-talk-docked] .shell-body {
-  margin-right: 330px;
+  margin-right: var(--talk-docked-w, 330px);
 }
 
 /* The place at the right edge the held window docks into when it is let go there. */
@@ -63,7 +67,7 @@ html[data-talk-docked] .shell-body {
   right: 0;
   bottom: 0;
   z-index: 24;
-  width: 330px;
+  width: var(--talk-docked-w, 330px);
   border-left: 2px dashed var(--ink-3);
   background: color-mix(in srgb, var(--hover) 70%, transparent);
   pointer-events: none;
