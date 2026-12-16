@@ -3,7 +3,7 @@
 //! version a person signs has the team.
 mod common;
 
-use agency_core::config::RuntimeCommand;
+use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::served_teams::Why;
 use agency_core::unit_delegations;
 use agency_proto::clock::Duration;
@@ -120,4 +120,54 @@ async fn a_team_an_agents_key_adds_here_waits_for_a_version_a_person_signs() {
     alice.clock.advance(Duration::minutes(1));
     agency_core::team_parties::set(&alice.node, &acme(), &id("ios"), Some((id("alice"), BTreeMap::new()))).unwrap();
     assert_eq!(alice.node.hosted(&acme(), &id("ios")).unwrap().owner, id("alice"));
+}
+
+#[tokio::test]
+async fn a_node_missing_the_history_back_to_a_persons_version_says_so_and_serves_the_teams_config_lists() {
+    let alice = delegated().await;
+    let qa_runtime = RuntimeCommand::of(vec!["/srv/qa".into()]);
+    alice
+        .node
+        .update_config(|config| {
+            config.teams.push(HostedTeam::new(acme(), id("qa"), id("alice"), qa_runtime.clone()));
+        })
+        .unwrap();
+    let here = HERE.to_owned();
+    by_the_agent(&alice, |body| {
+        let unit = OrgUnit::new(id("ios"), "iOS")
+            .with_parent(Some(id("dev")))
+            .with_team(here.clone())
+            .with_added_by(Some(id("scout")));
+        body.units_mut().push(unit);
+    })
+    .await;
+    let version = current(&alice).body.version;
+    let history = alice.data_dir().join("orgs/acme.history");
+    let before = history.join(format!("{:06}.json", version - 1));
+    let aside = alice.data_dir().join("aside.json");
+    std::fs::rename(&before, &aside).unwrap();
+    // The next version is read with the history as it is now: its walk back stops at the version set aside.
+    by_the_agent(&alice, |body| {
+        let unit = OrgUnit::new(id("android"), "Android")
+            .with_parent(Some(id("dev")))
+            .with_added_by(Some(id("scout")));
+        body.units_mut().push(unit);
+    })
+    .await;
+
+    let unserved = alice.node.served_teams().unserved;
+    let ios = unserved.iter().find(|one| one.team == id("ios")).expect("ios waits");
+    assert_eq!(ios.why, Why::HistoryNotKept, "whether an agent's key added it is not known");
+    assert!(unserved.iter().all(|one| one.why != Why::AddedByAnAgent), "{unserved:?}");
+    let output = common::agency_in(&alice.data_dir()).arg("status").output().unwrap();
+    assert!(String::from_utf8_lossy(&output.stdout).contains(&ios.line()));
+    let qa = alice.node.hosted(&acme(), &id("qa")).expect("config.json lists qa");
+    assert_eq!(qa.runtime, qa_runtime);
+    assert!(alice.node.hosted(&acme(), &id("ios")).is_none());
+
+    // The version is kept again: what it says decides at the next read, with no new version.
+    std::fs::rename(&aside, &before).unwrap();
+    let unserved = alice.node.served_teams().unserved;
+    let ios = unserved.iter().find(|one| one.team == id("ios")).unwrap();
+    assert_eq!(ios.why, Why::AddedByAnAgent);
 }

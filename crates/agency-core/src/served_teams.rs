@@ -12,7 +12,9 @@
 //! The rules, for each org:
 //! - nothing is served without a kept definition that can be read, nor once it does not have this node's account;
 //! - a team is served only while the definition places it on this node's origin (`home_node_origin` of the node's
-//!   `url`, nothing looser), and a team a version of an agent's key added waits as `ADDED_BY_AN_AGENT` says;
+//!   `url`, nothing looser), and a team a version of an agent's key added waits as `ADDED_BY_AN_AGENT` says; when
+//!   the history back to a version no agent's key signed is not kept, only the teams `config.json` has an entry of its
+//!   own for start, and the others wait for the history (`admitted`);
 //! - a team the definition describes (it names its owner, `units[].team.owner`) is served with the definition's owner
 //!   and participants, and the runtime of its own entry or else `runtime`; one it does not describe is served from the
 //!   node's own entry, owner and participants included, as before the definition could name them;
@@ -93,15 +95,24 @@ pub enum AddedByAnAgent {
 /// for a team only once a person signed a version that has the team, as `agency team-add` once asked of it.
 pub const ADDED_BY_AN_AGENT: AddedByAnAgent = AddedByAnAgent::WaitsForAPerson;
 
-/// Whether `team`, which the current version places here, starts: `decided` is the latest kept version no agent's key
-/// signed. A team that version has (placed anywhere: a move among the org's teams) starts; one it lacks, or every team
-/// when that version is not known, waits under `WaitsForAPerson`.
-pub fn starts(team: &Id, decided: Option<&OrgDefinition>, rule: AddedByAnAgent) -> bool {
-    match rule {
-        AddedByAnAgent::StartsAtOnce => true,
-        AddedByAnAgent::WaitsForAPerson => {
-            decided.is_some_and(|decided| decided.team(team).is_some())
-        }
+/// Whether `team`, which the current version places here, starts, or why it waits: `decided` is the latest kept
+/// version no agent's key signed, `None` when the history back to it is not kept, and `is_listed` whether
+/// `config.json` has an entry of its own for the team. Under `WaitsForAPerson`, a team that version has (placed
+/// anywhere: a move among the org's teams) starts and one it lacks waits; when that version is not known, only a team
+/// the machine's own entry names starts, since that entry is the decision of a person at the machine, and every other
+/// team waits for the history.
+pub fn admitted(
+    team: &Id,
+    decided: Option<&OrgDefinition>,
+    is_listed: bool,
+    rule: AddedByAnAgent,
+) -> Result<(), Why> {
+    match (rule, decided) {
+        (AddedByAnAgent::StartsAtOnce, _) => Ok(()),
+        (AddedByAnAgent::WaitsForAPerson, Some(decided)) if decided.team(team).is_some() => Ok(()),
+        (AddedByAnAgent::WaitsForAPerson, Some(_)) => Err(Why::AddedByAnAgent),
+        (AddedByAnAgent::WaitsForAPerson, None) if is_listed => Ok(()),
+        (AddedByAnAgent::WaitsForAPerson, None) => Err(Why::HistoryNotKept),
     }
 }
 
@@ -114,6 +125,9 @@ pub enum Why {
     NoOwner,
     /// A version of an agent's key added it, and no version a person signed has it yet (`ADDED_BY_AN_AGENT`).
     AddedByAnAgent,
+    /// The node does not keep, or cannot read, a version on the way back to the latest one no agent's key signed, so
+    /// whether a person decided the team is not known, and `config.json` has no entry of its own for it.
+    HistoryNotKept,
 }
 
 /// A team the definition places on this node that is not served, and why.
@@ -132,6 +146,7 @@ impl Unserved {
             Why::NoRuntime => "config.json has no runtime to run it (set runtime, or the team's own entry in teams)",
             Why::NoOwner => "the org's definition names no owner for it (agency team-parties), and config.json has no entry for it",
             Why::AddedByAnAgent => "an agent's key placed it, and it starts once a version the root signs has it",
+            Why::HistoryNotKept => "this node does not keep the org's versions back to one a person signed (agency audit names the one missing), so whether a person placed it is not known; it starts once a version the root signs has it, or once config.json has an entry of its own for it",
         };
         format!("{at} is placed on this node and is not served: {why}")
     }
@@ -178,11 +193,9 @@ fn placed_here(
     local: &Local<'_>,
     rule: AddedByAnAgent,
 ) -> Result<HostedTeam, Why> {
-    if !starts(team, decided, rule) {
-        return Err(Why::AddedByAnAgent);
-    }
     let org = &current.org;
     let entry = local.entry(org, team);
+    admitted(team, decided, entry.is_some(), rule)?;
     let Some(parties) = current.team_parties(team) else {
         return entry
             .map(|entry| entry.clone().as_defined(Some(current)))
