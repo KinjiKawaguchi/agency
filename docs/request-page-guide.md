@@ -6,10 +6,10 @@ A page is `{ "html": <the page>, "fallback": <its words> }`, beside the explanat
 
 ## What a page can do
 
-A request's body is a page by default: write one for every proposal, and for any request with figures, options or a design to show. Only a plain question, one that a line of text answers and that has no options or figures to show, goes without one: a title and its background in `context`. A page is as rich as an Artifact page, within the rules below:
+A request's body is a page by default: write one for every proposal, and for any request with figures, options or a design to show. Only a plain question, one that a line of text answers and that has no options or figures to show, goes without one: a title and its background in `context`. A page is as rich as an Artifact page, with no network, no storage, no forms and no links, within the rules below:
 
 - **Scripts.** The page runs its own JavaScript once it is drawn, so it can compute, sort, filter and redraw what it shows.
-- **Interactive views.** Tabs between the options, a toggle between before and after, a slider for an assumption that redraws the cost, a table the member can sort, a working mock of a screen whose buttons move between its states.
+- **Interactive views.** Tabs between the options, a toggle between before and after, a slider for an assumption that redraws the cost, a table the member can sort, a working mock of a screen whose buttons move between its states. Buttons are named for what they show, never for an option or a decision (section 4).
 - **Charts from its own data.** Write the figures into the page as a table, and let a script read the table and draw it as SVG or with a chart library; with its scripts off, the table still shows.
 - **Libraries.** Up to 8 libraries from the CDNs that section 5 lists (a chart library, a diagram library, a table or a date library), each by a full address and version.
 
