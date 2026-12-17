@@ -366,3 +366,34 @@ fn names_a_loop_after_a_comment_closed_at_once_and_none_in_text_the_browser_does
         assert_eq!(check(html), vec![], "{html}");
     }
 }
+
+#[test]
+fn names_no_loop_in_a_template_or_a_classic_script_marked_nomodule() {
+    for html in [
+        "<template><script>while(1){}</script></template>",
+        "<template><template></template><script>while(1){}</script></template>",
+        "<script nomodule>while(1){}</script>",
+    ] {
+        assert_eq!(check(html), vec![], "{html}");
+    }
+    assert_eq!(
+        check("<template></template><script type=module nomodule>while(1){}</script>"),
+        vec![Finding::EndlessLoop {
+            line: 1,
+            column: 51
+        }]
+    );
+}
+
+/// Pages a browser finishes that the check still refuses, as protocol.md lists them: refusing fails closed, and each
+/// is rare in a page an agent writes.
+#[test]
+fn refuses_the_listed_pages_that_would_finish() {
+    for html in [
+        "<script><!--<script></script><script>while(1){}</script>--></script>",
+        "<script for=\"x\" event=\"y\">while(1){}</script>",
+        "<html><head></head><frameset></frameset><script>while(1){}</script></html>",
+    ] {
+        assert_ne!(check(html), vec![], "{html}");
+    }
+}

@@ -2,9 +2,11 @@
 //! `src`, of a JavaScript type or `module`, that the HTML tokenizer reads as an element. It steps over every tag with
 //! its attributes (a value quoted or not), every comment (ended at its first `-->` or `--!>`, or at once as `<!-->` or
 //! `<!--->`) and declaration, and the text of the elements the tokenizer reads as text (`title`, `textarea`, `style`,
-//! `xmp`, `iframe`, `noembed`, `noframes`, `noscript` to their end tag, `plaintext` to the page's end). A tag name is
-//! matched without case, and a script's text ends at the first `</script` followed by a space, `/` or `>`. It keeps
-//! where each script starts in the page, so that a finding names a line of the page.
+//! `xmp`, `iframe`, `noembed`, `noframes`, `noscript` to their end tag, `plaintext` to the page's end). A script
+//! inside a `<template>` is not taken, since a template's content is inert, nor a classic script marked `nomodule`,
+//! which a browser that runs modules skips. A tag name is matched without case, and a script's text ends at the
+//! first `</script` followed by a space, `/` or `>`. It keeps where each script starts in the page, so that a finding
+//! names a line of the page.
 
 /// One script of a page: its text, the byte where it starts in the page, and whether it runs as a module.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,24 +55,36 @@ pub fn scripts(html: &str) -> Vec<Script<'_>> {
     let bytes = html.as_bytes();
     let mut found = Vec::new();
     let mut at = 0;
+    // The `<template>` elements open around the tag being read: a script among their content never runs.
+    let mut templates: usize = 0;
     while let Some(open) = find_byte(bytes, b'<', at) {
         at = match bytes.get(open + 1) {
             Some(b'!') => declaration_end(bytes, open),
             Some(b'?') => bogus_comment_end(bytes, open + 2),
             Some(b'/') if bytes.get(open + 2).is_some_and(u8::is_ascii_alphabetic) => {
+                if is_tag(bytes, open + 2, b"template") {
+                    templates = templates.saturating_sub(1);
+                }
                 start_tag(bytes, name_end(bytes, open + 2)).end
             }
             Some(b'/') => bogus_comment_end(bytes, open + 2),
-            Some(first) if first.is_ascii_alphabetic() => element(html, open, &mut found),
+            Some(first) if first.is_ascii_alphabetic() => {
+                let is_inert = templates > 0;
+                if is_tag(bytes, open + 1, b"template") {
+                    templates += 1;
+                }
+                element(html, open, is_inert, &mut found)
+            }
             _ => open + 1,
         };
     }
     found
 }
 
-/// Reads the element whose start tag opens at `open`, takes it when it is a script the browser runs, and gives the
-/// byte to read on from: after its start tag, or after its text for a script and the elements read as text.
-fn element<'a>(html: &'a str, open: usize, found: &mut Vec<Script<'a>>) -> usize {
+/// Reads the element whose start tag opens at `open`, takes it when it is a script the browser runs (never when it
+/// `is_inert`, in a template's content), and gives the byte to read on from: after its start tag, or after its text
+/// for a script and the elements read as text.
+fn element<'a>(html: &'a str, open: usize, is_inert: bool, found: &mut Vec<Script<'a>>) -> usize {
     let bytes = html.as_bytes();
     let name_start = open + 1;
     let name_end = name_end(bytes, name_start);
@@ -81,7 +95,7 @@ fn element<'a>(html: &'a str, open: usize, found: &mut Vec<Script<'a>>) -> usize
     }
     if name == b"script" {
         let text_end = text_end(bytes, tag.end, b"script");
-        if let Some(is_module) = tag.runs_inline() {
+        if let Some(is_module) = tag.runs_inline().filter(|_| !is_inert) {
             found.push(Script {
                 text: &html[tag.end..text_end],
                 start: tag.end,
@@ -143,6 +157,7 @@ struct StartTag {
     kind: Option<String>,
     language: Option<String>,
     has_src: bool,
+    has_nomodule: bool,
 }
 
 impl StartTag {
@@ -157,10 +172,11 @@ impl StartTag {
             (None, Some(language)) if !language.is_empty() => {
                 format!("text/{}", language.to_ascii_lowercase())
             }
-            (None, _) => return Some(false),
+            (None, _) => return (!self.has_nomodule).then_some(false),
         };
+        // A browser that runs modules skips a classic script marked `nomodule`; a module ignores the attribute.
         if kind.is_empty() || CLASSIC_TYPES.contains(&kind.as_str()) {
-            return Some(false);
+            return (!self.has_nomodule).then_some(false);
         }
         (kind == "module").then_some(true)
     }
@@ -173,6 +189,7 @@ fn start_tag(bytes: &[u8], mut at: usize) -> StartTag {
         kind: None,
         language: None,
         has_src: false,
+        has_nomodule: false,
     };
     loop {
         while at < bytes.len() && (is_space(bytes[at] as char) || bytes[at] == b'/') {
@@ -190,6 +207,7 @@ fn start_tag(bytes: &[u8], mut at: usize) -> StartTag {
         at = after_value;
         match name.to_ascii_lowercase().as_slice() {
             b"src" => tag.has_src = true,
+            b"nomodule" => tag.has_nomodule = true,
             b"type" if tag.kind.is_none() => {
                 tag.kind = Some(String::from_utf8_lossy(value.unwrap_or_default()).into_owned());
             }
@@ -454,6 +472,40 @@ mod tests {
             texts("<script language=json language=javascript>a</script>"),
             []
         );
+    }
+
+    #[test]
+    fn leaves_a_script_in_a_template_counting_nested_ones() {
+        let html = concat!(
+            "<template><script>a</script>",
+            "<TEMPLATE id=x><script>b</script></template>",
+            "<script>c</script></template >",
+            "<script>d</script>",
+        );
+        assert_eq!(texts(html), [("d", false)]);
+    }
+
+    #[test]
+    fn reads_a_template_end_tag_only_where_the_tokenizer_reads_a_tag() {
+        let html = concat!(
+            "</template><script>a</script>",
+            "<template><!--</template>--><textarea></template></textarea><script>b</script></template>",
+            "<templates><script>c</script></templates>",
+            "<template/><script>d</script></template><script>e</script>",
+        );
+        assert_eq!(texts(html), [("a", false), ("c", false), ("e", false)]);
+    }
+
+    #[test]
+    fn leaves_a_classic_script_marked_nomodule_and_takes_a_module() {
+        let html = concat!(
+            "<script nomodule>a</script>",
+            "<script NOMODULE=\"\" type=text/javascript>b</script>",
+            "<script language=javascript nomodule>c</script>",
+            "<script type=module nomodule>d</script>",
+            "<script data-nomodule>e</script>",
+        );
+        assert_eq!(texts(html), [("d", true), ("e", false)]);
     }
 
     #[test]
