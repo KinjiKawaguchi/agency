@@ -56,7 +56,9 @@ pub struct Me {
     pub root_changes: Option<Vec<crate::root_change::RootChangeRef>>,
     /// The held changes the root's node signed on an approval from one of the owner's devices in the last
     /// `PENDING_ROOT_DAYS`, oldest first, so that each of the owner's devices sees what another one approved. Given only
-    /// to the owner, and absent when there are none.
+    /// to the owner, and always to the owner by a node that takes approvals of held changes (`[]` when none): a client
+    /// learns from its presence that the node takes them, since no capability says it (agency#4771). An older node leaves
+    /// it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub root_approvals: Option<Vec<crate::held_approval::HeldApprovalUsed>>,

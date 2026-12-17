@@ -82,7 +82,9 @@ async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) ->
             Ok(approved) => approved,
             Err(error) => return refuse_error(&error),
         };
-        answer.root_approvals = (!approved.is_empty()).then_some(approved);
+        // Given to the owner even when empty: its presence is how a client knows this node takes held approvals
+        // (there is no capability for it, agency#4771).
+        answer.root_approvals = Some(approved);
     }
     json_response(StatusCode::OK, &answer)
 }

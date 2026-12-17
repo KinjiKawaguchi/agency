@@ -35,7 +35,9 @@ rootChanges?: Array<RootChangeRef>,
 /**
  * The held changes the root's node signed on an approval from one of the owner's devices in the last
  * `PENDING_ROOT_DAYS`, oldest first, so that each of the owner's devices sees what another one approved. Given only
- * to the owner, and absent when there are none.
+ * to the owner, and always to the owner by a node that takes approvals of held changes (`[]` when none): a client
+ * learns from its presence that the node takes them, since no capability says it (agency#4771). An older node leaves
+ * it out.
  */
 rootApprovals?: Array<HeldApprovalUsed>, 
 /**
