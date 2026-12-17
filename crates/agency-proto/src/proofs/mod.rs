@@ -7,6 +7,7 @@ mod agent_unit;
 mod expiry;
 mod message_body;
 mod messages;
+mod root_approval;
 #[cfg(kani)]
 mod signatures;
 #[cfg(kani)]
