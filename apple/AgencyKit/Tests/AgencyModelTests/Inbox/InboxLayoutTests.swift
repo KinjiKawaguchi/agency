@@ -118,4 +118,14 @@ struct InboxLayoutTests {
         controller.clearAll()
         #expect(controller.filter == .all && !controller.query.isActive && controller.isFilterOpen, "the filters stay open: closing them is the owner's")
     }
+
+    @Test("after a decision a phone goes back to the list, and a split layout opens the next request")
+    func afterDeciding() {
+        for layout in [InboxLayout.wide, .veryWide] {
+            #expect(InboxSelection.opens(afterDeciding: "next", in: layout) == "next")
+            #expect(InboxSelection.opens(afterDeciding: nil, in: layout) == nil)
+        }
+        #expect(InboxSelection.opens(afterDeciding: "next", in: .phone) == nil, "the next request would replace the one decided with nothing to say it was kept")
+        #expect(InboxSelection.opens(afterDeciding: nil, in: .phone) == nil)
+    }
 }

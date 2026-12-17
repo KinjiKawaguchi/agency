@@ -50,15 +50,15 @@ struct TalkWiringGuardTests {
         ("Shared/HomeNodeStore.swift", "TalkDraftDefaults.forget(host: host)", "a forgotten node leaves no draft on the phone"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "if let words = access.words", "a phone the node refuses gets the reason and no composer"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", ".keyboardShortcut(.return, modifiers: .command)", "Command-Return sends; a plain Return is a line feed, and is the Return that confirms a Japanese conversion"),
-        ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "Button { Task { await store.send() } }", "the button sends"),
+        ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "Button { focusAcrossSigning = .sending(fieldFocused: isFocused) Task { await store.send() } }", "the button sends"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "if let failure = store.sendFailure {", "why a message was not kept is said"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", "if let words = store.textProblem?.composerWords {", "why the words cannot be signed is said before anything is signed"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "Button(Ja.Desk.signInAgain, action: onSignInAgain)", "a conversation whose sign-in ended can run it again"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "await store.sendAgain(id)", "send again sends the same signed message"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "store.discard($0)", "discard lets go of the message"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "TalkAccess.resolve(agent, deviceCustody: kit.deviceCustody)", "the composer is by the key and the node's custody"),
-        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "AuthoredText(text: item.text).font(.body).multilineTextAlignment(.leading)", "the agent's reply goes through AuthoredText as the owner's own words do"),
-        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "AuthoredText(text: text).font(.body).multilineTextAlignment(.leading)", "a reply's words go through AuthoredText: never read as Markdown, links only as LinkedText allows, selectable"),
+        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "case .item(.reply(let item)): reply(item.at.date, note: item.isWrittenAgain ? Ja.Talk.writtenAgain : nil) { SafeMarkdownView(document: item.text)", "the agent's reply is drawn as simple Markdown, as the web draws it: known blocks only, HTML as text, links only as LinkedText allows, selectable"),
+        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "AuthoredText(text: text).font(.body).multilineTextAlignment(.leading)", "the owner's own words go through AuthoredText: never read as Markdown, links only as LinkedText allows, selectable"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "Pasteboard.copy(words)", "a whole message is copied from its menu, as written"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "case .item(.held(_, let at, _)): reply(at.date) { held }", "a held reply says in words that it was held"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "entryLayout(who: Ja.Talk.youWrote, time: time, face: Face(label: Ja.Talk.youWrote, kind: .human, size: .small), isOwners: true", "the owner's own rows carry no note: it says what the agent did"),
@@ -164,8 +164,8 @@ struct TalkWiringGuardTests {
         #expect(Self.missing(in: files).isEmpty, Comment(rawValue: Self.missing(in: files).joined(separator: "\n")))
     }
 
-    /// What no source of the talk screens may hold: a reply is the agent's own words, shown as written. A string that is read as Markdown makes its own links
-    /// (`LinkedText` is the one place that decides what is a link), and a key is looked up in the app's strings instead of shown as it is.
+    /// What no source of the talk screens may hold: the screens read no Markdown of their own (a reply's simple Markdown is read by `SafeMarkdownView` alone). A string
+    /// that is read as Markdown makes its own links (`LinkedText` is the one place that decides what is a link), and a key is looked up in the app's strings instead of shown as it is.
     static let forbidden = ["LocalizedStringKey", "AttributedString(markdown", "Text(.init(", "if let state = words.state { Text(state) }"]
 
     static func hasForbidden(_ code: String) -> [String] { forbidden.filter { code.contains($0) } }

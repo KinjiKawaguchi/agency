@@ -146,6 +146,22 @@ export function earlierDecisions(now: Date): DecisionEntry[] {
       choice: 'free',
       choiceLabel: 'Free plan',
       decidedAt: ago(20 * MINUTE),
+      // The request as the node read it when the decision was made: the log leaves it out, one decision read alone carries it.
+      request: {
+        id: 'r-20261125-090000-f1f1',
+        kind: 'proposal',
+        title: 'Which hosting plan should the landing page use?',
+        context: 'The landing page goes live next week. The free plan serves 100 GB a month; the paid plan adds a custom domain and more traffic.',
+        from: 'web-lead',
+        createdAt: ago(3 * HOUR),
+        blocks: [],
+        options: [
+          { key: 'free', text: 'Free plan', isRecommended: true, detail: 'No cost until launch.' },
+          { key: 'pro', text: 'Paid plan', isRecommended: false, detail: '20 USD a month.' },
+        ],
+        thread: [{ from: 'web-lead', text: 'Traffic so far fits the free plan.', at: ago(2 * HOUR) }],
+        answerWith: { kind: 'answer', target: 'r-20261125-090000-f1f1' },
+      },
       state: { kind: 'queued', attempts: 2, nextAt: ahead(6 * MINUTE), lastError: 'The team’s node did not answer.' },
     },
     {

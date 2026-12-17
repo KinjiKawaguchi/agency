@@ -1,4 +1,4 @@
-"""Require assertion failures for the talk state's deciding lines: the access the node gives, the refresh fence, the rows' filter and counts, the read mark and the custody note."""
+"""Require assertion failures for the talk state's deciding lines: the access the node gives, the refresh fence, the rows' filter and counts, the read mark, the custody note and which replies are told."""
 import os
 import pathlib
 import subprocess
@@ -202,6 +202,22 @@ cases = [
      'only_a_message_on_its_way_is_a_message_to_keep_and_it_carries_what_was_written'),
     ('sent-words', 'send.rs', 'text: draft.text().to_owned(),', 'text: String::new(),',
      'only_a_message_on_its_way_is_a_message_to_keep_and_it_carries_what_was_written'),
+    ('reply-baseline', 'notices.rs', 'None => Vec::new(),', 'None => ids.iter().map(|id| NewReply { place: place.clone(), label: conversation.label.clone(), id: (*id).to_owned() }).collect(),',
+     'the_first_read_of_a_conversation_tells_nothing'),
+    ('reply-seen', 'notices.rs', '.filter(|id| !before.contains(**id))', '.filter(|_| true)',
+     'a_reply_not_in_the_last_read_is_new_and_told_once'),
+    ('reply-kind', 'notices.rs', 'Entry::Reply { id, .. } => Some(id.as_str()),', 'entry => Some(entry.id()),',
+     'a_reply_not_in_the_last_read_is_new_and_told_once'),
+    ('ended-still', 'notices.rs', '.filter(|place| !still.contains(place))', '.filter(|_| true)',
+     'the_conversations_read_are_those_awaiting_those_that_ended_and_the_one_on_screen'),
+    ('read-once', 'notices.rs', 'all.filter(|place| seen.insert(place.clone()))', 'all.filter(|_| true)',
+     'the_conversations_read_are_those_awaiting_those_that_ended_and_the_one_on_screen'),
+    ('on-screen', 'notices.rs', 'if !is_on_screen && ', 'if true && ',
+     'a_reply_in_the_conversation_on_screen_is_not_told'),
+    ('one-agent', 'notices.rs', '&& !agents.iter().any(|one| one.place == reply.place)', '&& true',
+     'one_agent_is_named_and_its_conversation_opened'),
+    ('hidden-title', 'notices.rs', 'let body = if is_title_shown {', 'let body = if true {',
+     'a_node_that_hides_titles_has_no_label_in_the_notice'),
 ]
 
 

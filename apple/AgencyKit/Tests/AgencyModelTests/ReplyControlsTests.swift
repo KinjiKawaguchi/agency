@@ -28,6 +28,19 @@ struct ReplyControlsTests {
         #expect(both.canDecide && both.canComment)
     }
 
+    @Test("Command-Return presses the comment for words with no option picked, and the main button otherwise, as the web's key does")
+    func returnKey() throws {
+        let question = try item(Teams.questionID)
+        #expect(controls(question).returnSends == .comment)
+        #expect(controls(question, DeskDraft(text: "待って")).returnSends == .comment)
+        #expect(controls(question, DeskDraft(optionKey: "a")).returnSends == .decide)
+        #expect(controls(question, DeskDraft(text: "条件つき", optionKey: "a")).returnSends == .decide)
+        // A pick that is no option of the request is no pick: the words are a comment.
+        #expect(controls(question, DeskDraft(text: "待って", optionKey: "zzz")).returnSends == .comment)
+        // Without options, words answer the request: there is no comment to press.
+        #expect(controls(try item(Teams.decisionID), DeskDraft(text: "yes")).returnSends == .decide)
+    }
+
     @Test("a note of spaces is no note")
     func blankNote() throws {
         let question = try item(Teams.questionID)

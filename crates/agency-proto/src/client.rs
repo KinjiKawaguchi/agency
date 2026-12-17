@@ -464,6 +464,12 @@ pub struct DecisionEntry {
     pub signer: Option<Id>,
     pub decided_at: Timestamp,
     pub state: DecisionState,
+    /// The request the decision answered, as the node read it when the decision was made, so that a client shows
+    /// it once the request has left the team's view: its title, explanation or page, options and thread. Only in
+    /// the answer for one decision (`GET /api/decisions/<id>`), never in the log; left out for a priority, a new
+    /// ticket, a request the node had not read, and a decision logged before the node kept it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request: Option<crate::view::Request>,
 }
 
 /// The seat or external party a decision answered for: its id, and its label as the org's definition had it

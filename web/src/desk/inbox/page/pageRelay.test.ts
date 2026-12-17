@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { FROM_RELAY, FROM_RELAY_ABOUT, TO_GUARD } from './relayWords'
+import { RELAY_SOURCE, runRelay } from '../../../test/pageRelayRealm'
 
 // The script of the page that draws a request's page (public/frame/page.js) is run here against a stand-in for the app's window as its parent. What is held: it takes the page from its parent only, once,
 // as one string; it cleans the page in a document that is never drawn; it puts the policy, the switch of DNS prefetch and the guard first in the head; it puts the result in a nested frame whose sandbox
 // is `allow-scripts` (or empty, with the scripts off), set before the HTML is given; it beats only while the frame answers; and it puts the words in place of a frame that moved. What the guard does in a
 // browser is held by the browser tests (web/e2e/page.spec.ts and the spec files that web/e2e/pageRun.ts names): jsdom has no frames to run it in.
-const SOURCE = readFileSync(join(process.cwd(), 'public/frame/page.js'), 'utf8')
+const SOURCE = RELAY_SOURCE
 
 const POLICY = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'"
 const STATIC_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'"
@@ -51,7 +50,7 @@ function run(parser: typeof DOMParser = DOMParser): Run {
   sandboxAtSrcdoc = []
   const parent = { postMessage: vi.fn() }
   const listeners: Array<(event: MessageEvent) => void> = []
-  new Function('parent', 'addEventListener', 'document', 'DOMParser', SOURCE)(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, parser)
+  runRelay(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, parser)
   const frame = (): HTMLIFrameElement | null => document.querySelector('iframe')
   return {
     parent,

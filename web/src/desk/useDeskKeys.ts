@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { isSendKey } from '../shared/sendKey'
 
 export interface DeskKeyActions {
   /** Moves the open document by one place. */
@@ -14,7 +15,10 @@ function isTextField(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && target.type !== 'checkbox'
 }
 
-/** j and k move through the pile, 1-9 pick an option (or take the choice back, when it is the chosen one), Cmd/Ctrl+Enter sends. */
+/**
+ * j and k move through the pile, 1-9 pick an option (or take the choice back, when it is the chosen one), Cmd/Ctrl+Enter sends. A key a box took for itself (the box
+ * to comment sends its comment, and prevents the default) is not read again here, and a key pressed inside an IME composition never sends.
+ */
 export function useDeskKeys(actions: DeskKeyActions): void {
   const latest = useRef(actions)
   useEffect(() => {
@@ -23,7 +27,8 @@ export function useDeskKeys(actions: DeskKeyActions): void {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      if (event.defaultPrevented) return
+      if (isSendKey(event)) {
         event.preventDefault()
         latest.current.onSend()
         return

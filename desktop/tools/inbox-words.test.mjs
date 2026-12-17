@@ -87,7 +87,7 @@ test('a changed sentence is the web\'s with one word replaced, and the web\'s wo
   const skipJapanese = web[1].confirm.skip
   assert.ok(generated.includes(`「${skipJapanese}」を入れると`), 'the hint quotes the check box in full')
   assert.throws(() => generate(withEnglish('confirm.hint', 'Signed here.')), /does not hold this browser exactly once/)
-  assert.throws(() => generate(withEnglish('box.keys', 'Send with ⌘ + Enter, or ⌘ + Return.')), /does not hold ⌘ exactly once/)
+  assert.throws(() => generate(withEnglish('box.keys', 'Send with ⌘ + Enter.')), /is not a function of the key that sends/)
 })
 
 test('the talk words say what the web says, with the browser named as the app', () => {
@@ -119,4 +119,14 @@ test('a count written in digits that branches on its count is refused', () => {
 
 test('a missing talk wording is refused', () => {
   assert.throws(() => generate([replaced(web[0], 'talk.head', {}), web[1]]), /no wording talk\.head\.searchHint/)
+})
+
+test('a count and a label keep the label for one and the count for every other', () => {
+  const words = generate(web)['talk.rs']
+  assert.match(words, /if count != 1 \{ format!\("\{count\} AI agents replied"\) \} else \{ format!\("AI agent “\{label\}” replied"\) \}/)
+})
+
+test('a count and a label that names the label for more than one is refused', () => {
+  const reply = (count, label) => (count === 1 ? `${label} replied` : `${label} and ${count - 1} more replied`)
+  assert.throws(() => generate(withEnglish('notices.reply', reply)), /names the label for 0/)
 })

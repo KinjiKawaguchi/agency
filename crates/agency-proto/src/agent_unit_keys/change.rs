@@ -302,6 +302,7 @@ pub fn check_agent_change(
     }
     check_talk(before, after)?;
     check_parties(before, after)?;
+    super::practices::check_own_practices(before, after, d)?;
     let mut verdict = Verdict::default();
     check_units(before, after, d, &reach_before, &reach_after, &mut verdict)?;
     check_agents(before, after, d, &reach_before, &reach_after, &mut verdict)?;
