@@ -4,6 +4,7 @@ import { sampleTeamView, type Explanation, type TeamRequest, type TeamView } fro
 import { renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '../page/relayWords'
+import { FakeRecognition, installRecognition } from '../../../test/fakeRecognition'
 
 // An open request with a page (the owner's mock v3 of 12/15): the page fills the main pane under one header bar, whose two buttons open the drawer of the thread and the comments on the page's places, and
 // the menu to decide. A comment may be about a place, which its signed text names in its first line; what the page recommends is told as the page's and decides nothing. The relay is stood in for by
@@ -129,6 +130,29 @@ describe('an open request with a page', () => {
     await user.click(send)
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
     expect(node.envelopes()[0]?.body.payload).toEqual({ text: '[place #cost: Cost per month]\nToo high.' })
+  })
+
+  it('takes the comment in words spoken with talk’s microphone, and sends it only when Send a comment is pressed, listening stopped', async () => {
+    const uninstall = installRecognition({ onDevice: 'available' })
+    try {
+      const user = userEvent.setup()
+      const { node } = await open()
+      await user.click(drawerButton())
+      await user.click(screen.getByRole('tab', { name: 'Comments on the page' }))
+      const box = within(screen.getByRole('complementary'))
+      await user.click(box.getByRole('button', { name: 'Voice input' }))
+      await waitFor(() => expect(FakeRecognition.all.at(-1)?.isStarted).toBe(true))
+      const listening = FakeRecognition.all.at(-1) as FakeRecognition
+      act(() => listening.say({ text: 'Too high.', isFinal: true }))
+      expect(box.getByRole('textbox', { name: 'Comment' })).toHaveValue('Too high.')
+      expect(node.envelopes()).toHaveLength(0)
+      await user.click(box.getByRole('button', { name: 'Send a comment' }))
+      expect(listening.isAborted).toBe(true)
+      await waitFor(() => expect(node.envelopes()).toHaveLength(1))
+      expect(node.envelopes()[0]?.body.payload).toEqual({ text: 'Too high.' })
+    } finally {
+      uninstall()
+    }
   })
 
   it('sends the drawer’s comment from the thread with Cmd or Ctrl and Enter, which its button names, and Enter alone is a new line', async () => {

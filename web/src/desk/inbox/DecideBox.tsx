@@ -12,6 +12,7 @@ import { listKindOf } from './kinds'
 import { sentTextOf } from './places/placedComment'
 import { MISSING_ORGS_ID } from '../../device/missingOrgs'
 import { useOrgLabel } from '../../device/orgLabel'
+import { useInboxVoice } from './useInboxVoice'
 
 interface DecideBoxProps {
   item: DeskItem
@@ -85,6 +86,8 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
   const over = charactersOver(sentTextOf(draft))
   const isQuestion = actions.primary === 'reply'
   const author = item.drafter?.label ?? printable(item.request.from)
+  // Talk's voice: what is heard goes into the words for the owner to read and send. Sending (a button or the keys) stops it first, on the desk.
+  const voice = useInboxVoice(draft.text, item.key, (spoken) => onChange({ text: spoken }))
   return (
     <div className="inbox-box">
       {pageRecommends === undefined ? null : <p className="inbox-page-recommends">{pageRecommends.note}</p>}
@@ -113,7 +116,23 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
       <label className="inbox-note-label" htmlFor={noteId}>
         {options.length === 0 ? t.desk.paper.noteLabelOpen : isQuestion ? text.replyLabel : text.commentLabel(author)}
       </label>
-      <textarea id={noteId} className="inbox-note" value={draft.text} aria-invalid={over > 0} aria-describedby={over > 0 ? overId : undefined} onChange={(event) => onChange({ text: event.target.value })} />
+      <div className="inbox-note-row">
+        <textarea
+          id={noteId}
+          ref={voice.ref}
+          className="inbox-note"
+          value={draft.text}
+          aria-invalid={over > 0}
+          aria-describedby={over > 0 ? overId : undefined}
+          onChange={(event) => {
+            voice.onTyped(event.target.selectionStart)
+            onChange({ text: event.target.value })
+          }}
+          onSelect={voice.onSelect}
+        />
+        {voice.mic}
+      </div>
+      {voice.interim}
       <DraftStorageNote hasText={draft.text !== ''} />
       {draft.text === '' ? null : <p className="hint">{text.wordsCustody}</p>}
       {over > 0 ? (

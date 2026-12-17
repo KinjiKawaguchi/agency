@@ -156,6 +156,18 @@
   resize: vertical;
 }
 
+/* The words and talk's microphone beside them, at the foot of the field as in talk's composer. */
+.inbox-note-row {
+  display: flex;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+.inbox-note-row .inbox-note {
+  flex: 1;
+  min-width: 0;
+}
+
 .inbox-actions {
   display: flex;
   flex-wrap: wrap;
