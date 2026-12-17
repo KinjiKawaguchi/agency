@@ -33,6 +33,10 @@ const cases = [
     'a count written in digits keeps its singular apart from the plural'],
   ['fixed-first', 'rustFormat((...values) => fn(first, ...values), parameters)', 'rustFormat((...values) => fn(\'message\', ...values), parameters)',
     'a web wording that says one of several things by its first value is one method for each'],
+  ['labelled-label', "assert(!many(count).includes(slot('label')), `the wording names the label for ${count}`)", 'void count',
+    'a count and a label that names the label for more than one is refused'],
+  ['labelled-singular', '`if count != 1 {', '`if count != 7 {',
+    'a count and a label keep the label for one and the count for every other'],
 ]
 
 mkdirSync(output, { recursive: true })
