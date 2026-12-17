@@ -1,20 +1,19 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { MOST_EDGE, MOST_HEADING, MOST_OPTION, MOST_PLACES } from '../places/places'
 import { FROM_RELAY, FROM_RELAY_ABOUT, TO_GUARD } from './relayWords'
+import { RELAY_SOURCE, runRelay } from '../../../test/pageRelayRealm'
 
 // What the relay of a request's page (public/frame/page.js) says of the page's places and takes from the app and the page about them, run here against a stand-in for the app's window as its parent
 // (the harness is `pageRelay.test.ts`'s). What is held: the places are read from the cleaned page, by the rule of the page guide, within their bounds; the app's commands reach the guard only once the page
 // is drawn with its scripts, and only for a listed place; a pick is taken from the page's frame only while one was asked, and only for a listed place; the page's recommendation is taken once, in its one
 // shape. What the guard does with a pick in a browser is held by the browser tests (web/e2e/pagePlaces.spec.ts).
-const SOURCE = readFileSync(join(process.cwd(), 'public/frame/page.js'), 'utf8')
+const SOURCE = RELAY_SOURCE
 
 function run() {
   document.body.innerHTML = ''
   const parent = { postMessage: vi.fn() }
   const listeners: Array<(event: MessageEvent) => void> = []
-  new Function('parent', 'addEventListener', 'document', 'DOMParser', SOURCE)(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, DOMParser)
+  runRelay(parent, (_type: string, listener: (event: MessageEvent) => void) => listeners.push(listener), document, DOMParser)
   const frame = (): HTMLIFrameElement | null => document.querySelector('iframe')
   const deliver = (data: unknown, from: unknown = parent): void => listeners.forEach((listener) => listener({ data, source: from } as unknown as MessageEvent))
   const fromFrame = (data: unknown): void => listeners.forEach((listener) => listener({ data, source: frame()?.contentWindow } as unknown as MessageEvent))
