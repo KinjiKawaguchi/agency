@@ -1,0 +1,69 @@
+import { mkdirSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { acceptedEnvelopes, decisionsTaken, enrolBrowser, pageScrollsSideways, resetNode, screenshot, stickingOut, trackErrors } from './helpers'
+import { hearInPage, withStandInRecognition } from './standInRecognition'
+
+// The inbox's words take talk's voice (agency#4662): the same microphone where the browser recognizes speech, what is heard goes into the box for the owner to
+// read, and only the owner's press sends it.
+
+const DIRECTORY = 'e2e-screenshots'
+const PROPOSAL_ID = 'r-20261124-113000-c3d4'
+const VIEWPORTS = [
+  { name: 'desktop', width: 1280, height: 900 },
+  { name: 'phone', width: 390, height: 844 },
+] as const
+
+let errors: () => string[]
+
+test.beforeEach(async ({ page, request }) => {
+  mkdirSync(DIRECTORY, { recursive: true })
+  await resetNode(request)
+  errors = trackErrors(page)
+})
+
+test.afterEach(() => {
+  expect(errors()).toEqual([])
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`speaks into the box to decide and sends only what the owner sends, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
+      await withStandInRecognition(page)
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await enrolBrowser(page, request)
+      await page.goto(`/desk?theme=${theme}&item=acme:app:${PROPOSAL_ID}`)
+      const paper = page.getByRole('article')
+      await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+      const field = paper.getByRole('textbox', { name: /^Comment/ })
+      await field.fill('Start')
+      const mic = paper.getByRole('button', { name: 'Voice input' })
+      await mic.click()
+      await expect(mic).toHaveAttribute('aria-pressed', 'true')
+      await hearInPage(page, 'next week', true)
+      await hearInPage(page, 'with the new tea', false)
+      await expect(field).toHaveValue('Start next week')
+      await expect(paper.locator('.talk-interim')).toHaveText('with the new tea')
+      expect(await pageScrollsSideways(page)).toBe(false)
+      expect(await stickingOut(page)).toEqual([])
+      await screenshot(page, { path: `${DIRECTORY}/inbox-voice-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
+
+      // Nothing was sent by the recognition: only the owner's press does that, with what is in the field and not what is still guessed.
+      expect(await acceptedEnvelopes(request)).toBe(0)
+      await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
+      await decisionsTaken(page, request)
+      const sent = JSON.stringify(await (await request.get('/__mock/envelopes')).json())
+      expect(sent).toContain('Start next week')
+      expect(sent).not.toContain('new tea')
+    })
+  }
+}
+
+test('draws no microphone in the inbox in a browser that has no speech recognition', async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, 'SpeechRecognition')
+    Reflect.deleteProperty(window, 'webkitSpeechRecognition')
+  })
+  await page.goto('/desk')
+  await expect(page.getByRole('article').getByRole('textbox', { name: /^Comment/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0)
+})
