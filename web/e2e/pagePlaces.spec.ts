@@ -4,7 +4,7 @@ import { openInApp, usePageRules } from './pageRun'
 
 // The places of a request's page and its one message, with the real relay and guard in Chromium (docs/protocol.md, "Request pages", "Places and the page's recommendation"): the relay lists the places of
 // the cleaned page; while the owner picks, a press in the page is the owner's pick and none of the page's own handlers sees it; a place the page names by itself, outside a pick or not listed, is not
-// taken; Escape in the page ends a pick; a place is shown on the owner's asking; and the option the page recommends is told as the page's and picks nothing.
+// taken; Escape in the page ends a pick; a place is shown on the owner's asking; and the option the page recommends is marked as the page's and picks nothing.
 usePageRules()
 
 const PAGE = `<!doctype html><html><head><title>t</title></head><body>
@@ -39,9 +39,15 @@ async function openDecide(page: Page, html = PAGE): Promise<void> {
   await tools(page).getByRole('button', { name: 'Decide' }).first().click()
 }
 
+/** Opens the menu to decide and chooses an option: the words, and the place they are about, open under it. */
+async function openWords(page: Page): Promise<void> {
+  await openDecide(page)
+  await page.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+}
+
 test.describe('the places of a request’s page', () => {
   test('are listed from the page, and a press in the page picks one without the page’s own handlers seeing it', async ({ page }) => {
-    await openDecide(page)
+    await openWords(page)
     await expect(about(page).locator('option')).toHaveText(['The whole request', 'Cost per month', 'Approve'])
     await page.getByRole('button', { name: 'Pick a place in the page' }).click()
     await nested(page).locator('#cost-body').click()
@@ -59,7 +65,7 @@ test.describe('the places of a request’s page', () => {
   })
 
   test('takes no place the page names by itself, outside a pick or one that is not listed, and the page cannot start a pick', async ({ page }) => {
-    await openDecide(page)
+    await openWords(page)
     await pageDoes(page, 'self-pick')
     await page.waitForTimeout(300)
     await nested(page).locator('#cost-body').click()
@@ -74,7 +80,7 @@ test.describe('the places of a request’s page', () => {
   })
 
   test('ends a pick with Escape in the page, and in the app', async ({ page }) => {
-    await openDecide(page)
+    await openWords(page)
     const picking = page.getByText('Press a place in the page. Escape in the page stops.')
     await page.getByRole('button', { name: 'Pick a place in the page' }).click()
     await expect(picking).toBeVisible()
@@ -155,10 +161,10 @@ test.describe('the places of a request’s page', () => {
 })
 
 test.describe('what a request’s page recommends', () => {
-  test('is told as the page’s, beside the options, and picks nothing', async ({ page }) => {
+  test('is told as the page’s, as a mark on its option, and picks nothing', async ({ page }) => {
     await openDecide(page)
     await pageDoes(page, 'recommend')
-    await expect(page.getByText(/^Lead’s page recommends “Approve”\. It decides nothing/)).toBeVisible()
+    await expect(page.locator('label.inbox-option').filter({ hasText: 'Approve' }).getByText('The page recommends')).toBeVisible()
     await expect(page.getByRole('checkbox', { name: /Approve/ })).not.toBeChecked()
   })
 })
