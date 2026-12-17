@@ -81,6 +81,22 @@ struct SignInRunOnceTests {
         #expect(already.value == 1)
     }
 
+    @Test("a wait with a limit ends with TimedOut once the limit has passed, and one that is met before it does not")
+    @MainActor
+    func timesOut() async throws {
+        let asked = Counter()
+        do {
+            try await WaitUntil.ready(poll: .milliseconds(1), timeout: .milliseconds(20)) { asked.add(); return false }
+            Issue.record("it came back without a window")
+        } catch {
+            #expect(error as? WaitUntil.TimedOut == WaitUntil.TimedOut())
+        }
+        #expect(asked.value > 1, "it asked more than once before it gave up")
+        let met = Counter()
+        try await WaitUntil.ready(poll: .milliseconds(1), timeout: .seconds(5)) { met.add(); return met.value >= 3 }
+        #expect(met.value == 3)
+    }
+
     @Test("a wait that is cancelled ends, and does not poll for ever")
     @MainActor
     func cancelled() async {
