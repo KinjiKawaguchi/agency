@@ -38,6 +38,20 @@ extension DeskStoreTests {
         #expect(store.drafts["acme:app:no-such"] == nil)
     }
 
+    @Test("what is sent is the note as it stood when send was pressed: a late word is not in it, and no other request's note gets it")
+    func lateWordIsNotSent() async {
+        let store = makeStore()
+        await store.refresh()
+        store.appendDictated("先に", separator: "、", to: first)
+        let pressed = store.draft(for: first).sentText
+        submitter.hold()
+        await store.send(.answer(pressed), for: first)
+        store.appendDictated("遅れて届いた言葉", separator: "、", to: first)
+        #expect(sender.sent.count == 1 && sender.sent[0].text == "先に", "the signed words are the note at the press")
+        #expect(store.draft(for: first).text.isEmpty, "the decided request's note is not written to")
+        #expect(store.drafts.keys.allSatisfy { $0 != "acme:app:r-2" }, "and no other request's note holds it")
+    }
+
     @Test("a request that has been decided is not written to, so that late words are never in the next one")
     func dictationStopsOnceDecided() async {
         let store = makeStore()
