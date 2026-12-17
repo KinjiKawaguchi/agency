@@ -68,6 +68,16 @@ struct UnitTasksTab: View {
     }
 }
 
+private struct UnitPageStackedKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Whether the unit's page is a screen pushed on a navigation stack (the tree alone on a phone), and not a side beside the tree.
+    var isUnitPageStacked: Bool {
+        get { self[UnitPageStackedKey.self] }
+        set { self[UnitPageStackedKey.self] = newValue }
+    }
+}
+
 /// What the tab's content is set in when it scrolls with the page: the page's gutter at its sides and a space above and below.
 struct UnitTabScroll<Content: View>: View {
     private let content: Content
@@ -186,41 +196,109 @@ struct UnitTasksView: View {
         _start = State(initialValue: start?.task == nil ? nil : start)
     }
 
+    /// Whether the unit's page is a screen pushed on a navigation stack: then a task and a project are screens pushed over it.
+    @Environment(\.isUnitPageStacked) private var isStacked
+
+    private var stack: UnitDetailStack { UnitDetailStack(isStacked: isStacked, project: openedProject?.key, task: opened?.key) }
+
     var body: some View {
         Group {
-            switch opened.map(resolution) {
-            case .shown(let task)?:
-                UnitTabScroll {
-                    UnitTaskDetailView(task: task, teamName: JaFormat.list(task.teams.map(label(of:))), unanswered: scoped.unavailable.first { task.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: close, backName: start?.backName ?? (openedProject == nil ? Ja.UnitTasks.Detail.back : Ja.UnitTasks.Detail.project))
-                        .onChange(of: task) { _, now in opened = now }
-                }
-            case .closed?:
-                projectScreen.onAppear(perform: close)
-            case nil:
-                projectScreen
+            switch stack.placement {
+            case .inTab: inTab
+            case .pushed: pushed
             }
         }
-        .environment(\.taskOpening, TaskOpening(selected: selected, focusRequest: focusRequest, open: open))
-        .environment(\.projectOpening, ProjectOpening(selected: selectedProject, open: openProject))
+        .environment(\.taskOpening, taskOpening)
+        .environment(\.projectOpening, projectOpening)
+    }
+
+    private var taskOpening: TaskOpening { TaskOpening(selected: selected, focusRequest: focusRequest, open: open) }
+    private var projectOpening: ProjectOpening { ProjectOpening(selected: selectedProject, open: openProject) }
+
+    /// The detail of the open task in the tab's place, or the project's, or the list.
+    @ViewBuilder
+    private var inTab: some View {
+        switch opened.map(resolution) {
+        case .shown(let task)?: taskDetail(task)
+        case .closed?: projectScreen.onAppear(perform: close)
+        case nil: projectScreen
+        }
+    }
+
+    /// The list, with the open project and the open task each a screen pushed over it: the bar's back and the swipe are one step back, and popping a screen is its way back.
+    private var pushed: some View {
+        listing
+            .navigationDestination(isPresented: Binding(get: { stack.pushesProject }, set: { if !$0 { closeProject() } })) {
+                pushedProject
+                    .navigationDestination(isPresented: Binding(get: { stack.pushesTaskOverProject }, set: { if !$0 { close() } })) { pushedTask }
+            }
+            .navigationDestination(isPresented: Binding(get: { stack.pushesTaskOverList }, set: { if !$0 { close() } })) { pushedTask }
+    }
+
+    /// The task's own screen; one gone from a whole answer pops it. A pushed screen is given what opens a task again, since it does not stand inside the tab's views.
+    @ViewBuilder
+    private var pushedTask: some View {
+        Group {
+            switch opened.map(resolution) {
+            case .shown(let task)?: taskDetail(task).navigationTitle(task.ticket.ref)
+            case .closed?, nil: Color.clear.onAppear(perform: close)
+            }
+        }
+        .environment(\.taskOpening, taskOpening)
+        .environment(\.projectOpening, projectOpening)
+    }
+
+    @ViewBuilder
+    private var pushedProject: some View {
+        Group {
+            switch openedProject.map(projectResolution) {
+            case .shown(let project)?: projectDetail(project).navigationTitle(project.epic.ticket.ref)
+            case .closed?, nil: Color.clear.onAppear(perform: closeProject)
+            }
+        }
+        .environment(\.taskOpening, taskOpening)
+        .environment(\.projectOpening, projectOpening)
+    }
+
+    /// The task's way back of its own: only in the tab's place, since a pushed screen has the bar's back and the swipe.
+    private var taskWayBack: (() -> Void)? {
+        guard stack.hasWayBackInPage else { return nil }
+        return { close() }
+    }
+
+    /// The project's way back of its own: only in the tab's place.
+    private var projectWayBack: (() -> Void)? {
+        guard stack.hasWayBackInPage else { return nil }
+        return { closeProject() }
+    }
+
+    /// A task's detail; its way back of its own is drawn only in the tab's place.
+    private func taskDetail(_ task: UnitTask) -> some View {
+        UnitTabScroll {
+            UnitTaskDetailView(task: task, teamName: JaFormat.list(task.teams.map(label(of:))), unanswered: scoped.unavailable.first { task.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: taskWayBack, backName: start?.backName ?? (openedProject == nil ? Ja.UnitTasks.Detail.back : Ja.UnitTasks.Detail.project))
+                .onChange(of: task) { _, now in opened = now }
+        }
     }
 
     /// The detail of the open project over the list, or the list.
     @ViewBuilder
     private var projectScreen: some View {
         switch openedProject.map(projectResolution) {
-        case .shown(let project)?:
-            UnitTabScroll {
-                ProjectDetailView(
-                    project: project, tasks: items.tasks, teamName: JaFormat.list(project.teams.map(label(of:))), teamNameOf: scoped.teams.count > 1 ? { label(of: $0) } : nil,
-                    unanswered: scoped.unavailable.first { project.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) },
-                    aim: store?.aims.map { AimSource(org: org, chart: chart, store: $0, isTeamsPage: unit == project.team) }, onBack: closeProject
-                )
-                .onChange(of: project) { _, now in openedProject = now }
-            }
-        case .closed?:
-            listing.onAppear(perform: closeProject)
-        case nil:
-            listing
+        case .shown(let project)?: projectDetail(project)
+        case .closed?: listing.onAppear(perform: closeProject)
+        case nil: listing
+        }
+    }
+
+    /// A project's detail; its way back of its own is drawn only in the tab's place.
+    private func projectDetail(_ project: UnitProject) -> some View {
+        UnitTabScroll {
+            ProjectDetailView(
+                project: project, tasks: items.tasks, teamName: JaFormat.list(project.teams.map(label(of:))), teamNameOf: scoped.teams.count > 1 ? { label(of: $0) } : nil,
+                unanswered: scoped.unavailable.first { project.teams.contains($0.team) }.map { label(of: $0.team) }, priority: store.map { (org, $0) },
+                aim: store?.aims.map { AimSource(org: org, chart: chart, store: $0, isTeamsPage: unit == project.team) }, onBack: projectWayBack
+            )
+            .onChange(of: project) { _, now in openedProject = now }
         }
     }
 
@@ -236,8 +314,11 @@ struct UnitTasksView: View {
         openedProject = project
     }
 
-    /// The way back from a project: to the list, with the project marked.
-    private func closeProject() { openedProject = nil }
+    /// The way back from a project: to the list, with the project marked. A task opened from it closes with it, so that it is not pushed again over the list.
+    private func closeProject() {
+        if opened != nil { opened = nil }
+        openedProject = nil
+    }
 
     /// Whether the detail that is open is still there: a task that the whole answer for its team no longer has is gone, and one whose team did not answer stays as it was last read.
     private func resolution(of task: UnitTask) -> UnitTaskDetail.Resolution {

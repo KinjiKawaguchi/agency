@@ -429,3 +429,41 @@ fn a_frame_without_the_page_ignores_the_ask_and_keeps_the_page_the_person_was_on
     assert!(!frame.is_drawn("pair"));
     assert!(frame.is_drawn("inbox-loading"));
 }
+
+impl Harness<'_> {
+    fn on_screen(&mut self) -> Option<String> {
+        self.visual.run_until_parked();
+        self.frame.read_with(self.visual, |frame, cx| {
+            frame
+                .conversation_on_screen(cx)
+                .map(|place| format!("{}/{}/{}", place.org, place.team, place.talk_with.as_str()))
+        })
+    }
+}
+
+#[gpui::test]
+fn the_conversation_on_the_screen_is_the_one_open_on_talk_while_talk_is_shown(
+    cx: &mut TestAppContext,
+) {
+    let opener: ConversationOpener =
+        Arc::new(|_| Arc::new(|| Ok(Some(quiet_conversation()))) as ConversationRead);
+    let mut frame = open_with_page(cx, || Ok(Some(answer(vec![None]))), opener, true);
+    frame.click("rail-talk");
+    assert_eq!(frame.on_screen(), None, "the list is no conversation");
+    frame.click("talk-row-0");
+    assert_eq!(frame.on_screen().as_deref(), Some("acme/app/lead"));
+    frame.ask_for_the_page_from_talk();
+    assert_eq!(
+        frame.on_screen(),
+        None,
+        "the page that adds the app covers it"
+    );
+    frame.click("rail-talk");
+    assert_eq!(frame.on_screen().as_deref(), Some("acme/app/lead"));
+    frame.click("rail-inbox");
+    assert_eq!(
+        frame.on_screen(),
+        None,
+        "open on talk, but talk is not shown"
+    );
+}

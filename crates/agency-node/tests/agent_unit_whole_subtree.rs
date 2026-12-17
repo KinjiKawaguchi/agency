@@ -5,7 +5,7 @@
 mod common;
 
 use agency_core::peer_about::{read_origin, PeerAbout};
-use agency_core::{reorganize, unit_delegations, ErrorKind};
+use agency_core::{reorganize, unit_delegations, unit_take_back, ErrorKind};
 use agency_proto::about::About;
 use agency_proto::agent_unit_keys::{delegation_of, without_removed, AgentDelegation};
 use agency_proto::clock::{self, Duration};
@@ -145,4 +145,39 @@ async fn a_holders_version_that_shortens_a_list_is_marked_only_when_every_node_l
     assert!(kept.sequence.is_some(), "marked");
     let listed_now = delegation_of(&kept.body, &id("dev")).unwrap();
     assert_eq!(listed_now.agents, vec![id("scout")]);
+}
+
+#[tokio::test]
+async fn a_take_back_relists_what_the_holder_removed_and_says_the_list_changes() {
+    let (alice, _bob) = org_with_a_team_on_bob().await;
+    let listed = delegation(&alice).with_reach(vec![], vec![id("scout"), id("extra")], vec![]);
+    unit_delegations::set_agent_delegation(&alice.node, &acme(), listed).unwrap();
+    let before = current(&alice).body.version;
+    let (status, answer) = send(&alice, &holder_removes_extra(&alice)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let plan = unit_take_back::plan(&alice.node, &acme(), &id("dev"), Some(before)).unwrap();
+    assert_eq!(
+        plan.lines,
+        [
+            "brings back the agent extra",
+            "returns the agent delegation of the unit dev to what it was",
+        ]
+    );
+    let taken = unit_take_back::take_back(&alice.node, &acme(), &id("dev"), plan).unwrap();
+    let doc = taken.doc.expect("a version was signed");
+    let kept = delegation_of(&doc.body, &id("dev")).unwrap();
+    assert_eq!(kept.agents, vec![id("scout"), id("extra")]);
+}
+
+#[tokio::test]
+async fn a_take_back_brings_back_nothing_the_root_narrowed_and_then_removed() {
+    let (alice, _bob) = org_with_a_team_on_bob().await;
+    let listed = delegation(&alice).with_reach(vec![], vec![id("scout"), id("extra")], vec![]);
+    unit_delegations::set_agent_delegation(&alice.node, &acme(), listed.clone()).unwrap();
+    let earlier = current(&alice).body.version;
+    let narrowed = listed.with_reach(vec![], vec![id("scout")], vec![]);
+    unit_delegations::set_agent_delegation(&alice.node, &acme(), narrowed).unwrap();
+    reorganized(&alice, serde_json::json!({ "remove": { "agents": ["extra"] } })).unwrap();
+    let plan = unit_take_back::plan(&alice.node, &acme(), &id("dev"), Some(earlier)).unwrap();
+    assert!(plan.lines.is_empty(), "{:?}", plan.lines);
 }

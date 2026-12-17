@@ -1,6 +1,6 @@
 mod support;
 
-use desktop_client::{About, ClientIdentity, Compatibility, Error, Platform};
+use desktop_client::{About, ClientIdentity, Compatibility, Error, MAX_CAPABILITIES, Platform};
 use serde_json::json;
 use support::{ABOUT, FixtureTransport, changed};
 
@@ -181,5 +181,20 @@ fn unknown_capability_names_are_kept_and_an_understood_api_floor_wins() {
     assert_eq!(
         about.check_for(Platform::Linux, "0.1.0"),
         Compatibility::UpdateApp
+    );
+}
+
+#[test]
+fn a_node_that_lists_many_capabilities_is_read_and_one_past_the_bound_is_not() {
+    let listing = |count: usize| {
+        changed(ABOUT, |value| {
+            value["capabilities"] = json!((0..count).map(|n| format!("c{n}")).collect::<Vec<_>>());
+        })
+    };
+    let about = About::read(listing(MAX_CAPABILITIES).as_bytes()).unwrap();
+    assert!(about.has_capability("c0"));
+    assert_eq!(
+        About::read(listing(MAX_CAPABILITIES + 1).as_bytes()),
+        Err(Error::InvalidResponse)
     );
 }

@@ -417,3 +417,25 @@ fn an_explanation_is_kept_only_from_a_node_that_lists_rich_requests() {
     );
     assert_eq!(explanation(None), None, "a node with no discovery");
 }
+
+#[test]
+fn only_a_node_that_says_true_hides_titles() {
+    for (shape, hides) in [
+        (None, false),
+        (Some(json!(false)), false),
+        (Some(json!("true")), false),
+        (Some(json!(true)), true),
+    ] {
+        let body = changed(ROOT_CHANGES, |value| {
+            if let Some(shape) = shape.clone() {
+                value["hidesTitles"] = shape;
+            }
+        });
+        let inbox = FixtureTransport::new()
+            .with("/api/me", 200, body)
+            .client()
+            .inbox()
+            .unwrap();
+        assert_eq!(inbox.me().hides_titles, hides, "{shape:?}");
+    }
+}

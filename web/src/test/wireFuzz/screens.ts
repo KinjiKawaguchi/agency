@@ -7,6 +7,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
   about: ['/desk'],
   teamSnapshot: ['/desk', '/overview'],
   decisions: ['/desk'],
+  decision: ['/desk?item=decided%3A01010101010101010101010101010101'],
   devices: ['/settings?item=browsers'],
   conversations: ['/talk'],
   conversation: ['/talk/acme/app/lead'],

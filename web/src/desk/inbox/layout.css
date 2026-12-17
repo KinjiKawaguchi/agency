@@ -1,6 +1,6 @@
 /*
  * How the list and the open request sit, by the width of the window (the owner's mock v3): below 720px one screen at a time (the list, or the open request with a way back); from 720px the inbox
- * fills the window beside the rail of icons, edge to edge: the list, 224px wide and folded to a column of numbers, and the open request, each scrolling by itself. From 1400px the box to decide of a
+ * fills the window beside the rail of icons, edge to edge: the list, as wide as it was left (224px at first) and folded to a column of numbers, and the open request, each scrolling by itself. From 1400px the box to decide of a
  * request read as posts stands in a column of its own beside the posts (a request with a page keeps it in its header instead). The bar that keeps deciding in reach is for the narrower two.
  */
 .desk {
@@ -130,16 +130,16 @@
 
   .desk {
     flex: 1;
-    grid-template-columns: 224px minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: 0;
     align-items: stretch;
     min-height: 0;
   }
 
-  /* The list folded: a column of the requests' numbers. */
-  .desk[data-list='hidden'] {
-    grid-template-columns: 52px minmax(0, 1fr);
+  /* The list folded: a column of the requests' numbers. Shown, it is as wide as it was left (the shared sidebar). */
+  .desk[data-list='hidden'] > .desk-pile {
+    width: 52px;
   }
 
   .desk-pile,

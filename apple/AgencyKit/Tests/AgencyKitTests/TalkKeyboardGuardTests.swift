@@ -21,6 +21,8 @@ struct TalkKeyboardGuardTests {
         (composer, ".focused($isFocused)", "the field takes and gives up the focus"),
         (composer, ".onChange(of: isFieldFocused) { _, focused in isFocused = focused }", "what the screen sets reaches the field"),
         (composer, ".onChange(of: isFocused) { _, focused in isFieldFocused = focused }", "what the person does in the field reaches the screen"),
+        (composer, "focusAcrossSigning = .sending(fieldFocused: isFocused) Task { await store.send() }", "the send keeps whether the field had the keyboard before the signing takes it"),
+        (composer, "if focusAcrossSigning.refocuses(isSigning: signing) { isFocused = true }", "the field gets the keyboard back once the signing ends, so that the next line needs no tap"),
     ]
 
     @Test("the screen takes the keyboard away on a drag and on a tap, and the field follows")

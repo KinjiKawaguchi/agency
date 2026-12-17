@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { holdVoice } from './listening'
 import { isOnDevice, problemOf, wordsOf, type Recognition, type RecognitionClass, type VoiceLanguage, type VoiceProblem } from './recognizer'
 
 export type VoiceState = 'idle' | 'starting' | 'listening'
@@ -128,7 +129,9 @@ export function useVoice({ recognition, language, hasAgreed, onNeedsAgreement, o
     }
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('pagehide', abort)
+    const release = holdVoice(abort)
     return () => {
+      release()
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', abort)
       abort()

@@ -7,6 +7,7 @@ use agency_proto::{
     AccountKey, Device, DeviceChange, DeviceOp, EnvelopeId, Kind, Signed, Timestamp,
 };
 mod common;
+use common::agent_settings_vectors::{org_with_agent_settings, org_with_refused_agent_settings};
 use common::agent_unit_key_vectors::{
     agent_unit_keys_vectors, agent_unit_limits_optional_vectors, agent_unit_whole_subtree_vectors,
     label_fold_vectors,
@@ -168,6 +169,14 @@ fn vectors_match_testdata() {
             (
                 "agentUnitWholeSubtree",
                 agent_unit_whole_subtree_vectors(&key, &org),
+            ),
+            (
+                "orgWithAgentSettings",
+                org_with_agent_settings(&key, &in_units_signed),
+            ),
+            (
+                "orgWithAgentSettingsRefused",
+                org_with_refused_agent_settings(&key, &in_units_signed),
             ),
             ("heldApproval", held_approval_vectors(&key)),
         ],

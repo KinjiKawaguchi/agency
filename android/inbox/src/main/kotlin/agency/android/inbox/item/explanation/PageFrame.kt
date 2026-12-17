@@ -7,6 +7,7 @@ import agency.android.inbox.item.explanation.page.LIBRARIES_WAIT_MS
 import agency.android.inbox.item.explanation.page.LibrarySource
 import agency.android.inbox.item.explanation.page.PageContent
 import agency.android.inbox.item.explanation.page.PageLauncher
+import agency.android.inbox.item.explanation.page.PageNews
 import agency.android.inbox.item.explanation.page.PagePhase
 import agency.android.inbox.item.explanation.page.PageRun
 import agency.android.inbox.item.explanation.page.SessionPageLauncher
@@ -51,22 +52,26 @@ private val FRAME_HEIGHT_WIDE = 420.dp
 /** How often the clock is read while a page is shown: often enough for the five seconds of silence and the seconds of the countdown. */
 private const val TICK_MS = 500L
 
-/** A request's page. A page that is replaced is drawn by a new frame: the host takes one page once. */
+/** A request's page. A page that is replaced is drawn by a new frame: the host takes one page once. What the relay says of the drawn page goes to [onNews]. */
 @Composable
 internal fun PageFrame(page: RequestPage, author: String, words: InboxWords, wide: Boolean, libraries: PageLibraryReader?,
-    launcher: PageLauncher = SessionPageLauncher(LocalContext.current), clock: () -> Long = SystemClock::elapsedRealtime) {
+    launcher: PageLauncher = SessionPageLauncher(LocalContext.current), clock: () -> Long = SystemClock::elapsedRealtime, onNews: (PageNews) -> Unit = {}) {
     val title = words.text("explanation.page", "author" to author)
     if (LocalInspectionMode.current) return PageWords(title, words.text("explanation.pageNotDrawn"), page.fallback, null)
     key(page) {
         var attempt by remember { mutableIntStateOf(0) }
-        key(attempt) { PageAttempt(page, title, words, wide, libraries, launcher, clock) { attempt += 1 } }
+        key(attempt) { PageAttempt(page, title, words, wide, libraries, PageStarter(launcher, clock, onNews)) { attempt += 1 } }
     }
 }
+
+/** How a page is started and followed: the launcher, the clock, and where the relay's words about the drawn page go. */
+private class PageStarter(val launcher: PageLauncher, val clock: () -> Long, val onNews: (PageNews) -> Unit)
 
 /** One load of the page: the libraries are had, the page is sent, and the run is followed until it is over. */
 @Composable
 private fun PageAttempt(page: RequestPage, title: String, words: InboxWords, wide: Boolean, libraries: PageLibraryReader?,
-    launcher: PageLauncher, clock: () -> Long, onAgain: () -> Unit) {
+    starter: PageStarter, onAgain: () -> Unit) {
+    val clock = starter.clock
     val startedAt = remember { clock() }
     val run = remember { mutableStateOf<PageRun?>(null) }
     val phase = run.value?.phase
@@ -74,7 +79,7 @@ private fun PageAttempt(page: RequestPage, title: String, words: InboxWords, wid
         val again = if (phase is PagePhase.Ended) PageAgain(words, startedAt, clock, onAgain) else null
         return PageWords(title, words.text(checkNotNull(noteKeyOf(phase))), page.fallback, again)
     }
-    PageDrawing(page, title, words, wide, libraries, launcher, clock, run)
+    PageDrawing(page, title, words, wide, libraries, starter, run)
 }
 
 /** The way to load a page again: counted from the start of the attempt that ended. */
@@ -82,7 +87,8 @@ internal class PageAgain(val words: InboxWords, val startedAt: Long, val clock: 
 
 @Composable
 private fun PageDrawing(page: RequestPage, title: String, words: InboxWords, wide: Boolean, libraries: PageLibraryReader?,
-    launcher: PageLauncher, clock: () -> Long, run: MutableState<PageRun?>) {
+    starter: PageStarter, run: MutableState<PageRun?>) {
+    val clock = starter.clock
     val content = rememberPageContent(page, libraries)
     var surface by remember { mutableStateOf<SurfaceView?>(null) }
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -94,8 +100,9 @@ private fun PageDrawing(page: RequestPage, title: String, words: InboxWords, wid
         if (content == null || target == null || run.value?.isFinished == true) return@LaunchedEffect
         if (run.value == null) run.value = PageRun.starting(clock())
         if (size.width <= 0 || size.height <= 0 || launched.isLaunched) return@LaunchedEffect
-        launched.handle = launcher.launch(target, content,
+        launched.handle = starter.launcher.launch(target, content,
             { word -> run.value = run.value?.after(word, clock()) },
+            starter.onNews,
             { reason -> run.value = run.value?.endedBy(reason) })
         launched.isLaunched = true
     }

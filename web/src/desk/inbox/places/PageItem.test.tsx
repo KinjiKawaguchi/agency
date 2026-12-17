@@ -1,9 +1,10 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type Explanation, type TeamRequest, type TeamView } from '../../../api/teamview'
 import { renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '../page/relayWords'
+import { FakeRecognition, installRecognition } from '../../../test/fakeRecognition'
 
 // An open request with a page (the owner's mock v3 of 12/15): the page fills the main pane under one header bar, whose two buttons open the drawer of the thread and the comments on the page's places, and
 // the menu to decide. A comment may be about a place, which its signed text names in its first line; what the page recommends is told as the page's and decides nothing. The relay is stood in for by
@@ -131,6 +132,78 @@ describe('an open request with a page', () => {
     expect(node.envelopes()[0]?.body.payload).toEqual({ text: '[place #cost: Cost per month]\nToo high.' })
   })
 
+  it('takes the comment in words spoken with talk’s microphone, and sends it only when Send a comment is pressed, listening stopped', async () => {
+    const uninstall = installRecognition({ onDevice: 'available' })
+    try {
+      const user = userEvent.setup()
+      const { node } = await open()
+      await user.click(drawerButton())
+      await user.click(screen.getByRole('tab', { name: 'Comments on the page' }))
+      const box = within(screen.getByRole('complementary'))
+      await user.click(box.getByRole('button', { name: 'Voice input' }))
+      await waitFor(() => expect(FakeRecognition.all.at(-1)?.isStarted).toBe(true))
+      const listening = FakeRecognition.all.at(-1) as FakeRecognition
+      act(() => listening.say({ text: 'Too high.', isFinal: true }))
+      expect(box.getByRole('textbox', { name: 'Comment' })).toHaveValue('Too high.')
+      expect(node.envelopes()).toHaveLength(0)
+      await user.click(box.getByRole('button', { name: 'Send a comment' }))
+      expect(listening.isAborted).toBe(true)
+      await waitFor(() => expect(node.envelopes()).toHaveLength(1))
+      expect(node.envelopes()[0]?.body.payload).toEqual({ text: 'Too high.' })
+    } finally {
+      uninstall()
+    }
+  })
+
+  it('sends the drawer’s comment from the thread with Cmd or Ctrl and Enter, which its button names, and Enter alone is a new line', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    await user.click(drawerButton())
+    expect(screen.getByRole('tab', { name: 'Thread' })).toHaveAttribute('aria-selected', 'true')
+    const send = within(screen.getByRole('complementary')).getByRole('button', { name: 'Send a comment' })
+    expect(send).toHaveAttribute('title', expect.stringMatching(/^Send a comment \((⌘|Ctrl) Enter\)$/))
+    const field = screen.getByRole('textbox', { name: 'Comment' })
+    // Empty: nothing is sent.
+    await user.click(field)
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await user.type(field, 'Too high.{Enter}Ask again.')
+    expect(field).toHaveValue('Too high.\nAsk again.')
+    expect(node.envelopes()).toHaveLength(0)
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(node.envelopes()).toHaveLength(1))
+    expect(node.envelopes()[0]?.body.payload).toEqual({ text: 'Too high.\nAsk again.' })
+  })
+
+  it('sends a comment about a place, never the decision, from the comments’ box with an option picked', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    await user.click(decideButton())
+    await user.click(screen.getByRole('checkbox', { name: /Approve/ }))
+    await user.click(drawerButton())
+    await user.click(screen.getByRole('tab', { name: 'Comments on the page' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'About a place of the page' }), 'cost')
+    await user.type(screen.getByRole('textbox', { name: 'Comment' }), 'Only a note.')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(node.envelopes()).toHaveLength(1))
+    expect(node.envelopes()[0]?.body.payload).toEqual({ text: '[place #cost: Cost per month]\nOnly a note.' })
+  })
+
+  it('sends nothing from the drawer’s box by the Enter of an IME composition, or while the words are over the limit', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    await user.click(drawerButton())
+    const field = screen.getByRole('textbox', { name: 'Comment' })
+    await user.type(field, 'かんじ')
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true, isComposing: true })
+    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true, keyCode: 229 })
+    await user.clear(field)
+    await user.click(field)
+    await user.paste('x'.repeat(4001))
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(node.envelopes()).toHaveLength(0)
+  })
+
   it('tells what the page recommends as the page’s, picks nothing with it, and tells nothing of a key that is not an option', async () => {
     const user = userEvent.setup()
     await open()
@@ -175,7 +248,6 @@ describe('an open request with a page', () => {
 describe('the list beside an open request', () => {
   it('folds to a column of numbers and unfolds again, and stays as it was left', async () => {
     const user = userEvent.setup()
-    window.localStorage.removeItem('agency.inbox.listHidden')
     await open()
     await user.click(screen.getByRole('button', { name: 'Hide the list' }))
     expect(document.querySelector('.desk')).toHaveAttribute('data-list', 'hidden')
@@ -183,9 +255,44 @@ describe('the list beside an open request', () => {
     const open1 = screen.getByRole('button', { name: PROPOSAL })
     expect(open1).toHaveTextContent('1')
     expect(open1).toHaveAttribute('aria-current', 'true')
-    expect(window.localStorage.getItem('agency.inbox.listHidden')).toBe('true')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toMatchObject({ hidden: true })
     await user.click(screen.getByRole('button', { name: 'Show the list' }))
     expect(document.querySelector('.desk')).not.toHaveAttribute('data-list')
-    expect(window.localStorage.getItem('agency.inbox.listHidden')).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toMatchObject({ hidden: false })
+  })
+})
+
+describe('the list beside an open request, as a sidebar', () => {
+  it('is made wider by its edge, and the width is kept', async () => {
+    const user = userEvent.setup()
+    await open()
+    const edge = screen.getByRole('separator', { name: 'Width of the list' })
+    expect(edge).toHaveAttribute('aria-valuenow', '224')
+    edge.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(edge).toHaveAttribute('aria-valuenow', '240')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toEqual({ hidden: false, width: 240 })
+  })
+})
+
+describe('the drawer of a request’s page, as a sidebar', () => {
+  it('is hidden at first, is made wider by its edge, and stays open and as wide over a new visit until it is closed', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    expect(screen.queryByRole('separator', { name: 'Width of the thread and the comments' })).toBeNull()
+    await user.click(drawerButton())
+    const edge = screen.getByRole('separator', { name: 'Width of the thread and the comments' })
+    expect(edge).toHaveAttribute('aria-valuenow', '370')
+    edge.focus()
+    await user.keyboard('{ArrowLeft}')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: false, width: 386 })
+    cleanup()
+    renderApp({ node, path: '/desk', enrolled: true })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    expect(await screen.findByRole('separator', { name: 'Width of the thread and the comments' })).toHaveAttribute('aria-valuenow', '386')
+    expect(screen.getByRole('complementary', { name: 'The thread and the comments on the page' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('complementary', { name: 'The thread and the comments on the page' })).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: true, width: 386 })
   })
 })

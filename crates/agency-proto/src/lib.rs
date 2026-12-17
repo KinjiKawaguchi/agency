@@ -5,6 +5,7 @@ pub mod about;
 pub mod activity;
 pub mod agent_call;
 pub mod agent_message;
+pub mod agent_settings;
 pub mod agent_tools;
 pub mod agent_unit_keys;
 pub mod applied_decisions;

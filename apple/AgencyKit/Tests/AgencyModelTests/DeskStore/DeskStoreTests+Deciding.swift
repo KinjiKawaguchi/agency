@@ -123,6 +123,18 @@ extension DeskStoreTests {
         #expect(store.draft(for: first) == DeskDraft(text: "hm", optionKey: nil), "what was typed is back in the draft")
     }
 
+    @Test("a comment about a place of the page that is discarded comes back as its words and its place")
+    func discardedPlaceComesBack() async {
+        let store = makeStore()
+        await store.refresh()
+        submitter.set(failure: NodeError.http(status: 409, message: "refused: not yours"))
+        let draft = DeskDraft(text: "hm", place: PagePlace(id: "costs", heading: "What it costs"))
+        await store.send(.answer(draft.sentText), for: first)
+        await store.outbox.flush()
+        store.discardDecision(store.outbox.entries[0].id)
+        #expect(store.draft(for: first) == draft)
+    }
+
     @Test("a priority that the node refused and the owner lets go of gives the desk no draft back: it is no request of the pile")
     func discardedPriorityLeavesNoDraft() throws {
         let store = makeStore()

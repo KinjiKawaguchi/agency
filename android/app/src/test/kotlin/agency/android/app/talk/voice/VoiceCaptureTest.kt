@@ -3,6 +3,7 @@ package agency.android.app.talk.voice
 import agency.android.talk.voice.VoiceMode
 
 import agency.android.client.talk.ConversationKey
+import agency.android.client.inbox.RequestKey
 import agency.android.talk.voice.VoiceLanguage
 import android.speech.RecognitionListener
 import android.speech.SpeechRecognizer
@@ -67,9 +68,8 @@ class VoiceCaptureTest {
 
     @Test fun `each target dimension and every revoked gate discards late text and closes the service`() {
         val original = readyGate(); val target = original.target!!
-        val targets = listOf(target.copy(home = "https://other.example.test"), target.copy(account = "other"),
-            target.copy(session = "renewed"), target.copy(conversation = target.conversation.copy(talkWith = "other")),
-            target.copy(draftRevision = 2), target.copy(cursor = 7), target.copy(language = VoiceLanguage.JAPANESE))
+        val targets = listOf(target.copy(place = ConversationKey("acme", "app", "other")),
+            target.copy(place = RequestKey("acme", "app", "worker")), target.copy(draftRevision = 2), target.copy(cursor = 7), target.copy(language = VoiceLanguage.JAPANESE))
         val changed = targets.map { original.copy(target = it) } + listOf(
             original.copy(target = null), original.copy(enabled = false), original.copy(selections = serviceChoices(false)),
             original.copy(microphoneAllowed = false), original.copy(selections = VoiceSelections()))
@@ -146,8 +146,7 @@ class VoiceCaptureTest {
     }
 }
 
-internal fun readyGate() = VoiceGate(VoiceTarget("https://home.example.test", "owner", "session-1",
-    ConversationKey("acme", "app", "worker"), 1, 3, VoiceLanguage.ENGLISH), serviceChoices(true), true, VoiceAvailability(true, true), true)
+internal fun readyGate() = VoiceGate(VoiceTarget(ConversationKey("acme", "app", "worker"), 1, 3, VoiceLanguage.ENGLISH), serviceChoices(true), true, VoiceAvailability(true, true), true)
 
 internal fun serviceChoices(consented: Boolean) = VoiceSelections(
     VoiceSelection(VoiceMode.SERVICE, consented), VoiceSelection(VoiceMode.SERVICE, consented))

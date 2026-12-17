@@ -578,7 +578,8 @@ impl Node {
     }
 
     /// The latest kept version of `current`'s org that no agent's key signed (`served_teams::decided_version`), kept
-    /// in memory for each current version, since every read of a team asks it.
+    /// in memory for each current version, since every read of a team asks it. An answer that the history is not kept
+    /// is not remembered, so a version put back in the history decides from the next read.
     fn decided_of(&self, current: &SignedOrg) -> Option<Arc<SignedOrg>> {
         let key = (current.body.org.clone(), current.body.version);
         let mut kept = self
@@ -591,7 +592,9 @@ impl Node {
             }
         }
         let decided = crate::served_teams::decided_version(self.store(), current).map(Arc::new);
-        kept.insert(key.0, (key.1, decided.clone()));
+        if decided.is_some() {
+            kept.insert(key.0, (key.1, decided.clone()));
+        }
         decided
     }
 

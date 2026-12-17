@@ -40,6 +40,7 @@ dependencies = [
  "desktop-components",
  "desktop-decide",
  "desktop-inbox",
+ "desktop-notify",
  "desktop-pairing",
  "desktop-talk",
  "desktop-words",
@@ -1615,6 +1616,14 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "desktop-notify"
+version = "0.3.1"
+dependencies = [
+ "windows 0.61.3",
+ "zbus",
 ]
 
 [[package]]

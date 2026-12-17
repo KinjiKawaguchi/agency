@@ -15,6 +15,7 @@ mod launch;
 mod pair;
 mod preferences;
 mod reads;
+mod replies;
 mod shell;
 mod signin;
 mod smoke;
@@ -63,6 +64,8 @@ fn main() -> ExitCode {
         Mode::Development { .. } | Mode::Node { .. } => standard_error::start(),
         Mode::Normal => {}
     }
+    // Before the first window: the window and the notifications are then one app's on Windows.
+    desktop_notify::claim_app_id();
     Application::new().run(move |cx| {
         gpui_component::init(cx);
         inbox::bind_keys(cx);

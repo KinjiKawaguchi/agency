@@ -16,6 +16,7 @@ struct UnitPageGuardTests {
         ("try? await Task.sleep(for: UnitTabRow.patience) hasWaitedOut = true", "a slow answer holds the row only for a while"),
         ("if row.isReady {", "the row is not drawn while an answer is awaited"),
         ("row.shown(requested: requested)", "a tab asked for that is not there opens the first one that is"),
+        ("if let drawn = row.drawn(requested: requested) { frame(drawn)", "the shown tab's content comes with its own answer, not with the whole row"),
         ("items: row.tabs, title: \\.title, label: Ja.OrgUnits.Page.tabsLabel(unit.label),", "the tabs are only the ones the viewer has, and the group is named"),
         ("Text(Ja.OrgUnits.Page.notFoundTitle)", "a unit the chart does not have is said, not drawn empty"),
     ]
