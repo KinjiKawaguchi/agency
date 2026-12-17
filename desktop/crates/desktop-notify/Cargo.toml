@@ -1,0 +1,15 @@
+[package]
+name = "desktop-notify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The system's notifications: the notification server of the desktop session on Linux (org.freedesktop.Notifications
+# over D-Bus), and a toast on Windows, under the app's identity that the installer gives its Start menu entry.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications", "Win32_UI_Shell"] }
+

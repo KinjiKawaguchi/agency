@@ -29,7 +29,8 @@ pub use list::{Failure, List, Nothing, Summary};
 pub use signin::{Control, SignInFailure, SignInScreen};
 pub use start::{
     Start, post_message as post_message_signed_in, read as read_signed_in,
-    read_conversation as read_conversation_signed_in, read_talk as read_talk_signed_in, start,
+    read_conversation as read_conversation_signed_in, read_me as read_me_signed_in,
+    read_talk as read_talk_signed_in, start,
 };
 pub use state::{Inbox, ReadStatus, Refresh};
 pub use steps::Step;

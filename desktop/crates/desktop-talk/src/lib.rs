@@ -7,6 +7,7 @@ mod answers;
 mod composer;
 mod custody;
 mod draft;
+mod notices;
 mod pages;
 mod read_mark;
 mod refusal;
@@ -23,6 +24,9 @@ pub use answers::post_answer;
 pub use composer::Composer;
 pub use custody::{CustodyNote, custody_note};
 pub use draft::{Draft, DraftRefusal, MOST_CHARACTERS};
+pub use notices::{
+    NewReply, ReplyNotice, ReplyReadings, conversations_ended, conversations_to_read, reply_notice,
+};
 pub use pages::{Page, pages};
 pub use read_mark::{Outcome, ReadMarks, mark_outcome};
 pub use refusal::{Refusal, RuntimeReason, refusal_of, refusal_sentence};

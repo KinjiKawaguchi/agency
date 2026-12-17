@@ -430,7 +430,7 @@ class RulesTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         source = (root / 'desktop' / 'tools' / 'inbox-words.mjs').read_text()
         read = {f'web/src/i18n/{locale}/{name}.ts' for name in re.findall(r'src/i18n/\$\{locale\}/(\w+)\.ts', source) for locale in ('en', 'ja')}
-        self.assertEqual(len(read), 12, 'the generator reads six files of each language')
+        self.assertEqual(len(read), 14, 'the generator reads seven files of each language')
         self.assertEqual(read, set(PICK.DESKTOP_WORDS))
 
     def test_the_end_to_end_runs_follow_the_web_client_and_the_node_they_drive(self):

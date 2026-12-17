@@ -120,3 +120,13 @@ test('a count written in digits that branches on its count is refused', () => {
 test('a missing talk wording is refused', () => {
   assert.throws(() => generate([replaced(web[0], 'talk.head', {}), web[1]]), /no wording talk\.head\.searchHint/)
 })
+
+test('a count and a label keep the label for one and the count for every other', () => {
+  const words = generate(web)['talk.rs']
+  assert.match(words, /if count != 1 \{ format!\("\{count\} AI agents replied"\) \} else \{ format!\("AI agent “\{label\}” replied"\) \}/)
+})
+
+test('a count and a label that names the label for more than one is refused', () => {
+  const reply = (count, label) => (count === 1 ? `${label} replied` : `${label} and ${count - 1} more replied`)
+  assert.throws(() => generate(withEnglish('notices.reply', reply)), /names the label for 0/)
+})
