@@ -175,3 +175,52 @@ async fn a_guest_whose_member_left_the_org_no_longer_reads_its_own_decision() {
         "the log still holds it"
     );
 }
+
+#[tokio::test]
+async fn a_guest_asking_for_a_decision_of_the_same_member_id_in_another_org_is_answered_as_for_an_unknown_id() {
+    let (alice, laptop, _) = with_guest_and_runtime().await;
+    let mine = guest_decides(&alice, CAROL, signed_as(&alice, &laptop, "carol", "r-2", 0x82)).await;
+    // A member called `carol` of another org on the node: member ids are an org's own, so the same id is not the same person.
+    let store = alice.node.store();
+    let mut other = store
+        .recent_decisions(10)
+        .unwrap()
+        .into_iter()
+        .find(|record| record.id.as_str() == mine)
+        .unwrap();
+    other.id = EnvelopeId::from_bytes([0xb2; 16]);
+    other.org = id("beta");
+    store.append_decision(&other).unwrap();
+    let others = other.id.as_str().to_owned();
+
+    let (status, answer) = read_as(&alice, CAROL, &others).await;
+    let unknown = call(&alice, Method::GET, UNKNOWN, CAROL, None).await;
+
+    assert_eq!(status, 404, "{answer}");
+    assert_eq!((status, answer), unknown, "nothing tells beta's decision from no decision");
+}
+
+#[tokio::test]
+async fn a_guest_asking_for_a_decision_kept_before_guests_is_answered_as_for_an_unknown_id() {
+    let (alice, laptop, _) = with_guest_and_runtime().await;
+    let mine = guest_decides(&alice, CAROL, signed_as(&alice, &laptop, "carol", "r-2", 0x82)).await;
+    // A record kept before guests has no `by`: it is the node's own account's.
+    let store = alice.node.store();
+    let mut earlier = store
+        .recent_decisions(10)
+        .unwrap()
+        .into_iter()
+        .find(|record| record.id.as_str() == mine)
+        .unwrap();
+    earlier.id = EnvelopeId::from_bytes([0xb3; 16]);
+    earlier.by = None;
+    store.append_decision(&earlier).unwrap();
+    let earliers = earlier.id.as_str().to_owned();
+    assert_eq!(read_as(&alice, OWNER, &earliers).await.0, 200, "the owner reads it");
+
+    let (status, answer) = read_as(&alice, CAROL, &earliers).await;
+    let unknown = call(&alice, Method::GET, UNKNOWN, CAROL, None).await;
+
+    assert_eq!(status, 404, "{answer}");
+    assert_eq!((status, answer), unknown, "nothing tells the owner's earlier decision from no decision");
+}
