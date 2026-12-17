@@ -104,7 +104,7 @@ desktop_sign_windows="$(job_block "$desktop_workflow" sign-windows)"
 desktop_smoke_windows="$(job_block "$desktop_workflow" smoke-windows)"
 desktop_call="$(job_block "$caller" desktop-builds)"
 
-require "the 'linux' job of release.yml does not build in an Ubuntu 22.04 container, which keeps the binary to the glibc that docs/install.md promises." "$linux" "image: ubuntu:22.04@sha256:"
+require "the 'linux' job of release.yml does not build in an Ubuntu 22.04 container from ECR Public pinned by digest, which keeps the binary to the glibc that docs/install.md promises and is not refused by Docker Hub's rate limit." "$linux" "image: public.ecr.aws/docker/library/ubuntu:22.04@sha256:"
 require "the 'linux' job of release.yml does not name bash as its shell: the steps of a job in a container run under sh, which does not read the arrays of its scripts." "$linux" "shell: bash"
 require "the 'linux' job of release.yml does not check the glibc floor (scripts/release/glibc-floor.sh), so a build could need a newer glibc than the release promises." "$linux" "scripts/release/glibc-floor.sh target/release/agency"
 require_no_kept_token "linux" "$linux"
@@ -395,11 +395,11 @@ require "the 'build' job of release-desktop.yml does not pack the AppImage (desk
 require "the 'build' job of release-desktop.yml does not pass --release to the packaging of a release, which is what ties a package to its tag." "$desktop_build" "inputs.tag != '' && '--release'"
 require "the 'smoke' job of release-desktop.yml does not wait for the 'build' job (needs)." "$desktop_smoke" "needs: [resolve, build]"
 require "the 'smoke' job of release-desktop.yml does not start the packages in a container (docker run) that holds nothing but the system: the runner has the build's libraries, and would hide a library that the package does not name." "$desktop_smoke" "docker run"
-# Every container the smoke job starts is pinned, not only one of them.
+# Every container the smoke job starts is pinned, not only one of them, and comes from ECR Public, not Docker Hub (agency#4721).
 runs="$(printf '%s\n' "$desktop_smoke" | grep -c 'docker run' || true)"
-pinned="$(printf '%s\n' "$desktop_smoke" | grep -c 'ubuntu:24.04@sha256:[0-9a-f]\{64\}' || true)"
+pinned="$(printf '%s\n' "$desktop_smoke" | grep -c 'public\.ecr\.aws/docker/library/ubuntu:24.04@sha256:[0-9a-f]\{64\}' || true)"
 if [ "$runs" -lt 2 ] || [ "$runs" -ne "$pinned" ]; then
-  echo "the 'smoke' job of release-desktop.yml starts $runs containers (docker run) and pins $pinned of them by digest: it must start two (the package and the AppImage), each pinned by digest." >&2
+  echo "the 'smoke' job of release-desktop.yml starts $runs containers (docker run) and pins $pinned of them by digest on ECR Public: it must start two (the package and the AppImage), each from public.ecr.aws/docker/library pinned by digest." >&2
   failures=$((failures + 1))
 fi
 # shellcheck disable=SC2016  # the text of the workflow

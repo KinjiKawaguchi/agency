@@ -1,5 +1,10 @@
 # Message field and final speech
 
+`SpokenText` owns a field's text, selection and IME composition for typing and
+final speech alike; `SpokenField` is how speech sees it. `MessageEditor` is the
+message field's `SpokenText`, whose place is the conversation's scope and session.
+A request's answer field in the inbox is another, whose place is the request.
+
 `MessageEditor` owns the field's text selection and IME composition. The host
 owns `MessageComposition` and draft persistence. `MessageComposer` uses this
 editor for both keyboard edits and final speech, rather than keeping a second

@@ -30,6 +30,10 @@ exclude_re = [
   # nothing opened there reaches past that `>`: a tag's name runs to a space, `/` or `>`, a quoted value needs `<a b="` (6 bytes), and `<!--`
   # opens the same comment again, so both find the same next tag.
   'agency-page-check/src/scripts\.rs:.*replace \+ with - in after',
+  # `versions_since` reads the versions after the take-back's target. Starting at the target or before it only puts
+  # versions in front whose numbers the next one does not follow, and the take-back reads a removal only from two
+  # versions that follow each other (agent_unit_keys/restore.rs, `lost`), so the same ids go back into the lists.
+  'unit_take_back\.rs:.*replace \+ with (-|\*) in versions_since',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.

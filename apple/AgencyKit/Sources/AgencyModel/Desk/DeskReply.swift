@@ -147,19 +147,25 @@ extension DeskItem {
 public struct DeskDraft: Codable, Equatable, Sendable {
     public var text: String
     public var optionKey: String?
+    /// The place of the request's page the words are about: its line goes first in the text that is sent (`sentText`).
+    public var place: PagePlace?
 
-    public init(text: String = "", optionKey: String? = nil) {
+    public init(text: String = "", optionKey: String? = nil, place: PagePlace? = nil) {
         self.text = text
         self.optionKey = optionKey
+        self.place = place
     }
 
-    public var isEmpty: Bool { text.isEmpty && optionKey == nil }
+    public var isEmpty: Bool { text.isEmpty && optionKey == nil && place == nil }
+
+    /// What is signed, shown back and counted for this draft: the words, with the line of their place first when they are about one.
+    public var sentText: String { PagePlaces.sentText(text, place: place) }
 
     /// The reply this draft makes for `item` when the owner presses the main button: the picked option
     /// with the text as its note, or the text as the answer when the request has no options. A draft with
     /// text and no pick on a request with options is not a decision: it is sent through the comment button.
     public func decision(for item: DeskItem) -> DeskReply? {
-        if item.request.options.isEmpty { return .answer(text) }
-        return optionKey.map { .choose(optionKey: $0, note: text) }
+        if item.request.options.isEmpty { return .answer(sentText) }
+        return optionKey.map { .choose(optionKey: $0, note: sentText) }
     }
 }

@@ -28,7 +28,7 @@ internal class PageEnvironment(
     val isProcessPrepared: () -> Boolean,
     val features: () -> HostFeatures,
     val isProxyApplied: () -> Boolean,
-    val newHost: (onWord: (PageWord) -> Unit, onEnded: () -> Unit) -> HostedPage,
+    val newHost: (onWord: (PageWord) -> Unit, onNews: (PageNews) -> Unit, onEnded: () -> Unit) -> HostedPage,
     val newEmbedding: (displayId: Int, hostToken: IBinder) -> Embedding?,
     /** Runs the first off the main thread and gives its result to the second on the main thread. */
     val readInBackground: (read: () -> PageContent?, then: (PageContent?) -> Unit) -> Unit,
@@ -53,6 +53,7 @@ internal class PageEndpoint(private val ownUid: Int, private val environment: Pa
     private var content: PageContent? = null
     private var isRelayReady = false
     private var isDrawnWordSent = false
+    private val newsSent = mutableSetOf<PageNewsWord>()
 
     fun handle(message: Message) {
         if (!isFromThisApp(message.sendingUid, ownUid)) return
@@ -103,7 +104,7 @@ internal class PageEndpoint(private val ownUid: Int, private val environment: Pa
     private fun begin(start: PageStart) {
         phase = Phase.RUNNING
         val surface = environment.newEmbedding(start.displayId, start.hostToken)?.also { embedding = it } ?: return finish(PageUnavailable.NO_SURFACE)
-        val hosted = environment.newHost(::onWord, ::onHostEnded).also { host = it }
+        val hosted = environment.newHost(::onWord, ::onNews, ::onHostEnded).also { host = it }
         val shown = surface.show(hosted.view, start.width, start.height) ?: return finish(PageUnavailable.NO_SURFACE)
         send(PageMessages.SURFACE, 0, Bundle().apply { putParcelable(PageMessages.PACKAGE, shown) })
         hosted.start()
@@ -130,6 +131,16 @@ internal class PageEndpoint(private val ownUid: Int, private val environment: Pa
             }
             else -> send(PageMessages.WORD, word.ordinal)
         }
+    }
+
+    /**
+     * A word about the page counts only once the page is drawn, and each of the two only once: the relay says each once, so a second is not the relay's. What it is about goes to the app as
+     * it came, and the app reads it again.
+     */
+    private fun onNews(news: PageNews) {
+        if (phase != Phase.RUNNING || !isDrawnWordSent || news.word in newsSent) return
+        newsSent += news.word
+        send(PageMessages.NEWS, news.word.ordinal, Bundle().apply { putString(PageMessages.ABOUT, news.text) })
     }
 
     /** The page is drawn once: it is taken out of [content] as it is handed to the host, so a second ready word or a second read finds nothing to draw. */

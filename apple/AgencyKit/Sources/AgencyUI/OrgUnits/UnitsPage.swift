@@ -220,6 +220,8 @@ struct UnitsPage: View {
             }
             .navigationDestination(isPresented: Binding(get: { unit != nil }, set: { if !$0 { selected = nil; heldStart = nil } })) {
                 page(unit).navigationTitle(unit?.label ?? Ja.OrgUnits.Page.back)
+                    // A task and a project of its タスク tab are screens pushed over it.
+                    .environment(\.isUnitPageStacked, true)
             }
         }
     }

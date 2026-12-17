@@ -1,4 +1,5 @@
 import AgencyAPI
+import AgencyProtocol
 @testable import AgencyModel
 import Foundation
 import Testing
@@ -68,5 +69,23 @@ struct PostFeedTests {
         #expect(InboxKindGroups.heading(of: others) == nil)
         let joined = [InboxKindGroup(kinds: [.decision, .question], heading: "返事が必要")]
         #expect(InboxKindGroups.heading(of: item(messages: 0), in: joined) == "返事が必要")
+    }
+
+    @Test("a comment the node has not taken yet stands at the top as the owner's own post, newest first, with its place read out of its first line")
+    func pending() throws {
+        let envelope = { (number: Int, text: String) in
+            DecisionEnvelope(id: "id-\(number)", kind: .answer, org: "acme", team: "app", target: "a", text: text, choice: nil, account: "alice", at: "2026-11-24T20:00:00Z")
+        }
+        let comments = [(1, "一つ目", 1_800_000_000.0), (2, "二つ目", 1_800_000_060.0)].map { number, text, seconds in
+            PendingDecision(
+                itemID: "acme:app:a", signed: SignedDecision(envelope: envelope(number, text), signer: "d-1", signature: "c2ln", title: nil, choiceLabel: nil),
+                isComment: true, createdAt: Date(timeIntervalSince1970: seconds)
+            )
+        }
+        let feed = PostFeed(item: item(messages: 2), pending: comments)
+        #expect(feed.shown.map(\.text) == ["二つ目", "一つ目", "post 1", "post 0"])
+        #expect(feed.shown.map(\.isFromViewer) == [true, true, false, true])
+        #expect(Set(feed.all.map(\.id)).count == feed.all.count, "every post has its own id")
+        #expect(PostFeed(item: item(messages: 2)).shown.map(\.text) == ["post 1", "post 0"], "without one the thread is the node's")
     }
 }
