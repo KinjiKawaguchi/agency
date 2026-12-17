@@ -9,6 +9,8 @@ public struct DeskScreen: View {
     private let pairing: PairingStore?
     private let notice: String?
     private let onSignInAgain: () -> Void
+    /// What the box to decide needs to take its note by voice; `nil` offers no mic.
+    private let voice: VoiceKit?
     @Binding private var openItemID: String?
     /// The team the desk is asked to show only; the screen says whether the account has it, and clears it on the link that shows every team.
     @Binding private var scope: TeamScope?
@@ -26,8 +28,9 @@ public struct DeskScreen: View {
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
         store: DeskStore, pairing: PairingStore?, notice: String? = nil, openItemID: Binding<String?>, scope: Binding<TeamScope?> = .constant(nil),
-        onSignInAgain: @escaping () -> Void
+        voice: VoiceKit? = nil, onSignInAgain: @escaping () -> Void
     ) {
+        self.voice = voice
         self.store = store
         self.pairing = pairing
         self.notice = notice
@@ -52,7 +55,7 @@ public struct DeskScreen: View {
                 .navigationDestination(for: String.self) { id in
                     RequestDetailScreen(
                         store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
-                        itemID: id, onMoveOn: moveOn
+                        itemID: id, voice: voice, onMoveOn: moveOn
                     )
                     #if os(iOS)
                     .toolbar(.visible, for: .navigationBar)
@@ -136,7 +139,7 @@ public struct DeskScreen: View {
         if let id = open.itemID {
             RequestDetailScreen(
                 store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
-                itemID: id, layout: layout, onMoveOn: moveOn
+                itemID: id, layout: layout, voice: voice, onMoveOn: moveOn
             )
             .id(id)
         } else {
