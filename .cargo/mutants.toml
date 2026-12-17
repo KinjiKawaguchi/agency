@@ -35,6 +35,14 @@ exclude_re = [
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.
 exclude_globs = ["crates/agency-proto/src/proofs/**"]
 
+# Equivalent manual mutant (C2): crates/agency-core/src/held_approvals.rs, approve_held: remove the first
+# `check_rank(custody, needed)?;`, the table's rank (`rank_needed`) checked before the version is built.
+# `vet` then checks `approval_custody_needed` over the very body the node signs, which asks for the hardware wherever
+# the table does (a member or device added, a seat claimed, browsers let write, a budget raised) and, for a device
+# removed or renamed, at least that device's custody and never less than browser: no approval fails the table and passes
+# the body's rule. The table's check stays so that loosening either rule later cannot lower what the other asks.
+# No exclude_re entry: cargo-mutants replaces `check_rank` itself, which both calls use, and that mutant is caught.
+
 # Equivalent manual mutant: crates/agency-client-protocol/src/message.rs and device_change.rs,
 # PreparedMessage::completed and PreparedDeviceChange::completed: remove `if signature.len() != 88` and its error return.
 # Signed::completed still calls PublicKey::verify: STANDARD base64 requires padding,

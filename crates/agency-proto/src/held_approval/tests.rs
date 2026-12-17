@@ -240,6 +240,24 @@ fn a_held_change_that_differs_in_any_field_is_another_change() {
     }
 }
 
+/// A change held for another org is never taken on an approval of this org, though the approval names its handle and
+/// the digest of its very fields: the approval's org and the change's are the same, or it is refused.
+#[test]
+fn a_change_of_another_org_is_never_taken_on_this_orgs_approval() {
+    let newest = newest();
+    let (key, phone) = phone();
+    let elsewhere = RootChangeRef {
+        org: id("beta"),
+        ..held()
+    };
+    let approval = approval(&newest, &elsewhere, &phone);
+    assert_eq!(approval.org, id("acme"));
+    assert_eq!(
+        check(&newest, &elsewhere, approval, &key),
+        Err("the approval is for a change of another org".into())
+    );
+}
+
 /// The words and the time it came are not bound: a client words a change from its fields, and the node may word it
 /// again, so neither moves the digest.
 #[test]

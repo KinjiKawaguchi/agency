@@ -204,6 +204,9 @@ pub fn check_held_approval<'a>(
     if approval.after != current.version || approval.after_digest != newest.digest() {
         return Err("the approval follows another version than the newest".into());
     }
+    if held.org != approval.org {
+        return Err("the approval is for a change of another org".into());
+    }
     if approval.handle != held.id || Some(&approval.change) != held_change_digest(held).as_ref() {
         return Err("the approval is for another change".into());
     }

@@ -477,3 +477,40 @@ async fn approvals_are_only_for_the_node_that_holds_the_root_key() {
     let error = approve(&alice, &handle, &phone).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
 }
+
+/// A held change is found under its own org only: its handle, under another org's address whose approvals are on too,
+/// names nothing there, and an approval made under that org signs nothing in either.
+#[tokio::test]
+async fn a_held_change_is_approved_only_under_its_own_org() {
+    let (alice, phone, _, _) = ready().await;
+    let handle = hold_browsers(&alice);
+    agency_core::orgs::create(&alice.node, id("beta"), "Beta".into()).unwrap();
+    held_approvals::set(&alice.node, &id("beta"), true).unwrap();
+    let (acme_before, beta_before) = (version(&alice), beta_version(&alice));
+
+    let error = held_approvals::terms(&alice.node, &id("beta"), &handle).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::NotFound, "{error:?}");
+    // What a device would sign under beta's address for acme's change: beta's root and newest, acme's handle and fields.
+    let acme_terms = held_approvals::terms(&alice.node, &id("acme"), &handle).unwrap();
+    let beta = alice.node.store().load_org(&id("beta")).unwrap().unwrap();
+    let crossed = HeldApprovalTerms {
+        org: id("beta"),
+        root: beta.body.root.public_key.clone(),
+        account: beta.body.root.account.clone(),
+        after: beta.body.version,
+        after_digest: beta.digest(),
+        ..acme_terms
+    };
+    let approval = signed(approval_of(&crossed, &phone, &alice), &phone);
+    let error = held_approvals::approve(&alice.node, &id("beta"), &handle, &approval)
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::NotFound, "{error:?}");
+
+    assert_eq!((version(&alice), beta_version(&alice)), (acme_before, beta_before), "nothing is signed");
+    assert!(waiting(&alice).iter().any(|one| one.id == handle), "acme's change still waits");
+}
+
+fn beta_version(alice: &Running) -> u64 {
+    alice.node.store().load_org(&id("beta")).unwrap().unwrap().body.version
+}
