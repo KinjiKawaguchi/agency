@@ -9,6 +9,9 @@ import { OrgFilter } from '../shared/OrgFilter'
 import { useOrgChoice } from '../shared/orgChoice'
 import { Region } from '../shared/Region'
 import { Loading, Skeleton } from '../shared/Skeleton'
+import { Sidebar } from '../shared/sidebar/Sidebar'
+import { SIDEBARS } from '../shared/sidebar/sidebars'
+import { useSidebar } from '../shared/sidebar/useSidebar'
 import { INDENT } from './unitModel'
 import { showsConvergence } from './convergence/access'
 import { OrgConvergence } from './convergence/OrgConvergence'
@@ -118,20 +121,23 @@ interface ForestProps {
 function Forest({ orgs, isNamed, open, unit, tab, person, assignee, asked, hasConvergence }: ForestProps) {
   const { t } = useI18n()
   const isOpen = unit !== undefined || person !== undefined
+  const sidebar = useSidebar(SIDEBARS.units)
   // Wide, the list and the page are side by side; on a phone one is shown at a time, the page once a unit is open.
   return (
     <div className="units-split" data-open={isOpen ? '' : undefined}>
-      <div className="units-list">
-        {orgs.map((one) => (
-          <section key={one.id} className="units-of-org" aria-label={isNamed ? one.label : undefined}>
-            {isNamed ? <h2 className="units-org-name">{one.label}</h2> : null}
-            <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
-              <OrgTree org={one.id} selected={open === one.id ? unit : undefined} person={open === one.id ? person : undefined} tab={tab} />
-            </Region>
-            {hasConvergence ? <OrgConvergence org={one.id} /> : null}
-          </section>
-        ))}
-      </div>
+      <Sidebar sidebar={sidebar} id="units-list">
+        <div className="units-list">
+          {orgs.map((one) => (
+            <section key={one.id} className="units-of-org" aria-label={isNamed ? one.label : undefined}>
+              {isNamed ? <h2 className="units-org-name">{one.label}</h2> : null}
+              <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
+                <OrgTree org={one.id} selected={open === one.id ? unit : undefined} person={open === one.id ? person : undefined} tab={tab} />
+              </Region>
+              {hasConvergence ? <OrgConvergence org={one.id} /> : null}
+            </section>
+          ))}
+        </div>
+      </Sidebar>
       <div className="units-detail">
         {open === undefined || !isOpen ? (
           <ChooseUnit />
