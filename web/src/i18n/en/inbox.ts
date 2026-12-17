@@ -92,7 +92,9 @@ export const inbox = {
     /** Under what is written, while there is any: words reach the team's agents, so the team's node takes them only from a browser or app it lets write to its agents (agency#3526). */
     wordsCustody: 'Words reach the team’s agents, so the team takes them only from a browser or app it lets write to its agents. A choice alone is taken from any of yours.',
     overLimit: (most: string, over: string) => `A comment is at most ${most} characters. It is over by ${over}.`,
-    keys: 'Choose an option with a number key, and send with ⌘ + Enter.',
+    keys: (key: string) => `Choose an option with a number key, and send with ${key} + Enter.`,
+    /** A button's title: what it does, and the keys that do it from the box of words. */
+    withSendKey: (action: string, key: string) => `${action} (${key} Enter)`,
   },
   bar: {
     label: 'Decide or comment',
@@ -147,6 +149,16 @@ export const inbox = {
     unconfirmed: 'The result of sending could not be confirmed. It may have reached the team. If it did, deciding again is refused.',
     /** Sending is paused until the person signs in again; said once for the decisions that wait together. */
     signInEnded: 'Your sign-in expired. Sign in again and this decision is sent.',
+    /** A recent decision opened: the request it answered, read only, as it was when it was decided. */
+    tag: 'Decided',
+    decidedAt: (when: string) => `Decided ${when}`,
+    chosen: 'Your choice',
+    yourNote: 'Your note',
+    yourComment: 'Your comment',
+    /** The node did not keep the request: a decision made before it kept them, or one for a team it had not read. */
+    noRequest: 'The node did not keep this request, so only what you decided is shown.',
+    unreadable: (reason: string) => `This decision could not be loaded: ${reason}`,
+    missing: 'This decision is not in the log any more: the node keeps the last 500.',
   },
   /** The row of the settings that says whether a confirmation comes before deciding (kept on the Devices screen until the settings screen is built). */
   settings: {

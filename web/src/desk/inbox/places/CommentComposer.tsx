@@ -1,9 +1,10 @@
 import '../../../i18n/areas/pagePlaces'
-import { useEffect } from 'react'
+import { useEffect, type KeyboardEvent } from 'react'
 import type { SigningState } from '../../../device/useDecide'
 import { charactersOver } from '../../../device/messageText'
 import { useI18n } from '../../../i18n'
 import { printable } from '../../../shared/printable'
+import { isSendKey, sendKeyOf } from '../../../shared/sendKey'
 import type { Draft } from '../../drafts'
 import type { DeskItem } from '../../items'
 import { actionsOf } from '../DecideBox'
@@ -25,6 +26,8 @@ interface CommentComposerProps {
 /**
  * The box to comment at the foot of the drawer: the draft's words (the same words as the box to decide), the place they are about when one is chosen, and Send a comment. A comment decides nothing;
  * it is sent as the box to decide sends one, signed on this device. Drawn only where a comment can be sent: a request that asks for a decision among options, on a device that can sign.
+ * Cmd or Ctrl and Enter in the box sends the comment as its button does, and only when the button would: it never decides, whatever option is picked. A plain Enter is a
+ * line break, and an Enter that confirms an IME conversion never sends.
  */
 export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend, id, isFocused = false }: CommentComposerProps) {
   const { t } = useI18n()
@@ -39,6 +42,13 @@ export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend
   const actions = actionsOf(item, draft)
   if (!actions.hasComment || signing === 'not-added' || signing === 'unsupported') return null
   const isOver = charactersOver(sentTextOf(draft)) > 0
+  const canSend = !isHeld && actions.isCommentReady
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (!isSendKey(event.nativeEvent)) return
+    // The key is this box's, sent or not: the desk's keys must not read it as the box to decide's.
+    event.preventDefault()
+    if (canSend) onSend(true)
+  }
   return (
     <div className="page-composer">
       {draft.place === undefined ? null : (
@@ -64,9 +74,10 @@ export function CommentComposer({ item, draft, signing, isHeld, onChange, onSend
             onChange({ text: event.target.value })
           }}
           onSelect={voice.onSelect}
+          onKeyDown={onKeyDown}
         />
         {voice.mic}
-        <button type="button" className="btn primary" disabled={isHeld || !actions.isCommentReady} onClick={() => onSend(true)}>
+        <button type="button" className="btn primary" title={box.withSendKey(box.comment, sendKeyOf())} disabled={!canSend} onClick={() => onSend(true)}>
           {box.comment}
         </button>
       </div>

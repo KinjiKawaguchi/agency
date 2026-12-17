@@ -10,6 +10,7 @@ import { useI18n } from '../i18n'
 import { IconButton } from '../icons/IconButton'
 import { isMessageIn, messageKey } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
+import { isSendKey, sendKeyOf } from '../shared/sendKey'
 import { useToast } from '../shared/Toasts'
 import { CannotSignNote } from './CannotSignNote'
 import { onWriteAgain } from './writeAgain'
@@ -30,9 +31,6 @@ interface Props {
 
 /** From this many characters on, the box says how many it holds of the most a message may: below it, nothing (the last 400 of the 4,000). */
 const COUNT_FROM = 3_600
-
-/** The key that sends with Enter, as this machine calls it: Command on an Apple one, Control on the others. */
-const sendKeyOf = (): string => (/Mac|iPhone|iPad/.test(typeof navigator === 'undefined' ? '' : navigator.platform) ? '⌘' : 'Ctrl')
 
 /** What a draft of a conversation is filed under, which no request's draft is. */
 const draftKey = (org: string, team: string, talkWith: string): string => `talk:${org}:${team}:${talkWith}`
@@ -126,9 +124,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    // A key event inside a composition confirms a conversion (keyCode 229 on some browsers); it is never a send.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+    if (isSendKey(event.nativeEvent)) {
       event.preventDefault()
       void send()
     }
