@@ -50,13 +50,15 @@ public struct DeskScreen: View {
                 .navigationTitle(Ja.Inbox.title)
                 #endif
                 .navigationDestination(for: String.self) { id in
-                    if let decisionID = DecidedKey.decisionID(in: id) {
-                        DecidedRequestScreen(store: store, decisionID: decisionID)
-                    } else {
-                        RequestDetailScreen(
-                            store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
-                            itemID: id, onMoveOn: moveOn
-                        )
+                    Group {
+                        if let decisionID = DecidedKey.decisionID(in: id) {
+                            DecidedRequestScreen(store: store, decisionID: decisionID)
+                        } else {
+                            RequestDetailScreen(
+                                store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
+                                itemID: id, onMoveOn: moveOn
+                            )
+                        }
                     }
                     #if os(iOS)
                     .toolbar(.visible, for: .navigationBar)
