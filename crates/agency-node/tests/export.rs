@@ -299,6 +299,7 @@ async fn another_orgs_decisions_are_not_in_the_export() {
         is_local: true,
         by: None,
         signer: None,
+        request: None,
     };
     alice.node.store().append_decision(&other).unwrap();
     let (_dir, to) = exported(&alice);

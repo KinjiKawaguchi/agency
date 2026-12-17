@@ -117,6 +117,11 @@
   font-weight: 600;
 }
 
+.inbox-rec.is-chosen {
+  background: var(--hover);
+  color: var(--accent);
+}
+
 /* A mark is one short line in a pill: it moves to the next line whole, and is cut short rather than broken into a pill of several lines. */
 .inbox-rec {
   display: inline-block;

@@ -146,10 +146,19 @@ struct RequestDetail: View {
             } else if !post.text.isEmpty {
                 AuthoredText(text: post.text).font(.body).wrapping()
             }
+            if showsExplanation, let page = request.explanation?.page { pageBlock(page, author: post.who) }
             if let document = request.document, !document.isEmpty { documentSection(document) }
         }
         .card()
         .id(Self.firstPostID)
+    }
+
+    /// The author's page, when the explanation has one and the app can run pages (the Apple platforms with WebKit); the words of the explanation stand as they are above it.
+    @ViewBuilder
+    private func pageBlock(_ page: Explanation.Page, author: String) -> some View {
+        #if canImport(WebKit) && canImport(Network)
+        PageBlock(author: author, page: page)
+        #endif
     }
 
     /// The comments on the page's places, by place: each place's heading (marked when the page as it is now does not have it), then its comments, oldest first. Shown once a post names a place.

@@ -26,6 +26,10 @@ exclude_re = [
   # `done_tasks` picks each task's last move by the latest (moment, text, id); the feed gives every event its own id (`project_progress` joins pages by it), so two
   # moves of one task never compare equal and `>` and `>=` choose the same move.
   'project_progress\.rs:.*replace > with >= in done_tasks',
+  # `versions_since` reads the versions after the take-back's target. Starting at the target or before it only puts
+  # versions in front whose numbers the next one does not follow, and the take-back reads a removal only from two
+  # versions that follow each other (agent_unit_keys/restore.rs, `lost`), so the same ids go back into the lists.
+  'unit_take_back\.rs:.*replace \+ with (-|\*) in versions_since',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.

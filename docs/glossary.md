@@ -180,6 +180,11 @@ A member writes to one agent of a team from a client, and the agent's reply come
 - **Federation** (連合). Nodes reading and writing each other's data through the `/fed/v1` routes, authenticated by signatures.
 - **Export** (書き出し). A directory of an org's records that `agency export` writes out of a node: the signed versions of the org, the node's decision log for it, and, on the owner's node, the owner's numbers, with a manifest of each file's SHA-256. It holds no key. It is read back with `agency export --verify`, which needs no node (see "Exporting an org's records" in the protocol).
 - **Agent** (エージェント). A participant that is not a human: an AI that works in a team. The org names its agents in a definition written in units (`agents`): an id and a place, with no key, no account, and no devices. An agent is not a member, so it never signs or answers anything, and it is not a seat.
+- **Agent's settings** (エージェントの設定 *(proposed)*). How an agent works, as the org's definition says it (`agents[].job`, `agents[].brief`, `agents[].runsOn`, capability `agentSettings`): signed with the rest of the definition, written by the root key or by a key the root delegated a unit to, for an agent in that delegation's reach. A harness's own files are not a source of them once the definition says them.
+  - **Job** (担当 *(proposed)*, `agents[].job`). What an agent is there for, in a few words ("reviewer", "tech lead"). Not a member's org role (`member` or `answerer`) and not a participant's team role (`lead` or `member`).
+  - **Brief** (指示書 *(proposed)*, `agents[].brief`). The words an agent is started with: what it does, how, and what it never does. It goes into the agent's prompt, so it holds no character that hides or reorders a line, and, since every member of the org reads the definition, nothing secret.
+  - **Runs on** (動かすAI *(proposed)*, `agents[].runsOn`). The product that runs the agent (`product`, for example `claude-code` or `codex`), the model (`model`) and the effort (`effort`), as that product names them.
+- **Team practices** (チームの進め方 *(proposed)*, `units[].team.practices`). The working rules every agent of a team follows (how work is taken, reviewed and handed over), as one text in the team's entry of the definition. Not a **rule** (決まり), which is a limit on a plugin's measure.
 - **Harness**. The program that runs a team's agents and keeps its work (for example the scrum harness). One team is one harness.
 - **Runtime**. The command a node runs for a hosted team to read its view and to pass a decision to it, speaking `agency-runtime/1`. The node never reads a harness's files; it talks to the runtime.
 
@@ -267,6 +272,7 @@ Members and people 人, agents 体, units つ, requests, conversations and progr
 | 依頼; 判断待ち | リクエスト | One word for a request. |
 | 稟議, 相談, 決裁 as a group of the inbox or a verb on it; 机; 自分待ち | 判断が必要 (the group), 質問, 署名が必要; 決める; インボックス; 返信待ち | The wire's kinds (`proposal`, `pendingDecision`) keep their names in the protocol; the inbox groups them by what the viewer is asked for. |
 | 通知の送り先 | 通知の送信先 | |
+| rules, TEAM.md, for a team's working rules; ルール, チームのルール | team practices (チームの進め方) | A rule (決まり) is a limit on a plugin's measure; a team's way of working is its practices. |
 | 計画; プラン (the org's intent for a team); 週の予算; 予算の状況; 応答時間の予算 | 方針; 週次予算; 予算状況; 応答時間の上限 | A subscription's own plan (Personal plan, a product tier) is the node's value and is shown as it is. |
 | コスト | 費用 | The owner's word. |
 | 回復 (of the org's key) | 復旧 | |

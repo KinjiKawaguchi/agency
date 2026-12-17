@@ -31,6 +31,16 @@ struct AuthoredTextSnapshotTests {
         }
     }
 
+    @Test("an agent's reply with a fenced block, a list and inline code is drawn as Markdown, and its HTML as text")
+    func markdownReply() throws {
+        let answered = try entry("reply", "Run `make test` first:\n```\nlet x = \"<b>1</b>\"\n```\n- one `a`\n- two\n\n<img src=x onerror=alert(1)>")
+        let row = MessageRow(entry: answered, agent: "Lead", line: nil)
+        for scheme in [ColorScheme.light, .dark] {
+            let image = Snapshot.capture("authored-text-markdown-reply", row, scheme: scheme)
+            #expect(image.size.width == Snapshot.phoneWidth && !image.png.isEmpty, "\(scheme)")
+        }
+    }
+
     @Test("a document's link whose words look like another address shows its real host after them")
     func document() {
         let document = SafeMarkdownView(document: "Read [https://bank.example/login](https://evil.test/x) first, then [the notes](https://example.com/notes).")

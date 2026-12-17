@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type Explanation, type TeamRequest, type TeamView } from '../../../api/teamview'
 import { renderApp } from '../../../test/render'
@@ -180,6 +180,55 @@ describe('an open request with a page', () => {
     await user.click(send)
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))
     expect(node.envelopes()[0]?.body.payload).toEqual({ text: '[place #cost: Cost per month]\nToo high.' })
+  })
+
+  it('sends the drawer’s comment from the thread with Cmd or Ctrl and Enter, which its button names, and Enter alone is a new line', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    await user.click(drawerButton())
+    expect(screen.getByRole('tab', { name: 'Thread' })).toHaveAttribute('aria-selected', 'true')
+    const send = within(screen.getByRole('complementary')).getByRole('button', { name: 'Send a comment' })
+    expect(send).toHaveAttribute('title', expect.stringMatching(/^Send a comment \((⌘|Ctrl) Enter\)$/))
+    const field = screen.getByRole('textbox', { name: 'Comment' })
+    // Empty: nothing is sent.
+    await user.click(field)
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await user.type(field, 'Too high.{Enter}Ask again.')
+    expect(field).toHaveValue('Too high.\nAsk again.')
+    expect(node.envelopes()).toHaveLength(0)
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(node.envelopes()).toHaveLength(1))
+    expect(node.envelopes()[0]?.body.payload).toEqual({ text: 'Too high.\nAsk again.' })
+  })
+
+  it('sends a comment about a place, never the decision, from the comments’ box with an option picked', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    await user.click(decideButton())
+    await user.click(screen.getByRole('checkbox', { name: /Approve/ }))
+    await user.click(drawerButton())
+    await user.click(screen.getByRole('tab', { name: 'Comments on the page' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'About a place of the page' }), 'cost')
+    await user.type(screen.getByRole('textbox', { name: 'Comment' }), 'Only a note.')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(node.envelopes()).toHaveLength(1))
+    expect(node.envelopes()[0]?.body.payload).toEqual({ text: '[place #cost: Cost per month]\nOnly a note.' })
+  })
+
+  it('sends nothing from the drawer’s box by the Enter of an IME composition, or while the words are over the limit', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    await user.click(drawerButton())
+    const field = screen.getByRole('textbox', { name: 'Comment' })
+    await user.type(field, 'かんじ')
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true, isComposing: true })
+    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true, keyCode: 229 })
+    await user.clear(field)
+    await user.click(field)
+    await user.paste('x'.repeat(4001))
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(node.envelopes()).toHaveLength(0)
   })
 
   it('tells what the page recommends as the page’s, picks nothing with it, and tells nothing of a key that is not an option', async () => {
