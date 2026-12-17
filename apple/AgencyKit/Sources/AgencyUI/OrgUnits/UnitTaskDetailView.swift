@@ -56,7 +56,7 @@ extension View {
     func opensTask(_ task: UnitTask) -> some View { modifier(OpensTask(task: task)) }
 }
 
-/// A task's detail, over the list or the board it was opened from: a way back, the text on the left and the properties in a column on the right (under the text when it is narrow). The way back
+/// A task's detail, in the tab's place over the list or the board it was opened from, or a screen pushed over them on a phone: a way back of its own in the tab's place, the text on the left and the properties in a column on the right (under the text when it is narrow). The way back
 /// is named for where it goes, and the heading takes the screen reader's focus when the detail opens.
 struct UnitTaskDetailView: View {
     let task: UnitTask
@@ -65,7 +65,8 @@ struct UnitTaskDetailView: View {
     let unanswered: String?
     /// Where the priority is decided: `nil` where the app has no store of decisions, and the row only shows it.
     var priority: (org: String, store: TicketsStore)?
-    let onBack: () -> Void
+    /// The way back of its own; `nil` on a screen pushed on the navigation stack, whose bar and swipe are the way back.
+    let onBack: (() -> Void)?
     /// What the way back is named for: the list it was opened from, or the page of the member whose task it was opened from.
     var backName: String = Ja.UnitTasks.Detail.back
     @AccessibilityFocusState private var isHeadingFocused: Bool
@@ -73,12 +74,14 @@ struct UnitTaskDetailView: View {
     var body: some View {
         let detail = UnitTaskDetail(task: task, teamName: teamName)
         VStack(alignment: .leading, spacing: Theme.spacing) {
-            Button(action: onBack) {
-                Text(Ja.UnitTasks.Detail.backTo(backName)).font(.subheadline).frame(minHeight: 44, alignment: .leading)
+            if let onBack {
+                Button(action: onBack) {
+                    Text(Ja.UnitTasks.Detail.backTo(backName)).font(.subheadline).frame(minHeight: 44, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+                .accessibilityLabel(Ja.UnitTasks.Detail.backTo(backName))
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color.accentColor)
-            .accessibilityLabel(Ja.UnitTasks.Detail.backTo(backName))
             if let unanswered {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Ja.UnitTasks.teamsMissing).font(.subheadline).wrapping()
