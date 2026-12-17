@@ -45,12 +45,7 @@ public final class DeskStore {
     /// The items the owner has decided that are not settled yet: kept on this device and not yet taken, or taken by the node and still `queued` in
     /// its decision log (the node's own view lists the request until the team has applied it, and it must not come back meanwhile).
     public var decidedItemIDs: Set<String> {
-        var ids = outbox.decidedItemIDs
-        // A comment is no decision: the request stays on the pile while the node holds it.
-        for entry in recent where !entry.isComment {
-            if case .queued = entry.state { ids.insert(DeskItem.key(org: entry.org, team: entry.team, request: entry.target)) }
-        }
-        return ids
+        outbox.decidedItemIDs.union(QueuedDecisions.itemIDs(in: recent, among: teams))
     }
     public private(set) var teams: [Team] = []
     public private(set) var recent: [DecisionEntry] = []
