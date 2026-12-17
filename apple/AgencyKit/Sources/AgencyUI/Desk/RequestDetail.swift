@@ -36,6 +36,8 @@ struct RequestDetail: View {
     var showsAnswer = true
     /// Which older posts are shown from the start (a rendering shows them all).
     var startsExpanded = false
+    /// The owner's comments the node has not taken yet: the thread shows them at once, as the owner's own posts.
+    var pendingComments: [PendingDecision] = []
     let onText: @MainActor @Sendable (String) -> Void
     let onPick: (String) -> Void
     let onDecide: () -> Void
@@ -55,7 +57,7 @@ struct RequestDetail: View {
     static let scrollSpace = "request-detail"
 
     private var request: Request { item.request }
-    private var feed: PostFeed { PostFeed(item: item, isExpanded: isExpanded || startsExpanded) }
+    private var feed: PostFeed { PostFeed(item: item, isExpanded: isExpanded || startsExpanded, pending: pendingComments) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
