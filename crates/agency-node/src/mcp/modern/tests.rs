@@ -287,3 +287,62 @@ async fn a_proposal_without_a_page_is_filed_and_its_answer_points_to_the_skill()
         "a plain question goes without a page"
     );
 }
+
+/// A holder of the unit `dev` that marks every change as version 3 and counts the changes it was given.
+#[derive(Default)]
+struct Holder {
+    applied: std::sync::Mutex<usize>,
+}
+
+#[async_trait::async_trait]
+impl crate::mcp::org_changes::UnitHolder for Holder {
+    fn unit(&self) -> String {
+        "dev".into()
+    }
+
+    fn described(&self, _: &agency_core::reorganize::Reorganization) -> Vec<String> {
+        vec!["add agent worker".into()]
+    }
+
+    async fn apply(
+        &self,
+        _: agency_core::reorganize::Reorganization,
+        _: Option<String>,
+    ) -> Result<crate::mcp::org_changes::Applied, String> {
+        *self.applied.lock().unwrap() += 1;
+        Ok(crate::mcp::org_changes::Applied::Marked { version: 3 })
+    }
+}
+
+#[tokio::test]
+async fn a_server_that_holds_a_unit_lists_and_calls_change_org_in_the_modern_era() {
+    let holder = std::sync::Arc::new(Holder::default());
+    let server = server("backend", Fake::answering(200, json!({}))).holding_unit(holder.clone());
+    let listed = server
+        .handle(request("tools/list", false, json!({})))
+        .await
+        .unwrap();
+    let names: Vec<&str> = listed["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+    assert!(names.contains(&"change_org"), "{names:?}");
+    let hire = json!({ "agents": [{ "id": "worker", "label": "Worker", "unit": "dev" }] });
+    let called = server
+        .handle(request(
+            "tools/call",
+            false,
+            json!({ "name": "change_org", "arguments": hire }),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(called["result"]["resultType"], "complete");
+    assert!(text_of(&called).0.contains("version 3"), "{called}");
+    assert_eq!(
+        *holder.applied.lock().unwrap(),
+        1,
+        "the change reached the holder"
+    );
+}

@@ -3,7 +3,7 @@
 //! eras on one stdio: a request with the modern `_meta` is answered here, an `initialize` and what follows it as before.
 //! Only the modern era carries extensions, and the one the server offers is the skills extension, with the
 //! `request-page` skill, answered only to a request whose client says it takes it.
-use super::{error, skill, tools, NodeCalls, Server, INSTRUCTIONS, METHOD_NOT_FOUND};
+use super::{error, skill, NodeCalls, Server, INSTRUCTIONS, METHOD_NOT_FOUND};
 use serde_json::{json, Map, Value};
 
 /// The modern revisions this server speaks.
@@ -121,15 +121,8 @@ impl<N: NodeCalls> Server<N> {
         match method {
             "server/discover" => complete(id, discovered(), true),
             "ping" => complete(id, json!({}), false),
-            "tools/list" => complete(
-                id,
-                json!({ "tools": tools::list(self.reads_numbers) }),
-                true,
-            ),
-            "tools/call" => {
-                let answer = tools::call(&self.agent, &self.node, params, self.reads_numbers).await;
-                complete(id, answer, false)
-            }
+            "tools/list" => complete(id, json!({ "tools": self.tools() }), true),
+            "tools/call" => complete(id, self.call(params).await, false),
             "resources/list" => {
                 let resources = if takes_skills {
                     skill::resources()
