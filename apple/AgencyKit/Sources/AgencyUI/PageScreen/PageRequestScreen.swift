@@ -52,7 +52,7 @@ struct PageRequestScreen<Menu: View, Thread: View, Comments: View, Composer: Vie
                 drawer.frame(width: InboxLayout.boxWidth)
             }
         }
-        .sheet(isPresented: sheetIsOpen) { drawer.presentationDetents([.large]) }
+        .sheet(isPresented: sheetIsOpen) { drawer.presentationDetents([.large]).roundSheet() }
     }
 
     /// The drawer is a sheet wherever it has no column of its own.
