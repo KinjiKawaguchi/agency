@@ -50,10 +50,14 @@ public struct DeskScreen: View {
                 .navigationTitle(Ja.Inbox.title)
                 #endif
                 .navigationDestination(for: String.self) { id in
-                    RequestDetailScreen(
-                        store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
-                        itemID: id, onMoveOn: moveOn
-                    )
+                    if let decisionID = DecidedKey.decisionID(in: id) {
+                        DecidedRequestScreen(store: store, decisionID: decisionID)
+                    } else {
+                        RequestDetailScreen(
+                            store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
+                            itemID: id, onMoveOn: moveOn
+                        )
+                    }
                     #if os(iOS)
                     .toolbar(.visible, for: .navigationBar)
                     #endif
@@ -133,7 +137,10 @@ public struct DeskScreen: View {
 
     @ViewBuilder
     private func detail(_ layout: InboxLayout) -> some View {
-        if let id = open.itemID {
+        if let id = open.itemID, let decisionID = DecidedKey.decisionID(in: id) {
+            DecidedRequestScreen(store: store, decisionID: decisionID, layout: layout)
+                .id(id)
+        } else if let id = open.itemID {
             RequestDetailScreen(
                 store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
                 itemID: id, layout: layout, onMoveOn: moveOn
@@ -167,6 +174,7 @@ public struct DeskScreen: View {
             items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),
             situation: store.scopedSituation(scope), now: Date(), decided: store.decidedRows, recentFailure: store.recentFailure, isSignInEnded: store.outbox.needsSignIn,
             isTotalKnown: store.teamFailures.isEmpty, onSendAgain: { id in Task { await store.outbox.sendAgain(id) } }, onDiscard: { id in store.discardDecision(id) },
+            onOpenDecided: { id in open.select(DecidedKey.key(of: id), among: store.items) },
             unread: { store.seen.unread(for: $0) }, part: part, selection: part == .all ? nil : openBinding, controller: inbox
         )
     }

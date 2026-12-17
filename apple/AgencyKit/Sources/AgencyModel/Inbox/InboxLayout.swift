@@ -66,7 +66,7 @@ public struct InboxSelection: Equatable, Sendable {
 
     /// Whether a request is open that is not among `items`: only a read of the desk can say whether it is the owner's.
     public func isAbsent(from items: [DeskItem]) -> Bool {
-        guard let itemID else { return false }
+        guard let itemID, !DecidedKey.isKey(itemID) else { return false }
         return !items.contains { $0.id == itemID }
     }
 
@@ -89,7 +89,8 @@ public struct InboxSelection: Equatable, Sendable {
     /// Keeps what is open while it is still in the inbox, and lets go of it when it is not (decided, or no longer the owner's). A request that has not been in the inbox yet
     /// is let go of only when the read has ended without it (`isReadEnded`): while the desk is still reading, the team that has it may not have answered.
     public mutating func keep(among items: [DeskItem], isReadEnded: Bool) {
-        guard let itemID else { return }
+        // A recent decision is read from the node's log, not from the inbox's items: a read of the desk does not close it.
+        guard let itemID, !DecidedKey.isKey(itemID) else { return }
         if items.contains(where: { $0.id == itemID }) {
             hasBeenListed = true
         } else if hasBeenListed || isReadEnded {
