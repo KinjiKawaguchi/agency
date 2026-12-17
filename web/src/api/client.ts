@@ -3,11 +3,11 @@ import { statusOf, wholeMs, type Sample } from '../telemetry/samples'
 import { featureCalls, type FeatureCalls } from './calls'
 import { TELEMETRY_ROUTE } from './calls/telemetry'
 import { checked, type Transport } from './calls/transport'
-import type { About, DecisionLog, DecisionResult, Me, OrgDefinition, SignedDecisionInput, TeamSnapshot } from './clientApi'
+import type { About, DecisionEntry, DecisionLog, DecisionResult, Me, OrgDefinition, SignedDecisionInput, TeamSnapshot } from './clientApi'
 import { ApiError } from './errors'
 import { MalformedAnswer } from './malformedAnswer'
 import { readAbout, readMe } from './meAnswers'
-import { readDecisionLog } from './decisionsAnswers'
+import { readDecisionEntry, readDecisionLog } from './decisionsAnswers'
 import { readSession } from './sessionAnswers'
 import { readTeamSnapshot } from './teamSnapshotAnswers'
 import { parseAnswer } from './wellFormed'
@@ -39,6 +39,8 @@ export interface CoreCalls {
   orgDefinition: (org: string) => Promise<OrgDefinition>
   /** The account's recent decisions, newest first. */
   decisions: (limit: number) => Promise<DecisionLog>
+  /** One decision of the account, with the request it answered as the node read it then. */
+  decision: (id: string) => Promise<DecisionEntry>
   /** Sends a decision already signed by one of this account's devices. */
   decideSigned: (org: string, team: string, input: SignedDecisionInput) => Promise<DecisionResult>
 }
@@ -246,6 +248,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     // Read by the evaluation and by a project's aim, not by every page: the reader is fetched with them.
     orgDefinition: async (org) => checked((await import('./orgDefinitionAnswers')).readOrgDefinition)(await get<unknown>(at('GET /api/orgs/{org}', { org }))),
     decisions: async (limit) => checked(readDecisionLog)(await get<unknown>(at('GET /api/decisions', {}, { limit }))),
+    decision: async (id) => checked(readDecisionEntry)(await get<unknown>(at('GET /api/decisions/{id}', { id }))),
     decideSigned: (org, team, { envelope, title, choiceLabel }) => {
       // The label travels only with a choice, and both notes are trimmed and cut for the log.
       const label = envelope.body.payload.choice === undefined || choiceLabel === undefined || forLog(choiceLabel) === '' ? {} : { choiceLabel: forLog(choiceLabel) }
