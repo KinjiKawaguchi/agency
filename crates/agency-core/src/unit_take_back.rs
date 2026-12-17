@@ -45,7 +45,8 @@ pub fn plan(node: &Node, org: &Id, unit: &Id, version: Option<u64>) -> Result<Ta
         None => version_before_the_keys_newest(node, &current, unit)?,
     };
     let earlier = earlier_version(node, &current, target)?;
-    let restored = taken_back(current.body.clone(), &earlier.body, delegation);
+    let since = versions_since(node, &current, target)?;
+    let restored = taken_back(current.body.clone(), &earlier.body, &since, delegation);
     let below = subtree(&current.body, unit);
     let mut suspends: Vec<Id> = current
         .body
@@ -74,6 +75,7 @@ pub fn take_back(node: &Node, org: &Id, unit: &Id, plan: TakeBackPlan) -> Result
         )
     })?;
     let earlier = earlier_version(node, &current, plan.target)?;
+    let since = versions_since(node, &current, plan.target)?;
     let was_suspended = node.store().suspended_unit_keys(org)?;
     let newly: Vec<&Id> = plan
         .suspends
@@ -87,7 +89,7 @@ pub fn take_back(node: &Node, org: &Id, unit: &Id, plan: TakeBackPlan) -> Result
         Ok(None)
     } else {
         amend(node, org, |body| {
-            *body = taken_back(body.clone(), &earlier.body, &delegation);
+            *body = taken_back(body.clone(), &earlier.body, &since, &delegation);
             Ok(())
         })
         .map(Some)
@@ -121,6 +123,13 @@ fn earlier_version(node: &Node, current: &SignedOrg, target: u64) -> Result<Sign
         )));
     }
     Ok(earlier)
+}
+
+/// The versions of `current`'s org this node kept after `target`, up to `current`, in order: what the take-back reads to
+/// tell which ids a list lost to a version of a delegated key.
+fn versions_since(node: &Node, current: &SignedOrg, target: u64) -> Result<Vec<SignedOrg>> {
+    let org = &current.body.org;
+    crate::kept_versions::kept_among(node, org, target + 1..=current.body.version).collect()
 }
 
 /// The version before the newest one the key of `unit` signed.
@@ -181,6 +190,24 @@ fn difference(before: &OrgDefinition, after: &OrgDefinition) -> Vec<String> {
         "seat",
         &keyed(before.seats.iter().map(|one| (one.id.to_string(), one))),
         &keyed(after.seats.iter().map(|one| (one.id.to_string(), one))),
+    );
+    compare(
+        &mut lines,
+        "agent delegation of the unit",
+        &keyed(
+            before
+                .root
+                .agent_delegations
+                .iter()
+                .map(|one| (one.unit.to_string(), one)),
+        ),
+        &keyed(
+            after
+                .root
+                .agent_delegations
+                .iter()
+                .map(|one| (one.unit.to_string(), one)),
+        ),
     );
     compare(
         &mut lines,

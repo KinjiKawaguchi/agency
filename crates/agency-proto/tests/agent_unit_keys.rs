@@ -1816,7 +1816,7 @@ fn a_take_back_returns_the_reach_to_the_earlier_version_and_leaves_the_rest() {
             expected.prev = body.prev.clone();
             expected.at = body.at.clone();
             assert_eq!(
-                taken_back(body.clone(), &base().body, &delegation),
+                taken_back(body.clone(), &base().body, &[], &delegation),
                 expected,
                 "{what}"
             );
@@ -1824,7 +1824,7 @@ fn a_take_back_returns_the_reach_to_the_earlier_version_and_leaves_the_rest() {
             meanwhile.label = "Renamed by the root".into();
             expected.label = "Renamed by the root".into();
             assert_eq!(
-                taken_back(meanwhile, &base().body, &delegation),
+                taken_back(meanwhile, &base().body, &[], &delegation),
                 expected,
                 "{what}, with a change of the root's in between"
             );
@@ -1842,7 +1842,7 @@ fn a_take_back_unretires_the_agents_it_restores_and_no_others() {
     add_helper(&mut earlier);
     let mut current = OrgDefinition::successor_of(&base(), AT.into());
     current = current.with_retired_agents(vec![id("helper"), id("old")]);
-    let restored = taken_back(current, &earlier, &delegation);
+    let restored = taken_back(current, &earlier, &[], &delegation);
     assert!(
         restored.agents().iter().any(|one| one.id == id("helper")),
         "the agent is back"
@@ -1871,7 +1871,7 @@ fn a_take_back_leaves_the_owner_and_the_members_outside_the_reach_as_they_are() 
     add_helper(&mut current);
     place(&mut current, "owner", "dev");
     person_mut(&mut current, "bob").label = "Robert".into();
-    let restored = taken_back(current, &earlier, &delegation);
+    let restored = taken_back(current, &earlier, &[], &delegation);
     let find = |name: &str| {
         restored
             .people

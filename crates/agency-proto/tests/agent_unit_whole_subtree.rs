@@ -5,7 +5,7 @@
 //! - a version that removes what a delegation's list names takes it out of that list and every other in the same step,
 //!   and changes the lists no more: a version of the holder's key may shorten its own list and those above it only by
 //!   what it removes, and doing so to a delegation below is no new delegation;
-//! - a take-back brings back what a removal took out of a list, with its place in the list.
+//! - a take-back brings back what a removal of the holder's key took out of a list, with its place in the list.
 //!
 //! Assumed: the delegation fixture of `agent_unit_key_vectors` (`ops` delegated to `scout`, `night` handed on to
 //! `watch`), and `verify_successor`, which runs the definition's rules and the check of the difference.
@@ -283,7 +283,12 @@ fn a_take_back_puts_back_what_a_removal_took_out_of_a_list() {
     assert_eq!(verify_successor(&listed(), &removed), as_holder());
     let d = delegation_of(&removed.body, &id("ops")).unwrap().clone();
     assert!(!d.externals.contains(&id("vendor")));
-    let restored = taken_back(removed.body.clone(), &listed().body, &d);
+    let restored = taken_back(
+        removed.body.clone(),
+        &listed().body,
+        std::slice::from_ref(&removed),
+        &d,
+    );
     assert!(restored.externals.iter().any(|one| one.id == id("vendor")));
     assert_eq!(
         delegation_of(&restored, &id("ops")).map(|one| &one.externals),
