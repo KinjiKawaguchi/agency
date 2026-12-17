@@ -232,6 +232,8 @@ final class NativeSession {
             break
         case .unavailable:
             signInProblem = Ja.Desk.signInUnavailable
+        case .noWindow:
+            signInProblem = Ja.Desk.signInNoWindow
         }
     }
 
