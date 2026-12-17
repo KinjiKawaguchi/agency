@@ -28,6 +28,8 @@ pub enum Kind {
     OrgSequence,
     /// A call an agent makes with its agent key (`agent_call::AgentCall`, agency#1167).
     AgentCall,
+    /// An owner device's approval of one draft of the org's next version (`root_approval::RootApproval`).
+    RootApproval,
 }
 
 impl Kind {
@@ -44,6 +46,7 @@ impl Kind {
             Self::OrgAgentUnit => "agency/v1/org-agent-unit\n",
             Self::OrgSequence => "agency/v1/org-sequence\n",
             Self::AgentCall => "agency/v1/agent-call\n",
+            Self::RootApproval => "agency/v1/root-approval\n",
         }
     }
 
