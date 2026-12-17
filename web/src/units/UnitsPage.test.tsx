@@ -21,6 +21,25 @@ describe('the units page', () => {
     expect(await screen.findByRole('group', { name: 'Tree of units' })).toBeInTheDocument()
   })
 
+  it('has the tree in a sidebar: its edge makes it wider, and hidden it stays hidden over a new visit until it is shown again', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({ chart: 'sample' })
+    renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('group', { name: 'Tree of units' })
+    const edge = screen.getByRole('separator', { name: 'Width of the tree of units' })
+    expect(edge).toHaveAttribute('aria-valuenow', '320')
+    edge.focus()
+    await user.keyboard('{ArrowRight}')
+    await user.click(screen.getByRole('button', { name: 'Hide the tree of units' }))
+    expect(screen.queryByRole('group', { name: 'Tree of units' })).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.units') ?? '{}')).toEqual({ hidden: true, width: 336 })
+    cleanup()
+    renderApp({ path: '/org', node, enrolled: true })
+    await user.click(await screen.findByRole('button', { name: 'Show the tree of units' }))
+    expect(await screen.findByRole('group', { name: 'Tree of units' })).toBeInTheDocument()
+    expect(screen.getByRole('separator', { name: 'Width of the tree of units' })).toHaveAttribute('aria-valuenow', '336')
+  })
+
   it('says the same in Japanese, with the owner’s words', async () => {
     renderApp({ path: '/org', locale: 'ja', node: createTestNode({ chart: 'sample' }), enrolled: true })
     expect(await screen.findByRole('group', { name: '単位の木' })).toBeInTheDocument()

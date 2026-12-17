@@ -239,12 +239,12 @@
   outline-offset: 2px;
 }
 
-/* The drawer: a column at the right of the page, as tall as the request. */
+/* The drawer: a column at the right of the page, as tall as the request, as wide as its sidebar was left. */
 .page-drawer {
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 370px;
+  width: auto;
   min-height: 0;
   border-left: 1px solid var(--border);
   background: var(--panel);

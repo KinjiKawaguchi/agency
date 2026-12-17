@@ -12,6 +12,7 @@ import { listKindOf } from './kinds'
 import { sentTextOf } from './places/placedComment'
 import { MISSING_ORGS_ID } from '../../device/missingOrgs'
 import { useOrgLabel } from '../../device/orgLabel'
+import { useInboxVoice } from './useInboxVoice'
 
 interface DecideBoxProps {
   item: DeskItem
@@ -106,17 +107,35 @@ function Options({ item, draft, onChange, pageRecommends, underChosen }: { item:
 }
 
 /** The words to send, with what is said of them: where they are kept, who takes them, and how far over the node's limit they are. */
-function Words({ draft, label, id, onChange }: { draft: Draft; label: string; id: string; onChange: (change: Partial<Draft>) => void }) {
+function Words({ draft, itemKey, label, id, onChange }: { draft: Draft; itemKey: string; label: string; id: string; onChange: (change: Partial<Draft>) => void }) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.box
   const overId = `${id}-over`
   const over = charactersOver(sentTextOf(draft))
+  // Talk's voice: what is heard goes into the words for the owner to read and send. Sending (a button or the keys) stops it first, on the desk.
+  const voice = useInboxVoice(draft.text, itemKey, (spoken) => onChange({ text: spoken }))
   return (
     <>
       <label className="inbox-note-label" htmlFor={id}>
         {label}
       </label>
-      <textarea id={id} className="inbox-note" value={draft.text} aria-invalid={over > 0} aria-describedby={over > 0 ? overId : undefined} onChange={(event) => onChange({ text: event.target.value })} />
+      <div className="inbox-note-row">
+        <textarea
+          id={id}
+          ref={voice.ref}
+          className="inbox-note"
+          value={draft.text}
+          aria-invalid={over > 0}
+          aria-describedby={over > 0 ? overId : undefined}
+          onChange={(event) => {
+            voice.onTyped(event.target.selectionStart)
+            onChange({ text: event.target.value })
+          }}
+          onSelect={voice.onSelect}
+        />
+        {voice.mic}
+      </div>
+      {voice.interim}
       <DraftStorageNote hasText={draft.text !== ''} />
       {draft.text === '' ? null : <p className="hint">{text.wordsCustody}</p>}
       {over > 0 ? (
@@ -154,7 +173,7 @@ function WholeBox({ item, draft, signing, onChange, onSend, idPrefix, isHeld = f
     <div className="inbox-box">
       {options.length === 0 ? null : <Options item={item} draft={draft} onChange={onChange} pageRecommends={pageRecommends} />}
       {beforeNote}
-      <Words draft={draft} id={`${idPrefix}note-${item.key}`} onChange={onChange} label={options.length === 0 ? t.desk.paper.noteLabelOpen : isQuestion ? text.replyLabel : text.commentLabel(author)} />
+      <Words draft={draft} itemKey={item.key} id={`${idPrefix}note-${item.key}`} onChange={onChange} label={options.length === 0 ? t.desk.paper.noteLabelOpen : isQuestion ? text.replyLabel : text.commentLabel(author)} />
       {signing === 'not-added' || signing === 'unsupported' ? (
         <CannotSign signing={signing} org={item.view.org} />
       ) : (
@@ -188,7 +207,7 @@ function ChoiceFirstBox({ item, draft, signing, onChange, onSend, idPrefix, isHe
     chosen === undefined ? null : (
       <div className="inbox-chosen">
         {beforeNote}
-        <Words draft={draft} id={`${idPrefix}note-${item.key}`} onChange={onChange} label={text.noteWithDecision} />
+        <Words draft={draft} itemKey={item.key} id={`${idPrefix}note-${item.key}`} onChange={onChange} label={text.noteWithDecision} />
         {canSign ? (
           <div className="inbox-actions">
             <button className="btn primary" type="button" title={text.withSendKey(text.decideWith(chosen.text), sendKeyOf())} disabled={isHeld || !actions.isPrimaryReady} onClick={() => onSend(false)}>

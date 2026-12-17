@@ -1,9 +1,10 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type Explanation, type TeamRequest, type TeamView } from '../../../api/teamview'
 import { renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '../page/relayWords'
+import { FakeRecognition, installRecognition } from '../../../test/fakeRecognition'
 
 // An open request with a page (the owner's mock v3 of 12/15): the page fills the main pane under one header bar, whose two buttons open the drawer of the thread and the comments on the page's places, and
 // the menu to decide. A comment may be about a place, which its signed text names in its first line; what the page recommends is told as the page's and decides nothing. The relay is stood in for by
@@ -182,6 +183,29 @@ describe('an open request with a page', () => {
     expect(node.envelopes()[0]?.body.payload).toEqual({ text: '[place #cost: Cost per month]\nToo high.' })
   })
 
+  it('takes the comment in words spoken with talk’s microphone, and sends it only when Send a comment is pressed, listening stopped', async () => {
+    const uninstall = installRecognition({ onDevice: 'available' })
+    try {
+      const user = userEvent.setup()
+      const { node } = await open()
+      await user.click(drawerButton())
+      await user.click(screen.getByRole('tab', { name: 'Comments on the page' }))
+      const box = within(screen.getByRole('complementary'))
+      await user.click(box.getByRole('button', { name: 'Voice input' }))
+      await waitFor(() => expect(FakeRecognition.all.at(-1)?.isStarted).toBe(true))
+      const listening = FakeRecognition.all.at(-1) as FakeRecognition
+      act(() => listening.say({ text: 'Too high.', isFinal: true }))
+      expect(box.getByRole('textbox', { name: 'Comment' })).toHaveValue('Too high.')
+      expect(node.envelopes()).toHaveLength(0)
+      await user.click(box.getByRole('button', { name: 'Send a comment' }))
+      expect(listening.isAborted).toBe(true)
+      await waitFor(() => expect(node.envelopes()).toHaveLength(1))
+      expect(node.envelopes()[0]?.body.payload).toEqual({ text: 'Too high.' })
+    } finally {
+      uninstall()
+    }
+  })
+
   it('sends the drawer’s comment from the thread with Cmd or Ctrl and Enter, which its button names, and Enter alone is a new line', async () => {
     const user = userEvent.setup()
     const { node } = await open()
@@ -276,7 +300,6 @@ describe('an open request with a page', () => {
 describe('the list beside an open request', () => {
   it('folds to a column of numbers and unfolds again, and stays as it was left', async () => {
     const user = userEvent.setup()
-    window.localStorage.removeItem('agency.inbox.listHidden')
     await open()
     await user.click(screen.getByRole('button', { name: 'Hide the list' }))
     expect(document.querySelector('.desk')).toHaveAttribute('data-list', 'hidden')
@@ -284,9 +307,44 @@ describe('the list beside an open request', () => {
     const open1 = screen.getByRole('button', { name: PROPOSAL })
     expect(open1).toHaveTextContent('1')
     expect(open1).toHaveAttribute('aria-current', 'true')
-    expect(window.localStorage.getItem('agency.inbox.listHidden')).toBe('true')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toMatchObject({ hidden: true })
     await user.click(screen.getByRole('button', { name: 'Show the list' }))
     expect(document.querySelector('.desk')).not.toHaveAttribute('data-list')
-    expect(window.localStorage.getItem('agency.inbox.listHidden')).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toMatchObject({ hidden: false })
+  })
+})
+
+describe('the list beside an open request, as a sidebar', () => {
+  it('is made wider by its edge, and the width is kept', async () => {
+    const user = userEvent.setup()
+    await open()
+    const edge = screen.getByRole('separator', { name: 'Width of the list' })
+    expect(edge).toHaveAttribute('aria-valuenow', '224')
+    edge.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(edge).toHaveAttribute('aria-valuenow', '240')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toEqual({ hidden: false, width: 240 })
+  })
+})
+
+describe('the drawer of a request’s page, as a sidebar', () => {
+  it('is hidden at first, is made wider by its edge, and stays open and as wide over a new visit until it is closed', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    expect(screen.queryByRole('separator', { name: 'Width of the thread and the comments' })).toBeNull()
+    await user.click(drawerButton())
+    const edge = screen.getByRole('separator', { name: 'Width of the thread and the comments' })
+    expect(edge).toHaveAttribute('aria-valuenow', '370')
+    edge.focus()
+    await user.keyboard('{ArrowLeft}')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: false, width: 386 })
+    cleanup()
+    renderApp({ node, path: '/desk', enrolled: true })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    expect(await screen.findByRole('separator', { name: 'Width of the thread and the comments' })).toHaveAttribute('aria-valuenow', '386')
+    expect(screen.getByRole('complementary', { name: 'The thread and the comments on the page' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('complementary', { name: 'The thread and the comments on the page' })).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: true, width: 386 })
   })
 })

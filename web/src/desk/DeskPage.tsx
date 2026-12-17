@@ -26,7 +26,6 @@ import { useExplanationWatch } from './inbox/explanation/useExplanationWatch'
 import { useRichRequests } from './inbox/explanation/useRichRequests'
 import { InboxItem } from './inbox/InboxItem'
 import { sentTextOf } from './inbox/places/placedComment'
-import { useListHidden } from './listHidden'
 import { SignDetail } from './inbox/SignDetail'
 import { NO_CONDITIONS, type Conditions } from './inbox/conditions'
 import { useOrgChoice } from '../shared/orgChoice'
@@ -38,7 +37,11 @@ import { DecidedDetail } from './inbox/DecidedDetail'
 import { decidedIdOf } from './decided'
 import { InboxList, InboxUnread } from './inbox/InboxList'
 import { asGiven, printable } from '../shared/printable'
+import { Sidebar } from '../shared/sidebar/Sidebar'
+import { SIDEBARS } from '../shared/sidebar/sidebars'
+import { useSidebar } from '../shared/sidebar/useSidebar'
 import { useDeskKeys } from './useDeskKeys'
+import { stopListening } from '../talk/voice/listening'
 import './desk.css'
 import './inbox/layout.css'
 
@@ -178,6 +181,8 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
 
   /** What pressing the button to decide does: asks first while the confirmation is on, and signs and sends at once when it is off. A comment decides nothing and is sent at once. */
   const requestSend = (item: DeskItem, asComment: boolean): void => {
+    // What is sent, or confirmed before it is, is what the field holds now: a voice still listening (the keys send from anywhere) stops and drops what is not finished.
+    stopListening()
     // A replaced explanation holds what sends until it is read.
     if (watching.isHeld) return
     // A comment decides nothing and is sent at once; the first send after a replaced explanation was read is confirmed whatever the setting says.
@@ -207,7 +212,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
     },
   })
 
-  const list = useListHidden()
+  const list = useSidebar(SIDEBARS.inbox)
   // The list is hidden only beside an open request: on a phone it is a screen of its own.
   const isListHidden = list.isHidden && !isPhone
   const confirmingItem = confirming === null ? undefined : items.find((item) => item.key === confirming.key)
@@ -216,6 +221,11 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const isWaiting = isLoading && (items.length === 0 || isNamedAndAbsent)
   const openPlace = isWaiting ? <InboxItemSkeleton /> : isNamedAndAbsent ? <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} /> : null
   if (me === undefined) return <InboxUnread error={error ?? failing} onRetry={retry} />
+  const pile = (
+    <div className="desk-pile">
+      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? (decidedId === undefined ? selectedKey : requested))} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+    </div>
+  )
 
   return (
     <DraftStorageProvider value={draftStorage}>
@@ -229,9 +239,9 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
         </p>
       )}
       <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined} data-list={isListHidden ? 'hidden' : undefined}>
-        <div className="desk-pile">
-          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? (decidedId === undefined ? selectedKey : requested))} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} fold={isPhone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
-        </div>
+        <Sidebar sidebar={list} id="desk-list" folded={pile} hasOwnHide>
+          {pile}
+        </Sidebar>
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />
         ) : decidedId !== undefined && !isListScreen ? (

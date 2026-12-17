@@ -6,11 +6,16 @@ import agency.android.inbox.InboxWords
 import agency.android.inbox.item.places.PageRecommendsNote
 import agency.android.inbox.item.places.PageReport
 import agency.android.inbox.item.places.PlacePicker
+import agency.android.talk.composer.SpokenDraft
+import agency.android.talk.composer.SpokenText
+import agency.android.talk.voice.FieldVoice
+import agency.android.talk.voice.LocalFieldVoice
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -25,14 +30,20 @@ internal fun ItemDecideBox(item: RequestItem, draft: ItemDraft, canSend: Boolean
         Text(words.text("card.othersLineUnnamed"), Modifier.padding(16.dp))
         return
     }
+    val text = remember(item.key) { SpokenText(draft.spokenDraft()) }
+    val current by rememberUpdatedState(draft)
+    val change by rememberUpdatedState(onChange)
+    val spoken = remember(text) { text.spoken({ current.spokenDraft() }) { change(current.copy(text = it)) } }
+    val voice = LocalFieldVoice.current(spoken)
     OutlinedCard(Modifier.fillMaxWidth().testTag("decide-box"),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (item.request.options.isNotEmpty()) ItemOptions(item, draft, words, onChange, report.recommendedAmong(item.request.options))
             val places = report.places.orEmpty()
             if (places.isNotEmpty() || draft.place != null) PlacePicker(places, draft.place, item.canAnswer, words) { onChange(draft.copy(place = it)) }
-            ItemAnswerField(item, draft, words, onChange)
-            ItemButtons(item, draft, canSend, words, onRespond)
+            ItemAnswerField(item, draft, text, voice, words, onChange)
+            // What is heard goes into the field; a press of send stops listening first, so that what is sent is what the member read.
+            ItemButtons(item, draft, canSend, words) { voice?.stop(); onRespond(it) }
         }
     }
 }
@@ -69,8 +80,12 @@ private fun ItemOption(option: RequestOption, number: Int, selected: Boolean, en
     }
 }
 
+/** The answer's words as the field holds them: one field per request, so that speech meant for one request never enters another's. */
+private fun ItemDraft.spokenDraft() = SpokenDraft(key, 0, text)
+
 @Composable
-private fun ItemAnswerField(item: RequestItem, draft: ItemDraft, words: InboxWords, onChange: (ItemDraft) -> Unit) {
+private fun ItemAnswerField(item: RequestItem, draft: ItemDraft, text: SpokenText, voice: FieldVoice?, words: InboxWords,
+    onChange: (ItemDraft) -> Unit) {
     val label = when {
         item.request.options.isEmpty() -> words.text("paper.noteLabelOpen")
         item.request.kind == "question" -> words.text("box.replyLabel")
@@ -78,11 +93,15 @@ private fun ItemAnswerField(item: RequestItem, draft: ItemDraft, words: InboxWor
     }
     val warning = commentLimitWarning(draft, words)
     Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    OutlinedTextField(draft.text, { onChange(draft.copy(text = it)) }, enabled = item.canAnswer,
-        modifier = Modifier.fillMaxWidth().testTag("answer-text").semantics {
-            contentDescription = label
-            if (warning != null) error(warning)
-        }, minLines = 2, maxLines = 6)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        OutlinedTextField(text.field(draft.spokenDraft()), { value -> text.edit(value) { onChange(draft.copy(text = it)) } },
+            enabled = item.canAnswer, modifier = Modifier.weight(1f).testTag("answer-text").semantics {
+                contentDescription = label
+                if (warning != null) error(warning)
+            }, minLines = 2, maxLines = 6)
+        voice?.Button(item.canAnswer)
+    }
+    voice?.Feedback()
     if (warning != null) CommentLimitWarning(warning)
 }
 
