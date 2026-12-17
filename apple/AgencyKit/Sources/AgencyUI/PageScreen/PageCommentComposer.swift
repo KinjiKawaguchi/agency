@@ -38,6 +38,7 @@ struct PageCommentComposer: View {
             .buttonStyle(.bordered)
             .controlSize(.large)
             .disabled(!controls.canComment)
+            .sendsWithCommandReturn(true, label: Ja.InboxItem.comment)
         }
         .padding(Theme.gutter)
     }

@@ -14,6 +14,7 @@ use agency_proto::{
     OrgDefinition, Payload, Person, Signed, Timestamp,
 };
 
+pub mod agent_settings_vectors;
 pub mod agent_unit_key_vectors;
 pub mod device_vectors;
 pub mod org_vectors;

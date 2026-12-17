@@ -17,6 +17,9 @@ struct DeskWiringGuardTests {
 
     /// Lines that have to be in the source, each with why.
     static let required: [(file: String, code: String, why: String)] = [
+        ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", ".disabled(!controls.canDecide) .sendsWithCommandReturn(controls.returnSends == .decide, label: controls.decideLabel)", "Command-Return presses the main button when the words are no comment, and only when it could be pressed"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", ".disabled(!controls.canComment) .sendsWithCommandReturn(controls.returnSends == .comment, label: Ja.InboxItem.comment)", "Command-Return sends the comment, the words with no option picked, and only when it could be sent"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", "if isSent { keyboardShortcut(.return, modifiers: .command).help(Ja.InboxItem.withSendKey(label)) } else { self }", "the key is Command-Return, so a plain Return is a line feed and the Return that confirms a Japanese conversion, and the button's help names it"),
         ("Shared/Shell/ShellScreen.swift", "scope: Bindable(model.router).deskScope,", "the desk is given the team it is asked to show"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })", "the desk says that it shows one team, or that the account has none such, and has the way back to every team"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),", "the pile and the changes to sign are the team's when the desk is asked for one"),
@@ -67,6 +70,7 @@ struct DeskWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".onChange(of: isHeld) { _, held in if held { isPageMenuOpen = false; sheet = nil } }", "a replaced explanation closes the menu and the confirmation over a page too"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "thread: { detail(item, showsAnswer: false, isThreadOnly: true, proxy: nil) },", "the drawer's thread has neither the box nor the page"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "onPlace: { store.setPlace($0, for: itemID) }, choosesFirst: true", "the menu of Decide over a page shows the options first, and the comment and the button once one is chosen"),
+        ("AgencyKit/Sources/AgencyUI/PageScreen/PageCommentComposer.swift", ".sendsWithCommandReturn(true, label: Ja.InboxItem.comment)", "the drawer's comment is sent from the keyboard as the decide box's is"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if PageCommentComposer.isAvailable(for: item) {", "commenting without deciding is in the drawer of the thread"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", "private var showsWriting: Bool { controls.showsWriting(choosesFirst: choosesFirst) }", "the comment and the button to decide wait for a choice when the options come first"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", "if controls.showsComment && !choosesFirst { commentButton }", "the menu of Decide has no button to comment without deciding"),

@@ -24,6 +24,16 @@ public struct ReplyControls: Equatable, Sendable {
         !choosesFirst || !showsComment || hasPicked
     }
 
+    /// The button Command-Return presses, as the web's Cmd or Ctrl and Enter does: words with no option picked, on a request that has options, are a comment; anything
+    /// else is the main button's. The key sends only when that button could.
+    public let returnSends: ReplyButton
+
+    /// One of the box's two buttons.
+    public enum ReplyButton: Equatable, Sendable {
+        case decide
+        case comment
+    }
+
     /// - Parameter isDeviceReady: this phone's key is added to the org, so a decision can be signed.
     ///   Picking and typing stay possible without it; sending does not.
     /// - Parameter isHeld: the explanation is not the one the owner was shown, and deciding waits until they have read it: nothing is sent, but picking and typing stay.
@@ -41,6 +51,7 @@ public struct ReplyControls: Equatable, Sendable {
         showsComment = hasOptions
         canComment = !isLocked && !isHeld && isDeviceReady && over == 0 && hasOptions && hasText
         overLimit = over
+        returnSends = hasOptions && picked == nil ? .comment : .decide
         let isQuestion = request.kind == .question
         decideLabel = picked.map { isQuestion ? Ja.InboxItem.replyWith($0.text) : Ja.InboxItem.decideWith($0.text) } ?? (isQuestion ? Ja.InboxItem.reply : Ja.InboxItem.decide)
     }

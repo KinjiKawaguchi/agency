@@ -137,6 +137,7 @@ struct DecideBox: View {
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .disabled(!controls.canDecide)
+        .sendsWithCommandReturn(controls.returnSends == .decide, label: controls.decideLabel)
     }
 
     private var commentButton: some View {
@@ -146,6 +147,7 @@ struct DecideBox: View {
         .buttonStyle(.bordered)
         .controlSize(.large)
         .disabled(!controls.canComment)
+        .sendsWithCommandReturn(controls.returnSends == .comment, label: Ja.InboxItem.comment)
     }
 
     @ViewBuilder
@@ -159,6 +161,19 @@ struct DecideBox: View {
         case .failed(let reason):
             Label(Ja.Paper.sendFailed(reason), systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote).foregroundStyle(Theme.danger).wrapping()
+        }
+    }
+}
+
+extension View {
+    /// Command-Return presses the button when it is the one the key sends (on a Mac, and on an iPad with a keyboard), and its help says so. A disabled button takes no
+    /// key, so nothing is sent while the words are empty or over the limit; a plain Return stays a line feed in the note, and is the Return that confirms a Japanese conversion.
+    @ViewBuilder
+    func sendsWithCommandReturn(_ isSent: Bool, label: String) -> some View {
+        if isSent {
+            keyboardShortcut(.return, modifiers: .command).help(Ja.InboxItem.withSendKey(label))
+        } else {
+            self
         }
     }
 }

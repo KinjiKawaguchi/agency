@@ -22,6 +22,8 @@ extension Ja {
         public static func decideWith(_ option: String) -> String { "「\(option)」で決める" }
         public static func replyWith(_ option: String) -> String { "「\(option)」で返信する" }
         public static let comment = "コメントを送る"
+        /// A button's help: what it does, and the keys that do it from the note (the web's `box.withSendKey`, with the key of an Apple keyboard).
+        public static func withSendKey(_ action: String) -> String { "\(action)（⌘ Enter）" }
         /// Next to the box, once the note passes what the node takes.
         public static func commentOverLimit(_ over: Int) -> String {
             "コメントは \(JaFormat.integer(CommentLimit.characters)) 文字までです。\(JaFormat.integer(over)) 文字超えています。"

@@ -2,6 +2,7 @@ import { Suspense, lazy, useState } from 'react'
 import { useI18n } from '../../i18n'
 import { personOf } from '../../people/viewer'
 import { printable } from '../../shared/printable'
+import type { TeamView } from '../../api/teamview'
 import type { DeskItem } from '../items'
 import { FirstPostBody } from './explanation/FirstPostBody'
 import { placedOf } from './places/placedComment'
@@ -26,8 +27,11 @@ function PostText({ text, places }: { text: string; places: readonly Place[] | u
 /** How many of the newest posts show before the older ones fold. */
 const SHOWN = 6
 
+/** What the posts are drawn from: an open request, or the request a recent decision answered, whose team's view may not have been read (its names are then the runtime's). */
+export type FeedItem = Pick<DeskItem, 'key' | 'request' | 'drafter'> & { view: TeamView | undefined }
+
 /** The posts of a request, the newest first (a post is the reader's own when its `by` is the reader's account id, their member id in every org), with the first explanation last as the first post: what the author wrote at the start, then every reply and comment above it. */
-export function Feed({ item, viewerId, places, isPageApart = false }: { item: DeskItem; viewerId: string; places?: readonly Place[] | undefined; isPageApart?: boolean }) {
+export function Feed({ item, viewerId, places, isPageApart = false }: { item: FeedItem; viewerId: string; places?: readonly Place[] | undefined; isPageApart?: boolean }) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.thread
   const [isOpen, setIsOpen] = useState(false)
@@ -36,7 +40,7 @@ export function Feed({ item, viewerId, places, isPageApart = false }: { item: De
   const shown = isOpen ? messages : messages.slice(0, SHOWN)
   const hidden = messages.length - shown.length
   const firstId = `first-post-${item.key}`
-  const nameOf = (from: string): string => personOf(item.view, from)?.label ?? printable(from)
+  const nameOf = (from: string): string => (item.view === undefined ? undefined : personOf(item.view, from))?.label ?? printable(from)
   const raisedBy = item.drafter?.label ?? printable(request.from)
   return (
     <ol className="inbox-thread" aria-label={text.label}>
