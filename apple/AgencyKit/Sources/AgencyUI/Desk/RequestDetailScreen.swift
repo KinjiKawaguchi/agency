@@ -88,7 +88,7 @@ struct RequestDetailScreen: View {
             .onPreferenceChange(DecideBoxBottomKey.self) { boxBottom = $0 }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let item = store.item(itemID), DecideBar.isShown(item: item, boxBottom: boxBottom) {
-                    DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID)), isHeld: isHeld) { sheet = .box }
+                    DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID)), failure: failure, isHeld: isHeld) { sheet = .box }
                 }
             }
             .sheet(item: $sheet) { sheetContent($0) }
@@ -103,7 +103,7 @@ struct RequestDetailScreen: View {
     private func detail(_ item: DeskItem, showsAnswer: Bool, proxy: ScrollViewProxy) -> some View {
         RequestDetail(
             item: item, draft: store.draft(for: itemID), status: status, now: Date(), isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked,
-            isExplanationChanged: isHeld, showsExplanation: store.listsRichRequests, onReadExplanation: { watch?.acknowledge(now: store.explanation(of: item)) }, layout: layout, showsAnswer: showsAnswer,
+            isExplanationChanged: isHeld, showsExplanation: store.listsRichRequests, onReadExplanation: { watch?.acknowledge(now: store.explanation(of: item)) }, layout: layout, showsAnswer: showsAnswer, pendingComments: store.pendingComments(for: itemID),
             onText: { store.setText($0, for: itemID) },
             onPick: { store.toggleOption($0, for: itemID) },
             onDecide: { decide(item) },
@@ -172,6 +172,12 @@ struct RequestDetailScreen: View {
             .presentationDetents([.medium, .large])
             .roundSheet()
         }
+    }
+
+    /// Why the last send failed, for the bar: the box that draws it can be scrolled out of sight.
+    private var failure: String? {
+        if case .failed(let reason) = status { return reason }
+        return nil
     }
 
     private var status: ReplyStatus {

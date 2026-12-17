@@ -28,15 +28,22 @@ public struct PostFeed: Equatable, Sendable {
     public let all: [Post]
     public let isExpanded: Bool
 
-    public init(item: DeskItem, isExpanded: Bool = false) {
+    /// - Parameter pending: the owner's comments the node has not taken yet, oldest first (`DeskStore.pendingComments`): they stand at the top of the thread as the owner's own posts.
+    public init(item: DeskItem, isExpanded: Bool = false, pending: [PendingDecision] = []) {
         let request = item.request
         first = Post(id: 0, who: item.drafterName, isFromViewer: false, at: request.createdAt, text: request.context, choice: nil)
-        all = (request.thread ?? []).enumerated().map { index, message in
+        let sent = (request.thread ?? []).count
+        let waiting: [Post] = pending.enumerated().map { index, comment in
+            let placed = PagePlaces.placed(comment.text)
+            return Post(id: sent + index + 1, who: Ja.InboxItem.you, isFromViewer: true, at: Instant(comment.createdAt), text: placed.body, choice: nil, place: placed.place)
+        }.reversed()
+        let atNode: [Post] = (request.thread ?? []).enumerated().map { index, message in
             let isFromViewer = item.threadIsFromViewer.indices.contains(index) && item.threadIsFromViewer[index]
             let who = isFromViewer ? Ja.InboxItem.you : (item.threadAuthors.indices.contains(index) ? item.threadAuthors[index] : message.shownFrom)
             let placed = PagePlaces.placed(message.text)
             return Post(id: index + 1, who: who, isFromViewer: isFromViewer, at: message.at, text: placed.body, choice: message.choice, place: placed.place)
         }.reversed()
+        all = waiting + atNode
         self.isExpanded = isExpanded
     }
 

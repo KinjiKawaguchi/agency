@@ -142,6 +142,17 @@ A send holds its signed message in memory too, so that sending again is the same
 that ends builds the page again and drops it: a message the node may have kept (the node did not answer) that is sent
 again after signing in is a new message under a new id, and may reach the agent twice.
 
+## Desktop reply notifications
+
+While the desktop app is signed in, it reads the conversations that await an agent's reply and keeps, in memory, the
+ids of the replies it has read in each, so that a reply is told once. Nothing of it is written to disk, and it is gone
+when the app is closed or the sign-in ends.
+
+A new reply is told as a notification of the system: the app's name, and the agent's name, or no name when the node
+keeps titles off notifications (`hidesTitles`) or its `/api/me` cannot be read. The words of the reply are never in it.
+The notification goes to the desktop session's notification server on Linux, and to Windows' notifications on Windows,
+which may keep it in their history until the person clears it there. Nothing of it is sent to a node.
+
 ## Android message drafts
 
 The Android draft-store component uses the app's private, backup-excluded

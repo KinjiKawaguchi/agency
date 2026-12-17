@@ -75,4 +75,6 @@ Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "agency-desktop.exe"; Flags:
 Source: "{#IconFile}"; DestDir: "{app}"; DestName: "agency-desktop.ico"
 
 [Icons]
-Name: "{autoprograms}\Agency"; Filename: "{app}\agency-desktop.exe"; IconFilename: "{app}\agency-desktop.ico"
+; The entry's AppUserModelID is the app's (`APP_ID` in desktop/crates/desktop-notify): Windows shows a toast only for an
+; app that a Start menu entry names so.
+Name: "{autoprograms}\Agency"; Filename: "{app}\agency-desktop.exe"; IconFilename: "{app}\agency-desktop.ico"; AppUserModelID: "Agency.Desktop"
