@@ -235,6 +235,7 @@ capabilities! {
     AgentKeys "agentKeys" Feature r#"An agent's own tools for the holder of an agent key the node's owner granted (agency#1167): `POST /fed/v1/teams/<org>/<team>/agents/<name>/ask`, `reply`, `close`, `talk-reply` and `agent-messages`, and `GET .../requests`, `.../directory` and `.../agent-messages`, each call signed with the key (see "Agent keys" in protocol.md). `agency mcp --key` refuses to start toward a node that does not list it."#;
     AgentMessageCopies "agentMessageCopies" Feature r#"The copy of the agent messages for the org's root (agency#1373): `GET /fed/v1/teams/<org>/<team>/agent-message-copies`, the agent messages the agents of a team on this node wrote and took in the last 7 days, with their text, to a signed read by the org's root account only (see "The copy for the root" in protocol.md). The root's node reads only the nodes that list it."#;
     AgentMessages "agentMessages" Feature r#"Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations` and one conversation), and the push kind `reply` (see "Messages to agents" and "Push notifications" in protocol.md). A client offers "Talk to" and registers `reply` only toward a node that lists it; an older node refuses `reply` in `events` (400)."#;
+    AgentSettings "agentSettings" SignedField r#"How an agent and a team work, in the org definition (agency#4633): `agents[].job`, `agents[].brief` and `agents[].runsOn` (`product`, `model`, `effort`), and `units[].team.practices`, written by the root key or by a key the root delegated a unit to, for what is in its reach (see "An agent's settings and a team's practices" in protocol.md). The root's node sets them only when every node of the org lists it."#;
     AgentTools "agentTools" Feature r#"An agent's tools on the node's own machine, which `agency mcp` calls over loopback: `POST /api/orgs/<org>/teams/<team>/agents/<name>/ask`, `reply` and `talk-reply`, and `GET .../requests` and `.../directory` (see "Agents' tools" in protocol.md). `agency mcp` refuses to start toward a node that does not list it."#;
     AgentUnitKeys "agentUnitKeys" SignedField r#"An agent-held delegation: `root.agentDelegations` (a unit, the agent that holds its key, the key, the ids in its reach, `until`, the budget ceiling and the limits), `addedBy` on the units, agents and external parties the key adds, `retiredAgents`, and the `note` of the version it signs; the agent-key route `org-version`, the held `unitChange` and the `unit` notice (see "An agent-held delegation" in protocol.md). The root's node sets a delegation only when every node of the org lists it."#;
     AgentUnitLimitsOptional "agentUnitLimitsOptional" SignedField r#"An agent-held delegation whose limits on counts (`perHour`, `perDay`, `removalsPerVersion`, `removalsPerHour`) are each optional and unbounded: one left out is no limit (agency#4216; see "An agent-held delegation" in protocol.md). A node without it refuses a delegation that leaves one out or sets one past 30, 200, 50 or 100, so the root's node writes such a delegation only when every node of the org lists it."#;
@@ -343,6 +344,9 @@ impl Capability {
         {
             used.insert(Capability::TeamParticipants);
         }
+        if uses_agent_settings(definition) {
+            used.insert(Capability::AgentSettings);
+        }
         let root = &definition.root;
         let has_added = definition.units.iter().any(|one| one.added_by().is_some())
             || definition
@@ -400,6 +404,19 @@ impl Capability {
         }
         used
     }
+}
+
+/// Whether `definition` says how any agent or team works (capability `agentSettings`).
+fn uses_agent_settings(definition: &OrgDefinition) -> bool {
+    let agent_says = |agent: &crate::org_units::Agent| {
+        agent.job.is_some() || agent.brief.is_some() || agent.runs_on.is_some()
+    };
+    let team_says = |unit: &crate::org_units::OrgUnit| {
+        unit.team
+            .as_ref()
+            .is_some_and(|team| team.practices.is_some())
+    };
+    definition.agents.iter().any(agent_says) || definition.units.iter().any(team_says)
 }
 
 #[cfg(test)]
@@ -555,6 +572,13 @@ mod tests {
         ("agents[].id", Capability::UnitShape),
         ("agents[].label", Capability::UnitShape),
         ("agents[].unit", Capability::UnitShape),
+        ("agents[].job", Capability::AgentSettings),
+        ("agents[].brief", Capability::AgentSettings),
+        ("agents[].runsOn", Capability::AgentSettings),
+        ("agents[].runsOn.product", Capability::AgentSettings),
+        ("agents[].runsOn.model", Capability::AgentSettings),
+        ("agents[].runsOn.effort", Capability::AgentSettings),
+        ("units[].team.practices", Capability::AgentSettings),
         ("people[].unit", Capability::UnitShape),
         ("people[].kind", Capability::UnitShape),
         ("seats[].unit", Capability::UnitShape),
