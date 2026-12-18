@@ -206,6 +206,15 @@ describe('decision desk', () => {
     expect(within(paper).getByText(/^From Lead/)).toBeInTheDocument()
   })
 
+  it('marks a recent decision that is open as the open one in the list', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const recent = within(await screen.findByRole('region', { name: /Recent decisions/ }))
+    await user.click(recent.getByRole('button', { name: 'Which hosting plan should the landing page use?' }))
+    await screen.findByRole('article', { name: 'Which hosting plan should the landing page use?' })
+    expect(recent.getByRole('button', { name: 'Which hosting plan should the landing page use?' })).toHaveAttribute('aria-current', 'true')
+  })
+
   it('groups the pile and lists a request for someone else apart', async () => {
     renderApp({ view: withRequestFor('frontend') })
     const headings = (await inbox()).getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent?.replace('▾', ''))
