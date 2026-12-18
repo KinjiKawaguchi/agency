@@ -474,7 +474,10 @@ fn a_take_back_takes_what_it_removes_out_of_every_list_that_names_it() {
         &d,
     );
     assert!(
-        !restored.externals.iter().any(|one| one.id == id("supplier")),
+        !restored
+            .externals
+            .iter()
+            .any(|one| one.id == id("supplier")),
         "supplier was not in the org in the earlier version"
     );
     let names_supplier = |unit: &str| {
