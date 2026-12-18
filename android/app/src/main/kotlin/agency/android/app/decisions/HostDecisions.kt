@@ -83,7 +83,6 @@ internal class HostDecisions(
             nodeTime = node::decisionTime,
             sign = { toSign -> HeldApprovalSigner(signingKeys, authentication) { toSign.context.takeIf { current() } }.sign(toSign) },
             contextOf = { org -> contexts[org] },
-            orgName = { org -> org },
             isCurrent = current,
         )
     }

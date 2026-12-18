@@ -20,7 +20,8 @@ class HeldChangeWordsTest {
         val given = set.toMap()
         return HeldFields(kind, "acme", "the node's english", given["member"] as String?, given["label"] as String?, given["device"] as String?,
             given["team"] as String?, given["epic"] as String?, given["kpi"] as String?, given["replaces"] as String?, given["unit"] as String?,
-            given["value"] as String?, given["by"] as String?, given["weeklyBudgetUsd"] as Long?, given["custody"] as List<String>?, given["changes"] as List<String>?)
+            given["value"] as String?, given["by"] as String?, given["weeklyBudgetUsd"] as Long?, given["custody"] as List<String>?, given["changes"] as List<String>?,
+            given["keyCustody"] as String?)
     }
     private val names = HeldNames(
         units = mapOf("acme/web" to "Web"), teams = mapOf("acme/app" to "アプリ"), kpis = mapOf("acme/signups" to "Sign-ups", "acme/revenue" to "Revenue"),
@@ -128,6 +129,17 @@ class HeldChangeWordsTest {
         assertNull("a field its sentence needs is missing", approvalSentence(change("addMember", "member" to "carol"), names, ja))
         assertNull("the names are still being read", approvalSentence(change("setTarget", "unit" to "web", "kpi" to "signups", "value" to "5", "by" to "2026-12-31"), null, ja))
         assertNull("no kind", approvalSentence(HeldFields(null, "acme", "words"), names, ja))
+    }
+
+    @Test fun aKeyThatTheApprovalBindsIsSaidWithWhereItIsKeptOnALineOfItsOwn() {
+        val device = change("addDevice", "member" to "bob", "label" to "Phone", "keyCustody" to "hardware")
+        assertEquals("bob のブラウザやアプリ「Phone」の追加\n鍵の保管場所: ハードウェア", approvalSentence(device, HeldNames.NONE, ja))
+        assertEquals("Add device Phone for bob\nWhere its key is kept: hardware", approvalSentence(device, HeldNames.NONE, en))
+        assertEquals("bob のブラウザやアプリ「Phone」の追加\n鍵の保管場所: ブラウザのプロファイル", approvalSentence(device.copy(keyCustody = "browser"), HeldNames.NONE, ja))
+        assertEquals("bob のブラウザやアプリ「Phone」の追加\n鍵の保管場所: ファイル", approvalSentence(device.copy(keyCustody = "file"), HeldNames.NONE, ja))
+        assertEquals("a device that says nothing has no line", "bob のブラウザやアプリ「Phone」の追加", approvalSentence(device.copy(keyCustody = null), HeldNames.NONE, ja))
+        assertNull("a custody the app has no name for is not approved", approvalSentence(device.copy(keyCustody = "vault"), HeldNames.NONE, ja))
+        assertEquals("the owner's list of changes does not carry the line", "bob のブラウザやアプリ「Phone」の追加", describeHeldChange(device, HeldNames.NONE, ja))
     }
 
     @Test fun aVersionAnAgentSignedIsWordedButNeverApproved() {

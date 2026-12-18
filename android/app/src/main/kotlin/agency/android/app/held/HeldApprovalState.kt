@@ -10,8 +10,8 @@ internal sealed interface HeldApprovalState {
     /** The terms are being read: nothing is shown but that. */
     data class Reading(val change: HeldChangeKey) : HeldApprovalState
 
-    /** The confirmation: [sentence] is the change as the library read it, in the screen's words, and [terms] the node's text that was read. */
-    data class Confirming(val change: HeldChangeKey, val terms: String, val sentence: String) : HeldApprovalState
+    /** The confirmation: [sentence] is the change as the library read it, in the screen's words, [terms] the node's text that was read and [orgName] the org as the person knows it. */
+    data class Confirming(val change: HeldChangeKey, val terms: String, val sentence: String, val orgName: String) : HeldApprovalState
 
     /** The prompt and the send. */
     data class Sending(val change: HeldChangeKey) : HeldApprovalState

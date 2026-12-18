@@ -31,31 +31,33 @@ internal class HeldApprovalController(
     private val nodeTime: () -> Instant,
     private val sign: suspend (HeldApprovalToSign) -> String,
     private val contextOf: (String) -> SigningContext?,
-    private val orgName: (String) -> String,
     private val isCurrent: () -> Boolean,
     private val random: SecureRandom = SecureRandom(),
 ) {
     var state: HeldApprovalState by mutableStateOf(HeldApprovalState.Idle)
         private set
 
-    /** Reads the terms of [change] and, when the library reads them and [sentenceOf] says the change in the screen's words, asks for the confirmation. */
-    fun ask(change: HeldChangeKey, sentenceOf: (HeldFields) -> String?) {
+    /**
+     * Reads the terms of [change] and, when the library reads them and [sentenceOf] says the change in the screen's words, asks for the confirmation. [orgName] is the org as the person
+     * knows it, which the prompt of the system shows.
+     */
+    fun ask(change: HeldChangeKey, orgName: String, sentenceOf: (HeldFields) -> String?) {
         if (state.isBusy()) return
         state = HeldApprovalState.Reading(change)
         jobs.launch(io) {
-            val next = try { read(change, sentenceOf) }
+            val next = try { read(change, orgName, sentenceOf) }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { HeldApprovalState.NothingSent(change) }
             if (isCurrent()) state = next
         }
     }
 
-    private fun read(change: HeldChangeKey, sentenceOf: (HeldFields) -> String?): HeldApprovalState {
+    private fun read(change: HeldChangeKey, orgName: String, sentenceOf: (HeldFields) -> String?): HeldApprovalState {
         val text = (terms(change) as? HeldTermsResult.Read)?.json ?: return HeldApprovalState.NothingSent(change)
         val read = readHeldTerms(text)
         if (read.org != change.org || read.change.id != change.handle) return HeldApprovalState.NothingSent(change)
         val sentence = sentenceOf(read.change.toHeldFields()) ?: return HeldApprovalState.NothingSent(change)
-        return HeldApprovalState.Confirming(change, text, sentence)
+        return HeldApprovalState.Confirming(change, text, sentence, orgName)
     }
 
     fun cancel() {
@@ -83,7 +85,7 @@ internal class HeldApprovalController(
         val context = contextOf(change.org) ?: return HeldApprovalState.NothingSent(change)
         val at = nodeTime()
         val toSign = HeldApprovalToSign(context, confirming.terms, at.toString(), at.plusSeconds(APPROVAL_LIFE_SECONDS).toString(), once(),
-            orgName(change.org), confirming.sentence)
+            confirming.orgName, confirming.sentence)
         val document = try { sign(toSign) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: HeldApprovalUnavailable) { return HeldApprovalState.NothingSent(change) }
@@ -104,4 +106,5 @@ private fun HeldApprovalState.isBusy() = this is HeldApprovalState.Reading || th
 /** The fields the library read, as the screen's words are made from them: what the sentence says is what was read, nothing else. */
 internal fun HeldChangeFields.toHeldFields() = HeldFields(
     kind, org, null, member, label, device, team, epic, kpi, replaces, unit, value, by, weeklyBudgetUsd?.toLong(), custody, changes.takeIf { it.isNotEmpty() },
+    keyCustody,
 )

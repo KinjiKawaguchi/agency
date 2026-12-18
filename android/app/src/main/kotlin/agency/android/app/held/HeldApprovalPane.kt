@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 internal class HeldApprovalUi(
     val controller: HeldApprovalController,
     val sentenceOf: (HeldFields) -> String?,
+    val orgNameOf: (String) -> String,
     val onFinished: () -> Unit,
 )
 
@@ -24,13 +25,13 @@ internal fun HeldApprovalPane(ui: HeldApprovalUi, key: HeldChangeKey) {
     val state = controller.state.of(key)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (state) {
-            HeldApprovalState.Idle, is HeldApprovalState.Confirming -> AskButton { controller.ask(key, ui.sentenceOf) }
+            HeldApprovalState.Idle, is HeldApprovalState.Confirming -> AskButton { controller.ask(key, ui.orgNameOf(key.org), ui.sentenceOf) }
             is HeldApprovalState.Reading -> CircularProgressIndicator()
             is HeldApprovalState.Sending -> Text(stringResource(R.string.held_approval_sending))
             is HeldApprovalState.Done -> Text(stringResource(R.string.held_approval_done, state.version))
             is HeldApprovalState.NothingSent -> {
                 Text(stringResource(R.string.held_approval_nothing_sent))
-                AskButton(R.string.held_approval_retry) { controller.ask(key, ui.sentenceOf) }
+                AskButton(R.string.held_approval_retry) { controller.ask(key, ui.orgNameOf(key.org), ui.sentenceOf) }
             }
             is HeldApprovalState.Refused ->
                 Text(if (state.reason.isBlank()) stringResource(R.string.held_approval_refused_plain) else stringResource(R.string.held_approval_refused, state.reason))

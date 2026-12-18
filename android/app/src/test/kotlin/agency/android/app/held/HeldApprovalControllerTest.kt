@@ -33,7 +33,7 @@ class HeldApprovalControllerTest {
         val controller = HeldApprovalController(
             jobs = scope, io = dispatcher, terms = { asked += it; terms }, send = { key, document -> sent += key to document; answer },
             nodeTime = { Instant.parse("2026-12-17T12:00:00Z") }, sign = { toSign -> signed += toSign; signing(toSign) }, contextOf = { context },
-            orgName = { "Acme" }, isCurrent = { current },
+            isCurrent = { current },
         )
     }
 
@@ -41,8 +41,8 @@ class HeldApprovalControllerTest {
 
     @Test fun askingReadsTheTermsOnceAndConfirmsWithTheSentenceMadeFromTheLibrarysReadingAndSendsNothing() = runTest {
         val f = Fixture(this)
-        f.controller.ask(change, said)
-        assertEquals(HeldApprovalState.Confirming(change, HeldTerms.json(), "Take off activation/app"), f.controller.state)
+        f.controller.ask(change, "Acme", said)
+        assertEquals(HeldApprovalState.Confirming(change, HeldTerms.json(), "Take off activation/app", "Acme"), f.controller.state)
         assertEquals(listOf(change), f.asked)
         assertTrue(f.sent.isEmpty() && f.signed.isEmpty())
     }
@@ -55,18 +55,18 @@ class HeldApprovalControllerTest {
         )
         for (answer in broken) {
             val f = Fixture(this).also { it.terms = answer }
-            f.controller.ask(change, said)
+            f.controller.ask(change, "Acme", said)
             assertEquals(answer.toString(), HeldApprovalState.NothingSent(change), f.controller.state)
             assertTrue(f.sent.isEmpty() && f.signed.isEmpty())
         }
         val f = Fixture(this)
-        f.controller.ask(change) { null }
+        f.controller.ask(change, "Acme") { null }
         assertEquals(HeldApprovalState.NothingSent(change), f.controller.state)
     }
 
     @Test fun confirmingSignsTheTermsThatWereConfirmedWithTheNodesTimeAndAFreshOnceThenSendsExactlyOneDocument() = runTest {
         val f = Fixture(this)
-        f.controller.ask(change, said)
+        f.controller.ask(change, "Acme", said)
         f.controller.confirm()
         assertEquals(HeldApprovalState.Done(change, 3), f.controller.state)
         val toSign = f.signed.single()
@@ -84,7 +84,7 @@ class HeldApprovalControllerTest {
     @Test fun eachApprovalDrawsItsOwnOnce() = runTest {
         val onces = (1..3).map {
             val f = Fixture(this)
-            f.controller.ask(change, said)
+            f.controller.ask(change, "Acme", said)
             f.controller.confirm()
             f.signed.single().once
         }
@@ -94,7 +94,7 @@ class HeldApprovalControllerTest {
     @Test fun aCancelledPromptOrAKeyThatCannotSignIsNothingSentAndNothingGoesToTheNode() = runTest {
         for (failure in listOf<Exception>(HeldApprovalCancelled(), HeldApprovalUnavailable())) {
             val f = Fixture(this).also { it.signing = { throw failure } }
-            f.controller.ask(change, said)
+            f.controller.ask(change, "Acme", said)
             f.controller.confirm()
             assertEquals(HeldApprovalState.NothingSent(change), f.controller.state)
             assertTrue(f.sent.isEmpty())
@@ -103,7 +103,7 @@ class HeldApprovalControllerTest {
 
     @Test fun noSigningContextForTheOrgIsNothingSentAndNothingIsSigned() = runTest {
         val f = Fixture(this).also { it.context = null }
-        f.controller.ask(change, said)
+        f.controller.ask(change, "Acme", said)
         f.controller.confirm()
         assertEquals(HeldApprovalState.NothingSent(change), f.controller.state)
         assertTrue(f.signed.isEmpty() && f.sent.isEmpty())
@@ -119,7 +119,7 @@ class HeldApprovalControllerTest {
         )
         for ((answer, state) in answers) {
             val f = Fixture(this).also { it.answer = answer }
-            f.controller.ask(change, said)
+            f.controller.ask(change, "Acme", said)
             f.controller.confirm()
             assertEquals(state, f.controller.state)
             assertEquals("the document is sent once, whatever the answer", 1, f.sent.size)
@@ -128,19 +128,19 @@ class HeldApprovalControllerTest {
 
     @Test fun cancellingTheConfirmationSendsNothingAndAnOldConnectionSetsNoState() = runTest {
         val f = Fixture(this)
-        f.controller.ask(change, said)
+        f.controller.ask(change, "Acme", said)
         f.controller.cancel()
         assertEquals(HeldApprovalState.Idle, f.controller.state)
         f.controller.confirm()
         assertTrue(f.signed.isEmpty() && f.sent.isEmpty())
         f.current = false
-        f.controller.ask(change, said)
+        f.controller.ask(change, "Acme", said)
         assertEquals("the connection ended: the answer sets nothing", HeldApprovalState.Reading(change), f.controller.state)
     }
 
     @Test fun aStateIsOfOneChangeAndDismissingEndsAFinishedOne() = runTest {
         val f = Fixture(this)
-        f.controller.ask(change, said)
+        f.controller.ask(change, "Acme", said)
         f.controller.confirm()
         val other = HeldChangeKey("acme", "another")
         assertEquals(HeldApprovalState.Idle, f.controller.state.of(other))
@@ -154,8 +154,8 @@ class HeldApprovalControllerTest {
     @Test fun whileTheTermsAreBeingReadNothingElseIsAsked() = runTest {
         val f = Fixture(this)
         f.current = false
-        f.controller.ask(change, said)
-        f.controller.ask(change, said)
+        f.controller.ask(change, "Acme", said)
+        f.controller.ask(change, "Acme", said)
         assertEquals("a second ask while reading reads nothing again", 1, f.asked.size)
     }
 }

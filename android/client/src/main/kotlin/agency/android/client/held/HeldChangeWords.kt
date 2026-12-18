@@ -10,6 +10,7 @@ data class HeldFields(
     val kind: String?, val org: String, val what: String?, val member: String? = null, val label: String? = null, val device: String? = null,
     val team: String? = null, val epic: String? = null, val kpi: String? = null, val replaces: String? = null, val unit: String? = null,
     val value: String? = null, val by: String? = null, val weeklyBudgetUsd: Long? = null, val custody: List<String>? = null, val changes: List<String>? = null,
+    val keyCustody: String? = null,
 )
 
 /** The words of a screen for a held change: [has] tells whether the language words a kind (English shows the node's own English for the kinds beyond the first four). */
@@ -38,10 +39,17 @@ val APPROVABLE_KINDS: Set<String> = setOf(
 /**
  * What an approval of a held change shows: the change's own sentence in the screen's words, from its kind and fields, and none for a kind the owner's device does not approve, for a kind or a
  * language the app does not word, and for a change that lacks a field its sentence needs. The node's own words are never used here: the approval binds the fields, and a sentence the app did not
- * make from them is not what is approved.
+ * make from them is not what is approved. A change that puts a key in the org says where that key is kept, as the device that added it said, on a line of its own, because the approval binds it:
+ * a custody the app has no name for is not approved.
  */
-fun approvalSentence(change: HeldFields, names: HeldNames?, words: HeldWords): String? =
-    if (change.kind in APPROVABLE_KINDS) held(change, names, words) else null
+fun approvalSentence(change: HeldFields, names: HeldNames?, words: HeldWords): String? {
+    if (change.kind !in APPROVABLE_KINDS) return null
+    val sentence = held(change, names, words) ?: return null
+    val custody = change.keyCustody ?: return sentence
+    val name = "root.custody.$custody".takeIf(words::has) ?: return null
+    if (!words.has("root.keyCustody")) return null
+    return sentence + "\n" + words.text("root.keyCustody", "custody" to words.text(name))
+}
 
 private fun held(change: HeldFields, read: HeldNames?, words: HeldWords): String? {
     val kind = change.kind ?: return null
