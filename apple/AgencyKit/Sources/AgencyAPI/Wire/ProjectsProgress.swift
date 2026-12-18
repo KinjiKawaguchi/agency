@@ -39,6 +39,7 @@ public struct ProjectsProgress: Decodable, Equatable, Sendable {
         reachHours = hours[hours.count - 1]
         let listed = try container.decode([ProjectProgress].self, forKey: .projects)
         guard listed.allSatisfy({ $0.counts.count == hours.count }) else { throw corrupted(.projects, "a project has no count for a window") }
+        guard listed.allSatisfy({ $0.doneCounts.map { $0.count == hours.count } ?? true }) else { throw corrupted(.projects, "a project has no done count for a window") }
         guard Set(listed.map { "\($0.team)/\($0.project)" }).count == listed.count else { throw corrupted(.projects, "a project twice") }
         projects = listed
         unavailable = try container.decode([TeamUnavailable].self, forKey: .unavailable)
@@ -57,7 +58,7 @@ public struct ProjectsProgress: Decodable, Equatable, Sendable {
     }
 }
 
-/// How far one project moved: its progress items in each window, the most recent window first, and the time of its last one.
+/// How far one project moved: its progress items in each window, the most recent window first, the time of its last one, and the tasks that became done.
 public struct ProjectProgress: Decodable, Equatable, Sendable {
     /// The org's team id and the epic's reference, which the org's tickets name too.
     public let team: String
@@ -65,8 +66,13 @@ public struct ProjectProgress: Decodable, Equatable, Sendable {
     /// One count for each window, the most recent first.
     public let counts: [Int]
     public let lastAt: Instant
+    /// How many of its tasks became done in the 24 hours and are done now; `nil` when the node gave none, which is not 0.
+    public let doneIn24Hours: Int?
+    /// The same tasks by the window each became done in, one count for each window, the most recent first, adding up to `doneIn24Hours`; `nil` when the node gave none (a node that does not list
+    /// `projectDoneWindows`), which is not zeros.
+    public let doneCounts: [Int]?
 
-    private enum Keys: String, CodingKey { case team, project, counts, lastAt }
+    private enum Keys: String, CodingKey { case team, project, counts, lastAt, doneIn24Hours, doneCounts }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
@@ -74,17 +80,30 @@ public struct ProjectProgress: Decodable, Equatable, Sendable {
         project = try container.decode(String.self, forKey: .project)
         counts = try container.decode([Int].self, forKey: .counts)
         lastAt = try container.decode(Instant.self, forKey: .lastAt)
+        // Left out, never null: a key that is there holds its number or list, and a null is an answer that is not what the route promises.
+        doneIn24Hours = container.contains(.doneIn24Hours) ? try container.decode(Int.self, forKey: .doneIn24Hours) : nil
+        doneCounts = container.contains(.doneCounts) ? try container.decode([Int].self, forKey: .doneCounts) : nil
         guard !team.isEmpty, !project.isEmpty else { throw DecodingError.dataCorruptedError(forKey: .team, in: container, debugDescription: "no name") }
         // A project is listed because it moved: every count is a count the node can give, and one is not 0.
         guard counts.allSatisfy({ (0...ProjectsProgress.mostInAWindow).contains($0) }), counts.contains(where: { $0 > 0 }) else {
             throw DecodingError.dataCorruptedError(forKey: .counts, in: container, debugDescription: "not the counts of a project that moved")
         }
+        // The tasks done are counts the node can give too, and the ones by window add up to the ones of the day when the node gave both.
+        func isCount(_ number: Int) -> Bool { (0...ProjectsProgress.mostInAWindow).contains(number) }
+        guard doneIn24Hours.map(isCount) ?? true, doneCounts?.allSatisfy(isCount) ?? true else {
+            throw DecodingError.dataCorruptedError(forKey: .doneCounts, in: container, debugDescription: "not the counts of tasks done")
+        }
+        if let doneIn24Hours, let doneCounts, WireNumber.sum(doneCounts) != doneIn24Hours {
+            throw DecodingError.dataCorruptedError(forKey: .doneCounts, in: container, debugDescription: "the tasks done by window do not add up to the tasks done in the day")
+        }
     }
 
-    public init(team: String, project: String, counts: [Int], lastAt: Instant) {
+    public init(team: String, project: String, counts: [Int], lastAt: Instant, doneIn24Hours: Int? = nil, doneCounts: [Int]? = nil) {
         self.team = team
         self.project = project
         self.counts = counts
         self.lastAt = lastAt
+        self.doneIn24Hours = doneIn24Hours
+        self.doneCounts = doneCounts
     }
 }

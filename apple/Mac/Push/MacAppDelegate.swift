@@ -1,4 +1,5 @@
 import AgencyKit
+import AgencyModel
 import AppKit
 import UserNotifications
 
@@ -32,13 +33,17 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationC
         push.didFailToRegister(error)
     }
 
-    /// A notification that arrives while the app is open still shows as a banner and sets the badge.
+    /// A notification that arrives while the app is open is listed and sets the badge, and is shown as a banner unless the app's own news banner says the same event.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .list, .badge])
+        // The kind is read here and the news kinds on the main actor: what the app's own banner says, the system's banner does not say again.
+        let kind = PushInFront.newsKind(of: notification.request.content.userInfo)
+        Task { @MainActor [push] in
+            completionHandler(PushInFront.showsSystemBanner(kind: kind, newsKinds: push.newsKinds) ? [.banner, .list, .badge] : [.list, .badge])
+        }
     }
 
     /// A tap on a notification opens what it leads to, or the inbox when it leads nowhere this app can place. The system's handler is called by

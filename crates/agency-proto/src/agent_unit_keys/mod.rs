@@ -6,6 +6,7 @@
 mod change;
 mod labels;
 mod placement;
+mod practices;
 mod restore;
 mod seats;
 mod validate;
@@ -58,8 +59,14 @@ pub struct AgentDelegation {
     /// The unit of the delegation this one is handed on from. Left out for a delegation the root made.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub under: Option<Id>,
-    /// The units of the subtree in reach: the ids fixed when the delegation is set. What the holder adds is in
-    /// reach too (`addedBy`).
+    /// Whether the reach is the whole subtree, read from each version as it is: every unit below `unit` and every
+    /// agent in `unit` or below it, the ones added or moved in later too. `units` and `agents` are then empty, and
+    /// `externals` still names the external parties handed over. Left out when false: the reach is the listed ids.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, type = "boolean")]
+    pub whole_subtree: bool,
+    /// The units of the subtree in reach, when the reach is not the whole subtree: the ids the delegation names. What
+    /// the holder adds is in reach too (`addedBy`).
     #[serde(default)]
     pub units: Vec<Id>,
     /// The agents in reach.
@@ -96,6 +103,7 @@ impl AgentDelegation {
             agent,
             public_key,
             under: None,
+            whole_subtree: false,
             units: vec![],
             agents: vec![],
             externals: vec![],
@@ -120,12 +128,25 @@ impl AgentDelegation {
         Self { under, ..self }
     }
 
-    /// The same delegation with this reach.
+    /// The same delegation with this reach: these ids, not the whole subtree.
     #[must_use]
     pub fn with_reach(self, units: Vec<Id>, agents: Vec<Id>, externals: Vec<Id>) -> Self {
         Self {
+            whole_subtree: false,
             units,
             agents,
+            externals,
+            ..self
+        }
+    }
+
+    /// The same delegation reaching the whole subtree, as it is in each version, and these external parties.
+    #[must_use]
+    pub fn with_whole_subtree(self, externals: Vec<Id>) -> Self {
+        Self {
+            whole_subtree: true,
+            units: vec![],
+            agents: vec![],
             externals,
             ..self
         }
@@ -183,6 +204,22 @@ impl AgentDelegation {
             && within(self.removals_per_version, BOUNDED_REMOVALS_PER_VERSION)
             && within(self.removals_per_hour, BOUNDED_REMOVALS_PER_HOUR)
     }
+}
+
+/// `after` with what it removes from `before` (units, agents, external parties) taken out of the lists of every agent
+/// delegation: a version that removes what a list names takes it out of the list in the same step, so that removing
+/// it needs no new delegation first, and an id added again later is not in the reach for having been named once. An
+/// id `before` did not have is left in the list, for the definition's rules to refuse.
+pub fn without_removed(before: &OrgDefinition, after: OrgDefinition) -> OrgDefinition {
+    let gone = change::removed(before, &after);
+    let mut kept = after;
+    kept.root.agent_delegations = kept
+        .root
+        .agent_delegations
+        .iter()
+        .map(|one| change::without(one, &gone))
+        .collect();
+    kept
 }
 
 /// Whether `note` may ride on a version: printable, one line, 1 to `MAX_NOTE_CHARS` characters.

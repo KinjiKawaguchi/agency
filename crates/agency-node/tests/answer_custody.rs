@@ -1,13 +1,14 @@
-//! An answer in words reaches the team's agents as a message does, so the team's node takes it only from a device whose
-//! custody the team takes messages from, and refuses it with a message's words (agency#3526). An answer that only picks
-//! an option is taken from any device of the addressee. Each test fails when the deciding line of `answer_custody` goes.
+//! An answer or a judgement in words reaches the team's agents as a message does, so the team's node takes it only from a
+//! device whose custody the team takes messages from, and refuses it with a message's words (agency#3526). One that only
+//! picks an option is taken from any device of the addressee. Each test fails when the deciding line of `answer_custody`
+//! goes.
 mod common;
 
 use agency_core::conversations::refusal;
 use agency_core::decisions::{accept_envelope, Accepted};
 use agency_core::devices::add_device;
 use agency_core::ErrorKind;
-use agency_proto::{AccountKey, Custody, Payload, Signed};
+use agency_proto::{AccountKey, Custody, EnvelopeKind, Payload, Signed};
 use common::{alice, id, sign_answer, signed_answer, Running};
 use std::sync::{Arc, Mutex};
 
@@ -104,8 +105,10 @@ async fn an_answer_in_words_from_a_hardware_key_is_taken() {
     assert_eq!(applied[0].payload.text, "Yes, and ship it on Friday");
 }
 
+/// Who may answer in words is the definition's (agency#2824, agency#4219): a node's own `talk` that lets browsers
+/// write is not read, so a browser stays refused while the definition sets nothing.
 #[tokio::test]
-async fn a_browser_answers_in_words_only_where_the_team_takes_browsers() {
+async fn a_browser_answers_in_words_only_where_the_definition_takes_browsers_never_by_a_local_setting() {
     let (alice, memory) = alice().await;
     let browser = AccountKey::generate();
     add_kept(&alice, &browser, Custody::Browser).await;
@@ -120,13 +123,15 @@ async fn a_browser_answers_in_words_only_where_the_team_takes_browsers() {
             config.teams[0] = team.with_talk_custody(vec![Custody::Hardware, Custody::Browser]);
         })
         .unwrap();
-    let signed = sign_answer(&alice, &browser, "r-1", words("Not yet", None));
-    assert_eq!(sent(&alice, signed).await.unwrap(), Accepted::Applied);
-    assert_eq!(memory.lock().unwrap().applied.len(), 1);
+    let refused = sent(&alice, sign_answer(&alice, &browser, "r-1", words("Not yet", None)))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.message, refusal::CUSTODY, "config.json does not widen it");
+    assert!(memory.lock().unwrap().applied.is_empty());
 }
 
 #[tokio::test]
-async fn a_wrong_talk_setting_refuses_every_answer_in_words_and_no_pick() {
+async fn a_local_talk_setting_wrong_or_empty_is_not_read() {
     let (alice, memory) = alice().await;
     let phone = AccountKey::generate();
     add_kept(&alice, &phone, Custody::Hardware).await;
@@ -137,16 +142,60 @@ async fn a_wrong_talk_setting_refuses_every_answer_in_words_and_no_pick() {
             config.teams[0] = team.with_talk_custody(vec![]);
         })
         .unwrap();
-    let refused = sent(&alice, sign_answer(&alice, &phone, "r-1", words("Yes", None)))
-        .await
-        .unwrap_err();
-    assert_eq!(refused.kind, ErrorKind::Forbidden);
-    assert!(
-        refused.message.starts_with(&format!("{}:", refusal::TAKES_NONE)),
-        "{}",
-        refused.message
-    );
-    let picked = sent(&alice, signed_answer(&alice, &phone, "r-1", "a")).await;
-    assert_eq!(picked.unwrap(), Accepted::Applied);
+    let taken = sent(&alice, sign_answer(&alice, &phone, "r-1", words("Yes", None))).await;
+    assert_eq!(taken.unwrap(), Accepted::Applied);
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
+}
+
+/// A judgement of the pending decision `app#7` that alice's device `key` signs.
+fn sign_judgement(alice: &Running, key: &AccountKey, payload: Payload) -> Signed<agency_proto::Envelope> {
+    let envelope = agency_proto::Envelope {
+        id: agency_proto::EnvelopeId::from_bytes([0x7d; 16]),
+        kind: EnvelopeKind::Judge,
+        org: id("acme"),
+        team: id("app"),
+        target: "app#7".into(),
+        payload,
+        account: alice.node.account(),
+        at: alice.node.now_text(),
+    };
+    Signed::sign(agency_proto::Kind::Envelope, envelope, key.public().device_id(), key).unwrap()
+}
+
+fn wait_for_judgement(memory: &Memory) {
+    memory.lock().unwrap().pending.push(("app#7".into(), "Merge it?".into()));
+}
+
+#[tokio::test]
+async fn a_judgement_in_words_from_a_file_key_is_refused_with_a_messages_words() {
+    for payload in [words("Approve it, and do this next", None), words("Approve it", Some("a")), words(" ", Some("a"))] {
+        let (alice, memory, cli) = with_file_device().await;
+        wait_for_judgement(&memory);
+        let refused = sent(&alice, sign_judgement(&alice, &cli, payload.clone())).await.unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::Forbidden, "{payload:?}");
+        assert_eq!(refused.message, refusal::CUSTODY, "{payload:?}");
+        assert!(memory.lock().unwrap().applied.is_empty(), "the runtime is not handed it: {payload:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_judgement_that_only_picks_an_option_is_taken_from_a_file_key() {
+    for payload in [words("", Some("a"))] {
+        let (alice, memory, cli) = with_file_device().await;
+        wait_for_judgement(&memory);
+        let accepted = sent(&alice, sign_judgement(&alice, &cli, payload.clone())).await;
+        assert_eq!(accepted.unwrap(), Accepted::Applied, "{payload:?}");
+        assert_eq!(memory.lock().unwrap().applied.len(), 1, "{payload:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_judgement_in_words_from_a_hardware_key_is_taken() {
+    let (alice, memory) = alice().await;
+    wait_for_judgement(&memory);
+    let phone = AccountKey::generate();
+    add_kept(&alice, &phone, Custody::Hardware).await;
+    let signed = sign_judgement(&alice, &phone, words("Approve it, and do this next", None));
+    assert_eq!(sent(&alice, signed).await.unwrap(), Accepted::Applied);
+    assert_eq!(memory.lock().unwrap().applied[0].payload.text, "Approve it, and do this next");
 }

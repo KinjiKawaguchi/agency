@@ -27,7 +27,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto(`/settings?item=members&theme=${theme}`)
       await expect(page.getByRole('article').getByRole('heading', { level: 2, name: 'Members' }).first()).toBeVisible()
       await expect(page.getByText('Hosted by this node · A sign-in is set')).toBeVisible()
-      await expect(page.getByText(/^remove device d-2ad2694ace04 of carol, received /)).toBeVisible()
+      await expect(page.getByText(/^Remove device d-2ad2694ace04 of carol, received /)).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
       await screenshot(page, { path: `${DIRECTORY}/members-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })

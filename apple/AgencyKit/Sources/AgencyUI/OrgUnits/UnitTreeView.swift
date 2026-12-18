@@ -19,6 +19,8 @@ struct UnitTreeView: View {
     let isReadingStates: Bool
     /// Whether the node says to mark the unit with "!": a plugin of the unit breaks a rule it keeps.
     var isMarked: (String) -> Bool = { _ in false }
+    /// What stands under the rows and slides with no row: the versions the org's nodes hold. `nil` draws none.
+    var footer: AnyView?
     let onSelect: (String) -> Void
     let onToggleFold: (String) -> Void
     let onShowMore: (String) -> Void
@@ -56,7 +58,10 @@ struct UnitTreeView: View {
         GeometryReader { geometry in
             ScrollViewReader { proxy in
                 ScrollView {
-                    canvas(width: geometry.size.width)
+                    VStack(alignment: .leading, spacing: 0) {
+                        canvas(width: geometry.size.width)
+                        footer
+                    }
                 }
                 .coordinateSpace(name: Self.space)
                 .onPreferenceChange(RowFramesKey.self) { read($0) }
@@ -138,6 +143,8 @@ struct UnitTreeView: View {
         } label: {
             Text(text).font(.caption).foregroundStyle(.secondary).lineLimit(1).frame(height: stackLine, alignment: .leading).padding(.leading, indent)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // The whole line is the touch, not only its words: the lines stand at the stack's pitch, so they cannot be taller.
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

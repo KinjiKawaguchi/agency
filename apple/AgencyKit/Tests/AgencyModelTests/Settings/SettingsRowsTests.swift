@@ -60,6 +60,17 @@ struct SettingsRowsTests {
         #expect(values.text(of: .speed) == "at most 25 ms")
     }
 
+    @Test("a value the node has not given yet is waited for with a bar, a list that could not be read says so, and a value the node will not give is not waited for")
+    func waiting() {
+        let unread = SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h")
+        #expect(SettingsRow.allCases.filter(unread.isWaiting) == [.devices, .recoveryKey, .speed, .members], "each is nil until read, and none is 0 or empty")
+        #expect(SettingsRow.allCases.filter { unread.text(of: $0) == nil && !unread.isWaiting(for: $0) } == [.history, .plugins], "these rows are drawn only once the node has answered")
+        let failed = SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .unreadable, people: .unreadable, isDevicesUnreadable: true)
+        #expect(failed.text(of: .devices) == "読み込めません" && !failed.isWaiting(for: .devices) && !failed.isWaiting(for: .speed) && !failed.isWaiting(for: .members))
+        let read = SettingsValues(deviceCount: 0, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .notMeasured, people: .counts(people: 1, agents: nil), recoveryKey: .state(.made))
+        #expect(SettingsRow.allCases.allSatisfy { !read.isWaiting(for: $0) } && read.text(of: .devices) == "0 つ", "0 devices is read, not waited for")
+    }
+
     @Test("the speed row is left out when there is no store, and for a viewer the node says is not its owner")
     @MainActor
     func speedOffered() async {
@@ -89,6 +100,7 @@ struct SettingsRowsTests {
         #expect(Ja.Settings.confirmSwitch == "決める前に、確認の画面を出す")
         #expect(Ja.Settings.confirmShown == "「決める」を押すと、確認の画面が出ます。")
         #expect(Ja.Settings.confirmHidden == "「決める」を押した瞬間に、署名して送ります。ただし、書き直された説明を読んだあとは、この設定にかかわらず確認が出ます。")
-        #expect(Ja.Settings.confirmHint == "署名のあとは取り消せません。インボックスで確認の画面の「次回から表示しない」を入れると、ここがオフになります。")
+        #expect(Ja.Settings.confirmHint == "署名のあとは取り消せません。インボックスで確認の画面の「次回から、この確認を表示しない（設定でいつでも戻せます）」を入れると、ここがオフになります。")
+        #expect(Ja.Settings.confirmHint.contains("「\(Ja.InboxItem.confirmSkip)」"), "the detail names the box by its own words, exactly")
     }
 }

@@ -6,6 +6,7 @@ import Observation
 /// Where the desk reads from: the home node's Client API. `NodeClient` is the real one.
 public protocol DeskSource: TeamSnapshotSource {
     func decisions(limit: Int) async throws -> DecisionLog
+    func decision(id: String) async throws -> DecisionEntry
 }
 
 extension NodeClient: DeskSource {}
@@ -45,11 +46,7 @@ public final class DeskStore {
     /// The items the owner has decided that are not settled yet: kept on this device and not yet taken, or taken by the node and still `queued` in
     /// its decision log (the node's own view lists the request until the team has applied it, and it must not come back meanwhile).
     public var decidedItemIDs: Set<String> {
-        var ids = outbox.decidedItemIDs
-        for entry in recent {
-            if case .queued = entry.state { ids.insert(DeskItem.key(org: entry.org, team: entry.team, request: entry.target)) }
-        }
-        return ids
+        outbox.decidedItemIDs.union(QueuedDecisions.itemIDs(in: recent, among: teams))
     }
     public private(set) var teams: [Team] = []
     public private(set) var recent: [DecisionEntry] = []
@@ -74,6 +71,8 @@ public final class DeskStore {
     public private(set) var teamFailures: [String: String] = [:]
     /// The Access session ended: the sign-in has to run again before anything else works.
     public private(set) var needsSignIn = false
+    /// The sign-in that is needed is the first one: there was no token to end. The screen asks for it in its own words and not as one that expired.
+    public private(set) var isFirstSignIn = false
     public private(set) var drafts: [String: DeskDraft]
     /// The items being signed now (the owner is confirming with Face ID).
     public private(set) var sending: Set<String> = []
@@ -94,7 +93,9 @@ public final class DeskStore {
     public let seen: InboxSeen
     /// Whether the owner is asked to confirm before a decision is signed and sent (a setting of this device).
     public let confirmation: DecisionConfirmation
-    @ObservationIgnored private let source: any DeskSource
+    @ObservationIgnored let source: any DeskSource
+    /// Where the names a held change refers to are read from; none reads nothing, and a change is then said with ids.
+    @ObservationIgnored private let heldNames: (any HeldChangeNamesSource)?
     @ObservationIgnored private let signer: any DeskSigner
     /// The decisions kept on this device until the node has taken them.
     public let outbox: DecisionOutbox
@@ -107,11 +108,13 @@ public final class DeskStore {
     /// - Parameter afterSend: runs after a decision was sent and before the desk is read again, to drop
     ///   what a shared cache holds from before it.
     /// - Parameter retry: how a team whose view is not ready is asked again, while the others are shown.
+    /// - Parameter heldNames: reads the names a held change refers to (a unit, a team, a KPI) and the present target and budget, so that the change is said by its names.
     public init(
         source: any DeskSource, signer: any DeskSigner, outbox: DecisionOutbox, storage: any DraftStorage,
         afterSend: @escaping @Sendable () async -> Void = {}, retry: RetryPolicy = .standard, standing: Standing = .loading,
-        seen: InboxSeen = InboxSeen(), confirmation: DecisionConfirmation = DecisionConfirmation()
+        seen: InboxSeen = InboxSeen(), confirmation: DecisionConfirmation = DecisionConfirmation(), heldNames: (any HeldChangeNamesSource)? = nil
     ) {
+        self.heldNames = heldNames
         self.seen = seen
         self.confirmation = confirmation
         self.standing = standing
@@ -181,6 +184,12 @@ public final class DeskStore {
 
     // MARK: Reading
 
+    /// The names the held changes refer to, read for the orgs that hold a change that needs them; none when no source was given.
+    private func heldChangeNames(for me: Me) async -> HeldChangeNames {
+        guard let heldNames else { return .none }
+        return await HeldChangeNames.read(for: me, from: heldNames)
+    }
+
     /// Reads every team's view and the recent decisions. A team that cannot be read does not hide the others.
     public func refresh() async {
         let before = readEnd
@@ -190,7 +199,7 @@ public final class DeskStore {
         do {
             let me = try await source.me()
             recoveries = RecoveryNotice.all(in: me.orgs)
-            rootChanges = RootChangeNotice(me: me)
+            rootChanges = RootChangeNotice(me: me, names: await heldChangeNames(for: me))
             standing = Standing(me: me)
             let keys = Set(me.orgs.flatMap { org in org.teams.map { "\(org.id)/\($0.id)" } })
             var snapshots: [(key: String, result: Result<TeamSnapshot, Error>)] = []
@@ -202,6 +211,7 @@ public final class DeskStore {
             apply(snapshots, keys: keys)
             await refreshRecent()
             needsSignIn = false
+            isFirstSignIn = false
             isReadFailing = !teamFailures.isEmpty
             readEnd = .loaded
         } catch where Self.isCancelled(error) {
@@ -210,9 +220,11 @@ public final class DeskStore {
             readEnd = before
         } catch NodeError.sessionExpired {
             needsSignIn = true
+            isFirstSignIn = false
             fail(Ja.Desk.signInEnded)
         } catch NodeError.notSignedIn {
             needsSignIn = true
+            isFirstSignIn = true
             fail(Ja.Failure.notSignedIn)
         } catch {
             // Nothing earlier to go by: the viewer is taken for anyone else, whose screens show their own failures. A sign-in that has
@@ -299,6 +311,11 @@ public final class DeskStore {
         update(id) { $0.text = text }
     }
 
+    /// Sets the place of the request's page the words are about, or none for the whole request.
+    public func setPlace(_ place: PagePlace?, for id: String) {
+        update(id) { $0.place = place }
+    }
+
     /// Picks an option, or lets go of it when it is picked again.
     public func toggleOption(_ key: String, for id: String) {
         update(id) { $0.optionKey = $0.optionKey == key ? nil : key }
@@ -314,7 +331,12 @@ public final class DeskStore {
 
     // MARK: Sending
 
-    /// Decides: signs the reply (Face ID), keeps the signed envelope on the device, and is done. The item leaves the pile at once; the node
+    /// The comments the owner wrote on a request that the node has not taken yet, oldest first: the thread shows them as their own posts.
+    public func pendingComments(for id: String) -> [PendingDecision] {
+        outbox.entries.filter { $0.itemID == id && $0.isComment }
+    }
+
+    /// Decides: signs the reply (Face ID), keeps the signed envelope on the device, and is done. A decision takes the item off the pile at once; a comment leaves it open. The node
     /// is told from the outbox, as often as it takes, and the owner does not wait for it. The draft is kept when the reply cannot be
     /// signed or kept. Nothing is decided twice for one item.
     public func send(_ reply: DeskReply, for id: String) async {
@@ -336,6 +358,7 @@ public final class DeskStore {
             Task { await outbox.flush() }
         } catch NodeError.sessionExpired {
             needsSignIn = true
+            isFirstSignIn = false
             sendFailures[id] = Ja.Outbox.signInEndedUnsent
         } catch OutboxError.notKept {
             sendFailures[id] = Ja.Outbox.notKept
@@ -351,7 +374,9 @@ public final class DeskStore {
         guard let entry = outbox.entries.first(where: { $0.id == id }), outbox.discard(id) else { return }
         // A priority and a new task are no request of the pile: there is nothing to give back.
         guard !entry.isPriority, !entry.isNewTicket else { return }
-        drafts[entry.itemID] = DeskDraft(text: entry.text, optionKey: entry.choice)
+        // The text was signed with the line of its place first: the draft is given back as the words and their place.
+        let placed = PagePlaces.placed(entry.text)
+        drafts[entry.itemID] = DeskDraft(text: placed.body, optionKey: entry.choice, place: placed.place)
         storage.save(drafts)
     }
 

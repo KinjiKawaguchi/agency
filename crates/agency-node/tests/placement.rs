@@ -1,36 +1,19 @@
-//! Where a team runs: the node's own hosted-team configuration decides, while the org's place is only
-//! where other nodes reach it. A place that lags behind this node's URL (the org never placed the team here) is
-//! reported and fixed with `team-move`, and the team keeps running here meanwhile. A team the org moved away from
-//! this node is another matter (`team_moved_away.rs`).
+//! Where a team runs: the org's definition decides (agency#4219), and the node's own configuration gives only how to
+//! run it. A place that lags behind this node's URL (the org never placed the team here) is reported, and the team is
+//! not served here until `team-move` places it on this node. A team the org moved away from this node is refused with
+//! where it went (`team_moved_away.rs`).
 mod common;
 
-use agency_core::decisions::Decided;
-use agency_core::devices::{add_device, DeviceSigner};
 use agency_core::orgs::{misplaced_teams, move_team, Misplaced};
-use agency_core::outbox::pending;
-use agency_core::signed_decisions::decide_with_device;
 use agency_core::views::refresh;
 use agency_core::ErrorKind;
-use agency_proto::{AccountKey, EnvelopeKind};
-use common::{
-    alice, alice_placed_elsewhere, body, get, id, joined_bob, post, signed_answer, ENVELOPES, TOKEN,
-};
-use serde_json::json;
+use common::{alice, alice_placed_elsewhere, body, get, id, joined_bob};
 
 const ELSEWHERE: &str = "http://127.0.0.1:9";
 
 #[tokio::test]
-async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
-    let (alice, memory) = alice_placed_elsewhere(ELSEWHERE).await;
-    // The versions made before the node hosted the team went to its place; what the next one does is the question.
-    for parcel in pending(&alice.node).unwrap() {
-        alice.node.store().remove_parcel(&parcel.id).unwrap();
-    }
-    agency_core::orgs::amend(&alice.node, &id("acme"), |body| {
-        body.label = "Acme, Inc.".into();
-        Ok(())
-    })
-    .unwrap();
+async fn a_team_config_json_names_is_served_only_once_the_definition_places_it_here() {
+    let (alice, _memory) = alice_placed_elsewhere(ELSEWHERE).await;
     assert_eq!(
         misplaced_teams(&alice.node).unwrap(),
         vec![Misplaced {
@@ -40,12 +23,13 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
         }]
     );
     assert!(
-        pending(&alice.node).unwrap().is_empty(),
-        "a new version is not sent to the place of a team that runs here"
+        alice.node.hosted(&id("acme"), &id("app")).is_none(),
+        "config.json names it, and the definition places it elsewhere: not served here (agency#4219)"
     );
-
-    let me = body(get(&alice, "/api/me").send().await.unwrap()).await.1;
-    assert_eq!(me["orgs"][0]["teams"][0]["location"], "local");
+    alice.clock.advance(agency_proto::clock::Duration::minutes(1));
+    move_team(&alice.node, &id("acme"), &id("app"), alice.url()).unwrap();
+    assert!(misplaced_teams(&alice.node).unwrap().is_empty());
+    assert!(alice.node.hosted(&id("acme"), &id("app")).is_some(), "served from that version on, with no restart");
     let snapshot = body(
         get(&alice, "/api/orgs/acme/teams/app/view")
             .send()
@@ -55,63 +39,6 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
     .await
     .1;
     assert_eq!(snapshot["source"]["kind"], "local");
-
-    let phone = AccountKey::generate();
-    add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
-    let decided = body(
-        post(
-            &alice,
-            ENVELOPES,
-            &json!({ "envelope": signed_answer(&alice, &phone, "r-1", "a") }),
-        )
-        .header("x-agency-token", TOKEN)
-        .send()
-        .await
-        .unwrap(),
-    )
-    .await
-    .1;
-    assert_eq!(decided["outcome"], "queued");
-    agency_core::outbox::deliver_due(&alice.node).await.unwrap();
-    assert_eq!(memory.lock().unwrap().applied.len(), 1);
-    assert!(
-        pending(&alice.node).unwrap().is_empty(),
-        "nothing sent to the stale place"
-    );
-
-    let signer = phone.public().device_id();
-    let device = DeviceSigner {
-        id: &signer,
-        key: &phone,
-    };
-    let payload = common::answer("b");
-    let (org, team) = (id("acme"), id("app"));
-    let decided = decide_with_device(
-        &alice.node,
-        device,
-        &org,
-        &team,
-        EnvelopeKind::Answer,
-        "r-1".into(),
-        payload,
-    )
-    .await
-    .unwrap();
-    assert_eq!(
-        decided,
-        Decided::Applied,
-        "a decision by the CLI device too"
-    );
-
-    memory.lock().unwrap().usage = Some(
-        serde_json::from_str(include_str!("../../../testdata/tokenusage.sample.json")).unwrap(),
-    );
-    let usage = get(&alice, "/api/orgs/acme/teams/app/usage")
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(usage.status(), 200, "usage is read from the runtime here");
-
     refresh(&alice.node).await.unwrap();
     assert!(
         alice

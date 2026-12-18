@@ -33,8 +33,7 @@ class HostSettingsTest {
 
     @Test fun theOwnersHistoryFollowsThePeopleInTheOrgGroup() {
         val page = agency.android.client.organization.history.HistoryPage("acme", emptyList(), false)
-        val source = agency.android.client.organization.history.OrgHistorySource { org, _ -> agency.android.client.organization.history.HistoryRead.Ready(page) }
-        val history = agency.android.settings.history.HistoryState(agency.android.client.reading.Reading.Complete(listOf(page)), emptyMap(), source) {}
+        val history = agency.android.settings.history.HistoryState(agency.android.client.reading.Reading.Complete(listOf(page)), emptyMap()) {}
         val people = agency.android.settings.members.MembersState(agency.android.client.reading.Reading.Complete(listOf(
             agency.android.client.organization.members.OrgPeople("acme", emptyList(), emptyList(), emptyList()))), emptyMap()) {}
         val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, SettingsReads(members = people, history = history))
@@ -61,11 +60,21 @@ class HostSettingsTest {
         val list = agency.android.client.organization.plugins.PluginListRead.Ready(emptyList())
         val plugins = agency.android.settings.plugins.PluginsState(agency.android.client.reading.Reading.Complete(list), emptyMap(), emptyMap(), {}) { _, _ -> }
         val page = agency.android.client.organization.history.HistoryPage("acme", emptyList(), false)
-        val source = agency.android.client.organization.history.OrgHistorySource { _, _ -> agency.android.client.organization.history.HistoryRead.Ready(page) }
-        val history = agency.android.settings.history.HistoryState(agency.android.client.reading.Reading.Complete(listOf(page)), emptyMap(), source) {}
+        val history = agency.android.settings.history.HistoryState(agency.android.client.reading.Reading.Complete(listOf(page)), emptyMap()) {}
         val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, SettingsReads(history = history, plugins = plugins))
         assertEquals(listOf("history", "plugins"), rows(sections, SettingsGroup.ORG))
         assertEquals(emptyList<String>(), rows(settingsSections(HostState(address = "https://node.example", nodeFacts = facts), words, voice, SettingsReads()), SettingsGroup.ORG))
+    }
+
+    @Test fun theSecurityGroupIsTheBrowsersThenTheConfirmationThenTheRecoveryKeyAndALeftOutRowLeavesTheOthersInPlace() {
+        val browsers = SettingsRow("browsers", "Browsers and apps", null, Reading.Complete("3")) {}
+        val confirm = SettingsRow("confirm", "Confirm before deciding", null, Reading.Complete("Ask")) {}
+        val recovery = SettingsRow("recoveryKey", "Recovery key", null, Reading.Complete("Made")) {}
+        assertEquals(listOf("browsers", "confirm", "recoveryKey"), securityRows(browsers, confirm, recovery).map { it.id })
+        assertEquals(listOf("browsers", "recoveryKey"), securityRows(browsers, null, recovery).map { it.id })
+        assertEquals(listOf("browsers", "confirm"), securityRows(browsers, confirm, null).map { it.id })
+        assertEquals(listOf("confirm", "recoveryKey"), securityRows(null, confirm, recovery).map { it.id })
+        assertEquals(emptyList<String>(), securityRows(null, null, null).map { it.id })
     }
 
     @Test fun aGuestHasNoNodeRowAndNoPeopleRowAndItsGroupsHaveNoRow() {

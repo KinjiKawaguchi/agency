@@ -16,6 +16,48 @@ for (const language of ['en', 'ja']) {
   const { time } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const { notices } = await import(new URL(`../../web/src/i18n/${language}/notices.ts`, import.meta.url))
   const { settingsPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/settingsPlugins.ts`, import.meta.url))
+  const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
+  const { devicesPage } = await import(new URL(`../../web/src/i18n/${language}/devicesPage.ts`, import.meta.url))
+  const remove = devicesPage.remove
+  // The web's word for this browser is 「この端末」 on Android (xweg, the owner's answer); the rest of the sentence is the web's.
+  const thisDevice = text => language === 'ja' ? text.replaceAll('このブラウザ', 'この端末') : text.replaceAll('this browser', 'this device')
+  // What the owner agreed in the pictures of the removal (t945, lhja) and of the node's speed row (xweg) and the web does not say: Japanese as drawn. The English is a plain rendering of the
+  // same sentences, until the owner says it.
+  const native = language === 'ja' ? {
+    'devices.thisDevice': 'この端末',
+    'devices.remove.joinTwo': ' と ',
+    'devices.remove.joinMany': '、',
+    'devices.remove.authCount': 'この端末の認証（指紋か顔）が、組織ごとに 1 回あります。{orgs} で、{count} 回です。',
+    'devices.remove.waitingFor': '{orgs} の分は、署名を待っています。もう一度「外す」を押すと、続けます。',
+    'devices.remove.authTitle': 'ブラウザやアプリを外します',
+    'devices.remove.authSubtitle': '{org}({position} / {total})',
+    'devices.remove.authDescription': '{label}(照合コード {code})を外します。二度と署名できません。',
+    // The account row's way out: the words of the question it opens (「ホームノードを変更しますか？」), since the app has no sign-out to end and a word that promised one would mislead.
+    'account.changeHome': 'ホームノードを変更',
+    'devices.requests.title': '追加の申し出',
+    'devices.requests.lead': '新しいブラウザやアプリを追加したいという申し出は、インボックスに届きます。',
+    'devices.requests.open': 'インボックスで確かめる',
+    // The inbox's pairing card says this while a request waits (pairing_waiting); the web's sentence adds that the screen switches by itself, which the settings do not do.
+    'devices.lacking.waiting': 'このアプリの承認を待っています',
+  } : {
+    'devices.thisDevice': 'this device',
+    'devices.remove.joinTwo': ' and ',
+    'devices.remove.joinMany': ', ',
+    'devices.remove.authCount': 'This device asks for your fingerprint or face once for each org: {orgs}, {count} in all.',
+    'devices.remove.waitingFor': 'The removal from {orgs} waits for your signature. Press Remove again to go on.',
+    'devices.remove.authTitle': 'Removing a browser or app',
+    'devices.remove.authSubtitle': '{org} ({position} / {total})',
+    'devices.remove.authDescription': '{label} (pairing code {code}) is removed. It can never sign again.',
+    'account.changeHome': 'Change home node',
+    'devices.requests.title': 'Requests to add',
+    'devices.requests.lead': 'A request to add a new browser or app reaches your inbox.',
+    'devices.requests.open': 'Check in the inbox',
+    'devices.lacking.waiting': 'Waiting for device approval',
+  }
+  const { metrics } = await import(new URL(`../../web/src/i18n/${language}/metrics.ts`, import.meta.url))
+  // The node's speed row: the web's words for what the node measured; the row's own line is the first half of the web's (the owner's answer to xweg: Android measures nothing of its own).
+  const speedAbout = language === 'ja' ? 'ノードが測った速さです。' : 'The speeds the node measured.'
+  const { rootChanges } = await import(new URL(`../../web/src/i18n/${language}/rootChanges.ts`, import.meta.url))
   const expected = {
     back: words.back,
     ...Object.fromEntries(['security', 'connections', 'org', 'notices', 'input', 'look'].map(key => [`groups.${key}`, words.groups[key]])),
@@ -24,6 +66,7 @@ for (const language of ['en', 'ja']) {
     'rows.browsers': words.rows.browsers,
     'about.browsers': words.about.browsers,
     'values.count': words.values.count('{count}'),
+    'rows.account': words.rows.account,
     'rows.node': words.rows.node,
     'values.unreadable': words.values.unreadable,
     'values.connected': words.values.connected,
@@ -70,9 +113,6 @@ for (const language of ['en', 'ja']) {
     'history.comparedWith': history.comparedWith('{number}'),
     'history.noChanges': history.noChanges,
     'history.empty': history.empty,
-    'history.more': history.more,
-    'history.loadingMore': history.loadingMore,
-    'history.retry': history.retry,
     'about.notices': words.about.notices,
     'rows.plugins': words.rows.plugins,
     'about.plugins': words.about.plugins,
@@ -103,6 +143,36 @@ for (const language of ['en', 'ja']) {
     'members.heldLead': members.heldLead,
     'members.noneHeld': members.noneHeld,
     'members.heldAt': members.heldAt('{what}', '{when}'),
+    // The list of the browsers and apps and their removal (agency#3635 row 10, the owner's answers to t945, lhja and xweg): the web's words, with 「この端末」 (xweg) where the web says this browser.
+    // Counts are said exactly or as a floor ("以上"), which the web's sentence chooses by a flag: each is made both ways.
+    'devices.addedOn': devicesPage.addedOn('{when}'),
+    // The orgs that do not hold this app's key while others do (agency#2478): the web's words, with 「この端末」 for this browser. The button is the web's "add this device".
+    'devices.lacking.title': devicesPage.lacking.title,
+    'devices.lacking.lead': thisDevice(devicesPage.lacking.lead('{orgs}')),
+    'devices.lacking.ask': thisDevice(devicesPage.ask),
+    'devices.lacking.code': thisDevice(devicesPage.codeLabel),
+    'devices.remove.button': remove.button,
+    'devices.remove.buttonFor': remove.buttonFor('{label}'),
+    'devices.remove.title': remove.title('{label}'),
+    'devices.remove.body': remove.body('{label}', '{code}'),
+    'devices.remove.fromOrgs': remove.fromOrgs('{orgs}'),
+    'devices.remove.cancel': remove.cancel,
+    'devices.remove.removing': remove.removing,
+    'devices.remove.removed': remove.removed('{label}'),
+    'devices.remove.removedFrom': remove.removedFrom('{label}', '{orgs}'),
+    'devices.remove.stillIn': thisDevice(remove.stillIn('{orgs}')),
+    'devices.remove.last': remove.last('{label}', '{orgs}'),
+    'devices.remove.failed': remove.failed,
+    'devices.remove.pendingRoot': `${remove.pendingRoot[0]}agency root-sign${remove.pendingRoot[1]}`,
+    'devices.remove.handedOn': remove.handedOn,
+    'devices.remove.notKnown': remove.notKnown,
+    'devices.remove.signedBy.exact': remove.signedBy('{count}', false, '{label}'),
+    'devices.remove.signedBy.atLeast': remove.signedBy('{count}', true, '{label}'),
+    'devices.remove.notRecordedBy.exact': remove.notRecordedBy('{count}', false, '{label}'),
+    'devices.remove.notRecordedBy.atLeast': remove.notRecordedBy('{count}', true, '{label}'),
+    'devices.remove.queuedOther.exact': remove.queuedOther('{count}', false, '{label}'),
+    'devices.remove.queuedOther.atLeast': remove.queuedOther('{count}', true, '{label}'),
+    ...native,
     // The recovery key row: the owner's words, the same as the web's.
     'rows.recoveryKey': words.rows.recoveryKey,
     'about.recoveryKey': words.about.recoveryKey,
@@ -116,6 +186,69 @@ for (const language of ['en', 'ja']) {
     'recoveryKey.toMake': words.recoveryKey.toMake,
     'recoveryKey.toReplace': words.recoveryKey.toReplace,
     'recoveryKey.words': words.recoveryKey.words,
+    // The row of the confirmation before a decision, and its screen: the web's words, with the check box's own words quoted exactly in the hint (agency#3635, item F).
+    'rows.confirm': words.rows.confirm,
+    'about.confirm': words.about.confirm,
+    'confirm.on': inbox.settings.on,
+    'confirm.off': inbox.settings.off,
+    'confirm.label': inbox.settings.label,
+    'confirm.onNote': inbox.settings.onNote,
+    'confirm.offNote': inbox.settings.offNote,
+    'confirm.hint': inbox.settings.hint,
+    // The node's speed row.
+    'rows.speed': words.rows.speed,
+    'about.speed': speedAbout,
+    'values.notMeasured': words.values.notMeasured,
+    'speed.bounds': metrics.bounds,
+    'speed.period': metrics.period,
+    'speed.daysOne': metrics.days(1),
+    'speed.days': metrics.days('{count}'),
+    'speed.unavailable': metrics.unavailable,
+    'speed.couldNotAnswer': metrics.couldNotAnswer,
+    'speed.none': metrics.none,
+    'speed.atMost': metrics.atMost('{value}'),
+    'speed.slowerThan': metrics.slowerThan('{value}'),
+    'speed.ms': metrics.ms('{count}'),
+    'speed.seconds': metrics.seconds('{count}'),
+    'speed.budget.title': metrics.budget.title,
+    'speed.budget.lead': metrics.budget.lead('{bound}'),
+    'speed.budget.noReads': metrics.budget.noReads,
+    'speed.budget.within': metrics.budget.within('{bound}'),
+    'speed.budget.over': metrics.budget.over('{bound}'),
+    'speed.budget.undetermined': metrics.budget.undetermined('{bound}', '{budget}'),
+    'speed.budget.requests': metrics.budget.requests('{count}'),
+    'speed.budget.overRoutes': metrics.budget.overRoutes,
+    'speed.groups.title': metrics.groups.title,
+    'speed.groups.group': metrics.groups.group,
+    'speed.groups.requests': metrics.groups.requests,
+    'speed.groups.errors': metrics.groups.errors,
+    'speed.groups.inNodeRead': metrics.groups.inNodeRead,
+    ...Object.fromEntries(Object.entries(metrics.groups.names).map(([name, text]) => [`speed.groups.names.${name}`, text])),
+    'speed.objectives.title': metrics.objectives.title,
+    'speed.objectives.lead': metrics.objectives.lead,
+    'speed.objectives.target': metrics.objectives.target('{group}', '{bound}'),
+    'speed.objectives.measured': metrics.objectives.measured('{value}'),
+    ...Object.fromEntries(Object.entries(metrics.objectives.states).map(([state, text]) => [`speed.objectives.states.${state}`, text])),
+    // The held changes of the members list, worded from their kind and fields as the inbox words them (agency#3829); the kinds beyond the first four are Japanese only, as the web's.
+    'root.addMember': rootChanges.addMember('{label}', '{member}'),
+    'root.addDevice': rootChanges.addDevice('{label}', '{member}'),
+    'root.removeDevice': rootChanges.removeDevice('{device}', '{member}'),
+    'root.renameDevice': rootChanges.renameDevice('{device}', '{label}', '{member}'),
+    ...(rootChanges.held === undefined ? {} : {
+      'root.claimSeat': rootChanges.held.claimSeat('{seat}', '{label}'),
+      'root.setAim': rootChanges.held.setAim('{team}', '{epic}', '{kpi}'),
+      'root.changeAim': rootChanges.held.changeAim('{team}', '{epic}', '{from}', '{to}'),
+      'root.clearAim': rootChanges.held.clearAim('{team}', '{epic}', '{kpi}'),
+      'root.setTarget': rootChanges.held.setTarget('{unit}', '{kpi}', '{value}', '{by}'),
+      'root.changeTarget': rootChanges.held.changeTarget('{unit}', '{kpi}', '{currentValue}', '{currentBy}', '{value}', '{by}'),
+      'root.clearTarget': rootChanges.held.clearTarget('{unit}', '{kpi}'),
+      'root.setUnitBudget': rootChanges.held.setUnitBudget('{unit}', '{usd}'),
+      'root.changeUnitBudget': rootChanges.held.changeUnitBudget('{unit}', '{from}', '{to}'),
+      'root.clearUnitBudget': rootChanges.held.clearUnitBudget('{unit}', '{usd}'),
+      'root.talkWithBrowsers': rootChanges.held.talkWithBrowsers('{team}'),
+      'root.talkWithHardwareOnly': rootChanges.held.talkWithHardwareOnly('{team}'),
+      'root.unitChange': rootChanges.held.unitChange('{agent}', '{unit}', '{changes}'),
+    }),
   }
   assert(Object.values(expected).every(value => typeof value === 'string' && value !== ''))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/settings_${language}.json`, import.meta.url)

@@ -1,5 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
+import type { ApiClient } from '../api/client'
 import { useApi } from '../api/context'
 import type { Device, DeviceList } from '../api/clientApi'
 import { allDecisionsQuery, DEVICES_KEY, devicesQuery, meQuery } from '../api/queries'
@@ -17,6 +18,8 @@ import { pairingCodeOf } from './fingerprint'
 import { QueuedDecisions } from './QueuedDecisions'
 import { queuedCount } from './queuedCount'
 import { isRemovable, removalPlanOf, removeChangeFor, type RemovalPlan } from './removal'
+import { mayHaveBeenWritten, removalOutcomeOf, type RemovalStep } from './removalOutcome'
+import { isAnswerLost } from '../api/answerLost'
 import { useReplaceDeviceKey } from './useDeviceKey'
 import '../i18n/areas/devicesPage'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
@@ -72,6 +75,57 @@ export const keptBy = (plan: RemovalPlan, entries: readonly OutboxEntry[]): numb
   // A message is not counted: it is good for an hour only, and one that was refused is written again as a new message, signed again.
   entries.filter((entry) => entry.kind !== 'message' && plan.orgs.some((one) => one.deviceId === entry.envelope.signer)).length
 
+/** Whether the node's answer says the change went on to the root key's node, which this node learns of only once it has caught up. */
+const isDelivered = (result: unknown): boolean => typeof result === 'object' && result !== null && (result as { outcome?: unknown }).outcome === 'delivered'
+
+/** The orgs whose list, read again from the node, still has the device; none known when the list cannot be read. */
+async function listedIn(queryClient: QueryClient, api: ApiClient, publicKey: string): Promise<readonly string[] | undefined> {
+  try {
+    const list = await queryClient.fetchQuery({ ...devicesQuery(api), staleTime: 0 })
+    return list.orgs.filter((one) => one.devices.some((listed) => listed.publicKey === publicKey)).map((one) => one.org)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Sends the removal for each org in turn, and says what each came to. A change whose answer did not come may have been written (`notKnown`), and one that failed was not
+ * taken: either stops the run, and the orgs after it are not tried. The steps before it are kept, so that what they came to is still said.
+ */
+async function removalSteps<C>(orgs: RemovalPlan['signedIn'], calls: RemovalCalls<C>): Promise<readonly RemovalStep[]> {
+  const steps: RemovalStep[] = []
+  for (const { org, deviceId, signerId } of orgs) {
+    if (signerId === undefined) continue
+    const step = await stepOf(org, () => calls.sign(org, deviceId, signerId), calls.submit)
+    steps.push(step)
+    if (step.kind !== 'taken') break
+  }
+  return steps
+}
+
+interface RemovalCalls<C> {
+  /** Signs one org's change in this browser: nothing has left it yet. */
+  sign: (org: string, deviceId: string, signerId: string) => Promise<C>
+  /** Sends the signed change to the node. */
+  submit: (change: C) => Promise<unknown>
+}
+
+/** What one org's change came to. Only the call that sends it can fail after the change has left this browser: a failure to sign it is a failure. */
+async function stepOf<C>(org: string, sign: () => Promise<C>, submit: (change: C) => Promise<unknown>): Promise<RemovalStep> {
+  let change: C
+  try {
+    change = await sign()
+  } catch (failure) {
+    return { kind: 'failed', org, failure }
+  }
+  try {
+    const result = await submit(change)
+    return { kind: 'taken', org, answer: answerOf(result), isDelivered: isDelivered(result) }
+  } catch (failure) {
+    return isAnswerLost(failure) ? { kind: 'notKnown', org } : { kind: 'failed', org, failure }
+  }
+}
+
 function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'device' | 'ownKey'> & { plan: RemovalPlan; onDone: (messages: readonly string[]) => void; onCancel: () => void }) {
   const { t } = useI18n()
   const words = t.devicesPage.remove
@@ -102,23 +156,31 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
         return { waiting: [], removedFrom: [], stillIn: [] }
       }
       if (!isRemovable(fresh)) throw new Error(fresh.lastIn.length > 0 ? words.last(device.label, fresh.lastIn.join(', ')) : words.stillIn(fresh.unsignedIn.join(', ')))
-      const waiting: string[] = []
-      for (const { org, deviceId, signerId } of fresh.signedIn) {
-        if (signerId === undefined) continue
-        const result = await api.calls(deviceChangeCalls).submitDeviceChange(await signChange(ownKey, signerId, removeChangeFor(org, viewer.account.id, deviceId, new Date())))
-        const answer = answerOf(result)
-        if (answer.status !== 'done') waiting.push(answer.status === 'pending' ? pendingWords : answer.message)
-      }
+      const steps = await removalSteps(fresh.signedIn, {
+        sign: (org, deviceId, signerId) => signChange(ownKey, signerId, removeChangeFor(org, viewer.account.id, deviceId, new Date())),
+        submit: (change) => api.calls(deviceChangeCalls).submitDeviceChange(change),
+      })
+      const outcome = removalOutcomeOf(steps, steps.some(mayHaveBeenWritten) ? await listedIn(queryClient, api, device.publicKey) : undefined)
+      // Nothing was sent, or every change was refused: the removal failed, and the first failure says why.
+      if (outcome.failed !== undefined && !steps.some(mayHaveBeenWritten)) throw outcome.failed.failure
+      const waiting = [
+        ...(outcome.isPendingRoot ? [pendingWords] : []),
+        ...outcome.messages,
+        ...(outcome.isHandedOn ? [words.handedOn] : []),
+        ...(outcome.isNotKnown ? [words.notKnown] : []),
+        ...(outcome.failed === undefined ? [] : [deviceWriteFailure(t, words.failed, outcome.failed.failure)]),
+      ]
       isRemoved.current = waiting.length === 0
-      // The org has revoked this browser's key once the removal is done (not while it is only held): it makes a new one, and the
+      // The org has revoked this browser's key once the removal is done (not while it is only held, handed on, or not known): it makes a new one, and the
       // screen offers to add that, never the revoked one.
       if (fresh.isThisDevice && waiting.length === 0) await replaceKey()
-      return { waiting, removedFrom: fresh.signedIn.map((one) => one.org), stillIn: [...fresh.unsignedIn] }
+      return { waiting, removedFrom: outcome.removedFrom, stillIn: [...fresh.unsignedIn] }
     },
     onSuccess: ({ waiting, removedFrom, stillIn }) => {
       const left = stillIn.length > 0 ? [words.stillIn(stillIn.join(', '))] : []
-      // Where the device is removed and where it is still listed (this browser cannot sign there) are said apart: "can never sign again" is said only of the orgs it left.
+      // Where the device is removed and where it is still listed (this browser cannot sign there, or the removal there is not done) are said apart: "can never sign again" is said only of the orgs it left.
       if (waiting.length === 0) toast(stillIn.length > 0 ? words.removedFrom(device.label, removedFrom.join(', ')) : plan.isThisDevice ? words.removedThis : words.removed(device.label))
+      else if (removedFrom.length > 0) toast(words.removedFrom(device.label, removedFrom.join(', ')))
       onDone([...new Set([...waiting, ...left])])
     },
     onError: (failure) => toast(isRemoved.current ? words.newKeyFailed(messageOf(failure)) : deviceWriteFailure(t, words.failed, failure), 'error'),

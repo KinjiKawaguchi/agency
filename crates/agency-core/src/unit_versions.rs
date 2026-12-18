@@ -1,7 +1,7 @@
 //! The root's node marks a version that a unit's key signed (agency#684), so that the org's chain keeps one writer per
 //! version number: it checks the version as every node will, marks it with the org's sequencer key, and sends it out
 //! as it sends its own. The mark never asks for presence and never touches the root key.
-use crate::capabilities::check_before_signing;
+use crate::capabilities::{check_before_signing, check_before_signing_with};
 use crate::change_words::every_change;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
@@ -12,12 +12,14 @@ use crate::orgs::{
 use crate::pending_root::{hold, RootChange};
 use crate::ports::UnitMark;
 use crate::unseen;
+use agency_proto::about::Capability;
 use agency_proto::agent_unit_keys::{check_agent_change, delegation_of, verdict};
 use agency_proto::org::{verify_successor, OrgDefinition, SignedOrg};
 use agency_proto::root_change::RootAnswer;
 use agency_proto::signed::Sequence;
 use agency_proto::unit_keys::{check_unmarked, sequence_text};
 use agency_proto::{clock, Id};
+use std::collections::BTreeSet;
 
 /// How far a unit-signed version's `at` may be from this node's clock, either way: a change signed and then left is
 /// not marked later.
@@ -70,6 +72,12 @@ pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<RootAnswer> {
             },
         );
     }
+    // A node without `agentUnitWholeSubtree` refuses a holder's version that takes what it removes out of a
+    // delegation's list, so the mark waits until every node of the org lists it. A held version is the root's to sign.
+    if shortens_a_list(&current.body, &doc.body) {
+        let rule = BTreeSet::from([Capability::AgentUnitWholeSubtree]);
+        check_before_signing_with(node, &current.body, &doc.body, &rule)?;
+    }
     // A unit's key can take a seat out of its unit: the links of the seats it changes end before the mark is made.
     crate::seat_links::end_for_changed_seats(node, Some(&current.body), &doc.body)?;
     let marked = mark_with_sequencer(node, org, &current, doc)?;
@@ -81,6 +89,16 @@ pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<RootAnswer> {
     node.store().add_unit_mark(org, &kept, &day_ago(node))?;
     publish(node, &marked)?;
     Ok(RootAnswer::Signed(Box::new(marked)))
+}
+
+/// Whether a delegation of `next` lists other ids than the same unit's delegation in `current`: in a version of a
+/// holder's key the check lets that be only what the version removes.
+fn shortens_a_list(current: &OrgDefinition, next: &OrgDefinition) -> bool {
+    next.root.agent_delegations.iter().any(|now| {
+        delegation_of(current, &now.unit).is_some_and(|was| {
+            (&was.units, &was.agents, &was.externals) != (&now.units, &now.agents, &now.externals)
+        })
+    })
 }
 
 /// What the check made of a version: its unit, how many things it removes, and, when the owner must sign it, what it

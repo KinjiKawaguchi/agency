@@ -24,7 +24,7 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-on-windows', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'proofs-rules', 'kani', 'macos', 'apple-build', 'mutation-python', 'mutation-kotlin', 'apple-mutants', 'mutation-client-protocol')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-on-windows', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'proofs-rules', 'kani', 'macos', 'apple-build', 'apple-page-tests', 'mutation-python', 'mutation-kotlin', 'apple-mutants', 'mutation-client-protocol')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
@@ -35,7 +35,7 @@ IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 # test_pick_checks_windows.py, which reads them for this.
 WINDOWS_MARKER = re.compile(r'cfg\(windows\)|target_os\s*=\s*"windows"')
 
-# What the Windows checks of the desktop build or run that the Linux checks do not: the Windows key provider (a crate that is empty on every other system), the key book's file store (its replacement of a file is Windows code), the sources
+# What the Windows checks of the desktop build or run that the Linux checks do not: the Windows key provider (a crate that is empty on every other system), the key book's file store (its replacement of a file is Windows code), the system's notifications (a toast on Windows), the sources
 # that hold a Windows branch of their own, the installer with its stand-in app and its icon, the Windows-only import check, the lock the Windows build resolves, and the
 # workflows that run them. A pull request that changes one of these runs the Windows checks (`desktop-on-windows`: the desktop's checks on windows-2025 and the installer), and so does
 # a merge train whose pull requests changed one (a train picks by the files it changes, as a pull request does). A change to anything else of the desktop waits for Linux only, and the
@@ -43,6 +43,7 @@ WINDOWS_MARKER = re.compile(r'cfg\(windows\)|target_os\s*=\s*"windows"')
 DESKTOP_WINDOWS = (
     'desktop/crates/desktop-cng/**',
     'desktop/crates/desktop-keybook/**',
+    'desktop/crates/desktop-notify/**',
     'desktop/crates/desktop-client/src/identity.rs', 'desktop/crates/desktop-client/tests/compatibility.rs', 'desktop/crates/agency-desktop/src/startup_tests.rs',
     'desktop/release/**', 'desktop/packaging/**', 'desktop/ci/check_windows_imports.py',
     'desktop/Cargo.toml', 'desktop/Cargo.lock',
@@ -103,11 +104,11 @@ CLIENTS = ('web', 'apple', 'android')
 DESKTOP_READS = ('testdata/client/**', 'testdata/about.sample.json', 'testdata/label-hidden-chars.json', 'testdata/conversation-text.json')
 
 # The web's words the desktop generates its own from (desktop/tools/inbox-words.mjs): a change to one runs the desktop's word check, not its build.
-DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'ja') for name in ('inbox', 'shell', 'rootChanges', 'desk', 'talk', 'talkRefusal'))
+DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'ja') for name in ('inbox', 'shell', 'rootChanges', 'desk', 'talk', 'talkRefusal', 'notices'))
 
 # The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
-ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'settingsPlugins', 'notices', 'members', 'history', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'unitGoal', 'unitResults', 'outcomes', 'funding', 'costs', 'unitPerson', 'unitPlugins')
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'settingsPlugins', 'notices', 'members', 'history', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'unitGoal', 'unitTargetEditor', 'unitResults', 'outcomes', 'funding', 'costs', 'unitPerson', 'unitPlugins', 'devicesPage', 'metrics', 'convergence', 'pagePlaces')
 
 # The code each model of spec/ stands for, by the folder of the model: a change to that code checks the models, so that a model counts in pr-result for a
 # change to what it models and not only for a change to the model (agency#2013). The rules below that select `proofs` for code read their paths from here, and
@@ -125,6 +126,7 @@ MODEL_CODE: dict[str, tuple[str, ...]] = {
     'rule-requests': ('crates/agency-core/src/plugins/breakings/attempt.rs', 'crates/agency-adapters/src/runtime/node_ops.rs'),
     'request-let-go': ('crates/agency-core/src/plugins/rule_requests.rs', 'crates/agency-core/src/plugins/breakings/mod.rs'),
     'seat-links': ('crates/agency-core/src/seat_links.rs',),
+    'served-teams': ('crates/agency-core/src/served_teams.rs',),
     'key-move': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift',),
     'desktop-deciding': ('desktop/crates/desktop-decide/src/deciding.rs',),
     'desktop-sending': ('desktop/crates/desktop-talk/src/send.rs',),
@@ -171,9 +173,10 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
     (('.github/workflows/apple-build.yml',), ('apple-build', 'workflows', 'repo'), "the workflow that builds the Apple apps: it runs, and is linted"),
     (('.github/workflows/apple-mutants.yml',), ('apple-mutants', 'workflows', 'repo'), "the Apple mutants' workflow: it runs, and is linted"),
+    (('.github/workflows/apple-page-tests.yml',), ('apple-page-tests', 'workflows', 'repo'), "the workflow that runs the page folder's tests on a Mac: it runs, and is linted"),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
     (('.github/actionlint.yaml', '.github/zizmor.yml', '.github/actionlint/**'), ('workflows',), 'the settings of the workflow linters'),
-    (('.github/**',), ('repo',), 'repository settings'),
+    (('.github/**', '.claude/**'), ('repo',), 'repository settings, and the settings of the agents that work in it'),
 
     # Git attributes change how every check reads the files below them (what `git grep` skips, line endings, filters).
     (('.gitattributes', '**/.gitattributes'), AREAS, 'attributes change how every check reads the files below'),
@@ -195,6 +198,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/ci/check-clean-tree.sh',), ('rust', 'web', 'e2e', 'repo'), 'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left'),
     (('scripts/ci/kani-groups.json', 'scripts/ci/kani_groups.py'), ('kani', 'repo'), 'the groups the Kani proofs run in, and the script that reads them'),
     (('scripts/ci/apple_mutants.py', 'scripts/test/test_apple_mutants.py'), ('apple-mutants', 'repo'), 'the script that picks the Swift files the Apple mutants judge, and runs Muter'),
+    (('scripts/ci/page_tests.py', 'scripts/ci/page_process.py', 'scripts/test/test_page_process.py', 'scripts/test/test_page_process_run.py', 'scripts/ci/page-test-suites.txt', 'scripts/ci/page-test-suites-ios.txt', 'scripts/test/test_page_tests.py', 'scripts/test/test_apple_page_tests_workflow.py'), ('apple-page-tests', 'repo'),
+     "the lists of suites the page folder's Mac and simulator runs must see passed, and the script that reads the run for them"),
     (('scripts/ci/e2e-shards.py', 'scripts/test/test_e2e_shards.py'), ('e2e', 'repo'), 'cuts the end-to-end browser tests into the parts of equal time'),
     (('scripts/ci/check-e2e-screenshots.sh', 'scripts/test/test_check_e2e_screenshots.py'), ('e2e', 'repo'), 'a step of the end-to-end runs: the check of the screenshots taken outside the switch'),
     (('scripts/ci/install-playwright.sh', 'scripts/test/install-playwright.sh', 'scripts/ci/run-e2e-leg.sh', 'scripts/test/test_run_e2e_leg.py', 'scripts/test/test_e2e_workflow.py'),
@@ -222,7 +227,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
     # The rule model's own code comes first: a path two models name (breakings/mod.rs is the rule model's and the let-go model's) selects the rule model's two legs too.
     (code_of('rule-breakings'), ('rust', 'mutation', 'proofs', 'proofs-rules'), 'the Rust code of the rule model of spec/ (MODEL_CODE): its two legs run too'),
-    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'rule-requests', 'request-let-go', 'seat-links'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
+    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'rule-requests', 'request-let-go', 'seat-links', 'served-teams'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
     (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web', 'apple', 'desktop'),
      'the refusals the web page, the Apple apps and the desktop app name word for word: a web test, an Apple test and a desktop test read the file'),
     (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),
@@ -241,9 +246,9 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read (the desk words)"),
     (('web/src/i18n/*/desk.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
      "words that the Android words tools, the desktop's word check and the word check read (the desk words)"),
-    (('web/src/i18n/ja/talk.ts', 'web/src/i18n/ja/talkRefusal.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
+    (('web/src/i18n/ja/talk.ts', 'web/src/i18n/ja/talkRefusal.ts', 'web/src/i18n/ja/notices.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
      "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read (the talk words)"),
-    (('web/src/i18n/*/talk.ts', 'web/src/i18n/*/talkRefusal.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
+    (('web/src/i18n/*/talk.ts', 'web/src/i18n/*/talkRefusal.ts', 'web/src/i18n/*/notices.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
      "words that the Android words tools, the desktop's word check and the word check read (the talk words)"),
     (('web/src/i18n/format.ts',), ('web', 'mutation', 'desktop-words', 'repo'), "words and their formats that the desktop's word check and the word check read"),
     (tuple(f'web/src/i18n/ja/{name}.ts' for name in ANDROID_WORDS), ('web', 'mutation', 'android', 'repo', 'apple'),
@@ -253,9 +258,12 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/src/icons/names.ts',), ('web', 'mutation', 'android'), 'the icon names, which the Android words tools read through the words of the icons'),
     (('web/src/i18n/ja/**',), ('web', 'mutation', 'repo', 'apple'), 'Japanese words that the iPhone tests and the word check read'),
     (('web/src/i18n/**',), ('web', 'mutation', 'repo'), 'words that the word check reads'),
-    (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),
+    (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-names/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),
     (('web/public/icons/seal.svg',), ('web', 'desktop'), "the icon the desktop app's own icon is compared with"),
+    (('web/public/frame/**',), ('web', 'apple', 'apple-page-tests'), 'the page relays, whose page.html and page.js the Apple app holds a copy of and a test of its package holds to the original'),
+    (('web/public/claim.html', 'web/public/landing/**'), ('web', 'e2e', 'rust'), "a claim link's landing page, which the node puts together and its Rust tests read"),
     (('web/public/icons/**',), ('web',), 'icons'),
+    (('web/src/theme/tokens.css',), ('web', 'mutation', 'rust'), "the app's colour tokens, which a Rust test holds the request page guide's copy to"),
     (('web/src/**', 'web/mutation/**', 'web/stryker.config.json', 'web/vitest.mutation.config.ts', 'web/scripts/mutate-diff.ts'),
      ('web', 'mutation'), 'the web client and its mutants'),
     (('web/package-lock.json',), ('web', 'mutation', 'e2e'), 'the web dependencies, which the web mutants run on and whose Playwright version the browser cache is keyed by'),
@@ -269,6 +277,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('apple/Shared/*.lproj/Localizable.strings',), ('apple', 'apple-build', 'web', 'repo'), "Apple words that the word check reads, the apps are built with, and the web's test of the push alert's words compares"),
     (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'apple-build', 'repo'), 'Apple words that the word check reads, and the apps are built with'),
     (('apple/CHANGELOG.md',), ('repo',), 'written by the release; only the check of conflict markers reads it'),
+    (('apple/AgencyKit/Sources/AgencyUI/Page/**', 'apple/AgencyKit/Package.swift'), ('apple', 'apple-build', 'apple-page-tests'), "the page folder and the package's manifest, whose WebKit tests run on a Mac"),
+    (('apple/AgencyKit/Tests/*/Page*',), ('apple', 'apple-page-tests'), "the page folder's tests, which a Mac runs (those that need WebKit run nowhere else)"),
     (('apple/AgencyKit/Tests/**', 'apple/scripts/**', 'apple/testflight/**', 'apple/**/*.md'), ('apple',), 'the tests, the release scripts and the notes of the Apple apps: nothing the apps are built from'),
     (code_of('key-move'), ('apple', 'apple-build', 'proofs'), 'the Swift code a model of spec/ stands for (MODEL_CODE)'),
     (('apple/**',), ('apple', 'apple-build'), 'the Apple apps and their scripts; the apps are built from it'),
@@ -299,6 +309,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('docs/proto-proofs.md',), ('proofs', 'proofs-rules', 'repo'), 'what the proofs cover'),
     (('docs/protocol.md',), ('rust', 'web', 'repo', 'apple'), 'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text'),
     (('docs/compatibility.md', 'docs/data.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
+    (('docs/request-page-guide.md', 'docs/request-page-examples/**'), ('rust', 'repo'), 'given by the page_guide tool and the request-page skill of agency mcp, whose Rust tests read them'),
     (('docs/**', '*.md'), ('repo',), 'documents: their translations and words are checked'),
     (('release-please-config.json', '.release-please-manifest.json', 'renovate.json'), ('repo',), 'release and dependency settings'),
 

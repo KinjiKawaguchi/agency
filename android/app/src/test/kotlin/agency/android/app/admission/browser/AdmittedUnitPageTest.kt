@@ -6,11 +6,13 @@ import agency.android.app.admission.credentials.*
 import agency.android.client.node.*
 import agency.android.client.organization.*
 import agency.android.client.organization.budget.*
+import agency.android.client.organization.convergence.*
 import agency.android.client.organization.outcomes.*
 import agency.android.client.organization.plugins.*
 import agency.android.client.organization.progress.*
 import agency.android.client.organization.state.*
 import agency.android.client.organization.tasks.*
+import agency.android.client.organization.targets.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
 import org.junit.Test
@@ -23,7 +25,7 @@ class AdmittedUnitPageTest {
     @Test fun everyReadOfTheCarrierIsAnAdmittedOne() {
         val page = Fixture().active.organizations().unitPage!!
         val members = UnitPageReads::class.java.declaredFields.filter { !it.isSynthetic }
-        assertEquals(10, members.size)
+        assertEquals(13, members.size)
         for (member in members) {
             member.isAccessible = true
             val read = member.get(page)
@@ -79,11 +81,17 @@ class AdmittedUnitPageTest {
         "budgets.units" to { page.budgets!!.units("acme") },
         "funding" to { page.funding!!.org("acme") },
         "outcomes" to { page.outcomes!!.org("acme", 90) },
+        "outcomeNumbers.history" to { page.outcomeNumbers!!.history("acme", "revenue") },
+        "outcomeNumbers.enter" to { page.outcomeNumbers!!.enter("acme", NumberInput("revenue", java.time.LocalDate.of(2026, 12, 4), java.math.BigDecimal("12.5"))) },
         "plugins" to { page.plugins!!.read("acme", "app", "ja") },
         "pluginSpecs" to { page.pluginSpecs!!.read() },
         "pluginWrites.attach" to { page.pluginWrites!!.attach("acme", "app", "maintenance", AttachInput()) },
         "pluginWrites.detach" to { page.pluginWrites!!.detach("acme", "app", "maintenance") },
-        "marks" to { page.marks!!.read("acme") })
+        "marks" to { page.marks!!.read("acme") },
+        "convergence" to { page.convergence!!.read("acme") },
+        "targets.read" to { page.targets!!.read("acme", "app") },
+        "targets.set" to { page.targets!!.set("acme", "app", "activation", "41.5", "2027-03-31") },
+        "targets.clear" to { page.targets!!.clear("acme", "app", "activation") })
 
     private fun reasonOf(answer: Any): Failure? = when (answer) {
         is UnitRead.Failed -> answer.reason
@@ -91,10 +99,15 @@ class AdmittedUnitPageTest {
         is ProgressRead.Failed -> answer.reason
         is BudgetRead.Failed -> answer.reason
         is OutcomesRead.Failed -> answer.reason
+        is NumberHistoryRead.Failed -> answer.reason
+        is NumberWrite.Failed -> answer.reason
         is PluginsRead.Failed -> answer.reason
         is SpecsRead.Failed -> answer.reason
         is PluginWrite.Failed -> answer.reason
         is MarksRead.Failed -> answer.reason
+        is ConvergenceRead.Failed -> answer.reason
+        is TargetChangesRead.Failed -> answer.reason
+        is TargetWrite.Failed -> answer.reason
         else -> null
     }
 
@@ -125,13 +138,24 @@ class AdmittedUnitPageTest {
                     },
                     funding = FundingReads { budget<BudgetFunding>(it) },
                     outcomes = OutcomesReads { org, days -> asked(org); assertEquals(90, days); reason?.let { OutcomesRead.Failed(it) } ?: OutcomesRead.Denied },
+                    outcomeNumbers = object : OutcomeNumbers {
+                        override fun history(org: String, kpi: String): NumberHistoryRead { asked(org); assertEquals("revenue", kpi); return reason?.let { NumberHistoryRead.Failed(it) } ?: NumberHistoryRead.Denied }
+                        override fun enter(org: String, input: NumberInput): NumberWrite { asked(org); return reason?.let { NumberWrite.Failed(it) } ?: NumberWrite.NotKnown }
+                    },
                     plugins = UnitPlugins { org, unit, lang -> asked(org, unit); assertEquals("ja", lang); reason?.let { PluginsRead.Failed(it) } ?: PluginsRead.Denied },
                     pluginSpecs = UnitPluginSpecs { calls++; reason?.let { SpecsRead.Failed(it) } ?: SpecsRead.Denied },
                     marks = OrgMarks { org -> asked(org); reason?.let { MarksRead.Failed(it) } ?: MarksRead.Denied },
+                    convergence = ConvergenceReads { asked(it); reason?.let { ConvergenceRead.Failed(it) } ?: ConvergenceRead.Denied },
                     pluginWrites = object : UnitPluginWrites {
                         override fun attach(org: String, unit: String, plugin: String, input: AttachInput): PluginWrite { asked(org, unit); return written() }
                         override fun detach(org: String, unit: String, plugin: String): PluginWrite { asked(org, unit); return written() }
                         private fun written(): PluginWrite = reason?.let { PluginWrite.Failed(it) } ?: PluginWrite.Done(null)
+                    },
+                    targets = object : UnitTargetChanges {
+                        override fun read(org: String, unit: String): TargetChangesRead { asked(org, unit); return reason?.let { TargetChangesRead.Failed(it) } ?: TargetChangesRead.Denied }
+                        override fun set(org: String, unit: String, kpi: String, value: String, by: String): TargetWrite { asked(org, unit); return written() }
+                        override fun clear(org: String, unit: String, kpi: String): TargetWrite { asked(org, unit); return written() }
+                        private fun written(): TargetWrite = reason?.let { TargetWrite.Failed(it) } ?: TargetWrite.Held("h")
                     })
 
                 /** A read reaches its source with the org (and team) it was asked for. */

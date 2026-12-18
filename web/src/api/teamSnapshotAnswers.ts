@@ -39,9 +39,12 @@ const explanation = obj<NonNullable<TeamRequest['explanation']>>({
   summary: text,
   background: obj({ about: text, whyNow: text, ifNobodyDecides: text, terms: maybe(list(obj({ term: text, meaning: text }))) }),
   parts: list(part),
+  // The node drops a page that does not parse or passes its bounds, so one that is here has both members.
+  page: maybe(obj({ html: text, fallback: text })),
 })
 
-const request = obj<TeamRequest>({
+/** A request as a team's view gives it; the decision log gives one back, as the node read it when it was decided (`decisionsAnswers`). */
+export const request = obj<TeamRequest>({
   id: text,
   kind: word(),
   title: text,

@@ -22,8 +22,8 @@ class RulesToKeepTest {
     @get:Rule val compose = createComposeRule()
     private val words = OrganizationWords.forLanguage("en")
 
-    private fun rule(id: String, state: RuleState = RuleState.KEPT, unit: RuleUnit = RuleUnit.COUNT, measure: String? = null, limit: String? = null, beyond: Beyond? = null) =
-        PanelRule(id, "Rule $id", state, unit, measure, limit, beyond)
+    private fun rule(id: String, state: RuleState = RuleState.KEPT, unit: RuleUnit = RuleUnit.COUNT, measure: String? = null, limit: String? = null, beyond: Beyond? = null,
+        kind: RuleKind = RuleKind.AT_MOST) = PanelRule(id, "Rule $id", state, unit, measure, limit, beyond, kind)
 
     private fun panel(id: String, unit: String = "App", vararg rules: PanelRule, label: String = "Plugin $id") =
         PluginPanel(id, label, "alerts", unit, 3600, PanelState.OK, emptyList(), rules.toList())
@@ -43,9 +43,25 @@ class RulesToKeepTest {
         assertEquals(listOf("Limit 5"), figuresOf(rule("a", limit = "5"), words))
         assertEquals(listOf("Now 3"), figuresOf(rule("a", measure = "3"), words))
         assertEquals(emptyList<String>(), figuresOf(rule("a"), words))
-        assertEquals(listOf(words.text("plugins.rules.noLimit")), figuresOf(rule("a", RuleState.OFF), words))
-        assertEquals(listOf("Now 3", words.text("plugins.rules.noLimit")), figuresOf(rule("a", RuleState.OFF, measure = "3"), words))
+        assertEquals(listOf("No limit"), figuresOf(rule("a", RuleState.OFF), words))
+        assertEquals(listOf("Now 3", "No limit"), figuresOf(rule("a", RuleState.OFF, measure = "3"), words))
         assertEquals(listOf("Limit 5"), figuresOf(rule("a", RuleState.OFF, limit = "5"), words))
+    }
+
+    @Test fun theLimitOfAMaximumIsALimitAndTheLimitOfAMinimumIsAMinimumInBothLanguages() {
+        val ja = OrganizationWords.forLanguage("ja")
+        assertEquals(listOf("Now 18", "Limit 10"), figuresOf(rule("a", measure = "18", limit = "10", kind = RuleKind.AT_MOST), words))
+        assertEquals(listOf("Now 18", "Minimum 10"), figuresOf(rule("a", measure = "18", limit = "10", kind = RuleKind.AT_LEAST), words))
+        assertEquals(listOf("いま 18 件", "上限 10 件"), figuresOf(rule("a", measure = "18", limit = "10", kind = RuleKind.AT_MOST), ja))
+        assertEquals(listOf("いま 18 件", "下限 10 件"), figuresOf(rule("a", measure = "18", limit = "10", kind = RuleKind.AT_LEAST), ja))
+        assertEquals(listOf("No minimum"), figuresOf(rule("a", RuleState.OFF, kind = RuleKind.AT_LEAST), words))
+        assertEquals(listOf("下限がありません"), figuresOf(rule("a", RuleState.OFF, kind = RuleKind.AT_LEAST), ja))
+        assertEquals(listOf("上限がありません"), figuresOf(rule("a", RuleState.OFF, kind = RuleKind.AT_MOST), ja))
+    }
+
+    @Test fun aKindThisClientDoesNotKnowShowsNoLimitForItsDirectionIsNotKnown() {
+        assertEquals(listOf("Now 3"), figuresOf(rule("a", measure = "3", limit = "5", kind = RuleKind.OTHER), words))
+        assertEquals(listOf("Now 3"), figuresOf(rule("a", RuleState.OFF, measure = "3", kind = RuleKind.OTHER), words))
     }
 
     @Test fun aFigureIsTheNodesStringInItsUnitAndNeverAnotherNumber() {

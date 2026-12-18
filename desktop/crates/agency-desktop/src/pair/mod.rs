@@ -1,8 +1,9 @@
 //! The page where this app asks to be added as a device of the account (agency#2138, 4c): the name it asks under, the
 //! request, the wait with the code to compare, and why a request did not go. What the page says is `desktop-pairing`'s
 //! `Screen`; this draws it, and runs the two steps that wait on the node (the request and the read of the list) off the
-//! window's thread. The page exists only where the app has a key it may sign with, and the key is the backend's: the page
-//! borrows it for each step and never holds it.
+//! window's thread. The key is the backend's: the page borrows it for each step and never holds it. A backend made with
+//! a key in hand (`KeyAndNode`) asks with it; one made before the pair has a key (`StartsOnAsk`, in `starting`) opens or
+//! makes the key at the first press that asks, and nothing before.
 #![cfg_attr(
     not(test),
     expect(
@@ -14,7 +15,9 @@ use crate::talk::{PostMessage, PostOpener, TalkReady, TalkSigning};
 use agency_proto::PublicKey;
 use desktop_client::{ReadTransport, WriteTransport, signin::KeptFor};
 use desktop_components::Prose;
-use desktop_decide::{BookStore, DeviceKey, DeviceNode, KeyStore, RawKey, replace_device_key};
+use desktop_decide::{
+    BookStore, DeviceKey, DeviceNode, Hold, KeyStore, RawKey, replace_device_key,
+};
 use desktop_pairing::HttpDeviceNode;
 use desktop_pairing::{Failure, NameProblem, Screen, name_problem};
 use desktop_talk::Place;
@@ -29,6 +32,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod approval;
+pub(crate) mod starting;
 #[cfg(test)]
 mod tests;
 
@@ -75,6 +79,10 @@ pub struct KeyAndNode<K, N> {
     /// backend holds, never from what the node said, and cleared by any other answer.
     refused: Option<PublicKey>,
     replacement: Option<Replacement<K>>,
+    /// The pair's hold, taken before the key was opened or made and kept for as long as this backend lives, so that a run
+    /// that forgets pending keys finds the pair held while a page may ask with the key, an ask is in flight, or a request
+    /// of this key is yet to be read.
+    hold: Option<Hold>,
 }
 
 /// What makes the new key of a pair: given the public key that was refused, the key that takes its place, or `None`.
@@ -87,7 +95,16 @@ impl<K, N> KeyAndNode<K, N> {
             node,
             refused: None,
             replacement: None,
+            hold: None,
         }
+    }
+
+    /// The backend that holds the pair of its key until it is dropped: when the page closes, the backend goes with it and
+    /// the pair is let go.
+    #[must_use]
+    pub fn holding(mut self, hold: Hold) -> Self {
+        self.hold = Some(hold);
+        self
     }
 
     /// The backend that makes a new key through `store`, kept in `books`, for the pair of its key.
@@ -392,6 +409,7 @@ impl PairView {
                 Failure::Refused => words.pairing_refused(),
                 Failure::KeyRemoved => words.pairing_key_removed(),
                 Failure::NotAsked => words.pairing_ask_failed(),
+                Failure::KeysNotStarted(why) => starting::keys_not_started_line(words, *why),
             },
             Screen::NotAdded { failure: None, .. } => words.pairing_not_added(),
             Screen::Waiting { .. } => words.pairing_waiting(),

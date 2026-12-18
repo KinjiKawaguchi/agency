@@ -1,7 +1,9 @@
 package agency.android.client.organization
 
 import agency.android.client.organization.budget.BudgetReads
+import agency.android.client.organization.convergence.ConvergenceReads
 import agency.android.client.organization.budget.FundingReads
+import agency.android.client.organization.outcomes.OutcomeNumbers
 import agency.android.client.organization.outcomes.OutcomesReads
 import agency.android.client.organization.plugins.OrgMarks
 import agency.android.client.organization.plugins.UnitPluginSpecs
@@ -10,6 +12,7 @@ import agency.android.client.organization.plugins.UnitPlugins
 import agency.android.client.organization.progress.ProjectProgressReads
 import agency.android.client.organization.state.UnitStates
 import agency.android.client.organization.tasks.UnitTasks
+import agency.android.client.organization.targets.UnitTargetChanges
 
 /**
  * Every read a unit page asks of its home node, as one value: the page takes it whole, and the admission puts each read of it under its
@@ -22,8 +25,11 @@ data class UnitPageReads(
     val budgets: BudgetReads? = null,
     val funding: FundingReads? = null,
     val outcomes: OutcomesReads? = null,
+    val outcomeNumbers: OutcomeNumbers? = null,
     val plugins: UnitPlugins? = null,
     val pluginSpecs: UnitPluginSpecs? = null,
     val pluginWrites: UnitPluginWrites? = null,
     val marks: OrgMarks? = null,
+    val convergence: ConvergenceReads? = null,
+    val targets: UnitTargetChanges? = null,
 )

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Mutants of the Kotlin lines a change adds in the JVM modules of the Android build (agency#3673), judged by PIT.
 
-    mutants_kotlin.py classes <diff>                     the classes PIT is given: one `<package>.<File>*` for each changed source file, comma-separated
-    mutants_kotlin.py report <diff> <mutations.xml>      the summary of the mutants on the added lines; exits 0 (1 with MUTANTS_BLOCKING=1 and a survivor)
+    mutants_kotlin.py classes <diff>                     the classes PIT is given for each changed source file, comma-separated: `<package>.<File>*` and one pattern for each name of a
+                                                         class, object or interface the file declares (and its `@file:JvmName`), read from the source
+    mutants_kotlin.py report <diff> <mutations.xml>      the summary of the mutants on the added lines; exits 0 (1 with MUTANTS_BLOCKING=1 and a survivor, a mutant on a line no test runs, a mutant that
+                                                         did not run, or a changed file with added lines of code and no mutant of its own back)
 
 <diff> is `git diff -U0` of the change. Only the main sources of the modules in JVM_MODULES are judged: the Android modules' Compose and Robolectric tests
 do not run under PIT, so their lines stay with the tests and the hand-written mutation tables of their pull requests.
@@ -11,6 +13,13 @@ PIT mutates the classes of a changed file, all of their lines; the report keeps 
 another function carries a line past the end of the file, so it is on none of them). It leaves out:
 - a line under `// mutants: skip next line: <why>` (a comment with no reason leaves nothing out), so that the exclusion and its reason are lines of the diff;
 - the mutants of code the Kotlin compiler writes and nobody wrote (COMPILER_WRITTEN): each kind is named, with the reason, and has a test.
+
+A run is blocked (MUTANTS_BLOCKING=1) when a mutant of an added line was not caught or was not judged: a survivor; a mutant on a line no test runs (NO_COVERAGE: no test names the line, so no test could catch it; a test is
+to be added, or a skip comment above a line that decides nothing); a mutant that did not run (RUN_ERROR, NON_VIABLE and the other
+statuses that are no verdict: a NON_VIABLE mutant is bytecode the JVM rejects, no test can kill it, and only a skip comment above its line passes it); and a changed file whose
+added lines hold code (not a blank, a comment, an import, a bracket, an annotation, or a line under a skip comment) while PIT gave back no mutant of that file at all. A file
+whose added lines have no mutant but whose other lines have some is judged and passes: the lines are a declaration, or a line PIT has no mutator for. A file made only of declarations
+and given a new line of code stops a blocking run until a skip comment stands above that line.
 """
 from __future__ import annotations
 
@@ -37,6 +46,9 @@ WHEN_SUBJECT = re.compile(r'\bwhen\s*\(.*\)\s*\{\s*$')
 INLINED_COMPARISONS = ('.isFinite()',)
 
 CAUGHT = {'KILLED', 'TIMED_OUT', 'MEMORY_ERROR'}
+# The statuses of a mutant that was judged: a test failed on it, none did, or no test runs its line. Any other status (RUN_ERROR, NON_VIABLE, STARTED, NOT_STARTED) is a mutant that did not run.
+UNCAUGHT = {'SURVIVED', 'NO_COVERAGE'}
+JUDGED = CAUGHT | UNCAUGHT
 
 
 @dataclass(frozen=True)
@@ -69,15 +81,29 @@ def module_of(path: str) -> str | None:
     return next((module for module in JVM_MODULES if path.startswith(f'{module}/{SOURCES}')), None)
 
 
-def class_pattern(path: str) -> str:
-    """`android/client/src/main/kotlin/a/b/File.kt` gives `a.b.File*`: the class of the file, its nested classes and its top-level `FileKt`."""
+# Every name a class, object or interface is declared with, wherever it stands: an annotation with a bracket in its argument, a modifier or a line break before it cannot hide one. A name that is no
+# declaration (a word in a comment or a string, a nested class) does no harm: PIT is given one more pattern, and `judged` keeps only the mutants of the changed file.
+TOP_LEVEL_TYPE = re.compile(r'\b(?:class|object|interface)\s+(?:`([^`\n]+)`|(\w+))')
+FILE_JVM_NAME = re.compile(r'^@file:JvmName\("(\w+)"\)', re.MULTILINE)
+
+
+def class_patterns(path: str) -> set[str]:
+    """`android/client/src/main/kotlin/a/b/File.kt` gives `a.b.File*` (the file's `FileKt` and a class named like the file), and `a.b.<Name>*` for each class, object or interface the file
+    declares and for its `@file:JvmName`: a class that is not named after its file is a class of the file all the same, and PIT mutates only the classes it is given."""
     module = module_of(path)
     relative = Path(path[len(f'{module}/{SOURCES}'):])
-    return '.'.join((*relative.parent.parts, relative.stem)) + '*'
+    package = '.'.join(relative.parent.parts)
+    prefix = f'{package}.' if package else ''
+    names = {relative.stem}
+    source = ROOT / path
+    if source.is_file():
+        text = source.read_text(encoding='utf-8')
+        names |= {quoted or plain for quoted, plain in TOP_LEVEL_TYPE.findall(text)} | set(FILE_JVM_NAME.findall(text))
+    return {f'{prefix}{name}*' for name in names}
 
 
 def classes(diff: str) -> str:
-    return ','.join(sorted(class_pattern(path) for path in added_lines(diff)))
+    return ','.join(sorted({pattern for path in added_lines(diff) for pattern in class_patterns(path)}))
 
 
 def source_path(mutated_class: str, source_file: str) -> str | None:
@@ -104,6 +130,30 @@ def read_mutants(report: str) -> list[Mutant]:
 def skipped_lines(source: list[str]) -> set[int]:
     """The numbers of the lines right below a `// mutants: skip next line: <why>`."""
     return {number + 1 for number, text in enumerate(source, start=1) if SKIP_NEXT_LINE.match(text)}
+
+
+# A line that is no code: blank, a line comment, a block comment that is the whole line or is opened and not closed on it, a line inside one (`* text`, `*/`), an import or a package,
+# only brackets, or only an annotation. A `*` that starts an element (`*checks,`, a spread) and a comment before code (`/* x */ val y = 1`) are code.
+NOT_CODE = re.compile(r'\s*($|//|/\*(?!.*\*/)|(?:/\*(?:(?!\*/).)*\*/\s*)+$|\*(\s|/|$)|import\s|package\s|[)}\]]+[,;]?$|@\w+(\([^)]*\))?$)')
+
+
+def files_without_mutants(diff: str, mutants: list[Mutant]) -> list[str]:
+    """The changed files that have added lines of code and no mutant at all in the report: PIT judged nothing of them. A line under a skip comment is not counted, and a file that
+    cannot be read counts as having code, so that a failure to look is never a pass."""
+    judged_files = {mutant.path for mutant in mutants}
+    missing = []
+    for path, numbers in added_lines(diff).items():
+        if path in judged_files:
+            continue
+        file = ROOT / path
+        if not file.is_file():
+            missing.append(path)
+            continue
+        source = file.read_text(encoding='utf-8').split('\n')
+        skipped = skipped_lines(source)
+        if any(number <= len(source) and number not in skipped and not NOT_CODE.match(source[number - 1]) for number in numbers):
+            missing.append(path)
+    return sorted(missing)
 
 
 def compiler_written(mutant: Mutant, text: str) -> str | None:
@@ -134,18 +184,27 @@ def judged(mutants: list[Mutant], diff: str) -> tuple[list[Mutant], int]:
     return kept, left_out
 
 
-def summary(kept: list[Mutant], left_out: int) -> str:
+def not_run(kept: list[Mutant]) -> list[Mutant]:
+    return [mutant for mutant in kept if mutant.status not in JUDGED]
+
+
+def summary(kept: list[Mutant], left_out: int, none_back_for: list[str] | None = None) -> str:
+    """The summary of the judged mutants; [none_back_for] is the changed files with added lines of code that PIT gave back no mutant of."""
     caught = sum(1 for mutant in kept if mutant.status in CAUGHT)
     survived = [mutant for mutant in kept if mutant.status == 'SURVIVED']
     untested = [mutant for mutant in kept if mutant.status == 'NO_COVERAGE']
-    other = len(kept) - caught - len(survived) - len(untested)
+    unrun = not_run(kept)
     lines = ['### Mutation testing of the Kotlin lines changed (report only)', '',
-             f'{len(kept)} mutants ({caught} caught, {len(survived)} survived, {len(untested)} on a line no test runs, {other} that did not run);'
+             f'{len(kept)} mutants ({caught} caught, {len(survived)} survived, {len(untested)} on a line no test runs, {len(unrun)} that did not run);'
              f' {left_out} of code the compiler writes left out.']
     if survived:
         lines += ['', '**Survived** (no test of the module failed):', ''] + [f'- `{m.path}:{m.line}`: {m.description}' for m in survived]
     if untested:
         lines += ['', '**On a line no test runs:**', ''] + [f'- `{m.path}:{m.line}`: {m.description}' for m in untested]
+    if unrun:
+        lines += ['', '**Did not run** (PIT could not judge them):', ''] + [f'- `{m.path}:{m.line}`: {m.description} ({m.status})' for m in unrun]
+    if none_back_for:
+        lines += ['', '**No mutant came back** for these changed files, which have added lines of code (nothing of them was judged):', ''] + [f'- `{path}`' for path in none_back_for]
     return '\n'.join(lines)
 
 
@@ -155,10 +214,15 @@ def main(argv: list[str]) -> int:
         return 0
     if len(argv) == 4 and argv[1] == 'report':
         diff = Path(argv[2]).read_text(encoding='utf-8')
-        kept, left_out = judged(read_mutants(Path(argv[3]).read_text(encoding='utf-8')), diff)
-        print(summary(kept, left_out))
-        survived = any(mutant.status == 'SURVIVED' for mutant in kept)
-        return 1 if survived and os.environ.get('MUTANTS_BLOCKING') == '1' else 0
+        mutants = read_mutants(Path(argv[3]).read_text(encoding='utf-8'))
+        kept, left_out = judged(mutants, diff)
+        # A file whose added lines hold code and that has no mutant at all: PIT was not given its classes, or crashed, or filtered everything out. A file whose added lines have none
+        # (a declaration, a comment, a skipped line) but whose other lines have some is judged.
+        none_back_for = files_without_mutants(diff, mutants)
+        print(summary(kept, left_out, none_back_for))
+        has_uncaught = any(mutant.status in UNCAUGHT for mutant in kept)
+        is_blocked = has_uncaught or bool(not_run(kept)) or bool(none_back_for)
+        return 1 if is_blocked and os.environ.get('MUTANTS_BLOCKING') == '1' else 0
     print(__doc__, file=sys.stderr)
     return 2
 

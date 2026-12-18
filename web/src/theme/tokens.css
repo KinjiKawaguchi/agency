@@ -5,6 +5,8 @@
  *
  * Color carries meaning in two places only: the seal red (your turn, approval) and green (working).
  * Everything else is neutral; the face hues only tell people apart.
+ *
+ * docs/request-page-guide.md copies these for an agent's page, and a test of agency-node checks the copy.
  */
 :root {
   color-scheme: light dark;

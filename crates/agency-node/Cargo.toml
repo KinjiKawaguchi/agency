@@ -55,6 +55,8 @@ reqwest.workspace = true
 agency-adapters.workspace = true
 agency-core.workspace = true
 agency-proto.workspace = true
+# The check of a request page before ask_owner files it, run in a process of its own (page_check).
+agency-page-check.workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
 axum.workspace = true
@@ -68,13 +70,14 @@ rust-embed.workspace = true
 rustix = { version = "1", features = ["fs", "process"] }
 serde.workspace = true
 serde_json.workspace = true
+# The digests of the request-page skill's files, which the MCP skills extension lists.
+sha2.workspace = true
 tokio = { workspace = true, features = ["io-std", "io-util"] }
 
 [dev-dependencies]
 agency-node-test-list = { path = "../agency-node-test-list" }
 agency-adapters = { workspace = true, features = ["test-routes", "test-origins"] }
 base64.workspace = true
-sha2.workspace = true
 p256.workspace = true
 jsonwebtoken.workspace = true
 tower = { version = "0.5", features = ["util"] }

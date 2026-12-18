@@ -20,7 +20,7 @@ function CardShape({ lines, sub }: { lines: readonly string[]; sub: string }) {
 
 /**
  * What stands where the inbox will be while the teams are read: the words the page knows stay, and each value the node has not given is a bar. The shape
- * is the real one (the heading, the search, the kinds, the groups of cards), and no count is drawn that was not given.
+ * is the real one (the heading with its button to search, the groups of cards), and no count is drawn that was not given.
  */
 export function InboxSkeleton() {
   const { t } = useI18n()
@@ -31,18 +31,8 @@ export function InboxSkeleton() {
       <div className="inbox">
         <header className="inbox-head">
           <h1>{text.title}</h1>
+          <IconButton icon="search" label={text.sidebar.narrow} disabled />
         </header>
-        <div className="inbox-search">
-          <input type="search" disabled placeholder={text.search} aria-label={text.search} />
-          <IconButton icon="filter" disabled />
-        </div>
-        <div className="inbox-kinds" role="group" aria-label={text.kindsLabel}>
-          {(['all', 'decision', 'question', 'sign'] as const).map((kind) => (
-            <button type="button" key={kind} disabled aria-pressed={kind === 'all'}>
-              {text.kinds[kind]}
-            </button>
-          ))}
-        </div>
         <Bar width="30%" />
         <CardShape lines={['88%', '52%']} sub="58%" />
         <CardShape lines={['70%']} sub="46%" />

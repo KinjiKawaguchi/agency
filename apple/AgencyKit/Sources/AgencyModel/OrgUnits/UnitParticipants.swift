@@ -41,20 +41,51 @@ public struct BlockedRow: Equatable, Sendable, Identifiable {
     public var id: String { "\(place.key)/\(item.rawRef)" }
 }
 
-/// What one team of the unit says of itself: that it has not answered yet, that it could not be read, or its counts.
+/// How one team of the unit was read: it has not answered yet, it could not be read, or it answered, from its own node or as a copy.
 public enum TeamLine: Equatable, Sendable {
     case loading(UnitTeam)
     case failed(UnitTeam, TeamFailure)
-    case ready(UnitTeam, source: TeamSnapshot.Source, working: Int, total: Int, waitingOnYou: Int)
+    case ready(UnitTeam, source: TeamSnapshot.Source)
 
     public var place: UnitTeam {
         switch self {
-        case .loading(let place), .failed(let place, _), .ready(let place, _, _, _, _): place
+        case .loading(let place), .failed(let place, _), .ready(let place, _): place
         }
     }
 }
 
-/// The people and agents of a unit's teams (the unit's and those of the units under it) by what they are doing, what each team says of itself, and the work that cannot move,
+/// What the 状態 tab says of the teams it could not read as they are, above the lanes (`web/src/units/tabs/state/TeamNotices.tsx`): the teams that failed, named in one line with why,
+/// and each team shown as a copy that could not be renewed, with how old it is and why. A team still being read has no notice (its place in the lanes is a bar), and a team read from
+/// its own node, or a copy that was renewed, has nothing to say.
+public struct TeamNotices: Equatable, Sendable {
+    public struct Copy: Equatable, Sendable {
+        public let place: UnitTeam
+        public let notice: String
+    }
+
+    /// The names of the teams that could not be read, in the order of the unit.
+    public let failed: [String]
+    /// Why they could not be read, each reason once.
+    public let causes: [String]
+    public let copies: [Copy]
+
+    /// `nil` when no team has anything to say.
+    public static func of(_ lines: [TeamLine], now: Date) -> TeamNotices? {
+        let failures = lines.compactMap { line -> (label: String, reason: String)? in
+            guard case .failed(let place, let failure) = line else { return nil }
+            return (place.label, failure.reason)
+        }
+        let copies = lines.compactMap { line -> Copy? in
+            guard case .ready(let place, let source) = line, let notice = source.staleNotice(now: now) else { return nil }
+            return Copy(place: place, notice: notice)
+        }
+        guard !failures.isEmpty || !copies.isEmpty else { return nil }
+        let causes = failures.map(\.reason).reduce(into: [String]()) { seen, reason in if !seen.contains(reason) { seen.append(reason) } }
+        return TeamNotices(failed: failures.map(\.label), causes: causes, copies: copies)
+    }
+}
+
+/// The people and agents of a unit's teams (the unit's and those of the units under it) by what they are doing, how each team was read, and the work that cannot move,
 /// from the team views the viewer reads (`web/src/units/tabs/state/participants.ts`). A team that has not answered or that failed contributes nothing and is said as that: none of
 /// it is counted as nobody. The viewer is not listed among the participants (the team addresses them by a name of its own).
 public struct UnitParticipants: Equatable, Sendable {
@@ -69,6 +100,11 @@ public struct UnitParticipants: Equatable, Sendable {
     public let blocked: [BlockedRow]
     /// Every team of the unit has answered: a total of what is listed is then a total of the unit.
     public let isComplete: Bool
+
+    /// A team is still being read: its place in the lanes is a bar, and nobody listed is never said as nobody.
+    public var isReading: Bool {
+        teams.contains { if case .loading = $0 { true } else { false } }
+    }
 
     /// The lanes in the order they are drawn: the ones who wait on the viewer first.
     public static let laneOrder: [Presence] = [.needsYou, .working, .waiting, .idle, .away]
@@ -101,11 +137,7 @@ public struct UnitParticipants: Equatable, Sendable {
         case .ready(let team):
             let others = team.view.people.filter { $0.id != team.viewer }
             let rows = others.map { ParticipantRow(place: place, person: $0, presence: Presence(of: $0, waitingOnViewer: team.waitingOnViewer)) }
-            let line = TeamLine.ready(
-                place, source: team.source, working: others.filter { $0.state == .working }.count, total: others.count,
-                waitingOnYou: rows.filter { $0.presence == .needsYou }.count
-            )
-            return (line, rows, blockedRows(of: team, in: place))
+            return (.ready(place, source: team.source), rows, blockedRows(of: team, in: place))
         }
     }
 

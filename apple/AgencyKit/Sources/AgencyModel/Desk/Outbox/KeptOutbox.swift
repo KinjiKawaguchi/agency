@@ -8,6 +8,8 @@ public protocol KeptItem: Equatable, Identifiable, Sendable where ID == String {
     /// What it keeps off the desk while it is kept (`DeskItem.id` for a decision).
     var itemID: String { get }
     var attempts: Int { get }
+    /// Whether it takes the desk item off the pile while it is kept: a decision does, a comment on a request that stays open does not.
+    var isDecision: Bool { get }
     /// Whether it waits for the owner to act on a refusal that sending again will not change.
     var isFinallyRefused: Bool { get }
     /// Not before: after a failure that sending again may mend. `nil` is now.
@@ -31,6 +33,7 @@ public protocol KeptItem: Equatable, Identifiable, Sendable where ID == String {
 }
 
 extension KeptItem {
+    public var isDecision: Bool { true }
     public func isPastMaxAge(at now: Date) -> Bool { false }
     public mutating func stopForAge() {}
     public func isTriedOut(at now: Date) -> Bool { false }
@@ -97,7 +100,7 @@ open class KeptOutbox<Item: KeptItem> {
     }
 
     /// The desk items that have something kept: they do not come back on the pile, and the counts leave them.
-    public var decidedItemIDs: Set<String> { Set(entries.map(\.itemID)).union(justTaken) }
+    public var decidedItemIDs: Set<String> { Set(entries.filter(\.isDecision).map(\.itemID)).union(justTaken) }
 
     /// Whether something signed is kept and waiting to be sent: something for a send to do.
     public var hasSignedEntries: Bool { !entries.isEmpty }
@@ -123,7 +126,7 @@ open class KeptOutbox<Item: KeptItem> {
     public func keep(_ item: Item) throws {
         if !isReadable { reload() }
         guard isReadable else { throw OutboxError.notKept }
-        guard !entries.contains(where: { $0.itemID == item.itemID }) else { throw OutboxError.alreadyDecided }
+        guard !entries.contains(where: { $0.itemID == item.itemID && $0.isDecision }) else { throw OutboxError.alreadyDecided }
         let next = entries + [item]
         do { try store.save(next) } catch { throw OutboxError.notKept }
         entries = next
@@ -240,7 +243,7 @@ open class KeptOutbox<Item: KeptItem> {
 
     private func took(_ id: String) {
         if let entry = entries.first(where: { $0.id == id }) {
-            justTaken.insert(entry.itemID)
+            if entry.isDecision { justTaken.insert(entry.itemID) }
             if keepsTaken {
                 // What it went through to be taken is no part of how it stands now: it was sent.
                 var sent = entry

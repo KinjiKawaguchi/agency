@@ -20,10 +20,12 @@ data class PluginPanel(val plugin: String, val label: String, val reads: String,
     val parts: List<Part>, val rules: List<PanelRule>, val held: HeldAttachment? = null)
 /**
  * A rule a panel keeps. `measure` and `limit` are the node's decimal text (the limit in force, a default of the plugin's included: it is not what the owner set), never a number; `beyond` is
- * the first names that break a broken rule and how many do. A rule whose figures do not parse makes its panel one that cannot be read.
+ * the first names that break a broken rule and how many do; `kind` says whether the limit is a maximum or a minimum. A rule whose figures do not parse makes its panel one that cannot be read.
  */
 data class PanelRule(val rule: String, val label: String, val state: RuleState, val unit: RuleUnit = RuleUnit.RATIO, val measure: String? = null, val limit: String? = null,
-    val beyond: Beyond? = null)
+    val beyond: Beyond? = null, val kind: RuleKind = RuleKind.AT_MOST)
+/** A rule holds when its measure is at most its limit, or at least. A kind this client does not know is [OTHER]: its limit has no direction to name. */
+enum class RuleKind { AT_MOST, AT_LEAST, OTHER }
 enum class RuleUnit { COUNT, PERCENT, SECONDS, RATIO }
 data class Beyond(val count: Long, val items: List<String>)
 enum class PanelState { WAITING, OK, STALE, UNREADABLE }

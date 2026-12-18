@@ -1,4 +1,5 @@
-//! The org definitions, the history of their versions, the marks and suspensions of unit keys, and the start of a recovery.
+//! The org definitions, the history of their versions and when each was taken, the marks and suspensions of unit keys,
+//! and the start of a recovery.
 use super::{write_json, DataDir};
 use agency_core::ports::OrgStore;
 use agency_core::Result;
@@ -12,6 +13,12 @@ impl DataDir {
         self.dir("orgs")
             .join(format!("{org}.history"))
             .join(format!("{version:06}.recovery-start.json"))
+    }
+
+    fn version_taken_path(&self, org: &Id, version: u64) -> PathBuf {
+        self.dir("orgs")
+            .join(format!("{org}.history"))
+            .join(format!("{version:06}.taken.json"))
     }
 
     fn org_version_path(&self, org: &Id, version: u64) -> PathBuf {
@@ -124,5 +131,17 @@ impl OrgStore for DataDir {
 
     fn recovery_started(&self, org: &Id, version: u64) -> Result<Option<String>> {
         crate::strict_read::read_one_strict(&self.recovery_start_path(org, version))
+    }
+
+    fn note_version_taken(&self, org: &Id, version: u64, at: &str) -> Result<()> {
+        let path = self.version_taken_path(org, version);
+        if path.exists() {
+            return Ok(());
+        }
+        write_json(&path, at)
+    }
+
+    fn version_taken(&self, org: &Id, version: u64) -> Result<Option<String>> {
+        crate::strict_read::read_one_strict(&self.version_taken_path(org, version))
     }
 }

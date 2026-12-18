@@ -95,9 +95,10 @@ jobs:
     timeout-minutes: 30
     # The build runs in an Ubuntu 22.04 container, not on the system of the runner: a binary refers to the glibc of the system that builds it, and
     # the release promises glibc 2.34 or later (docs/install.md). renovate.json keeps the image on 22.04; the glibc floor check below fails the
-    # build when the binary needs more than the release promises.
+    # build when the binary needs more than the release promises. The image comes from Docker's official-image mirror on ECR Public, not Docker Hub, whose
+    # rate limit for runners without an account fails a pull (agency#4721).
     container:
-      image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+      image: public.ecr.aws/docker/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
     env:
       DEBIAN_FRONTEND: noninteractive
     # The steps of a job in a container run under sh unless a shell is named, and the steps below use bash (arrays).
@@ -169,8 +170,11 @@ jobs:
           retention-days: ${{ inputs.tag == '' && 1 || 30 }}
 
   # The macOS build, on a hosted Apple silicon runner: the web client, the node from the lockfile, the start-up check, and the tarball with
-  # its checksum file. It is listed in SHA256SUMS and signed with the Linux builds (attach), and no file is made on a person's machine.
+  # its checksum file. It is listed in SHA256SUMS and signed with the Linux builds (attach), and no file is made on a person's machine. This job
+  # is for a build that is not of a release (a pull request, a run by hand with no tag), which signs nothing with Apple's certificate and needs no
+  # secret: the build of a release is `macos-signed-build`, the same steps, and its signing and notarization are `macos-signed`.
   macos:
+    if: inputs.tag == ''
     needs: resolve
     runs-on: macos-26
     timeout-minutes: 45
@@ -206,6 +210,109 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ inputs.tag == '' && 1 || 30 }}
 
+  # The build of the macOS node of a release: the steps of `macos` up to the start-up check, with no environment and no secret. It hands the
+  # binary to `macos-signed` as the artifact macos-node-unsigned, kept one day, with its SHA-256 as an output: the job that holds the signing
+  # secrets runs no build tool, no package script and no cache, since any of them could leave behind a file, a PATH entry or an environment
+  # variable that a later step of the same job would run with the secrets. `attach` leaves the artifact out, so it never reaches a release.
+  macos-signed-build:
+    if: inputs.tag != ''
+    needs: resolve
+    runs-on: macos-26
+    timeout-minutes: 45
+    outputs:
+      sha256: ${{ steps.sum.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - name: Check that this is an Apple silicon runner
+        run: '[ "$(uname -s)-$(uname -m)" = Darwin-arm64 ]'
+      - uses: ./.github/actions/setup-web
+      # The node embeds the web client, so it is built first.
+      - name: Build the web client
+        working-directory: web
+        run: npm run build
+      - uses: ./.github/actions/setup-rust
+      - name: Build the node
+        run: cargo build --release --locked -p agency-node
+      - name: Check that the build runs and serves the web client
+        run: scripts/release/smoke-test.sh target/release/agency
+      - name: Sum the binary
+        id: sum
+        run: echo "sha256=$(shasum -a 256 target/release/agency | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-node-unsigned
+          path: target/release/agency
+          if-no-files-found: error
+          retention-days: 1
+
+  # The signing of the macOS node of a release: the binary of `macos-signed-build`, checked against its sum, signed with the team's Developer ID
+  # certificate and notarized by Apple (docs/releasing.md, "Signing and notarizing the macOS build"), started once more and packed. It runs in the
+  # environment `macos-signing`, which only main may use and whose every use the owner reviews by hand on GitHub's web screen, since the
+  # certificate and the notary key are its secrets and nothing else has them. An agent never approves or rejects that review: it tells the owner
+  # which run waits, with its link. It checks out the commit that `resolve` named, never a ref made from the input, and runs nothing that the
+  # checkout or a package registry brings but the repository's own scripts: no setup-web, setup-rust, npm, cargo or cache
+  # (scripts/ci/check-release-workflow.sh holds this). Until the owner has made the secrets, notarize-macos.sh leaves the binary unsigned and says
+  # so, and the release goes out as before.
+  macos-signed:
+    if: inputs.tag != ''
+    needs: [resolve, macos-signed-build]
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: macos-signing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - name: Check that this is an Apple silicon runner
+        run: '[ "$(uname -s)-$(uname -m)" = Darwin-arm64 ]'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-node-unsigned
+          path: target/release
+      # The binary is the one the build job summed: an artifact replaced in between is not signed.
+      - name: Check the binary against the build's sum
+        env:
+          EXPECTED: ${{ needs.macos-signed-build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::the build job gave no SHA-256 of the binary"; exit 1; }
+          actual="$(shasum -a 256 target/release/agency | cut -d ' ' -f 1)"
+          [ "$actual" = "$EXPECTED" ] || { echo "::error::the binary's SHA-256 is $actual, not the build's $EXPECTED"; exit 1; }
+          chmod 755 target/release/agency
+      - name: Sign the node and have Apple notarize it
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: scripts/release/notarize-macos.sh target/release/agency
+      # The script removes its keychain and the files made from the secrets when it exits; a cancelled run may not let it, so they are removed
+      # here too, whatever happened. They are all under the runner's temporary directory, outside the checkout.
+      - name: Delete the signing keychain and the signing files
+        if: always()
+        run: |
+          for keychain in "$RUNNER_TEMP"/notarize.*/signing.keychain-db; do
+            [ ! -e "$keychain" ] || security delete-keychain "$keychain" || true
+          done
+          rm -rf "$RUNNER_TEMP"/notarize.*
+      # The signed binary is the one that is packed, so it is started once more: the hardened runtime must not stop it.
+      - name: Check that the signed build runs and serves the web client
+        run: scripts/release/smoke-test.sh target/release/agency
+      - name: Package
+        id: package
+        run: scripts/release/package.sh target/release/agency macos arm64 dist --release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.tag == '' && format('pr-unverified-{0}', steps.package.outputs.name) || steps.package.outputs.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.tag == '' && 1 || 30 }}
+
   # The lists of what the node is made of, made by release-sbom.yml (which a pull request that changes a lock file runs
   # by itself, without the builds above).
   sbom:
@@ -219,7 +326,7 @@ jobs:
   # signed with this workflow's identity (Sigstore keyless signing: no key is kept anywhere).
   attach:
     if: inputs.tag != ''
-    needs: [resolve, linux, macos, sbom]
+    needs: [resolve, linux, macos-signed, sbom]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -230,10 +337,15 @@ jobs:
         with:
           ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
+      # Every artifact of the run but the unsigned macOS binary that `macos-signed` signed (a negated pattern; one the action did not read as
+      # negated would match no artifact, and the checksums would stop the job on an empty dist).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: '!macos-node-unsigned'
           path: dist
           merge-multiple: true
+      - name: Check that no unsigned macOS binary is among the files
+        run: '[ ! -e dist/agency ] || { echo "::error::dist holds the unsigned macOS binary" >&2; exit 1; }'
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign the checksums
         env:

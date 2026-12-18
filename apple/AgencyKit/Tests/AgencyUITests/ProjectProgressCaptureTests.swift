@@ -20,23 +20,25 @@ struct ProjectProgressCaptureTests {
         func projectsProgress(org: String) async throws -> ProjectsProgress { try result.get() }
     }
 
-    private static func project(_ team: String, _ ref: String, _ title: String, pulls: Int = 0) -> UnitProject {
+    /// A project with `done` tasks done and `open` not, so that its frame has a size.
+    private static func project(_ team: String, _ ref: String, _ title: String, pulls: Int = 0, done: Int = 0, open: Int = 0) -> UnitProject {
         let requests = (0..<pulls).map { OpenPullRequest(repo: "acme/app", number: 100 + $0, title: "t") }
-        return UnitProject(key: UnitTaskItems.key(team: team, ref: ref), team: team, epic: TicketEpic(ticket: Ticket(ref: ref, title: "Epic: \(title)", status: .inProgress, pullRequests: requests), children: []))
+        let tasks = (0..<done).map { Ticket(ref: "\(ref)-d\($0)", title: "done \($0)", status: .done, pullRequests: []) } + (0..<open).map { Ticket(ref: "\(ref)-o\($0)", title: "open \($0)", status: .next, pullRequests: []) }
+        return UnitProject(key: UnitTaskItems.key(team: team, ref: ref), team: team, epic: TicketEpic(ticket: Ticket(ref: ref, title: "Epic: \(title)", status: .inProgress, pullRequests: requests), children: tasks))
     }
 
     private static let projects = [
-        project("app", "app#1", "Sign-in forms", pulls: 2), project("app", "app#2", "Billing export", pulls: 1), project("app", "app#3", "Release checklist"),
-        project("app", "app#4", "A project whose title is long enough to need more than one line on a phone"), project("web", "web#1", "Landing page"),
+        project("app", "app#1", "Sign-in forms", pulls: 2, done: 9, open: 5), project("app", "app#2", "Billing export", pulls: 1, done: 4, open: 8), project("app", "app#3", "Release checklist", done: 2, open: 3),
+        project("app", "app#4", "A project whose title is long enough to need more than one line on a phone", done: 1, open: 6), project("web", "web#1", "Landing page", done: 3, open: 1),
     ]
 
     private static func answer(cut: [String] = []) -> ProjectsProgress {
         let json = #"""
         {"org":"acme","generatedAt":"2026-12-07T12:00:00Z","windowHours":[1,3,5,12,24],"cut":\#(cut.map { "\"\($0)\"" }),
          "projects":[
-          {"team":"app","project":"app#1","counts":[3,2,1,0,2],"lastAt":"2026-12-07T11:50:00Z"},
-          {"team":"app","project":"app#2","counts":[0,0,1,6,4],"lastAt":"2026-12-07T08:20:00Z"},
-          {"team":"app","project":"app#4","counts":[0,1,0,0,0],"lastAt":"2026-12-07T10:00:00Z"}],
+          {"team":"app","project":"app#1","counts":[3,2,1,0,2],"lastAt":"2026-12-07T11:50:00Z","doneIn24Hours":5,"doneCounts":[2,0,1,0,2]},
+          {"team":"app","project":"app#2","counts":[0,0,1,6,4],"lastAt":"2026-12-07T08:20:00Z","doneIn24Hours":4,"doneCounts":[0,0,0,1,3]},
+          {"team":"app","project":"app#4","counts":[0,1,0,0,0],"lastAt":"2026-12-07T10:00:00Z","doneIn24Hours":0,"doneCounts":[0,0,0,0,0]}],
          "unavailable":[{"team":"web","reason":"the node did not answer"}]}
         """#
         return try! JSONDecoder().decode(ProjectsProgress.self, from: Data(json.utf8))

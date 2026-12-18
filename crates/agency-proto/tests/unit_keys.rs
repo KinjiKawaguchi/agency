@@ -116,7 +116,7 @@ fn a_document_naming_a_unit_or_carrying_a_mark_is_no_root_version() {
 
 #[test]
 fn a_change_outside_the_units_subtree_is_refused() {
-    let changes: [(&str, Edit); 8] = [
+    let changes: [(&str, Edit); 9] = [
         (
             "a person moved out",
             Box::new(|body| {
@@ -175,6 +175,19 @@ fn a_change_outside_the_units_subtree_is_refused() {
                     agency_proto::Custody::Hardware,
                     agency_proto::Custody::Browser,
                 ]));
+            }),
+        ),
+        (
+            "who answers for a team",
+            Box::new(|body| {
+                let ios = body
+                    .units_mut()
+                    .iter_mut()
+                    .find(|one| one.id == id("ios"))
+                    .unwrap();
+                *ios = ios
+                    .clone()
+                    .with_parties(Some((id("owner"), Default::default())));
             }),
         ),
         (

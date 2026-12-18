@@ -47,6 +47,7 @@ struct OrgHistoryStoreTests {
         await store.refresh(orgs: [try ref("acme")])
         #expect(source.asked == ["acme:-", "acme:2", "acme:4"])
         #expect(store.readings.first?.whole?.entries.map(\.version) == [1, 2, 3, 4, 5] && store.readings.first?.whole?.latest == 5)
+        #expect(store.readings.first?.whole?.newestFirst.map(\.version) == [5, 4, 3, 2, 1], "the screen lists them newest first")
     }
 
     @Test("a node that says there is more and gives nothing new is not asked again")

@@ -163,6 +163,11 @@ public actor NodeClient {
         try await get("/api/orgs/\(Self.segment(org))/progress/projects")
     }
 
+    /// Which version of the org's definition each node holds against the newest, and how far each of its teams is. Owner only (403 for anyone else); a node that does not list `convergence` answers 404.
+    public func orgConvergence(org: String) async throws -> OrgConvergence {
+        try await get("/api/orgs/\(Self.segment(org))/convergence")
+    }
+
     /// Asks the org's root key to set the weekly budget of a unit, in whole US dollars. Owner only, on the node that holds the root key: 403 for anyone else, 404 for an org or a unit
     /// the definition does not name, 400 for a budget above the most, 409 with the reason for a state the change cannot take. A node without `unitBudgetChanges` answers 404.
     public func setUnitBudget(org: String, unit: String, weeklyBudgetUsd: Int) async throws -> UnitBudgetChangeAnswer {
@@ -293,6 +298,11 @@ public actor NodeClient {
 
     public func decisions(limit: Int = 50) async throws -> DecisionLog {
         try await get("/api/decisions?limit=\(limit)")
+    }
+
+    /// One decision, with the request it answered when the node kept it.
+    public func decision(id: String) async throws -> DecisionEntry {
+        try await get("/api/decisions/\(Self.segment(id))")
     }
 
     public func devices() async throws -> DeviceList {

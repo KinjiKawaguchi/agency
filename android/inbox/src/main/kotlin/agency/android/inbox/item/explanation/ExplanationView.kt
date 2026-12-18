@@ -2,6 +2,7 @@ package agency.android.inbox.item.explanation
 
 import agency.android.client.inbox.explanation.*
 import agency.android.inbox.InboxWords
+import agency.android.inbox.item.explanation.page.PageNews
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -12,9 +13,10 @@ import androidx.compose.ui.unit.dp
 
 /** Author text and isolated static mocks within the post, separate from application controls. */
 @Composable
-internal fun ExplanationView(explanation: Explanation, author: String, words: InboxWords, wide: Boolean) {
+internal fun ExplanationView(explanation: Explanation, author: String, words: InboxWords, wide: Boolean, onPageNews: (PageNews) -> Unit = {}) {
     Column(Modifier.fillMaxWidth().testTag("rich-explanation"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (explanation.summary.isNotBlank()) ExplanationText(explanation.summary, style = MaterialTheme.typography.bodyLarge)
+        explanation.page?.let { PageFrame(it, author, words, wide, LocalPageLibraries.current, onNews = onPageNews) }
         BackgroundView(explanation.background, words)
         explanation.partRows(wide).forEachIndexed { index, parts ->
             Row(Modifier.fillMaxWidth().testTag("explanation-row:$index"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -75,6 +75,39 @@
   overflow-wrap: anywhere;
 }
 
+/* A decision that answered a request opens it, read only: its title is the button. */
+.decided-open {
+  flex: 1 1 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.decided-open:hover {
+  text-decoration: underline;
+}
+
+.decided.is-open {
+  border-left-color: var(--accent);
+  background: var(--hover);
+}
+
+/* The options of an opened decision are a list to read, drawn as the options of an open request. */
+ol.inbox-options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decided-words {
+  margin-top: 10px;
+}
+
 .decided-tag {
   flex: none;
   padding: 0 8px;

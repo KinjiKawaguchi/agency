@@ -1,5 +1,6 @@
 import type { Explanation } from '../../../api/teamview'
 import { printable, printableText } from '../../../shared/printable'
+import { PAGE_HTML_LIMIT } from '../page/pageLimits'
 
 // What the screen draws of a request's `explanation` (protocol.md, "Rich requests"), worked out once from what the node gave. The node checks the shape and the limits when it
 // reads a view; this reads the answer as untrusted all the same, since one request with a part it cannot read must never take the open request down with it: a part that is of
@@ -59,8 +60,15 @@ export interface BackgroundModel {
   terms: Array<{ term: string; meaning: string }>
 }
 
+/** A request's page: its HTML as it was written (it is drawn by a sandbox that cleans it, never made printable here, which would change it), and its words. A page too long to draw has no HTML. */
+export interface PageModel {
+  html: string | undefined
+  fallback: string
+}
+
 export interface ExplanationModel {
   summary: string | undefined
+  page: PageModel | undefined
   background: BackgroundModel
   parts: PartModel[]
 }
@@ -153,6 +161,15 @@ function partOf(part: Dict): PartModel | undefined {
   return undefined
 }
 
+/** The page of an explanation, or nothing when it has no words to stand in for it (a page that cannot be drawn must still say what it shows). */
+function pageOf(page: unknown): PageModel | undefined {
+  if (!isRecord(page)) return undefined
+  const fallback = textOf(page['fallback'])
+  if (fallback === undefined) return undefined
+  const html = page['html']
+  return { html: typeof html === 'string' && html.trim() !== '' && html.length <= PAGE_HTML_LIMIT ? html : undefined, fallback }
+}
+
 function backgroundOf(background: unknown): BackgroundModel {
   const given = isRecord(background) ? background : {}
   const terms = recordsOf(given['terms']).flatMap((entry) => {
@@ -169,8 +186,10 @@ export function modelOf(explanation: Explanation | undefined): ExplanationModel 
   const summary = lineOf(explanation['summary'])
   const background = backgroundOf(explanation['background'])
   const parts = (Array.isArray(explanation['parts']) ? explanation['parts'] : []).flatMap((part) => (isRecord(part) ? [partOf(part)] : [])).filter((part): part is PartModel => part !== undefined)
+  // `page` is read from the answer as untrusted data, like every member here: the generated type of an explanation names it once the node gives it.
+  const page = pageOf((explanation as Dict)['page'])
   const hasBackground = background.about !== undefined || background.whyNow !== undefined || background.ifNobodyDecides !== undefined || background.terms.length > 0
-  return summary === undefined && !hasBackground && parts.length === 0 ? undefined : { summary, background, parts }
+  return summary === undefined && page === undefined && !hasBackground && parts.length === 0 ? undefined : { summary, page, background, parts }
 }
 
 /** Whether a part is drawn across the whole width (text, a table, a caution, a source); the others are small and stand two to a row where the width allows. */

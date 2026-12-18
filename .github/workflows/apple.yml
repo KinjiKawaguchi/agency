@@ -15,7 +15,9 @@ jobs:
   apple-package:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    container: swift:6.4
+    # The image comes from Docker's official-image mirror on ECR Public, pinned by digest: hosted runners pull Docker Hub without an account, and its
+    # rate limit (429 from auth.docker.io) failed whole merge trains (agency#4721).
+    container: public.ecr.aws/docker/library/swift:6.4@sha256:59c13ac6d7906b5e6ce9a8c2173c561ff8e21b9a0da3273a4953d880b3c89b1e
     defaults:
       run:
         working-directory: apple/AgencyKit

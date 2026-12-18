@@ -40,15 +40,17 @@ pub fn mapping_of(definition: &OrgDefinition, hosted: &HostedTeam, name: &str) -
     }
 }
 
-/// How `name` of `team` of `org` stands in the definition this node holds. A team this node does not run, and an org
-/// it keeps no definition of, give `Unmapped`: nothing is ended on a guess. A definition that cannot be read is an
-/// error, so that nothing is taken on a guess either.
+/// How `name` of `team` of `org` stands in the definition this node holds. A team this node does not serve
+/// (`Node::hosted`), and an org it keeps no definition of, give `Unmapped`: nothing is ended on a guess. A definition
+/// that cannot be read is an error, so that nothing is taken on a guess either.
 pub fn mapping_here(node: &Node, org: &Id, team: &Id, name: &str) -> crate::error::Result<Mapping> {
-    let config = node.config();
-    let (Some(hosted), Some(doc)) = (config.hosted(org, team), node.store().load_org(org)?) else {
+    let Some(doc) = node.store().load_org(org)? else {
         return Ok(Mapping::Unmapped);
     };
-    Ok(mapping_of(&doc.body, hosted, name))
+    let Some(hosted) = node.hosted(org, team) else {
+        return Ok(Mapping::Unmapped);
+    };
+    Ok(mapping_of(&doc.body, &hosted, name))
 }
 
 #[cfg(test)]

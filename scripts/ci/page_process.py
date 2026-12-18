@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""Whether the web process of a page that hangs ends when its view is let go (apple-page-tests.yml, agency#4111).
+
+A probe app (apple/AgencyKit/Tests/PageProcess) makes the page's real session with a page that never stops, and says what it does by `MARK` lines. This script runs the probe, finds the page's own web
+process from outside (the one new web content process of the platform that is busy when the page has run for five seconds), and reads it with `kill -0`:
+
+- `keep` is the control: the view is held to the end, and the process must be seen alive at 5 s and at 15 s. A run that finds no such process fails: it would have seen nothing either after a release.
+- `release` ends the page as a screen does when it closes: the process must be alive just before, and gone within two seconds of the release.
+- `watch` and `watch-loading` leave the ending to the hang watch of the session, for a page that hangs after it is drawn and one that hangs while it loads: the process must be alive at 3 s, and gone within
+  two seconds of the moment the probe says the watch has told it.
+
+    page_process.py <mac|ios> <trials> <probe executable | simulator udid> <relay directory> [report]
+
+With `report` the run measures and prints what is wrong as `REPORT:` lines and ends with status 0: a job that reads and does not gate.
+"""
+import os
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+
+BUSY_PERCENT = 30.0
+GONE_WITHIN_SECONDS = 2.0
+POLL_SECONDS = 0.05
+BUNDLE = 'test.pageprobe'
+FINDING_MARKS = ('alive-5s', 'alive-3s')
+ENDING_MARKS = ('released', 'told')
+ENDING_MODES = ('release', 'watch', 'watch-loading')
+
+
+@dataclass
+class Trial:
+    mode: str
+    pid: int | None = None
+    alive: dict[str, bool] = field(default_factory=dict)
+    gone_after: float | None = None
+    state: str = ''
+    notes: list[str] = field(default_factory=list)
+    seen: dict[int, float] = field(default_factory=dict)
+    tries: int = 0
+    running_after_search: bool = True
+    late: bool = False
+
+
+def cpu_amount(text: str) -> float:
+    """A CPU column of `ps` as a number: a percent as it is, a CPU time `[[dd-]hh:]mm:ss.ss` in seconds."""
+    if ':' not in text:
+        return float(text)
+    days, _, clock = text.rpartition('-')
+    seconds = 0.0
+    for part in clock.split(':'):
+        seconds = seconds * 60 + float(part)
+    return seconds + (float(days) * 86400 if days else 0.0)
+
+
+def candidates(platform: str, listing: str) -> dict[int, float]:
+    """The web content processes of the platform in a `ps -ax -o pid=,<%cpu or time>=,command=` listing, with that column as a number. The iPhone simulator's run from the runtime's own folder."""
+    found: dict[int, float] = {}
+    for line in listing.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) < 3:
+            continue
+        in_simulator = 'simruntime' in parts[2]
+        if platform == 'mac' and 'com.apple.WebKit.WebContent' in parts[2] and not in_simulator:
+            found[int(parts[0])] = cpu_amount(parts[1])
+        if platform == 'ios' and 'WebContentExtension' in parts[2] and in_simulator:
+            found[int(parts[0])] = cpu_amount(parts[1])
+    return found
+
+
+def web_commands(listing: str) -> list[str]:
+    """The pid and the last 60 characters of the command of every process that has WebContent in its command: what a reading that finds nothing was looking at."""
+    found = []
+    for line in listing.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and 'WebContent' in parts[2]:
+            found.append(f'{parts[0]} ...{parts[2][-60:]}')
+    return found
+
+
+def busy_between(first: dict[int, float], second: dict[int, float], seconds: float) -> dict[int, float]:
+    """The CPU percent each process used between two readings of its CPU time: what it is doing now, and not its average since it began (a process a page reuses has a low average)."""
+    return {pid: 100.0 * (used - first[pid]) / seconds for pid, used in second.items() if pid in first}
+
+
+def busy_new_pid(before: Iterable[int], now: dict[int, float]) -> int | None:
+    """The one process that was not there before and is busy; none when there is none or more than one, since a pid that is not certain is not read."""
+    known = set(before)
+    busy = [pid for pid, percent in now.items() if pid not in known and percent > BUSY_PERCENT]
+    return busy[0] if len(busy) == 1 else None
+
+
+FINDING_TRIES = 6
+SEARCH_SECONDS = 2 * FINDING_TRIES - 1  # each try reads for a second (busy_now) and the tries are a second apart
+
+
+def find_busy_pid(before: set[int], find: Callable[[], dict[int, float]], sleep: Callable[[float], None]) -> int | None:
+    """The page's process, looked for up to `FINDING_TRIES` times a second apart: the page is still hanging, and the listing of a busy runner can miss the one reading."""
+    for attempt in range(FINDING_TRIES):
+        pid = busy_new_pid(before, find())
+        if pid is not None or attempt == FINDING_TRIES - 1:
+            return pid
+        sleep(1.0)
+    return None
+
+
+def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[[], dict[int, float]],
+              is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None],
+              state_of: Callable[[int], str] = lambda pid: '', log: Callable[[str], None] = lambda text: None,
+              is_running: Callable[[], bool] = lambda: True) -> Trial:
+    """Reads the probe's lines as they come; each mark after the first five seconds is a reading of the page's process. A process can end by itself when the probe ends, so a release that is read
+    after the probe has ended (a late find of the process) or whose window runs past the probe's end says nothing: it is marked late and fails."""
+    trial = Trial(mode)
+    for line in lines:
+        words = line.split()
+        if words[:1] == ['NOTE']:
+            trial.notes.append(line.strip())
+            continue
+        if len(words) != 2 or words[0] != 'MARK':
+            continue
+        mark = words[1]
+        if mark in FINDING_MARKS:
+            def look() -> dict[int, float]:
+                trial.seen = find()
+                trial.tries += 1
+                log(f'  try {trial.tries} to find the page process: the web processes and the percent of CPU each used in the last second: {trial.seen}')
+                return trial.seen
+
+            trial.pid = find_busy_pid(before, look, sleep)
+            if trial.pid is None:
+                trial.running_after_search = is_running()
+        if trial.pid is not None:
+            trial.alive[mark] = is_alive(trial.pid)
+        if mark in ENDING_MARKS and trial.pid is not None:
+            read_release(trial, is_alive, clock, sleep, state_of, is_running)
+    return trial
+
+
+def read_release(trial: Trial, is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None],
+                 state_of: Callable[[int], str], is_running: Callable[[], bool]) -> None:
+    """Whether the process is gone within the window after the release, counted only while the probe still runs."""
+    assert trial.pid is not None
+    if not is_running():
+        trial.late = True
+        return
+    trial.gone_after = wait_until_gone(trial.pid, is_alive, clock, sleep)
+    if trial.gone_after is None:
+        trial.state = state_of(trial.pid)
+    elif not is_running():
+        trial.gone_after = None
+        trial.late = True
+
+
+def wait_until_gone(pid: int, is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None]) -> float | None:
+    """Seconds until the process is gone, read every 50 ms, or none when it is still there after the limit."""
+    start = clock()
+    while is_alive(pid):
+        if clock() - start >= GONE_WITHIN_SECONDS:
+            return None
+        sleep(POLL_SECONDS)
+    return clock() - start
+
+
+FOUND_NOTHING = 'no one busy web process was found at 5 s: the control sees nothing, so the run says nothing'
+ENDED_DURING_SEARCH = 'the probe ended or crashed while the search ran, and the page\'s process went with it: nothing says the process was ever missing'
+NEVER_SEARCHED = 'the find mark never came: the probe ended or crashed before 5 s, so nothing was searched for'
+
+
+def problems(trial: Trial) -> list[str]:
+    """What is wrong with a trial, by name; nothing when it holds."""
+    if trial.pid is None:
+        if not trial.tries:
+            return [NEVER_SEARCHED]
+        return [FOUND_NOTHING if trial.running_after_search else ENDED_DURING_SEARCH]
+    found: list[str] = []
+    if trial.late:
+        return ['the release was read when the probe had ended or ended during the reading, and the process can end with the probe: the reading says nothing']
+    if trial.mode == 'keep':
+        found += [f'the view is kept and the process is not alive at {mark}' for mark in ('alive-5s', 'alive-15s') if not trial.alive.get(mark, False)]
+    if trial.mode == 'release' and not trial.alive.get('releasing', False):
+        found.append('the process was not alive just before the release')
+    if trial.mode.startswith('watch') and not trial.alive.get('alive-3s', False):
+        found.append('the process was not alive before the watch told')
+    if trial.mode in ENDING_MODES and trial.gone_after is None:
+        found.append(f'the process is still alive {GONE_WITHIN_SECONDS:g} s after the page was let go')
+    return found
+
+
+def say(text: str) -> None:
+    """A line of the log, shown at once."""
+    # mutants: skip next line: flushing only decides when a line of the log shows
+    print(text, flush=True)
+
+
+def ps_listing(column: str = '%cpu') -> str:
+    return subprocess.run(['ps', '-ax', '-o', f'pid=,{column}=,command='], capture_output=True, text=True, check=True).stdout
+
+
+def busy_now(platform: str, sleep: Callable[[float], None] = time.sleep, seconds: float = 1.0) -> dict[int, float]:
+    """The web content processes of the platform with the CPU percent each used in the last second."""
+    first = candidates(platform, ps_listing('time'))
+    sleep(seconds)
+    listing = ps_listing('time')
+    busy = busy_between(first, candidates(platform, listing), seconds)
+    if not busy:
+        say(f'  no web process of the platform was listed; the processes with WebContent in their command: {web_commands(listing)}')
+    return busy
+
+
+def process_exists(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def process_state(pid: int) -> str:
+    """The state, parent, age and CPU of a process that is still there, as `ps` gives them: what is said of a page's process that outlives its view."""
+    done = subprocess.run(['ps', '-o', 'stat=,ppid=,etime=,%cpu=', '-p', str(pid)], capture_output=True, text=True)
+    return done.stdout.strip() or 'not listed'
+
+
+def linger(pid: int, limit: float, report: Callable[[float, str], None] = lambda seconds, state: None) -> float | None:
+    """How long the process stays after the probe has ended, read every 250 ms up to `limit` (its state is reported every five seconds); none when it is there still."""
+    start = time.monotonic()
+    reported = 0.0
+    while process_exists(pid):
+        elapsed = time.monotonic() - start
+        if elapsed >= limit:
+            return None
+        if elapsed >= reported:
+            report(elapsed, process_state(pid))
+            reported += 5.0
+        time.sleep(0.25)
+    return time.monotonic() - start
+
+
+def probe_command(platform: str, target: str, mode: str, relay: str, placement: str = 'shown') -> list[str]:
+    if platform == 'mac':
+        return [target, mode, relay, placement]
+    return ['xcrun', 'simctl', 'launch', '--console', target, BUNDLE, mode, relay]
+
+
+APP_COMMAND = 'PageProbe.app/pageprobe'
+
+
+def pid_of_app(listing: str) -> int | None:
+    """The pid of the simulator's probe app in a `ps -ax -o pid=,command=` listing: the app runs from the folder it was installed from, and the host sees it."""
+    for line in listing.splitlines():
+        parts = line.split(None, 1)
+        if len(parts) == 2 and parts[0].isdigit() and APP_COMMAND in parts[1]:
+            return int(parts[0])
+    return None
+
+
+class AppPid:
+    """The pid of the simulator app, found in the process table when the probe says its first mark: `simctl launch --console` outlives the app by a couple of seconds and prints the app's pid late,
+    so the probe runs while this pid does."""
+
+    def __init__(self, listing: Callable[[], str]) -> None:
+        self.listing = listing
+        self.pid: int | None = None
+
+    def watching(self, lines: Iterable[str]) -> Iterable[str]:
+        for line in lines:
+            if self.pid is None and line.startswith('MARK '):
+                self.pid = pid_of_app(self.listing())
+            yield line
+
+    def is_running(self) -> bool:
+        return self.pid is not None and process_exists(self.pid)
+
+
+def run_one(platform: str, target: str, mode: str, relay: str, placement: str, label: str) -> list[str]:
+    """One run of the probe, read and printed; what is wrong with it, by name."""
+    before = set(candidates(platform, ps_listing('time')))
+    probe = subprocess.Popen(probe_command(platform, target, mode, relay, placement), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    assert probe.stdout is not None
+    app = AppPid(lambda: ps_listing('time'))
+    trial = run_trial(mode, app.watching(probe.stdout), before, lambda: busy_now(platform), process_exists, time.monotonic, time.sleep, process_state, say,
+                      app.is_running if platform == 'ios' else lambda: probe.poll() is None)
+    status = probe.wait()
+    readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
+    gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the page was let go'
+    say(f'{label} {mode}: pid {trial.pid} {readings} {gone if mode != "keep" else ""}'.rstrip())
+    for note in trial.notes:
+        say(f'  {note}')
+    if mode != 'keep' and trial.pid is not None and trial.gone_after is None:
+        after = linger(trial.pid, 60.0, lambda seconds, state: say(f'  {seconds:4.1f} s after the probe ended: {state}'))
+        say(f'  the process ({trial.state}) {"is there 60 s after the probe ended" if after is None else f"was gone {after:.1f} s after the probe ended"}')
+    return problems(trial) + ([f'the probe ended with status {status}'] if status else [])
+
+
+def counted_run(platform: str, target: str, mode: str, relay: str, label: str) -> list[str]:
+    """A counted trial. A run whose search ran and found no process at all says nothing (neither that the process stays nor that it goes), so it is run once more, and the second run is the one that counts: a
+    runner can stall for longer than the search lasts. A run that never searched (no find mark came: the probe ended or crashed first) is a different problem and is never run again. Only a run whose one problem is that nothing was found is run again: a run that found the process, one that found nothing and whose probe also ended with a status (a crash of the
+    app), and one that read the process wrong are not. The second run is a whole run of the probe, which reads the processes that are there before it starts again, and a second find of nothing fails (a process that was
+    there before the probe, as a warmed one is, is never the page's, so it is nothing twice)."""
+    found = run_one(platform, target, mode, relay, 'shown', label)
+    if found != [FOUND_NOTHING]:
+        return found
+    say(f'  {label} {mode}: again: the first run found no process, and says nothing; this run counts')
+    return run_one(platform, target, mode, relay, 'shown', f'{label}, again')
+
+
+def warm_up(platform: str, target: str, relay: str) -> None:
+    """One run of the probe before the counted trials, whose result is not read: the first web view on a simulator that has just been booted can take longer than the search for the page's process lasts (a trial
+    that found nothing at all, then every later one found it on the first try). The rule of the counted trials is the same, and a run that fails here says so and does not fail the job."""
+    for problem in run_one(platform, target, WARM_UP_MODE, relay, 'shown', 'warm-up (not counted)'):
+        say(f'  WARM-UP, not counted: {problem}')
+
+
+WARM_UP_MODE = 'keep'
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) not in (5, 6) or argv[1] not in ('mac', 'ios') or not argv[2].isdigit() or int(argv[2]) < 1 or (len(argv) == 6 and argv[5] != 'report'):
+        print(__doc__, file=sys.stderr)
+        return 2
+    platform, trials, target, relay = argv[1], int(argv[2]), argv[3], argv[4]
+    is_report = len(argv) == 6
+    failed = False
+    if platform == 'ios':
+        warm_up(platform, target, relay)
+    for number in range(trials):
+        for mode in ('keep', 'release', 'watch', 'watch-loading'):
+            found = counted_run(platform, target, mode, relay, f'trial {number}')
+            for problem in found:
+                print(f'  {"REPORT" if is_report else "FAIL"}: {problem}', file=sys.stderr)
+            failed = failed or bool(found)
+    if platform == 'mac':
+        for placement in ('offscreen', 'none'):
+            run_one(platform, target, 'release', relay, placement, f'reading, view {placement}')
+        for reading in ('release-long', 'release-close', 'release-blank-wait'):
+            run_one(platform, target, reading, relay, 'shown', f'reading, {reading}')
+    return 1 if failed and not is_report else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

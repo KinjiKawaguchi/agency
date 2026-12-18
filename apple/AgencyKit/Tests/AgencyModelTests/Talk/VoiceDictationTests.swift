@@ -20,6 +20,7 @@ struct VoiceDictationTests {
             return stream
         }
         func stop() {}
+        func leave() {}
         func emit(_ event: SpeechEvent) { _ = lock.withLock { continuation }?.yield(event) }
     }
 
@@ -62,7 +63,8 @@ struct VoiceDictationTests {
         return (conversation, voice)
     }
 
-    private func settle() async { for _ in 0..<50 { await Task.yield() } }
+    /// Turns for an event that must not land (one that comes after listening stopped), to give it its chance. A change the test waits for is waited on with `waitUntil`, never with this.
+    private func letALateEventTry() async { for _ in 0..<50 { await Task.yield() } }
 
     @Test("what is heard goes into the draft, after what is typed, and nothing is signed, kept or sent by it")
     func writesTheDraftOnly() async {
@@ -70,11 +72,11 @@ struct VoiceDictationTests {
         conversation.draft = "Please look at"
         await voice.press()
         speech.emit(.words("the failing build", isFinal: false))
-        await settle()
+        await waitUntil { voice.interim == "the failing build" }
         #expect(conversation.draft == "Please look at", "the words still being said are not the draft")
         speech.emit(.words("the failing build", isFinal: true))
         speech.emit(.ended)
-        await settle()
+        await waitUntil { conversation.draft != "Please look at" && voice.state == .idle }
         #expect(conversation.draft == "Please look at the failing build")
         #expect(signer.reasons.isEmpty, "nothing was signed")
         #expect(node.submitted.isEmpty && conversation.keptMessages.isEmpty, "nothing was kept or sent")
@@ -86,7 +88,7 @@ struct VoiceDictationTests {
         let (conversation, voice) = make()
         await voice.press()
         speech.emit(.words("not yet final", isFinal: false))
-        await settle()
+        await waitUntil { !voice.interim.isEmpty }
         #expect(voice.interim == "not yet final" && conversation.draft.isEmpty)
         #expect(!drafts.saved.contains { $0.contains("not yet final") }, "no draft was kept with the words still being said")
     }
@@ -117,7 +119,7 @@ struct VoiceDictationTests {
         await voice.press()
         speech.emit(.words("hello\u{202E}world", isFinal: true))
         speech.emit(.ended)
-        await settle()
+        await waitUntil { !conversation.draft.isEmpty && voice.state == .idle }
         #expect(conversation.draft == "hello\u{202E}world")
         #expect(conversation.textProblem != nil && !conversation.canSend, "the words are refused, and there is nothing to send")
         #expect(signer.reasons.isEmpty)
@@ -131,13 +133,13 @@ struct VoiceDictationTests {
         conversation.draft = "first words"
         await voice.press()
         speech.emit(.words("and these are still being said", isFinal: false))
-        await settle()
+        await waitUntil { !voice.interim.isEmpty }
         let sending = Task { await conversation.send() }
         await waitUntil { gate.arrived > 0 }
         #expect(voice.state == .idle && voice.interim.isEmpty, "listening stopped when the words were read to be signed")
         speech.emit(.words("and these are still being said, and more", isFinal: true))
         speech.emit(.ended)
-        await settle()
+        await letALateEventTry()
         gate.release()
         await sending.value
         #expect(node.submitted.map(\.message.text) == ["first words"], "what was signed is what was in the composer")
@@ -180,6 +182,7 @@ struct VoiceDictationTests {
             func availability(of language: SpeechLanguage) -> SpeechAvailability { .onDevice }
             func listen(in language: SpeechLanguage, mayUseServers: Bool) -> AsyncStream<SpeechEvent> { AsyncStream { $0.finish() } }
             func stop() {}
+            func leave() {}
         }
         let outbox = MessageOutbox(storage: storage, submitter: node, now: { [clock] in clock.now })
         let conversation = ConversationStore(

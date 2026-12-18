@@ -2,12 +2,17 @@ package agency.android.organization.goal
 
 import agency.android.organization.teamViewOf
 import agency.android.client.organization.UnitPageReads
+import agency.android.client.organization.outcomes.OutcomesRead
+import agency.android.client.organization.outcomes.OutcomesReads
+import agency.android.organization.outcomes.outcomes
+import agency.android.organization.outcomes.sampleSeries
 import agency.android.client.organization.state.*
 import agency.android.inbox.InboxTheme
 import agency.android.organization.state.UnitPageRoute
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import kotlin.coroutines.EmptyCoroutineContext
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +40,18 @@ class UnitGoalRouteTest {
         compose.onNodeWithText("Target 45%, by Jan 31, 2027").assertExists()
         compose.onNodeWithText("State").performClick()
         compose.onNodeWithTag("goal-panel").assertDoesNotExist()
+    }
+
+    @Test fun theTabCarriesTheNumbersTheRouteReadsForTheResultsTabWithNoSecondRead() {
+        var reads = 0
+        val source = OutcomesReads { _, _ -> reads++; OutcomesRead.Ready(outcomes(*sampleSeries)) }
+        compose.setContent { InboxTheme { UnitPageRoute(goalChart(), "product", UnitPageReads(states, outcomes = source), true, EmptyCoroutineContext, onBack = {}) } }
+        compose.onNode(hasText("Targets") and hasClickAction()).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("goal-value-revenue").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("goal-value-activation").assertExists()
+        compose.onNode(hasText("Results") and hasClickAction()).performClick()
+        compose.onNodeWithTag("outcomes-panel").assertExists()
+        assertEquals(1, reads)
     }
 
     @Test fun everyTabFitsOnAPhoneWithoutScrolling() {

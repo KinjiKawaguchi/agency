@@ -1,6 +1,7 @@
 package agency.android.client.node
 
 import agency.android.client.fixture
+import agency.android.client.organization.outcomes.NumberInput
 import agency.android.client.organization.plugins.AttachInput
 import agency.android.client.pairing.DeviceList
 import agency.android.client.pairing.PairingIdentity
@@ -29,8 +30,8 @@ import org.junit.Test
  * | a GET has to be a route | every read through the real transport |
  * | the body rule removed, or a DELETE needs a body, or a PUT needs none | [aBodyGoesWithAPostAndAPutAndWithNoOtherMethod], [aListedWriteDetach], [aListedWriteAttach] |
  * | the origin guard loses its `/` test or its `//` test | [aPathThatNamesAnotherOriginIsRefusedBeforeAnythingIsSent] |
- * | one of the ten routes removed | the `aListedWrite...` test of that route, and [theListIsTheTenWritesThatAreTested] |
- * | a route added for another method of a listed path | [aListedPathRefusesEveryOtherWriteMethod], [theListIsTheTenWritesThatAreTested] |
+ * | one of the thirteen routes removed | the `aListedWrite...` test of that route, and [theListIsTheThirteenWritesThatAreTested] |
+ * | a route added for another method of a listed path | [aListedPathRefusesEveryOtherWriteMethod], [theListIsTheThirteenWritesThatAreTested] |
  * | the method of the plugin switch is PUT | [aListedWritePluginSwitch] |
  * | an exact path matched by its start | [anyWriteToAPathThatIsNotListedIsRefusedBeforeAnythingIsSent] |
  * | a path form matched by a part of it | [anyWriteToAPathThatIsNotListedIsRefusedBeforeAnythingIsSent] |
@@ -56,6 +57,14 @@ class ListedWritesTest {
 
     @Test fun aListedWriteDetach() = assertSent(DETACH) { client, _ -> client.organizations().unitPage.pluginWrites!!.detach("acme", "app", "maintenance") }
 
+    @Test fun aListedWriteTargetSet() = assertSent(TARGET_SET) { client, _ -> client.organizations().unitPage.targets!!.set("acme", "app", "activation", "41.5", "2027-03-31") }
+
+    @Test fun aListedWriteTargetClear() = assertSent(TARGET_CLEAR) { client, _ -> client.organizations().unitPage.targets!!.clear("acme", "app", "activation") }
+
+    @Test fun aListedWriteOutcomeNumber() = assertSent(OUTCOME_NUMBER) { client, _ ->
+        client.organizations().unitPage.outcomeNumbers!!.enter("acme", NumberInput("revenue", java.time.LocalDate.of(2026, 12, 4), java.math.BigDecimal("12.5")))
+    }
+
     @Test fun aListedWriteDecision() = assertSent(DECISION) { client, _ ->
         client.sendDecision(SignedDecisionSubmission("""{"body":{"kind":"answer","org":"acme","team":"app"}}"""))
     }
@@ -66,7 +75,7 @@ class ListedWritesTest {
 
     @Test fun aListedWriteReadMark() = assertSent(READ_MARK) { client, _ -> client.conversations().markRead(ConversationKey("acme", "app", "Agent_1"), "entry-1") }
 
-    @Test fun theListIsTheTenWritesThatAreTested() {
+    @Test fun theListIsTheThirteenWritesThatAreTested() {
         assertEquals(LISTED.size, WRITE_ROUTES.size)
         for (route in WRITE_ROUTES) {
             val named = LISTED.filter { (method, path) -> route.method == method && route.isPath(path) }
@@ -150,11 +159,14 @@ private val DEVICE_CHANGE = HttpMethod.POST to "/api/devices/changes"
 private val PLUGIN_SWITCH = HttpMethod.POST to "/api/plugins/maintenance/on"
 private val ATTACH = HttpMethod.PUT to "/api/orgs/acme/units/app/plugins/maintenance"
 private val DETACH = HttpMethod.DELETE to "/api/orgs/acme/units/app/plugins/maintenance"
+private val OUTCOME_NUMBER = HttpMethod.POST to "/api/orgs/acme/outcomes/observations"
 private val DECISION = HttpMethod.POST to "/api/orgs/acme/teams/app/envelopes"
 private val MESSAGE = HttpMethod.POST to "/api/orgs/acme/teams/app/messages"
 private val TALK_SEARCH = HttpMethod.POST to "/api/conversations/search"
 private val READ_MARK = HttpMethod.POST to "/api/orgs/acme/teams/app/conversations/Agent_1/read"
-private val LISTED = listOf(REDEEM, DEVICE_REQUEST, DEVICE_CHANGE, PLUGIN_SWITCH, ATTACH, DETACH, DECISION, MESSAGE, TALK_SEARCH, READ_MARK)
+private val TARGET_SET = HttpMethod.POST to "/api/orgs/acme/units/app/targets"
+private val TARGET_CLEAR = HttpMethod.POST to "/api/orgs/acme/units/app/targets/clear"
+private val LISTED = listOf(REDEEM, DEVICE_REQUEST, DEVICE_CHANGE, PLUGIN_SWITCH, ATTACH, DETACH, TARGET_SET, TARGET_CLEAR, OUTCOME_NUMBER, DECISION, MESSAGE, TALK_SEARCH, READ_MARK)
 
 /** Paths close to a listed one, and paths of the node that no write is sent to: a query, an extra or a missing segment, an escape, a dot segment, a case, a form of an id that is not one. */
 private val UNLISTED_PATHS = listOf(
@@ -164,6 +176,11 @@ private val UNLISTED_PATHS = listOf(
     "/api/devices/requests/../changes", "/x/api/devices/changes", "/api/devices/changes\n",
     "/api/plugins/p/toggle", "/api/plugins/p/ON", "/api/plugins/P/on", "/api/plugins/p/on/x", "/api/plugins/p/on?x=1", "/api/plugins//on", "/api/plugins/../on", "/x/api/plugins/p/on",
     "/api/orgs/acme/units/app/plugins", "/api/orgs/acme/units/app/plugins/p/x", "/api/orgs/acme/units/app/plugins/p?x=1", "/api/orgs/acme/units/../plugins/p",
+    "/api/orgs/acme/units/app/target", "/api/orgs/acme/units/app/targets/", "/api/orgs/acme/units/app/targets?x=1", "/api/orgs/acme/units/app/targets/clear/",
+    "/api/orgs/acme/units/app/targets/remove", "/api/orgs/acme/units/app/targets/clear?x=1", "/api/orgs/acme/units/../targets", "/api/orgs/acme/units/App/targets",
+    "/api/orgs/acme/outcomes", "/api/orgs/acme/outcomes/observations/", "/api/orgs/acme/outcomes/observations?kpi=x", "/api/orgs/acme/outcomes/observations/x", "/api/orgs/acme/outcomes/observation",
+    "/api/orgs/acme/outcomes/readings", "/api/orgs/acme/outcomes/../observations", "/api/orgs/acme/x/outcomes/observations", "/api/orgs/Acme/outcomes/observations", "/api/orgs//outcomes/observations",
+    "/api/orgs/acme%2Fx/outcomes/observations", "/api/orgs/a.b/outcomes/observations", "/x/api/orgs/acme/outcomes/observations", "/api/orgs/acme/outcomes/observations\n",
     "/api/orgs/acme/teams/app/envelopes/", "/api/orgs/acme/teams/app/envelopes?x=1", "/api/orgs/acme/teams/app/envelopes/x", "/api/orgs/acme/teams/app/envelope", "/api/orgs/acme/teams/app/view",
     "/api/orgs/acme/teams/app/%65nvelopes", "/api/orgs/acme/teams/../envelopes", "/api/orgs/acme/teams/app/x/envelopes", "/api/orgs/acme/envelopes", "/api/orgs/acme/teams//envelopes",
     "/api/orgs/Acme/teams/app/envelopes", "/api/orgs/acme/teams/App/envelopes", "/api/orgs/acme%2Fx/teams/app/envelopes", "/api/orgs/-acme/teams/app/envelopes", "/x/api/orgs/acme/teams/app/envelopes",
@@ -183,7 +200,7 @@ private class Node(val server: HttpServer) {
     val address: NodeAddress get() = NodeAddress.parse("http://127.0.0.1:${server.address.port}")
 }
 
-private const val ABOUT = """{"contracts":{"clientApi":{"current":1,"oldest":1}},"capabilities":["deviceCustody","agentMessages","conversationSearch","conversationUnread"]}"""
+private const val ABOUT = """{"contracts":{"clientApi":{"current":1,"oldest":1}},"capabilities":["deviceCustody","agentMessages","conversationSearch","conversationUnread","targetChanges"]}"""
 
 /** A loopback node on a port of its own that answers each path with the answer its client needs to go on to the write, and everything else with `{}`. */
 private fun withNode(test: (Node, HttpNodeTransport) -> Unit) {

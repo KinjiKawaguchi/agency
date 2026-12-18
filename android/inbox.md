@@ -27,6 +27,13 @@ Source text never becomes a link, and recommendations/effects remain the author'
 claims. Bar values keep unsigned integer precision; only their drawn lengths are
 clamped. Adjacent small parts share a row in split layouts. Explanation-only text
 also participates in search and first-post excerpts through one shared extraction.
+A `page` member of the explanation (capability `requestPages`) is read as the node bounds it:
+`html` and `fallback` are not empty (white space alone is empty), at most 200,000 and 2,000 Unicode
+scalars, with no control or hidden character beyond the line breaks, tabs and carriage returns a
+page may hold and the line breaks of a fallback. A page that is not so is left out and the rest of
+the explanation stays. A node without the capability gives none, whatever it sent. The page's text is
+outside the 30,000-character limit and its fallback is inside it; search uses the fallback and never
+the page. No screen draws it yet.
 A `mock` part carries a title, a static HTML document (at most 60,000 Unicode
 scalars) and a text fallback. At most two mocks fit in an explanation; their pages
 are excluded from its 30,000-character limit, while titles and fallbacks count.
@@ -183,7 +190,7 @@ and **Sub-task**. It checks the fixed inbox wording and the app's string and plu
 resources. Authored request text and wire names such as `tickets`, `epic` and
 `WorkItem` are preserved; the shared explanation sample is request content.
 
-All modules are included with JDK 17 and SDK 37.1:
+All modules are included with JDK 25 and SDK 37.1:
 
 ```sh
 android/gradlew -p android :inbox:testDebugUnitTest

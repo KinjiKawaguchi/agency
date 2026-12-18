@@ -30,6 +30,13 @@ describe('the reporter that prints the seconds of each test file', () => {
     ).toEqual({ 'a.spec.ts': 4, 'b.spec.ts': 4, 'sub/c.spec.ts': 10 })
   })
 
+  it('names the spec file a test is in, not the helper whose test() call made it', () => {
+    const fileSuite = { type: 'file', location: { file: '/repo/web/e2e/page-loads.spec.ts' } }
+    const describe = { type: 'describe', location: { file: '/repo/web/e2e/pageRun.ts' }, parent: fileSuite }
+    const made = { location: { file: '/repo/web/e2e/pageRun.ts' }, parent: describe } as unknown as TestCase
+    expect(printed((reporter) => reporter.onTestEnd(made, took(6_000)))).toEqual({ 'page-loads.spec.ts': 6 })
+  })
+
   it('counts the try of a test that is run again, which the leg also paid for', () => {
     expect(
       printed((reporter) => {

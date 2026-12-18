@@ -24,7 +24,10 @@ import java.time.Instant
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MembersPane(orgs: List<OrgPeople>, orgNames: Map<String, String>, words: SettingsWords, modifier: Modifier = Modifier, now: () -> Instant = Instant::now) {
+fun MembersPane(
+    orgs: List<OrgPeople>, orgNames: Map<String, String>, words: SettingsWords, modifier: Modifier = Modifier, now: () -> Instant = Instant::now,
+    heldNames: agency.android.client.held.HeldNames? = agency.android.client.held.HeldNames.NONE,
+) {
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val shown = orgs.firstOrNull { it.org == chosen } ?: orgs.firstOrNull() ?: return
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -45,7 +48,7 @@ fun MembersPane(orgs: List<OrgPeople>, orgNames: Map<String, String>, words: Set
         val names = shown.members.associate { it.id to it.label }
         Section(words.text("members.seats")) { PartyList(shown.seats, names, words.text("members.noSeats"), words) }
         Section(words.text("members.externals")) { PartyList(shown.externals, names, words.text("members.noExternals"), words) }
-        Section(words.text("members.held")) { HeldList(shown.held, words, at) }
+        Section(words.text("members.held")) { HeldList(shown.held, words, at, heldNames) }
     }
 }
 

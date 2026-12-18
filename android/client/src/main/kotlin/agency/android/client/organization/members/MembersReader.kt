@@ -1,5 +1,6 @@
 package agency.android.client.organization.members
 
+import agency.android.client.held.HeldFields
 import agency.android.client.node.*
 import agency.android.client.text.hasHidden
 import kotlinx.serialization.json.*
@@ -41,7 +42,26 @@ private fun held(element: JsonElement, org: String): HeldChange {
     raw.id("member")
     val id = raw.text("id")
     requireNode(id.length <= MOST_TEXT && !hasHidden(id))
-    return HeldChange(id, raw.label("what"), raw.time("receivedAt"))
+    val what = raw.label("what")
+    return HeldChange(id, what, raw.time("receivedAt"), heldFields(raw, org, what))
+}
+
+/**
+ * The fields a screen words a held change from: each is read leniently, so a field in a form this client does not read is left out (and the change is then said in the node's own words)
+ * and takes neither the change nor the list away. The kind is not checked against a list: a kind this client does not know is said as the node says it.
+ */
+private fun heldFields(raw: JsonObject, org: String, what: String): HeldFields {
+    fun text(key: String): String? = (raw[key] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() }?.content?.let { printable(it, MOST_TEXT) }
+    fun texts(key: String): List<String>? {
+        val list = raw[key] as? JsonArray ?: return null
+        val read = list.map { (it as? JsonPrimitive)?.takeIf { one -> one.isString && one.content.isNotEmpty() }?.content?.let { line -> printable(line, MOST_TEXT) } }
+        return if (read.isEmpty() || read.any { it == null }) null else read.filterNotNull()
+    }
+    val budget = (raw["weeklyBudgetUsd"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it >= 0 }
+    return HeldFields(
+        text("kind"), org, what, text("member"), text("label"), text("device"), text("team"), text("epic"), text("kpi"), text("replaces"), text("unit"), text("value"), text("by"),
+        budget, texts("custody"), texts("changes"),
+    )
 }
 
 private fun member(element: JsonElement): OrgMember {

@@ -1,10 +1,14 @@
-# Voice in the current conversation
+# Voice in a field
 
-`VoiceInput` joins the recognition controller to the current `MessageComposition`
-and its one `MessageEditor`. It acquires the cursor lease before an explicit
-press. Partial words remain in capture state; only final words may insert into
-the draft. Insertion never signs or sends. Scope, session, revision, selection,
-IME, language, mode, permission and visibility changes invalidate the result.
+`VoiceInput` joins the recognition controller to one `SpokenField`: the current
+conversation's `MessageEditor`, or the `SpokenText` of a request's answer in the
+inbox (`rememberFieldVoice`, provided to the inbox through `LocalFieldVoice`). Both
+use the same recognizer, settings sheet, button and words. It acquires the cursor
+lease before an explicit press. Partial words remain in capture state; only final
+words may insert into the draft. Insertion never signs or sends. Place (scope and
+session, or request), revision, selection, IME, language, mode, permission and
+visibility changes invalidate the result. The inbox's decide and comment buttons
+stop the voice before they hand the answer to the host.
 
 `VoiceLifetime` observes pause/stop, admitted-host close and composition disposal.
 The host also subscribes to navigation and window focus, so leaving and returning

@@ -1,5 +1,99 @@
 # Changelog
 
+## [0.10.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.9.0...apple-v0.10.0) (2026-12-18)
+
+
+### Features
+
+* **apple:** a request with a page shows the page as its main pane ([#4734](https://github.com/KinjiKawaguchi/agency/issues/4734)) ([9e5f63e](https://github.com/KinjiKawaguchi/agency/commit/9e5f63e497ce36515e034dd72e1a3c89b792faea))
+* **apple:** end a page that hangs when the relay's signs stop ([#4568](https://github.com/KinjiKawaguchi/agency/issues/4568)) ([0819630](https://github.com/KinjiKawaguchi/agency/commit/0819630f0b0a367b8cc0ff34c62ad3ffb5e422ba))
+* **apple:** open a recent decision to read what was decided ([#4765](https://github.com/KinjiKawaguchi/agency/issues/4765)) ([7768af2](https://github.com/KinjiKawaguchi/agency/commit/7768af29cdfd182689e71140c1a9177e76808102))
+* **apple:** read a request's page from the node, within its limits ([#4573](https://github.com/KinjiKawaguchi/agency/issues/4573)) ([c540c7d](https://github.com/KinjiKawaguchi/agency/commit/c540c7d2e0476a32568edf2ff12956e3f6f691a1))
+* **apple:** run a page's scripts only when every wall stands ([#4563](https://github.com/KinjiKawaguchi/agency/issues/4563)) ([2670885](https://github.com/KinjiKawaguchi/agency/commit/26708858ef47ffa579a8e8888d4ceff6cd735bca))
+* **apple:** run a request page with scripts, capped on a Mac ([#4646](https://github.com/KinjiKawaguchi/agency/issues/4646)) ([3289067](https://github.com/KinjiKawaguchi/agency/commit/32890675d3abca6d586af67adae05596844e249e))
+* **apple:** send a page's store to a port the app holds ([#4552](https://github.com/KinjiKawaguchi/agency/issues/4552)) ([a54ee6f](https://github.com/KinjiKawaguchi/agency/commit/a54ee6fcf5c23e2a0e9c2e6968360499bec98121))
+* **apple:** take the inbox note by voice, as talk does ([#4773](https://github.com/KinjiKawaguchi/agency/issues/4773)) ([325cf6c](https://github.com/KinjiKawaguchi/agency/commit/325cf6ce78551d262ba1cacdd66cbe3263a2d128))
+* **clients:** comments on a page's places and its recommendation ([#4546](https://github.com/KinjiKawaguchi/agency/issues/4546)) ([702726e](https://github.com/KinjiKawaguchi/agency/commit/702726eca8063ee1230c85b0f2dd8f3e509bb03d))
+* **inbox:** open a recent decision to read what was decided ([#4729](https://github.com/KinjiKawaguchi/agency/issues/4729)) ([f57cf4e](https://github.com/KinjiKawaguchi/agency/commit/f57cf4e62b2e460a27af131fcc23d8502b4633c5))
+* **node:** the owner's device approves a held root change ([#4749](https://github.com/KinjiKawaguchi/agency/issues/4749)) ([dfa68da](https://github.com/KinjiKawaguchi/agency/commit/dfa68da913f81ef51b5808c379ce6f98aa4ac12a))
+* **pages:** the shared relay stops a request page's script that loops ([#4648](https://github.com/KinjiKawaguchi/agency/issues/4648)) ([31e6f2e](https://github.com/KinjiKawaguchi/agency/commit/31e6f2e951e20aafab5cfe05da298f33c4a55140))
+
+
+### Bug fixes
+
+* **apple:** a comment keeps its request open; a phone goes to the list ([#4736](https://github.com/KinjiKawaguchi/agency/issues/4736)) ([c98519c](https://github.com/KinjiKawaguchi/agency/commit/c98519c09066ea76dd9e88e352025ed0ec324125))
+* **apple:** a request's page follows a replaced explanation ([#4849](https://github.com/KinjiKawaguchi/agency/issues/4849)) ([71f9d63](https://github.com/KinjiKawaguchi/agency/commit/71f9d63a76681d0283c62b9f3742177d9c209d97))
+* **apple:** draw a unit's tab as soon as its own answer is in ([#4741](https://github.com/KinjiKawaguchi/agency/issues/4741)) ([23a76d4](https://github.com/KinjiKawaguchi/agency/commit/23a76d4953937fd9a01b50ed5db1439ab8fb5c94))
+* **apple:** draw an agent's reply as simple Markdown, as the web does ([#4724](https://github.com/KinjiKawaguchi/agency/issues/4724)) ([35e6a6b](https://github.com/KinjiKawaguchi/agency/commit/35e6a6beb3ebcd797fc18494d4e0109268dcbb85))
+* **apple:** follow new talk entries only when the reader is at the end ([#4725](https://github.com/KinjiKawaguchi/agency/issues/4725)) ([a7ef27b](https://github.com/KinjiKawaguchi/agency/commit/a7ef27ba8da04095ab176b5723785353255a9722))
+* **apple:** hold the submitter while the new-task tray test reads ([#4780](https://github.com/KinjiKawaguchi/agency/issues/4780)) ([ca8096b](https://github.com/KinjiKawaguchi/agency/commit/ca8096b456e0be3201b35d53ebb0f668aac1e9e2)), closes [#4776](https://github.com/KinjiKawaguchi/agency/issues/4776)
+* **apple:** keep the keyboard up after sending a message ([#4743](https://github.com/KinjiKawaguchi/agency/issues/4743)) ([67eef10](https://github.com/KinjiKawaguchi/agency/commit/67eef10ccc86572650c598a1d2b0076d082e7ee7))
+* **apple:** open a task and a project as a push in the unit page ([#4745](https://github.com/KinjiKawaguchi/agency/issues/4745)) ([a5b8198](https://github.com/KinjiKawaguchi/agency/commit/a5b8198dd1e52594726690d734c48ba4eb226a8a))
+* **apple:** say a failed send on the decide bar ([#4735](https://github.com/KinjiKawaguchi/agency/issues/4735)) ([1bdbc8b](https://github.com/KinjiKawaguchi/agency/commit/1bdbc8bf373f2f751ce0c4d4b46d63f79fe2f5b2)), closes [#4678](https://github.com/KinjiKawaguchi/agency/issues/4678)
+* **apple:** sign in again opens over any window, or says it could not ([#4762](https://github.com/KinjiKawaguchi/agency/issues/4762)) ([429d81f](https://github.com/KinjiKawaguchi/agency/commit/429d81f6b0e8e1384adce192523306dfd0df6d74)), closes [#4759](https://github.com/KinjiKawaguchi/agency/issues/4759)
+* **inbox:** send a comment and a thread reply from the keyboard ([#4695](https://github.com/KinjiKawaguchi/agency/issues/4695)) ([896ad4e](https://github.com/KinjiKawaguchi/agency/commit/896ad4e217c7eaee7a0e84778de5a7509b5335ec))
+
+
+### Refactoring
+
+* **apple:** drop the team lines from a unit's state tab ([#4591](https://github.com/KinjiKawaguchi/agency/issues/4591)) ([ffcb1f2](https://github.com/KinjiKawaguchi/agency/commit/ffcb1f2f54e63bd4712de9922a3f6eb9f7093510))
+
+## [0.9.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.8.1...apple-v0.9.0) (2026-12-14)
+
+
+### Features
+
+* **apple:** refuse a page's dialogs, windows, devices and navigations ([#4543](https://github.com/KinjiKawaguchi/agency/issues/4543)) ([b9c6fae](https://github.com/KinjiKawaguchi/agency/commit/b9c6faecaa982790fd6fc18734e49be6a037e113))
+* **apple:** serve the web's page relay from a scheme of its own ([#4522](https://github.com/KinjiKawaguchi/agency/issues/4522)) ([0ef6757](https://github.com/KinjiKawaguchi/agency/commit/0ef67575f7825e2dec7bee99897f32f57588714a))
+* **apple:** take four words from the page relay, from its own window ([#4541](https://github.com/KinjiKawaguchi/agency/issues/4541)) ([ab16b24](https://github.com/KinjiKawaguchi/agency/commit/ab16b24f8e3cd507b474c3cd2b536666a56d570c))
+* **apple:** the content blocker list of a page that runs its scripts ([#4535](https://github.com/KinjiKawaguchi/agency/issues/4535)) ([b34a07d](https://github.com/KinjiKawaguchi/agency/commit/b34a07d26974cb1fe7d3992820fe6f757e0c5e85))
+* **apple:** the web view of one page, with a store of its own ([#4537](https://github.com/KinjiKawaguchi/agency/issues/4537)) ([7b8b6b6](https://github.com/KinjiKawaguchi/agency/commit/7b8b6b65d6f07bb5f2ee4216cb576903f06fc0e2))
+* **web:** the inbox as the agreed page-first mock ([#4549](https://github.com/KinjiKawaguchi/agency/issues/4549)) ([f21b945](https://github.com/KinjiKawaguchi/agency/commit/f21b945f39a59a1ef73c111597b0838ee26668eb))
+
+## [0.8.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.8.0...apple-v0.8.1) (2026-12-13)
+
+
+### Bug fixes
+
+* **clients:** name a minimum rule's limit 下限, not 上限 ([#4352](https://github.com/KinjiKawaguchi/agency/issues/4352)) ([17caeb0](https://github.com/KinjiKawaguchi/agency/commit/17caeb01c5a52b577476c553b2de1c5fbe5a8460))
+* list the org history newest first, with one sentence, everywhere ([#4355](https://github.com/KinjiKawaguchi/agency/issues/4355)) ([b5884db](https://github.com/KinjiKawaguchi/agency/commit/b5884dbf9e58526f1e447b8ceedc0a969db18115))
+
+## [0.8.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.7.0...apple-v0.8.0) (2026-12-13)
+
+
+### Features
+
+* **apple:** show a project's tasks as one dotted frame, filled by the window each became done in ([#4296](https://github.com/KinjiKawaguchi/agency/issues/4296)) ([d333827](https://github.com/KinjiKawaguchi/agency/commit/d3338271fd3e7ad4b538a0198d6634f5e890d4fa))
+* **apple:** show which version each node holds on the org screen ([#4307](https://github.com/KinjiKawaguchi/agency/issues/4307)) ([620d73a](https://github.com/KinjiKawaguchi/agency/commit/620d73acb872798fff2491ff82436820f47f89ad)), closes [#4288](https://github.com/KinjiKawaguchi/agency/issues/4288)
+* **node:** the app shows which version each node and team holds ([#4287](https://github.com/KinjiKawaguchi/agency/issues/4287)) ([b91be91](https://github.com/KinjiKawaguchi/agency/commit/b91be9173c9e0f1fc22943415e121b811b9c60ae))
+
+
+### Bug fixes
+
+* **clients:** count a ticket once in a unit whatever node lists it ([#4282](https://github.com/KinjiKawaguchi/agency/issues/4282)) ([9fd92c7](https://github.com/KinjiKawaguchi/agency/commit/9fd92c7963a3f26d464080210b5ae07834bf3828))
+* read the team ids of the convergence answer in the id form ([#4316](https://github.com/KinjiKawaguchi/agency/issues/4316)) ([70d2f4a](https://github.com/KinjiKawaguchi/agency/commit/70d2f4a896bd8318ce224cf06b5c253732e13e3f)), closes [#4314](https://github.com/KinjiKawaguchi/agency/issues/4314)
+
+## [0.7.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.6.0...apple-v0.7.0) (2026-12-12)
+
+
+### Features
+
+* **apple:** a 復旧の鍵 row in settings says if the recovery key exists ([#4055](https://github.com/KinjiKawaguchi/agency/issues/4055)) ([7ddce07](https://github.com/KinjiKawaguchi/agency/commit/7ddce07b8248252190ae548ee36148e2eebd0c69))
+* **apple:** say a held change in Japanese by its kind and its fields ([#4268](https://github.com/KinjiKawaguchi/agency/issues/4268)) ([0364d01](https://github.com/KinjiKawaguchi/agency/commit/0364d010af39579c16611098c0abae3892ab10ff))
+* **apple:** say why a copy could not be renewed by the reason's code ([#4027](https://github.com/KinjiKawaguchi/agency/issues/4027)) ([1850e2f](https://github.com/KinjiKawaguchi/agency/commit/1850e2f03ed7eab76416be1e6f1acbb187771ff7))
+* **client-protocol:** prepare the signing text of a device removal for Android ([#3905](https://github.com/KinjiKawaguchi/agency/issues/3905)) ([6177b2c](https://github.com/KinjiKawaguchi/agency/commit/6177b2c586a8bcfbbd80735f9e24c39b29950691))
+* **clients:** a chosen option can be cleared before deciding ([#4102](https://github.com/KinjiKawaguchi/agency/issues/4102)) ([5bc9bfa](https://github.com/KinjiKawaguchi/agency/commit/5bc9bfa5f68b5115940c95099c9681b4b3c452b3))
+* **clients:** the org screen's talk button is a speech-bubble icon ([#4108](https://github.com/KinjiKawaguchi/agency/issues/4108)) ([15dca34](https://github.com/KinjiKawaguchi/agency/commit/15dca345385951b592e91552f4b66c8f35355771))
+* **clients:** word the confirmation setting alike; add Android's row ([#4252](https://github.com/KinjiKawaguchi/agency/issues/4252)) ([2cfc3e4](https://github.com/KinjiKawaguchi/agency/commit/2cfc3e4e89be1f6a46c94a65d5c55e77352bdab7))
+* **design:** dock, float, minimize and up join the icon set ([#4021](https://github.com/KinjiKawaguchi/agency/issues/4021)) ([05c5bbf](https://github.com/KinjiKawaguchi/agency/commit/05c5bbf333daf8a7b822b7de5047c85439e326d3))
+* **talk:** a sent message stays on screen from the moment it is sent ([#4138](https://github.com/KinjiKawaguchi/agency/issues/4138)) ([2219c6a](https://github.com/KinjiKawaguchi/agency/commit/2219c6a0e98808b7da5c9566272fe7581cb39243))
+
+
+### Bug fixes
+
+* **apple:** a project whose tasks are all done is not in the projects list ([#4278](https://github.com/KinjiKawaguchi/agency/issues/4278)) ([cf24d6f](https://github.com/KinjiKawaguchi/agency/commit/cf24d6f70e513f4c598c93c1860c42995e084d2b))
+* **node:** an answer with written text follows the team's custody ([#4197](https://github.com/KinjiKawaguchi/agency/issues/4197)) ([99932f5](https://github.com/KinjiKawaguchi/agency/commit/99932f58fdee7ddf589848334a29bf38526a641a))
+
 ## [0.6.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.5.0...apple-v0.6.0) (2026-12-09)
 
 

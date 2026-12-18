@@ -7,6 +7,8 @@ import { ja } from './ja'
 
 /** Dotted paths of every leaf in a catalog, with the kind of leaf: text, function, or pair. */
 function leaves(value: unknown, path = ''): string[] {
+  // A language that does not word a thing has none of it: English shows the node's own English for the kinds of held change beyond the four it words (`rootChanges.held`, agency#3829).
+  if (value === undefined) return []
   if (typeof value === 'string') return [`${path}:text`]
   if (typeof value === 'function') return [`${path}:function`]
   if (Array.isArray(value)) return [`${path}:pair`]
@@ -15,12 +17,15 @@ function leaves(value: unknown, path = ''): string[] {
 
 describe('message catalogs', () => {
   it('give the same keys, of the same kind, in every locale', () => {
-    expect(leaves(ja)).toEqual(leaves(en))
+    const withoutHeldWords = (paths: string[]) => paths.filter((path) => !path.startsWith('desk.rootChanges.held.'))
+    expect(withoutHeldWords(leaves(ja))).toEqual(withoutHeldWords(leaves(en)))
   })
 
   it('have no empty text', () => {
     const empty = (catalog: unknown, path = ''): string[] =>
-      typeof catalog === 'string'
+      catalog === undefined
+        ? []
+        : typeof catalog === 'string'
         ? catalog === '' ? [path] : []
         : typeof catalog === 'function' || Array.isArray(catalog)
           ? []

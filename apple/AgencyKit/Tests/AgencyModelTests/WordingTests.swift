@@ -7,6 +7,14 @@ import Testing
 struct WordingTests {
     private let now = Date(timeIntervalSince1970: 1_795_521_600)
 
+    @Test("leaving a home node names it and says what goes and what stays")
+    func leaveMessage() {
+        let words = Ja.HomeNodes.leaveMessage("node.example.com")
+        #expect(words.hasPrefix("node.example.com のサインインを"), "the node is named first")
+        #expect(words.contains("通知は、先に止めます") && words.contains("鍵と書きかけの下書きは残り") && words.contains("一覧に残ります"))
+        #expect(Ja.HomeNodes.leaveConfirm == "出る")
+    }
+
     @Test("how long ago, as the web client says it")
     func ago() {
         func ago(_ seconds: Double) -> String { Ago.text(from: now.addingTimeInterval(-seconds), now: now) }
@@ -96,6 +104,25 @@ struct MarkdownBlockTests {
     func rawHTML() {
         let blocks = MarkdownBlock.parse("<script>alert(1)</script>\n[a](https://evil.example) ![i](https://evil.example/x.png)")
         #expect(blocks == [.paragraph("<script>alert(1)</script>\n[a](https://evil.example) ![i](https://evil.example/x.png)")])
+    }
+
+    @Test("an agent's reply with a fenced block, a list and inline code is read as those blocks, and its HTML stays text")
+    func reply() {
+        let reply = """
+        Run `make test` first:
+        ```swift
+        let x = "<b>1</b>"
+        ```
+        - one `a`
+        - two
+        <img src=x onerror=alert(1)>
+        """
+        #expect(MarkdownBlock.parse(reply) == [
+            .paragraph("Run `make test` first:"),
+            .code("let x = \"<b>1</b>\""),
+            .bullet("one `a`"), .bullet("two"),
+            .paragraph("<img src=x onerror=alert(1)>"),
+        ])
     }
 
     @Test("a hash without a space, a dash without a space and a number without a dot are text")

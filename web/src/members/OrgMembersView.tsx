@@ -1,5 +1,7 @@
 import type { OrgMembers } from '../api/clientApi'
 import { useI18n } from '../i18n'
+import { describeChange } from '../rootchange/describe'
+import { useHeldNames } from '../rootchange/useHeldNames'
 import { MemberCard } from './MemberCard'
 import { PartyList } from './PartyList'
 import '../i18n/areas/members'
@@ -10,6 +12,7 @@ export function OrgMembersView({ members }: { members: OrgMembers }) {
   const text = t.members
   const names = new Map(members.members.map((member) => [member.id, member.label]))
   const held = members.held ?? [] /* stand-in-ok(optional): the node leaves `held` out when nothing waits, in an answer that has come */
+  const heldNames = useHeldNames(held)
   return (
     <>
       <section className="mb-section">
@@ -41,7 +44,7 @@ export function OrgMembersView({ members }: { members: OrgMembers }) {
             <p className="muted">{text.heldLead}</p>
             <ul className="mb-list">
               {held.map((change) => (
-                <li key={change.id}>{text.heldAt(change.what, fmt.relative(change.receivedAt, t.time.justNow))}</li>
+                <li key={change.id}>{text.heldAt(describeChange(change, t.desk.rootChanges, heldNames), fmt.relative(change.receivedAt, t.time.justNow))}</li>
               ))}
             </ul>
           </>

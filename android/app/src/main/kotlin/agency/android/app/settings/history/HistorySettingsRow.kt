@@ -30,16 +30,13 @@ internal fun historySettingsRow(history: HistoryState?, words: SettingsWords): S
     val reading = history?.reading ?: return null
     val title = words.text("rows.history")
     val about = words.text("about.history")
-    val source = history.source
     return when (reading) {
         Reading.Loading -> null
-        is Reading.Complete -> if (reading.value.isEmpty() || source == null) null else SettingsRow("history", title, about, null) {
-            HistoryPane(reading.value, history.orgNames, words, { org, after -> source.read(org, after) }, Modifier.weight(1f),
-                isEnded = history.isEnded, onSignInEnded = history.end)
+        is Reading.Complete -> if (reading.value.isEmpty()) null else SettingsRow("history", title, about, null) {
+            HistoryPane(reading.value, history.orgNames, words, Modifier.weight(1f))
         }
         is Reading.Partial -> SettingsRow("history", title, about, null) {
-            if (source != null) HistoryPane(reading.readSoFar, history.orgNames, words, { org, after -> source.read(org, after) }, Modifier.weight(1f),
-                isEnded = history.isEnded, onSignInEnded = history.end)
+            HistoryPane(reading.readSoFar, history.orgNames, words, Modifier.weight(1f))
             SettingsReadFailed(words, history.retry)
         }
         is Reading.Unreadable -> SettingsRow("history", title, about, null) {

@@ -1,6 +1,7 @@
 //! What a running node does on its own, on schedules that never wait for one another: re-reading what other
 //! nodes hold (replicas, peers, definitions, held joins), telling the owner and guests what is new (push),
-//! delivering the outbox, and reading the conversations of the teams it runs (`conversation_reads`). A team node
+//! delivering the outbox, reading the conversations of the teams it runs (`conversation_reads`), and handing each
+//! team's harness the settings the definition gives it (`harness_settings`). A team node
 //! that does not answer slows only the first: notifications and queued decisions keep their pace.
 use crate::said_once::SaidOnce;
 use agency_adapters::logging::Logger;
@@ -26,6 +27,9 @@ pub struct Schedule {
     /// How often the agent messages still queued are looked at, to be told again when their wait is over
     /// (agency#1373): each lives an hour.
     pub agent_messages: Duration,
+    /// How often the teams' settings are worked out again from the definition the node holds, and handed to a
+    /// harness whose settings changed or whose last answer is due again (agency#4218).
+    pub harness_settings: Duration,
 }
 
 impl Default for Schedule {
@@ -35,6 +39,7 @@ impl Default for Schedule {
             push: Duration::from_secs(30),
             outbox: Duration::from_secs(2),
             agent_messages: Duration::from_secs(30),
+            harness_settings: Duration::from_secs(30),
         }
     }
 }
@@ -67,6 +72,12 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
         node.clone(),
         logger.clone(),
         retell,
+    );
+    every(
+        schedule.harness_settings,
+        node.clone(),
+        logger.clone(),
+        harness_settings,
     );
     crate::conversation_reads::start(node.clone(), logger.clone());
     let said = Arc::new(SaidOnce::default());
@@ -116,6 +127,10 @@ async fn replicas(node: Arc<Node>, logger: Logger) {
             "replicas",
             &format!("re-reading the replicas failed: {error}"),
         );
+    }
+    // The versions this pass took are served from the moment they were kept; the log says which teams came and went.
+    for line in node.apply_served_teams() {
+        logger.warn("placement", &line);
     }
     if let Err(error) = record_all(&node).await {
         logger.warn(
@@ -173,6 +188,13 @@ async fn retell(node: Arc<Node>, logger: Logger) {
             "agent-messages",
             &format!("telling queued agent messages again failed: {error}"),
         );
+    }
+}
+
+/// Hands each team's harness its settings when they changed, and once after the start (`harness_settings::hand_due`).
+async fn harness_settings(node: Arc<Node>, logger: Logger) {
+    for line in agency_core::harness_settings::hand_due(&node).await {
+        logger.warn("harness-settings", &line);
     }
 }
 

@@ -493,3 +493,40 @@ async fn a_guest_cannot_confirm_the_desktop_apps_sign_in_even_from_its_page() {
         "the same post as the owner's is taken: the refusal is the guest's"
     );
 }
+
+#[tokio::test]
+async fn a_guest_and_the_owner_reach_the_libraries_of_pages_and_an_address_off_the_list_fetches_nothing() {
+    let (alice, _) = with_guest().await;
+    for who in [CAROL, "alice@example.com"] {
+        let off = "/api/page-libs?url=https%3A%2F%2Fesm.sh%2Freact%4018.3.1%2Fx.js";
+        let (status, answer) = call(&alice, Method::GET, off, who, None).await;
+        assert_eq!(status, 400, "{who}: {answer}");
+        assert!(
+            answer["error"]
+                .as_str()
+                .unwrap()
+                .starts_with("the library is not on the list: "),
+            "{who}: {answer}"
+        );
+        let (status, answer) = call(&alice, Method::GET, "/api/page-libs", who, None).await;
+        assert_eq!(status, 400, "{who}: {answer}");
+        assert_eq!(answer["error"], "url is missing");
+    }
+    assert!(
+        !alice.data_dir().join("page-libs").exists(),
+        "nothing was fetched or kept"
+    );
+}
+
+#[tokio::test]
+async fn a_guest_has_a_library_fetched_only_when_a_page_of_its_own_view_names_it() {
+    let (alice, _) = with_guest().await;
+    let listed = "/api/page-libs?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fnpm%2Freact%4018.3.1%2Fumd%2Freact.production.min.js";
+    let (status, answer) = call(&alice, Method::GET, listed, CAROL, None).await;
+    assert_eq!(status, 404, "{answer}");
+    assert_eq!(answer["error"], "no page you are given names the library");
+    assert!(
+        !alice.data_dir().join("page-libs").exists(),
+        "nothing was fetched or kept for a library no page of the guest's view names"
+    );
+}

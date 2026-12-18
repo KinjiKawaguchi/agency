@@ -30,7 +30,9 @@ open class AgencyApplication : Application() {
         val preferences = getSharedPreferences("decision-preferences", MODE_PRIVATE)
         val decisions = HostDecisionFactory(androidDecisionStore(this), keys, signing,
             AndroidDecisionAuthentication(this), { preferences.getBoolean("confirm-before", true) },
-            { preferences.edit().putBoolean("confirm-before", it).apply() })
+            { preferences.edit().putBoolean("confirm-before", it).apply() },
+            removalAuthentication = agency.android.app.devices.AndroidDeviceRemovalAuthentication(this),
+            heldApprovalAuthentication = agency.android.app.held.AndroidHeldApprovalAuthentication(this))
         val messages = HostMessageFactory(keys, signing, MessageAuthentication { signature, confirmation ->
             val language = resources.configuration.locales[0].language
             AndroidMessageAuthentication(this, TalkWords.forLanguage(language), InboxWords.forLanguage(language))

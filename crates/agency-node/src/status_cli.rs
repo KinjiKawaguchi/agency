@@ -95,6 +95,11 @@ pub async fn status(node: &Node, data: &DataDir) {
                 doc.body.org
             );
         }
+        if agency_core::held_approvals::is_on(node, &doc.body.org) {
+            println!(
+                "  Approvals from devices are on: the root key no longer asks for presence; it signs on a device's approval."
+            );
+        }
         if let Some(pending) = &doc.body.root.pending {
             let at = match orgs::recovery_takes_effect(node, doc) {
                 Ok(Some(at)) => agency_proto::clock::format(at),
@@ -144,11 +149,16 @@ pub async fn status(node: &Node, data: &DataDir) {
         }
     }
     for team in &config.teams {
+        let doc = node.store().load_org(&team.org);
+        let definition = doc
+            .as_ref()
+            .ok()
+            .and_then(|doc| doc.as_ref().map(|doc| &doc.body));
         println!(
             "Team on this node: {}/{} (owner {}) runs {}; {}",
             team.org,
             team.team,
-            team.owner,
+            team.clone().as_defined(definition).owner,
             team.runtime.command.join(" "),
             match &releases {
                 Ok(releases) =>
@@ -156,17 +166,23 @@ pub async fn status(node: &Node, data: &DataDir) {
                 Err(error) => format!("runtime release not known: {}", error.message),
             }
         );
-        let doc = match node.store().load_org(&team.org) {
-            Ok(doc) => doc,
-            Err(error) => {
-                println!(
-                    "  {}",
-                    unjudged("whether the owner's messages to its agents are on", &error)
-                );
-                continue;
+        if let Err(error) = &doc {
+            for what in [
+                "whether the owner's messages to its agents are on",
+                "whether its owner and participants are the org's or this node's",
+            ] {
+                println!("  {}", unjudged(what, error));
             }
-        };
-        let definition = doc.as_ref().map(|doc| &doc.body);
+            continue;
+        }
+        if node.hosted(&team.org, &team.team).is_none() {
+            println!(
+                "  It is not served: the org's definition this node keeps does not place it here"
+            );
+        }
+        if let Some(line) = team.parties_line(definition) {
+            println!("  {line}");
+        }
         if let Some(problem) = team.talk_problem(definition) {
             println!("  The owner's messages to its agents are off: {problem}");
         }
@@ -174,6 +190,7 @@ pub async fn status(node: &Node, data: &DataDir) {
             println!("  {unread}; take it out of config.json");
         }
     }
+    served_lines(node, &config, &releases);
     warn_misplaced(node, |line| println!("{line}"));
     warn_unknown_addressees(node, |line| println!("{line}"));
     if let Ok(parcels) = pending(node) {
@@ -192,6 +209,40 @@ pub async fn status(node: &Node, data: &DataDir) {
     }
     for line in agency_node::store_files::unreadable_lines(node) {
         println!("{line}");
+    }
+}
+
+/// The teams the org's definition places on this node that `config.json` has no entry for: each one served, with the
+/// runtime it runs, and each one not served, with why (`served_teams`).
+fn served_lines(
+    node: &Node,
+    config: &agency_core::config::NodeConfig,
+    releases: &agency_core::Result<
+        std::collections::BTreeMap<String, agency_adapters::runtime_releases::Reported>,
+    >,
+) {
+    let served = node.served_teams();
+    let defined_only = served
+        .teams
+        .iter()
+        .filter(|team| config.hosted(&team.org, &team.team).is_none());
+    for team in defined_only {
+        println!(
+            "Team on this node: {}/{} (owner {}) runs {}; {}",
+            team.org,
+            team.team,
+            team.owner,
+            team.runtime.command.join(" "),
+            match releases {
+                Ok(releases) =>
+                    agency_adapters::runtime_releases::say(releases, &team.org, &team.team),
+                Err(error) => format!("runtime release not known: {}", error.message),
+            }
+        );
+        println!("  It is served from the org's definition, with the runtime of config.json");
+    }
+    for unserved in &served.unserved {
+        println!("{}", unserved.line());
     }
 }
 

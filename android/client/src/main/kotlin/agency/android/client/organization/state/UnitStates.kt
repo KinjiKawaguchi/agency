@@ -69,5 +69,7 @@ sealed interface UnitEvent {
     data class Message(override val id: String, override val at: String,
         val from: String, val to: String, val summary: String) : UnitEvent
     data class Item(override val id: String, override val at: String, val kind: String,
-        val ref: String, val title: String, val assignee: String?, val from: String?, val to: String?) : UnitEvent
+        val ref: String, val title: String, val assignee: String?, val from: String?, val to: String?,
+        /** Who opened or merged a pull request, by the runtime's name for them; null for the other kinds, and for a pull request whose author the runtime does not give. */
+        val by: String? = null) : UnitEvent
 }

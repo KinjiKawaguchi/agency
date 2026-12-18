@@ -123,7 +123,7 @@ struct TalkContent: View {
                     Button { onOpen(TalkTarget(agent)) } label: {
                         TalkRow(agent: agent, words: TalkRowWords(of: agent, now: now), isOpen: TalkTarget(agent) == openTarget)
                     }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressedRowStyle())
                         // The row keeps its inset inside, so that the rule of the open row has room, and its words stay where the heading's are.
                         .padding(.horizontal, -Theme.rowInset)
                         .overlay(alignment: .bottom) { Theme.hairline.frame(height: 1) }

@@ -117,12 +117,12 @@ class UnitPluginsClientTest {
         }
     }
 
-    private fun ruleWith(extra: String, unit: String = "count") =
-        """{"rule":"r","label":"No alert","kind":"atMost","unit":"$unit","state":"broken"$extra}"""
+    private fun ruleWith(extra: String, unit: String = "count", kind: String = "atMost") =
+        """{"rule":"r","label":"No alert","kind":"$kind","unit":"$unit","state":"broken"$extra}"""
 
-    private fun rulesOf(extra: String, unit: String = "count"): PluginPanel {
+    private fun rulesOf(extra: String, unit: String = "count", kind: String = "atMost"): PluginPanel {
         val f = PluginsFixture()
-        f.body = pluginsBody(panels = panel("p", rules = ruleWith(extra, unit)))
+        f.body = pluginsBody(panels = panel("p", rules = ruleWith(extra, unit, kind)))
         return (f.reader.read("acme", "app", "ja") as PluginsRead.Ready).answer.panels.single()
     }
 
@@ -132,6 +132,12 @@ class UnitPluginsClientTest {
         assertEquals(PanelRule("r", "No alert", RuleState.BROKEN, RuleUnit.COUNT), rulesOf("").rules.single())
         for ((word, unit) in listOf("count" to RuleUnit.COUNT, "percent" to RuleUnit.PERCENT, "seconds" to RuleUnit.SECONDS, "ratio" to RuleUnit.RATIO, "someday" to RuleUnit.RATIO)) {
             assertEquals(word, unit, rulesOf("", word).rules.single().unit)
+        }
+    }
+
+    @Test fun aRuleKeepsItsKindAndAKindThisClientDoesNotKnowIsOther() {
+        for ((word, kind) in listOf("atMost" to RuleKind.AT_MOST, "atLeast" to RuleKind.AT_LEAST, "between" to RuleKind.OTHER)) {
+            assertEquals(word, kind, rulesOf("", kind = word).rules.single().kind)
         }
     }
 

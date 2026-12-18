@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// One entry of the thread, flat as on the web: the face of who wrote it, who and when, the words, and under them where a message of the owner's stands. A hairline
+/// One entry of the thread, flat as on the web: the face of who wrote it, who and when, the words (an agent's reply as simple Markdown, the owner's as written), and under them where a message of the owner's stands. A hairline
 /// separates entries (dashed for one kept on this device), the owner's own are marked by a rule at their left, and a message the node refused or let expire, or one
 /// refused for good here, says so in a rule of the warning colour. For a message kept on this device the buttons send it again or let go of it.
 struct MessageRow: View {
@@ -30,8 +30,8 @@ struct MessageRow: View {
             owner(text: text, time: at.date, kept: nil)
         case .item(.reply(let item)):
             reply(item.at.date, note: item.isWrittenAgain ? Ja.Talk.writtenAgain : nil) {
-                // Never read as Markdown or HTML: an address in it is a link only as `LinkedText` allows, opened in the default browser; what hides or reorders text is already `?`.
-                AuthoredText(text: item.text).font(.body).multilineTextAlignment(.leading).wrapping()
+                // Simple Markdown, as the web draws a reply: only the blocks `MarkdownBlock` knows, code in monospace, HTML as text, links as `LinkedText` allows, selectable.
+                SafeMarkdownView(document: item.text)
             }
         case .item(.held(_, let at, _)):
             reply(at.date) { held }
@@ -75,9 +75,16 @@ struct MessageRow: View {
     /// not (the iPhone) it goes on the line under, whole: it is never cut.
     @ViewBuilder
     private func head(who: String, time: Date, note: String?) -> some View {
-        let whoAndWhen = HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(who).font(.subheadline.weight(.semibold)).lineLimit(1)
-            Text(JaFormat.dateTime(time)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        // The name and the time stand on one line while they fit; at large text sizes the time goes under the name, and the name wraps whole instead of being cut.
+        let whoAndWhen = ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(who).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(JaFormat.dateTime(time)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(who).font(.subheadline.weight(.semibold)).wrapping()
+                Text(JaFormat.dateTime(time)).font(.caption).foregroundStyle(.secondary).wrapping()
+            }
         }
         if let note {
             ViewThatFits(in: .horizontal) {

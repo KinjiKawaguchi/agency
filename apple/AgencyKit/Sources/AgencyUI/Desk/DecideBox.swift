@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import AgencyAPI
 import AgencyModel
+import AgencyProtocol
 import SwiftUI
 
 /// Where the box to decide ends, in the space of the screen that scrolls it: the screen shows the bar to decide while the box is out of sight.
@@ -23,6 +24,10 @@ struct AnswerSlot: View {
     let onPick: (String) -> Void
     let onDecide: () -> Void
     let onComment: () -> Void
+    /// What the drawn page told of itself, and where the owner's choice of one of its places goes.
+    var pageReport = PageReport()
+    var onPlace: (PagePlace?) -> Void = { _ in }
+    var choosesFirst = false
 
     var body: some View {
         if !item.isMine {
@@ -33,7 +38,7 @@ struct AnswerSlot: View {
         } else {
             DecideBox(
                 item: item, draft: draft, status: status, isDeviceReady: isDeviceReady, isDeviceChecked: isDeviceChecked, isStatic: isStatic, isHeld: isHeld,
-                onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment
+                onText: onText, onPick: onPick, onDecide: onDecide, onComment: onComment, pageReport: pageReport, onPlace: onPlace, choosesFirst: choosesFirst
             )
         }
     }
@@ -56,8 +61,15 @@ struct DecideBox: View {
     let onPick: (String) -> Void
     let onDecide: () -> Void
     let onComment: () -> Void
+    /// What the drawn page told of itself (docs/protocol.md, "Places and the page's recommendation"): its places, for the place the words are about, and the option it recommends.
+    var pageReport = PageReport()
+    var onPlace: (PagePlace?) -> Void = { _ in }
+    /// The options come first: the page's recommendation is the mark on its option only, the comment and the button to decide open once an option is chosen, and commenting without
+    /// deciding is not here (a request with a page has it in the drawer of its thread). A request with no options keeps its box to reply.
+    var choosesFirst = false
 
     @Environment(\.keyProtection) private var protection
+    @Environment(\.noteVoice) private var voice
 
     private var request: Request { item.request }
     private var hasOptions: Bool { !request.options.isEmpty }
@@ -68,46 +80,58 @@ struct DecideBox: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             if hasOptions {
+                let pageRecommends = pageReport.recommended(among: request.options)
+                if let pageRecommends, !choosesFirst {
+                    Text(Ja.InboxItem.pageRecommends(item.drafterName, option: pageRecommends.text)).font(.footnote).foregroundStyle(.secondary).wrapping()
+                }
                 VStack(spacing: Theme.spacing) {
                     ForEach(request.options, id: \.key) { option in
-                        OptionCard(option: option, isPicked: draft.optionKey == option.key, isEnabled: controls.canPick) { onPick(option.key) }
+                        OptionCard(option: option, isPicked: draft.optionKey == option.key, isEnabled: controls.canPick, isPageRecommended: option.key == pageRecommends?.key) {
+                            onPick(option.key)
+                        }
                     }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(Ja.InboxItem.options)
             }
-            Text(hasOptions ? Ja.InboxItem.commentLabel(from: item.drafterName) : Ja.InboxItem.replyLabel)
-                .font(.footnote).foregroundStyle(.secondary).wrapping()
-            note
-            if controls.overLimit > 0 {
-                Text(Ja.InboxItem.commentOverLimit(controls.overLimit)).font(.footnote).foregroundStyle(Theme.warning).wrapping()
-            }
-            if !isDeviceReady && isDeviceChecked {
-                Label(Ja.Device.heading, systemImage: "iphone.badge.exclamationmark").font(.footnote).foregroundStyle(Theme.warning).wrapping()
-            }
-            decideButton
-            if controls.showsComment { commentButton }
-            if hasOptions && request.kind != .question && draft.optionKey == nil {
-                Text(Ja.InboxItem.needOption).font(.footnote).foregroundStyle(.secondary).wrapping()
-            }
+            if showsWriting { writing }
             statusLine
             Label(Ja.Key.confirmSend(protection), systemImage: Ja.Key.symbol(protection)).font(.caption).foregroundStyle(.secondary).wrapping()
         }
         .card()
     }
 
-    @ViewBuilder
+    private var placePicker: some View {
+        PlacePickerView(report: pageReport, place: draft.place, isEnabled: controls.canPick, onPlace: onPlace)
+    }
+
     private var note: some View {
-        if isStatic {
-            Text(draft.text.isEmpty ? " " : draft.text)
-                .font(.body).lineLimit(10).wrapping().padding(Theme.spacing)
-                .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
-        } else {
-            TextField("", text: Binding(get: { draft.text }, set: { onText($0) }), axis: .vertical)
-                .lineLimit(3...10)
-                .disabled(!controls.canPick)
-                .padding(Theme.spacing)
-                .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
+        NoteField(text: draft.text, isStatic: isStatic, isEnabled: controls.canPick, onText: onText)
+    }
+
+    /// The comment box and the buttons: always, unless the options come first, and then once an option is chosen (or when there are no options).
+    private var showsWriting: Bool { controls.showsWriting(choosesFirst: choosesFirst) }
+
+    @ViewBuilder
+    private var writing: some View {
+        Text(hasOptions ? (choosesFirst ? Ja.InboxItem.decisionComment : Ja.InboxItem.commentLabel(from: item.drafterName)) : Ja.InboxItem.replyLabel)
+            .font(.footnote).foregroundStyle(.secondary).wrapping()
+        if !choosesFirst { placePicker }
+        HStack(alignment: .bottom, spacing: 4) {
+            note
+            if let voice, !isStatic { VoiceMicButton(voice: voice).disabled(!controls.canPick) }
+        }
+        if let voice, !isStatic { VoiceControls(voice: voice) }
+        if controls.overLimit > 0 {
+            Text(Ja.InboxItem.commentOverLimit(controls.overLimit)).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+        }
+        if !isDeviceReady && isDeviceChecked {
+            Label(Ja.Device.heading, systemImage: "iphone.badge.exclamationmark").font(.footnote).foregroundStyle(Theme.warning).wrapping()
+        }
+        decideButton
+        if controls.showsComment && !choosesFirst { commentButton }
+        if hasOptions && request.kind != .question && draft.optionKey == nil {
+            Text(Ja.InboxItem.needOption).font(.footnote).foregroundStyle(.secondary).wrapping()
         }
     }
 
@@ -118,6 +142,7 @@ struct DecideBox: View {
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .disabled(!controls.canDecide)
+        .sendsWithCommandReturn(controls.returnSends == .decide, label: controls.decideLabel)
     }
 
     private var commentButton: some View {
@@ -127,6 +152,7 @@ struct DecideBox: View {
         .buttonStyle(.bordered)
         .controlSize(.large)
         .disabled(!controls.canComment)
+        .sendsWithCommandReturn(controls.returnSends == .comment, label: Ja.InboxItem.comment)
     }
 
     @ViewBuilder
@@ -140,6 +166,19 @@ struct DecideBox: View {
         case .failed(let reason):
             Label(Ja.Paper.sendFailed(reason), systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote).foregroundStyle(Theme.danger).wrapping()
+        }
+    }
+}
+
+extension View {
+    /// Command-Return presses the button when it is the one the key sends (on a Mac, and on an iPad with a keyboard), and its help says so. A disabled button takes no
+    /// key, so nothing is sent while the words are empty or over the limit; a plain Return stays a line feed in the note, and is the Return that confirms a Japanese conversion.
+    @ViewBuilder
+    func sendsWithCommandReturn(_ isSent: Bool, label: String) -> some View {
+        if isSent {
+            keyboardShortcut(.return, modifiers: .command).help(Ja.InboxItem.withSendKey(label))
+        } else {
+            self
         }
     }
 }

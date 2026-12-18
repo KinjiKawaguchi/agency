@@ -107,6 +107,14 @@ impl Peers for FakePeers {
     async fn get_funding(&self, _: &str, _: &str, _: &ReadAuth) -> Result<PeerFunding, PeerError> {
         self.fail().await
     }
+    async fn get_convergence(
+        &self,
+        _: &str,
+        _: &str,
+        _: &ReadAuth,
+    ) -> Result<agency_core::convergence::PeerConvergence, PeerError> {
+        self.fail().await
+    }
     async fn get_definition(
         &self,
         _: &str,

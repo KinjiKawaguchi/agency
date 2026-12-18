@@ -3,12 +3,11 @@
 //! posts it to the team's node, with retries (see `outbox`). The answer never waits for a runtime or a
 //! peer, which can take 20 seconds or more. Sending the same envelope again is safe: it is kept once, and
 //! the answer says where it is.
-use crate::decisions::{accept_envelope_for, DecisionNote, DecisionRecord};
+use crate::decisions::{accept_envelope_for, Answered, DecisionNote, DecisionRecord};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::outbox::{Outcome, Parcel, ParcelBody};
-use crate::signed_decisions::{check_signed, remote_relayed_for};
-use agency_proto::client::RelayedFor;
+use crate::signed_decisions::{check_signed, remote_answered};
 use agency_proto::{Envelope, EnvelopeId, Id, Signed};
 
 /// Where a decision is when the node answers the client.
@@ -46,14 +45,14 @@ pub fn keep_signed(
     let (doc, place) = check_signed(node, account, org, team, &signed)?;
     let envelope = &signed.body;
     let is_local = node.runs_here(org, team);
-    let record = DecisionRecord {
-        // The replica is read as the node's own account's: for anyone else it says nothing of them.
-        relayed_for: (!is_local && account == &node.account())
-            .then(|| remote_relayed_for(node, &doc.body, org, team, envelope))
-            .transpose()?
-            .flatten(),
-        ..DecisionRecord::of(&signed, note, is_local)
+    // The replica is read as the node's own account's: for anyone else it says nothing of them. A team on this node
+    // tells it when it applies the decision.
+    let answered = if !is_local && account == &node.account() {
+        remote_answered(node, &doc.body, org, team, envelope)?
+    } else {
+        Answered::default()
     };
+    let record = DecisionRecord::of(&signed, note, is_local).with_answered(answered);
     let _intake = node.intake();
     if let Some(kept) = already_kept(node, &record, envelope)? {
         return Ok(kept);
@@ -140,8 +139,8 @@ fn already_kept(node: &Node, record: &DecisionRecord, envelope: &Envelope) -> Re
 pub(crate) async fn apply_here(node: &Node, signed: &Signed<Envelope>) -> Outcome {
     let envelope = &signed.body;
     match accept_envelope_for(node, &envelope.org, &envelope.team, signed.clone()).await {
-        Ok((_, relayed_for)) => {
-            note_relayed_for(node, &envelope.id, relayed_for);
+        Ok((_, answered)) => {
+            note_answered(node, &envelope.id, answered);
             Outcome::Delivered
         }
         Err(error) if matches!(error.kind, ErrorKind::Unavailable | ErrorKind::Internal) => {
@@ -151,11 +150,12 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Envelope>) -> Outcom
     }
 }
 
-/// Adds whom the decision answered for to its record, which was written before the node could know.
-fn note_relayed_for(node: &Node, id: &EnvelopeId, relayed_for: Option<RelayedFor>) {
-    let Some(relayed_for) = relayed_for else {
+/// Adds what the node learned of the request the decision answered (whom it answered for, and the request) to its
+/// record, which was written before the node could know.
+fn note_answered(node: &Node, id: &EnvelopeId, answered: Answered) {
+    if answered == Answered::default() {
         return;
-    };
+    }
     let _intake = node.intake();
     // The decision was applied already. A log that cannot be read is left as it is, and the note is lost, as it is
     // when the record cannot be replaced.
@@ -164,9 +164,8 @@ fn note_relayed_for(node: &Node, id: &EnvelopeId, relayed_for: Option<RelayedFor
     };
     let logged = records.into_iter().find(|one| &one.id == id);
     if let Some(record) = logged {
-        let _ = node.store().replace_decision(&DecisionRecord {
-            relayed_for: Some(relayed_for),
-            ..record
-        });
+        let _ = node
+            .store()
+            .replace_decision(&record.with_answered(answered));
     }
 }

@@ -25,7 +25,7 @@ import kotlinx.coroutines.Dispatchers
 /** Selection belongs to this admitted organization session, not to an account-independent shell. */
 @Composable
 internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) -> Unit, page: UnitPageReads,
-    reads: CoroutineContext = Dispatchers.IO, talk: OrganizationTalk? = null, marks: Map<String, Set<String>> = emptyMap()) {
+    reads: CoroutineContext = Dispatchers.IO, talk: OrganizationTalk? = null, marks: Map<String, Set<String>> = emptyMap(), onChartStale: (String) -> Unit = {}) {
     val links = rememberUnitTalkLinks(talk, reads)
     var selection by remember { mutableStateOf<TreePosition?>(null) }
     var member by remember(selection) { mutableStateOf<String?>(null) }
@@ -39,12 +39,12 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
         Row(Modifier.fillMaxSize()) {
             if (wide || selection == null) OrganizationTreeScreen(read, onRetry,
                 { org, unit -> selection = TreePosition(org, unit) },
-                Modifier.then(if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()), scroll, marks)
+                Modifier.then(if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()), scroll, marks, page.convergence, reads)
             if (selection != null && chart != null) {
                 key(selection) {
                     val opened = member
                     if (opened == null) UnitPageRoute(chart, selection!!.unit, page, !wide, reads, links, tasksOf = selection!!.tasksOf, onOpenMember = { member = it },
-                        onBack = { selection = null })
+                        onChartStale = { onChartStale(chart.org) }, onBack = { selection = null })
                     else MemberPage(chart, opened, selection!!.unit, branch?.org?.isRoot, onBack = { member = null },
                         onOpenUnit = { unit -> selection = TreePosition(selection!!.org, unit) }, states = page.states, reads = reads, tasks = page.tasks,
                         onOpenTasks = { team, name -> selection = TreePosition(selection!!.org, team, name) })

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The invite screen: one step or two</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eceef1, #0c0d10);
+  --panel: light-dark(#ffffff, #15171b);
+  --raised: light-dark(#f5f6f8, #1c1e23);
+  --hover: light-dark(#e4e7eb, #23262c);
+  --border: light-dark(#dcdfe5, #262930);
+  --border-strong: light-dark(#c3c8d1, #3a3e48);
+  --ink: light-dark(#121418, #eef0f3);
+  --ink-2: light-dark(#424853, #b0b6c1);
+  --ink-3: light-dark(#5b6170, #8b919d);
+  --accent: light-dark(#121418, #eef0f3);
+  --on-accent: light-dark(#ffffff, #0c0d10);
+  --accent-soft: light-dark(rgb(18 20 24 / 0.07), rgb(238 240 243 / 0.1));
+  --seal: light-dark(#cf3a2a, #f0604a);
+  --seal-soft: light-dark(rgb(207 58 42 / 0.09), rgb(240 96 74 / 0.14));
+  --on-seal: #ffffff;
+  --ok: light-dark(#148a4f, #3ccf82);
+  --ok-soft: light-dark(rgb(20 138 79 / 0.1), rgb(60 207 130 / 0.13));
+  --hold: light-dark(#a8690a, #e0a23c);
+  --flow: light-dark(#2a7fc0, #5aa9e6);
+  --track: light-dark(#e3e6ea, #22252b);
+  --idle: light-dark(#8f95a1, #4a4e58);
+  --series-1: light-dark(#2a78d6, #3987e5);
+  --series-2: light-dark(#eb6834, #d95926);
+  --series-3: light-dark(#1baf7a, #199e70);
+  --series-4: light-dark(#eda100, #c98500);
+  --series-5: light-dark(#e87ba4, #d55181);
+  --series-6: light-dark(#008300, #0ca30c);
+  --series-7: light-dark(#6250d6, #9085e9);
+  --series-8: light-dark(#e34948, #e66767);
+  --series-other: light-dark(#8f95a1, #6b717d);
+  --hue-1: #4a5ad0;
+  --hue-2: #0b7d70;
+  --hue-3: #9a5f06;
+  --hue-4: #8445bd;
+  --hue-5: #2272ad;
+  --hue-6: #b0436a;
+  --hue-7: #4c7323;
+  --hue-8: #6f5f4c;
+  --font: system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --radius-control: 999px;
+  --radius-panel: 20px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: var(--panel); color: var(--ink); font: 15px/1.5 var(--font); }
+h1 { font-size: 18px; margin: 0 0 6px; }
+h2 { font-size: 15px; margin: 0 0 6px; }
+h3 { font-size: 14px; margin: 0 0 8px; }
+p { margin: 0 0 8px; color: var(--ink-2); }
+section { padding: 12px 0; border-top: 1px solid var(--border); }
+#decision { border-top: none; padding-top: 0; }
+.proposed { color: var(--ok); font-weight: 600; }
+.figures { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.figure { flex: 1 1 90px; background: var(--raised); border-radius: 12px; padding: 8px 10px; }
+.figure dt { font-size: 12px; color: var(--ink-3); }
+.figure dd { margin: 0; font: 600 18px/1.3 var(--mono); }
+.better { color: var(--ok); }
+.views { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.views button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: var(--radius-control); border: 1px solid var(--border-strong); background: var(--panel); color: var(--ink-2); cursor: pointer; }
+.views button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.phone { max-width: 300px; margin: 0 auto; border: 1px solid var(--border-strong); border-radius: var(--radius-panel); background: var(--bg); padding: 14px; }
+.screen { background: var(--panel); border-radius: 14px; padding: 12px; margin: 0 0 8px; }
+.screen.is-hidden { display: none; }
+.field { display: block; width: 100%; font: inherit; font-size: 14px; padding: 8px 10px; margin: 4px 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--raised); color: var(--ink); }
+.step { font-size: 12px; color: var(--ink-3); margin: 0 0 6px; }
+.mock-button { font: inherit; font-size: 14px; width: 100%; padding: 8px; border: none; border-radius: var(--radius-control); background: var(--flow); color: var(--on-accent); cursor: pointer; }
+.mock-link { font: inherit; font-size: 13px; border: none; background: none; color: var(--ink-3); cursor: pointer; padding: 6px 0 0; }
+.done { color: var(--ok); }
+.mock.is-hidden { display: none; }
+</style>
+</head>
+<body>
+<section id="decision">
+<h1>Should inviting a person take one step or two?</h1>
+<p>I propose <strong class="proposed">one-step</strong>: a single screen with the address and the role, the role preset to member. In the test, people finished it in half the time and nobody left halfway.</p>
+<dl class="figures">
+<div class="figure"><dt>Time to invite (median)</dt><dd class="better">41 → 19 s</dd></div>
+<div class="figure"><dt>Left halfway</dt><dd class="better">3 of 12 → 0</dd></div>
+<div class="figure"><dt>Work</dt><dd>2 days</dd></div>
+</dl>
+</section>
+
+<div class="views" hidden>
+<button type="button" data-mock="option-one-step" aria-pressed="true">Show the one-step mock</button>
+<button type="button" data-mock="option-two-steps" aria-pressed="false">Show the two-step mock</button>
+</div>
+
+<section class="mock" id="option-one-step">
+<h2>one-step: address and role on one screen</h2>
+<p>Try it: the button moves the mock to its next state; nothing is sent.</p>
+<div class="phone">
+<div class="screen" data-state="form">
+<h3>Invite a person</h3>
+<label for="one-address">Email address</label>
+<input class="field" id="one-address" type="text" value="alice@example.com">
+<label for="one-role">Role</label>
+<select class="field" id="one-role"><option>Member</option><option>Admin</option></select>
+<button type="button" class="mock-button" data-next="done">Invite alice</button>
+</div>
+<div class="screen" data-state="done">
+<h3 class="done">Invitation on its way</h3>
+<p>alice@example.com joins as a member once she accepts.</p>
+<button type="button" class="mock-link" data-next="form">Back to the start of the mock</button>
+</div>
+</div>
+</section>
+
+<section class="mock" id="option-two-steps">
+<h2>two-steps: the address first, then the role</h2>
+<p>The flow we have today: the role is asked on a screen of its own.</p>
+<div class="phone">
+<div class="screen" data-state="address">
+<p class="step">Step 1 of 2</p>
+<h3>Who do you want to invite?</h3>
+<label for="two-address">Email address</label>
+<input class="field" id="two-address" type="text" value="alice@example.com">
+<button type="button" class="mock-button" data-next="role">Next step</button>
+</div>
+<div class="screen" data-state="role">
+<p class="step">Step 2 of 2</p>
+<h3>What can alice do?</h3>
+<select class="field" aria-label="Role"><option>Member</option><option>Admin</option></select>
+<button type="button" class="mock-button" data-next="done">Invite alice</button>
+<button type="button" class="mock-link" data-next="address">Back one step</button>
+</div>
+<div class="screen" data-state="done">
+<h3 class="done">Invitation on its way</h3>
+<p>alice@example.com joins as a member once she accepts.</p>
+<button type="button" class="mock-link" data-next="address">Back to the start of the mock</button>
+</div>
+</div>
+</section>
+
+<section id="test-results">
+<h2>What the test showed</h2>
+<table>
+<thead><tr><th scope="col"></th><th scope="col">one-step</th><th scope="col">two-steps</th></tr></thead>
+<tbody>
+<tr><th scope="row">Median time</th><td>19 s</td><td>41 s</td></tr>
+<tr><th scope="row">Left halfway</th><td>0 of 12</td><td>3 of 12</td></tr>
+<tr><th scope="row">Changed the role</th><td>2 of 12</td><td>2 of 12</td></tr>
+</tbody>
+</table>
+<p>Source: a test with 12 people of the org on 3 June, each inviting one person with each flow.</p>
+</section>
+
+<section id="background">
+<h2>Background</h2>
+<p>Inviting a person is the first thing a new team owner does. Today it takes two screens, and a quarter of the people in the test stopped at the second. If nobody decides, the two-step flow stays.</p>
+</section>
+
+<script>
+(function () {
+  Array.prototype.slice.call(document.querySelectorAll('.phone')).forEach(function (phone) {
+    var screens = Array.prototype.slice.call(phone.querySelectorAll('.screen'));
+    function go(state) {
+      screens.forEach(function (screen) { screen.classList.toggle('is-hidden', screen.dataset.state !== state); });
+    }
+    phone.addEventListener('click', function (event) {
+      var target = event.target.closest('[data-next]');
+      if (target) { go(target.dataset.next); }
+    });
+    go(screens[0].dataset.state);
+  });
+
+  var views = document.querySelector('.views');
+  var buttons = Array.prototype.slice.call(views.querySelectorAll('button'));
+  var mocks = Array.prototype.slice.call(document.querySelectorAll('.mock'));
+  function show(id) {
+    mocks.forEach(function (mock) { mock.classList.toggle('is-hidden', mock.id !== id); });
+    buttons.forEach(function (button) { button.setAttribute('aria-pressed', String(button.dataset.mock === id)); });
+  }
+  buttons.forEach(function (button) { button.addEventListener('click', function () { show(button.dataset.mock); }); });
+  views.hidden = false;
+  show('option-one-step');
+
+  parent.postMessage({ agency: 'recommend', option: 'one-step' }, '*');
+})();
+</script>
+</body>
+</html>

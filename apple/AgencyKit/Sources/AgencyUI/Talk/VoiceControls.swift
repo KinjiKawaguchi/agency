@@ -5,13 +5,30 @@ import SwiftUI
 import AppKit
 #endif
 
-/// The mic of the composer's row: an icon that starts listening and, while it listens, stops it (and says so in the danger colour and in its word).
+/// The mic of the composer's row: an icon that starts listening and, while it listens, stops it (and says so in the danger colour, by pulsing, and in its word).
 struct VoiceMicButton: View {
     let voice: VoiceInputStore
 
     var body: some View {
         IconButton(name: .mic, word: voice.micWord) { Task { await voice.press() } }
             .foregroundStyle(voice.isListening ? Theme.danger : voice.settings.isOn ? Color.accentColor : Color.secondary)
+            .modifier(ListeningPulse(isListening: voice.isListening))
+    }
+}
+
+/// The slow pulse of a mic that listens: its opacity eases down and up for as long as it listens. Under Reduce Motion it does not pulse and stands still.
+struct ListeningPulse: ViewModifier {
+    let isListening: Bool
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @State private var isDim = false
+
+    private var pulses: Bool { isListening && !reducesMotion }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(pulses && isDim ? 0.4 : 1)
+            .animation(pulses ? .easeInOut(duration: 0.8).repeatForever(autoreverses: true) : .default, value: isDim)
+            .onChange(of: pulses, initial: true) { _, isPulsing in isDim = isPulsing }
     }
 }
 

@@ -144,7 +144,8 @@ final class NativeSession {
             afterSend: { await cache.invalidate() },
             standing: standing,
             seen: InboxSeen(storage: InboxSeenDefaultsStorage(host: homeNode.host)),
-            confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults())
+            confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults()),
+            heldNames: client
         )
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
@@ -165,7 +166,8 @@ final class NativeSession {
             outcomes: OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client)),
             budgets: UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client), change: UnitBudgetChangeStore(source: client)),
             plugins: UnitPluginsStore(source: client),
-            activity: ActivityStreamStore(source: client, options: .recentActivity)
+            activity: ActivityStreamStore(source: client, options: .recentActivity),
+            convergence: ConvergenceStore(source: client)
         )
         talk = TalkStore(source: client, search: client)
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)
@@ -230,6 +232,8 @@ final class NativeSession {
             break
         case .unavailable:
             signInProblem = Ja.Desk.signInUnavailable
+        case .noWindow:
+            signInProblem = Ja.Desk.signInNoWindow
         }
     }
 

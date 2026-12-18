@@ -9,7 +9,12 @@ import { OrgFilter } from '../shared/OrgFilter'
 import { useOrgChoice } from '../shared/orgChoice'
 import { Region } from '../shared/Region'
 import { Loading, Skeleton } from '../shared/Skeleton'
+import { Sidebar } from '../shared/sidebar/Sidebar'
+import { SIDEBARS } from '../shared/sidebar/sidebars'
+import { useSidebar } from '../shared/sidebar/useSidebar'
 import { INDENT } from './unitModel'
+import { showsConvergence } from './convergence/access'
+import { OrgConvergence } from './convergence/OrgConvergence'
 import { PersonPage } from './person/PersonPage'
 import { UnitPage, type AskedTask } from './UnitPage'
 import { useMarkedUnits } from './plugins/useUnitPlugins'
@@ -108,25 +113,31 @@ interface ForestProps {
   person: string | undefined
   assignee: string | undefined
   asked: AskedTask
+  /** Whether each tree has the versions of its org's definition under it: the node's owner's, on a node that serves them. */
+  hasConvergence: boolean
 }
 
 /** One tree for each org shown, one under the other, each under its org's name; beside them, the page of the unit that is open (agency#2716). */
-function Forest({ orgs, isNamed, open, unit, tab, person, assignee, asked }: ForestProps) {
+function Forest({ orgs, isNamed, open, unit, tab, person, assignee, asked, hasConvergence }: ForestProps) {
   const { t } = useI18n()
   const isOpen = unit !== undefined || person !== undefined
+  const sidebar = useSidebar(SIDEBARS.units)
   // Wide, the list and the page are side by side; on a phone one is shown at a time, the page once a unit is open.
   return (
     <div className="units-split" data-open={isOpen ? '' : undefined}>
-      <div className="units-list">
-        {orgs.map((one) => (
-          <section key={one.id} className="units-of-org" aria-label={isNamed ? one.label : undefined}>
-            {isNamed ? <h2 className="units-org-name">{one.label}</h2> : null}
-            <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
-              <OrgTree org={one.id} selected={open === one.id ? unit : undefined} person={open === one.id ? person : undefined} tab={tab} />
-            </Region>
-          </section>
-        ))}
-      </div>
+      <Sidebar sidebar={sidebar} id="units-list">
+        <div className="units-list">
+          {orgs.map((one) => (
+            <section key={one.id} className="units-of-org" aria-label={isNamed ? one.label : undefined}>
+              {isNamed ? <h2 className="units-org-name">{one.label}</h2> : null}
+              <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
+                <OrgTree org={one.id} selected={open === one.id ? unit : undefined} person={open === one.id ? person : undefined} tab={tab} />
+              </Region>
+              {hasConvergence ? <OrgConvergence org={one.id} /> : null}
+            </section>
+          ))}
+        </div>
+      </Sidebar>
       <div className="units-detail">
         {open === undefined || !isOpen ? (
           <ChooseUnit />
@@ -175,7 +186,7 @@ export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit, person:
           <p className="muted">{t.orgUnits.empty.text}</p>
         </div>
       ) : about.capabilities.includes('orgChart') ? (
-        <Forest orgs={shown} isNamed={me.orgs.length > 1} open={org} unit={unit} tab={tab} person={textOf(namedPerson)} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} />
+        <Forest orgs={shown} isNamed={me.orgs.length > 1} open={org} unit={unit} tab={tab} person={textOf(namedPerson)} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} hasConvergence={showsConvergence(me, about)} />
       ) : (
         <OldNode />
       )}

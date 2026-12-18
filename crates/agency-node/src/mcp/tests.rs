@@ -1,21 +1,22 @@
 use super::*;
+use crate::page_check::PageCheck;
 use std::sync::Mutex;
 
 /// A node that records each call and answers what the test set.
-struct Fake {
+pub(super) struct Fake {
     calls: Mutex<Vec<(String, String, Value)>>,
     answer: Answer,
 }
 
 impl Fake {
-    fn answering(status: u16, body: Value) -> Self {
+    pub(super) fn answering(status: u16, body: Value) -> Self {
         Self {
             calls: Mutex::new(vec![]),
             answer: Answer { status, body },
         }
     }
 
-    fn calls(&self) -> Vec<(String, String, Value)> {
+    pub(super) fn calls(&self) -> Vec<(String, String, Value)> {
         self.calls.lock().unwrap().clone()
     }
 }
@@ -38,20 +39,20 @@ impl NodeCalls for Fake {
     }
 }
 
-fn server(name: &str, node: Fake) -> Server<Fake> {
+pub(super) fn server(name: &str, node: Fake) -> Server<Fake> {
     let agent = Agent {
         org: Id::parse("acme").unwrap(),
         team: Id::parse("app").unwrap(),
         name: name.into(),
     };
-    Server::new(agent, node)
+    Server::new(agent, node).checking_pages_with(PageCheck::in_process())
 }
 
 fn call(id: u64, tool: &str, arguments: Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": tool, "arguments": arguments } })
 }
 
-fn text_of(answer: &Value) -> (String, bool) {
+pub(super) fn text_of(answer: &Value) -> (String, bool) {
     let result = &answer["result"];
     (
         result["content"][0]["text"].as_str().unwrap().to_owned(),
@@ -79,7 +80,7 @@ async fn initialize_agrees_a_version_and_a_notification_gets_no_answer() {
 }
 
 #[tokio::test]
-async fn the_six_tools_are_listed_each_saying_when_to_use_it() {
+async fn the_tools_are_listed_each_saying_when_to_use_it() {
     let server = server("backend", Fake::answering(200, json!({})));
     let answer = server
         .handle(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
@@ -94,6 +95,8 @@ async fn the_six_tools_are_listed_each_saying_when_to_use_it() {
         names,
         [
             "ask_owner",
+            "page_guide",
+            "page_template",
             "my_requests",
             "reply",
             "directory",
@@ -166,6 +169,236 @@ async fn ask_owner_passes_the_explanation_on_as_written() {
     assert!(!text_of(&answer).1, "{answer}");
     let calls = server.node.calls();
     assert_eq!(calls[0].2["explanation"], explanation);
+}
+
+#[tokio::test]
+async fn ask_owner_takes_a_page_with_its_bounds_and_sends_it_to_the_page_guide() {
+    let server = server("backend", Fake::answering(200, json!({})));
+    let answer = server
+        .handle(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
+        .await
+        .unwrap();
+    let tool = &answer["result"]["tools"][0];
+    let page = &tool["inputSchema"]["properties"]["explanation"]["properties"]["page"];
+    assert_eq!(page["required"], json!(["html", "fallback"]));
+    let bounds = (
+        agency_proto::page::limits::HTML.to_string(),
+        agency_proto::page::limits::FALLBACK.to_string(),
+    );
+    let html = page["properties"]["html"]["description"].as_str().unwrap();
+    assert!(
+        html.contains(&format!("up to {} characters", bounds.0)),
+        "{html}"
+    );
+    let fallback = page["properties"]["fallback"]["description"]
+        .as_str()
+        .unwrap();
+    assert!(
+        fallback.contains(&format!("up to {} characters", bounds.1)),
+        "{fallback}"
+    );
+    for words in [
+        tool["description"].as_str().unwrap(),
+        page["description"].as_str().unwrap(),
+    ] {
+        assert!(
+            words.contains("explanation.page") || words.contains("main body"),
+            "{words}"
+        );
+        assert!(words.contains("page_guide"), "{words}");
+    }
+}
+
+#[tokio::test]
+async fn ask_owner_says_early_that_a_request_is_a_page_by_default_and_what_a_page_can_do() {
+    let server = server("backend", Fake::answering(200, json!({})));
+    let answer = server
+        .handle(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
+        .await
+        .unwrap();
+    let words = answer["result"]["tools"][0]["description"]
+        .as_str()
+        .unwrap();
+    let default = words
+        .find("main body is a page by default")
+        .expect("the page is the default");
+    // Before the seven points of an explanation, so that an agent reads it before the parts.
+    assert!(default < words.find("seven points").unwrap(), "{words}");
+    let line = &words[default..default + words[default..].find(". ").unwrap()];
+    for can in [
+        "plain question",
+        "scripts",
+        "tabs",
+        "charts",
+        "libraries",
+        "page_guide",
+    ] {
+        assert!(line.contains(can), "{can}: {line}");
+    }
+}
+
+#[tokio::test]
+async fn ask_owner_passes_a_page_on_as_written() {
+    let server = server("backend", Fake::answering(200, json!({ "id": "r-9" })));
+    let explanation = json!({
+        "summary": "Raise it?",
+        "background": { "about": "a", "whyNow": "b", "ifNobodyDecides": "c" },
+        "parts": [],
+        "page": { "html": "<section id=\"raise\"><h1>Raise it?</h1></section><script>1</script>", "fallback": "Raise it from 10% to 25%." }
+    });
+    let answer = server
+        .handle(call(
+            1,
+            "ask_owner",
+            json!({ "title": "Raise it?", "explanation": explanation }),
+        ))
+        .await
+        .unwrap();
+    assert!(!text_of(&answer).1, "{answer}");
+    assert_eq!(server.node.calls()[0].2["explanation"], explanation);
+}
+
+fn page_asking(html: &str) -> Value {
+    json!({
+        "title": "Raise it?",
+        "explanation": {
+            "summary": "Raise it?",
+            "background": { "about": "a", "whyNow": "b", "ifNobodyDecides": "c" },
+            "parts": [],
+            "page": { "html": html, "fallback": "Raise it from 10% to 25%." }
+        }
+    })
+}
+
+#[tokio::test]
+async fn ask_owner_files_nothing_for_a_page_with_a_loop_that_never_ends_and_names_where() {
+    let server = server("backend", Fake::answering(200, json!({ "id": "r-9" })));
+    let html = "<h1>Raise it?</h1>\n<script>\nlet secretWord = 1;\n  while (true) { secretWord++; }\n</script>";
+    let answer = server
+        .handle(call(1, "ask_owner", page_asking(html)))
+        .await
+        .unwrap();
+    let (text, is_error) = text_of(&answer);
+    assert!(is_error, "{text}");
+    assert!(
+        text.contains("line 4, column 3: this loop never ends"),
+        "{text}"
+    );
+    assert!(!text.contains("secretWord"), "{text}");
+    assert!(server.node.calls().is_empty());
+}
+
+#[tokio::test]
+async fn ask_owner_files_nothing_when_the_page_could_not_be_checked() {
+    let server = server("backend", Fake::answering(200, json!({ "id": "r-9" })))
+        .checking_pages_with(PageCheck::isolated(None));
+    let answer = server
+        .handle(call(1, "ask_owner", page_asking("<script>draw()</script>")))
+        .await
+        .unwrap();
+    let (text, is_error) = text_of(&answer);
+    assert!(is_error, "{text}");
+    assert!(text.contains("could not be checked"), "{text}");
+    assert!(server.node.calls().is_empty());
+}
+
+#[tokio::test]
+async fn ask_owner_files_a_page_whose_loops_end_and_never_checks_one_past_its_limit() {
+    // A check that cannot start refuses whatever it is given, so a page past the limit that it was asked about would be
+    // refused as one that could not be checked: it is refused naming the limit, and nothing is sent.
+    let unchecked = server("backend", Fake::answering(200, json!({ "id": "r-9" })))
+        .checking_pages_with(PageCheck::isolated(None));
+    let over = format!(
+        "<script>while (true) {{}}</script>{}",
+        "x".repeat(agency_proto::page::limits::HTML)
+    );
+    let answer = unchecked
+        .handle(call(1, "ask_owner", page_asking(&over)))
+        .await
+        .unwrap();
+    let (said, is_error) = text_of(&answer);
+    assert!(is_error, "{answer}");
+    assert!(said.contains("longer than 200000 characters"), "{said}");
+    assert!(!said.contains("could not be checked"), "{said}");
+    assert!(unchecked.node.calls().is_empty());
+    let server = server("backend", Fake::answering(200, json!({ "id": "r-9" })));
+    let html = "<section id=\"raise\"><h2>Raise it?</h2></section><script>while (true) { if (done()) break; }</script>";
+    let answer = server
+        .handle(call(1, "ask_owner", page_asking(html)))
+        .await
+        .unwrap();
+    assert!(!text_of(&answer).1, "{answer}");
+    assert_eq!(server.node.calls().len(), 1);
+}
+
+#[tokio::test]
+async fn page_guide_gives_the_guide_and_calls_no_node() {
+    let server = server("backend", Fake::answering(500, json!({})));
+    let answer = server
+        .handle(call(1, "page_guide", json!({})))
+        .await
+        .unwrap();
+    let (text, is_error) = text_of(&answer);
+    assert!(!is_error, "{text}");
+    assert_eq!(text, include_str!("../../../../docs/request-page-guide.md"));
+    let can_do = text
+        .find("## What a page can do")
+        .expect("what a page can do");
+    assert!(can_do < text.find("## 1. ").unwrap(), "before the rules");
+    for can in [
+        "page by default",
+        "plain question",
+        "Scripts",
+        "Interactive views",
+        "Charts",
+        "Libraries",
+        "Two shapes",
+    ] {
+        assert!(
+            text[can_do..text.find("## 1. ").unwrap()].contains(can),
+            "{can}"
+        );
+    }
+    for heading in [
+        "The decision first",
+        "The app's own colour tokens only",
+        "Named places",
+        "Proposing without deciding",
+        "The rules a page runs under",
+    ] {
+        assert!(text.contains(heading), "{heading}");
+    }
+    assert!(server.node.calls().is_empty());
+}
+
+/// The custom properties of the first `:root { ... }` block of `css`, in order, each with its value.
+fn tokens_in(css: &str) -> Vec<(String, String)> {
+    let start = css.find(":root {").expect("a :root block");
+    let block = &css[start..start + css[start..].find("\n}").expect("its end")];
+    block
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("--"))
+        .map(|line| {
+            let (name, value) = line.split_once(':').expect("a name and a value");
+            (
+                name.to_owned(),
+                value.trim().trim_end_matches(';').to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_guides_colour_tokens_are_the_apps_own() {
+    let guide = tokens_in(include_str!("../../../../docs/request-page-guide.md"));
+    let app: Vec<(String, String)> =
+        tokens_in(include_str!("../../../../web/src/theme/tokens.css"))
+            .into_iter()
+            // The app's layout, which a page in a frame does not have.
+            .filter(|(name, _)| name != "page-width" && name != "gutter")
+            .collect();
+    assert!(app.len() > 30, "{app:?}");
+    assert_eq!(guide, app);
 }
 
 #[tokio::test]
@@ -318,7 +551,7 @@ async fn the_tools_that_read_the_numbers_are_listed_only_to_the_agent_that_asked
     let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
     let plain = server("backend", Fake::answering(200, json!({})));
     let tools = plain.handle(list.clone()).await.unwrap()["result"]["tools"].clone();
-    assert_eq!(tools.as_array().unwrap().len(), 8);
+    assert_eq!(tools.as_array().unwrap().len(), 10);
     let reading = server_reading_numbers(Fake::answering(200, json!({})));
     let tools = reading.handle(list).await.unwrap()["result"]["tools"].clone();
     let names: Vec<&str> = tools
@@ -328,11 +561,11 @@ async fn the_tools_that_read_the_numbers_are_listed_only_to_the_agent_that_asked
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
     assert_eq!(
-        &names[8..],
+        &names[10..],
         ["funding_forecast", "org_progress", "org_agent_messages"]
     );
-    assert_eq!(names.len(), 11);
-    let forecast = &tools[8];
+    assert_eq!(names.len(), 13);
+    let forecast = &tools[10];
     assert_eq!(
         forecast["inputSchema"]["properties"]["tool"]["enum"],
         json!(["claude", "codex"])

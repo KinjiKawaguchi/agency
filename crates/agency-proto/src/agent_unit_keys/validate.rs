@@ -65,7 +65,8 @@ fn check_one(definition: &OrgDefinition, d: &AgentDelegation) -> Result<(), Stri
         .agents()
         .iter()
         .any(|agent| agent.id == d.agent && in_subtree(&agent.unit));
-    if !holder_is_in || !d.agents.contains(&d.agent) {
+    let holder_is_listed = d.whole_subtree || d.agents.contains(&d.agent);
+    if !holder_is_in || !holder_is_listed {
         return Err(format!(
             "unit {} is delegated to an agent that is not in it",
             d.unit
@@ -87,15 +88,17 @@ fn check_one(definition: &OrgDefinition, d: &AgentDelegation) -> Result<(), Stri
         .all(|id| definition.externals.iter().any(|one| &one.id == id));
     let reach_ids = d.units.len() + d.agents.len() + d.externals.len();
     let is_unique = |ids: &[Id]| ids.iter().collect::<HashSet<_>>().len() == ids.len();
+    let lists_only_one_way = !d.whole_subtree || (d.units.is_empty() && d.agents.is_empty());
     if !units_ok
         || !agents_ok
+        || !lists_only_one_way
         || !externals_ok
         || !is_unique(&d.units)
         || !is_unique(&d.agents)
         || !is_unique(&d.externals)
         || reach_ids > MAX_REACH_IDS
     {
-        return Err(format!("the reach of unit {}'s delegation names what is not in its subtree, twice, or too much", d.unit));
+        return Err(format!("the reach of unit {}'s delegation names what is not in its subtree, twice, too much, or a list beside the whole subtree", d.unit));
     }
     // No limit has an upper bound and none is required (the owner, 12/11): a limit that is set lets at least one
     // version through, and a day's limit is not under the hour's.
@@ -115,8 +118,9 @@ fn check_one(definition: &OrgDefinition, d: &AgentDelegation) -> Result<(), Stri
 }
 
 /// Delegations nest only by being handed on: `under` names the delegation above, the nearest one, and the one below
-/// is within it (its holder and ids in the reach above, its end and limits not past it), at most `MAX_DEPTH` deep. A
-/// delegation with no `under` is inside none, and no person's delegation is inside or around an agent's.
+/// is within it (its holder and its reach, as this version reads it, in the reach above, its end and limits not past
+/// it), at most `MAX_DEPTH` deep. A delegation with no `under` is inside none, and no person's delegation is inside or
+/// around an agent's.
 fn check_nesting(definition: &OrgDefinition) -> Result<(), String> {
     let delegations = &definition.root.agent_delegations;
     for d in delegations {
@@ -185,9 +189,10 @@ fn check_within(
     parent: &AgentDelegation,
 ) -> Result<(), String> {
     let above = reach(definition, parent, &holders(definition, parent));
-    let is_within = d.units.iter().all(|id| above.units.contains(id))
-        && d.agents.iter().all(|id| above.agents.contains(id))
-        && d.externals.iter().all(|id| above.externals.contains(id))
+    let own = reach(definition, d, &holders(definition, d));
+    let is_within = own.units.is_subset(&above.units)
+        && own.agents.is_subset(&above.agents)
+        && own.externals.is_subset(&above.externals)
         && above.agents.contains(&d.agent)
         && ends_within(d.until.as_deref(), parent.until.as_deref())
         && d.weekly_budget_ceiling_usd <= parent.weekly_budget_ceiling_usd

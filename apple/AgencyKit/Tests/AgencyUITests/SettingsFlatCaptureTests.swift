@@ -44,6 +44,7 @@ struct SettingsFlatCaptureTests {
         func availability(of language: SpeechLanguage) -> SpeechAvailability { .onDevice }
         func listen(in language: SpeechLanguage, mayUseServers: Bool) -> AsyncStream<SpeechEvent> { AsyncStream { _ in } }
         func stop() {}
+        func leave() {}
     }
 
     /// The screen of each row that the package holds, with what it needs.

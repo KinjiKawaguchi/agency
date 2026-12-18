@@ -81,6 +81,11 @@ async fn a_version_that_only_spells_the_place_another_way_is_no_move() {
     // The team was never placed on this node's origins, which is the case where a spelling decides whether a version
     // moved the team.
     let (alice, _) = alice_placed_elsewhere("https://elsewhere.example.net").await;
+    // This node is reached as agency.example.com, where the versions below place the team.
+    alice
+        .node
+        .update_config(|config| config.url = "https://agency.example.com".into())
+        .unwrap();
     let phone = AccountKey::generate();
     add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
     alice.clock.advance(Duration::minutes(1));

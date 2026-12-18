@@ -19,13 +19,14 @@ describe('decision desk filtered to an org', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', moreOrgs: true })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
+await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     await user.click(screen.getByRole('button', { name: 'Filter' }))
     await user.click(await screen.findByRole('button', { name: 'Lab (all)' }))
     expect(await (await inbox()).findByRole('option', { name: /Publish the notebook under the lab’s name\?/ })).toBeInTheDocument()
     expect((await inbox()).queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
     cleanup()
     renderApp({ path: '/desk', moreOrgs: true })
-    expect(await screen.findByRole('button', { name: 'Filter (1)' })).toHaveClass('is-on')
+    expect(await screen.findByRole('button', { name: 'Search and narrow (1)' })).toHaveClass('is-on')
     expect(await (await inbox()).findByRole('option', { name: /Publish the notebook under the lab’s name\?/ })).toBeInTheDocument()
     expect((await inbox()).queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove Lab' }))
@@ -37,6 +38,7 @@ describe('decision desk filtered to an org', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', moreOrgs: true })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
+await user.click(screen.getByRole('button', { name: 'Search and narrow' }))
     await user.click(screen.getByRole('button', { name: 'Filter' }))
     await user.click(await screen.findByRole('button', { name: 'Lab (all)' }))
     expect(await screen.findByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
@@ -49,7 +51,7 @@ describe('decision desk filtered to an org', () => {
     window.localStorage.removeItem(inboxKey!)
     renderApp({ path: '/desk', moreOrgs: true })
     expect(await (await inbox()).findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
+    expect(screen.getByRole('button', { name: 'Search and narrow' })).not.toHaveClass('is-on')
   })
 })
 
@@ -59,14 +61,14 @@ describe('decision desk filtered to a team', () => {
     const { history } = renderApp({ path: '/desk?team=lab%2Fnotebook', moreOrgs: true })
     const chip = await screen.findByRole('button', { name: 'Remove Notebook' })
     expect(within(screen.getByRole('group', { name: 'Conditions applied' })).getByRole('button', { name: 'Remove Notebook' })).toBe(chip)
-    expect(screen.getByRole('button', { name: 'Filter (1)' })).toHaveClass('is-on')
+    expect(screen.getByRole('button', { name: 'Search and narrow (1)' })).toHaveClass('is-on')
     expect(await screen.findByRole('heading', { level: 2, name: 'Publish the notebook under the lab’s name?' })).toBeInTheDocument()
     expect(screen.queryByText(PROPOSAL)).not.toBeInTheDocument()
     expect(screen.queryByText(/Showing only/)).not.toBeInTheDocument()
     await user.click(chip)
     await waitFor(() => expect(history.location.pathname + history.location.search).toBe('/desk'))
     expect(screen.queryByRole('button', { name: 'Remove Notebook' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
+    expect(screen.getByRole('button', { name: 'Search and narrow' })).not.toHaveClass('is-on')
     expect((await screen.findAllByText(PROPOSAL)).length).toBeGreaterThan(0)
   })
 
@@ -74,6 +76,7 @@ describe('decision desk filtered to a team', () => {
     const user = userEvent.setup()
     const { history } = renderApp({ path: '/desk?team=lab%2Fnotebook', moreOrgs: true })
     await screen.findByRole('button', { name: 'Remove Notebook' })
+    await user.click(screen.getByRole('button', { name: 'Search and narrow (1)' }))
     await user.click(screen.getByRole('button', { name: 'Filter (1)' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Order' }), 'Most participants waiting first')
     await user.click(screen.getByRole('button', { name: 'Remove all' }))
@@ -119,6 +122,23 @@ describe('a link to a request that is not on the desk', () => {
     const list = await screen.findByRole('region', { name: 'Inbox' })
     expect(within(list).getAllByRole('option').length).toBeGreaterThan(1)
     expect(within(list).queryByRole('option', { selected: true })).toBeNull()
+  })
+
+  it('sends nothing with the keys while no request is open in its place', async () => {
+    const user = userEvent.setup()
+    const errors: unknown[] = []
+    const onError = (event: ErrorEvent) => errors.push(event.error)
+    window.addEventListener('error', onError)
+    try {
+      const { node } = renderApp({ path: GONE })
+      await screen.findByText('This request is not in the inbox. It was decided, or it no longer waits for your answer.')
+      await user.keyboard('{Meta>}{Enter}{/Meta}')
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      expect(errors).toEqual([])
+      expect(node.decisions()).toEqual([])
+    } finally {
+      window.removeEventListener('error', onError)
+    }
   })
 
   it('says it may be in a team that could not be read, when one could not', async () => {
@@ -184,6 +204,15 @@ describe('decision desk', () => {
     const paper = screen.getByRole('article')
     expect(within(paper).getByRole('heading', { level: 2 })).toHaveTextContent(PROPOSAL)
     expect(within(paper).getByText(/^From Lead/)).toBeInTheDocument()
+  })
+
+  it('marks a recent decision that is open as the open one in the list', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const recent = within(await screen.findByRole('region', { name: /Recent decisions/ }))
+    await user.click(recent.getByRole('button', { name: 'Which hosting plan should the landing page use?' }))
+    await screen.findByRole('article', { name: 'Which hosting plan should the landing page use?' })
+    expect(recent.getByRole('button', { name: 'Which hosting plan should the landing page use?' })).toHaveAttribute('aria-current', 'true')
   })
 
   it('groups the pile and lists a request for someone else apart', async () => {
@@ -334,6 +363,18 @@ describe('decision desk', () => {
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(node.decisions()).toEqual([])
     expect(screen.queryByText(/Sent\./)).not.toBeInTheDocument()
+  })
+
+  it('does not ask to confirm a request for someone else when the keys send', async () => {
+    const user = userEvent.setup()
+    // A draft is kept for it, and the confirmation is on: only the rule that it is not the viewer's to decide keeps the confirmation from opening.
+    window.sessionStorage.setItem('agency.drafts', JSON.stringify([['acme:app:r-20261124-120000-e5f6', { text: 'Include them.', choice: 'yes' }]]))
+    renderApp({ view: withRequestFor('frontend'), confirmBefore: true })
+    await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
+    await screen.findAllByText(/Waiting for Frontend’s reply/)
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('keeps a decision the node refused among the recent decisions, and discarding it gives back the request and what was chosen', async () => {

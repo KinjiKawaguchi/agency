@@ -2,6 +2,7 @@ import type { Me } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { rootChangesOf } from './changes'
 import { describeChange } from './describe'
+import { useHeldNames } from './useHeldNames'
 import './rootchange.css'
 
 /**
@@ -13,6 +14,7 @@ export function RootChangesNotice({ me }: { me: Me }) {
   const { t, fmt } = useI18n()
   const text = t.desk.rootChanges
   const changes = rootChangesOf(me)
+  const names = useHeldNames(changes)
   if (changes.length === 0) return null
   const labelOf = (id: string): string => me.orgs.find((org) => org.id === id)?.label ?? id
   return (
@@ -22,7 +24,7 @@ export function RootChangesNotice({ me }: { me: Me }) {
       </p>
       <ul>
         {changes.map((change) => (
-          <li key={change.id}>{text.item(describeChange(change, text), labelOf(change.org), fmt.relative(change.receivedAt, t.time.justNow))}</li>
+          <li key={change.id}>{text.item(describeChange(change, text, names), labelOf(change.org), fmt.relative(change.receivedAt, t.time.justNow))}</li>
         ))}
       </ul>
       <p>
