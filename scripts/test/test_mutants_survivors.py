@@ -82,12 +82,31 @@ class ReadTests(unittest.TestCase):
             shard = pathlib.Path(folder) / 'shard'
             shard.mkdir()
             (shard / 'outcomes.json').write_text(json.dumps({'outcomes': [rust_outcome('a.rs:1:1: x', 'MissedMutant')]}))
+            (shard / 'mutants.json').write_text(json.dumps([{'name': 'a.rs:1:1: x'}, {'name': 'a.rs:2:1: y'}]))
+            only_outcomes = pathlib.Path(folder) / 'only-outcomes'
+            only_outcomes.mkdir()
+            (only_outcomes / 'outcomes.json').write_text(json.dumps({'outcomes': [rust_outcome('c.rs:1:1: x', 'CaughtMutant')]}))
+            only_list = pathlib.Path(folder) / 'only-list'
+            only_list.mkdir()
+            (only_list / 'mutants.json').write_text(json.dumps([{'name': 'd.rs:4:1: z'}]))
             web = pathlib.Path(folder) / 'web.json'
-            web.write_text(json.dumps({'files': {'src/b.ts': {'mutants': [{'status': 'Survived', 'location': {'start': {'line': 2}}}]}}}))
-            found = survivors.collect([str(shard), str(pathlib.Path(folder) / 'none')], str(web))
-            self.assertEqual([item.file for item in found], ['a.rs', 'web/src/b.ts'])
-            self.assertEqual(survivors.collect([], str(pathlib.Path(folder) / 'none.json')), [])
-            self.assertEqual(survivors.collect([], None), [])
+            web.write_text(json.dumps({'files': {'src/b.ts': {'mutants': [{'status': 'Survived', 'location': {'start': {'line': 2}}},
+                                                                          {'status': 'NoCoverage', 'location': {'start': {'line': 3}}}]}}}))
+            judged, made = survivors.collect([str(shard), str(pathlib.Path(folder) / 'none'), str(only_outcomes), str(only_list)], str(web))
+            self.assertEqual([(item.file, item.line) for item in judged], [('a.rs', 1), ('c.rs', 1), ('web/src/b.ts', 2)])
+            self.assertEqual([(item.file, item.line) for item in made], [('a.rs', 1), ('a.rs', 2), ('d.rs', 4), ('web/src/b.ts', 2), ('web/src/b.ts', 3)])
+            self.assertEqual(survivors.collect([], str(pathlib.Path(folder) / 'none.json')), ([], []))
+            self.assertEqual(survivors.collect([], None), ([], []))
+
+    def test_the_mutants_cargo_mutants_made_are_read_by_their_names_and_an_entry_with_none_is_left_out(self):
+        listed = [{'name': 'crates/a/src/x.rs:12:5: replace f -> bool with true', 'file': 'crates/a/src/x.rs'}, {'name': 'no line here'}, {}, {'name': None}, 7]
+        self.assertEqual(survivors.rust_made(listed), [Mutant('crates/a/src/x.rs', 12, 'replace f -> bool with true', '')])
+
+    def test_every_mutant_of_the_web_report_was_made_whatever_its_status(self):
+        report = {'files': {'src/a.ts': {'mutants': [{'status': 'NoCoverage', 'mutatorName': 'M', 'replacement': 'x', 'location': {'start': {'line': 3}}},
+                                                     {'status': 'Killed', 'location': {'start': {'line': 4}}}]}}}
+        self.assertEqual(survivors.web_made(report), [Mutant('web/src/a.ts', 3, 'M to x', ''), Mutant('web/src/a.ts', 4, 'mutation to ?', '')])
+        self.assertEqual(survivors.web_made({'files': None}), [])
 
 
 class AreaTests(unittest.TestCase):
@@ -179,16 +198,36 @@ class UpdateTests(unittest.TestCase):
     A = 'crates/agency-core/src/a.rs'
     B = 'crates/agency-core/src/b.rs'
 
-    def update(self, mutants, gone=never_gone):
-        return survivors.updated(survivors.parse_body(BODY), mutants, gone).files
+    def update(self, mutants, gone=never_gone, made=()):
+        return survivors.updated(survivors.parse_body(BODY), mutants, gone, made).files
 
     def test_a_listed_line_whose_mutant_a_test_now_catches_is_ticked(self):
         files = self.update([Mutant(self.A, 10, 'replace == with != in f', '')])
         self.assertEqual(files[self.A][0], Item(True, 10, 'replace == with != in f (survived)'))
 
-    def test_a_listed_line_the_run_judged_with_no_such_mutant_any_more_is_ticked(self):
-        files = self.update([Mutant(self.A, 10, 'replace < with <= in f', '')])
+    def test_a_listed_line_the_run_made_mutants_of_but_not_its_own_is_ticked(self):
+        files = self.update([], made=[Mutant(self.A, 10, 'replace < with <= in f', '')])
         self.assertTrue(files[self.A][0].ticked)
+
+    def test_a_listed_line_whose_own_mutant_was_made_but_not_run_stays_open_when_another_of_its_line_was_caught(self):
+        made = [Mutant(self.A, 10, 'replace < with <= in f', ''), Mutant(self.A, 10, 'replace == with != in f', '')]
+        files = self.update([Mutant(self.A, 10, 'replace < with <= in f', '')], made=made)
+        self.assertFalse(files[self.A][0].ticked)
+
+    def test_a_caught_mutant_of_another_line_or_file_does_not_tick_a_listed_line(self):
+        files = self.update([Mutant(self.A, 11, 'replace == with != in f', ''), Mutant(self.B, 10, 'replace == with != in f', '')],
+                            made=[Mutant(self.B, 10, 'replace < with <= in f', ''), Mutant(self.A, 11, 'x', '')])
+        self.assertFalse(files[self.A][0].ticked)
+
+    def test_a_line_the_run_made_no_mutant_of_is_left_as_it_is_even_when_the_list_has_its_file(self):
+        files = self.update([], made=[Mutant(self.A, 11, 'x', ''), Mutant(self.A, 12, 'y', '')])
+        self.assertFalse(files[self.A][0].ticked)
+        self.assertTrue(files[self.A][1].ticked)
+
+    def test_without_a_list_of_the_mutants_made_a_line_is_ticked_only_by_its_own_caught_mutant(self):
+        before = survivors.parse_body(BODY)
+        after = survivors.updated(before, [Mutant(self.A, 10, 'replace f -> bool with true', '')], never_gone)
+        self.assertFalse(after.files[self.A][0].ticked)
 
     def test_a_listed_line_whose_mutant_survives_again_stays_open_and_is_not_listed_twice(self):
         files = self.update([Mutant(self.A, 10, 'replace == with != in f', 'timed out')])
@@ -244,8 +283,14 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(survivors.changes(before, before), '0 added, 0 ticked, 0 unticked')
 
 
+def area_issue(number: int, title: str, body, created: str = '2026-12-01T00:00:00Z', labels: tuple = ('mutants-area',)) -> dict:
+    """An open issue as `gh issue list --json number,title,body,labels,createdAt` answers it."""
+    return {'number': number, 'title': title, 'body': body, 'createdAt': created, 'labels': [{'name': name} for name in labels]}
+
+
 class FakeGitHub:
-    """Answers the calls of Gh as GitHub and git would, keeps the open issues, and records the calls that write."""
+    """Answers the calls of Gh as GitHub and git would, keeps the open issues, and records the calls that write. It lists every open issue,
+    whatever the filter asked for, so that the run's own check of the label is what keeps an issue out."""
 
     def __init__(self, issues: list, files: tuple = ()):
         self.issues, self.files, self.writes, self.calls = issues, files, [], []
@@ -258,7 +303,9 @@ class FakeGitHub:
             return arguments[-1] + '\n' if arguments[-1] in self.files else ''
         if arguments[:3] == ['gh', 'issue', 'create']:
             self.writes.append(arguments)
-            self.issues.append({'number': 100 + len(self.writes), 'title': arguments[arguments.index('--title') + 1], 'body': arguments[-1]})
+            label = arguments[arguments.index('--label') + 1] if '--label' in arguments else None
+            self.issues.append(area_issue(100 + len(self.writes), arguments[arguments.index('--title') + 1], arguments[-1], '2026-12-30T00:00:00Z',
+                                          [label] if label else []))
             return ''
         if arguments[:3] == ['gh', 'issue', 'edit']:
             self.writes.append(arguments)
@@ -267,13 +314,15 @@ class FakeGitHub:
         raise AssertionError(f'unexpected call {arguments}')
 
 
-def night(github: FakeGitHub, mutants: list) -> str:
-    """One nightly run's issue step on these mutants, with `github` as GitHub and git; what it printed."""
+def night(github: FakeGitHub, mutants: list, made: list | None = None) -> str:
+    """One nightly run's issue step on these mutants (and, made, those listed as made: by default the same), with `github` as GitHub and git; what it printed."""
     with tempfile.TemporaryDirectory() as folder:
         shard = pathlib.Path(folder) / 'shard'
         shard.mkdir()
         outcomes = [rust_outcome(f'{m.file}:{m.line}:1: {m.change}', 'MissedMutant' if m.kind else 'CaughtMutant') for m in mutants]
         (shard / 'outcomes.json').write_text(json.dumps({'outcomes': outcomes}))
+        listed = [{'name': f'{m.file}:{m.line}:1: {m.change}'} for m in (mutants if made is None else made)]
+        (shard / 'mutants.json').write_text(json.dumps(listed))
         original, survivors.shell = survivors.shell, github
         out = io.StringIO()
         try:
@@ -289,7 +338,7 @@ class NightTests(unittest.TestCase):
     A = 'crates/agency-core/src/a.rs'
 
     def test_a_second_night_with_new_survivors_edits_the_open_area_issue_files_nothing_new_and_ticks_a_line_now_caught(self):
-        github = FakeGitHub([{'number': 5, 'title': 'other', 'body': ''}], files=(self.A,))
+        github = FakeGitHub([area_issue(5, 'other', '')], files=(self.A,))
         first = night(github, [Mutant(self.A, 10, 'replace == with != in f', 'survived')])
         self.assertEqual(first.splitlines()[0], f'opened: {CORE}')
         self.assertEqual([write[:3] for write in github.writes], [['gh', 'issue', 'create']])
@@ -297,6 +346,7 @@ class NightTests(unittest.TestCase):
                                 Mutant('crates/agency-core/src/b.rs', 2, 'replace + with -', 'survived')])
         self.assertEqual(second.splitlines()[0], f'edited #101: {CORE} (2 added, 1 ticked, 0 unticked)')
         self.assertEqual([write[:4] for write in github.writes], [['gh', 'issue', 'create', '--repo'], ['gh', 'issue', 'edit', '101']])
+        self.assertEqual(github.writes[0][5:9], ['--title', CORE, '--label', 'mutants-area'])
         self.assertEqual(len([issue for issue in github.issues if issue['title'] == CORE]), 1)
         body = github.issues[-1]['body']
         self.assertIn('- [x] 10: replace == with != in f (survived)', body)
@@ -305,31 +355,32 @@ class NightTests(unittest.TestCase):
         self.assertIn('## Lines (3 in 2 files)', body)
 
     def test_each_area_has_its_own_issue_and_one_already_open_is_edited_not_opened(self):
-        github = FakeGitHub([{'number': 7, 'title': CORE, 'body': BODY}], files=(self.A, 'crates/agency-core/src/b.rs'))
+        github = FakeGitHub([area_issue(7, CORE, BODY)], files=(self.A, 'crates/agency-core/src/b.rs'))
         said = night(github, [Mutant(self.A, 40, 'x', 'survived'), Mutant('crates/agency-proto/src/p.rs', 1, 'y', 'survived')])
         self.assertIn(f'edited #7: {CORE} (1 added, 0 ticked, 0 unticked)', said)
         self.assertIn('opened: test(proto): pin or name the surviving mutants of agency-proto', said)
         self.assertEqual(github.writes[0][:7], ['gh', 'issue', 'edit', '7', '--repo', 'acme/app', '--body'])
-        self.assertEqual(github.writes[1][:6], ['gh', 'issue', 'create', '--repo', 'acme/app', '--title'])
+        self.assertEqual(github.writes[1][:9], ['gh', 'issue', 'create', '--repo', 'acme/app', '--title', survivors.title_of('agency-proto'), '--label', 'mutants-area'])
 
     def test_an_open_area_issue_with_nothing_to_change_is_not_edited(self):
-        github = FakeGitHub([{'number': 7, 'title': CORE, 'body': BODY}], files=(self.A, 'crates/agency-core/src/b.rs'))
+        github = FakeGitHub([area_issue(7, CORE, BODY)], files=(self.A, 'crates/agency-core/src/b.rs'))
         said = night(github, [Mutant(self.A, 10, 'replace == with != in f', 'survived'), Mutant('web/src/a.ts', 3, 'x', '')])
         self.assertEqual(said.splitlines(), [f'unchanged #7: {CORE}', '1 survivors of 2 judged'])
         self.assertEqual(github.writes, [])
 
     def test_an_open_area_issue_the_night_judged_nothing_of_still_has_a_gone_file_ticked(self):
-        github = FakeGitHub([{'number': 7, 'title': CORE, 'body': BODY}], files=(self.A,))
+        github = FakeGitHub([area_issue(7, CORE, BODY)], files=(self.A,))
         said = night(github, [Mutant('web/src/a.ts', 3, 'x', '')])
         self.assertEqual(said.splitlines()[0], f'edited #7: {CORE} (0 added, 1 ticked, 0 unticked)')
         self.assertIn('- [x] 5: replace f -> bool with true (timed out)', github.issues[0]['body'])
         self.assertIn(['git', 'ls-tree', '--name-only', 'H', '--', 'crates/agency-core/src/b.rs'], github.calls)
 
-    def test_an_issue_with_a_body_of_null_is_read_as_empty_and_the_first_of_two_with_one_title_is_kept(self):
-        github = FakeGitHub([{'number': 7, 'title': CORE, 'body': None}, {'number': 8, 'title': CORE, 'body': BODY}])
+    def test_an_issue_with_a_body_of_null_is_read_as_empty_and_the_oldest_of_two_with_the_label_and_one_title_is_kept(self):
+        github = FakeGitHub([area_issue(8, CORE, BODY, '2026-12-02T00:00:00Z'), area_issue(7, CORE, None, '2026-12-01T00:00:00Z')])
         said = night(github, [Mutant(self.A, 1, 'x', 'survived')])
         self.assertIn(f'edited #7: {CORE} (1 added, 0 ticked, 0 unticked)', said)
-        self.assertEqual(github.issues[0]['body'], '## Lines (1 in 1 files)\n\n### `crates/agency-core/src/a.rs`\n\n- [ ] 1: x (survived)\n')
+        self.assertEqual(github.writes[0][:4], ['gh', 'issue', 'edit', '7'])
+        self.assertEqual(github.issues[1]['body'], '## Lines (1 in 1 files)\n\n### `crates/agency-core/src/a.rs`\n\n- [ ] 1: x (survived)\n')
 
     def test_a_new_area_issue_says_why_what_and_when_it_is_done_and_nothing_of_what_a_survivor_allows(self):
         github = FakeGitHub([])
@@ -346,11 +397,43 @@ class NightTests(unittest.TestCase):
         self.assertEqual(night(github, [Mutant(self.A, 3, 'delete !', '')]).strip(), '0 survivors of 1 judged')
         self.assertEqual(github.writes, [])
 
-    def test_the_search_asks_for_the_open_area_issues_with_their_bodies(self):
+    def test_the_search_asks_for_the_open_issues_with_the_label_and_what_decides_which_is_the_areas(self):
         github = FakeGitHub([])
         survivors.Gh('acme/app', 'H', github).open_issues()
-        self.assertEqual(github.calls[0], ['gh', 'issue', 'list', '--repo', 'acme/app', '--state', 'open', '--search',
-                                           '"pin or name the surviving mutants of" in:title', '--limit', '200', '--json', 'number,title,body'])
+        self.assertEqual(github.calls[0], ['gh', 'issue', 'list', '--repo', 'acme/app', '--state', 'open', '--label', 'mutants-area',
+                                           '--limit', '200', '--json', 'number,title,body,labels,createdAt'])
+
+    def test_an_issue_with_the_title_and_without_the_label_is_not_edited_whatever_its_place_in_the_answer(self):
+        stranger = area_issue(9001, CORE, '## Lines\n\n### `crates/agency-core/src/a.rs`\n\n- [ ] 40: anything (survived)\n', '2026-11-01T00:00:00Z', ())
+        for listed in ([stranger, area_issue(7, CORE, BODY)], [area_issue(7, CORE, BODY), stranger]):
+            with self.subTest([issue['number'] for issue in listed]):
+                github = FakeGitHub(listed, files=(self.A, 'crates/agency-core/src/b.rs'))
+                night(github, [Mutant(self.A, 30, 'replace + with -', 'survived')])
+                self.assertEqual([write[:4] for write in github.writes], [['gh', 'issue', 'edit', '7']])
+
+    def test_with_only_an_issue_without_the_label_the_run_opens_its_own_and_edits_none(self):
+        github = FakeGitHub([area_issue(9001, CORE, '', labels=('other',)), {'number': 9002, 'title': CORE, 'body': ''}])
+        said = night(github, [Mutant(self.A, 30, 'replace + with -', 'survived')])
+        self.assertEqual(said.splitlines()[0], f'opened: {CORE}')
+        self.assertEqual([write[:3] for write in github.writes], [['gh', 'issue', 'create']])
+
+    def test_an_issue_with_no_date_comes_first_and_two_of_one_date_go_by_number(self):
+        github = FakeGitHub([area_issue(9, CORE, BODY), area_issue(8, CORE, BODY), {**area_issue(10, CORE, BODY), 'createdAt': None}])
+        self.assertEqual(survivors.Gh('acme/app', 'H', github).open_issues(), {'agency-core': (10, BODY)})
+        github = FakeGitHub([area_issue(9, CORE, BODY), area_issue(8, CORE, None)])
+        self.assertEqual(survivors.Gh('acme/app', 'H', github).open_issues(), {'agency-core': (8, '')})
+
+    def test_a_listed_line_whose_mutant_the_night_no_longer_made_is_ticked(self):
+        github = FakeGitHub([area_issue(7, CORE, BODY)], files=(self.A, 'crates/agency-core/src/b.rs'))
+        said = night(github, [Mutant('web/src/a.ts', 3, 'x', '')], made=[Mutant(self.A, 10, 'replace < with <= in f', '')])
+        self.assertEqual(said.splitlines()[0], f'edited #7: {CORE} (0 added, 1 ticked, 0 unticked)')
+        self.assertIn('- [x] 10: replace == with != in f (survived)', github.issues[0]['body'])
+
+    def test_a_shard_stopped_before_a_listed_mutant_ran_leaves_its_line_open(self):
+        github = FakeGitHub([area_issue(7, CORE, BODY)], files=(self.A, 'crates/agency-core/src/b.rs'))
+        made = [Mutant(self.A, 10, 'replace == with != in f', ''), Mutant(self.A, 10, 'replace f -> bool with true', '')]
+        said = night(github, [Mutant(self.A, 10, 'replace f -> bool with true', '')], made=made)
+        self.assertEqual(said.splitlines()[0], f'unchanged #7: {CORE}')
 
     def test_an_empty_answer_of_the_search_is_no_issue(self):
         self.assertEqual(survivors.Gh('acme/app', 'H', lambda arguments: '').open_issues(), {})
