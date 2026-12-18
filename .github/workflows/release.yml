@@ -95,9 +95,10 @@ jobs:
     timeout-minutes: 30
     # The build runs in an Ubuntu 22.04 container, not on the system of the runner: a binary refers to the glibc of the system that builds it, and
     # the release promises glibc 2.34 or later (docs/install.md). renovate.json keeps the image on 22.04; the glibc floor check below fails the
-    # build when the binary needs more than the release promises.
+    # build when the binary needs more than the release promises. The image comes from Docker's official-image mirror on ECR Public, not Docker Hub, whose
+    # rate limit for runners without an account fails a pull (agency#4721).
     container:
-      image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+      image: public.ecr.aws/docker/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
     env:
       DEBIAN_FRONTEND: noninteractive
     # The steps of a job in a container run under sh unless a shell is named, and the steps below use bash (arrays).

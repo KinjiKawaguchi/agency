@@ -86,6 +86,12 @@ public struct InboxSelection: Equatable, Sendable {
         hasBeenListed = itemID != nil
     }
 
+    /// What opens after a decision of the open request is kept: in a split layout the next request waiting, as the list stands beside it; on a phone the list, where the decided row has left and
+    /// the recent decisions show it (the next request would replace the one decided with nothing to say that the decision was kept).
+    public static func opens(afterDeciding next: String?, in layout: InboxLayout) -> String? {
+        layout.isSplit ? next : nil
+    }
+
     /// Keeps what is open while it is still in the inbox, and lets go of it when it is not (decided, or no longer the owner's). A request that has not been in the inbox yet
     /// is let go of only when the read has ended without it (`isReadEnded`): while the desk is still reading, the team that has it may not have answered.
     public mutating func keep(among items: [DeskItem], isReadEnded: Bool) {

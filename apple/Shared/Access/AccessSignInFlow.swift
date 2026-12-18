@@ -19,6 +19,8 @@ final class AccessSignInFlow: NSObject {
         case canceled
         /// The session could not run (the node is not on https), or the node does not take part in the exchange.
         case unavailable
+        /// The app had no window on screen to open the sign-in over, within `windowWait`: the owner is told, and a tap starts it again.
+        case noWindow
     }
 
     /// What the build has in its associated domains (`AGENCY_ASSOCIATED_HOST` and the second one, each a host or a
@@ -27,6 +29,9 @@ final class AccessSignInFlow: NSObject {
         guard let listed = Bundle.main.object(forInfoDictionaryKey: "AgencyAssociatedHosts") as? String else { return [] }
         return listed.split(whereSeparator: \.isWhitespace).map(String.init).filter { $0 != "agency.invalid" }
     }
+
+    /// How long a sign-in waits for a window to open over before it says there was none.
+    static let windowWait = Duration.seconds(15)
 
     private let homeNode: HomeNodeURL
     private let associatedHosts: [String]
@@ -61,6 +66,8 @@ final class AccessSignInFlow: NSObject {
             return .signedIn
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             return .canceled
+        } catch is WaitUntil.TimedOut {
+            return .noWindow
         } catch {
             return .unavailable
         }
@@ -82,7 +89,7 @@ final class AccessSignInFlow: NSObject {
         }
         guard let startURL = exchange.startURL else { throw SignInExchangeError.cannotStart }
         // The session is refused when there is no window to present it in (the sign-in the launch asks for comes before the first one is on screen), so it starts when there is one.
-        try await WaitUntil.ready { hasPresentationWindow }
+        try await WaitUntil.ready(timeout: Self.windowWait) { hasPresentationWindow }
         defer { session = nil }
         return try await withCheckedThrowingContinuation { continuation in
             // The completion handler and a `start()` that answers `false` can both report the same failure; the continuation takes the first.
