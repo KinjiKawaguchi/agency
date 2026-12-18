@@ -79,6 +79,8 @@ sbom="$(job_block "$sbom_workflow" sbom)"
 attach="$(job_block "$release" attach)"
 linux="$(job_block "$release" linux)"
 macos="$(job_block "$release" macos)"
+macos_signed_build="$(job_block "$release" macos-signed-build)"
+macos_signed="$(job_block "$release" macos-signed)"
 builds="$(job_block "$caller" builds)"
 android_build="$(job_block "$android_workflow" build)"
 android_gate="$(job_block "$android_workflow" gate)"
@@ -109,17 +111,184 @@ require "the 'linux' job of release.yml does not name bash as its shell: the ste
 require "the 'linux' job of release.yml does not check the glibc floor (scripts/release/glibc-floor.sh), so a build could need a newer glibc than the release promises." "$linux" "scripts/release/glibc-floor.sh target/release/agency"
 require_no_kept_token "linux" "$linux"
 require_no_kept_token "macos" "$macos"
-# The whole line: macos-15-intel is another runner than macos-26 (Apple silicon), which a release has the build for.
-if ! grep -qx '    runs-on: macos-26' <<<"$macos"; then
-  echo "release.yml has no job 'macos' that runs on an Apple silicon runner (runs-on: macos-26): the macOS build would not be made by the workflow, and so would not be listed in SHA256SUMS and signed." >&2
+require_no_kept_token "macos-signed-build" "$macos_signed_build"
+require_no_kept_token "macos-signed" "$macos_signed"
+# apple_silicon <job> <job block>: the job runs on, and checks that it is on, an Apple silicon runner.
+apple_silicon() {
+  # The whole line: macos-15-intel is another runner than macos-26 (Apple silicon), which a release has the build for.
+  if ! grep -qx '    runs-on: macos-26' <<<"$2"; then
+    echo "release.yml has no job '$1' that runs on an Apple silicon runner (runs-on: macos-26): the macOS build would not be made by the workflow, and so would not be listed in SHA256SUMS and signed." >&2
+    failures=$((failures + 1))
+  fi
+  require "the '$1' job of release.yml does not check that the runner is Apple silicon (Darwin-arm64): a release has the macOS build for Apple silicon only." "$2" "Darwin-arm64"
+}
+# check_macos_build <job> <job block>: the build of the node for macOS, which `macos` (a run with no tag) and `macos-signed-build` (a release) both make: the same steps.
+check_macos_build() {
+  apple_silicon "$1" "$2"
+  require "the '$1' job of release.yml does not wait for the 'resolve' job (needs: resolve)." "$2" "needs: resolve"
+  require "the '$1' job of release.yml does not build the node from the lockfile (cargo build --release --locked -p agency-node)." "$2" "cargo build --release --locked -p agency-node"
+  require "the '$1' job of release.yml does not check that the build runs and serves the web client (scripts/release/smoke-test.sh)." "$2" "scripts/release/smoke-test.sh target/release/agency"
+  require "the '$1' job of release.yml does not upload its files as an artifact, so the release cannot carry them." "$2" "actions/upload-artifact"
+  lacks "the '$1' job of release.yml names an environment: the certificate and the notary key are for the 'macos-signed' job, whose environment the owner reviews, and which builds nothing." "$2" "environment:"
+  lacks "the '$1' job of release.yml reads a secret: the certificate and the notary key are for the 'macos-signed' job, whose environment the owner reviews, and which builds nothing." "$2" "secrets."
+}
+check_macos_build macos "$macos"
+check_macos_build macos-signed-build "$macos_signed_build"
+require "the 'macos' job of release.yml does not package the build for macOS on Apple silicon (scripts/release/package.sh ... macos arm64)." "$macos" "scripts/release/package.sh target/release/agency macos arm64 dist"
+# The build of a run with no tag signs nothing and needs no secret, and the build of a release is signed in the environment that the owner reviews: each is the other's
+# opposite by `if`, so that exactly one of them runs, and the one that has the secrets never runs for a pull request.
+require "the 'macos' job of release.yml does not run only for a run with no tag (if: inputs.tag == ''): a release would have an unsigned build beside the signed one." "$macos" "if: inputs.tag == ''"
+require "the 'macos-signed-build' job of release.yml does not run only for a release (if: inputs.tag != ''): a pull request would build a binary that nothing signs." "$macos_signed_build" "if: inputs.tag != ''"
+require "the 'macos-signed' job of release.yml does not run only for a release (if: inputs.tag != ''): a pull request would ask for the owner's review of the environment." "$macos_signed" "if: inputs.tag != ''"
+# The build of a release is handed to the signing as an artifact with its sum, and the signing takes that one.
+# shellcheck disable=SC2016  # the text is the workflow's
+require "the 'macos-signed-build' job of release.yml does not give the SHA-256 of the binary as an output, which the 'macos-signed' job checks the artifact against." "$macos_signed_build" 'sha256: ${{ steps.sum.outputs.sha256 }}'
+require "the 'macos-signed-build' job of release.yml does not upload the binary as the artifact macos-node-unsigned." "$macos_signed_build" "name: macos-node-unsigned"
+require "the 'macos-signed' job of release.yml does not wait for the 'resolve' and 'macos-signed-build' jobs (needs)." "$macos_signed" "needs: [resolve, macos-signed-build]"
+require "the 'macos-signed' job of release.yml does not download the binary of 'macos-signed-build' (the artifact macos-node-unsigned)." "$macos_signed" "name: macos-node-unsigned"
+# shellcheck disable=SC2016  # the text is the workflow's
+require "the 'macos-signed' job of release.yml does not check the binary against the SHA-256 that 'macos-signed-build' gave: an artifact replaced in between would be signed." "$macos_signed" 'EXPECTED: ${{ needs.macos-signed-build.outputs.sha256 }}'
+# shellcheck disable=SC2016  # the text is the workflow's
+require "the 'macos-signed' job of release.yml does not compare the binary's SHA-256 with the build's." "$macos_signed" '[ "$actual" = "$EXPECTED" ]'
+# The job that holds the secrets runs, before the step that reads them, only the steps listed here, each as it is written: a process of an
+# earlier step could leave a file of the workspace, a line of $GITHUB_ENV or $GITHUB_PATH, or a running process behind, which the step with the
+# secrets would then run. The step that reads them is written out too, so that nothing else runs in it. A step is compared without its comment
+# lines, with each action's pinned commit and the comment after it read as `@<pin>`, so that a new pin of an action changes nothing here.
+# signed_steps <job block>: the job's steps up to and with the first one that reads a secret, each followed by a line `--- end of step`.
+signed_steps() {
+  awk '
+    /^[[:space:]]*#/ { next }
+    /^      - / { if (inside) print "--- end of step"; if (done) exit; inside = 1 }
+    !inside { next }
+    {
+      line = $0
+      if (match(line, /@[0-9a-f]+( #.*)?$/)) line = substr(line, 1, RSTART - 1) "@<pin>"
+      print line
+      if (index(line, "secrets.")) done = 1
+    }
+    END { if (inside && !done) print "--- end of step" }
+  ' <<<"$1"
+}
+allowed_signed_steps=()
+allowed_signed_steps+=("$(cat <<'STEP'
+      - uses: actions/checkout@<pin>
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+STEP
+)")
+allowed_signed_steps+=("$(cat <<'STEP'
+      - name: Check that this is an Apple silicon runner
+        run: '[ "$(uname -s)-$(uname -m)" = Darwin-arm64 ]'
+STEP
+)")
+allowed_signed_steps+=("$(cat <<'STEP'
+      - uses: actions/download-artifact@<pin>
+        with:
+          name: macos-node-unsigned
+          path: target/release
+STEP
+)")
+allowed_signed_steps+=("$(cat <<'STEP'
+      - name: Check the binary against the build's sum
+        env:
+          EXPECTED: ${{ needs.macos-signed-build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::the build job gave no SHA-256 of the binary"; exit 1; }
+          actual="$(shasum -a 256 target/release/agency | cut -d ' ' -f 1)"
+          [ "$actual" = "$EXPECTED" ] || { echo "::error::the binary's SHA-256 is $actual, not the build's $EXPECTED"; exit 1; }
+          chmod 755 target/release/agency
+STEP
+)")
+secret_step="$(cat <<'STEP'
+      - name: Sign the node and have Apple notarize it
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: scripts/release/notarize-macos.sh target/release/agency
+STEP
+)"
+signed_step=""
+reached_secrets=0
+while IFS= read -r line; do
+  if [ "$line" != "--- end of step" ]; then
+    signed_step+="${signed_step:+$'\n'}$line"
+    continue
+  fi
+  if [[ "$signed_step" == *"secrets."* ]]; then
+    reached_secrets=1
+    if [ "$signed_step" != "$secret_step" ]; then
+      echo "the step of the 'macos-signed' job of release.yml that reads the secrets is not, as written, the one that runs scripts/release/notarize-macos.sh with the five of them and nothing else: $(head -1 <<<"$signed_step" | sed 's/^ *//')" >&2
+      failures=$((failures + 1))
+    fi
+    break
+  fi
+  is_allowed=0
+  for allowed in "${allowed_signed_steps[@]}"; do
+    [ "$signed_step" != "$allowed" ] || is_allowed=1
+  done
+  if [ "$is_allowed" -eq 0 ]; then
+    echo "the 'macos-signed' job of release.yml runs a step before the one that reads the secrets that is not one it may run there (the checkout of the resolved commit, the runner check, the download of the build's binary, the check of its sum), as written: $(head -1 <<<"$signed_step" | sed 's/^ *//')" >&2
+    failures=$((failures + 1))
+  fi
+  signed_step=""
+done < <(signed_steps "$macos_signed")
+if [ "$reached_secrets" -eq 0 ]; then
+  echo "the 'macos-signed' job of release.yml has no step that reads the secrets, after the steps it may run before it." >&2
   failures=$((failures + 1))
 fi
-require "the 'macos' job of release.yml does not check that the runner is Apple silicon (Darwin-arm64): a release has the macOS build for Apple silicon only." "$macos" "Darwin-arm64"
-require "the 'macos' job of release.yml does not wait for the 'resolve' job (needs: resolve)." "$macos" "needs: resolve"
-require "the 'macos' job of release.yml does not build the node from the lockfile (cargo build --release --locked -p agency-node)." "$macos" "cargo build --release --locked -p agency-node"
-require "the 'macos' job of release.yml does not check that the build runs and serves the web client (scripts/release/smoke-test.sh)." "$macos" "scripts/release/smoke-test.sh target/release/agency"
-require "the 'macos' job of release.yml does not package the build for macOS on Apple silicon (scripts/release/package.sh ... macos arm64)." "$macos" "scripts/release/package.sh target/release/agency macos arm64 dist"
-require "the 'macos' job of release.yml does not upload its files as an artifact, so the release cannot carry them." "$macos" "actions/upload-artifact"
+# The job's own keys reach every step, the one with the secrets too (a job `env` with BASH_ENV, `defaults` with another shell, a container):
+# they are exactly these, as written. YAML takes a job's keys in any order, after `steps` too, so every line at the job's indentation is read.
+signed_job_keys="$(cat <<'KEYS'
+    if: inputs.tag != ''
+    needs: [resolve, macos-signed-build]
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: macos-signing
+    steps:
+KEYS
+)"
+if [ "$(grep -E '^    [^ #]' <<<"$macos_signed" || true)" != "$signed_job_keys" ]; then
+  echo "the 'macos-signed' job of release.yml has keys of its own other than if, needs, runs-on, timeout-minutes, environment and steps as written: a job env (BASH_ENV), defaults (another shell) or a container would reach the step that reads the secrets." >&2
+  failures=$((failures + 1))
+fi
+# It checks out the commit that `resolve` named (the loop of the checkouts below) and no other ref: not one from the input, the tag or the event.
+refs_named="$(grep -cE '^[[:space:]]+ref:' <<<"$macos_signed" || true)"
+refs_resolved="$(grep -cE '^[[:space:]]+ref: \$\{\{ needs\.resolve\.outputs\.sha \}\}[[:space:]]*$' <<<"$macos_signed" || true)"
+if [ "$refs_named" -ne "$refs_resolved" ]; then
+  echo "the 'macos-signed' job of release.yml checks out a ref that is not, as a whole line, the commit that 'resolve' named (ref: \${{ needs.resolve.outputs.sha }}): a ref from the input, the tag's name or the event could be another commit than the one built." >&2
+  failures=$((failures + 1))
+fi
+apple_silicon macos-signed "$macos_signed"
+require "the 'macos-signed' job of release.yml does not run in the environment macos-signing, so the certificate and the notary key would not be held behind the owner's review." "$macos_signed" "environment: macos-signing"
+for secret in MACOS_CERT_P12_BASE64 MACOS_CERT_PASSWORD NOTARY_KEY_P8_BASE64 NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+  require "the 'macos-signed' job of release.yml does not pass the secret $secret to the notarization (the names are the owner's, in docs/releasing.md)." "$macos_signed" "$secret: \${{ secrets.$secret }}"
+done
+require "the 'macos-signed' job of release.yml does not sign and notarize the node (scripts/release/notarize-macos.sh)." "$macos_signed" "scripts/release/notarize-macos.sh target/release/agency"
+require "the 'macos-signed' job of release.yml does not pack a release's build with --release." "$macos_signed" "scripts/release/package.sh target/release/agency macos arm64 dist --release"
+require "the 'macos-signed' job of release.yml does not upload its files as an artifact, so the release cannot carry them." "$macos_signed" "actions/upload-artifact"
+# shellcheck disable=SC2016  # the text is the workflow's
+sum_line="$(first_line "$macos_signed" '[ "$actual" = "$EXPECTED" ]')"
+signing_line="$(first_line "$macos_signed" "scripts/release/notarize-macos.sh")"
+smoke_line="$(first_line "$macos_signed" "scripts/release/smoke-test.sh target/release/agency")"
+packing_line="$(first_line "$macos_signed" "scripts/release/package.sh")"
+if [ "$sum_line" -eq 0 ] || [ "$signing_line" -eq 0 ] || [ "$sum_line" -ge "$signing_line" ]; then
+  echo "the 'macos-signed' job of release.yml does not check the binary's sum before it signs it: an artifact replaced in between would be signed." >&2
+  failures=$((failures + 1))
+fi
+if [ "$signing_line" -eq 0 ] || [ "$smoke_line" -eq 0 ] || [ "$signing_line" -ge "$smoke_line" ]; then
+  echo "the 'macos-signed' job of release.yml does not start the node after it signs it (scripts/release/smoke-test.sh), and only after: the hardened runtime could stop the signed build, and a run of the binary before the secrets are read could leave something behind for them." >&2
+  failures=$((failures + 1))
+fi
+if [ "$signing_line" -eq 0 ] || [ "$packing_line" -eq 0 ] || [ "$signing_line" -ge "$packing_line" ]; then
+  echo "the 'macos-signed' job of release.yml does not sign and notarize the node before it packs it: the tarball would hold an unsigned binary." >&2
+  failures=$((failures + 1))
+fi
+require "the 'attach' job of release.yml does not leave the artifact macos-node-unsigned out of what it downloads: the unsigned binary would be a file of the release." "$attach" "pattern: '!macos-node-unsigned'"
 require_no_kept_token "attach" "$attach"
 require_no_kept_token "sbom" "$sbom"
 
@@ -143,14 +312,14 @@ artifact_names_unverified() {
     failures=$((failures + 1))
   fi
 }
-artifact_names_unverified "$release" 2
+artifact_names_unverified "$release" 3
 artifact_names_unverified "$android_workflow" 1
 artifact_names_unverified "$desktop_workflow" 1
 
 require "release.yml has no job 'sbom' that calls release-sbom.yml: a release would carry no SBOM." "$sbom_call" "uses: ./.github/workflows/release-sbom.yml"
 require "release-sbom.yml has no job 'sbom' that runs scripts/release/sbom.sh: a release would carry no SBOM." "$sbom" "scripts/release/sbom.sh"
 require "the 'sbom' job of release-sbom.yml does not upload its lists as an artifact, so the release cannot carry them." "$sbom" "actions/upload-artifact"
-require "the 'attach' job of release.yml does not wait for the 'linux', 'macos' and 'sbom' jobs (needs), so the release could go out without one of them." "$attach" "needs: [resolve, linux, macos, sbom]"
+require "the 'attach' job of release.yml does not wait for the 'linux', 'macos-signed' and 'sbom' jobs (needs), so the release could go out without one of them." "$attach" "needs: [resolve, linux, macos-signed, sbom]"
 require "the 'attach' job of release.yml does not write the checksums (scripts/release/checksums.sh)." "$attach" "scripts/release/checksums.sh"
 require "the 'attach' job of release.yml does not sign SHA256SUMS (cosign sign-blob)." "$attach" "cosign sign-blob"
 require "the 'attach' job of release.yml does not name the signature bundle SHA256SUMS.sigstore.json, which the release's documentation checks." "$attach" "--bundle dist/SHA256SUMS.sigstore.json"
@@ -225,7 +394,7 @@ for file in "$release" "$android_workflow" "$sbom_workflow" "$desktop_workflow";
   forbid "$(basename "$file") checks out a ref made from inputs.tag: a name that is not written in full takes a branch before a tag. Check out needs.resolve.outputs.sha (release-resolve-ref.yml) instead." "$file" 'ref: ${{ inputs.tag'
 done
 # shellcheck disable=SC2016  # the text of the workflow
-for job in linux macos attach; do
+for job in linux macos macos-signed-build macos-signed attach; do
   require "the '$job' job of release.yml does not check out the commit that release-resolve-ref.yml named." "$(job_block "$release" "$job")" 'ref: ${{ needs.resolve.outputs.sha }}'
 done
 # shellcheck disable=SC2016

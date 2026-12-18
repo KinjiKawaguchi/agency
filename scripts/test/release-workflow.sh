@@ -108,10 +108,10 @@ if mine; then
   [ "$status" -eq 0 ] || fail "a comment after the setting fails the check: $output"
 fi
 
-spawn broken "a Linux or macOS build of a run with no tag keeps the name of a release's file" release.yml '0,/pr-unverified-/s//unverified-/' "release.yml names 1 of its 2 installer uploads pr-unverified"
+spawn broken "a Linux or macOS build of a run with no tag keeps the name of a release's file" release.yml '0,/pr-unverified-/s//unverified-/' "release.yml names 2 of its 3 installer uploads pr-unverified"
 spawn broken "the Android build of a run with no tag keeps the name of a release's file" release-android.yml 's/pr-unverified-/unverified-/' "release-android.yml names 0 of its 1 installer uploads pr-unverified"
 spawn broken "the desktop build of a run with no tag keeps the name of a release's file" release-desktop.yml 's/pr-unverified-/unverified-/' "release-desktop.yml names 0 of its 1 installer uploads pr-unverified"
-spawn broken "a Linux or macOS build of a run with no tag is kept 30 days" release.yml '0,/retention-days: .*inputs.tag/s//retention-days: 30 #/' "release.yml keeps 1 of its 2 installer uploads for one day"
+spawn broken "a Linux or macOS build of a run with no tag is kept 30 days" release.yml '0,/retention-days: .*inputs.tag/s//retention-days: 30 #/' "release.yml keeps 2 of its 3 installer uploads for one day"
 spawn broken "the Android build of a run with no tag is kept 30 days" release-android.yml 's/retention-days: \$.*inputs.tag.*/retention-days: 30/' "release-android.yml keeps 0 of its 1 installer uploads for one day"
 spawn broken "an upload of the desktop workflow is kept 30 days whatever the run" release-desktop.yml '0,/retention-days: 1$/s//retention-days: 30/' "release-desktop.yml keeps an upload for 30 days whatever the run"
 spawn broken "the SBOM script is not run" release-sbom.yml 's|scripts/release/sbom.sh|true|' "release-sbom.yml has no job 'sbom' that runs scripts/release/sbom.sh"
@@ -119,8 +119,8 @@ spawn broken "the SBOM job is gone from the release workflow" release.yml '/^  s
 spawn broken "the release workflow does not call release-sbom.yml" release.yml 's|uses: ./.github/workflows/release-sbom.yml|uses: ./.github/workflows/other.yml|' "release.yml has no job 'sbom' that calls release-sbom.yml"
 spawn broken "the SBOM job is gone from release-sbom.yml" release-sbom.yml 's|^  sbom:|  lists:|' "release-sbom.yml has no job 'sbom'"
 spawn broken "the lists are not uploaded" release-sbom.yml 's|actions/upload-artifact|actions/cache|' "does not upload its lists"
-spawn broken "attach does not wait for the SBOMs" release.yml 's|needs: \[resolve, linux, macos, sbom\]|needs: [resolve, linux, macos]|' "does not wait for the 'linux', 'macos' and 'sbom' jobs"
-spawn broken "attach does not wait for the macOS build" release.yml 's|needs: \[resolve, linux, macos, sbom\]|needs: [resolve, linux, sbom]|' "does not wait for the 'linux', 'macos' and 'sbom' jobs"
+spawn broken "attach does not wait for the SBOMs" release.yml 's|needs: \[resolve, linux, macos-signed, sbom\]|needs: [resolve, linux, macos-signed]|' "does not wait for the 'linux', 'macos-signed' and 'sbom' jobs"
+spawn broken "attach does not wait for the macOS build" release.yml 's|needs: \[resolve, linux, macos-signed, sbom\]|needs: [resolve, linux, sbom]|' "does not wait for the 'linux', 'macos-signed' and 'sbom' jobs"
 spawn broken "the macOS build is gone" release.yml '/^  macos:/,/^  sbom:/{/^  macos:/s|macos:|mac:|}' "no job 'macos' that runs on an Apple silicon runner"
 spawn broken "the macOS build runs on another runner" release.yml '/^  macos:/,/^  sbom:/ s|runs-on: macos-26|runs-on: macos-15-intel|' "no job 'macos' that runs on an Apple silicon runner"
 spawn broken "the macOS runner is not checked" release.yml '/^  macos:/,/^  sbom:/ s|Darwin-arm64|Darwin-x86_64|' "does not check that the runner is Apple silicon"
@@ -132,6 +132,69 @@ spawn broken "the macOS files are not uploaded" release.yml '/^  macos:/,/^  sbo
 spawn broken "the macOS checkout keeps the token" release.yml '/^  macos:/,/^  sbom:/ s|persist-credentials: false|persist-credentials: true|' "'macos' job does not set persist-credentials: false"
 # shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the macOS build checks out another commit" release.yml '/^  macos:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'macos' job of release.yml does not check out the commit"
+spawn broken "the signed macOS build runs for a run with no tag too" release.yml '/^  macos-signed:/,/^  sbom:/ s|if: inputs.tag != '"''"'|if: true|' "'macos-signed' job of release.yml does not run only for a release"
+spawn broken "the unsigned macOS build runs for a release too" release.yml '/^  macos:/,/^  macos-signed:/ s|if: inputs.tag == '"''"'|if: true|' "'macos' job of release.yml does not run only for a run with no tag"
+spawn broken "the signed macOS build is not behind the environment" release.yml '/^  macos-signed:/,/^  sbom:/ s|environment: macos-signing|environment: macos-other|' "does not run in the environment macos-signing"
+spawn broken "the unsigned macOS build names an environment" release.yml '/^  macos:/,/^  macos-signed:/ s|^    timeout-minutes: 45|    timeout-minutes: 45\n    environment: macos-signing|' "'macos' job of release.yml names an environment"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the unsigned macOS build reads a secret" release.yml '/^  macos:/,/^  macos-signed:/ s|^          ref: |          token: ${{ secrets.NOTARY_KEY_ID }}\n          ref: |' "'macos' job of release.yml reads a secret"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "a secret of the notarization is not passed" release.yml 's|NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}|NOTARY_KEY_ID: ${{ secrets.OTHER_KEY_ID }}|' "does not pass the secret NOTARY_KEY_ID"
+spawn broken "the signed macOS build does not notarize" release.yml 's|run: scripts/release/notarize-macos.sh target/release/agency|run: true|' "does not sign and notarize the node (scripts/release/notarize-macos.sh)"
+spawn broken "the signed macOS build packs before it notarizes" release.yml '/^  macos-signed:/,/^  sbom:/{s|run: scripts/release/notarize-macos.sh target/release/agency|run: true|;s|\(scripts/release/package.sh target/release/agency macos arm64 dist --release\)|\1\n          scripts/release/notarize-macos.sh target/release/agency|}' "does not sign and notarize the node before it packs it"
+spawn broken "the signed macOS build does not pack with --release" release.yml 's| dist --release$| dist|' "does not pack a release's build with --release"
+# The signing of a release's macOS build checks out the commit that 'resolve' named, and no ref from the input, the tag or the event.
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS signing checks out the input's tag" release.yml '/^  macos-signed:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag }}|' "'macos-signed' job of release.yml does not check out the commit that release-resolve-ref.yml named"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS signing checks out the tag by its name" release.yml '/^  macos-signed:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: refs/tags/${{ inputs.tag }} # ${{ needs.resolve.outputs.sha }}|' "'macos-signed' job of release.yml checks out a ref that is not"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS signing checks out the event's commit" release.yml '/^  macos-signed:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'macos-signed' job of release.yml checks out a ref that is not"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS signing checks out the input with the commit beside it" release.yml '/^  macos-signed:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag }} # ${{ needs.resolve.outputs.sha }}|' "'macos-signed' job of release.yml checks out a ref that is not"
+# The job that holds the signing secrets builds nothing and restores no cache.
+for tool in ./.github/actions/setup-web ./.github/actions/setup-rust actions/cache@v5 Swatinem/rust-cache@v2; do
+  spawn broken "the macOS signing uses $tool" release.yml "/^  macos-signed:/,/^  sbom:/ s|^      - uses: actions/download-artifact|      - uses: $tool\n      - uses: actions/download-artifact|" "'macos-signed' job of release.yml runs a step before the one that reads the secrets"
+done
+spawn broken "the macOS signing runs npm" release.yml '/^  macos-signed:/,/^  sbom:/ s|^      - uses: actions/download-artifact|      - run: npm ci\n      - uses: actions/download-artifact|' "'macos-signed' job of release.yml runs a step before the one that reads the secrets"
+spawn broken "the macOS signing builds the node" release.yml '/^  macos-signed:/,/^  sbom:/ s|^      - uses: actions/download-artifact|      - run: cargo build --release --locked -p agency-node\n      - uses: actions/download-artifact|' "'macos-signed' job of release.yml runs a step before the one that reads the secrets"
+# Before the step that reads the secrets the job runs only the steps it needs there, each as written, and that step runs only the notarization.
+spawn broken "the macOS signing runs a step of its own before the secrets" release.yml '/^  macos-signed:/,/^  sbom:/ s|^      - name: Sign the node|      - name: Set up\n        run: echo ready\n      - name: Sign the node|' "its sum), as written: - name: Set up"
+spawn broken "the macOS signing runs another command in the runner check" release.yml '/^  macos-signed:/,/^  sbom:/ s|= Darwin-arm64 \]'"'"'|= Darwin-arm64 ] \&\& npm ci'"'"'|' "its sum), as written: - name: Check that this is an Apple silicon runner"
+spawn broken "the macOS signing runs another command in the sum check" release.yml '/^  macos-signed:/,/^  sbom:/ s|^          chmod 755 target/release/agency|          chmod 755 target/release/agency\n          npm ci|' "as written: - name: Check the binary against the build's sum"
+spawn broken "the macOS signing downloads the binary somewhere else" release.yml '/^  macos-signed:/,/^  sbom:/ s|^          path: target/release$|          path: elsewhere|' "as written: - uses: actions/download-artifact@<pin>"
+spawn broken "the macOS signing runs a command with the secrets" release.yml 's|run: scripts/release/notarize-macos.sh target/release/agency|run: npm ci \&\& scripts/release/notarize-macos.sh target/release/agency|' "that reads the secrets is not, as written, the one that runs scripts/release/notarize-macos.sh"
+# The job's own keys reach the step with the secrets: they are only the ones it needs, wherever a key is put.
+spawn broken "the macOS signing job has an env" release.yml '/^  macos-signed:/,/^  sbom:/ s|^    environment: macos-signing$|    environment: macos-signing\n    env:\n      BASH_ENV: ./setup.sh|' "'macos-signed' job of release.yml has keys of its own other than"
+spawn broken "the macOS signing job sets a default shell" release.yml '/^  macos-signed:/,/^  sbom:/ s|^    environment: macos-signing$|    environment: macos-signing\n    defaults:\n      run:\n        shell: bash --rcfile ./setup.sh {0}|' "'macos-signed' job of release.yml has keys of its own other than"
+spawn broken "the macOS signing job has an env after its steps" release.yml '/^  macos-signed:/,/^  sbom:/ s|^          retention-days: \(.*\)$|          retention-days: \1\n    env: {BASH_ENV: ./setup.sh}|' "'macos-signed' job of release.yml has keys of its own other than"
+spawn broken "the macOS signing job's timeout is changed" release.yml '/^  macos-signed:/,/^  sbom:/ s|^    timeout-minutes: 60$|    timeout-minutes: 600|' "'macos-signed' job of release.yml has keys of its own other than"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS signing reads its secrets in the first step" release.yml '/^  macos-signed:/,/^  sbom:/ s|^          persist-credentials: false|          persist-credentials: false\n          token: ${{ secrets.NOTARY_KEY_ID }}|' "that reads the secrets is not, as written, the one that runs scripts/release/notarize-macos.sh"
+spawn broken "the macOS signing starts the binary before it signs it" release.yml '/^  macos-signed:/,/^  sbom:/ s|^      - name: Sign the node|      - run: scripts/release/smoke-test.sh target/release/agency\n      - name: Sign the node|' "does not start the node after it signs it"
+spawn broken "the signed macOS build is not started" release.yml '/^  macos-signed:/,/^  sbom:/ s|run: scripts/release/smoke-test.sh|run: true|' "does not start the node after it signs it"
+# The binary is handed over with its sum, and the signing checks it first.
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS build gives no sum" release.yml 's|sha256: ${{ steps.sum.outputs.sha256 }}|sha256: ""|' "does not give the SHA-256 of the binary as an output"
+spawn broken "the macOS build uploads no binary for the signing" release.yml '/^  macos-signed-build:/,/^  macos-signed:/ s|name: macos-node-unsigned|name: other|' "does not upload the binary as the artifact macos-node-unsigned"
+spawn broken "the macOS signing downloads another artifact" release.yml '/^  macos-signed:/,/^  sbom:/ s|name: macos-node-unsigned|name: other|' "does not download the binary of 'macos-signed-build'"
+spawn broken "the macOS signing does not wait for the build" release.yml 's|needs: \[resolve, macos-signed-build\]|needs: resolve|' "does not wait for the 'resolve' and 'macos-signed-build' jobs"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS signing checks the binary against another sum" release.yml 's|EXPECTED: ${{ needs.macos-signed-build.outputs.sha256 }}|EXPECTED: ${{ needs.resolve.outputs.sha }}|' "does not check the binary against the SHA-256"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS signing does not compare the sums" release.yml 's|\[ "$actual" = "$EXPECTED" \] |true |' "does not compare the binary's SHA-256"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS signing compares the sums after it signs" release.yml '/^  macos-signed:/,/^  sbom:/{s|\[ "$actual" = "$EXPECTED" \] |true |;s|run: scripts/release/notarize-macos.sh target/release/agency|run: scripts/release/notarize-macos.sh target/release/agency \&\& [ "$actual" = "$EXPECTED" ]|}' "does not check the binary's sum before it signs it"
+# The build of a release is made where no secret is.
+spawn broken "the macOS build of a release names an environment" release.yml '/^  macos-signed-build:/,/^  macos-signed:/ s|^    timeout-minutes: 45|    timeout-minutes: 45\n    environment: macos-signing|' "'macos-signed-build' job of release.yml names an environment"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS build of a release reads a secret" release.yml '/^  macos-signed-build:/,/^  macos-signed:/ s|^          ref: |          token: ${{ secrets.NOTARY_KEY_ID }}\n          ref: |' "'macos-signed-build' job of release.yml reads a secret"
+spawn broken "the macOS build of a release is not built from the lockfile" release.yml '/^  macos-signed-build:/,/^  macos-signed:/ s|cargo build --release --locked|cargo build --release|' "'macos-signed-build' job of release.yml does not build the node from the lockfile"
+spawn broken "the macOS build of a release runs for a run with no tag too" release.yml '/^  macos-signed-build:/,/^  macos-signed:/ s|if: inputs.tag != '"''"'|if: true|' "'macos-signed-build' job of release.yml does not run only for a release"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS build of a release checks out another commit" release.yml '/^  macos-signed-build:/,/^  macos-signed:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'macos-signed-build' job of release.yml does not check out the commit"
+# The unsigned binary is never a file of the release.
+spawn broken "attach downloads the unsigned macOS binary" release.yml "/^  attach:/,\$ {/pattern: '!macos-node-unsigned'/d}" "does not leave the artifact macos-node-unsigned out"
 spawn broken "the checksums are not written" release.yml 's|scripts/release/checksums.sh|true|' "does not write the checksums"
 spawn broken "the checksums are not signed" release.yml 's|cosign sign-blob|true|' "does not sign SHA256SUMS"
 spawn broken "the bundle has another name" release.yml 's|SHA256SUMS.sigstore.json|SHA256SUMS.sig|' "SHA256SUMS.sigstore.json"
@@ -226,8 +289,11 @@ spawn broken "the commit is not checked against main" release-resolve-ref.yml 's
 spawn broken "the resolve checkout keeps the token" release-resolve-ref.yml 's|persist-credentials: false|persist-credentials: true|' "'resolve' job does not set persist-credentials: false"
 spawn broken "release.yml does not resolve the commit" release.yml 's|uses: ./.github/workflows/release-resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of release.yml does not call release-resolve-ref.yml"
 spawn broken "release-android.yml does not resolve the commit" release-android.yml 's|uses: ./.github/workflows/release-resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of release-android.yml does not call release-resolve-ref.yml"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the Linux builds check out the tag by a bare name" release.yml '/^  linux:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag \|\| github.sha }}|' "release.yml checks out a ref made from inputs.tag"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the Linux builds check out another commit" release.yml '/^  linux:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'linux' job of release.yml does not check out the commit that release-resolve-ref.yml named"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the attach job checks out the tag by a bare name" release.yml '/^  attach:/,$ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag }}|' "release.yml checks out a ref made from inputs.tag"
 # The Linux checkout has no tag, and a release's Debian package reads its version from the tag at HEAD.
 # shellcheck disable=SC2016  # the text of the workflow
@@ -300,11 +366,17 @@ spawn broken "the desktop release compares no repository id" release-desktop.yml
 spawn broken "the desktop release names another repository id" release-desktop.yml '/^  sign:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|[ "$REPOSITORY_ID" = 1 ]|' "different repository ids"
 spawn broken "the builds do not wait for the release check" release.yml '/^  resolve:/,/^  linux:/ {/needs: unattached/d}' "does not wait for the 'unattached' job"
 spawn broken "a run by hand takes no tag" release.yml '/^  workflow_dispatch:/,/^  workflow_call:/ {/^    inputs:/d;/^      tag:/d;/^        /d}' "has no 'tag' input"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the SBOMs are not made for the named commit" release.yml 's|sha: ${{ needs.resolve.outputs.sha }}|sha: ""|' "does not pass the commit that release-resolve-ref.yml named to release-sbom.yml"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the SBOM job checks out the tag by a bare name" release-sbom.yml 's|ref: ${{ inputs.sha \|\| github.sha }}|ref: ${{ inputs.tag \|\| github.sha }}|' "release-sbom.yml checks out a ref made from inputs.tag"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the SBOM job ignores the commit it was given" release-sbom.yml 's|ref: ${{ inputs.sha \|\| github.sha }}|ref: ${{ github.sha }}|' "does not check out the commit it was given"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the Android build checks out the tag by a bare name" release-android.yml '/^  build:/,/^  gate:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag \|\| github.sha }}|' "release-android.yml checks out a ref made from inputs.tag"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the Android gate checks out another commit" release-android.yml '/^  gate:/,/^  sign:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'gate' job of release-android.yml does not check out the commit that release-resolve-ref.yml named"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the Android sign job checks out another commit" release-android.yml '/^  sign:/,$ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'sign' job of release-android.yml does not check out the commit that release-resolve-ref.yml named"
 spawn broken "the Android build does not wait for resolve" release-android.yml 's|^    needs: resolve|    needs: []|' "'build' job of release-android.yml does not wait for the 'resolve' job"
 spawn broken "the Android gate does not wait for resolve" release-android.yml 's|needs: \[resolve, build\]|needs: build|' "'gate' job of release-android.yml does not wait for the 'resolve' job"
@@ -414,7 +486,9 @@ spawn broken "the Windows build does not fetch the tags" release-desktop.yml '/^
 spawn broken "the Windows build runs its steps under another shell" release-desktop.yml '/^  build-windows:/,/^  sign-windows:/ s|shell: bash|shell: pwsh|' "'build-windows' job of release-desktop.yml does not name bash as its shell"
 spawn broken "the Windows signing does not wait for the build" release-desktop.yml 's|needs: \[resolve, build-windows\]|needs: resolve|' "'sign-windows' job of release-desktop.yml does not wait for the 'build-windows' job"
 spawn broken "the Windows signing has no timeout" release-desktop.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^    timeout-minutes: 330|    # none|' "'sign-windows' job of release-desktop.yml has no timeout-minutes"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "every run names the signing Environment" release-desktop.yml "s#environment: \${{ inputs.tag != '' \&\& 'windows-signing' || 'windows-unsigned' }}#environment: windows-signing#" "does not take its Environment from the run"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "a run of no tag can name the signing Environment" release-desktop.yml "s#environment: \${{ inputs.tag != '' \&\& 'windows-signing' || 'windows-unsigned' }}#environment: \${{ inputs.tag == '' \&\& 'windows-signing' || 'windows-unsigned' }}#" "does not take its Environment from the run"
 spawn broken "every run reads the signing setting" release-desktop.yml "s#inputs.tag != '' \&\& vars.DESKTOP_WINDOWS_SIGNING || 'off'#vars.DESKTOP_WINDOWS_SIGNING#" "reads the signing setting in a run that is not of a tag"
 # shellcheck disable=SC2016  # the text of the workflow

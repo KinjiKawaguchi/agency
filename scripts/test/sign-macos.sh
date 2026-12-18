@@ -32,7 +32,7 @@ scenario() {
   : > "$FAKE_IDENTITIES"
   for line in "$@"; do echo "$line" >> "$FAKE_IDENTITIES"; done
   echo "binary" > "$work/s/agency"
-  unset CI AGENCY_CODESIGN_IDENTITY AGENCY_CODESIGN_KEYCHAIN AGENCY_CODESIGN_IDENTIFIER AGENCY_CODESIGN_TIMEOUT \
+  unset CI AGENCY_CODESIGN_IDENTITY AGENCY_CODESIGN_KEYCHAIN AGENCY_CODESIGN_IDENTIFIER AGENCY_CODESIGN_TIMEOUT AGENCY_CODESIGN_TIMESTAMP \
     FAKE_CODESIGN_FAIL FAKE_CODESIGN_SLEEP FAKE_CODESIGN_NO_RUNTIME FAKE_CODESIGN_IDENTIFIER
 }
 run() { # run [VAR=value ...]; sets status and output
@@ -126,6 +126,20 @@ scenario "$dev_id_line"
 run FAKE_CODESIGN_SLEEP=5 AGENCY_CODESIGN_TIMEOUT=1
 expect "a codesign that waits for a person is stopped" "$status" 1
 contains "and the output says it waited" "$output" "did not finish within 1 seconds"
+
+scenario "$dev_id_line"
+run
+contains "a build is signed without a timestamp by default" "$(cat "$FAKE_STATE/codesign")" "--timestamp=none"
+
+scenario "$dev_id_line"
+run AGENCY_CODESIGN_TIMESTAMP=apple
+contains "a secure timestamp is asked for when wanted" "$(cat "$FAKE_STATE/codesign")" "--options runtime --timestamp "
+lacks "and then not none" "$(cat "$FAKE_STATE/codesign")" "--timestamp=none"
+
+scenario "$dev_id_line"
+run AGENCY_CODESIGN_TIMESTAMP=sometimes
+expect "any other timestamp setting is a usage error" "$status" 2
+expect "and nothing is signed" "$(signed_with)" ""
 
 scenario
 set +e; "$sign" > /dev/null 2>&1; usage_status=$?; set -e
