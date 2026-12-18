@@ -41,6 +41,8 @@ struct ShellScreen: View {
                 voice: session.voice,
                 nodeSendsPushKinds: session.nodeSendsPushKinds,
                 pushKinds: session.offeredPushKinds,
+                systemNotice: SystemNoticeAccess(
+                    authorization: model.push.authorization, onAsk: model.push.acceptPrompt, onOpenSettings: model.push.openSystemSettings),
                 onSwitchHomeNode: model.switchHomeNode(to:),
                 onStopPush: model.stopPush(at:),
                 onChangeHomeNode: model.leave,
