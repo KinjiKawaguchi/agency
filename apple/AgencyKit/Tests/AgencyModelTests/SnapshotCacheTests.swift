@@ -50,6 +50,7 @@ private final class FakeClient: DeskSource, TeamUsageSource, TeamSnapshotSource,
     func me() async throws -> Me { lock.withLock { _calls.append("me") }; return Fixture.decode(Me.self, "me") }
     func teamSnapshot(org: String, team: String) async throws -> TeamSnapshot { lock.withLock { _calls.append("snapshot") }; return Fixture.decode(TeamSnapshot.self, "team-snapshot-local") }
     func decisions(limit: Int) async throws -> DecisionLog { lock.withLock { _calls.append("decisions") }; return Fixture.decode(DecisionLog.self, "decision-log") }
+    func decision(id: String) async throws -> DecisionEntry { lock.withLock { _calls.append("decision") }; return Fixture.decode(DecisionEntry.self, "decision-entry") }
     func usage(org: String, team: String, days: Int) async throws -> TokenUsage { lock.withLock { _calls.append("usage") }; return Fixture.decode(TokenUsage.self, "usage") }
 }
 

@@ -74,6 +74,24 @@ public struct DeskItem: Equatable, Identifiable, Sendable {
         "\(org):\(team):\(request)"
     }
 
+    /// An item for a request that was decided, to read it as it was: it is nobody's to decide any more, so nothing here says it is the viewer's. `loaded` is the team as the desk read it, when it has: it names
+    /// the people who wrote and says which messages of the thread are the viewer's own.
+    init(decided request: Request, org: String, team: String, loaded: Team?) {
+        id = Self.key(org: org, team: team, request: request.id)
+        group = .others
+        self.request = request
+        self.org = org
+        self.team = team
+        teamLabel = loaded?.view.label ?? team
+        drafter = loaded?.person(named: request.from)
+        threadAuthors = (request.thread ?? []).map { message in loaded?.person(named: message.from)?.label ?? message.shownFrom }
+        threadIsFromViewer = (request.thread ?? []).map { message in message.by != nil && message.by == loaded?.reader }
+        decider = request.to.flatMap { loaded?.person(named: $0) }
+        isMine = false
+        blockedPeople = request.blocks.compactMap { loaded?.person(named: $0) }
+        answersFor = nil
+    }
+
     init(team: Team, request: Request) {
         let isMine = team.mine.contains(request.id)
         let addressee = isMine ? team.viewer : request.to

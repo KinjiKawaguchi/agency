@@ -19,6 +19,8 @@ struct InboxPile: View {
     var isTotalKnown = true
     var onSendAgain: (String) -> Void = { _ in }
     var onDiscard: (String) -> Void = { _ in }
+    /// Opens a recent decision the node lists; `nil` in a rendering where a row is only a line.
+    var onOpenDecided: ((String) -> Void)?
     var groups = InboxKindGroups.standard
     /// How many replies of a request the owner has not seen; none when nothing is kept.
     var unread: (DeskItem) -> Int = { _ in 0 }
@@ -34,7 +36,7 @@ struct InboxPile: View {
 
     init(
         items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, decided: [DecidedRow] = [], recentFailure: String? = nil, isSignInEnded: Bool = false, isTotalKnown: Bool = true,
-        onSendAgain: @escaping (String) -> Void = { _ in }, onDiscard: @escaping (String) -> Void = { _ in },
+        onSendAgain: @escaping (String) -> Void = { _ in }, onDiscard: @escaping (String) -> Void = { _ in }, onOpenDecided: ((String) -> Void)? = nil,
         groups: [InboxKindGroup] = InboxKindGroups.standard, unread: @escaping (DeskItem) -> Int = { _ in 0 }, filter: InboxFilter = .all, query: InboxQuery = InboxQuery(), folds: InboxFolds = InboxFolds(),
         isFilterOpen: Bool = false, isStatic: Bool = false, part: Part = .all, selection: Binding<String?>? = nil, controller: InboxController? = nil
     ) {
@@ -48,6 +50,7 @@ struct InboxPile: View {
         self.isTotalKnown = isTotalKnown
         self.onSendAgain = onSendAgain
         self.onDiscard = onDiscard
+        self.onOpenDecided = onOpenDecided
         self.groups = groups
         self.unread = unread
         self.isStatic = isStatic
@@ -155,7 +158,7 @@ struct InboxPile: View {
     private var recentSection: some View {
         header(.recent, Ja.Inbox.recent, count: shownRecent.count)
         if !isFolded(.recent) || shownRecent.contains(where: \.isFailed) {
-            DecidedRowsView(rows: DecidedRows.visible(shownRecent, isFolded: isFolded(.recent)), failure: recentFailure, now: now, isSignInEnded: isSignInEnded, onSendAgain: onSendAgain, onDiscard: onDiscard, words: query.words)
+            DecidedRowsView(rows: DecidedRows.visible(shownRecent, isFolded: isFolded(.recent)), failure: recentFailure, now: now, isSignInEnded: isSignInEnded, onSendAgain: onSendAgain, onDiscard: onDiscard, onOpen: onOpenDecided, words: query.words)
         }
     }
 }
