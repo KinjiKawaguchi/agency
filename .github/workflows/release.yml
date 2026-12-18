@@ -213,7 +213,7 @@ jobs:
   # The macOS build of a release: the steps of `macos`, with the node signed with the team's Developer ID certificate and notarized by Apple
   # (docs/releasing.md, "Signing and notarizing the macOS build") before it is packed. It runs in the environment `macos-signing`, which only main
   # and the tags `v*` may use and whose every use the owner reviews by hand on GitHub's web screen, since the certificate and the notary key are its
-  # secrets and nothing else has them. Until the owner has made them, notarize-macos.sh leaves the binary unsigned and says so, and the release
+  # secrets and nothing else has them. An agent never approves or rejects that review: it tells the owner which run waits, with its link. Until the owner has made them, notarize-macos.sh leaves the binary unsigned and says so, and the release
   # goes out as before. Keep the two jobs' build steps the same: scripts/ci/check-release-workflow.sh requires each of them in both.
   macos-signed:
     if: inputs.tag != ''
@@ -246,6 +246,15 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: scripts/release/notarize-macos.sh target/release/agency
+      # The script removes its keychain and the files made from the secrets when it exits; a cancelled run may not let it, so they are removed
+      # here too, whatever happened. They are all under the runner's temporary directory, outside the checkout.
+      - name: Delete the signing keychain and the signing files
+        if: always()
+        run: |
+          for keychain in "$RUNNER_TEMP"/notarize.*/signing.keychain-db; do
+            [ ! -e "$keychain" ] || security delete-keychain "$keychain" || true
+          done
+          rm -rf "$RUNNER_TEMP"/notarize.*
       # The signed binary is the one that is packed, so it is started once more: the hardened runtime must not stop it.
       - name: Check that the signed build runs and serves the web client
         run: scripts/release/smoke-test.sh target/release/agency

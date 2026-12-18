@@ -244,11 +244,11 @@ The `macos-signed` job of `release.yml` builds the macOS node of a release (a ru
 
 The job runs in the environment `macos-signing`, which the owner makes (Settings, Environments):
 
-- **Required reviewers**: the owner. Each run that uses the certificate waits until the owner approves it by hand in GitHub's web screen; an agent never approves a deployment.
+- **Required reviewers**: the owner. Each run that uses the certificate waits until the owner approves it by hand in GitHub's web screen (the run's page, Review deployments). An agent never approves or rejects a deployment, nor makes or changes this environment: it tells the owner which run waits, with its link.
 - **Deployment branches and tags**: `main` and the tags `v*` only.
 - **Secrets** (the names are exact): `MACOS_CERT_P12_BASE64` (the Developer ID Application certificate with its key, a `.p12` file as one line of base64), `MACOS_CERT_PASSWORD` (its password), `NOTARY_KEY_P8_BASE64` (the App Store Connect API key for notarization, a `.p8` file as one line of base64), `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID`.
 
-With none of the five secrets the script leaves the binary unsigned and exits cleanly (the release goes out as the ones before it); with some of them and not all it fails and names the missing ones, so that a release meant to be signed is not published unsigned by a slip. The certificate goes into a keychain made for the run and deleted at its end, the files made from the secrets are removed, and no secret is printed. This workflow's pull request run builds the unsigned `macos` job only: the signed path runs for the first time on a release, which is why `scripts/test/notarize-macos.sh` tests the script against stand-ins for `security`, `codesign`, `ditto` and `notarytool`.
+With none of the five secrets the script leaves the binary unsigned and exits cleanly (the release goes out as the ones before it); with some of them and not all it fails and names the missing ones, so that a release meant to be signed is not published unsigned by a slip. The certificate goes into a keychain made for the run and deleted at its end, the files made from the secrets (all under the runner's temporary directory, outside the checkout) are removed by the script and again by a step that runs even when the run is cancelled, and no secret is printed. This workflow's pull request run builds the unsigned `macos` job only: the signed path runs for the first time on a release, which is why `scripts/test/notarize-macos.sh` tests the script against stand-ins for `security`, `codesign`, `ditto` and `notarytool`.
 
 ### Android App Link host
 

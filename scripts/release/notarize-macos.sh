@@ -50,7 +50,9 @@ if [ "${#missing[@]}" -gt 0 ]; then
   exit 1
 fi
 
-work="$(mktemp -d "${TMPDIR:-/tmp}/notarize.XXXXXX")"
+# The files made from the secrets are outside the checkout: in the runner's own temporary directory on a runner, which release.yml empties again in
+# a step that runs whatever happened (a cancelled run may not reach this script's cleanup), and in TMPDIR elsewhere.
+work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/notarize.XXXXXX")"
 keychain="$work/signing.keychain-db"
 searched=()
 while IFS= read -r line; do

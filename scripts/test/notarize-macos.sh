@@ -69,6 +69,15 @@ for secret in "$p12" "$password" "$p8" "$key_id" "$issuer" "$dev_id" "Example Te
   lacks "the output holds no $secret" "$output" "$secret"
 done
 
+# On a runner the files are in the runner's temporary directory, which release.yml empties again in a step that runs whatever happened.
+scenario "$dev_id_line"
+mkdir -p "$work/s/runner-temp"
+run RUNNER_TEMP="$work/s/runner-temp"
+expect "on a runner it is signed and notarized too" "$status" 0
+contains "its keychain is in the runner's temporary directory" "$(log_of codesign)" "--keychain $work/s/runner-temp/notarize."
+expect "and not in TMPDIR" "$(find "$work/s/tmp" -mindepth 1 | wc -l | tr -d ' ')" 0
+expect "and nothing is left in the runner's temporary directory" "$(find "$work/s/runner-temp" -mindepth 1 | wc -l | tr -d ' ')" 0
+
 scenario "$dev_id_line"
 summary="$work/s/summary"
 base=("${all[@]}" GITHUB_STEP_SUMMARY="$summary")
