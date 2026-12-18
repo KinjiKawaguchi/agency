@@ -6,6 +6,7 @@ import Observation
 /// Where the desk reads from: the home node's Client API. `NodeClient` is the real one.
 public protocol DeskSource: TeamSnapshotSource {
     func decisions(limit: Int) async throws -> DecisionLog
+    func decision(id: String) async throws -> DecisionEntry
 }
 
 extension NodeClient: DeskSource {}
@@ -90,7 +91,7 @@ public final class DeskStore {
     public let seen: InboxSeen
     /// Whether the owner is asked to confirm before a decision is signed and sent (a setting of this device).
     public let confirmation: DecisionConfirmation
-    @ObservationIgnored private let source: any DeskSource
+    @ObservationIgnored let source: any DeskSource
     /// Where the names a held change refers to are read from; none reads nothing, and a change is then said with ids.
     @ObservationIgnored private let heldNames: (any HeldChangeNamesSource)?
     @ObservationIgnored private let signer: any DeskSigner

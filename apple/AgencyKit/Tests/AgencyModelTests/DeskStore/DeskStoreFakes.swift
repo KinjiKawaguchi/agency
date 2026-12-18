@@ -48,6 +48,12 @@ extension DeskStoreTests {
         func decisions(limit: Int) async throws -> DecisionLog {
             try lock.withLock { try _decisions.get() }
         }
+        /// The node answers 404 for a decision that is not in its log.
+        func decision(id: String) async throws -> DecisionEntry {
+            let log = try lock.withLock { try _decisions.get() }
+            guard let entry = log.entries.first(where: { $0.id == id }) else { throw NodeError.http(status: 404, message: nil) }
+            return entry
+        }
     }
 
     final class FakeSigner: DeskSigner, @unchecked Sendable {

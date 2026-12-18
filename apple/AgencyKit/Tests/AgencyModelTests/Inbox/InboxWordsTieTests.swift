@@ -58,6 +58,10 @@ struct InboxWordsTieTests {
             ("confirm.note", ["Thanks"], I.note("Thanks")), ("confirm.skip", [], I.confirmSkip), ("confirm.send", [], I.confirmSend), ("confirm.cancel", [], I.confirmCancel),
             ("decided.failed", [], I.decidedFailed), ("decided.resend", [], I.resend), ("decided.discard", [], I.discard),
             ("decided.refusedLead", [], I.decidedRefused), ("decided.discardNote", [], I.discardNote), ("decided.signInEnded", [], I.decidedSignInEnded), ("decided.expired", [], I.decidedExpired),
+            // A recent decision opened to read.
+            ("decided.tag", [], I.Decided.tag), ("decided.decidedAt", ["5 分前"], I.Decided.decidedAt("5 分前")), ("decided.chosen", [], I.Decided.chosen),
+            ("decided.yourNote", [], I.Decided.yourNote), ("decided.yourComment", [], I.Decided.yourComment), ("decided.noRequest", [], I.Decided.noRequest),
+            ("decided.unreadable", ["HTTP 500"], I.Decided.unreadable("HTTP 500")), ("decided.missing", [], I.Decided.missing),
             // A decision being tried again says when the next try is, in the words of a message kept on the device (the same sentence in the Talk outbox).
             ("decided.retryingAt", ["5 分後"], Ja.Talk.Kept.retrying(nextInSeconds: 300)), ("decided.retryingNow", [], Ja.Talk.Kept.retrying(nextInSeconds: 0)),
             ("explanation.background", [], I.explanationBackground), ("explanation.about", [], I.explanationAbout), ("explanation.whyNow", [], I.explanationWhyNow),
