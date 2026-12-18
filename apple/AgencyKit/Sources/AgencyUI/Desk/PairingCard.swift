@@ -36,6 +36,8 @@ struct PairingCard: View {
                     .padding(.vertical, 6)
                     .accessibilityLabel(Ja.Pairing.codeCaption + " " + code.replacingOccurrences(of: "-", with: " "))
                 Text(Ja.Pairing.instruction(approval)).font(.subheadline).wrapping()
+                // The command to run at the node is set apart in monospace and can be selected and copied on its own, so that it need not be typed again.
+                if case .atTheNode(let command) = approval { Text(command).font(.subheadline.monospaced()).textSelection(.enabled).wrapping() }
                 Text(Ja.Pairing.compare).font(.footnote).foregroundStyle(Theme.warning).wrapping()
                 Text(Ja.Pairing.autoUpdate).font(.footnote).foregroundStyle(.secondary).wrapping()
                 Button(action: onCheck) {
