@@ -8,6 +8,9 @@
 //!   was let go, below) is refused and said in the log. A version is exact, so its bytes never change.
 //! - **Kept within a bound.** The files are kept as `page-libs/<sha256>`, at most `LIBRARY_CACHE_BYTES` together; the
 //!   least recently served go first. A file read back is checked against its pin.
+//! - **The pins are bounded, and the last of them are the owner's.** At most `MOST_PINS` addresses are pinned, and a
+//!   guest's read pins a new one only while fewer than `MOST_GUEST_PINS` are: a pin is never let go, so the room beyond
+//!   that is never taken by what guests' pages name.
 //! - **One fetch of an address at a time**, and at most `LIBRARY_READS_PER_MINUTE` reads a minute of one member.
 //! - **The fetch** is the built-in plugins' connection (`built_in_http`): https with the certificate checked, no
 //!   redirect, no proxy, no compression, a name connected to only at public addresses, a body of at most
@@ -30,6 +33,8 @@ const DIR: &str = "page-libs";
 const PINS: &str = "pins.json";
 /// The most addresses the node pins: one beyond is not fetched, so that the pins stay a bounded file.
 pub const MOST_PINS: usize = 4_096;
+/// The pins below which a guest's read pins a new address: the rest of `MOST_PINS` only the owner's reads pin.
+pub const MOST_GUEST_PINS: usize = MOST_PINS / 2;
 /// The members whose reads of the minute the store counts before it forgets those whose minute has passed.
 const MOST_READERS: usize = 10_000;
 
@@ -208,17 +213,35 @@ impl Libraries {
 
     /// The library at `address` for the member `account`, whose pages are not asked about: the node's owner's.
     pub async fn serve(&self, account: &str, address: &str) -> Result<Served, NotServed> {
-        self.serve_named(account, address, |_| async { true }).await
+        self.serve_within(account, address, |_| async { true }, MOST_PINS)
+            .await
     }
 
-    /// The library at `address` for the member `account`, when `is_named` says a page the member is given names it. It is
-    /// asked once the address is on the list and the member is within its reads, and a library no page names is neither
-    /// fetched nor kept, so that what one member reads never takes the room another member's pages need.
+    /// The library at `address` for the guest `account`, when `is_named` says a page the guest is given names it. It is
+    /// asked once the address is on the list and the guest is within its reads, and a library no page names is neither
+    /// fetched nor kept. A guest's read pins a new address only while fewer than `MOST_GUEST_PINS` are pinned, so that
+    /// what guests read never takes the last room, which the owner's pages need.
     pub async fn serve_named<F, Fut>(
         &self,
         account: &str,
         address: &str,
         is_named: F,
+    ) -> Result<Served, NotServed>
+    where
+        F: FnOnce(LibraryUrl) -> Fut,
+        Fut: std::future::Future<Output = bool>,
+    {
+        self.serve_within(account, address, is_named, MOST_GUEST_PINS)
+            .await
+    }
+
+    /// The library at `address` for `account`, when `is_named` says so, pinning a new address only below `most_pins`.
+    async fn serve_within<F, Fut>(
+        &self,
+        account: &str,
+        address: &str,
+        is_named: F,
+        most_pins: usize,
     ) -> Result<Served, NotServed>
     where
         F: FnOnce(LibraryUrl) -> Fut,
@@ -236,7 +259,8 @@ impl Libraries {
         let held = gate.lock().await;
         let result = match self.kept_bytes(&url) {
             Some(bytes) => Ok(served(bytes, &url)),
-            None => self.fetch_and_keep(&url).await,
+            None if !self.may_pin(&url, most_pins) => Err(NotServed::Unavailable),
+            None => self.fetch_and_keep(&url, most_pins).await,
         };
         drop(held);
         self.release_gate(url.as_str(), &gate);
@@ -305,7 +329,19 @@ impl Libraries {
         }
     }
 
-    async fn fetch_and_keep(&self, url: &LibraryUrl) -> Result<Served, NotServed> {
+    /// Whether the address is pinned already or a new pin stays below `most_pins`, asked before the fetch so that a read
+    /// the bound refuses reaches no CDN; `keep` asks again under the same lock as the pin.
+    fn may_pin(&self, url: &LibraryUrl, most_pins: usize) -> bool {
+        let mut guard = lock(&self.kept);
+        let kept = guard.get_or_insert_with(|| self.read_kept());
+        kept.pins.contains_key(url.as_str()) || kept.pins.len() < most_pins
+    }
+
+    async fn fetch_and_keep(
+        &self,
+        url: &LibraryUrl,
+        most_pins: usize,
+    ) -> Result<Served, NotServed> {
         let bytes = match self.source.fetch(url).await {
             Fetched::Bytes(bytes) if bytes.len() <= limits::LIBRARY_FILE_BYTES => bytes,
             Fetched::Bytes(_) | Fetched::TooLarge => return Err(NotServed::TooLarge),
@@ -313,12 +349,19 @@ impl Libraries {
             Fetched::Unavailable => return Err(NotServed::Unavailable),
         };
         let digest = hex_digest(&bytes);
-        self.keep(url, &digest, &bytes)?;
+        self.keep(url, &digest, &bytes, most_pins)?;
         Ok(served(bytes, url))
     }
 
-    /// Pins the bytes to the address, or refuses them when the address is pinned to others, and keeps the file.
-    fn keep(&self, url: &LibraryUrl, digest: &str, bytes: &[u8]) -> Result<(), NotServed> {
+    /// Pins the bytes to the address, or refuses them when the address is pinned to others or a new pin would reach
+    /// `most_pins`, and keeps the file.
+    fn keep(
+        &self,
+        url: &LibraryUrl,
+        digest: &str,
+        bytes: &[u8],
+        most_pins: usize,
+    ) -> Result<(), NotServed> {
         let mut guard = lock(&self.kept);
         let kept = guard.get_or_insert_with(|| self.read_kept());
         match kept.pins.get(url.as_str()) {
@@ -330,7 +373,7 @@ impl Libraries {
                 return Err(NotServed::Changed);
             }
             Some(_) => {}
-            None if kept.pins.len() >= MOST_PINS => return Err(NotServed::Unavailable),
+            None if kept.pins.len() >= most_pins => return Err(NotServed::Unavailable),
             None => {
                 kept.pins.insert(url.as_str().to_owned(), digest.to_owned());
                 if self.write_pins(&kept.pins).is_err() {
