@@ -44,6 +44,19 @@ private fun kpi(raw: JsonObject): OutcomeKpi {
     return OutcomeKpi(text(raw, "id"), shownLabel(text(raw, "label")), unit, currency, goodWhen)
 }
 
+/** One number as the node answers a write or lists it: the KPI, the day, a finite number and the time it was entered. What the node says besides is not kept. */
+internal fun readNumberEntry(raw: JsonObject) = NumberEntry(text(raw, "kpi"), day(raw, "date"), raw["value"].figure(), text(raw, "enteredAt"))
+
+/** The most a history holds: the `limit` asked for. */
+internal const val HISTORY_LIMIT = 100
+
+/** The history of a KPI: a list of entries, newest first as the node gives it, and no more than were asked for. */
+internal fun readNumberHistory(body: String): List<NumberEntry> {
+    val list = decode<JsonArray>(body)
+    requireNode(list.size <= HISTORY_LIMIT)
+    return list.map { readNumberEntry(it.objectValue()) }
+}
+
 private fun numberOnDay(raw: JsonObject) =
     NumberOnDay(day(raw, "date"), raw["value"].figure(), if (raw.has("note")) shownLabel(text(raw, "note")) else null)
 

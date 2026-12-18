@@ -24,7 +24,7 @@ class AdmittedUnitPageTest {
     @Test fun everyReadOfTheCarrierIsAnAdmittedOne() {
         val page = Fixture().active.organizations().unitPage!!
         val members = UnitPageReads::class.java.declaredFields.filter { !it.isSynthetic }
-        assertEquals(11, members.size)
+        assertEquals(12, members.size)
         for (member in members) {
             member.isAccessible = true
             val read = member.get(page)
@@ -80,6 +80,8 @@ class AdmittedUnitPageTest {
         "budgets.units" to { page.budgets!!.units("acme") },
         "funding" to { page.funding!!.org("acme") },
         "outcomes" to { page.outcomes!!.org("acme", 90) },
+        "outcomeNumbers.history" to { page.outcomeNumbers!!.history("acme", "revenue") },
+        "outcomeNumbers.enter" to { page.outcomeNumbers!!.enter("acme", NumberInput("revenue", java.time.LocalDate.of(2026, 12, 4), java.math.BigDecimal("12.5"))) },
         "plugins" to { page.plugins!!.read("acme", "app", "ja") },
         "pluginSpecs" to { page.pluginSpecs!!.read() },
         "pluginWrites.attach" to { page.pluginWrites!!.attach("acme", "app", "maintenance", AttachInput()) },
@@ -93,6 +95,8 @@ class AdmittedUnitPageTest {
         is ProgressRead.Failed -> answer.reason
         is BudgetRead.Failed -> answer.reason
         is OutcomesRead.Failed -> answer.reason
+        is NumberHistoryRead.Failed -> answer.reason
+        is NumberWrite.Failed -> answer.reason
         is PluginsRead.Failed -> answer.reason
         is SpecsRead.Failed -> answer.reason
         is PluginWrite.Failed -> answer.reason
@@ -128,6 +132,10 @@ class AdmittedUnitPageTest {
                     },
                     funding = FundingReads { budget<BudgetFunding>(it) },
                     outcomes = OutcomesReads { org, days -> asked(org); assertEquals(90, days); reason?.let { OutcomesRead.Failed(it) } ?: OutcomesRead.Denied },
+                    outcomeNumbers = object : OutcomeNumbers {
+                        override fun history(org: String, kpi: String): NumberHistoryRead { asked(org); assertEquals("revenue", kpi); return reason?.let { NumberHistoryRead.Failed(it) } ?: NumberHistoryRead.Denied }
+                        override fun enter(org: String, input: NumberInput): NumberWrite { asked(org); return reason?.let { NumberWrite.Failed(it) } ?: NumberWrite.NotKnown }
+                    },
                     plugins = UnitPlugins { org, unit, lang -> asked(org, unit); assertEquals("ja", lang); reason?.let { PluginsRead.Failed(it) } ?: PluginsRead.Denied },
                     pluginSpecs = UnitPluginSpecs { calls++; reason?.let { SpecsRead.Failed(it) } ?: SpecsRead.Denied },
                     marks = OrgMarks { org -> asked(org); reason?.let { MarksRead.Failed(it) } ?: MarksRead.Denied },

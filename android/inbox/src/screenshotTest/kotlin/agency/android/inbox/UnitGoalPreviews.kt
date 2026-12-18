@@ -6,8 +6,21 @@ import agency.android.client.organization.*
 import agency.android.client.organization.outcomes.*
 import agency.android.client.reading.Reading
 import agency.android.organization.goal.UnitGoalPanel
+import agency.android.organization.goal.numbers.EnterNumberForm
+import agency.android.organization.goal.numbers.HistoryContent
+import agency.android.organization.goal.numbers.rememberNumberControls
+import agency.android.organization.outcomes.OutcomeFormat
+import agency.android.organization.outcomes.OutcomeUi
+import agency.android.organization.OrganizationWords
 import agency.android.organization.state.UnitPageFrame
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import java.time.LocalDate
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 
@@ -23,12 +36,18 @@ private val goalChart = OrganizationChart("acme", "Acme", 1, 2, null, null, list
     ChartKpi("revenue", "売上", KpiUnit.MONEY, "JPY"), ChartKpi("activation", "利用開始率", KpiUnit.PERCENT, null),
     ChartKpi("response", "返信までの時間", KpiUnit.SECONDS, null)))
 
-@Composable private fun ShowGoal(chart: OrganizationChart, unit: String, numbers: Reading<OutcomesRead, Nothing>? = null) {
+@Composable private fun ShowGoal(chart: OrganizationChart, unit: String, numbers: Reading<OutcomesRead, Nothing>? = null, entry: Boolean = false) {
     InboxTheme {
         UnitPageFrame(chart, unit, true, {}, selectedTab = "goal", tabs = listOf("state", "tasks", "budget", "goal")) {
-            UnitGoalPanel(chart, unit, outcomes = numbers)
+            UnitGoalPanel(chart, unit, outcomes = numbers, numbers = if (entry) rememberNumberControls(NoNumbers, "acme", Dispatchers.Unconfined) {} else null)
         }
     }
+}
+
+/** An owner's node with no number entered: the previews draw the controls, not a read. */
+private object NoNumbers : OutcomeNumbers {
+    override fun history(org: String, kpi: String) = NumberHistoryRead.Ready(emptyList())
+    override fun enter(org: String, input: NumberInput) = NumberWrite.NotKnown
 }
 
 private fun number(date: String, value: Double) = NumberOnDay(date, value, null)
@@ -47,6 +66,23 @@ private val goalNumbers = Reading.Complete(OutcomesRead.Ready(Outcomes("acme", 9
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNearestAbove() = ShowGoal(goalChart, "app")
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNone() = ShowGoal(goalChart, "lab")
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNumbers() = ShowGoal(goalChart, "product", goalNumbers)
+@PreviewTest @PhonePreviews @Composable fun UnitGoalNumbersEntry() = ShowGoal(goalChart, "product", goalNumbers, entry = true)
+@PreviewTest @PhonePreviews @Composable fun UnitGoalNumberForm() = NumberPreview {
+    EnterNumberForm(rememberNumberControls(NoNumbers, "acme", Dispatchers.Unconfined) {}!!, goalRevenue, LocalDate.of(2026, 11, 24), it) {}
+}
+@PreviewTest @PhonePreviews @Composable fun UnitGoalNumberHistory() = NumberPreview {
+    HistoryContent(NumberHistoryRead.Ready(listOf(
+        NumberEntry("revenue", "2026-11-24", 1_350_000.0, "2026-11-24T10:00:00Z"), NumberEntry("revenue", "2026-11-24", 1_300_000.0, "2026-11-24T09:00:00Z"),
+        NumberEntry("revenue", "2026-11-12", 1_240_000.0, "2026-11-12T09:00:00Z"))), goalRevenue, it) {}
+}
+
+private val goalRevenue = OutcomeKpi("revenue", "売上", KpiUnit.MONEY, "JPY", GoodWhen.HIGHER)
+
+@Composable private fun NumberPreview(content: @Composable (OutcomeUi) -> Unit) = InboxTheme {
+    val locale = LocalConfiguration.current.locales[0]
+    val words = OrganizationWords.forLanguage(locale.language)
+    Column(Modifier.padding(16.dp)) { content(OutcomeUi(words, OutcomeFormat(locale, words)) {}) }
+}
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNumbersLoading() = ShowGoal(goalChart, "product", Reading.Loading)
 @PreviewTest @PhonePreviews @Composable fun UnitGoalNumbersUnread() = ShowGoal(goalChart, "product", Reading.Complete(OutcomesRead.Failed(Failure.TRANSPORT)))
 
