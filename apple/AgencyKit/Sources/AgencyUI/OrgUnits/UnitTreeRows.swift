@@ -22,7 +22,7 @@ struct UnitMemberRow: View {
                     Text(member.member.label).font(.subheadline).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                .frame(minHeight: 36)
+                .frame(minHeight: Theme.minTarget)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -33,7 +33,7 @@ struct UnitMemberRow: View {
         }
         .padding(.leading, CGFloat(depth) * UnitTreeView.indent + Theme.rowInset + UnitTreeView.foldWidth)
         .padding(.trailing, Theme.rowInset)
-        .frame(minHeight: 36)
+        .frame(minHeight: Theme.minTarget)
     }
 
     @ViewBuilder
@@ -105,14 +105,28 @@ struct UnitNodeRow: View {
     private var fold: some View {
         if hasChildren {
             Button(action: onToggleFold) {
-                Text(isOpen ? "▾" : "▸").font(.body).foregroundStyle(.secondary).frame(width: UnitTreeView.foldWidth, height: 44)
+                Text(isOpen ? "▾" : "▸").font(.body).foregroundStyle(.secondary).frame(width: UnitTreeView.foldWidth, height: Theme.minTarget)
+                    // The touch grows to 44 points leftwards, into the empty indent, and not rightwards into the name that opens the unit.
+                    .contentShape(ReachLeft(by: Self.foldReach))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(isOpen ? Ja.OrgUnits.fold(unit.label) : Ja.OrgUnits.unfold(unit.label))
             .accessibilityAddTraits(.isButton)
         } else {
-            Color.clear.frame(width: UnitTreeView.foldWidth, height: 44)
+            Color.clear.frame(width: UnitTreeView.foldWidth, height: Theme.minTarget)
         }
+    }
+
+    /// How far the fold's touch reaches left of its mark, so that it is `Theme.minTarget` wide.
+    private static let foldReach = Theme.minTarget - UnitTreeView.foldWidth
+}
+
+/// The area of a touch that is the view's own and [by] points more to its left: the layout does not change, so the room there stays empty and nothing beside it is covered.
+struct ReachLeft: Shape {
+    let by: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - by, y: rect.minY, width: rect.width + by, height: rect.height))
     }
 }
 

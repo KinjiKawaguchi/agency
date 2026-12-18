@@ -197,6 +197,12 @@ struct UnitTreeGuardTests {
         ("UnitTreeRows.swift", "if let agent = member.talk { TalkToButton(agentLabel: member.member.label) { onTalk(agent) } }", "the talk bubble is only for an agent the node lists a conversation for, and it opens that agent's conversation"),
         ("UnitTreeRows.swift", "if depth >= UnitLayout.saysLevelFrom {", "a deep row says its level, since the steps no longer do"),
         ("UnitTreeRows.swift", "case .unknown: Color.clear.frame(width: 20, height: 20)", "a member of a kind this app does not know is not taken for a person"),
+        ("UnitTreeView.swift", ".frame(maxWidth: .infinity, alignment: .leading) .contentShape(Rectangle()) } .buttonStyle(.plain)", "a line of the pinned stack is touched along its whole width, not only on its words"),
+        ("UnitTreeRows.swift", ".contentShape(ReachLeft(by: Self.foldReach))", "the fold's touch grows to a target's width to the left, so that a near miss does not open the unit"),
+        ("UnitTreeRows.swift", ".frame(minHeight: Theme.minTarget) .contentShape(Rectangle()) } .buttonStyle(.plain) .accessibilityAddTraits(.isLink)", "a member's name is a target of 44 points"),
+        ("UnitTreeRows.swift", ".padding(.trailing, Theme.rowInset) .frame(minHeight: Theme.minTarget)", "a member's row is as high as a target"),
+        ("MemberPageView.swift", ".frame(minHeight: Theme.minTarget, alignment: .leading).contentShape(Rectangle())", "a unit of the member's places is a target of 44 points"),
+        ("MemberPageView.swift", ".frame(minHeight: Theme.minTarget) .contentShape(Rectangle())", "a held task of the member is a target of 44 points"),
     ]
 
     @Test("every line that draws the tree from the model's rows is there")

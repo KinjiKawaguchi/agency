@@ -20,6 +20,8 @@ enum Theme {
     static let underline: CGFloat = 2
     /// The space a selected row keeps between its rule and its words, and from its edge.
     static let rowInset: CGFloat = 8
+    /// The least a control that is touched is high and wide: Apple's 44 points.
+    static let minTarget: CGFloat = 44
 
     /// The width from which a list and the page it opens stand side by side (the units and the talk), and below which the page is pushed over the list.
     static let splitFrom: CGFloat = 720
