@@ -2,12 +2,15 @@ package agency.android.client.fuzz
 
 import agency.android.client.about as goodAbout
 import agency.android.client.fixture
+import agency.android.client.held.HeldApprovalResult
+import agency.android.client.held.HeldTermsResult
 import agency.android.client.inbox.InboxSnapshot
 import agency.android.client.inbox.explanation.Explanation
 import agency.android.client.inbox.explanation.Part
 import agency.android.client.inbox.explanation.partRows
 import agency.android.client.inbox.explanation.readExplanation
 import agency.android.client.inbox.explanation.searchTexts
+import agency.android.client.inbox.places.placesFrom
 import agency.android.client.node.*
 import agency.android.client.pairing.PairingIdentity
 import agency.android.client.pairing.pairingStatus
@@ -37,6 +40,10 @@ internal class Surface(
 )
 
 private const val ME = "GET /api/me"
+private const val HANDLE = "Abc_123-xyz"
+private const val HELD_TERMS = "GET /api/orgs/acme/root-changes/$HANDLE/approval"
+private const val HELD_APPROVE = "POST /api/orgs/acme/root-changes/$HANDLE/approve"
+private const val PLACES = """[{"id":"intro","heading":"Introduction"},{"id":"plan-2","heading":"The plan"}]"""
 private const val VIEW = "GET /api/orgs/acme/teams/app/view"
 private const val DECISIONS = "GET /api/decisions?limit=20"
 private const val CONVERSATIONS = "GET /api/conversations"
@@ -149,6 +156,22 @@ internal val surfaces: List<Surface> = listOf(
     Surface("WriteToken", { listOf(client("session")) }) { body, status ->
         client("GET /api/session", body, status).requestHardwareDevice("Pixel", identity)
     },
+    // The terms of a held change are text the owner signs over: a read that is not one JSON object is a failure, and what is read is one.
+    Surface("HeldTerms", { listOf(inline("""{"org":"acme","version":3}""")) }) { body, status ->
+        when (val read = client(HELD_TERMS, body, status).heldApprovals()!!.terms("acme", HANDLE)) {
+            is HeldTermsResult.Failed -> throw NodeFailure(read.reason)
+            is HeldTermsResult.Read -> check(Json.parseToJsonElement(read.json) is JsonObject) { "the terms read are not one object" }
+            is HeldTermsResult.Refused -> Unit
+        }
+    },
+    // An approval gives a value whatever came: the version the node signed in (above zero), or that it is not known; only a sign-in that ended is a failure.
+    Surface("HeldApproval", { listOf(inline("""{"org":"acme","version":3}""")) }, canRefuse = false) { body, status ->
+        when (val sent = client(HELD_APPROVE, body, status).heldApprovals()!!.approve("acme", HANDLE, envelope)) {
+            is HeldApprovalResult.Failed -> throw NodeFailure(sent.reason)
+            is HeldApprovalResult.Signed -> check(sent.version > 0) { "a version of ${sent.version} is not one" }
+            is HeldApprovalResult.Refused, HeldApprovalResult.NotKnown -> Unit
+        }
+    },
     Surface("DecisionReply", { listOf("decision-result", "decision-result-kept", "decision-result-queued", "error").map(::client) }, canRefuse = false) { body, status ->
         client(ENVELOPES, body, status).sendDecision(SignedDecisionSubmission(envelope, "Title", "Choice"))
     },
@@ -160,6 +183,8 @@ internal val surfaces: List<Surface> = listOf(
     Surface("SignInToken", { listOf(inline("""{"token":"abc.def-123"}""")) }) { body, status ->
         redeem(NodeTransport { _, _, _ -> NodeResponse(status, body) }, "c".repeat(43), "v".repeat(43), release)
     },
+    // The places a page lists are text the node passes on: a list that is wrong in part is none, never an exception.
+    Surface("PagePlaces", { listOf(inline(PLACES)) }, canRefuse = false) { body, _ -> placesFrom(body)?.forEach { it.id; it.heading } },
     Surface("NodeText", { emptyList() }) { body, _ ->
         shownLabel(body); shownText(body); trimNodeWhitespace(body); hasHidden(body)
     },

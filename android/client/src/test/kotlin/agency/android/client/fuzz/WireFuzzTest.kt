@@ -76,6 +76,25 @@ class WireFuzzTest {
         assertTrue(surfaces.map { it.name }.containsAll(listOf("About", "Me", "TeamSnapshot", "DeviceList", "DeviceRequest", "Session", "ErrorBody", "ConversationList", "Conversation", "ReadMarked", "DecisionLog")))
     }
 
+    /**
+     * An answer read with `parseToJsonElement` is no `decode<T>`, and the guard above does not find it. Each call in the client is named here: the surface that feeds its answer bad bytes, or
+     * `input` for a text the app made itself. A new call fails this test until it is named.
+     */
+    @Test fun everyAnswerTheClientParsesAsJsonHasASurface() {
+        val sources = File(System.getProperty("agency.fixtures"), "../../android/client/src/main/kotlin")
+        val parsed = sources.walkTopDown().filter { it.extension == "kt" }
+            .flatMap { file -> Regex("""parseToJsonElement\(([^)]*)\)""").findAll(file.readText()).map { "${file.name}: ${it.groupValues[1]}" } }.toSet()
+        val named = mapOf(
+            "SignInWire.kt: response.body" to "SignInToken",
+            "HeldApprovalClient.kt: body" to "HeldTerms",
+            "PagePlaces.kt: text" to "PagePlaces",
+            "HeldApprovalClient.kt: signedApproval" to "input",
+            "DeviceChangeClient.kt: signedChange" to "input",
+        )
+        assertEquals("Name the call in this test, and give its answer a surface in WireSurfaces.kt", named.keys, parsed)
+        assertTrue(surfaces.map { it.name }.containsAll(named.values.filter { it != "input" } + "HeldApproval"))
+    }
+
     @Test fun everyFixtureIsAnAnswerTheClientTakes() {
         val notTaken = mutableListOf<String>()
         for (surface in surfaces.filter { it.name != "ErrorBody" }) for ((index, tree) in surface.fixtures().withIndex()) {
