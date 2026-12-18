@@ -37,6 +37,9 @@ class NumberEntryActionsTest {
         assertTrue(actions.isWorking)
         fake.gate!!.countDown()
         awaitIdle(actions)
+        // A save the guard let through would be queued behind the first one: wait for every task to run before the enters are counted.
+        reads.shutdown()
+        assertTrue(reads.awaitTermination(5, TimeUnit.SECONDS))
         assertEquals(1, fake.entered.size)
         assertEquals("5", fake.entered.single().value.toPlainString())
         assertTrue((actions.result?.outcome) is EntryOutcome.Saved)

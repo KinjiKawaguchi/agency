@@ -1,10 +1,15 @@
 package agency.android.organization.goal
 
 import agency.android.client.node.Failure
+import agency.android.client.organization.KpiUnit
 import agency.android.client.organization.outcomes.*
 import agency.android.client.reading.Reading
 import agency.android.inbox.InboxTheme
+import agency.android.organization.OrganizationWords
+import agency.android.organization.goal.numbers.HistoryContent
 import agency.android.organization.goal.numbers.rememberNumberControls
+import agency.android.organization.outcomes.OutcomeFormat
+import agency.android.organization.outcomes.OutcomeUi
 import agency.android.organization.outcomes.OutcomesReading
 import agency.android.organization.outcomes.outcomes
 import agency.android.organization.outcomes.sampleSeries
@@ -13,6 +18,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
@@ -33,6 +39,7 @@ import org.robolectric.annotation.Config
 class NumberEntryTest {
     @get:Rule val compose = createComposeRule()
     private val ended = AtomicInteger()
+    private val KPI = OutcomeKpi("revenue", "Revenue", KpiUnit.MONEY, "JPY", GoodWhen.HIGHER)
 
     private fun ready(vararg series: KpiSeries) = Reading.Complete(OutcomesRead.Ready(outcomes(*series))) as OutcomesReading
     private fun show(fake: FakeNumbers?, reading: OutcomesReading? = ready(*sampleSeries)) = compose.setContent {
@@ -164,11 +171,14 @@ class NumberEntryTest {
     }
 
     @Test fun aNodeThatRefusesTheHistoryShowsNothingOfIt() {
-        val fake = FakeNumbers(); fake.history = NumberHistoryRead.Denied; show(fake)
-        compose.onNodeWithTag("history-toggle-revenue").performClick()
-        compose.waitUntil(5_000) { fake.historyCalls.get() >= 1 }
-        compose.waitUntil(5_000) { !exists("history-loading") }
+        compose.setContent {
+            InboxTheme {
+                val words = OrganizationWords.forLanguage("en")
+                HistoryContent(NumberHistoryRead.Denied, KPI, OutcomeUi(words, OutcomeFormat(Locale.ENGLISH, words)) {}) {}
+            }
+        }
         compose.onNodeWithTag("history-revenue").assertExists()
+        compose.onNodeWithTag("history-loading").assertDoesNotExist()
         compose.onNodeWithTag("history-empty-revenue").assertDoesNotExist()
         compose.onNodeWithTag("history-failed-revenue").assertDoesNotExist()
     }
