@@ -553,3 +553,188 @@ async fn a_library_a_guests_page_names_is_served_and_pinned_and_the_question_is_
         "no page is looked through for an address off the list"
     );
 }
+
+/// A store whose pins already hold `count` addresses of no file, none of them `REACT` or `STYLE`.
+fn pinned(root: &Path, host: &Arc<Host>, count: usize) -> Libraries {
+    let (libraries, _) = store(root, host);
+    {
+        let mut guard = lock(&libraries.kept);
+        let kept = guard.get_or_insert_with(Kept::default);
+        for at in 0..count {
+            kept.pins.insert(format!("pinned-{at}"), "0".repeat(64));
+        }
+    }
+    libraries
+}
+
+/// Guests' reads pin at most `MOST_GUEST_PINS` addresses together: once they are pinned, a guest's read of a new address
+/// its page names fetches and pins nothing, and the owner's read of a new address is still fetched and pinned, so that
+/// what guests' pages name never takes the room the owner's pages need.
+#[tokio::test]
+async fn guests_pin_at_most_their_share_and_the_owner_still_pins_beyond_it() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
+    let libraries = pinned(root.path(), &host, MOST_GUEST_PINS);
+    assert_eq!(
+        libraries
+            .serve_named("guest", REACT, |_| async { true })
+            .await,
+        Err(NotServed::Unavailable),
+        "a guest pins nothing beyond the guests' share"
+    );
+    assert_eq!(host.fetches(), 0, "nothing was fetched for that guest");
+    assert_eq!(
+        libraries
+            .serve("owner", STYLE)
+            .await
+            .map(|served| served.bytes),
+        Ok(b"x".to_vec()),
+        "the owner's read pins a new address beyond the guests' share"
+    );
+    assert_eq!(
+        lock(&libraries.kept).as_ref().unwrap().pins.len(),
+        MOST_GUEST_PINS + 1
+    );
+}
+
+/// Below the guests' share, a guest's read of a new address its page names is fetched and pinned as before.
+#[tokio::test]
+async fn a_guest_pins_a_new_address_while_the_pins_are_below_the_guests_share() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
+    let libraries = pinned(root.path(), &host, MOST_GUEST_PINS - 1);
+    assert_eq!(
+        libraries
+            .serve_named("guest", REACT, |_| async { true })
+            .await
+            .map(|served| served.bytes),
+        Ok(b"x".to_vec())
+    );
+    assert_eq!(
+        lock(&libraries.kept).as_ref().unwrap().pins.len(),
+        MOST_GUEST_PINS
+    );
+}
+
+/// The share bounds new pins only: an address already pinned, whose file was let go, is fetched again for a guest beyond
+/// the share and served when the CDN gives the pinned bytes.
+#[tokio::test]
+async fn an_address_already_pinned_is_served_to_a_guest_beyond_the_guests_share() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
+    let libraries = pinned(root.path(), &host, MOST_GUEST_PINS);
+    lock(&libraries.kept)
+        .as_mut()
+        .unwrap()
+        .pins
+        .insert(REACT.to_owned(), hex_digest(b"x"));
+    assert_eq!(
+        libraries
+            .serve_named("guest", REACT, |_| async { true })
+            .await
+            .map(|served| served.bytes),
+        Ok(b"x".to_vec())
+    );
+    assert_eq!(host.fetches(), 1);
+}
+
+/// A host that answers every address at once with bytes of its own.
+struct EveryFile;
+
+#[async_trait]
+impl LibrarySource for EveryFile {
+    async fn fetch(&self, url: &LibraryUrl) -> Fetched {
+        Fetched::Bytes(url.as_str().as_bytes().to_vec())
+    }
+}
+
+/// A guest has the node fetch the libraries its pages name, and a client gives a page at most `limits::LIBRARIES` of
+/// them; the addresses one guest's pages name never take the room the owner's pages need, however many pages its view
+/// holds within their limits.
+#[tokio::test]
+async fn what_a_guests_pages_name_leaves_the_owners_next_library_served() {
+    let addresses: Vec<String> = (0..MOST_PINS)
+        .map(|at| format!("https://unpkg.com/lib{at}@1.0.0/x.js"))
+        .collect();
+    // Pages within their limits, each naming as many libraries as its HTML holds.
+    let mut pages: Vec<agency_proto::page::Page> = Vec::new();
+    let mut html = String::new();
+    for address in &addresses {
+        if html.chars().count() + address.len() + 1 > limits::HTML {
+            pages.push(agency_proto::page::Page {
+                html: std::mem::take(&mut html),
+                fallback: "libraries".into(),
+            });
+        }
+        html.push_str(address);
+        html.push(' ');
+    }
+    pages.push(agency_proto::page::Page {
+        html,
+        fallback: "libraries".into(),
+    });
+    for page in &pages {
+        page.check_limits().unwrap();
+    }
+    let pages_bytes: usize = pages.iter().map(agency_proto::page::Page::bytes).sum();
+    assert!(
+        pages_bytes <= limits::PAGES_IN_VIEW_BYTES,
+        "the pages fit one view: {pages_bytes} bytes"
+    );
+    let root = tempfile::tempdir().unwrap();
+    let source: Arc<dyn LibrarySource> = Arc::new(EveryFile);
+    let log: crate::Log = Box::new(|_| {});
+    let start = Instant::now();
+    let later = Arc::new(Mutex::new(Duration::ZERO));
+    let read = later.clone();
+    let libraries = Libraries::bounded(root.path(), source, log, limits::LIBRARY_CACHE_BYTES)
+        .with_clock(Arc::new(move || start + *lock(&read)));
+    let pages = Arc::new(pages);
+    for (at, address) in addresses.iter().enumerate() {
+        if at > 0 && at % limits::LIBRARY_READS_PER_MINUTE as usize == 0 {
+            *lock(&later) += Duration::from_secs(60);
+        }
+        let named = pages.clone();
+        // What `guest_reads::names_library` asks of the guest's view.
+        let _ = libraries
+            .serve_named("guest", address, |library| async move {
+                named.iter().any(|page| library.is_named_in(&page.html))
+            })
+            .await;
+    }
+    *lock(&later) += Duration::from_secs(60);
+    assert_eq!(
+        libraries
+            .serve("owner", REACT)
+            .await
+            .map(|served| served.bytes),
+        Ok(REACT.as_bytes().to_vec()),
+        "the owner's page is served a library no one has read yet"
+    );
+}
+
+/// Two guests' reads of new addresses that meet with one pin left below the guests' share both find room before they
+/// fetch; the pin is decided again with the fetched bytes, so that one of them is pinned and the other is refused.
+#[tokio::test]
+async fn two_guests_reads_that_meet_at_the_last_pin_of_the_share_pin_one_address() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::answering(Fetched::Bytes(b"x".to_vec()));
+    let libraries = pinned(root.path(), &host, MOST_GUEST_PINS - 1);
+    let (one, other) = tokio::join!(
+        libraries.serve_named("alice", REACT, |_| async { true }),
+        libraries.serve_named("bob", STYLE, |_| async { true }),
+    );
+    assert_eq!(host.fetches(), 2, "both reads found room before the fetch");
+    let results = [
+        one.map(|served| served.bytes),
+        other.map(|served| served.bytes),
+    ];
+    assert!(
+        results.contains(&Ok(b"x".to_vec())) && results.contains(&Err(NotServed::Unavailable)),
+        "one read is pinned and the other is refused: {results:?}"
+    );
+    assert_eq!(
+        lock(&libraries.kept).as_ref().unwrap().pins.len(),
+        MOST_GUEST_PINS
+    );
+}
