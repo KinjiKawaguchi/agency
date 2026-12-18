@@ -7,6 +7,14 @@ import Testing
 struct WordingTests {
     private let now = Date(timeIntervalSince1970: 1_795_521_600)
 
+    @Test("leaving a home node names it and says what goes and what stays")
+    func leaveMessage() {
+        let words = Ja.HomeNodes.leaveMessage("node.example.com")
+        #expect(words.hasPrefix("node.example.com のサインインを"), "the node is named first")
+        #expect(words.contains("通知は、先に止めます") && words.contains("鍵と書きかけの下書きは残り") && words.contains("一覧に残ります"))
+        #expect(Ja.HomeNodes.leaveConfirm == "出る")
+    }
+
     @Test("how long ago, as the web client says it")
     func ago() {
         func ago(_ seconds: Double) -> String { Ago.text(from: now.addingTimeInterval(-seconds), now: now) }
