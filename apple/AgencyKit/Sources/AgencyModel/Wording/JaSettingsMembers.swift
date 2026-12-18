@@ -11,7 +11,7 @@ extension Ja.Settings {
         public static let noPeople = "この組織に、人はいません。"
         public static let you = "あなた"
         /// What stands at the end of the viewer's own line: the owner reads these people only for an org whose root this node holds, so the viewer holds its root key.
-        public static let rootKey = "ルートの鍵"
+        public static let rootKey = "組織の鍵"
         public static func role(_ role: OrgMember.Role) -> String? {
             switch role {
             case .member: "メンバー"

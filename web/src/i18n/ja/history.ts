@@ -10,7 +10,7 @@ export const history: Messages['history'] = {
   version: (number) => `版 ${number}`,
   signed: (when) => `${when}に署名`,
   signedBy: (key) => `署名した鍵: ${key}`,
-  signatures: { valid: '署名は正しいです', invalid: '署名は正しくありません: 署名のあとに版が変えられたか、組織のルートが署名していません', notChecked: '署名は確かめていません: ひとつ前の版が、このノードにありません' },
+  signatures: { valid: '署名は正しいです', invalid: '署名は正しくありません: 署名のあとに版が変えられたか、組織の鍵が署名していません', notChecked: '署名は確かめていません: ひとつ前の版が、このノードにありません' },
   notKept: 'このノードは、この版を保管していません。',
   fork: 'ひとつ前の版に続いていません: 組織の変更履歴がここで分かれています。',
   comparedWith: (number) => `間の版がこのノードにないため、変更は版 ${number} からの分です。`,

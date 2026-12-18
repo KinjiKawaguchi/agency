@@ -16,7 +16,7 @@ extension Ja.Settings {
         public static func signature(_ signature: HistoryEntry.Signature) -> String? {
             switch signature {
             case .valid: nil
-            case .invalid: "署名は正しくありません: 署名のあとに版が変えられたか、組織のルートが署名していません"
+            case .invalid: "署名は正しくありません: 署名のあとに版が変えられたか、組織の鍵が署名していません"
             case .notChecked: "署名は確かめていません: ひとつ前の版が、このノードにありません"
             }
         }
