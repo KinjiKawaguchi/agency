@@ -80,6 +80,7 @@ public struct DeskScreen: View {
         }
         // What is open is dropped when the request leaves the inbox (decided, or no longer the owner's), or when a read has ended without it.
         .onChange(of: store.items) { keepOpen() }
+        .onChange(of: open.itemID) { _, id in if id != nil { withAnimation { pairing?.noteAddedSeen() } } }
         .onChange(of: store.readEnd) { keepOpen() }
         .task {
             await pairing?.refresh()
@@ -186,6 +187,17 @@ public struct DeskScreen: View {
 
     private var openBinding: Binding<String?> { Binding(get: { open.itemID }, set: { open.select($0, among: store.items) }) }
 
+    /// Says once that the phone that waited was added: it goes after a while, or when a request is opened.
+    private func addedNotice(_ pairing: PairingStore) -> some View {
+        Text(Ja.Pairing.added).font(.subheadline).wrapping().notice(Theme.good)
+            .transition(.opacity)
+            .task {
+                try? await Task.sleep(for: .seconds(8))
+                guard !Task.isCancelled else { return }
+                withAnimation { pairing.noteAddedSeen() }
+            }
+    }
+
     private var needsAnotherRead: Bool {
         switch pairing?.status {
         case .waiting?, .failed?: true
@@ -206,6 +218,7 @@ public struct DeskScreen: View {
                 onAdd: { Task { await pairing.requestAdd() } },
                 onCheck: { Task { await pairing.refresh() } }
             )
+            if pairing.isJustAdded { addedNotice(pairing) }
         }
         if store.needsSignIn {
             VStack(alignment: .leading, spacing: 8) {
