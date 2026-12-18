@@ -11,6 +11,10 @@ public enum DeskKeys {
         (0..<pickable).contains(index) ? Character(String(index + 1)) : nil
     }
 
+    /// Whether a box to decide binds its options' keys. The box is drawn again in the sheet the bar opens, over the page's own, and a key must pick in one box only, the one the owner
+    /// is looking at: the page's box binds none while the sheet is up, and none binds while a text field has the focus.
+    public static func bindsOptionKeys(isTyping: Bool, isBehindSheet: Bool) -> Bool { !isTyping && !isBehindSheet }
+
     /// The request a step from `id` reaches in the list's order. It stays where it is at either end (nothing is wrapped round to the other end), and with no request open, a step
     /// forward opens the first and a step back the last.
     public static func neighbour(of id: String?, step: Int, in ids: [String]) -> String? {

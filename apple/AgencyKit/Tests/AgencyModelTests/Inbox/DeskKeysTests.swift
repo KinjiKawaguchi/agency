@@ -29,4 +29,21 @@ struct DeskKeysTests {
         #expect(DeskKeys.neighbour(of: nil, step: 1, in: []) == nil)
         #expect(DeskKeys.neighbour(of: "a", step: 0, in: ids) == nil)
     }
+
+    @Test("the box is drawn on the page and again in the sheet: with both drawn, one press picks in exactly one box, the one in front")
+    func oneBoxBindsTheKeys() {
+        let pageOnly = [DeskKeys.bindsOptionKeys(isTyping: false, isBehindSheet: false)]
+        #expect(pageOnly.filter { $0 }.count == 1, "the page's box binds them while no sheet is up")
+        let withSheet = [
+            DeskKeys.bindsOptionKeys(isTyping: false, isBehindSheet: true),
+            DeskKeys.bindsOptionKeys(isTyping: false, isBehindSheet: false),
+        ]
+        #expect(withSheet == [false, true], "the page's box under the sheet binds none, the sheet's binds them")
+    }
+
+    @Test("a text field with the focus takes the keys from every box")
+    func typingBindsNone() {
+        #expect(!DeskKeys.bindsOptionKeys(isTyping: true, isBehindSheet: false))
+        #expect(!DeskKeys.bindsOptionKeys(isTyping: true, isBehindSheet: true))
+    }
 }

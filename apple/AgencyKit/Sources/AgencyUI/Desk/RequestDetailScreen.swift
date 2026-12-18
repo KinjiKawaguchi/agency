@@ -119,6 +119,7 @@ struct RequestDetailScreen: View {
                     DecideBarView(bar: DecideBar(item: item, draft: store.draft(for: itemID)), failure: failure, isHeld: isHeld) { sheet = .box }
                 }
             }
+            .environment(\.isBehindSheet, sheet != nil)
             .sheet(item: $sheet) { sheetContent($0) }
             // The box in the sheet is closed when the explanation is replaced under it, so that the notice, which is behind it, is seen.
             .onChange(of: isHeld) { _, held in if held { sheet = nil } }
@@ -183,6 +184,7 @@ struct RequestDetailScreen: View {
                 }
             }
         )
+        .environment(\.isBehindSheet, sheet != nil)
         .sheet(item: $sheet) { sheetContent($0) }
         // A replaced explanation closes the menu too, so that the notice above the page is seen.
         .onChange(of: isHeld) { _, held in if held { isPageMenuOpen = false; sheet = nil } }
@@ -199,6 +201,7 @@ struct RequestDetailScreen: View {
     }
 
     private var boxSheet: some View {
+        // The sheet is the box in front: it inherits the page's environment, which says a sheet is up, and puts that right here.
         NavigationStack {
             ScrollView {
                 if let item = store.item(itemID) {
@@ -213,6 +216,7 @@ struct RequestDetailScreen: View {
                     .padding(Theme.gutter)
                 }
             }
+            .environment(\.isBehindSheet, false)
             .navigationTitle(Ja.InboxItem.sheetTitle)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
