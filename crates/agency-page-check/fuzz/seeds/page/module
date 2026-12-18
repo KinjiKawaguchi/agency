@@ -1,0 +1,1 @@
+<script type=module>for await (const x of y) {}</script><!-- <script>for(;;);</script> -->

@@ -1,0 +1,31 @@
+# The fuzz target of the page check (cargo-fuzz, a nightly toolchain): `cargo +nightly fuzz run page` from
+# crates/agency-page-check. A workspace of its own, out of the repository's, so that `cargo test` never builds it.
+[package]
+name = "agency-page-check-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+agency-page-check = { path = ".." }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "page"
+path = "fuzz_targets/page.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rows"
+path = "fuzz_targets/rows.rs"
+test = false
+doc = false
+bench = false

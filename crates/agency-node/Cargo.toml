@@ -55,6 +55,8 @@ reqwest.workspace = true
 agency-adapters.workspace = true
 agency-core.workspace = true
 agency-proto.workspace = true
+# The check of a request page before ask_owner files it, run in a process of its own (page_check).
+agency-page-check.workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
 axum.workspace = true

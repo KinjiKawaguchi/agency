@@ -143,7 +143,7 @@ AREA_PREFIXES = (
     ('.github/', 'ci'), ('scripts/', 'ci'), ('web/', 'web'),
     ('android/', 'android'), ('apple/', 'apple'), ('desktop/', 'desktop'),
     ('docs/', 'docs'), ('crates/agency-core/', 'core'),
-    ('crates/agency-node/', 'node'), ('crates/agency-proto/', 'proto'),
+    ('crates/agency-node/', 'node'), ('crates/agency-page-check/', 'node'), ('crates/agency-proto/', 'proto'),
     ('crates/agency-adapters/', 'adapters'), ('testdata/', 'proto'),
 )
 

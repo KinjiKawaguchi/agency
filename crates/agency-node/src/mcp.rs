@@ -27,6 +27,7 @@ pub use node_calls::{
 };
 pub use send::{checked_text, send_message, Outcome};
 
+use crate::page_check::PageCheck;
 use agency_proto::Id;
 use org_changes::UnitHolder;
 use serde_json::{json, Value};
@@ -53,6 +54,8 @@ pub struct Server<N> {
     node: N,
     /// Whether the agent also has the tools that read the org's numbers (`funding_forecast`).
     reads_numbers: bool,
+    /// How `ask_owner` checks a request's page before it files the request.
+    pages: PageCheck,
     /// The unit whose delegated key the server holds, which gives the agent `change_org`.
     unit: Option<Arc<dyn UnitHolder>>,
 }
@@ -78,6 +81,7 @@ impl<N: NodeCalls> Server<N> {
             agent,
             node,
             reads_numbers: false,
+            pages: PageCheck::of_this_program(),
             unit: None,
         }
     }
@@ -88,6 +92,11 @@ impl<N: NodeCalls> Server<N> {
             unit: Some(unit),
             ..self
         }
+    }
+
+    /// The same server, checking pages with `pages`.
+    pub fn checking_pages_with(self, pages: PageCheck) -> Self {
+        Self { pages, ..self }
     }
 
     /// The same server, with the tools that read the org's numbers: for the agent that reviews how the org is doing.
@@ -165,7 +174,16 @@ impl<N: NodeCalls> Server<N> {
                     .unwrap_or_else(|| json!({}));
                 org_changes::call(&self.agent, unit.as_ref(), given).await
             }
-            _ => tools::call(&self.agent, &self.node, params, self.reads_numbers).await,
+            _ => {
+                tools::call(
+                    &self.agent,
+                    &self.node,
+                    params,
+                    self.reads_numbers,
+                    &self.pages,
+                )
+                .await
+            }
         }
     }
 
