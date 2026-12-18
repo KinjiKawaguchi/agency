@@ -21,6 +21,8 @@
 .plugin-meta { flex: 1 1 260px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
 .plugin-rules-line { margin: 8px 0 6px; font-size: 12px; overflow-wrap: anywhere; }
 .plugin-unread { margin: 8px 0 0; font-size: 13px; }
+/* A stale answer: a notice, a thin amber rule at its left, above the parts it is about. */
+.plugin-stale { margin: 8px 0 0; padding: 2px 0 2px 10px; font-size: 13px; box-shadow: inset 2px 0 0 var(--hold); }
 .plugin-panel .inbox-explanation { margin-top: 8px; }
 .plugin-panel .skeleton.box { height: 120px; }
 /* A word of a cell is not broken inside, and a name (the first cell) takes its own width; the other columns take the rest. */
