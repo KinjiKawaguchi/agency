@@ -147,15 +147,17 @@ struct UnitsPage: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count)).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
             split(
-                UnitTreeView(
-                    tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org), isMarked: { plugins?.isMarked($0, in: org) == true },
-                    footer: unitPage.convergence.map { AnyView(ConvergenceSection(store: $0, org: org)) },
-                    onSelect: { choose($0) },
-                    onToggleFold: { toggle($0, in: org) },
-                    onShowMore: { more($0, in: org) },
-                    onOpenMember: { heldStart = nil; opened = OpenedMember(id: $0.member.id, place: $0.place) },
-                    onTalk: { open($0) }
-                ),
+                UnitSearchPanel(chart: chart, tree: tree, onOpen: { open($0, org: org, tree: tree) }) {
+                    UnitTreeView(
+                        tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org), isMarked: { plugins?.isMarked($0, in: org) == true },
+                        footer: unitPage.convergence.map { AnyView(ConvergenceSection(store: $0, org: org)) },
+                        onSelect: { choose($0) },
+                        onToggleFold: { toggle($0, in: org) },
+                        onShowMore: { more($0, in: org) },
+                        onOpenMember: { heldStart = nil; opened = OpenedMember(id: $0.member.id, place: $0.place) },
+                        onTalk: { open($0) }
+                    )
+                },
                 member: stack(isSplit: isSplit).showsMember ? opened.map { opened in memberPage(opened, chart: chart, tree: tree, grouped: grouped, org: org, isSplit: isSplit) } : nil,
                 page: { unit in
                     UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org, unit: unit?.id) }, requested: $tab, actions: { one in
@@ -355,6 +357,20 @@ struct UnitsPage: View {
     private func head(of unit: ChartUnit?, in chart: OrgChartAnswer) -> ChartMember? {
         guard let id = unit?.head else { return nil }
         return chart.members.first { $0.id == id }
+    }
+
+    /// A match of the search is made a row of the tree, and then opened: a unit is chosen, a member's page is opened from the place whose rows they are in.
+    private func open(_ hit: UnitSearchHit, org: String, tree: UnitTree) {
+        let shown = UnitSearch.revealing(hit, in: tree, folded: folded[org, default: []], limits: limits[org, default: [:]])
+        folded[org] = shown.folded
+        limits[org] = shown.limits
+        switch hit.target {
+        case .unit(let id):
+            choose(id)
+        case .member(let id, let place):
+            heldStart = nil
+            opened = OpenedMember(id: id, place: place)
+        }
     }
 
     private func open(_ agent: TalkableAgent) { talk?.open(TalkTarget(agent)) }
