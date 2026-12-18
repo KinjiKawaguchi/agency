@@ -100,7 +100,13 @@ The iPhone app and the Mac app have the same name and bundle ID (one App Store C
 
 release-please keeps a second pull request open, **chore: release apple X.Y.Z**, that raises `MARKETING_VERSION` in `apple/project.yml` (the version the App Store shows) and adds the section of `apple/CHANGELOG.md`. The numbers move as for the node, from the titles of the commits that touch `apple/`. Merging it tags `apple-vX.Y.Z` and makes a GitHub Release with the changelog as its notes. The apps are delivered through TestFlight, so that release has no files.
 
-The build number stays the UTC time of the upload (`apple/scripts/testflight.sh`), so it rises with each upload of any version. To send a release to TestFlight, check out its tag and run the script:
+The build number stays the UTC time of the upload (`apple/scripts/testflight.sh`), so it rises with each upload of any version. The builds are made by the workflow `apple-testflight.yml` on GitHub's image of Xcode 27, which runs the same script; see "Release in a workflow" in [apple.md](apple.md). Start it by hand from `main`, with the tag of the release as its input: it checks that the tag points at a commit on `main`, stops if not, and makes the iPhone app and the Mac app of that commit. The run waits in the environment `apple-release` for the owner, who approves it by hand on GitHub's web screen (the run's page, Review deployments); an agent never approves or rejects a deployment, of this environment or of any other, and tells the owner which run waits, with its link (see "Who approves a deployment" below):
+
+```sh
+gh workflow run apple-testflight.yml --ref main -f tag=apple-vX.Y.Z
+```
+
+No tag starts the workflow, the one release-please makes or one a person pushes: the run is always started by hand from `main`, so that the workflow that reads the secrets is `main`'s. The script can still be run on a Mac of ours: check out the tag and run it.
 
 ```sh
 git fetch --tags
@@ -255,3 +261,7 @@ Before launching sign-in, the app requires Android's verified association and li
 handling enabled; a user-selected but unverified association does not qualify.
 Changing the configured host requires rebuilding the app. It is not a runtime
 allowlist for arbitrary home nodes.
+
+## Who approves a deployment
+
+A run that waits on an environment with a required reviewer (`apple-release`, `play-internal`) is approved or rejected by the owner, by hand, on GitHub's web screen. The agents of this repository work with the owner's GitHub account, so GitHub cannot tell an agent's review from the owner's, and the rule is kept on the agent's side: an agent never reviews a pending deployment, by the REST endpoint (`.../actions/runs/<id>/pending_deployments`) or the GraphQL mutations (`approveDeployments`, `rejectDeployments`), with `gh api`, `curl`, an MCP tool or any other tool. Nor does it change an environment: a write (PUT, POST, PATCH, DELETE) to `.../environments/<name>` or to its `deployment-branch-policies`, or a GraphQL mutation that creates, updates or deletes an environment, would undo the gate without a review, so a change of an environment is the owner's too, by hand, and so is a change of its secrets or variables (`gh secret` or `gh variable` `set` or `delete` with `--env`). Each tool has its own ways to send a write, so the hook does not judge a call by its flags: a command that can reach GitHub and names a path under `/environments` is refused unless it is one plain `gh api <path>` on one line, with none of `-X`, `--method`, `-f`, `-F`, `--field`, `--raw-field` or `--input`, which is how an agent reads an environment. A command that only writes these names into a file (a heredoc read by `cat`, or by a language that opens no connection) goes on. `.claude/settings.json` makes Claude Code refuse such a call: the hook `scripts/hooks/refuse-deployment-review.py` before every `Bash` call and every MCP tool's call, and permission rules for `gh api`, `curl`, `wget` and httpie as a second layer. `scripts/test/test_refuse_deployment_review.py` holds the refusal, and the wiring of the settings. The hook stops a slip, not a command built to hide what it does (a script written to a file first and then run): the environment's required reviewer and the owner's hands are what hold a release back.
