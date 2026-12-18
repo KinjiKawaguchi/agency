@@ -156,15 +156,17 @@ class NumberEntryTest {
         compose.onNodeWithTag("history-revenue").assertDoesNotExist()
     }
 
-    @Test fun anEmptyHistoryAndASilentRefusal() {
+    @Test fun anEmptyHistoryIsSaid() {
         val fake = FakeNumbers(); show(fake)
         compose.onNodeWithTag("history-toggle-revenue").performClick()
         waitFor("history-empty-revenue")
         compose.onNodeWithTag("history-empty-revenue").assertTextEquals("No number has been entered yet.")
-        fake.history = NumberHistoryRead.Denied
+    }
+
+    @Test fun aNodeThatRefusesTheHistoryShowsNothingOfIt() {
+        val fake = FakeNumbers(); fake.history = NumberHistoryRead.Denied; show(fake)
         compose.onNodeWithTag("history-toggle-revenue").performClick()
-        compose.onNodeWithTag("history-toggle-revenue").performClick()
-        compose.waitUntil(5_000) { fake.historyCalls.get() >= 2 }
+        compose.waitUntil(5_000) { fake.historyCalls.get() >= 1 }
         compose.waitUntil(5_000) { !exists("history-loading") }
         compose.onNodeWithTag("history-revenue").assertExists()
         compose.onNodeWithTag("history-empty-revenue").assertDoesNotExist()
