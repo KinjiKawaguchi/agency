@@ -43,7 +43,19 @@
       "Bash(curl */environments*)",
       "Bash(wget */environments*)",
       "Bash(http */environments*)",
-      "Bash(https */environments*)"
+      "Bash(https */environments*)",
+      "Bash(gh secret set *--env*)",
+      "Bash(gh secret set * -e *)",
+      "Bash(gh secret delete *--env*)",
+      "Bash(gh secret delete * -e *)",
+      "Bash(gh secret remove *--env*)",
+      "Bash(gh secret remove * -e *)",
+      "Bash(gh variable set *--env*)",
+      "Bash(gh variable set * -e *)",
+      "Bash(gh variable delete *--env*)",
+      "Bash(gh variable delete * -e *)",
+      "Bash(gh variable remove *--env*)",
+      "Bash(gh variable remove * -e *)"
     ]
   }
 }

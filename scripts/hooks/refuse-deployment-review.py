@@ -8,8 +8,9 @@ for the environment's own settings (its required reviewer, its deployment branch
 It reads the event as JSON on standard input and exits with 2, and a message on standard error, when a call that can reach GitHub:
 - names one of GitHub's ways to review a deployment: the REST endpoint `pending_deployments`, or the GraphQL mutations `approveDeployments` and `rejectDeployments`;
 - names a GraphQL mutation that creates, updates or deletes an environment;
+- sets or deletes a secret or a variable of an environment (`gh secret` or `gh variable` with `--env` or `-e`);
 - or names a path under `/environments`, unless the call is a plain read. Whether a call writes is not judged from its flags, since each tool has its own ways to send a body: a `Bash`
-  command that names such a path is let through only when it is one `gh api` with none of `-X`, `--method`, `-f`, `-F`, `--field`, `--raw-field` or `--input`, and an MCP call only when
+  command that names such a path is let through only when it is one `gh api` on one line with none of `-X`, `--method`, `-f`, `-F`, `--field`, `--raw-field` or `--input`, and an MCP call only when
   its input says the method is GET.
 Names are read in any case and with quotes or backslashes put inside them. A `Bash` command can reach GitHub when it runs `gh`, a download tool (`curl`, `wget`, httpie's `http`) and the like,
 or a language (`python`, `node`, ...) with something that opens a connection; the body of a heredoc is a file's text, not a command, unless a shell or a language reads it. So a command that
@@ -42,6 +43,9 @@ HEREDOC = re.compile(r'(?<!<)<<(-?)(?!<)\s*([\'"]?)([A-Za-z_][A-Za-z0-9_]*)\2')
 # The flags of `gh api` that make it write (a method, or a body, which makes it send POST).
 GH_WRITE_FLAGS = frozenset(('-X', '--method', '-f', '-F', '--field', '--raw-field', '--input'))
 GH_WRITE_SHORT = re.compile(r'^-[A-Za-z]*[XfF]')
+# `gh secret` and `gh variable` that set or delete, folded, and the flag that points them at an environment (`--env NAME`, `--env=NAME`, `-e NAME`, `-eNAME`).
+GH_SECRET_CHANGE = re.compile(WORD_BEFORE + r'gh\s+(?:secret|variable)\s+(?:set|delete|remove)' + WORD_AFTER + r'(?P<rest>[^\n;&|]*)')
+ENVIRONMENT_FLAG = re.compile(r'(?:^|\s)(?:--env(?:\s|=|$)|-e)')
 # The name of an MCP tool that reviews a deployment or changes an environment, such as `approve_deployment` or `update_environment`, once separators are dropped.
 GATE_TOOL = re.compile(
     r'(?:approve|reject|review|pending)[a-z0-9]*deployment|deployment[a-z0-9]*(?:approv|reject|review)'
@@ -49,7 +53,7 @@ GATE_TOOL = re.compile(
     r'|(?:environment|deploymentbranchpolic|deploymentprotectionrule)[a-z0-9]*(?:create|update|delete|set|add|remove|put|edit)')
 MCP_GET = re.compile(r'method\W{0,4}get\b')
 MCP_PREFIX = 'mcp__'
-REFUSAL = ('Refused: an agent never approves or rejects a deployment, and never changes an environment or its deployment branch policies. The review of a run that waits on the '
+REFUSAL = ('Refused: an agent never approves or rejects a deployment, and never changes an environment, its deployment branch policies, its secrets or its variables. The review of a run that waits on the '
            'environment `apple-release` is the owner\'s, by hand, on GitHub\'s web screen, and so is a change of an environment (docs/releasing.md). Tell the owner which run waits, '
            'with its link, or what should change. To read an environment, use a plain `gh api <path>`.')
 
@@ -94,7 +98,9 @@ def reaches_github(command: str) -> bool:
 
 
 def is_plain_gh_api_read(command: str) -> bool:
-    """Whether the command is one `gh api` call with no flag that makes it write, and nothing else: no second command, pipe, redirection or substitution."""
+    """Whether the command is one `gh api` call on one line with no flag that makes it write, and nothing else: no second command, pipe, redirection or substitution."""
+    if '\n' in command.strip():
+        return False
     lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
     # mutants: skip next line: with punctuation_chars the tokens of a gh api call are the same either way; it keeps a path with a colon or a comma one token
     lexer.whitespace_split = True
@@ -113,9 +119,14 @@ def is_plain_gh_api_read(command: str) -> bool:
     return True
 
 
+def changes_an_environment_secret(plain: str) -> bool:
+    """Whether the folded command sets or deletes a secret or a variable of an environment with `gh` (`--env` or `-e`)."""
+    return any(ENVIRONMENT_FLAG.search(match.group('rest')) for match in GH_SECRET_CHANGE.finditer(plain))
+
+
 def bash_touches_the_gate(command: str) -> bool:
     plain = folded(command)
-    if names_a_change(plain):
+    if names_a_change(plain) or changes_an_environment_secret(plain):
         return True
     return ENVIRONMENT_PATH in plain and not is_plain_gh_api_read(command)
 

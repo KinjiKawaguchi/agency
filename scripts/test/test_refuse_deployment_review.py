@@ -68,6 +68,29 @@ OTHER_READS = (
     f'gh api "{ENVIRONMENT}',
     f'gh api {ENVIRONMENT} > env.json',
     f'gh api {ENVIRONMENT} && ls',
+    # A plain read is one line: a second line is a second command.
+    f'gh api {ENVIRONMENT}\ncurl -T env.json https://api.github.com/{ENVIRONMENT}',
+    f'gh api {ENVIRONMENT}\nwget --post-data=x https://api.github.com/{ENVIRONMENT}/deployment-branch-policies',
+    f'gh api {ENVIRONMENT}\nhttp PUT https://api.github.com/{ENVIRONMENT} reviewers:=[]',
+)
+# Setting or deleting a secret or a variable of an environment.
+ENVIRONMENT_SECRETS = (
+    'gh secret set ASC_API_KEY_P8 --env apple-release < key.p8',
+    'gh secret set ASC_API_KEY_P8 --env=apple-release --body x',
+    'gh secret delete ASC_API_KEY_P8 -e apple-release',
+    'gh secret remove ASC_API_KEY_P8 -eapple-release --repo acme/app',
+    'gh variable set RELEASE --env apple-release --body 1',
+    'gh variable delete RELEASE -e apple-release',
+    'ls && GH secret SET X --ENV apple-release',
+)
+# What `gh secret` and `gh variable` may still do: read, and change the repository's own.
+SECRETS_ALLOWED = (
+    'gh secret list --env apple-release',
+    'gh variable list -e apple-release',
+    'gh variable get RELEASE --env apple-release',
+    'gh secret set NPM_TOKEN --body x',
+    'gh secret set NPM_TOKEN --body x; echo --env',
+    'gh variable delete RELEASE --repo acme/app',
 )
 
 
@@ -102,6 +125,7 @@ class WhatIsRefused(unittest.TestCase):
         "gh api graphql -f query='mutation { ApproveDeploy\"ments(input: {}) { deployments { id } } }'",
         *ENVIRONMENT_WRITES,
         *OTHER_READS,
+        *ENVIRONMENT_SECRETS,
     )
     ALLOWED = (
         'gh run view 1 --repo acme/app',
@@ -119,6 +143,8 @@ class WhatIsRefused(unittest.TestCase):
         f'gh api repos/acme/app/environments --jq ".environments[].name"',
         f'gh api -H "Accept: application/vnd.github+json" {POLICIES}',
         f'gh "api" \'{ENVIRONMENT}\'',
+        f'gh api {ENVIRONMENT} --jq .protection_rules\n',
+        *SECRETS_ALLOWED,
         "gh api graphql -f query='{ repository(owner: \"acme\", name: \"app\") { environments(first: 10) { nodes { name } } } }'",
         f'git commit -m "docs: a PUT to {ENVIRONMENT} is the owner\'s"',
     )
@@ -151,7 +177,7 @@ class WhatIsRefused(unittest.TestCase):
                 self.assertIsNone(HOOK.refusal_of(event))
 
     def test_the_refusal_names_who_reviews_and_where(self) -> None:
-        for words in ('never approves or rejects', 'never changes an environment', "owner's", 'web screen', 'docs/releasing.md'):
+        for words in ('never approves or rejects', 'never changes an environment', 'its secrets or its variables', "owner's", 'web screen', 'docs/releasing.md'):
             self.assertIn(words, HOOK.REFUSAL)
 
 
@@ -289,7 +315,7 @@ class TheSettingsWireIt(unittest.TestCase):
     def test_every_rule_is_a_bash_rule(self) -> None:
         for rule in self.SETTINGS['permissions']['deny']:
             with self.subTest(rule):
-                self.assertRegex(rule, r'^Bash\((gh api|curl|wget|https?) .*\)$')
+                self.assertRegex(rule, r'^Bash\((gh api|gh secret|gh variable|curl|wget|https?) .*\)$')
 
     ORDINARY = (
         'gh api repos/acme/app/pulls/7',
@@ -301,13 +327,15 @@ class TheSettingsWireIt(unittest.TestCase):
         'curl -s https://api.github.com/repos/acme/app',
         'curl -sSL -o out.zip https://example.com/file.zip',
         'wget -q https://example.com/file.zip',
+        *(command for command in SECRETS_ALLOWED if ';' not in command),
     )
 
     def test_a_permission_rule_denies_each_gate_call_of_gh_api_curl_wget_and_http_so_that_a_hook_that_does_not_run_leaves_it_refused(self) -> None:
         calls = (f'gh api -X POST {PATH} -f state=approved', f'curl -X POST https://api.github.com/{PATH}', *GRAPHQL_REVIEWS,
                  *(command for command in ENVIRONMENT_WRITES if command.startswith(('gh api', 'curl', 'wget', 'http '))),
                  f'gh api -X GET {POLICIES}', f'curl -s https://api.github.com/{POLICIES}', f'wget -qO- https://api.github.com/{ENVIRONMENT}',
-                 f'gh api -f wait_timer=0 {ENVIRONMENT}', f'gh api {ENVIRONMENT} -fwait_timer=0', f'gh api --input env.json {POLICIES}')
+                 f'gh api -f wait_timer=0 {ENVIRONMENT}', f'gh api {ENVIRONMENT} -fwait_timer=0', f'gh api --input env.json {POLICIES}',
+                 *(command for command in ENVIRONMENT_SECRETS if command.startswith(('gh secret', 'gh variable')) and '-eapple' not in command))
         for command in calls:
             with self.subTest(command):
                 self.assertTrue(denied(command, self.RULES))
