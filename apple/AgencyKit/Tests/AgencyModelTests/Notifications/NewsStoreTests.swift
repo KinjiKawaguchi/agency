@@ -141,6 +141,16 @@ struct NewsStoreTests {
         #expect(news.banners.isEmpty)
     }
 
+    @Test("the kinds that are shown are the ones the owner wants, less the ones the visible screen shows by itself: what a push in front of the app leaves out of the system's banner")
+    func shownKinds() {
+        let news = store()
+        #expect(news.shownKinds == Set(EventKind.allCases))
+        news.suppressedKinds = [.device]
+        #expect(news.shownKinds == Set(EventKind.allCases).subtracting([.device]))
+        news.enabledKinds = [.request, .device]
+        #expect(news.shownKinds == [.request])
+    }
+
     @Test("a device that asks to be added makes a banner with its label, which opens the devices screen")
     func deviceBanner() async {
         source.devices = .success(deviceList(requests: []))
