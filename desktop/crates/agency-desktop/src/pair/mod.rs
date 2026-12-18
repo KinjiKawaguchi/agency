@@ -537,7 +537,7 @@ impl Render for PairView {
                 .children(self.is_new_key_failed.then(|| {
                     div()
                         .debug_selector(|| "pair-new-key-failed".into())
-                        .text_color(cx.theme().danger)
+                        .text_color(crate::colors::attention_text(cx.theme()))
                         .child(Prose::new(words.pairing_new_key_failed()))
                 })),
             Screen::NotAdded { .. } => {
@@ -561,7 +561,7 @@ impl Render for PairView {
                         Some(problem) => div()
                             .debug_selector(|| "pair-problem".into())
                             .text_sm()
-                            .text_color(cx.theme().danger)
+                            .text_color(crate::colors::attention_text(cx.theme()))
                             .child(problem),
                         None => div()
                             .debug_selector(|| "pair-help".into())
