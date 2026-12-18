@@ -49,7 +49,7 @@ struct UnderlineTabs<Value: Hashable>: View {
                             .lineLimit(1)
                     }
                     .padding(.horizontal, isScrolling ? Self.inset : 0)
-                    .frame(maxWidth: isScrolling ? nil : .infinity, minHeight: 40)
+                    .frame(maxWidth: isScrolling ? nil : .infinity, minHeight: Theme.minTarget)
                     .overlay(alignment: .bottom) { if isShown { Color.primary.frame(height: Theme.underline) } }
                     .contentShape(Rectangle())
                 }

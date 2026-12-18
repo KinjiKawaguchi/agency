@@ -5,8 +5,9 @@ import WebKit
 /// can watch the page's own web process from outside. `keep` holds the view to the end, as the control that the script can see the process while the view lives; `release` ends the page the way a screen does
 /// when it closes, and the script then reads whether the process is gone. The probe reads nothing of the process: it can not tell itself whether it ended.
 enum PageProbeCore {
-    private static let hangingPage = "<script>setTimeout(function(){ for (;;) {} }, 300);</script><p>page</p>"
-    private static let loadingHangPage = "<script>for (;;) {}</script><p>page</p>"
+    // The pages loop through `eval`: the relay stops a loop of the page's own code after 3 s, and code made at run time is the hang that only the watch ends.
+    private static let hangingPage = "<script>setTimeout(function(){ eval('for (;;) {}') }, 300);</script><p>page</p>"
+    private static let loadingHangPage = "<script>eval('for (;;) {}')</script><p>page</p>"
 
     private final class Told: @unchecked Sendable {
         private let lock = NSLock()

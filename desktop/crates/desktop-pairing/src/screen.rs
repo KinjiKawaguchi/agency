@@ -7,7 +7,8 @@
 //! node's list leaves the screen as it was.
 use agency_proto::org::label_ok_to_write;
 use desktop_decide::{
-    Approval, DeviceKey, DeviceNode, NodeFailure, NotPaired, Pairing, PairingStage, RawKey,
+    Approval, DeviceKey, DeviceNode, NodeFailure, NotPaired, NotStarted, Pairing, PairingStage,
+    RawKey,
 };
 
 /// Why the name cannot be asked under: a person is told what to change, and nothing is asked.
@@ -49,6 +50,8 @@ pub enum Failure {
     KeyRemoved,
     /// Anything else: the node's answer was not one for this key, or could not be read.
     NotAsked,
+    /// The app's key was not opened or made, so nothing was asked: what the key start says of why.
+    KeysNotStarted(NotStarted),
 }
 
 /// Where the screen stands.
@@ -105,6 +108,28 @@ impl Screen {
         }
     }
 
+    /// What a press asks nothing of the key or the node leaves: the screen as it is when it is not one that asks, or the
+    /// screen that says the name is a problem. `None` is a press that asks, so a key is wanted only then.
+    pub fn unasked(&self, name: &str) -> Option<Self> {
+        let Self::NotAdded { .. } = self else {
+            return Some(self.clone());
+        };
+        name_problem(name).map(|problem| Self::NotAdded {
+            name: name.to_owned(),
+            problem: Some(problem),
+            failure: None,
+        })
+    }
+
+    /// The screen of a press that went no further than a failure of the app's own: nothing was asked, and the name is kept.
+    pub fn not_asked(name: &str, failure: Failure) -> Self {
+        Self::NotAdded {
+            name: name.to_owned(),
+            problem: None,
+            failure: Some(failure),
+        }
+    }
+
     /// The person pressed the button with `name` in the field. A name that is a problem asks nothing; any other asks `node`
     /// to add `key`, and the screen waits for the node's list to hold it, or says why it did not go and keeps the name.
     pub fn ask<K: RawKey>(
@@ -113,15 +138,8 @@ impl Screen {
         key: &DeviceKey<K>,
         name: &str,
     ) -> Self {
-        let Self::NotAdded { .. } = self else {
-            return self.clone();
-        };
-        if let Some(problem) = name_problem(name) {
-            return Self::NotAdded {
-                name: name.to_owned(),
-                problem: Some(problem),
-                failure: None,
-            };
+        if let Some(unasked) = self.unasked(name) {
+            return unasked;
         }
         match Pairing::ask(node, key, name.trim()) {
             Ok(pairing) => Self::Waiting {

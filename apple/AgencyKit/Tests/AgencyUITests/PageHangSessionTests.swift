@@ -46,10 +46,12 @@ struct PageHangSessionTests {
         for _ in 0..<(seconds * 10) where !isDone() { try await Task.sleep(for: .milliseconds(100)) }
     }
 
+    // The hanging pages here loop through `eval`: the relay stops a loop of the page's own code after 3 s, and code made at run time is the hang that only the watch ends.
+
     /// A page that hangs after it is drawn is told once, with the session holding no reference to its view, and the view object is freed after.
     private func hangsAfterDrawn() async throws {
         let record = Record()
-        let session = try await start(page: "<script>setTimeout(function(){ var started = Date.now(); while (Date.now() - started < 8000) {} }, 300);</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 60, beatGap: 2), record: record)
+        let session = try await start(page: "<script>setTimeout(function(){ eval('var started = Date.now(); while (Date.now() - started < 8000) {}') }, 300);</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 60, beatGap: 2), record: record)
         weak var view = session.view
         try await settle(until: { record.told > 0 }, seconds: 150)
         #expect(record.told == 1, "told once: \(record.told)")
@@ -62,7 +64,7 @@ struct PageHangSessionTests {
     /// A page that hangs while it loads, and is never drawn, is told after the limit to draw.
     private func hangsWhileLoading() async throws {
         let record = Record()
-        let session = try await start(page: "<script>var started = Date.now(); while (Date.now() - started < 8000) {}</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 3, beatGap: 60), record: record)
+        let session = try await start(page: "<script>eval('var started = Date.now(); while (Date.now() - started < 8000) {}')</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 3, beatGap: 60), record: record)
         try await settle(until: { record.told > 0 }, seconds: 150)
         #expect(record.told == 1, "told once: \(record.told)")
         #expect(record.viewWasGoneWhenTold, "the session held no reference to its view when the host was told")
@@ -135,7 +137,7 @@ struct PageHangSessionTests {
     /// Ending the page stops the watch: a page that would have hung is not told after it.
     private func endingStopsTheWatch() async throws {
         let record = Record()
-        let session = try await start(page: "<script>var started = Date.now(); while (Date.now() - started < 8000) {}</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 2, beatGap: 2), record: record)
+        let session = try await start(page: "<script>eval('var started = Date.now(); while (Date.now() - started < 8000) {}')</script><p>page</p>", limits: PageHangWatch.Limits(toDraw: 2, beatGap: 2), record: record)
         PageHostWindow.hide(session.view)
         session.end()
         try await settle(until: { false }, seconds: 8)

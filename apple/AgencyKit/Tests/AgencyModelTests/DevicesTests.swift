@@ -654,6 +654,21 @@ struct DevicesStoreTests {
         #expect(store.loadFailure == nil)
     }
 
+    @Test("a list that was never read and could not be read is unreadable; one that was read once is not, whatever the next read says")
+    func unreadable() async {
+        let source = FakeSource(.failure(NodeError.http(status: 502, message: nil)))
+        let store = store(source, FakeAdder())
+        #expect(!store.isUnreadable, "before the first answer nothing is said")
+        await store.refresh()
+        #expect(store.isUnreadable)
+        source.result = .success(waiting)
+        await store.refresh()
+        #expect(!store.isUnreadable)
+        source.result = .failure(NodeError.http(status: 502, message: nil))
+        await store.refresh()
+        #expect(!store.isUnreadable, "the count that was read stays")
+    }
+
     private func listing(_ extra: [String] = [], requests: [String] = []) -> DeviceList {
         list(#"{"orgs":[{"org":"acme","devices":[\#(([device("d-own", own.string)] + extra).joined(separator: ","))]}],"requests":[\#(requests.joined(separator: ","))]}"#)
     }

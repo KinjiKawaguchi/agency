@@ -57,6 +57,7 @@ impl Verdict {
 
 /// What a delegation reaches in one definition: units, agents and external parties by id, and the holders whose
 /// additions count (the holder and the holders of the delegations handed on below it).
+#[derive(Default)]
 pub(super) struct Reach {
     pub(super) units: HashSet<Id>,
     pub(super) agents: HashSet<Id>,
@@ -81,7 +82,11 @@ pub(super) fn reach(
 ) -> Reach {
     let is_added = |by: Option<&Id>| by.is_some_and(|by| holders.contains(by));
     let listed = |ids: &[Id]| ids.iter().cloned().collect::<HashSet<Id>>();
-    let mut units = listed(&d.units);
+    let (mut units, mut agents) = if d.whole_subtree {
+        whole_subtree(definition, &d.unit)
+    } else {
+        (listed(&d.units), listed(&d.agents))
+    };
     units.extend(
         definition
             .units
@@ -89,7 +94,6 @@ pub(super) fn reach(
             .filter(|one| is_added(one.added_by()))
             .map(|one| one.id.clone()),
     );
-    let mut agents = listed(&d.agents);
     agents.extend(
         definition
             .agents()
@@ -112,17 +116,74 @@ pub(super) fn reach(
     }
 }
 
+/// The units below `unit` in `definition` and the agents in `unit` or below it: the reach of a delegation of the whole
+/// subtree, in that version.
+fn whole_subtree(definition: &OrgDefinition, unit: &Id) -> (HashSet<Id>, HashSet<Id>) {
+    let inside = subtree(definition, unit);
+    let agents = definition
+        .agents()
+        .iter()
+        .filter(|one| one.unit.as_ref().is_some_and(|at| inside.contains(at)))
+        .map(|one| one.id.clone())
+        .collect();
+    let units = inside.into_iter().filter(|one| one != unit).collect();
+    (units, agents)
+}
+
+/// The units, agents and external parties `before` has and `after` has not: what a version removes, which it takes
+/// out of the lists of every delegation that names them in the same step.
+pub(super) fn removed(before: &OrgDefinition, after: &OrgDefinition) -> Reach {
+    let gone = |was: Vec<&Id>, is: Vec<&Id>| -> HashSet<Id> {
+        let kept: HashSet<&Id> = is.into_iter().collect();
+        was.into_iter()
+            .filter(|one| !kept.contains(one))
+            .cloned()
+            .collect()
+    };
+    Reach {
+        units: gone(
+            before.units.iter().map(|one| &one.id).collect(),
+            after.units.iter().map(|one| &one.id).collect(),
+        ),
+        agents: gone(
+            before.agents().iter().map(|one| &one.id).collect(),
+            after.agents().iter().map(|one| &one.id).collect(),
+        ),
+        externals: gone(
+            before.externals.iter().map(|one| &one.id).collect(),
+            after.externals.iter().map(|one| &one.id).collect(),
+        ),
+    }
+}
+
+/// `d` with the ids in `gone` taken out of its lists.
+pub(super) fn without(d: &AgentDelegation, gone: &Reach) -> AgentDelegation {
+    let keep = |ids: &[Id], out: &HashSet<Id>| -> Vec<Id> {
+        ids.iter()
+            .filter(|one| !out.contains(*one))
+            .cloned()
+            .collect()
+    };
+    let mut kept = d.clone();
+    kept.units = keep(&d.units, &gone.units);
+    kept.agents = keep(&d.agents, &gone.agents);
+    kept.externals = keep(&d.externals, &gone.externals);
+    kept
+}
+
 fn is_owner(definition: &OrgDefinition, person: &Person) -> bool {
     person.account == definition.root.account
 }
 
 /// `definition` with what the delegation may change cleared, so that two of them are equal exactly when everything
-/// else is as it was.
+/// else is as it was. The delegations it keeps (its own, those above it and those beside it) are read without the
+/// ids in `gone`: a version that removes what a list names takes it out of the list, and changes the list no more.
 fn masked(
     definition: &OrgDefinition,
     d: &AgentDelegation,
     reach: &Reach,
     below: &HashSet<Id>,
+    gone: &Reach,
 ) -> OrgDefinition {
     let places: HashSet<&Id> = reach.units.iter().chain([&d.unit]).collect();
     let mut kept = definition.clone();
@@ -144,9 +205,13 @@ fn masked(
                 .as_ref()
                 .is_some_and(|unit| places.contains(unit))
     });
-    kept.root
+    kept.root.agent_delegations = definition
+        .root
         .agent_delegations
-        .retain(|one| !below.contains(&one.unit));
+        .iter()
+        .filter(|one| !below.contains(&one.unit))
+        .map(|one| without(one, gone))
+        .collect();
     kept
 }
 
@@ -212,7 +277,11 @@ pub fn check_agent_change(
     let mut below = subtree(before, &d.unit);
     below.extend(subtree(after, &d.unit));
     below.remove(&d.unit);
-    if masked(before, d, &reach_before, &below) != masked(after, d, &reach_after, &below) {
+    let gone = removed(before, after);
+    let nothing = Reach::default();
+    if masked(before, d, &reach_before, &below, &gone)
+        != masked(after, d, &reach_after, &below, &nothing)
+    {
         return Err(format!(
             "a version signed by the key of unit {} changes only what is in its reach",
             d.unit
@@ -233,6 +302,7 @@ pub fn check_agent_change(
     }
     check_talk(before, after)?;
     check_parties(before, after)?;
+    super::practices::check_own_practices(before, after, d)?;
     let mut verdict = Verdict::default();
     check_units(before, after, d, &reach_before, &reach_after, &mut verdict)?;
     check_agents(before, after, d, &reach_before, &reach_after, &mut verdict)?;
@@ -245,7 +315,7 @@ pub fn check_agent_change(
         &places(&reach_after, d),
         &mut verdict,
     )?;
-    check_delegations(before, after, &below, &mut verdict);
+    check_delegations(before, after, &below, &gone, &mut verdict);
     check_team_nodes(before, after, &mut verdict);
     check_budget(before, after, d)?;
     Ok(verdict)
@@ -591,22 +661,24 @@ fn check_people(
     Ok(())
 }
 
+/// A delegation below the unit that is new or changed arms, but one that only lost the ids the version removes.
 fn check_delegations(
     before: &OrgDefinition,
     after: &OrgDefinition,
     below: &HashSet<Id>,
+    gone: &Reach,
     verdict: &mut Verdict,
 ) {
-    let of_below = |definition: &OrgDefinition| -> Vec<AgentDelegation> {
+    let of_below = |definition: &OrgDefinition, gone: &Reach| -> Vec<AgentDelegation> {
         definition
             .root
             .agent_delegations
             .iter()
             .filter(|one| below.contains(&one.unit))
-            .cloned()
+            .map(|one| without(one, gone))
             .collect()
     };
-    let (old, now) = (of_below(before), of_below(after));
+    let (old, now) = (of_below(before, gone), of_below(after, &Reach::default()));
     for one in &now {
         if !old.contains(one) {
             verdict.arming.push(Arming::DelegationSet(one.unit.clone()));

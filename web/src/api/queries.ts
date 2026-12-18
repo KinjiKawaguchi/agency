@@ -97,6 +97,10 @@ export const allDecisionsQuery = (api: ApiClient) => queryOptions({ queryKey: [.
 export const decisionsQuery = (api: ApiClient) =>
   queryOptions({ queryKey: [...DECISIONS_KEY, RECENT_DECISIONS], queryFn: () => api.decisions(RECENT_DECISIONS), refetchInterval: POLL_MS })
 
+/** One decision, opened from the recent ones, with the request it answered. */
+// Stryker disable next-line StringLiteral: no read or write names the keys of `decisionQuery` by more than `DECISIONS_KEY`, so any word in the middle keeps one decision's key its own
+export const decisionQuery = (api: ApiClient, id: string) => queryOptions({ queryKey: [...DECISIONS_KEY, 'one', id], queryFn: () => api.decision(id) })
+
 export const orgDefinitionQuery = (api: ApiClient, org: string) =>
   queryOptions({ queryKey: ['org-definition', org], queryFn: () => api.orgDefinition(org), staleTime: POLL_MS })
 

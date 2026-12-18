@@ -92,6 +92,7 @@ public struct CachedSource<Client: DeskSource & TeamUsageSource>: DeskSource, Ov
     public func me() async throws -> Me { try await cache.me() }
     public func teamSnapshot(org: String, team: String) async throws -> TeamSnapshot { try await cache.teamSnapshot(org: org, team: team) }
     public func decisions(limit: Int) async throws -> DecisionLog { try await client.decisions(limit: limit) }
+    public func decision(id: String) async throws -> DecisionEntry { try await client.decision(id: id) }
     public func usage(org: String, team: String, days: Int) async throws -> TokenUsage {
         try await client.usage(org: org, team: team, days: days)
     }

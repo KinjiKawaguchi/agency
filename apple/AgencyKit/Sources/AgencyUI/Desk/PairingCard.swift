@@ -29,14 +29,17 @@ struct PairingCard: View {
             card {
                 Text(Ja.Pairing.waitingHeading).font(.headline)
                 Text(code)
-                    .font(.system(size: 34, weight: .bold, design: .monospaced))
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
+                    .font(.system(.largeTitle, design: .monospaced, weight: .bold))
+                    // The code grows with the text and is never shrunk: at the largest sizes it wraps, at its hyphen, onto a second line.
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
                     .accessibilityLabel(Ja.Pairing.codeCaption + " " + code.replacingOccurrences(of: "-", with: " "))
                 Text(Ja.Pairing.instruction(approval)).font(.subheadline).wrapping()
-                Text(Ja.Pairing.compare).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+                // The command to run at the node is set apart in monospace and can be selected and copied on its own, so that it need not be typed again.
+                if case .atTheNode(let command) = approval { Text(command).font(.subheadline.monospaced()).textSelection(.enabled).wrapping() }
+                Text(Ja.Pairing.compare).font(.footnote).wrapping().notice(Theme.warning)
                 Text(Ja.Pairing.autoUpdate).font(.footnote).foregroundStyle(.secondary).wrapping()
                 Button(action: onCheck) {
                     Text(Ja.Pairing.checkNow).font(.subheadline).frame(maxWidth: .infinity)
@@ -45,7 +48,7 @@ struct PairingCard: View {
             }
         case .failed(let reason):
             card {
-                Text(Ja.Device.failed(reason)).font(.subheadline).foregroundStyle(Theme.danger).wrapping()
+                Text(Ja.Device.failed(reason)).font(.subheadline).wrapping().notice(Theme.danger)
                 Button(action: onCheck) {
                     Text(Ja.Desk.reload).font(.headline).frame(maxWidth: .infinity)
                 }

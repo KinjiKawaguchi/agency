@@ -4,6 +4,11 @@
   "root.removeDevice": "{member} のブラウザやアプリ {device} の取り外し",
   "root.renameDevice": "{member} のブラウザやアプリ {device} の名前を「{label}」に変える",
   "root.claimSeat": "まだ参加していない人 {seat} を、組織のメンバーにする（ブラウザやアプリ「{label}」で参加）",
+  "root.keyCode": "照合コード: {code}",
+  "root.keyCustody": "鍵の保管場所: {custody}",
+  "root.custody.hardware": "ハードウェア",
+  "root.custody.browser": "ブラウザのプロファイル",
+  "root.custody.file": "ファイル",
   "root.setAim": "チーム「{team}」の方針で、プロジェクト「{epic}」の狙いを KPI「{kpi}」にする",
   "root.changeAim": "チーム「{team}」の方針で、プロジェクト「{epic}」の狙いを KPI「{from}」から KPI「{to}」に変える",
   "root.clearAim": "チーム「{team}」の方針から、プロジェクト「{epic}」の KPI「{kpi}」への狙いを外す",
@@ -155,5 +160,13 @@
   "reasonCode.notServed": "チームのノードは、求めたものを提供していません。",
   "reasonCode.badAnswer": "チームのノードが返した答えは、使えませんでした。",
   "reasonCode.notAsked": "このノードは、まだチームのノードに問い合わせていません。",
-  "reasonCode.unknown": "理由は分かりません。"
+  "reasonCode.unknown": "理由は分かりません。",
+  "places.label": "ページの箇所について",
+  "places.wholeRequest": "リクエスト全体",
+  "places.comments": "ページへのコメント",
+  "places.none": "ページの箇所についてのコメントは、まだありません。書くときに箇所を選べます。",
+  "places.notInPage": "今のページにはない箇所です",
+  "places.recommends": "{author} のページは「{option}」を推奨しています。これだけでは決まりません。決めるのは、このアプリで署名する、ここの「決める」だけです。",
+  "places.recommendsMark": "ページの推奨",
+  "thread.aboutPlace": "「{heading}」について"
 }

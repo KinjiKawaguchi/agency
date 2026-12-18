@@ -43,6 +43,8 @@ struct NoStandInValuesTests {
             "the field of the sheet starts empty for a unit that has no budget: what the owner types, not an amount the node gave",
         Use(file: "Shared/Push/PushCoordinator.swift", line: "let isGranted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false"):
             "the system's answer to the permission prompt, not the node's",
+        Use(file: "AgencyKit/Sources/AgencyUI/Desk/PlacePickerView.swift", line: "let places = report.places ?? []"):
+            "the places of a drawn page to choose from, which the relay says and not the node: before the relay listed them there is nothing to choose, and no list is shown",
     ]
 
     private static let allowedClaims: [Use: String] = [

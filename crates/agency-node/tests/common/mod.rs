@@ -44,7 +44,8 @@ use tokio::task::JoinHandle;
 pub const TOKEN: &str = "test-token-0123456789abcdef";
 
 /// Web client files for tests: an index page, one script, and a stand-in for the relay pages of a mock and of a
-/// request's page (they hold the token placeholder, which the node fills in `index.html` only) and their scripts.
+/// request's page (they hold the token placeholder, which the node fills in `index.html` only) and their scripts, and
+/// the web client's own landing page of a claim link with its style and script.
 pub struct TestWeb;
 
 impl Assets for TestWeb {
@@ -65,6 +66,9 @@ impl Assets for TestWeb {
                 b"<!doctype html><meta name=\"agency-token\" content=\"__AGENCY_TOKEN__\"><script src=\"page.js\"></script>" as &[u8],
             ),
             ("frame/page.js", b"console.log(3)"),
+            ("claim.html", include_bytes!("../../../../web/public/claim.html")),
+            ("landing/claim.css", include_bytes!("../../../../web/public/landing/claim.css")),
+            ("landing/claim.js", include_bytes!("../../../../web/public/landing/claim.js")),
         ]);
         files.get(path).map(|bytes| Cow::Borrowed(*bytes))
     }
@@ -697,6 +701,13 @@ pub fn allow_local_origins(dir: &std::path::Path) {
     let federation = config.federation.clone().with_local_origins();
     data.save_config(&config.with_federation(federation))
         .unwrap();
+}
+
+/// The `agency` binary for `agency page-check` alone, which reads a page from its stdin, writes findings to its
+/// stdout and writes no file: it has no configuration to keep in a test's directory. Every other command starts
+/// through `agency_in`.
+pub fn page_check_program() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_agency"))
 }
 
 pub fn agency_in(dir: &std::path::Path) -> std::process::Command {

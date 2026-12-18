@@ -100,11 +100,15 @@ struct NodeClientTests {
         let transport = ScriptedTransport([
             ("GET /api/orgs/acme/teams/app/view", fixture("team-snapshot-local")),
             ("GET /api/decisions?limit=20", fixture("decision-log")),
+            ("GET /api/decisions/01010101010101010101010101010101", fixture("decision-entry")),
         ])
         let node = client(transport)
         _ = try await node.teamSnapshot(org: "acme", team: "app")
         _ = try await node.decisions(limit: 20)
-        #expect(transport.requests.map(\.path) == ["/api/orgs/acme/teams/app/view", "/api/decisions?limit=20"])
+        let entry = try await node.decision(id: "01010101010101010101010101010101")
+        #expect(transport.requests.map(\.path) == ["/api/orgs/acme/teams/app/view", "/api/decisions?limit=20", "/api/decisions/01010101010101010101010101010101"])
+        #expect(entry.request?.title == "Ship it?", "the request the node kept comes with the decision")
+        #expect(entry.choice == "b")
     }
 
     @Test("without an Access token nothing is sent")

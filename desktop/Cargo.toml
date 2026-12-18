@@ -1,9 +1,9 @@
 [workspace]
-members = ["crates/agency-desktop", "crates/desktop-client", "crates/desktop-cng", "crates/desktop-components", "crates/desktop-decide", "crates/desktop-inbox", "crates/desktop-keybook", "crates/desktop-pairing", "crates/desktop-talk", "crates/desktop-words"]
+members = ["crates/agency-desktop", "crates/desktop-client", "crates/desktop-cng", "crates/desktop-components", "crates/desktop-decide", "crates/desktop-inbox", "crates/desktop-keybook", "crates/desktop-notify", "crates/desktop-pairing", "crates/desktop-talk", "crates/desktop-words"]
 resolver = "2"
 
 [workspace.package]
-version = "0.3.1"
+version = "0.4.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false

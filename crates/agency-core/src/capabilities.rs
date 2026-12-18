@@ -79,12 +79,28 @@ pub(crate) fn check_before_signing(
     current: &OrgDefinition,
     next: &OrgDefinition,
 ) -> Result<()> {
-    let used = Capability::used_by(next);
+    check_before_signing_with(node, current, next, &BTreeSet::new())
+}
+
+/// `check_before_signing`, with `rules` counted as newly used: capabilities of a rule of the difference between the
+/// two versions, which no single version carries, so that every node of the org must list them.
+pub(crate) fn check_before_signing_with(
+    node: &Node,
+    current: &OrgDefinition,
+    next: &OrgDefinition,
+    rules: &BTreeSet<Capability>,
+) -> Result<()> {
+    let mut used = Capability::used_by(next);
+    used.extend(rules.iter().copied());
     if used.is_empty() {
         return Ok(());
     }
     let already = Capability::used_by(current);
-    let newly: BTreeSet<Capability> = used.difference(&already).copied().collect();
+    let newly: BTreeSet<Capability> = used
+        .iter()
+        .filter(|one| rules.contains(one) || !already.contains(one))
+        .copied()
+        .collect();
     let in_the_org = peer_origins(node, current);
     let kept = peers_of(node, &next.org)?;
     let now = node.now();

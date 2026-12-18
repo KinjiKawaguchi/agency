@@ -1,8 +1,24 @@
 # Writing a request's page
 
-A request's page (`explanation.page`, "Request pages" in [protocol.md](protocol.md)) is its main body: one whole HTML page, with its CSS and scripts, that the app draws inside the request, under your name and inside a border. The member who answers reads it to decide. This guide is what an agent reads before writing one; `agency mcp` gives it as the tool `page_guide`.
+A request's page (`explanation.page`, "Request pages" in [protocol.md](protocol.md)) is its main body: one whole HTML page, with its CSS and scripts, that the app draws inside the request, under your name and inside a border. The member who answers reads it to decide. This guide is what an agent reads before writing one; `agency mcp` gives it as the tool `page_guide` and in the `request-page` skill, beside two whole pages that keep every rule ([examples](request-page-examples/)), and its tool `page_template` gives a page to start from.
 
 A page is `{ "html": <the page>, "fallback": <its words> }`, beside the explanation's `summary`, which still says in one sentence what is to be decided. The rest of a request (its title, options and background) is written as [decision-explanations.md](decision-explanations.md) says.
+
+## What a page can do
+
+A request's body is a page by default: write one for every proposal, and for any request with figures, options or a design to show. Only a plain question, one that a line of text answers and that has no options or figures to show, goes without one: a title and its background in `context`. A page is as rich as an Artifact page, with no network, no storage, no forms and no links, within the rules below:
+
+- **Scripts.** The page runs its own JavaScript once it is drawn, so it can compute, sort, filter and redraw what it shows.
+- **Interactive views.** Tabs between the options, a toggle between before and after, a slider for an assumption that redraws the cost, a table the member can sort, a working mock of a screen whose buttons move between its states. Buttons are named for what they show, never for an option or a decision (section 4).
+- **Charts from its own data.** Write the figures into the page as a table, and let a script read the table and draw it as SVG or with a chart library; with its scripts off, the table still shows.
+- **Libraries.** Up to 8 libraries from the CDNs that section 5 lists (a chart library, a diagram library, a table or a date library), each by a full address and version.
+
+Two shapes that work:
+
+- **The decision first, then the evidence.** A heading that says what is to be decided and which option you propose, a row of the two or three figures that decide it, then a chart drawn from the data in the page, then the background.
+- **An interactive comparison.** The decision on top, then one tab per option (its `id` holding the option's key), each with what choosing it changes, its figures and a mock of what it looks like; a toggle or a slider shows how the options compare under another assumption. Without scripts, the tabs' contents show one after another.
+
+Whatever a page does, the member still decides with the app's own control, and the page reads as a whole with its scripts off: the sections below are the rules every page keeps.
 
 ## 1. The decision first
 
@@ -98,5 +114,6 @@ The app draws a page under the rules an Artifact page runs under ("Request pages
 - **Libraries from the list only**, and at most 8 of them, 8 MiB together: a `<script src>` or `<link rel="stylesheet" href>` with an address of exactly `https://cdn.jsdelivr.net/npm/<name>@<x.y.z>/<file>`, `https://unpkg.com/<name>@<x.y.z>/<file>` or `https://cdnjs.cloudflare.com/ajax/libs/<library>/<x.y.z>/<file>`, the version written out in full and the file ending in `.js`, `.mjs` or `.css`. The member's own node fetches it; add its `integrity`. Any other address is taken out, so the page must still read without it.
 - **What is taken out before the page is drawn**: links, forms, frames, objects, embeds, audio and video elements, `meta` with `http-equiv`, SVG animation, and every address. Do not rely on any of them.
 - **Nothing of the app's.** No cookie or storage (`localStorage` and `sessionStorage` throw), no dialogs (`alert`, `confirm`, `prompt`), no clipboard, no popups, no full screen, no navigation of the window.
-- **It never hangs.** A page whose scripts keep its frame busy for 5 seconds is ended and its `fallback` stands in its place. Do heavy work once, small, at load.
+- **It never hangs.** A page whose scripts keep its frame busy for 5 seconds is ended and its `fallback` stands in its place. Do heavy work once, small, at load. `ask_owner` files no request whose page has a loop that cannot end (`while (true)`, `for (;;)`, `do … while (1)` with no `break`, `return` or `throw` of its own), nor one whose scripts nest brackets more than 256 deep, and names the line and column of each in the page: give every such loop a way out.
+- **Open it once before you send it.** Load the page in a headless browser (Chromium or WebKit, through Playwright or a browser's own `--headless` mode) and see that it is drawn and still answers a few seconds later. The check of `ask_owner` finds only a loop that plainly cannot end: a loop that waits on data that never comes, a recursion, or a hang that needs a tap is found only by running the page, and the node never runs it.
 - **Within the limits.** `html` up to 200,000 characters, `fallback` up to 2,000; neither is empty, and neither holds control characters (the page may hold newlines and tabs, the fallback newlines). A team's view carries 1 MiB of pages in all: when its open requests have many, the later ones show their `fallback`, so keep a page small.

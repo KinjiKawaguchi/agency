@@ -5,8 +5,10 @@
 mod agent_unit;
 #[cfg(kani)]
 mod expiry;
+mod held_approval;
 mod message_body;
 mod messages;
+mod root_approval;
 #[cfg(kani)]
 mod signatures;
 #[cfg(kani)]

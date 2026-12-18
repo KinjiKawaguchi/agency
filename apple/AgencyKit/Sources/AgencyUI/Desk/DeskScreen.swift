@@ -9,6 +9,8 @@ public struct DeskScreen: View {
     private let pairing: PairingStore?
     private let notice: String?
     private let onSignInAgain: () -> Void
+    /// What the box to decide needs to take its note by voice; `nil` offers no mic.
+    private let voice: VoiceKit?
     @Binding private var openItemID: String?
     /// The team the desk is asked to show only; the screen says whether the account has it, and clears it on the link that shows every team.
     @Binding private var scope: TeamScope?
@@ -26,8 +28,9 @@ public struct DeskScreen: View {
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
         store: DeskStore, pairing: PairingStore?, notice: String? = nil, openItemID: Binding<String?>, scope: Binding<TeamScope?> = .constant(nil),
-        onSignInAgain: @escaping () -> Void
+        voice: VoiceKit? = nil, onSignInAgain: @escaping () -> Void
     ) {
+        self.voice = voice
         self.store = store
         self.pairing = pairing
         self.notice = notice
@@ -50,10 +53,16 @@ public struct DeskScreen: View {
                 .navigationTitle(Ja.Inbox.title)
                 #endif
                 .navigationDestination(for: String.self) { id in
-                    RequestDetailScreen(
-                        store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
-                        itemID: id, onMoveOn: moveOn
-                    )
+                    Group {
+                        if let decisionID = DecidedKey.decisionID(in: id) {
+                            DecidedRequestScreen(store: store, decisionID: decisionID)
+                        } else {
+                            RequestDetailScreen(
+                                store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
+                                itemID: id, voice: voice, onMoveOn: { moveOn(to: $0, in: layout) }
+                            )
+                        }
+                    }
                     #if os(iOS)
                     .toolbar(.visible, for: .navigationBar)
                     #endif
@@ -86,8 +95,8 @@ public struct DeskScreen: View {
     }
 
     /// A decision of the open item is kept: the next item opens at once, or the pile shows when no other waits for the owner.
-    private func moveOn(to next: String?) {
-        open.select(next, among: store.items)
+    private func moveOn(to next: String?, in layout: InboxLayout) {
+        open.select(InboxSelection.opens(afterDeciding: next, in: layout), among: store.items)
     }
 
     private func keepOpen() {
@@ -133,10 +142,13 @@ public struct DeskScreen: View {
 
     @ViewBuilder
     private func detail(_ layout: InboxLayout) -> some View {
-        if let id = open.itemID {
+        if let id = open.itemID, let decisionID = DecidedKey.decisionID(in: id) {
+            DecidedRequestScreen(store: store, decisionID: decisionID, layout: layout)
+                .id(id)
+        } else if let id = open.itemID {
             RequestDetailScreen(
                 store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
-                itemID: id, layout: layout, onMoveOn: moveOn
+                itemID: id, layout: layout, voice: voice, onMoveOn: { moveOn(to: $0, in: layout) }
             )
             .id(id)
         } else {
@@ -167,6 +179,7 @@ public struct DeskScreen: View {
             items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),
             situation: store.scopedSituation(scope), now: Date(), decided: store.decidedRows, recentFailure: store.recentFailure, isSignInEnded: store.outbox.needsSignIn,
             isTotalKnown: store.teamFailures.isEmpty, onSendAgain: { id in Task { await store.outbox.sendAgain(id) } }, onDiscard: { id in store.discardDecision(id) },
+            onOpenDecided: { id in open.select(DecidedKey.key(of: id), among: store.items) },
             unread: { store.seen.unread(for: $0) }, part: part, selection: part == .all ? nil : openBinding, controller: inbox
         )
     }
@@ -196,8 +209,12 @@ public struct DeskScreen: View {
         }
         if store.needsSignIn {
             VStack(alignment: .leading, spacing: 8) {
-                Text(Ja.Desk.signInEnded).font(.subheadline).wrapping()
-                Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
+                Text(store.isFirstSignIn ? Ja.Desk.notSignedInYet : Ja.Desk.signInEnded).font(.subheadline).wrapping()
+                if store.isFirstSignIn {
+                    Button(Ja.Desk.signIn, action: onSignInAgain).buttonStyle(.borderedProminent)
+                } else {
+                    Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
+                }
             }
             .card()
         } else if case .failed(let reason) = store.readEnd {

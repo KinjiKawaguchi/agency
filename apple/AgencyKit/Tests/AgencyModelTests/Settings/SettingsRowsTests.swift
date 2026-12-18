@@ -60,6 +60,17 @@ struct SettingsRowsTests {
         #expect(values.text(of: .speed) == "at most 25 ms")
     }
 
+    @Test("a value the node has not given yet is waited for with a bar, a list that could not be read says so, and a value the node will not give is not waited for")
+    func waiting() {
+        let unread = SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h")
+        #expect(SettingsRow.allCases.filter(unread.isWaiting) == [.devices, .recoveryKey, .speed, .members], "each is nil until read, and none is 0 or empty")
+        #expect(SettingsRow.allCases.filter { unread.text(of: $0) == nil && !unread.isWaiting(for: $0) } == [.history, .plugins], "these rows are drawn only once the node has answered")
+        let failed = SettingsValues(deviceCount: nil, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .unreadable, people: .unreadable, isDevicesUnreadable: true)
+        #expect(failed.text(of: .devices) == "読み込めません" && !failed.isWaiting(for: .devices) && !failed.isWaiting(for: .speed) && !failed.isWaiting(for: .members))
+        let read = SettingsValues(deviceCount: 0, isConfirmationRequired: true, isNoticeOn: true, homeNodeHost: "h", speed: .notMeasured, people: .counts(people: 1, agents: nil), recoveryKey: .state(.made))
+        #expect(SettingsRow.allCases.allSatisfy { !read.isWaiting(for: $0) } && read.text(of: .devices) == "0 つ", "0 devices is read, not waited for")
+    }
+
     @Test("the speed row is left out when there is no store, and for a viewer the node says is not its owner")
     @MainActor
     func speedOffered() async {

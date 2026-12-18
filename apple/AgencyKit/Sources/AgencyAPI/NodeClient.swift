@@ -300,6 +300,11 @@ public actor NodeClient {
         try await get("/api/decisions?limit=\(limit)")
     }
 
+    /// One decision, with the request it answered when the node kept it.
+    public func decision(id: String) async throws -> DecisionEntry {
+        try await get("/api/decisions/\(Self.segment(id))")
+    }
+
     public func devices() async throws -> DeviceList {
         try await get("/api/devices")
     }

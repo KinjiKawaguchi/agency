@@ -36,4 +36,15 @@
     <string name="problem_kept_sign_in">This app cannot use its kept sign-in. Unlock the screen and read it again. If it still cannot be used, disconnect and sign in again.</string>
     <string name="disconnecting">Disconnecting…</string>
     <string name="disconnect_action">Disconnect</string>
+    <string name="held_approval_action">Approve</string>
+    <string name="held_approval_title">Approve this change</string>
+    <string name="held_approval_note">When you approve, the node that holds the root key signs this change.</string>
+    <string name="held_approval_cancel">Cancel</string>
+    <string name="held_approval_sending">Approving</string>
+    <string name="held_approval_done">Approved. The org’s definition is now version %1$d.</string>
+    <string name="held_approval_nothing_sent">Could not approve. Nothing was sent.</string>
+    <string name="held_approval_retry">Try again</string>
+    <string name="held_approval_refused">The node that holds the root key refused: %1$s</string>
+    <string name="held_approval_refused_plain">The node that holds the root key refused</string>
+    <string name="held_approval_not_known">It is not known whether the approval arrived. Read the held changes again.</string>
 </resources>

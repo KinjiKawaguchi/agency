@@ -49,6 +49,7 @@ extension Ja {
         public static func devicesCount(_ count: Int) -> String { "\(count) つ" }
         public static let notMeasured = "測定がありません"
         public static let unreadable = "読み込めません"
+        public static let loading = "読み込み中"
         public static let on = "オン"
         public static let off = "オフ"
         public static let unavailable = "使えません"

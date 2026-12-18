@@ -123,6 +123,18 @@ extension DeskStoreTests {
         #expect(store.draft(for: first) == DeskDraft(text: "hm", optionKey: nil), "what was typed is back in the draft")
     }
 
+    @Test("a comment about a place of the page that is discarded comes back as its words and its place")
+    func discardedPlaceComesBack() async {
+        let store = makeStore()
+        await store.refresh()
+        submitter.set(failure: NodeError.http(status: 409, message: "refused: not yours"))
+        let draft = DeskDraft(text: "hm", place: PagePlace(id: "costs", heading: "What it costs"))
+        await store.send(.answer(draft.sentText), for: first)
+        await store.outbox.flush()
+        store.discardDecision(store.outbox.entries[0].id)
+        #expect(store.draft(for: first) == draft)
+    }
+
     @Test("a priority that the node refused and the owner lets go of gives the desk no draft back: it is no request of the pile")
     func discardedPriorityLeavesNoDraft() throws {
         let store = makeStore()
@@ -204,6 +216,66 @@ extension DeskStoreTests {
         await store.send(.comment("来週にしてください"), for: question)
         #expect(sender.sent.count == 1 && sender.sent[0].isComment && sender.sent[0].choice == nil)
         #expect(store.outbox.entries.first?.isComment == true)
+    }
+
+    @Test("a comment leaves its request on the pile and in the count, shows as a post at once, and a decision after it is still kept; a decision takes the request off")
+    func commentKeepsOpen() async {
+        source.set { _, _ in Teams.snapshot() }
+        let store = makeStore()
+        await store.refresh()
+        let question = "acme:app:" + Teams.questionID
+        let waiting = store.waitingCount
+        submitter.hold()
+        await store.send(.comment("来週にしてください"), for: question)
+        #expect(store.items.map(\.id).contains(question), "a comment decides nothing")
+        #expect(store.waitingCount == waiting)
+        #expect(store.pendingComments(for: question).map(\.text) == ["来週にしてください"])
+        #expect(store.pendingComments(for: first).isEmpty)
+        await store.send(.choose(optionKey: "a", note: ""), for: question)
+        #expect(!store.items.map(\.id).contains(question), "a decision after the comment takes it off")
+        #expect(store.outbox.entries.count == 2)
+        submitter.release()
+    }
+
+    /// A queued entry with no choice, as the log has it for a comment and for the answer to a request with no options alike.
+    private func queuedWithNoChoice(target: String = "r-1") -> DecisionLog {
+        let json = """
+        {"entries":[{"decidedAt":"2026-11-27T10:00:00Z","id":"env-9","kind":"answer","org":"acme","state":{"kind":"queued","attempts":0,"nextAt":"2026-11-27T10:05:00Z"},
+        "target":"\(target)","team":"app","text":"wait"}]}
+        """
+        return try! JSONDecoder().decode(DecisionLog.self, from: Data(json.utf8))
+    }
+
+    /// The fixture's first request, with two options.
+    private func giveFirstRequestOptions() {
+        source.set(snapshot: { _, _ in
+            var object = try Fixture.object("team-snapshot-local")
+            var view = object["view"] as! [String: Any]
+            var requests = view["requests"] as! [[String: Any]]
+            requests[0]["options"] = [["key": "a", "text": "高", "isRecommended": false], ["key": "b", "text": "低", "isRecommended": false]]
+            view["requests"] = requests
+            object["view"] = view
+            return try JSONDecoder().decode(TeamSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        })
+    }
+
+    @Test("a queued answer to a request with no options keeps it off the pile and the count, though the log shows it with no choice as it shows a comment")
+    func queuedAnswerWithNoOptionsStaysOff() async {
+        let store = makeStore()
+        source.set(decisions: .success(queuedWithNoChoice()))
+        await store.refresh()
+        #expect(!store.items.map(\.id).contains(first))
+        #expect(store.waitingCount == 1, "r-2 still waits, r-1 does not come back")
+    }
+
+    @Test("a comment the decision log holds as queued on a request with options does not keep it off the pile: only a decision does")
+    func queuedCommentDoesNotHide() async {
+        let store = makeStore()
+        giveFirstRequestOptions()
+        source.set(decisions: .success(queuedWithNoChoice()))
+        await store.refresh()
+        #expect(store.items.map(\.id).contains(first))
+        #expect(store.waitingCount == 2)
     }
 
     @Test("a decision that cannot be signed keeps the draft and says why; editing clears the message")

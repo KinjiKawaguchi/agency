@@ -1,0 +1,20 @@
+[package]
+name = "agency-page-check"
+description = "The check of a request page's scripts before ask_owner files it: a loop that never ends, named by its place in the page"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# A JavaScript parser (oxc) and its AST visitor. 0.157 is the last that builds with rustc 1.97 (0.160 needs 1.98).
+oxc_allocator = { version = "0.157", default-features = false }
+oxc_ast = { version = "0.157", default-features = false }
+oxc_ast_visit = { version = "0.157", default-features = false }
+oxc_parser = { version = "0.157", default-features = false }
+oxc_span = { version = "0.157", default-features = false }
+oxc_syntax = { version = "0.157", default-features = false }
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

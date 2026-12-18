@@ -15,6 +15,7 @@ struct TalkWordsTieTests {
             ("unavailable", [], W.unavailable),
             ("empty", [], W.empty),
             ("teamsMissing", [], W.teamsMissing),
+            ("readAgain", [], W.readAgain),
             ("talkTo", [], W.talkTo),
             ("talkToNamed", ["Lead"], W.talkToAgent("Lead")),
             ("awaitingReply", [], W.awaitingReply),

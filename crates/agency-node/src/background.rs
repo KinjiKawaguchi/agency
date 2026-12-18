@@ -128,6 +128,10 @@ async fn replicas(node: Arc<Node>, logger: Logger) {
             &format!("re-reading the replicas failed: {error}"),
         );
     }
+    // The versions this pass took are served from the moment they were kept; the log says which teams came and went.
+    for line in node.apply_served_teams() {
+        logger.warn("placement", &line);
+    }
     if let Err(error) = record_all(&node).await {
         logger.warn(
             "ships",

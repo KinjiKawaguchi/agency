@@ -1,6 +1,8 @@
 //! `agency`: the CLI of Agency's node. Creates a node and orgs, invites, joins, adds devices, decides, and serves.
 //! Each area's subcommands and handlers are in their own module; this file parses the command line and hands
 //! each command to its module.
+use agency_node::page_check;
+
 mod agent_key_cli;
 mod agent_message_cli;
 mod agent_message_record_cli;
@@ -32,12 +34,14 @@ mod plan_suggest_cli;
 mod progress_cli;
 mod prompt;
 mod recovery_cli;
+mod root_approvals_cli;
 mod root_sign_cli;
 mod seat_cli;
 mod seen_cli;
 mod serve_cli;
 mod status_cli;
 mod talk_check_cli;
+mod talk_custody_cli;
 mod target_cli;
 mod team_cli;
 mod team_parties_cli;
@@ -80,6 +84,7 @@ enum Command {
     OrgApply(unit_cli::OrgApply),
     UnitAdd(unit_cli::UnitAdd),
     UnitSet(unit_cli::UnitSet),
+    TalkCustody(talk_custody_cli::TalkCustody),
     UnitBudget(unit_cli::UnitBudgetArgs),
     UnitRemove(unit_cli::UnitRemove),
     AgentAdd(unit_cli::AgentAdd),
@@ -128,6 +133,7 @@ enum Command {
     TeamSet(team_cli::TeamSet),
     TeamRemove(team_cli::TeamRemove),
     RootSign(root_sign_cli::RootSign),
+    RootApprovals(root_approvals_cli::RootApprovals),
     RootRecovery(recovery_cli::RootRecovery),
     RootRecover(recovery_cli::RootRecover),
     RootCancelRecovery(recovery_cli::RootCancelRecovery),
@@ -273,6 +279,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::OrgApply(args) => unit_cli::org_apply(&node, args).await?,
         Command::UnitAdd(args) => unit_cli::unit_add(&node, args)?,
         Command::UnitSet(args) => unit_cli::unit_set(&node, args).await?,
+        Command::TalkCustody(args) => talk_custody_cli::talk_custody(&node, args)?,
         Command::UnitBudget(args) => unit_cli::unit_budget(&node, args)?,
         Command::UnitRemove(args) => unit_cli::unit_remove(&node, args)?,
         Command::AgentAdd(args) => unit_cli::agent_add(&node, args)?,
@@ -321,6 +328,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::TeamSet(args) => team_cli::team_set(&node, args)?,
         Command::TeamRemove(args) => team_cli::team_remove(&node, args)?,
         Command::RootSign(args) => root_sign_cli::root_sign(&node, args).await?,
+        Command::RootApprovals(args) => root_approvals_cli::root_approvals(&node, args)?,
         Command::RootRecovery(args) => recovery_cli::root_recovery(&node, args).await?,
         Command::RootRecover(args) => recovery_cli::root_recover(&node, args).await?,
         Command::RootCancelRecovery(args) => recovery_cli::root_cancel_recovery(&node, args)?,
@@ -341,8 +349,19 @@ async fn run(cli: Cli) -> Result<()> {
     Ok(())
 }
 
+fn main() {
+    // The page check of `ask_owner` runs here in a process of its own, before any runtime or command line, so that a
+    // page that runs it out of stack ends only this process (agency_node::page_check).
+    if std::env::args_os().nth(1).as_deref()
+        == Some(std::ffi::OsStr::new(page_check::CHILD_COMMAND))
+    {
+        std::process::exit(page_check::run_child());
+    }
+    run_command_line();
+}
+
 #[tokio::main]
-async fn main() {
+async fn run_command_line() {
     if let Err(error) = run(Cli::parse()).await {
         eprintln!("agency: {error:#}");
         std::process::exit(1);

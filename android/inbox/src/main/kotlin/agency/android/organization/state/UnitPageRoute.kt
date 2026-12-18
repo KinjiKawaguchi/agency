@@ -6,6 +6,7 @@ import agency.android.organization.teamsUnder
 import agency.android.organization.tasks.*
 import agency.android.organization.budget.*
 import agency.android.organization.goal.UnitGoalPanel
+import agency.android.organization.goal.numbers.rememberNumberControls
 import agency.android.organization.outcomes.*
 import agency.android.organization.plugins.rememberPluginControls
 import agency.android.organization.plugins.rememberPluginsReading
@@ -25,12 +26,12 @@ import kotlinx.coroutines.*
 
 /**
  * No timer survives closing the page, backgrounding the app, or replacing the admitted session. `reads` is where the blocking reads run;
- * `clock` gives the time the first activity read starts from (an hour before it).
+ * `clock` gives the time the first activity read starts from (an hour before it). `onChartStale` asks for the org chart again, when a change of a target may have been signed.
  */
 @Composable
 internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPageReads, showBack: Boolean,
     reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, clock: Clock = Clock.systemUTC(),
-    tasksOf: String? = null, onOpenMember: ((String) -> Unit)? = null, onBack: () -> Unit) {
+    tasksOf: String? = null, onOpenMember: ((String) -> Unit)? = null, onChartStale: () -> Unit = {}, onBack: () -> Unit) {
     val source = page.states
     val tasks = page.tasks
     val progress = page.progress
@@ -45,11 +46,13 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
     val budgetRead = rememberBudgetReadings(budgets, chart, unit, tab == "budget", budgetAttempt, reads, funding)
     var outcomesAttempt by remember(outcomes, chart.org) { mutableIntStateOf(0) }
     val outcomesRead = rememberOutcomesReading(outcomes, chart.org, outcomesAttempt, reads)
+    val numberControls = rememberNumberControls(page.outcomeNumbers, chart.org, reads) { outcomesAttempt++ }
     val language = if (LocalConfiguration.current.locales[0].language == "ja") "ja" else "en"
     var pluginAttempt by remember(plugins, chart.org, unit) { mutableIntStateOf(0) }
     val pluginsRead = rememberPluginsReading(plugins, chart.org, unit, language, tab == "state" || tab == "goal", reads, pluginAttempt)
     val specsRead = rememberSpecsReading(page.pluginSpecs, chart.org, unit, tab == "state", pluginAttempt, reads)
     val pluginControls = rememberPluginControls(page, chart.org, unit, language, pluginsRead, specsRead, reads) { pluginAttempt++ }
+    val targetControls = agency.android.organization.goal.rememberTargetControls(page.targets, chart.org, unit, tab == "goal", reads, onChartStale)
     // A page opened onto the tasks keeps that tab while the tasks are read, and leaves it as any tab that goes away if they turn out not to be shown.
     val tasksVisible = (taskRead is Reading.Complete && taskRead.value != TasksRead.Denied) || (tab == "tasks" && taskRead == Reading.Loading)
     val tabs = listOfNotNull("state", "tasks".takeIf { tasksVisible }, "budget".takeIf { budgetTabShown(chart, unit, budgetRead) }, "goal",
@@ -89,7 +92,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, page: UnitPag
         when (selected) {
             "tasks" -> UnitTasksPanel(chart, unit, taskRead, progress, reads, tasksOf) { attempt++ }
             "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
-            "goal" -> UnitGoalPanel(chart, unit, pluginsRead, outcomesRead)
+            "goal" -> UnitGoalPanel(chart, unit, pluginsRead, outcomesRead, numberControls, targetControls)
             "results" -> UnitOutcomesPanel(outcomesRead) { outcomesAttempt++ }
             else -> UnitStatePanel(chart, unit, agents, flows, links, pluginsRead, pluginControls, onOpenMember)
         }

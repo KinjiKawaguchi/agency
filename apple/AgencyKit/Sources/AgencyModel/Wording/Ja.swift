@@ -19,6 +19,10 @@ public enum Ja {
         public static let reload = "再読み込み"
         public static let signInEnded = "サインインの有効期限が切れました。もう一度サインインしてください。"
         public static let signInAgain = "サインインし直す"
+        /// The sign-in the first launch asks for, which the owner may have closed: nothing has ended, so it is not said to have.
+        public static let notSignedInYet = "まだサインインしていません。サインインすると、あなた宛てのリクエストが出ます。"
+        public static let signIn = "サインインする"
+        public static let signInNoWindow = "サインインの画面を開けませんでした。もう一度「サインインし直す」を押してください。"
         public static let signInUnavailable = "このノードでは、アプリからのサインインを使えません。ノードの設定を確認してください。"
         public static let settings = "設定"
         public static let changeNode = "このホームノードから出る"

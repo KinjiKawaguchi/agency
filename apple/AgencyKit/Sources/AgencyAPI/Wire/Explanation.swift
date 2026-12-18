@@ -10,6 +10,8 @@ public struct Explanation: Decodable, Equatable, Sendable {
     public let background: Background
     /// The parts in order. A part of a type this release does not know is left out, and the rest stays.
     public let parts: [Part]
+    /// The request's main body as a page (capability `requestPages`), or none: a page that does not read or is beyond its limits is left out, and the request stays.
+    public let page: Page?
 
     public struct Background: Decodable, Equatable, Sendable {
         @ShownText public private(set) var about: String
@@ -109,7 +111,7 @@ public struct Explanation: Decodable, Equatable, Sendable {
     public static let maxMocks = 2
     public static let maxMockPage = 60_000
 
-    private enum Keys: String, CodingKey { case summary, background, parts }
+    private enum Keys: String, CodingKey { case summary, background, parts, page }
 
     /// A mock that may not be drawn as a page (a third, or a page that is empty or too long) stands as its fallback in a text part of the same title.
     static func limited(_ parts: [Part]) -> [Part] {
@@ -128,6 +130,8 @@ public struct Explanation: Decodable, Equatable, Sendable {
         background = try container.decode(Background.self, forKey: .background)
         // A part of a type that is not known is left out; a part of a known type that does not parse makes the whole explanation not parse.
         parts = Self.limited(try container.decode([PartSlot].self, forKey: .parts).compactMap(\.part))
+        // A page that does not read, or is beyond its limits, is none: the request and the rest of the explanation stay.
+        page = try? container.decodeIfPresent(Page.self, forKey: .page)
     }
 }
 

@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.23.0](https://github.com/KinjiKawaguchi/agency/compare/v0.22.0...v0.23.0) (2026-12-18)
+
+
+### Features
+
+* **ci:** sign and notarize the macOS node of a release ([#4247](https://github.com/KinjiKawaguchi/agency/issues/4247)) ([d93922b](https://github.com/KinjiKawaguchi/agency/commit/d93922b165facf26f5a9431cfd162953ab8f8111))
+* **client-protocol:** make the approval of a held root change ([#4823](https://github.com/KinjiKawaguchi/agency/issues/4823)) ([48f2720](https://github.com/KinjiKawaguchi/agency/commit/48f27202a96781f111c0766a6c1e770c6ac28c9e))
+* **mcp:** refuse a request page with a loop that never ends ([#4659](https://github.com/KinjiKawaguchi/agency/issues/4659)) ([4c22d92](https://github.com/KinjiKawaguchi/agency/commit/4c22d9262c17fbb9794f1a52dc632d7c29388694))
+
+
+### Bug fixes
+
+* **inbox:** choose first in the decide menu, then a comment opens ([#4717](https://github.com/KinjiKawaguchi/agency/issues/4717)) ([c97fc75](https://github.com/KinjiKawaguchi/agency/commit/c97fc7590a998b49ed9b25e9d3881db51da1846d))
+
+## [0.22.0](https://github.com/KinjiKawaguchi/agency/compare/v0.21.0...v0.22.0) (2026-12-18)
+
+
+### Features
+
+* **apple:** read a request's page from the node, within its limits ([#4573](https://github.com/KinjiKawaguchi/agency/issues/4573)) ([c540c7d](https://github.com/KinjiKawaguchi/agency/commit/c540c7d2e0476a32568edf2ff12956e3f6f691a1))
+* **inbox:** open a recent decision to read what was decided ([#4729](https://github.com/KinjiKawaguchi/agency/issues/4729)) ([f57cf4e](https://github.com/KinjiKawaguchi/agency/commit/f57cf4e62b2e460a27af131fcc23d8502b4633c5))
+* **inbox:** voice input in the inbox's reply and comment boxes ([#4669](https://github.com/KinjiKawaguchi/agency/issues/4669)) ([34785d8](https://github.com/KinjiKawaguchi/agency/commit/34785d882237c631e53a2a95e3461d0f64e5a9eb))
+* **mcp:** change_org, so an agent changes its unit through a tool ([#4728](https://github.com/KinjiKawaguchi/agency/issues/4728)) ([6a29a59](https://github.com/KinjiKawaguchi/agency/commit/6a29a59060d2caa5ea35f124f629849b5e16fbbe))
+* **mcp:** offer agents the request-page skill through agency mcp ([#4731](https://github.com/KinjiKawaguchi/agency/issues/4731)) ([6008ac2](https://github.com/KinjiKawaguchi/agency/commit/6008ac2d730aae21ba04da32223fe781bd340779))
+* **mcp:** say a request is a page by default, and what a page can do ([#4570](https://github.com/KinjiKawaguchi/agency/issues/4570)) ([30dd435](https://github.com/KinjiKawaguchi/agency/commit/30dd43510b70897d8d6e08df83dc7be0a7f6725c))
+* **node:** serve a claim link's landing page at /claim, no sign-in ([#4592](https://github.com/KinjiKawaguchi/agency/issues/4592)) ([027d8f0](https://github.com/KinjiKawaguchi/agency/commit/027d8f02652bbe5d9b146c6724e767db69d68953))
+* **node:** serve the teams the definition places on the node ([#4594](https://github.com/KinjiKawaguchi/agency/issues/4594)) ([f5eb333](https://github.com/KinjiKawaguchi/agency/commit/f5eb3338d8b89de20c665da03c585482ea995a72))
+* **node:** the owner's device approves a held root change ([#4749](https://github.com/KinjiKawaguchi/agency/issues/4749)) ([dfa68da](https://github.com/KinjiKawaguchi/agency/commit/dfa68da913f81ef51b5808c379ce6f98aa4ac12a))
+* **pages:** the shared relay stops a request page's script that loops ([#4648](https://github.com/KinjiKawaguchi/agency/issues/4648)) ([31e6f2e](https://github.com/KinjiKawaguchi/agency/commit/31e6f2e951e20aafab5cfe05da298f33c4a55140))
+* **proto:** agents' settings and team practices in the org definition ([#4732](https://github.com/KinjiKawaguchi/agency/issues/4732)) ([7299643](https://github.com/KinjiKawaguchi/agency/commit/7299643dca60333b258156bd734e93892562d0d1))
+* **proto:** an owner device approves one draft of the org ([#4612](https://github.com/KinjiKawaguchi/agency/issues/4612)) ([b2a51da](https://github.com/KinjiKawaguchi/agency/commit/b2a51daef5c91a42d6e4e4bf88a1894a59a0b58d))
+* **web:** every sidebar folds, hides and resizes, and keeps its state ([#4707](https://github.com/KinjiKawaguchi/agency/issues/4707)) ([0300d51](https://github.com/KinjiKawaguchi/agency/commit/0300d518e942cabbd10ecce92a5a18e340658679))
+* **web:** say why a team could not report by the code its node gave ([#4616](https://github.com/KinjiKawaguchi/agency/issues/4616)) ([dba42a3](https://github.com/KinjiKawaguchi/agency/commit/dba42a34fda882b4caffabda97c931abe31221ff))
+
+
+### Bug fixes
+
+* **inbox:** send a comment and a thread reply from the keyboard ([#4695](https://github.com/KinjiKawaguchi/agency/issues/4695)) ([896ad4e](https://github.com/KinjiKawaguchi/agency/commit/896ad4e217c7eaee7a0e84778de5a7509b5335ec))
+* **node:** say a missing history is why the node's teams wait ([#4650](https://github.com/KinjiKawaguchi/agency/issues/4650)) ([79f0d60](https://github.com/KinjiKawaguchi/agency/commit/79f0d60c9245d89e8bf9036d0bac02bc89568bb5))
+* **org:** a delegation with no reach named follows its subtree ([#4619](https://github.com/KinjiKawaguchi/agency/issues/4619)) ([59834c3](https://github.com/KinjiKawaguchi/agency/commit/59834c31da45b37a32340241e36bbaaca070ea3f))
+* **org:** what a delegation take-back puts back ([#4638](https://github.com/KinjiKawaguchi/agency/issues/4638)) ([edc6380](https://github.com/KinjiKawaguchi/agency/commit/edc6380ee9747dc39514ba940904cd2b55de1d51))
+
+
+### Refactoring
+
+* **apple:** drop the team lines from a unit's state tab ([#4591](https://github.com/KinjiKawaguchi/agency/issues/4591)) ([ffcb1f2](https://github.com/KinjiKawaguchi/agency/commit/ffcb1f2f54e63bd4712de9922a3f6eb9f7093510))
+
+
+### Documentation
+
+* **org:** a whole-subtree delegation may move any team to an org node ([#4647](https://github.com/KinjiKawaguchi/agency/issues/4647)) ([b6e5dc6](https://github.com/KinjiKawaguchi/agency/commit/b6e5dc677ace2ef4c9170879aeaa456199efdca3))
+
 ## [0.21.0](https://github.com/KinjiKawaguchi/agency/compare/v0.20.0...v0.21.0) (2026-12-14)
 
 

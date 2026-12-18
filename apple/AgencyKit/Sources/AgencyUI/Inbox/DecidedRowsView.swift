@@ -13,6 +13,8 @@ struct DecidedRowsView: View {
     var isSignInEnded = false
     let onSendAgain: (String) -> Void
     let onDiscard: (String) -> Void
+    /// Opens a decision the node lists, to read it; `nil` draws the rows as lines only. A decision kept on this device and not yet taken is not the node's to read, so it has no press.
+    var onOpen: ((String) -> Void)?
     var words = ""
 
     var body: some View {
@@ -26,13 +28,11 @@ struct DecidedRowsView: View {
             }
             ForEach(rows) { row in
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        if row.isFailed { Tag(text: Ja.InboxItem.decidedFailed, color: Theme.warning) }
-                        Spacer(minLength: 0)
-                        Text(Ago.text(from: row.at, now: now)).font(.caption).foregroundStyle(.secondary)
+                    if let onOpen, !row.isKept {
+                        Button { onOpen(row.id) } label: { summary(row) }.buttonStyle(.plain)
+                    } else {
+                        summary(row)
                     }
-                    Text(InboxHighlight.text(row.title, words: words)).font(.subheadline.weight(.semibold)).lineLimit(2).wrapping()
-                    if let line = row.line { Text(InboxHighlight.text(line, words: words)).font(.footnote).foregroundStyle(.secondary).lineLimit(3).wrapping() }
                     ForEach(Array(row.details(at: now, pause: pause).enumerated()), id: \.offset) { _, detail in
                         switch detail {
                         case .said(let text): Text(text).font(.footnote).foregroundStyle(.secondary).wrapping()
@@ -51,6 +51,20 @@ struct DecidedRowsView: View {
                 .accessibilityElement(children: .contain)
             }
         }
+    }
+
+    /// The time, the title and what was chosen: the part of a row that opens the decision.
+    private func summary(_ row: DecidedRow) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                if row.isFailed { Tag(text: Ja.InboxItem.decidedFailed, color: Theme.warning) }
+                Spacer(minLength: 0)
+                Text(Ago.text(from: row.at, now: now)).font(.caption).foregroundStyle(.secondary)
+            }
+            Text(InboxHighlight.text(row.title, words: words)).font(.subheadline.weight(.semibold)).lineLimit(2).wrapping()
+            if let line = row.line { Text(InboxHighlight.text(line, words: words)).font(.footnote).foregroundStyle(.secondary).lineLimit(3).wrapping() }
+        }
+        .contentShape(Rectangle())
     }
 }
 #endif

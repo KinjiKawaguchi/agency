@@ -4,6 +4,7 @@ use crate::{
     frame::FrameView,
     inbox::{InboxView, SignInGone},
     reads::signed_in_reads,
+    replies::{ReplyWatch, Sources},
     signin::{Bridge, SignInView, SignedIn},
     talk::{Drafts, TalkView, Writes},
 };
@@ -12,8 +13,9 @@ use desktop_client::{
     signin::{CredentialStore, TokenKey, TokenStore},
 };
 use desktop_inbox::{AccountKey, SignInScreen, Start, start};
+use desktop_notify::Notifier;
 use desktop_words::Words;
-use gpui::{AnyView, Context, FontWeight, Subscription, Task, Window, div, prelude::*};
+use gpui::{AnyView, Context, Entity, FontWeight, Subscription, Task, Window, div, prelude::*};
 use gpui_component::ActiveTheme;
 use std::{sync::Arc, thread};
 
@@ -29,6 +31,27 @@ pub struct AppView {
     drafts_account: Option<String>,
     task: Option<Task<()>>,
     subscriptions: Vec<Subscription>,
+    /// Reads for agents' replies while the app is signed in, and tells them through `notifier`.
+    replies: Option<Entity<ReplyWatch>>,
+    notifier: Arc<dyn Notifier>,
+}
+
+/// The system's notifications; a test of the app shows none.
+fn notifier() -> Arc<dyn Notifier> {
+    #[cfg(not(test))]
+    return Arc::new(desktop_notify::SystemNotifier);
+    #[cfg(test)]
+    return Arc::new(Silent);
+}
+
+#[cfg(test)]
+struct Silent;
+
+#[cfg(test)]
+impl Notifier for Silent {
+    fn show(&self, _: &str, _: &str) -> Result<(), desktop_notify::Unshown> {
+        Ok(())
+    }
 }
 
 impl AppView {
@@ -51,6 +74,8 @@ impl AppView {
             drafts_account: None,
             task: None,
             subscriptions: Vec::new(),
+            replies: None,
+            notifier: notifier(),
         };
         // The store is asked through the bridge, which waits for the main thread: a thread of its own, not the
         // background executor, whose tasks a test runs on the main thread itself.
@@ -72,6 +97,7 @@ impl AppView {
     }
 
     fn show_sign_in(&mut self, screen: SignInScreen, window: &mut Window, cx: &mut Context<Self>) {
+        self.replies = None;
         let view = cx.new(|_| {
             SignInView::new(
                 self.origin.clone(),
@@ -112,6 +138,12 @@ impl AppView {
             self.drafts_account = Some(key.account().to_owned());
         }
         let drafts = self.drafts.clone();
+        let sources = Sources {
+            talk: reads.talk.clone(),
+            opener: reads.opener.clone(),
+            hides_titles: reads.hides_titles,
+            notifier: self.notifier.clone(),
+        };
         let talk = cx.new(|cx| {
             TalkView::new(account, reads.talk, reads.opener, words, window, cx)
                 .with_writes(Writes::unavailable(reads.post, drafts))
@@ -127,6 +159,19 @@ impl AppView {
             }),
         ];
         let frame = cx.new(|cx| FrameView::new(inbox, talk, None, words, cx));
+        let on_screen = frame.downgrade();
+        self.replies = Some(cx.new(|cx| {
+            ReplyWatch::new(
+                sources,
+                Box::new(move |cx| {
+                    on_screen
+                        .upgrade()
+                        .and_then(|frame| frame.read(cx).conversation_on_screen(cx))
+                }),
+                words,
+                cx,
+            )
+        }));
         self.shown = Some(frame.into());
         cx.notify();
     }

@@ -141,6 +141,7 @@ pub fn me(node: &Node) -> Result<Me> {
         node_id: agency_proto::client::node_id(&config.url),
         home_nodes: None,
         root_changes: None,
+        root_approvals: None,
         guest: None,
     })
 }
@@ -467,6 +468,12 @@ pub fn decision_log_of(node: &Node, caller: &Caller, limit: Option<usize>) -> Re
 /// One logged decision of the account, with where it is now. Not found for an id the log does not hold
 /// (it keeps the last 500), and for a decision in an org the account no longer belongs to.
 pub fn decision_entry(node: &Node, id: &str) -> Result<DecisionEntry> {
+    decision_entry_of(node, &Caller::Owner, id)
+}
+
+/// One logged decision of the caller (the owner's, or a guest's, never one another's), with the request it answered
+/// as the node read it then.
+pub fn decision_entry_of(node: &Node, caller: &Caller, id: &str) -> Result<DecisionEntry> {
     let (pending, refused) = (
         node.store().pending_parcels()?,
         node.store().refused_parcels()?,
@@ -476,10 +483,13 @@ pub fn decision_entry(node: &Node, id: &str) -> Result<DecisionEntry> {
         .into_iter()
         .find(|record| {
             record.id.as_str() == id
-                && record.is_by(&node.account(), &node.account())
-                && membership_of(node, &Caller::Owner, &record.org).is_ok()
+                && record.is_by(&caller.account(node), &node.account())
+                && membership_of(node, caller, &record.org).is_ok()
         })
-        .and_then(|record| entry_of(record, &pending, &refused))
+        .and_then(|record| {
+            let request = record.request.clone();
+            entry_of(record, &pending, &refused).map(|entry| DecisionEntry { request, ..entry })
+        })
         .ok_or_else(|| Error::not_found("not found"))
 }
 
@@ -504,6 +514,7 @@ fn entry_of(
         signer: record.signer,
         decided_at,
         state,
+        request: None,
     })
 }
 

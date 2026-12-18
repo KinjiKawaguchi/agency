@@ -9,6 +9,7 @@ pub mod development_source;
 pub mod device_reset_flow;
 pub mod export;
 pub mod mcp;
+pub mod page_check;
 pub mod passphrase_prompt;
 pub mod plan_suggest;
 pub mod progress_table;
@@ -267,27 +268,16 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
     );
     agency_core::config::check_plugins(&config.plugins, &built_ins).map_err(anyhow::Error::msg)?;
     let logger = Logger::open(data_dir.join("logs"), config.logging.clone(), clock.clone());
-    // A team's talk setting that is wrong turns messages off for that team only, while the org's definition sets none
-    // (`agency status` reads both); the node starts and says why.
-    for problem in config
-        .teams
-        .iter()
-        .filter_map(|team| team.talk_problem(None))
-    {
-        logger.warn(
-            "talk",
-            &format!("the owner's messages to its agents are off unless the org's definition sets the team's talk: {problem}"),
-        );
-    }
     let recorder = Recorder::new(data_dir.join("metrics"), clock.clone());
     let notifier = match overrides.notifier {
         Some(notifier) => notifier,
         None => notifier(&config, &data_dir, clock.clone(), &logger, &recorder),
     };
+    let served = served_at_start(&data, &config);
     let release_log = ReleaseLog::new(
         &data,
         clock.clone(),
-        config.teams.iter().map(|team| (&team.org, &team.team)),
+        served.teams.iter().map(|team| (&team.org, &team.team)),
     );
     let ports = Ports {
         store: Arc::new(data),
@@ -646,4 +636,18 @@ fn spawn_due_plugin_reads(
         });
     }
     Ok(count)
+}
+
+/// The teams the definitions in `data` place on a node with `config`, before the node is opened: the same answer as
+/// `Node::served_teams`, for what is set up before the node exists.
+fn served_at_start(
+    data: &DataDir,
+    config: &agency_core::config::NodeConfig,
+) -> agency_core::served_teams::Served {
+    use agency_core::served_teams::{decided_version, from_store, orgs_of, Local};
+    let origin = agency_proto::client::home_node_origin(&config.url);
+    let local = Local::of(config, origin.as_deref());
+    from_store(data, &orgs_of(config), &local, &|doc| {
+        decided_version(data, doc).map(Arc::new)
+    })
 }

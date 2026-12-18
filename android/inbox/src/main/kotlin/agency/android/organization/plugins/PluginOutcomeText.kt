@@ -26,21 +26,22 @@ internal fun outcomeText(outcome: PluginOutcome?, head: String, words: Organizat
     PluginOutcome.Changed -> words.text("plugins.write.changed")
     PluginOutcome.NotRead -> words.text("plugins.write.notRead")
     PluginOutcome.NotKnown -> words.text("plugins.write.notKnown")
-    is PluginOutcome.Refused -> failure(head, refusedTail(outcome, words), words)
-    is PluginOutcome.Failed -> when (outcome.reason) {
-        Failure.NOT_ADMITTED -> words.text("app.write.signInExpired")
-        Failure.TRANSPORT -> failure(head, words.text("app.write.unreachable"), words)
-        else -> failure(head, words.text("app.write.couldNotAnswer"), words)
-    }
+    is PluginOutcome.Refused -> failure(head, refusalTail(outcome.status, outcome.reason, words), words)
+    is PluginOutcome.Failed -> if (outcome.reason == Failure.NOT_ADMITTED) words.text("app.write.signInExpired") else failure(head, failureTail(outcome.reason, words), words)
 }
 
 private fun failure(head: String, tail: String, words: OrganizationWords) = words.text("app.write.failure", "head" to head, "tail" to tail)
 
-private fun refusedTail(refused: PluginOutcome.Refused, words: OrganizationWords): String = when (refused.status) {
-    400, 409 -> quotableReason(refused.reason).takeIf { it.isNotEmpty() }?.let { words.text("app.write.refused", "reason" to it) } ?: words.text("app.write.notAccepted")
+/** What the node's refusal of a write says, by its status: its reason for a 400 and a 409 (made printable), and the web's sentence for every other status. */
+internal fun refusalTail(status: Int, reason: String, words: OrganizationWords): String = when (status) {
+    400, 409 -> quotableReason(reason).takeIf { it.isNotEmpty() }?.let { words.text("app.write.refused", "reason" to it) } ?: words.text("app.write.notAccepted")
     403 -> words.text("app.write.forbidden")
     404 -> words.text("app.write.gone")
     413 -> words.text("app.write.tooLarge")
     429 -> words.text("app.write.busy")
     else -> words.text("app.write.notAccepted")
 }
+
+/** What a write that did not take says: that the node could not be reached, or that it could not answer. A sign-in that ended has its own sentence. */
+internal fun failureTail(reason: Failure, words: OrganizationWords): String =
+    words.text(if (reason == Failure.TRANSPORT) "app.write.unreachable" else "app.write.couldNotAnswer")

@@ -60,7 +60,7 @@ internal class PageHostService : Service() {
         isProcessPrepared = { PageProcess.isPrepared },
         features = ::hostFeatures,
         isProxyApplied = { PageProxy.isApplied },
-        newHost = { onWord, onEnded -> PageHost(this, onWord, onEnded) },
+        newHost = { onWord, onNews, onEnded -> PageHost(this, onWord, onEnded, onNews = onNews) },
         newEmbedding = { displayId, token -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ViewHostEmbedding(this, displayId, token) else null },
         readInBackground = { read, then -> background.execute { val page = read(); main.post { then(page) } } },
         later = { delay, action -> main.postDelayed(action, delay) },
