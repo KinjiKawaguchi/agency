@@ -115,6 +115,8 @@ struct DeskWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if pairing.isJustAdded { addedNotice(pairing) }", "the inbox says once that the phone that waited was added"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", ".onChange(of: open.itemID) { _, id in if id != nil { withAnimation { pairing?.noteAddedSeen() } } }", "opening a request lets the words go"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "Text(Ja.Pairing.added).font(.subheadline).wrapping().notice(Theme.good)", "the words are a notice with the good colour's rule"),
+        ("AgencyKit/Sources/AgencyUI/Inbox/InboxSkeleton.swift", "if holdsFilterBand { InboxFilterBand(query: .constant(InboxQuery()), line: \"\", isFilterOpen: .constant(false), isEnabled: false) }", "the loading inbox holds the place of the band, so that the cards do not move down when the answer comes"),
+        ("AgencyKit/Sources/AgencyUI/Desk/DecidedRequestScreen.swift", "InboxSkeleton(holdsFilterBand: false)", "a decided request that is being read has no band to hold the place of"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "Ago.text(from: InboxCardWords.lastMoved(item).date, now: now)", "a card says when its request last moved"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "InboxCardWords.line(of: item)", "a card says who drafted it and who waits"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", ".accessibilityValue(unreadReplies > 0 ? Ja.Inbox.newReplyMark : \"\")", "a screen reader is told of a new reply, as the dot tells the eye"),

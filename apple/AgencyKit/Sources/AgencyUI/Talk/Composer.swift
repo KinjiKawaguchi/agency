@@ -16,6 +16,10 @@ struct Composer: View {
     @FocusState private var isFocused: Bool
     /// Whether the field had the keyboard when the send was pressed: the field waits while the words are signed, which takes its focus, and it gets it back after.
     @State private var focusAcrossSigning = ComposerFocus()
+    /// The field's tallest size and the room the placeholder keeps from its edges grow with the text, so that at large sizes the field still shows several lines.
+    @ScaledMetric(relativeTo: .body) private var tallestField: CGFloat = 120
+    @ScaledMetric(relativeTo: .body) private var placeholderInsetAcross: CGFloat = 9
+    @ScaledMetric(relativeTo: .body) private var placeholderInsetDown: CGFloat = 12
 
     init(store: ConversationStore, access: TalkAccess, voice: VoiceInputStore? = nil, isFieldFocused: Binding<Bool> = .constant(false)) {
         self.store = store
@@ -43,10 +47,12 @@ struct Composer: View {
         }
     }
 
+    private var isListening: Bool { voice.map(\.isListening) == true }
+
     private var field: some View {
         TextEditor(text: $store.draft)
             .font(.body)
-            .frame(minHeight: 44, maxHeight: 120)
+            .frame(minHeight: 44, maxHeight: tallestField)
             .scrollContentBackground(.hidden)
             // What is typed while Face ID is asked would be cleared with the words that were signed: the field waits, as the button does.
             .disabled(store.isSigning)
@@ -54,10 +60,11 @@ struct Composer: View {
             // The editor's own surface is square: it is cut to the panel's corner, so that no corner of it stands outside the curve.
             .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner))
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.panelCorner))
-            .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(Theme.hairline))
+            // While the voice listens the field's outline says so, in the colour of the mic: the field is where the words that are heard go.
+            .overlay(RoundedRectangle(cornerRadius: Theme.panelCorner).stroke(isListening ? Theme.danger : Theme.hairline, lineWidth: isListening ? 2 : 1))
             .overlay(alignment: .topLeading) {
                 if store.draft.isEmpty {
-                    Text(Ja.Talk.Composer.placeholder(store.label)).font(.body).foregroundStyle(.secondary).padding(.horizontal, 9).padding(.vertical, 12)
+                    Text(Ja.Talk.Composer.placeholder(store.label)).font(.body).foregroundStyle(.secondary).padding(.horizontal, placeholderInsetAcross).padding(.vertical, placeholderInsetDown)
                         .allowsHitTesting(false)
                 }
             }

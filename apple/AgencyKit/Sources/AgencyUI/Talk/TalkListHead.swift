@@ -16,6 +16,7 @@ struct TalkListHead: View {
     /// Whether the node searches the messages as well: the field says so, and takes no more than the node does.
     var isNodeSearch = false
     @State private var isSearching = false
+    @FocusState private var isSearchFocused: Bool
     @State private var isChoosing = false
 
     private var choices: [TalkList.TeamChoice] { TalkList.teamChoices(agents) }
@@ -24,7 +25,11 @@ struct TalkListHead: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 0) {
-                IconButton(name: .search) { isSearching.toggle() }
+                IconButton(name: .search) {
+                    isSearching.toggle()
+                    // One tap opens the field with the keyboard; a second closes it.
+                    isSearchFocused = isSearching
+                }
                     .foregroundStyle(filter.typedWords == nil ? Color.primary : Color.accentColor)
                     .accessibilityAddTraits(isSearching ? .isSelected : [])
                 IconButton(name: .filter) { isChoosing.toggle() }
@@ -64,14 +69,14 @@ struct TalkListHead: View {
 
     private var searchField: some View {
         TextField(isNodeSearch ? Ja.Talk.Head.searchHintNode : Ja.Talk.Head.searchHint, text: $filter.query)
-            .textFieldStyle(.plain)
+            .focused($isSearchFocused)
             .autocorrectionDisabled()
+            .submitLabel(.search)
+            .onSubmit { isSearchFocused = false }
             .onChange(of: filter.query) { _, typed in
                 if isNodeSearch, typed.count > TalkSearch.mostCharacters { filter.query = String(typed.prefix(TalkSearch.mostCharacters)) }
             }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 36)
-            .overlay(Theme.controlCorner.stroke(Theme.hairline, lineWidth: 1))
+            .roundField(focused: $isSearchFocused, minHeight: 44)
             .accessibilityLabel(Ja.Icon.word(.search))
     }
 

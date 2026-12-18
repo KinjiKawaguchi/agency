@@ -172,6 +172,17 @@ struct DeskSnapshotTests {
         }
     }
 
+    @Test("the loading inbox holds the place of the filter band: the cards start as far down as in the loaded list")
+    func loadingHoldsTheBand() {
+        for scheme in [ColorScheme.light, .dark] {
+            let with = Snapshot.capture("desk-loading-band", InboxSkeleton(), scheme: scheme)
+            let without = Snapshot.capture("desk-loading-no-band", InboxSkeleton(holdsFilterBand: false), scheme: scheme)
+            let band = Snapshot.capture("desk-band", InboxFilterBand(query: .constant(InboxQuery()), line: "", isFilterOpen: .constant(false), isStatic: true), scheme: scheme)
+            let band16 = band.size.height - 32
+            #expect(abs((with.size.height - without.size.height) - (band16 + Theme.spacing)) < 0.5, "the skeleton is the band and one gap taller (\(scheme))")
+        }
+    }
+
     @Test("an empty desk says there is nothing to decide")
     func emptyPile() {
         let team = UIFixtures.team(extra: [], replacing: true)
