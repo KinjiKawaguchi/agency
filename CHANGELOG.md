@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.23.0](https://github.com/KinjiKawaguchi/agency/compare/v0.22.0...v0.23.0) (2026-12-18)
+
+
+### Features
+
+* **ci:** sign and notarize the macOS node of a release ([#4247](https://github.com/KinjiKawaguchi/agency/issues/4247)) ([d93922b](https://github.com/KinjiKawaguchi/agency/commit/d93922b165facf26f5a9431cfd162953ab8f8111))
+* **client-protocol:** make the approval of a held root change ([#4823](https://github.com/KinjiKawaguchi/agency/issues/4823)) ([48f2720](https://github.com/KinjiKawaguchi/agency/commit/48f27202a96781f111c0766a6c1e770c6ac28c9e))
+* **mcp:** refuse a request page with a loop that never ends ([#4659](https://github.com/KinjiKawaguchi/agency/issues/4659)) ([4c22d92](https://github.com/KinjiKawaguchi/agency/commit/4c22d9262c17fbb9794f1a52dc632d7c29388694))
+
+
+### Bug fixes
+
+* **inbox:** choose first in the decide menu, then a comment opens ([#4717](https://github.com/KinjiKawaguchi/agency/issues/4717)) ([c97fc75](https://github.com/KinjiKawaguchi/agency/commit/c97fc7590a998b49ed9b25e9d3881db51da1846d))
+
 ## [0.22.0](https://github.com/KinjiKawaguchi/agency/compare/v0.21.0...v0.22.0) (2026-12-18)
 
 
