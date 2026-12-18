@@ -15,6 +15,15 @@ public struct ReplyControls: Equatable, Sendable {
     public let overLimit: Int
     /// What the main button says: the verb, and with an option picked, that option.
     public let decideLabel: String
+    /// An option of the request is picked.
+    public let hasPicked: Bool
+
+    /// Whether the comment box and the button to decide are shown. A box that chooses first (the decide menu over a request's page) shows them once an option is chosen, and a second press of
+    /// that option takes the choice back and closes them; a request with no options has only them, and a box that does not choose first always shows them.
+    public func showsWriting(choosesFirst: Bool) -> Bool {
+        !choosesFirst || !showsComment || hasPicked
+    }
+
     /// The button Command-Return presses, as the web's Cmd or Ctrl and Enter does: words with no option picked, on a request that has options, are a comment; anything
     /// else is the main button's. The key sends only when that button could.
     public let returnSends: ReplyButton
@@ -36,6 +45,7 @@ public struct ReplyControls: Equatable, Sendable {
         let over = CommentLimit.over(draft.sentText)
         let picked = draft.optionKey.flatMap { key in request.options.first { $0.key == key } }
 
+        hasPicked = picked != nil
         canPick = !isLocked
         canDecide = !isLocked && !isHeld && isDeviceReady && over == 0 && (hasOptions ? picked != nil : hasText)
         showsComment = hasOptions

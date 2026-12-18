@@ -15,6 +15,8 @@ extension Ja {
         public static func commentLabel(from name: String) -> String {
             "コメント（任意）。質問も、ここに書きます。決めずに送ると、\(name) に届き、返信を待ちます。決めるときに書くと、補足になります。"
         }
+        /// Over the box that opens once an option is chosen: what is written goes with the decision.
+        public static let decisionComment = "コメント（任意）。決めるときの補足になります。"
         public static let decide = "決める"
         public static let reply = "返信する"
         public static func decideWith(_ option: String) -> String { "「\(option)」で決める" }
@@ -110,5 +112,11 @@ extension Ja {
             "\(author) のページは「\(option)」を推奨しています。これだけでは決まりません。決めるのは、このアプリで署名する、ここの「決める」だけです。"
         }
         public static let pageRecommendsMark = "ページの推奨"
+
+        // A request with a page: the page is the main pane, and its thread and comments are in a drawer (docs/glossary.md, "Pin", "Comments on the page")
+        public static let drawer = "スレッドとページへのコメント"
+        public static func openDrawer(messages: Int, comments: Int) -> String { "スレッド（\(messages)）とページへのコメント（\(comments)）" }
+        public static func thread(_ count: Int) -> String { count == 0 ? "スレッド" : "スレッド（\(count)）" }
+        public static func pageComments(_ count: Int) -> String { count == 0 ? "ページへのコメント" : "ページへのコメント（\(count)）" }
     }
 }
