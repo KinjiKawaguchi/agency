@@ -50,6 +50,13 @@ pub trait Backend: Send {
     /// Gives the key up to sign with, once the app is added: the key moves into the signing state, and the post goes
     /// through the node's own client, which says the pair the key signs for. Consumes the backend, so nothing of the key
     /// stays behind. Only a page that says it is added calls it (`PairView::take_signing`).
+    #[cfg_attr(
+        all(windows, feature = "windows-device-key", not(test)),
+        expect(
+            dead_code,
+            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
+        )
+    )]
     fn into_signing(self: Box<Self>) -> Option<TalkSigners>;
     /// Makes the app a new key, in place of the one the node said was removed, and holds it from then on: the old key is
     /// dropped in the same step and never signs again. Only a backend whose own last request for its pair ended in the
@@ -61,6 +68,13 @@ pub trait Backend: Send {
 /// What the app writes to agents with, once the app is added: the key's signing state and the post of the client that
 /// the key's pair came from. They are made together, from one node, so the signer of a message and the client that posts
 /// it are one sign-in's.
+#[cfg_attr(
+    all(windows, feature = "windows-device-key", not(test)),
+    expect(
+        dead_code,
+        reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
+    )
+)]
 pub struct TalkSigners {
     pub signing: TalkSigning,
     pub post: PostOpener,
@@ -69,6 +83,13 @@ pub struct TalkSigners {
 /// A node whose own client posts what the key signs, and which gives its client up for that.
 pub trait Posts {
     /// The post of the node's client, for the place of each conversation. Consumes the node.
+    #[cfg_attr(
+        all(windows, feature = "windows-device-key", not(test)),
+        expect(
+            dead_code,
+            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
+        )
+    )]
     fn post_opener(self) -> PostOpener;
 }
 
@@ -259,6 +280,13 @@ impl PairView {
 
     /// The key and the node, handed to the app for signing: only once the node lists the key, and once. The page keeps
     /// nothing of the key afterwards (its backend is empty), so a later step asks nothing.
+    #[cfg_attr(
+        all(windows, feature = "windows-device-key", not(test)),
+        expect(
+            dead_code,
+            reason = "the app takes the key for signing only once the page says it is added, the next step of #2138"
+        )
+    )]
     pub fn take_signing(&mut self) -> Option<TalkSigners> {
         let Screen::Added { .. } = self.screen else {
             return None;
