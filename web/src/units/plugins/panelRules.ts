@@ -29,12 +29,13 @@ export function standingOf(panel: Pick<Panel, 'state' | 'readAt' | 'reason'>): P
 }
 
 /**
- * The parts a panel draws: those of a current answer, and none for one that is waiting, stale or cannot be read, whatever else the node sent: a last good answer is not drawn as if it
- * were current, and the words that would tell it apart are the owner's to say. A `mock` is never a plugin's part (the node refuses it) and is left out here too.
+ * The parts a panel draws: those of a current answer, and those of the last good answer when it is stale (the panel says it is not current, with its time); none for one that is waiting
+ * or cannot be read, whatever else the node sent. A `mock` is never a plugin's part (the node refuses it) and is left out here too.
  */
 export function partsOf(panel: Pick<Panel, 'state' | 'parts'>): NonNullable<Panel['parts']> {
+  const isAnswered = panel.state === 'ok' || panel.state === 'stale'
   // stand-in-ok(optional): a plugin that gave no parts has nothing to draw, and `parts` is read from an answer that has come
-  return panel.state === 'ok' ? (panel.parts ?? []).filter((part) => part.type !== 'mock') : []
+  return isAnswered ? (panel.parts ?? []).filter((part) => part.type !== 'mock') : []
 }
 
 /** How often the panel is read, in the unit that says it exactly: whole days, then whole hours, then whole minutes, and seconds for the rest. */

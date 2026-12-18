@@ -22,31 +22,52 @@ describe('a unit’s plugin panels on its 状態 tab', () => {
     expect(uptime.getByText('Rules to keep: Answers within.')).toBeInTheDocument()
   })
 
-  it('say where a plugin of an upper unit is attached, and that its answer cannot be read when the node has none', async () => {
+  it('say where a plugin of an upper unit is attached, and why its answer cannot be read when the node has none', async () => {
     open('app')
     const reference = await panel('Uptime', 1)
     expect(reference.getByText(/Attached to Product/)).toBeInTheDocument()
-    expect(reference.getByText('Cannot be read')).toBeInTheDocument()
+    expect(reference.getByText('Cannot be read: the plugin’s settings changed, so attach it again.')).toBeInTheDocument()
   })
 
   it('bar the body alone while the first read has not ended, and draw no figure of its own', async () => {
     open('app', { unitPanels: withState({ state: 'waiting', readAt: undefined, parts: undefined }) })
     const uptime = await panel('Uptime')
     expect(uptime.getByRole('heading', { name: 'Uptime' })).toBeInTheDocument()
-    expect(uptime.queryByText('Cannot be read')).not.toBeInTheDocument()
+    expect(uptime.queryByText(/Cannot be read/)).not.toBeInTheDocument()
     expect(uptime.queryByText('Answered 200 in 2.4 s')).not.toBeInTheDocument()
     await waitFor(() => expect(document.querySelector('.plugin-panel [aria-busy="true"]')).not.toBeNull())
   })
 
-  it('do not draw the last good answer as the current one', async () => {
-    open('app', { unitPanels: withState({ state: 'stale' }) })
+  it('draw the last good answer under the time it was read, and say it cannot be read now', async () => {
+    open('app', { unitPanels: withState({ state: 'stale', readAt: '2026-11-24T09:30:00Z' }) })
     const uptime = await panel('Uptime')
-    expect(uptime.getByText('Cannot be read')).toBeInTheDocument()
+    expect(uptime.getByText(/^This was read .+\. It cannot be read now\.$/)).toBeInTheDocument()
+    expect(uptime.getByText(/Nov 24/)).toBeInTheDocument()
+    expect(uptime.getByText('Answered 200 in 2.4 s')).toBeInTheDocument()
+  })
+
+  it('say a stale answer is not current when the node gave no time for it, and make none up', async () => {
+    open('app', { unitPanels: withState({ state: 'stale', readAt: undefined }) })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByText('This is the last answer that was read. It cannot be read now.')).toBeInTheDocument()
+    expect(uptime.getByText('Answered 200 in 2.4 s')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['timedOut', 'Cannot be read: the plugin did not answer in time.'],
+    ['failed', 'Cannot be read: the plugin could not read it.'],
+    ['badAnswer', 'Cannot be read: the node did not take the plugin’s answer.'],
+    ['keyMissing', 'Cannot be read: a key the plugin uses is not set on the node.'],
+    ['settingsChanged', 'Cannot be read: the plugin’s settings changed, so attach it again.'],
+  ])('say why a panel whose read ended as %s cannot be read, with no part of it', async (reason, words) => {
+    open('app', { unitPanels: withState({ state: 'unreadable', reason, readAt: undefined }) })
+    const uptime = await panel('Uptime')
+    expect(uptime.getByText(words)).toBeInTheDocument()
     expect(uptime.queryByText('Answered 200 in 2.4 s')).not.toBeInTheDocument()
   })
 
-  it.each(['timedOut', 'failed', 'badAnswer', 'keyMissing', 'settingsChanged'])('say a panel whose read ended as %s cannot be read, with no part of it', async (reason) => {
-    open('app', { unitPanels: withState({ state: 'unreadable', reason, readAt: undefined, parts: undefined }) })
+  it('say only that it cannot be read for a reason the page does not know, or none', async () => {
+    open('app', { unitPanels: [{ ...own, state: 'unreadable', reason: 'melted', parts: undefined }] })
     expect((await panel('Uptime')).getByText('Cannot be read')).toBeInTheDocument()
   })
 

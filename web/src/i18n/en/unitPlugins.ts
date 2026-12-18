@@ -43,6 +43,17 @@ export const unitPlugins = {
     },
     /** What stands in place of a body that is not a current answer: the node has no answer to show. */
     unread: 'Cannot be read',
+    /** Above a last good answer that is not current: when it was read, with nothing that would make it current. */
+    stale: (when: string) => `This was read ${when}. It cannot be read now.`,
+    staleUndated: 'This is the last answer that was read. It cannot be read now.',
+    /** Why the node cannot read it: the node's own reasons, never a plugin's words. */
+    reasons: {
+      timedOut: 'Cannot be read: the plugin did not answer in time.',
+      failed: 'Cannot be read: the plugin could not read it.',
+      badAnswer: 'Cannot be read: the node did not take the plugin’s answer.',
+      keyMissing: 'Cannot be read: a key the plugin uses is not set on the node.',
+      settingsChanged: 'Cannot be read: the plugin’s settings changed, so attach it again.',
+    },
     rules: (labels: readonly string[]) => `Rules to keep: ${labels.join('; ')}.`,
   },
   rules: {

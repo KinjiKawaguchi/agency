@@ -28,9 +28,9 @@ describe('how a panel stands', () => {
 })
 
 describe('the parts a panel draws', () => {
-  it('are those of a current answer, and no others: a stale one is not drawn as if it were current', () => {
+  it('are those of a current answer and of the last good one, and no others', () => {
     expect(partsOf(panel({ state: 'ok', parts }))).toEqual(parts)
-    expect(partsOf(panel({ state: 'stale', parts }))).toEqual([])
+    expect(partsOf(panel({ state: 'stale', parts }))).toEqual(parts)
     expect(partsOf(panel({ state: 'waiting', parts }))).toEqual([])
     expect(partsOf(panel({ state: 'unreadable', parts }))).toEqual([])
     expect(partsOf(panel({ state: 'ok' }))).toEqual([])
