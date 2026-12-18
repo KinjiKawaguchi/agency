@@ -176,6 +176,22 @@ struct VoiceInputStoreTests {
         #expect(voice.state == .idle && speech.listens.count == 2 && page.opened == 2, "another language is agreed to by itself")
     }
 
+    @Test("after the owner takes the agreement back, the microphone does not listen for the language until it is agreed again")
+    func withdrawnAgreement() async {
+        let speech = FakeSpeech(places: [.japanese: .viaServers, .english: .viaServers])
+        let (voice, page) = make(speech, preferences: MemorySpeechPreferences(isOn: true, language: .japanese, accepted: [.japanese]))
+        await voice.press()
+        #expect(voice.state == .listening && speech.listens.count == 1)
+        speech.finish()
+        await settle()
+        voice.settings.withdraw()
+        await voice.press()
+        #expect(voice.state == .idle && speech.listens.count == 1 && page.opened == 1, "the audio is not heard again: the press opens the settings")
+        voice.settings.agree()
+        await voice.press()
+        #expect(voice.state == .listening && speech.listens.count == 2)
+    }
+
     @Test("with voice off a press opens the settings and asks for nothing, and switching it on again listens")
     func off() async {
         let speech = FakeSpeech()

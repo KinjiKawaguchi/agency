@@ -41,6 +41,22 @@ struct VoiceSettingsStoreTests {
         #expect(store.place == .onDevice && !preferences.acceptsServers(for: .english), "english is on the device: nothing was asked, nothing is agreed")
     }
 
+    @Test("taking the agreement back puts the language as it was before it was agreed, for that language only, and agreeing again restores it")
+    func withdraw() {
+        let preferences = MemorySpeechPreferences(isOn: true, language: .japanese, accepted: [.japanese, .english])
+        let store = VoiceSettingsStore(input: mixed, preferences: preferences)
+        #expect(store.place == .viaServers(isAgreed: true))
+        store.withdraw()
+        #expect(store.place == .viaServers(isAgreed: false) && !preferences.acceptsServers(for: .japanese) && store.agreedLanguages == [.english], "only the language shown is taken back")
+        #expect(preferences.acceptsServers(for: .english), "the other language keeps its agreement")
+        let kept = MemorySpeechPreferences(isOn: true, language: .japanese)
+        let never = VoiceSettingsStore(input: mixed, preferences: kept)
+        never.withdraw()
+        #expect(never.agreedLanguages.isEmpty && !kept.acceptsServers(for: .japanese), "nothing to take back changes nothing")
+        store.agree()
+        #expect(store.place == .viaServers(isAgreed: true) && preferences.acceptsServers(for: .japanese))
+    }
+
     @Test("an agreement is only for a language the servers would recognize")
     func agreeOnlyViaServers() {
         let preferences = MemorySpeechPreferences(isOn: true, language: .english)
