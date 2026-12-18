@@ -127,18 +127,29 @@ pub(crate) fn approving_device<'a>(
     current: &'a OrgDefinition,
     signed: &Signed<RootApproval>,
 ) -> Result<&'a Device, String> {
-    let approval = &signed.body;
-    if signed.signer != approval.device {
+    let device = listed_approver(current, &signed.body.device, &signed.signer)?;
+    if !signed.verify(Kind::RootApproval, &device.public_key) {
+        return Err("the signature of the approval does not match".into());
+    }
+    Ok(device)
+}
+
+/// The device an approval names as `named`, when it is also the document's `signer`, `current` lists it under the root's
+/// account, and does not revoke its key. Shared by every kind of approval (`held_approval` too); the signature is the
+/// caller's to check, with its own kind line.
+pub(crate) fn listed_approver<'a>(
+    current: &'a OrgDefinition,
+    named: &Id,
+    signer: &Id,
+) -> Result<&'a Device, String> {
+    if signer != named {
         return Err("the approval is signed by another device than it names".into());
     }
     let (_, device) = current
-        .device(&current.root.account, &approval.device)
+        .device(&current.root.account, named)
         .ok_or("the approval is not signed by a device of the root's account")?;
     if is_revoked(current, &device.public_key) {
         return Err("the approving device's key is revoked".into());
-    }
-    if !signed.verify(Kind::RootApproval, &device.public_key) {
-        return Err("the signature of the approval does not match".into());
     }
     Ok(device)
 }
@@ -150,10 +161,16 @@ pub(crate) fn is_revoked(current: &OrgDefinition, key: &PublicKey) -> bool {
 
 /// Made no further ahead than the skew, not ended, and living at most `MOST_APPROVAL_SECONDS`.
 pub(crate) fn check_time(approval: &RootApproval, now: time::OffsetDateTime) -> Result<(), String> {
-    let (Some(at), Some(ends)) = (
-        clock::parse(approval.at.as_str()),
-        clock::parse(approval.ends.as_str()),
-    ) else {
+    check_times(&approval.at, &approval.ends, now)
+}
+
+/// `check_time` over the two times of any kind of approval.
+pub(crate) fn check_times(
+    at: &Timestamp,
+    ends: &Timestamp,
+    now: time::OffsetDateTime,
+) -> Result<(), String> {
+    let (Some(at), Some(ends)) = (clock::parse(at.as_str()), clock::parse(ends.as_str())) else {
         return Err("the approval's times do not read".into());
     };
     if (at - now).whole_seconds() > APPROVAL_SKEW_SECONDS {

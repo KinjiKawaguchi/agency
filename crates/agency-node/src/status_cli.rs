@@ -95,6 +95,11 @@ pub async fn status(node: &Node, data: &DataDir) {
                 doc.body.org
             );
         }
+        if agency_core::held_approvals::is_on(node, &doc.body.org) {
+            println!(
+                "  Approvals from devices are on: the root key no longer asks for presence; it signs on a device's approval."
+            );
+        }
         if let Some(pending) = &doc.body.root.pending {
             let at = match orgs::recovery_takes_effect(node, doc) {
                 Ok(Some(at)) => agency_proto::clock::format(at),
