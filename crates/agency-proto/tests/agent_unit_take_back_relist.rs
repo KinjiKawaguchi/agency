@@ -3,6 +3,7 @@
 //! version having it again, and the versions read following each other. A removal by a holder takes the id out of every list, and a take-back of that
 //! holder's key puts it back in every list that named it right before, in a delegation beside it too. What the root took
 //! out of a list, and what a version the root signed removed, stays out.
+//! An id the take-back takes out of the org leaves every list that names it.
 //!
 //! Assumed: the delegation fixture of `agent_unit_key_vectors` (`ops` delegated to `scout` listing `vendor`, `night`
 //! handed on to `watch`), and `verify_successor`, which runs the definition's rules and the check of the difference.
@@ -436,4 +437,56 @@ fn a_take_back_never_relists_a_unit_the_root_added_again_unlisted_and_then_remov
         (false, false),
         "(spare listed for scout, spare back)"
     );
+}
+
+#[test]
+fn a_take_back_takes_what_it_removes_out_of_every_list_that_names_it() {
+    let start = agent_delegated(&root(), &genesis(&root()));
+    let earlier = by_root(&start, |b| {
+        b.units_mut().push(OrgUnit::new(id("desk"), "Desk"));
+        let mut agents = b.agents().to_vec();
+        agents.push(Agent::new(id("clerk"), "Clerk", Some(id("desk"))));
+        *b = b.clone().with_agents(agents);
+        let clerk_key = AccountKey::from_seed([0x48; 32]).public();
+        let desk = AgentDelegation::new(id("desk"), id("clerk"), clerk_key)
+            .with_reach(vec![], vec![id("clerk")], vec![])
+            .with_ceiling(10);
+        b.root.agent_delegations.push(desk);
+    });
+    let base = by_root(&earlier, |b| {
+        let mut supplier = b
+            .externals
+            .iter()
+            .find(|one| one.id == id("vendor"))
+            .unwrap()
+            .clone();
+        supplier.id = id("supplier");
+        b.externals.push(supplier);
+        for one in &mut b.root.agent_delegations {
+            one.externals.push(id("supplier"));
+        }
+    });
+    let d = delegation_of(&base.body, &id("ops")).unwrap().clone();
+    let restored = taken_back(
+        base.body.clone(),
+        &earlier.body,
+        std::slice::from_ref(&base),
+        &d,
+    );
+    assert!(
+        !restored
+            .externals
+            .iter()
+            .any(|one| one.id == id("supplier")),
+        "supplier was not in the org in the earlier version"
+    );
+    let names_supplier = |unit: &str| {
+        delegation_of(&restored, &id(unit)).map(|one| one.externals.contains(&id("supplier")))
+    };
+    assert_eq!(
+        (names_supplier("ops"), names_supplier("desk")),
+        (Some(false), Some(false)),
+        "the take-back takes supplier out of scout's list and out of desk's list beside it"
+    );
+    restored.validate().unwrap();
 }
