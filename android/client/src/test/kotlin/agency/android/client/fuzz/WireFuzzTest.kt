@@ -76,6 +76,47 @@ class WireFuzzTest {
         assertTrue(surfaces.map { it.name }.containsAll(listOf("About", "Me", "TeamSnapshot", "DeviceList", "DeviceRequest", "Session", "ErrorBody", "ConversationList", "Conversation", "ReadMarked", "DecisionLog")))
     }
 
+    /**
+     * An answer read with `parseToJsonElement`, or with any other call of a JSON parser, is no `decode<T>`, and the guard above does not find it. So this one does not look for spellings of a
+     * call; it looks at who may reach a parser at all. No other JSON library is in the client. The `Json` object and `wireJson` are named in a few files only, as many times as each is
+     * named here, so that a new use, in whatever spelling, fails until the file's answers have a surface; and each `parseToJsonElement` call of those files is named with the surface that
+     * feeds its answer bad bytes, or `input` for a text the app made itself. The tokens are counted on the raw text, comments included: reading a source for its comments would need its
+     * strings read too (a MIME pattern such as application/ and a star is a string, not a comment), so a comment outside those files cannot use the bare word `Json` or `wireJson`.
+     */
+    @Test fun everyAnswerTheClientParsesAsJsonHasASurface() {
+        val sources = File(System.getProperty("agency.fixtures"), "../../android/client/src/main/kotlin")
+        val files = sources.walkTopDown().filter { it.extension == "kt" }.toList()
+        val code = files.associate { it.relativeTo(sources).path to it.readText() }
+        val others = Regex("""\borg\.json\b|\bJsonReader\b|\bandroid\.util\.Json|\b(Gson|Moshi|ObjectMapper|JSONObject|JSONArray|JSONTokener)\b""")
+        assertEquals("Another JSON parser than kotlinx.serialization's is in the client", emptyList<String>(), code.filterValues { others.containsMatchIn(it) }.keys.toList())
+
+        val uses = code.mapValues { (_, text) -> parserTokens(text) }.filterValues { it > 0 }
+        val named = "agency/android/client"
+        val allowed = mapOf("pairing/DeviceChangeClient.kt" to 1, "inbox/places/PagePlaces.kt" to 2, "signin/SignInWire.kt" to 2, "node/NodeClient.kt" to 4,
+            "held/HeldApprovalClient.kt" to 2, "talk/ConversationClient.kt" to 2, "organization/outcomes/OutcomesReader.kt" to 1).mapKeys { "$named/${it.key}" }
+        assertEquals("The Json object or wireJson is named where it was not: give the answer a surface in WireSurfaces.kt and name the file here", allowed, uses)
+
+        val parsed = files.flatMap { file -> Regex("""parseToJsonElement\(([^)]*)\)""").findAll(code.getValue(file.relativeTo(sources).path)).map { "${file.name}: ${it.groupValues[1]}" }.toList() }.toSet()
+        val calls = mapOf(
+            "SignInWire.kt: response.body" to "SignInToken",
+            "HeldApprovalClient.kt: body" to "HeldTerms",
+            "PagePlaces.kt: text" to "PagePlaces",
+            "OutcomesReader.kt: body" to "OutcomeNumberHistory",
+            "HeldApprovalClient.kt: signedApproval" to "input",
+            "DeviceChangeClient.kt: signedChange" to "input",
+        )
+        assertEquals("Name the call in this test, and give its answer a surface in WireSurfaces.kt", calls.keys, parsed)
+        assertTrue(surfaces.map { it.name }.containsAll(calls.values.filter { it != "input" } + "HeldApproval"))
+    }
+
+    private fun parserTokens(source: String): Int = Regex("""\b(Json|wireJson)\b""").findAll(source).count()
+
+    /** A string that looks like the start of a comment hides nothing: the tokens are counted on the raw text. */
+    @Test fun aStringThatLooksLikeACommentHidesNoUse() {
+        val source = "val types = listOf(\"application/*\")\nval parsed = wireJson.parseToJsonElement(body)\nval note = \"*/\"; Json.parseToJsonElement(more)\nval url = \" // \"; Json.parseToJsonElement(text)"
+        assertEquals(3, parserTokens(source))
+    }
+
     @Test fun everyFixtureIsAnAnswerTheClientTakes() {
         val notTaken = mutableListOf<String>()
         for (surface in surfaces.filter { it.name != "ErrorBody" }) for ((index, tree) in surface.fixtures().withIndex()) {
