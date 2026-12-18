@@ -53,7 +53,7 @@ public enum SettingsGroups {
     ) -> [SettingsGroup] {
         offering(
             isSpeedOffered: speed.map { !$0.isHidden } ?? false, isPeopleOffered: people?.isOffered ?? false, isHistoryOffered: history?.isOffered ?? false,
-            isPluginsOffered: plugins?.isOffered ?? false, isRecoveryKeyOffered: recoveryKeys?.isOffered ?? false)
+            isPluginsOffered: plugins?.isOffered ?? false, isRecoveryKeyOffered: recoveryKeys.map { $0.isOffered || $0.isPending } ?? false)
     }
 
     /// The groups, with the node's speeds left out when the node says they are not the viewer's (the row is the owner's, as the section is), and the group of the org left out when
@@ -214,10 +214,13 @@ public struct SettingsValues: Equatable, Sendable {
     public let history: SettingsHistory
     public let plugins: SettingsPlugins
     public let recoveryKey: SettingsRecoveryKey
+    /// The list of devices could not be read, and none was read before: the row says so instead of waiting.
+    public let isDevicesUnreadable: Bool
 
     public init(
         deviceCount: Int?, isConfirmationRequired: Bool, isNoticeOn: Bool, homeNodeHost: String, speed: SettingsSpeed = .unread, voice: SettingsVoice = .on(.japanese),
-        people: SettingsPeople = .unread, history: SettingsHistory = .unsaid, plugins: SettingsPlugins = .unsaid, recoveryKey: SettingsRecoveryKey = .unsaid
+        people: SettingsPeople = .unread, history: SettingsHistory = .unsaid, plugins: SettingsPlugins = .unsaid, recoveryKey: SettingsRecoveryKey = .unsaid,
+        isDevicesUnreadable: Bool = false
     ) {
         self.deviceCount = deviceCount
         self.isConfirmationRequired = isConfirmationRequired
@@ -229,12 +232,13 @@ public struct SettingsValues: Equatable, Sendable {
         self.history = history
         self.plugins = plugins
         self.recoveryKey = recoveryKey
+        self.isDevicesUnreadable = isDevicesUnreadable
     }
 
     /// The words at the right of a row; none when there is nothing true to say yet (a count that has not been read is not 0).
     public func text(of row: SettingsRow) -> String? {
         switch row {
-        case .devices: deviceCount.map(Ja.Settings.devicesCount)
+        case .devices: deviceCount.map(Ja.Settings.devicesCount) ?? (isDevicesUnreadable ? Ja.Settings.unreadable : nil)
         case .confirm: isConfirmationRequired ? Ja.InboxItem.confirmShown : Ja.InboxItem.confirmHidden
         case .recoveryKey: recoveryKey.text
         case .node: homeNodeHost
@@ -244,6 +248,18 @@ public struct SettingsValues: Equatable, Sendable {
         case .plugins: plugins.text
         case .notice: isNoticeOn ? Ja.Settings.on : Ja.Settings.off
         case .voice: voice.text
+        }
+    }
+
+    /// Whether the value of a row is still to come from the node, so that the row draws a bar where the value will be instead of nothing. A value the node will not give (the history
+    /// of more than one org, a count that could not be read) is not waited for.
+    public func isWaiting(for row: SettingsRow) -> Bool {
+        switch row {
+        case .devices: deviceCount == nil && !isDevicesUnreadable
+        case .speed: speed == .unread
+        case .members: people == .unread
+        case .recoveryKey: recoveryKey == .unsaid
+        case .confirm, .node, .history, .plugins, .notice, .voice: false
         }
     }
 }
