@@ -61,7 +61,10 @@ fn prepare_pinned() -> Arc<PreparedHeldApproval> {
 fn the_pinned_approval_is_made_byte_for_byte_from_the_terms() {
     let (phone, body) = phone();
     let prepared = prepare_pinned();
-    assert_eq!(prepared.signing_text(), text(&phone, "signingText").as_bytes());
+    assert_eq!(
+        prepared.signing_text(),
+        text(&phone, "signingText").as_bytes()
+    );
     assert!(prepared
         .signing_text()
         .starts_with(b"agency/v1/held-approval\n"));
@@ -73,7 +76,9 @@ fn the_pinned_approval_is_made_byte_for_byte_from_the_terms() {
 #[test]
 fn the_pinned_signature_completes_the_approval_the_node_verifies() {
     let (phone, body) = phone();
-    let document = prepare_pinned().completed(text(&phone, "signature")).unwrap();
+    let document = prepare_pinned()
+        .completed(text(&phone, "signature"))
+        .unwrap();
     let signed: Signed<HeldApproval> = serde_json::from_str(&document).unwrap();
     assert_eq!(serde_json::to_value(&signed.body).unwrap(), body);
     assert_eq!(signed.signer.as_str(), text(&phone, "signer"));
@@ -87,13 +92,19 @@ fn a_signature_that_is_not_for_this_approval_never_completes_it() {
     let (phone, _) = phone();
     let browser = text(&vectors()["heldApproval"]["browser"], "signature");
     let prepared = prepare_pinned();
-    assert_eq!(prepared.completed(browser).unwrap_err(), ProtocolError::InvalidSignature);
+    assert_eq!(
+        prepared.completed(browser).unwrap_err(),
+        ProtocolError::InvalidSignature
+    );
     assert_eq!(
         prepared.completed(String::new()).unwrap_err(),
         ProtocolError::InvalidSignature
     );
     let short = text(&phone, "signature")[..87].to_owned();
-    assert_eq!(prepared.completed(short).unwrap_err(), ProtocolError::InvalidSignature);
+    assert_eq!(
+        prepared.completed(short).unwrap_err(),
+        ProtocolError::InvalidSignature
+    );
 }
 
 #[test]
@@ -102,7 +113,10 @@ fn the_other_pinned_key_makes_its_own_approval() {
     let browser = &all["heldApproval"]["browser"];
     let body: Value = serde_json::from_str(&text(browser, "canonical")).unwrap();
     let prepared = prepare_with(&terms(), &body, &text(browser, "publicKey")).unwrap();
-    assert_eq!(prepared.signing_text(), text(browser, "signingText").as_bytes());
+    assert_eq!(
+        prepared.signing_text(),
+        text(browser, "signingText").as_bytes()
+    );
     assert!(prepared.completed(text(browser, "signature")).is_ok());
 }
 
@@ -114,7 +128,10 @@ fn the_terms_are_read_as_the_fields_the_digest_binds() {
     assert_eq!(read.account, "alice");
     assert_eq!(read.after, 2);
     assert_eq!(read.custody, "hardware");
-    assert_eq!(read.after_digest, text(&vectors()["heldApproval"]["newest"], "digest"));
+    assert_eq!(
+        read.after_digest,
+        text(&vectors()["heldApproval"]["newest"], "digest")
+    );
     assert_eq!(read.root, terms()["root"].as_str().unwrap());
     let change = read.change;
     assert_eq!(change.id, text(held, "id"));
@@ -195,7 +212,10 @@ fn the_node_s_words_and_the_time_it_came_bind_nothing() {
     other["change"]["what"] = json!("some other words");
     other["change"]["receivedAt"] = json!("2030-01-01T00:00:00Z");
     let prepared = prepare_with(&other, &body, &text(&phone, "publicKey")).unwrap();
-    assert_eq!(prepared.signing_text(), text(&phone, "signingText").as_bytes());
+    assert_eq!(
+        prepared.signing_text(),
+        text(&phone, "signingText").as_bytes()
+    );
 }
 
 #[test]
@@ -213,8 +233,16 @@ fn a_changed_field_is_another_digest_and_another_text() {
         let mut other = terms();
         other["change"][field] = value;
         let prepared = prepare_with(&other, &body, &key).unwrap();
-        assert_ne!(prepared.change_digest(), body["change"].as_str().unwrap(), "{field}");
-        assert_ne!(prepared.signing_text(), text(&phone, "signingText").as_bytes(), "{field}");
+        assert_ne!(
+            prepared.change_digest(),
+            body["change"].as_str().unwrap(),
+            "{field}"
+        );
+        assert_ne!(
+            prepared.signing_text(),
+            text(&phone, "signingText").as_bytes(),
+            "{field}"
+        );
     }
 }
 
@@ -242,7 +270,11 @@ fn terms_that_are_not_exactly_what_the_node_answers_are_refused() {
     root["root"] = json!("not a key");
     cases.push(("a root that is no key", root));
     for (name, case) in cases {
-        assert_eq!(read_held_terms(case.to_string()).unwrap_err(), BAD, "{name}");
+        assert_eq!(
+            read_held_terms(case.to_string()).unwrap_err(),
+            BAD,
+            "{name}"
+        );
         assert_eq!(prepare_with(&case, &body, &key).unwrap_err(), BAD, "{name}");
     }
     for text in ["", "{", "[]", "null", "\"terms\""] {
@@ -283,7 +315,11 @@ fn an_approval_lives_a_moment_and_at_most_ten_minutes() {
     assert_eq!(prepare_times(at, "2026-12-17T11:59:59Z").unwrap_err(), BAD);
     assert_eq!(prepare_times(at, "2026-12-18T12:00:00Z").unwrap_err(), BAD);
     for bad in ["", "tomorrow", "2026-12-17T12:00:00+09:00"] {
-        assert_eq!(prepare_times(bad, "2026-12-17T12:05:00Z").unwrap_err(), BAD, "{bad}");
+        assert_eq!(
+            prepare_times(bad, "2026-12-17T12:05:00Z").unwrap_err(),
+            BAD,
+            "{bad}"
+        );
         assert_eq!(prepare_times(at, bad).unwrap_err(), BAD, "{bad}");
     }
 }
@@ -327,9 +363,18 @@ fn the_signer_and_the_key_are_read_before_anything_is_made() {
         )
     };
     let (device, key) = (text(&phone, "signer"), text(&phone, "publicKey"));
-    assert_eq!(attempt("Not An Id", &key).unwrap_err(), ProtocolError::InvalidSigner);
+    assert_eq!(
+        attempt("Not An Id", &key).unwrap_err(),
+        ProtocolError::InvalidSigner
+    );
     assert_eq!(attempt("", &key).unwrap_err(), ProtocolError::InvalidSigner);
-    assert_eq!(attempt(&device, "").unwrap_err(), ProtocolError::InvalidPublicKey);
-    assert_eq!(attempt(&device, &"k".repeat(129)).unwrap_err(), ProtocolError::InvalidPublicKey);
+    assert_eq!(
+        attempt(&device, "").unwrap_err(),
+        ProtocolError::InvalidPublicKey
+    );
+    assert_eq!(
+        attempt(&device, &"k".repeat(129)).unwrap_err(),
+        ProtocolError::InvalidPublicKey
+    );
     assert!(attempt(&device, &key).is_ok());
 }
