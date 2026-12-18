@@ -60,7 +60,7 @@ EXAMPLES = {
     "the TLA+ models' workflow: it runs, and is linted": ('.github/workflows/tla-model.yml', {'proofs', 'proofs-rules', 'workflows', 'repo'}),
     'a workflow: linted, and read by the release checks of the scripts': ('.github/workflows/release.yml', {'workflows', 'repo'}),
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
-    'repository settings': ('.github/advisory-checks', {'repo'}),
+    'repository settings, and the settings of the agents that work in it': ('.github/advisory-checks', {'repo'}),
     'compares the generated bindings with the Rust types': ('scripts/check-bindings.sh', {'rust', 'repo'}),
     'the test runner of Rust on Linux (nextest), its settings and the parts it runs in': ('scripts/ci/rust_test_parts.py', {'rust', 'repo', 'mutation-python'}),
     'the test runners of Rust (on Linux and on macOS) and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo', 'macos'}),

@@ -94,6 +94,8 @@ new_repository() { # name -> prints the repository root
   cp -R "$SCRIPTS/lib" "$root/apple/scripts/lib"
   cp "$SCRIPTS/register-bundle-id.sh" "$SCRIPTS/testflight.sh" "$root/apple/scripts/"
   : > "$root/apple/ExportOptions.plist"
+  mkdir -p "$root/apple/AgencyKit"
+  printf '{"pins":["swift-crypto 5.2.0"]}' > "$root/apple/AgencyKit/Package.resolved"
   printf 'name: Agency\nsettings:\n  base:\n    MARKETING_VERSION: "0.1.0"\n' > "$root/apple/project.yml"
   printf '// local values\nDEVELOPMENT_TEAM = ABCDE12345 // my team\nPRODUCT_BUNDLE_IDENTIFIER = com.acme.agency\n' > "$root/apple/Local.xcconfig"
   cp "$KEY" "$base/keys/AuthKey.p8"
@@ -359,6 +361,8 @@ check "it sets the build number" contains "$ARCHIVE" "CURRENT_PROJECT_VERSION=20
 check "the archive step has the key flags" contains "$ARCHIVE" "-allowProvisioningUpdates -authenticationKeyPath $REAL_KEY -authenticationKeyID ABCDE12345 -authenticationKeyIssuerID 11111111-2222-3333-4444-555555555555"
 check "the export step has the key flags" contains "$EXPORT" "-allowProvisioningUpdates -authenticationKeyPath $REAL_KEY -authenticationKeyID ABCDE12345"
 check "it exports with ExportOptions.plist" contains "$EXPORT" "-exportOptionsPlist ExportOptions.plist"
+check "the archive uses only the versions of the resolved file" contains "$ARCHIVE" "-onlyUsePackageVersionsFromResolvedFile"
+check "the pins of AgencyKit are in the generated project when it archives" contains "$LOG" 'archive pins: {"pins":["swift-crypto 5.2.0"]}'
 check "it archives before it exports" [ "$(grep -n 'xcodebuild' "$ROOT/../fake/log" | sed -n '1p' | grep -c archive)" -eq 1 ]
 check "it deletes the build folder" [ ! -e "$ROOT/apple/build" ]
 check "it deletes this project's DerivedData" [ ! -e "$ROOT/derived/Agency-abcdefghijklmnopqrstuvwxyzab" ]
@@ -370,6 +374,26 @@ check "outside a git checkout the build says its source is unknown" contains "$A
 UPLOAD_RECORD=$(cat "$ROOT/apple/uploads.log")
 check "it records the upload" contains "$UPLOAD_RECORD" "build 202611251830"$'\t'"platform ios"$'\t'"version 0.1.0"$'\t'"commit unknown"$'\t'"unknown"
 check "the record is one line" [ "$(printf '%s\n' "$UPLOAD_RECORD" | wc -l | tr -d ' ')" -eq 1 ]
+
+echo "testflight.sh: without the committed pins"
+ROOT=$(new_repository tf-no-pins)
+rm "$ROOT/apple/AgencyKit/Package.resolved"
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830
+check "it fails" [ "$STATUS" -ne 0 ]
+check "it says the pinned versions are missing" contains "$OUTPUT" "Package.resolved is missing"
+check "it does not archive" [ "$(grep -c 'xcodebuild' "$ROOT/../fake/log")" -eq 0 ]
+
+echo "testflight.sh: when the archive changes the pins"
+ROOT=$(new_repository tf-resolved)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_PINS=resolve
+check "another version in the pins fails the script" [ "$STATUS" -ne 0 ]
+check "it says the archive changed the pins" contains "$OUTPUT" "the archive changed the pinned versions"
+check "it archives and then sends nothing" [ "$(grep -c 'xcodebuild -exportArchive' "$ROOT/../fake/log")" -eq 0 ]
+check "it records no upload" [ ! -s "$ROOT/apple/uploads.log" ]
+ROOT=$(new_repository tf-rewritten)
+run_script "$ROOT" testflight.sh ASC_KEY_PATH="$ROOT/../keys/AuthKey.p8" "${VALID_ENV[@]}" BUILD_NUMBER=202611251830 FAKE_PINS=rewrite
+check "the same pins in another layout are no change" [ "$STATUS" -eq 0 ]
+check "and the build is sent" [ "$(grep -c 'xcodebuild -exportArchive' "$ROOT/../fake/log")" -eq 1 ]
 
 echo "testflight.sh: the source of a build"
 ROOT=$(new_repository tf-source)

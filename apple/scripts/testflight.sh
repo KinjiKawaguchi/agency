@@ -12,6 +12,7 @@
 # The build says which source it was made from (the commit, and `git describe` against the apple-v tags,
 # in its Info.plist), and each upload is recorded in apple/uploads.log: time, build number, platform, version,
 # commit, and describe. A tree with uncommitted changes is built, and recorded as -dirty.
+# The packages are the versions of apple/AgencyKit/Package.resolved, and no others.
 # The archive and this project's DerivedData are deleted at the end, also after a failure.
 set -euo pipefail
 
@@ -49,7 +50,7 @@ esac
 
 load_local_config "$APPLE_DIR"
 load_asc_credentials "$REPOSITORY_ROOT"
-for tool in xcodegen xcodebuild; do require_command "$tool"; done
+for tool in xcodegen xcodebuild jq; do require_command "$tool"; done
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 if ! grep -Eq '^[0-9]+(\.[0-9]+){0,2}$' <<<"$BUILD_NUMBER"; then
   problem "BUILD_NUMBER must be numbers separated by dots, for example 202611251830"
@@ -93,16 +94,32 @@ AUTHENTICATION=(
 printf 'Generating the Xcode project.\n'
 xcodegen generate --quiet || die "xcodegen failed"
 
+# The generated project has no Package.resolved of its own (*.xcodeproj is ignored), and Xcode does not read the one of AgencyKit when AgencyKit is a dependency, so the archive
+# would take the newest version of each package that AgencyKit allows on the day. The committed file is put where Xcode reads the project's pins, and the archive is told to use only
+# those versions: a package that the file does not pin, or a version the file does not allow, fails the archive instead of being fetched.
+PINS_SOURCE="$APPLE_DIR/AgencyKit/Package.resolved"
+PINS_DIRECTORY="$APPLE_DIR/Agency.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
+[ -f "$PINS_SOURCE" ] || die "apple/AgencyKit/Package.resolved is missing: the archive needs the pinned versions of the packages"
+mkdir -p "$PINS_DIRECTORY"
+cp "$PINS_SOURCE" "$PINS_DIRECTORY/Package.resolved" || die "the pinned versions could not be put into the project"
+
 printf 'Archiving build %s for %s.\n' "$BUILD_NUMBER" "$PLATFORM"
 xcodebuild archive -quiet \
   -project Agency.xcodeproj -scheme "$SCHEME" -configuration Release \
   -destination "$DESTINATION" \
   -archivePath "$BUILD_DIR/Agency.xcarchive" \
   -derivedDataPath "$BUILD_DIR/DerivedData" \
+  -onlyUsePackageVersionsFromResolvedFile \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   AGENCY_BUILD_COMMIT="$BUILD_COMMIT" \
   AGENCY_BUILD_DESCRIBE="$BUILD_DESCRIBE" \
   "${AUTHENTICATION[@]}" || die "the archive failed"
+
+# A re-resolution during the archive would leave other code in the signed build than the committed pins name. The pins that the archive left in the project (the packages, their versions and
+# their revisions; how Xcode writes the file around them does not matter) must be those of the committed file, or nothing is sent.
+if [ "$(jq -S .pins "$PINS_SOURCE")" != "$(jq -S .pins "$PINS_DIRECTORY/Package.resolved")" ]; then
+  die "the archive changed the pinned versions of the packages (apple/AgencyKit/Package.resolved): nothing is sent"
+fi
 
 printf 'Sending build %s to App Store Connect.\n' "$BUILD_NUMBER"
 xcodebuild -exportArchive -quiet \
