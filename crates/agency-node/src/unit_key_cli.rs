@@ -33,6 +33,7 @@ pub struct UnitKeySet {
     #[arg(long)]
     unit: String,
     /// The agent that holds the key, instead of a member (an agent id in the unit); its reach and limits are the options below
+    /// (--units and --agents are a member's only: an agent's key is limited by --per-hour, --per-day and the removals)
     #[arg(long, conflicts_with_all = ["account", "units", "agents"])]
     agent: Option<String>,
     /// The member who holds the key (a member id; never an agent or a node account)
