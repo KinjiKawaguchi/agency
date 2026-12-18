@@ -29,6 +29,8 @@ struct UnitsPage: View {
     @State private var folded: [String: Set<String>] = [:]
     @State private var limits: [String: [String: Int]] = [:]
     @State private var selected: String?
+    /// The unit whose page was just left by going back: the tree keeps it marked and in view.
+    @State private var lastLeft: String?
     @State private var tab: UnitTab?
     /// The member whose page is open, with the place of the tree it was opened from, which its way back goes to.
     @State private var opened: OpenedMember?
@@ -148,7 +150,7 @@ struct UnitsPage: View {
             Text(Ja.OrgUnits.count(units: chart.units.count, members: chart.members.count)).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Theme.gutter)
             split(
                 UnitTreeView(
-                    tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org), isMarked: { plugins?.isMarked($0, in: org) == true },
+                    tree: tree, rows: rows, selected: UnitsStack.marked(chosen: chosen?.id, lastLeft: lastLeft, isSplit: isSplit), reveal: lastLeft, isReadingStates: store.isReadingStates(of: org), isMarked: { plugins?.isMarked($0, in: org) == true },
                     footer: unitPage.convergence.map { AnyView(ConvergenceSection(store: $0, org: org)) },
                     onSelect: { choose($0) },
                     onToggleFold: { toggle($0, in: org) },
@@ -190,6 +192,7 @@ struct UnitsPage: View {
         }
         // Another org's tree is not this one's: the chosen unit is only chosen where it is.
         .onChange(of: org) { _, now in
+            lastLeft = nil
             opened = nil
             heldStart = nil
             if requested?.org != now { selected = nil }
@@ -220,7 +223,7 @@ struct UnitsPage: View {
                 // A task and a project of its タスク tab are screens pushed over it.
                 .environment(\.isUnitPageStacked, true)
             let stack = self.stack(isSplit: false)
-            let closeUnit = { (isOpen: Bool) in if !isOpen { selected = nil; heldStart = nil } }
+            let closeUnit = { (isOpen: Bool) in if !isOpen { lastLeft = selected ?? lastLeft; selected = nil; heldStart = nil } }
             tree.navigationDestination(isPresented: Binding(get: { stack.pushesMember }, set: { if !$0 { opened = nil } })) {
                 if let member {
                     member.navigationDestination(isPresented: Binding(get: { stack.pushesUnitOverMember }, set: closeUnit)) { unitScreen }

@@ -37,4 +37,13 @@ struct UnitsStackTests {
             #expect(!other.showsMember && !other.pushesMember && !other.pushesUnitOverMember && !other.pushesUnitOverTree)
         }
     }
+
+    @Test("after back the tree marks the unit just left, on a phone; the one chosen is always the one marked; beside the tree nothing but the chosen one is marked")
+    func marked() {
+        #expect(UnitsStack.marked(chosen: nil, lastLeft: "web", isSplit: false) == "web")
+        #expect(UnitsStack.marked(chosen: "api", lastLeft: "web", isSplit: false) == "api")
+        #expect(UnitsStack.marked(chosen: nil, lastLeft: nil, isSplit: false) == nil)
+        #expect(UnitsStack.marked(chosen: nil, lastLeft: "web", isSplit: true) == nil)
+        #expect(UnitsStack.marked(chosen: "api", lastLeft: "web", isSplit: true) == "api")
+    }
 }
