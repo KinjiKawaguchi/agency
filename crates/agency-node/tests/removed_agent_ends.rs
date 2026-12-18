@@ -217,7 +217,14 @@ async fn a_queued_message_from_or_for_a_removed_agent_is_refused_and_the_others_
         .save_agent_messages_sent(&id("acme"), &records)
         .unwrap();
     take_out(&alice, &["relaytechlead", "backend"]);
-    retell_due(&alice.node).await.unwrap();
+    let retold = retell_due(&alice.node).await.unwrap();
+    // The two of the removed agents are refused without being told; the other two are told, and their delivery
+    // refuses them here.
+    assert_eq!(
+        (retold.told, retold.refused),
+        (2, 4),
+        "the pass counts each message it refused: {retold:?}"
+    );
     assert_eq!(
         state_of(&alice, 1),
         (
