@@ -4,6 +4,8 @@ import agency.android.shell.*
 import agency.android.app.settings.HostSettings
 import agency.android.app.R
 import agency.android.app.admission.SetupScreen
+import agency.android.app.held.heldApprovalUi
+import agency.android.client.text.shownLabel
 import agency.android.app.enrollment.PairingCard
 import agency.android.client.inbox.RequestKey
 import agency.android.inbox.*
@@ -87,8 +89,13 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
         entry.team?.let { snapshot.requestItem(RequestKey(entry.org, it, request.id)) }
     }
     val decisions = state.decisions
+    // An approval is offered only toward a node that gives the owner `rootApprovals`, and only for a change the app words from its fields.
+    val approval = decisions?.heldApproval?.takeIf { snapshot?.me?.takesHeldApprovals == true }?.let { controller ->
+        val orgs = snapshot?.me?.orgs.orEmpty()
+        heldApprovalUi(controller, heldNames, words.held, { org -> orgs.firstOrNull { it.id == org }?.label?.let(::shownLabel) ?: org }, model::refresh)
+    }
     val rootSelection: (@Composable () -> Unit)? = entry?.takeIf { it.change != null }?.let { root ->
-        { RootChangeScreen(root, model::back) }
+        { RootChangeScreen(root, model::back, approval) }
     }
     BackHandler(enabled = state.selected != null || decisions?.session?.state?.selected != null) {
         if (state.selected != null) model.back()
@@ -112,7 +119,7 @@ private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Bool
             if (item != null) InboxItemScreen(item, state.drafts[item.key] ?: ItemDraft(item.key), canSend = false,
                 onDraftChange = model::draftChanged, onRespond = {}, onBack = model::back,
                 onTeam = { model.filterTeam(item.key) }, onRetry = model::refresh, layout = layout)
-            else if (entry?.change != null) RootChangeScreen(entry, model::back)
+            else if (entry?.change != null) RootChangeScreen(entry, model::back, approval)
         })
     } }
 }

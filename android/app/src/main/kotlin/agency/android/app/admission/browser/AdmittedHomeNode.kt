@@ -22,6 +22,9 @@ import agency.android.client.notices.DestinationList
 import agency.android.client.organization.Organizations
 import agency.android.app.admission.credentials.*
 import agency.android.app.enrollment.AccountChanged
+import agency.android.app.admission.HeldApprovalsHomeNode
+import agency.android.client.held.HeldApprovalResult
+import agency.android.client.held.HeldTermsResult
 import agency.android.client.node.*
 import agency.android.client.pairing.PairingIdentity
 
@@ -29,7 +32,7 @@ import agency.android.client.pairing.PairingIdentity
 internal class AdmittedHomeNode(
     val lease: CredentialLease, private val lifecycle: CredentialLifecycle,
     private var account: String?,
-) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PageLibrariesHomeNode, PluginsHomeNode, DestinationsHomeNode, MetricsHomeNode, DeviceChangesHomeNode, DecisionLogHomeNode {
+) : HomeNode, ConversationHomeNode, OrganizationHomeNode, NodeFactsHomeNode, PageLibrariesHomeNode, PluginsHomeNode, DestinationsHomeNode, MetricsHomeNode, DeviceChangesHomeNode, DecisionLogHomeNode, HeldApprovalsHomeNode {
     private val readSession = MutableStateFlow<Any>(Any())
     override val organizationSession: StateFlow<Any> = readSession.asStateFlow()
     private val lock = Any()
@@ -148,6 +151,19 @@ internal class AdmittedHomeNode(
     override fun sendDeviceChange(signedChange: String): DeviceChangeResult = admittedWrite(
         send = { node -> (node as? DeviceChangesHomeNode ?: throw NodeFailure(Failure.UPDATE_NODE)).sendDeviceChange(signedChange) },
         isSignInEnd = { it is DeviceChangeResult.Failed && it.reason == Failure.NOT_ADMITTED }, failed = DeviceChangeResult::Failed, notKnown = DeviceChangeResult.NotKnown,
+    )
+
+    /** The terms are the delegate's alone: an answer that comes after the admission changed is not an answer. */
+    override fun heldApprovalTerms(org: String, handle: String): HeldTermsResult = try {
+        call { node ->
+            organizationCall(node) { (node as? HeldApprovalsHomeNode ?: throw NodeFailure(Failure.UPDATE_NODE)).heldApprovalTerms(org, handle) }
+        }
+    } catch (failure: NodeFailure) { HeldTermsResult.Failed(failure.reason) }
+
+    /** An approval is sent like a device change: under the admission it was started under, once, one that may have gone out is not known, and a sign-in end ends the admission. */
+    override fun sendHeldApproval(org: String, handle: String, signedApproval: String): HeldApprovalResult = admittedWrite(
+        send = { node -> (node as? HeldApprovalsHomeNode ?: throw NodeFailure(Failure.UPDATE_NODE)).sendHeldApproval(org, handle, signedApproval) },
+        isSignInEnd = { it is HeldApprovalResult.Failed && it.reason == Failure.NOT_ADMITTED }, failed = HeldApprovalResult::Failed, notKnown = HeldApprovalResult.NotKnown,
     )
 
     private fun <R : Any> admittedWrite(send: (HomeNode) -> R, isSignInEnd: (R) -> Boolean, failed: (Failure) -> R, notKnown: R): R {

@@ -1,6 +1,10 @@
 package agency.android.inbox
 
+import agency.android.client.held.HeldFields
+import agency.android.client.held.HeldNames
+import agency.android.client.held.approvalSentence
 import agency.android.inbox.decision.*
+import agency.android.inbox.held.HeldApprovalContent
 import agency.android.inbox.item.*
 import agency.android.inbox.layout.*
 import androidx.compose.foundation.layout.*
@@ -68,7 +72,21 @@ private fun ShowRecentDecisions(problem: DecisionResult = DecisionResult.Retryab
     }
 }
 
+/** The confirmation before the device's key signs the approval of a held change: the sentence is the app's own, made from the fields the library read, never the node's words. */
+@Composable
+private fun ShowHeldApproval() {
+    val words = InboxWords.forLanguage("ja")
+    val change = HeldFields("addDevice", "acme", null, "alice", label = "Pixel", device = "d-pixel", keyCustody = "hardware", key = "KEY", keyCode = "7F3A-91C2-5E0D")
+    InboxTheme { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Surface(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
+            HeldApprovalContent("この変更を承認", checkNotNull(approvalSentence(change, HeldNames.NONE, words.held)), "承認すると、組織の鍵を持つノードがこの変更に署名します。", "承認する", "やめる", {}, {})
+        }
+    } }
+}
+
 @PreviewTest @PhonePreviews @Composable fun ConfirmPhone() = ShowConfirmation()
+@PreviewTest @PhonePreviews @Composable fun HeldApprovalPhone() = ShowHeldApproval()
+@PreviewTest @WideLayoutPreviews @Composable fun HeldApprovalWide() = ShowHeldApproval()
 @PreviewTest @WideLayoutPreviews @Composable fun ConfirmWideContent() = ShowConfirmation()
 @PreviewTest @PhonePreviews @Composable fun ChangedExplanationPhone() = ShowHeldExplanation()
 @PreviewTest @WideLayoutPreviews @Composable fun ChangedExplanationWide() = ShowHeldExplanation()

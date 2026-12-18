@@ -10,6 +10,7 @@ data class HeldFields(
     val kind: String?, val org: String, val what: String?, val member: String? = null, val label: String? = null, val device: String? = null,
     val team: String? = null, val epic: String? = null, val kpi: String? = null, val replaces: String? = null, val unit: String? = null,
     val value: String? = null, val by: String? = null, val weeklyBudgetUsd: Long? = null, val custody: List<String>? = null, val changes: List<String>? = null,
+    val keyCustody: String? = null, val key: String? = null, val keyCode: String? = null,
 )
 
 /** The words of a screen for a held change: [has] tells whether the language words a kind (English shows the node's own English for the kinds beyond the first four). */
@@ -27,6 +28,50 @@ interface HeldWords {
 fun describeHeldChange(change: HeldFields, names: HeldNames?, words: HeldWords): String {
     val said = held(change, names, words)
     return said ?: shownLabel(change.what.orEmpty())
+}
+
+/** The kinds of held change an owner's device may approve (the node's table has a row for each); a version an agent signed with a unit's key (`unitChange`) is never approved from a device. */
+val APPROVABLE_KINDS: Set<String> = setOf(
+    "addMember", "addDevice", "removeDevice", "renameDevice", "claimSeat", "setAim", "clearAim", "setTarget", "clearTarget",
+    "setUnitBudget", "clearUnitBudget", "setTalkCustody",
+)
+
+/**
+ * Whether the screen of a held change offers its approval: the kind is one the owner's device approves and the app words the change from the fields the list has. The key a change adds and
+ * where it is kept are not in the list, so they are required where they are shown, in the confirmation made from the terms ([approvalSentence]), which refuses what it cannot say.
+ */
+fun canApprove(change: HeldFields, names: HeldNames?, words: HeldWords): Boolean =
+    change.kind in APPROVABLE_KINDS && held(change, names, words) != null
+
+/**
+ * What an approval of a held change shows: the change's own sentence in the screen's words, from its kind and fields, and none for a kind the owner's device does not approve, for a kind or a
+ * language the app does not word, and for a change that lacks a field its sentence needs. The node's own words are never used here: the approval binds the fields, and a sentence the app did not
+ * make from them is not what is approved. A change that puts a key in the org says which key (its pairing code, to compare with the device's own screen) and where that key is kept, as the
+ * device that added it said, each on a line of its own, because the approval binds both: a key the app has no code for and a custody it has no name for are not approved.
+ */
+fun approvalSentence(change: HeldFields, names: HeldNames?, words: HeldWords): String? {
+    if (change.kind !in APPROVABLE_KINDS) return null
+    val sentence = held(change, names, words) ?: return null
+    val code = keyLine(change, words) ?: return null
+    val custody = custodyLine(change, words) ?: return null
+    return (listOf(sentence) + code + custody).joinToString("\n")
+}
+
+/** The kinds that put a key in the org: their approval binds it, so it is always said. */
+private val KEY_KINDS = setOf("addMember", "addDevice", "claimSeat")
+
+/** The line of the key's pairing code (none, as an empty list, for a kind with no key), or null when the key is there and cannot be said. */
+private fun keyLine(change: HeldFields, words: HeldWords): List<String>? {
+    if (change.kind !in KEY_KINDS && change.key == null) return emptyList()
+    val code = change.keyCode?.takeIf { change.key != null && it.isNotBlank() } ?: return null
+    return if (words.has("root.keyCode")) listOf(words.text("root.keyCode", "code" to shownLabel(code))) else null
+}
+
+/** The line of where the key is kept (none, as an empty list, when the device said nothing), or null when it is a custody the app has no name for. */
+private fun custodyLine(change: HeldFields, words: HeldWords): List<String>? {
+    val custody = change.keyCustody ?: return emptyList()
+    val name = "root.custody.$custody".takeIf(words::has) ?: return null
+    return if (words.has("root.keyCustody")) listOf(words.text("root.keyCustody", "custody" to words.text(name))) else null
 }
 
 private fun held(change: HeldFields, read: HeldNames?, words: HeldWords): String? {
